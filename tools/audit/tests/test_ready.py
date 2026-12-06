@@ -540,7 +540,7 @@ class Gates(ReadyCase):
             ("git", "push", "-q", "origin", "--delete", "agent/claude/topic"), cwd=self.wt, capture_output=True
         )
 
-    def test_process_code_forces_the_remote_even_when_light_after_pr_1600_failed_ci(self) -> None:
+    def test_process_code_opens_a_draft_on_the_github_gate_even_when_light_after_pr_1600_failed_ci(self) -> None:
         self.kind = "light: map presets"
         self.gate = "github: nothing private"
         for n, path in enumerate(
@@ -551,8 +551,8 @@ class Gates(ReadyCase):
                 (self.wt / path).parent.mkdir(parents=True, exist_ok=True)
                 self.change(path, f"x = {n}\n")
                 shipped = self.ship(files=(path,))
-                self.assertEqual(n + 1, len(self.remote_calls))
-                self.assertEqual((f"remote: process code changed ({path})", False), (shipped.gate, shipped.draft))
+                got = (len(self.remote_calls), shipped.gate.split(";")[0], shipped.draft)
+                self.assertEqual((0, f"GitHub gate: process code changed ({path})", True), got)
 
     def test_docs_tools_wiring_and_process_folder_notes_keep_their_gate(self) -> None:
         for n, (kind, path) in enumerate(
