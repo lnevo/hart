@@ -40,6 +40,13 @@ def now() -> datetime:
     return datetime.now().astimezone().replace(microsecond=0)
 
 
+def project_slug(value: Any) -> Any:
+    if not isinstance(value, str) or not value.strip():
+        return value
+    name = value.strip().rsplit("/", 1)[-1]
+    return name[:-3] if name.endswith(".md") else name
+
+
 def append(
     kind: str, text: str = "", *, at: datetime | None = None, folder: Path | None = None, **fields: Any
 ) -> dict[str, Any]:
@@ -50,6 +57,8 @@ def append(
     for key in NUMBERS:
         if fields.get(key) is not None and type(fields[key]) is not int:
             raise ValueError(f"{key} must be an integer, not {fields[key]!r}")
+    if "project" in fields:
+        fields["project"] = project_slug(fields["project"])
     when = at or now()
     event = {
         "at": when.isoformat(),
@@ -85,6 +94,8 @@ def read(since: date, folder: Path | None = None) -> Iterator[dict[str, Any]]:
                 except ValueError:
                     continue
                 if isinstance(ev, dict) and "at" in ev and "kind" in ev:
+                    if "project" in ev:
+                        ev["project"] = project_slug(ev["project"])
                     yield ev
 
 

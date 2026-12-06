@@ -748,6 +748,25 @@ links = [
 ]
 
 [[node]]
+id = "tools/ci/random_order.py"
+label = "random_order.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/random_order.py"
+desc = "In GitHub Actions (the order job, not part of check): runs each unit suite in one process, its tests in a seeded random order, to find tests that depend on order or leak state; --coverage runs them under coverage.py."
+links = [
+  { to = "tools/ci/changed_coverage.py", label = "coverage data" },
+]
+
+[[node]]
+id = "tools/ci/changed_coverage.py"
+label = "changed_coverage.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/changed_coverage.py"
+desc = "In GitHub Actions: the pull request's changed CPython lines that the unit tests ran, from random_order.py's coverage data, as a table on the run page and a notice. Information, never a gate."
+
+[[node]]
 id = "tools/ci/shard_weights.tsv"
 label = "shard_weights.tsv"
 kind = "structured"

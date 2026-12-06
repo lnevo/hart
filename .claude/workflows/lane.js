@@ -61,6 +61,7 @@ const STANDING = (l) => `
 
 Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
+- Do not run make wt or make note: you are already in your own worktree, and the PR body's Lane line ties the PR to its lane on the status portal; the coordinator posts lane ETAs.
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - A change to an untested script adds a test for what it changed.
