@@ -582,6 +582,7 @@ def build(
                 "branch": p["headRefName"],
                 "draft": p.get("isDraft", False),
                 "checks": summary.checks_state(p.get("statusCheckRollup")),
+                "warned": summary.checks_warned(p.get("statusCheckRollup")),
                 "at": local(p["createdAt"]),
                 "url": p["url"],
             }
