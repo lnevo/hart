@@ -46,7 +46,6 @@ Runs from the merge hook and at session start (.claude/hooks/worktree_sweep.py),
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import functools
 import os
 import re
@@ -761,23 +760,6 @@ def record_new(topic: str, branch: str, project: str, lane: str) -> None:
         print(f"warning: status event not written: {err}", file=sys.stderr)
 
 
-def goal_form_note(project: str) -> str:
-    # why: P-L33 prints the Goal form for a project page with no Goal line or a bad one
-    try:
-        spec = importlib.util.spec_from_file_location("check_goal_lines", ROOT / "tools/audit/check_goal_lines.py")
-        if spec is None or spec.loader is None:
-            return ""
-        check = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(check)
-        page = ROOT / "wiki/projects" / f"{project}.md"
-        if not page.is_file():
-            return ""
-        why = check.problem(page.read_text(encoding="utf-8"))
-        return f"note: {project}.md: {why}. Add a line near the top:\n  {check.FORM}" if why else ""
-    except (ImportError, OSError) as err:
-        return f"warning: Goal line not checked: {err}"
-
-
 def init_check_submodules(path: Path, main: Path) -> bool:
     """Check out each CHECK_SUBMODULES entry that is not checked out at path; warn on stderr when one fails.
     Return False when one failed."""
@@ -867,9 +849,6 @@ def run(args: argparse.Namespace) -> int:
         path = new(args.topic, args.agent)
         record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane)
         print(path)
-        note = goal_form_note(args.project) if args.project else ""
-        if note:
-            print(note, file=sys.stderr)
     elif args.cmd == "submodules":
         try:
             top = git("rev-parse", "--show-toplevel", cwd=args.path)

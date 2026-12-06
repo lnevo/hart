@@ -5,7 +5,7 @@ import io
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
@@ -28,7 +28,6 @@ def load(path: Path, name: str) -> ModuleType:
 
 
 CHECK = load(ROOT / "tools/audit/check_goal_lines.py", "check_goal_lines")
-WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_goal_test")
 
 GOOD = (
     "Goal: Builds the thing so the pages come from code. "
@@ -76,17 +75,18 @@ class WtNote(unittest.TestCase):
     def test_note_for_page_without_goal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             top = Path(tmp)
-            (top / "tools").mkdir()
-            (top / "tools/audit").symlink_to(ROOT / "tools/audit")
-            (top / "wiki/projects").mkdir(parents=True)
-            (top / "wiki/projects/p.md").write_text(page(""))
-            (top / "wiki/projects/q.md").write_text(page(GOOD))
-            with mock.patch.object(WT, "ROOT", top):
-                note = WT.goal_form_note("p")
-                self.assertIn("no Goal line", note)
-                self.assertIn(CHECK.FORM, note)
-                self.assertEqual(WT.goal_form_note("q"), "")
-                self.assertEqual(WT.goal_form_note("missing"), "")
+            (top / "p.md").write_text(page(""))
+            (top / "q.md").write_text(page(GOOD))
+            note = CHECK.form_note("p", top)
+            self.assertIn("no Goal line", note)
+            self.assertIn(CHECK.FORM, note)
+            self.assertEqual(CHECK.form_note("q", top), "")
+            self.assertEqual(CHECK.form_note("missing", top), "")
+
+    def test_form_flag_prints_and_exits_zero(self) -> None:
+        with mock.patch.object(CHECK, "form_note", return_value="note: x"), redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(CHECK.main(["--form", "x"]), 0)
+        self.assertEqual(err.getvalue(), "note: x\n")
 
 
 if __name__ == "__main__":

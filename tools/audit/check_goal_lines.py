@@ -50,7 +50,19 @@ def findings(projects: Path = PROJECTS) -> list[str]:
     return out
 
 
-def main() -> int:
+def form_note(project: str, projects: Path = PROJECTS) -> str:
+    page = projects / f"{project}.md"
+    why = problem(page.read_text(encoding="utf-8")) if page.is_file() else ""
+    return f"note: {project}.md: {why}. Add a line near the top:\n  {FORM}" if why else ""
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["--form"]:  # make wt PROJECT=<page>
+        note = form_note(args[1]) if len(args) > 1 else ""
+        if note:
+            print(note, file=sys.stderr)
+        return 0
     found = findings()
     for line in found:
         print(f"warning: {line}")
