@@ -9,8 +9,8 @@ export const meta = {
 }
 
 // args: { categories: ['project', 'code', 'data', 'ux', 'ax'], label: 'after <what changed>', date: 'YYYY-MM-DD' }
-// The measurements come first and the score rests on them (report-cards.md). Once lane P-L30 lands, the measure step
-// runs make report-cards for the numbers and keeps only the judgment parts for the reviewer.
+// The measurements come first and the score rests on them (report-cards.md). The measure step runs make report-cards
+// for the numbers it can take from code and keeps the judgment areas for the reviewer.
 
 const REVIEWER = { ux: 'site-reviewer' }
 const AREAS = {
@@ -47,7 +47,7 @@ const date = args.date
 const label = args.label || 'rescore'
 
 const measurePrompt = (id) => `Measure the report card category "${id}" for a rescore. Fetch origin and read origin/main (say which commit). Follow the category's "How to measure again" in wiki/report-cards.md, and read its last table in docs/report-cards/scores.json for the areas and the earlier measurements. ${
-  'If tools/agent/report_cards.py or a make report-cards target exists, run it for the numbers first. '
+  'First run make report-cards COMMIT=origin/main and read ~/.cache/hart/report-cards/proposed.json: its measurements and proposed area scores come from code by tools/agent/report_cards_rubric.toml, and its judgment notes name the areas left to you. Start from a proposed score, and say why when you move from it. '
 }Score each area from what you measured today, never from the last score. Return the commit, each area's score and measurement, the category value on its scale, and what was held back.`
 
 const measured = await pipeline(cats, (id) =>

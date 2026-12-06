@@ -606,6 +606,40 @@ status = "live"
 path = "tools/agent/report_cards_page.py"
 desc = "Dashboard skill (report cards): validates the scores master and prints slippage; holds the letter-grade cutoffs the status portal's build copies into cards.json."
 
+[[node]]
+id = "tools/agent/report_cards.py"
+label = "report_cards.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/report_cards.py"
+desc = "make report-cards (process-reset lane P-L30): measures a commit's tree (default HEAD; the rescore workflow passes origin/main) without a checkout and proposes the code card's line-weighted grade point and the 10-point areas that code can measure (project: Knowledge and decisions, AI instructions, Verification, Organization; ax: Instructions, Skills and agents), by the rubric. Judgment areas keep their last hand score beside the proposal. Writes ~/.cache/hart/report-cards/proposed.json for the rescore workflow; never writes scores.json. `calibrate` prints hand against computed at the rubric's calibration commits; `check` holds the rubric monotone, so a better measured state scores higher."
+links = [
+  { to = "docs/report-cards/scores.json", label = "reads the last hand tables" },
+  { to = "tools/agent/report_cards_page.py", label = "letter" },
+]
+
+[[node]]
+id = "tools/agent/report_cards_measure.py"
+label = "report_cards_measure.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/report_cards_measure.py"
+desc = "report_cards.py's per-file measurements from git ls-tree and git cat-file: lines, the longest def, unannotated defs, check_habits counts, imported stems, test counts and a fixed ruff rule set (complexity, many arguments, swallowed errors) run with --isolated, cached by blob hash and path in ~/.cache/hart/report-cards/files/, so a rescore measures only the changed files."
+links = [
+  { to = "tools/agent/report_cards.py" },
+]
+
+[[node]]
+id = "tools/agent/report_cards_rubric.toml"
+label = "report card rubric"
+kind = "structured"
+status = "live"
+path = "tools/agent/report_cards_rubric.toml"
+desc = "Hand-kept rubric for make report-cards: the code card's per-file penalties and weights, the 10-point area tables from measure to score, the judgment notes per category, and the calibration commits with their hand scores."
+links = [
+  { to = "tools/agent/report_cards.py" },
+]
+
 [[link]]
 from = ".cursor"
 to = ".claude/hooks/cursor_adapter.py"
