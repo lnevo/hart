@@ -380,6 +380,7 @@ class LaneWhatTest(NewYorkClock):
     def test_a_lane_part_takes_its_parents_row_unless_it_has_its_own(self):
         whats = work.lane_whats(LANES_PAGE)
         self.assertEqual(work.lane_what(whats, "P-L23b"), "Pipes | kept")
+        self.assertEqual(work.lane_what(whats, "P-L23b-docs"), "Pipes | kept")
         self.assertEqual(work.lane_what(whats, "P-L5b"), "Bug-candidate rules (ruff) on tools/")
         self.assertEqual((work.lane_what(whats, "P-L99"), work.lane_what(whats, "P-L99b")), ("", ""))
 

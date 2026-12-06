@@ -99,7 +99,7 @@ def wiki_status(text: str) -> tuple[str, str, str]:
 LANES_HEAD = re.compile(r"\|\s*Lane\s*\|\s*What\s*\|")
 CELL = re.compile(r"(?<!\\)\|")
 WHAT_CHARS = 140
-LANE_SUFFIX = re.compile(r"\A(.*\d)[a-z]+\Z")
+LANE_SUFFIX = re.compile(r"\A(.*?\d+)[a-z][\w-]*\Z")  # why: P-L3b-docs, a part with a name, has no row
 
 
 def plain(md: str) -> str:
