@@ -164,6 +164,7 @@ SIDECAR_MASTERS = (
     "ops/hart-ops/data/trains.csv",
     "www/scripts/archive_catalogue.csv",
     "www/scripts/layout_docs_labels.csv",
+    "www/scripts/repo_guide_submodules.csv",
 )
 ENTITY_MASTERS = (
     "docs/data/entities.csv",

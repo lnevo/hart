@@ -1,6 +1,6 @@
 # Session host: coordinating the people at an operating session
 
-Status: active (2026-12-04): release 1 built and running on the Mac only; not on GitHub or the website.
+Status: active (2026-12-06): release 1 on GitHub (`lnevo/crew-call`), going on the site at `/sessions/`.
 Goal: Builds Crew Call, an app that coordinates the people at an operating session: sessions, answers by link, roster, contacts in groups and a sign-up page. Release 1 runs on the Mac with demo data; the code review, its GitHub repo and the site come next, on the owner's go.
 
 The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispatch.md) is one piece of a wider need. HART wants a site that coordinates the **people** at an operating session, as STS does the trains: make a session with a date and time, send the save-the-date and follow-up mail, keep contacts, and offer a sign-up page. It is built as a white-box app that HART runs, so other layouts can use it. The plan below is the agent's draft after a review by the advisor (Fable, 2026-12-04), which made it smaller and changed its order.
@@ -15,11 +15,21 @@ The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispa
 
 ## Crew Call, release 1 (2026-12-04)
 
-The app is named **Crew Call** (named by the owner on 2026-12-04). Its repo is on the Mac only, not on GitHub yet (owner: build it locally for now). It becomes `external/crew-call`, a submodule as STS is, once the GitHub repo exists (the owner on 2026-12-05: wait for now); it is a module of static pages and one PHP file, not a Docker app. Docker only stands in for PHP on the Mac, which has none (owner: keep it for now). HART's overlay is [`ops/crew-call/`](../../ops/crew-call/README.md), outside `www/`, so a site deploy cannot publish it; its README says how to run it.
+The app is named **Crew Call** (named by the owner on 2026-12-04). Its repo is [`lnevo/crew-call`](https://github.com/lnevo/crew-call) (public since 2026-12-06), a submodule at `external/crew-call` as STS is; it is a module of static pages and one PHP file, not a Docker app. Docker only stands in for PHP on the Mac, which has none (owner: keep it for now). HART's overlay is [`ops/crew-call/`](../../ops/crew-call/README.md); the site build lays it over the app into `/sessions/`, and its README says how to run it on the Mac.
 
 Built: sessions (number, date, the three times and an end, seats, minimum crew, jobs, story, state), one answer link per session with a calendar file, the roster (counts against the minimum crew, required jobs still open, job assignment, CSV, the invitation text filled in), contacts in groups with a BCC address list, the sign-up page with its open or closed setting (ruling 2), and a "make VPN invite" link to `/remote/admin/` for a remote guest on a job that allows remote. Checked: 41 API tests, PHPStan level 5, and the whole flow in Chrome on the Mac with HART's header, nav and CSS.
 
-Left before it goes on the site: a review of the code; the owner's look at it; the GitHub repo; the site build stage that copies the app and the overlay into `sessions/` (replacing today's "Moved" stub); PHP for `/sessions/api.php` and a private data folder on the server (each the owner's OK); decisions 3 and 4.
+On 2026-12-06 the owner approved the look, said go for the repo, the build stage and the server (PHP for `/sessions/api.php`, a private data folder, a daily backup), and ruled decisions 3 and 4. The code review found 10 items; the verified ones are fixed on the app's repo with the first-names rule (lane SH-L1).
+
+## Lanes
+
+| Lane | What | Who |
+|------|------|-----|
+| SH-L1 | Code review of the app: verified findings fixed (admin writes POST with CSRF, 409 on duplicates, atomic group change, session path) and the first-names rule, on `lnevo/crew-call` | agent |
+| SH-L2 | The GitHub repo `lnevo/crew-call`, public (ruling 1) | hart session |
+| SH-L3 | `external/crew-call` submodule and the site build stage (`www/scripts/portal_sessions.py`) that lays `ops/crew-call/` over the app's public folder into `sessions/`, code in `sessions/_app/` | hart session |
+| SH-L4 | Server: PHP for `/sessions/api.php` only, `_app/` refused, a private data folder, the admin password, and a daily backup keeping 7 dailies and 4 weeklies on the server | hart session |
+| SH-L5 | A Crew Call card in the site's take-home tools, linking the GitHub repo | site-builder |
 
 ## Shape
 
@@ -72,12 +82,7 @@ Left before it goes on the site: a review of the code; the owner's look at it; t
 |---|--------|
 | 1 | The app is its own repo, packaged as an external like STS, with a HART overlay; it takes its CSS from the HART site so it fits in (owner, 2026-12-04). |
 | 2 | Sign-up is open or closed by a setting. The contact manager groups people; anyone who signs up joins a default Public group (owner, 2026-12-04). |
+| 3 | Confirmed crew see the first names of the other confirmed crew, on their own page after confirming; no other names anywhere (decided by the owner on 2026-12-06). |
+| 4 | Mail for session #5 goes from the owner's own mailbox with the session link; no mail provider yet (decided by the owner on 2026-12-06). |
 
-### Deferred (owner, 2026-12-04)
-
-| # | Decision | Recommended | Other choices |
-|---|---|---|---|
-| 3 | May confirmed crew see who else is coming? | First names only, on their own page after confirming | No names anywhere; the full roster in the assignment mail only |
-| 4 | Mail for session #5 | The owner's own mailbox with the session link | Set up a provider now |
-
-Until 3 is ruled, guests see no other names. Rulings go into an ADR when the app is built.
+Rulings go into an ADR when the app is built.

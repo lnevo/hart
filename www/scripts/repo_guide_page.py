@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import configparser
+import csv
 import html
 import re
 import subprocess
@@ -100,31 +101,12 @@ LAYOUT_TREE = {
     'the plan itself (see <a href="#owners">Where each fact lives</a>)',
 }
 
-# Submodules by folder under external/: what it is, how it connects.
+# Submodules by folder under external/: what it is, how it connects; repo_guide_submodules.columns.csv describes the file.
 SUBMODULES = {
-    "lcos-bridge": (
-        "Firmware for the Arduino that listens to the LCOS radio nodes, and the bridge that turns their "
-        "messages into MQTT",
-        "The bridge runs on the Windows PC and publishes to the broker on the Pi",
-    ),
-    "sts-docker": (
-        "The STS traffic simulator packaged to run in Docker",
-        "The Pi runs its release build as the live STS; the Mac runs a copy for testing",
-    ),
-    "sts-plugins": (
-        "Addons for STS: the track scale, coke orders, the JMRI refresh and HART's own settings",
-        "Built into the STS image",
-    ),
-    "sts-helpers": ("Seeding, warm starts and switch lists for STS", "Run on the Mac, fed from the car repository"),
-    "model-railroad-skills": (
-        "Skills and plugins for AI coding agents: JMRI panels, signals, MQTT, CATS, STS, "
-        "Operations Pro, car cards and the schematic drawing",
-        "Installed into the AI tools; the schematic plugin draws the panels and desks",
-    ),
-    "jmri-cs105-roster-sync": (
-        "Copies the JMRI roster into the TCS CS-105 command station",
-        "Run from <code>tools/ops/</code> after a roster change",
-    ),
+    row["folder"]: (row["what"], row["how"])
+    for row in csv.DictReader(
+        Path(__file__).with_name("repo_guide_submodules.csv").read_text(encoding="utf-8").splitlines()
+    )
 }
 
 # hartlib modules. The four main parts have their own paragraphs on the page; every other module is named in the

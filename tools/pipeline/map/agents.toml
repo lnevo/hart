@@ -412,9 +412,20 @@ label = "risky_paths.csv"
 kind = "structured"
 status = "live"
 path = "tools/agent/risky_paths.csv"
-desc = "Path prefixes where a bug costs most: make land refuses a PR changing one without a Reviewed: line in its description."
+desc = "Path prefixes where a bug costs most: make land warns, and logs a note event, when a PR changing one has no Reviewed: line in its description."
 links = [
-  { to = "tools/agent/land.py", label = "review rule" },
+  { to = "tools/agent/land.py", label = "review warning" },
+]
+
+[[node]]
+id = "tools/agent/pr_mix.py"
+label = "pr_mix.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/pr_mix.py"
+desc = "make land's mixing rule: the PR's commits against every other open PR's, from gh pr list; a shared commit (not a merge from main, not Dependabot's) stops the land."
+links = [
+  { to = "tools/agent/land.py", label = "mixing rule" },
 ]
 
 [[node]]
@@ -570,7 +581,7 @@ label = "status summary.py"
 kind = "generator"
 status = "live"
 path = "tools/status/summary.py"
-desc = "The work page's executive summary and in-progress lines (process-reset lane P-L32), from work.json and the scores master: main's last completed check run, card letters with their trend (report_cards_page.letter), per active project its goal, ETA and lanes by state (lanes also from PRs whose body opens 'Lane <id> of wiki/projects/<page>.md'), questions waiting on the owner (waiting_on_owner, today the pages' 'Waiting on the owner' sections; P-L27 replaces its source), and what needs attention (red main, open PRs whose checks failed, lands that stopped). work.py calls its page and check parsers; build.py writes data/summary.json."
+desc = "The work page's executive summary and in-progress lines (process-reset lane P-L32), from work.json and the scores master: main's last completed check run, card letters with their trend (report_cards_page.letter), per active project its goal, ETA and lanes by state (lanes also from PRs whose body opens 'Lane <id> of wiki/projects/<page>.md'), questions waiting on the owner (waiting_on_owner, today the pages' 'Waiting on the owner' sections; P-L27 replaces its source), what needs attention (the decisions waiting for the owner's answer, from decisions.waiting) and what agents are handling (red main, open PRs whose checks failed, lands that stopped). work.py calls its page and check parsers; build.py writes data/summary.json."
 links = [
   { to = "tools/status/build.py", label = "data/summary.json" },
 ]
