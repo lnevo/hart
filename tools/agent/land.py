@@ -9,9 +9,9 @@ for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job s
 
 1. The PR is open, its base is main, its head has a full SHA, no commit is on another open PR (pr_mix.py), main is not
    red (G0c); a RISKY path without a Reviewed: line is a WARNING and a note event. `mergeable` is read until known.
-2. Main's strict setting is read (a WARNING when off, ADR-042). A draft is marked ready and the PR read again. `gh pr
-   merge N --auto --merge --match-head-commit <head>` arms it on the head read (`--squash` only when asked; never
-   --admin); a branch that moved first stops it. GitHub merges once the head holds main and `check` passed on it.
+2. Main's strict setting is read (a WARNING when off, ADR-042). It waits its turn (land_queue.py). A draft is marked
+   ready, the PR read again. `gh pr merge N --auto --merge --match-head-commit <head>` arms it on the head read
+   (`--squash` only when asked; never --admin); a moved branch stops it. GitHub merges once it holds main and `check` passed.
 3. The job polls, a line every HEARTBEAT seconds. A PR behind main gets `gh pr update-branch N`. `check` ending in
    STOPPING, a conflict, a closed PR or auto-merge off on two reads stops it with exit 1 (auto-merge off first).
    READ_FAILS failed gh calls in a row or STALL s with no change stop it with exit 5, auto-merge left as is. A PR clean
@@ -49,6 +49,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
+import land_queue  # noqa: E402
 import pr_mix  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -195,6 +196,8 @@ class Lander:
     eta: str = ""
     lane: tuple[str, str] | None = None
     housekeeping: Callable[..., list[str]] | None = None
+    queue: land_queue.Queue | None = None
+    pid: int = field(default_factory=os.getpid)
     out: list[str] = field(default_factory=list)
     armed: bool = False
     merged_sha: str = ""
@@ -370,6 +373,48 @@ class Lander:
                 f"repos/{self.slug}/branches/main/protection/required_status_checks -F strict=true"
             )
 
+    def join(self, number: int) -> None:
+        if self.queue is not None:
+            try:
+                self.queue.join(number, self.pid)
+            except land_queue.QueueError as e:
+                raise Refused(str(e)) from e
+
+    def leave(self, number: int) -> None:
+        if self.queue is not None:
+            try:
+                self.queue.leave(number, self.pid)
+            except land_queue.QueueError as e:
+                self.say(f"this job's place in the land queue could not be given up ({e}); it lapses when it ends")
+
+    def wait_turn(self, number: int) -> bool:
+        # why: unarmed and not updated while it waits, so a merge ahead does not rerun its `check` (P-L38)
+        if self.queue is None:
+            return False
+        said, shown = self.clock(), list[int]()
+        while True:
+            try:
+                ahead = self.queue.ahead(number)
+            except land_queue.QueueError as e:
+                raise Refused(str(e)) from e
+            for gone in self.queue.dropped:
+                self.say(f"#{gone.pr}'s land job (PID {gone.pid}) is gone: it leaves the queue")
+            self.queue.dropped.clear()
+            if not ahead:
+                if shown:
+                    self.say(f"{time.strftime('%H:%M')} #{number}'s turn: the landings ahead of it ended")
+                return bool(shown)
+            if ahead != shown or self.clock() - said >= HEARTBEAT:
+                if shown:  # why: a PR merged or closed by hand while it waited needs no turn
+                    pr = self.view(number, waiting=True) or {}
+                    if oid := merged_oid(pr):
+                        raise AlreadyMerged(oid)
+                    if pr and pr.get("state") != "OPEN":
+                        raise Refused(f"PR #{number} is {pr.get('state')} while it waited its turn, not merged")
+                said, shown = self.clock(), ahead
+                self.say(f"{time.strftime('%H:%M')} #{number} {land_queue.waiting_line(ahead)}")
+            self.sleep(self.poll)
+
     def arm(self, number: int, head: str) -> None:
         error = self.act(number, ["pr", "merge", str(number), "--auto", self.method, "--match-head-commit", head])
         if error is None:
@@ -529,12 +574,17 @@ class Lander:
     def land(self, number: int, *, squash: bool = False, watch_main: bool = True) -> int:
         """Steps 1 to 4 and the ships line; the exit code. Raises only what it did not expect."""
         try:
+            self.join(number)
             pr = self.open_pr(number)
             self.check_reviewed(number, pr)
             self.branch, self.method = str(pr.get("headRefName", "")), "--squash" if squash else "--merge"
             self.check_eta(number, pr)
             self.check_main()
             self.check_strict()
+            if self.wait_turn(number):  # why: main and the PR moved while it waited
+                pr = self.open_pr(number)
+                self.check_reviewed(number, pr)
+                self.check_main()
             if pr.get("isDraft") is True:
                 self.gh(["pr", "ready", str(number)])
                 self.say(f"PR #{number} marked ready")
@@ -548,6 +598,8 @@ class Lander:
             tail = f" Auto-merge may be armed: check PR #{number} on GitHub." if unsure else " Nothing was merged."
             self.say(f"STOP: {e}.{tail}")
             return UNWATCHED_EXIT if unsure else REFUSED_EXIT
+        finally:
+            self.leave(number)  # why: the next in line goes once this one merges or stops, before main's run
         self.say(f"Merged #{number}: {self.merged_sha}")
         code = self.watch_main(self.merged_sha) if watch_main else 0
         self.say(self.ships([str(f.get("path")) for f in pr.get("files") or [] if isinstance(f, dict)]))
@@ -705,7 +757,13 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(sig, on_signal)
     housekeeping = load_tool(ROOT / "tools/agent/housekeeping.py", "housekeeping")
-    lander = Lander(poll=a.poll, events=True, housekeeping=getattr(housekeeping, "after_land", None), eta=a.eta)
+    lander = Lander(
+        poll=a.poll,
+        events=True,
+        housekeeping=getattr(housekeeping, "after_land", None),
+        eta=a.eta,
+        queue=land_queue.Queue(LOG_DIR / "queue"),
+    )
     return run_job(lander, a.pr, squash=a.squash, watch_main=not a.no_watch_main)
 
 
