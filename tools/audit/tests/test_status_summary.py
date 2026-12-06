@@ -300,9 +300,11 @@ class AttentionChecksTest(NewYorkClock):
             pr(4, "b4", "OPEN", checks=[run_check("SUCCESS")]),
         ]
         w = work.build([], prs, {}, [], NOW, None, {})
-        self.assertEqual([a["text"][:2] for a in summary.build(w, None, NOW)["attention"]], ["#1"])
+        got = summary.build(w, None, NOW)
+        self.assertEqual([a["text"][:2] for a in got["handling"]], ["#1"])
+        self.assertEqual(got["attention"], [])
 
-    def test_a_failed_warn_only_job_is_a_row_note_not_an_attention_item(self):
+    def test_a_failed_warn_only_job_is_a_row_note_not_a_handling_item(self):
         prs = [
             pr(5, "dependabot/pip/x", "OPEN", checks=[run_check("SUCCESS"), run_check("FAILURE", name=ORDER)]),
             pr(6, "b6", "OPEN", checks=[run_check("FAILURE"), run_check("FAILURE", name=ORDER)]),
@@ -310,7 +312,7 @@ class AttentionChecksTest(NewYorkClock):
         w = work.build([], prs, {}, [], NOW, None, {})
         rows = {p["number"]: (p["checks"], p["warned"]) for p in w["open_prs"]}
         self.assertEqual(rows, {5: ("pass", [ORDER]), 6: ("fail", [ORDER])})
-        self.assertEqual([a["url"][-2:] for a in summary.build(w, None, NOW)["attention"]], ["/6"])
+        self.assertEqual([a["url"][-2:] for a in summary.build(w, None, NOW)["handling"]], ["/6"])
 
     def test_only_the_required_check_sets_the_state(self):
         self.assertEqual(summary.checks_state([run_check("FAILURE", name=ORDER)]), "pending")
@@ -338,7 +340,7 @@ class LaneNotesTest(NewYorkClock):
 
 
 class SummaryTest(NewYorkClock):
-    def test_counts_attention_and_waiting_from_prs_scores_and_events(self):
+    def test_counts_handling_and_waiting_from_prs_scores_and_events(self):
         evs = [
             {
                 "at": at("08:00"),
@@ -367,9 +369,10 @@ class SummaryTest(NewYorkClock):
         self.assertEqual(line["merged_today"], ["P-L1"])
         self.assertEqual(got["main"]["state"], "red")
         self.assertEqual(
-            [(a["kind"], a["url"]) for a in got["attention"]],
+            [(a["kind"], a["url"]) for a in got["handling"]],
             [("main", "run-url"), ("checks", "https://example.invalid/21"), ("land", "https://example.invalid/21")],
         )
+        self.assertEqual(got["attention"], [])
         self.assertEqual([q["text"] for q in got["waiting"]], summary.owner_questions(PAGE))
         self.assertEqual([c["id"] for c in got["cards"]], ["code", "ux", "ax", "data"])
 
@@ -377,8 +380,41 @@ class SummaryTest(NewYorkClock):
         main = {"status": "completed", "done_conclusion": "success", "done_at": at("11:00"), "done_url": "u"}
         data = json.loads(json.dumps(work.build([], [], {"process-reset": PAGE}, [], NOW, main)))
         got = summary.build(data, None, NOW)
-        self.assertEqual((got["attention"], got["main"]["state"], got["cards"]), ([], "green", []))
+        self.assertEqual((got["attention"], got["handling"], got["main"]["state"], got["cards"]), ([], [], "green", []))
         self.assertEqual(got["totals"], {"running": 0, "review": 0, "blocked": 0, "merged_today": 0})
+
+    def test_needs_attention_lists_only_decisions_waiting_for_the_owner(self):
+        waiting = {
+            "id": "D1206-ab12",
+            "at": at("09:00"),
+            "project": "process-reset",
+            "lane": "P-L27",
+            "session": "hart-01",
+            "text": "Keep the old desk?",
+            "options": ["Yes", "No"],
+        }
+        data = {
+            "projects": [{"id": "process-reset", "title": "Process reset", "page": "p", "status": "running", "lanes": []}],
+            "open_prs": [{"number": 7, "title": "t", "url": "u7", "checks": "fail"}],
+            "lands_stopped": [{"pr": 8, "text": "no review line", "url": "u8"}],
+            "decisions": [waiting, waiting | {"id": "D1206-cd34", "project": "gone", "lane": ""}],
+        }
+        got = summary.build(data, None, NOW)
+        self.assertEqual(
+            got["attention"],
+            [
+                {"kind": "decision", "text": "Process reset P-L27: Keep the old desk?", "url": "#decision-D1206-ab12"},
+                {"kind": "decision", "text": "gone: Keep the old desk?", "url": "#decision-D1206-cd34"},
+            ],
+        )
+        self.assertEqual([d["id"] for d in got["decisions"]], ["D1206-ab12", "D1206-cd34"])
+        self.assertEqual(
+            got["handling"],
+            [
+                {"kind": "checks", "text": "#7 check failed: t", "url": "u7"},
+                {"kind": "land", "text": "land of #8 stopped: no review line", "url": "u8"},
+            ],
+        )
 
 
 LANES_PAGE = (
