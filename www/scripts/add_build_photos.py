@@ -68,7 +68,7 @@ def read_draft(path: Path, folder: Path = INCOMING) -> list[Photo]:
     rows = json.loads(path.read_text(encoding="utf-8"))
     photos, bad = [], []
     for row in rows:
-        p = Photo(**{k: str(row.get(k, "")).strip() for k in ("file", "date", "title", "caption")})
+        p = Photo(**{k: str(row.get(k) or "").strip() for k in ("file", "date", "title", "caption")})
         if not (folder / p.file).is_file():
             bad.append(f"{p.file}: not in {folder}")
         if not re.fullmatch(r"\d{4}-\d\d-\d\d", p.date):
@@ -120,6 +120,8 @@ def add(path: Path, folder: Path = INCOMING, photos_dir: Path = PHOTOS, gallery_
     with tempfile.TemporaryDirectory() as tmp:
         for p in photos:
             src = folder / p.file
+            if (folder / "added" / src.name).exists():
+                raise ValueError(f"{src.name}: a photo of that name is already in {folder / 'added'}")
             jpeg = as_jpeg(src, Path(tmp))
             dest = photos_dir / f"{src.stem}.jpg"
             if dest.exists() and dest.read_bytes() != jpeg.read_bytes():

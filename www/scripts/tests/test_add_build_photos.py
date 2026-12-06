@@ -84,6 +84,20 @@ class AddBuildPhotos(unittest.TestCase):
         self.assertEqual(self.gallery.read_text(encoding="utf-8"), before)
         self.assertFalse((self.incoming / "added").exists())
 
+    def test_add_refuses_a_null_title(self):
+        self._fill(title=None)
+        with self.assertRaises(ValueError):
+            tool.add(self.draft, self.incoming, self.photos, self.gallery)
+
+    def test_add_refuses_a_name_already_in_added_and_keeps_that_original(self):
+        self._fill()
+        (self.incoming / "added").mkdir()
+        (self.incoming / "added" / "IMG_1.jpeg").write_bytes(b"earlier original")
+        with self.assertRaises(ValueError):
+            tool.add(self.draft, self.incoming, self.photos, self.gallery)
+        self.assertEqual((self.incoming / "added" / "IMG_1.jpeg").read_bytes(), b"earlier original")
+        self.assertFalse((self.photos / "IMG_1.jpg").exists())
+
     def test_add_refuses_to_overwrite_a_different_photo(self):
         self._fill()
         _photo(self.photos / "IMG_1.jpg", "2025:01:01 00:00:00", "green")
