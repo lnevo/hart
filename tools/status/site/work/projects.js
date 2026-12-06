@@ -120,11 +120,20 @@ function chronologyBlock(el, p, nowMs){
   el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{CHRON_WANT=b.dataset.w;chronologyBlock(el,p,nowMs)});
 }
 
+/** A lane's description: its What from the project page, then its latest note, muted, when that says something
+    else and is no "worktree <topic>"; with no What, the note alone. HTML, escaped. */
+function laneWhat(l){
+  const note=l.text||'';
+  if(!l.what) return esc(note);
+  const extra=note&&note!==l.what&&!/^worktree\b/.test(note);
+  return `${esc(l.what)}${extra?`<br><span class="mute">${esc(note)}</span>`:''}`;
+}
+
 /** A project's lanes as a table: lane (with its name), state, what it is doing (with any blocker), PRs, ETA, last change. */
 function lanesTable(p){
   if(!p.lanes.length) return '';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${pill(l.status)}</td><td>${esc(l.text)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
+    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${pill(l.status)}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** One project's numbers, built once for every place that shows them: start and end times, duration (min),
@@ -152,5 +161,5 @@ function statusLine(p, built){
 
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
-window.Work={axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable};
+window.Work={axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat};
 })();
