@@ -32,6 +32,7 @@ REPO = Path(
     os.environ.get("HART_REPO") or CODE
 )  # the checkout git runs in; build.py sets it when it runs origin/main's code
 sys.path.insert(0, str(CODE / "tools" / "agent"))
+import decisions
 import events
 import summary
 
@@ -538,8 +539,15 @@ def build(
     now: datetime,
     main: dict[str, Any] | None = None,
     archived: dict[str, str] | None = None,
+    name_check: decisions.NameCheck | None = None,
+    asked: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
+    check = name_check or decisions.name_check()
+    # why: `asked` covers decisions.LOOKBACK_DAYS, so a decision stays listed as long as make answer takes it
+    waiting = decisions.waiting(evs if asked is None else asked, check)
+    # why: project timelines and the feed show an ask's text too, so they get the decisions list's public-text check
+    evs = [e for e in evs if not (e["kind"] == "ask" and decisions.ask_problem(e, check))]
     sample_from = (
         now - timedelta(hours=SAMPLE_HOURS)
     ).timestamp()  # compared as times: offsets differ across a DST change
@@ -592,6 +600,7 @@ def build(
         "blocks": blocks,
         "main": main,
         "lands_stopped": lands_stopped(evs, prs),
+        "decisions": waiting,
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
     }
 
@@ -610,9 +619,12 @@ def main(argv: list[str] | None = None) -> int:
     since = (now - timedelta(days=DAYS)).date()
     evs, pages = list(events.read(since)), wiki_pages()
     archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
+    ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
+    asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
     data = build(
-        evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), now, main_ci(now=now), archived
-    )
+        evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), now, main_ci(now=now), archived,
+        asked=asked,
+    )  # fmt: skip
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
