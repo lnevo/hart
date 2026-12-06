@@ -96,6 +96,7 @@ def main() -> int:
         + [f"D {p}" for p in sorted(LISTED)]
     )
     sys.__stdout__.write("\n".join(lines) + "\n")
+    sys.__stdout__.flush()  # why: exit flushes sys.stdout (stderr here), not this; under coverage.py the list was lost
     return 0
 
 
