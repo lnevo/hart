@@ -153,16 +153,13 @@ class LabelTest(unittest.TestCase):
 
 
 class LabelDriftTest(unittest.TestCase):
-    """The plan job labels the split of shard_weights.tsv's jobs; pick splits check.sh's queue, which can hold jobs
-    the file lacks and lack jobs it lists. The label follows the queue when given one, and pick warns on a mismatch."""
-
     WEIGHTS: ClassVar[dict[str, float]] = {"unit-hosts a": 30.0, "unit-portal": 20.0, "unit-hosts b": 10.0}
 
     def test_labels_split_the_queue_when_given_one(self) -> None:
         self.assertEqual(
             ["hosts tests", "portal tests, hosts tests"], [e["label"] for e in shards.labels(2, self.WEIGHTS)]
         )
-        queue = [*self.WEIGHTS, "unit-cats"]  # not in the weights: DEFAULT_SECONDS
+        queue = [*self.WEIGHTS, "unit-cats"]
         self.assertEqual(
             ["hosts tests, cats tests", "portal tests, hosts tests"],
             [e["label"] for e in shards.labels(2, self.WEIGHTS, queue)],

@@ -4,12 +4,6 @@
     shards.py pick I/N NAMES [--count N] the 0-based places in NAMES (one queued job name per line, in queue order)
                                          of the jobs shard I of N runs, one per line, in queue order
     shards.py merge-results OUT FILE...  join the shards' CHECK_RESULTS_TO files into OUT, one line per job
-    shards.py labels [N]                 each shard's label for its job name, as check.yml's matrix include JSON
-
-`labels` runs in the plan job, before any runner has built check.sh's queue, so it splits the jobs shard_weights.tsv
-lists. `pick` splits the real queue; with CHECK_SHARD_LABEL set (the label in the shard's job name) it prints a
-::warning:: on stderr when the queue's label differs, naming the queued jobs the file lacks and the rows it no longer
-needs. The label only names the job: the split and the results never read it.
 
 check.sh calls `pick` when CHECK_SHARD=I/N is set (.github/workflows/check.yml runs one shard per runner); without it
 check.sh runs every job, as on the Mac, under make remote and in win_run.sh. Every shard gets the same queue (the same
@@ -42,9 +36,9 @@ MAX_SHARDS = 3  # each runner costs about a minute of setup
 PANELS_PREFIX = "panels-"
 SPEC = re.compile(r"(?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
 LABEL_GROUPS = 3
-LABEL_ENV = "CHECK_SHARD_LABEL"  # the shard's label from its job name (check.yml); pick warns when the queue's differs
+LABEL_ENV = "CHECK_SHARD_LABEL"  # why: the plan job labels before any queue exists; pick checks the label against it
 OWN_SECONDS = 10.0
-DRIFT_SHOWN = 5  # job names a label_drift warning lists
+DRIFT_SHOWN = 5
 GUARDS_SUITE = "guards"  # why: check.sh's unit-guards jobs run tools/audit/tests, so their label says "audit tests"
 
 
@@ -129,8 +123,6 @@ def group_of(name: str) -> str:
 
 # why: every shard runs host and audit tests, so the groups one shard alone runs come first (map desc: the rule)
 def labels(n: int, weights: dict[str, float], names: Sequence[str] | None = None) -> list[ShardLabel]:
-    """Each shard's label for the split of `names` (check.sh's queue), or of the jobs in `weights` when there is no
-    queue yet (the plan job, before any runner has built one)."""
     if not 1 <= n <= MAX_SHARDS:
         raise ShardError(f"labels for {n} shards: give 1 to {MAX_SHARDS}")
     names = list(weights) if names is None else list(names)
@@ -150,9 +142,6 @@ def labels(n: int, weights: dict[str, float], names: Sequence[str] | None = None
 
 
 def label_drift(spec: str, names: Sequence[str], weights: dict[str, float], given: str) -> str | None:
-    """A warning when `given`, the label the plan job put in shard `spec`'s job name from the weights file alone,
-    is not the label of the split check.sh's queue `names` gets: the file lacks a queued job or lists one no longer
-    queued. None when they agree or there is no label."""
     i, n = parse_spec(spec)
     real = labels(n, weights, names)[i - 1]["label"]
     if not given or given == real:

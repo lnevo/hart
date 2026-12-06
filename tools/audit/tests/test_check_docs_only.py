@@ -55,7 +55,7 @@ def checkout_line(root: Path, base: str) -> str:
 # check.sh's variables that pick a path; the tests start each run without them.
 PATH_VARS = (
     *("CI", "FULL", "CHECK_ONLY", "HART_TABLES", "PORTAL_CHECK", "CHECK_SHARD", "PYTHONPATH", "CHECK_GUARDS"),
-    "CHECK_SHARD_LABEL",  # a CI shard's label: shards.py pick would compare a scratch run's split with it
+    "CHECK_SHARD_LABEL",
 )
 # Stand-ins for what check.sh calls before and on the docs path: the plugin pin guard (STUB_PIN stops the run there,
 # before any job, so a full-path run ends at once) and the docs checks (they print what they were given).
