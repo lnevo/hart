@@ -9,6 +9,7 @@ from pathlib import Path
 
 Gh = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
 MAIN_REFSPEC = "+refs/heads/main:refs/remotes/origin/main"
+BINDING = "hart-continues-pr"
 
 
 def git(repo: Path, *args: str) -> str:
@@ -45,8 +46,50 @@ def lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if line.strip()]
 
 
+def is_ancestor(repo: Path, commit: str, of: str) -> bool:
+    done = subprocess.run(["git", "merge-base", "--is-ancestor", commit, of], cwd=repo, capture_output=True, text=True)
+    if done.returncode not in (0, 1):
+        raise ValueError(f"git merge-base --is-ancestor {commit} {of} failed: {done.stderr.strip()}")
+    return done.returncode == 0
+
+
 def on_main(repo: Path, commit: str) -> bool:
-    return subprocess.run(["git", "merge-base", "--is-ancestor", commit, "origin/main"], cwd=repo).returncode == 0
+    return is_ancestor(repo, commit, "origin/main")
+
+
+def binding_path(repo: Path) -> Path:
+    return Path(git(repo, "rev-parse", "--path-format=absolute", "--git-dir")) / BINDING
+
+
+def bind(repo: Path, number: int, ref: str) -> None:
+    binding_path(repo).write_text(json.dumps({"pr": number, "tip": git(repo, "rev-parse", ref)}))
+
+
+def bound(repo: Path) -> int:
+    path = binding_path(repo)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        number, tip = int(data["pr"]), str(data["tip"])
+    except FileNotFoundError:
+        return 0
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"{path} names no PR and tip ({exc}): this folder may hold another PR's work") from exc
+    if not is_ancestor(repo, tip, "HEAD"):
+        return 0
+    git(repo, "fetch", "-q", "origin", MAIN_REFSPEC)
+    return 0 if on_main(repo, tip) else number
+
+
+def check_bound(repo: Path, number: int) -> None:
+    # why: after make sync-main PR=N every later commit looks like N's own; only the folder's binding tells tasks apart
+    held = bound(repo)
+    if held and held != number:
+        asked = f"make ready PR={number}" if number else "a new PR"
+        raise ValueError(
+            f"this folder continues PR #{held} (make sync-main PR={held}) and its branch holds that PR's unmerged "
+            f"commits, so {asked} would carry them: ship PR #{held}'s fixes with make ready PR={held}; "
+            "other work goes in its own worktree (make wt TOPIC=<topic>)"
+        )
 
 
 def foreign(repo: Path, ref: str) -> list[str]:
@@ -87,9 +130,13 @@ def check_own(repo: Path, number: int, head: str, ref: str) -> None:
 
 
 def continued(repo: Path, gh: Gh, number: int, valid: Callable[[str], object]) -> str:
+    if not number:
+        check_bound(repo, 0)
+        return ""
     head = open_head(repo, gh, number, valid)
     ref = fetch(repo, head)
     if on_main(repo, git(repo, "merge-base", "HEAD", ref)):
         raise ValueError(f"HEAD holds no commit of PR #{number}: run make sync-main PR={number} before editing")
     check_own(repo, number, head, ref)
+    check_bound(repo, number)
     return head

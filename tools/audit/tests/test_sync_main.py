@@ -397,6 +397,22 @@ class SyncPr(SyncCase):
         self.assertEqual(self.sync("--pr", "12"), 0, self.text())
         self.assertEqual((self.wt / "a.txt").read_text(), "one\ntwo fixed\nthree\n")
 
+    def test_a_folder_synced_to_one_pr_refuses_another_after_a_later_commit(self) -> None:
+        self.assertEqual(self.sync("--pr", "12"), 0, self.text())
+        self.commit(self.wt, "a.txt", "one\ntwo\nthree other task\n")
+        before = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        self.out.clear()
+        self.assertEqual(self.sync("--pr", "13"), 2, self.text())
+        self.assertIn("this folder continues PR #12", self.text())
+        self.assertIn("so make ready PR=13 would carry them", self.text())
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), before)
+
+    def test_once_the_bound_pr_is_on_main_another_pr_syncs(self) -> None:
+        self.assertEqual(self.sync("--pr", "12"), 0, self.text())
+        sh("git", "push", "-q", "origin", f"{self.HEAD}:main", cwd=self.main)
+        self.out.clear()
+        self.assertEqual(self.sync("--pr", "13"), 0, self.text())
+
     def test_pr_does_not_go_with_continue_or_abort(self) -> None:
         for step in ("--continue", "--abort"):
             with self.subTest(step=step), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
