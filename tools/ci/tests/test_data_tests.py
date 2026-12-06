@@ -16,7 +16,7 @@ from unittest import mock
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import root  # noqa: E402
+from hartlib import root
 
 ROOT = root.REPO_ROOT
 spec = importlib.util.spec_from_file_location("hart_data_tests_test", ROOT / "tools/ci/data_tests.py")

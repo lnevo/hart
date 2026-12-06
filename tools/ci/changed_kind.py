@@ -50,7 +50,7 @@ from typing import Literal, NamedTuple, TypedDict
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "audit"))
-from portal_inputs import ChangedFilesError, changed_files, git_lines  # noqa: E402
+from portal_inputs import ChangedFilesError, changed_files, git_lines
 
 # Rules for agents: tools/audit/check_agent_docs.py reads these and the rest of check.sh follows from them.
 AGENT_FILES = {"AGENTS.md", "CLAUDE.md"}
@@ -299,7 +299,7 @@ def verdict(
         data.append(p)
     try:
         d = load(root)
-    except Exception as err:  # noqa: BLE001 - a declaration that cannot be read makes the run full, with the reason
+    except Exception as err:  # why: a declaration that cannot be read makes the run full, with the reason
         return Verdict("full", f"the declarations cannot be read ({type(err).__name__}: {err})")
     for p in data:
         why, jobs = light_problem(p, d)
@@ -455,7 +455,7 @@ def private_line(paths: list[str], root: Path = ROOT, load: Callable[[Path], Dec
     paths = [p for p in paths if p.strip()]
     try:
         d = load(root)
-    except Exception as err:  # noqa: BLE001 - declarations that cannot be read send the branch to the remote box
+    except Exception as err:  # why: declarations that cannot be read send the branch to the remote box
         return f"remote: the declarations cannot be read ({type(err).__name__}: {err})"
     hits = private_reads(paths, d, root)
     if hits:
@@ -531,11 +531,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.private:
         print(checkout_private(ROOT, base) if args.git else private_line(stdin_paths))
         return 0
-    v: Verdict | str
-    if args.git:
-        v = checkout(ROOT, base)
-    else:
-        v = verdict(stdin_paths, compare=args.compare)
+    v: Verdict | str = checkout(ROOT, base) if args.git else verdict(stdin_paths, compare=args.compare)
     line = v if isinstance(v, str) else v.line
     if args.jobs:
         if isinstance(v, str) or v.kind != "light":

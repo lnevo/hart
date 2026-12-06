@@ -133,9 +133,7 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
 
 
 def _panel_problems(entry: dict, where: Repo | None) -> list[str]:
-    out = []
-    for key in sorted(set(entry) - set(PANEL_FIELDS)):
-        out.append(f"{key}: not a field (fields: {', '.join(PANEL_FIELDS)})")
+    out = [f"{key}: not a field (fields: {', '.join(PANEL_FIELDS)})" for key in sorted(set(entry) - set(PANEL_FIELDS))]
     for key, (kind, required) in PANEL_FIELDS.items():
         if key not in entry:
             if required:
@@ -217,9 +215,11 @@ def _panel_edge_problems(items: list, field: str, where: Repo | None) -> list[st
         extra = sorted(set(item) - set(keys))
         if extra:
             out.append(f"{item!r}: {', '.join(extra)} not allowed here (keys: {', '.join(keys)})")
-        for key in ("label", "side"):
-            if key in item and (not isinstance(item[key], str) or not item[key].strip()):
-                out.append(f"{item!r}: {key} must be text")
+        out.extend(
+            f"{item!r}: {key} must be text"
+            for key in ("label", "side")
+            if key in item and (not isinstance(item[key], str) or not item[key].strip())
+        )
         if where is not None and isinstance(item.get("side"), str) and item["side"] not in where.sides:
             out.append(f"{item!r}: side {item['side']!r} is not a map edge side ({', '.join(sorted(where.sides))})")
         later = item.get("written_later")
@@ -326,13 +326,13 @@ def panel_order_problems(steps) -> list[str]:
     index = {s.name: i for i, s in enumerate(steps)}
     for i, a in enumerate(steps):
         for b in steps[i + 1 :]:
-            for oa in a.outputs:
-                for ob in b.outputs:
-                    if _overlap(oa.path, ob.path) and not (oa.path in a.updates and ob.path in b.updates):
-                        out.append(
-                            f"steps {a.name!r} and {b.name!r} both write {ob.path}; list it in both steps' "
-                            f"updates when each rewrites only its part"
-                        )
+            out.extend(
+                f"steps {a.name!r} and {b.name!r} both write {ob.path}; list it in both steps' "
+                f"updates when each rewrites only its part"
+                for oa in a.outputs
+                for ob in b.outputs
+                if _overlap(oa.path, ob.path) and not (oa.path in a.updates and ob.path in b.updates)
+            )
     for r, reader in enumerate(steps):
         later = dict(reader.written_later)
         for item in reader.inputs:
