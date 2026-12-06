@@ -584,3 +584,13 @@ enforcer = [
 motive = "owner"
 adr = "ADR-043"
 gap = "Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks"
+
+[[ruling]]
+id = "R54"
+date = "2026-12-06"
+kind = "owner"
+text = "A preview for the owner is served on the Mac's default LAN address, which works from the phone at home and over the VPN; no separate VPN address is used."
+scope = "all"
+enforcer = ["judgment"]
+why = "the owner-preview skill gives the steps; the address itself stays out of tracked files (R26)"
+motive = "owner"
