@@ -4292,7 +4292,7 @@ html.zoomer-open body {
   background: var(--media-bg);
 }
 
-/* —— Behind the Scenes explainers: full width of main —— */
+/* —— Backstage explainers: full width of main —— */
 .explainer {
   max-width: none;
 }
@@ -4368,7 +4368,7 @@ html.zoomer-open body {
   color: var(--muted);
 }
 
-/* —— Homepage: smaller doors into Behind the Scenes and The Diverging Route —— */
+/* —— Homepage: smaller doors into Backstage and The Diverging Route —— */
 .mini-doors {
   display: grid;
   gap: 1rem;

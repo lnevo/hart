@@ -3,7 +3,7 @@
 
 A page named in share-cards.json gets its own picture in the Open Graph tags the build adds;
 every other page keeps the site card (assets/icons/share-card.jpg). Pages in Operations,
-Behind the Scenes and The Diverging Route are expected to have one, about the page's own
+Backstage and The Diverging Route are expected to have one, about the page's own
 subject rather than its section. Paperwork pages and hubs without a subject picture share the
 Operations card ("shared": true), by the owner's choice.
 
