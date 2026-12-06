@@ -48,7 +48,7 @@
           <h3 class="ai-sub">What AI did</h3>
           <p>Everything was gathered into one repository, a folder where every change is recorded so anyone can see what changed and go back. Cursor started it; Claude took over the consolidation, tidied the folders and moved the generic knowledge out into public projects. One naming rule now means a switch, signal or track is called the same thing everywhere. How the repository is laid out today, folder by folder, is in the guide <a href="../library/repository-guide.html">Inside the Repository</a>.</p>
           <p>A habit came with the move. Important choices are written down as short decision records, each saying what was decided, why, and what it replaced, and every AI tool reads the same written rules before it starts. A tool that forgets everything between sessions can still read them.</p>
-          <blockquote class="pull"><p>Chat is a scratchpad; decisions live in the wiki.</p></blockquote>
+          <blockquote class="pull"><p>Decisions are written in the wiki, and chat is used as a scratchpad.</p></blockquote>
           <p>Small automatic checks back the rules up and catch mistakes before they spread. One of them describes itself as &ldquo;a guardrail against mistakes, not a security boundary&rdquo;.</p>
           <h3 class="ai-sub">What came out</h3>
           <p>A public repository that every computer on the railroad is installed from, and a written set of rules that any tool, today's or the next one, can pick up.</p>
@@ -114,12 +114,12 @@
           <p>Two things were set up. <b>Skills</b> are written guides the AI loads when a topic comes up, so it works from checked notes instead of memory: editing JMRI panel files safely, Signal Mast Logic, the Dispatcher System, JMRI and MQTT, running CATS on JMRI, and STS in Docker. Every rule was checked against the program&rsquo;s own source. Two read-only tools let it see what JMRI and the layout&rsquo;s MQTT messages are reporting right now.</p>
           <p><b>Agents</b> are helpers with one job each. One traces why a signal, panel, Dispatcher run or MQTT value behaves as it does. One researches the railroad&rsquo;s history and returns proposals with sources. Others build and review this website, or look for stale pages and dead code. The tracer and the researcher can only read, so they can be handed a big search without risk to the railroad.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>Questions about the signals and the panels get answered from the source and the live layout, not from a guess. The skills were general enough to share and became the public <a href="#shared">model-railroad-skills</a> plugin; the Operations Pro and STS plugins followed the same pattern.</p>
+          <p>Questions about the signals and the panels get answered from the source and the live layout. The skills were general enough to share and became the public <a href="#shared">model-railroad-skills</a> plugin; the Operations Pro and STS plugins followed the same pattern.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
               <li><span class="k">Worked well:</span> skills checked against the source, so the AI stops describing how JMRI ought to work and says how it does.</li>
-              <li><span class="k">Watch for:</span> an agent handed my guess tends to come back agreeing with it. Give it the evidence, not the conclusion.</li>
+              <li><span class="k">Watch for:</span> an agent handed my guess tends to come back agreeing with it. Give it the evidence and let it work out the answer.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="https://github.com/lnevo/model-railroad-skills">model-railroad-skills on GitHub</a></p>
@@ -166,7 +166,7 @@
             <li>The STS plugin, in <a href="https://github.com/lnevo/sts-docker">sts-docker</a>: operate and inspect a traffic simulator through its REST interface.</li>
             <li><a href="https://github.com/lnevo/jmri-cs105-roster-sync">jmri-cs105-roster-sync</a>: the JMRI roster on a TCS CS-105.</li>
             <li><a href="https://github.com/lnevo/LCOS_ESP32_MQTT_Client">LCOS_ESP32_MQTT_Client</a>: the LCOS bridge.</li>
-            <li><a href="../library/stl-studio-article.html">STL Studio</a>: a free web editor for the logic inside an RR-CirKits Tower LCC+Q. You snap blocks together and it writes the exact text the node expects. HART does not use Tower nodes; it was built for the wider LCC community.</li>
+            <li><a href="../library/stl-studio-article.html">STL Studio</a>: a free web editor for the logic inside an RR-CirKits Tower LCC+Q. You snap blocks together and it writes the exact text the node expects. HART does not use Tower nodes. The editor was built for the wider LCC community.</li>
           </ul>
           <div class="ai-verdict">
             <b>Verdict</b>

@@ -107,7 +107,7 @@
 
 <ul>
 <li>Do not stack contradictory paths through the same plant.</li>
-<li>Stacked routes still respect occupancy — they run when clear, not on a timer.</li>
+<li>Stacked routes still respect occupancy — they run when the route is clear.</li>
 <li>On large loops, extended-route search can get confused; keep stacks to sensible CP pairs.</li>
 </ul>
 <hr>
@@ -161,7 +161,7 @@
 <h2>8. Rules of thumb (HART)</h2>
 
 <ol>
-<li><strong>One dispatcher, one CTC authority</strong> — CATS CTC <em>or</em> JMRI USS, not both.</li>
+<li><strong>One CTC system at a time</strong>: CATS CTC <em>or</em> JMRI USS.</li>
 <li><strong>Signals govern</strong> — if the mast is Stop, the train stops. If CATS rejects a route, find occupancy, points, or an opposing reservation before overriding.</li>
 <li><strong>Line switches before you expect diverging clears</strong> — quick routes do not throw turnouts; N/X does.</li>
 <li><strong>Do not move points under a train</strong> — CATS waits on turnout safety delay; still check the schematic.</li>
