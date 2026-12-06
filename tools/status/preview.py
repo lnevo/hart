@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
+import hartlib.root
 
 CODE = hartlib.root.REPO_ROOT
 REPO = Path(os.environ.get("HART_REPO") or CODE)
@@ -28,7 +28,9 @@ class PreviewError(Exception):
 
 
 def git(*args: str, cwd: Path | None = None) -> str:
-    done = subprocess.run(["git", "-C", str(cwd or REPO), *args], capture_output=True, text=True, timeout=120)
+    done = subprocess.run(
+        ["git", "-C", str(cwd or REPO), *args], check=False, capture_output=True, text=True, timeout=120
+    )
     if done.returncode != 0:
         raise PreviewError(f"git {' '.join(args)}: {(done.stdout + done.stderr).strip()}")
     return done.stdout.strip()
@@ -39,6 +41,7 @@ def branch_name(item: str) -> str:
         done = subprocess.run(
             ["gh", "pr", "view", item.lstrip("#"), "--json", "headRefName"],
             cwd=REPO,
+            check=False,
             capture_output=True,
             text=True,
             timeout=60,
@@ -76,6 +79,7 @@ def merge_in(tree: Path, names: list[str]) -> str:
                     f"origin/{name}",
                 ],
                 cwd=tree,
+                check=False,
                 capture_output=True,
                 text=True,
                 timeout=120,
@@ -84,8 +88,10 @@ def merge_in(tree: Path, names: list[str]) -> str:
                 raise PreviewError(f"{name} does not merge cleanly onto origin/main and the branches before it")
         sha = git("rev-parse", "HEAD", cwd=tree)
     finally:
-        subprocess.run(["git", "-C", str(REPO), "worktree", "remove", "--force", str(tree)], capture_output=True)
-        subprocess.run(["git", "-C", str(REPO), "worktree", "prune"], capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(REPO), "worktree", "remove", "--force", str(tree)], check=False, capture_output=True
+        )
+        subprocess.run(["git", "-C", str(REPO), "worktree", "prune"], check=False, capture_output=True)
     git("update-ref", PREVIEW_REF, sha)
     return sha
 
@@ -102,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     out = (args.out or Path(tempfile.mkdtemp(prefix="hart-status-preview-out-"))).resolve()
     env = {**os.environ, "HART_STATUS_REF": sha, "HART_REPO": str(REPO)}
-    rc = subprocess.run([sys.executable, str(BUILD), str(out), "--no-sample"], env=env).returncode
+    rc = subprocess.run([sys.executable, str(BUILD), str(out), "--no-sample"], check=False, env=env).returncode
     if rc != 0:
         print(f"status-preview: the build exited {rc}", file=sys.stderr)
         return rc
