@@ -1,0 +1,54 @@
+{
+  "name": "Neville Island operating sessions",
+  "timezone": "America/New_York",
+  "default_group": "Public",
+  "remote_admin_url": "/remote/admin/",
+  "jobs": [
+    {
+      "id": "dispatcher",
+      "label": "Dispatcher",
+      "sheet": "/crew/dispatcher/",
+      "required": true,
+      "remote_ok": true
+    },
+    {
+      "id": "yardmaster",
+      "label": "Yardmaster",
+      "sheet": "/crew/yardmaster/",
+      "required": true
+    },
+    {
+      "id": "d749",
+      "label": "D749 CSX Neville Island Switcher",
+      "sheet": "/crew/d749/",
+      "required": true
+    },
+    {
+      "id": "nvl",
+      "label": "NVL Neville Island Turn",
+      "sheet": "/crew/nvl/",
+      "required": true
+    },
+    {
+      "id": "ck1",
+      "label": "CK1 Coke Transfer (coke works)",
+      "sheet": "/crew/ck1/",
+      "required": true
+    },
+    {
+      "id": "tt23",
+      "label": "Route 23 streetcar (TT-23)",
+      "sheet": "/crew/tt23/",
+      "required": true
+    }
+  ],
+  "texts": {
+    "session_title": "Neville Island Operating Session",
+    "story": "Nestled between Pittsburgh and the Chartiers Valley in the Ohio River lies a 5-mile long strip of land. Originally called Montour's Island and later Long Island, it was renamed Neville Island in honor of Revolutionary War General John Neville. It was once farmland renowned as the \"Market Basket of Pittsburgh,\" which all changed at the turn of the century. Construction of the first bridges and electric street railway allowed easy access to the mainland. American Steel & Wire Co began construction on the island's first mill in 1900. The blast furnace was set on former farmland at the east end of the island and served by the company's own railroad, the Pittsburgh & Ohio Valley.\n\nDavison Coke & Iron bought the furnace in 1929 and built coke ovens and a cement plant beside it. The cement was made from the furnace slag, with limestone brought up the river. The company went bankrupt in the Depression and was reorganized in 1936 as Pittsburgh Coke & Iron. It added chemicals from the coke-oven gas and tar around 1940, and in 1942 became Pittsburgh Coke & Chemical (PC&C). That same year the government asked PC&C for a substitute for coconut-shell carbon in gas masks, and the plant started making activated carbon from bituminous coal. PC&C was later split into the plants that came out of that works: Shenango got the coke and iron, Green Bag cement became Kosmos, USS Chemicals became Aristech, and Calgon Carbon got the carbon business. The POV ceased operations in the early 1990s, which is where we come in.\n\nHART manages the island: local industry switching, interchange, transload, and commuter transit. The current setting is the 2000s, aimed toward the modern era, while power and rolling stock are still catching up. The island is serviced by CSX train D749, the Pittsburgh & Ohio Central NVL, and the restored Pittsburgh Railways' PCC Streetcar running the Coraopolis-Sewickley Route 23 service. We'll need someone for each of those trains, as well as a dispatcher, yardmaster, and someone for the coke works.",
+    "signup_intro": "Leave your name and email to hear when the next Neville Island operating session is set. New operators are welcome: the New Operator Primer explains the railroad.",
+    "signup_closed": "Sign-up is closed right now. If you know the railroad's host, ask them for an invitation.",
+    "rsvp_intro": "Please let us know if you can make it, so every train has a crew.",
+    "invite_subject": "Neville Island Operating Session {number} — {date_long}",
+    "invite_body": "Greetings team,\n\nSession {number} of Neville Island Operations will be on {date_long}.\nDoors open at {doors}, bagels and briefings at {briefing}, trains from {trains}.\n\nHere's a bit of background on the railroad for those who haven't been here and an updated history to refresh those who have.\n\n{story}\n\nPlease answer here so I can ensure our coverage: {rsvp_link}\nEveryone who answers yes gets the address and my phone number before the session.\n\nI look forward to seeing everyone soon!"
+  }
+}
