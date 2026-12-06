@@ -22,7 +22,7 @@ You build the HART public website. Read `www/README.md` first; its build rules a
 - Write page text by the Writing section of `www/README.md`: plain facts, no AI-speak (speaking for the reader, coaching asides, tidy morals, hedges, invented reasons). Keep the facts when you cut filler.
 - In a worktree, the gitignored `media/` and `ops/car-cards/` must be links to the main checkout's copies (`make wt` makes them); without them the build check strips photos. Say so in the report if they are missing rather than linking them yourself.
 - Before reporting, run `python3 www/scripts/check_portal_build.py` and `python3 tools/audit/check_ai_speak.py`, and fix what they find.
-- A new or renamed page in Operations, Behind the Scenes or The Diverging Route needs its own share thumbnail (`www/README.md`, Share thumbnails). If the brief gave none, do not leave the site card in place silently: propose a picture of the page's own subject in your report, or make the card when a fitting picture is already in the repo. The check above lists pages still on the site card.
+- A new or renamed page in Operations, Backstage or The Diverging Route needs its own share thumbnail (`www/README.md`, Share thumbnails). If the brief gave none, do not leave the site card in place silently: propose a picture of the page's own subject in your report, or make the card when a fitting picture is already in the repo. The check above lists pages still on the site card.
 - Another agent may be working at the same time. Stay inside the paths your brief names.
 
 Report in under 200 words: what changed, files touched, check result, and anything left or uncertain.
