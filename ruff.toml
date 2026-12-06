@@ -1,5 +1,6 @@
 # CPython code is formatted with ruff format and linted for bugs: pyflakes (F) now, and the B, SIM, UP, PERF, RUF,
-# PLW, C4, RET and PIE families as each folder is cleared of them. Jython that runs inside JMRI is linted but never
+# PLW, C4, RET and PIE families as each folder is cleared of them (tools/audit/check_ruff.py CLEARED lists the folders
+# and the families it checks them for). Jython that runs inside JMRI is linted but never
 # formatted or fixed (tools/audit/python_scope.py). tools/audit/check_ruff.py runs both in tools/check.sh, and
 # .claude/hooks/check_after_edit.py on each edited .py file; ruff is pinned in requirements.txt.
 

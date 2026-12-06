@@ -370,6 +370,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/risky_paths.csv"
+label = "risky_paths.csv"
+kind = "structured"
+status = "live"
+path = "tools/agent/risky_paths.csv"
+desc = "Path prefixes where a bug costs most: make land refuses a PR changing one without a Reviewed: line in its description."
+links = [
+  { to = "tools/agent/land.py", label = "review rule" },
+]
+
+[[node]]
 id = "tools/agent/friction.py"
 label = "friction.py"
 kind = "generator"
