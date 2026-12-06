@@ -224,6 +224,8 @@ class Rules(unittest.TestCase):
             ("$X push", "expansion-program"),
             ("gh pr merge 5", "gh-write"),
             ("make GOAL=1 deploy-layout", "make-target"),
+            ("cd /x/wt && make reviewed PR=5 TEXT='Reviewed: x, 0 findings'", "make-target"),
+            ("python3 tools/agent/pr_review_line.py 5 'Reviewed: x, 0 findings'", "host-program"),
             ("rsync 'unclosed", "host-program"),
             ("git push", "git-write"),
             ("ssh pi rm x", "ssh-not-read-only"),

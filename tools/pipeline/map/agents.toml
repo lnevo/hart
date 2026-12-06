@@ -412,7 +412,7 @@ label = "pr_review_line.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/pr_review_line.py"
-desc = "make reviewed PR=N TEXT=...: writes the PR description's Reviewed: line make land reads, in place of every old one (or at the end); prepends 'Reviewed:'; refuses an empty or multi-line text, one with no count of findings and land.py's example line; reads the body back. The lane workflow's stamp step runs it with its own result."
+desc = "make reviewed PR=N TEXT=...: writes the PR description's Reviewed: line make land reads, in place of the last one outside a code fence (or at the end), keeping indent and line endings; prepends 'Reviewed:'; refuses an empty or multi-line text, one with no count of findings and land.py's example line; reads the body back. The coordinator runs it from the lane workflow's land command; the subagent guard refuses it to subagents."
 links = [
   { to = "tools/agent/land.py", label = "Reviewed: line" },
 ]

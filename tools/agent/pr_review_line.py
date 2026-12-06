@@ -39,14 +39,28 @@ def review_line(text: str) -> str:
     return text
 
 
+# why: a fenced example line is text, not the review; only the last line outside a fence is replaced, in place.
+FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+
+
 def with_line(body: str, line: str) -> str:
-    lines = body.splitlines()
-    at = [i for i, x in enumerate(lines) if LINE.fullmatch(x)]
-    if not at:
-        return f"{body.rstrip()}\n\n{line}\n" if body.strip() else f"{line}\n"
-    lines[at[0]] = line
-    kept = [x for i, x in enumerate(lines) if i not in at[1:]]
-    return "\n".join(kept) + "\n"
+    lines = body.splitlines(keepends=True)
+    fence, last = "", -1
+    for i, x in enumerate(lines):
+        text = x.rstrip("\r\n")
+        mark = FENCE.match(text)
+        if mark and (not fence or (mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence))):
+            fence = "" if fence else mark.group(1)
+        elif not fence and LINE.fullmatch(text):
+            last = i
+    if last < 0:
+        eol = "\r\n" if "\r\n" in body else "\n"
+        return f"{body.rstrip()}{eol}{eol}{line}{eol}" if body.strip() else f"{line}{eol}"
+    old = lines[last]
+    text = old.rstrip("\r\n")
+    indent = text[: len(text) - len(text.lstrip(" \t"))]
+    lines[last] = indent + line + old[len(text) :]
+    return "".join(lines)
 
 
 def write(number: int, text: str, gh: Callable[[list[str]], str] = land.run_gh) -> str:

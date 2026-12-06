@@ -55,11 +55,19 @@ class ReviewedLine(unittest.TestCase):
         self.assertIn(["pr", "edit", "12", "--body-file"], [c[:4] for c in gh.calls])
         self.assertTrue(land.REVIEWED.search(gh.body))
 
-    def test_replaces_every_old_line_in_the_first_ones_place(self) -> None:
+    def test_replaces_the_last_line_in_place_and_keeps_the_rest(self) -> None:
         old = "Lane x\nReviewed: low review, 0 finding(s)\nmiddle\n  reviewed: again, 3 findings\nend\n"
         gh = FakeGh(old)
         self.assertEqual(0, run(gh, "12", LINE)[0])
-        self.assertEqual(f"Lane x\n{LINE}\nmiddle\nend\n", gh.body)
+        self.assertEqual(f"Lane x\nReviewed: low review, 0 finding(s)\nmiddle\n  {LINE}\nend\n", gh.body)
+
+    def test_a_fenced_line_is_left_alone_and_line_endings_stay(self) -> None:
+        old = "a\r\n```\r\nReviewed: example, 3 findings\r\n```\r\nReviewed: real, 1 findings\r\n"
+        new = "a\r\n```\r\nReviewed: example, 3 findings\r\n```\r\n" + LINE + "\r\n"
+        self.assertEqual(new, pr_review_line.with_line(old, LINE))
+        only_fenced = "a\r\n~~~~\r\nReviewed: example, 3 findings\r\n```\r\n~~~~\r\nend"
+        self.assertEqual(f"{only_fenced}\r\n\r\n{LINE}\r\n", pr_review_line.with_line(only_fenced, LINE))
+        self.assertEqual(f"tail\n\n{LINE}\n", pr_review_line.with_line("tail", LINE))
 
     def test_prepends_the_prefix(self) -> None:
         gh = FakeGh("")

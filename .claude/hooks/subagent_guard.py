@@ -7,18 +7,17 @@ finds them (behind `$(...)`, backticks, a shell's -c text, find -exec and wrappe
 such as timeout, sudo, env, xargs or if), so searching for these names still works.
 This is a guardrail against mistakes, not a security boundary.
 
-`ssh` is allowed when it only reads. The remote command may hold only plain
-characters (REMOTE_TEXT: no quotes, `=`, `$`, `&`, backslash, redirect or
-grouping), so it reads the same in a POSIX shell, cmd and PowerShell. Each part
-must be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its
-subcommand first. scp and rsync stay blocked.
+`ssh` is allowed when it only reads. The remote command may hold only plain characters (REMOTE_TEXT: no quotes,
+`=`, `$`, `&`, backslash, redirect or grouping), so it reads the same in a POSIX shell, cmd and PowerShell. Each
+part must be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its subcommand first. scp and rsync
+stay blocked.
 
 `make ready` (tools/agent/ready.py) is how a subagent commits, pushes and opens its PR. It passes only with the
 variables in READY_VARS (or the options in READY_OPTIONS), redirects and no assignments in front. The hook
 reads the command line only, so the git and gh calls ready.py makes as its children are not checked here; ready.py
 refuses the main checkout, other branches than agent/claude/*, pushes to another name, force and any gh call
 but `pr view`, `pr create` and `pr edit <its branch's PR> --body-file` (an update to its description after review fixes).
-A subagent's own `gh pr edit` stays blocked (GH_WRITING).
+A subagent's own `gh pr edit` stays blocked (GH_WRITING), and so does `make reviewed`, which edits any PR's description.
 
 `make sync-main` (tools/agent/sync_main.py) is how a subagent merges origin/main into its own worktree's branch. It
 passes only as `make sync-main`, with CONTINUE=1 or ABORT=1 at most, or as the script with `--continue`, `--abort`
@@ -68,6 +67,7 @@ BLOCKED_PROGRAMS = {
     "pull_roster.sh",
     "land.py",  # tools/agent/land.py merges a PR: the coordinator's, never a subagent's
     "triage.py",  # tools/agent/triage.py starts Claude processes: the coordinator's too
+    "pr_review_line.py",  # why: make reviewed edits any PR's description through gh, so only the coordinator runs it
 }
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
 BLOCKED_MAKE = (
@@ -81,6 +81,7 @@ BLOCKED_MAKE = (
     "mqtt-clean",
     "land",
     "triage",
+    "reviewed",
 )
 BLOCKED_GIT = {
     "commit",
@@ -306,8 +307,8 @@ RULES = {
         "A subagent's gh only reads; merges, edits, comments and reruns are the main session's.",
         f"gh pr view N or gh run view ID to read; {TO_MAIN}",
     ),
-    "make-target": Rule("This make target deploys, merges, pulls from a host or starts agents.", TO_MAIN),
-    "host-program": Rule("This program deploys, publishes, reaches a host or merges.", TO_MAIN),
+    "make-target": Rule("This make target deploys, merges, pulls from a host, starts agents or edits a PR.", TO_MAIN),
+    "host-program": Rule("This program deploys, publishes, reaches a host, merges or edits a PR description.", TO_MAIN),
     "ssh-not-read-only": Rule(
         "ssh runs only plain read-only commands from the guard's READ_ONLY list.",
         "ssh <host> tail -n 50 <file> (one read-only command, no quotes or $)",

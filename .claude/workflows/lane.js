@@ -7,16 +7,15 @@ export const meta = {
     { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches' },
     { title: 'Verify', detail: 'finding-verifier per finding' },
     { title: 'Fix', detail: 'make sync-main PR=N, fix, make ready PR=N' },
-    { title: 'Stamp', detail: 'a risky PR gets its Reviewed: line from make reviewed, with this run\'s own result' },
   ],
 }
 
-// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, files?, checkout? }] }
-// checkout: an absolute folder whose Makefile has make reviewed, tried first by the stamp step (a PR built outside a lane worktree).
+// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, files? }] }
 // A lane with `pr` skips Build and is reviewed as it stands (a PR built by hand or by an earlier run).
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
-// The workflow writes a risky PR's Reviewed: line (make reviewed, lane P-L37), so the coordinator never edits it.
-// Landing stays with the coordinator: the subagent guard refuses make land to every subagent (rule make-target).
+// A ready lane returns `land`, the coordinator's command: for a risky PR, make reviewed with this run's own Reviewed:
+// line (lane P-L37; it reads the description back), then make land. The subagent guard refuses both to every
+// subagent (rule make-target): make reviewed would edit any PR's description, so no agent here runs it.
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
 const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'tools/agent/', 'tools/ci/', 'tools/hosts/',
@@ -89,21 +88,13 @@ In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch)
 ${real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')}
 Return pr, head, every changed path, a short summary and what is left.`
 
-const STAMP = {
-  type: 'object',
-  properties: { pr: { type: 'integer' }, line: { type: 'string', description: "the Reviewed: line the PR's description holds now" } },
-  required: ['pr', 'line'],
-}
-
 // A stopped lane gets no line; a ready one has every confirmed finding fixed, and the line still says how many are open.
 const reviewedLine = (s) => `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.findings.length} finding(s), ${(s.real || []).length} fixed after finding-verifier, ${(s.open || []).length} left unfixed`
 
-const stampPrompt = (l, r, line, fixed) => `Write PR #${r.pr}'s review line with the repo's tool. Change no file, run nothing else that writes.
-Run make reviewed from the first of these folders that exists and whose Makefile has a reviewed: target (grep -q '^reviewed:' Makefile): ${[l.checkout, fixed && `<main checkout>/.claude/worktrees/${l.id.toLowerCase()}-fix`, `<main checkout>/.claude/worktrees/${l.id.toLowerCase()}`, 'the main checkout'].filter(Boolean).join(', ')}.
-The command, with TEXT exactly as written here:
-cd <that folder> && make reviewed PR=${r.pr} TEXT='${line}'
-If it refuses or fails, do not write the line any other way: return the error as line.
-Return pr and line: the Reviewed: line PR #${r.pr}'s description holds now (gh pr view ${r.pr} --json body -q .body).`
+// The line holds no single quote, so it goes in one quoted shell word.
+const landCommand = (s) => (s.deep || risky(s.r.files))
+  ? `make reviewed PR=${s.r.pr} TEXT='${reviewedLine(s)}' && make land PR=${s.r.pr}`
+  : `make land PR=${s.r.pr}`
 
 const results = await pipeline(
   args.lanes,
@@ -145,23 +136,14 @@ const results = await pipeline(
     const open = (again.findings || []).filter((f) => f.severity === 'important')
     return open.length ? { ...s, r: r2, stop: `second review: ${open.length} important findings`, open } : { ...s, r: r2 }
   },
-  async (s) => {
-    if (s.stop || !(s.deep || risky(s.r.files))) return s
-    const line = reviewedLine(s)
-    const done = await agent(stampPrompt(s.l, s.r, line, !!(s.real && s.real.length)), {
-      label: `stamp ${s.l.id}`, phase: 'Stamp', agentType: s.l.agentType, schema: STAMP,
-    })
-    if (!done || done.pr !== s.r.pr || done.line !== line) return { ...s, stop: `Reviewed: line not written on PR #${s.r.pr}` }
-    return { ...s, stamped: line }
-  },
   (s) => s.stop
     ? { lane: s.l.id, pr: s.r && s.r.pr, ready: false, stop: s.stop, open: s.open || [], left: (s.r && s.r.left) || '' }
     : {
       lane: s.l.id, pr: s.r.pr, head: s.r.head, ready: true, review: s.deep ? 'high' : 'low',
       findings: s.findings.length, fixed: (s.real || []).length, dropped: s.dropped || 0, left: s.r.left,
-      reviewed: reviewedLine(s), stamped: !!s.stamped,
+      reviewed: reviewedLine(s), land: landCommand(s),
     },
 )
 const ready = results.filter((x) => x && x.ready)
-if (ready.length) log(`land: ${ready.map((x) => `make land PR=${x.pr}`).join('; ')}`)
+if (ready.length) log(`land: ${ready.map((x) => x.land).join('; ')}`)
 return results
