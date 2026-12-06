@@ -1,7 +1,7 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note wt-sweep orient whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note ask answer wt-sweep orient whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -12,6 +12,12 @@ wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wi
 
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM BLOCKED="waits on ..."]
 	@python3 tools/agent/events.py note "$$TEXT" $${PROJECT:+"project=$$PROJECT"} $${LANE:+"lane=$$LANE"} $${ETA:+"eta=$$ETA"} $${BLOCKED:+"blocker=$$BLOCKED"}  # values reach the shell through the environment, never re-parsed
+
+ask:  ## Put a decision waiting on the owner on the status portal: make ask PROJECT=<slug> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
+	@python3 tools/agent/decisions.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION"
+
+answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<id> PICK=<letter> [NOTE="..."]; no ID: list the recent answers (PICK or NOTE without ID is refused)
+	@python3 tools/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"
 
 wt-sweep:  ## Remove agent worktrees whose PR is merged
 	python3 tools/agent/worktrees.py sweep
