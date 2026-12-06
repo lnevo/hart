@@ -109,7 +109,25 @@ class _PageText(HTMLParser):
             self._buf.append(data)
 
 
-_PAGE_ID = re.compile(r'<body[^>]*\sdata-page=["\x27]([\w-]+)|(?:mountChrome|\.mount)\(\s*["\x27]([\w-]+)["\x27]')
+_BODY_PAGE = re.compile(r'<body[^>]*\sdata-page=["\x27]([\w-]+)')
+_CALL_PAGE = re.compile(r'(?:mountChrome|HARTLineage\.mount|HARTAchievements\.mount)\(\s*["\x27]([\w-]+)["\x27]')
+_SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script>", re.S | re.I)
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_SCRIPT_TYPE = re.compile(r'\btype=["\x27]?([^"\x27\s>]+)', re.I)
+
+
+def _page_id(text: str) -> str | None:
+    """The page id: body data-page first, else a mount call inside an executable script (not quoted text)."""
+    text = _COMMENT.sub("", text)
+    if m := _BODY_PAGE.search(text):
+        return m.group(1)
+    for attrs, code in _SCRIPT.findall(text):
+        kind = _SCRIPT_TYPE.search(attrs)
+        if kind and kind.group(1).lower() not in ("module", "text/javascript", "application/javascript"):
+            continue  # why: JSON data and templates are not run, so a call inside them mounts nothing
+        if m := _CALL_PAGE.search(code):
+            return m.group(1)
+    return None
 
 
 def _clip(text: str, limit: int) -> str:
@@ -151,8 +169,8 @@ def _index_record(rel: Path, text: str) -> dict | None:
         "snippet": _clip(intro or title, SNIPPET_MAX),
         "text": _clip(" ".join(b for b in body if b), TEXT_MAX),
     }
-    if m := _PAGE_ID.search(text):
-        rec["page"] = m.group(1) or m.group(2)
+    if page_id := _page_id(text):
+        rec["page"] = page_id
     return rec
 
 
