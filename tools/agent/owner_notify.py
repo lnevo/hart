@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Notify the owner only when they must act: lane P-L29 of wiki/projects/process-reset.md; the map desc says how."""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any, NamedTuple
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent")
+hartlib.root.use("tools/status")
+import events  # noqa: E402
+import work  # noqa: E402
+
+OWNER_LOGIN = "lnevo"
+BOT = "github-actions[bot]"
+ISSUE_TITLE = "Owner notices"
+WORKFLOW = "owner-notice.yml"
+CHECK_WORKFLOW = "check"
+LATE_GRACE = timedelta(minutes=30)
+SEEN_DAYS = 7
+RESEND_AFTER = timedelta(hours=1)  # why: a workflow run can be cancelled or fail after gh accepts it
+GH_TIMEOUT = 60
+MARK = re.compile(r"<!-- owner-notice key=(\S+) -->")
+UNSAFE = re.compile(r"[@<>`\r\n]+")  # why: the issue is public; text never mentions, marks or quotes
+TEXT_CHARS = 300
+DONE = ("done", "merged", "failed")
+FAILED = ("failure", "timed_out", "startup_failure")
+LANE_LINE = re.compile(r"Lane ([A-Z][A-Za-z]*-[A-Za-z0-9]+)\b[^\n]*?\bof (?:wiki/projects/)?([\w-]+)")
+PROJECTS = hartlib.root.REPO_ROOT / "wiki/projects"
+
+Run = Callable[..., "subprocess.CompletedProcess[str]"]
+
+
+class Notice(NamedTuple):
+    trigger: str
+    key: str
+    text: str
+    project: str = ""
+    lane: str = ""
+    remote: bool = True  # why: main-red is posted by the workflow itself, the portal line stays local
+
+
+def run_cmd(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, capture_output=True, text=True, timeout=GH_TIMEOUT, check=False, **kw)
+
+
+def decisions_waiting(items: Iterable[Any] | None) -> list[Notice]:
+    found = []
+    for item in items or ():
+        ident = str(item.get("id") or item.get("key") or "") if isinstance(item, Mapping) else str(item)
+        if ident:
+            found.append(Notice("decision", f"decision:{ident}", f"An owner decision waits: {ident}."))
+    return found
+
+
+def load_decisions() -> list[Any] | None:
+    try:
+        module = importlib.import_module("decisions")
+    except ModuleNotFoundError as err:
+        if err.name != "decisions":
+            raise
+        return None
+    waiting = getattr(module, "waiting", None)
+    return list(waiting()) if callable(waiting) else None
+
+
+def main_red(runs: Iterable[Mapping[str, Any]]) -> list[Notice]:
+    finished = [
+        r
+        for r in runs
+        if r.get("conclusion") in ("success", *FAILED) and r.get("event", "push") in ("push", "schedule")
+    ]
+    streak = []
+    for r in finished:
+        if r["conclusion"] not in FAILED:
+            break
+        streak.append(r)
+    if len(streak) < 2:
+        return []
+    first = streak[-1]
+    return [
+        Notice(
+            "main-red",
+            f"main-red:{first.get('databaseId')}",
+            f"main's check failed {len(streak)} times in a row (since run {first.get('databaseId')}): "
+            "main needs a fix before more lands.",
+            remote=False,
+        )
+    ]
+
+
+def guard_repeats(rows: Iterable[Mapping[str, Any]], now: datetime) -> list[Notice]:
+    since = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    seen: Counter[tuple[str, str, str]] = Counter()
+    for row in rows:
+        try:
+            at = datetime.fromisoformat(str(row["at"]))
+            key = (str(row["session"]), str(row["hook"]), str(row["rule"]))
+        except (KeyError, ValueError, TypeError):
+            continue
+        if at.tzinfo is not None and at >= since and all(key):
+            seen[key] += 1
+    return [
+        Notice(
+            "guard-repeat",
+            f"guard:{now.date().isoformat()}:{hook}:{rule}",
+            f"{hook} blocked rule {rule} twice or more in {sessions} session(s) today: check whether it blocks "
+            "legitimate work.",
+        )
+        for (hook, rule), sessions in sorted(Counter((h, r) for (_, h, r), n in seen.items() if n >= 2).items())
+    ]
+
+
+@dataclass
+class LaneState:
+    eta_at: str = ""
+    done: bool = False
+
+
+def lane_states(evs: Iterable[Mapping[str, Any]], prs: Iterable[Mapping[str, Any]]) -> dict[tuple[str, str], LaneState]:
+    lanes: dict[tuple[str, str], LaneState] = {}
+    for ev in evs:
+        if ev.get("kind") not in ("lane", "note") or not ev.get("project") or not ev.get("lane"):
+            continue
+        ln = lanes.setdefault((str(ev["project"]), str(ev["lane"])), LaneState())
+        if ev["kind"] == "lane" and ev.get("status"):
+            ln.done = ev["status"] in DONE
+        if ev["kind"] == "note":
+            if ev.get("eta"):
+                ln.eta_at, ln.done = work.eta_at(str(ev["eta"]), str(ev["at"])), False
+            if work.MERGED_NOTE.match(str(ev.get("text", ""))):
+                ln.done = True
+    states: dict[tuple[str, str], set[str]] = {}
+    for pr in prs:
+        m = LANE_LINE.match(str(pr.get("body") or "").lstrip())
+        if m:
+            states.setdefault((m.group(2), m.group(1)), set()).add(str(pr.get("state")))
+    for own, seen in states.items():
+        if own in lanes and "MERGED" in seen and "OPEN" not in seen:
+            lanes[own].done = True
+    return lanes
+
+
+def running_projects(folder: Path = PROJECTS) -> set[str]:
+    return {
+        page.stem
+        for page in folder.glob("*.md")
+        if work.wiki_status(page.read_text(encoding="utf-8", errors="replace"))[1] == "running"
+    }
+
+
+def lanes_late(
+    evs: Iterable[Mapping[str, Any]], prs: Iterable[Mapping[str, Any]], now: datetime, running: set[str]
+) -> list[Notice]:
+    found = []
+    for (project, lane), ln in sorted(lane_states(evs, prs).items()):
+        if project not in running or ln.done or not ln.eta_at:
+            continue
+        eta = datetime.fromisoformat(ln.eta_at)
+        if now >= eta + LATE_GRACE:
+            text = f"Lane {lane} of {project} is past its ETA {eta:%H:%M} and not merged: is it stuck?"
+            found.append(Notice("lane-late", f"lane-late:{project}:{lane}:{ln.eta_at}", text, project, lane))
+    return found
+
+
+def lanes_running(evs: Iterable[Mapping[str, Any]], prs: Iterable[Mapping[str, Any]], running: set[str]) -> bool:
+    return any(not ln.done and project in running for (project, _), ln in lane_states(evs, prs).items())
+
+
+def compaction(payload: Any, running: bool, now: datetime) -> list[Notice]:
+    if not isinstance(payload, Mapping) or payload.get("trigger") != "auto" or payload.get("agent_id"):
+        return []
+    session = str(payload.get("session_id") or "")
+    if not session or not running:
+        return []
+    return [
+        Notice(
+            "compaction",
+            f"compaction:{session[:8]}:{now.strftime('%Y%m%dT%H%M')}",
+            "A coordinator session is compacting mid-task: check its hand-off once it resumes.",
+        )
+    ]
+
+
+def block_rows(path: Path | None = None) -> list[dict[str, Any]]:
+    rows = []
+    try:
+        with (path or Path(os.path.expanduser(os.environ.get("HART_BLOCK_LOG") or work.HOOK_BLOCKS))).open() as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    rows.append(row)
+    except OSError:
+        return []
+    return rows
+
+
+def recent_events(now: datetime) -> list[dict[str, Any]]:
+    return list(events.read((now - timedelta(days=SEEN_DAYS)).date()))
+
+
+def gh_json(args: list[str], run: Run = run_cmd) -> Any:
+    done = run(["gh", *args])
+    if done.returncode != 0:
+        raise RuntimeError(f"gh {args[0]} {args[1]}: {done.stderr.strip() or done.returncode}")
+    return json.loads(done.stdout or "null")
+
+
+def lane_prs(run: Run = run_cmd) -> list[dict[str, Any]]:
+    return gh_json(["pr", "list", "--state", "all", "--search", "Lane in:body sort:updated-desc", "--limit", "200",
+                    "--json", "number,state,body"], run)  # fmt: skip
+
+
+def check_runs(run: Run = run_cmd) -> list[dict[str, Any]]:
+    return gh_json(["run", "list", "--workflow", CHECK_WORKFLOW, "--branch", "main", "--limit", "20",
+                    "--json", "databaseId,conclusion,status,event"], run)  # fmt: skip
+
+
+def unconfirmed(ev: Mapping[str, Any], now: datetime) -> bool:
+    try:
+        return now - datetime.fromisoformat(str(ev.get("at"))) >= RESEND_AFTER
+    except (TypeError, ValueError):
+        return True
+
+
+def given(evs: Iterable[Mapping[str, Any]], posted: set[str] | None = None, now: datetime | None = None) -> set[str]:
+    last = {str(e.get("key")): e for e in evs if e.get("kind") == "notice"}
+    seen = set(posted or ())
+    for key, ev in last.items():
+        github = ev.get("github")
+        if github == "failed":
+            continue
+        if github == "sent" and posted is not None and now is not None and key not in posted and unconfirmed(ev, now):
+            continue
+        seen.add(key)
+    return seen
+
+
+def safe(text: str) -> str:
+    return UNSAFE.sub(" ", text).strip()[:TEXT_CHARS]
+
+
+def deliver(found: list[Notice], seen: set[str], dry_run: bool, run: Run = run_cmd) -> list[str]:
+    new = [n for n in found if n.key not in seen]
+    lines = [f"{'would notify' if dry_run else 'notice'}: {n.trigger}: {n.text}" for n in new]
+    if dry_run or not new:
+        return lines or ["owner notices: none new"]
+    remote = [n for n in new if n.remote]
+    github = "local"
+    if remote:
+        text = " | ".join(safe(n.text) for n in remote)[: TEXT_CHARS * 3]
+        keys = " ".join(n.key for n in remote)
+        try:
+            done = run(["gh", "workflow", "run", WORKFLOW, "-f", f"text={text}", "-f", f"keys={keys}"])
+            why = "" if done.returncode == 0 else (done.stderr.strip() or f"exit {done.returncode}")
+        except (OSError, subprocess.TimeoutExpired) as err:
+            why = str(err)
+        github = "failed" if why else "sent"
+        lines.append(f"owner notices: GitHub not reached ({why}); the next run tries again" if why else
+                     "owner notices: GitHub workflow started")  # fmt: skip
+    for n in new:
+        sent = github if n.remote else "local"
+        events.append("notice", n.text, trigger=n.trigger, key=n.key, project=n.project, lane=n.lane, github=sent)
+    return lines
+
+
+def find_issue(repo: str, run: Run) -> int | None:
+    done = run(["gh", "api", f"repos/{repo}/issues?state=open&per_page=100", "--paginate", "--jq",
+                f'.[] | select(.title == "{ISSUE_TITLE}" and .user.login == "{BOT}" and (.pull_request | not))'
+                " | .number"])  # fmt: skip
+    if done.returncode != 0:
+        raise RuntimeError(f"gh api issues: {done.stderr.strip() or done.returncode}")
+    found = done.stdout.split()
+    return min(int(n) for n in found) if found else None
+
+
+def tracking_issue(repo: str, run: Run) -> int:
+    number = find_issue(repo, run)
+    if number is not None:
+        return number
+    body = "Comments here come from tools/agent/owner_notify.py: only what the owner must act on."
+    return int(gh_json(["api", f"repos/{repo}/issues", "-f", f"title={ISSUE_TITLE}", "-f", f"body={body}",
+                        "--jq", ".number"], run))  # fmt: skip
+
+
+def issue_keys(repo: str, number: int, run: Run) -> set[str]:
+    done = run(["gh", "api", f"repos/{repo}/issues/{number}/comments?per_page=100", "--paginate",
+                "--jq", f'.[] | select(.user.login == "{BOT}") | .body'])  # fmt: skip
+    if done.returncode != 0:
+        raise RuntimeError(f"gh api comments: {done.stderr.strip() or done.returncode}")
+    return set(MARK.findall(done.stdout))
+
+
+def posted_keys(repo: str, run: Run = run_cmd) -> set[str]:
+    number = find_issue(repo, run)
+    return set() if number is None else issue_keys(repo, number, run)
+
+
+def post(text: str, keys: list[str], repo: str, run: Run = run_cmd) -> str:
+    number = tracking_issue(repo, run)
+    posted = issue_keys(repo, number, run)
+    keys = [k for k in keys if k and k not in posted]
+    if not keys:
+        return f"already on #{number}"
+    marks = "\n".join(f"<!-- owner-notice key={k} -->" for k in keys)
+    body = f"@{OWNER_LOGIN} {UNSAFE.sub(' ', text).strip()[: TEXT_CHARS * 3]}"
+    gh_json(["api", f"repos/{repo}/issues/{number}/comments", "-f", f"body={body}\n\n{marks}", "--jq", ".id"], run)
+    return f"posted on #{number}"
+
+
+def check(dry_run: bool, now: datetime, run: Run = run_cmd, repo: str = "") -> list[str]:
+    evs = recent_events(now)
+    found: list[Notice] = []
+    lines: list[str] = []
+    posted: set[str] | None
+    try:
+        posted = posted_keys(repo or default_repo(), run)
+    except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:
+        posted = None
+        lines.append(f"owner notices: issue not read ({err}); a sent notice counts as delivered")
+    try:
+        decisions = load_decisions()
+        read = True
+    except Exception as err:  # noqa: BLE001 - another lane's module; its failure skips one trigger only
+        decisions, read = None, False
+        lines.append(f"owner notices: decisions not read: {err}")
+    if decisions is None and read:
+        lines.append("owner notices: no decision list (tools/agent/decisions.py waiting) yet; skipped")
+    found += decisions_waiting(decisions)
+    found += guard_repeats(block_rows(), now)
+    try:
+        found += lanes_late(evs, lane_prs(run), now, running_projects())
+    except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:
+        lines.append(f"owner notices: lanes not checked: {err}")
+    try:
+        found += main_red(check_runs(run))
+    except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:
+        lines.append(f"owner notices: main not checked: {err}")
+    return lines + deliver(found, given(evs, posted, now), dry_run, run)
+
+
+def precompact(raw: str, now: datetime, run: Run = run_cmd) -> list[str]:
+    try:
+        payload = json.loads(raw)
+        evs = recent_events(now)
+        found = compaction(payload, lanes_running(evs, lane_prs(run), running_projects()), now)
+        return deliver(found, given(evs), False, run) if found else []
+    except Exception as err:  # noqa: BLE001 - a hook that only notifies never stops a compaction
+        return [f"owner notices: compaction not checked: {err}"]
+
+
+def default_repo() -> str:
+    return os.environ.get("GITHUB_REPOSITORY") or f"{OWNER_LOGIN}/hart"
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check").add_argument("--dry-run", action="store_true", help="name the new notices, send nothing")
+    sub.add_parser("precompact")
+    sub.add_parser("main-red").add_argument("--post", action="store_true", help="comment on the notices issue")
+    p = sub.add_parser("post")
+    p.add_argument("--text", required=True)
+    p.add_argument("--keys", required=True, help="space-separated notice keys")
+    a = ap.parse_args(argv)
+    now = events.now()
+    repo = default_repo()
+    if a.cmd == "check":
+        print("\n".join(check(a.dry_run, now)))
+        return 0
+    if a.cmd == "precompact":
+        for line in precompact(sys.stdin.read(), now):
+            print(line, file=sys.stderr)
+        return 0
+    if a.cmd == "main-red":
+        found = main_red(check_runs())
+        for n in found:
+            print(post(n.text, [n.key], repo) if a.post else f"would post: {n.text}")
+        if not found:
+            print("main is not red twice in a row")
+        return 0
+    print(post(a.text, a.keys.split(), repo))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,56 @@
+# Owner notices (tools/agent/owner_notify.py): a comment from github-actions[bot] that mentions the owner on the
+# "Owner notices" issue, so GitHub notifies the owner (it never notifies a user of their own comment).
+# After each check run on main that failed: comments when main failed twice in a row, once per streak.
+# workflow_dispatch: the local triggers (make housekeeping runs owner_notify.py check) send their new notices here.
+name: owner-notice
+on:
+  workflow_run:
+    workflows: [check]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      text:
+        description: "The notices, one line"
+        required: true
+        type: string
+      keys:
+        description: "Their keys, space-separated; a key already on the issue is not posted again"
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+  issues: write
+concurrency:
+  group: owner-notice
+  cancel-in-progress: false
+jobs:
+  notice:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion) &&
+       contains(fromJSON('["push","schedule"]'), github.event.workflow_run.event))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: |
+            tools/agent
+            tools/status
+            tools/hartlib
+      - name: Main red twice in a row
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 tools/agent/owner_notify.py main-red --post
+      - name: Notices from the Mac
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TEXT: ${{ inputs.text }}
+          KEYS: ${{ inputs.keys }}
+        run: python3 tools/agent/owner_notify.py post --text "$TEXT" --keys "$KEYS"
