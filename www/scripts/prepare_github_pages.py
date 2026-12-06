@@ -44,6 +44,7 @@ import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
 import portal_common  # noqa: E402
 import portal_nojs  # noqa: E402
+import portal_sessions  # noqa: E402
 import provenance  # noqa: E402,F401  (re-exported, as below)
 import share_cards  # noqa: E402,F401
 import site_views  # noqa: E402
@@ -399,6 +400,7 @@ def _prepare(args: argparse.Namespace) -> int:
         return 1
     if not _remote_profile_stage(dest):
         return 1
+    portal_sessions.sessions_stage(dest, PORTAL.parent, strict=args.require_mirrors)
     _refresh_tables_page(dest)
     _scrub_site_json(dest)
     early_stamp, early_files, reused = _photo_early(dest, args.full)

@@ -1,0 +1,4 @@
+column,description,type,required,key,refs,values
+folder,"A submodule's folder under external/, once in the file. repo_guide_page.py warns when the submodules in .gitmodules and this file differ.",str,yes,yes,,
+what,"What the submodule is, as the repository guide page says it.",str,yes,,,
+how,"How it connects to HART, as the repository guide page says it; may hold inline HTML such as <code>.",str,yes,,,

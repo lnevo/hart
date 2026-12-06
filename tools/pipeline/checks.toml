@@ -83,6 +83,7 @@ desc = "Fills lists and counts on library/repository-guide.html from the repo's 
 docs_only = true
 inputs = [
   { path = "jmri/layouts/hart/output/tables.xml", label = "repo shape" },
+  { path = "www/scripts/repo_guide_submodules.csv", label = "what each submodule is and how it connects" },
 ]
 outputs = [
   "www/library/repository-guide.html",
@@ -691,6 +692,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/native_sml_qa.csv", label = "rules; refers to the device master", side = "check" },
   { path = "www/scripts/archive_catalogue.csv", label = "rules", side = "check" },
   { path = "www/scripts/layout_docs_labels.csv", label = "rules", side = "check" },
+  { path = "www/scripts/repo_guide_submodules.csv", label = "rules", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/block_overrides.csv", label = "rules", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/block_numbering.csv", label = "rules", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/main_lines.csv", label = "rules", side = "check" },
