@@ -29,8 +29,9 @@ from car_repo import (
     write_queue,
     write_rows,
 )
-from car_paths import FINAL_DIR, IMAGES_DIR, CardPipelineError
+from car_paths import FINAL_DIR, IMAGES_DIR, INCOMING_DIR, CardPipelineError
 from car_records import CarRow, IntakeContext, MergeOutcome, QueueItem
+from photo_intake import take_in
 from hartlib import operations
 
 # Repository columns a stage 2 car row copies from the review sheet as they are.
@@ -163,6 +164,7 @@ def merge_message(roster_id: str, outcome: MergeOutcome, existing_image: str) ->
 
 
 def cmd_intake(args: argparse.Namespace) -> int:
+    take_in(INCOMING_DIR, IMAGES_DIR, IMAGE_SUFFIXES)
     rows, columns = read_rows()
     queue = read_queue()
     photos = new_photos(rows)
@@ -270,6 +272,7 @@ def record_loco(r: Mapping[str, str], dry_run: bool) -> str:
 
 def intake_context() -> IntakeContext:
     return IntakeContext(
+        INCOMING_DIR=INCOMING_DIR,
         IMAGES_DIR=IMAGES_DIR,
         FINAL_DIR=FINAL_DIR,
         IMAGE_SUFFIXES=frozenset(IMAGE_SUFFIXES),

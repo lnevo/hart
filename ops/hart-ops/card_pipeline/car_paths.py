@@ -38,6 +38,7 @@ OUTPUT_DIR = PIPELINE / "output"
 DATA = HART_OPS_ROOT / "data"
 
 # Image trees (symlinks under HART_CAR_CARDS_ROOT)
+INCOMING_DIR = ROOT / "incoming"
 IMAGES_DIR = ROOT / "Images"
 CAR_IMAGES_DIR = ROOT / "CarImages"
 # HART_CAR_IMAGES_FINAL; else ROOT / "CarImagesFinal" when HART_CAR_CARDS_ROOT moves the image trees, so they stay

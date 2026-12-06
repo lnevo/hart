@@ -8,8 +8,8 @@ After `bash tools/ops/setup_car_cards_workspace.sh`:
 
 ```text
 ops/car-cards/
-  incoming/          ← drop new light-box photos here (JPEG/PNG)
-  Images/            → symlink to incoming/ (pipeline expects this name)
+  incoming/          ← drop new light-box photos here (JPEG/PNG); review and intake move them to incoming/added/ (nothing reads it)
+  Images/            the copies the pipeline works from (review and intake copy new photos here)
   CarImages/         generated card crops
   CarImagesFinal/    → symlink to ../car-images/CarImagesFinal
   OcrZoom/           OCR debug bands
