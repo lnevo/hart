@@ -28,6 +28,7 @@ and main red, 5 (UNWATCHED_EXIT) auto-merge armed or merged but not watched. Lan
 from __future__ import annotations
 
 import argparse
+import csv
 import importlib
 import json
 import os
@@ -79,20 +80,8 @@ VIEW = (
     "state,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,files,autoMergeRequest,"
     "mergeCommit,statusCheckRollup,body,author,changedFiles"
 )
-# why: one list with .claude/workflows/lane.js's RISKY, which holds each entry (test_land_review.py checks it).
-# why: lane.js also lists jmri/ and cats/ for its deep review; land does not refuse them. Both match by prefix.
-RISKY = (
-    ".claude/hooks/",
-    ".claude/agents/",
-    ".github/",
-    "Makefile",
-    "tools/agent/",
-    "tools/ci/",
-    "tools/hosts/",
-    "tools/hartlib/",
-    "tools/schematic/",
-    "www/scripts/deploy",
-)
+# why: .claude/workflows/lane.js's RISKY holds every prefix here (test_land_review.py checks it) and jmri/, cats/.
+RISKY = "tools/agent/risky_paths.csv"
 REVIEWED = re.compile(r"^[ \t]*Reviewed:[ \t]*\S.*\bfindings?\b", re.I | re.M)
 REVIEWED_EXAMPLE = "Reviewed: /code-review high, 3 findings, 2 fixed after finding-verifier"
 DEPENDABOT = ("app/dependabot", "dependabot[bot]")  # why: gh says app/dependabot, the REST API dependabot[bot]
@@ -149,7 +138,18 @@ def load_tool(path: Path, name: str) -> ModuleType | None:
     return importlib.import_module(name)
 
 
-def unreviewed(pr: dict[str, Any]) -> list[str]:
+def risky_paths(root: Path) -> tuple[str, ...]:
+    try:
+        with (root / RISKY).open(encoding="utf-8", newline="") as f:
+            prefixes = tuple(row["prefix"].strip() for row in csv.DictReader(f) if (row.get("prefix") or "").strip())
+    except (OSError, KeyError, csv.Error) as e:
+        raise Refused(f"{RISKY} cannot be read ({e}): no PR lands until it can") from e
+    if not prefixes:
+        raise Refused(f"{RISKY} names no path: no PR lands until it does")
+    return prefixes
+
+
+def unreviewed(pr: dict[str, Any], risky_prefixes: tuple[str, ...]) -> list[str]:
     # why: Dependabot's PRs bump pinned package versions; nobody reviews them and GitHub's `check` is their gate.
     # why: a Markdown file runs nowhere, so docs need no review and a docs-only PR is exempt, except agent
     # why: definitions (.claude/agents/*.md): agents run by them.
@@ -157,7 +157,9 @@ def unreviewed(pr: dict[str, Any]) -> list[str]:
     if isinstance(author, dict) and author.get("login") in DEPENDABOT:
         return []
     files = sorted({str(f.get("path", "")) for f in pr.get("files") or [] if isinstance(f, dict)})
-    risky = [f for f in files if f.startswith(RISKY) and (not f.endswith(".md") or f.startswith(".claude/agents/"))]
+    risky = [
+        f for f in files if f.startswith(risky_prefixes) and (not f.endswith(".md") or f.startswith(".claude/agents/"))
+    ]
     if len(files) < int(pr.get("changedFiles") or 0):
         risky.append(f"{int(pr['changedFiles']) - len(files)} file(s) gh did not list")
     return [] if REVIEWED.search(str(pr.get("body") or "")) else risky
@@ -443,7 +445,7 @@ class Lander:
         """Steps 1 to 4 and the ships line; the exit code. Raises only what it did not expect."""
         try:
             pr = self.open_pr(number)
-            if risky := unreviewed(pr):
+            if risky := unreviewed(pr, risky_paths(self.root)):
                 raise Refused(
                     f"PR #{number} changes {', '.join(risky)} and its description has no review line: run "
                     "/code-review high (or the lane workflow), check each finding with finding-verifier, then add "

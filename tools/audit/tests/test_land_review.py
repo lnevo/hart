@@ -8,6 +8,7 @@ import io
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import ModuleType
@@ -131,7 +132,23 @@ class SharedList(unittest.TestCase):
         found = re.search(r"const RISKY = (\[.*?\])", text, re.S)
         assert found, "lane.js has no RISKY list"
         lane = json.loads(found.group(1).replace("'", '"'))
-        self.assertEqual([p for p in LAND.RISKY if p not in lane], [], "add these to lane.js's RISKY")
+        self.assertEqual([p for p in LAND.risky_paths(ROOT) if p not in lane], [], "add these to lane.js's RISKY")
+
+    def test_a_missing_or_empty_list_refuses_every_pr(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for text, words in (("", "cannot be read"), ("prefix,why\n", "names no path")):
+                if text:
+                    (root / LAND.RISKY).parent.mkdir(parents=True, exist_ok=True)
+                    (root / LAND.RISKY).write_text(text, encoding="utf-8")
+                with self.subTest(words=words):
+                    gh = fake(["www/index.html"])
+                    buf = io.StringIO()
+                    with contextlib.redirect_stdout(buf):
+                        code = BASE.lander(gh, root=root).land(12, watch_main=False)
+                    self.assertEqual(code, 1, buf.getvalue())
+                    self.assertIn(words, buf.getvalue())
+                    self.assertIsNone(gh.merge_call())
 
 
 if __name__ == "__main__":
