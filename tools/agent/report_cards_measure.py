@@ -23,7 +23,6 @@ import check_py_sizes  # noqa: E402
 import check_ruff  # noqa: E402
 import python_scope  # noqa: E402
 
-MEASURE_VERSION = 1
 CACHE = Path(os.environ.get("HART_REPORT_CARDS_CACHE") or Path.home() / ".cache" / "hart" / "report-cards")
 KINDS = (".py", ".js", ".sh")
 RUFF_RULES = ("C901", "PLR0912", "PLR0913", "PLR0915", "BLE001", "E722", "S110")
@@ -151,8 +150,17 @@ def ruff_counts(ruff: Path, texts: Mapping[str, str]) -> dict[str, dict[str, int
     return counts
 
 
+def code_version() -> str:
+    # why: a change to any code that measures a file, or to the ruff rules, must miss the old cache entries
+    digest = hashlib.sha1(" ".join(RUFF_RULES).encode())
+    for module in (check_habits, check_py_sizes, python_scope):
+        digest.update(Path(module.__file__).read_bytes())
+    digest.update(Path(__file__).read_bytes())
+    return digest.hexdigest()[:12]
+
+
 def cache_dir(ruff_version: str, base: Path = CACHE) -> Path:
-    return base / "files" / f"v{MEASURE_VERSION}-ruff{ruff_version}"
+    return base / "files" / f"code{code_version()}-ruff{ruff_version}"
 
 
 def cache_name(entry: Entry) -> str:

@@ -8,7 +8,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 sys.path[:0] = [
@@ -55,6 +57,32 @@ class Rubric(unittest.TestCase):
     def test_area_moving_against_its_measure_is_refused(self) -> None:
         bad = copy.deepcopy(RUBRIC)
         bad["areas"]["project"]["Verification"]["points"] = [[4000, 9.0], [7000, 8.5]]
+        self.assertTrue(rc.monotone_problems(bad))
+
+    def test_two_points_at_one_measure_are_refused(self) -> None:
+        for where, table in (
+            ("last", [[0, 0.0], [40, -0.1], [40, -0.2]]),
+            ("first", [[40, 0.0], [40, -0.1], [99, -0.3]]),
+        ):
+            with self.subTest(where=where):
+                bad = copy.deepcopy(RUBRIC)
+                bad["code"]["file"]["penalty_tables"]["longest_def"] = table
+                self.assertTrue(rc.monotone_problems(bad))
+        bad = copy.deepcopy(RUBRIC)
+        bad["areas"]["project"]["Verification"]["points"] = [[4000, 8.5], [4000, 9.0]]
+        self.assertTrue(rc.monotone_problems(bad))
+
+    def test_malformed_rubric_is_a_problem_not_a_traceback(self) -> None:
+        for drop in ("penalty_tables", "weights"):
+            with self.subTest(drop=drop):
+                bad = copy.deepcopy(RUBRIC)
+                del bad["code"]["file"][drop]
+                self.assertTrue(rc.monotone_problems(bad))
+        bad = copy.deepcopy(RUBRIC)
+        del bad["areas"]["project"]["Verification"]["points"]
+        self.assertTrue(rc.monotone_problems(bad))
+        bad = copy.deepcopy(RUBRIC)
+        del bad["code"]["file"]["weights"]["habit"]
         self.assertTrue(rc.monotone_problems(bad))
 
     def test_interp_flat_before_linear_between_carried_after(self) -> None:
@@ -174,6 +202,39 @@ class Measure(unittest.TestCase):
         self.assertEqual((fresh, fresh_again), (2, 0))
         self.assertEqual(first, again)
 
+    def test_cache_folder_follows_the_measuring_code(self) -> None:
+        before = rm.cache_dir("0.1", Path("/c"))
+        self.assertEqual(before, rm.cache_dir("0.1", Path("/c")))
+        with mock.patch.object(rm, "RUFF_RULES", (*rm.RUFF_RULES, "E501")):
+            self.assertNotEqual(rm.cache_dir("0.1", Path("/c")), before)
+        with tempfile.TemporaryDirectory() as tmp:
+            edited = Path(tmp) / "check_habits.py"
+            edited.write_bytes(Path(rm.check_habits.__file__).read_bytes() + b"# one more rule\n")
+            with mock.patch.object(rm, "check_habits", SimpleNamespace(__file__=str(edited))):
+                self.assertNotEqual(rm.cache_dir("0.1", Path("/c")), before)
+
+    def test_proposal_is_named_by_commit_and_written_whole(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = rc.proposal_path("ab" * 20, Path(tmp))
+            self.assertEqual(out.name, "proposed-abababababab.json")
+            rc.write_atomic(out, "one\n")
+            rc.write_atomic(out, "two\n")
+            self.assertEqual(out.read_text(), "two\n")
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], [out.name])
+
+    def test_missing_instructions_are_an_error_not_a_ten(self) -> None:
+        for name, files in (
+            ("no AGENTS.md", {".claude/skills/s/SKILL.md": "a b\n"}),
+            ("empty AGENTS.md", {"AGENTS.md": "\n", ".claude/skills/s/SKILL.md": "a b\n"}),
+            ("no skills", {"AGENTS.md": "one two\n"}),
+        ):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                root = commit_repo(Path(tmp), {"tools/a/lib.py": "x = 1\n", **files})
+                with self.assertRaises(rc.CardError):
+                    rc.measure(
+                        root, "HEAD", RUBRIC, use_ruff=False, cache=Path(tmp) / "cache", scores_file=Path(tmp) / "none"
+                    )
+
     def test_measure_writes_nothing_into_the_scores_master(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             scores = Path(tmp) / "scores.json"
@@ -183,6 +244,8 @@ class Measure(unittest.TestCase):
             git(root.parent, "init", "-q", str(root))
             (root / "tools/a/lib.py").write_text("x = 1\n")
             (root / "AGENTS.md").write_text("one two three\n")
+            (root / ".claude/skills/s").mkdir(parents=True)
+            (root / ".claude/skills/s/SKILL.md").write_text("a skill\n")
             git(root, "add", ".")
             git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "one")
             got = rc.measure(root, "HEAD", RUBRIC, use_ruff=False, cache=Path(tmp) / "cache", scores_file=scores)
@@ -191,6 +254,18 @@ class Measure(unittest.TestCase):
         self.assertEqual(got["cards"]["code"]["measurements"]["files_graded"], 1)
         self.assertIn("judgment", got["cards"]["ux"])
         json.dumps(got)
+
+
+def commit_repo(tmp: Path, files: dict[str, str]) -> Path:
+    root = tmp / "repo"
+    root.mkdir()
+    git(tmp, "init", "-q", str(root))
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    git(root, "add", ".")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "one")
+    return root
 
 
 if __name__ == "__main__":

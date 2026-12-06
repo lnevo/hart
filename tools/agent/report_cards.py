@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import tempfile
 import time
 import tomllib
 import warnings
@@ -28,7 +30,6 @@ import report_cards_page  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 RUBRIC = ROOT / "tools/agent/report_cards_rubric.toml"
 SCORES = ROOT / "docs/report-cards/scores.json"
-OUT = rm.CACHE / "proposed.json"
 Table = Sequence[Sequence[float]]
 
 
@@ -58,19 +59,65 @@ def interp(x: float, table: Table, flat_start: bool = True) -> float:
     return y1 + (y1 - y0) * (x - x1) / (x1 - x0)
 
 
+WEIGHTS = ("habit", "habit_cap", "untested", "untyped_share", "complex", "args", "swallowed", "lint_cap")
+
+
 def monotone_problems(rubric: Mapping[str, Any]) -> list[str]:
+    try:
+        return _table_problems(rubric) + _shape_problems(rubric)
+    except (KeyError, TypeError, ValueError, AttributeError) as err:
+        return [f"rubric shape: {type(err).__name__} {err}"]
+
+
+def _step_problem(table: Table) -> str | None:
+    # why: two points at one measure leave interp nothing to divide by
+    pts = sorted((float(a), float(b)) for a, b in table)
+    if len(pts) < 2:
+        return "needs at least two [measure, score] points"
+    if any(b[0] <= a[0] for a, b in zip(pts, pts[1:], strict=False)):
+        return "has two points at the same measure"
+    return None
+
+
+def _table_problems(rubric: Mapping[str, Any]) -> list[str]:
     bad = []
     for name, table in rubric["code"]["file"]["penalty_tables"].items():
+        if step := _step_problem(table):
+            bad.append(f"code.file.penalty_tables.{name}: {step}")
+            continue
         ys = [y for _, y in sorted(table)]
         if ys[0] != 0 or any(b >= a for a, b in zip(ys, ys[1:], strict=False)):
             bad.append(f"code.file.penalty_tables.{name}: must start at 0 and fall at every point")
     for cat, areas in rubric.get("areas", {}).items():
         for area, spec in areas.items():
-            pts = sorted(spec["points"])
-            ys = [y for _, y in pts]
+            if step := _step_problem(spec["points"]):
+                bad.append(f"areas.{cat}.{area}: {step}")
+                continue
+            ys = [y for _, y in sorted(spec["points"])]
             rising = spec["better"] == "higher"
             if any((b <= a) if rising else (b >= a) for a, b in zip(ys, ys[1:], strict=False)):
                 bad.append(f"areas.{cat}.{area}: the score must move with every step of the measure")
+    return bad
+
+
+def _shape_problems(rubric: Mapping[str, Any]) -> list[str]:
+    spec = rubric["code"]["file"]
+    bad = [
+        f"code.file.penalty_tables.{t}: missing"
+        for t in ("size_share", "longest_def")
+        if t not in spec["penalty_tables"]
+    ]
+    bad += [f"code.file.weights.{w}: missing" for w in WEIGHTS if w not in spec["weights"]]
+    if not isinstance(rubric["code"]["parked_files"], list):
+        bad.append("code.parked_files: must be a list")
+    bad += [
+        f"areas.{c}.{a}: needs measure"
+        for c, areas in rubric["areas"].items()
+        for a, s in areas.items()
+        if "measure" not in s
+    ]
+    if not isinstance(rubric["judgment"], dict):
+        bad.append("judgment: must be a table")
     return bad
 
 
@@ -151,6 +198,11 @@ def repo_measures(
     small = [p for p in ("AGENTS.md", "docs/data/entities.csv") if p in by_path]
     texts = rm.read_blobs(root, [by_path[p] for p in [*small, *skills]])
     agents_md = texts.get(by_path.get("AGENTS.md", ""), "")
+    # why: these areas are lower-is-better, so a missing file would score 10
+    if not agents_md.strip():
+        raise CardError("the commit has no root AGENTS.md, or it is empty")
+    if not skills:
+        raise CardError("the commit has no .claude/skills/*/SKILL.md")
     graded = [p for p in meas if is_graded(p, rubric)]
     entities = texts.get(by_path.get("docs/data/entities.csv", ""), "")
     return {
@@ -245,7 +297,7 @@ def measure(
 
 def calibrate(root: Path, rubric: Mapping[str, Any]) -> list[dict[str, Any]]:
     rows = []
-    for row in rubric["calibration"]:
+    for row in rubric.get("calibration", []):
         got = measure(root, row["commit"], rubric)
         card = got["cards"][row["category"]]
         if "area" in row:
@@ -256,13 +308,32 @@ def calibrate(root: Path, rubric: Mapping[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def proposal_path(commit: str, cache: Path = rm.CACHE) -> Path:
+    return cache / f"proposed-{commit[:12]}.json"
+
+
+def write_atomic(path: Path, text: str) -> None:
+    # why: parallel rescore agents read the proposal while another run may be writing it
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Measure the report cards from code and propose scores.")
     ap.add_argument("command", nargs="?", default="measure", choices=("measure", "calibrate", "check"))
     ap.add_argument(
         "--commit", default="HEAD", help="the commit to measure (default HEAD; a rescore passes origin/main)"
     )
-    ap.add_argument("--out", type=Path, default=OUT, help=f"where the proposal goes (default {OUT})")
+    ap.add_argument(
+        "--out", type=Path, help=f"where the proposal goes (default {rm.CACHE}/proposed-<commit>.json, one per commit)"
+    )
     args = ap.parse_args(argv)
     try:
         rubric = load_rubric()
@@ -279,14 +350,14 @@ def main(argv: list[str] | None = None) -> int:
     except (CardError, rm.MeasureError) as err:
         print(f"report_cards: {err}", file=sys.stderr)
         return 2
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    out = args.out or proposal_path(got["commit"])
+    write_atomic(out, json.dumps(got, indent=1, sort_keys=True) + "\n")
     code = got["cards"]["code"]
     print(f"{got['commit'][:9]}: code {code['value']} ({code['letter']}), {got['files_measured_now']} files measured")
     for cat, card in got["cards"].items():
         for a in card.get("areas", []):
             print(f"  {cat} / {a['area']}: {a['score']} ({a['measured']})")
-    print(f"wrote {args.out}; docs/report-cards/scores.json is not changed")
+    print(f"wrote {out}; docs/report-cards/scores.json is not changed")
     return 0
 
 

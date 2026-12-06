@@ -612,7 +612,7 @@ label = "report_cards.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/report_cards.py"
-desc = "make report-cards (process-reset lane P-L30): measures a commit's tree (default HEAD; the rescore workflow passes origin/main) without a checkout and proposes the code card's line-weighted grade point and the 10-point areas that code can measure (project: Knowledge and decisions, AI instructions, Verification, Organization; ax: Instructions, Skills and agents), by the rubric. Judgment areas keep their last hand score beside the proposal. Writes ~/.cache/hart/report-cards/proposed.json for the rescore workflow; never writes scores.json. `calibrate` prints hand against computed at the rubric's calibration commits; `check` holds the rubric monotone, so a better measured state scores higher."
+desc = "make report-cards (process-reset lane P-L30): measures a commit's tree (default HEAD; the rescore workflow passes origin/main) without a checkout and proposes the code card's line-weighted grade point and the 10-point areas that code can measure (project: Knowledge and decisions, AI instructions, Verification, Organization; ax: Instructions, Skills and agents), by the rubric. Judgment areas keep their last hand score beside the proposal. Writes ~/.cache/hart/report-cards/proposed-<commit>.json (atomically, one per commit) for the rescore workflow; never writes scores.json. `calibrate` prints hand against computed at the rubric's calibration commits; `check` holds the rubric monotone, so a better measured state scores higher."
 links = [
   { to = "docs/report-cards/scores.json", label = "reads the last hand tables" },
   { to = "tools/agent/report_cards_page.py", label = "letter" },
