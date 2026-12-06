@@ -1,7 +1,8 @@
 # Turns on auto-merge for Dependabot PRs that are minor or patch updates; the merge happens once `check` passes.
 # Major updates are left for a reviewed PR each. This workflow never checks out or runs PR code.
+# On pull_request, as GitHub's Dependabot example has it: on pull_request_target every PR's run failed at startup.
 name: dependabot-automerge
-on: pull_request_target
+on: pull_request
 
 permissions:
   contents: write

@@ -32,7 +32,7 @@ class DependabotConfig(unittest.TestCase):
 
 class AutomergeWorkflow(unittest.TestCase):
     def test_only_minor_patch_and_dependabot(self):
-        self.assertIn("pull_request_target", FLOW)
+        self.assertRegex(FLOW, r"(?m)^on: pull_request$")  # pull_request_target failed at startup on every PR
         self.assertIn("github.event.pull_request.user.login == 'dependabot[bot]'", FLOW)
         condition = re.search(r"- if: (steps\.metadata.*)", FLOW).group(1)
         self.assertIn("semver-minor", condition)
