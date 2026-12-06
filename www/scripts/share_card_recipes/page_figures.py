@@ -166,7 +166,6 @@ def coraopolis_record() -> Image.Image:
 
 
 def agents_route() -> Image.Image:
-    """behind-agents: the lane diagram from the agents page (three lanes converging on main), drawn by the page's own script on its panel colours."""
     page = "behind/agents.html"
     text = (PORTAL / page).read_text(encoding="utf-8")
     script = re.findall(r"<script>(.*?)</script>", text, re.S)[-1]
@@ -185,3 +184,8 @@ def agents_route() -> Image.Image:
         f"<script>{script}</script>"
     )
     return kit.card(kit.draw("agents-route", body, style, ("css/ops.css",)))
+
+
+agents_route.__doc__ = (
+    "behind-agents: the lane diagram from the agents page (three lanes converging on main), drawn by the page's own script on its panel colours."
+)
