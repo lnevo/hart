@@ -125,7 +125,7 @@
                 <tr><td><code>tools/</code></td><td>Repository-wide tools: the checks, the shared library, the AnyRail plan reader, the schematic and panel builders, host and deploy scripts, MQTT helpers and the LCOS mimic.</td></tr>
                 <tr><td><code>external/</code></td><td>The seven submodules, and the STS data folder.</td></tr>
                 <tr><td><code>wiki/</code></td><td>Decision records, the live status of the railroad, and one page per pipeline.</td></tr>
-                <tr><td><code>media/</code></td><td>Photos, video and research material. Kept on the Mac, not in git.</td></tr>
+                <tr><td><code>media/</code></td><td>Photos, video and research material. Kept on the Mac and left out of git.</td></tr>
                 <tr><td><code>archive/</code></td><td>Retired files, kept for reference, grouped into <code>code/</code>, <code>data/</code> and <code>history/</code>. Nothing in it runs.</td></tr>
               <!--/rg--></tbody>
             </table>
@@ -160,7 +160,7 @@
 
         <section id="layout" aria-labelledby="h-layout">
           <h2 id="h-layout"><span class="num">04</span>The layout tree</h2>
-          <p>Most of the railroad's control lives under <code>jmri/layouts/hart/</code>. There is one layout, <code>hart</code>; when the upper levels are added, the unit is the level, recorded in the <code>level</code> column of the switch files, not a second layout folder.</p>
+          <p>Most of the railroad's control lives under <code>jmri/layouts/hart/</code>. There is one layout, <code>hart</code>. When the upper levels are added, each is recorded as a level in the <code>level</code> column of the switch files, inside the same layout folder.</p>
           <div class="table-wrap">
             <table class="roster">
               <thead><tr><th>Folder</th><th>What it holds</th></tr></thead>
@@ -170,7 +170,7 @@
                 <tr><td><code>operations/</code></td><td>The six Operations Pro files</td></tr>
                 <tr><td><code>roster/</code></td><td>The DecoderPro roster: roster.xml and one entry file per loco, which the deploy installs on every host</td></tr>
                 <tr><td><code>scripts/</code></td><td>54 scripts: most build, repair and check the tables on the Mac, and some run inside JMRI</td></tr>
-                <tr><td><code>ctc/</code>, <code>dispatcher/</code></td><td>The USS CTC machine's icons and guide; the Dispatcher System's options and train files. Parked since the helix-join release (November 2026)</td></tr>
+                <tr><td><code>ctc/</code>, <code>dispatcher/</code></td><td>The USS CTC machine's icons and guide, and the Dispatcher System's options and train files. Parked since the helix-join release (November 2026)</td></tr>
                 <tr><td><code>parked/</code></td><td>The Entry/Exit, Dispatcher System and USS CTC data kept out of the active tables while those features are parked</td></tr>
                 <tr><td><code>anyrail/</code></td><td>The AnyRail export the first panels were built from, kept for reference. The schematic now reads the plan itself (see <a href="#owners">Where each fact lives</a>)</td></tr>
               <!--/rg--></tbody>
@@ -189,7 +189,7 @@
             <li><b><code>hosts</code></b> holds the MQTT broker and the address of each layout computer, read from the environment, then a local settings file, then the defaults in <code>tools/env/defaults.env</code>. The shell scripts read the same settings in the same order.</li>
             <li><b><code>railroad</code></b> reads the fact files above once each and checks the rules between them, such as no main or upper switch reusing a staging switch number, and every main and upper device in the device map also being in <code>tables.xml</code>. The panel builders read their facts through it, and each builder may read only the files made before its own step, so none of them reads an old copy of what it is about to write. <code>./tools/check.sh</code> runs its check.</li>
           </ul>
-          <p>The library is not installed. Each script finds it with two lines that walk up from the script's own folder, so a script always uses the copy beside it, and moving a script needs no edit. That matters because every change is made in a separate working copy (see <a href="#changes">Making a change</a>); an installed library would point every copy at one of them. The scripts that run inside JMRI never import it.</p>
+          <p>The library is not installed. Each script finds it with two lines that walk up from the script's own folder, so a script uses the copy beside it, and moving a script needs no edit. That matters because every change is made in a separate working copy (see <a href="#changes">Making a change</a>); an installed library would point all the copies at one of them. The scripts that run inside JMRI don't import it.</p>
         </section>
 
         <section id="submodules" aria-labelledby="h-submodules">

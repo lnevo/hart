@@ -82,7 +82,7 @@
       <p>
         Deploying copies each host's scripts into the <code>jython</code> folder of the JMRI user files and points the profile's Start Up entries
         at them, adding the entries for the last two where they are installed, and JMRI finds them through its own <code>preference:jython/</code> path. Many other
-        scripts exist, but they run offline to build the tables, not inside JMRI.
+        scripts run offline to build the tables and never load in JMRI.
       </p>
       <p>
         <code>jmri_cmd_watcher.py</code> has nothing to do with running trains. It
@@ -103,7 +103,7 @@
         levels to clear, because a signal does not clear into a block whose state is unknown, and sets their
         internal turnouts to normal, except Switches 227 and 229, which start thrown so the main runs round
         the peninsula loop. Those levels have no field detectors or switch machines in JMRI yet. Both are
-        built from stock actions; see <a href="tables-file.html#logixng">The LogixNGs</a> for the details.
+        built from stock actions. See <a href="tables-file.html#logixng">The LogixNGs</a> for the details.
       </p>
 
       <h2 id="profile">What goes into the profile</h2>
@@ -233,9 +233,8 @@
       </ol>
       <h3>Boot</h3>
       <p>
-        Normally every pair is forced off when JMRI starts. The script then listens for a second. If
-        nobody has control, this session takes it. If another session already has it, this one stays off
-        and disturbs nothing. If the pairs were stored as enabled, a warning appears and the script takes over instead of trusting them. Deploy also ships the field pairs switched
+        When JMRI starts, the pairs are switched off. The script then listens for a second. If
+        nobody has control, this session takes it. If another session already has it, this one stays off. If the pairs were stored as enabled, a warning appears and the script takes over instead of trusting them. Deploy also ships the field pairs switched
         off, because Discover writes them on. If an operator turns signals on while another session owns
         them, the script probes first and then asks "Force override?" before doing anything.
       </p>
@@ -322,7 +321,7 @@
             <tr><td>LCOS</td><td>Bridge link established</td><td>Not established</td><td>Click pending, or no report from the bridge yet (shown as "?")</td><td>Asks the bridge to sign up with the nodes again. If nothing arrives, the old colour returns after 2 seconds.</td></tr>
             <tr><td>Turnouts</td><td>All two-sensor switches use feedback</td><td>All in direct mode</td><td>Mixed, or a click pending</td><td>Flips all <!--ja:plant-turnouts-->40<!--/ja--> between feedback and direct. From mixed, goes to feedback.</td></tr>
             <tr><td>Signals</td><td>Signals on</td><td>Off, or this session does not own them</td><td>Hand-off under way</td><td>Same as the button. A watcher clears a stuck amber within about 20 seconds.</td></tr>
-            <tr><td>Track Power</td><td>On</td><td>Off</td><td>Pending</td><td>Toggles the stock power manager; a listener keeps the lamp true.</td></tr>
+            <tr><td>Track Power</td><td>On</td><td>Off</td><td>Pending</td><td>Toggles the stock power manager. A listener keeps the lamp in step with the real power state.</td></tr>
           </tbody>
         </table>
       </div>
