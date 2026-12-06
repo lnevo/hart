@@ -6,7 +6,7 @@ Goal: Moved every website colour onto shared settings so the site has a dark loo
 Closed 2026-12-05 by hart-43 (the owner noticed the project still open on the portal; every lane had merged). Left on purpose: image diagrams drawn for white paper (layout drawings, schematic sheets) keep a light paper frame in dark and are not recoloured (#1690). The 703 colour literals left in 14 files cannot grow (`check_colour_literals.py`); moving them to tokens belongs to the data-masters follow-up named on [Process reset](../../../../wiki/projects/process-reset.md) under Next projects.
 
 - **Owner:** lnevo
-- **Status:** Active. All lanes merged and deployed. The owner approved dark on 2026-12-05 after the contrast lift (#1690); `LIVE` is true, so the header button and the Colours row are on. Light stays the default.
+- **Status:** Done. All lanes merged and deployed. The owner approved dark on 2026-12-05 after the contrast lift (#1690); `LIVE` is true, so the header button and the Colours row are on. Light stays the default.
 - **Code:** [`www/css/ops.css`](../../../../www/css/ops.css) (tokens) · [`www/js/theme.js`](../../../../www/js/theme.js) (stored choice, before paint) · [`www/js/nav.js`](../../../../www/js/nav.js) (the header button and menu row)
 
 ## Owner's choices (2026-12-05)
