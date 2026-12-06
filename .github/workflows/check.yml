@@ -247,6 +247,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.kind == 'full' && github.event_name != 'push'
     continue-on-error: true
+    # A suite stops at random_order.py's SUITE_TIMEOUT (20 minutes); this caps the rest of the job.
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
