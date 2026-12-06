@@ -394,7 +394,9 @@ class SummaryTest(NewYorkClock):
             "options": ["Yes", "No"],
         }
         data = {
-            "projects": [{"id": "process-reset", "title": "Process reset", "page": "p", "status": "running", "lanes": []}],
+            "projects": [
+                {"id": "process-reset", "title": "Process reset", "page": "p", "status": "running", "lanes": []}
+            ],
             "open_prs": [{"number": 7, "title": "t", "url": "u7", "checks": "fail"}],
             "lands_stopped": [{"pr": 8, "text": "no review line", "url": "u8"}],
             "decisions": [waiting, waiting | {"id": "D1206-cd34", "project": "gone", "lane": ""}],
