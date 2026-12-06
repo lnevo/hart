@@ -5,13 +5,14 @@ wrong."""
 from __future__ import annotations
 
 import io
+import json
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -90,6 +91,63 @@ class AssignTest(unittest.TestCase):
         for spec in ("", "1", "0/3", "4/3", "1/4", "a/b", "1/3 "):
             with self.subTest(spec=spec), self.assertRaises(shards.ShardError):
                 shards.parse_spec(spec)
+
+
+class LabelTest(unittest.TestCase):
+    def test_jobs_group_by_suite_in_plain_words(self) -> None:
+        for name, group in (
+            ("panels-schematic", "panels"),
+            ("unit-hosts test_deploy_gates.WhatShipsWhere", "hosts tests"),
+            ("unit-guards test_pipeline_map", "audit tests"),
+            ("unit-guards layout-editor (test_build_layout_le test_le_cutover)", "audit tests"),
+            ("unit-schematic test_build_panels", "schematic tests"),
+            ("unit-portal", "portal tests"),
+            ("unit-jmri test_x", "jmri tests"),
+            ("unit-new test_brand_new", "new tests"),
+            ("public-text", "static checks"),
+            ("portal skipped in CI", "static checks"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(group, shards.group_of(name))
+
+    def test_each_shard_names_what_it_alone_runs_then_its_heaviest(self) -> None:
+        weights = {
+            "panels-a": 20.0,
+            "panels-b": 5.0,
+            "unit-hosts a": 30.0,
+            "unit-hosts b": 30.0,
+            "unit-portal": 15.0,
+            "unit-mimic": 2.0,
+            "lint": 3.0,
+        }
+        self.assertEqual(
+            [
+                {"shard": 1, "label": "panels, hosts tests"},
+                {"shard": 2, "label": "portal tests, hosts tests, static checks"},
+            ],
+            shards.labels(2, weights),
+        )
+        self.assertEqual(["hosts tests, panels, portal tests"], [e["label"] for e in shards.labels(1, weights)])
+        self.assertEqual("no measured jobs", shards.labels(3, {"a": 1.0})[2]["label"])
+
+    def test_the_measured_run_gives_three_distinct_labels_panels_on_one(self) -> None:
+        got = shards.labels(3, shards.read_weights())
+        self.assertEqual([1, 2, 3], [e["shard"] for e in got])
+        labels = [e["label"] for e in got]
+        self.assertEqual(3, len(set(labels)), labels)
+        self.assertTrue(labels[0].startswith("panels"), labels)
+        for label in labels:
+            self.assertRegex(label, r"^[A-Za-z ]+(, [A-Za-z ]+){0,2}$")
+
+    def test_the_command_line_prints_the_matrix_include_json(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(0, shards.main(["labels"]))
+        self.assertEqual(shards.labels(3, shards.read_weights()), json.loads(out.getvalue()))
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(2, shards.main(["labels", "4"]))
+        self.assertIn("labels for 4 shards: give 1 to 3", err.getvalue())
 
 
 class MergeTest(unittest.TestCase):

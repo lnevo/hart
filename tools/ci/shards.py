@@ -21,10 +21,12 @@ a merge to keep. Exit 0 done, 2 a bad call or input, with the reason on stderr.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TypedDict
 
 WEIGHTS = Path(__file__).resolve().with_name("shard_weights.tsv")
 DEFAULT_SECONDS = 4.0  # about the mean job of the measured run (1,136 s over 310 jobs)
@@ -32,6 +34,14 @@ START_SECONDS = 0.5  # a job's process start, and the measured seconds' rounding
 MAX_SHARDS = 3  # each runner costs about a minute of setup
 PANELS_PREFIX = "panels-"
 SPEC = re.compile(r"(?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
+LABEL_GROUPS = 3
+OWN_SECONDS = 10.0
+GUARDS_SUITE = "guards"  # why: check.sh's unit-guards jobs run tools/audit/tests, so their label says "audit tests"
+
+
+class ShardLabel(TypedDict):  # why: one include entry of check.yml's shard matrix
+    shard: int
+    label: str
 
 
 class ShardError(Exception):
@@ -98,6 +108,36 @@ def pick(spec: str, names: Sequence[str], weights: dict[str, float], count: int 
     return [k for k, s in enumerate(assign(names, n, weights)) if s == i]
 
 
+def group_of(name: str) -> str:
+    if name.startswith(PANELS_PREFIX):
+        return "panels"
+    head = name.split(" ", 1)[0]
+    if head.startswith("unit-"):
+        suite = head.removeprefix("unit-")
+        return f"{'audit' if suite == GUARDS_SUITE else suite} tests"
+    return "static checks"
+
+
+# why: every shard runs host and audit tests, so the groups one shard alone runs come first (map desc: the rule)
+def labels(n: int, weights: dict[str, float]) -> list[ShardLabel]:
+    if not 1 <= n <= MAX_SHARDS:
+        raise ShardError(f"labels for {n} shards: give 1 to {MAX_SHARDS}")
+    names = list(weights)
+    load: list[dict[str, float]] = [{} for _ in range(n + 1)]
+    for name, s in zip(names, assign(names, n, weights), strict=True):
+        g = group_of(name)
+        load[s][g] = load[s].get(g, 0.0) + weights[name] + START_SECONDS
+    out: list[ShardLabel] = []
+    for i in range(1, n + 1):
+        ranked = [g for g, _ in sorted(load[i].items(), key=lambda kv: (-kv[1], kv[0]))]
+        alone = [
+            g for g in ranked if load[i][g] >= OWN_SECONDS and not any(g in load[j] for j in range(1, n + 1) if j != i)
+        ][:2]
+        named = (alone + [g for g in ranked if g not in alone])[:LABEL_GROUPS]
+        out.append({"shard": i, "label": ", ".join(named) or "no measured jobs"})
+    return out
+
+
 def merge_results(out: Path, files: Sequence[Path]) -> int:
     lines: list[str] = []
     names: set[str] = set()
@@ -131,12 +171,16 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("merge-results")
     r.add_argument("out", type=Path)
     r.add_argument("files", type=Path, nargs="+")
+    lab = sub.add_parser("labels")
+    lab.add_argument("n", type=int, nargs="?", default=MAX_SHARDS)
     a = ap.parse_args(argv)
     try:
         if a.cmd == "pick":
             names = a.names.read_text(encoding="utf-8").splitlines()  # line k is job k: none dropped
             for k in pick(a.spec, names, read_weights(), a.count):
                 print(k)
+        elif a.cmd == "labels":
+            print(json.dumps(labels(a.n, read_weights()), separators=(",", ":")))
         else:
             print(f"merged {merge_results(a.out, a.files)} job results from {len(a.files)} shards into {a.out}")
     except (ShardError, OSError) as e:

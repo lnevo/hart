@@ -226,8 +226,6 @@ class GhRepoCase(unittest.TestCase):
         self.sha = git(self.repo, "rev-parse", "HEAD")
         self.gh = FakeGitHub(self.sha)
 
-
-class CiPassTest(GhRepoCase):
     def verdict(self, sha: str | None = None) -> tuple[int, str]:
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
@@ -241,6 +239,8 @@ class CiPassTest(GhRepoCase):
         self.assertIn(text, out)
         return out
 
+
+class CiPassTest(GhRepoCase):
     # ---- the pass ----
 
     def test_a_full_pass_for_this_commit_skips(self) -> None:
