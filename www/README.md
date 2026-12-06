@@ -98,7 +98,7 @@ When cutting filler, keep any fact or rule inside the sentence; rewrite it plain
 
 ## Sections
 
-The menu has six links (`data/site.json` → `nav`): **Home · Prototype · Operations · Backstage · The Diverging Route · About**. Each nav entry lists the page ids (the argument to `HARTOps.mountChrome(id)`) that belong to it in `pages`; `js/nav.js` underlines the parent section and adds a small section link above the child page's title. Add a new page's id to the right section's `pages`.
+The menu has six links (`data/site.json` → `nav`): **Home · Prototype · Operations · Backstage · Rerouted · About**. Each nav entry lists the page ids (the argument to `HARTOps.mountChrome(id)`) that belong to it in `pages`; `js/nav.js` underlines the parent section and adds a small section link above the child page's title. Add a new page's id to the right section's `pages`.
 
 - The header has the brand, search and the menu button at every width; the menu button opens the full list. There are no section links in the header row, and Crew sheets is not a header link (owner, 2026-11-28, undoing the 980 px inline links of the same day). `js/nav.js` draws the list from `nav`.
 - The crew hub (`crew/index.html`) is **Crew sheets** in its title, h1, breadcrumb and every link to it; `docs/` stays **Publications** (owner, 2026-11-28).
