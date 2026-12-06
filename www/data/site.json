@@ -95,8 +95,7 @@
     {
       "id": "ai",
       "href": "ai/index.html",
-      "label": "The Diverging Route",
-      "crumb": "AI",
+      "label": "Rerouted",
       "pages": [
         "behind-ai",
         "behind-ai-research",
