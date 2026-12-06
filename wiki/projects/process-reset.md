@@ -99,6 +99,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L38 | Merge churn under load: `make land` waits its turn locally, so only the next PR in line updates its branch and reruns `check` (#1735 waited over an hour on 2026-12-05). The random-order job moves from every PR to a nightly run on main, since it held a runner up to 13 minutes per PR (owner agreed 2026-12-06) | process-engineer |
 | P-L39 | `test_wiring_json_check` fails when a run crosses midnight: it reads today's date twice; pin it once | tool-fixer |
 | P-L40 | Worktrees clean up at the end of a task: the landed sweep also removes a clean, merged worktree that is the landing session's own folder, once `make land-wait` has left it; a worktree whose PR closed unmerged, clean, with its remote branch gone, is removed and reported, else listed under "need a look" (hart-e4, 2026-12-06) | process-engineer |
+| P-L42 | ETAs keep themselves current: a passed project or lane ETA nudges the session named on the page's Coordinator line (a hook, at most every 30 minutes), `make land` and `make ready` print a passed ETA with the `make note` to fix it, and `orient --short` warns; on 2026-12-06 the portal showed an ETA nine hours old | process-engineer |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -164,7 +165,7 @@ Landed 2026-12-05: #1678 P-L5a, #1674 P-L15, #1686 P-L20, #1689 P-L26, #1687 P-L
 
 1. Done 2026-12-05: P-L31 (#1711), P-L34 (#1712; superseded Dependabot PRs #1666, #1668, #1670 and #1698 closed; the five major Actions bumps #1691 to #1695 wait for one review each), P-L33 (#1713). Lanes can now run as the saved `lane` workflow, once the owner asks for workflows; the coordinator lands what it returns.
 2. Coordinator: hart-43.
-3. Wave 4 left: P-L5b, P-L16, P-L21, P-L23 (rest), P-L25, P-L27, P-L28, P-L29. Then wave 5: P-L35 first (agents in other worktrees put unreviewed code on main), P-L36, P-L37, P-L38, P-L39, P-L40 (with P-L35: both change worktree handling), then P-L30, P-L17, P-L18, P-L19, P-L22, P-L24.
+3. Wave 4 left: P-L5b, P-L16, P-L21, P-L23 (rest), P-L25, P-L27, P-L28, P-L29. Then wave 5: P-L35 first (agents in other worktrees put unreviewed code on main), P-L36, P-L37, P-L38, P-L39, P-L40 (with P-L35: both change worktree handling), P-L42, then P-L30, P-L17, P-L18, P-L19, P-L22, P-L24.
 4. Not verified: whether the PreToolUse payload carries `agent_id`. The restore allowance fails closed without it; check the block log the first time an isolated agent runs `git restore`.
 5. Owner's report still owed: before/after numbers, what was skipped (the signal twin runs by hand only), the "Owner allows" convention, and today's lessons; then the retro in Done when.
 
