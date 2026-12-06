@@ -38,6 +38,7 @@ RESEND_AFTER = timedelta(hours=1)  # why: a workflow run can be cancelled or fai
 GH_TIMEOUT = 60
 MARK = re.compile(r"<!-- owner-notice key=(\S+) -->")
 UNSAFE = re.compile(r"[@<>`\r\n]+")  # why: the issue is public; text never mentions, marks or quotes
+KEY_UNSAFE = re.compile(r"[\s<>]+")  # why: keys travel space-separated and sit inside an HTML comment marker
 TEXT_CHARS = 300
 DONE = ("done", "merged", "failed")
 FAILED = ("failure", "timed_out", "startup_failure")
@@ -53,7 +54,6 @@ class Notice(NamedTuple):
     text: str
     project: str = ""
     lane: str = ""
-    remote: bool = True  # why: main-red is posted by the workflow itself, the portal line stays local
 
 
 def run_cmd(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
@@ -100,7 +100,6 @@ def main_red(runs: Iterable[Mapping[str, Any]]) -> list[Notice]:
             f"main-red:{first.get('databaseId')}",
             f"main's check failed {len(streak)} times in a row (since run {first.get('databaseId')}): "
             "main needs a fix before more lands.",
-            remote=False,
         )
     ]
 
@@ -259,32 +258,47 @@ def safe(text: str) -> str:
     return UNSAFE.sub(" ", text).strip()[:TEXT_CHARS]
 
 
+def keyed(key: str) -> str:
+    return KEY_UNSAFE.sub("_", key)
+
+
+def fitting(new: list[Notice]) -> list[Notice]:
+    batch: list[Notice] = []
+    size = 0
+    for n in new:
+        size += len(safe(n.text)) + (3 if batch else 0)
+        if batch and size > TEXT_CHARS * 3:
+            break
+        batch.append(n)
+    return batch
+
+
 def deliver(found: list[Notice], seen: set[str], dry_run: bool, run: Run = run_cmd) -> list[str]:
-    new = [n for n in found if n.key not in seen]
+    new = [n._replace(key=keyed(n.key)) for n in found if keyed(n.key) not in seen]
     lines = [f"{'would notify' if dry_run else 'notice'}: {n.trigger}: {n.text}" for n in new]
     if dry_run or not new:
         return lines or ["owner notices: none new"]
-    remote = [n for n in new if n.remote]
-    github = "local"
-    if remote:
-        text = " | ".join(safe(n.text) for n in remote)[: TEXT_CHARS * 3]
-        keys = " ".join(n.key for n in remote)
-        try:
-            done = run(["gh", "workflow", "run", WORKFLOW, "-f", f"text={text}", "-f", f"keys={keys}"])
-            why = "" if done.returncode == 0 else (done.stderr.strip() or f"exit {done.returncode}")
-        except (OSError, subprocess.TimeoutExpired) as err:
-            why = str(err)
+    batch = fitting(new)
+    text = " | ".join(safe(n.text) for n in batch)
+    keys = " ".join(n.key for n in batch)
+    try:
+        done = run(["gh", "workflow", "run", WORKFLOW, "-f", f"text={text}", "-f", f"keys={keys}"])
+        why = "" if done.returncode == 0 else (done.stderr.strip() or f"exit {done.returncode}")
+    except (OSError, subprocess.TimeoutExpired) as err:
+        why = str(err)
+    lines.append(f"owner notices: GitHub not reached ({why}); the next run tries again" if why else
+                 "owner notices: GitHub workflow started")  # fmt: skip
+    if len(batch) < len(new):
+        lines.append(f"owner notices: {len(new) - len(batch)} more wait for the next run (one comment is full)")
+    for n in batch:
         github = "failed" if why else "sent"
-        lines.append(f"owner notices: GitHub not reached ({why}); the next run tries again" if why else
-                     "owner notices: GitHub workflow started")  # fmt: skip
-    for n in new:
-        sent = github if n.remote else "local"
-        events.append("notice", n.text, trigger=n.trigger, key=n.key, project=n.project, lane=n.lane, github=sent)
+        events.append("notice", n.text, trigger=n.trigger, key=n.key, project=n.project, lane=n.lane, github=github)
     return lines
 
 
 def find_issue(repo: str, run: Run) -> int | None:
-    done = run(["gh", "api", f"repos/{repo}/issues?state=open&per_page=100", "--paginate", "--jq",
+    # why: state=all, so a closed issue still holds the keys already posted and takes the next comment
+    done = run(["gh", "api", f"repos/{repo}/issues?state=all&per_page=100", "--paginate", "--jq",
                 f'.[] | select(.title == "{ISSUE_TITLE}" and .user.login == "{BOT}" and (.pull_request | not))'
                 " | .number"])  # fmt: skip
     if done.returncode != 0:
@@ -310,15 +324,18 @@ def issue_keys(repo: str, number: int, run: Run) -> set[str]:
     return set(MARK.findall(done.stdout))
 
 
-def posted_keys(repo: str, run: Run = run_cmd) -> set[str]:
+def posted_keys(repo: str, run: Run = run_cmd) -> set[str] | None:
     number = find_issue(repo, run)
-    return set() if number is None else issue_keys(repo, number, run)
+    return None if number is None else issue_keys(repo, number, run)
 
 
 def post(text: str, keys: list[str], repo: str, run: Run = run_cmd) -> str:
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        # why: find_issue matches only the bot's issue, and GitHub never notifies the owner of their own comment
+        raise RuntimeError("post runs only in the owner-notice workflow; on the Mac run owner_notify.py check")
     number = tracking_issue(repo, run)
     posted = issue_keys(repo, number, run)
-    keys = [k for k in keys if k and k not in posted]
+    keys = [keyed(k) for k in keys if k and keyed(k) not in posted]
     if not keys:
         return f"already on #{number}"
     marks = "\n".join(f"<!-- owner-notice key={k} -->" for k in keys)
@@ -391,14 +408,18 @@ def main(argv: list[str] | None = None) -> int:
         for line in precompact(sys.stdin.read(), now):
             print(line, file=sys.stderr)
         return 0
-    if a.cmd == "main-red":
+    try:
+        if a.cmd == "post":
+            print(post(a.text, a.keys.split(), repo))
+            return 0
         found = main_red(check_runs())
         for n in found:
             print(post(n.text, [n.key], repo) if a.post else f"would post: {n.text}")
         if not found:
             print("main is not red twice in a row")
-        return 0
-    print(post(a.text, a.keys.split(), repo))
+    except RuntimeError as err:
+        print(f"owner notices: {err}", file=sys.stderr)
+        return 1
     return 0
 
 

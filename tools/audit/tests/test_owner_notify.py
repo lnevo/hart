@@ -50,7 +50,7 @@ class Decisions(unittest.TestCase):
     def test_each_waiting_decision_is_one_notice(self) -> None:
         found = N.decisions_waiting([{"id": "d1"}, "d2", {"question": "no id"}])
         self.assertEqual([n.key for n in found], ["decision:d1", "decision:d2"])
-        self.assertTrue(all(n.trigger == "decision" and n.remote for n in found))
+        self.assertTrue(all(n.trigger == "decision" for n in found))
 
     def test_the_p_l27_module_is_read_when_present_and_skipped_when_absent(self) -> None:
         with mock.patch.dict(sys.modules, {"decisions": None}):
@@ -77,7 +77,7 @@ def run_of(ident: int, conclusion: str, event: str = "push") -> dict[str, Any]:
 class MainRed(unittest.TestCase):
     def test_two_failures_in_a_row_notify_once_per_streak(self) -> None:
         found = N.main_red([run_of(3, "failure"), run_of(2, "failure"), run_of(1, "success")])
-        self.assertEqual([(n.key, n.remote) for n in found], [("main-red:2", False)])
+        self.assertEqual([n.key for n in found], ["main-red:2"])
         longer = N.main_red([run_of(4, "timed_out"), run_of(3, "failure"), run_of(2, "failure"), run_of(1, "success")])
         self.assertEqual([n.key for n in longer], ["main-red:2"])
 
@@ -208,7 +208,7 @@ class Deliver(unittest.TestCase):
     notices = [
         N.Notice("guard-repeat", "k1", "one @someone <!-- x -->"),
         N.Notice("lane-late", "k2", "two", "process-reset", "P-L1"),
-        N.Notice("main-red", "k3", "red", remote=False),
+        N.Notice("main-red", "k3", "red"),
     ]
 
     def test_a_dry_run_sends_and_logs_nothing(self) -> None:
@@ -223,13 +223,43 @@ class Deliver(unittest.TestCase):
         self.assertEqual(len(run.calls), 1)
         call = run.calls[0]
         self.assertEqual(call[:4], ["gh", "workflow", "run", N.WORKFLOW])
-        self.assertIn("keys=k1", call)
+        self.assertIn("keys=k1 k3", call)
         self.assertNotIn("@", " ".join(call))
         logged = self.logged()
         self.assertEqual(
-            [(e["kind"], e["key"], e["github"]) for e in logged], [("notice", "k1", "sent"), ("notice", "k3", "local")]
+            [(e["kind"], e["key"], e["github"]) for e in logged], [("notice", "k1", "sent"), ("notice", "k3", "sent")]
         )
         self.assertEqual(N.given(logged), {"k1", "k3"})
+
+    def test_main_red_found_by_check_goes_through_the_workflow_and_its_resend(self) -> None:
+        red = N.main_red([run_of(3, "failure"), run_of(2, "failure")])
+        run = Recorder()
+        N.deliver(red, set(), False, run)
+        self.assertIn("keys=main-red:2", run.calls[0])
+        evs = [{**e, "at": (NOW - timedelta(hours=2)).isoformat()} for e in self.logged()]
+        self.assertEqual(N.given(evs, set(), NOW), set())
+
+    def test_only_whole_notices_that_fit_one_comment_are_sent_and_marked(self) -> None:
+        many = [N.Notice("decision", f"d{i}", str(i) * 290) for i in range(5)]
+        run = Recorder()
+        lines = N.deliver(many, set(), False, run)
+        text = next(a for a in run.calls[0] if a.startswith("text="))[5:]
+        self.assertEqual(text.split(" | "), [str(i) * 290 for i in range(3)])
+        self.assertIn("keys=d0 d1 d2", run.calls[0])
+        self.assertEqual([e["key"] for e in self.logged()], ["d0", "d1", "d2"])
+        self.assertTrue(any("2 more wait" in ln for ln in lines), lines)
+        run = Recorder()
+        N.deliver(many, N.given(self.logged()), False, run)
+        self.assertIn("keys=d3 d4", run.calls[0])
+
+    def test_a_key_with_spaces_travels_as_one_key(self) -> None:
+        run = Recorder()
+        N.deliver(N.decisions_waiting(["pick a\tcolour <x>"]), set(), False, run)
+        self.assertIn("keys=decision:pick_a_colour_x_", run.calls[0])
+        self.assertEqual(N.given(self.logged()), {"decision:pick_a_colour_x_"})
+        again = Recorder()
+        N.deliver(N.decisions_waiting(["pick a\tcolour <x>"]), N.given(self.logged()), False, again)
+        self.assertEqual(again.calls, [])
 
     def test_a_failed_workflow_run_is_tried_again_next_time(self) -> None:
         N.deliver(self.notices[:1], set(), False, Recorder({"workflow": done(code=1, stderr="offline")}))
@@ -286,7 +316,7 @@ class Check(unittest.TestCase):
     def run_check(self, marks: str) -> Recorder:
         run = Recorder(
             {
-                "state=open": done("12\n"),
+                "state=all": done("12\n"),
                 "comments?per_page": done(marks),
                 "pr list": done("[]"),
                 "run list": done("[]"),
@@ -314,15 +344,41 @@ class Check(unittest.TestCase):
 
     def test_an_unreadable_issue_keeps_sent_keys_delivered(self) -> None:
         events.append("notice", "x", at=NOW - timedelta(hours=2), key="decision:d1", github="sent")
-        run = Recorder({"state=open": done(code=1, stderr="403"), "pr list": done("[]"), "run list": done("[]")})
+        run = Recorder({"state=all": done(code=1, stderr="403"), "pr list": done("[]"), "run list": done("[]")})
         lines = N.check(False, NOW, run, "o/r")
         self.assertFalse(self.dispatched(run))
         self.assertTrue(any("issue not read" in ln for ln in lines), lines)
 
+    def test_a_closed_issue_still_counts_its_keys(self) -> None:
+        events.append("notice", "x", at=NOW - timedelta(hours=2), key="decision:d1", github="sent")
+        run = self.run_check("<!-- owner-notice key=decision:d1 -->")
+        self.assertTrue(any("issues?state=all" in " ".join(c) for c in run.calls), run.calls)
+        self.assertFalse(self.dispatched(run))
+
+    def test_without_any_issue_sent_keys_are_not_sent_again(self) -> None:
+        events.append("notice", "x", at=NOW - timedelta(hours=2), key="decision:d1", github="sent")
+        run = Recorder({"state=all": done(""), "pr list": done("[]"), "run list": done("[]")})
+        N.check(False, NOW, run, "o/r")
+        self.assertFalse(self.dispatched(run))
+        self.assertIsNone(N.posted_keys("o/r", Recorder({"state=all": done("")})))
+
 
 class Post(unittest.TestCase):
+    def setUp(self) -> None:
+        patch = mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_post_outside_the_workflow_is_refused_before_any_gh_call(self) -> None:
+        run = Recorder({"state=all": done(""), "repos/o/r/issues -f": done("40\n")})
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
+            with self.assertRaises(RuntimeError):
+                N.post("t", ["k"], "o/r", run)
+            self.assertEqual(N.main(["post", "--text", "t", "--keys", "k"]), 1)
+        self.assertEqual(run.calls, [])
+
     def test_a_new_key_is_posted_with_the_mention_and_its_marker(self) -> None:
-        run = Recorder({"state=open": done("12\n"), "comments?per_page": done("<!-- owner-notice key=old -->\n")})
+        run = Recorder({"state=all": done("12\n"), "comments?per_page": done("<!-- owner-notice key=old -->\n")})
         self.assertEqual(N.post("main @x is <b>red</b>", ["old", "new"], "o/r", run), "posted on #12")
         body = next(a for a in run.calls[-1] if a.startswith("body="))
         self.assertTrue(body.startswith(f"body=@{N.OWNER_LOGIN} main  x is  b red"), body)
@@ -330,18 +386,18 @@ class Post(unittest.TestCase):
         self.assertNotIn("key=old", body)
 
     def test_keys_already_on_the_issue_post_nothing(self) -> None:
-        run = Recorder({"state=open": done("12\n"), "comments?per_page": done("<!-- owner-notice key=k -->")})
+        run = Recorder({"state=all": done("12\n"), "comments?per_page": done("<!-- owner-notice key=k -->")})
         self.assertEqual(N.post("t", ["k"], "o/r", run), "already on #12")
         self.assertEqual(len(run.calls), 2)
 
     def test_the_issue_is_opened_when_there_is_none(self) -> None:
-        run = Recorder({"state=open": done(""), "repos/o/r/issues -f": done("40\n")})
+        run = Recorder({"state=all": done(""), "repos/o/r/issues -f": done("40\n")})
         self.assertEqual(N.post("t", ["k"], "o/r", run), "posted on #40")
         self.assertIn(f"title={N.ISSUE_TITLE}", run.calls[1])
 
     def test_a_failed_read_raises_so_the_workflow_fails(self) -> None:
         with self.assertRaises(RuntimeError):
-            N.post("t", ["k"], "o/r", Recorder({"state=open": done(code=1, stderr="403")}))
+            N.post("t", ["k"], "o/r", Recorder({"state=all": done(code=1, stderr="403")}))
 
 
 if __name__ == "__main__":
