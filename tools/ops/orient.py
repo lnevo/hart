@@ -386,23 +386,12 @@ def operating() -> str:
 
 
 PR_LIMIT = 200
+PR_FIELDS = "number,title,headRefName,isDraft,updatedAt,files"
 
 
 def open_prs() -> list[dict] | str:
-    code, out, err = run(
-        [
-            "gh",
-            "pr",
-            "list",
-            "--state",
-            "open",
-            "--limit",
-            str(PR_LIMIT),
-            "--json",
-            "number,title,headRefName,isDraft,updatedAt,files",
-        ],
-        NET_TIMEOUT,
-    )
+    cmd = ["gh", "pr", "list", "--state", "open", "--limit", str(PR_LIMIT), "--json", PR_FIELDS]
+    code, out, err = run(cmd, NET_TIMEOUT)
     if code != 0:
         return f"gh pr list failed ({first_line(err or out)})"
     try:
@@ -412,6 +401,11 @@ def open_prs() -> list[dict] | str:
     if not isinstance(prs, list) or any(not isinstance(p, dict) or "number" not in p for p in prs):
         return "gh pr list printed an unexpected shape"
     return prs
+
+
+def lane_lines() -> list[str]:
+    code, out, err = run([sys.executable, str(ROOT / "tools/agent/lanes.py"), "status"], NET_TIMEOUT)
+    return out.splitlines() if code == 0 else [f"Lanes: not read ({first_line(err or out)}); run lanes.py status"]
 
 
 def deploy_summary() -> list[str]:
@@ -686,12 +680,13 @@ def report(short: bool, here: str) -> list[str]:
     deploys: list[str] = []
     flag = ""
     ingest: list[str] = []
+    lanes: list[str] = []
     if not short:
         with ThreadPoolExecutor(max_workers=6) as pool:
             prs_job, deploys_job, flag_job = pool.submit(open_prs), pool.submit(deploy_summary), pool.submit(operating)
-            pi_job, mac_job = pool.submit(pi_unpulled), pool.submit(mac_tables)
+            pi_job, mac_job, lanes_job = pool.submit(pi_unpulled), pool.submit(mac_tables), pool.submit(lane_lines)
             prs, deploys, flag = prs_job.result(), deploys_job.result(), flag_job.result()
-            pi, mac = pi_job.result(), mac_job.result()
+            pi, mac, lanes = pi_job.result(), mac_job.result(), lanes_job.result()
         ingest = ingest_lines(pi, mac)
         note = ingest_base_note()
         ingest += [note] if note else []
@@ -733,6 +728,7 @@ def report(short: bool, here: str) -> list[str]:
             f"{p.get('title', '')}"
             for p in prs
         ]
+    out += lanes
     out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
     out.append("Last deploys (compared with this checkout):")
     out += ["  " + line for line in deploys]

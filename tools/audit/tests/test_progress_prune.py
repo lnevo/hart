@@ -79,7 +79,7 @@ class Prune(unittest.TestCase):
         merged.start()
         self.addCleanup(merged.stop)
 
-    def merged_prs(self, main: str) -> object:
+    def merged_prs(self, main: str, limit: int = PP.MERGED_LIMIT) -> object:
         self.merged_calls += 1
         return self.merged
 
@@ -202,6 +202,32 @@ class Prune(unittest.TestCase):
         lane = self.file("big-project-L3.md")
         self.assertEqual(self.prune(), [])
         self.assertTrue(lane.exists())
+
+    def test_a_fresh_file_goes_when_its_pr_merged_and_nothing_uses_the_branch(self) -> None:
+        self.merged = PP.Merged(frozenset({"p-l9", "live-lane", "pr-lane", "wave-handoff"}), frozenset())
+        gone = self.file("process-engineer-p-l9.md", old=False)
+        kept = [
+            self.file("process-engineer-live-lane.md", old=False),
+            self.file("tool-fixer-pr-lane.md", old=False),
+            self.file("wave-handoff.md", old=False),
+            self.file("process-engineer-p-l10.md", old=False),
+        ]
+        self.assertEqual(len(self.prune()), 1)
+        self.assertFalse(gone.exists())
+        self.assertTrue(all(p.exists() for p in kept))
+
+    def test_a_fresh_file_with_no_merged_branch_makes_no_open_pr_call(self) -> None:
+        self.merged = PP.Merged(frozenset({"other"}), frozenset())
+        self.file("process-engineer-p-l9.md", old=False)
+        with mock.patch.object(PP, "open_pr_branches", side_effect=AssertionError("network call")):
+            self.assertEqual(self.prune(), [])
+
+    def test_merged_topic(self) -> None:
+        heads = frozenset({"p-l9"})
+        self.assertTrue(PP.merged_topic("process-engineer-P-L9", heads, set()))
+        self.assertTrue(PP.merged_topic("p-l9", heads, {"other"}))
+        self.assertFalse(PP.merged_topic("process-engineer-xp-l9", heads, set()))
+        self.assertFalse(PP.merged_topic("process-engineer-p-l9", heads, {"p-l9"}))
 
     def test_lane_rows(self) -> None:
         text = (

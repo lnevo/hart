@@ -16,8 +16,8 @@ until that lane merged: a merged PR's head branch ends in the topic (agent/claud
 row of a table on the page that starts with the lane (`| L3 Wiring inputs | ...`) gives a merged PR as the lane's
 own (lane_prs: after "Done", or in a PR column). The merged PRs are read only when such a file is otherwise done;
 when GitHub cannot list them the page keeps the file.
-A lane topic used again for new work, whose earlier branch merged, is archived once no worktree, branch or open PR
-uses it (those names keep it while the new work runs).
+A file whose topic is, or ends in "-" and, the head (last part) of one of the last RECENT_MERGED merged PRs is
+archived at once, untouched or not, when no worktree, branch or open PR matches that head (merged_topic).
 
 Files are moved, not deleted: the move keeps the file's time, and archive/ is never pruned. A file whose archive
 name is taken stays and gets one line. When GitHub cannot list the open PRs nothing is archived, since a lane's PR
@@ -59,6 +59,7 @@ LONG_STALE = timedelta(days=2)  # dashboards and hand-off, coordinator and stewa
 LONG_WORDS = ("handoff", "coordinator", "steward")
 GH_TIMEOUT = 20
 MERGED_LIMIT = 1000
+RECENT_MERGED = 100
 PR_REF = re.compile(r"#(\d+)\b")
 DONE_PR = re.compile(r"\bDone\b[^#]*?#(\d+)\b")
 
@@ -269,15 +270,26 @@ def prune(dry_run: bool = False, now: datetime | None = None, repo: Path = ROOT)
     main = trees[0].path
     folder = Path(main) / PROGRESS
     now = now or datetime.now(timezone.utc)
-    stale = done(progress_files(folder), set(), now)
-    if not stale:  # nothing old enough: no GitHub call
+    files = progress_files(folder)
+    stale = done(files, set(), now)
+    fresh = [f for f in files if f not in stale and stale_after(f) == STALE]
+    recent = merged_prs(main, limit=RECENT_MERGED) if fresh else None
+    heads = recent.heads if recent is not None else frozenset()
+    fresh = [f for f in fresh if merged_topic(f.topic, heads, set())]
+    if not stale and not fresh:
         return []
     checkouts = [Path(t.path) for t in trees if os.path.isdir(t.path)]
     pages = active_pages(checkouts, load_orient_pages())
     names = names_in_use(main, checkouts, [t.branch for t in trees if t.branch], pages)
     merged = functools.cache(lambda: merged_prs(main))
     finished = [f for f in done(stale, names, now) if not kept_by_page(f.topic, pages, merged)]
+    finished += [f for f in fresh if merged_topic(f.topic, heads, names) and not kept_by_page(f.topic, pages, merged)]
     return archive(finished, folder, dry_run)
+
+
+def merged_topic(topic: str, heads: frozenset[str], names: set[str]) -> bool:
+    found = [h for h in heads if topic.lower() == h or topic.lower().endswith("-" + h)]
+    return bool(found) and not any(matches(n, h) for n in names for h in found)
 
 
 def main(argv: list[str] | None = None) -> int:
