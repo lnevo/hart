@@ -68,6 +68,11 @@
       "alt": "A 3D render of a printed router template with a lattice base and raised blocks.",
       "from": "render of docs/benchwork/helix/stl/bracket_pocket_template_A.stl"
     },
+    "behind/agents.html": {
+      "image": "assets/share/behind-agents.jpg",
+      "alt": "Track diagram of the change route: three lanes leave the orient station, run through worktree, build, ready and review, and join on main for land and deploy.",
+      "from": "drawn by make_share_cards.py (behind-agents) from the route diagram on behind/agents.html"
+    },
     "behind/bridge.html": {
       "image": "assets/share/behind-bridge.jpg",
       "alt": "A small blue Arduino-based layout control node mounted on a wooden bracket with a network cable plugged in.",

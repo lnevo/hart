@@ -163,3 +163,25 @@ def coraopolis_record() -> Image.Image:
 
     im = Image.open(PORTAL / "assets/history/coraopolis-record_bring-back-the-trolleys.jpg").convert("RGB")
     return kit.card(im.crop((0, 0, im.width, round(im.width * H / W))))
+
+
+def agents_route() -> Image.Image:
+    """behind-agents: the lane diagram from the agents page (three lanes converging on main), drawn by the page's own script on its panel colours."""
+    page = "behind/agents.html"
+    text = (PORTAL / page).read_text(encoding="utf-8")
+    script = re.findall(r"<script>(.*?)</script>", text, re.S)[-1]
+    style = (
+        _page_style(page)
+        + "body{background:#163128;font-family:var(--font-body);color:#fff}"
+        + ".t{position:absolute;left:60px;top:58px;font:700 74px/1 var(--font-display);letter-spacing:.02em}"
+        + ".s{position:absolute;left:62px;top:150px;font-size:27px;color:#a9bdb2}"
+        + ".stage{position:absolute;left:0;top:235px;width:1000px;transform:scale(1.2);transform-origin:0 0}"
+        + ".stage .ag-fig{margin:0}"
+    )
+    body = (
+        "<div class=t>How agents work on HART</div>"
+        "<div class=s>One worktree per lane, one pull request per change, GitHub merges</div>"
+        '<div class=stage><div class=ag-fig id=route><svg id=rs></svg></div></div>'
+        f"<script>{script}</script>"
+    )
+    return kit.card(kit.draw("agents-route", body, style, ("css/ops.css",)))
