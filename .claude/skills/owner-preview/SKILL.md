@@ -11,9 +11,9 @@ The owner looks at the real page in a browser, not at PNGs. Screenshots are for 
 
 Open the page in the owner's browser: a built site page from the worktree's output served on 127.0.0.1, a status portal page as the dashboard skill says. Give the URL in one line.
 
-## On the phone, same network
+## On the phone, at home or away
 
-Serve the worktree read-only on the Mac's LAN address and send that link:
+The owner's phone reaches the house network over the VPN, so the Mac's LAN link works at home and away; use it by default. Serve the worktree read-only on the Mac's LAN address and send that link:
 
 1. `ipconfig getifaddr en0` for the address.
 2. From the folder to show, holding nothing private (a worktree's `www/`, or a scratchpad folder with only the sheet; never a worktree or repo root, or `private/`): `python3 -m http.server <port> --bind <address>` in the background; any free port from 8790.
@@ -21,9 +21,9 @@ Serve the worktree read-only on the Mac's LAN address and send that link:
 
 Never open `serve_portal.py` to the LAN: it carries edit APIs. Photos can be missing in a worktree (no media); say so if the page needs them. LAN addresses stay out of the repo and published text.
 
-## Away from home
+## If the link does not load
 
-The LAN link does not reach. Offer a private artifact (claude-artifacts) for a one-off page or sheet, or wait for the merge and deploy if it is a site change.
+The VPN may be off on the phone. Ask the owner to turn it on, or offer a private artifact (claude-artifacts) for a one-off page or sheet.
 
 ## After
 
