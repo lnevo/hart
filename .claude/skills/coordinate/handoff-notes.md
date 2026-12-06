@@ -20,7 +20,7 @@ Agents in `.claude/agents/` carry their own model. For others: `haiku` for read-
 
 ## Hand-over
 
-A coordinator that leaves writes the queue to a hand-off file (the order, each PR's state and head commit, who owns which files, what waits on the owner), messages every session the new coordinator's name and moves the `Coordinator:` line. The new coordinator confirms with each session that it now gives the "go" before it gives one.
+A coordinator that leaves puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `make orient` computes it from the PRs' `Lane P-Lx of <slug>` lines. It messages every session the new coordinator's name. The new coordinator runs `make takeover PROJECT=<slug>` (the `Coordinator:` line, a portal event, the Next list and the open lane PRs), posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="..." ETA=HH:MM`, and confirms with each session that it now gives the "go" before it gives one.
 
 ## Ship
 

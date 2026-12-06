@@ -1,0 +1,429 @@
+#!/usr/bin/env python3
+"""Lane status from PR Lane lines, coordinator hand-off and lane ETAs (wiki/projects/process-reset.md, P-L28)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent", "tools/ops", root=hartlib.root.find_root(__file__))  # why: the status build runs a copy
+import events  # noqa: E402
+import orient_pages  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+PROJECTS = Path("wiki/projects")
+LANE_LINE = re.compile(
+    r"\ALane ([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\b(?:(?!\bof\b)[^\n])*\bof "
+    r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
+)
+LANE_ID = re.compile(r"^[A-Za-z0-9][\w.-]*$")
+ETA = re.compile(r"^(?:([A-Za-z]{3,9}) |(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):?(\d{2})$")
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
+NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
+GH_TIMEOUT = 30
+PR_LIMIT = 200
+PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
+RECENT = timedelta(days=1)
+NO_ETA = ("open", "running")
+ENDED = ("done", "merged", "failed")
+
+
+class LaneError(Exception):
+    pass
+
+
+State = Literal["running", "blocked", "open", "in review", "merged"]
+
+
+@dataclass
+class Lane:
+    project: str
+    id: str
+    state: State = "running"
+    prs: list[int] = field(default_factory=list)
+    merged_at: str = ""
+    eta: str = ""
+
+
+@dataclass(frozen=True)
+class Coordinator:
+    name: str
+    since: datetime
+    source: Literal["page", "event"]
+
+
+def slugs(root: Path = ROOT) -> list[str]:
+    return sorted(p.stem for p in (root / PROJECTS).glob("*.md"))
+
+
+def require_project(name: str, root: Path = ROOT) -> str:
+    slug = events.project_slug(name.strip()) if name.strip() else ""
+    known = slugs(root)
+    if slug in known:
+        return str(slug)
+    raise LaneError(f"no project page {PROJECTS}/{slug or '<empty>'}.md; the projects are: {', '.join(known)}")
+
+
+def page_text(slug: str, root: Path = ROOT) -> str:
+    return (root / PROJECTS / f"{slug}.md").read_text(encoding="utf-8")
+
+
+def active(root: Path = ROOT) -> dict[str, str]:
+    out = {}
+    for slug in slugs(root):
+        try:
+            text = page_text(slug, root)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if orient_pages.parse_page(f"{slug}.md", text).status == "active":
+            out[slug] = text
+    return out
+
+
+def next_items(text: str) -> list[str]:
+    out: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = bool(NEXT_HEADING.match(line))
+        if inside and line.strip():
+            out.append(line)
+    return out
+
+
+def sessions_dir() -> Path:
+    return Path(os.environ.get("HART_SESSIONS_DIR") or Path.home() / ".claude" / "sessions")
+
+
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except (OSError, OverflowError, ValueError):
+        return False
+    return True
+
+
+def running_sessions(folder: Path | None = None) -> dict[str, int] | None:
+    folder = folder or sessions_dir()
+    if not folder.is_dir():
+        return None
+    found = {}
+    for f in folder.glob("*.json"):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            pid, name = int(data["pid"]), str(data.get("name") or "")
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if name and alive(pid):
+            found[name] = pid
+    return found
+
+
+def own_name(folder: Path | None = None) -> str:
+    pid = os.environ.get("CLAUDE_PID", "")
+    if not pid.isdigit():
+        raise LaneError("CLAUDE_PID is not set, so the session's name is unknown; give NAME=<session name>")
+    try:
+        name = json.loads(((folder or sessions_dir()) / f"{pid}.json").read_text(encoding="utf-8")).get("name")
+    except (OSError, ValueError, AttributeError) as err:
+        raise LaneError(f"session {pid} not in the registry ({err}); give NAME=<session name>") from err
+    if not isinstance(name, str) or not name.strip():
+        raise LaneError(f"session {pid} has no name in the registry; give NAME=<session name>")
+    return name.strip()
+
+
+def page_coordinator(text: str, slug: str) -> Coordinator | None:
+    page = orient_pages.parse_page(f"{slug}.md", text)
+    if not page.coordinators:
+        return None
+    c = page.coordinators[0]
+    return Coordinator(c.name, datetime.strptime(c.since, "%Y-%m-%d %H:%M").astimezone(), "page")
+
+
+def coordinator(slug: str, text: str, evs: Iterable[dict[str, Any]]) -> Coordinator | None:
+    best = page_coordinator(text, slug)
+    for ev in evs:
+        if ev.get("kind") != "coordinator" or ev.get("project") != slug or not ev.get("name"):
+            continue
+        try:
+            at = datetime.fromisoformat(ev["at"]).astimezone()
+        except (TypeError, ValueError):
+            continue
+        if best is None or at >= best.since:
+            best = Coordinator(str(ev["name"]), at, "event")
+    return best
+
+
+def set_coordinator_line(text: str, name: str, when: datetime) -> str:
+    lines = text.splitlines(keepends=True)
+    new = f"Coordinator: {name}, since {when:%Y-%m-%d %H:%M}\n"
+    page = orient_pages.parse_page("page.md", text)
+    if page.status_line is None:
+        raise LaneError("the page has no Status line to put the Coordinator line under")
+    malformed = [no for no, why in page.queue_problems if why.startswith("malformed")]
+    if page.coordinators or malformed:
+        lines[(page.coordinators[0].line if page.coordinators else malformed[0]) - 1] = new
+    else:
+        lines.insert(page.status_line, new)
+    return "".join(lines)
+
+
+def main_checkout(top: Path) -> bool:
+    try:
+        common = subprocess.run(
+            ["git", "-C", str(top), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError) as err:
+        raise LaneError(f"git cannot say which checkout {top} is: {err}") from err
+    return Path(common).resolve().parent == top.resolve()
+
+
+def takeover(
+    slug: str, name: str, root: Path = ROOT, now: datetime | None = None, prs: list[dict[str, Any]] | str | None = None
+) -> list[str]:
+    if not name.strip() or BAD_NAME.search(name):
+        raise LaneError(f"session name {name!r} is empty or holds a comma or a control character")
+    now = now or events.now()
+    text = page_text(slug, root)
+    before = coordinator(slug, text, events.read(now.date() - timedelta(days=14)))
+    out = [f"{slug}: coordinator {name} since {now:%Y-%m-%d %H:%M} (was {before.name if before else 'nobody'})"]
+    if main_checkout(root):
+        out.append(f"  page line not written: {root} is the main checkout; the event holds it until a worktree's PR")
+    else:
+        (root / PROJECTS / f"{slug}.md").write_text(set_coordinator_line(text, name, now), encoding="utf-8")
+        out.append(f"  wrote the Coordinator line in {PROJECTS}/{slug}.md; it ships with this worktree's PR")
+    events.append(
+        "coordinator",
+        f"{name} takes over {slug}",
+        at=now,
+        project=slug,
+        name=name,
+        previous=before.name if before else "",
+    )
+    out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]
+    found = pull_requests() if prs is None else prs
+    if isinstance(found, str):
+        out.append(f"Open lane PRs: not read ({found})")
+    else:
+        mine = [ln for ln in lane_states(found, []).get(slug, []) if ln.state in ("open", "in review")]
+        out.append(f"Open lane PRs ({len(mine)})" + (":" if mine else ": none"))
+        out += [f"  {ln.id} {ln.state} " + ", ".join(f"#{n}" for n in ln.prs) for ln in mine]
+    return out
+
+
+def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
+    m = LANE_LINE.match(str(pr.get("body") or "").lstrip())
+    return (m.group(2) or m.group(3), m.group(1)) if m else None
+
+
+GH_LIST = ["gh", "pr", "list", "--state", "all", "--limit", str(PR_LIMIT), "--json", PR_FIELDS]
+
+
+def pull_requests(run: Callable[..., Any] = subprocess.run) -> list[dict[str, Any]] | str:
+    try:
+        done = run(GH_LIST, cwd=ROOT, capture_output=True, text=True, timeout=GH_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as err:
+        return f"gh did not run: {err}"
+    return read_prs(done.returncode, done.stdout, done.stderr)
+
+
+def read_prs(code: int | None, stdout: str, stderr: str) -> list[dict[str, Any]] | str:
+    if code != 0:
+        last = (stderr or "").strip().splitlines()
+        return f"gh pr list failed: {last[-1] if last else f'exit {code}'}"
+    try:
+        prs = json.loads(stdout or "[]")
+    except ValueError:
+        return "gh pr list printed something that is not JSON"
+    if not isinstance(prs, list) or any(not isinstance(p, dict) or "number" not in p for p in prs):
+        return "gh pr list printed an unexpected shape"
+    return prs
+
+
+def lane_states(
+    prs: list[dict[str, Any]], evs: list[dict[str, Any]], now: datetime | None = None
+) -> dict[str, list[Lane]]:
+    now = now or events.now()
+    lanes: dict[tuple[str, str], Lane] = {}
+    for pr in sorted(prs, key=lambda p: p["number"]):
+        named = pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
+        if not named:
+            continue
+        ln = lanes.setdefault(named, Lane(*named))
+        ln.prs.append(pr["number"])
+        if pr["state"] == "OPEN":
+            ln.state = "open" if pr.get("isDraft") else "in review"
+        elif ln.state not in ("open", "in review"):
+            ln.state, ln.merged_at = "merged", str(pr.get("mergedAt") or "")
+    etas: dict[tuple[str, str], str] = {}
+    timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
+    for _, ev in sorted(timed, key=lambda t: t[0]):
+        key = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
+        if not all(key):
+            continue
+        if ev.get("kind") == "note" and ev.get("eta"):
+            etas[key] = str(ev["eta"])  # why: a note may come before the lane's first event
+        if ev.get("kind") not in ("worktree", "lane"):
+            continue
+        status = str(ev.get("status") or "running")
+        known = lanes.get(key)
+        if known is not None and known.prs:
+            continue
+        if status in ENDED:
+            lanes.pop(key, None)
+        elif status in ("running", "blocked"):
+            lanes.setdefault(key, Lane(*key)).state = "blocked" if status == "blocked" else "running"
+    for key, eta in etas.items():
+        if key in lanes:
+            lanes[key].eta = eta
+    out: dict[str, list[Lane]] = {}
+    for ln in lanes.values():
+        out.setdefault(ln.project, []).append(ln)
+    return out
+
+
+def _at(ev: dict[str, Any]) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(ev.get("at"))).astimezone()
+    except ValueError:
+        return None
+
+
+def lane_word(ln: Lane) -> str:
+    return f"{ln.id} {ln.state}" + (f" #{ln.prs[-1]}" if ln.prs else "") + (f" (ETA {ln.eta})" if ln.eta else "")
+
+
+def status_lines(
+    pages: dict[str, str],
+    prs: list[dict[str, Any]] | str,
+    evs: list[dict[str, Any]],
+    running: dict[str, int] | None,
+    now: datetime | None = None,
+    limit: int | None = None,
+) -> list[str]:
+    now = now or events.now()
+    states = lane_states(prs if isinstance(prs, list) else [], evs, now)
+    out = [f"Lanes: PRs not read ({prs}); lanes from events only"] if isinstance(prs, str) else []
+    warnings: list[str] = []
+    for slug, text in sorted(pages.items()):
+        lanes = states.get(slug, [])
+        today = [ln for ln in lanes if ln.state == "merged" and _recent(ln.merged_at, now)]
+        shown = [ln for ln in lanes if ln.state != "merged"] + ([] if limit is not None else today)
+        words = [lane_word(ln) for ln in shown] + ([f"{len(today)} merged in the last day"] if limit and today else [])
+        if words:
+            out.append(f"  {slug}: " + "; ".join(words))
+        live = [ln for ln in lanes if ln.state != "merged"]
+        coord = coordinator(slug, text, evs)
+        fix = f"make takeover PROJECT={slug}"
+        if live and coord is None:
+            warnings.append(f"  warning: {slug} has {len(live)} open lane(s) and no Coordinator line; {fix}")
+        elif live and coord is not None and running is not None and coord.name not in running:
+            warnings.append(f"  warning: {slug}'s coordinator {coord.name} is no longer running; {fix}")
+        for ln in lanes:
+            if ln.state in NO_ETA and not ln.eta:
+                warnings.append(
+                    f'  warning: {slug} {ln.id} is {ln.state} with no ETA; make lanes PROJECT={slug} LANES="{ln.id}" '
+                    "ETA=HH:MM"
+                )
+    if limit is not None and len(out) + len(warnings) > limit:
+        cut = max(0, limit - len(warnings))
+        out = out[:cut] + ([f"  and {len(out) - cut} more: make orient"] if len(out) > cut else [])
+    body = out + warnings
+    return ["Lanes (from the PRs' Lane lines):", *body] if body else []
+
+
+def _recent(iso: str, now: datetime) -> bool:
+    try:
+        return now - datetime.fromisoformat(iso.replace("Z", "+00:00")) <= RECENT
+    except ValueError:
+        return False
+
+
+def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -> list[str]:
+    evs = list(events.read(date.today() - timedelta(days=14)))
+    found = pull_requests() if prs is None else prs
+    return status_lines(active(), found, evs, running_sessions(), limit=10 if short else None)
+
+
+def eta_ok(eta: str) -> bool:
+    m = ETA.match(eta.strip())
+    if not m or int(m.group(3)) > 23 or int(m.group(4)) > 59:
+        return False
+    if m.group(1) and not any(m.group(1).lower() in (d, d[:3]) for d in WEEKDAYS):
+        return False
+    try:
+        return not m.group(2) or bool(date.fromisoformat(m.group(2)))
+    except ValueError:
+        return False
+
+
+def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
+    if not eta_ok(eta):
+        raise LaneError(f'ETA {eta!r} is not HH:MM, "Thu 14:00" or "YYYY-MM-DD HH:MM"')
+    if not lanes:
+        raise LaneError('name the lanes: LANES="P-L1 P-L2"')
+    bad = [ln for ln in lanes if not LANE_ID.match(ln)]
+    if bad:
+        raise LaneError(f"not a lane id: {', '.join(bad)}")
+    for ln in lanes:
+        events.append("note", f"ETA {eta.strip()}", project=slug, lane=ln, eta=eta.strip())
+    return [f"{slug} {ln}: ETA {eta.strip()}" for ln in lanes]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("known", help="exit 0 when NAME is a project page").add_argument("name")
+    t = sub.add_parser("takeover", help="become the project's coordinator")
+    t.add_argument("project")
+    t.add_argument("--name", default="", help="the session name (default: this session's, from $CLAUDE_PID)")
+    e = sub.add_parser("eta", help="post one ETA for several lanes")
+    e.add_argument("project")
+    e.add_argument("--lanes", required=True, help='lane ids, space separated: "P-L1 P-L2"')
+    e.add_argument("--eta", required=True)
+    s = sub.add_parser("status", help="lane states and warnings")
+    s.add_argument("--short", action="store_true", help="at most 10 lines (the session-start hook)")
+    args = ap.parse_args(argv)
+    try:
+        if args.cmd == "known":
+            require_project(args.name)
+            return 0
+        if args.cmd == "takeover":
+            slug = require_project(args.project)
+            lines = takeover(slug, args.name.strip() or own_name())
+        elif args.cmd == "eta":
+            lines = post_etas(require_project(args.project), args.lanes.split(), args.eta)
+        else:
+            lines = report(args.short)
+    except LaneError as err:
+        print(f"lanes: {err}", file=sys.stderr)
+        return 2
+    print("\n".join(lines))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

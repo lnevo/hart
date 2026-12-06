@@ -367,6 +367,37 @@ class WorkTest(unittest.TestCase):
             (got["thu"], got["bad"]), ("2026-12-03T19:00:00.000Z", None)
         )  # the page reads weekdays as work.py does
 
+    def test_the_extracted_code_paths_hold_everything_the_build_imports(self):
+        listed = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "-z", "--", *build.CODE_PATHS], capture_output=True, check=True
+        ).stdout.decode()
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d).resolve()
+            for rel in filter(None, listed.split("\0")):
+                if (ROOT / rel).is_file():
+                    (copy / rel).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(ROOT / rel, copy / rel)
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
+            done = subprocess.run(
+                [sys.executable, str(copy / "tools/status/build.py"), "--help"],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                cwd=copy,
+                env=env,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            probe = (
+                f"import sys; sys.path.insert(0, {str(copy / 'tools/status')!r}); import layout, work, lanes; "
+                "print(lanes.__file__); print(lanes.orient_pages.__file__); print(lanes.events.__file__)"
+            )
+            done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
+            self.assertEqual(
+                done.stdout.split(),
+                [str(copy / f) for f in ("tools/agent/lanes.py", "tools/ops/orient_pages.py", "tools/agent/events.py")],
+                done.stderr,
+            )
+
     def test_the_build_runs_origin_mains_code_and_falls_back_to_its_own(self):
         tar = io.BytesIO()
         with tarfile.open(fileobj=tar, mode="w") as tf:

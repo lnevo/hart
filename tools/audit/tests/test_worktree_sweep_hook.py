@@ -310,5 +310,55 @@ class MainCheckoutLine(unittest.TestCase):
             self.assertEqual(HOOK.main_checkout_line(tmp), [])
 
 
+class LanesAtSessionStart(unittest.TestCase):
+    def project(self, body: str) -> str:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        script = Path(tmp.name) / HOOK.LANES_SCRIPT
+        script.parent.mkdir(parents=True)
+        script.write_text(f"import sys, time\n{body}\n", encoding="utf-8")
+        return tmp.name
+
+    def lines(self, body: str) -> list[str]:
+        started = HOOK.start_lanes(self.project(body))
+        assert started is not None
+        return list(HOOK.lanes_lines(*started))
+
+    def test_the_status_lines_pass_through(self) -> None:
+        body = 'assert sys.argv[1:] == ["status", "--short"]; print("Lanes (x):"); print("  warning: y")'
+        self.assertEqual(self.lines(body), ["Lanes (x):", "  warning: y"])
+
+    def test_a_failure_and_a_timeout_are_one_line(self) -> None:
+        self.assertEqual(
+            self.lines('sys.stderr.write("lanes: boom\\n"); sys.exit(2)'),
+            ["Lanes not read: lanes: boom; run make orient"],
+        )
+        with mock.patch.object(HOOK, "LANES_TIMEOUT", 0.5):
+            self.assertEqual(self.lines("time.sleep(5)"), ["Lanes took over 0.5 s and were stopped; run make orient"])
+
+    def test_a_checkout_without_the_script_starts_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(HOOK.start_lanes(tmp))
+
+    def test_a_start_after_a_compaction_shows_the_lanes(self) -> None:
+        project = self.project('print("Lanes (from the PRs\' Lane lines):"); print("  p: P-L1 open #5")')
+        event = {"hook_event_name": "SessionStart", "source": "compact", "cwd": project}
+        out = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": project}),
+            mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
+            mock.patch.object(HOOK, "old_drivers_line", return_value=[]),
+            mock.patch.object(HOOK, "start_orient", return_value=None),
+            mock.patch.object(HOOK, "start_prune", return_value=None),
+            mock.patch.object(HOOK, "main_checkout_line", return_value=[]),
+            mock.patch.object(HOOK, "memory_line", return_value=[]),
+            mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
+            mock.patch.object(sys, "stdout", out),
+        ):
+            self.assertEqual(HOOK.main(), 0)
+        context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"]
+        self.assertEqual(context.splitlines(), ["Lanes (from the PRs' Lane lines):", "  p: P-L1 open #5"])
+
+
 if __name__ == "__main__":
     unittest.main()

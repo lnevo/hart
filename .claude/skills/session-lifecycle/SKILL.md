@@ -19,12 +19,11 @@ Answer "are you done", "what are you running" or "you have shells" from the stat
 
 On "hand off to hart-xx":
 
-1. Write the hand-off to `.claude/progress/<topic>-handoff.md` in the main checkout: what is done (PRs and their state), what is left with the agent or owner part of each, worktrees and files this session owns, and running jobs and their logs.
-2. A standing ruling the owner gave goes in `wiki/rulings.toml` with its enforcer first; corrections are already in the work. The hand-off only points to them.
-3. `SendMessage` the target: one line with the topic and the hand-off file's path. Wait for its reply before you stand down.
-4. Move portal lanes to the new owner with `make note` and, as coordinator, move the `Coordinator:` line (coordinate skill).
+1. Put what only a person can write on the project page: decisions, owner allows, what was learned and the Next list (what is left, with the agent or owner part of each). Lane status needs nothing: `make orient` and the session-start hook compute it from the PRs whose body starts `Lane P-Lx of <slug>`. There is no separate hand-off file.
+2. A standing ruling the owner gave goes in `wiki/rulings.toml` with its enforcer first; corrections are already in the work.
+3. `SendMessage` the target: one line with the project slug, `make takeover PROJECT=<slug>`, and any running job with its log. Wait for its reply before you stand down.
 
-A /cleared session told "take the hand-off" or "read the hand-off" lists `.claude/progress/*-handoff.md` in the main checkout, newest first, and reads the one that names it.
+A session told "take the hand-off" (also after /clear) runs `make takeover PROJECT=<slug>`: it sets the page's `Coordinator:` line to this session (in a worktree; from the main checkout only the portal event), logs the change, and prints the page's Next list and the lane PRs still open. Then it posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM`. `make wt PROJECT=` and `make note PROJECT=` take only a slug that has a page in `wiki/projects/`.
 
 ## Ready to clear or exit
 

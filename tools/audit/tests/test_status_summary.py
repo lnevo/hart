@@ -200,6 +200,21 @@ class PrLaneTest(unittest.TestCase):
         self.assertIsNone(work.pr_lane(pr(1, "b", "OPEN", "Lane P-L1 of the process reset")))
         self.assertIsNone(work.pr_lane(pr(1, "b", "CLOSED", lane_body("P-L32"))))
 
+    def test_the_slug_form_names_the_lane(self):
+        self.assertEqual(
+            work.pr_lane(pr(1, "b", "OPEN", "Lane P-L28 of process-reset\n\nOne hand-off.")), ("process-reset", "P-L28")
+        )
+
+
+class CoordinatorTest(NewYorkClock):
+    def test_a_takeover_event_newer_than_the_page_line_names_the_coordinator(self):
+        page = PAGE.replace("Status: active\n", "Status: active\nCoordinator: hart-43, since 2026-12-05 08:00\n")
+        evs = [{"at": at("09:00"), "kind": "coordinator", "project": "process-reset", "name": "hart-a7"}]
+        (p,) = work.build_projects(evs, [], {"process-reset": page}, date(2026, 11, 21))
+        self.assertEqual(p.coordinator, "hart-a7, since 2026-12-05 09:00")
+        (p,) = work.build_projects([], [], {"process-reset": page}, date(2026, 11, 21))
+        self.assertEqual(p.coordinator, "hart-43, since 2026-12-05 08:00")
+
 
 class PrLanesInProjectsTest(NewYorkClock):
     def test_lanes_come_from_the_prs_that_name_them(self):
