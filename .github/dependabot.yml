@@ -1,11 +1,14 @@
 version: 2
 updates:
+  # Weekly; minor and patch updates share one PR per ecosystem, majors get one PR each.
+  # The limit keeps open Dependabot PRs from piling up.
   - package-ecosystem: pip
     directories:
       - /
       - /ops/hart-ops
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
     groups:
       pip-minor-patch:
         update-types:
@@ -15,3 +18,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch
