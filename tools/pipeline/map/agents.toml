@@ -487,9 +487,22 @@ label = "events.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/events.py"
-desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note and sample in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note and the status build."
+desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note, sample, ask and answer in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note, make ask, make answer and the status build."
 links = [
   { to = "tools/status/work.py", label = "~/.cache/hart/events" },
+  { to = "tools/agent/decisions.py", label = "ask and answer events" },
+]
+
+[[node]]
+id = "tools/agent/decisions.py"
+label = "decisions.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/decisions.py"
+desc = "Owner decisions waiting (lane P-L27 of process-reset): make ask logs a question with lettered options, recommended first, as an ask event, refused when its text holds the private name, a LAN address or an email address; the status portal lists the unanswered ones as multiple choice and copies an answer block; make answer records the pick in the local ~/.cache/hart/decisions/answers.jsonl (never in the repo) and logs an answer event that names the decision only; orient --short, which the session-start hook shows, lists the answers of the last three days."
+links = [
+  { to = "tools/status/work.py", label = "decisions waiting and ask events (public-text checked again)" },
+  { to = "tools/ops/orient.py", label = "owner answers (local file)" },
 ]
 
 [[node]]
