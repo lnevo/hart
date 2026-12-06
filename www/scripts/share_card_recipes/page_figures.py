@@ -174,7 +174,7 @@ def agents_route() -> Image.Image:
         + "body{background:#163128;font-family:var(--font-body);color:#fff}"
         + ".t{position:absolute;left:60px;top:58px;font:700 74px/1 var(--font-display);letter-spacing:.02em}"
         + ".s{position:absolute;left:62px;top:150px;font-size:27px;color:#a9bdb2}"
-        + ".stage{position:absolute;left:0;top:235px;width:1000px;transform:scale(1.2);transform-origin:0 0}"
+        + ".stage{position:absolute;left:30px;top:235px;width:950px;transform:scale(1.2);transform-origin:0 0}"
         + ".stage .ag-fig{margin:0}"
     )
     body = (
