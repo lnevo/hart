@@ -120,7 +120,7 @@ motive = "owner"
 id = "R9"
 date = "2026-12-06"
 kind = "owner"
-text = "The Layout Editor panel and the CATS desks ship only as the owner approved them, The owner gives the approval; an agent records the fingerprint."
+text = "The Layout Editor panel and the CATS desks ship only as the owner approved them. The owner gives the approval; an agent records the fingerprint."
 scope = "tools/schematic/**"
 enforcer = [
   "tool:tools/schematic/check_approved.py",
@@ -128,7 +128,6 @@ enforcer = [
   "test:tools/schematic/tests/test_approval.py::CliTest::test_a_bare_approve_is_refused_and_so_is_approve_with_check",
 ]
 motive = "PR #958"
-gap = "nothing stops an agent from running the approve command itself"
 
 [[ruling]]
 id = "R10"
