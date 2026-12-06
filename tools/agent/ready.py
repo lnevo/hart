@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ship a lane's work from its worktree: commit, merge main when the rule says so, check, push, remote run, PR.
 
-    make ready TITLE="fix(x): what changed" BODY_FILE=path  [FILES= MSG= MSG_FILE= BODY= BRANCH= TOPIC= REMOTE=1]
+    make ready TITLE="fix(x): what changed" BODY_FILE=path  [FILES= MSG= MSG_FILE= BODY= BRANCH= TOPIC= REMOTE=1 PR=N]
 
 Run at the top of an agent worktree (under .claude/worktrees/); each step stops the run with a message on failure:
 
@@ -125,6 +125,7 @@ class Request:
     notes: tuple[str, ...] = ()
     replace_body: bool = False
     new_pr: bool = False
+    pr: int = 0
 
 
 @dataclass(frozen=True)
@@ -218,8 +219,7 @@ class Tools:
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
-        """gh, for `pr view`, `pr create` and `pr edit <number> --body-file <file>` only: this script never merges,
-        closes, retitles or comments on a PR. update_body passes only the number of the branch's own PR."""
+        """gh `pr view`, `pr create` and `pr edit <number of the branch's own PR> --body-file <file>` only."""
         if tuple(args[:2]) not in GH_ALLOWED:
             raise ReadyError(f"make ready does not run gh {shlex.join(args[:2])}")
         if tuple(args[:2]) == ("pr", "edit") and not (
@@ -257,7 +257,7 @@ def main_checkout(repo: Path) -> Path:
     return Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
 
-def check_place(repo: Path, rename_to: str = "", topic: str = "") -> str:
+def check_place(repo: Path, rename_to: str = "", topic: str = "", keep: bool = False) -> str:
     """The branch name, once `repo` is the top of an agent worktree on an agent/claude/* branch. An isolation
     worktree's worktree-agent-* branch is renamed to `rename_to`, else agent/claude/<topic or folder name>."""
     git_dir = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-dir"))
@@ -270,6 +270,8 @@ def check_place(repo: Path, rename_to: str = "", topic: str = "") -> str:
     if top.parent != (common.parent / WORKTREES).resolve():
         raise ReadyError(f"{top} is not an agent worktree under {common.parent / WORKTREES}")
     current = git(repo, "branch", "--show-current")
+    if keep:
+        return current
     if not rename_to and ISOLATION_BRANCH.fullmatch(current):
         rename_to = f"agent/claude/{topic or top.name}"
     if rename_to and rename_to != current:
@@ -749,14 +751,26 @@ def open_pr(
     return created.number, created.url, False
 
 
+def continued_branch(repo: Path, tools: Tools, number: int) -> str:
+    spec = importlib.util.spec_from_file_location("hart_ready_pr", Path(__file__).with_name("ready_pr.py"))
+    pr = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(pr)  # type: ignore[union-attr]
+    try:
+        return str(pr.continued(repo, tools.gh, number, BRANCH.fullmatch))
+    except ValueError as exc:
+        raise ReadyError(str(exc)) from exc
+
+
 def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools = tools or Tools()
     say = tools.say
+    if req.pr and (req.new_pr or req.branch or req.topic):
+        raise ReadyError("PR=N ships to that PR's branch; it takes no NEW_PR, BRANCH or TOPIC")
     if req.new_pr and not (req.branch or req.topic):
         raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
-    stacking = req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current"))
-    branch = check_place(repo, "" if stacking else req.branch, "" if stacking else req.topic)
-    branch = shipping_branch(repo, tools, req, branch)
+    own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
+    branch = check_place(repo, "" if own else req.branch, "" if own else req.topic, keep=bool(req.pr))
+    branch = continued_branch(repo, tools, req.pr) if req.pr else shipping_branch(repo, tools, req, branch)
     if not req.msg.strip() and req.title.strip():
         req = replace(req, msg=req.title)
     name_check = private_name_check(repo)
@@ -833,47 +847,30 @@ def unescape(text: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    OPTIONS = {
+        "files": (False, "the files to stage, separated by spaces"),
+        "msg": (False, "the commit message"),
+        "msg_file": (False, "a .md or .txt file holding the commit message (in place of --msg, for long ones)"),
+        "title": (False, "the PR title (default: the first line of --msg)"),
+        "body": (False, "the PR body"),
+        "body_file": (False, "a .md or .txt file holding the PR body (with an open PR: added under an Update heading)"),
+        "branch": (False, "agent/claude/<topic>: rename an isolation worktree's branch"),
+        "topic": (False, "<topic>: rename an isolation worktree's branch to agent/claude/<topic> (without --branch)"),
+        "replace_body": (True, "with an open PR, the body replaces its description (REPLACE_BODY=1)"),
+        "remote": (True, "run make remote whatever the gate says (REMOTE=1)"),
+        "new_pr": (True, "a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)"),
+        "escaped": (True, "the values carry backslash escapes (the Makefile's form: MSG and BODY hold newlines)"),
+    }
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("--files", default="", help="the files to stage, separated by spaces")
-    parser.add_argument("--msg", default="", help="the commit message")
-    parser.add_argument(
-        "--msg-file",
-        default="",
-        help="a .md or .txt file holding the commit message (in place of --msg, for a message of more than one line)",
-    )
-    parser.add_argument("--title", default="", help="the PR title (default: the first line of --msg)")
-    parser.add_argument("--body", default="", help="the PR body")
-    parser.add_argument(
-        "--body-file",
-        default="",
-        help="a .md or .txt file holding the PR body (with an open PR: "
-        "added to its description under an Update heading)",
-    )
-    parser.add_argument(
-        "--replace-body",
-        action="store_true",
-        help="with an open PR, the body replaces its description (REPLACE_BODY=1)",
-    )
-    parser.add_argument("--branch", default="", help="agent/claude/<topic>: rename an isolation worktree's branch")
-    parser.add_argument(
-        "--topic",
-        default="",
-        help="<topic>: rename an isolation worktree's branch to agent/claude/<topic> (when --branch is not given)",
-    )
-    parser.add_argument("--remote", action="store_true", help="run make remote whatever the gate says (REMOTE=1)")
-    parser.add_argument(
-        "--new-pr",
-        action="store_true",
-        help="a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)",
-    )
-    parser.add_argument(
-        "--escaped",
-        action="store_true",
-        help="the text values carry backslash escapes (the Makefile's form, so that MSG and BODY may hold newlines)",
-    )
+    for name, (flag, text) in OPTIONS.items():
+        kind = {"action": "store_true"} if flag else {"default": ""}
+        parser.add_argument("--" + name.replace("_", "-"), help=text, **kind)  # type: ignore[arg-type]
+    parser.add_argument("--pr", type=int, default=None, help="push to open PR N's branch, after make sync-main PR=N")
     args = parser.parse_args(argv)
+    if args.pr is not None and args.pr < 1:
+        parser.error("--pr takes an open PR's number (1 or more)")
     if args.escaped:
-        for name in ("files", "msg", "msg_file", "title", "body", "body_file", "branch", "topic"):
+        for name in (n for n, (flag, _) in OPTIONS.items() if not flag):
             setattr(args, name, unescape(getattr(args, name)))
     try:
         if args.msg and args.msg_file:
@@ -893,6 +890,7 @@ def main(argv: list[str] | None = None) -> int:
                 (args.body_file, args.msg_file),
                 args.replace_body,
                 args.new_pr,
+                args.pr or 0,
             ),
         )
     except (OSError, ReadyError) as exc:

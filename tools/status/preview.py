@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""make status-preview: the status portal from branches merged onto main (wiki/projects/process-reset.md, P-L31)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+CODE = hartlib.root.REPO_ROOT
+REPO = Path(os.environ.get("HART_REPO") or CODE)
+PREVIEW_REF = "refs/hart/status-preview"
+BUILD = CODE / "tools" / "status" / "build.py"
+
+
+class PreviewError(Exception):
+    pass
+
+
+def git(*args: str, cwd: Path | None = None) -> str:
+    done = subprocess.run(["git", "-C", str(cwd or REPO), *args], capture_output=True, text=True, timeout=120)
+    if done.returncode != 0:
+        raise PreviewError(f"git {' '.join(args)}: {(done.stdout + done.stderr).strip()}")
+    return done.stdout.strip()
+
+
+def branch_name(item: str) -> str:
+    if re.fullmatch(r"#?[0-9]+", item):
+        done = subprocess.run(
+            ["gh", "pr", "view", item.lstrip("#"), "--json", "headRefName"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if done.returncode != 0:
+            raise PreviewError(f"gh pr view {item}: {(done.stdout + done.stderr).strip()}")
+        return str(json.loads(done.stdout)["headRefName"])
+    for name in (item, f"agent/claude/{item}"):
+        if git("ls-remote", "--heads", "origin", f"refs/heads/{name}"):
+            return name
+    raise PreviewError(f"no branch {item} (or agent/claude/{item}) on origin")
+
+
+def merged_ref(items: list[str]) -> tuple[str, list[str]]:
+    names = [branch_name(i) for i in items]
+    git("fetch", "-q", "origin", "main", *(f"+refs/heads/{n}:refs/remotes/origin/{n}" for n in names))
+    with tempfile.TemporaryDirectory(prefix="hart-status-preview-") as scratch:
+        return merge_in(Path(scratch) / "tree", names), names
+
+
+def merge_in(tree: Path, names: list[str]) -> str:
+    git("worktree", "add", "-q", "--detach", str(tree), "origin/main")
+    try:
+        for name in names:
+            done = subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=status-preview",
+                    "-c",
+                    "user.email=preview@localhost",
+                    "merge",
+                    "-q",
+                    "--no-edit",
+                    f"origin/{name}",
+                ],
+                cwd=tree,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if done.returncode != 0:
+                raise PreviewError(f"{name} does not merge cleanly onto origin/main and the branches before it")
+        sha = git("rev-parse", "HEAD", cwd=tree)
+    finally:
+        subprocess.run(["git", "-C", str(REPO), "worktree", "remove", "--force", str(tree)], capture_output=True)
+        subprocess.run(["git", "-C", str(REPO), "worktree", "prune"], capture_output=True)
+    git("update-ref", PREVIEW_REF, sha)
+    return sha
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("branches", nargs="+", help="branch names, agent topics or PR numbers")
+    ap.add_argument("--out", type=Path, help="where to build (default: a new temp folder)")
+    args = ap.parse_args(argv)
+    try:
+        sha, names = merged_ref(args.branches)
+    except (PreviewError, subprocess.SubprocessError, ValueError, KeyError) as e:
+        print(f"status-preview: {e}", file=sys.stderr)
+        return 1
+    out = (args.out or Path(tempfile.mkdtemp(prefix="hart-status-preview-out-"))).resolve()
+    env = {**os.environ, "HART_STATUS_REF": sha, "HART_REPO": str(REPO)}
+    rc = subprocess.run([sys.executable, str(BUILD), str(out), "--no-sample"], env=env).returncode
+    if rc != 0:
+        print(f"status-preview: the build exited {rc}", file=sys.stderr)
+        return rc
+    print(f"status-preview: origin/main + {', '.join(names)} ({sha[:12]}) built in {out}")
+    print(f"serve it: python3 -m http.server 8790 --bind 127.0.0.1 --directory {out}  (then /work/)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

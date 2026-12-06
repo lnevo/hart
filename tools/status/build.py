@@ -50,6 +50,9 @@ SCORES = "docs/report-cards/scores.json"
 CODE_PATHS = ("tools/status", "tools/agent")
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
+REF = (
+    os.environ.get("HART_STATUS_REF") or "origin/main"
+)  # why: make status-preview builds from main with branches merged
 
 
 def git(*args: str, binary: bool = False) -> Any:
@@ -73,13 +76,13 @@ def pages(out: Path, from_checkout: bool) -> None:
     if from_checkout:
         shutil.copytree(REPO / SITE, out, dirs_exist_ok=True)
         return
-    tar = git("archive", "--format=tar", f"origin/main:{SITE}", binary=True)
+    tar = git("archive", "--format=tar", f"{REF}:{SITE}", binary=True)
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(out, filter="data")
 
 
 def read(path: str, from_checkout: bool) -> str:
-    return (REPO / path).read_text(encoding="utf-8") if from_checkout else git("show", f"origin/main:{path}")
+    return (REPO / path).read_text(encoding="utf-8") if from_checkout else git("show", f"{REF}:{path}")
 
 
 def cards(scores_text: str, built: str) -> dict[str, Any]:
@@ -147,7 +150,7 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
 def main_code() -> Path | None:
     """origin/main's build.py, extracted once per commit into CODE_CACHE (the last CODE_KEPT kept); None when git fails."""
     try:
-        sha = git("rev-parse", "origin/main").strip()
+        sha = git("rev-parse", REF).strip()
         dest = CODE_CACHE / sha
         if not dest.is_dir():
             tar = git("archive", "--format=tar", sha, *CODE_PATHS, binary=True)

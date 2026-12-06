@@ -481,6 +481,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/status/preview.py"
+label = "status preview.py"
+kind = "generator"
+status = "live"
+path = "tools/status/preview.py"
+desc = "make status-preview BRANCHES=: merges the named branches or PRs onto origin/main as a local ref (refs/hart/status-preview, nothing pushed) and runs the status build from that ref into a temp folder, so a lane's preview shows what will ship."
+links = [
+  { to = "tools/status/build.py", label = "HART_STATUS_REF" },
+]
+
+[[node]]
 id = "tools/status/summary.py"
 label = "status summary.py"
 kind = "generator"

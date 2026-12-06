@@ -142,6 +142,7 @@ READY_VARS = {
     "REMOTE",
     "REPLACE_BODY",
     "NEW_PR",
+    "PR",
 }
 MAKE_EXPANSION = re.compile(r"\$[({]")
 READY_OPTIONS = {
@@ -156,12 +157,14 @@ READY_OPTIONS = {
     "--remote",
     "--replace-body",
     "--new-pr",
+    "--pr",
     "-h",
     "--help",
 }
 SYNC_SCRIPT = "tools/agent/sync_main.py"
 SYNC_VARS = {"CONTINUE=1", "ABORT=1"}
 SYNC_OPTIONS = {"--continue", "--abort", "-h", "--help"}
+SYNC_PR = re.compile(r"PR=[1-9][0-9]{0,6}")  # why: a fix agent continues PR N (lane workflow)
 GIT_SAFE_KEY = re.compile(
     r"user\.[a-z]+|color\..+|advice\..+|core\.(quotepath|autocrlf)|init\.defaultbranch"
     r"|safe\.directory|commit\.gpgsign",
@@ -431,14 +434,24 @@ def sync_call(program: str, args: list[str]) -> bool | None:
     (SYNC_VARS or SYNC_OPTIONS, one at most), False when it adds anything else. None for any other command."""
     if program == "make" and "sync-main" in args:
         rest = [a for a in args if a != "sync-main"]
-        return args.count("sync-main") == 1 and len(rest) <= 1 and all(a in SYNC_VARS for a in rest)
+        prs = [a for a in rest if SYNC_PR.fullmatch(a)]
+        others = [a for a in rest if a not in prs]
+        return (
+            args.count("sync-main") == 1
+            and len(prs) <= 1
+            and len(others) <= (0 if prs else 1)
+            and all(a in SYNC_VARS for a in others)
+        )
     if (
         INTERPRETER.fullmatch(program)
         and program not in SHELLS
         and args[:1]
         and os.path.normpath(args[0]) == SYNC_SCRIPT
     ):
-        return len(args) <= 2 and all(a in SYNC_OPTIONS for a in args[1:])
+        rest = args[1:]
+        if len(rest) == 2 and rest[0] == "--pr" and SYNC_PR.fullmatch(f"PR={rest[1]}"):
+            return True
+        return len(rest) <= 1 and all(a in SYNC_OPTIONS for a in rest)
     return None
 
 
