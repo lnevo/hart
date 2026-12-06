@@ -2,7 +2,7 @@
 """HART car workflow: one car repository feeding cards, STS and Operations Pro.
 
     cars.py import-legacy   Add roster cars with no photo to the repository (once)
-    cars.py intake          Process new photos in ops/car-cards/incoming/
+    cars.py intake          Process new photos in ops/car-cards/incoming/ (copied to Images/, originals to incoming/added/)
     cars.py add             Add a car with no photo by answering questions
     cars.py status          Show the queue of cars still working through the steps
     cars.py review          Stage 1: crop and read new photos, write a review sheet

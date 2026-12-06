@@ -32,6 +32,7 @@ sys.path[:0] = [
 from card_errors import CardPipelineError  # noqa: E402
 from car_records import CarRow, IntakeContext  # noqa: E402
 from hartlib import paths  # noqa: E402
+from photo_intake import take_in  # noqa: E402
 
 HART_ROOT = paths.REPO_ROOT
 BATCH_ROOT = Path(os.environ.get("HART_INTAKE_ROOT", HART_ROOT / "ops/intake"))
@@ -275,6 +276,7 @@ def contact_sheet(path: Path, rows: list[ReviewRow]) -> None:
 
 def cmd_review(args: argparse.Namespace, ctx: IntakeContext) -> int:
     """Stage 1. ``ctx`` is the cars module: it supplies the photo processing and repository."""
+    take_in(ctx.INCOMING_DIR, ctx.IMAGES_DIR, ctx.IMAGE_SUFFIXES)
     rows, _ = ctx.read_rows()
     photos = photos_to_review(ctx.IMAGES_DIR, rows, ctx.IMAGE_SUFFIXES)
     if not photos:

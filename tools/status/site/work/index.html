@@ -31,6 +31,11 @@ dl.exec ul{list-style:none;margin:0;padding:0;display:grid;gap:3px;width:100%}
 .grade b{font-family:var(--f-head);font-size:1.05rem;margin-left:4px}
 .trend{margin-left:3px} .trend.up{color:var(--good)} .trend.down{color:var(--bad)} .trend.flat,.trend.first{color:var(--mute)}
 .ok{color:var(--good)} .bad{color:var(--bad)}
+ul.decide li{display:grid;gap:5px;padding:4px 0}
+ul.decide .opts{display:flex;flex-wrap:wrap;gap:6px}
+ul.decide button{font:inherit;font-size:.9rem;text-align:left;color:var(--fg);background:none;border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer}
+ul.decide button[aria-pressed="true"]{border-color:var(--accent)}
+ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wrap;margin:0;padding:6px 8px;border:1px solid var(--line);border-radius:4px;user-select:all}
 @media (max-width:620px){dl.exec{grid-template-columns:1fr}dl.exec dt{border-top:1px solid var(--line);padding-bottom:0}dl.exec dd{border-top:0}}
 </style>
 
@@ -114,7 +119,7 @@ const {prLink,pill,dur,exitCls,runSummary,projectLink}=Work;
 const SCHEMA=1;  // the work.json schema this page reads (tools/status/work.py)
 const REPO=Portal.REPO;
 const RUNS_SHOWN=5, PROJECTS_SHOWN=5, RECENT_DAYS=3, FEED_SHOWN=10, MERGED_SHOWN=5;  // owner and site-reviewer, 2026-11-30
-const S={work:null,hist:null,cards:null};
+const S={work:null,hist:null,cards:null,summary:null};
 const ago=m=>m<60?`${Math.round(m)} min`:m<48*60?`${Math.round(m/60)} h`:`${Math.round(m/1440)} d`;
 
 // ---- tabs ----
@@ -140,11 +145,34 @@ function execSummary(X){
   if(X.next_eta) parts.push(`next ETA ${esc(when(X.next_eta.slice(0,16)))}`);
   rows.push(['In progress',`<span class="mono">${parts.join(' · ')}</span>`]);
   rows.push(['Active projects',X.projects.length?'<ul>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a><span class="mute">:</span>&nbsp; <span class="mono">${p.running} running · ${p.review} in review${p.blocked?` · <span class="bad">${p.blocked} blocked</span>`:''} · ${p.merged_today.length} merged today</span></li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
+  if(X.decisions?.length) rows.push(['Decisions waiting',decisionsList(X.decisions)]);
   if(X.waiting.length) rows.push(['Waiting on the owner','<ul>'+X.waiting.map(q=>`<li><span class="mute">${esc(q.title)}:</span> ${esc(q.text)}</li>`).join('')+'</ul>']);
   rows.push(['Needs attention',X.attention.length?'<ul>'+X.attention.map(a=>`<li class="bad">${a.url?`<a href="${esc(a.url)}"${Portal.out(a.url)}>${esc(a.text)}</a>`:esc(a.text)}</li>`).join('')+'</ul>':'<span class="ok">nothing</span>']);
   $('#execrows').innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
   $('#exec-note').textContent=X.github?'Generated from the event log, GitHub, wiki/projects and the report card scores.':'GitHub was not read this time: PR and check states may be behind.';
 }
+
+// ---- Decisions waiting (make ask; tools/agent/decisions.py). A pick copies the answer block the owner pastes into
+// any session; answerBlock must match decisions.block. The claude-cli link opens Claude Code on this computer with the
+// block typed in, not sent (code.claude.com/docs/en/deep-links). ----
+const LETTERS='ABCDEF', PICKED={};
+const answerBlock=(d,L)=>`Owner decision ${d.id} (${[d.project,d.lane].filter(Boolean).join(' ')}): ${L}. ${d.options[LETTERS.indexOf(L)]}\nmake answer ID=${d.id} PICK=${L}`;
+const cliLink=b=>`claude-cli://open?repo=${REPO.replace('https://github.com/','')}&q=${encodeURIComponent('Record this owner answer:\n'+b)}`;
+function decisionsList(list){
+  return '<ul class="decide">'+list.map(d=>{
+    const L=PICKED[d.id], b=L&&d.options[LETTERS.indexOf(L)]!=null?answerBlock(d,L):'';
+    return `<li data-id="${esc(d.id)}"><span class="mute">${esc(d.title)}${d.lane?' '+esc(d.lane):''} · ${esc(when(d.at.slice(0,16)))}${d.session?' · '+esc(d.session):''}:</span> ${esc(d.text)}`
+      +`<span class="opts">${d.options.map((o,i)=>`<button type="button" data-pick="${LETTERS[i]}" aria-pressed="${L===LETTERS[i]}">${LETTERS[i]}. ${esc(o)}${i===0?' <small>(recommended)</small>':''}</button>`).join('')}</span>`
+      +(b?`<pre class="block">${esc(b)}</pre><span class="note" role="status">Copied. Paste it into any Claude session, or <a href="${esc(cliLink(b))}">open Claude Code on this Mac</a> with it typed in.</span>`:'')+'</li>';
+  }).join('')+'</ul>';
+}
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('ul.decide button[data-pick]'); if(!btn) return;
+  const li=btn.closest('li'), id=li.dataset.id, d=(S.summary?.decisions||[]).find(x=>x.id===id); if(!d) return;
+  PICKED[id]=btn.dataset.pick;
+  try{await navigator.clipboard.writeText(answerBlock(d,PICKED[id]));}catch(err){console.warn('clipboard',err);}
+  run('exec',()=>execSummary(S.summary));
+});
 
 // ---- Runs tab ----
 function tiles(D){
@@ -255,7 +283,7 @@ function load(D){
 function prs(D){
   $('#prnote').innerHTML=`${D.open_prs.length} open · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
   const rows=[...D.open_prs.map(p=>({...p,state:'open'})),...D.merged.slice(0,MERGED_SHOWN).map(p=>({...p,state:'merged'}))];
-  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
+  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
 }
 function deploys(D){
   $('#deptable').innerHTML=D.deploys.length?'<tbody>'+D.deploys.slice(0,FEED_SHOWN).map(d=>
@@ -283,7 +311,7 @@ function drawRuns(){run('runs',gantt); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');
 route();
 Portal.every(async()=>{const D=await Portal.data('work'); if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`); S.work=D; drawWork(); drawRuns();},e=>Portal.fail($('#tiles'),'The work data',e));
-Portal.every(async()=>{const X=await Portal.data('summary'); if(X.schema!==SUMMARY_SCHEMA) throw new Error(`summary.json is schema ${X.schema}, this page reads schema ${SUMMARY_SCHEMA}`); run('exec',()=>execSummary(X));},e=>Portal.fail($('#execrows'),'The executive summary',e));
+Portal.every(async()=>{const X=await Portal.data('summary'); if(X.schema!==SUMMARY_SCHEMA) throw new Error(`summary.json is schema ${X.schema}, this page reads schema ${SUMMARY_SCHEMA}`); S.summary=X; run('exec',()=>execSummary(X));},e=>Portal.fail($('#execrows'),'The executive summary',e));
 Portal.every(async()=>{S.hist=await Portal.data('history'); drawRuns();},e=>Portal.fail($('#gantt'),'The earlier runs',e),10);
 Portal.every(async()=>{const C=await Portal.data('cards'); S.cards=C; cards(C); drawRuns(); route();},e=>Portal.fail($('#cardlist'),'The report cards',e),10);
 </script>

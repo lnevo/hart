@@ -32,6 +32,7 @@ REPO = Path(
     os.environ.get("HART_REPO") or CODE
 )  # the checkout git runs in; build.py sets it when it runs origin/main's code
 sys.path.insert(0, str(CODE / "tools" / "agent"))
+import decisions
 import events
 import summary
 
@@ -53,6 +54,7 @@ Run = Callable[..., Any]
 class Lane:
     id: str
     status: str = "queued"
+    what: str = ""
     text: str = ""
     branch: str = ""
     prs: list[int] = field(default_factory=list)
@@ -95,6 +97,54 @@ def wiki_status(text: str) -> tuple[str, str, str]:
     return title, status, (c.group(1).strip() if c else "")
 
 
+LANES_HEAD = re.compile(r"\|\s*Lane\s*\|\s*What\s*\|")
+CELL = re.compile(r"(?<!\\)\|")
+WHAT_CHARS = 140
+LANE_SUFFIX = re.compile(r"\A(.*?\d+)[a-z][\w-]*\Z")  # why: P-L3b-docs, a part with a name, has no row
+
+
+def plain(md: str) -> str:
+    md = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", md)
+    return re.sub(r"\s+", " ", md.replace("`", "").replace("**", "").replace("\\|", "|")).strip()
+
+
+def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
+    m = re.match(r".+?(?<!\be\.g)(?<!\bi\.e)[.!?](?=\s|\Z)", text)
+    out = (m.group(0) if m else text).strip()
+    if len(out) <= limit:
+        return out
+    cut = out[:limit] if out[limit] == " " else out[:limit].rsplit(" ", 1)[0]
+    return cut.rstrip(",;:-( ") + "…"
+
+
+def lane_whats(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    inside = False
+    for line in (raw.strip() for raw in text.splitlines()):
+        if LANES_HEAD.match(line):
+            inside = True
+            continue
+        if not inside:
+            continue
+        if not line.startswith("|"):
+            inside = False
+            continue
+        cells = CELL.split(line.strip("|"))
+        if len(cells) < 2 or set(cells[0].strip()) <= set("-: "):
+            continue
+        lid = plain(cells[0])
+        if lid:
+            out[lid] = first_sentence(plain(cells[1]))
+    return out
+
+
+def lane_what(whats: dict[str, str], lid: str) -> str:
+    if lid in whats:
+        return whats[lid]
+    m = LANE_SUFFIX.match(lid)
+    return whats.get(m.group(1), "") if m else ""
+
+
 PROJECTS = "wiki/projects/"
 ARCHIVED = "archive/history/wiki/projects/"
 
@@ -102,26 +152,30 @@ ARCHIVED = "archive/history/wiki/projects/"
 def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
     """{slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot answer."""
     try:
-        names = run(
-            ["git", "-C", str(REPO), "ls-tree", "--name-only", REF, folder],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=20,
-        ).stdout.split()
-        out = {}
-        for name in names:
-            if name.endswith(".md") and (only is None or Path(name).stem in only):
-                out[Path(name).stem] = run(
-                    ["git", "-C", str(REPO), "show", f"{REF}:{name}"],
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                    timeout=20,
-                ).stdout
-        return out
+        return read_pages(run, folder, only)
     except (OSError, subprocess.SubprocessError):
         return {}
+
+
+def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
+    names = run(
+        ["git", "-C", str(REPO), "ls-tree", "--name-only", REF, folder],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=20,
+    ).stdout.split()
+    out = {}
+    for name in names:
+        if name.endswith(".md") and (only is None or Path(name).stem in only):
+            out[Path(name).stem] = run(
+                ["git", "-C", str(REPO), "show", f"{REF}:{name}"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=20,
+            ).stdout
+    return out
 
 
 # ---- GitHub ----
@@ -316,7 +370,8 @@ def build_projects(
             ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
             if ln.status != "blocked":
                 ln.blocker = ""  # a lane that moves on is no longer waiting
-            ln.text = ev.get("text", ln.text)
+            if ev["kind"] == "lane" or not ln.text:  # why: a worktree event's text is only a fallback
+                ln.text = ev.get("text", ln.text)
             ln.branch = ev.get("branch", ln.branch)
         if ev["kind"] == "note":
             if "eta" in ev:
@@ -354,6 +409,9 @@ def build_projects(
         if wiki_status(text)[1] == "running":
             project(pid)
     for p in projects.values():
+        whats = lane_whats(pages.get(p.id) or archived.get(p.id, ""))
+        for ln in p.lanes:
+            ln.what = lane_what(whats, ln.id)
         p.timeline.sort(key=lambda e: e["at"])
         p.lanes.sort(key=lambda ln: ln.started or "~")
     return sorted(
@@ -538,8 +596,15 @@ def build(
     now: datetime,
     main: dict[str, Any] | None = None,
     archived: dict[str, str] | None = None,
+    name_check: decisions.NameCheck | None = None,
+    asked: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
+    check = name_check or decisions.name_check()
+    # why: `asked` covers decisions.LOOKBACK_DAYS, so a decision stays listed as long as make answer takes it
+    waiting = decisions.waiting(evs if asked is None else asked, check)
+    # why: project timelines and the feed show an ask's text too, so they get the decisions list's public-text check
+    evs = [e for e in evs if not (e["kind"] == "ask" and decisions.ask_problem(e, check))]
     sample_from = (
         now - timedelta(hours=SAMPLE_HOURS)
     ).timestamp()  # compared as times: offsets differ across a DST change
@@ -574,6 +639,7 @@ def build(
                 "branch": p["headRefName"],
                 "draft": p.get("isDraft", False),
                 "checks": summary.checks_state(p.get("statusCheckRollup")),
+                "warned": summary.checks_warned(p.get("statusCheckRollup")),
                 "at": local(p["createdAt"]),
                 "url": p["url"],
             }
@@ -591,6 +657,7 @@ def build(
         "blocks": blocks,
         "main": main,
         "lands_stopped": lands_stopped(evs, prs),
+        "decisions": waiting,
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
     }
 
@@ -609,9 +676,12 @@ def main(argv: list[str] | None = None) -> int:
     since = (now - timedelta(days=DAYS)).date()
     evs, pages = list(events.read(since)), wiki_pages()
     archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
+    ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
+    asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
     data = build(
-        evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), now, main_ci(now=now), archived
-    )
+        evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), now, main_ci(now=now), archived,
+        asked=asked,
+    )  # fmt: skip
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

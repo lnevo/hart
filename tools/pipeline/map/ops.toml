@@ -341,7 +341,7 @@ kind = "unstructured"
 status = "live"
 path = "ops/car-cards/Images"
 local = true
-desc = "Original photo set; process_car_images.py rewrites the repo from it (do not run)."
+desc = "The original photos the pipeline works from, copied from incoming/ by bin/cars review and intake; process_car_images.py rewrites the repo from it (do not run)."
 links = [
   { to = "ops/car-cards/CarImages" },
 ]
@@ -378,9 +378,10 @@ kind = "unstructured"
 status = "live"
 path = "ops/car-cards/incoming"
 local = true
-desc = "Gitignored drop folder for raw phone photos of cars and locos (stage 1 intake)."
+desc = "Gitignored drop folder for raw phone photos of cars and locos (stage 1 intake); review and intake copy each into Images and move the original to incoming/added/, which nothing reads."
 links = [
   { to = "ops/hart-ops/card_pipeline/intake_stages.py", label = "bin/cars review" },
+  { to = "ops/car-cards/Images", label = "copied in" },
 ]
 
 [[node]]
@@ -1248,3 +1249,14 @@ links = [
   { to = "tools/status/layout.py", label = "CS light" },
 ]
 
+
+[[node]]
+id = "ops/crew-call/config.json"
+label = "Crew Call overlay"
+kind = "structured"
+status = "live"
+path = "ops/crew-call/config.json"
+desc = "HART's overlay for Crew Call, the app that coordinates the people at an operating session (wiki/projects/session-host.md): the jobs from the crew sheets, the invitation text from www/docs/Session_Invitation_Emails.md, the time zone and the default group; theme.css and theme.js beside it give the site's CSS, header and footer. Laid over the app's public folder by its tools/assemble.sh; runs on the Mac only, not published (outside www/)."
+links = [
+  { to = "host:mac", label = "served locally by Crew Call" },
+]
