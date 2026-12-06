@@ -214,22 +214,30 @@ class Warnings(unittest.TestCase):
 
 
 class Orient(unittest.TestCase):
-    def test_make_orient_asks_gh_through_its_own_runner_and_shows_the_lanes(self) -> None:
-        prs = [pr(9, "Lane X-1 of p", draft=True)]
+    def test_make_orient_runs_lanes_status_and_shows_its_lines(self) -> None:
         calls: list[list[str]] = []
 
         def fake(cmd: list[str], timeout: int) -> tuple[int, str, str]:
             calls.append(cmd)
-            return 0, json.dumps(prs), ""
+            return 0, "Lanes (from the PRs' Lane lines):\n  p: X-1 open #9\n", ""
 
+        with mock.patch.object(orient, "run", side_effect=fake):
+            out = orient.lane_lines()
+        self.assertEqual(calls, [[sys.executable, str(ROOT / "tools/agent/lanes.py"), "status"]])
+        self.assertEqual(out, ["Lanes (from the PRs' Lane lines):", "  p: X-1 open #9"])
+
+    def test_a_failure_is_one_line(self) -> None:
+        with mock.patch.object(orient, "run", return_value=(2, "", "lanes: boom")):
+            self.assertEqual(orient.lane_lines(), ["Lanes: not read (lanes: boom); run lanes.py status"])
+
+    def test_report_reads_the_prs_once_and_shows_the_warnings(self) -> None:
+        prs = [pr(9, "Lane X-1 of p", draft=True)]
         with (
-            mock.patch.object(orient, "run", side_effect=fake),
             mock.patch.object(lanes, "active", return_value={"p": "# P\n\nStatus: active\n"}),
             mock.patch.object(lanes, "running_sessions", return_value={}),
             mock.patch.object(lanes.events, "read", return_value=iter([])),
         ):
-            out = orient.lane_lines()
-        self.assertEqual(calls, [lanes.GH_LIST])
+            out = lanes.report(prs=prs)
         self.assertEqual(
             out,
             [
@@ -239,15 +247,7 @@ class Orient(unittest.TestCase):
                 '  warning: p X-1 is open with no ETA; make lanes PROJECT=p LANES="X-1" ETA=HH:MM',
             ],
         )
-
-    def test_a_gh_failure_is_one_line(self) -> None:
-        with (
-            mock.patch.object(orient, "run", return_value=(1, "", "offline")),
-            mock.patch.object(lanes, "active", return_value={"p": "# P\n\nStatus: active\n"}),
-            mock.patch.object(lanes.events, "read", return_value=iter([])),
-        ):
-            out = orient.lane_lines()
-        self.assertEqual(out[1], "Lanes: PRs not read (gh pr list failed: offline); lanes from events only")
+        self.assertEqual(lanes.read_prs(1, "", "x\noffline"), "gh pr list failed: offline")
 
 
 class Sessions(unittest.TestCase):

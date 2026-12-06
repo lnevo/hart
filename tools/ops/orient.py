@@ -71,7 +71,6 @@ from orient_pages import (
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 from housekeeping import main_state
-from lanes import GH_LIST, read_prs, report as lane_report
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = Path("wiki/projects")
@@ -405,9 +404,8 @@ def open_prs() -> list[dict] | str:
 
 
 def lane_lines() -> list[str]:
-    code, out, err = run(GH_LIST, NET_TIMEOUT)
-    lines: list[str] = lane_report(prs=read_prs(code, out, err))
-    return lines
+    code, out, err = run([sys.executable, str(ROOT / "tools/agent/lanes.py"), "status"], NET_TIMEOUT)
+    return out.splitlines() if code == 0 else [f"Lanes: not read ({first_line(err or out)}); run lanes.py status"]
 
 
 def deploy_summary() -> list[str]:
