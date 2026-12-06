@@ -137,6 +137,17 @@ class WorktreeEventTest(unittest.TestCase):
 PAGE = "# Status portal (2026-11-30)\n\nStatus: active\nClaimed: agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00\nCoordinator: hart-ed, since 2026-11-30 12:00\n"
 
 
+OLD_CODE_PATHS = ("tools/status", "tools/agent")  # why: build.py's CODE_PATHS before tools/ops and hartlib joined
+
+
+def copy_tracked(paths, dest: Path) -> None:
+    listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", *paths], capture_output=True, check=True)
+    for rel in filter(None, listed.stdout.decode().split("\0")):
+        if (ROOT / rel).is_file():
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / rel, dest / rel)
+
+
 def pr(number, branch, state, merged=None):
     return {
         "number": number,
@@ -157,6 +168,11 @@ class WorkTest(unittest.TestCase):
             work.wiki_status(PAGE), ("Status portal (2026-11-30)", "running", "hart-ed, since 2026-11-30 12:00")
         )
         self.assertEqual(work.wiki_status("# X\n\nStatus: done (2026-11-29)\n")[1], "done")
+
+    def test_a_coordinator_event_older_than_the_window_still_names_the_coordinator(self):
+        old = {"at": "2026-12-01T09:00:00+00:00", "kind": "coordinator", "project": "status-portal", "name": "hart-a7"}
+        (p,) = work.build_projects([], [], {"status-portal": PAGE}, date(2026, 12, 20), coordinators=[old])
+        self.assertTrue(p.coordinator.startswith("hart-a7, since "), p.coordinator)
 
     def test_a_branch_named_by_make_wt_carries_its_prs_into_the_lane(self):
         evs = [
@@ -366,6 +382,66 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(
             (got["thu"], got["bad"]), ("2026-12-03T19:00:00.000Z", None)
         )  # the page reads weekdays as work.py does
+
+    def test_the_extracted_code_paths_hold_everything_the_build_imports(self):
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d).resolve()
+            copy_tracked(build.CODE_PATHS, copy)
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
+            done = subprocess.run(
+                [sys.executable, str(copy / "tools/status/build.py"), "--help"],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                cwd=copy,
+                env=env,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            probe = (
+                f"import sys; sys.path.insert(0, {str(copy / 'tools/status')!r}); import layout, work, lanes; "
+                "print(lanes.__file__); print(lanes.orient_pages.__file__); print(lanes.events.__file__)"
+            )
+            done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
+            self.assertEqual(
+                done.stdout.split(),
+                [str(copy / f) for f in ("tools/agent/lanes.py", "tools/ops/orient_pages.py", "tools/agent/events.py")],
+                done.stderr,
+            )
+
+    def test_a_tree_extracted_without_lanes_helpers_gives_no_lane_status(self):
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d).resolve()
+            copy_tracked(OLD_CODE_PATHS, copy)
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
+            probe = (
+                f"import sys; sys.path.insert(0, {str(copy / 'tools/status')!r}); import work; "
+                "pr = {'state': 'OPEN', 'body': 'Lane P-L1 of process-reset'}; "
+                "print(work.lanes_module(), work.pr_lane(pr))"
+            )
+            done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stdout.split(), ["None", "None"])
+            self.assertIn("lane status not read", done.stderr)
+
+    def test_a_cached_tree_missing_a_code_path_is_extracted_again(self):
+        tar = io.BytesIO()
+        with tarfile.open(fileobj=tar, mode="w") as tf:
+            for rel in build.CODE_PATHS:
+                tf.addfile(tarfile.TarInfo(f"{rel}/marker"), io.BytesIO(b""))
+        fake_git = lambda *args, binary=False: {"rev-parse": "abc123\n", "archive": tar.getvalue()}[args[0]]
+        with (
+            tempfile.TemporaryDirectory() as d,
+            unittest.mock.patch.object(build, "CODE_CACHE", Path(d)),
+            unittest.mock.patch.object(build, "git", side_effect=fake_git) as git,
+        ):
+            stale = Path(d) / "abc123"
+            for rel in OLD_CODE_PATHS:
+                (stale / rel).mkdir(parents=True)
+            self.assertEqual(build.main_code(), stale / "tools" / "status" / "build.py")
+            self.assertTrue(build.complete(stale))
+            build.main_code()
+            self.assertEqual([c.args[0] for c in git.call_args_list].count("archive"), 1)
+            self.assertEqual([p.name for p in Path(d).iterdir()], ["abc123"])
 
     def test_the_build_runs_origin_mains_code_and_falls_back_to_its_own(self):
         tar = io.BytesIO()

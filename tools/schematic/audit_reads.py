@@ -97,6 +97,7 @@ def main() -> int:
     )
     out = sys.__stdout__
     if out is None:
+        print("audit_reads: no stdout, cannot report reads", file=sys.stderr)
         return 1
     out.write("\n".join(lines) + "\n")
     out.flush()  # why: exit flushes sys.stdout (stderr here), not this; under coverage.py the list was lost

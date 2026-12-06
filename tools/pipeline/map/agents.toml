@@ -176,10 +176,24 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start and after gh pr merge: worktree sweep and progress prune as one summary line; memory folder check."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; memory folder check."
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
+  { to = "tools/agent/lanes.py", label = "runs status --short" },
+]
+
+[[node]]
+id = "tools/agent/lanes.py"
+label = "lanes.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/lanes.py"
+desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the coordinator is the newer of the page's Coordinator line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA. make takeover (Coordinator line in a worktree, coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and the PROJECT check of make wt and make note (a slug with a page in wiki/projects/)."
+links = [
+  { to = "tools/agent/events.py", label = "coordinator and note events" },
+  { to = "tools/ops/orient.py", label = "lane lines" },
+  { to = "tools/status/work.py", label = "pr_lane, coordinator" },
 ]
 
 [[node]]
@@ -219,6 +233,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/lane_row.py"
+label = "lane_row.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/lane_row.py"
+desc = "make wt PROJECT= LANE=: warns when the project page on origin/main has no Lanes table row for the lane; the status portal reads a lane's description from that row."
+links = [
+  { to = "tools/status/work.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/agent/worktrees.py"
 label = "worktrees.py"
 kind = "generator"
@@ -229,7 +254,19 @@ links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
   { to = "tools/agent/progress_keep.py", label = "imports" },
+  { to = "tools/agent/worktree_events.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
+]
+
+[[node]]
+id = "tools/agent/worktree_events.py"
+label = "worktree_events.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_events.py"
+desc = "The worktree events worktrees.py appends to the event log: make wt's maps a branch to its project and lane; the sweep's, with status done, ends the lane that branch started, so lanes.py and the status portal stop showing a lane with no PR as running once its worktree is gone."
+links = [
+  { to = "tools/agent/events.py", label = "imports" },
 ]
 
 [[node]]
@@ -476,9 +513,22 @@ label = "events.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/events.py"
-desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note and sample in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note and the status build."
+desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note, sample, ask and answer in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note, make ask, make answer and the status build."
 links = [
   { to = "tools/status/work.py", label = "~/.cache/hart/events" },
+  { to = "tools/agent/decisions.py", label = "ask and answer events" },
+]
+
+[[node]]
+id = "tools/agent/decisions.py"
+label = "decisions.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/decisions.py"
+desc = "Owner decisions waiting (lane P-L27 of process-reset): make ask logs a question with lettered options, recommended first, as an ask event, refused when its text holds the private name, a LAN address or an email address; the status portal lists the unanswered ones as multiple choice and copies an answer block; make answer records the pick in the local ~/.cache/hart/decisions/answers.jsonl (never in the repo) and logs an answer event that names the decision only; orient --short, which the session-start hook shows, lists the answers of the last three days."
+links = [
+  { to = "tools/status/work.py", label = "decisions waiting and ask events (public-text checked again)" },
+  { to = "tools/ops/orient.py", label = "owner answers (local file)" },
 ]
 
 [[node]]

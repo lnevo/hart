@@ -116,6 +116,7 @@ links = [
   { to = "tools/agent/ready.py", label = "make ready" },
   { to = "tools/agent/sync_main.py", label = "make sync-main" },
   { to = "tools/agent/events.py", label = "make note" },
+  { to = "tools/agent/decisions.py", label = "make ask, make answer" },
   { to = "tools/agent/land.py", label = "make land" },
   { to = "tools/agent/triage.py", label = "make triage" },
   { to = "tools/agent/housekeeping.py", label = "make housekeeping (launchd, hourly)" },

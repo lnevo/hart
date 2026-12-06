@@ -20,7 +20,7 @@ numpy==2.4.6
 opencv-python-headless==4.13.0.92
 openpyxl==3.1.5
 packaging==26.2
-pillow==12.2.0
+pillow==13.0.0
 pyclipper==1.4.0
 pycparser==3.0
 pyee==13.0.1
@@ -33,7 +33,7 @@ python-pptx==1.0.2
 PyYAML==6.0.3
 scikit-image==0.26.0
 scipy==1.17.1
-setuptools==81.0.0
+setuptools==84.2.1
 shapely==2.1.2
 sympy==1.14.0
 tifffile==2026.6.1
