@@ -7,7 +7,7 @@ nobody types a time. One file per local day: ~/.cache/hart/events/YYYY-MM-DD.jso
 A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields}. Kinds and their usual fields:
   project   project, status (running | done), text          a project starts or ends
   lane      project, lane, status, text [pr, branch]        a lane starts, changes state or ends
-  worktree  branch, topic [project, lane]                   make wt made a worktree (maps the branch to its lane)
+  worktree  branch, topic [project, lane] | branch, status  make wt made a worktree (maps the branch to its lane); the sweep removed it (status done)
   merge     pr, commit, text                                a PR merged through make land
   land      pr, exit, text                                  a land job ended without a merge
   deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
@@ -42,6 +42,7 @@ KINDS = (
     "ask",
     "answer",
     "notice",
+    "coordinator",
 )
 
 
@@ -92,8 +93,9 @@ def append(
     return event
 
 
-def read(since: date, folder: Path | None = None) -> Iterator[dict[str, Any]]:
-    """Every event from `since` (a day) on, in file order. A line that is not a JSON object is skipped."""
+def read(since: date, folder: Path | None = None, kinds: tuple[str, ...] = ()) -> Iterator[dict[str, Any]]:
+    """Every event from `since` (a day) on, in file order; with `kinds`, only those kinds. A line that is not a JSON
+    object is skipped."""
     folder = folder or events_dir()
     if not folder.is_dir():
         return
@@ -102,11 +104,13 @@ def read(since: date, folder: Path | None = None) -> Iterator[dict[str, Any]]:
             continue
         with f.open(encoding="utf-8") as fh:
             for line in fh:
+                if kinds and not any(f'"{k}"' in line for k in kinds):
+                    continue  # why: a scan of the whole log parses only the lines that can match
                 try:
                     ev = json.loads(line)
                 except ValueError:
                     continue
-                if isinstance(ev, dict) and "at" in ev and "kind" in ev:
+                if isinstance(ev, dict) and "at" in ev and "kind" in ev and (not kinds or ev["kind"] in kinds):
                     if "project" in ev:
                         ev["project"] = project_slug(ev["project"])
                     yield ev

@@ -118,9 +118,9 @@ motive = "owner"
 
 [[ruling]]
 id = "R9"
-date = "2026-11-22"
+date = "2026-12-06"
 kind = "owner"
-text = "The Layout Editor panel and the CATS desks ship only as the owner approved them, and recording an approval fingerprint is the owner's act."
+text = "The Layout Editor panel and the CATS desks ship only as the owner approved them. The owner gives the approval; an agent records the fingerprint."
 scope = "tools/schematic/**"
 enforcer = [
   "tool:tools/schematic/check_approved.py",
@@ -128,7 +128,6 @@ enforcer = [
   "test:tools/schematic/tests/test_approval.py::CliTest::test_a_bare_approve_is_refused_and_so_is_approve_with_check",
 ]
 motive = "PR #958"
-gap = "nothing stops an agent from running the approve command itself"
 
 [[ruling]]
 id = "R10"
@@ -143,12 +142,12 @@ adr = "ADR-034"
 
 [[ruling]]
 id = "R11"
-date = "2026-08-21"
+date = "2026-12-06"
 kind = "owner"
-text = "Nobody explodes or decompiles cats.jar; the CATS source is read from its upstream repository."
+text = "JMRI and CATS are open source and do not need to be decompiled."
 scope = "all"
 enforcer = ["judgment"]
-why = "a local unpack leaves no trace a check can see; .gitignore keeps the class files out of commits"
+why = "the upstream source is public and easier to read than an unpacked jar; first ruled 2026-08-21 as a ban on unpacking cats.jar; .gitignore keeps class files out of commits"
 motive = "owner"
 
 [[ruling]]
