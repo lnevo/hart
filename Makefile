@@ -1,13 +1,14 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help capacity mqtt-clean mqtt-watch wt note wt-sweep orient skill-usage check static baselines pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note wt-sweep orient whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects page> LANE=<id>]
 	@python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE))
+	@$(if $(PROJECT),python3 tools/audit/check_goal_lines.py --form $(PROJECT))
 
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM BLOCKED="waits on ..."]
 	@python3 tools/agent/events.py note "$$TEXT" $${PROJECT:+"project=$$PROJECT"} $${LANE:+"lane=$$LANE"} $${ETA:+"eta=$$ETA"} $${BLOCKED:+"blocker=$$BLOCKED"}  # values reach the shell through the environment, never re-parsed
@@ -26,7 +27,7 @@ housekeeping-uninstall:  ## Unload and remove the hourly housekeeping launchd ag
 	@python3 tools/agent/housekeeping.py uninstall
 
 .PHONY: land
-land:  ## The coordinator queues one PR to merge and returns (0 = queued; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1]; never deploys
+land:  ## The coordinator arms GitHub's auto-merge on one PR and returns (0 = started; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1]; never deploys
 	@test -n "$(PR)" || { echo 'make land: set PR=N' >&2; exit 2; }
 	@python3 tools/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash)
 
@@ -35,14 +36,10 @@ triage:  ## The coordinator verifies /code-review findings: make triage PR=N FIN
 	@test -n '$(subst ','"'"',$(value PR))' -a -n '$(subst ','"'"',$(value FINDINGS))' || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
 	@python3 tools/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
 
-.PHONY: land-status
-land-status:  ## The merge queue: each ticket's PR, session and state, the last lines of its log, and the last land events
-	@python3 tools/agent/land_queue.py status
-
 .PHONY: land-wait
 land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched)
 	@test -n "$(PR)" || { echo 'make land-wait: set PR=N' >&2; exit 2; }
-	@python3 tools/agent/land_queue.py wait $(PR)
+	@python3 tools/agent/land.py $(PR) --wait
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}
@@ -50,27 +47,30 @@ skill-usage:  ## How often each repo skill was loaded in the last 30 days, from 
 orient:  ## Who works on what: claims, worktrees in progress, operating flag, last deploys, open PRs, what waits to be pulled in
 	@python3 tools/ops/orient.py
 
+# whois_quote: $(1) single-quoted for the shell, each ' written as '"'"'.
+whois_quote = '$(subst ','"'"',$(1))'
+whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the pipeline steps that read or write it, its AGENTS.md and agent, where a new check on it goes: make whois FILE=<path> [OFFLINE=1]
+	@$(if $(value FILE),:,echo 'make whois: set FILE=<path>' >&2; exit 2)
+	@python3 tools/ops/whois.py $(call whois_quote,$(value FILE)) $(if $(OFFLINE),--offline)
+
 check:  ## Run every repo check
 	./tools/check.sh
 
-static:  ## Quick local checks before a push or make remote: check.sh's static group, less the panels-* jobs (about 20 s warm)
+static:  ## Quick local checks before a push or make remote: check.sh's static group, less the panels-* jobs (about 20 s warm); TESTS=changed adds the unit tests that import or name a changed file
 	CHECK_ONLY="^($$(python3 tools/pipeline/manifest.py jobs check --group static | awk '{print $$1}' | grep -v '^panels-' | paste -sd'|' -))$$" ./tools/check.sh
-
-baselines:  ## The queue holder's wave-end sweep PR: lower the mypy, habits and hand tables baselines with --update; py sizes --update only drops rows of files gone or at or under their limit
-	python3 tools/audit/check_mypy.py --update
-	python3 tools/audit/check_habits.py --update
-	python3 tools/audit/check_py_sizes.py --update
-	python3 tools/audit/check_hand_tables.py --update
+	$(if $(filter changed,$(TESTS)),python3 tools/ci/changed_tests.py)
 
 pr-kind:  ## Does this branch need make remote? Prints docs, light (make static and the light checks, no make remote) or full, with the reason
 	@python3 tools/ci/changed_kind.py --git
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
-ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR, or a new description for the open one with BODY or BODY_FILE (never merges)
+ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1] [REPLACE_BODY=1] [NEW_PR=1 TOPIC=<topic> (another PR from this worktree, stacked on its open one)] [PR=N (push to open PR N's branch, after make sync-main PR=N)]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR; with the PR open, BODY or BODY_FILE goes under an Update heading in its description (REPLACE_BODY=1: replaces it) (never merges)
 	@python3 tools/agent/ready.py --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) \
 	  --msg-file $(call ready_arg,MSG_FILE) --title $(call ready_arg,TITLE) \
 	  --body $(call ready_arg,BODY) --body-file $(call ready_arg,BODY_FILE) \
-	  --branch $(call ready_arg,BRANCH) --topic $(call ready_arg,TOPIC) $(if $(filter 1 yes true,$(REMOTE)),--remote)
+	  --branch $(call ready_arg,BRANCH) --topic $(call ready_arg,TOPIC) $(if $(filter 1 yes true,$(REMOTE)),--remote) \
+	  $(if $(filter 1 yes true,$(REPLACE_BODY)),--replace-body) $(if $(filter 1 yes true,$(NEW_PR)),--new-pr) \
+	  $(if $(PR),--pr $(call ready_arg,PR))
 
 # ready_arg: one ready.py argument from the variable named $(1), single-quoted. A newline would end the recipe line,
 # so each backslash becomes \\ and each newline \n; ready.py --escaped reads them back.
@@ -80,8 +80,12 @@ define ready_nl
 endef
 ready_arg = '$(subst ','"'"',$(subst $(ready_nl),\n,$(subst \,\\,$(value $(1)))))'
 
-sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
-	@python3 tools/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort) $(foreach k,$(KEEP),--keep '$(subst ','\'',$(k))')
+sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; PR=N merges open PR N's branch instead, so a fix agent in its own worktree continues that PR; a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
+	@python3 tools/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort) $(foreach k,$(KEEP),--keep '$(subst ','\'',$(k))') $(if $(PR),--pr $(call ready_arg,PR))
+
+status-preview:  ## The status portal as it will look once branches merge: make status-preview BRANCHES="topic-or-branch-or-PR ..." [OUT=dir]; origin/main with each merged, built to a temp folder (printed); nothing pushed
+	@test -n "$(BRANCHES)" || { echo 'make status-preview: set BRANCHES="a b"' >&2; exit 2; }
+	@python3 tools/status/preview.py $(foreach b,$(BRANCHES),'$(subst ','\'',$(b))') $(if $(OUT),--out '$(subst ','\'',$(OUT))')
 
 capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold)
 	@python3 tools/agent/capacity.py $(if $(CAN),--can $(CAN))

@@ -9,6 +9,7 @@ hides any real JMRI or CATS on this machine from the "already running" check.
 The cleanup tests (stops, signals, SIGKILL and restore) are in test_panelpro_wrappers_cleanup.py (split for size,
 2026-11-26), which imports the sandbox from here.
 """
+
 from __future__ import annotations
 
 import os
@@ -21,16 +22,60 @@ import time
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 SCRIPTS = "jmri/layouts/hart/scripts"
-WRAPPERS = ("run_panelpro_smoke_test.sh", "run_panelpro_stage1.sh", "run_panelpro_traininfo_repair.sh",
-            "run_sml_discover.sh", "run_nx_discover.sh", "run_ctc_logic_smoke.sh")
-PUBLISHING = ("panel_status.py", "signal_coordinator.py", "sts_car_sync.py", "jmri_cmd_watcher.py",
-              "mimic_relay.py", "brand_new_publisher.py", "WebServerAction")
+WRAPPERS = (
+    "run_panelpro_smoke_test.sh",
+    "run_panelpro_stage1.sh",
+    "run_panelpro_traininfo_repair.sh",
+    "run_sml_discover.sh",
+    "run_nx_discover.sh",
+    "run_ctc_logic_smoke.sh",
+)
+PUBLISHING = (
+    "panel_status.py",
+    "signal_coordinator.py",
+    "sts_car_sync.py",
+    "jmri_cmd_watcher.py",
+    "mimic_relay.py",
+    "brand_new_publisher.py",
+    "WebServerAction",
+)
 LIVE_ID = "My_JMRI_Railroad.3ef75bfd"
-TOOLS = ("bash", "cp", "mv", "rm", "mkdir", "mktemp", "ps", "sleep", "awk", "sed", "head", "tail", "cat",
-         "dirname", "basename", "id", "env", "grep", "chmod", "date", "cut", "cmp", "ls", "tr", "wc", "pgrep",
-         "rmdir")
+TOOLS = (
+    "bash",
+    "cp",
+    "mv",
+    "rm",
+    "mkdir",
+    "mktemp",
+    "ps",
+    "sleep",
+    "awk",
+    "sed",
+    "head",
+    "tail",
+    "cat",
+    "dirname",
+    "basename",
+    "id",
+    "env",
+    "grep",
+    "chmod",
+    "date",
+    "cut",
+    "cmp",
+    "ls",
+    "tr",
+    "wc",
+    "pgrep",
+    "rmdir",
+)
 
 PROFILE_XML = """\
 <?xml version="1.0" encoding="UTF-8"?>
@@ -100,14 +145,18 @@ class Sandbox:
         self.tmp = tmp
         self.root = tmp / "checkout"
         for rel in [f"{SCRIPTS}/{w}" for w in WRAPPERS] + [
-                "tools/hosts/profile_tables_guard.sh", "tools/hosts/panelpro_session.sh",
-                "tools/hosts/pi/jmri_profile_match.sh",
-                "tools/hosts/panelpro_profile.py", "cats/scripts/patch_jmri_startup.py"]:
+            "tools/hosts/profile_tables_guard.sh",
+            "tools/hosts/panelpro_session.sh",
+            "tools/hosts/pi/jmri_profile_match.sh",
+            "tools/hosts/panelpro_profile.py",
+            "cats/scripts/patch_jmri_startup.py",
+        ]:
             dest = self.root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, dest)
-        shutil.copytree(ROOT / "tools/hartlib/src", self.root / "tools/hartlib/src",
-                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(
+            ROOT / "tools/hartlib/src", self.root / "tools/hartlib/src", ignore=shutil.ignore_patterns("__pycache__")
+        )
         (self.root / "jmri/layouts/hart/output").mkdir(parents=True)
         (self.root / "jmri/layouts/hart/output/tables.xml").write_text(TABLES, encoding="utf-8")
         traininfo = self.root / "jmri/layouts/hart/dispatcher/traininfo"
@@ -116,20 +165,31 @@ class Sandbox:
         # build_tables.py stands in for the generator (run_sml_discover.sh): it logs its arguments
         stub = self.root / "tools/schematic/build_tables.py"
         stub.parent.mkdir(parents=True)
-        stub.write_text("import os, sys\nopen(sys.argv[0] + '.log', 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
-                        "sys.exit(2 if os.environ.get('FAKE_TABLES_FAIL') and sys.argv[1] == '--discovered-from' "
-                        "else 0)\n", encoding="utf-8")
-        stub.write_text(stub.read_text(encoding="utf-8").replace(
-            "sys.exit(2 if", "print('ab' * 32) if sys.argv[1] == '--base-hash' else None\nsys.exit(2 if"), encoding="utf-8")
+        stub.write_text(
+            "import os, sys\nopen(sys.argv[0] + '.log', 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+            "sys.exit(2 if os.environ.get('FAKE_TABLES_FAIL') and sys.argv[1] == '--discovered-from' "
+            "else 0)\n",
+            encoding="utf-8",
+        )
+        stub.write_text(
+            stub.read_text(encoding="utf-8").replace(
+                "sys.exit(2 if", "print('ab' * 32) if sys.argv[1] == '--base-hash' else None\nsys.exit(2 if"
+            ),
+            encoding="utf-8",
+        )
         # check_approved.py stands in for the approval check (run_sml_discover.sh): it logs its arguments and passes
         # unless FAKE_UNAPPROVED is set
         approved = self.root / "tools/schematic/check_approved.py"
-        approved.write_text("import os, sys\nopen(sys.argv[0] + '.log', 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
-                            "sys.exit(1 if os.environ.get('FAKE_UNAPPROVED') else 0)\n", encoding="utf-8")
+        approved.write_text(
+            "import os, sys\nopen(sys.argv[0] + '.log', 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+            "sys.exit(1 if os.environ.get('FAKE_UNAPPROVED') else 0)\n",
+            encoding="utf-8",
+        )
         (self.root / "jmri/layouts/hart/data/schematic").mkdir(parents=True)
         self.home = tmp / "home"
-        self.profile = self.make_profile(self.home / "Library/Preferences/JMRI", "My_JMRI_Railroad", LIVE_ID,
-                                         r"home\:JMRI_UserFiles/")
+        self.profile = self.make_profile(
+            self.home / "Library/Preferences/JMRI", "My_JMRI_Railroad", LIVE_ID, r"home\:JMRI_UserFiles/"
+        )
         self.original = self.profile.read_bytes()
         jmri = tmp / "jmri/PanelPro.app/Contents/MacOS"
         jmri.mkdir(parents=True)
@@ -151,20 +211,37 @@ class Sandbox:
         folder.mkdir(parents=True)
         (folder / "profile.properties").write_text(
             f"#fixture\nprofile.name={name}\nprofile.id={pid}\njmri-implementation.user-files={user_files}\n",
-            encoding="utf-8")
+            encoding="utf-8",
+        )
         (folder / "profile.xml").write_text(PROFILE_XML, encoding="utf-8")
         return folder / "profile.xml"
 
     def env(self, profile: Path | None = None, **extra: str) -> dict[str, str]:
-        env = {k: v for k, v in os.environ.items()
-               if not k.startswith(("JMRI_", "HART_", "FAKE_")) and k not in ("JAVA_HOME", "PATH", "HOME")}
-        env.update(HOME=str(self.home), PATH=str(self.bin), JMRI_HOME=str(self.tmp / "jmri"),
-                   JAVA_HOME="/nonexistent-java", FAKE_STATE=str(self.state), FAKE_MODE="exit",
-                   FAKE_PROFILE_XML=str(profile or self.profile), HART_PANELPRO_KILL_WAIT="3",
-                   HART_PANELPRO_POLL="0.1", HART_GUARD_JMRI_RUNNING="0")
-        for name, marker in (("SMOKE", "HART_PANELPRO_SMOKE"), ("STAGE1", "HART_STAGE1"),
-                             ("TRAININFO", "HART_TRAININFO"), ("SML", "HART_SML_DISCOVER"),
-                             ("NX", "HART_NX_DISCOVER"), ("CTC", "HART_CTC_LOGIC_SMOKE")):
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith(("JMRI_", "HART_", "FAKE_")) and k not in ("JAVA_HOME", "PATH", "HOME")
+        }
+        env.update(
+            HOME=str(self.home),
+            PATH=str(self.bin),
+            JMRI_HOME=str(self.tmp / "jmri"),
+            JAVA_HOME="/nonexistent-java",
+            FAKE_STATE=str(self.state),
+            FAKE_MODE="exit",
+            FAKE_PROFILE_XML=str(profile or self.profile),
+            HART_PANELPRO_KILL_WAIT="3",
+            HART_PANELPRO_POLL="0.1",
+            HART_GUARD_JMRI_RUNNING="0",
+        )
+        for name, marker in (
+            ("SMOKE", "HART_PANELPRO_SMOKE"),
+            ("STAGE1", "HART_STAGE1"),
+            ("TRAININFO", "HART_TRAININFO"),
+            ("SML", "HART_SML_DISCOVER"),
+            ("NX", "HART_NX_DISCOVER"),
+            ("CTC", "HART_CTC_LOGIC_SMOKE"),
+        ):
             env[f"{marker}_MARKER"] = str(self.state / f"{name}.done")
             env[f"{marker}_LOG"] = str(self.state / f"{name}.log")
         env.update(extra)
@@ -174,8 +251,15 @@ class Sandbox:
         return ["/bin/bash", str(self.root / SCRIPTS / wrapper)]
 
     def run(self, wrapper: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(self.cmd(wrapper), env=env, capture_output=True, text=True, timeout=90,
-                              cwd=self.tmp, preexec_fn=_default_signals)
+        return subprocess.run(
+            self.cmd(wrapper),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            cwd=self.tmp,
+            preexec_fn=_default_signals,
+        )
 
     def java_pid(self, timeout: float = 20) -> int:
         path = self.state / "java.pid"
@@ -229,8 +313,7 @@ class StartupScriptsOff(WrapperCase):
                     f.unlink()
                 done = self.box.run(wrapper, self.box.env())
                 self.assertEqual(1, done.returncode, done.stderr)
-                self.assertIn("did not produce a marker" if "discover" not in wrapper else "exited before",
-                              done.stderr)
+                self.assertIn("did not produce a marker" if "discover" not in wrapper else "exited before", done.stderr)
                 launched = (self.box.state / "profile_at_launch.xml").read_text(encoding="utf-8")
                 for name in PUBLISHING:
                     line = next(l for l in launched.splitlines() if name in l)
@@ -238,8 +321,11 @@ class StartupScriptsOff(WrapperCase):
                 for name in ("hide_cats_desk_windows.py", "SystemConsoleAction"):
                     line = next(l for l in launched.splitlines() if name in l)
                     self.assertIn('enabled="yes"', line, name)
-                runs = [l for l in launched.splitlines() if 'type="ScriptFile"' in l and 'enabled="yes"' in l
-                        and "hide_cats" not in l]
+                runs = [
+                    l
+                    for l in launched.splitlines()
+                    if 'type="ScriptFile"' in l and 'enabled="yes"' in l and "hide_cats" not in l
+                ]
                 self.assertEqual(1, len(runs), runs)
                 self.assertIn(f"{self.box.root}/{SCRIPTS}/", runs[0])
                 self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
@@ -289,7 +375,7 @@ class StartupScriptsOff(WrapperCase):
         self.assertIn(f"HART_SML_DISCOVER_FILE={stored}\n", launched)
         self.assertNotIn("output/tables.xml", stored)
         self.assertIn("DONE", done.stdout)
-        self.assertNotIn("discovery base", done.stderr)          # a run that finished leaves no note
+        self.assertNotIn("discovery base", done.stderr)  # a run that finished leaves no note
         self.assert_restored()
 
     def test_discovery_needs_the_approved_panel_unless_under_review(self) -> None:
@@ -304,8 +390,9 @@ class StartupScriptsOff(WrapperCase):
         log = (self.box.root / "tools/schematic/check_approved.py.log").read_text().splitlines()
         self.assertEqual(["le-panel"], log)
         self.assert_restored()
-        env = self.box.env(FAKE_MODE="marker", FAKE_MARKER_FROM="HART_SML_DISCOVER_MARKER", FAKE_UNAPPROVED="1",
-                           HART_TABLES_REVIEW="1")
+        env = self.box.env(
+            FAKE_MODE="marker", FAKE_MARKER_FROM="HART_SML_DISCOVER_MARKER", FAKE_UNAPPROVED="1", HART_TABLES_REVIEW="1"
+        )
         done = self.box.run("run_sml_discover.sh", env)
         self.assertEqual(0, done.returncode, done.stderr)
 
@@ -323,7 +410,7 @@ class StartupScriptsOff(WrapperCase):
         self.assert_restored()
 
     def test_a_run_that_fails_after_the_base_says_how_to_restore(self) -> None:
-        done = self.box.run("run_sml_discover.sh", self.box.env())     # PanelPro quits with no marker
+        done = self.box.run("run_sml_discover.sh", self.box.env())  # PanelPro quits with no marker
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertIn("tables.xml is now the discovery base", done.stderr)
         self.assertIn("python3 tools/schematic/build_tables.py", done.stderr)
@@ -362,19 +449,23 @@ class Rehearsal(WrapperCase):
         self.assert_restored()
 
     def test_id_and_xml_that_disagree_stop_before_anything_changes(self) -> None:
-        cases = ({"JMRI_PROFILE_XML": str(self.reh), "JMRI_PROFILE": LIVE_ID},
-                 {"JMRI_PROFILE": "Rehearsal.42"},
-                 {"JMRI_PROFILE_XML": str(self.reh), "JMRI_USER_FILES": str(self.box.tmp / "elsewhere")})
+        cases = (
+            {"JMRI_PROFILE_XML": str(self.reh), "JMRI_PROFILE": LIVE_ID},
+            {"JMRI_PROFILE": "Rehearsal.42"},
+            {"JMRI_PROFILE_XML": str(self.reh), "JMRI_USER_FILES": str(self.box.tmp / "elsewhere")},
+        )
         for extra in cases:
             with self.subTest(**extra):
                 done = self.box.run("run_panelpro_smoke_test.sh", self.box.env(**extra))
                 self.assertEqual(1, done.returncode, done.stderr)
-                self.assertRegex(done.stderr, "would patch one profile and start another|is not the user files folder|"
-                                              "uses the live user files folder|holds a space")
+                self.assertRegex(
+                    done.stderr,
+                    "would patch one profile and start another|is not the user files folder|"
+                    "uses the live user files folder|holds a space",
+                )
                 self.assertFalse((self.box.state / "launch_arg").exists())
                 self.assert_restored(self.reh, self.reh_original)
                 self.assert_restored()
-
 
     def test_a_copy_on_the_live_user_files_or_a_spaced_path_is_refused(self) -> None:
         clone = self.box.make_profile(self.box.tmp / "clone", "Clone", "Clone.1", r"home\:JMRI_UserFiles/")
@@ -391,24 +482,36 @@ class Rehearsal(WrapperCase):
 
 class Deploy(WrapperCase):
     def test_deploy_and_cats_launch_refuse_while_a_backup_is_left(self) -> None:
-        for rel in ("tools/hosts/sync_hart_package.sh", "tools/hosts/redeploy_commit.sh", "cats/scripts/launch_cats.sh",
-                    "tools/hosts/pi/jython_list.sh", "tools/hosts/pi/jython_scripts.txt"):   # the last two: common.sh's
+        for rel in (
+            "tools/hosts/sync_hart_package.sh",
+            "tools/hosts/redeploy_commit.sh",
+            "cats/scripts/launch_cats.sh",
+            "tools/hosts/pi/jython_list.sh",
+            "tools/hosts/pi/jython_scripts.txt",
+        ):  # the last two: common.sh's
             dest = self.box.root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, dest)
-        shutil.copytree(ROOT / "tools/hosts/deploy", self.box.root / "tools/hosts/deploy")   # the entry point's steps
+        shutil.copytree(ROOT / "tools/hosts/deploy", self.box.root / "tools/hosts/deploy")  # the entry point's steps
         (self.box.root / "tools/env").mkdir(parents=True, exist_ok=True)
-        for name in ("load_env.sh", "defaults.env"):   # the steps' shared file reads the host settings first
+        for name in ("load_env.sh", "defaults.env"):  # the steps' shared file reads the host settings first
             shutil.copy2(ROOT / "tools/env" / name, self.box.root / "tools/env" / name)
         self.box.profile.with_name("profile.xml.hart-run.bak").write_bytes(self.box.original)
         env = self.box.env(HART_PI_SSH="nobody@example.invalid", HART_WIN_SSH="nobody@example.invalid")
-        for rel, args in (("tools/hosts/sync_hart_package.sh", ["--stage-only", str(self.box.tmp / "stage")]),
-                          ("tools/hosts/redeploy_commit.sh", ["HEAD", "--pi"]),
-                          ("cats/scripts/launch_cats.sh", [])):
+        for rel, args in (
+            ("tools/hosts/sync_hart_package.sh", ["--stage-only", str(self.box.tmp / "stage")]),
+            ("tools/hosts/redeploy_commit.sh", ["HEAD", "--pi"]),
+            ("cats/scripts/launch_cats.sh", []),
+        ):
             with self.subTest(script=rel):
-                done = subprocess.run(["/bin/bash", str(self.box.root / rel), *args], env=env, capture_output=True,
-                                      preexec_fn=_default_signals,
-                                      text=True, timeout=30)
+                done = subprocess.run(
+                    ["/bin/bash", str(self.box.root / rel), *args],
+                    env=env,
+                    capture_output=True,
+                    preexec_fn=_default_signals,
+                    text=True,
+                    timeout=30,
+                )
                 self.assertEqual(1, done.returncode, done.stderr)
                 self.assertIn("is left from a PanelPro wrapper run that did not finish", done.stderr)
                 self.assertIn(f"panelpro_profile.py restore --profile {self.box.profile}", done.stderr)
@@ -420,12 +523,27 @@ class OneSharedLifecycle(unittest.TestCase):
         for wrapper in WRAPPERS:
             with self.subTest(wrapper=wrapper):
                 text = (ROOT / SCRIPTS / wrapper).read_text(encoding="utf-8")
-                for needed in ('source "$ROOT/tools/hosts/panelpro_session.sh"', "pp_profile", "pp_begin",
-                               "pp_launch", "pp_wait_marker", "refuse_hart_tables "):
+                for needed in (
+                    'source "$ROOT/tools/hosts/panelpro_session.sh"',
+                    "pp_profile",
+                    "pp_begin",
+                    "pp_launch",
+                    "pp_wait_marker",
+                    "refuse_hart_tables ",
+                ):
                     self.assertIn(needed, text)
-                for banned in ("trap ", "pkill", "kill \"$JPID\"", "Library/Preferences/JMRI", "JMRI_UserFiles",
-                               "--after signal_coordinator.py", "enabled=\"no\"", "My_JMRI_Railroad", "Crandic",
-                               "PP_PATCH\" insert"):
+                for banned in (
+                    "trap ",
+                    "pkill",
+                    'kill "$JPID"',
+                    "Library/Preferences/JMRI",
+                    "JMRI_UserFiles",
+                    "--after signal_coordinator.py",
+                    'enabled="no"',
+                    "My_JMRI_Railroad",
+                    "Crandic",
+                    'PP_PATCH" insert',
+                ):
                     self.assertNotIn(banned, text)
 
     def test_one_process_pattern(self) -> None:
@@ -439,15 +557,20 @@ class SmokeTestNames(unittest.TestCase):
         """panelpro_smoke_test.py is Jython and cannot import hartlib: its main and upper prefixes must be
         hartlib.level_devices' and the Layout Editor build's (le_common.py, which build_layout_le.py imports)."""
         import re
-        sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
         from hartlib import level_devices
+
         src = (ROOT / SCRIPTS / "panelpro_smoke_test.py").read_text(encoding="utf-8")
         got = dict(re.findall(r'^(LEVEL_\w+_PREFIX) = "([^"]+)"', src, re.M))
         builder = (ROOT / "tools/schematic/le_common.py").read_text(encoding="utf-8")
-        self.assertEqual(got, {"LEVEL_SENSOR_PREFIX": level_devices.SENSOR_PREFIX,
-                               "LEVEL_BLOCK_PREFIX": level_devices.BLOCK_PREFIX,
-                               "LEVEL_TURNOUT_PREFIX": level_devices.TURNOUT_PREFIX})
-        self.assertTrue(re.search(r"^BLOCK_SYS = level_devices\.BLOCK_PREFIX\b", builder, re.M))   # the build's
+        self.assertEqual(
+            got,
+            {
+                "LEVEL_SENSOR_PREFIX": level_devices.SENSOR_PREFIX,
+                "LEVEL_BLOCK_PREFIX": level_devices.BLOCK_PREFIX,
+                "LEVEL_TURNOUT_PREFIX": level_devices.TURNOUT_PREFIX,
+            },
+        )
+        self.assertTrue(re.search(r"^BLOCK_SYS = level_devices\.BLOCK_PREFIX\b", builder, re.M))  # the build's
 
 
 class PollInterval(unittest.TestCase):
@@ -457,8 +580,13 @@ class PollInterval(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k != "HART_PANELPRO_POLL"}
         if value is not None:
             env["HART_PANELPRO_POLL"] = value
-        return subprocess.run(["bash", "-c", f'source "{ROOT}/tools/hosts/panelpro_session.sh"; _pp_poll 2'],
-                              env=env, capture_output=True, text=True, timeout=30)
+        return subprocess.run(
+            ["bash", "-c", f'source "{ROOT}/tools/hosts/panelpro_session.sh"; _pp_poll 2'],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
 
     def test_a_number_above_zero_overrides_and_anything_else_keeps_the_default(self) -> None:
         self.assertEqual("2", self.poll(None).stdout.strip())
@@ -478,8 +606,10 @@ class UnknownJmriState(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / "probe.py"
             fake.write_text(f"import sys\nsys.exit({code})\n", encoding="utf-8")
-            script = (f'source "{ROOT}/tools/hosts/panelpro_session.sh"; PP_PROFILE_PY="{fake}"; '
-                      'pp_jmri_running; echo "running=$?"; (pp_refuse_running refused); echo "refuse=$?"')
+            script = (
+                f'source "{ROOT}/tools/hosts/panelpro_session.sh"; PP_PROFILE_PY="{fake}"; '
+                'pp_jmri_running; echo "running=$?"; (pp_refuse_running refused); echo "refuse=$?"'
+            )
             return subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
 
     def test_each_answer(self) -> None:

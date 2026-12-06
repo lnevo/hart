@@ -8,6 +8,7 @@ roster over it. These tests pin the pieces that keep a Pi session from being los
 Everything runs on temporary folders, private clones and an ssh stand-in that runs the piped script here against a
 fake JMRI_UserFiles: nothing reaches a host, the live checkout or ~/JMRI_UserFiles.
 """
+
 from __future__ import annotations
 
 import os
@@ -16,13 +17,20 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_deploy_gates import GateHarness  # noqa: E402  (the gate harness: recorders, autopull stand-ins)
-from test_deploy_stage import keep_repo_tables, stage_env  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[3]
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from test_deploy_gates import GateHarness
+    from test_deploy_stage import keep_repo_tables, stage_env
+
+ROOT = root.REPO_ROOT
 SHA = ROOT / "tools/hosts/pi/roster_sha.sh"
 INSTALL = ROOT / "tools/hosts/pi/install_roster.sh"
 CHECK = ROOT / "tools/hosts/pi/unpulled_changes.sh"
@@ -50,7 +58,9 @@ ENTRY = """<?xml version="1.0" encoding="UTF-8"?>
 def write_roster(folder: Path, locos: dict[str, tuple[str, str]]) -> None:
     """A roster at folder: roster.xml and roster/<file> for each id -> (file, address)."""
     (folder / "roster").mkdir(parents=True, exist_ok=True)
-    lines = [f'    <locomotive id="{i}" fileName="{f}" dccAddress="{a}">\n    </locomotive>' for i, (f, a) in locos.items()]
+    lines = [
+        f'    <locomotive id="{i}" fileName="{f}" dccAddress="{a}">\n    </locomotive>' for i, (f, a) in locos.items()
+    ]
     (folder / "roster.xml").write_text(INDEX.format(entries="\n".join(lines)), encoding="utf-8")
     for i, (f, a) in locos.items():
         (folder / "roster" / f).write_text(ENTRY.format(id=i, file=f, addr=a), encoding="utf-8")
@@ -117,7 +127,9 @@ class PiCheckNamesTheRoster(Temp):
         return done.stdout.split()
 
     def program(self) -> None:
-        (self.uf / "roster/2121.xml").write_text(ENTRY.format(id="CSX 2121", file="2121.xml", addr="2121") + "<!-- CVs -->")
+        (self.uf / "roster/2121.xml").write_text(
+            ENTRY.format(id="CSX 2121", file="2121.xml", addr="2121") + "<!-- CVs -->"
+        )
 
     def test_clean_after_a_deploy(self) -> None:
         self.assertEqual([], self.words("0" * 64))
@@ -157,16 +169,23 @@ class PiCheckNamesTheRoster(Temp):
         (self.uf / "tables.xml").write_text("<a Store/>")
         (self.uf / "cats").mkdir()
         (self.uf / "cats/deploy_stamp.txt").write_text("tables_sha256=" + "0" * 64 + "\n")
-        done = subprocess.run(["bash", str(CHECK), str(self.uf), "", "roster:" + "0" * 64], capture_output=True,
-                              text=True)
+        done = subprocess.run(
+            ["bash", str(CHECK), str(self.uf), "", "roster:" + "0" * 64], capture_output=True, text=True
+        )
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual(["tables", "roster"], done.stdout.split())
 
     def test_piped_with_roster_sha_in_front_as_the_gate_sends_it(self) -> None:
         self.program()
         script = SHA.read_text() + CHECK.read_text()
-        done = subprocess.run(["bash", "-s", "--", str(self.uf), "", "roster:" + "0" * 64], input=script,
-                              cwd=self.tmp, capture_output=True, text=True, check=True)
+        done = subprocess.run(
+            ["bash", "-s", "--", str(self.uf), "", "roster:" + "0" * 64],
+            input=script,
+            cwd=self.tmp,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         self.assertEqual(["roster"], done.stdout.split())
 
 
@@ -232,15 +251,23 @@ class DeployStopsOnAnUnpulledRoster(Temp):
             f'echo "ssh $*" >>"{self.tmp}/network.log"\n'
             'cmd="${@: -1}"\n'
             '[[ "$cmd" == true ]] && exit 0\n'
-            "if [[ \"$cmd\" == \"bash -s -- '\"* ]]; then eval \"exec $cmd\"; fi\n"
-            "exit 99\n", encoding="utf-8")
+            'if [[ "$cmd" == "bash -s -- \'"* ]]; then eval "exec $cmd"; fi\n'
+            "exit 99\n",
+            encoding="utf-8",
+        )
         # the Pi as the last deploy left it: the repo's roster and its stamp
         shutil.copytree(MASTER, self.uf, dirs_exist_ok=True)
         (self.uf / ".roster_deployed.sha256").write_text(roster_sha(self.uf) + "\n")
 
     def deploy(self) -> subprocess.CompletedProcess:
-        return subprocess.run(["bash", str(SYNC), "--pi", "--check-pi-only"], cwd=ROOT, env=self.env,
-                              capture_output=True, text=True, timeout=600)
+        return subprocess.run(
+            ["bash", str(SYNC), "--pi", "--check-pi-only"],
+            cwd=ROOT,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
 
     def test_clean_roster_passes(self) -> None:
         done = self.deploy()
@@ -272,7 +299,9 @@ class PiRosterIsSavedByTheGate(GateHarness):
             f'echo "roster in $(pwd) $* from_main=$HART_AUTOPULL_FROM_MAIN" >>"{log}"\n'
             f'[[ ! -f "{t}/fail_roster" ]] || {{ echo "ssh dropped" >&2; exit 1; }}\n'
             'echo "Pulled: the Pi\'s DecoderPro roster (abc) -> $(pwd)/jmri/layouts/hart/roster"\n'
-            f'[[ ! -f "{t}/check_roster" ]] || {{ echo "FAIL     ZZ 1: no locos.csv row"; exit 3; }}\n', encoding="utf-8")
+            f'[[ ! -f "{t}/check_roster" ]] || {{ echo "FAIL     ZZ 1: no locos.csv row"; exit 3; }}\n',
+            encoding="utf-8",
+        )
         self.env["HART_AUTOPULL_ROSTER"] = str(d / "roster.sh")
 
     def test_the_plain_stop_names_the_roster_pull(self) -> None:
@@ -289,8 +318,11 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.unpulled("roster")
         done = self.deploy("--pi")
         self.assertEqual([f"roster in {ROOT}  from_main=0"], self.autopull_log())
-        self.assertIn(f"brought the Pi's DecoderPro roster into {ROOT}/jmri/layouts/hart/roster; review, commit and "
-                      "merge it, then deploy", done.stderr)
+        self.assertIn(
+            f"brought the Pi's DecoderPro roster into {ROOT}/jmri/layouts/hart/roster; review, commit and "
+            "merge it, then deploy",
+            done.stderr,
+        )
         self.assertIn("STOP: the Pi's changes are saved, not shipped.", done.stderr)
         self.assert_nothing_shipped(done)
 
@@ -342,8 +374,10 @@ class PiRosterIsSavedByTheGate(GateHarness):
         del self.env["HART_AUTOPULL_ROSTER"]
         self.unpulled("roster")
         done = self.deploy("--pi")
-        self.assertIn("is from before the roster pull (no tools/ops/pull_roster.sh); nothing was kept for the "
-                      "DecoderPro roster", done.stderr)
+        self.assertIn(
+            "is from before the roster pull (no tools/ops/pull_roster.sh); nothing was kept for the DecoderPro roster",
+            done.stderr,
+        )
         self.assertNotIn("brought the Pi's DecoderPro roster", done.stderr)
         self.assert_nothing_shipped(done)
 
@@ -352,8 +386,9 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.deploy("--pi")
         asks = [c for c in self.calls() if "bash -s -- '" in c]
         sha = ROOT / "tools/hosts/pi/roster_sha.sh"
-        want = subprocess.run(["bash", str(sha), str(ROOT / "jmri/layouts/hart/roster")],
-                              capture_output=True, text=True, check=True).stdout.strip()
+        want = subprocess.run(
+            ["bash", str(sha), str(ROOT / "jmri/layouts/hart/roster")], capture_output=True, text=True, check=True
+        ).stdout.strip()
         self.assertTrue(asks and f" roster:{want}" in asks[0], asks)
 
 
@@ -384,17 +419,31 @@ class Pull(Temp):
             "#!/bin/bash\n"
             f'echo "ssh ${{@: -1}}" >>"{self.log}"\n'
             'cmd="${@: -1}"\n'
-            "if [[ \"$cmd\" == \"bash -s -- '\"* ]]; then eval \"exec $cmd\"; fi\n"
-            "exit 99\n", encoding="utf-8")
+            'if [[ "$cmd" == "bash -s -- \'"* ]]; then eval "exec $cmd"; fi\n'
+            "exit 99\n",
+            encoding="utf-8",
+        )
         (bins / "ssh").chmod(0o755)
-        self.env = dict(os.environ, PATH=f"{bins}{os.pathsep}{os.environ['PATH']}",
-                        HART_ENV_FILE=str(self.tmp / "none"), HART_PI_SSH="pi.example.invalid",
-                        HART_PI_USERFILES=str(self.uf), HART_AUTOPULL_FROM_MAIN="0", HART_SSH_MUX="0")
+        self.env = dict(
+            os.environ,
+            PATH=f"{bins}{os.pathsep}{os.environ['PATH']}",
+            HART_ENV_FILE=str(self.tmp / "none"),
+            HART_PI_SSH="pi.example.invalid",
+            HART_PI_USERFILES=str(self.uf),
+            HART_AUTOPULL_FROM_MAIN="0",
+            HART_SSH_MUX="0",
+        )
 
     def pull(self) -> subprocess.CompletedProcess:
         self.before = self.master_files()
-        return subprocess.run(["bash", str(self.repo / "tools/ops/pull_roster.sh")], cwd=self.repo, env=self.env,
-                              capture_output=True, text=True, timeout=300)
+        return subprocess.run(
+            ["bash", str(self.repo / "tools/ops/pull_roster.sh")],
+            cwd=self.repo,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
 
     def master_files(self) -> dict[str, bytes]:
         """The clone's roster master, file by file (it may be untracked until the master is committed)."""
@@ -418,8 +467,9 @@ class Pull(Temp):
         self.assertIn("Pulled: the Pi's DecoderPro roster", done.stdout)
         self.assertEqual(roster_sha(self.uf), roster_sha(self.repo / "jmri/layouts/hart/roster"))
         self.assertFalse((self.repo / "jmri/layouts/hart/roster/roster/2235.xml").exists())
-        self.assertEqual(pi_before, {p: p.read_bytes() for p in self.uf.rglob("*") if p.is_file()},
-                         "the pull wrote on the Pi")
+        self.assertEqual(
+            pi_before, {p: p.read_bytes() for p in self.uf.rglob("*") if p.is_file()}, "the pull wrote on the Pi"
+        )
         self.assertFalse((self.uf / ".roster_deployed.sha256").exists(), "the pull marked the Pi")
 
     def test_a_pi_without_a_roster_pulls_nothing(self) -> None:
@@ -431,8 +481,12 @@ class Pull(Temp):
 
     def test_a_new_loco_the_master_lacks_keeps_the_files_and_exits_3(self) -> None:
         idx = self.uf / "roster.xml"
-        idx.write_text(idx.read_text().replace(
-            "  </roster>", '    <locomotive id="ZZ 1" fileName="ZZ1.xml" dccAddress="1">\n    </locomotive>\n  </roster>'))
+        idx.write_text(
+            idx.read_text().replace(
+                "  </roster>",
+                '    <locomotive id="ZZ 1" fileName="ZZ1.xml" dccAddress="1">\n    </locomotive>\n  </roster>',
+            )
+        )
         (self.uf / "roster/ZZ1.xml").write_text(ENTRY.format(id="ZZ 1", file="ZZ1.xml", addr="1"))
         done = self.pull()
         self.assertEqual(3, done.returncode, done.stdout + done.stderr)
@@ -452,8 +506,9 @@ class Pull(Temp):
         newwt = self.tmp / "newwt.sh"
         calls = self.tmp / "newwt.log"
         newwt.write_text(f'echo "$1" >>"{calls}"\n' + (f'echo "{target}"\n' if target else "exit 1\n"))
-        self.env.update(HART_AUTOPULL_FROM_MAIN="1", HART_AUTOPULL_NEWWT=str(newwt),
-                        HART_AUTOPULL_WT_DIR=str(self.tmp / "wt"))
+        self.env.update(
+            HART_AUTOPULL_FROM_MAIN="1", HART_AUTOPULL_NEWWT=str(newwt), HART_AUTOPULL_WT_DIR=str(self.tmp / "wt")
+        )
         return calls
 
     def test_from_the_main_checkout_nothing_to_pull_makes_no_worktree(self) -> None:
@@ -483,8 +538,9 @@ class Pull(Temp):
         entry.write_text(entry.read_text() + "<!-- CVs -->")
         newwt = self.tmp / "newwt.sh"
         newwt.write_text("exit 1\n")
-        self.env.update(HART_AUTOPULL_FROM_MAIN="1", HART_AUTOPULL_NEWWT=str(newwt),
-                        HART_AUTOPULL_WT_DIR=str(self.tmp / "wt"))
+        self.env.update(
+            HART_AUTOPULL_FROM_MAIN="1", HART_AUTOPULL_NEWWT=str(newwt), HART_AUTOPULL_WT_DIR=str(self.tmp / "wt")
+        )
         done = self.pull()
         self.assertEqual(1, done.returncode)
         self.assertIn("could not make the worktree ops-pull-", done.stderr)

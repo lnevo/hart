@@ -1,15 +1,22 @@
 """The main line a Start button lights on the pipeline map: mainLine in tools/ops/pipeline_map_helpers.js, run under
 node on small graphs and on each preset's chain in the real map."""
+
 from __future__ import annotations
 
 import importlib.util
 import json
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "tools/ops/build_pipeline_map.py")
 assert SPEC is not None and SPEC.loader is not None
 MAP = importlib.util.module_from_spec(SPEC)
@@ -52,12 +59,24 @@ def links(*pairs: str, side: tuple[str, ...] = ()) -> list[dict]:
 
 def run(script: str, arg: object, *extra: str) -> list:
     # the argument goes on stdin: the real map's links are past the 128 KB Linux allows one argument
-    return json.loads(subprocess.run([NODE, "-e", script, str(MAP.HELPERS_JS), *extra], input=json.dumps(arg),
-                                     capture_output=True, text=True, check=True).stdout)
+    return json.loads(
+        subprocess.run(
+            [NODE, "-e", script, str(MAP.HELPERS_JS), *extra],
+            input=json.dumps(arg),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    )
 
 
-def main_line(edges: list[dict], focus: str, stops: tuple[str, ...] = (), up: list[str] | None = None,
-              down: list[str] | None = None) -> list[str]:
+def main_line(
+    edges: list[dict],
+    focus: str,
+    stops: tuple[str, ...] = (),
+    up: list[str] | None = None,
+    down: list[str] | None = None,
+) -> list[str]:
     return run(SCRIPT, {"edges": edges, "focus": focus, "stops": list(stops), "up": up, "down": down})
 
 
@@ -129,12 +148,16 @@ process.stdout.write(JSON.stringify({ line, also, drawn: line && m.withLine(a.dr
 
 def named(presets: list[dict], focus: str, drawn: dict, every: dict) -> dict:
     arg = {"presets": presets, "focus": focus, "drawn": drawn, "all": every}
-    return json.loads(subprocess.run([NODE, "-e", NAMED, str(MAP.HELPERS_JS)], input=json.dumps(arg),
-                                     capture_output=True, text=True, check=True).stdout)
+    return json.loads(
+        subprocess.run(
+            [NODE, "-e", NAMED, str(MAP.HELPERS_JS)], input=json.dumps(arg), capture_output=True, text=True, check=True
+        ).stdout
+    )
 
 
 class PresetLineCheckTest(unittest.TestCase):
     """line_problems: a preset's own line in build_pipeline_map.py."""
+
     IDS = {"a", "b", "f", "d"}
     EDGES = {("a", "b"), ("b", "f"), ("f", "d")}
 
@@ -154,8 +177,7 @@ class PresetLineCheckTest(unittest.TestCase):
 
     def test_unknown_ids_repeats_and_a_bad_shape(self) -> None:
         self.assertEqual(self.problems(["x", "f"]), ["line: 'x' is not a node"])
-        self.assertEqual(self.problems(["f", "d", "f"]),
-                         ["line: 'f' is listed twice", "line: no link from 'd' to 'f'"])
+        self.assertEqual(self.problems(["f", "d", "f"]), ["line: 'f' is listed twice", "line: no link from 'd' to 'f'"])
         for bad in ([], "f", [1]):
             self.assertEqual(self.problems(bad), ["line must be a list of node ids"])
 
@@ -185,6 +207,7 @@ class PresetLineCheckTest(unittest.TestCase):
 
 class PresetAlsoCheckTest(unittest.TestCase):
     """also_problems: the boxes a preset lights beside its line."""
+
     IDS = {"a", "f", "d", "s", "t"}
     EDGES = {("a", "f"), ("f", "d"), ("f", "s")}
 
@@ -208,14 +231,19 @@ class PresetAlsoCheckTest(unittest.TestCase):
 @unittest.skipUnless(NODE, "node is not installed")
 class NamedLineDrawTest(unittest.TestCase):
     """presetLine finds the preset's own line; withLine adds the line's missing boxes and links to the drawing."""
+
     EVERY = {"nodes": [{"id": v} for v in "abfdx"], "edges": links("a>b", "b>f", "f>d", "x>f", "a>x")}
 
     def test_missing_boxes_and_links_join_the_drawing(self) -> None:
         drawn = {"nodes": [{"id": "f", "kept": 1}, {"id": "x"}], "edges": links("x>f")}
         got = named([{"focus": "f", "line": ["a", "b", "f", "d"]}], "f", drawn, self.EVERY)
         self.assertEqual(got["line"], ["a", "b", "f", "d"])
-        self.assertEqual(got["drawn"]["nodes"], [{"id": "f", "kept": 1}, {"id": "x"}, {"id": "a"}, {"id": "b"}, {"id": "d"}])
-        self.assertEqual([(e["from"], e["to"]) for e in got["drawn"]["edges"]], [("x", "f"), ("a", "b"), ("b", "f"), ("f", "d")])
+        self.assertEqual(
+            got["drawn"]["nodes"], [{"id": "f", "kept": 1}, {"id": "x"}, {"id": "a"}, {"id": "b"}, {"id": "d"}]
+        )
+        self.assertEqual(
+            [(e["from"], e["to"]) for e in got["drawn"]["edges"]], [("x", "f"), ("a", "b"), ("b", "f"), ("f", "d")]
+        )
 
     def test_a_link_already_drawn_or_listed_twice_is_added_once(self) -> None:
         every = {"nodes": self.EVERY["nodes"], "edges": self.EVERY["edges"] + links("f>d")}

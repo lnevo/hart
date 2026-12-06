@@ -1,6 +1,7 @@
 """Speed-match tools, offline part: the default guard list, the roster profile writer, the stop
 test job and its comparison. Shares helpers with test_speedmatch.py.
 """
+
 from __future__ import annotations
 
 import ast
@@ -13,15 +14,19 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 from lengths_fixture import write_lengths  # noqa: E402
 from speedmatch_jython_fake import FakeProfile, FakeRosterEntry, World, run_job  # noqa: E402
-from test_speedmatch import FORBIDDEN_EVERYWHERE, SM, ROOT, analyze, make_job, mover  # noqa: E402
+from test_speedmatch import FORBIDDEN_EVERYWHERE, SM, analyze, make_job, mover  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
 from hartlib.paths import REPO_TABLES_XML  # noqa: E402
 
-sys.path.insert(0, str(SM))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import profile_to_roster as p2r  # noqa: E402
 import stoptest_compare as stc  # noqa: E402
 
@@ -58,8 +63,21 @@ class DefaultGuard(unittest.TestCase):
 
     def test_default_reaches_the_job(self):
         d = Path(tempfile.mkdtemp())
-        make_job.main(["move", "--loco", "L", "--direction", "forward", "--guard", "default",
-                       "--until", "BS Switch 33", "--out", str(d / "m.py")])
+        make_job.main(
+            [
+                "move",
+                "--loco",
+                "L",
+                "--direction",
+                "forward",
+                "--guard",
+                "default",
+                "--until",
+                "BS Switch 33",
+                "--out",
+                str(d / "m.py"),
+            ]
+        )
         ns: dict = {}
         exec(compile((d / "m.py").read_text().split(make_job.RUNNER_MARK)[0], "job", "exec"), ns)
         self.assertEqual(ns["GUARD"], make_job.DEFAULT_GUARD)
@@ -71,9 +89,18 @@ def say(log):
 
 
 def rows_for(loco, direction, run, steps, complete=True, reason="settled"):
-    return [{"loco": loco, "direction": direction, "step": str(s), "reason": reason,
-             "median_mm_s": str(10.0 * int(str(s).split("#")[0])), "run": str(run), "run_complete": str(complete)}
-            for s in steps]
+    return [
+        {
+            "loco": loco,
+            "direction": direction,
+            "step": str(s),
+            "reason": reason,
+            "median_mm_s": str(10.0 * int(str(s).split("#")[0])),
+            "run": str(run),
+            "run_complete": str(complete),
+        }
+        for s in steps
+    ]
 
 
 def as_csv(rows):
@@ -88,11 +115,14 @@ def as_csv(rows):
 
 class ProfileToRoster(unittest.TestCase):
     def test_latest_complete_run_settled_steps_only(self):
-        rows = (rows_for("A", "forward", 1, [2, 4]) + rows_for("A", "forward", 3, [2, 4, 126])
-                + rows_for("A", "forward", 5, [2], complete=False)
-                + rows_for("A", "forward", 3, ["126#2"])
-                + rows_for("A", "forward", 3, [64], reason="max")
-                + rows_for("A", "reverse", 2, [2, 4, 126]))
+        rows = (
+            rows_for("A", "forward", 1, [2, 4])
+            + rows_for("A", "forward", 3, [2, 4, 126])
+            + rows_for("A", "forward", 5, [2], complete=False)
+            + rows_for("A", "forward", 3, ["126#2"])
+            + rows_for("A", "forward", 3, [64], reason="max")
+            + rows_for("A", "reverse", 2, [2, 4, 126])
+        )
         rows[0]["median_mm_s"] = "999"  # run 1 is not the latest
         pl = p2r.build_payload(as_csv(rows), "A")
         self.assertEqual([p["step"] for p in pl["points"]], [2, 4, 126])
@@ -108,44 +138,54 @@ class ProfileToRoster(unittest.TestCase):
         with self.assertRaises(p2r.ProfileRefusal):
             p2r.build_payload(as_csv(rows_for("A", "forward", 1, [2])), "A")
         with self.assertRaises(p2r.ProfileRefusal):
-            p2r.build_payload(as_csv(rows_for("A", "forward", 1, [2]) + rows_for("A", "reverse", 2, [2], complete=False)), "A")
+            p2r.build_payload(
+                as_csv(rows_for("A", "forward", 1, [2]) + rows_for("A", "reverse", 2, [2], complete=False)), "A"
+            )
         with self.assertRaises(p2r.ProfileRefusal):
-            p2r.build_payload(as_csv(rows_for("A", "forward", 1, [2], reason="max") + rows_for("A", "reverse", 2, [2])), "A")
+            p2r.build_payload(
+                as_csv(rows_for("A", "forward", 1, [2], reason="max") + rows_for("A", "reverse", 2, [2])), "A"
+            )
         with self.assertRaises(p2r.ProfileRefusal):  # nothing in common
             p2r.build_payload(as_csv(rows_for("A", "forward", 1, [2]) + rows_for("A", "reverse", 2, [4])), "A")
         with self.assertRaises(p2r.ProfileRefusal):  # another loco's rows do not count
             p2r.build_payload(as_csv(rows_for("B", "forward", 1, [2]) + rows_for("B", "reverse", 2, [2])), "A")
 
     def test_merge_takes_each_step_from_the_latest_complete_run_that_settled_it(self):
-        rows = (rows_for("A", "forward", 1, [8, 16, 24, 48]) + rows_for("A", "forward", 4, [8, 16, 24])
-                + rows_for("A", "forward", 6, [16], complete=False)
-                + rows_for("A", "reverse", 2, [8, 16, 24, 48]) + rows_for("A", "reverse", 5, [8], reason="max"))
+        rows = (
+            rows_for("A", "forward", 1, [8, 16, 24, 48])
+            + rows_for("A", "forward", 4, [8, 16, 24])
+            + rows_for("A", "forward", 6, [16], complete=False)
+            + rows_for("A", "reverse", 2, [8, 16, 24, 48])
+            + rows_for("A", "reverse", 5, [8], reason="max")
+        )
         for r in rows:
             if r["run"] == "4":
-                r["median_mm_s"] = str(float(r["median_mm_s"]) + 1)   # the re-run after a CV change
+                r["median_mm_s"] = str(float(r["median_mm_s"]) + 1)  # the re-run after a CV change
             if r["run"] == "6":
-                r["median_mm_s"] = "999"                              # incomplete: never used
+                r["median_mm_s"] = "999"  # incomplete: never used
         pl = p2r.build_payload(as_csv(rows), "A", merge=True)
         fwd = {p["step"]: p["forward_mm_s"] for p in pl["points"]}
         self.assertEqual(fwd, {8: 81.0, 16: 161.0, 24: 241.0, 48: 480.0})
         src = {s["step"]: (s["forward_run"], s["reverse_run"]) for s in pl["sources"]}
         self.assertEqual(src[16], (4, 2))
         self.assertEqual(src[48], (1, 2))
-        self.assertEqual(src[8], (4, 2))   # run 5 did not settle step 8
+        self.assertEqual(src[8], (4, 2))  # run 5 did not settle step 8
         # without merge only the latest complete run counts: reverse run 5 settled nothing
         with self.assertRaises(p2r.ProfileRefusal):
             p2r.build_payload(as_csv(rows), "A")
 
     def test_merge_orders_runs_by_log_time_not_run_number(self):
         rows = rows_for("A", "forward", 1, [16]) + rows_for("A", "forward", 2, [16]) + rows_for("A", "reverse", 3, [16])
-        rows[0]["median_mm_s"] = "170"; rows[1]["median_mm_s"] = "150"
-        rows[0]["log"] = "steprun_A_forward_20261113_171458.log"   # run 1 is the newer one
+        rows[0]["median_mm_s"] = "170"
+        rows[1]["median_mm_s"] = "150"
+        rows[0]["log"] = "steprun_A_forward_20261113_171458.log"  # run 1 is the newer one
         rows[1]["log"] = "steprun_A_forward_20261113_125138.log"
         rows[2]["log"] = "steprun_A_reverse_20261113_120000.log"
         d = Path(tempfile.mkdtemp()) / "profile.csv"
         with open(d, "w", newline="") as fh:
             w = csv.DictWriter(fh, ["loco", "direction", "step", "reason", "median_mm_s", "run", "run_complete", "log"])
-            w.writeheader(); w.writerows(rows)
+            w.writeheader()
+            w.writerows(rows)
         pl = p2r.build_payload(d, "A", merge=True)
         self.assertEqual(pl["points"][0]["forward_mm_s"], 170.0)
         self.assertEqual(pl["sources"][0]["forward_run"], 1)
@@ -158,16 +198,32 @@ class ProfileToRoster(unittest.TestCase):
 
     def test_cli_reads_the_analysis_csv_and_refuses_with_a_message(self):
         d = Path(tempfile.mkdtemp())
-        head = ["loco", "direction", "step", "travel", "blocks_per_reading", "readings", "readings_used",
-                "median_mm_s", "rel_sd_pct", "settled", "reason", "run", "run_complete", "log"]
+        head = [
+            "loco",
+            "direction",
+            "step",
+            "travel",
+            "blocks_per_reading",
+            "readings",
+            "readings_used",
+            "median_mm_s",
+            "rel_sd_pct",
+            "settled",
+            "reason",
+            "run",
+            "run_complete",
+            "log",
+        ]
         with open(d / "profile.csv", "w", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(head)
             w.writerow(["A", "forward", "126", "east", 1, 5, 5, 430.0, 1.0, True, "settled", 1, True, "x"])
             w.writerow(["A", "reverse", "126", "west", 1, 5, 5, 425.5, 1.0, True, "settled", 2, True, "x"])
         p2r.main([str(d / "profile.csv"), "--loco", "A", "--out", str(d / "p.json")])
-        self.assertEqual(json.loads((d / "p.json").read_text())["points"],
-                         [{"step": 126, "forward_mm_s": 430.0, "reverse_mm_s": 425.5}])
+        self.assertEqual(
+            json.loads((d / "p.json").read_text())["points"],
+            [{"step": 126, "forward_mm_s": 430.0, "reverse_mm_s": 425.5}],
+        )
         with self.assertRaises(SystemExit) as cm:
             p2r.main([str(d / "profile.csv"), "--loco", "B", "--out", str(d / "q.json")])
         self.assertIn("refused", str(cm.exception))
@@ -181,9 +237,13 @@ class ProfileToRoster(unittest.TestCase):
 class ProfileJob(unittest.TestCase):
     def payload(self, **kw):
         d = Path(tempfile.mkdtemp())
-        pl = {"roster_id": "CSX 2121", "points": [
-            {"step": 2, "forward_mm_s": 8.0, "reverse_mm_s": 9.0},
-            {"step": 126, "forward_mm_s": 430.0, "reverse_mm_s": 425.0}]}
+        pl = {
+            "roster_id": "CSX 2121",
+            "points": [
+                {"step": 2, "forward_mm_s": 8.0, "reverse_mm_s": 9.0},
+                {"step": 126, "forward_mm_s": 430.0, "reverse_mm_s": 425.0},
+            ],
+        }
         pl.update(kw)
         (d / "p.json").write_text(json.dumps(pl))
         return d
@@ -199,8 +259,9 @@ class ProfileJob(unittest.TestCase):
         text, ns = self.settings(self.payload())
         self.assertEqual(ns["P_ID"], "CSX 2121")
         self.assertIs(ns["APPLY"], False)
-        self.assertEqual([(p["key"], p["forward"], p["reverse"]) for p in ns["POINTS"]],
-                         [(16, 8.0, 9.0), (1000, 430.0, 425.0)])
+        self.assertEqual(
+            [(p["key"], p["forward"], p["reverse"]) for p in ns["POINTS"]], [(16, 8.0, 9.0), (1000, 430.0, 425.0)]
+        )
         _, ns = self.settings(self.payload(), "--apply")
         self.assertIs(ns["APPLY"], True)
 
@@ -224,8 +285,11 @@ class ProfileJob(unittest.TestCase):
         d = Path(tempfile.mkdtemp())
         (d / "list.json").write_text("[]")
         (d / "bad.json").write_text("{")
-        for name, fragment in (("missing.json", "cannot read the payload"), ("bad.json", "is not JSON"),
-                               ("list.json", "is not an object")):
+        for name, fragment in (
+            ("missing.json", "cannot read the payload"),
+            ("bad.json", "is not JSON"),
+            ("list.json", "is not an object"),
+        ):
             with self.assertRaises(SystemExit) as cm:
                 make_job.main(["profile", "--payload", str(d / name), "--out", str(d / "j.py")])
             self.assertIn(fragment, str(cm.exception))
@@ -233,12 +297,17 @@ class ProfileJob(unittest.TestCase):
         self.assertFalse((d / "j.py").exists())
 
     def test_a_point_without_a_whole_step_is_a_job_error(self):
-        for point in ({"forward_mm_s": 8.0, "reverse_mm_s": 9.0}, {"step": "x", "forward_mm_s": 8.0, "reverse_mm_s": 9.0},
-                      {"step": 127, "forward_mm_s": 8.0, "reverse_mm_s": 9.0}):
+        for point in (
+            {"forward_mm_s": 8.0, "reverse_mm_s": 9.0},
+            {"step": "x", "forward_mm_s": 8.0, "reverse_mm_s": 9.0},
+            {"step": 127, "forward_mm_s": 8.0, "reverse_mm_s": 9.0},
+        ):
             with self.assertRaisesRegex(make_job.JobError, "payload point"):
                 make_job.profile_point(point)
-        self.assertEqual(make_job.profile_point({"step": 63, "forward_mm_s": 1, "reverse_mm_s": 2.5}),
-                         {"key": 500, "step": 63, "forward": 1.0, "reverse": 2.5})
+        self.assertEqual(
+            make_job.profile_point({"step": 63, "forward_mm_s": 1, "reverse_mm_s": 2.5}),
+            {"key": 500, "step": 63, "forward": 1.0, "reverse": 2.5},
+        )
 
     def test_two_points_on_one_throttle_key_are_refused(self):
         d = self.payload(points=[{"step": 2, "forward_mm_s": 8.0, "reverse_mm_s": 9.0}] * 2)
@@ -264,8 +333,13 @@ class ProfileJob(unittest.TestCase):
         self.assertEqual(res.world.entries["CSX 2121"].profile.points, {500: (200.0, 210.0)})
         self.assertEqual(res.world.calls, [])
         log = " | ".join(say(res.log))
-        for want in ("PROFILE loco=CSX 2121 apply=False", "OLD 1 points", "NEW 2 points",
-                     "STOP dry run: nothing changed", "END"):
+        for want in (
+            "PROFILE loco=CSX 2121 apply=False",
+            "OLD 1 points",
+            "NEW 2 points",
+            "STOP dry run: nothing changed",
+            "END",
+        ):
             self.assertIn(want, log)
         self.assertEqual(res.world.files.markers(), set())  # the marker is gone again
 
@@ -293,8 +367,15 @@ class ProfileJob(unittest.TestCase):
     def test_the_job_names_no_forbidden_call(self):
         # a policy scan kept as text on purpose: a forbidden call on a branch no test runs must still fail
         src = (SM / "jython" / "write_profile.py").read_text()
-        for bad in FORBIDDEN_EVERYWHERE + ["Throttle", "setSpeedSetting", "readCV", "writeCV", "Programmer",
-                                           "emergency", "OpsMode"]:
+        for bad in FORBIDDEN_EVERYWHERE + [
+            "Throttle",
+            "setSpeedSetting",
+            "readCV",
+            "writeCV",
+            "Programmer",
+            "emergency",
+            "OpsMode",
+        ]:
             self.assertNotIn(bad, src, bad)
 
     def test_another_runner_holds_the_marker_and_keeps_it(self):
@@ -320,8 +401,22 @@ class ProfileJob(unittest.TestCase):
 class StopTestJob(unittest.TestCase):
     def build(self, *extra):
         d = Path(tempfile.mkdtemp())
-        make_job.main(["stoptest", "--loco", "CSX 2121", "--direction", "reverse", "--step", "96",
-                       "--trigger", "BS Switch 33", "--out", str(d / "s.py"), *extra])
+        make_job.main(
+            [
+                "stoptest",
+                "--loco",
+                "CSX 2121",
+                "--direction",
+                "reverse",
+                "--step",
+                "96",
+                "--trigger",
+                "BS Switch 33",
+                "--out",
+                str(d / "s.py"),
+                *extra,
+            ]
+        )
         text = (d / "s.py").read_text()
         ns: dict = {}
         exec(compile(text.split(make_job.RUNNER_MARK)[0], "job", "exec"), ns)
@@ -329,8 +424,9 @@ class StopTestJob(unittest.TestCase):
 
     def test_settings(self):
         _, ns = self.build("--guard", "default")
-        self.assertEqual((ns["P_ID"], ns["P_FWD"], ns["P_STEP"], ns["TRIGGER"]),
-                         ("CSX 2121", False, 96, "BS Switch 33"))
+        self.assertEqual(
+            (ns["P_ID"], ns["P_FWD"], ns["P_STEP"], ns["TRIGGER"]), ("CSX 2121", False, 96, "BS Switch 33")
+        )
         self.assertEqual(ns["GUARD"], make_job.DEFAULT_GUARD)
         self.assertEqual((ns["SETTLE_S"], ns["QUIET_S"]), (30.0, 10.0))
         self.assertEqual(ns["FUNCS"], [0])
@@ -365,6 +461,7 @@ class StopTestJob(unittest.TestCase):
         def go(world, s):
             world.clock.after(5.0, lambda: s["BS Switch 33"].fire(2))
             world.clock.after(6.0, lambda: s["BS K-2"].fire(2))
+
         res, _ = self.drive(go)
         log = say(res.log)
         stop_at = log.index("STOPCMD trigger BS Switch 33")
@@ -390,7 +487,9 @@ class StopTestJob(unittest.TestCase):
         self.assertEqual(res.world.throttle.speeds(), [96 / 126.0, 0.0])
 
     def test_the_kill_file_ends_the_run(self):
-        res, _ = self.drive(lambda world, s: world.clock.after(2.0, lambda: world.files.names.add("/tmp/speedrun.kill")))
+        res, _ = self.drive(
+            lambda world, s: world.clock.after(2.0, lambda: world.files.names.add("/tmp/speedrun.kill"))
+        )
         self.assertIn("STOP killed", say(res.log))
         self.assertEqual(res.world.throttle.speeds()[-1], 0.0)
 
@@ -404,8 +503,10 @@ class StopTestJob(unittest.TestCase):
             ({"sensors_active": ("BS Switch 33",)}, "STOP trigger already ACTIVE: BS Switch 33"),
             ({"guard": "BS W-1", "sensors_active": ("BS W-1",)}, "STOP guard already ACTIVE: BS W-1"),
             ({"guard": "BS Nowhere"}, "STOP guard sensor not found: BS Nowhere"),
-            ({"guard": "BS W-1", "replace": ("GUARD = ['BS W-1']", "GUARD = ['IS33']")},
-             "STOP trigger is also a guard: IS33"),
+            (
+                {"guard": "BS W-1", "replace": ("GUARD = ['BS W-1']", "GUARD = ['IS33']")},
+                "STOP trigger is also a guard: IS33",
+            ),
         )
         for kwargs, stop in cases:
             res, _ = self.drive(**kwargs)
@@ -428,8 +529,19 @@ class StopTestJob(unittest.TestCase):
 
     def test_trigger_must_be_a_loop_sensor_by_user_name(self):
         d = Path(tempfile.mkdtemp())
-        base = ["stoptest", "--loco", "L", "--direction", "forward", "--step", "32", "--guard", "none",
-                "--out", str(d / "s.py")]
+        base = [
+            "stoptest",
+            "--loco",
+            "L",
+            "--direction",
+            "forward",
+            "--step",
+            "32",
+            "--guard",
+            "none",
+            "--out",
+            str(d / "s.py"),
+        ]
         with self.assertRaises(SystemExit) as cm:
             make_job.main(base + ["--trigger", "M2S1302"])
         self.assertIn("system names are refused", str(cm.exception))
@@ -454,24 +566,70 @@ class Jobkit(unittest.TestCase):
         d = Path(tempfile.mkdtemp())
         csvp = d / "bl.csv"
         write_lengths(csvp, {"Track Main West": (231, 220)})
-        make_job.main(["steps", "--loco", "L", "--direction", "forward", "--guard", "none",
-                       "--lengths", str(csvp), "--out", str(d / "a.py")])
-        make_job.main(["move", "--loco", "L", "--direction", "forward", "--guard", "none",
-                       "--until", "BS Switch 33", "--out", str(d / "b.py")])
-        make_job.main(["stoptest", "--loco", "L", "--direction", "forward", "--step", "32", "--guard", "none",
-                       "--trigger", "BS Switch 33", "--out", str(d / "c.py")])
+        make_job.main(
+            [
+                "steps",
+                "--loco",
+                "L",
+                "--direction",
+                "forward",
+                "--guard",
+                "none",
+                "--lengths",
+                str(csvp),
+                "--out",
+                str(d / "a.py"),
+            ]
+        )
+        make_job.main(
+            [
+                "move",
+                "--loco",
+                "L",
+                "--direction",
+                "forward",
+                "--guard",
+                "none",
+                "--until",
+                "BS Switch 33",
+                "--out",
+                str(d / "b.py"),
+            ]
+        )
+        make_job.main(
+            [
+                "stoptest",
+                "--loco",
+                "L",
+                "--direction",
+                "forward",
+                "--step",
+                "32",
+                "--guard",
+                "none",
+                "--trigger",
+                "BS Switch 33",
+                "--out",
+                str(d / "c.py"),
+            ]
+        )
         for name in ("a.py", "b.py", "c.py"):
             text = (d / name).read_text()
             self.assertEqual(text.count("# jobkit.py - "), 1, name)
             defined = [n.name for n in ast.walk(ast.parse(text)) if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
             self.assertEqual(defined.count("end_job"), 1, name)
             self.assertEqual(defined.count("TL"), 1, name)
-        kit = {n.name for n in ast.parse((SM / "jython" / "jobkit.py").read_text()).body
-               if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+        kit = {
+            n.name
+            for n in ast.parse((SM / "jython" / "jobkit.py").read_text()).body
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef))
+        }
         for name in self.MOVERS:
             tree = ast.parse((SM / "jython" / name).read_text())
             own = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
-            assigned = {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+            assigned = {
+                t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)
+            }
             self.assertEqual(own & kit - {"SL"}, set(), "%s keeps its own copy of a kit function" % name)
             self.assertEqual(assigned & {"NAMES", "reg", "why", "ab", "own", "hit"}, set(), name)
 
@@ -511,8 +669,11 @@ class Jobkit(unittest.TestCase):
 
 
 def stop_log(shift, enters, rest_active, never_stopped=False):
-    lines = ["100.0 STOPTEST loco=CSX 2121 direction=reverse step=96 trigger=BS Switch 33",
-             "101.0 GO CSX 2121 step 96", "109.0 SENS BS Switch 7b ACTIVE"]
+    lines = [
+        "100.0 STOPTEST loco=CSX 2121 direction=reverse step=96 trigger=BS Switch 33",
+        "101.0 GO CSX 2121 step 96",
+        "109.0 SENS BS Switch 7b ACTIVE",
+    ]
     if not never_stopped:
         lines += ["110.0 STOPCMD trigger BS Switch 33", "110.01 SENS BS Switch 33 ACTIVE"]
     for sensor, dt in enters:
@@ -532,7 +693,8 @@ class RunOrder(unittest.TestCase):
                 ev.append("%.1f SENS %s INACTIVE" % (t + 2.1 + i * speed_scale, n))
             ev.append("%.1f STOP all steps complete" % (t + 100))
             return ev
-        lengths = {n: 1000.0 for n in analyze.ORDER}
+
+        lengths = dict.fromkeys(analyze.ORDER, 1000.0)
         old, new = log(1000.0, 10.0), log(5000.0, 5.0)
         runs = []
         for lines, name in ((new, "new.log"), (old, "old.log")):  # newest first on the command line

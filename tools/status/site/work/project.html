@@ -9,8 +9,9 @@
 <link rel="stylesheet" href="../shared/portal.css">
 <link rel="stylesheet" href="work.css">
 <style>
-/* One project, in the wave-dashboard layout (owner, 2026-11-27): two-row header, tiles, timeline, one row of two
-   charts and the updates feed at one height, then the full-width lanes table. ?id=<project> reads data/work.json;
+/* One project: an executive summary on top (owner, 2026-12-05): the wiki page's Goal line and the project in one
+   status line. The wave-dashboard detail (owner, 2026-11-27: tiles, timeline, two charts and the updates feed, the lanes
+   table) stays open under a plain Details heading, never folded (owner, 2026-12-05). ?id=<project> reads data/work.json;
    ?id=<id>&h=1 reads data/history.json, the earlier claude.ai dashboards rebuilt from their saved data. */
 .row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;align-items:stretch}
 .row3>.panel{display:flex;flex-direction:column;min-height:300px}
@@ -18,6 +19,12 @@
 .row3 .feed li{grid-template-columns:3.4rem 4.6rem 1fr}
 .meta{color:var(--mute);font-size:.9rem;margin:4px 0 0}
 .meta a{margin-left:10px}
+#about p{margin:0;max-width:75ch;font-size:1.05rem;line-height:1.55}
+#about .statusline{margin-top:12px;font-family:var(--f-head);font-weight:600;font-size:1.1rem}
+#about .none{color:var(--mute);font-style:italic;font-size:.95rem}
+.warn-t{color:var(--warn)}
+#details{display:grid;gap:22px}
+#details>h2{font-family:var(--f-head);font-weight:600;font-size:1.15rem;color:var(--fg);margin:4px 0 0}
 </style>
 
 <div class="wrap">
@@ -34,7 +41,10 @@
   </header>
 
   <main>
-    <section id="now" aria-label="Summary"><div class="tiles" id="tiles"></div></section>
+    <section class="panel" id="about" aria-label="Summary"><p id="summary"></p><p class="statusline" id="statusline"></p></section>
+
+    <div id="details"><h2>Details</h2>
+    <section id="now" aria-label="Numbers"><div class="tiles" id="tiles"></div></section>
 
     <section class="panel" id="chronology">
       <div class="head"><h2>Timeline</h2><span class="note">Hover a dot for the lane.</span></div>
@@ -52,6 +62,7 @@
       <div class="head"><h2>Lanes</h2><span class="note" id="lanenote"></span></div>
       <div id="lanetable"></div>
     </section>
+    </div>
   </main>
 
   <footer id="foot"></footer>
@@ -61,7 +72,7 @@
 <script src="projects.js"></script>
 <script>
 const {$,esc,short,hm,ms,when}=Portal;
-const {pill,dur,prLink,chronologyBlock,lanesTable}=Work;
+const {pill,dur,prLink,chronologyBlock,lanesTable,statusLine}=Work;
 const Q=new URLSearchParams(location.search), ID=Q.get('id')||'', HIST=Q.get('h')==='1';
 
 function header(p,D){
@@ -75,6 +86,11 @@ function header(p,D){
   $('#state').innerHTML=pill(p.status);
   if(HIST) $('#fresh').textContent=`Rebuilt from the dashboard's saved data${p.copied?'':' (no saved copy: only its link is kept)'}.${p.summary?' '+p.summary:''}`;
   else Portal.freshness($('#fresh'),D.built,'Built');
+}
+
+function about(p,D){
+  $('#summary').innerHTML=p.goal?esc(p.goal):`<span class="none">No goal yet: add a Goal: line to ${p.page?`<span class="mono">${esc(p.page)}</span>`:'its wiki page'}.</span>`;
+  $('#statusline').innerHTML=statusLine(p,D.built||p.ended||p.started);
 }
 
 function tiles(p){
@@ -111,7 +127,7 @@ Portal.every(async()=>{
   const p=D.projects.find(x=>x.id===ID);
   if(!p) throw new Error(`no project "${ID}" in data/${HIST?'history':'work'}.json`);
   header(p,D);
-  Portal.sections([{id:'now',render:tiles},{id:'chronology',render:x=>chronologyBlock($('#chron'),x,ms(D.built||x.ended||x.started))},
+  Portal.sections([{id:'about',render:x=>about(x,D)},{id:'now',render:tiles},{id:'chronology',render:x=>chronologyBlock($('#chron'),x,ms(D.built||x.ended||x.started))},
     {id:'load',render:x=>charts(x,D)},{id:'updates',render:feed},{id:'lanes',render:x=>{$('#lanenote').textContent=`${x.lanes.length} lanes`;$('#lanetable').innerHTML=lanesTable(x)||'<p class="note">No lanes logged.</p>'}}],p,null);
 },e=>Portal.fail($('#tiles'),'This project',e),HIST?60:1);
 </script>

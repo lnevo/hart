@@ -13,7 +13,7 @@
    checked-out submodule), so a worktree a live session holds is never touched; a dead session's lock is judged by
    the sweep's own rule. A Claude Code agent worktree (worktree_busy.is_agent_lock) is left to the sweep's rule even
    under a live lock: the sweep removes it once its PR is merged, it is clean and nothing runs in it, and keeps it
-   otherwise. The sweep also keeps any worktree a live process or land ticket uses (worktree_busy.py). The sweep never removes the main checkout or a worktree with changes, and keeps a
+   otherwise. The sweep also keeps any worktree a live process uses (worktree_busy.py). The sweep never removes the main checkout or a worktree with changes, and keeps a
    just-merged one for its 30-minute grace (a later hourly run takes it), except the one a land just merged with
    main green, when it is unlocked and its commit is on origin/main (after_land's `landed`).
 2. `tools/agent/progress_prune.py`.
@@ -22,19 +22,20 @@
    `git branch -d` refuses a branch not merged into its upstream (or the main checkout's HEAD when it has none), so a
    refusal is one line and the branch stays. Remote branches are never touched. A git call that fails to run or
    times out ends the step with one "branches: did not run" line.
-No step changes a working tree. A step that fails is one line and the next still runs; the exit is 1 when one
-failed. Runs that overlap (the hourly agent and a land job) take LOCK; the second one prints a line and exits 0.
+Only fast_forward_main changes a working tree (a dry run still fetches). A step that fails is one line and the next
+still runs; the exit is 1 when one failed, a failed fetch or fast-forward included. Runs that overlap (the hourly agent and a land job) take LOCK; the second one prints a line and exits 0.
 The log trim (below) runs under that lock.
 
 `after_land` is the land job's half (tools/agent/land.py runs it after a merge): steps 1 and 2, its lines for the
-land log, never an exception. The land job stays alive for it (up to SWEEP_TIMEOUT plus PRUNE_TIMEOUT) after
-make land-wait has returned.
+land log, never an exception. The land job writes its result only after it, so make land-wait returns once it
+has run (up to SWEEP_TIMEOUT plus PRUNE_TIMEOUT).
 
 The launchd agent (LABEL) runs `make -C <main checkout> housekeeping` every INTERVAL seconds and at login, with the
 installer's PATH (gh, git and python3 as the installer finds them), logging to LOG_DIR/housekeeping.log, which a run
 trims to its last half once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output
 then goes to the new file).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -49,8 +50,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
-from worktree_busy import is_agent_lock  # noqa: E402
+from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees
+from worktree_busy import is_agent_lock
 
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "com.hartrailroad.housekeeping"
@@ -73,13 +74,14 @@ def run_cmd(args: Sequence[str], cwd: str | Path, timeout: float) -> subprocess.
 
 @dataclass(frozen=True)
 class BranchPlan:
-    delete: list[str]     # merged into origin/main, checked out nowhere
+    delete: list[str]  # merged into origin/main, checked out nowhere
     in_worktree: list[str]  # merged, but some worktree has it checked out
 
 
 def locked_paths(repo: Path) -> list[str]:
     """Every worktree of `repo` and of its checked-out submodules whose lock still binds (lock_held), agent
     worktrees left out (the sweep judges their locks)."""
+
     def held(t: Worktree) -> bool:
         return lock_held(t) and not is_agent_lock(t.path, t.lock_reason)
 
@@ -124,30 +126,40 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "") -> tup
     extra = ["--dry-run"] if dry_run else []
     landing = ["--landed", landed] if landed else []
     ok1, swept = step("worktree sweep", sweep_command(root, keep) + extra + landing, root, SWEEP_TIMEOUT, run)
-    if not dry_run:     # the claim lines of worktrees the sweep removed, or that were gone before
-        swept += step("stale claims", [sys.executable, str(root / "tools/ops/orient.py"), "drop-stale"], root,
-                      GIT_TIMEOUT, run)[1]
-    ok2, pruned = step("progress prune", [sys.executable, str(root / "tools/agent/progress_prune.py"), *extra],
-                       root, PRUNE_TIMEOUT, run)
+    if not dry_run:  # the claim lines of worktrees the sweep removed, or that were gone before
+        swept += step(
+            "stale claims", [sys.executable, str(root / "tools/ops/orient.py"), "drop-stale"], root, GIT_TIMEOUT, run
+        )[1]
+    ok2, pruned = step(
+        "progress prune",
+        [sys.executable, str(root / "tools/agent/progress_prune.py"), *extra],
+        root,
+        PRUNE_TIMEOUT,
+        run,
+    )
     return ok1 and ok2, swept + pruned
 
 
 def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed: str = "") -> list[str]:
     """The land job's housekeeping after a merge: the sweep and the progress prune, as lines; never raises.
     `landed` is the merged branch once main's push run is green: its worktree goes without the grace wait."""
+    ff = fast_forward_main(root, run=run)[1]
     try:
         with held(lock) as got:
             if not got:
-                return ["housekeeping: another run holds the lock; the hourly run takes the rest"]
-            return ["housekeeping after the merge:", *tidy(root, False, run, landed)[1]]
+                return [*ff, "housekeeping: another run holds the lock; the hourly run takes the rest"]
+            return [*ff, "housekeeping after the merge:", *tidy(root, False, run, landed)[1]]
     except Exception as err:  # the merge stands whatever happens here
         return [f"housekeeping after the merge not run ({type(err).__name__}: {err})"]
 
 
 def plan_branches(repo: Path, run: Run = run_cmd) -> BranchPlan:
     """The local branches merged into origin/main (as last fetched), split by whether a worktree has one out."""
-    listed = run(["git", "for-each-ref", "--merged", f"origin/{BASE}", "--format=%(refname:short)", "refs/heads"],
-                 cwd=repo, timeout=GIT_TIMEOUT)
+    listed = run(
+        ["git", "for-each-ref", "--merged", f"origin/{BASE}", "--format=%(refname:short)", "refs/heads"],
+        cwd=repo,
+        timeout=GIT_TIMEOUT,
+    )
     if listed.returncode != 0:
         raise GitCommandError(f"git for-each-ref failed: {listed.stderr.strip()}")
     out = {t.branch for t in worktrees(repo) if t.branch}
@@ -175,7 +187,8 @@ def _prune_branches(repo: Path, dry_run: bool, run: Run, lines: list[str]) -> tu
         return False, lines + [f"branches: not pruned: {err}"]
     if dry_run:
         return True, lines + [f"would delete {b}" for b in plan.delete] + [
-            f"branches: would delete {len(plan.delete)}, keep {len(plan.in_worktree)} merged ones a worktree has out"]
+            f"branches: would delete {len(plan.delete)}, keep {len(plan.in_worktree)} merged ones a worktree has out"
+        ]
     deleted = refused = 0
     for branch in plan.delete:
         done = run(["git", "branch", "-d", branch], cwd=repo, timeout=GIT_TIMEOUT)
@@ -185,8 +198,86 @@ def _prune_branches(repo: Path, dry_run: bool, run: Run, lines: list[str]) -> tu
         else:
             refused += 1
             lines.append(f"kept {branch}: {done.stderr.strip()}")
-    return True, lines + [f"branches: deleted {deleted}, refused {refused}, kept {len(plan.in_worktree)} merged "
-                          f"ones a worktree has out"]
+    return True, lines + [
+        f"branches: deleted {deleted}, refused {refused}, kept {len(plan.in_worktree)} merged ones a worktree has out"
+    ]
+
+
+@dataclass(frozen=True)
+class MainCheckout:
+    path: Path
+    branch: str | None
+    run: Run
+
+    @classmethod
+    def of(cls, root: Path, run: Run) -> MainCheckout:
+        trees = worktrees(root)
+        if not trees:
+            raise GitCommandError("git worktree list printed nothing")
+        return cls(Path(trees[0].path), trees[0].branch, run)
+
+    def git(self, *args: str) -> str:
+        done = self.run(["git", "-C", str(self.path), *args], cwd=self.path, timeout=GIT_TIMEOUT)
+        if done.returncode != 0:
+            raise GitCommandError(f"git {args[0]} failed: {done.stderr.strip() or f'exit {done.returncode}'}")
+        return done.stdout.strip()
+
+    def blocker(self) -> str:
+        if self.branch != BASE:
+            return f"on {self.branch or 'a detached HEAD'}, not {BASE}"
+        if self.git("status", "--porcelain", "--untracked-files=no"):
+            return "has changes to tracked files"
+        for name in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
+            if (self.path / self.git("rev-parse", "--git-path", name)).exists():
+                return f"{name} is present, an operation is in progress"
+        return ""
+
+    def counts(self) -> tuple[int, int]:
+        ahead, behind = self.git("rev-list", "--left-right", "--count", f"HEAD...origin/{BASE}").split()
+        return int(ahead), int(behind)
+
+
+def fast_forward_main(root: Path, dry_run: bool = False, run: Run = run_cmd) -> tuple[bool, list[str]]:
+    try:
+        line = _fast_forward_main(MainCheckout.of(root, run), dry_run)
+    except Exception as err:
+        return False, [f"main checkout: not fast-forwarded ({type(err).__name__}: {err})"]
+    return True, [f"main checkout: {line}"]
+
+
+def _fast_forward_main(main: MainCheckout, dry_run: bool) -> str:
+    if why := main.blocker():
+        return f"not fast-forwarded: {why}"
+    main.git("fetch", "-q", "origin", BASE)
+    ahead, behind = main.counts()
+    if ahead:
+        return f"not fast-forwarded: has {ahead} commit(s) not on origin/{BASE}"
+    if not behind:
+        return f"up to date with origin/{BASE}"
+    if dry_run:
+        return f"would fast-forward {behind} commit(s) to origin/{BASE}"
+    main.git("merge", "-q", "--ff-only", f"origin/{BASE}")
+    return f"fast-forwarded {behind} commit(s) to origin/{BASE}"
+
+
+def main_state(root: Path, run: Run = run_cmd) -> str:
+    try:
+        main = MainCheckout.of(root, run)
+        why = main.blocker()
+        ahead, behind = (0, 0) if why else main.counts()
+    except Exception:
+        return ""
+    why = why or (f"has {ahead} commit(s) not on origin/{BASE}" if ahead else "")
+    if why:
+        return f"main checkout: make land and housekeeping will not fast-forward it: {why}"
+    return (
+        (
+            f"main checkout is {behind} behind origin/{BASE}; hooks run from it (make land and housekeeping "
+            "fast-forward it)"
+        )
+        if behind
+        else ""
+    )
 
 
 @contextmanager
@@ -217,7 +308,7 @@ def trim(log: Path, limit: int = LOG_MAX) -> None:
             return
         text = log.read_text(encoding="utf-8", errors="replace")
         part = log.with_name(log.name + ".trim")
-        part.write_text(text[len(text) // 2:].split("\n", 1)[-1], encoding="utf-8")
+        part.write_text(text[len(text) // 2 :].split("\n", 1)[-1], encoding="utf-8")
         os.replace(part, log)
         for fd in (1, 2):
             if os.fstat(fd).st_ino == old.st_ino and os.fstat(fd).st_dev == old.st_dev:
@@ -228,35 +319,39 @@ def trim(log: Path, limit: int = LOG_MAX) -> None:
         return
 
 
-def run_all(root: Path, dry_run: bool, run: Run = run_cmd, lock: Path = LOCK,
-            log: Path = LOG_DIR / "housekeeping.log") -> int:
+def run_all(
+    root: Path, dry_run: bool, run: Run = run_cmd, lock: Path = LOCK, log: Path = LOG_DIR / "housekeeping.log"
+) -> int:
     with held(lock) as got:
         if not got:
             print("housekeeping: another run holds the lock; nothing done")
             return 0
         trim(log)
         ok, lines = tidy(root, dry_run, run)
+        ok_f, ff_lines = fast_forward_main(root, dry_run, run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
-    for line in lines + branch_lines:
+    for line in lines + ff_lines + branch_lines:
         print(line)
-    return 0 if ok and ok_b else 1
+    return 0 if ok and ok_f and ok_b else 1
 
 
 def plist(main: Path, path_env: str, log_dir: Path = LOG_DIR) -> bytes:
     """The launchd agent: `make -C <main> housekeeping` every INTERVAL seconds and at load."""
     log = str(log_dir / "housekeeping.log")
-    return plistlib.dumps({
-        "Label": LABEL,
-        "ProgramArguments": ["/usr/bin/make", "-C", str(main), "housekeeping"],
-        "WorkingDirectory": str(main),
-        "StartInterval": INTERVAL,
-        "RunAtLoad": True,
-        "ProcessType": "Background",
-        "LowPriorityIO": True,
-        "EnvironmentVariables": {"PATH": path_env},
-        "StandardOutPath": log,
-        "StandardErrorPath": log,
-    })
+    return plistlib.dumps(
+        {
+            "Label": LABEL,
+            "ProgramArguments": ["/usr/bin/make", "-C", str(main), "housekeeping"],
+            "WorkingDirectory": str(main),
+            "StartInterval": INTERVAL,
+            "RunAtLoad": True,
+            "ProcessType": "Background",
+            "LowPriorityIO": True,
+            "EnvironmentVariables": {"PATH": path_env},
+            "StandardOutPath": log,
+            "StandardErrorPath": log,
+        }
+    )
 
 
 def main_checkout(root: Path) -> Path:

@@ -1,4 +1,5 @@
 """tools/ctc_history/films.py sends each film name to its builder's main() and nothing else; no film is built here."""
+
 from __future__ import annotations
 
 import contextlib
@@ -11,9 +12,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 HISTORY = ROOT / "tools/ctc_history"
-sys.path.insert(0, str(HISTORY))
+hartlib.root.use("tools/ctc_history")
 import films  # noqa: E402
 
 
@@ -54,8 +60,9 @@ class Dispatch(unittest.TestCase):
             self.assertEqual(e.exception.code, 2)
 
     def test_help_needs_no_pillow(self) -> None:
-        done = subprocess.run([sys.executable, "-S", str(HISTORY / "films.py"), "--help"],
-                              capture_output=True, text=True)
+        done = subprocess.run(
+            [sys.executable, "-S", str(HISTORY / "films.py"), "--help"], capture_output=True, text=True
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("{cats,ctc,le}", done.stdout)
 

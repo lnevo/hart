@@ -1,4 +1,5 @@
 """Remote slot fit of the placed main and upper heads: ruling 17 of wiki/projects/lcos-standard-build.md."""
+
 from __future__ import annotations
 
 import sys
@@ -6,8 +7,12 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(REPO / "tools/wiring"), str(REPO / "tools/hartlib/src")]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/wiring")
 import lcos_remote_slots as lrs  # noqa: E402
 import lcos_standard  # noqa: E402
 from hartlib import devices  # noqa: E402
@@ -30,25 +35,38 @@ class NodeFit:
         out = []
         moves = "; ".join(self.moves) or "none"
         if self.over:
-            out.append(f"{self.node}: {self.required} required remote blocks, over {lrs.SLOTS}: "
-                       + ", ".join(f"{w.name} ({w.cls}, for {', '.join(w.heads)})" for w in self.over)
-                       + f"; moves proposed: {moves}")
+            out.append(
+                f"{self.node}: {self.required} required remote blocks, over {lrs.SLOTS}: "
+                + ", ".join(f"{w.name} ({w.cls}, for {', '.join(w.heads)})" for w in self.over)
+                + f"; moves proposed: {moves}"
+            )
         elif self.moves:
-            out.append(f"{self.node}: {self.required} required remote blocks, fits with "
-                       f"{len(self.capped)} A-next capped ({', '.join(w.name for w in self.capped)}); "
-                       f"moves proposed: {moves}")
+            out.append(
+                f"{self.node}: {self.required} required remote blocks, fits with "
+                f"{len(self.capped)} A-next capped ({', '.join(w.name for w in self.capped)}); "
+                f"moves proposed: {moves}"
+            )
         return out
 
 
 def fit(ns: lrs.NodeSlots) -> NodeFit:
-    return NodeFit(ns.node, ns.blocks.required, ns.blocks.overflow + ns.turnouts.overflow, ns.blocks.dropped,
-                   tuple(m.text for m in ns.moves), tuple(w for w in ns.unknown if w.required))
+    return NodeFit(
+        ns.node,
+        ns.blocks.required,
+        ns.blocks.overflow + ns.turnouts.overflow,
+        ns.blocks.dropped,
+        tuple(m.text for m in ns.moves),
+        tuple(w for w in ns.unknown if w.required),
+    )
 
 
 def uncounted_lines(fits: Iterable[NodeFit], why: Mapping[str, str]) -> list[str]:
-    return [f"{f.node}: not counted, no node in the devices master: "
-            + ", ".join(f"{w.name} ({w.cls}, {why.get(w.name, NO_ROW)})" for w in f.uncounted)
-            for f in fits if f.uncounted]
+    return [
+        f"{f.node}: not counted, no node in the devices master: "
+        + ", ".join(f"{w.name} ({w.cls}, {why.get(w.name, NO_ROW)})" for w in f.uncounted)
+        for f in fits
+        if f.uncounted
+    ]
 
 
 def lines(nodes: Mapping[str, lrs.NodeSlots], why: Mapping[str, str]) -> list[str]:
@@ -57,8 +75,10 @@ def lines(nodes: Mapping[str, lrs.NodeSlots], why: Mapping[str, str]) -> list[st
     out = [line for f in fits for line in f.lines] + uncounted_lines(fits, why)
     if not out:
         return []
-    head = (f"remote slots, main and upper (ruling 17): warning only while {len(blocks)} required blocks or "
-            "turnouts have no node in the devices master, so the counts are low")
+    head = (
+        f"remote slots, main and upper (ruling 17): warning only while {len(blocks)} required blocks or "
+        "turnouts have no node in the devices master, so the counts are low"
+    )
     return [head, *out] if blocks else out
 
 

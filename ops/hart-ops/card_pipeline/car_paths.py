@@ -1,26 +1,27 @@
 """Shared paths for car card + waybill print pipeline."""
+
 from __future__ import annotations
 
 import os
 import sys
 from pathlib import Path
 
-import hartlib_path  # noqa: E402
-
-hartlib_path.ensure_on_path()
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
+from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 
-from card_errors import CardPipelineError  # noqa: E402,F401  re-exported: callers that already import car_paths
+from card_errors import CardPipelineError  # noqa: E402  re-exported: callers that already import car_paths
 
 
 PIPELINE = Path(__file__).resolve().parent
 HART_OPS_ROOT = PIPELINE.parent
 PUBLICATIONS = HART_OPS_ROOT / "publications"
 # The card scripts import the OOXML helpers (hart_ooxml.py) and the crew master's colours (crew_master.py) from
-# publications/. Appended, so a card_pipeline module of the same name would still win.
-if str(PUBLICATIONS) not in sys.path:
-    sys.path.append(str(PUBLICATIONS))
+# publications/. After card_pipeline, so a card_pipeline module of the same name would still win.
+use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications")
 
 
 def cards_root() -> Path:
@@ -65,7 +66,9 @@ def require_sticker_sheet() -> Path:
             f"and save it there under that name."
         )
     return STICKER_SHEET
+
+
 EQUIPMENT_TEMPLATE = OUTPUT_DIR / "HART_Equipment_Card_Template.docx"
 ALL_CAR_CARDS = OUTPUT_DIR / "HART_All_Car_Cards.docx"
 
-PRINT_ARCHIVE = HART_OPS_ROOT.parents[1] / "docs/ops" / "print"
+PRINT_ARCHIVE = REPO_ROOT / "docs/ops" / "print"

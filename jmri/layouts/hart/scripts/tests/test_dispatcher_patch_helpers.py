@@ -2,10 +2,17 @@ import unittest
 from pathlib import Path
 
 
+import sys
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 JYTHON_RUNTIME_SCRIPTS = (
-    Path(__file__).resolve().parents[1] / "hide_cats_desk_windows.py",
-    Path(__file__).resolve().parents[1] / "panel_status.py",
-    Path(__file__).resolve().parents[1] / "jmri_cmd_watcher.py",
+    hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/hide_cats_desk_windows.py",
+    hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/panel_status.py",
+    hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/jmri_cmd_watcher.py",
 )
 
 
@@ -22,8 +29,7 @@ class DispatcherJythonRuntimeGuardTest(unittest.TestCase):
                     "from __future__ import print_function",
                     msg=(
                         "%s would leak print_function into JMRI's shared Jython "
-                        "engine and break stock DispatcherSystem/Startup.py"
-                        % path.name
+                        "engine and break stock DispatcherSystem/Startup.py" % path.name
                     ),
                 )
 

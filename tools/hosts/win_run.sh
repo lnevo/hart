@@ -21,7 +21,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/tools/env/load_env.sh"
-source "$ROOT/tools/hosts/profile_tables_guard.sh"     # hart_cache_dir, sent to Windows below
+source "$ROOT/tools/hosts/profile_tables_guard.sh"     # hart_cache_dir: the Mac's folder of run logs
 WIN="${HART_WIN_SSH:?HART_WIN_SSH is not set}"
 PORT="${HART_WIN_SSH_PORT:-2222}"
 DISTRO="${HART_WIN_WSL_DISTRO:-Ubuntu-24.04}"
@@ -41,17 +41,17 @@ done
 [[ $# -gt 0 ]] || { echo "win_run.sh: no command given (try --help)" >&2; exit 2; }
 
 # --- stamp name (tests run this block alone)
-# stamp_name GITDIR REF SHA prints the name of REF's stamp folder on Windows: "main" for main (its runs keep the shared
-# folder), else the branch name with every character but letters, digits, - and _ made _, cut to 60, and the first 10
-# hex of git's hash of the full name (so a/b and a_b get two folders); REF that names no local or remote-tracking
-# branch (a commit, a tag, HEAD~1) gives SHA.
+# stamp_name GITDIR REF SHA prints the name REF's run logs start with: "main" for main, else the branch name with
+# every character but letters, digits, - and _ made _, cut to 60, and the first 10 hex of git's hash of the full name
+# (so a/b and a_b get two names); REF that names no local or remote-tracking branch (a commit, a tag, HEAD~1) gives
+# SHA.
 stamp_name() {
   local branch="" safe LC_ALL=C     # bytes, not the locale's letters: é is two _, as on every machine
   if git -C "$1" show-ref --verify -q "refs/heads/$2"; then branch="$2"
   elif git -C "$1" show-ref --verify -q "refs/remotes/$2"; then branch="${2#*/}"
   fi
   if [[ -z "$branch" ]]; then
-    [[ "$3" =~ ^[0-9a-f]{40}$ ]] || { echo "win_run.sh: $3 is not a commit sha (for $2's stamp folder)" >&2; return 2; }
+    [[ "$3" =~ ^[0-9a-f]{40}$ ]] || { echo "win_run.sh: $3 is not a commit sha (for $2's log name)" >&2; return 2; }
     echo "$3"; return 0
   fi
   if [[ "$branch" == main ]]; then echo main; return 0; fi
@@ -104,7 +104,7 @@ keep_logs="${WIN_RUN_KEEP_LOGS:-20}"
 # itself reads /dev/null, or it would eat the rest of the script. Exit codes: a setup failure there is 3 (use the
 # Mac); the command's own 3 or 255 becomes 1, so 3 and 255 always mean the box, never the command.
 # The script is printed in parts (remote_script runs them in order); each part fills in this run's values ($sha,
-# $run_id, $keep, $stamps, $slots, $cmd) and escapes what the remote shell expands.
+# $run_id, $keep, $slots, $cmd) and escapes what the remote shell expands.
 remote_setup() {   # the shell options, the worktree for $sha and its links and submodules; ends in the worktree
   cat <<EOF
 set -euo pipefail
@@ -139,71 +139,6 @@ git -C "\$wt" config -f .gitmodules --get-regexp '\.path\$' | while read -r _ su
   fi
 done
 cd "\$wt"
-EOF
-}
-remote_stamps() {   # the run's CHECK_STAMPS_DIR
-  cat <<EOF
-# --- stamps (tests run this block alone)
-# check.sh's stamps (tools/audit/check_stamps.py, CHECK_STAMPS_DIR). One folder for every branch would hold whichever
-# branch ran last, with reads of files only that branch has, so main's runs keep the shared folder
-# (<cache>/check-stamps) and each other ref gets <cache>/check-stamps-by-ref/<name>, copied from the shared one on
-# its first run: a copy, never a link, so one ref's records never change another's. A copied stamp is
-# safe: a job is skipped only when its key and every hash of its read set match this checkout (check_stamps.py
-# why_not_current, traced.mismatch). filehash.json is not copied: its keys are other runs' worktree paths.
-# Under one lock: folders untouched for 14 days are removed first, the copy goes to a temp folder that is renamed
-# into place, and the folder is touched, so two runs of one ref never see half a copy.
-$(declare -f hart_main_checkout hart_cache_dir)
-ref_stamps() {   # <shared> <by-ref folder> <name>: make or reuse <by-ref folder>/<name>; return 3 with a message
-  local shared="\$1" byref="\$2" dir="\$2/\$3" tmp="\$2/.\$3.tmp.\$\$" old removed=0 how f
-  local -a files=()
-  while IFS= read -r -d '' old; do
-    # an old folder that will not go is litter, not a reason to refuse the run: warn and go on
-    if rm -rf "\$old"; then removed=\$((removed + 1))
-    else echo "win_run.sh: warning: could not remove the old stamp folder \$old; remove it by hand" >&2; fi
-  done < <(find "\$byref" -mindepth 1 -maxdepth 1 -type d -mtime +13 -print0)
-  if [[ -d "\$dir" ]]; then
-    how="reused"
-  else
-    if [[ -d "\$shared" ]]; then
-      for f in "\$shared"/*.json; do
-        if [[ -f "\$f" && "\${f##*/}" != filehash.json ]]; then files+=("\$f"); fi
-      done
-    else
-      echo "win_run.sh: no shared stamps at \$shared yet; \$3 starts with none" >&2
-    fi
-    if ! { rm -rf "\$tmp" && mkdir "\$tmp"; }; then echo "win_run.sh: could not make \$tmp" >&2; return 3; fi
-    if (( \${#files[@]} )) && ! cp -- "\${files[@]}" "\$tmp/"; then
-      rm -rf "\$tmp"
-      echo "win_run.sh: could not copy the stamps of \$shared into \$dir; run the command again, or on the Mac." >&2
-      return 3
-    fi
-    f=\$(( \$(find "\$tmp" -maxdepth 1 -name '*.json' -type f | wc -l) ))   # BSD wc pads the number
-    if (( f != \${#files[@]} )); then
-      rm -rf "\$tmp"
-      echo "win_run.sh: copied \$f of \${#files[@]} stamps from \$shared; \$dir was not made" >&2
-      return 3
-    fi
-    if ! mv "\$tmp" "\$dir"; then rm -rf "\$tmp"; echo "win_run.sh: could not move \$tmp to \$dir" >&2; return 3; fi
-    how="new, \${#files[@]} stamps copied from \$shared"
-  fi
-  touch "\$dir" || { echo "win_run.sh: could not touch \$dir" >&2; return 3; }
-  echo "win_run.sh: stamps in \$dir (\$how; \$removed stamp folders untouched for 14 days removed)" >&2
-}
-shared="\$(hart_cache_dir "\$main" check-stamps)"
-if [[ "$stamps" == main ]]; then
-  export CHECK_STAMPS_DIR="\$shared"
-  echo "win_run.sh: stamps in \$shared (main's, shared)" >&2
-else
-  byref="\$(hart_cache_dir "\$main" check-stamps-by-ref)"
-  mkdir -p "\$byref" || { echo "win_run.sh: could not make \$byref; run the command on the Mac." >&2; exit 3; }
-  if ! ( flock 7 && ref_stamps "\$shared" "\$byref" "$stamps" ) 7>"\$byref/.lock"; then
-    echo "win_run.sh: the stamp folder $stamps was not set up (above); run the command on the Mac." >&2
-    exit 3
-  fi
-  export CHECK_STAMPS_DIR="\$byref/$stamps"
-  [[ -d "\$CHECK_STAMPS_DIR" ]] || { echo "win_run.sh: \$CHECK_STAMPS_DIR is missing after setup" >&2; exit 3; }
-fi
-# --- end stamps
 EOF
 }
 remote_ruff() {   # the ruff the commit pins, first on PATH
@@ -290,7 +225,7 @@ exit \$rc
 EOF
 }
 remote_script() {   # the whole script, its parts in order
-  remote_setup && remote_stamps && remote_ruff && remote_venv && remote_slots && remote_command
+  remote_setup && remote_ruff && remote_venv && remote_slots && remote_command
 }
 
 if [[ $print_script -eq 1 ]]; then remote_script; exit 0; fi

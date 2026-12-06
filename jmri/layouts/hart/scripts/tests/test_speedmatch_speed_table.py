@@ -1,4 +1,5 @@
 """speedmatch/speed_table.py (analyze.py speed-by-step) and analyze.py's named errors. No JMRI, no layout."""
+
 from __future__ import annotations
 
 import contextlib
@@ -9,17 +10,25 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[5]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SM = ROOT / "jmri/layouts/hart/scripts/speedmatch"
 PROFILE = ROOT / "docs/jmri/speedmatching/profile-2026-11-08"
-sys.path.insert(0, str(SM))
-sys.path.insert(0, str(SM / "dashboard"))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch/dashboard", "jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 import dashsources  # noqa: E402  REF_CSV: the speed table the dashboard and the Pi bundle read
 import speed_table as st  # noqa: E402
 
-LOGS_2026_11_08 = {"steprun_2121_b.log": "CSX 2121", "steprun_2121_c.log": "CSX 2121",
-                   "steprun_2121_d.log": "CSX 2121", "steprun_2738_b.log": "CSX 2738"}
+LOGS_2026_11_08 = {
+    "steprun_2121_b.log": "CSX 2121",
+    "steprun_2121_c.log": "CSX 2121",
+    "steprun_2121_d.log": "CSX 2121",
+    "steprun_2738_b.log": "CSX 2738",
+}
 LOOP_2026_11_08_MM = 31292.8
 
 
@@ -37,16 +46,26 @@ def quiet_main(argv: list[str]) -> str:
 class SpeedByStep(unittest.TestCase):
     def test_the_2026_11_08_table_comes_out_byte_identical(self) -> None:
         out = tmpdir() / "sbs.csv"
-        argv = ["speed-by-step", "--laps", str(PROFILE / "results.csv"), "--laps", str(PROFILE / "manual_laps.csv"),
-                "--loop-mm", str(LOOP_2026_11_08_MM), "--out", str(out)]
+        argv = [
+            "speed-by-step",
+            "--laps",
+            str(PROFILE / "results.csv"),
+            "--laps",
+            str(PROFILE / "manual_laps.csv"),
+            "--loop-mm",
+            str(LOOP_2026_11_08_MM),
+            "--out",
+            str(out),
+        ]
         for log, loco in LOGS_2026_11_08.items():
             argv += ["--log-loco", "%s=%s" % (log, loco)]
         quiet_main(argv)
         self.assertEqual(out.read_bytes(), dashsources.REF_CSV.read_bytes())
 
     def test_rows_average_the_laps_of_each_loco_and_step(self) -> None:
-        rows = st.speed_by_step([st.Lap("B", 8, 100.0), st.Lap("A", 8, 50.0), st.Lap("A", 8, 40.0),
-                                 st.Lap("A", 4, 200.0)], 1000.0)
+        rows = st.speed_by_step(
+            [st.Lap("B", 8, 100.0), st.Lap("A", 8, 50.0), st.Lap("A", 8, 40.0), st.Lap("A", 4, 200.0)], 1000.0
+        )
         self.assertEqual([(r.loco, r.step) for r in rows], [("A", 4), ("A", 8), ("B", 8)])
         a8 = rows[1]
         self.assertEqual((a8.laps, a8.mean_lap_s, a8.mean_mm_s, a8.stdev_mm_s), (2, 45.0, 22.5, 3.5))
@@ -91,13 +110,14 @@ class SpeedByStep(unittest.TestCase):
         d = tmpdir()
         (d / "empty.csv").write_text("loco,step,lap_s\n")
         with self.assertRaisesRegex(SystemExit, "no laps"):
-            quiet_main(["speed-by-step", "--laps", str(d / "empty.csv"), "--loop-mm", "1000", "--out",
-                        str(d / "o.csv")])
+            quiet_main(
+                ["speed-by-step", "--laps", str(d / "empty.csv"), "--loop-mm", "1000", "--out", str(d / "o.csv")]
+            )
         self.assertFalse((d / "o.csv").exists())
 
     def test_a_route_without_trusted_lengths_is_refused(self) -> None:
         order = analyze.route_order("loop1")
-        lengths: dict[str, float | None] = {s: 100.0 for s in order}
+        lengths: dict[str, float | None] = dict.fromkeys(order, 100.0)
         self.assertAlmostEqual(st.route_mm("loop1", lengths), 100.0 * len(order))
         lengths[order[2]] = None
         with self.assertRaisesRegex(st.SpeedTableError, order[2]):
@@ -117,8 +137,17 @@ class RunLaps(unittest.TestCase):
     def test_laps_need_the_mid_sensor_between_two_passes(self) -> None:
         ref, mid = analyze.route_order("loop1")[0], analyze.route_mid("loop1")
         other = analyze.route_order("loop1")[3]
-        log = lap_log([(10.0, ref), (20.0, other), (20.5, ref),  # a retrigger before mid: no lap
-                       (40.0, mid), (110.0, ref), (150.0, mid), (205.0, ref)])
+        log = lap_log(
+            [
+                (10.0, ref),
+                (20.0, other),
+                (20.5, ref),  # a retrigger before mid: no lap
+                (40.0, mid),
+                (110.0, ref),
+                (150.0, mid),
+                (205.0, ref),
+            ]
+        )
         laps = st.run_laps(analyze.parse_log(log))
         self.assertEqual(laps, [st.Lap("L", 32, 100.0), st.Lap("L", 32, 95.0)])
 
@@ -139,6 +168,7 @@ class OneRoute(unittest.TestCase):
 class PiBundle(unittest.TestCase):
     def test_speed_by_step_without_speed_table_says_it_runs_on_the_mac(self) -> None:
         from unittest import mock
+
         with mock.patch.dict(sys.modules, {"speed_table": None}):
             with self.assertRaisesRegex(SystemExit, "speed-by-step runs on the Mac"):
                 analyze.main(["speed-by-step", "--out", "x.csv"])
@@ -173,8 +203,13 @@ class NamedErrors(unittest.TestCase):
             analyze.parse_log(lap_log([(3.0, "BS Nowhere")]), source="x.log")
 
     def test_every_named_error_is_a_value_error(self) -> None:
-        for err in (analyze.RoutesError, analyze.UnknownRouteError, analyze.LengthsError, analyze.LogError,
-                    st.SpeedTableError):
+        for err in (
+            analyze.RoutesError,
+            analyze.UnknownRouteError,
+            analyze.LengthsError,
+            analyze.LogError,
+            st.SpeedTableError,
+        ):
             self.assertTrue(issubclass(err, analyze.AnalyzeError), err)
             self.assertTrue(issubclass(err, ValueError), err)
 

@@ -3,13 +3,19 @@ block's bean names, the turnouts that start Thrown, and the checks that hold the
 virtual name grammar. build_device_map.master_outputs joins these with staging's rows (device_map_staging) and
 writes the master.
 """
+
 from __future__ import annotations
 
 import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import le_common  # noqa: E402  band_levels, STAGING_LEVELS
 from device_map_records import DeviceMapRow, MasterCells, cells  # noqa: E402
 from device_map_rows import follow_swaps, owner_over  # noqa: E402
@@ -18,7 +24,7 @@ from hartlib.device_rows import DeviceRow  # noqa: E402
 from mast_plan import Bands  # noqa: E402  the plugin's solved bands
 from map_error import MapError  # noqa: E402
 
-WRITER = "build_device_map.py"      # the master's written_by of every row the builder makes
+WRITER = "build_device_map.py"  # the master's written_by of every row the builder makes
 
 
 def master_rows(rows: Iterable[DeviceMapRow]) -> list[MasterCells]:
@@ -26,8 +32,9 @@ def master_rows(rows: Iterable[DeviceMapRow]) -> list[MasterCells]:
     return [devices.master_row(cells(o), WRITER) for o in rows]
 
 
-def owned_rows(rows: Iterable[DeviceMapRow], parts: Iterable[Mapping[str, str]], files: devices.Files
-               ) -> tuple[list[MasterCells], list[MasterCells]]:
+def owned_rows(
+    rows: Iterable[DeviceMapRow], parts: Iterable[Mapping[str, str]], files: devices.Files
+) -> tuple[list[MasterCells], list[MasterCells]]:
     """(the main and upper rows with the owner's values over them, the same rows as generated): build()'s `rows`
     (the device-map form) and `parts` (already master rows) in the master's form, each with the field row of its id
     in the field file of `files` over it (device_map_rows.owner_over, hartlib.devices.KEY), as staging's are: on
@@ -89,8 +96,11 @@ def startup_thrown(bands: Bands) -> frozenset[str]:
         for d in band["nodes"].values():
             if d["kind"] != "switch":
                 continue
-            main = {p: bool(sid and band["strands"][sid]["main"])
-                    for p in "BC" for sid in [d["ins"].get(p) or d["outs"].get(p)]}
+            main = {
+                p: bool(sid and band["strands"][sid]["main"])
+                for p in "BC"
+                for sid in [d["ins"].get(p) or d["outs"].get(p)]
+            }
             if main["C"] and not main["B"]:
                 out.add(railroad.switch_number(d["label"]))
     return frozenset(out)
@@ -103,8 +113,10 @@ def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
     to each other. MapError naming each that is not."""
     rows = list(rows)
     drawn = {r["id"].split(":")[1] for r in rows if r["layer"] == "block" and r["id"].startswith("os:")}
-    stray = sorted({r["id"] for r in rows if r["layer"] in ("turnout", "fb") and r["id"].split(":")[1] not in drawn},
-                   key=railroad.natural)
+    stray = sorted(
+        {r["id"] for r in rows if r["layer"] in ("turnout", "fb") and r["id"].split(":")[1] not in drawn},
+        key=railroad.natural,
+    )
     if stray:
         raise MapError(f"staging device IDs {', '.join(stray)} name a switch the plan does not draw")
 

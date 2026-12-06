@@ -1,4 +1,5 @@
 """hartlib.files: the atomic write and the tracked-file list."""
+
 import os
 import subprocess
 import sys
@@ -7,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve()
-sys.path.insert(0, str(HERE.parents[1] / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib import files, tables  # noqa: E402
 
@@ -72,9 +74,8 @@ class WriteAtomicTest(unittest.TestCase):
     def test_failed_write_keeps_the_old_file_and_no_temp(self):
         target = self.dir / "t"
         target.write_text("old")
-        with mock.patch("hartlib.files.os.replace", side_effect=OSError("disk")):
-            with self.assertRaises(OSError):
-                files.write_atomic(target, "new")
+        with mock.patch("hartlib.files.os.replace", side_effect=OSError("disk")), self.assertRaises(OSError):
+            files.write_atomic(target, "new")
         self.assertEqual(target.read_text(), "old")
         self.assertEqual(self.leftovers(), [])
 
@@ -94,8 +95,10 @@ class TrackedFilesTest(unittest.TestCase):
         (self.repo / "untracked.py").write_text("")
         subprocess.run([*git, "add", "a.py", "d"], check=True)
         # a submodule entry (mode 160000) without cloning one
-        subprocess.run([*git, "update-index", "--add", "--cacheinfo",
-                        "160000,1111111111111111111111111111111111111111,sub"], check=True)
+        subprocess.run(
+            [*git, "update-index", "--add", "--cacheinfo", "160000,1111111111111111111111111111111111111111,sub"],
+            check=True,
+        )
 
     def test_lists_tracked_only(self):
         self.assertEqual(files.tracked_files(self.repo), ["a.py", "d/b with space.txt", "sub"])

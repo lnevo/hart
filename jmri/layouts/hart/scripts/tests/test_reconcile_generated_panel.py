@@ -4,6 +4,7 @@ The fixture is this checkout's tables with the Dispatcher System put back from t
 (hartlib.parked.with_parked). The station clusters keep where they stand, or go back where they stood on --reference
 (the tables before Stage 1); a panel that is not generated is refused.
 """
+
 from __future__ import annotations
 
 import copy
@@ -12,8 +13,12 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[5]
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 from hartlib import parked, paths, tables  # noqa: E402
 
 from test_reconcile_dispatcher_stations import reconciler  # noqa: E402
@@ -52,7 +57,7 @@ class GeneratedStationsTest(unittest.TestCase):
         """After Stage 1 PanelPro stores the clusters its own way (attribute order, fonts, editable="false"); the
         check keeps them as they are."""
         tree = marked()
-        reconciler.reconcile(tree)                           # the build's clusters, as they stand
+        reconciler.reconcile(tree)  # the build's clusters, as they stand
         editor = tables.layout_editor(tree.getroot())
         for icon in editor.findall("sensoricon"):
             if (icon.get("sensor") or "").startswith(("MoveTo", "MoveInProgress")):
@@ -68,7 +73,7 @@ class GeneratedStationsTest(unittest.TestCase):
 
     def test_a_generated_panel_keeps_its_clusters_where_they_stand(self) -> None:
         tree = marked()
-        reconciler.reconcile(tree)              # the parked file's station lamps are not in it: created once
+        reconciler.reconcile(tree)  # the parked file's station lamps are not in it: created once
         shift_clusters(tree.getroot())
         before = clusters(tree.getroot())
         # a button that reads "Track K-1" is rewritten in place to "K-1" (owner, 2026-11-16)
@@ -138,7 +143,6 @@ class GeneratedStationsTest(unittest.TestCase):
         hand = tables.layout_editor(unmarked().getroot())
         with self.assertRaisesRegex(ValueError, "--reference: the 'HART Railroad' panel is not a generated one"):
             reconciler.reconcile(tree, hand)
-
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ before the window are left out; a line with no date counts. The skills are the t
 as a prefix (`tools/wiring:lcos-signals`), and only the last part is matched. A skill with no load is listed as
 such: going unused is no fault on its own (the agent-docs check catches one whose paths moved). Read-only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,10 +23,14 @@ from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent")
 from friction import ROOT, local_day, transcript_files, transcript_folders  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "tools" / "hartlib" / "src"))
 from hartlib.files import tracked_files  # noqa: E402
 
 DEFAULT_DAYS = 30
@@ -54,7 +59,7 @@ def loads(lines: Iterable[str], since: datetime.date | None = None) -> Counter[s
     out: Counter[str] = Counter()
     for line in lines:
         if "Skill" not in line and "<command-name>" not in line:
-            continue                    # most lines: no parse
+            continue  # most lines: no parse
         try:
             row = json.loads(line)
         except json.JSONDecodeError:
@@ -94,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
                 with path.open(encoding="utf-8", errors="replace") as handle:
                     counts += loads(handle, since)
             except OSError:
-                continue        # removed while the walk ran
+                continue  # removed while the walk ran
     print(report(repo_skills(), counts, args.days))
     return 0
 

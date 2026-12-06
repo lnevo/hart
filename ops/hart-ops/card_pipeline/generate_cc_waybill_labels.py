@@ -30,8 +30,9 @@ import card_template_sheet
 import generate_card_template as g
 from card_errors import CardPipelineError
 from card_template_records import CcLabelRecord
+from hartlib.root import REPO_ROOT
 
-BASE = Path(__file__).resolve().parent.parent
+BASE = REPO_ROOT / "ops/hart-ops"
 OUTPUT = BASE / "archive" / "docs" / "HART_CC_Waybill_Labels.docx"
 LOGO_MAP = BASE / "operator_logos" / "party_logo_map.json"
 HART_LOGO = BASE / "operator_logos" / "hart.png"
@@ -235,8 +236,7 @@ def _fill_slot(cell: _Cell, idx: int, record: CcLabelRecord) -> None:
 def generate(labels: list[CcLabelRecord], output: Path = OUTPUT) -> None:
     """Write the labels to ``output``, nine to a sticker page, the last page filled with blanks."""
     sticker_sheet = car_paths.require_sticker_sheet()
-    card_template_sheet.write_sticker_deck(pad_to_page(labels), _fill_slot, sticker_sheet=sticker_sheet,
-                                           output=output)
+    card_template_sheet.write_sticker_deck(pad_to_page(labels), _fill_slot, sticker_sheet=sticker_sheet, output=output)
 
 
 def count_kind(labels: Sequence[CcLabelRecord], kind: BillKind) -> int:
@@ -261,16 +261,31 @@ def _codes(text: str) -> list[str]:
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """The command line: the source (--stack or --json), the shipments (--shipments or --to-print) and --output."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--stack", choices=tuple(api.STACK_URLS), default="live",
-                        help="STS stack to read through the API (default: live, the Pi)")
+    parser.add_argument(
+        "--stack",
+        choices=tuple(api.STACK_URLS),
+        default="live",
+        help="STS stack to read through the API (default: live, the Pi)",
+    )
     parser.add_argument("--json", type=Path, help="Read the shipments from this saved JSON list, not the API")
     pick = parser.add_mutually_exclusive_group()
-    pick.add_argument("--shipments", type=_codes, metavar="CODE,CODE,...",
-                      help="Print only these shipment codes, a pair each time a code is named")
-    pick.add_argument("--to-print", action="store_true",
-                      help="Print the open waybills (GET /car-orders) less the pairs on hand, plus shipments never printed")
-    parser.add_argument("--session", type=int, help="With --to-print: count only the waybill numbers NNN- of this session")
-    parser.add_argument("--inventory", type=Path, default=api.INVENTORY, help=f"Pairs on hand (default: {api.INVENTORY})")
+    pick.add_argument(
+        "--shipments",
+        type=_codes,
+        metavar="CODE,CODE,...",
+        help="Print only these shipment codes, a pair each time a code is named",
+    )
+    pick.add_argument(
+        "--to-print",
+        action="store_true",
+        help="Print the open waybills (GET /car-orders) less the pairs on hand, plus shipments never printed",
+    )
+    parser.add_argument(
+        "--session", type=int, help="With --to-print: count only the waybill numbers NNN- of this session"
+    )
+    parser.add_argument(
+        "--inventory", type=Path, default=api.INVENTORY, help=f"Pairs on hand (default: {api.INVENTORY})"
+    )
     parser.add_argument("--list-only", action="store_true", help="With --to-print: list the shortfall, write no docx")
     parser.add_argument("--record", action="store_true", help="After writing the docx, add its pairs to the inventory")
     parser.add_argument("--output", type=Path, default=OUTPUT, help=f"Output docx (default: {OUTPUT})")
@@ -303,15 +318,20 @@ def main(argv: Sequence[str] | None = None, get_all: api.GetAll | None = None) -
         shipments = cast(list[Shipment], api.shipments_from_api(get_all))  # the same keys, built from the API
     if args.to_print:
         assert get_all is not None  # parse_args refuses --to-print with --json
-        rows = api.to_print(api.open_waybills(get_all("/car-orders"), args.session),
-                            api.read_inventory(args.inventory), (s["code"] for s in shipments))
+        rows = api.to_print(
+            api.open_waybills(get_all("/car-orders"), args.session),
+            api.read_inventory(args.inventory),
+            (s["code"] for s in shipments),
+        )
         report_to_print(rows)
         if args.list_only:
             return
         known = {s["code"] for s in shipments}
         orphans = [r for r in rows if r.code not in known]
         for r in orphans:
-            print(f"Not printed: {r.code or '(blank shipment)'} has {r.open_waybills} open car orders but no STS shipment")
+            print(
+                f"Not printed: {r.code or '(blank shipment)'} has {r.open_waybills} open car orders but no STS shipment"
+            )
         shipments = select_shipments(shipments, api.print_list([r for r in rows if r.code in known]))
     elif args.shipments:
         shipments = select_shipments(shipments, args.shipments)

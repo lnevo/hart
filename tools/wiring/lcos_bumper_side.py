@@ -6,10 +6,12 @@ JMRI, while a kept route to a mast on the same side shows Clear. leaves() finds,
 switch where it leaves every clear-side route to a mast, in the order the route passes the switches' OS blocks; the
 head checks that switch, clear toward the masts and Approach toward the bumper.
 """
+
 from __future__ import annotations
 
 import re
-from typing import Literal, NamedTuple, Protocol, Sequence
+from typing import Literal, NamedTuple, Protocol
+from collections.abc import Sequence
 
 
 class _Turnout(Protocol):
@@ -26,6 +28,7 @@ class _Watch(Protocol):
 
 class _Route(Protocol):
     """What leaves() reads of lcos_head_rules.Route."""
+
     @property
     def dest(self) -> str: ...
     @property
@@ -43,6 +46,7 @@ class BumperSideError(ValueError):
 class Leave(NamedTuple):
     """A switch where clear-side bumper routes leave every clear-side route to a mast: its position toward the masts
     (`clear`) and the bumpers' destinations, in route order."""
+
     switch: str
     clear: Literal["N", "R"]
     bumpers: tuple[str, ...]
@@ -82,8 +86,10 @@ def leaves(kept: Sequence[_Route], switch: str, clear: Literal["N", "R"]) -> lis
                 toward: Literal["N", "R"] = "R" if t.need == "N" else "N"
                 got = found.get(t.name)
                 if got and got.clear != toward:
-                    raise BumperSideError(f"split {switch}: bumper routes leave the mast routes at {t.name} on both "
-                                          f"sides ({', '.join(got.bumpers)} and {b.dest})")
+                    raise BumperSideError(
+                        f"split {switch}: bumper routes leave the mast routes at {t.name} on both "
+                        f"sides ({', '.join(got.bumpers)} and {b.dest})"
+                    )
                 found[t.name] = Leave(t.name, toward, (got.bumpers if got else ()) + (b.dest,))
                 break
             follow = [m for m in follow if _need(m, t.name) in (None, t.need)]

@@ -16,25 +16,20 @@ existing file outside the JMRI profile (``~/JMRI_UserFiles``), because scripts t
 tables write ``TABLES_XML``. ``REPO_TABLES_XML`` always names this checkout's file; deploy
 scripts refuse to run while ``HART_TABLES`` is set.
 """
+
 from __future__ import annotations
 
 import os
 import subprocess
 from pathlib import Path
 
+from hartlib.root import REPO_ROOT
 
-def _find_repo_root() -> Path:
-    # src/hartlib/paths.py -> src -> tools/hartlib -> tools -> repo
-    root = Path(__file__).resolve().parents[4]
-    if not (root / "jmri" / "layouts").is_dir() or not (root / "tools" / "hartlib").is_dir():
-        raise ImportError(
-            f"hartlib at {Path(__file__).resolve()} is not inside a repo checkout; put "
-            "<repo>/tools/hartlib/src on sys.path instead of installing a copy (README.md)"
-        )
-    return root
-
-
-REPO_ROOT = _find_repo_root()
+if not (REPO_ROOT / "jmri" / "layouts").is_dir():
+    raise ImportError(
+        f"hartlib at {Path(__file__).resolve()} is not inside a repo checkout; put "
+        "<repo>/tools/hartlib/src on sys.path instead of installing a copy (README.md)"
+    )
 JMRI_DIR = REPO_ROOT / "jmri"
 
 LAYOUT = "hart"  # pinned; see the module docstring
@@ -44,7 +39,7 @@ LAYOUT_OUTPUT = LAYOUT_DIR / "output"
 LAYOUT_SCRIPTS = LAYOUT_DIR / "scripts"
 
 REPO_TABLES_XML = LAYOUT_OUTPUT / "tables.xml"
-WIRING = LAYOUT_DATA / "wiring.csv"          # the physical wiring source (hartlib.wiring); it holds the Digicon heads
+WIRING = LAYOUT_DATA / "wiring.csv"  # the physical wiring source (hartlib.wiring); it holds the Digicon heads
 SIGNAL_HEAD_PLAN = REPO_ROOT / "jmri" / "layouts" / "hart" / "output" / "signal_head_plan.csv"
 CATS_DIR = REPO_ROOT / "cats"
 
@@ -97,12 +92,18 @@ def pulled_stores_dir(root: Path | None = None) -> Path:
     top = _git(probe, "rev-parse", "--show-toplevel")
     if top is not None:
         if Path(top).resolve() != main.resolve():
-            raise ValueError(f"{folder} is inside the git checkout {top}; pulled Stores live in the main checkout's "
-                             "gitignored media/ (HART_PULLED_DIR), never in a worktree a sweep removes")
-        if subprocess.run(["git", "-C", str(probe), "check-ignore", "-q", str(folder)],
-                          capture_output=True).returncode != 0:
-            raise ValueError(f"{folder} is inside the main checkout and not git-ignored; pulled Stores live in its "
-                             "gitignored media/ (HART_PULLED_DIR)")
+            raise ValueError(
+                f"{folder} is inside the git checkout {top}; pulled Stores live in the main checkout's "
+                "gitignored media/ (HART_PULLED_DIR), never in a worktree a sweep removes"
+            )
+        if (
+            subprocess.run(["git", "-C", str(probe), "check-ignore", "-q", str(folder)], capture_output=True).returncode
+            != 0
+        ):
+            raise ValueError(
+                f"{folder} is inside the main checkout and not git-ignored; pulled Stores live in its "
+                "gitignored media/ (HART_PULLED_DIR)"
+            )
     return folder
 
 
@@ -121,7 +122,7 @@ def _tables_xml() -> Path:
 
 
 TABLES_XML = _tables_xml()
-TABLES_OVERRIDDEN = TABLES_XML != REPO_TABLES_XML.resolve()
+TABLES_OVERRIDDEN = REPO_TABLES_XML.resolve() != TABLES_XML
 
 
 def check_only_message(what: str) -> str | None:
@@ -130,8 +131,10 @@ def check_only_message(what: str) -> str | None:
     candidate never reaches the repo's tables, its committed outputs or the JMRI profile."""
     if not TABLES_OVERRIDDEN:
         return None
-    return (f"{what}: HART_TABLES is set ({TABLES_XML}); it is for checks only and nothing is written while it "
-            "is set. Unset it, and name a candidate file explicitly (--panel) to edit one.")
+    return (
+        f"{what}: HART_TABLES is set ({TABLES_XML}); it is for checks only and nothing is written while it "
+        "is set. Unset it, and name a candidate file explicitly (--panel) to edit one."
+    )
 
 
 def exit_if_overridden(what: str) -> None:

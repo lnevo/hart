@@ -1,13 +1,19 @@
 """The crew master ops/hart-ops/data/crew.json: its schema check, the site view and the docx views (ADR-039, L5)."""
+
 import copy
 import json
 import sys
 import unittest
 from pathlib import Path
 
-PUB = Path(__file__).resolve().parents[1] / "publications"
-REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(PUB))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+PUB = REPO_ROOT / "ops/hart-ops/publications"
+REPO = REPO_ROOT
+use("ops/hart-ops/publications")
 
 import build_crew_json  # noqa: E402
 import crew_master as cm  # noqa: E402
@@ -22,8 +28,11 @@ class RealMaster(unittest.TestCase):
         self.assertEqual(problems(MASTER, INDUSTRIES), [])
 
     def test_site_file_is_built_from_the_master(self):
-        self.assertEqual((REPO / "www/data/crew.json").read_text(encoding="utf-8"), build_crew_json.build(),
-                         "run python3 ops/hart-ops/publications/build_crew_json.py")
+        self.assertEqual(
+            (REPO / "www/data/crew.json").read_text(encoding="utf-8"),
+            build_crew_json.build(),
+            "run python3 ops/hart-ops/publications/build_crew_json.py",
+        )
 
 
 class Schema(unittest.TestCase):
@@ -40,6 +49,7 @@ class Schema(unittest.TestCase):
         def edit(m):
             cm.job(m, "d749")["colors"].append("teal")
             cm.job(m, "d749")["maps"].append("nowhere")
+
         out = self.broken(edit)
         self.assertIn("job 'd749': color 'teal' is no color", out)
         self.assertIn("job 'd749': map 'nowhere' is no map", out)
@@ -50,11 +60,13 @@ class Schema(unittest.TestCase):
 
     def test_spot_sheet_industry_needs_served(self):
         out = self.broken(lambda m: m["spotsheet"]["industries"][0].pop("served"))
-        self.assertIn("spot sheet industry 'aristech': no served (the site adds the history, traffic and spots "
-                      "after it)", out)
+        self.assertIn(
+            "spot sheet industry 'aristech': no served (the site adds the history, traffic and spots after it)", out
+        )
         out = self.broken(lambda m: m["spotsheet"]["industries"][0].update(served=" "))
-        self.assertIn("spot sheet industry 'aristech': no served (the site adds the history, traffic and spots "
-                      "after it)", out)
+        self.assertIn(
+            "spot sheet industry 'aristech': no served (the site adds the history, traffic and spots after it)", out
+        )
 
     def test_every_industry_has_a_spot_sheet_entry(self):
         out = self.broken(lambda m: m["spotsheet"]["industries"].pop(0))
@@ -65,8 +77,10 @@ class Schema(unittest.TestCase):
         self.assertIn("spot sheet industry 'aristech': name must come from industries.csv, not the crew master", out)
 
     def test_site_note_must_be_a_sentence(self):
-        self.assertEqual(self.broken(lambda m: m["jobs"][0].update(site_note=" ")),
-                         ["job 'd749': site_note must be a non-empty sentence"])
+        self.assertEqual(
+            self.broken(lambda m: m["jobs"][0].update(site_note=" ")),
+            ["job 'd749': site_note must be a non-empty sentence"],
+        )
 
     def test_docx_object_holds_only_known_fields(self):
         out = self.broken(lambda m: cm.job(m, "d749").setdefault("docx", {}).update(intorduction="x"))
@@ -104,8 +118,9 @@ class Schema(unittest.TestCase):
         self.assertIn("job 'dispatcher': a dispatcher job needs priority (its docx prints it)", out)
 
     def test_colors_and_timetable_hold_no_docx_object(self):
-        out = self.broken(lambda m: (m["colors"][0].update(docx={"key_label": "x"}),
-                                     m["timetable"].update(docx={"note": "x"})))
+        out = self.broken(
+            lambda m: (m["colors"][0].update(docx={"key_label": "x"}), m["timetable"].update(docx={"note": "x"}))
+        )
         self.assertIn("color 'blue': a color holds no docx object (the sheet prints the site wording)", out)
         self.assertIn("timetable: holds no docx object (the sheet prints the site wording)", out)
 
@@ -113,18 +128,25 @@ class Schema(unittest.TestCase):
         def edit(m):
             cm.job(m, "yardmaster")["legend_extra"][0].update(hex="white")
             del cm.job(m, "yardmaster")["legend_extra"][0]["dest"]
+
         out = self.broken(edit)
         self.assertIn("job 'yardmaster': legend_extra row 1 has no dest", out)
         self.assertIn("job 'yardmaster': legend_extra row 1: hex 'white' is not #rgb or #rrggbb", out)
 
     def test_legend_extra_rows_are_objects_with_known_fields_and_new_labels(self):
         ym = lambda m: cm.job(m, "yardmaster")
-        self.assertIn("job 'yardmaster': legend_extra row 1 must be an object",
-                      self.broken(lambda m: ym(m).update(legend_extra=["NONE"])))
-        self.assertIn("job 'yardmaster': legend_extra row 1: unknown field 'fill'",
-                      self.broken(lambda m: ym(m)["legend_extra"][0].update(fill="FFFFFF")))
-        self.assertIn("job 'yardmaster': blocking list label 'NONE' is given twice",
-                      self.broken(lambda m: ym(m)["legend_extra"].append(dict(ym(m)["legend_extra"][0]))))
+        self.assertIn(
+            "job 'yardmaster': legend_extra row 1 must be an object",
+            self.broken(lambda m: ym(m).update(legend_extra=["NONE"])),
+        )
+        self.assertIn(
+            "job 'yardmaster': legend_extra row 1: unknown field 'fill'",
+            self.broken(lambda m: ym(m)["legend_extra"][0].update(fill="FFFFFF")),
+        )
+        self.assertIn(
+            "job 'yardmaster': blocking list label 'NONE' is given twice",
+            self.broken(lambda m: ym(m)["legend_extra"].append(dict(ym(m)["legend_extra"][0]))),
+        )
 
     def test_yardmaster_lists_every_color(self):
         out = self.broken(lambda m: cm.job(m, "yardmaster")["colors"].remove("black"))

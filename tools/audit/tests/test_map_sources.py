@@ -1,5 +1,6 @@
 """tools/pipeline/map_sources.py: the pipeline map's hand-kept part read from per-lane declarations, on a small
 fixture, and the order the derived graph lists boxes and links in."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -8,7 +9,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 _spec = importlib.util.spec_from_file_location("map_sources", ROOT / "tools/pipeline/map_sources.py")
 assert _spec is not None and _spec.loader is not None
 MS = importlib.util.module_from_spec(_spec)
@@ -17,17 +23,17 @@ _spec.loader.exec_module(MS)
 
 FILES = {
     "domains.toml": '[[domain]]\nid = "a"\nlabel = "A"\ncolor = "#000"\n\n'
-                    '[[domain]]\nid = "b"\nlabel = "B"\ncolor = "#111"\n',
+    '[[domain]]\nid = "b"\nlabel = "B"\ncolor = "#111"\n',
     "presets.toml": '[[preset]]\nlabel = "Start"\nfocus = "x.csv"\nup = 1\ndown = "all"\nline = ["x.csv", "t.py"]\n',
     # lane b first in the folder listing order, so the domains file is what orders the lanes
     "b.toml": '[[node]]\nid = "out.json"\nlabel = "out"\nkind = "output"\nstatus = "live"\npath = "out.json"\n'
-              'desc = "Built."\n\n'
-              '[[link]]\nfrom = "gen.py"\nto = "out.json"\nlabel = "writes"\n',
+    'desc = "Built."\n\n'
+    '[[link]]\nfrom = "gen.py"\nto = "out.json"\nlabel = "writes"\n',
     "a.toml": '[[node]]\nid = "x.csv"\nlabel = "x.csv"\nkind = "structured"\nstatus = "live"\npath = "x.csv"\n'
-              'desc = "Data."\nlinks = [\n  { to = "t.py", label = "reads" },\n'
-              '  { to = "c.sh", label = "check", side = "check" },\n]\n\n'
-              '[[node]]\nid = "host:pi"\nlabel = "Pi"\nkind = "host"\nstatus = "live"\npath = ""\nlocal = true\n'
-              'desc = "A host."\n',
+    'desc = "Data."\nlinks = [\n  { to = "t.py", label = "reads" },\n'
+    '  { to = "c.sh", label = "check", side = "check" },\n]\n\n'
+    '[[node]]\nid = "host:pi"\nlabel = "Pi"\nkind = "host"\nstatus = "live"\npath = ""\nlocal = true\n'
+    'desc = "A host."\n',
 }
 
 
@@ -47,21 +53,50 @@ class ReadTest(Fixture):
         g = MS.read_sources(self.folder(), updated="2026-11-29")
         self.assertEqual(g["updated"], "2026-11-29")
         self.assertEqual([d["id"] for d in g["domains"]], ["a", "b"])
-        self.assertEqual(g["presets"], [{"label": "Start", "focus": "x.csv", "up": 1, "down": "all",
-                                         "line": ["x.csv", "t.py"]}])
-        self.assertEqual(g["nodes"], [
-            {"id": "x.csv", "label": "x.csv", "kind": "structured", "status": "live", "domain": "a", "desc": "Data.",
-             "path": "x.csv"},
-            {"id": "host:pi", "label": "Pi", "kind": "host", "status": "live", "domain": "a", "desc": "A host.",
-             "path": "", "local": True},
-            {"id": "out.json", "label": "out", "kind": "output", "status": "live", "domain": "b", "desc": "Built.",
-             "path": "out.json"},
-        ])
-        self.assertEqual(g["edges"], [
-            {"from": "x.csv", "to": "t.py", "label": "reads"},
-            {"from": "x.csv", "to": "c.sh", "label": "check", "side": "check"},
-            {"from": "gen.py", "to": "out.json", "label": "writes"},    # its box is a generated lane's, not here
-        ])
+        self.assertEqual(
+            g["presets"], [{"label": "Start", "focus": "x.csv", "up": 1, "down": "all", "line": ["x.csv", "t.py"]}]
+        )
+        self.assertEqual(
+            g["nodes"],
+            [
+                {
+                    "id": "x.csv",
+                    "label": "x.csv",
+                    "kind": "structured",
+                    "status": "live",
+                    "domain": "a",
+                    "desc": "Data.",
+                    "path": "x.csv",
+                },
+                {
+                    "id": "host:pi",
+                    "label": "Pi",
+                    "kind": "host",
+                    "status": "live",
+                    "domain": "a",
+                    "desc": "A host.",
+                    "path": "",
+                    "local": True,
+                },
+                {
+                    "id": "out.json",
+                    "label": "out",
+                    "kind": "output",
+                    "status": "live",
+                    "domain": "b",
+                    "desc": "Built.",
+                    "path": "out.json",
+                },
+            ],
+        )
+        self.assertEqual(
+            g["edges"],
+            [
+                {"from": "x.csv", "to": "t.py", "label": "reads"},
+                {"from": "x.csv", "to": "c.sh", "label": "check", "side": "check"},
+                {"from": "gen.py", "to": "out.json", "label": "writes"},  # its box is a generated lane's, not here
+            ],
+        )
 
     def test_no_presets_file_is_no_presets(self) -> None:
         self.assertEqual(MS.read_sources(self.folder(**{"presets.toml": None}))["presets"], [])
@@ -87,14 +122,26 @@ class ReadTest(Fixture):
 class OrderTest(unittest.TestCase):
     def test_boxes_lane_by_lane_hand_kept_first_and_links_by_their_from_box(self) -> None:
         domains = [{"id": "a"}, {"id": "b"}]
-        nodes = [{"id": "d1", "domain": "a", "gen": "agent-docs"}, {"id": "m1", "domain": "b", "gen": "manifest"},
-                 {"id": "h2", "domain": "b"}, {"id": "m0", "domain": "a", "gen": "manifest"}, {"id": "h1", "domain": "a"}]
-        edges = [{"from": "h2", "to": "h1"}, {"from": "h1", "to": "m0", "gen": "manifest"}, {"from": "h1", "to": "d1"},
-                 {"from": "d1", "to": "h1", "gen": "agent-docs"}, {"from": "m1", "to": "h2", "gen": "manifest"}]
+        nodes = [
+            {"id": "d1", "domain": "a", "gen": "agent-docs"},
+            {"id": "m1", "domain": "b", "gen": "manifest"},
+            {"id": "h2", "domain": "b"},
+            {"id": "m0", "domain": "a", "gen": "manifest"},
+            {"id": "h1", "domain": "a"},
+        ]
+        edges = [
+            {"from": "h2", "to": "h1"},
+            {"from": "h1", "to": "m0", "gen": "manifest"},
+            {"from": "h1", "to": "d1"},
+            {"from": "d1", "to": "h1", "gen": "agent-docs"},
+            {"from": "m1", "to": "h2", "gen": "manifest"},
+        ]
         got = MS.order({"domains": domains, "nodes": nodes, "edges": edges})
         self.assertEqual([n["id"] for n in got["nodes"]], ["h1", "m0", "d1", "h2", "m1"])
-        self.assertEqual([(e["from"], e["to"]) for e in got["edges"]],
-                         [("h1", "d1"), ("h1", "m0"), ("d1", "h1"), ("h2", "h1"), ("m1", "h2")])
+        self.assertEqual(
+            [(e["from"], e["to"]) for e in got["edges"]],
+            [("h1", "d1"), ("h1", "m0"), ("d1", "h1"), ("h2", "h1"), ("m1", "h2")],
+        )
         self.assertEqual(MS.order(got), got)
 
 

@@ -15,6 +15,7 @@ check) is pasted in front of step_runner.py, so the runner on the Pi runs exactl
 Nothing is sent: use drop_job.sh to copy a job to the Pi. An option or payload the job cannot
 be built from raises JobError, which main() turns into the exit message (status 1).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,11 +26,12 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-_HARTLIB = [p / "tools/hartlib/src" for p in HERE.parents if (p / "tools/hartlib/src").is_dir()]
-if not _HARTLIB:
-    raise ImportError(f"no tools/hartlib/src above {__file__}")
-sys.path.insert(0, str(_HARTLIB[0]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 from hartlib import paths, tables as tables_lib  # noqa: E402
 import analyze  # noqa: E402
 import liverule as lr  # noqa: E402
@@ -44,14 +46,14 @@ DEFAULT_WARM_LAPS = 3
 # any other decoder before trusting them.
 BACKEMF = {"tsunami2": [209, 210, 211, 212, 213], "tcs": [49, 56, 57], "none": []}
 BASE_CVS = pc.BASE_CVS
-MUTE_FN = 8                  # --mute-sound also switches this function on (2121's mute)
+MUTE_FN = 8  # --mute-sound also switches this function on (2121's mute)
 MAX_STEP = 126
 
 TABLES = paths.TABLES_XML
 RUNNER_MARK = "# ---- runner ----\n"
 
-Settings = dict[str, Any]    # one job's settings, written in this order as `NAME = repr` lines
-Lengths = dict[str, Any]     # analyze.load_lengths: block sensor to its trusted length, or None
+Settings = dict[str, Any]  # one job's settings, written in this order as `NAME = repr` lines
+Lengths = dict[str, Any]  # analyze.load_lengths: block sensor to its trusted length, or None
 
 
 class JobError(Exception):
@@ -120,7 +122,7 @@ def guards(values: list[str], route: str = analyze.DEFAULT_ROUTE) -> list[str]:
         return []
     out: list[str] = []
     for v in values:
-        for n in (guard_for(route) if v == "default" else [v]):
+        for n in guard_for(route) if v == "default" else [v]:
             if n not in out:
                 out.append(n)
     return out
@@ -157,14 +159,28 @@ def build_steps(a: argparse.Namespace, lengths: Lengths) -> str:
     """steps --mode laps: readings per step until the stop rule settles it."""
     order = analyze.route_order(a.route)
     s = {
-        "LOGF": a.log, "P_ID": a.loco, "P_FWD": forward(a),
+        "LOGF": a.log,
+        "P_ID": a.loco,
+        "P_FWD": forward(a),
         "FUNCS": funcs(a),
-        "GUARD": guards(a.guard, a.route), "REF": order[0], "MID": analyze.route_mid(a.route),
-        "ROUTE": a.route, "ORDER": order, "LENGTHS": lengths,
-        "STEPS_LIST": a.steps, "WARM_STEP": a.warm_step, "WARM_LAPS": a.warm_laps,
-        "STOP_K": a.k, "STOP_REL": a.rel, "MAX_READINGS": a.max_n,
-        "SETTLE_EVENTS": a.settle, "LOW_MAX": a.low_max, "HIGH_SPAN": a.high_span,
-        "STALL0": a.stall, "STALL_CAP": a.stall_cap, "STALL_SKIP_BELOW": a.stall_skip_below,
+        "GUARD": guards(a.guard, a.route),
+        "REF": order[0],
+        "MID": analyze.route_mid(a.route),
+        "ROUTE": a.route,
+        "ORDER": order,
+        "LENGTHS": lengths,
+        "STEPS_LIST": a.steps,
+        "WARM_STEP": a.warm_step,
+        "WARM_LAPS": a.warm_laps,
+        "STOP_K": a.k,
+        "STOP_REL": a.rel,
+        "MAX_READINGS": a.max_n,
+        "SETTLE_EVENTS": a.settle,
+        "LOW_MAX": a.low_max,
+        "HIGH_SPAN": a.high_span,
+        "STALL0": a.stall,
+        "STALL_CAP": a.stall_cap,
+        "STALL_SKIP_BELOW": a.stall_skip_below,
         "STEP_MAX_S": a.step_max,
     }
     return with_rule(s, "step_runner.py")
@@ -174,14 +190,27 @@ def build_distance(a: argparse.Namespace, lengths: Lengths) -> str:
     """steps --mode distance: one continuous pass, each step measured over a distance."""
     order = analyze.route_order(a.route)
     s = {
-        "LOGF": a.log, "P_ID": a.loco, "P_FWD": forward(a),
+        "LOGF": a.log,
+        "P_ID": a.loco,
+        "P_FWD": forward(a),
         "FUNCS": funcs(a),
-        "GUARD": guards(a.guard, a.route), "MID": analyze.route_mid(a.route),
-        "ROUTE": a.route, "ORDER": order, "LENGTHS": lengths,
-        "STEPS_LIST": a.steps, "WARM_S": a.warm_s, "WARM_STEP": a.warm_step,
-        "TARGET_MM": a.target_mm, "MIN_BLOCKS": a.min_blocks, "MAX_S": a.max_s, "REL": a.rel,
-        "CV3": a.cv3, "CV4": a.cv4,
-        "STALL0": a.stall, "STALL_CAP": a.stall_cap, "STALL_SKIP_BELOW": a.stall_skip_below,
+        "GUARD": guards(a.guard, a.route),
+        "MID": analyze.route_mid(a.route),
+        "ROUTE": a.route,
+        "ORDER": order,
+        "LENGTHS": lengths,
+        "STEPS_LIST": a.steps,
+        "WARM_S": a.warm_s,
+        "WARM_STEP": a.warm_step,
+        "TARGET_MM": a.target_mm,
+        "MIN_BLOCKS": a.min_blocks,
+        "MAX_S": a.max_s,
+        "REL": a.rel,
+        "CV3": a.cv3,
+        "CV4": a.cv4,
+        "STALL0": a.stall,
+        "STALL_CAP": a.stall_cap,
+        "STALL_SKIP_BELOW": a.stall_skip_below,
     }
     return with_rule(s, "distance_runner.py")
 
@@ -202,17 +231,37 @@ def build_pass(a: argparse.Namespace) -> str:
     for n in path + [after]:
         if n in g:
             raise JobError("%r is also a guard: the run would end before the pass is done" % n)
-    s = {"LOGF": a.log, "P_ID": a.loco, "P_FWD": forward(a), "P_STEP": a.step,
-         "FUNCS": funcs(a), "GUARD": g, "ROUTE": a.route, "ORDER": order,
-         "FROM_S": a.frm, "TO_S": a.to, "AFTER_S": after, "PATH": path, "MAX_S": a.max_s, "STALL": a.stall}
+    s = {
+        "LOGF": a.log,
+        "P_ID": a.loco,
+        "P_FWD": forward(a),
+        "P_STEP": a.step,
+        "FUNCS": funcs(a),
+        "GUARD": g,
+        "ROUTE": a.route,
+        "ORDER": order,
+        "FROM_S": a.frm,
+        "TO_S": a.to,
+        "AFTER_S": after,
+        "PATH": path,
+        "MAX_S": a.max_s,
+        "STALL": a.stall,
+    }
     return with_rule(s, "pass_runner.py")
 
 
 def build_move(a: argparse.Namespace) -> str:
     """move: run at one step until one of the --until sensors lights."""
-    s = {"LOGF": a.log, "P_ID": a.loco, "P_FWD": forward(a), "P_STEP": a.step,
-         "UNTIL": list(a.until), "GUARD": guards(a.guard, a.route), "FUNCS": funcs(a),
-         "MAX_S": a.max_s}
+    s = {
+        "LOGF": a.log,
+        "P_ID": a.loco,
+        "P_FWD": forward(a),
+        "P_STEP": a.step,
+        "UNTIL": list(a.until),
+        "GUARD": guards(a.guard, a.route),
+        "FUNCS": funcs(a),
+        "MAX_S": a.max_s,
+    }
     return settings_text(s) + runner_text("move_to.py")
 
 
@@ -223,11 +272,22 @@ def build_stoptest(a: argparse.Namespace) -> str:
     if a.trigger in g:
         raise JobError("--trigger %r is also a guard: the run would end before it stops the loco" % a.trigger)
     if a.trigger not in order:
-        raise JobError("--trigger %r is not a %s sensor user name; give one of: %s (system names are refused so "
-                       "the off-loop check is reliable)" % (a.trigger, a.route, ", ".join(order)))
-    s = {"LOGF": a.log, "P_ID": a.loco, "P_FWD": forward(a), "P_STEP": a.step,
-         "TRIGGER": a.trigger, "GUARD": g, "FUNCS": funcs(a),
-         "MAX_S": a.max_s, "SETTLE_S": a.settle_s, "QUIET_S": a.quiet_s}
+        raise JobError(
+            "--trigger %r is not a %s sensor user name; give one of: %s (system names are refused so "
+            "the off-loop check is reliable)" % (a.trigger, a.route, ", ".join(order))
+        )
+    s = {
+        "LOGF": a.log,
+        "P_ID": a.loco,
+        "P_FWD": forward(a),
+        "P_STEP": a.step,
+        "TRIGGER": a.trigger,
+        "GUARD": g,
+        "FUNCS": funcs(a),
+        "MAX_S": a.max_s,
+        "SETTLE_S": a.settle_s,
+        "QUIET_S": a.quiet_s,
+    }
     return settings_text(s) + runner_text("stop_test.py")
 
 
@@ -284,15 +344,22 @@ def _add_steps(sub: argparse._SubParsersAction) -> argparse.ArgumentParser:
     st = sub.add_parser("steps", help="warm-up and step profile of one loco in one direction")
     st.add_argument("--loco", required=True, help='roster id, e.g. "CSX 2738"')
     st.add_argument("--direction", required=True, choices=["forward", "reverse"])
-    st.add_argument("--mode", choices=["laps", "distance"], default="laps",
-                    help="laps (default): readings per step, warm-up in laps; distance: one continuous pass, "
-                         "each step measured over --target-mm of whole blocks")
-    st.add_argument("--steps", type=step_list, default=None,
-                    help="whole steps 1..126, comma separated (default: laps %s, distance %s)" % (
-                        ",".join(map(str, DEFAULT_STEPS)), ",".join(map(str, lr.DIST_STEPS))))
+    st.add_argument(
+        "--mode",
+        choices=["laps", "distance"],
+        default="laps",
+        help="laps (default): readings per step, warm-up in laps; distance: one continuous pass, "
+        "each step measured over --target-mm of whole blocks",
+    )
+    st.add_argument(
+        "--steps",
+        type=step_list,
+        default=None,
+        help="whole steps 1..126, comma separated (default: laps %s, distance %s)"
+        % (",".join(map(str, DEFAULT_STEPS)), ",".join(map(str, lr.DIST_STEPS))),
+    )
     st.add_argument("--warm-laps", type=int, default=DEFAULT_WARM_LAPS, help="laps mode: laps before measuring")
-    st.add_argument("--warm-step", type=int, default=None,
-                    help="step of the warm-up (default 64 laps, 48 distance)")
+    st.add_argument("--warm-step", type=int, default=None, help="step of the warm-up (default 64 laps, 48 distance)")
     st.add_argument("--warm-s", type=float, default=lr.DIST_WARM_S, help="distance mode: warm-up seconds (0 = none)")
     st.add_argument("--target-mm", type=float, default=lr.DIST_TARGET_MM, help="distance mode: distance per step")
     st.add_argument("--min-blocks", type=int, default=lr.DIST_MIN_BLOCKS, help="distance mode: fewest blocks per step")
@@ -300,22 +367,35 @@ def _add_steps(sub: argparse._SubParsersAction) -> argparse.ArgumentParser:
     st.add_argument("--cv3", type=int, default=lr.DIST_CV3, help="distance mode: acceleration CV (settle time)")
     st.add_argument("--cv4", type=int, default=lr.DIST_CV4, help="distance mode: deceleration CV (settle time)")
     st.add_argument("--k", type=int, default=lr.STOP_K)
-    st.add_argument("--rel", type=float, default=None,
-                    help="spread that settles a step (default laps %g, distance %g)" % (lr.STOP_REL, lr.DIST_REL))
+    st.add_argument(
+        "--rel",
+        type=float,
+        default=None,
+        help="spread that settles a step (default laps %g, distance %g)" % (lr.STOP_REL, lr.DIST_REL),
+    )
     st.add_argument("--max", type=int, default=lr.MAX_READINGS, dest="max_n")
     st.add_argument("--settle", type=int, default=lr.SETTLE_EVENTS)
     st.add_argument("--low-max", type=int, default=lr.LOW_MAX)
     st.add_argument("--high-span", type=int, default=lr.HIGH_SPAN)
     st.add_argument("--stall", type=float, default=120.0, help="seconds without a sensor event")
-    st.add_argument("--stall-cap", type=float, default=lr.STALL_CAP,
-                    help="the no-event limit never grows past this many seconds")
-    st.add_argument("--stall-skip-below", type=int, default=6,
-                    help="a stall at or below this step skips the step instead of ending the run")
+    st.add_argument(
+        "--stall-cap", type=float, default=lr.STALL_CAP, help="the no-event limit never grows past this many seconds"
+    )
+    st.add_argument(
+        "--stall-skip-below",
+        type=int,
+        default=6,
+        help="a stall at or below this step skips the step instead of ending the run",
+    )
     st.add_argument("--step-max", type=float, default=900.0, help="seconds allowed for one step")
-    st.add_argument("--guard", action="append", required=True,
-                    help="sensor (user or system name) that aborts the run; repeatable. Required: "
-                         "pass --guard default for every block sensor off the test loop, or "
-                         "--guard none to run without one (logged as NO GUARD)")
+    st.add_argument(
+        "--guard",
+        action="append",
+        required=True,
+        help="sensor (user or system name) that aborts the run; repeatable. Required: "
+        "pass --guard default for every block sensor off the test loop, or "
+        "--guard none to run without one (logged as NO GUARD)",
+    )
     st.add_argument("--mute-sound", action="store_true", help="also switch F8 on (2121's mute)")
     st.add_argument("--lengths", default=str(analyze.DEFAULT_LENGTHS))
     st.add_argument("--trusted", default=",".join(analyze.DEFAULT_TRUSTED))
@@ -329,10 +409,13 @@ def _add_move(sub: argparse._SubParsersAction) -> argparse.ArgumentParser:
     mv.add_argument("--loco", required=True)
     mv.add_argument("--direction", required=True, choices=["forward", "reverse"])
     mv.add_argument("--step", type=step_value, default=24)
-    mv.add_argument("--until", action="append", required=True,
-                    help="sensor to stop at (user or system name); repeatable, any one counts")
-    mv.add_argument("--guard", action="append", required=True,
-                    help="as for steps: sensor names, or none")
+    mv.add_argument(
+        "--until",
+        action="append",
+        required=True,
+        help="sensor to stop at (user or system name); repeatable, any one counts",
+    )
+    mv.add_argument("--guard", action="append", required=True, help="as for steps: sensor names, or none")
     mv.add_argument("--max-s", type=float, default=90.0)
     mv.add_argument("--mute-sound", action="store_true")
     mv.add_argument("--log")
@@ -341,7 +424,9 @@ def _add_move(sub: argparse._SubParsersAction) -> argparse.ArgumentParser:
 
 def _add_pass(sub: argparse._SubParsersAction) -> argparse.ArgumentParser:
     """The pass job: one timed pass through a stretch."""
-    ps = sub.add_parser("pass", help="one timed pass through a stretch, to place a switch (infer_block_lengths.py --pass-log)")
+    ps = sub.add_parser(
+        "pass", help="one timed pass through a stretch, to place a switch (infer_block_lengths.py --pass-log)"
+    )
     ps.add_argument("--loco", required=True)
     ps.add_argument("--direction", required=True, choices=["forward", "reverse"])
     ps.add_argument("--step", type=step_value, required=True)
@@ -393,11 +478,21 @@ def _add_profile(sub: argparse._SubParsersAction) -> argparse.ArgumentParser:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="job", required=True)
-    st, mv, ps, pf, sp, pr = (_add_steps(sub), _add_move(sub), _add_pass(sub), _add_preflight(sub),
-                              _add_stoptest(sub), _add_profile(sub))
+    st, mv, ps, pf, sp, pr = (
+        _add_steps(sub),
+        _add_move(sub),
+        _add_pass(sub),
+        _add_preflight(sub),
+        _add_stoptest(sub),
+        _add_profile(sub),
+    )
     for p in (st, mv, sp, ps):
-        p.add_argument("--route", choices=sorted(analyze.ROUTES), default=analyze.DEFAULT_ROUTE,
-                       help="test route (default loop1); --guard default is every block sensor off it")
+        p.add_argument(
+            "--route",
+            choices=sorted(analyze.ROUTES),
+            default=analyze.DEFAULT_ROUTE,
+            help="test route (default loop1); --guard default is every block sensor off it",
+        )
     li = sub.add_parser("lineup", help="print the switch positions to set by hand for a route")
     li.add_argument("--route", choices=sorted(analyze.ROUTES), default=analyze.DEFAULT_ROUTE)
     for p in (st, pf, mv, sp, pr, ps):
@@ -417,7 +512,9 @@ def _steps_job(a: argparse.Namespace, tag: str, stamp: str) -> str:
     if (a.warm_s > 0 if dist else a.warm_laps > 0) and not 1 <= a.warm_step <= MAX_STEP:
         raise JobError("--warm-step %d is outside 1..126" % a.warm_step)
     if dist and (a.target_mm <= 0 or a.min_blocks < 1 or a.max_s <= 0 or a.warm_s < 0):
-        raise JobError("distance mode needs --target-mm and --max-s above 0, --min-blocks 1 or more, --warm-s 0 or more")
+        raise JobError(
+            "distance mode needs --target-mm and --max-s above 0, --min-blocks 1 or more, --warm-s 0 or more"
+        )
     a.log = a.log or "/tmp/steprun_%s_%s_%s.log" % (tag, a.direction, stamp)
     lengths = analyze.load_lengths(a.lengths, tuple(a.trusted.split(",")), analyze.route_loop(a.route))
     if sum(v is not None for v in lengths.values()) == 0:

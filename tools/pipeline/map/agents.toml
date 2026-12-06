@@ -10,7 +10,8 @@ label = "docs/INDEX.md"
 kind = "output"
 status = "live"
 path = "docs/INDEX.md"
-desc = "Generated index of every tracked document under docs/, newest change first."
+local = true
+desc = "Generated index of every document under docs/; not committed (ADR-036): make docs-index builds it, check.sh builds it in memory (--check)."
 links = [
   { to = "tools/check.sh", label = "docs-index --check", side = "check" },
 ]
@@ -25,6 +26,7 @@ path = "tools/ops/agent_docs_map.py"
 desc = "Draws the agent-doc lane of this map from the files: a box per agent doc and the links between them, in reading order from AGENTS.md; build_pipeline_map.py runs it and its --check fails when the graph differs."
 links = [
   { to = "tools/ops/build_pipeline_map.py", label = "agent-doc lane" },
+  { to = "tools/ops/whois.py", label = "agents' descriptions" },
 ]
 
 [[node]]
@@ -52,6 +54,22 @@ links = [
   { to = ".claude/hooks/check_after_edit.py", label = "hook" },
   { to = ".claude/hooks/worktree_sweep.py", label = "hook" },
   { to = ".claude/hooks/subagent_guard.py", label = "SubagentStop hook" },
+  { to = ".claude/hooks/run_hook.sh", label = "each hook through" },
+]
+
+[[node]]
+id = ".claude/hooks/run_hook.sh"
+label = "run_hook.sh"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/run_hook.sh"
+desc = "POSIX sh launcher every hook command of .claude/settings.json, the agents' front matter and the Cursor adapter runs: it runs the hook with the first Python of 3.11 or newer (python3, /opt/homebrew/bin/python3, python3.13, python3.12, python3.11). With none, a guard (main_guard, edit_guard, subagent_guard) exits 2 and blocks the call, since Claude Code lets a hook that fails to load through; any other hook says so and exits 0."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "runs" },
+  { to = ".claude/hooks/edit_guard.py", label = "runs" },
+  { to = ".claude/hooks/subagent_guard.py", label = "runs" },
+  { to = ".claude/hooks/check_after_edit.py", label = "runs" },
+  { to = ".claude/hooks/worktree_sweep.py", label = "runs" },
 ]
 
 [[node]]
@@ -60,10 +78,9 @@ label = "main_guard.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/main_guard.py"
-desc = "PreToolUse hook: blocks a commit or push on main, a force-push and an admin merge, asks before a track/cmd publish, and holds the operating-flag host gates."
+desc = "PreToolUse hook: blocks a commit or push on main, a force-push, an admin merge, git add -A / . / --all and git commit -a in any checkout, and pkill -f on a pattern that names neither a worktree nor this checkout's path, or killall; asks before a track/cmd publish, and holds the operating-flag host gates. Each rule has an id and a Do instead line (RULES)."
 links = [
   { to = ".claude/hooks/edit_guard.py", label = "imports" },
-  { to = ".cursor/hooks/main_guard.py", label = "loads" },
 ]
 
 [[node]]
@@ -72,7 +89,7 @@ label = "edit_guard.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/edit_guard.py"
-desc = "PreToolUse hook: blocks Edit and Write in the main checkout (agents edit in their own worktree); uses main_guard's test."
+desc = "PreToolUse hook: blocks Edit and Write in the main checkout (agents edit in their own worktree; uses main_guard's test) and under the vendor source external/lcos-bridge/lcos/ and external/lcos-bridge/reference/ unless the gitignored .claude/allow-vendor-edit exists (the owner creates it for an instructed vendor edit)."
 
 [[node]]
 id = ".claude/hooks/subagent_guard.py"
@@ -80,7 +97,18 @@ label = "subagent_guard.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_guard.py"
-desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
+desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad, by program name; resolves no variables (an expansion blocks only in the program word or the git, gh or make subcommand). Read-only gh run and git fetch pass. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
+
+[[node]]
+id = ".claude/hooks/subagent_allow.py"
+label = "subagent_allow.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_allow.py"
+desc = "What subagent_guard.py lets through that its plain rules refuse. `git restore <paths>` and `git submodule update` (no --remote, --merge, --rebase, --force or --reference) pass in the subagent's own linked worktree when every path lies inside it and nothing in the line changes directory (cd, pushd, -C); in the main checkout both stay refused."
+links = [
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
 
 [[node]]
 id = ".claude/hooks/progress_stop.py"
@@ -88,7 +116,7 @@ label = "progress_stop.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/progress_stop.py"
-desc = "SubagentStop check, called by subagent_guard.py: a named agent (.claude/agents/<name>.md) that ran more than MIN_TURNS turns and has no .claude/progress/<name>-*.md in the main checkout written since its transcript began is asked once (decision block) to write its report there. stop_hook_active, any other agent or any error lets the stop go."
+desc = "SubagentStop check, called by subagent_guard.py: a named agent (.claude/agents/<name>.md) that ran more than MIN_TURNS turns and has no .claude/progress/<name>-*.md in its own worktree or in the main checkout written since its transcript began is asked once (decision block) to write its report in its worktree, where the worktree sweep keeps it (progress_keep.py). stop_hook_active, any other agent or any error lets the stop go."
 links = [
   { to = ".claude/hooks/subagent_guard.py", label = "imports" },
 ]
@@ -111,7 +139,7 @@ label = "block_log.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/block_log.py"
-desc = "Shared by main_guard, edit_guard and subagent_guard: one JSONL line per refused command (time, hook, rule, session) in ~/.cache/hart/hooks/blocks.jsonl."
+desc = "Shared by main_guard, edit_guard and subagent_guard: the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 300 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl."
 links = [
   { to = ".claude/hooks/main_guard.py", label = "imports" },
   { to = ".claude/hooks/edit_guard.py", label = "imports" },
@@ -125,7 +153,7 @@ label = "push_gate.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/push_gate.py"
-desc = "The push gate main_guard imports: a git push or gh pr create waits until tools/ci/docs_checks.sh passed on its commit; run as a script it runs those checks and records the pass in ~/.cache/hart/docs-checks-passed."
+desc = "The push gate main_guard imports: a git push or gh pr create whose commit has no recorded pass runs tools/ci/docs_checks.sh itself (about 30 s) and blocks only when it fails; a commit earlier in the same line has the checks read the working tree. Passes on HEAD are recorded in ~/.cache/hart/docs-checks-passed; run as a script it records one by hand."
 links = [
   { to = ".claude/hooks/main_guard.py", label = "imports" },
   { to = "tools/ci/docs_checks.sh", label = "runs" },
@@ -155,12 +183,29 @@ links = [
 ]
 
 [[node]]
-id = ".cursor/hooks/main_guard.py"
-label = "main_guard.py"
+id = ".claude/hooks/cursor_adapter.py"
+label = "cursor_adapter.py"
 kind = "generator"
 status = "live"
-path = ".cursor/hooks/main_guard.py"
-desc = "Cursor beforeShellExecution hook: runs .claude/hooks/main_guard.py's rules on the command and answers Cursor."
+path = ".claude/hooks/cursor_adapter.py"
+desc = "Runs a Claude Code hook for Cursor (.cursor/hooks.json, ADR-043) through run_hook.sh: Cursor's hook JSON becomes the payload Claude Code sends, and the hook's exit code and output become Cursor's reply (exit 2 is deny, permissionDecision and additionalContext carry over). Always prints one JSON reply and exits 0; a failure of its own denies a guarded action."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "runs" },
+  { to = ".claude/hooks/edit_guard.py", label = "runs" },
+  { to = ".claude/hooks/check_after_edit.py", label = "runs" },
+  { to = ".claude/hooks/worktree_sweep.py", label = "runs" },
+]
+
+[[node]]
+id = ".claude/hooks/cursor_map.py"
+label = "cursor_map.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/cursor_map.py"
+desc = "The one Claude to Cursor hook table (ADR-043): events, tools, the guard hooks that fail closed, and the mapping of .claude/settings.json that cursor_mirror.py writes into hooks.json and cursor_adapter.py takes as its allow-list and timeouts."
+links = [
+  { to = ".claude/hooks/cursor_adapter.py", label = "imports" },
+]
 
 [[node]]
 id = "tools/agent/progress_prune.py"
@@ -179,14 +224,21 @@ label = "worktrees.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/worktrees.py"
-desc = "make wt: makes an agent worktree per task, sets the map merge driver, and sweeps merged ones; no pipeline file."
+desc = "make wt: makes an agent worktree per task and sweeps merged ones; no pipeline file."
 links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
-  { to = "tools/ops/merge_drivers.py", label = "sets the merge driver" },
+  { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
-  { to = "tools/agent/worktree_setup.py", label = "imports" },
 ]
+
+[[node]]
+id = "tools/agent/progress_keep.py"
+label = "progress_keep.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/progress_keep.py"
+desc = "Before the sweep removes a worktree (git deletes its ignored files), copies each .md directly in its .claude/progress/ to the main checkout's, keeping the file's time: a missing file is copied, the same bytes leave it, and a different file keeps both, the worktree's as <stem>-<worktree>.md (rewritten only when it differs); a file's time never decides. It runs after a lock is lifted, just before git removes the worktree; a copy that fails keeps the worktree and puts its lock back. make land and housekeeping remove worktrees only through this sweep."
 
 [[node]]
 id = "tools/agent/worktree_rules.py"
@@ -202,10 +254,7 @@ label = "worktree_busy.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/worktree_busy.py"
-desc = "The sweep's busy rules: a worktree a live process or land ticket uses is kept; a merged, clean agent-* worktree goes despite its session's lock."
-links = [
-  { to = "tools/agent/land_queue.py", label = "reads the land tickets" },
-]
+desc = "The sweep's busy rules: a worktree a live process uses is kept; a merged, clean agent-* worktree goes despite its session's lock."
 
 [[node]]
 id = "tools/ops/orient.py"
@@ -213,7 +262,10 @@ label = "orient.py"
 kind = "generator"
 status = "live"
 path = "tools/ops/orient.py"
-desc = "make orient: claims, worktrees in progress, the operating flag, last deploys, open PRs, files changed in two places and what waits to be pulled in from the hosts, on one screen."
+desc = "make orient: claims, worktrees in progress, the operating flag, last deploys, open PRs, files changed in two places and what waits to be pulled in from the hosts, on one screen; one line when the main checkout is behind origin/main."
+links = [
+  { to = "tools/ops/whois.py", label = "claims, open PRs" },
+]
 
 [[node]]
 id = "tools/ops/orient_pages.py"
@@ -224,17 +276,6 @@ path = "tools/ops/orient_pages.py"
 desc = "orient.py's Markdown half: the Claimed line's form and reading a project page's Status and Claimed lines."
 links = [
   { to = "tools/ops/orient.py", label = "re-exported" },
-]
-
-[[node]]
-id = "tools/ops/orient_caps.py"
-label = "orient_caps.py"
-kind = "generator"
-status = "live"
-path = "tools/ops/orient_caps.py"
-desc = "orient.py's caps line: the capped totals within 5% of their cap, from the near_caps() of check_agent_docs.py and check_process_budget.py."
-links = [
-  { to = "tools/ops/orient.py", label = "caps line" },
 ]
 
 [[node]]
@@ -260,9 +301,20 @@ label = "ready.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ready.py"
-desc = "make ready: a lane ships its worktree: commits the named files, merges main when needed, regenerates and checks, pushes, runs make remote unless light, opens the PR; never merges or deploys."
+desc = "make ready: a lane ships its worktree: commits the named files, merges main when needed, regenerates and checks, pushes, runs make remote unless light, opens the PR; never merges or deploys. NEW_PR=1 TOPIC=<t> opens a second PR from the worktree on a new branch, based on the open PR's branch (kept in git config branch.<name>.hart-ready-base); TOPIC= for another topic without it stops while the branch's PR is open."
 links = [
   { to = "tools/hosts/win_run.sh", label = "make remote" },
+]
+
+[[node]]
+id = "tools/agent/style_merge.py"
+label = "style_merge.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/style_merge.py"
+desc = "Merges origin/main into a branch across style(ruff) commits. A branch older than one merges the commit before it, gets the same check_ruff fixes on its own files in a commit, then merges the style commit with -X ours; a branch holding one takes main's text in a file only its style commits changed and fixes it again. Any other conflict aborts. make ready's merge runs it; an older branch runs the main checkout's copy in its worktree."
+links = [
+  { to = "tools/agent/ready.py", label = "merges main for" },
 ]
 
 [[node]]
@@ -271,10 +323,7 @@ label = "sync_main.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/sync_main.py"
-desc = "make sync-main: a lane merges origin/main into its own worktree's branch with the merge drivers; a conflict stays for the lane to edit, then CONTINUE=1 stages those files by name and commits, ABORT=1 gives up; never pushes."
-links = [
-  { to = "tools/ops/merge_drivers.py", label = "--install when the driver is unset" },
-]
+desc = "make sync-main: a lane merges origin/main into its own worktree's branch; a conflict stays for the lane to edit, then CONTINUE=1 stages those files by name and commits, ABORT=1 gives up; never pushes."
 
 [[node]]
 id = "tools/ops/orient_overlap.py"
@@ -285,7 +334,16 @@ path = "tools/ops/orient_overlap.py"
 desc = "orient.py's overlap half: files changed in two or more worktrees or open PRs, merge-driver paths apart; overlaps_for for a check before a push."
 links = [
   { to = "tools/ops/orient.py", label = "overlap section" },
+  { to = "tools/ops/whois.py", label = "worktrees changing it" },
 ]
+
+[[node]]
+id = "tools/ops/whois.py"
+label = "whois.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/whois.py"
+desc = "make whois FILE=<path>: for one file or folder, the claims and worktrees on it (orient.py), the open PRs touching it (one gh pr list), the map boxes that write and read it (pipeline_query.py), the nearest AGENTS.md and the named agent whose description names its folder (.claude/agents), and the checks.toml steps that run or read it with the guards among them, so where a new check on it goes; writes nothing."
 
 [[node]]
 id = "tools/agent/land.py"
@@ -293,9 +351,21 @@ label = "land.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/land.py"
-desc = "make land PR=N: the coordinator queues one PR and a background job merges it (check on the head, its turn in the merge queue, merge, main's push run, overlap and ships lines); never deploys."
+desc = "make land PR=N: a background job arms GitHub's auto-merge on one PR, waits for the merge, watches main's push run and says what ships; make land-wait reads its result; never deploys."
 links = [
+  { to = "tools/agent/friction.py", label = "land results" },
   { to = "tools/agent/housekeeping.py", label = "after the merge" },
+]
+
+[[node]]
+id = "tools/agent/risky_paths.csv"
+label = "risky_paths.csv"
+kind = "structured"
+status = "live"
+path = "tools/agent/risky_paths.csv"
+desc = "Path prefixes where a bug costs most: make land refuses a PR changing one without a Reviewed: line in its description."
+links = [
+  { to = "tools/agent/land.py", label = "review rule" },
 ]
 
 [[node]]
@@ -312,7 +382,7 @@ label = "skill_usage.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/skill_usage.py"
-desc = "make skill-usage: read-only count of each repo skill's loads (Skill calls and typed commands) in the session transcripts, top-level and folder skills, for deciding a merge or retirement (process budget)."
+desc = "make skill-usage: read-only count of each repo skill's loads (Skill calls and typed commands) in the session transcripts, top-level and folder skills, for deciding a merge or retirement."
 links = [
   { to = "tools/agent/friction.py", label = "its transcript reader" },
 ]
@@ -323,22 +393,10 @@ label = "housekeeping.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/housekeeping.py"
-desc = "make housekeeping (hourly launchd agent, make housekeeping-install) and the land job after a merge: worktree sweep, progress prune, merged local branches deleted with git branch -d."
+desc = "make housekeeping (hourly launchd agent, make housekeeping-install) and the land job after a merge: worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land). main_state gives orient its line about the main checkout."
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
-]
-
-[[node]]
-id = "tools/agent/land_queue.py"
-label = "land_queue.py"
-kind = "generator"
-status = "live"
-path = "tools/agent/land_queue.py"
-desc = "make land's merge queue: numbered tickets in /tmp/hart-land-queue, first come first merged, dead tickets skipped; make land-status lists it with each land log's last lines."
-links = [
-  { to = "tools/agent/friction.py", label = "land results" },
-  { to = "tools/agent/land.py", label = "merge queue" },
 ]
 
 [[node]]
@@ -358,7 +416,7 @@ label = "capacity.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/capacity.py"
-desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes; `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test). Replaces the fixed session cap."
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes, and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok sends a pushed branch's job to make remote when the Mac has no heavy room. Replaces the fixed session cap."
 
 [[node]]
 id = "docs/report-cards/scores.json"
@@ -380,20 +438,9 @@ status = "live"
 path = "tools/agent/report_cards_page.py"
 desc = "Dashboard skill (report cards): validates the scores master and prints slippage; holds the letter-grade cutoffs the status portal's build copies into cards.json."
 
-[[node]]
-id = "tools/agent/worktree_setup.py"
-label = "worktree_setup.py"
-kind = "generator"
-status = "live"
-path = "tools/agent/worktree_setup.py"
-desc = "The steps make wt runs in a new worktree that need nothing from git: set the repo's git merge drivers."
-links = [
-  { to = "tools/ops/merge_drivers.py", label = "runs --install" },
-]
-
 [[link]]
 from = ".cursor"
-to = ".cursor/hooks/main_guard.py"
+to = ".claude/hooks/cursor_adapter.py"
 label = "hooks.json"
 
 [[link]]
@@ -442,6 +489,28 @@ path = "tools/status/build.py"
 desc = "Builds the status portal folder (ADR-040 amendment of 2026-11-30): the pages from origin/main's tools/status/site/, work.json, cards.json from the scores master, the network project's netdata.json and the page shelf; deploy_hartrailroad.sh --portal copies it to status/ every minute."
 links = [
   { to = "www/scripts/deploy_hartrailroad.sh", label = "--portal" },
+]
+
+[[node]]
+id = "tools/status/preview.py"
+label = "status preview.py"
+kind = "generator"
+status = "live"
+path = "tools/status/preview.py"
+desc = "make status-preview BRANCHES=: merges the named branches or PRs onto origin/main as a local ref (refs/hart/status-preview, nothing pushed) and runs the status build from that ref into a temp folder, so a lane's preview shows what will ship."
+links = [
+  { to = "tools/status/build.py", label = "HART_STATUS_REF" },
+]
+
+[[node]]
+id = "tools/status/summary.py"
+label = "status summary.py"
+kind = "generator"
+status = "live"
+path = "tools/status/summary.py"
+desc = "The work page's executive summary and in-progress lines (process-reset lane P-L32), from work.json and the scores master: main's last completed check run, card letters with their trend (report_cards_page.letter), per active project its goal, ETA and lanes by state (lanes also from PRs whose body opens 'Lane <id> of wiki/projects/<page>.md'), questions waiting on the owner (waiting_on_owner, today the pages' 'Waiting on the owner' sections; P-L27 replaces its source), and what needs attention (red main, open PRs whose checks failed, lands that stopped). work.py calls its page and check parsers; build.py writes data/summary.json."
+links = [
+  { to = "tools/status/build.py", label = "data/summary.json" },
 ]
 
 [[node]]

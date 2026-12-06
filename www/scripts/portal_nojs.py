@@ -23,6 +23,7 @@ from pathlib import Path
 
 import portal_nojs_crew
 import portal_nojs_pages
+import portal_nojs_photos
 
 _MAIN = re.compile(r"<main\b([^>]*)>")
 _EMPTY_HEADER = re.compile(r"(<header\b[^>]*\bdata-ops-header\b[^>]*>)\s*(</header>)")
@@ -43,7 +44,8 @@ def header_html(site: dict, base: str, main_id: str = "main") -> str:
     links = "".join(
         f'<a href="{esc(base + n["href"])}">{esc(n["label"])}</a>'
         + "".join(f'<a href="{esc(base + s["href"])}">{esc(s["label"])}</a>' for s in n.get("sub") or [])
-        for n in site.get("nav", []) if n.get("id") != "home"
+        for n in site.get("nav", [])
+        if n.get("id") != "home"
     )
     skip = f'<a class="skip-link" href="#{esc(main_id)}">Skip to content</a>' if main_id else ""
     return (
@@ -61,7 +63,11 @@ def footer_html(site: dict, base: str) -> str:
     if about:
         out += f' · <a href="{esc(base + about["href"])}">About</a>'
     ch = site.get("channels") or {}
-    follow = [f'<a href="{esc(ch[k])}">{label}</a>' for k, label in (("youtube", "YouTube"), ("tiktok", "TikTok")) if ch.get(k)]
+    follow = [
+        f'<a href="{esc(ch[k])}">{label}</a>'
+        for k, label in (("youtube", "YouTube"), ("tiktok", "TikTok"))
+        if ch.get(k)
+    ]
     if follow:
         out += " · Follow along: " + " · ".join(follow)
     return out
@@ -95,7 +101,7 @@ def main_target(text: str) -> tuple[str, str]:
     found = re.search(r"""\bid=["']([^"']+)["']""", m.group(1))
     if found:
         return found.group(1), text
-    return "main", text[: m.start()] + f'<main id="main"{m.group(1)}>' + text[m.end():]
+    return "main", text[: m.start()] + f'<main id="main"{m.group(1)}>' + text[m.end() :]
 
 
 def _href(rel: str, base: str) -> str:
@@ -132,8 +138,11 @@ def primer_html(data: dict, industries: list, base: str = "../") -> str:
         out.append(f"<h2>{esc(fn.get('heading'))}</h2>" + _paras(fn.get("paragraphs")))
         out.append(_list([f"<strong>{esc(b['label'])}.</strong> {esc(b['text'])}" for b in fn.get("bullets") or []]))
         if fn.get("links"):
-            out.append('<p class="small">Before you come: '
-                       + " · ".join(_link(_href(l["href"], base), l["label"]) for l in fn["links"]) + "</p>")
+            out.append(
+                '<p class="small">Before you come: '
+                + " · ".join(_link(_href(l["href"], base), l["label"]) for l in fn["links"])
+                + "</p>"
+            )
         out.append("</section>")
     for sec in data.get("sections") or []:
         out.append(f'<section class="panel" id="{esc(sec.get("id"))}"><h2>{esc(sec.get("heading"))}</h2>')
@@ -142,16 +151,38 @@ def primer_html(data: dict, industries: list, base: str = "../") -> str:
         out.append(_paras(sec.get("paragraphs")) + _list([esc(b) for b in sec.get("bullets") or []]))
         if sec.get("placards"):
             skip = sec.get("exclude") or []
-            out.append(_list([esc(i.get("name")) for i in industries
-                              if i.get("category") != "interchange" and i.get("spot") not in skip]))
-        out.append(_list([f"<strong>{_job_code(j, base)}</strong>, {esc(j['name'])}: {esc(j['blurb'])}"
-                          for j in sec.get("jobs") or []]))
-        out.append(_list([f"<strong>{esc(b['color'])}</strong>: {esc(b['dest'])} ({esc(b['train'])})"
-                          for b in sec.get("blocks") or []]))
+            out.append(
+                _list(
+                    [
+                        esc(i.get("name"))
+                        for i in industries
+                        if i.get("category") != "interchange" and i.get("spot") not in skip
+                    ]
+                )
+            )
+        out.append(
+            _list(
+                [
+                    f"<strong>{_job_code(j, base)}</strong>, {esc(j['name'])}: {esc(j['blurb'])}"
+                    for j in sec.get("jobs") or []
+                ]
+            )
+        )
+        out.append(
+            _list(
+                [
+                    f"<strong>{esc(b['color'])}</strong>: {esc(b['dest'])} ({esc(b['train'])})"
+                    for b in sec.get("blocks") or []
+                ]
+            )
+        )
         fg = sec.get("figure")
         if fg:
-            out.append(f'<p class="small">{esc(fg.get("caption"))} {_link(_href(fg["pdf"], base), "PDF to print")}</p>'
-                       if fg.get("pdf") else f'<p class="small">{esc(fg.get("caption"))}</p>')
+            out.append(
+                f'<p class="small">{esc(fg.get("caption"))} {_link(_href(fg["pdf"], base), "PDF to print")}</p>'
+                if fg.get("pdf")
+                else f'<p class="small">{esc(fg.get("caption"))}</p>'
+            )
         if sec.get("link"):
             out.append(f"<p>{_link(_href(sec['link']['href'], base), sec['link']['label'])}</p>")
         out.append("</section>")
@@ -165,8 +196,10 @@ def primer_html(data: dict, industries: list, base: str = "../") -> str:
         out.append(_list([_link(l["href"], l["label"]) for l in data["links"]]))
     so = data.get("signoff")
     if so:
-        out.append(f'<div class="signoff"><p>{esc(so.get("text"))}</p><p><strong>{esc(so.get("name"))}</strong></p>'
-                   f'<p>{esc(so.get("title"))}</p><p class="muted">{esc(so.get("org"))}</p></div>')
+        out.append(
+            f'<div class="signoff"><p>{esc(so.get("text"))}</p><p><strong>{esc(so.get("name"))}</strong></p>'
+            f'<p>{esc(so.get("title"))}</p><p class="muted">{esc(so.get("org"))}</p></div>'
+        )
     out.append("</section>")
     return "".join(out)
 
@@ -183,23 +216,33 @@ def add_primer_text(dest: Path) -> bool:
     data = json.loads((dest / "data" / "briefing.json").read_text(encoding="utf-8"))
     ind_path = dest / "data" / "industries.json"
     industries = json.loads(ind_path.read_text(encoding="utf-8")).get("industries", []) if ind_path.is_file() else []
-    block = ("<noscript><style>#briefing-body > p.muted { display: none; }</style>"
-             + primer_html(data, industries) + "</noscript>")
-    page.write_text(_PRIMER_BODY.sub(lambda m: m.group(1) + m.group(2) + block + m.group(3), text, count=1),
-                    encoding="utf-8")
+    block = (
+        "<noscript><style>#briefing-body > p.muted { display: none; }</style>"
+        + primer_html(data, industries)
+        + "</noscript>"
+    )
+    page.write_text(
+        _PRIMER_BODY.sub(lambda m: m.group(1) + m.group(2) + block + m.group(3), text, count=1), encoding="utf-8"
+    )
     return True
 
 
 def nojs_stage(dest: Path) -> None:
     """Stage 7b: static header and footer on every page, the primer's text on the primer, and the content of the
-    crew pages, the publications shelf, About, Articles, the lineage charts and the Layout Explorer."""
+    crew pages, the publications shelf, About, Articles, the lineage charts, the Layout Explorer, Photos and the Device viewer."""
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)
     crew = portal_nojs_crew.add_crew_pages(dest)
     shelf = portal_nojs_crew.add_shelf(dest)
-    pages = portal_nojs_pages.add_pages(dest)
-    print(f"No-JS fallbacks: header and footer on {n} pages" + (", primer text" if primer else "")
-          + f", content on {len(crew)} crew pages" + (", publications shelf" if shelf else "")
-          + (f", content on {', '.join(pages)}" if pages else ""))
+    pages = portal_nojs_pages.add_pages(dest) + portal_nojs_photos.add_pages(dest)
+    print(
+        f"No-JS fallbacks: header and footer on {n} pages"
+        + (", primer text" if primer else "")
+        + f", content on {len(crew)} crew pages"
+        + (", publications shelf" if shelf else "")
+        + (f", content on {', '.join(pages)}" if pages else "")
+    )
     if not primer and (dest / PRIMER_REL).is_file():
-        print("WARNING: primer text not added: #briefing-body no longer holds the Loading line portal_nojs.py looks for")
+        print(
+            "WARNING: primer text not added: #briefing-body no longer holds the Loading line portal_nojs.py looks for"
+        )

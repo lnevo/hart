@@ -1,5 +1,6 @@
 """panel_stamps: the traced stamps that let `make panels` skip a step whose reads and outputs are what its last run
 left, the sml-current guard, and the audit that the trace sees at least what an independent audit hook sees."""
+
 from __future__ import annotations
 
 import contextlib
@@ -14,7 +15,12 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 
 import panel_stamps as ps  # noqa: E402
 
@@ -29,8 +35,14 @@ class DeclarationTest(unittest.TestCase):
 
     def test_the_steps_run_in_the_order_the_pipeline_needs(self) -> None:
         order = [n for _, n, _ in LINES]
-        for before, after in [("masts", "signals"), ("signals", "head-plan"), ("head-plan", "cats"),
-                              ("schematic", "sml-current"), ("sml-current", "tables"), ("tables", "cats")]:
+        for before, after in [
+            ("masts", "signals"),
+            ("signals", "head-plan"),
+            ("head-plan", "cats"),
+            ("schematic", "sml-current"),
+            ("sml-current", "tables"),
+            ("tables", "cats"),
+        ]:
             self.assertLess(order.index(before), order.index(after), f"{before} before {after}")
 
     def test_every_output_pattern_names_a_file(self) -> None:
@@ -55,8 +67,8 @@ class DeclarationTest(unittest.TestCase):
 
     def test_the_coordinator_and_its_modules_are_code_of_every_step(self) -> None:
         # le_names.lcos_rule imports sml_lcos.py, one of these files (hartlib.coordinator.lcos_rule)
-        sys.path.insert(0, str(REPO / "tools/hartlib/src"))
         from hartlib import coordinator
+
         for path in coordinator.files():
             rel = path.relative_to(REPO).as_posix()
             self.assertTrue(any(ps._glob_match(rel, pat) for pat in ps.CODE), rel)
@@ -71,22 +83,26 @@ class DeclarationTest(unittest.TestCase):
 class StampTest(unittest.TestCase):
     """A fake repo holding the head-plan step's output; the step is a script run under the real trace hook."""
 
-    STEP = ("import os\n"
-            "open('jmri/layouts/hart/data/wiring.csv').read()\n"
-            "os.path.exists('jmri/layouts/hart/data/later.csv')\n"
-            "sorted(os.listdir('jmri/layouts/hart/data/schematic'))\n"
-            "open('.cache/hart/x.json').read()\n")
+    STEP = (
+        "import os\n"
+        "open('jmri/layouts/hart/data/wiring.csv').read()\n"
+        "os.path.exists('jmri/layouts/hart/data/later.csv')\n"
+        "sorted(os.listdir('jmri/layouts/hart/data/schematic'))\n"
+        "open('.cache/hart/x.json').read()\n"
+    )
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.tmp)
         self.root, self.store = self.tmp / "repo", self.tmp / "stamps"
-        for rel, text in {"jmri/layouts/hart/data/wiring.csv": "w\n",
-                          "jmri/layouts/hart/data/schematic/lcos_nodes.csv": "n\n",
-                          "jmri/layouts/hart/data/switches.csv": "s\n",
-                          "jmri/layouts/hart/output/signal_head_plan.csv": "p\n",
-                          ".cache/hart/x.json": "c\n",
-                          "tools/schematic/x.py": "code\n"}.items():
+        for rel, text in {
+            "jmri/layouts/hart/data/wiring.csv": "w\n",
+            "jmri/layouts/hart/data/schematic/lcos_nodes.csv": "n\n",
+            "jmri/layouts/hart/data/switches.csv": "s\n",
+            "jmri/layouts/hart/output/signal_head_plan.csv": "p\n",
+            ".cache/hart/x.json": "c\n",
+            "tools/schematic/x.py": "code\n",
+        }.items():
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.root / rel).write_text(text)
         self.cmd = ["python3", "build.py"]
@@ -164,11 +180,19 @@ class StampTest(unittest.TestCase):
         self.assertFalse(self.current())
 
     def test_an_untraceable_subprocess_is_never_stamped_unless_declared(self) -> None:
-        code = self.STEP + "import subprocess\nsubprocess.run(['sh', '-c', 'cat jmri/layouts/hart/data/switches.csv'])\n"
+        code = (
+            self.STEP + "import subprocess\nsubprocess.run(['sh', '-c', 'cat jmri/layouts/hart/data/switches.csv'])\n"
+        )
         self.assertIn("ran sh", self.record(code))
         self.assertFalse(self.current())
-        with unittest.mock.patch.dict(ps.STEPS, {"head-plan": ps.Step(ps.STEPS["head-plan"].outputs,
-                                                                      programs={"sh": ("jmri/layouts/hart/data/switches.csv",)})}):
+        with unittest.mock.patch.dict(
+            ps.STEPS,
+            {
+                "head-plan": ps.Step(
+                    ps.STEPS["head-plan"].outputs, programs={"sh": ("jmri/layouts/hart/data/switches.csv",)}
+                )
+            },
+        ):
             self.assertIsNone(self.record(code))
             self.assertTrue(self.current())
             (self.root / "jmri/layouts/hart/data/switches.csv").write_text("s2\n")
@@ -181,8 +205,14 @@ class StampTest(unittest.TestCase):
         self.record()
         plugin = self.tmp / "plugin"
         plugin.mkdir()
-        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e.invalid",
-               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e.invalid"}
+        env = {
+            **os.environ,
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@e.invalid",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@e.invalid",
+        }
         for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"]):
             subprocess.run(["git", *args], cwd=plugin, check=True, env=env)
         with unittest.mock.patch.dict(os.environ, {"SCHEMATIC_PLUGIN": str(plugin)}):
@@ -240,9 +270,18 @@ class BrokenManifestTest(unittest.TestCase):
         self.assertIn("panel_stamps.py: panels.toml: step 'x': broken", err.getvalue())
 
     def test_importing_reads_no_manifest(self) -> None:
-        r = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, 'tools/schematic'); "
-                            "import panel_stamps as ps; print(ps._STEPS is None, 'pipeline_manifest' in sys.modules)"],
-                           cwd=REPO, capture_output=True, text=True, check=True)
+        r = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import sys; sys.path.insert(0, 'tools/schematic'); "
+                "import panel_stamps as ps; print(ps._STEPS is None, 'pipeline_manifest' in sys.modules)",
+            ],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         self.assertEqual(r.stdout.split(), ["True", "False"])
 
 
@@ -259,14 +298,16 @@ class ShellTest(unittest.TestCase):
             script.parent.mkdir(parents=True, exist_ok=True)
             # each stub reads a file of its own (head-plan: wiring.csv), so an edit there reaches only that step
             own = "jmri/layouts/hart/data/wiring.csv" if _name == "head-plan" else f"jmri/layouts/hart/data/{_name}.in"
-            script.write_text("import os, sys\n"
-                              f"open({own!r}).read()\n"
-                              f"open({str(self.log)!r}, 'a').write({cmd[1]!r} + ' ' + ' '.join(sys.argv[1:]) + '\\n')\n")
+            script.write_text(
+                "import os, sys\n"
+                f"open({own!r}).read()\n"
+                f"open({str(self.log)!r}, 'a').write({cmd[1]!r} + ' ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+            )
         (self.root / "tools/schematic").mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / "tools/schematic/build_panels.sh", self.root / "tools/schematic/build_panels.sh")
         shutil.copy(REPO / "tools/schematic/panel_stamps.py", self.root / "tools/schematic/panel_stamps.py")
         (self.root / "tools/pipeline").mkdir(parents=True, exist_ok=True)
-        for f in (*ps._load_manifest().FILES, "tools/pipeline/panels.toml"):     # the step list: loader and parts
+        for f in (*ps._load_manifest().FILES, "tools/pipeline/panels.toml"):  # the step list: loader and parts
             shutil.copy(REPO / f, self.root / f)
         for f in ps.traced.HOOK_FILES:
             (self.root / f).parent.mkdir(parents=True, exist_ok=True)
@@ -276,32 +317,50 @@ class ShellTest(unittest.TestCase):
         wiring.write_text("w\n")
         for _kind, name, _cmd in LINES:
             (self.root / f"jmri/layouts/hart/data/{name}.in").write_text("v1\n")
-        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e.invalid",
-               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e.invalid"}
+        env = {
+            **os.environ,
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@e.invalid",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@e.invalid",
+        }
         self.env = {k: v for k, v in env.items() if k not in ("HART_TABLES", "SCHEMATIC_PLUGIN")}
         plugin = self.root / "external/model-railroad-skills"
         plugin.mkdir(parents=True)
         (plugin / "a.py").write_text("x\n")
 
         def git(cwd, *args):
-            return subprocess.run(["git", *args], cwd=cwd, check=True, env=self.env, capture_output=True,
-                                  text=True).stdout.strip()
+            return subprocess.run(
+                ["git", *args], cwd=cwd, check=True, env=self.env, capture_output=True, text=True
+            ).stdout.strip()
+
         git(plugin, "init", "-q")
         git(plugin, "add", "a.py")
         git(plugin, "commit", "-q", "-m", "p")
         git(self.root, "init", "-q")
         # the plugin stands as a submodule at its pinned commit: a gitlink in the scratch repo's HEAD
-        git(self.root, "update-index", "--add", "--cacheinfo", f"160000,{git(plugin, 'rev-parse', 'HEAD')},"
-            "external/model-railroad-skills")
+        git(
+            self.root,
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            f"160000,{git(plugin, 'rev-parse', 'HEAD')},external/model-railroad-skills",
+        )
         git(self.root, "commit", "-q", "-m", "pin")
 
     def run_panels(self, *args: str) -> tuple[str, list[str]]:
         self.log.touch()
         before = self.log.read_text().splitlines()
-        r = subprocess.run(["bash", "tools/schematic/build_panels.sh", *args], cwd=self.root, capture_output=True,
-                           text=True, env=self.env)
+        r = subprocess.run(
+            ["bash", "tools/schematic/build_panels.sh", *args],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            env=self.env,
+        )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        return r.stdout, self.log.read_text().splitlines()[len(before):]
+        return r.stdout, self.log.read_text().splitlines()[len(before) :]
 
     def ran(self, lines: list[str]) -> set[str]:
         return {Path(l.split()[0]).stem for l in lines}
@@ -356,7 +415,8 @@ class ShellTest(unittest.TestCase):
     def test_a_step_that_printed_skipped_is_never_stamped(self) -> None:
         (self.root / "tools/schematic/build_hands.py").write_text(
             "import sys\nprint('SKIPPED hands check: no plugin')\n"
-            f"open({str(self.log)!r}, 'a').write('tools/schematic/build_hands.py\\n')\n")
+            f"open({str(self.log)!r}, 'a').write('tools/schematic/build_hands.py\\n')\n"
+        )
         out, first = self.run_panels()
         self.assertIn("hands: printed SKIPPED, no stamp", out)
         out, second = self.run_panels()
@@ -374,10 +434,15 @@ class ShellTest(unittest.TestCase):
 
     def test_a_plugin_off_its_pin_turns_the_stamps_off(self) -> None:
         (self.root / "external/model-railroad-skills/a.py").write_text("y\n")
-        subprocess.run(["git", "add", "a.py"], cwd=self.root / "external/model-railroad-skills", check=True,
-                       env=self.env)
-        subprocess.run(["git", "commit", "-q", "-m", "moved"], cwd=self.root / "external/model-railroad-skills",
-                       check=True, env=self.env)
+        subprocess.run(
+            ["git", "add", "a.py"], cwd=self.root / "external/model-railroad-skills", check=True, env=self.env
+        )
+        subprocess.run(
+            ["git", "commit", "-q", "-m", "moved"],
+            cwd=self.root / "external/model-railroad-skills",
+            check=True,
+            env=self.env,
+        )
         out, _ = self.run_panels()
         self.assertIn("stamps off for this run: the schematic-maps plugin is at", out)
         self.assertFalse((self.root / ".cache/panel-stamps").exists())
@@ -386,8 +451,9 @@ class ShellTest(unittest.TestCase):
         self.run_panels()
         hands = self.root / "tools/schematic/build_hands.py"
         hands.write_text("raise SystemExit(1)\n")
-        r = subprocess.run(["bash", "tools/schematic/build_panels.sh"], cwd=self.root, capture_output=True, text=True,
-                           env=self.env)
+        r = subprocess.run(
+            ["bash", "tools/schematic/build_panels.sh"], cwd=self.root, capture_output=True, text=True, env=self.env
+        )
         self.assertEqual(r.returncode, 1)
         self.assertIn("hands: FAILED", r.stdout)
         self.assertFalse((self.root / ".cache/panel-stamps/hands.sha256").exists())
@@ -401,6 +467,7 @@ class AuditTest(unittest.TestCase):
     def test_the_trace_holds_every_read_the_audit_sees(self) -> None:
         try:
             import build_layout_le as ble
+
             ble.plugin()
         except Exception as exc:  # noqa: BLE001 - no plugin checked out: nothing to audit
             self.skipTest(f"schematic-maps plugin: {exc}")
@@ -408,15 +475,25 @@ class AuditTest(unittest.TestCase):
 
         def kept(paths):
             return {k for k in (ps.traced.keep(str(REPO / p), str(REPO), skip) for p in paths) if k is not None}
+
         for _kind, name, cmd in [l for l in LINES if l[0] == "step"]:
             with self.subTest(step=name), tempfile.TemporaryDirectory() as tmp:
                 log = Path(tmp) / "trace.log"
                 log.write_text("0\tb\n")
                 env = {k: v for k, v in os.environ.items() if not k.startswith("HART_TRACE")}
-                env.update(PYTHONPYCACHEPREFIX=str(Path(tmp) / "pyc"), HART_TRACE_LOG=str(log),
-                           HART_TRACE_ROOT=str(REPO), PYTHONPATH=ps.traced.HOOK_DIR)  # imports read their source
-                r = subprocess.run([sys.executable, str(REPO / "tools/schematic/audit_reads.py"), *cmd[1:], "--check"],
-                                   cwd=REPO, capture_output=True, text=True, env=env)
+                env.update(
+                    PYTHONPYCACHEPREFIX=str(Path(tmp) / "pyc"),
+                    HART_TRACE_LOG=str(log),
+                    HART_TRACE_ROOT=str(REPO),
+                    PYTHONPATH=ps.traced.HOOK_DIR,
+                )  # imports read their source
+                r = subprocess.run(
+                    [sys.executable, str(REPO / "tools/schematic/audit_reads.py"), *cmd[1:], "--check"],
+                    cwd=REPO,
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
                 self.assertEqual(r.returncode, 0, r.stderr[-600:])
                 lines = r.stdout.splitlines()
                 audit = {kind: kept(l[2:] for l in lines if l.startswith(kind + " ")) for kind in "RMD"}
@@ -433,6 +510,7 @@ class AuditTest(unittest.TestCase):
 class SmlCurrentTest(unittest.TestCase):
     def setUp(self) -> None:
         import check_sml_current as cs
+
         self.cs = cs
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
@@ -445,25 +523,31 @@ class SmlCurrentTest(unittest.TestCase):
     def test_mismatch_says_what_to_run(self) -> None:
         self.stamp.write_text("abc123\n")
         msg = self.cs.verdict(self.stamp, "def456")
-        self.assertEqual(msg, "SML discovery is stale: make panels on the Mac discovers itself; elsewhere run "
-                              "jmri/layouts/hart/scripts/run_sml_discover.sh on the Mac (PanelPro), then make panels")
+        self.assertEqual(
+            msg,
+            "SML discovery is stale: make panels on the Mac discovers itself; elsewhere run "
+            "jmri/layouts/hart/scripts/run_sml_discover.sh on the Mac (PanelPro), then make panels",
+        )
 
     def test_missing_stamp_is_stale(self) -> None:
         self.assertIn("SML discovery is stale", self.cs.verdict(self.stamp, "abc"))
 
     def base(self) -> bytes:
         import build_layout_le as ble
+
         try:
             ble.plugin()
         except Exception as exc:  # noqa: BLE001
             self.skipTest(f"schematic-maps plugin: {exc}")
         import build_tables as bt
         import publish_draft as pd
+
         with pd.cache_on():
             return bt.generate(with_logic=False)[0]
 
     def test_a_comment_or_a_sensor_name_change_keeps_the_digest(self) -> None:
         import build_tables as bt
+
         data = self.base()
         text = data.decode("utf-8")
         self.assertIn("<comment>Node: 1 Block: 1</comment>", text)
@@ -475,6 +559,7 @@ class SmlCurrentTest(unittest.TestCase):
 
     def test_a_mast_or_a_track_change_trips_the_digest(self) -> None:
         import build_tables as bt
+
         text = self.base().decode("utf-8")
         mast = text.replace("<userName>Mast 4RA</userName>", "<userName>Mast 4RAx</userName>", 1)
         self.assertNotEqual(mast, text)
@@ -482,12 +567,13 @@ class SmlCurrentTest(unittest.TestCase):
         track = re.sub(r"(<tracksegment [^>]*?)ident=\"([^\"]+)\"", r'\1ident="\2x"', text, count=1)
         self.assertNotEqual(track, text)
         self.assertNotEqual(bt.discovery_digest(text.encode()), bt.discovery_digest(track.encode()))
-        turnout = text.replace("<turnout ", "<turnout feedbackkind=\"1\" ", 1)
+        turnout = text.replace("<turnout ", '<turnout feedbackkind="1" ', 1)
         self.assertNotEqual(bt.discovery_digest(text.encode()), bt.discovery_digest(turnout.encode()))
 
     def test_the_committed_stamp_matches_the_sources(self) -> None:
         try:
             import build_layout_le as ble
+
             ble.plugin()
         except Exception as exc:  # noqa: BLE001
             self.skipTest(f"schematic-maps plugin: {exc}")

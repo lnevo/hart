@@ -30,9 +30,15 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts")
 import build_tables_browser  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
@@ -45,20 +51,61 @@ import site_views  # noqa: E402
 # The build's parts live in portal_*.py beside this file. The names below are re-exported, so importers and tests
 # keep reading them here; a test that patches one patches it in the module that holds it.
 from portal_common import (  # noqa: E402,F401
-    LEAK_PATTERNS, MIRROR_PREFIXES, PORTAL, SHARE_DESCRIPTION, PortalBuildError, _manifest, _source,
+    LEAK_PATTERNS,
+    MIRROR_PREFIXES,
+    PORTAL,
+    SHARE_DESCRIPTION,
+    PortalBuildError,
+    _manifest,
+    _source,
 )
 from portal_head import _add_head_tags, _add_provenance, _head_tags, _own_description  # noqa: E402,F401
 from portal_photos import (  # noqa: E402,F401
-    ARCHIVE_MAX_PX, JPEG_CACHE_ENV, JPEG_CACHE_KEEP_DAYS, PHOTO_CODE_VERSION, PHOTO_STORE, PillowMissing, _archive_px,
-    _card_thumbs, _filter_gallery, _gallery_thumbs, _jpeg_cache, _jpeg_cache_at, _missing_mirrors, _photo_code_key,
-    _photo_early, _photo_late, _prune_jpeg_cache, _render_jpeg, _render_key, _vendor_archive_images,
-    _vendor_fleet_images, _vendor_json_logos, _vendor_logo, _vendor_logos, _vendor_photos, _web_jpeg,
+    ARCHIVE_MAX_PX,
+    JPEG_CACHE_ENV,
+    JPEG_CACHE_KEEP_DAYS,
+    PHOTO_CODE_VERSION,
+    PHOTO_STORE,
+    PillowMissing,
+    _archive_px,
+    _card_thumbs,
+    _filter_gallery,
+    _gallery_thumbs,
+    _jpeg_cache,
+    _jpeg_cache_at,
+    _missing_mirrors,
+    _photo_code_key,
+    _photo_early,
+    _photo_late,
+    _prune_jpeg_cache,
+    _render_jpeg,
+    _render_key,
+    _vendor_archive_images,
+    _vendor_fleet_images,
+    _vendor_json_logos,
+    _vendor_logo,
+    _vendor_logos,
+    _vendor_photos,
+    _web_jpeg,
     _webp_companions,
 )
 from portal_search_index import (  # noqa: E402,F401
-    INDEX_NAME, INDEX_SKIP_PAGES, INDEX_TITLE_ONLY, SEARCH_THUMB_PX, _archive_records, _check_index, _crew_records,
-    _fleet_records, _glossary_records, _index_record, _industry_records, _photo_records, _search_thumbs,
-    build_search_index, contains_private_name, tab_subs,
+    INDEX_NAME,
+    INDEX_SKIP_PAGES,
+    INDEX_TITLE_ONLY,
+    SEARCH_THUMB_PX,
+    _archive_records,
+    _check_index,
+    _crew_records,
+    _fleet_records,
+    _glossary_records,
+    _index_record,
+    _industry_records,
+    _photo_records,
+    _search_thumbs,
+    build_search_index,
+    contains_private_name,
+    tab_subs,
 )
 
 
@@ -86,6 +133,10 @@ SKIP_GLOBS = ("docs/*.md",)
 # prefix when resolving logos and photos, so only data files are checked for it.
 DATA_LEAK = re.compile(r"\.\./(?:external|media|ops|docs)/")
 LEAK_SUFFIXES = {".html", ".json", ".css", ".md", ".txt", ".svg"}
+ZIP_TEXT_SUFFIXES = {".xml", ".py", ".properties", ".txt", ".json"}
+ZIP_HOME = re.compile(r"/Users/|/home/[a-z]|[A-Za-z]:\\Users\\")
+PRIVATE_ADDRESS = re.compile(r"\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b")
+PUBLISHED_ADDRESSES = {"10.99.0.150"}
 
 
 def _published_files() -> list[Path]:
@@ -169,8 +220,23 @@ def _strip_external_data(dest_root: Path) -> None:
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _zip_leaks(path: Path, rel: Path) -> list[str]:
+    hits = []
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            if Path(name).suffix not in ZIP_TEXT_SUFFIXES:
+                continue
+            for n, line in enumerate(z.read(name).decode("utf-8", errors="replace").splitlines(), 1):
+                found = [m.group(0) for m in ZIP_HOME.finditer(line)]
+                found += [a for a in PRIVATE_ADDRESS.findall(line) if a not in PUBLISHED_ADDRESSES]
+                hits += [f"{rel}!{name}:{n}: {f}" for f in found]
+    return hits
+
+
 def _check_leaks(dest_root: Path) -> list[str]:
     hits = []
+    for path in sorted(dest_root.rglob("*.zip")):
+        hits += _zip_leaks(path, path.relative_to(dest_root))
     for path in sorted(dest_root.rglob("*")):
         if path.suffix not in LEAK_SUFFIXES or not path.is_file():
             continue
@@ -187,7 +253,7 @@ def _refresh_tables_page(dest_root: Path) -> None:
     if (dest_root / build_tables_browser.PAGE_REL).is_file():
         try:
             build_tables_browser.write_page(dest_root)
-        except build_tables_browser.BrowserDataError as exc:       # the page and tables.xml disagree: stop the build
+        except build_tables_browser.BrowserDataError as exc:  # the page and tables.xml disagree: stop the build
             raise PortalBuildError(str(exc)) from exc
     if (dest_root / repo_guide_page.PAGE_REL).is_file():
         # A repo change the guide does not describe yet must not stop a website deploy: keep the committed page and
@@ -211,9 +277,11 @@ def _build_pages(dest: Path) -> bool:
     for rel, make in BUILT_PAGES.items():
         out = dest / rel
         if out.exists():
-            print(f"{rel} is built by the site build (ADR-036), but the copy stage already put one in the tree: "
-                  f"untrack it (git rm --cached www/{rel}) or drop it from scripts/published-files.json",
-                  file=sys.stderr)
+            print(
+                f"{rel} is built by the site build (ADR-036), but the copy stage already put one in the tree: "
+                f"untrack it (git rm --cached www/{rel}) or drop it from scripts/published-files.json",
+                file=sys.stderr,
+            )
             return False
         try:
             site_views.write(out, site_views.build(rel, make))  # writes, then reads back
@@ -222,6 +290,16 @@ def _build_pages(dest: Path) -> bool:
             return False
         print(f"Built {rel}")
     return True
+
+
+REMOTE_PROFILE = Path("remote/HART_Remote_JMRI.zip")
+
+
+def _remote_profile_stage(dest: Path) -> bool:
+    builder = hartlib.root.REPO_ROOT / "tools/hosts/remote/build_remote_profile.py"
+    return (
+        subprocess.run([sys.executable, str(builder), "--out", str(dest / REMOTE_PROFILE)], check=False).returncode == 0
+    )
 
 
 def _unsafe_dest(dest: Path) -> bool:
@@ -276,13 +354,17 @@ def _search_stage(dest: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("dest", nargs="?", default=str(PORTAL.parent / ".pages-dist"), help="output folder (replaced)")
-    parser.add_argument("--site-url", default=portal_common.SITE_URL, help="public root URL for share tags (default %(default)s)")
+    parser.add_argument(
+        "--site-url", default=portal_common.SITE_URL, help="public root URL for share tags (default %(default)s)"
+    )
     parser.add_argument(
         "--require-mirrors",
         action="store_true",
         help="stop when a public photo's gitignored original (media/, ops/car-cards/) or Pillow is missing",
     )
-    parser.add_argument("--full", action="store_true", help="run every photo stage even when the saved run of them still fits")
+    parser.add_argument(
+        "--full", action="store_true", help="run every photo stage even when the saved run of them still fits"
+    )
     args = parser.parse_args()
     try:
         return _prepare(args)
@@ -299,7 +381,11 @@ def _prepare(args: argparse.Namespace) -> int:
             "from there (ln -s <main>/media media; ln -s <main>/ops/car-cards ops/car-cards) or deploy from the main checkout.",
             file=sys.stderr,
         )
-        print("\n".join("  " + m for m in missing[:10]) + (f"\n  … and {len(missing) - 10} more" if len(missing) > 10 else ""), file=sys.stderr)
+        print(
+            "\n".join("  " + m for m in missing[:10])
+            + (f"\n  … and {len(missing) - 10} more" if len(missing) > 10 else ""),
+            file=sys.stderr,
+        )
         return 4
     portal_common.SITE_URL = args.site_url.rstrip("/") + "/"
     dest = Path(args.dest).resolve()
@@ -311,6 +397,8 @@ def _prepare(args: argparse.Namespace) -> int:
     _copy_published(dest)
     if not _build_pages(dest):
         return 1
+    if not _remote_profile_stage(dest):
+        return 1
     _refresh_tables_page(dest)
     _scrub_site_json(dest)
     early_stamp, early_files, reused = _photo_early(dest, args.full)
@@ -319,7 +407,7 @@ def _prepare(args: argparse.Namespace) -> int:
     # 404.html is a tracked page (site-root links); the web server must point error_page 404 at it
     # (nginx; .htaccess is ignored).
     _strip_local_only_pages(dest)
-    portal_nojs.nojs_stage(dest)    # static header, footer and primer text for visitors without JavaScript
+    portal_nojs.nojs_stage(dest)  # static header, footer and primer text for visitors without JavaScript
     _add_head_tags(dest)
     if not _provenance_stage(dest):
         return 1
@@ -327,7 +415,7 @@ def _prepare(args: argparse.Namespace) -> int:
     if not _leak_stage(dest):
         return 1
     _search_stage(dest)
-    if not reused:      # a reused run touches no cache entry, so pruning by last use would empty the cache
+    if not reused:  # a reused run touches no cache entry, so pruning by last use would empty the cache
         _prune_jpeg_cache()
     print(f"Prepared public portal tree → {dest}", flush=True)
     return 0

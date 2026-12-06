@@ -1,5 +1,6 @@
 """hartlib.tables_sml: the discovered Signal Mast Logic written and merged, the masts it misses, and the Digicon boot
 rule on a small Store."""
+
 from __future__ import annotations
 
 import shutil
@@ -9,7 +10,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import tables, tables_sml as sml  # noqa: E402
 from hartlib.tables_sections import TablesBuildError  # noqa: E402
 from xml_need import need  # noqa: E402
@@ -51,8 +54,10 @@ class Discovered(unittest.TestCase):
         self.assertEqual(["Mast 6LB", "Mast 4LA"], sml.missing_logic(root))
         sml.merge_discovered(root, logics, props)
         self.assertEqual([], sml.missing_logic(root))
-        self.assertEqual(["systemName", "userName", "properties", "unlit"],
-                         [c.tag for c in tables.elements(need(root, "signalmasts/signalmast"))])
+        self.assertEqual(
+            ["systemName", "userName", "properties", "unlit"],
+            [c.tag for c in tables.elements(need(root, "signalmasts/signalmast"))],
+        )
 
     def test_merging_twice_stops(self) -> None:
         logics, props = sml.read_discovered_root(sml.discovered_from_store(ET.fromstring(STORE)), "d.xml")
@@ -72,7 +77,7 @@ class Digicon(unittest.TestCase):
         self.assertEqual((1, 0), sml.disable_digicon(root, {"Mast 6LB"}))
         self.assertEqual((0, 1), sml.disable_digicon(root, {"Mast 6LB"}))
         self.assertEqual([], sml.enabled_digicon(root, {"Mast 6LB"}))
-        self.assertEqual((0, 0), sml.disable_digicon(root, {"Mast 4LA"}))      # no logic of its own
+        self.assertEqual((0, 0), sml.disable_digicon(root, {"Mast 4LA"}))  # no logic of its own
 
     def test_a_destination_without_enabled_stops(self) -> None:
         root = ET.fromstring(STORE)

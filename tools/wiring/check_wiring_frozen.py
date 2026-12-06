@@ -5,12 +5,15 @@ generated device rows until a control point is frozen, and the freeze is the one
 Fails on a main or upper row wired with no freeze note, a frozen control point with a row that is not wired, or text
 not in the form freeze_wiring.py writes (hartlib.wiring.audit). Staging's rows are kept by hand, as built.
 """
+
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hartlib" / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import wiring  # noqa: E402
 from hartlib.railroad_facts import FactsError  # noqa: E402
 

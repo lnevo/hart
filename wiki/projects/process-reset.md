@@ -1,7 +1,9 @@
 # Process reset (2026-12-04)
 
 Status: active
-Claimed: hart-f9
+Coordinator: hart-43, since 2026-12-05 19:20
+
+Goal: Cuts the agent rules to a few that checks and hooks enforce, with code quality measured and only allowed to improve. Lanes ship through workflows, and the dashboard shows the owner the work and the decisions waiting.
 
 The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, many are old or irrelevant, and the code base keeps growing. Goals: add a skill without a word budget, excellent code quality, the best agent experience, and a fast, efficient software factory. This page replaces the hand-off `.claude/progress/process-turns-rules-handoff.md` (from hart-1e) and takes a fresh look at it. The LCOS node re-plan waits on lanes P-L1 to P-L3.
 
@@ -37,8 +39,8 @@ The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, 
   - The log keeps the first 300 characters of the blocked command.
   - `subagent_guard` drops its variable resolution: an expansion blocks only in the program or subcommand word.
   - SessionStart says "the main checkout is read-only; `make wt TOPIC=`".
-- **Skills:** fold `whats-left` into `/done`, `session-lifecycle` into `coordinate`, and `owner-preview` into `panel-approval`. `coordinate` keeps lanes; `dashboard` keeps the portal and report cards. Agent boilerplate moves into `ready.py`'s usage text and the brief template.
-- **Cursor:** keep `.cursor/hooks.json`. Delete the copied rules and commands, since Cursor reads `AGENTS.md` itself (memory: Claude is the main tool and Cursor mirrors it).
+- **Skills:** `whats-left`, `session-lifecycle` and `owner-preview` stay. They are short runbooks for rare events, and with no budget an unused skill costs only its description; folding them would load their text into larger skills every time (agent's call, P-L3b). `coordinate` keeps lanes; `dashboard` keeps the portal and report cards. Agent boilerplate moves into `ready.py`'s usage text and the brief template.
+- **Cursor:** `.cursor/` is generated from the Claude hooks, commands and skills, and Cursor runs the Claude hooks through an adapter (ruling R53, 2026-12-05, confirming 2026-11-10; [ADR-043](../decisions/ADR-043-cursor-mirror.md), lane P-L15).
 
 ## Evidence (2026-12-04)
 
@@ -62,7 +64,35 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L6 | Capacity tool: free agent and heavy-job slots from cores, load and remote workers; replaces the fixed session cap in `AGENTS.md`, `coordinate` and `triage.py` | tool-fixer (opus) |
 | P-L7 | One repo root and real packaging. #1203 (2026-11-25) moved 36 scripts to `hartlib.paths`, its review moved about 20 back, and with no check the count grew to 298 own roots and 614 `sys.path` edits. Fix: a side-effect-free root module, a root `pyproject.toml` installed with `pip install -e .`, a ratchet check that fails on a new `parents[N]` root or `sys.path` edit, then a scripted sweep to zero (tests that fake a repo pass the root in) | tool-fixer (opus) |
 | P-L8 | Owner marks: sort the 255 dated marks and 22 memory files into decision, correction, process, superseded and history. Decisions become registry rows with enforcers; corrections and process rules are deleted | hart-f9 + repo-auditor |
+| P-L9 | Use the Windows box fully. Every full `check.sh` already runs there (19 runs on 2026-12-04); `make static`, whole test suites and the capacity tool stayed on the Mac. `make capacity` shows the box's slots, `capacity.py heavy --remote-ok` sends a heavy job there when the Mac is full, and `make static TESTS=changed` runs only the tests a change touches (#1637) | tool-fixer (opus) |
+| P-L10 | Keep the main checkout current. Hooks run from it, and nothing fast-forwarded it after a merge: on 2026-12-04 it fell 17 commits behind, so agents ran the old guard after #1634 merged. `make land` fast-forwards a clean main checkout after each merge, and `make orient` warns when it is behind | tool-fixer (opus) |
 | P-L5 | One quality bar enforced in CI on changed code (lint, types, tests) | tool-fixer (opus) |
+| P-L11 | Progress files: worktree isolation, not the edit guard, refused writes to the main checkout | tool-fixer (opus) |
+| P-L12 | `progress_keep.py`: progress files are copied out before the sweep removes a worktree | tool-fixer (opus) |
+| P-L13 | `make ready NEW_PR=1 TOPIC=` opens a stacked PR | tool-fixer (opus) |
+| P-L5a | `ruff format` and the safe autofixes repo-wide; Jython excluded by its imports; size limits measured against the formatted base; `.git-blame-ignore-revs`; `make ready` merges older branches across the format commit | tool-fixer (opus) |
+| P-L5b | Bug-candidate rules (B, SIM, PLW, RUF, PERF, C4, UP): each hit fixed or marked deliberate, one folder per PR; a family is turned on once the repo is clean | tool-fixer (opus) |
+| P-L14 | Merges up to date with main: `make land` updates a behind PR and waits for its check; then GitHub's strict rule goes on | tool-fixer (opus) |
+| P-L15 | `.cursor/` generated from the Claude files (`tools/agent/cursor_mirror.py`, check `cursor-mirror`); `.cursor/hooks.json` runs the Claude hooks through `.claude/hooks/cursor_adapter.py`. Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks ([ADR-043](../decisions/ADR-043-cursor-mirror.md)) | tool-fixer (opus) |
+| P-L16 | Review where risk is: `make land` refuses a PR touching hooks, guards, `tools/agent`, `tools/ci`, `tools/hosts`, deploy, hartlib or `tools/schematic` without a `Reviewed:` line naming the review and its verified findings | tool-fixer (opus) |
+| P-L17 | Skill trigger tests: an eval suite of sample prompts per skill, run on any PR that touches a skill or agent description | tool-fixer (opus) |
+| P-L18 | Agent outcomes on the report card: land success, guard blocks (real and false), review findings and the share confirmed, turn-limit hits; weekly | tool-fixer (opus) |
+| P-L19 | Model per task: read-only verifiers and searches on a smaller model; refactors and the advisor stay on the largest | tool-fixer (opus) |
+| P-L20 | Supply chain: Dependabot alerts and security updates on; `.github/dependabot.yml` for pip and Actions; Actions pinned to commit hashes | tool-fixer (opus) |
+| P-L21 | Tests: each suite also runs in one process in random order in CI; changed-line coverage reported on the PR (information, not a gate) | tool-fixer (opus) |
+| P-L22 | Repo weight: a check that refuses large new binaries (LFS or outside git); `.git` is 515 MB | tool-fixer (opus) |
+| P-L23 | Agent friction: `make wt` checks out submodules; guard false positives seen on 2026-12-04 (`git restore`, a heredoc naming `import subprocess`, `git submodule update`); the comment ratchet allows a comment that says why | tool-fixer (opus) |
+| P-L24 | Debt that only stops growing: fix on touch for the files over their size limit, import-exit and exec-parts; the 56 dated owner notes in code move out in one pass; a per-worktree venv with hartlib installed from the worktree retires the bootstrap line | tool-fixer (opus) |
+| P-L25 | Two named agents where `general-purpose` did the work (547 of 1,741 chosen launches, 2026-11-05 to 2026-12-05): `process-engineer` (tools/agent, tools/ci, hooks, .github, Makefile; guard changes take a test and a high review) and `docs-keeper` (wiki, docs, ADRs, project pages, archiving); `schematic-builder` names the plugin; low-use agents (`data-lane` 16, `archive-researcher` 11, `voice-reviewer` 7) reviewed against P-L18's numbers | tool-fixer (opus) |
+| P-L26 | `make whois <path>`: the lane or session that claims it, open PRs touching it, the check steps that read it, and where a new check on it goes; answers what sessions asked each other for on 2026-12-05 | tool-fixer (opus) |
+| P-L27 | Owner decisions waiting, from every session, on the status dashboard as multiple choice; the owner picks and copies one answer block, pastes it into any session, and that session records it in one local file and tells each owning session. Question text passes the public-text checks; answers stay local. A link that opens a session with the answers filled in, only if claude.ai supports it | tool-fixer (opus) |
+| P-L28 | One hand-off: the project page holds what only a person can write (goal, design, lanes, decisions, owner allows, learned, next); lane status is computed from the PRs that name the lane and shown by `make orient`, the dashboard and the session-start hook (also after a compaction); progress files are archived when their PR merges; no separate hand-off files | tool-fixer (opus) |
+| P-L29 | Notify the owner only when they must act: a decision waiting (P-L27), main red with no obvious fix, a guard blocking legitimate work twice, a lane stuck past its ETA, a coordinator near compaction mid-task | tool-fixer (opus) |
+| P-L30 | `make report-cards`: each card's measurements from the tools already run, cached per file by git hash so a rescore measures only what changed; a committed rubric maps numbers to grades; calibrated on the commits of the last hand scores so the trend lines continue, and a better measured state scores higher | tool-fixer (opus) |
+| P-L31 | Saved workflows in `.claude/workflows/`: `lane` (build, review by the paths touched, verify each finding, fix on the same PR with `make sync-main PR=N` and `make ready PR=N`; returns the PRs for the coordinator to land, since subagents may not run `make land`) and `rescore` (measure each card from origin/main, then one PR; runs P-L30's numbers once they exist); `make status-preview BRANCHES=`; tests in `test_workflows.py` | Done 2026-12-05 (#1711) |
+| P-L32 | Status portal (`/status/work/`, `tools/status/site/`): an executive summary on top (main green, card grades with trend, active projects with lanes running, in review and merged today, decisions waiting, items needing the owner) and one line per project in progress; numbers generated, the narrative written by the `rescore` workflow. Lanes started in Agent-tool worktrees carry no lane tag today and are missing from the portal; P-L28 takes lane status from the PRs' "Lane P-Lx" line instead | tool-fixer (opus) |
+| P-L33 | Every project page carries a `Goal:` line in the length the owner approved on 2026-12-05: two short sentences, about 30 to 45 words, saying what the project does and where it stands (the portal shows it as the project's summary). `make wt PROJECT=` on a page without one prints the form; a check in `tools/audit/` warns on a missing or over-long Goal line instead of failing the build. Done 2026-12-05. | tool-fixer (sonnet) |
+| P-L34 | Dependabot without a pile-up: group updates weekly per ecosystem; minor and patch updates merge themselves once `check` passes; major updates wait for one reviewed PR each; close the duplicates and stale ones already open (16 on 2026-12-05). | Done 2026-12-05 (#1712) |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -84,7 +114,56 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 1. P-L1 (running); P-L6 capacity; P-L2a ratchets from the base commit, ledgers and drivers removed; P-L3a the rulings registry and check; P-L8 owner-marks sort (read-only).
 2. P-L2b `land.py` cut to auto-merge (after P-L1, which touches it); P-L2c the CI guards job; P-L4 audit prune; P-L3b the `AGENTS.md` and skills rewrite, the hook messages and the `subagent_guard` simplification.
 3. P-L7 the repo root and packaging sweep (touches about 300 files, so it runs alone); then P-L5 the quality bar (ruff rules, the mypy floor), one folder per PR.
+4. P-L5a (alone: it touches most files), P-L14, P-L15; then P-L5b by folder, P-L16, P-L20, P-L21, P-L23.
+5. P-L30, P-L31 first, then P-L17, P-L18, P-L19, P-L22, P-L24, P-L25, P-L26, P-L27, P-L28, P-L29.
+
+## Learned on the way
+
+- Claude Code reads agent definitions when a session starts. The raised `maxTurns` (#1623) applies to sessions started after it merged; agents launched later from an older session still stop at the old limit (P-L2b and P-L3b stopped at 80).
+- A `tool-fixer` always runs in its own worktree, so it cannot commit to another lane's PR. Fixes to an open PR go to an agent on that PR's branch, or the coordinator applies them.
+- The hand-off's "node digit = area" check would have enforced a wrong rule: the owner corrected it the same day (the address is an octal radio route; children sit near their parent hub). The formal source is the LCOS addressing doc, which the re-plan checks against.
+
+- When reviews keep finding edge cases in one piece of code, change the design rather than patch it: `land.py`'s update loop drew 3 then 9 findings, and the fix was to let GitHub's strict rule do the waiting.
+- A guard fails closed: the Cursor adapter's review found four ways a guard error became an allow, and that `edit_guard.py` allowed an edit when it crashed under Claude Code.
+- Hooks run from the main checkout, not the worktree. A guard fix takes effect only once the main checkout has it (lane P-L10).
+- A workflow agent does not take `isolation` from its agent definition: wave 4's tool-fixers ran in the session's current folder. The P-L21 fix agent ran `make sync-main PR=1722` in the coordinator's dark-mode-close worktree, so #1723 carried P-L21's unreviewed first version onto main; #1722 landed its reviewed fixes on top. `lane.js` and `rescore.js` now set `isolation: 'worktree'` on every editing agent, and a test holds it (hart-43, 2026-12-05).
+- A project on the portal is its page's slug. A lane brief that named the page by path (`wiki/projects/process-reset.md`) made a second, empty project on the portal when its agent ran `make wt PROJECT=`; events now store and read the slug, and lane agents run neither `make wt` nor `make note` (hart-43, 2026-12-05). Taking over as coordinator also means the page's `Coordinator:` line and an ETA per running lane (`make note PROJECT=<slug> LANE= ETA=`).
+- A workflow cannot end in `make land`: its agents are subagents, and the guard refuses them merges. The `lane` workflow returns the ready PRs and the coordinator lands them (hart-43, 2026-12-05).
+
+## Feedback from the sessions (2026-12-05)
+
+hart-1e and hart-a7, asked for the owner. Taken into lanes:
+
+- `make ready` and `make panels` run past the 600 s command limit; they get a background form with a `-wait` command, as `make land` has (P-L23).
+- The brief template's `make ready` prefix is one the guard refuses; agent worktrees lack `media/` and the car cards, so site lanes cannot build photos; a worktree with a checked-out submodule is not removed after a land; the owner-mark check does not say it scans data CSVs, and `make ready` once passed a mark that GitHub's check then failed (#1632); when to skip the signal twin is written nowhere and `make ready` should decide it from what changed (P-L23).
+- Site lanes skipped review; P-L16 says which PRs need one.
+- A conductor session: both would use it for "who owns this file" and "where does this check go", and neither wants a land to wait on it. Merge order is now GitHub's (P-L14); the lookups become a tool (P-L26) and pending owner decisions one list (P-L27). No conductor agent.
+- GitHub auto-merge once stayed armed on a clean, green PR for 20 minutes (#1664) until it was re-armed; `make land` re-arms after a grace period (P-L14).
+
+## Report cards after P-L30
+
+The five cards stay. Security and supply chain (Dependabot alerts, Actions pinned to hashes, secret-scanning findings, dependencies with known vulnerabilities) is an area of the project card; process health (ruling rows and their enforcers, owner notes in code, `AGENTS.md` size, stale project pages, decisions waiting) is an area of the agent-experience card. The data card keeps its existing feedback; its model-fit judgment waits for the data structure reviews project.
+
+## Owner allows
+
+When the owner offers a resource for a task ("add a node if you need one"), the session writes it on that project's page under this heading: the resource and its scope. Agents on that project use it without asking again; it ends with the project and is not a ruling.
+
+## Next projects
+
+- Data-masters follow-ups (ADR-039), after this project: hand-coding that should come from data or a generator (the site's colour literals, the counted hand tables) and leftovers of one-off requests (scripts, pages, flags and notes nothing reads or runs). Start from a ranked list (P-L30's counts, the pipeline map and git history), not a full read.
+
+## Next (hand-off, 2026-12-05 18:00)
+
+Landed 2026-12-05: #1678 P-L5a, #1674 P-L15, #1686 P-L20, #1689 P-L26, #1687 P-L23a, #1705 P-L32 (executive summary), #1709 (project page summaries, from hart-a7). Strict mode is on; any session lands its own PRs with `make land`.
+
+1. Done 2026-12-05: P-L31 (#1711), P-L34 (#1712; superseded Dependabot PRs #1666, #1668, #1670 and #1698 closed; the five major Actions bumps #1691 to #1695 wait for one review each), P-L33 (#1713). Lanes can now run as the saved `lane` workflow, once the owner asks for workflows; the coordinator lands what it returns.
+2. Coordinator: hart-43.
+3. Wave 4 left: P-L5b, P-L16, P-L21, P-L23 (rest), P-L25, P-L27, P-L28, P-L29. Then wave 5: P-L30, then P-L17, P-L18, P-L19, P-L22, P-L24.
+4. Not verified: whether the PreToolUse payload carries `agent_id`. The restore allowance fails closed without it; check the block log the first time an isolated agent runs `git restore`.
+5. Owner's report still owed: before/after numbers, what was skipped (the signal twin runs by hand only), the "Owner allows" convention, and today's lessons; then the retro in Done when.
+
+Learned 2026-12-05: when reviews keep finding edge cases, redesign instead of patching (string blanking, the restore allowance, `whois PATH=` became `FILE=`); guards fail closed; a make variable named PATH replaces the recipe's PATH; owner feedback on a page goes to the page's owner session, not through the coordinator.
 
 ## Done when
 
-Every lane is merged with tests, `AGENTS.md` fits on one screen, no process budget check remains, and the owner has a short report with the before and after numbers.
+A retro on this page (what worked and what to fix, from the coordinator, the agents' reports, the other sessions and the owner), each fix a lane rather than a rule. Every lane is merged with tests, `AGENTS.md` fits on one screen, no process budget check remains, and the owner has a short report with the before and after numbers.

@@ -1,31 +1,46 @@
 """car_repo.merge_car (shared by intake and records), the stage dispatcher and the field-difference records."""
+
 import argparse
 import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
 
 import car_fields  # noqa: E402
 import car_intake  # noqa: E402
 import car_repo  # noqa: E402
 from car_records import FieldDiff, IntakeContext, MergeOutcome  # noqa: E402
 
-COLUMNS = ["source_image", "reporting_marks", "road_name", "road_number", "car_type", "roster_id",
-           "roster_road", "roster_length_ft", "roster_weight_oz", "roster_weight_tons"]
+COLUMNS = [
+    "source_image",
+    "reporting_marks",
+    "road_name",
+    "road_number",
+    "car_type",
+    "roster_id",
+    "roster_road",
+    "roster_length_ft",
+    "roster_weight_oz",
+    "roster_weight_tons",
+]
 
 
 def new_row(**values: str) -> dict[str, str]:
-    row = {c: "" for c in COLUMNS}
+    row = dict.fromkeys(COLUMNS, "")
     row.update({"reporting_marks": "N&W", "road_number": "32800", "car_type": "Flatcar"}, **values)
     return row
 
 
 def known_car(**values: str) -> dict[str, str]:
-    row = {c: "" for c in COLUMNS}
-    row.update({"roster_id": "NW32800", "road_number": "32800", "reporting_marks": "N&W",
-                "road_name": "N&W"}, **values)
+    row = dict.fromkeys(COLUMNS, "")
+    row.update({"roster_id": "NW32800", "road_number": "32800", "reporting_marks": "N&W", "road_name": "N&W"}, **values)
     return row
 
 
@@ -67,8 +82,10 @@ class StageTest(unittest.TestCase):
         seen: list[IntakeContext] = []
         fake = mock.Mock()
         fake.cmd_review = lambda args, ctx: seen.append(ctx) or 7
-        with mock.patch.object(car_intake.importlib, "import_module", return_value=fake) as imp, \
-                mock.patch.object(car_intake, "IMAGES_DIR", Path("/patched")):
+        with (
+            mock.patch.object(car_intake.importlib, "import_module", return_value=fake) as imp,
+            mock.patch.object(car_intake, "IMAGES_DIR", Path("/patched")),
+        ):
             rc = car_intake.stage("intake_stages", "cmd_review")(argparse.Namespace())
         imp.assert_called_once_with("intake_stages")
         self.assertEqual(rc, 7)
@@ -78,8 +95,11 @@ class StageTest(unittest.TestCase):
 
 class FieldDiffTest(unittest.TestCase):
     def test_field_diffs_names_each_part(self) -> None:
-        diffs = car_fields.field_diffs({"A1": {"type": "Boxcar", "color": ""}},
-                                 {"A1": {"type": "Hopper", "color": "Red"}}, {"t": "type", "c": "color"})
+        diffs = car_fields.field_diffs(
+            {"A1": {"type": "Boxcar", "color": ""}},
+            {"A1": {"type": "Hopper", "color": "Red"}},
+            {"t": "type", "c": "color"},
+        )
         self.assertEqual(diffs, [FieldDiff(car_id="A1", field="type", repo="Boxcar", tool="Hopper")])
 
 

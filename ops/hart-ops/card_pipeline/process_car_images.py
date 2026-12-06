@@ -19,9 +19,9 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
-import hartlib_path  # sibling modules, on sys.path with this one
-
-hartlib_path.ensure_on_path()
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations  # noqa: E402
 
 import numpy as np  # noqa: E402
@@ -72,8 +72,27 @@ WEIGHT_LABELS = re.compile(
 )
 
 INVALID_MARKS = {
-    "LT", "WT", "LTWT", "LYWT", "LD", "LMT", "LDLMT", "CAPY", "NEW", "BLT",
-    "WI", "LR", "MJ", "LIKE", "LIGHT", "LOAD", "LRWT", "LY", "LO", "EXW", "EW",
+    "LT",
+    "WT",
+    "LTWT",
+    "LYWT",
+    "LD",
+    "LMT",
+    "LDLMT",
+    "CAPY",
+    "NEW",
+    "BLT",
+    "WI",
+    "LR",
+    "MJ",
+    "LIKE",
+    "LIGHT",
+    "LOAD",
+    "LRWT",
+    "LY",
+    "LO",
+    "EXW",
+    "EW",
 }
 
 
@@ -117,9 +136,7 @@ def _is_weight_context(text: str, number: str) -> bool:
 
 def _valid_marks(marks: str) -> bool:
     mk = norm_text(marks)
-    return bool(mk) and mk not in INVALID_MARKS and not any(
-        bad in mk for bad in ("LTWT", "LDLMT", "LIGHT", "LOAD")
-    )
+    return bool(mk) and mk not in INVALID_MARKS and not any(bad in mk for bad in ("LTWT", "LDLMT", "LIGHT", "LOAD"))
 
 
 def load_roster() -> list[RosterCar]:
@@ -488,10 +505,7 @@ def process_all() -> list[CarRow]:
         rows.append(row)
         dup = f" DUP->{row['duplicate_of']}" if row["duplicate_of"] else ""
         tag = row["roster_id"] or read.number or "?"
-        print(
-            f"{src.name} -> {cropped_name}  "
-            f"[{row['crop_status']}] [{read.confidence}] {tag}{dup}"
-        )
+        print(f"{src.name} -> {cropped_name}  [{row['crop_status']}] [{read.confidence}] {tag}{dup}")
 
     return rows
 

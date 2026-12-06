@@ -1,5 +1,6 @@
 """hartlib.devices over its two files (ADR-029 amendment 2026-11-21): devices_generated.csv, the builders' rows, and
 devices_field.csv, the owner's cells keyed by (level, id) since naming-layers step 4, merged into the one view every reader gets."""
+
 from __future__ import annotations
 
 import shutil
@@ -8,10 +9,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices as D  # noqa: E402
-from test_devices import (BEAN, OTHER, blank, mast, setUpModule, tearDownModule,  # noqa: E402,F401
-                          turnout, unplaced)
+from test_devices import (  # noqa: E402,F401
+    BEAN,
+    OTHER,
+    blank,
+    mast,
+    setUpModule,
+    tearDownModule,
+    turnout,
+    unplaced,
+)
 
 
 def generated(**cells) -> dict:
@@ -26,15 +37,38 @@ def owner(**cells) -> dict:
 
 def field(user="Switch 1", **cells) -> dict:
     """The field row of the staging turnout `user`: its key (its test id, generated()'s) and the owner's cells."""
-    return blank(**{"level": "1", "layer": "turnout", "user_name": user, "role": "turnout", "assignment": "field",
-                    "dcc": "100", **cells})
+    return blank(
+        **{
+            "level": "1",
+            "layer": "turnout",
+            "user_name": user,
+            "role": "turnout",
+            "assignment": "field",
+            "dcc": "100",
+            **cells,
+        }
+    )
 
 
 def block(**cells) -> dict:
-    return blank(**{**dict(level="1", layer="block", role="os", user_name="OS Switch 1", assignment="field",
-                           system_name="IB:AUTO:0033", jmri_name="IB:AUTO:0033", layout_block="ILB33",
-                           jmri_comment="Brick CP, Switch 1; occupancy Block 4-2 / M2S401",
-                           written_by="build_device_map.py", description="Block."), **cells})
+    return blank(
+        **{
+            **dict(
+                level="1",
+                layer="block",
+                role="os",
+                user_name="OS Switch 1",
+                assignment="field",
+                system_name="IB:AUTO:0033",
+                jmri_name="IB:AUTO:0033",
+                layout_block="ILB33",
+                jmri_comment="Brick CP, Switch 1; occupancy Block 4-2 / M2S401",
+                written_by="build_device_map.py",
+                description="Block.",
+            ),
+            **cells,
+        }
+    )
 
 
 def merged(g, f):
@@ -45,9 +79,11 @@ class TheMerge(unittest.TestCase):
     def test_a_field_cell_overrides_the_generated_one(self):
         got = merged([generated(notes="the rule's")], [field(notes="the owner's")])
         self.assertEqual(len(got), 1)
-        self.assertEqual((got[0]["notes"], got[0]["dcc"], got[0]["role"], got[0]["assignment"]),
-                         ("the owner's", "100", "turnout", "field"))
-        self.assertEqual(got[0]["written_by"], "build_device_map.py")     # every other cell is the generated row's
+        self.assertEqual(
+            (got[0]["notes"], got[0]["dcc"], got[0]["role"], got[0]["assignment"]),
+            ("the owner's", "100", "turnout", "field"),
+        )
+        self.assertEqual(got[0]["written_by"], "build_device_map.py")  # every other cell is the generated row's
 
     def test_an_empty_field_cell_means_no_override(self):
         got = merged([generated(notes="the rule's", trial_name="Switch 1")], [field()])
@@ -66,9 +102,12 @@ class TheMerge(unittest.TestCase):
             D.merge([generated()], [field(written_by="build_device_map.py")])
 
     def test_a_keyed_field_row_with_no_generated_row_is_refused(self):
-        with self.assertRaisesRegex(D.DevicesError, r"Switch 9 \(level 1, turnout\): id 'switch:9' has "
-                                                    r"no row in devices_generated\.csv .*move the row's cells to the "
-                                                    r"device's new id, or remove the row"):
+        with self.assertRaisesRegex(
+            D.DevicesError,
+            r"Switch 9 \(level 1, turnout\): id 'switch:9' has "
+            r"no row in devices_generated\.csv .*move the row's cells to the "
+            r"device's new id, or remove the row",
+        ):
             D.merge([generated()], [field(), field("Switch 9")])
 
     def test_a_key_twice_in_the_field_file_is_refused(self):
@@ -102,8 +141,15 @@ class TheMerge(unittest.TestCase):
 class TheOccupancyMark(unittest.TestCase):
     """A wired block's comment: the owner's words in the field file, the detector's wiring.csv text filled in by the
     builder, so a moved pin changes no hand file."""
-    F = owner(level="1", layer="block", user_name="OS Switch 1", role="os", assignment="field",
-              jmri_comment="Brick CP, Switch 1; {occupancy}")
+
+    F = owner(
+        level="1",
+        layer="block",
+        user_name="OS Switch 1",
+        role="os",
+        assignment="field",
+        jmri_comment="Brick CP, Switch 1; {occupancy}",
+    )
 
     def test_the_generated_comment_stands_when_it_fills_the_mark(self):
         got = merged([block(role="", assignment="")], [self.F])
@@ -114,8 +160,10 @@ class TheOccupancyMark(unittest.TestCase):
             D.merge([block(jmri_comment="Brick, Switch 1; occupancy Block 4-2 / M2S401")], [self.F])
 
     def test_fill_and_unmerge_keep_the_composed_comment(self):
-        self.assertEqual(D.fill_occupancy(self.F["jmri_comment"], "occupancy Block 4-3 / M2S402"),
-                         "Brick CP, Switch 1; occupancy Block 4-3 / M2S402")
+        self.assertEqual(
+            D.fill_occupancy(self.F["jmri_comment"], "occupancy Block 4-3 / M2S402"),
+            "Brick CP, Switch 1; occupancy Block 4-3 / M2S402",
+        )
         out = D.unmerge([block()], [self.F])
         self.assertEqual(out[0]["jmri_comment"], block()["jmri_comment"])
         self.assertEqual((out[0]["role"], out[0]["assignment"]), ("", ""))
@@ -128,8 +176,11 @@ class TheUnmerge(unittest.TestCase):
         self.assertEqual(out[0]["system_name"], "M2T408")
 
     def test_a_builder_value_other_than_the_owners_is_refused(self):
-        with self.assertRaisesRegex(D.DevicesError, r"gives Switch 1 \(level 1, turnout\) dcc '101', but "
-                                                    r"devices_field.csv holds '100'"):
+        with self.assertRaisesRegex(
+            D.DevicesError,
+            r"gives Switch 1 \(level 1, turnout\) dcc '101', but "
+            r"devices_field.csv holds '100'",
+        ):
             D.unmerge([turnout(dcc="101", cp="Brick", written_by="build_device_map.py")], [field()])
 
     def test_level_less_rows_stay_out_of_the_generated_file(self):
@@ -154,8 +205,11 @@ class TheId(unittest.TestCase):
 
     def test_a_gone_id_stops_naming_the_row(self):
         """Decision 3: an id the plan no longer gives stops the merge and is listed; its name names nothing."""
-        with self.assertRaisesRegex(D.DevicesError, r"Switch 1 \(level 1, turnout\): id 'switch:9' has no row in "
-                                                    r"devices_generated.csv \(the plan no longer has it\)"):
+        with self.assertRaisesRegex(
+            D.DevicesError,
+            r"Switch 1 \(level 1, turnout\): id 'switch:9' has no row in "
+            r"devices_generated.csv \(the plan no longer has it\)",
+        ):
             D.merge([generated(id="switch:1")], [field(id="switch:9")])
 
     def test_a_field_row_with_a_level_and_no_id_is_refused(self):
@@ -163,16 +217,22 @@ class TheId(unittest.TestCase):
             D.check_field([field(id="")])
 
     def test_a_field_row_of_another_layer_than_its_ids_row_is_refused(self):
-        with self.assertRaisesRegex(D.DevicesError, r"id 'switch:1' is a turnout row in devices_generated.csv, not "
-                                                    "fb"):
+        with self.assertRaisesRegex(
+            D.DevicesError,
+            r"id 'switch:1' is a turnout row in devices_generated.csv, not "
+            "fb",
+        ):
             D.merge([generated(id="switch:1")], [field(id="switch:1", layer="fb")])
 
     def test_unmerge_keeps_the_id_and_the_name_and_refuses_another_name(self):
         row = turnout(dcc="100", id="switch:1", written_by="build_device_map.py")
         got = D.unmerge([row], [field(id="switch:1")])[0]
         self.assertEqual((got["id"], got["user_name"], got["dcc"]), ("switch:1", "Switch 1", ""))
-        with self.assertRaisesRegex(D.DevicesError, r"names id 'switch:1' \(level 1, turnout\) 'Switch 1', but "
-                                                    r"devices_field.csv names it 'Switch One'"):
+        with self.assertRaisesRegex(
+            D.DevicesError,
+            r"names id 'switch:1' \(level 1, turnout\) 'Switch 1', but "
+            r"devices_field.csv names it 'Switch One'",
+        ):
             D.unmerge([row], [field(id="switch:1", user_name="Switch One")])
 
 
@@ -182,8 +242,9 @@ class KeyedMessages(unittest.TestCase):
     def test_a_staging_device_is_named_in_the_field_file_and_a_built_one_in_the_generated_file(self):
         rows = {D.name_key(r): r for r in D.load()}
         self.assertEqual(D.at(rows["1", "turnout", "Switch 1"]), "devices_field.csv: Switch 1 (level 1, turnout)")
-        self.assertEqual(D.at(rows["2", "turnout", "Switch 101"]),
-                         "devices_generated.csv: Switch 101 (level 2, turnout)")
+        self.assertEqual(
+            D.at(rows["2", "turnout", "Switch 101"]), "devices_generated.csv: Switch 101 (level 2, turnout)"
+        )
         self.assertEqual(D.key_text(("", "turnout", "Test 999")), "Test 999 (no level, turnout)")
         self.assertEqual(D.key_text(D.key_of(rows["1", "turnout", "Switch 1"])), "id 'switch:1' (level 1)")
         self.assertEqual(D.row_text(rows["1", "turnout", "Switch 1"]), "Switch 1 (level 1, turnout)")
@@ -225,7 +286,7 @@ class ThePair(unittest.TestCase):
 
     def test_field_index_is_the_field_files_keyed_rows(self):
         got = D.field_index(self.files)
-        self.assertEqual(list(got), [("1", "switch:1")])        # keyed by (level, id)
+        self.assertEqual(list(got), [("1", "switch:1")])  # keyed by (level, id)
         self.assertEqual(got["1", "switch:1"]["dcc"], "100")
 
     def test_allocated_names_are_the_generated_rows(self):
@@ -236,7 +297,7 @@ class ThePair(unittest.TestCase):
         mine = [r.cells() for r in D.load(self.files) if r.written_by == "build_device_map.py"]
         out = D.outputs_after_rows("build_device_map.py", mine, self.files)
         self.assertEqual(list(out), [self.files.master])
-        self.assertEqual(out[self.files.master], self.files.master.read_text(encoding="utf-8"))   # unchanged
+        self.assertEqual(out[self.files.master], self.files.master.read_text(encoding="utf-8"))  # unchanged
 
     def test_a_writer_that_overrides_a_field_cell_is_refused(self):
         mine = [r.cells() | {"dcc": "7"} for r in D.load(self.files) if r.written_by == "build_device_map.py"]
@@ -244,11 +305,18 @@ class ThePair(unittest.TestCase):
             D.outputs_after_rows("build_device_map.py", mine, self.files)
 
     def test_a_writer_that_drops_a_key_the_field_file_names_is_refused(self):
-        self.files.field.write_text(D.master_text([field(), owner(level="1", layer="mast", user_name="Mast 2L",
-                                                                 notes="the owner's"), unplaced()]), encoding="utf-8")
-        with self.assertRaisesRegex(D.DevicesError, r"id 'test:mast:Mast 2L' \(Mast 2L \(level 1, mast\)\) is gone "
-                                                    r"from the plan, and its field row holds user_name 'Mast 2L', "
-                                                    r'notes "the owner.s": move them .* or remove the row'):
+        self.files.field.write_text(
+            D.master_text(
+                [field(), owner(level="1", layer="mast", user_name="Mast 2L", notes="the owner's"), unplaced()]
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(
+            D.DevicesError,
+            r"id 'test:mast:Mast 2L' \(Mast 2L \(level 1, mast\)\) is gone "
+            r"from the plan, and its field row holds user_name 'Mast 2L', "
+            r'notes "the owner.s": move them .* or remove the row',
+        ):
             D.outputs_after_rows(OTHER, [], self.files, warn=lambda line: None)
 
     def test_another_writers_rows_are_kept_as_written(self):
@@ -263,7 +331,7 @@ class ThePair(unittest.TestCase):
             D.write_generated([mast()], self.files)
         D.write_field([field(notes="kept")], self.files)
         self.assertEqual(D.load(self.files)[0].notes, "kept")
-        self.assertEqual(len(D.load(self.files)), 2)              # the Store row went with the rewrite
+        self.assertEqual(len(D.load(self.files)), 2)  # the Store row went with the rewrite
 
     def test_a_generated_path_with_no_field_file_beside_it_is_refused(self):
         self.files.field.unlink()

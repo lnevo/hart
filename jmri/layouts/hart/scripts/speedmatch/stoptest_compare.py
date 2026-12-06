@@ -9,6 +9,7 @@ and is still lit at the end, else the last one that lit). The table is the one i
 2026-11-08 momentum test (docs/jmri/speedmatching/profile-2026-11-08/README.md).
 A consist driven through its lead is one log.
 """
+
 import argparse
 import re
 import sys
@@ -22,8 +23,18 @@ def parse_stoptest(lines, source=""):
     """dict {loco, direction, step, trigger, source, stopped, complete, enters: [(sensor, seconds)],
     rest, end_reason}. `enters` are the sensors that lit after STOPCMD, in order, first lighting
     only; seconds are after the command."""
-    res = {"loco": None, "direction": None, "step": None, "trigger": None, "source": source,
-           "stopped": False, "complete": False, "enters": [], "rest": None, "end_reason": ""}
+    res = {
+        "loco": None,
+        "direction": None,
+        "step": None,
+        "trigger": None,
+        "source": source,
+        "stopped": False,
+        "complete": False,
+        "enters": [],
+        "rest": None,
+        "end_reason": "",
+    }
     t_stop = None
     state = {}
     last_lit = None
@@ -41,8 +52,7 @@ def parse_stoptest(lines, source=""):
             res["stopped"] = True
         elif msg.startswith("SENS "):
             name, st = msg[5:].rsplit(" ", 1)
-            if t_stop is not None and st == "ACTIVE" and state.get(name) != "ACTIVE" \
-                    and name != res["trigger"]:
+            if t_stop is not None and st == "ACTIVE" and state.get(name) != "ACTIVE" and name != res["trigger"]:
                 last_lit = name
                 if name not in seen:
                     seen.add(name)
@@ -63,20 +73,28 @@ def parse_stoptest(lines, source=""):
 
 def table(a, b):
     """Markdown comparison of two parsed logs."""
+
     def label(r):
         return "%s (%s, step %s)" % (r["loco"], r["direction"], r["step"])
+
     ea, eb = dict(a["enters"]), dict(b["enters"])
     order = sorted(set(ea) | set(eb), key=lambda n: min(x for x in (ea.get(n), eb.get(n)) if x is not None))
-    out = ["| Seconds after the stop command | %s | %s | difference |" % (label(a), label(b)),
-           "|---|---:|---:|---:|"]
+    out = ["| Seconds after the stop command | %s | %s | difference |" % (label(a), label(b)), "|---|---:|---:|---:|"]
     for n in order:
         x, y = ea.get(n), eb.get(n)
         diff = "" if x is None or y is None else "%+.2f" % (y - x)
-        out.append("| enters %s | %s | %s | %s |" % (
-            n.replace("BS ", ""), "-" if x is None else "%.2f" % x, "-" if y is None else "%.2f" % y, diff))
-    out.append("| comes to rest | in %s | in %s | %s |" % (
-        (a["rest"] or "?").replace("BS ", ""), (b["rest"] or "?").replace("BS ", ""),
-        "same block" if a["rest"] == b["rest"] else "different block"))
+        out.append(
+            "| enters %s | %s | %s | %s |"
+            % (n.replace("BS ", ""), "-" if x is None else "%.2f" % x, "-" if y is None else "%.2f" % y, diff)
+        )
+    out.append(
+        "| comes to rest | in %s | in %s | %s |"
+        % (
+            (a["rest"] or "?").replace("BS ", ""),
+            (b["rest"] or "?").replace("BS ", ""),
+            "same block" if a["rest"] == b["rest"] else "different block",
+        )
+    )
     return "\n".join(out) + "\n"
 
 

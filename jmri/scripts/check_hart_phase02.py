@@ -8,10 +8,13 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-JMRI_ROOT = Path(__file__).resolve().parents[1]
-HART = JMRI_ROOT / "layouts" / "hart"
-sys.path.insert(0, str(JMRI_ROOT.parent / "tools/hartlib/src"))
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
+                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, railroad  # noqa: E402
+
+JMRI_ROOT = hartlib.root.REPO_ROOT / "jmri"
+HART = JMRI_ROOT / "layouts" / "hart"
 
 # HART_TABLES names another tables file for the checks (tools/check.sh, hartlib.paths).
 PANEL = Path(os.environ["HART_TABLES"]) if os.environ.get("HART_TABLES") else HART / "output" / "tables.xml"

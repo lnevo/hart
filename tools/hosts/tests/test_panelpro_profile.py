@@ -3,6 +3,7 @@
 HOME is a temporary folder in every test, so the "live" profile and ~/JMRI_UserFiles these
 checks compare against are fixtures too; nothing reads or writes the real ones.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -15,9 +16,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pi_drop import jython_rows  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
+with mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import jython_rows
 SCRIPT = ROOT / "tools/hosts/panelpro_profile.py"
 LIVE_ID = "My_JMRI_Railroad.3ef75bfd"
 
@@ -77,14 +84,16 @@ class HomeCase(unittest.TestCase):
         (folder / "profile.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")
         for i, value in enumerate(nodes):
             (folder / f"node{i}").mkdir()
-            (folder / f"node{i}" / "profile.properties").write_text(f"jmri-implementation.user-files={value}\n",
-                                                                    encoding="utf-8")
+            (folder / f"node{i}" / "profile.properties").write_text(
+                f"jmri-implementation.user-files={value}\n", encoding="utf-8"
+            )
         (folder / "profile.xml").write_text(STARTUP, encoding="utf-8")
         return folder / "profile.xml"
 
     def live(self) -> Path:
-        return self.profile(self.tmp / "home/Library/Preferences/JMRI", "My_JMRI_Railroad", LIVE_ID,
-                            r"home\:JMRI_UserFiles/")
+        return self.profile(
+            self.tmp / "home/Library/Preferences/JMRI", "My_JMRI_Railroad", LIVE_ID, r"home\:JMRI_UserFiles/"
+        )
 
 
 class QuietStartup(HomeCase):
@@ -92,12 +101,18 @@ class QuietStartup(HomeCase):
         xml = self.live()
         notes = MOD.quiet_startup(xml, "/repo/jmri/layouts/hart/scripts/discover_sml.py")
         text = xml.read_text(encoding="utf-8")
-        for off in ("WebServerAction", "WiThrottleCreationAction", "panel_status.py", "sts_car_sync.py",
-                    "brand_new_publisher.py", "IR:LADDER"):
+        for off in (
+            "WebServerAction",
+            "WiThrottleCreationAction",
+            "panel_status.py",
+            "sts_car_sync.py",
+            "brand_new_publisher.py",
+            "IR:LADDER",
+        ):
             self.assertEqual([False], _enabled(text, off), off)
         for on in ("SystemConsoleAction", "preference:tables.xml", "hide_cats_desk_windows.py", "Restart"):
             self.assertEqual([True], _enabled(text, on), on)
-        self.assertEqual([True], _enabled(text, "discover_sml.py"))   # the old disabled entry was replaced
+        self.assertEqual([True], _enabled(text, "discover_sml.py"))  # the old disabled entry was replaced
         self.assertIn("/repo/jmri/layouts/hart/scripts/discover_sml.py", text)
         self.assertIn("off: preference:jython/brand_new_publisher.py", notes)
 
@@ -110,14 +125,18 @@ class QuietStartup(HomeCase):
         self.assertIn("mimic_relay.py", deployed)
         self.assertTrue(set(MOD.ALLOWED_SCRIPTS) <= deployed, "allowlist names a script no host runs")
         for name in deployed - set(MOD.ALLOWED_SCRIPTS):
-            tag = ('<perform xmlns="" class="jmri.util.startup.configurexml.PerformScriptModelXml" '
-                   f'enabled="yes" name="preference:jython/{name}" type="ScriptFile"/>')
+            tag = (
+                '<perform xmlns="" class="jmri.util.startup.configurexml.PerformScriptModelXml" '
+                f'enabled="yes" name="preference:jython/{name}" type="ScriptFile"/>'
+            )
             self.assertFalse(MOD._allowed(tag), name)
 
     def test_an_item_it_cannot_switch_off_stops_the_run(self) -> None:
         xml = self.live()
-        odd = ('<perform class="jmri.util.startup.configurexml.PerformScriptModelXml" '
-               "enabled='yes' name=\"preference:jython/panel_status.py\"/>")
+        odd = (
+            '<perform class="jmri.util.startup.configurexml.PerformScriptModelXml" '
+            "enabled='yes' name=\"preference:jython/panel_status.py\"/>"
+        )
         xml.write_text(STARTUP.replace("<startup>", "<startup>\n" + odd), encoding="utf-8")
         with self.assertRaises(MOD.ProfileError) as caught:
             MOD.quiet_startup(xml, "/repo/x.py")
@@ -178,7 +197,7 @@ class CheckProfile(HomeCase):
         with self.assertRaises(MOD.ProfileError) as caught:
             MOD.check_profile(clone, str(clone.parent.parent), None)
         self.assertIn("uses the live user files folder", str(caught.exception))
-        with self.assertRaises(MOD.ProfileError) as caught:   # and a given value cannot paper over it
+        with self.assertRaises(MOD.ProfileError) as caught:  # and a given value cannot paper over it
             MOD.check_profile(clone, str(clone.parent.parent), str(self.tmp / "home/JMRI_UserFiles"))
         self.assertIn("uses the live user files folder", str(caught.exception))
         with self.assertRaises(MOD.ProfileError) as caught:
@@ -198,9 +217,11 @@ class CheckProfile(HomeCase):
         self.assertIn("would patch one profile and start another", str(caught.exception))
 
     def test_unknown_user_files_fail_even_with_a_given_value(self) -> None:
-        cases = (("Nodes", "/shared/", ("/a/", "/b/"), "name different user files folders"),
-                 ("Pref", "preference:x/", (), "cannot resolve"),
-                 ("Settings", "settings:x/", (), "cannot resolve"))
+        cases = (
+            ("Nodes", "/shared/", ("/a/", "/b/"), "name different user files folders"),
+            ("Pref", "preference:x/", (), "cannot resolve"),
+            ("Settings", "settings:x/", (), "cannot resolve"),
+        )
         for name, shared, nodes, message in cases:
             with self.subTest(name=name):
                 xml = self.profile(self.tmp / "scratch", name, f"{name}.1", shared, nodes)
@@ -215,10 +236,12 @@ class CheckProfile(HomeCase):
     def test_paths_with_spaces_or_shell_characters_are_refused(self) -> None:
         good = self.profile(self.tmp / "scratch", "Good", "Good.1", f"{self.tmp}/uf/")
         spaced = self.profile(self.tmp / "my scratch", "Spaced", "Spaced.1", f"{self.tmp}/uf/")
-        for profile, launch, uf in ((spaced, str(spaced.parent.parent), None),
-                                    (good, "Good.1; rm -rf x", None),
-                                    (good, "Good.1", f"{self.tmp}/u f"),
-                                    (good, "$(id)", None)):
+        for profile, launch, uf in (
+            (spaced, str(spaced.parent.parent), None),
+            (good, "Good.1; rm -rf x", None),
+            (good, "Good.1", f"{self.tmp}/u f"),
+            (good, "$(id)", None),
+        ):
             with self.subTest(launch=launch, uf=uf):
                 with self.assertRaises(MOD.ProfileError) as caught:
                     MOD.check_profile(profile, launch, uf)
@@ -227,22 +250,34 @@ class CheckProfile(HomeCase):
 
 class Properties(unittest.TestCase):
     def test_java_properties_rules(self) -> None:
-        text = ("# comment \\\n"
-                "! bang\n"
-                "  a\\:b = home\\:JMRI_UserFiles/\n"
-                "spaced value\n"
-                "cont = one\\\n"
-                "     two\\\\\n"
-                "uni=\\u0041\\tz\\q\n"
-                "empty\n"
-                "colon:x\n"
-                "esc\\ key=v\n")
+        text = (
+            "# comment \\\n"
+            "! bang\n"
+            "  a\\:b = home\\:JMRI_UserFiles/\n"
+            "spaced value\n"
+            "cont = one\\\n"
+            "     two\\\\\n"
+            "uni=\\u0041\\tz\\q\n"
+            "empty\n"
+            "colon:x\n"
+            "esc\\ key=v\n"
+        )
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "p.properties"
             p.write_text(text, encoding="utf-8")
             props = MOD.read_properties(p)
-            self.assertEqual({"a:b": "home:JMRI_UserFiles/", "spaced": "value", "cont": "onetwo\\",
-                              "uni": "A\tzq", "empty": "", "colon": "x", "esc key": "v"}, props)
+            self.assertEqual(
+                {
+                    "a:b": "home:JMRI_UserFiles/",
+                    "spaced": "value",
+                    "cont": "onetwo\\",
+                    "uni": "A\tzq",
+                    "empty": "",
+                    "colon": "x",
+                    "esc key": "v",
+                },
+                props,
+            )
             p.write_text("bad=\\u12G4\n", encoding="utf-8")
             with self.assertRaises(MOD.ProfileError) as caught:
                 MOD.read_properties(p)
@@ -255,10 +290,14 @@ class JmriRunningProbe(unittest.TestCase):
     def probe(self, state: object) -> tuple[int, str]:
         import contextlib
         import io
+
         err = io.StringIO()
-        with mock.patch.object(MOD.tables, "jmri_state", return_value=state), \
-                mock.patch("sys.argv", ["panelpro_profile.py", "jmri-running"]), contextlib.redirect_stderr(err), \
-                self.assertRaises(SystemExit) as got:
+        with (
+            mock.patch.object(MOD.tables, "jmri_state", return_value=state),
+            mock.patch("sys.argv", ["panelpro_profile.py", "jmri-running"]),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as got,
+        ):
             MOD.main()
         return int(got.exception.code or 0), err.getvalue()
 
@@ -272,12 +311,13 @@ class JmriRunningProbe(unittest.TestCase):
             profile = Path(tmp) / "profile.xml"
             profile.write_text("<p/>", encoding="utf-8")
             MOD.backup_path(profile).write_text("<p/>", encoding="utf-8")
-            with mock.patch.object(MOD.tables, "jmri_state", return_value=MOD.tables.JmriState.UNKNOWN), \
-                    self.assertRaises(MOD.ProfileError) as got:
+            with (
+                mock.patch.object(MOD.tables, "jmri_state", return_value=MOD.tables.JmriState.UNKNOWN),
+                self.assertRaises(MOD.ProfileError) as got,
+            ):
                 MOD.restore_profile(profile)
             self.assertIn("cannot tell", str(got.exception))
             self.assertTrue(MOD.backup_path(profile).is_file())
-
 
 
 class CommandLine(unittest.TestCase):
@@ -291,14 +331,19 @@ class CommandLine(unittest.TestCase):
             xml = Path(tmp) / "a/profile/profile.xml"
             xml.parent.mkdir(parents=True)
             xml.write_text("<x/>", encoding="utf-8")
-            cases = ((("seal", "--profile", str(xml)),
-                      f"no backup for {xml}; seal comes after backup and patching\n"),
-                     (("restore", "--profile", str(xml)), f"no backup to restore: {xml}.hart-run.bak\n"),
-                     (("check-profile", "--profile", str(xml.parent.parent / "profile.xml"), "--launch", "X"),
-                      "not a JMRI profile.xml (want <name>.jmri/profile/profile.xml): "
-                      f"{xml.parent.parent / 'profile.xml'}\n"),
-                     (("quiet-startup", "--profile", str(xml), "--run", "/r/x.py"),
-                      f"{xml}: expected one tables load in Start Up, found 0\n"))
+            cases = (
+                (("seal", "--profile", str(xml)), f"no backup for {xml}; seal comes after backup and patching\n"),
+                (("restore", "--profile", str(xml)), f"no backup to restore: {xml}.hart-run.bak\n"),
+                (
+                    ("check-profile", "--profile", str(xml.parent.parent / "profile.xml"), "--launch", "X"),
+                    "not a JMRI profile.xml (want <name>.jmri/profile/profile.xml): "
+                    f"{xml.parent.parent / 'profile.xml'}\n",
+                ),
+                (
+                    ("quiet-startup", "--profile", str(xml), "--run", "/r/x.py"),
+                    f"{xml}: expected one tables load in Start Up, found 0\n",
+                ),
+            )
             for argv, message in cases:
                 with self.subTest(action=argv[0]):
                     got = self.run_cli(*argv)

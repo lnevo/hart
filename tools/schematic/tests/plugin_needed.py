@@ -1,5 +1,6 @@
 """For the data checks that run the builders through the schematic plugin: without the plugin they skip, as the
 schematic checks do, and with SCHEMATIC_REQUIRED=1 (CI) a missing plugin fails them."""
+
 from __future__ import annotations
 
 import os

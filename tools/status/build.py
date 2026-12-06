@@ -17,6 +17,7 @@ pages and the data that feeds them are never from two commits; cron's main check
 
 Usage: python3 tools/status/build.py OUT [--from-checkout] [--no-sample]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,16 +30,17 @@ import sys
 import tarfile
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 CODE = Path(__file__).resolve().parents[2]
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 sys.path.insert(0, str(CODE / "tools" / "status"))
 sys.path.insert(0, str(CODE / "tools" / "agent"))
-import history  # noqa: E402
-import layout  # noqa: E402
-import report_cards_page  # noqa: E402
-import work  # noqa: E402
+import history
+import layout
+import report_cards_page
+import summary
+import work
 
 NETDATA = Path(os.environ.get("HART_NETDATA") or Path.home() / "dev" / "net" / "out" / "netdata.json")
 FETCH_EVERY = 10 * 60
@@ -48,11 +50,15 @@ SCORES = "docs/report-cards/scores.json"
 CODE_PATHS = ("tools/status", "tools/agent")
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
+REF = (
+    os.environ.get("HART_STATUS_REF") or "origin/main"
+)  # why: make status-preview builds from main with branches merged
 
 
 def git(*args: str, binary: bool = False) -> Any:
-    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, check=True, timeout=60,
-                          text=not binary).stdout
+    return subprocess.run(
+        ["git", "-C", str(REPO), *args], capture_output=True, check=True, timeout=60, text=not binary
+    ).stdout
 
 
 def fetch_if_due() -> None:
@@ -70,19 +76,22 @@ def pages(out: Path, from_checkout: bool) -> None:
     if from_checkout:
         shutil.copytree(REPO / SITE, out, dirs_exist_ok=True)
         return
-    tar = git("archive", "--format=tar", f"origin/main:{SITE}", binary=True)
+    tar = git("archive", "--format=tar", f"{REF}:{SITE}", binary=True)
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(out, filter="data")
 
 
 def read(path: str, from_checkout: bool) -> str:
-    return (REPO / path).read_text(encoding="utf-8") if from_checkout else git("show", f"origin/main:{path}")
+    return (REPO / path).read_text(encoding="utf-8") if from_checkout else git("show", f"{REF}:{path}")
 
 
 def cards(scores_text: str, built: str) -> dict[str, Any]:
     """scores.json as is, with `grades` (one copy of the cutoffs, report_cards_page.py's) and the build time."""
     data = json.loads(scores_text)
-    data["grades"] = {"letters": list(report_cards_page.LETTERS), "cutoffs": {str(k): v for k, v in report_cards_page.CUTOFFS.items()}}
+    data["grades"] = {
+        "letters": list(report_cards_page.LETTERS),
+        "cutoffs": {str(k): v for k, v in report_cards_page.CUTOFFS.items()},
+    }
     data["built"] = built
     return data
 
@@ -93,7 +102,7 @@ def write(dest: Path, obj: Any) -> None:
     os.replace(tmp, dest)
 
 
-def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: Optional[Path] = None) -> list[str]:
+def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: Path | None = None) -> list[str]:
     """Build the portal into `out`; return the warnings (a part that could not be built; the page shows its error)."""
     warnings: list[str] = []
     if not from_checkout:
@@ -104,12 +113,19 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     data.mkdir(exist_ok=True)
     built = work.events.now().isoformat(timespec="seconds")
     work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
+    scores = None
     try:
-        scores = read(SCORES, from_checkout)
-        write(data / "cards.json", cards(scores, built))
-        write(data / "history.json", history.build(json.loads(scores)))
+        scores_text = read(SCORES, from_checkout)
+        write(data / "cards.json", cards(scores_text, built))
+        scores = json.loads(scores_text)
+        write(data / "history.json", history.build(scores))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
         warnings.append(f"cards.json or history.json not built: {e}")
+    try:
+        work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
+        write(data / "summary.json", summary.build(work_data, scores, work.events.now()))
+    except (OSError, ValueError, KeyError) as e:
+        warnings.append(f"summary.json not built: {e}")
     try:
         write(data / "shelf.json", json.loads(read(SHELF, from_checkout)))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
@@ -120,17 +136,21 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     except OSError as e:
         warnings.append(f"netdata.json not copied from {src}: {e}")
     try:
-        net = json.loads((data / "netdata.json").read_text(encoding="utf-8")) if (data / "netdata.json").exists() else None
+        net = (
+            json.loads((data / "netdata.json").read_text(encoding="utf-8"))
+            if (data / "netdata.json").exists()
+            else None
+        )
         write(data / "layout.json", layout.build(net, built))
     except (OSError, ValueError) as e:
         warnings.append(f"layout.json not built: {e}")
     return warnings
 
 
-def main_code() -> Optional[Path]:
+def main_code() -> Path | None:
     """origin/main's build.py, extracted once per commit into CODE_CACHE (the last CODE_KEPT kept); None when git fails."""
     try:
-        sha = git("rev-parse", "origin/main").strip()
+        sha = git("rev-parse", REF).strip()
         dest = CODE_CACHE / sha
         if not dest.is_dir():
             tar = git("archive", "--format=tar", sha, *CODE_PATHS, binary=True)
@@ -139,9 +159,12 @@ def main_code() -> Optional[Path]:
                 t.extractall(tmp, filter="data")
             try:
                 os.rename(tmp, dest)
-            except OSError:                 # another build got there first
+            except OSError:  # another build got there first
                 shutil.rmtree(tmp, ignore_errors=True)
-            old = sorted((p for p in CODE_CACHE.iterdir() if p.is_dir() and not p.name.startswith(".")), key=lambda p: p.stat().st_mtime)
+            old = sorted(
+                (p for p in CODE_CACHE.iterdir() if p.is_dir() and not p.name.startswith(".")),
+                key=lambda p: p.stat().st_mtime,
+            )
             for p in old[:-CODE_KEPT]:
                 shutil.rmtree(p, ignore_errors=True)
         return dest / "tools" / "status" / "build.py"
@@ -150,24 +173,33 @@ def main_code() -> Optional[Path]:
         return None
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Build the status portal (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out", type=Path)
     ap.add_argument("--from-checkout", action="store_true", help="pages and shelf from this checkout, not origin/main")
     ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
-    ap.add_argument("--this-code", action="store_true", help="run this copy's code, not origin/main's (set by the re-run)")
+    ap.add_argument(
+        "--this-code", action="store_true", help="run this copy's code, not origin/main's (set by the re-run)"
+    )
     args = ap.parse_args(argv)
     if not (args.from_checkout or args.this_code):
         fetch_if_due()
         code = main_code()
         if code and code.resolve() != Path(__file__).resolve():
             env = {**os.environ, "HART_REPO": str(REPO)}
-            rc = subprocess.run([sys.executable, str(code), str(args.out.resolve()), "--this-code"] +
-                                (["--no-sample"] if args.no_sample else []), env=env).returncode
+            rc = subprocess.run(
+                [sys.executable, str(code), str(args.out.resolve()), "--this-code"]
+                + (["--no-sample"] if args.no_sample else []),
+                env=env,
+                check=False,
+            ).returncode
             if rc == 0:
                 return 0
-            print(f"status build: origin/main's code exited {rc}; building with this checkout's, without a sample", file=sys.stderr)
-            args.no_sample = True           # the failed run may have logged this minute's sample already
+            print(
+                f"status build: origin/main's code exited {rc}; building with this checkout's, without a sample",
+                file=sys.stderr,
+            )
+            args.no_sample = True  # the failed run may have logged this minute's sample already
     for w in build(args.out, args.from_checkout, not args.no_sample):
         print(f"status build: {w}", file=sys.stderr)
     return 0

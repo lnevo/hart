@@ -17,6 +17,7 @@ at Switch 5's points.
 
 The plan file is the owner's and never committed: PLAN (plan_lengths.PLAN; ANYRAIL_PLAN overrides it).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,8 +28,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import layer_files, paths, track_names  # noqa: E402
 
 SCHEMATIC_TOOLS = paths.REPO_ROOT / "tools/schematic"
@@ -47,6 +50,7 @@ class PlanRouteError(ValueError):
 class Step(NamedTuple):
     """One turnout on a route: its switch number, the leg the route leaves by, and the OS sensor pinned to its centre
     (None: not pinned)."""
+
     switch: str
     leave: Leg
     pin: str | None = None
@@ -54,6 +58,7 @@ class Step(NamedTuple):
 
 class RoutePlan(NamedTuple):
     """A route on the plan: its length in mm, and each pinned OS sensor's centre in mm from Switch 5's points."""
+
     loop_mm: float
     turnouts: dict[str, int]
 
@@ -75,11 +80,22 @@ _FROM_EAST_LEAD: tuple[Step, ...] = (
 # Lead. Switches 23b and 31 are not pinned: too close to Switch 33 for a pinned stretch of a few cm to stay
 # meaningful. Switches 7 and 13 are the ones the loop 2 runs place (infer_block_lengths.py --locate).
 ROUTE_STEPS: dict[str, tuple[Step, ...]] = {
-    "loop1": (Step("5", "straight", "Switch 5"), Step("7", "straight"), Step("33", "points", "Switch 33"),
-              *_FROM_EAST_LEAD),
-    "loop2": (Step("5", "diverging", "Switch 5"), Step("7", "points"), Step("13", "points"),
-              Step("15", "straight", "Switch 15"), Step("23", "points"), Step("31", "points"),
-              Step("33", "points", "Switch 33"), *_FROM_EAST_LEAD),
+    "loop1": (
+        Step("5", "straight", "Switch 5"),
+        Step("7", "straight"),
+        Step("33", "points", "Switch 33"),
+        *_FROM_EAST_LEAD,
+    ),
+    "loop2": (
+        Step("5", "diverging", "Switch 5"),
+        Step("7", "points"),
+        Step("13", "points"),
+        Step("15", "straight", "Switch 15"),
+        Step("23", "points"),
+        Step("31", "points"),
+        Step("33", "points", "Switch 33"),
+        *_FROM_EAST_LEAD,
+    ),
 }
 
 
@@ -91,7 +107,7 @@ def plan_path() -> Path:
 def _plan_lengths() -> Any:
     """tools/schematic/plan_lengths.py, imported only when the plan is read. Any: a script module loaded by path."""
     if str(SCHEMATIC_TOOLS) not in sys.path:
-        sys.path.insert(0, str(SCHEMATIC_TOOLS))
+        hartlib.root.use("tools/schematic")
     import plan_lengths  # noqa: PLC0415  the plan path and the pinned plugin's reader
 
     return plan_lengths
@@ -121,8 +137,13 @@ def _through_mm(part: Part, a: int, b: int) -> float:
     return math.hypot(ea["x"] - eb["x"], ea["y"] - eb["y"]) * MM_PER_CM
 
 
-def walk(parts: Sequence[Part], runs: Sequence[tuple[int, int, int | None, int | None, float]],
-         labels: Mapping[int, str], steps: Sequence[Step], route: str = "route") -> RoutePlan:
+def walk(
+    parts: Sequence[Part],
+    runs: Sequence[tuple[int, int, int | None, int | None, float]],
+    labels: Mapping[int, str],
+    steps: Sequence[Step],
+    route: str = "route",
+) -> RoutePlan:
     """The route's length and pinned centres. parts and runs are the plugin's (anyplan.read, anyplan.runs); labels is
     {part index: switch number}. The route starts at steps[0]'s points and must close there."""
     if not steps:
@@ -147,8 +168,9 @@ def walk(parts: Sequence[Part], runs: Sequence[tuple[int, int, int | None, int |
             leave = _leg_end(here, step.leave)
         else:
             if step.leave != "points":
-                raise PlanRouteError(f"{name}: the route comes in on a leg, so it leaves by the points, "
-                                     f"not the {step.leave} leg")
+                raise PlanRouteError(
+                    f"{name}: the route comes in on a leg, so it leaves by the points, not the {step.leave} leg"
+                )
             leave = points
         through = _through_mm(here, came_in, leave)
         if step.pin:
@@ -162,8 +184,10 @@ def walk(parts: Sequence[Part], runs: Sequence[tuple[int, int, int | None, int |
         pos += cm * MM_PER_CM
         here, came_in = parts[b], kb
     if here["index"] != start["index"] or came_in != _leg_end(start, "points"):
-        raise PlanRouteError(f"{route}: the route ends at plan T{here['index']} end {came_in}, not at "
-                             f"Switch {steps[0].switch}'s points: it does not close")
+        raise PlanRouteError(
+            f"{route}: the route ends at plan T{here['index']} end {came_in}, not at "
+            f"Switch {steps[0].switch}'s points: it does not close"
+        )
     return RoutePlan(round(pos, 1), pins)
 
 

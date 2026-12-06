@@ -7,17 +7,24 @@ store_splits.csv names its hash, and then the pull finds nothing to take.
 
 Each script runs from a copy in a temporary checkout, with a temporary HOME and, for the Pi, ssh and scp stand-ins
 that run against a local folder and log every call: nothing reaches a host or the repo."""
+
 from __future__ import annotations
 
 import hashlib
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 GENERATED = "<layout-config>\n  <sensors />\n</layout-config>\n"
 STORE = "<layout-config>\n  <sensors />\n  <filehistory />\n</layout-config>\n"
 COMMIT = "7f2d3e262e921d6a203878c19822859af0a1c8c0"
@@ -32,9 +39,15 @@ class PullCase(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
         self.root = self.tmp / "checkout"
-        for rel in ("tools/ops/pull_tables.sh", "tools/ops/pull_tables_pi.sh", "tools/env/load_env.sh",
-                    "tools/env/defaults.env", "tools/hosts/pi/unpulled_changes.sh", "tools/hosts/pi/tables_base.sh",
-                    "tools/hosts/profile_tables_guard.sh"):
+        for rel in (
+            "tools/ops/pull_tables.sh",
+            "tools/ops/pull_tables_pi.sh",
+            "tools/env/load_env.sh",
+            "tools/env/defaults.env",
+            "tools/hosts/pi/unpulled_changes.sh",
+            "tools/hosts/pi/tables_base.sh",
+            "tools/hosts/profile_tables_guard.sh",
+        ):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, self.root / rel)
         self.tables = self.root / "jmri/layouts/hart/output/tables.xml"
@@ -48,23 +61,36 @@ class PullCase(unittest.TestCase):
         self.pi_uf = self.tmp / "pi/JMRI_UserFiles"
         self.pi_uf.mkdir(parents=True)
         # scp copies the Pi's local stand-in file; ssh runs its command here, as the Pi would
-        (self.bin / "scp").write_text(f'#!/bin/bash\necho "scp $*" >>"{self.tmp}/network.log"\n'
-                                      f'cp "{self.pi_uf}/tables.xml" "${{@: -1}}"\n', encoding="utf-8")
-        (self.bin / "ssh").write_text(f'#!/bin/bash\necho "ssh $*" >>"{self.tmp}/network.log"\nshift\n'
-                                      'exec bash -c "$*"\n', encoding="utf-8")
+        (self.bin / "scp").write_text(
+            f'#!/bin/bash\necho "scp $*" >>"{self.tmp}/network.log"\ncp "{self.pi_uf}/tables.xml" "${{@: -1}}"\n',
+            encoding="utf-8",
+        )
+        (self.bin / "ssh").write_text(
+            f'#!/bin/bash\necho "ssh $*" >>"{self.tmp}/network.log"\nshift\nexec bash -c "$*"\n', encoding="utf-8"
+        )
         for tool in ("scp", "ssh"):
             (self.bin / tool).chmod(0o755)
 
     def run_pull(self, script: str) -> subprocess.CompletedProcess:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("HART_", "_hart"))}
-        env.update(HOME=str(self.home), PATH=f"{self.bin}{os.pathsep}{env['PATH']}",
-                   HART_ENV_FILE=str(self.tmp / "none.env"), HART_PI_SSH="pi.example.invalid",
-                   HART_PI_USERFILES=str(self.pi_uf))
-        return subprocess.run(["bash", str(self.root / "tools/ops" / script)], env=env, cwd=self.tmp,
-                              capture_output=True, text=True, timeout=60)
+        env.update(
+            HOME=str(self.home),
+            PATH=f"{self.bin}{os.pathsep}{env['PATH']}",
+            HART_ENV_FILE=str(self.tmp / "none.env"),
+            HART_PI_SSH="pi.example.invalid",
+            HART_PI_USERFILES=str(self.pi_uf),
+        )
+        return subprocess.run(
+            ["bash", str(self.root / "tools/ops" / script)],
+            env=env,
+            cwd=self.tmp,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     def pulled(self) -> list[Path]:
-        folder = self.root / "media/pulled-stores"            # the default: the main checkout's media/ (here a copied tree)
+        folder = self.root / "media/pulled-stores"  # the default: the main checkout's media/ (here a copied tree)
         return sorted(p for p in folder.iterdir() if p.suffix == ".xml") if folder.exists() else []
 
     def stamp(self, uf: Path, tables_sha: str) -> None:
@@ -74,8 +100,10 @@ class PullCase(unittest.TestCase):
     def split_in(self, text: str) -> None:
         splits = self.root / "jmri/layouts/hart/data/store_splits.csv"
         splits.parent.mkdir(parents=True, exist_ok=True)
-        splits.write_text("store_sha256,host,store_file,base,plan,split_date\n"
-                          f"{sha(text)},pi,pi-1.xml,none,abc,2026-11-20\n", encoding="utf-8")
+        splits.write_text(
+            f"store_sha256,host,store_file,base,plan,split_date\n{sha(text)},pi,pi-1.xml,none,abc,2026-11-20\n",
+            encoding="utf-8",
+        )
 
 
 class MacPull(PullCase):
@@ -84,15 +112,15 @@ class MacPull(PullCase):
         self.stamp(self.uf, sha(GENERATED))
         done = self.run_pull("pull_tables.sh")
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual(GENERATED, self.tables.read_text(encoding="utf-8"))      # never replaced
+        self.assertEqual(GENERATED, self.tables.read_text(encoding="utf-8"))  # never replaced
         [saved] = self.pulled()
         self.assertTrue(saved.name.startswith("mac-"), saved)
         self.assertEqual(STORE, saved.read_text(encoding="utf-8"))
         self.assertEqual(f"deploy {sha(GENERATED)} {COMMIT}", Path(f"{saved}.base").read_text().strip())
-        self.assertFalse((self.uf / ".tables_deployed.sha256").exists())          # not recorded as taken
+        self.assertFalse((self.uf / ".tables_deployed.sha256").exists())  # not recorded as taken
         for words in ("not recorded as taken", "split_store.py", "make wt"):
             self.assertIn(words, done.stdout)
-        again = self.run_pull("pull_tables.sh")                                     # the same Store: kept once
+        again = self.run_pull("pull_tables.sh")  # the same Store: kept once
         self.assertEqual(0, again.returncode, again.stderr)
         self.assertIn(str(saved), again.stdout)
         self.assertEqual([saved], self.pulled())
@@ -147,7 +175,7 @@ class MacPull(PullCase):
         self.assertEqual(0, done.returncode, done.stderr)
         [saved] = self.pulled()
         self.assertEqual("none", Path(f"{saved}.base").read_text().strip())
-        (self.uf / "tables.xml").write_text(GENERATED, encoding="utf-8")      # the generated bytes: nothing to take
+        (self.uf / "tables.xml").write_text(GENERATED, encoding="utf-8")  # the generated bytes: nothing to take
         self.assertIn("Nothing to pull", self.run_pull("pull_tables.sh").stdout)
 
     def test_a_failed_check_is_never_nothing_to_pull(self) -> None:
@@ -162,10 +190,18 @@ class MacPull(PullCase):
         (self.uf / "tables.xml").write_text(STORE, encoding="utf-8")
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         env_dir = self.root / "kept"
-        done = subprocess.run(["bash", str(self.root / "tools/ops/pull_tables.sh")], capture_output=True,
-                              text=True, timeout=60, cwd=self.tmp,
-                              env={**{k: v for k, v in os.environ.items() if not k.startswith("HART_")},
-                                   "HOME": str(self.home), "HART_PULLED_DIR": str(env_dir)})
+        done = subprocess.run(
+            ["bash", str(self.root / "tools/ops/pull_tables.sh")],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            cwd=self.tmp,
+            env={
+                **{k: v for k, v in os.environ.items() if not k.startswith("HART_")},
+                "HOME": str(self.home),
+                "HART_PULLED_DIR": str(env_dir),
+            },
+        )
         self.assertEqual(1, done.returncode, done.stdout)
         self.assertIn("pulled Stores live in", done.stderr)
         self.assertFalse(env_dir.exists())
@@ -173,8 +209,11 @@ class MacPull(PullCase):
 
 class PiPull(PullCase):
     def unpulled(self, *split: str) -> str:
-        return subprocess.run(["bash", str(ROOT / "tools/hosts/pi/unpulled_changes.sh"), str(self.pi_uf), "",
-                               *split], capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["bash", str(ROOT / "tools/hosts/pi/unpulled_changes.sh"), str(self.pi_uf), "", *split],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
     def test_a_store_is_kept_and_the_deploy_still_stops(self) -> None:
         (self.pi_uf / "tables.xml").write_text(STORE, encoding="utf-8")
@@ -188,7 +227,7 @@ class PiPull(PullCase):
         self.assertEqual(f"deploy {sha(GENERATED)} {COMMIT}", Path(f"{saved}.base").read_text().strip())
         self.assertFalse((self.pi_uf / ".tables_deployed.sha256").exists())
         self.assertIn("deploys to the Pi stay stopped", done.stdout)
-        self.assertEqual("tables", self.unpulled())                     # the deploy's own check still stops
+        self.assertEqual("tables", self.unpulled())  # the deploy's own check still stops
         self.assertEqual("", self.unpulled(sha("<other/>"), sha(STORE)))  # until a split names the Store
 
     def test_a_store_split_in_is_nothing_to_pull(self) -> None:

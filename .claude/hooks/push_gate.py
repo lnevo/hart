@@ -14,6 +14,9 @@ RUN = f"python3 {Path(__file__).resolve()}"
 NOT_GATED = {"--delete", "-d", "--dry-run", "-n"}
 PUSH_VALUE_OPTS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 GH_VALUE_OPTS = {"-R", "--repo"}
+CHECK_TIMEOUT = 240
+BASH = "/bin/bash" if os.path.exists("/bin/bash") else "bash"
+TAIL_LINES = 15
 
 
 def git(cwd: str | Path, *args: str) -> str:
@@ -67,24 +70,53 @@ def passed(sha: str) -> bool:
     return (CACHE / sha).is_file()
 
 
-def problem(target: str, revs: Sequence[str]) -> str | None:
+def run_checks(top: str) -> tuple[int, str]:
+    try:
+        done = subprocess.run([BASH, DOCS_CHECKS], cwd=top, capture_output=True, text=True, timeout=CHECK_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return 124, f"timed out after {CHECK_TIMEOUT} s"
+    except OSError as err:
+        return 127, str(err)
+    return done.returncode, "\n".join((done.stdout + done.stderr).strip().splitlines()[-TAIL_LINES:])
+
+
+def record(top: str, head: str) -> None:
+    if git(top, "rev-parse", "HEAD") == head and not dirty(top):
+        CACHE.mkdir(parents=True, exist_ok=True)
+        (CACHE / head).touch()
+
+
+def problem(target: str, revs: Sequence[str], commits_first: bool = False) -> str | None:
     top = git(target, "rev-parse", "--show-toplevel")
     if not top or not os.path.isfile(os.path.join(top, DOCS_CHECKS)):
         return None
     head = git(top, "rev-parse", "HEAD")
     for rev in revs:
         sha = git(top, "rev-parse", "--verify", "-q", f"{rev}^{{commit}}")
-        if sha and not passed(sha):
-            where = "" if sha == head else f" (check out {rev} first: the checks read the working tree)"
-            return (f"Blocked: {DOCS_CHECKS} has not passed on {sha[:12]}{where}. A push or a PR waits for the quick "
-                    f"docs checks, about 30 s (docs/pipeline-map/checks-and-remote.md). Run `cd {top} && {RUN}`, "
-                    f"which runs `bash {DOCS_CHECKS}` and records the pass for this commit, then run the command again.")
+        if not sha or (passed(sha) and not commits_first):
+            continue
+        if sha != head:
+            return (
+                f"{DOCS_CHECKS} has not passed on {sha[:12]}, and the checks read the working tree: check out "
+                f"{rev} first, or run `cd {top} && {RUN}` there."
+            )
+        if not commits_first and dirty(top):
+            return (
+                f"{DOCS_CHECKS} has not passed on {sha[:12]}, and tracked files have changes the checks would "
+                f"read: commit them first."
+            )
+        code, tail = run_checks(top)
+        if code != 0:
+            return f"{DOCS_CHECKS} failed (exit {code}) on {'the working tree' if commits_first else sha[:12]}:\n{tail}"
+        if not commits_first:
+            record(top, head)
     return None
 
 
 def dirty(top: str) -> list[str]:
-    out = subprocess.run(["git", "-C", top, "status", "--porcelain", "--untracked-files=no"],
-                         capture_output=True, text=True)
+    out = subprocess.run(
+        ["git", "-C", top, "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True
+    )
     return out.stdout.splitlines() if out.returncode == 0 else ["(git status failed)"]
 
 
@@ -95,8 +127,10 @@ def main() -> int:
         return 2
     head = git(top, "rev-parse", "HEAD")
     if dirty(top):
-        print("push_gate: tracked files have changes; commit them (or set them aside) so the checks read HEAD",
-              file=sys.stderr)
+        print(
+            "push_gate: tracked files have changes; commit them (or set them aside) so the checks read HEAD",
+            file=sys.stderr,
+        )
         return 2
     code = subprocess.run(["bash", DOCS_CHECKS], cwd=top).returncode
     if code != 0:

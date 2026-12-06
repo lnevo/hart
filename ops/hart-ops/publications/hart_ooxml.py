@@ -4,6 +4,7 @@ python-docx has no API for cell shading, exact cell widths in twips, cell margin
 borders, so these write the WordprocessingML elements directly. card_pipeline reaches this module through car_paths, which puts
 publications/ on sys.path.
 """
+
 from __future__ import annotations
 
 from docx.oxml import OxmlElement

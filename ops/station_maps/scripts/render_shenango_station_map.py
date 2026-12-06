@@ -19,16 +19,18 @@ from typing import Literal, NamedTuple, TypeAlias
 
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import paths  # noqa: E402
+from hartlib.root import use  # noqa: E402
+
+use("ops/station_maps/scripts")
 import sheet_kit  # noqa: E402
 from sheet_kit import Point  # noqa: E402
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths  # noqa: E402
-
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / sheet_kit.PUBLICATIONS_REL))
+use(sheet_kit.PUBLICATIONS_REL)
 import station_compass  # noqa: E402
 
 MAPS = ROOT / "ops/station_maps/maps"
@@ -46,10 +48,10 @@ Font: TypeAlias = ImageFont.FreeTypeFont | ImageFont.ImageFont
 FontKey = Literal["princess", "track", "dest"]
 
 # Plan geometry (pixels, normal orientation).
-Y_W, Y_E = 405, 512          # Main West (upper), Main East (lower)
-X_ARROW = 222                # west end of the mains
-X_SW115 = 728                # switches 39 / 37
-X_END = 1142                 # east end of the two straight tracks
+Y_W, Y_E = 405, 512  # Main West (upper), Main East (lower)
+X_ARROW = 222  # west end of the mains
+X_SW115 = 728  # switches 39 / 37
+X_END = 1142  # east end of the two straight tracks
 X_113 = [(578, Y_W), (525, 459), (472, Y_E)]
 LOOP_TOP, LOOP_BOT = 305, 611
 LOOP = [(838, 305), (1293, 305), (1382, 396), (1382, 522), (1293, 611), (838, 611)]
@@ -116,8 +118,9 @@ class Sheet:
         bx = self.d.textbbox((label.x, label.y), label.text, font=font, anchor=label.anchor)
         c = self.at(((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2))
         ob = self.d.textbbox((0, 0), label.text, font=font, anchor="mm")
-        self.d.text((c[0] - (ob[0] + ob[2]) / 2, c[1] - (ob[1] + ob[3]) / 2), label.text,
-                    font=font, fill=INK, anchor="mm")
+        self.d.text(
+            (c[0] - (ob[0] + ob[2]) / 2, c[1] - (ob[1] + ob[3]) / 2), label.text, font=font, fill=INK, anchor="mm"
+        )
 
     def badge(self, cx: float, cy: float, s: str) -> None:
         box = self.d.textbbox((0, 0), s, font=self.f_num)
@@ -146,9 +149,9 @@ class Sheet:
         tw = max(self.d.textlength(l1, font=f_ind), self.d.textlength(l2, font=f_ind))
         sqs, gap = INDUSTRY_SQUARE, INDUSTRY_GAP
         unit_w = sqs + gap + tw
-        ux = (X_END + 1382) / 2 - unit_w / 2          # plan-space left edge of the unit
+        ux = (X_END + 1382) / 2 - unit_w / 2  # plan-space left edge of the unit
         mx, my = self.at((ux + unit_w / 2, INDUSTRY_Y))
-        left = mx - unit_w / 2                         # upright left edge
+        left = mx - unit_w / 2  # upright left edge
         if self.rotated:
             sq_x, tx, anchor = left + unit_w - sqs, left + tw, "rm"
         else:
@@ -168,8 +171,13 @@ class Sheet:
         self.industry()
         # Turned with the plan; the letters stay upright, so S is on top.
         station_compass.draw_sheet_compass(
-            self.d, COMPASS_X_ROT if self.rotated else COMPASS_X, COMPASS_Y, COMPASS_R,
-            style="split", turned=self.rotated, load_font=sheet_kit.load_font,
+            self.d,
+            COMPASS_X_ROT if self.rotated else COMPASS_X,
+            COMPASS_Y,
+            COMPASS_R,
+            style="split",
+            turned=self.rotated,
+            load_font=sheet_kit.load_font,
         )
 
 
@@ -187,8 +195,9 @@ def _write_docx(png: Path, dest: Path, media_name: str) -> None:
     title = "Neville Island Station Map — Shenango"
     if "Rotated" in dest.name:
         title += " (rotated)"
-    sheet_kit.write_sheet_docx(DOCX_TEMPLATE, png, dest,
-                               media_names=("station_map_west_yard.png", media_name), title=title)
+    sheet_kit.write_sheet_docx(
+        DOCX_TEMPLATE, png, dest, media_names=("station_map_west_yard.png", media_name), title=title
+    )
     print(f"wrote {dest}")
 
 
@@ -197,10 +206,10 @@ def main() -> None:
     render(OUT_ROT, True)
     if HOPS.is_dir():
         try:
-            _write_docx(OUT, DOCS / "Neville_Island_Station_Map_Shenango.docx",
-                        "station_map_shenango.png")
-            _write_docx(OUT_ROT, DOCS / "Neville_Island_Station_Map_Shenango_Rotated.docx",
-                        "station_map_shenango_rotated.png")
+            _write_docx(OUT, DOCS / "Neville_Island_Station_Map_Shenango.docx", "station_map_shenango.png")
+            _write_docx(
+                OUT_ROT, DOCS / "Neville_Island_Station_Map_Shenango_Rotated.docx", "station_map_shenango_rotated.png"
+            )
         except sheet_kit.SheetTemplateMissing as exc:
             raise SystemExit(f"render_shenango_station_map: {exc}") from exc
 

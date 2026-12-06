@@ -12,6 +12,7 @@ Every photo starts as a car (or a loco if the file name starts ``loco_`` or ``en
 Phone photos keep their IMG_ names, so the kind is a decision on the sheet: likely locos are
 flagged from the OCR text and the AI review, and ``cars.py kind`` switches a photo.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,17 +20,19 @@ import csv
 import html
 import os
 import re
+import sys
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 from typing import TypedDict
 
-import hartlib_path  # noqa: E402
-
-hartlib_path.ensure_on_path()
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from card_errors import CardPipelineError  # noqa: E402
 from car_records import CarRow, IntakeContext  # noqa: E402
 from hartlib import paths  # noqa: E402
+
 HART_ROOT = paths.REPO_ROOT
 BATCH_ROOT = Path(os.environ.get("HART_INTAKE_ROOT", HART_ROOT / "ops/intake"))
 
@@ -68,7 +71,8 @@ REVIEW_COLUMNS = [
 ]
 MANIFEST_COLUMNS = ["photo", "kind", "roster_id", "outcome", "reviewed", "recorded"]
 LOCO_WORDS = re.compile(
-    r"\b(EMD|ALCO|LOCOMOTIVE|DIESEL|HORSEPOWER|(?:GP|SD|SW|NW|RS|FA|FB|GE)\s?-?\d{1,2}[A-Z]?)\b", re.I)
+    r"\b(EMD|ALCO|LOCOMOTIVE|DIESEL|HORSEPOWER|(?:GP|SD|SW|NW|RS|FA|FB|GE)\s?-?\d{1,2}[A-Z]?)\b", re.I
+)
 LOCO_TYPES = ("locomotive", "diesel", "engine", "switcher", "electric", "steam")
 KIND_FLAGS = ("maybe-loco", "ai-says-loco", "ai-says-car")
 PENDING, APPROVED, REJECTED, RECORDED = "pending", "approved", "rejected", "recorded"
@@ -116,8 +120,13 @@ def blur_score(path: Path) -> float:
     return float(edges.var())
 
 
-def flag_row(row: ReviewRow, known_roads: set[str], repo_rows: list[CarRow],
-             find_car: Callable[[list[CarRow], str], CarRow | None], seen: dict[str, str]) -> list[str]:
+def flag_row(
+    row: ReviewRow,
+    known_roads: set[str],
+    repo_rows: list[CarRow],
+    find_car: Callable[[list[CarRow], str], CarRow | None],
+    seen: dict[str, str],
+) -> list[str]:
     """The reasons a human should look at this photo before it is approved."""
     flags: list[str] = []
     if row["crop_status"] not in ("ok", ""):
@@ -142,8 +151,9 @@ def flag_row(row: ReviewRow, known_roads: set[str], repo_rows: list[CarRow],
 
     if contains_private_name(row.get("full_name", "") + " " + row.get("ocr_text", "")):
         flags.append("private-name")
-    if row["kind"] == "car" and (LOCO_WORDS.search(row.get("ocr_text", ""))
-                                 or row.get("car_type", "").lower() in LOCO_TYPES):
+    if row["kind"] == "car" and (
+        LOCO_WORDS.search(row.get("ocr_text", "")) or row.get("car_type", "").lower() in LOCO_TYPES
+    ):
         flags.append("maybe-loco")
     return flags
 
@@ -155,7 +165,9 @@ def photo_kind(path: Path) -> str:
     return "loco" if path.name.lower().startswith(LOCO_PREFIXES) else "car"
 
 
-def photos_to_review(images_dir: Path, repo_rows: list[CarRow], suffixes: frozenset[str] | set[str]) -> list[tuple[Path, str]]:
+def photos_to_review(
+    images_dir: Path, repo_rows: list[CarRow], suffixes: frozenset[str] | set[str]
+) -> list[tuple[Path, str]]:
     """New photos in Images/. A converted copy of the same photo is not a second photo."""
     seen = {Path(r["source_image"]).stem for r in repo_rows if r.get("source_image")}
     found: list[tuple[Path, str]] = []
@@ -168,10 +180,18 @@ def photos_to_review(images_dir: Path, repo_rows: list[CarRow], suffixes: frozen
 
 
 EDIT_FIELDS = [
-    ("reporting_marks", "marks"), ("road_number", "number"), ("car_type", "type"),
-    ("car_class", "class"), ("color", "color"), ("roster_length_ft", "length ft"),
-    ("capy_lbs", "capy lbs"), ("ld_lmt_lbs", "ld lmt"), ("lt_wt_lbs", "lt wt"),
-    ("built", "built"), ("full_name", "full name"), ("note", "note"),
+    ("reporting_marks", "marks"),
+    ("road_number", "number"),
+    ("car_type", "type"),
+    ("car_class", "class"),
+    ("color", "color"),
+    ("roster_length_ft", "length ft"),
+    ("capy_lbs", "capy lbs"),
+    ("ld_lmt_lbs", "ld lmt"),
+    ("lt_wt_lbs", "lt wt"),
+    ("built", "built"),
+    ("full_name", "full name"),
+    ("note", "note"),
 ]
 
 SHEET_SCRIPT = """
@@ -206,8 +226,10 @@ def contact_sheet(path: Path, rows: list[ReviewRow]) -> None:
     for i, r in enumerate(rows):
         flags = r["flags"].replace(";", " · ") or "ok"
         img = f'<img class=orig src="file://{html.escape(r["image"])}">' if r["image"] else ""
-        crop = (f'<input type=hidden data-i="{i}" data-f="crop" value="{html.escape(r.get("crop", ""))}">'
-                f'<span class=crop-set></span>')
+        crop = (
+            f'<input type=hidden data-i="{i}" data-f="crop" value="{html.escape(r.get("crop", ""))}">'
+            f"<span class=crop-set></span>"
+        )
         if r["photo"] in pick:
             crop += f'<br><button class=adj data-i="{i}">Adjust crop</button>'
         inputs = "".join(
@@ -215,19 +237,24 @@ def contact_sheet(path: Path, rows: list[ReviewRow]) -> None:
             for key, label in EDIT_FIELDS
         )
         opts = "".join(
-            f'<option{" selected" if r["status"] == v else ""}>{v}</option>'
-            for v in (PENDING, APPROVED, "rejected")
+            f"<option{' selected' if r['status'] == v else ''}>{v}</option>" for v in (PENDING, APPROVED, "rejected")
         )
         cells.append(
             f'<div id="c{i}" class="c {html.escape(r["status"])}">{img}'
-            f'<b>{html.escape(r["photo"])}</b> ({r["kind"]}) &rarr; {html.escape(r["roster_id"] or "?")}'
-            f' blur {html.escape(r["blur"])}<br><i>{html.escape(flags)}</i>{crop}'
+            f"<b>{html.escape(r['photo'])}</b> ({r['kind']}) &rarr; {html.escape(r['roster_id'] or '?')}"
+            f" blur {html.escape(r['blur'])}<br><i>{html.escape(flags)}</i>{crop}"
             f'<label>status<select data-i="{i}" data-f="status">{opts}</select></label>{inputs}</div>'
         )
-    script = SHEET_SCRIPT % {
-        "cols": json.dumps(REVIEW_COLUMNS), "fields": json.dumps([k for k, _ in EDIT_FIELDS]),
-        "rows": json.dumps(rows).replace("</", "<\\/"), "batch": html.escape(path.parent.name),
-    } + picker_script
+    script = (
+        SHEET_SCRIPT
+        % {
+            "cols": json.dumps(REVIEW_COLUMNS),
+            "fields": json.dumps([k for k, _ in EDIT_FIELDS]),
+            "rows": json.dumps(rows).replace("</", "<\\/"),
+            "batch": html.escape(path.parent.name),
+        }
+        + picker_script
+    )
     path.write_text(
         "<!doctype html><meta charset=utf-8><title>Intake review</title><style>"
         "body{font:14px sans-serif;margin:16px}.g{display:grid;gap:12px;"
@@ -235,7 +262,10 @@ def contact_sheet(path: Path, rows: list[ReviewRow]) -> None:
         ".c{border:3px solid #c93;padding:8px}.c.approved{border-color:#4a4}.c.rejected{border-color:#c33;opacity:.6}"
         "img{width:100%}label{display:flex;justify-content:space-between;gap:8px;margin-top:3px;font-size:12px}"
         "input,select{width:62%;font:inherit}#bar{position:sticky;top:0;background:#fff;padding:6px 0;margin-bottom:8px}"
-        + picker_css + "</style>" + picker_html + "<div id=bar><button id=dl>Download review.csv</button> "
+        + picker_css
+        + "</style>"
+        + picker_html
+        + "<div id=bar><button id=dl>Download review.csv</button> "
         "Edits are kept in this browser. Download, then run <code>bin/cars sheet-import "
         f"{html.escape(path.parent.name)} ~/Downloads/review.csv</code>.</div>"
         "<div class=g>" + "".join(cells) + f"</div><script>{script}</script>",
@@ -264,7 +294,7 @@ def cmd_review(args: argparse.Namespace, ctx: IntakeContext) -> int:
     for photo, kind in photos:
         print(f"{photo.name} ({kind})")
         final = ctx.FINAL_DIR / f"{photo.stem}.png"
-        row: ReviewRow = {c: "" for c in REVIEW_COLUMNS}
+        row: ReviewRow = dict.fromkeys(REVIEW_COLUMNS, "")
         row.update(photo=photo.name, kind=kind, image=str(final), status=PENDING)
         try:
             fields = ctx.process_photo(ctx.to_png(photo))
@@ -318,8 +348,7 @@ def apply_ai_notes(rows: list[ReviewRow], notes: dict[str, dict[str, object]]) -
             flags.append("ai-says-loco")
         elif r["ai_type"] and not ai_loco and r["kind"] == "loco":
             flags.append("ai-says-car")
-        if (norm(r["ai_marks"]) != norm(r["reporting_marks"])
-                or norm(r["ai_number"]) != norm(r["road_number"])):
+        if norm(r["ai_marks"]) != norm(r["reporting_marks"]) or norm(r["ai_number"]) != norm(r["road_number"]):
             flags.append("ai-disagrees")
         r["flags"] = ";".join(flags)
     return unknown
@@ -368,8 +397,10 @@ def cmd_approve(args: argparse.Namespace, _ctx: IntakeContext) -> int:
     rows = read_csv(path)
     unreviewed = [r["photo"] for r in rows if r["status"] == PENDING and not r["ai_note"]]
     if unreviewed and not args.no_ai:
-        raise CardPipelineError(f"{len(unreviewed)} photos have no AI review yet ({' '.join(unreviewed)}). "
-                         "Run the AI review (wiki/pipelines/intake-stages.md) or pass --no-ai.")
+        raise CardPipelineError(
+            f"{len(unreviewed)} photos have no AI review yet ({' '.join(unreviewed)}). "
+            "Run the AI review (wiki/pipelines/intake-stages.md) or pass --no-ai."
+        )
     count = 0
     for r in rows:
         if r["status"] == PENDING and not r["flags"]:
@@ -386,9 +417,14 @@ def cmd_approve(args: argparse.Namespace, _ctx: IntakeContext) -> int:
 
 def _manifest_row(row: ReviewRow) -> ManifestRow:
     """A manifest.csv row read back; a column the file lacks is blank."""
-    return {"photo": row.get("photo", ""), "kind": row.get("kind", ""), "roster_id": row.get("roster_id", ""),
-            "outcome": row.get("outcome", ""), "reviewed": row.get("reviewed", ""),
-            "recorded": row.get("recorded", "")}
+    return {
+        "photo": row.get("photo", ""),
+        "kind": row.get("kind", ""),
+        "roster_id": row.get("roster_id", ""),
+        "outcome": row.get("outcome", ""),
+        "reviewed": row.get("reviewed", ""),
+        "recorded": row.get("recorded", ""),
+    }
 
 
 def cmd_records(args: argparse.Namespace, ctx: IntakeContext) -> int:
@@ -432,8 +468,17 @@ def cmd_records(args: argparse.Namespace, ctx: IntakeContext) -> int:
     return 0
 
 
-DETAIL_FIELDS = ["car_type", "car_class", "color", "roster_length_ft", "capy_lbs",
-                 "ld_lmt_lbs", "lt_wt_lbs", "built", "full_name"]
+DETAIL_FIELDS = [
+    "car_type",
+    "car_class",
+    "color",
+    "roster_length_ft",
+    "capy_lbs",
+    "ld_lmt_lbs",
+    "lt_wt_lbs",
+    "built",
+    "full_name",
+]
 
 
 def refresh_rows(rows: list[ReviewRow], ctx: IntakeContext, only_pending: bool = True) -> None:
@@ -450,8 +495,11 @@ def refresh_rows(rows: list[ReviewRow], ctx: IntakeContext, only_pending: bool =
         if only_pending and r["status"] != PENDING:
             continue
         r["roster_id"] = ctx.guess_roster_id(r, r["kind"] or "car")
-        flags = [f for f in flag_row(r, known_roads, repo_rows, ctx.find_car, seen)
-                 if not f.startswith("ai-") or f in r["flags"]]
+        flags = [
+            f
+            for f in flag_row(r, known_roads, repo_rows, ctx.find_car, seen)
+            if not f.startswith("ai-") or f in r["flags"]
+        ]
         if r["road_number"] and len(r["road_number"]) != usual and lengths.count(usual) > len(rows) / 2:
             flags.append("number-length")  # most of the batch has the same digit count
         r["flags"] = ";".join(flags)

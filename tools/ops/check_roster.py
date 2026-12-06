@@ -23,6 +23,7 @@ The check fails, naming the file and the loco, when:
     python3 tools/ops/check_roster.py            check, write nothing
     python3 tools/ops/check_roster.py --write    fill locos.csv's two address columns from the roster, then check
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,12 +33,14 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Literal, NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
+hartlib.root.use("ops/hart-ops/card_pipeline")
 import locos  # noqa: E402  (write_table: the one writer of locos.csv)
 
 ROSTER = ROOT / "jmri/layouts/hart/roster"
@@ -52,7 +55,7 @@ class Entry(NamedTuple):
     roster_id: str
     file_name: str
     dcc_address: str
-    long_address: Literal["yes", "no"]   # from the entry file's <dcclocoaddress longaddress>
+    long_address: Literal["yes", "no"]  # from the entry file's <dcclocoaddress longaddress>
 
 
 def rel(path: Path) -> str:
@@ -83,7 +86,7 @@ def read_roster(folder: Path = ROSTER) -> tuple[list[Entry], list[str]]:
     for loco in root.iter("locomotive"):
         rid, fname, addr = (loco.get(k, "").strip() for k in ("id", "fileName", "dccAddress"))
         if fname:
-            named_files.add(fname)   # named, even when the entry fails a check below: the file is not a stray
+            named_files.add(fname)  # named, even when the entry fails a check below: the file is not a stray
         if not rid or not fname:
             problems.append(f"{rel(index)}: a <locomotive> without id or fileName ({rid or fname or 'neither'})")
             continue
@@ -120,14 +123,18 @@ def read_roster(folder: Path = ROSTER) -> tuple[list[Entry], list[str]]:
         long_address = None if dcc is None else dcc.get("longaddress")
         if dcc is None or dcc.get("number") != addr or long_address not in ("yes", "no"):
             got = "none" if dcc is None else f"number {dcc.get('number')!r}, longaddress {dcc.get('longaddress')!r}"
-            problems.append(f"{rel(entry_path)}: <dcclocoaddress> {got}, want number {addr!r} and longaddress yes or no")
+            problems.append(
+                f"{rel(entry_path)}: <dcclocoaddress> {got}, want number {addr!r} and longaddress yes or no"
+            )
             continue
         entries.append(Entry(rid, fname, addr, "yes" if long_address == "yes" else "no"))
     named = {"roster.xml"} | {f"roster/{f}" for f in named_files}
     for path in sorted(p for p in folder.rglob("*") if p.is_file()):
         if path.relative_to(folder).as_posix() not in named:
-            problems.append(f"{rel(path)}: not named by roster.xml (the master holds no JMRI backups or old entry "
-                            "files; make roster-pull copies only what roster.xml names)")
+            problems.append(
+                f"{rel(path)}: not named by roster.xml (the master holds no JMRI backups or old entry "
+                "files; make roster-pull copies only what roster.xml names)"
+            )
     if not entries and not problems:
         problems.append(f"{rel(index)}: no <locomotive> entries")
     return entries, problems
@@ -151,15 +158,21 @@ def link_problems(entries: list[Entry], rows: list[dict]) -> list[str]:
     for e in entries:
         row = by_id.get(e.roster_id)
         if row is None:
-            found.append(f"{rel(ROSTER / 'roster.xml')}: {e.roster_id}: no locos.csv row has this roster_id "
-                         "(add the loco to the master: bin/cars locos add)")
+            found.append(
+                f"{rel(ROSTER / 'roster.xml')}: {e.roster_id}: no locos.csv row has this roster_id "
+                "(add the loco to the master: bin/cars locos add)"
+            )
             continue
         if row["dcc_address"] != e.dcc_address:
-            found.append(f"{rel(MASTER)}: {e.roster_id}: dcc_address {row['dcc_address']!r}, the roster's is "
-                         f"{e.dcc_address!r} (python3 tools/ops/check_roster.py --write)")
+            found.append(
+                f"{rel(MASTER)}: {e.roster_id}: dcc_address {row['dcc_address']!r}, the roster's is "
+                f"{e.dcc_address!r} (python3 tools/ops/check_roster.py --write)"
+            )
         if row["long_address"] != e.long_address:
-            found.append(f"{rel(MASTER)}: {e.roster_id}: long_address {row['long_address']!r}, the roster's is "
-                         f"{e.long_address!r} (python3 tools/ops/check_roster.py --write)")
+            found.append(
+                f"{rel(MASTER)}: {e.roster_id}: long_address {row['long_address']!r}, the roster's is "
+                f"{e.long_address!r} (python3 tools/ops/check_roster.py --write)"
+            )
     return found
 
 
@@ -191,7 +204,7 @@ def run(write: bool, roster: Path = ROSTER, master: Path = MASTER) -> int:
             changed = fill(entries, rows)
             if changed:
                 locos.write_table(master, header, rows)
-                _, rows = read_master(master)   # the file as written, so the check below reads what is on disk
+                _, rows = read_master(master)  # the file as written, so the check below reads what is on disk
             print(f"check_roster --write: {changed} locos.csv row(s) took the roster's address")
     problems += link_problems(entries, rows)
     for p in problems:
@@ -202,7 +215,9 @@ def run(write: bool, roster: Path = ROSTER, master: Path = MASTER) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--write", action="store_true", help="fill locos.csv's dcc_address and long_address from the roster")
+    ap.add_argument(
+        "--write", action="store_true", help="fill locos.csv's dcc_address and long_address from the roster"
+    )
     args = ap.parse_args(argv)
     return run(args.write)
 

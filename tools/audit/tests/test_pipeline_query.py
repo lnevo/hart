@@ -1,15 +1,22 @@
 """tools/ops/pipeline_query.py on a small graph: a -> b -> c -> a (cycle), b -> d."""
+
 from __future__ import annotations
 
 import importlib.util
 import io
 import json
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location("pipeline_query", ROOT / "tools/ops/pipeline_query.py")
 Q = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(Q)
@@ -18,13 +25,25 @@ DOMAINS = [{"id": "x", "label": "X", "color": "#000"}]
 
 
 def n(nid: str, path: str = "", desc: str = "") -> dict:
-    return {"id": nid, "label": nid, "kind": "generator", "status": "live", "domain": "x", "desc": desc,
-            "path": path, "local": True}
+    return {
+        "id": nid,
+        "label": nid,
+        "kind": "generator",
+        "status": "live",
+        "domain": "x",
+        "desc": desc,
+        "path": path,
+        "local": True,
+    }
 
 
 NODES = [n("a", "src/a.py", "makes B"), n("b", "out/b.xml", "the Table"), n("c", "src/c.py"), n("d", "out/d.txt")]
-EDGES = [{"from": "a", "to": "b", "label": "writes"}, {"from": "b", "to": "c", "label": "reads"},
-         {"from": "c", "to": "a", "label": "loops"}, {"from": "b", "to": "d", "label": "feeds"}]
+EDGES = [
+    {"from": "a", "to": "b", "label": "writes"},
+    {"from": "b", "to": "c", "label": "reads"},
+    {"from": "c", "to": "a", "label": "loops"},
+    {"from": "b", "to": "d", "label": "feeds"},
+]
 
 
 class QueryTest(unittest.TestCase):
@@ -148,6 +167,7 @@ class QueryTest(unittest.TestCase):
 
     def test_repo_path_beats_cwd(self):
         import os
+
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "out").mkdir()
             (Path(tmp) / "out/b.xml").write_text("x")

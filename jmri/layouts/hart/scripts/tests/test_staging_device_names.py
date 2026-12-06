@@ -1,5 +1,6 @@
 """Staging's rows of devices.csv (level 1) against tables.xml: the public names and hardware ADR-005 fixes. The name
 map that once held them (public_name_map.csv, then the pnm_ columns) is gone (R9e, ADR-029)."""
+
 from __future__ import annotations
 
 import re
@@ -10,8 +11,12 @@ from collections import defaultdict
 from pathlib import Path
 
 
-HART_ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(HART_ROOT.parents[2] / "tools" / "hartlib" / "src")]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+HART_ROOT = hartlib.root.REPO_ROOT / "jmri/layouts/hart"
 from hartlib import devices, railroad  # noqa: E402
 
 CSV_PATH = HART_ROOT / "data" / devices.MASTER_FILE
@@ -19,17 +24,18 @@ TABLES_PATH = HART_ROOT / "output" / "tables.xml"
 
 # ADR-024 adds milepost intermediates (Mast 67, Mast A84): a bare number, lettered by level off staging.
 MAST_PROPOSED_RE = re.compile(r"^(?:Mast (?:\d{1,3}[LR][ABC]?|\d{4}|[A-Z]?\d{2,3})|Bumper [A-Z0-9][\w -]*)$")
-HEAD_PROPOSED_RE = re.compile(
-    r"^Head (?:\d{1,3}[LR][AB]?|\d{4}|[A-Z]?\d{2,3})(?:\s+(Top|Bottom))?$"
-)
+HEAD_PROPOSED_RE = re.compile(r"^Head (?:\d{1,3}[LR][AB]?|\d{4}|[A-Z]?\d{2,3})(?:\s+(Top|Bottom))?$")
 
 HARDWARE_RE = re.compile(r"^(?:M2T\d+|M2S\d+|IH\d+|MTT\d+)$")
 
 
 def load_csv_rows() -> list[dict[str, str]]:
     """Staging's rows of devices.csv in the device layers, each with its JMRI comment (hartlib.devices.comment_of)."""
-    return [{**row.cells(), "comment": devices.comment_of(row)} for row in devices.load(CSV_PATH)
-            if row.level_cell == railroad.STAGING_LEVEL and row.layer != "sensor"]
+    return [
+        {**row.cells(), "comment": devices.comment_of(row)}
+        for row in devices.load(CSV_PATH)
+        if row.level_cell == railroad.STAGING_LEVEL and row.layer != "sensor"
+    ]
 
 
 def parse_tables_names() -> tuple[set[str], set[str]]:
@@ -74,16 +80,21 @@ class StagingDeviceNamesTest(unittest.TestCase):
         xml_turnouts = turnout_user_names_by_system()
         missing = [f"{system} {name}" for system, name in sorted(xml_turnouts.items()) if name not in turnouts]
         self.assertEqual(missing, [])
-        self.assertEqual({system: turnouts[name]["system_name"] for system, name in xml_turnouts.items()},
-                         {system: system for system in xml_turnouts})
+        self.assertEqual(
+            {system: turnouts[name]["system_name"] for system, name in xml_turnouts.items()},
+            {system: system for system in xml_turnouts},
+        )
         self.assertTrue(turnouts["Switch 1"]["comment"].startswith("Node:"), turnouts["Switch 1"])
 
     def test_hardware_and_jmri_names_exist_in_tables_xml(self) -> None:
-        missing = [f"{row['layer']} {row['user_name']!r}: {column} {row[column]!r} is no systemName or userName "
-                   "in tables.xml"
-                   for row in self.rows for column in ("system_name", "jmri_name")
-                   if row[column] and (column == "jmri_name" or HARDWARE_RE.match(row[column]))
-                   and row[column] not in self.tables_all_names]
+        missing = [
+            f"{row['layer']} {row['user_name']!r}: {column} {row[column]!r} is no systemName or userName in tables.xml"
+            for row in self.rows
+            for column in ("system_name", "jmri_name")
+            if row[column]
+            and (column == "jmri_name" or HARDWARE_RE.match(row[column]))
+            and row[column] not in self.tables_all_names
+        ]
         self.assertEqual(missing, [])
 
     def test_mast_and_head_names_match_adr_grammar(self) -> None:
@@ -101,9 +112,8 @@ class StagingDeviceNamesTest(unittest.TestCase):
         """Every live public userName of a staging bean is a staging row's user name. The main and upper levels'
         objects stand on internal system names (blocks IB:C3:, masts and heads on IH:HART:C3: heads;
         build_layout_le.py, hartlib.level_masts): their rows are their level's."""
-        import sys
-        sys.path.insert(0, str(HART_ROOT.parents[2] / "tools/hartlib/src"))
         from hartlib import level_masts
+
         by_name = {(row["layer"], row["user_name"]) for row in self.rows}
         missing: list[str] = []
 
@@ -135,7 +145,7 @@ class StagingDeviceNamesTest(unittest.TestCase):
                 user_name = child(mast, "userName")
                 system_name = child(mast, "systemName")
                 if level_masts.is_level_mast(system_name) or level_masts.is_level_virtual(system_name):
-                    continue        # main and upper masts, visible or hidden, are named by their level's rule
+                    continue  # main and upper masts, visible or hidden, are named by their level's rule
                 if user_name and ("mast", user_name) not in by_name:
                     missing.append(f"mast {user_name!r}")
 
@@ -152,17 +162,24 @@ class StagingDeviceNamesTest(unittest.TestCase):
     def test_field_hardware_is_in_tables(self) -> None:
         """Each staging device the master has in the field (assignment field) under an M2T, M2S, IH or MTT system name
         is a system name in tables.xml."""
-        names = [row["system_name"] for row in self.rows
-                 if row["assignment"] == "field" and row["system_name"].startswith(("M2T", "M2S", "IH", "MTT"))]
+        names = [
+            row["system_name"]
+            for row in self.rows
+            if row["assignment"] == "field" and row["system_name"].startswith(("M2T", "M2S", "IH", "MTT"))
+        ]
         self.assertGreater(len(names), 0)
         self.assertEqual([n for n in names if n not in self.tables_system_names], [])
 
     def test_wired_hardware_carries_its_wiring_comment(self) -> None:
         """MQTT occupancy, feedback, head and turnout rows carry their wiring comment."""
-        missing = [f"{row['layer']} {row['user_name']!r}" for row in self.rows
-                   if row["layer"] in {"occupancy", "fb", "head", "turnout"}
-                   # staging's internal heads (IH:HART:C1:*; ADR-024) are not wired, so they carry no port comment
-                   and re.match(r"^(?:M2T|M2S|IH|MTT)\d", row["system_name"]) and not row["comment"].strip()]
+        missing = [
+            f"{row['layer']} {row['user_name']!r}"
+            for row in self.rows
+            if row["layer"] in {"occupancy", "fb", "head", "turnout"}
+            # staging's internal heads (IH:HART:C1:*; ADR-024) are not wired, so they carry no port comment
+            and re.match(r"^(?:M2T|M2S|IH|MTT)\d", row["system_name"])
+            and not row["comment"].strip()
+        ]
         self.assertEqual(missing, [])
 
     def test_lcc_turnout_rows_cover_mtt_100_119(self) -> None:
@@ -175,6 +192,7 @@ class StagingDeviceNamesTest(unittest.TestCase):
         by_name = {row["user_name"]: row for row in self.by_layer["mast"]}
         self.assertEqual(by_name["Mast 2L"]["comment"], "Brick Plane | Switch 1")
         self.assertEqual(by_name["Mast 67"]["comment"], "Princess")
+
 
 if __name__ == "__main__":
     unittest.main()

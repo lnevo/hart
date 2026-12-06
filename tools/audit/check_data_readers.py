@@ -23,6 +23,7 @@ Limits. A message sentence that names a file holds whitespace, so it is allowed;
 still listed, as the check cannot see where the path goes (reason THROUGH). tools/audit/check_devices_one_path.py
 also holds the device master's two files to hartlib.devices.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,15 +33,20 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data/"
-MASTER_DIRS = ("ops/", "docs/wiring/", "www/scripts/")   # their masters count too: a .csv beside its .columns.csv
+MASTER_DIRS = ("ops/", "docs/wiring/", "www/scripts/")  # their masters count too: a .csv beside its .columns.csv
 SKIP = ("tools/hartlib/", "reference/", "archive/", "external/")
 # What it reads, as git globs: every tracked .py (less SKIP, the tests and itself). The step's quiet_inputs in
 # tools/pipeline/checks.toml are these (tools/audit/tests/test_manifest_scans.py).
 SCAN_GLOBS = ("**/*.py",)
-SELF = "tools/audit/check_data_readers.py"    # its ALLOWED table names the files it allows
-TEXT_ONLY = {"README.md"}        # a doc beside the data, named by many docs tools as any README
+SELF = "tools/audit/check_data_readers.py"  # its ALLOWED table names the files it allows
+TEXT_ONLY = {"README.md"}  # a doc beside the data, named by many docs tools as any README
 
 # reasons a script may name a data file
 WRITES = "writes it (its own output)"
@@ -48,13 +54,17 @@ THROUGH = "names the path only to hand it to a hartlib reader"
 PLAN = "a schematic plan input (inputs/*.json) the panel build and the plugin read"
 STAMP = "hashes the file's bytes for a build stamp; reads no row"
 TEXT = "a text search for names (check_name_copies), not a read of the rows"
-PI = ("runs on the Pi with copies of the block length files and no hartlib (tools/hosts/deploy/stage.sh); reads "
-      "them by block id, and its measured file beside the plan file")
+PI = (
+    "runs on the Pi with copies of the block length files and no hartlib (tools/hosts/deploy/stage.sh); reads "
+    "them by block id, and its measured file beside the plan file"
+)
 OWN = "the master has no hartlib reader; this is its one reader (and its writer, if any)"
 LISTS = "lists the masters for the stamp and sidecar checks; reads no row"
 RAW = "reads and writes the master whole, cells as the file gives them (the hartlib readers strip cells)"
-REF = ("the speed-match publisher's 2026-11-08 reference speeds: it runs on the Pi with a copy of the file and no "
-       "hartlib (tools/hosts/deploy/stage.sh), and the Mac dashboard reads the same file")
+REF = (
+    "the speed-match publisher's 2026-11-08 reference speeds: it runs on the Pi with a copy of the file and no "
+    "hartlib (tools/hosts/deploy/stage.sh), and the Mac dashboard reads the same file"
+)
 
 # script -> {data file name: reason}. Only what the scan finds; a pair no longer found fails.
 MESSAGE = "names the path in a message only (the rows come from another module)"
@@ -63,24 +73,43 @@ ALLOWED: dict[str, dict[str, str]] = {
     "jmri/layouts/hart/scripts/speedmatch/analyze.py": {"block_lengths.csv": PI},
     "jmri/layouts/hart/scripts/speedmatch/dashboard/dashsources.py": {"speed_by_step_2026-11-08.csv": REF},
     "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py": {"speed_by_step_2026-11-08.csv": REF},
-    "ops/hart-ops/card_pipeline/car_repo.py": {"car_queue.csv": THROUGH + "; writes it back", "image_metadata.csv": RAW},
-    "ops/hart-ops/card_pipeline/locos.py": {"new_locos.json": WRITES + "; the card pipeline adds to the import list",
-                                            **{n: THROUGH + "; writes it back" for n in ("locos.csv", "loco_queue.csv")}},
+    "ops/hart-ops/card_pipeline/car_repo.py": {
+        "car_queue.csv": THROUGH + "; writes it back",
+        "image_metadata.csv": RAW,
+    },
+    "ops/hart-ops/card_pipeline/locos.py": {
+        "new_locos.json": WRITES + "; the card pipeline adds to the import list",
+        **dict.fromkeys(("locos.csv", "loco_queue.csv"), THROUGH + "; writes it back"),
+    },
     "ops/hart-ops/card_pipeline/process_car_images.py": {"image_metadata.csv": WRITES},
     "ops/hart-ops/publications/crew_schema.py": {"sts_shipments.csv": MESSAGE},
     "ops/hart-ops/publications/industry_facts.py": {"spot_assignments.csv": OWN},
-    "ops/hart-ops/sts/sts_snapshot.py": {n: "compares its rows, cell by cell, with the live STS snapshot's" for n in
-                                         ("sts_jobs.csv", "sts_locations.csv", "sts_shipments.csv", "sts_stations.csv")},
-    "tools/audit/stamps_tables.py": {f"{n}.csv": LISTS for n in """HART_Spot_Waybills archive_catalogue car_queue
+    "ops/hart-ops/sts/sts_snapshot.py": dict.fromkeys(
+        ("sts_jobs.csv", "sts_locations.csv", "sts_shipments.csv", "sts_stations.csv"),
+        "compares its rows, cell by cell, with the live STS snapshot's",
+    ),
+    "tools/ci/unit_decls.py": {
+        f"{n}.csv": LISTS
+        for n in """HART_Spot_Waybills archive_catalogue car_queue
         image_metadata industries industry_history layout_docs_labels lcos_signal_logic loco_models
         lcos_signal_plan_notes loco_queue locos roads spot_assignments spot_usages sts_jobs sts_locations sts_shipments
-        sts_stations trains""".split()},
-    "tools/audit/check_name_copies.py": {
-        n: TEXT for n in ("block_numbering.csv", "discovered_sml.xml", "mast_cells.csv", "masts.csv",
-                          "retired_virtual_masts.csv", "signals.json")},
-    "tools/schematic/approval.py": {
-        n: WRITES + "; --check compares the drawing against it"
-        for n in ("approved_cats_abs.sha256", "approved_cats_ctc.sha256", "approved_le_panel.sha256")},
+        sts_stations trains""".split()
+    },
+    "tools/audit/check_name_copies.py": dict.fromkeys(
+        (
+            "block_numbering.csv",
+            "discovered_sml.xml",
+            "mast_cells.csv",
+            "masts.csv",
+            "retired_virtual_masts.csv",
+            "signals.json",
+        ),
+        TEXT,
+    ),
+    "tools/schematic/approval.py": dict.fromkeys(
+        ("approved_cats_abs.sha256", "approved_cats_ctc.sha256", "approved_le_panel.sha256"),
+        WRITES + "; --check compares the drawing against it",
+    ),
     "tools/schematic/build_cats_panel.py": {"stations.csv": THROUGH},
     "tools/schematic/build_hands.py": {"main.json": PLAN},
     "tools/schematic/build_main_route.py": {"main.json": PLAN, "staging.json": PLAN},
@@ -91,7 +120,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "tools/schematic/le_common.py": {"stations.csv": THROUGH},
     "tools/schematic/panel_items.py": {"panel_items.json": TAG},
     # the steps' data files are named in tools/pipeline/panels.toml since ADR-037 stage 5; only these stay here
-    "tools/schematic/panel_stamps.py": {n: STAMP for n in ("devices_field.csv", "devices_generated.csv")},
+    "tools/schematic/panel_stamps.py": dict.fromkeys(("devices_field.csv", "devices_generated.csv"), STAMP),
     "tools/schematic/plan_lengths.py": {"main.json": PLAN, "parts.json": PLAN, "staging.json": PLAN},
     "tools/schematic/publish_draft.py": {"main.json": PLAN, "staging.json": PLAN},
     "tools/schematic/split_store.py": {"tables_template.xml": WRITES + " from a PanelPro Store"},
@@ -108,8 +137,11 @@ ALLOWED: dict[str, dict[str, str]] = {
 # only generated outputs), and the check holds it to that.
 JYTHON_ALLOWED: dict[str, dict[str, str]] = {
     "jmri/layouts/hart/scripts/loco_roster_import.py": {
-        "new_locos.json": ("the list of new locomotives: tools/ops/loco_roster_import.sh embeds it for JMRI on the "
-                           "Pi; the path is the CPython plan run's default")},
+        "new_locos.json": (
+            "the list of new locomotives: tools/ops/loco_roster_import.sh embeds it for JMRI on the "
+            "Pi; the path is the CPython plan run's default"
+        )
+    },
 }
 
 
@@ -120,8 +152,12 @@ def tracked(pattern: str) -> list[str]:
 
 def data_names() -> set[str]:
     """The names of every file git tracks under the data folder, and of every master of MASTER_DIRS."""
-    masters = [p for d in MASTER_DIRS for p in tracked(d) if p.endswith(".csv") and not p.endswith(".columns.csv")
-               and (REPO / (p[:-4] + ".columns.csv")).is_file()]
+    masters = [
+        p
+        for d in MASTER_DIRS
+        for p in tracked(d)
+        if p.endswith(".csv") and not p.endswith(".columns.csv") and (REPO / (p[:-4] + ".columns.csv")).is_file()
+    ]
     return {Path(p).name for p in (*tracked(DATA), *masters)} - TEXT_ONLY
 
 
@@ -130,7 +166,9 @@ def is_test(path: str) -> bool:
 
 
 def scripts() -> list[str]:
-    return [p for g in SCAN_GLOBS for p in tracked(f":(glob){g}") if not p.startswith(SKIP) and not is_test(p) and p != SELF]
+    return [
+        p for g in SCAN_GLOBS for p in tracked(f":(glob){g}") if not p.startswith(SKIP) and not is_test(p) and p != SELF
+    ]
 
 
 # the top-level packages only Jython inside JMRI imports: JMRI's own (jmri, apps), Java's (java, javax, org) and
@@ -138,8 +176,11 @@ def scripts() -> list[str]:
 JYTHON_ROOTS = {"jmri", "apps", "java", "javax", "org", "jarray"}
 # what only Python 2 parses: a print or exec statement, "except E, e", "raise E, msg", a ur"" string, and a Python 3
 # keyword used as a name (Java's CountDownLatch.await)
-PY2 = re.compile(r"""^\s*print\s+[^\s(=]|^\s*exec\s+["'\w]|^\s*except\s+[\w.]+\s*,\s*\w+\s*:|^\s*raise\s+[\w.]+\s*,"""
-                 r"""|\bur["']|\.(?:await|async)\b""", re.M)
+PY2 = re.compile(
+    r"""^\s*print\s+[^\s(=]|^\s*exec\s+["'\w]|^\s*except\s+[\w.]+\s*,\s*\w+\s*:|^\s*raise\s+[\w.]+\s*,"""
+    r"""|\bur["']|\.(?:await|async)\b""",
+    re.M,
+)
 
 
 class Unparseable(ValueError):
@@ -177,15 +218,19 @@ def named_in(src: str, names: set[str]) -> tuple[dict[str, int], bool]:
             raise Unparseable(f"line {exc.lineno}: {exc.msg}; not Python 3, and no mark of Python 2 (Jython)") from exc
         tree = None
     found: dict[str, int] = {}
-    if tree is None:                       # Python 2 (Jython): a text scan for a quoted name
+    if tree is None:  # Python 2 (Jython): a text scan for a quoted name
         for n, line in enumerate(src.splitlines(), 1):
             for m in re.finditer(r"""["'](?:\S*/)?([^"'/\s]+)["']""", line):
                 if m.group(1) in names:
                     found.setdefault(m.group(1), n)
         return found, True
     for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value \
-                and not any(c.isspace() for c in node.value):
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value
+            and not any(c.isspace() for c in node.value)
+        ):
             name = node.value.rsplit("/", 1)[-1]
             if name in names:
                 first = found.get(name)
@@ -193,12 +238,13 @@ def named_in(src: str, names: set[str]) -> tuple[dict[str, int], bool]:
     return found, is_jython(src, tree)
 
 
-def problems(allowed: dict[str, dict[str, str]] = ALLOWED,
-             jython_allowed: dict[str, dict[str, str]] = JYTHON_ALLOWED) -> list[str]:
+def problems(
+    allowed: dict[str, dict[str, str]] = ALLOWED, jython_allowed: dict[str, dict[str, str]] = JYTHON_ALLOWED
+) -> list[str]:
     names = data_names()
     out = []
     seen: dict[str, set[str]] = {}
-    kind: dict[str, bool] = {}          # script -> is Jython
+    kind: dict[str, bool] = {}  # script -> is Jython
     for path in scripts():
         try:
             found, jython = named(path, names)
@@ -208,22 +254,28 @@ def problems(allowed: dict[str, dict[str, str]] = ALLOWED,
         kind[path] = jython
         for name, line in sorted(found.items()):
             if jython and name not in jython_allowed.get(path, {}):
-                out.append(f"{path}:{line}: names {name}, a layout data file; Jython inside JMRI cannot import "
-                           "hartlib and reads only generated outputs (jmri/layouts/hart/output/)")
+                out.append(
+                    f"{path}:{line}: names {name}, a layout data file; Jython inside JMRI cannot import "
+                    "hartlib and reads only generated outputs (jmri/layouts/hart/output/)"
+                )
             elif not jython and name not in allowed.get(path, {}):
-                out.append(f"{path}:{line}: names {name}, a data file or master; read it through hartlib.railroad, "
-                           "operations, hand_lists, devices, wiring, layer_files, track_names or level_masts")
+                out.append(
+                    f"{path}:{line}: names {name}, a data file or master; read it through hartlib.railroad, "
+                    "operations, hand_lists, devices, wiring, layer_files, track_names or level_masts"
+                )
             else:
                 seen.setdefault(path, set()).add(name)
     for table, jython in ((allowed, False), (jython_allowed, True)):
         for path, files in table.items():
             if kind.get(path, jython) != jython:
-                continue                # a script of the other kind: its names already failed above
+                continue  # a script of the other kind: its names already failed above
             for name in files:
                 if name not in seen.get(path, set()):
                     label = "JYTHON_ALLOWED" if jython else "ALLOWED"
-                    out.append(f"{label} lists {path} naming {name}, which it no longer does (or the file is gone): "
-                               "take the row out of tools/audit/check_data_readers.py")
+                    out.append(
+                        f"{label} lists {path} naming {name}, which it no longer does (or the file is gone): "
+                        "take the row out of tools/audit/check_data_readers.py"
+                    )
     return out
 
 
@@ -242,8 +294,10 @@ def main(argv: list[str] | None = None) -> int:
     if bad:
         return 1
     pairs = sum(len(f) for f in (*ALLOWED.values(), *JYTHON_ALLOWED.values()))
-    print(f"OK: no script outside hartlib names a layout data file but the {pairs} allowed pair(s) in "
-          f"{len(ALLOWED) + len(JYTHON_ALLOWED)} script(s)")
+    print(
+        f"OK: no script outside hartlib names a layout data file but the {pairs} allowed pair(s) in "
+        f"{len(ALLOWED) + len(JYTHON_ALLOWED)} script(s)"
+    )
     return 0
 
 

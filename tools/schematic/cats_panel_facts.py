@@ -1,13 +1,19 @@
 """build_cats_panel.py's facts: what the bindings are written from (load_facts reads them from the repo), the
 staging tracks, the main and upper device map and the mast templates; and CatsPanelError, the error every desk module
 raises."""
+
 import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  the pinned plugin and the sheet cache
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
@@ -16,11 +22,11 @@ from hartlib import hand_lists, paths, railroad  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
 from hartlib.cats import appearance_templates, mast_templates  # noqa: E402
 
-sys.path[:0] = [str(paths.CATS_DIR / "scripts"), str(paths.LAYOUT_SCRIPTS)]
+hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
 import cats_turnout_io as tio  # noqa: E402
 import digicon_lib as le  # noqa: E402
 
-DEVICE_MAP = railroad.Sources.under().devices      # the device master
+DEVICE_MAP = railroad.Sources.under().devices  # the device master
 
 
 class CatsPanelError(HartlibError):
@@ -28,7 +34,7 @@ class CatsPanelError(HartlibError):
     switch, block or mast. build_cats_panel.main turns it into an exit."""
 
 
-StagingChain = dict[str, Any]     # {ends: [(le_ident or "END", band port), ...], blocks: [...]}: staging_chains'
+StagingChain = dict[str, Any]  # {ends: [(le_ident or "END", band port), ...], blocks: [...]}: staging_chains'
 
 
 class StagingTracks:
@@ -42,17 +48,24 @@ class StagingTracks:
         """The block of the one staging track from turnout `a` to `b`: its only block. Stops when there is no such
         track, several, or a track of several blocks (one desk cell takes one block: the staging device map must give
         the track to one of them, where its gap is)."""
-        found = [c for c in self.chains if {e[0] for e in c["ends"]} == {a, b} and "END" not in
-                 {e[0] for e in c["ends"]} and a != b]
+        found = [
+            c
+            for c in self.chains
+            if {e[0] for e in c["ends"]} == {a, b} and "END" not in {e[0] for e in c["ends"]} and a != b
+        ]
         if len(found) != 1:
-            raise CatsPanelError(f"{what}: {'no' if not found else len(found)} staging tracks join {a} and {b} "
-                             "in the staging device map; cannot tell which block it is part of")
+            raise CatsPanelError(
+                f"{what}: {'no' if not found else len(found)} staging tracks join {a} and {b} "
+                "in the staging device map; cannot tell which block it is part of"
+            )
         blocks = found[0]["blocks"]
         if len(set(blocks)) != 1:
-            raise CatsPanelError(f"{what}: the staging track from {a} to {b} holds blocks "
-                             f"{', '.join(sorted(set(blocks)))}; give it to the one its gap leaves it in "
-                             "(a part row naming that block in the device master: block_overrides.csv, or the rule in "
-                             "block_layer.py)")
+            raise CatsPanelError(
+                f"{what}: the staging track from {a} to {b} holds blocks "
+                f"{', '.join(sorted(set(blocks)))}; give it to the one its gap leaves it in "
+                "(a part row naming that block in the device master: block_overrides.csv, or the rule in "
+                "block_layer.py)"
+            )
         return blocks[0]
 
 
@@ -74,20 +87,21 @@ def load_device_map(path: Path = DEVICE_MAP) -> DeviceMap:
 class Facts:
     """What the bindings are written from (load_facts reads them from the repo). Keyword fields only: a test builds
     one from the few it needs, the rest empty."""
-    switches: dict[int, railroad.Switch]        # number -> its staging switch
-    turnout_io: dict[str, tuple[str, str]]      # Layout Editor turnout -> (M2T address, user name)
-    occupancy: dict[str, tuple[str, str]]       # block -> (M2S address, sensor user name)
-    discipline: dict[str, str]                  # block -> CATS discipline
+
+    switches: dict[int, railroad.Switch]  # number -> its staging switch
+    turnout_io: dict[str, tuple[str, str]]  # Layout Editor turnout -> (M2T address, user name)
+    occupancy: dict[str, tuple[str, str]]  # block -> (M2S address, sensor user name)
+    discipline: dict[str, str]  # block -> CATS discipline
     layout: StagingTracks
-    templates: dict[str, str]                   # mast user name -> signal template
-    masts: set[str]                             # JMRI mast user names
-    device: DeviceMap = field(default_factory=DeviceMap)               # main and upper
-    sensors: dict[str, str] = field(default_factory=dict)              # JMRI sensor user name -> system name
-    turnouts: dict[str, str] = field(default_factory=dict)             # JMRI turnout user name -> system name
-    mast_system: dict[str, str] = field(default_factory=dict)          # JMRI mast user name -> system name
+    templates: dict[str, str]  # mast user name -> signal template
+    masts: set[str]  # JMRI mast user names
+    device: DeviceMap = field(default_factory=DeviceMap)  # main and upper
+    sensors: dict[str, str] = field(default_factory=dict)  # JMRI sensor user name -> system name
+    turnouts: dict[str, str] = field(default_factory=dict)  # JMRI turnout user name -> system name
+    mast_system: dict[str, str] = field(default_factory=dict)  # JMRI mast user name -> system name
     # masts.csv rows of the device map's levels (hartlib.level_masts.read's dicts)
     level_masts: list[dict[str, Any]] = field(default_factory=list)
-    helix: dict[str, str] = field(default_factory=dict)                # plan helix track name -> its block
+    helix: dict[str, str] = field(default_factory=dict)  # plan helix track name -> its block
     # (level, crossover half's OS block ID) -> a or b (half_label)
     half_letters: dict[tuple[str, str], str] = field(default_factory=dict)
 
@@ -98,7 +112,7 @@ def staging_tracks() -> list[StagingChain]:
         with pd.cache_on():
             band, _opts, _core = sdm.staging_band()
         return sdm.staging_chains(band, sdm.load(band))
-    except (sdm.StagingMapError, sdm.lc.BuildError) as exc:      # the map, or the plugin and the drawing
+    except (sdm.StagingMapError, sdm.lc.BuildError) as exc:  # the map, or the plugin and the drawing
         raise CatsPanelError(f"build_cats_panel.py: staging device map: {exc}") from exc
 
 
@@ -110,19 +124,23 @@ def load_facts(rr: railroad.Railroad | None = None) -> Facts:
     rr = railroad.Railroad() if rr is None else rr
     try:
         t = rr.tables
-        dm_levels = {r.level for r in rr.device_map.rows}       # main and upper: the device map's levels
-        return Facts(switches=rr.switches,
-                     turnout_io=tio.load_turnouts(t.root, rr.switches),
-                     occupancy=le.load_occupancy(t.root, rr.sources.devices),
-                     discipline=le.load_disciplines(rr.sources.devices),
-                     layout=StagingTracks(staging_tracks()),
-                     templates=mast_templates(systems=t.masts),
-                     masts=set(t.masts),
-                     device=rr.device_map,
-                     sensors=t.sensors, turnouts=t.turnouts, mast_system=t.masts,
-                     level_masts=[r for r in rr.masts if r["level"] in dm_levels],
-                     helix={plan: h["block"] for plan, h in plan_bands.read_helix_tracks().items()},
-                     half_letters=hand_lists.half_letters(Path(pd.DATA) / hand_lists.OVERRIDES_NAME))
+        dm_levels = {r.level for r in rr.device_map.rows}  # main and upper: the device map's levels
+        return Facts(
+            switches=rr.switches,
+            turnout_io=tio.load_turnouts(t.root, rr.switches),
+            occupancy=le.load_occupancy(t.root, rr.sources.devices),
+            discipline=le.load_disciplines(rr.sources.devices),
+            layout=StagingTracks(staging_tracks()),
+            templates=mast_templates(systems=t.masts),
+            masts=set(t.masts),
+            device=rr.device_map,
+            sensors=t.sensors,
+            turnouts=t.turnouts,
+            mast_system=t.masts,
+            level_masts=[r for r in rr.masts if r["level"] in dm_levels],
+            helix={plan: h["block"] for plan, h in plan_bands.read_helix_tracks().items()},
+            half_letters=hand_lists.half_letters(Path(pd.DATA) / hand_lists.OVERRIDES_NAME),
+        )
     except (railroad.FactsError, MapError, hand_lists.HandListError) as exc:
         raise CatsPanelError(f"build_cats_panel.py: {exc}") from exc
 
@@ -143,7 +161,11 @@ def template_by_type() -> dict[str, str]:
     # the stock basic appearances by head count, where the plan gives none: one head shows Clear, Approach and Stop
     # (CATS "single"), two add the Diverging aspects ("double"); a dwarf shows the aspects of its high twin. The
     # wiring plan lists wired masts only, so most types come from here.
-    for kind, template in (("one-low", "single"), ("one-searchlight", "single"), ("two-searchlight", "double"),
-                           ("two-low", "double")):
+    for kind, template in (
+        ("one-low", "single"),
+        ("one-searchlight", "single"),
+        ("two-searchlight", "double"),
+        ("two-low", "double"),
+    ):
         out.setdefault(kind, template)
     return out

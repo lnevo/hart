@@ -3,6 +3,7 @@ plugin's drawn masts (load_masts, which staging_device_map.load runs), build_sig
 (load_signal_masts, signal_rows) and test_le_mast_parity.py's facts (mast_facts). A mast's kind of slot follows from
 its row (mast_kind). staging_device_map re-exports every name here; callers read them from that module.
 """
+
 from __future__ import annotations
 
 import re
@@ -11,15 +12,20 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 from hartlib import devices, level_masts, paths, railroad, tables  # noqa: E402
 from staging_records import MastFact, MastKind, Row, SignalMast, StagingMapError, StagingMast  # noqa: E402
 
-LEVEL = int(railroad.STAGING_LEVEL)     # staging's level, as masts.csv and the device master number it
-DEVICE_MAP = devices.MASTER             # the master: its level 1 rows are staging's device map
-MASTS = level_masts.PATH                # masts.csv, every level's masts: staging's are its level 1 rows
-LIST = level_masts.LIST                 # between the items of a cell (a run, a plan edge's names)
-VIRTUAL = "IF$vsm:"                     # a virtual (hidden) mast's system name starts so
+LEVEL = int(railroad.STAGING_LEVEL)  # staging's level, as masts.csv and the device master number it
+DEVICE_MAP = devices.MASTER  # the master: its level 1 rows are staging's device map
+MASTS = level_masts.PATH  # masts.csv, every level's masts: staging's are its level 1 rows
+LIST = level_masts.LIST  # between the items of a cell (a run, a plan edge's names)
+VIRTUAL = "IF$vsm:"  # a virtual (hidden) mast's system name starts so
 
 
 def items(cell: str) -> list[str]:
@@ -59,18 +65,22 @@ def staging_masts(path: Path = MASTS) -> list[tuple[int, dict[str, Any]]]:
     return [(r["line"], r) for r in rows]
 
 
-def load_masts(path: Path, cp_names: set[str], device_rows: Sequence[Mapping[str, str]],
-               device_map: Path = DEVICE_MAP) -> list[StagingMast]:
+def load_masts(
+    path: Path, cp_names: set[str], device_rows: Sequence[Mapping[str, str]], device_map: Path = DEVICE_MAP
+) -> list[StagingMast]:
     """The plugin's staging masts from masts.csv's staging rows: each with its facing and protected blocks, its kind
     of slot (mast_kind), hidden for a virtual mast and its icon size (hartlib.tables.mast_icon_size). Stops on a row
     whose mast, heads or system name the device map does not hold as the same mast, or whose switch no turnout row
     is."""
     lines = staging_masts(path)
     dev = {(r["layer"], r["user_name"]): r for r in device_rows}
-    where = devices.index(device_map).where     # a row's line in the master, for a message
+    where = devices.index(device_map).where  # a row's line in the master, for a message
     heads = {r["system_name"]: r["user_name"] for r in device_rows if r["layer"] == "head"}
-    switches = {r["trial_name"].removeprefix("Switch ") for r in device_rows     # a turnout, not its LCC alias
-                if r["layer"] == "turnout" and devices.row_role(r, where(r)) == "turnout"}
+    switches = {
+        r["trial_name"].removeprefix("Switch ")
+        for r in device_rows  # a turnout, not its LCC alias
+        if r["layer"] == "turnout" and devices.row_role(r, where(r)) == "turnout"
+    }
     out: list[StagingMast] = []
     bad: list[str] = []
     seen: set[str] = set()
@@ -92,8 +102,9 @@ def load_masts(path: Path, cp_names: set[str], device_rows: Sequence[Mapping[str
     return sorted(out, key=lambda m: m["mast"])
 
 
-def _mast_problems(r: Mapping[str, Any], d: Mapping[str, str], cp_names: set[str],
-                   heads: Mapping[str, str]) -> list[str]:
+def _mast_problems(
+    r: Mapping[str, Any], d: Mapping[str, str], cp_names: set[str], heads: Mapping[str, str]
+) -> list[str]:
     """What a staging masts.csv row `r` breaks against its device map row `d`, each text to follow the mast's name:
     its system name, its facing block and control point, its heads (`heads`: the device map's {head system name: user
     name}) and its leg."""
@@ -105,8 +116,9 @@ def _mast_problems(r: Mapping[str, Any], d: Mapping[str, str], cp_names: set[str
     if not r["cp"] and not r["system_name"].startswith(VIRTUAL):
         bad.append(" is a visible mast in no control point")
     pairs = [tuple(h.split("=", 1)) for h in r["head_system_names"].split(LIST) if h]
-    if [h for h, *_ in pairs] != level_masts.mast_heads(r["system_name"]) or \
-            any(len(p) != 2 or heads.get(p[0]) != p[1] for p in pairs):
+    if [h for h, *_ in pairs] != level_masts.mast_heads(r["system_name"]) or any(
+        len(p) != 2 or heads.get(p[0]) != p[1] for p in pairs
+    ):
         bad.append(f" heads {r['head_system_names']!r} are not its system name's heads as the device map names them")
     if r["leg"] not in ("", *level_masts.LEGS.values()):
         bad.append(f" leg {r['leg']!r}")
@@ -117,9 +129,14 @@ def _staging_mast(r: Mapping[str, Any], icon: Sequence[int]) -> StagingMast:
     """The plugin's mast of a staging masts.csv row: its blocks, slot kind, hidden and icon size (`icon`); a turnout
     mast's leg when the row gives one, and an end bumper mast may stand at a helix join instead (the three-level
     panel)."""
-    entry = StagingMast(mast=r["mast"], facing=r["facing"], protects=items(r["protects"]), kind=mast_kind(r),
-                        hidden=r["system_name"].startswith(VIRTUAL),
-                        icon=list(icon))
+    entry = StagingMast(
+        mast=r["mast"],
+        facing=r["facing"],
+        protects=items(r["protects"]),
+        kind=mast_kind(r),
+        hidden=r["system_name"].startswith(VIRTUAL),
+        icon=list(icon),
+    )
     if r["leg"]:
         entry["leg"] = r["leg"]
     if entry["kind"] == "end bumper":
@@ -140,12 +157,25 @@ def load_signal_masts(masts_path: Path | None = None) -> list[SignalMast]:
         if not level_masts.placed(r):
             bad.append(f"line {i} ({r['mast']}): no plan facts ({', '.join(level_masts.PLAN_FIELDS)})")
             continue
-        out.append(SignalMast(mast=r["mast"], kind=mast_kind(r), facing=r["facing"], protects=items(r["protects"]),
-                              signal=level_masts.signal_name(r["mast"]), toward=r["toward"], run=r["run"].split(LIST),
-                              names=items(r["names"]), edge_cm=float(r["edge_cm"]),
-                              cm_from_toward=float(r["cm_from_toward"]), dir=r["dir"],
-                              signal_kind=level_masts.signal_kind(r), heads=level_masts.head_count(r),
-                              schematic_edge=r["schematic_edge"], schematic_toward_node=r["schematic_toward_node"]))
+        out.append(
+            SignalMast(
+                mast=r["mast"],
+                kind=mast_kind(r),
+                facing=r["facing"],
+                protects=items(r["protects"]),
+                signal=level_masts.signal_name(r["mast"]),
+                toward=r["toward"],
+                run=r["run"].split(LIST),
+                names=items(r["names"]),
+                edge_cm=float(r["edge_cm"]),
+                cm_from_toward=float(r["cm_from_toward"]),
+                dir=r["dir"],
+                signal_kind=level_masts.signal_kind(r),
+                heads=level_masts.head_count(r),
+                schematic_edge=r["schematic_edge"],
+                schematic_toward_node=r["schematic_toward_node"],
+            )
+        )
     if bad:
         raise StagingMapError(f"{paths.rel(masts_path)}: " + "; ".join(bad))
     return out
@@ -155,16 +185,22 @@ def mast_facts(device_map: Path = DEVICE_MAP, masts_path: Path = MASTS) -> dict[
     """{mast: {kind, facing, protects, hidden, turnout}} of every staging mast from masts.csv: its slot kind
     (mast_kind), blocks, hidden (a virtual mast) and, for a turnout mast, the turnout name the panels bind its switch
     by (the device map's jmri_name)."""
-    turnout_of = {r["trial_name"].removeprefix("Switch "): r["jmri_name"]
-                  for r in read_device_rows(device_map) if r["layer"] == "turnout" and r["trial_name"]}
+    turnout_of = {
+        r["trial_name"].removeprefix("Switch "): r["jmri_name"]
+        for r in read_device_rows(device_map)
+        if r["layer"] == "turnout" and r["trial_name"]
+    }
     out: dict[str, MastFact] = {}
     for _line, r in staging_masts(masts_path):
         kind = mast_kind(r)
         if kind == "turnout" and r["switch"] not in turnout_of:
-            raise StagingMapError(f"{paths.rel(masts_path)}: {r['mast']} is on switch {r['switch']}, which the "
-                                  "device map has no turnout for")
-        fact = MastFact(kind=kind, facing=r["facing"], protects=items(r["protects"]),
-                        hidden=r["system_name"].startswith(VIRTUAL))
+            raise StagingMapError(
+                f"{paths.rel(masts_path)}: {r['mast']} is on switch {r['switch']}, which the "
+                "device map has no turnout for"
+            )
+        fact = MastFact(
+            kind=kind, facing=r["facing"], protects=items(r["protects"]), hidden=r["system_name"].startswith(VIRTUAL)
+        )
         if kind == "turnout":
             fact["turnout"] = turnout_of[r["switch"]]
         out[r["mast"]] = fact
@@ -174,15 +210,27 @@ def mast_facts(device_map: Path = DEVICE_MAP, masts_path: Path = MASTS) -> dict[
 def signal_rows(masts: Sequence[SignalMast]) -> list[dict[str, Any]]:
     """signals.json[staging]'s signals from the staging masts (load_signal_masts), in the plugin's order (by number,
     then name)."""
-    rows = [dict(mast=m["signal"], toward=m["toward"], run=list(m["run"]), names=list(m["names"]),
-                 edge_cm=m["edge_cm"], cm_from_toward=m["cm_from_toward"], dir=m["dir"], kind=m["signal_kind"],
-                 heads=m["heads"], source="le_panel", _edge=m["schematic_edge"],
-                 _toward_node=m["schematic_toward_node"]) for m in masts]
+    rows = [
+        dict(
+            mast=m["signal"],
+            toward=m["toward"],
+            run=list(m["run"]),
+            names=list(m["names"]),
+            edge_cm=m["edge_cm"],
+            cm_from_toward=m["cm_from_toward"],
+            dir=m["dir"],
+            kind=m["signal_kind"],
+            heads=m["heads"],
+            source="le_panel",
+            _edge=m["schematic_edge"],
+            _toward_node=m["schematic_toward_node"],
+        )
+        for m in masts
+    ]
     return sorted(rows, key=_signal_order)
 
 
 def _signal_order(r: Mapping[str, Any]) -> tuple[int, str]:
     """A signal's place in the plugin's order: its leading number (none last), then its name."""
     n = re.match(r"\d+", r["mast"])
-    return (int(n.group()) if n else 10 ** 9, r["mast"])
-
+    return (int(n.group()) if n else 10**9, r["mast"])

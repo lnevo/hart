@@ -2,6 +2,7 @@
 day old and no worktree, open PR or active project page uses its topic.
 
 A temporary repo stands in for hart and gh is replaced by a canned list of open PR branches."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -11,13 +12,18 @@ import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/agent"))  # progress_prune imports worktrees from its own folder
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/agent")  # progress_prune imports worktrees from its own folder
 
 
 def _load(name: str, path: Path) -> ModuleType:
@@ -89,8 +95,13 @@ class Prune(unittest.TestCase):
 
     def test_only_old_files_no_name_uses_are_archived(self) -> None:
         done = [self.file("finished.md"), self.file("finished.dash.jsonl"), self.file("old-project-L1.log")]
-        kept = [self.file("fresh.md", old=False), self.file("live-lane.log"), self.file("pr-lane.md"),
-                self.file("big-project-L3.md"), self.file("notes.txt")]
+        kept = [
+            self.file("fresh.md", old=False),
+            self.file("live-lane.log"),
+            self.file("pr-lane.md"),
+            self.file("big-project-L3.md"),
+            self.file("notes.txt"),
+        ]
         lines = self.prune()
         self.assertEqual(len(lines), 3, lines)
         day = datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
@@ -113,12 +124,16 @@ class Prune(unittest.TestCase):
         day = datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
         (self.progress / "archive" / day).mkdir(parents=True)
         (self.progress / "archive" / day / "finished.md").write_text("earlier\n", encoding="utf-8")
-        self.assertEqual(self.prune(), [f"left {path}: {self.progress / 'archive' / day / 'finished.md'} already exists"])
+        self.assertEqual(
+            self.prune(), [f"left {path}: {self.progress / 'archive' / day / 'finished.md'} already exists"]
+        )
         self.assertTrue(path.exists())
 
     def test_a_claim_on_an_active_page_keeps_its_branch_topic(self) -> None:
         Path(self.main, "wiki/projects/big-project.md").write_text(
-            "# Big\n\nStatus: active\nClaimed: agent/claude/claimed-lane, /x, since 2026-11-27 10:00\n", encoding="utf-8")
+            "# Big\n\nStatus: active\nClaimed: agent/claude/claimed-lane, /x, since 2026-11-27 10:00\n",
+            encoding="utf-8",
+        )
         path = self.file("claimed-lane.md")
         self.assertEqual(self.prune(), [])
         self.assertTrue(path.exists())
@@ -138,7 +153,9 @@ class Prune(unittest.TestCase):
     def lane_page(self) -> None:
         Path(self.main, "wiki/projects/big-project.md").write_text(
             "# Big\n\nStatus: active\n\n| Lane | Job |\n|---|---|\n| L3 Wiring | **Done** 2026-11-25 (#1145) |\n"
-            "| L4a Industries | waits for L3 (#1145) |\n", encoding="utf-8")
+            "| L4a Industries | waits for L3 (#1145) |\n",
+            encoding="utf-8",
+        )
 
     def test_a_lane_whose_branch_merged_is_archived_while_its_page_is_active(self) -> None:
         self.lane_page()
@@ -187,8 +204,10 @@ class Prune(unittest.TestCase):
         self.assertTrue(lane.exists())
 
     def test_lane_rows(self) -> None:
-        text = ("| Lane | Job |\n|---|---|\n| L3 Wiring | after #6; **Done** 2026-11-25 (#1145), see #7 |\n"
-                "| L30 Other | Done (#8) |\nL3 text Done #9\n")
+        text = (
+            "| Lane | Job |\n|---|---|\n| L3 Wiring | after #6; **Done** 2026-11-25 (#1145), see #7 |\n"
+            "| L30 Other | Done (#8) |\nL3 text Done #9\n"
+        )
         self.assertEqual(PP.lane_prs(text, "l3"), {1145})  # #6 and #7 are other PRs the row cites
         table = "| Lane | PR | Note |\n|---|---|---|\n| L5 Crew | #1166 | fixes #12 |\n"
         self.assertEqual(PP.lane_prs(table, "L5"), {1166})
@@ -196,15 +215,17 @@ class Prune(unittest.TestCase):
         self.assertIsNone(PP.lane_of("data-masters", "data-masters"))
 
     def test_one_day_is_the_line(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         young = PP.ProgressFile(Path("a.md"), "a", now - timedelta(hours=23, minutes=59))
         old = PP.ProgressFile(Path("b.md"), "b", now - timedelta(days=1))
         self.assertEqual(PP.done([young, old], set(), now), [old])
 
     def test_dashboards_and_handoff_files_wait_two_days(self) -> None:
-        now = datetime.now(timezone.utc)
-        day_old = [PP.ProgressFile(Path(n), n.split(".")[0], now - timedelta(days=1, hours=1))
-                   for n in ("w.dash.jsonl", "wave-handoff.md", "hart-coordinator.log", "steward.md")]
+        now = datetime.now(UTC)
+        day_old = [
+            PP.ProgressFile(Path(n), n.split(".")[0], now - timedelta(days=1, hours=1))
+            for n in ("w.dash.jsonl", "wave-handoff.md", "hart-coordinator.log", "steward.md")
+        ]
         self.assertEqual(PP.done(day_old, set(), now), [])
         two_days = [PP.ProgressFile(f.path, f.topic, now - timedelta(days=2)) for f in day_old]
         self.assertEqual(PP.done(two_days, set(), now), two_days)

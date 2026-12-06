@@ -6,18 +6,20 @@ hardware, the closed and thrown legs and the invert polarity are switch facts in
 jmri/layouts/hart/data/ (switches.csv, the device master).
 This module only binds JMRI M2T addresses.
 """
+
 from __future__ import annotations
 
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import paths, tables  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(paths.LAYOUT_SCRIPTS))
+hartlib.root.use("jmri/layouts/hart/scripts", "cats/scripts")
 
 import digicon_lib as le  # noqa: E402
 import layout_facts as facts  # noqa: E402
@@ -50,8 +52,11 @@ def load_turnouts(root: ET.Element | None = None, switches: dict | None = None) 
     tables.xml is skipped with a message. `switches`: the switches when the caller
     loaded them already (hartlib.railroad), else layout_facts.load_switches().
     """
-    m2t = {tables.system_name(t) for t in tables.turnouts(root if root is not None else tables.read(HART_PANEL))
-           if tables.system_name(t).startswith("M2T")}
+    m2t = {
+        tables.system_name(t)
+        for t in tables.turnouts(root if root is not None else tables.read(HART_PANEL))
+        if tables.system_name(t).startswith("M2T")
+    }
     out: dict[str, tuple[str, str]] = {}
     for sw in (facts.load_switches() if switches is None else switches).values():
         if sw.hardware not in m2t:
@@ -76,11 +81,7 @@ def wire_turnouts(
     only the report (to chase a bad MQTT retain) reverses Digicon commands.
     """
     invert = invert_vs_jmri or set()
-    secs = {
-        (int(s.get("X")), int(s.get("Y"))): s
-        for s in tp.findall("SECTION")
-        if s.find("TRACKGROUP") is not None
-    }
+    secs = {(int(s.get("X")), int(s.get("Y"))): s for s in tp.findall("SECTION") if s.find("TRACKGROUP") is not None}
     n = 0
     for xy, (_os, normal, ident) in plants.items():
         binding = turnout_by_ident.get(ident)

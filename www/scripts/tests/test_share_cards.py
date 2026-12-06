@@ -1,4 +1,5 @@
 """Per-page share thumbnails: the build names the page's own card, and gaps are reported."""
+
 import html
 import json
 import sys
@@ -6,12 +7,23 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
+hartlib.root.use("www/scripts")
 import prepare_github_pages as build  # noqa: E402
 import share_cards  # noqa: E402
 
-SITE = {"nav": [{"id": "operators", "pages": ["operators", "guide", "crew"]}, {"id": "behind"}, {"id": "history", "pages": ["articles"]}]}
+SITE = {
+    "nav": [
+        {"id": "operators", "pages": ["operators", "guide", "crew"]},
+        {"id": "behind"},
+        {"id": "history", "pages": ["articles"]},
+    ]
+}
 
 
 def _portal(tmp: str) -> Path:
@@ -56,7 +68,7 @@ class HeadTags(unittest.TestCase):
 
     def test_build_reads_the_page_description_from_its_head(self):
         page = (
-            '<html><head><title>A</title><meta content="Rules &amp; orders" name=\'description\'></head>'
+            "<html><head><title>A</title><meta content=\"Rules &amp; orders\" name='description'></head>"
             '<body><template><meta name="description" content="not this"></template></body></html>'
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -111,7 +123,9 @@ class Review(unittest.TestCase):
                 missing, faults = share_cards.review(pages, {}, root)
             finally:
                 share_cards.NO_CARD_PAGES = orig
-        self.assertEqual(missing, ["guides/a.html", "guides/index.html", "roster/index.html"])  # crew/ck1 is exempt here
+        self.assertEqual(
+            missing, ["guides/a.html", "guides/index.html", "roster/index.html"]
+        )  # crew/ck1 is exempt here
         self.assertEqual(faults, [])
 
     def test_faults_a_missing_image_and_a_picture_used_twice(self):
@@ -140,11 +154,12 @@ class Review(unittest.TestCase):
             share_cards._image_size, orig = (lambda p: share_cards.SIZE), share_cards._image_size
             try:
                 one = {"image": "assets/share/a.jpg", "alt": "A", "from": "photo.jpg", "shared": True}
-                missing, faults = share_cards.review([], {"guides/a.html": dict(one), "crew/ck1/index.html": dict(one)}, root)
+                missing, faults = share_cards.review(
+                    [], {"guides/a.html": dict(one), "crew/ck1/index.html": dict(one)}, root
+                )
             finally:
                 share_cards._image_size = orig
         self.assertEqual(faults, [])
-
 
     def test_built_pages_match_the_site_build(self):
         self.assertEqual(share_cards.built_pages(), frozenset(build.BUILT_PAGES))
@@ -159,11 +174,18 @@ class Review(unittest.TestCase):
                 (root / "assets" / "share" / name).write_bytes(b"")
             share_cards._image_size, orig = (lambda p: share_cards.SIZE), share_cards._image_size
             try:
-                cards = {built: {"image": "assets/share/m.jpg", "alt": "Map"},
-                         "library/gone.html": {"image": "assets/share/g.jpg", "alt": "Gone"}}
+                cards = {
+                    built: {"image": "assets/share/m.jpg", "alt": "Map"},
+                    "library/gone.html": {"image": "assets/share/g.jpg", "alt": "Gone"},
+                }
                 _, faults = share_cards.review([], cards, root)
-                links = share_cards.review_links({built + "#focus=x": {"image": "assets/share/m.jpg", "alt": "Map"},
-                                                  "library/gone.html": {"image": "assets/share/g.jpg", "alt": "G"}}, root)
+                links = share_cards.review_links(
+                    {
+                        built + "#focus=x": {"image": "assets/share/m.jpg", "alt": "Map"},
+                        "library/gone.html": {"image": "assets/share/g.jpg", "alt": "G"},
+                    },
+                    root,
+                )
             finally:
                 share_cards._image_size = orig
         self.assertFalse((root / built).exists())
@@ -202,9 +224,11 @@ class CardThumbs(unittest.TestCase):
         self.assertIn('src="../assets/share/thumbs/guides.jpg"', out)  # folder link resolves to index.html
         self.assertEqual(
             thumbs,
-            {"assets/share/thumbs/ai-research.jpg": "assets/share/ai-research.jpg",
-             "assets/share/thumbs/guides.jpg": "assets/share/guides.jpg",
-             "assets/share/thumbs/ai-construction.jpg": "assets/share/ai-construction.jpg"},
+            {
+                "assets/share/thumbs/ai-research.jpg": "assets/share/ai-research.jpg",
+                "assets/share/thumbs/guides.jpg": "assets/share/guides.jpg",
+                "assets/share/thumbs/ai-construction.jpg": "assets/share/ai-construction.jpg",
+            },
         )
 
     def test_repeated_missing_and_unmarked_cards_stay_text_only(self):
@@ -217,7 +241,9 @@ class CardThumbs(unittest.TestCase):
         self.assertEqual(out.count('class="card-thumb"'), 3)  # a shared picture used once in the grid is shown
 
     def test_card_target_drops_the_anchor_and_skips_off_site_links(self):
-        self.assertEqual(share_cards.card_target("behind/index.html", "../build/index.html#staging"), "build/index.html")
+        self.assertEqual(
+            share_cards.card_target("behind/index.html", "../build/index.html#staging"), "build/index.html"
+        )
         self.assertEqual(share_cards.card_target("operators/index.html", "../photos/#historical"), "photos/index.html")
         self.assertIsNone(share_cards.card_target("behind/index.html", "https://github.com/x/y"))
         self.assertIsNone(share_cards.card_target("behind/index.html", "#top"))
@@ -235,8 +261,12 @@ class CardThumbs(unittest.TestCase):
             '<a class="card" href="https://github.com/x/y">G</a></div>'
         )
         out, thumbs = share_cards.add_card_thumbs(hub, "behind/index.html", cards, links)
-        self.assertIn('href="../build/index.html#staging"><img class="card-thumb" src="../assets/share/thumbs/staging.jpg"', out)
-        self.assertIn('href="../build/index.html#main-level"><img class="card-thumb" src="../assets/share/thumbs/build.jpg"', out)
+        self.assertIn(
+            'href="../build/index.html#staging"><img class="card-thumb" src="../assets/share/thumbs/staging.jpg"', out
+        )
+        self.assertIn(
+            'href="../build/index.html#main-level"><img class="card-thumb" src="../assets/share/thumbs/build.jpg"', out
+        )
         self.assertIn('href="https://github.com/x/y"><img class="card-thumb" src="../assets/share/thumbs/gh.jpg"', out)
         self.assertEqual(len(thumbs), 3)
 
@@ -245,11 +275,14 @@ class CardThumbs(unittest.TestCase):
             root = _portal(tmp)
             (root / "assets" / "share").mkdir(parents=True)
             (root / "assets" / "share" / "s.jpg").write_bytes(b"")
-            faults = share_cards.review_links({
-                "guides/a.html#top": {"image": "assets/share/s.jpg", "alt": "A"},
-                "guides/gone.html#x": {"image": "assets/share/s.jpg", "alt": "A"},
-                "https://github.com/x/y": {"image": "assets/share/none.jpg", "alt": ""},
-            }, root)
+            faults = share_cards.review_links(
+                {
+                    "guides/a.html#top": {"image": "assets/share/s.jpg", "alt": "A"},
+                    "guides/gone.html#x": {"image": "assets/share/s.jpg", "alt": "A"},
+                    "https://github.com/x/y": {"image": "assets/share/none.jpg", "alt": ""},
+                },
+                root,
+            )
         self.assertEqual(len(faults), 3)
         self.assertIn("guides/gone.html#x: no such page", faults[0])
 

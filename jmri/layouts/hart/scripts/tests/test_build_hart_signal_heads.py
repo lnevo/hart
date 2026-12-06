@@ -5,6 +5,7 @@ CATS desk build
 (hartlib.cats.mast_templates) reads PHYSIGNAL from signal_head_plan.csv. A builder list that drifts from
 that file silently undoes field changes on the next run.
 """
+
 from __future__ import annotations
 
 import csv
@@ -17,18 +18,20 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-ROOT = SCRIPTS.parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+ROOT = hartlib.root.REPO_ROOT
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
 
-sys.path[:0] = [str(ROOT / "tools/hartlib/src")]
 from hartlib import paths  # noqa: E402
 
 
 def load_module():
-    spec = importlib.util.spec_from_file_location(
-        "build_hart_signal_heads", SCRIPTS / "build_hart_signal_heads.py"
-    )
+    spec = importlib.util.spec_from_file_location("build_hart_signal_heads", SCRIPTS / "build_hart_signal_heads.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -73,6 +76,7 @@ class BuildHartSignalHeadsTest(unittest.TestCase):
 
     def test_check_cli_reports_a_stale_file_and_exits_1(self) -> None:
         import contextlib
+
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "signal_head_plan.csv"
             out.write_text("stale\n")
@@ -90,6 +94,7 @@ class BuildHartSignalHeadsTest(unittest.TestCase):
 
     def test_check_cli_exit_codes(self) -> None:
         import subprocess
+
         script = str(SCRIPTS / "build_hart_signal_heads.py")
         ok = subprocess.run([sys.executable, script, "--wiring-only", "--check"], capture_output=True, text=True)
         self.assertEqual(ok.returncode, 0, ok.stderr)
@@ -131,8 +136,10 @@ class PortErrorsTest(unittest.TestCase):
         self.HEAD = self.m.WiredHead("Mast 9", 4, "C4", 432, "C4-OU2-3", "C4-OU2-2", "C4-OU2-1", "S")
 
     def _rows(self, heads: list, cal_ports: set[str]) -> list:
-        with unittest.mock.patch.object(self.m, "heads_3pin", return_value=heads), \
-                unittest.mock.patch.object(self.m.wiring, "calibration_ports", return_value=cal_ports):
+        with (
+            unittest.mock.patch.object(self.m, "heads_3pin", return_value=heads),
+            unittest.mock.patch.object(self.m.wiring, "calibration_ports", return_value=cal_ports),
+        ):
             return self.m.build_rows()
 
     def test_a_lamp_on_a_calibration_port_is_refused(self) -> None:
@@ -146,9 +153,11 @@ class PortErrorsTest(unittest.TestCase):
 
     def test_main_reports_the_error_and_exits_2(self) -> None:
         err = StringIO()
-        with unittest.mock.patch.object(self.m, "build_rows", side_effect=self.m.HeadPlanError("duplicate port X")), \
-                unittest.mock.patch.object(sys, "argv", ["build_hart_signal_heads.py", "--check"]), \
-                unittest.mock.patch("sys.stderr", err):
+        with (
+            unittest.mock.patch.object(self.m, "build_rows", side_effect=self.m.HeadPlanError("duplicate port X")),
+            unittest.mock.patch.object(sys, "argv", ["build_hart_signal_heads.py", "--check"]),
+            unittest.mock.patch("sys.stderr", err),
+        ):
             self.assertEqual(self.m.main(), 2)
         self.assertIn("duplicate port X", err.getvalue())
 
@@ -161,8 +170,15 @@ class WiringErrorsTest(unittest.TestCase):
 
     @staticmethod
     def lamp(color: str, port: str, packed: str = "432", disc: str = "S", mast: str = "Mast 9") -> dict[str, str]:
-        return {"packed": packed, "lamp_color": color, "mast_user_name": mast, "mqtt_node": "4",
-                "parent_node_id": "C4", "port_id": port, "disc_role": disc}
+        return {
+            "packed": packed,
+            "lamp_color": color,
+            "mast_user_name": mast,
+            "mqtt_node": "4",
+            "parent_node_id": "C4",
+            "port_id": port,
+            "disc_role": disc,
+        }
 
     def heads(self, rows: list[dict[str, str]]) -> list:
         with unittest.mock.patch.object(self.m.wiring, "digicon_rows", return_value=rows):
@@ -191,8 +207,10 @@ class WiringErrorsTest(unittest.TestCase):
             self.m.plan_masts(pins)
 
     def test_two_heads_plan_top_first(self) -> None:
-        pins = [self.m.HeadPin("Mast 9", 4, "C4", 433, "B", "R", "p4"),
-                self.m.HeadPin("Mast 9", 4, "C4", 432, "T", "R", "p1")]
+        pins = [
+            self.m.HeadPin("Mast 9", 4, "C4", 433, "B", "R", "p4"),
+            self.m.HeadPin("Mast 9", 4, "C4", 432, "T", "R", "p1"),
+        ]
         (row,) = self.m.plan_masts(pins)
         self.assertEqual(row["mast_system_name"], "IF$shsm:basic:two-searchlight(IH432)(IH433)")
         self.assertEqual((row["physignal"], row["port_ids"]), ("double", "p4 p1"))

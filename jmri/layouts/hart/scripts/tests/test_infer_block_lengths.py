@@ -1,13 +1,19 @@
 """infer_block_lengths: lap shares, the missing reference block, and the 2026-11-08 data."""
+
 import csv
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts")
 import infer_block_lengths as m  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 from lengths_fixture import LOOP1  # noqa: E402  loop 1 on the plan 5.3c (test_plan_routes holds it to the plan)
 
 
@@ -16,12 +22,15 @@ def read_rows(path, **kw):
     with open(path, **kw) as f:
         return list(csv.DictReader(f))
 
+
 BLOCKS = ["R", "A", "B"]
 
 
 def lap(lap_index, times, step=32):
-    return [dict(loco="L", log="x.log", step=str(step), lap_index=str(lap_index), block=b,
-                 transit_s=str(t)) for b, t in times.items()]
+    return [
+        dict(loco="L", log="x.log", step=str(step), lap_index=str(lap_index), block=b, transit_s=str(t))
+        for b, t in times.items()
+    ]
 
 
 class Shares(unittest.TestCase):
@@ -41,13 +50,11 @@ class Shares(unittest.TestCase):
             self.assertAlmostEqual(a + b, 0.9)
 
     def test_low_steps_and_partial_laps_ignored(self):
-        rows = (lap(0, {"R": 10, "A": 30, "B": 60}) + lap(1, {"R": 99, "A": 1, "B": 1}, step=8)
-                + lap(2, {"A": 5}))
+        rows = lap(0, {"R": 10, "A": 30, "B": 60}) + lap(1, {"R": 99, "A": 1, "B": 1}, step=8) + lap(2, {"A": 5})
         self.assertEqual(len(m.lap_shares(rows, ref="R", blocks=BLOCKS)["A"]), 1)
 
     def test_lap_with_a_block_twice_is_dropped(self):
-        rows = (lap(0, {"R": 10, "A": 30, "B": 60}) + lap(1, {"R": 10, "A": 30, "B": 60})
-                + lap(1, {"A": 2}))
+        rows = lap(0, {"R": 10, "A": 30, "B": 60}) + lap(1, {"R": 10, "A": 30, "B": 60}) + lap(1, {"A": 2})
         self.assertEqual(len(m.lap_shares(rows, ref="R", blocks=BLOCKS)["A"]), 1)
 
     def test_no_full_lap_raises(self):
@@ -59,18 +66,19 @@ class Apply(unittest.TestCase):
     def test_each_detector_is_its_blocks_measured_length(self):
         import shutil, tempfile
         from pathlib import Path
+
         d = Path(tempfile.mkdtemp())
         plan = d / "block_lengths.csv"
         shutil.copyfile(m.block_lengths.PLAN, plan)
         shutil.copyfile(m.block_lengths.MEASURED, d / "block_lengths_measured.csv")
         before = (d / "block_lengths_measured.csv").read_text()
-        result = {s: (1000.0, 10.0, 5) for s in m.SENSOR_ROWS}
+        result = dict.fromkeys(m.SENSOR_ROWS, (1000.0, 10.0, 5))
         rows, mm = m.measured_rows(result, plan=plan)
         self.assertAlmostEqual(mm["Track East Lead"], 1000.0, delta=3)
         self.assertAlmostEqual(mm["Track K-2"], 1000.0, delta=3)
         by_id = {r.id: r for r in rows}
         self.assertEqual((by_id["block:33A-35A"].run, by_id["block:33A-35A"].date), ("loop1 laps", "2026-11-08"))
-        self.assertIn("block:5C-7B", by_id)     # a loop2 row is kept
+        self.assertIn("block:5C-7B", by_id)  # a loop2 row is kept
         # nothing written yet; write_measured writes them
         self.assertEqual((d / "block_lengths_measured.csv").read_text(), before)
         m.block_lengths.write_measured(rows, plan)
@@ -86,7 +94,6 @@ class RecordedRuns(unittest.TestCase):
         self.assertAlmostEqual(total / LOOP1.loop_mm, 1.0, delta=0.002)
         # every block is pinned to within 5 cm across laps
         self.assertTrue(all(v[1] < 50 for v in out.values()), out)
-
 
     def test_pinned_puts_turnouts_on_the_plan_and_keeps_the_loop(self):
         rows = read_rows(m.EVENTS, newline="")

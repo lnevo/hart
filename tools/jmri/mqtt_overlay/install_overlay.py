@@ -12,6 +12,7 @@ On any other build it takes the overlay out again and says so, so a JMRI upgrade
 Usage: install_overlay.py --jar JAR --settings-dir DIR --jmri-home DIR [--remove]
 Standard library only: it runs on the Mac, the Pi and Windows.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,11 +27,13 @@ from pathlib import Path
 JAR_NAME = "hart-mqtt-race-fix.jar"
 _OPTIONS_RE = re.compile(r'^(\s*default_options\s*=\s*)"([^"$`]*)"\s*$')
 # Any assignment the launcher's `source` would see, in whatever form (export, single quotes, a comment after).
-_ANY_ASSIGN_RE = re.compile(r'^\s*(export\s+)?default_options\s*=')
+_ANY_ASSIGN_RE = re.compile(r"^\s*(export\s+)?default_options\s*=")
 
 
 class UnknownConf(Exception):
     """jmri.conf sets default_options in a form this script does not rewrite safely."""
+
+
 _NEW_CONF = (
     "# JMRI launcher options for this user. The --cp:p entry is HART's MQTT race overlay,\n"
     "# written by tools/jmri/mqtt_overlay/install_overlay.py; other options here are kept.\n"
@@ -41,12 +44,12 @@ def jmri_build(jmri_jar: Path) -> str:
     """'5.16.0 909e15189e' from jmri.jar's jmri/Version.properties."""
     with zipfile.ZipFile(jmri_jar) as z:
         text = z.read("jmri/Version.properties").decode("utf-8", "replace")
-    props = dict(
-        line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#")
-    )
+    props = dict(line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#"))
     return "{}.{}.{} {}".format(
-        props.get("release.major", "?"), props.get("release.minor", "?"),
-        props.get("release.build", "?"), props.get("release.revision_id", "?"),
+        props.get("release.major", "?"),
+        props.get("release.minor", "?"),
+        props.get("release.build", "?"),
+        props.get("release.revision_id", "?"),
     ).strip()
 
 
@@ -67,7 +70,7 @@ def _drop_ours(token: str) -> str | None:
     """The token without our jar; None when nothing is left of it."""
     if not token.startswith("--cp:p="):
         return token
-    value = token[len("--cp:p="):]
+    value = token[len("--cp:p=") :]
     # ';' separates entries on Windows (whose paths hold a drive colon), ':' elsewhere.
     sep = ";" if (";" in value or re.match(r"[A-Za-z]:[\\/]", value)) else ":"
     kept = [e for e in value.split(sep) if e and not _is_ours_entry(e)]
@@ -97,7 +100,7 @@ def edit_conf(text: str | None, jar_path: str | None) -> str:
         lines.append(f'default_options="--cp:p={jar_path}"\n')
         return "".join(lines)
     raw = lines[idx]
-    eol = raw[len(raw.rstrip("\r\n")):] or "\n"
+    eol = raw[len(raw.rstrip("\r\n")) :] or "\n"
     m = _OPTIONS_RE.match(raw.rstrip("\r\n"))
     assert m
     tokens = [k for k in (_drop_ours(t) for t in m.group(2).split()) if k is not None]
@@ -141,8 +144,10 @@ def install(jar: Path, settings: Path, jmri_home: Path) -> int:
         remove(settings)
         return 0
     if have != want:
-        print(f"WARNING MQTT overlay: {jmri_home} is JMRI {have}, the overlay is for {want}; "
-              "JMRI runs stock (rebuild the overlay for this JMRI or drop it)")
+        print(
+            f"WARNING MQTT overlay: {jmri_home} is JMRI {have}, the overlay is for {want}; "
+            "JMRI runs stock (rebuild the overlay for this JMRI or drop it)"
+        )
         remove(settings)
         return 0
     dest = settings / JAR_NAME
@@ -167,8 +172,10 @@ def install(jar: Path, settings: Path, jmri_home: Path) -> int:
     try:
         new = edit_conf(old, str(dest))
     except UnknownConf as e:
-        print(f"WARNING MQTT overlay: {conf} sets default_options as `{e}`, which this script does not "
-              f"rewrite; add --cp:p={dest} to it by hand. Not loaded.")
+        print(
+            f"WARNING MQTT overlay: {conf} sets default_options as `{e}`, which this script does not "
+            f"rewrite; add --cp:p={dest} to it by hand. Not loaded."
+        )
         return 0
     if _write_conf(conf, new):
         print(f"MQTT overlay: {conf} loads it (--cp:p)")

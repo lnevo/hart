@@ -1,13 +1,20 @@
 """patch_windows_mqtt.ps1 against a temporary profile tree. Needs pwsh or Windows PowerShell; skips otherwise."""
+
 from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "windows" / "patch_windows_mqtt.ps1"
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+SCRIPT = root.REPO_ROOT / "tools/hosts/windows/patch_windows_mqtt.ps1"
 SHELL = shutil.which("pwsh") or shutil.which("powershell")
 
 MQTT = 'class="jmri.jmrix.mqtt.configurexml.MqttConnectionConfigXml"'
@@ -30,14 +37,18 @@ class PatchWindowsMqttTest(unittest.TestCase):
     def _run(self) -> str:
         out = subprocess.run(
             [SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT), "-Root", str(self.tmp)],
-            capture_output=True, text=True, check=True,
+            capture_output=True,
+            text=True,
+            check=True,
         )
         return out.stdout
 
     def test_patches_shared_and_node_profiles_mqtt_only(self):
         shared = self.profile / "profile.xml"
         node = self.profile / "node-a" / "profile.xml"
-        shared.write_text(_profile(f'<connection address="192.168.137.2" {MQTT} reconnectMaxAttempts="99"/>'), encoding="utf-8")
+        shared.write_text(
+            _profile(f'<connection address="192.168.137.2" {MQTT} reconnectMaxAttempts="99"/>'), encoding="utf-8"
+        )
         node.write_text(
             _profile(
                 f'<connection {MQTT} address="minipc-e5h6x.local" reconnectMaxInterval="60"/>',
@@ -67,7 +78,9 @@ class PatchWindowsMqttTest(unittest.TestCase):
         self.assertIn("changes=0", self._run())
 
     def test_node_folder_without_mqtt_is_quiet(self):
-        (self.profile / "node-a" / "profile.xml").write_text(_profile(f'<connection {LCC} address="x"/>'), encoding="utf-8")
+        (self.profile / "node-a" / "profile.xml").write_text(
+            _profile(f'<connection {LCC} address="x"/>'), encoding="utf-8"
+        )
         self.assertNotIn("No MQTT", self._run())
 
 

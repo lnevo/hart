@@ -3,15 +3,20 @@
 The bigger steps are tested in test_build_cats_panel_bindings.py; these are the functions it leaves alone, so a
 move of the code into sibling modules is held to the same behaviour.
 """
+
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/schematic"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
+root.use("cats/scripts/tests", "tools/schematic")
 
 import build_cats_panel as B  # noqa: E402
 from cats_panel_dress import Label  # noqa: E402
@@ -35,9 +40,16 @@ class Facts(unittest.TestCase):
     def test_facts_take_keywords_only(self):
         """A Facts is built by field name: fourteen fields in a row would take a swapped pair silently."""
         with self.assertRaises(TypeError):
-            B.Facts({}, {}, {}, {}, B.StagingTracks([]), {}, set())     # type: ignore[misc]
-        f = B.Facts(switches={}, turnout_io={}, occupancy={}, discipline={}, layout=B.StagingTracks([]),
-                    templates={}, masts=set())
+            B.Facts({}, {}, {}, {}, B.StagingTracks([]), {}, set())  # type: ignore[misc]
+        f = B.Facts(
+            switches={},
+            turnout_io={},
+            occupancy={},
+            discipline={},
+            layout=B.StagingTracks([]),
+            templates={},
+            masts=set(),
+        )
         self.assertEqual((f.sensors, f.level_masts, f.half_letters), ({}, [], {}))
 
     def test_a_facts_error_reaches_the_caller_as_a_desk_error(self):
@@ -50,7 +62,7 @@ class Facts(unittest.TestCase):
                 raise railroad.FactsError("tables.xml: two turnouts named Switch 1")
 
         with self.assertRaisesRegex(B.CatsPanelError, "^build_cats_panel.py: tables.xml: two turnouts") as got:
-            B.load_facts(Broken())          # type: ignore[arg-type]
+            B.load_facts(Broken())  # type: ignore[arg-type]
         self.assertIsInstance(got.exception.__cause__, railroad.FactsError)
 
     def test_device_map_errors_name_the_script(self):
@@ -83,20 +95,25 @@ class Levels(unittest.TestCase):
     def test_placeholder_is_the_strands_trial_key(self):
         """name_loop_halves keys each main and upper strand by switch and leg (staging_device_map.band_refs, one grammar
         for every level); placeholder reads that key and stops on a strand that has none."""
-        self.assertEqual(B.placeholder({"edge": "e33", "loop_half": 1, "trial": "Track 107B-107C #1"}),
-                         "Track 107B-107C #1")
+        self.assertEqual(
+            B.placeholder({"edge": "e33", "loop_half": 1, "trial": "Track 107B-107C #1"}), "Track 107B-107C #1"
+        )
         with self.assertRaisesRegex(B.CatsPanelError, "strand e34y has no trial key"):
             B.placeholder({"edge": "e34y"})
 
     def test_name_loop_halves_keys_every_main_and_upper_strand(self):
         import build_layout_le as bl
+
         sheet, _le_mod, _core = bl.plugin()
         bands = B.name_loop_halves(B.pd.solved_sheet(sheet).bands)
         main = next(b for t, b, _o in bands if B.bdm.band_level(t) == 2)
-        self.assertEqual({s["trial"] for s in main["strands"].values() if s.get("loop_half")},
-                         {"Track 107B-107C #1", "Track 107B-107C #2"})
-        self.assertFalse([s for t, b, _o in bands if B.bdm.band_level(t) for s in b["strands"].values()
-                          if "trial" not in s])
+        self.assertEqual(
+            {s["trial"] for s in main["strands"].values() if s.get("loop_half")},
+            {"Track 107B-107C #1", "Track 107B-107C #2"},
+        )
+        self.assertFalse(
+            [s for t, b, _o in bands if B.bdm.band_level(t) for s in b["strands"].values() if "trial" not in s]
+        )
 
     def test_xover_corners_only_those_the_device_map_has(self):
         rows = {f"OS Switch 225{c}": block(f"OS Switch 225{c}") for c in "abc"}
@@ -105,8 +122,10 @@ class Levels(unittest.TestCase):
         self.assertEqual(B.xover_corners("OS Switch 9", f), [])
 
     def test_spec_by_sensor_prefix(self):
-        self.assertEqual(B.spec("M2S3300", "BS 1")["occupied"],
-                         {"DECADDR": "3300", "JMRIPREFIX": "M2S", "USER_NAME": "BS 1", "command": "close"})
+        self.assertEqual(
+            B.spec("M2S3300", "BS 1")["occupied"],
+            {"DECADDR": "3300", "JMRIPREFIX": "M2S", "USER_NAME": "BS 1", "command": "close"},
+        )
         got = B.spec("IS:HART:C3:B:OS101", "BS Switch 101")
         self.assertEqual((got["occupied"]["JMRIPREFIX"], got["occupied"]["DECADDR"]), ("IS", ":HART:C3:B:OS101"))
         self.assertEqual(got["unoccupied"], {"DECADDR": ":HART:C3:B:OS101", "JMRIPREFIX": "IS", "command": "throw"})
@@ -128,6 +147,7 @@ class Levels(unittest.TestCase):
         """dark_bindings' sensor step: the virtual sensor bound and the planned detector as _planned_*; a device map
         block with no occupancy row stops; a block the device map has no row for (the middle of an X) binds none."""
         import cats_panel as CP
+
         f = facts(device=device())
         got = CP._dark_sensors("OS Switch 101", "OS Switch 101", f)
         self.assertEqual(sorted(got), ["_planned_occupied", "_planned_unoccupied", "occupied", "unoccupied"])
@@ -142,10 +162,11 @@ class Levels(unittest.TestCase):
         """level_signals' last step: the sheet's masts.csv signals are dropped from a band's options and the desk's
         put in, sorted; a mast the band draws already from another source stops the build."""
         import cats_panel as CP
+
         src = CP.level_masts.PATH.name
         opts = {"signals": [{"mast": "9L", "source": src}, {"mast": "1R", "source": "signals.json"}]}
         bands = [("Staging level", {}, {}), ("Main level", {}, opts)]
-        sig = lambda m: {"mast": m, "source": src}     # noqa: E731
+        sig = lambda m: {"mast": m, "source": src}  # noqa: E731
         CP._put_signals(bands, {1: [sig("5L"), sig("2L")]})
         self.assertEqual([s["mast"] for s in opts["signals"]], ["1R", "2L", "5L"])
         with self.assertRaisesRegex(B.CatsPanelError, "^Main level: masts 1R are drawn there already"):
@@ -162,6 +183,7 @@ class Dress(unittest.TestCase):
             def frill_box(cell, loc, w, h):
                 C.seen = (cell, loc, w, h)
                 return (0, 0, w, h)
+
         B.plate_box(C, (1, 2), "N", "abcd", "FONT_SUBTITLE")
         self.assertEqual(C.seen, ((1, 2), "N", 9 * 4 + 4, 15))
         B.plate_box(C, (1, 2), "N", "abcd", "FONT_OTHER")
@@ -189,10 +211,12 @@ class FrozenPlate(unittest.TestCase):
 
     def setUp(self):
         from test_build_cats_panel_bindings import fit, plugin_cats
+
         self.cats, self.fit = plugin_cats(), fit()
 
     def plate(self, x, name="CTC DIGICON", extra=False):
         import xml.etree.ElementTree as ET
+
         sec = ET.Element("SECTION", X=str(x), Y="0")
         ET.SubElement(sec, "SEC_NAME", LOC_NAME="LOWCENT", NAME=name, FONT_NAME="FONT_LABEL")
         if extra:
@@ -201,6 +225,7 @@ class FrozenPlate(unittest.TestCase):
 
     def test_a_plate_goes_in_with_the_abs_words_on_the_abs_desk(self):
         import cats_panel_dress as D
+
         where, boxes = {}, []
         sec = self.plate(1)
         D._place_plate(self.cats, sec, "ABS", self.fit, where, boxes)
@@ -210,6 +235,7 @@ class FrozenPlate(unittest.TestCase):
 
     def test_a_plate_with_more_than_its_name_or_past_the_window_stops(self):
         import cats_panel_dress as D
+
         with self.assertRaisesRegex(B.CatsPanelError, r"plate cell \(1, 0\) holds one SEC_NAME and nothing else"):
             D._place_plate(self.cats, self.plate(1, extra=True), "CTC", self.fit, {}, [])
         with self.assertRaisesRegex(B.CatsPanelError, f"runs past column {self.fit[0]}"):
@@ -218,6 +244,7 @@ class FrozenPlate(unittest.TestCase):
     def test_restack_puts_sections_row_by_row_and_stops_on_an_empty_cell(self):
         import xml.etree.ElementTree as ET
         import cats_panel_dress as D
+
         tp = ET.Element("TRACKPLAN")
         a, b = self.plate(3), self.plate(1)
         b.set("Y", "1")
@@ -233,10 +260,12 @@ class ControlPointPlates(unittest.TestCase):
 
     def setUp(self):
         from test_build_cats_panel_bindings import fit, plugin_cats
+
         self.cats, self.fit = plugin_cats(), fit()
 
     def root(self, desk="HART_CTC.xml"):
         import xml.etree.ElementTree as ET
+
         return ET.parse(ROOT / "cats/panels" / desk).getroot()
 
     def test_both_desks_carry_the_four_plates_in_the_window(self):
@@ -256,16 +285,27 @@ class ControlPointPlates(unittest.TestCase):
         (fit columns + 1) cells: PRINCESS at (52, 2) spans to x 1609, inside 54 cells (1620) though past 53 (1590)."""
         root = self.root()
         tp = root.find("TRACKPLAN")
-        for sec in [s for s in tp.findall("SECTION") if s.find("SEC_NAME") is not None
-                    and s.find("SEC_NAME").get("FONT_NAME") == "FONT_CP"]:
+        for sec in [
+            s
+            for s in tp.findall("SECTION")
+            if s.find("SEC_NAME") is not None and s.find("SEC_NAME").get("FONT_NAME") == "FONT_CP"
+        ]:
             tp.remove(sec)
         used = {(int(s.get("X")), int(s.get("Y"))): s for s in tp.findall("SECTION")}
-        boxes = [Label((int(s.get("X")), int(s.get("Y"))),
-                       B.plate_box(self.cats, (int(s.get("X")), int(s.get("Y"))), n.get("LOC_NAME"), n.get("NAME"),
-                                   n.get("FONT_NAME")))
-                 for s in tp.findall("SECTION") for n in [s.find("SEC_NAME")] if n is not None]
-        got = B.station_plates(self.cats, root, [("Princess", ("35", "37", "39"))], dict(used), list(boxes),
-                               (53, self.fit[1]))
+        boxes = [
+            Label(
+                (int(s.get("X")), int(s.get("Y"))),
+                B.plate_box(
+                    self.cats, (int(s.get("X")), int(s.get("Y"))), n.get("LOC_NAME"), n.get("NAME"), n.get("FONT_NAME")
+                ),
+            )
+            for s in tp.findall("SECTION")
+            for n in [s.find("SEC_NAME")]
+            if n is not None
+        ]
+        got = B.station_plates(
+            self.cats, root, [("Princess", ("35", "37", "39"))], dict(used), list(boxes), (53, self.fit[1])
+        )
         self.assertEqual(got, [("PRINCESS", (52, 2))])
         self.assertEqual(B.right_edge(self.cats, (53, 30)), 54 * self.cats.GRID_PX)
 
@@ -285,6 +325,7 @@ class DeskSchema(unittest.TestCase):
 
     def test_both_desks_keep_the_cats_3_element_rules(self):
         import xml.etree.ElementTree as ET
+
         for desk in ("HART_CTC.xml", "HART_ABS.xml"):
             with self.subTest(desk):
                 root = ET.parse(ROOT / "cats/panels" / desk).getroot()

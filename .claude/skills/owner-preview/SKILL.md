@@ -5,7 +5,7 @@ description: Use when the owner asks to see, open, link or "open me a copy" of a
 
 # Showing work to the owner
 
-The owner looks at the real page in a browser, not at PNGs ("stop rendering png's just open the html in the browser", owner, 2026-11-09). Screenshots are for your own checks. Panels, desks and published looks also follow the panel-approval skill.
+The owner looks at the real page in a browser, not at PNGs. Screenshots are for your own checks. Panels, desks and published looks also follow the panel-approval skill.
 
 ## At the Mac
 

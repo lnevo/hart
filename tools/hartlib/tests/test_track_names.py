@@ -1,5 +1,6 @@
 """hartlib.track_names: the owner's track names, kept by block ID in devices_field.csv, reach the plugin's `name` and
 `end` edits and `left_end` through the merged plan view; plan_overrides.json holds none (naming-layers step 3)."""
+
 from __future__ import annotations
 
 import csv
@@ -11,16 +12,38 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import layer_files as L  # noqa: E402
 from hartlib import track_names as T  # noqa: E402
 
 # the owner's staging names as plan_overrides.json held them before step 3, by run (one name per plan track)
-STAGING = {"1A-23A": "Main West", "23B-35B": "West Ext", "15B-23B": "S-R", "17C-29C": "S-1", "19C-27C": "S-2",
-           "21B-25B": "S-4", "21C-25C": "S-3", "33A-35A": "East Lead", "1C-5A": "Brick-Plane",
-           "37C-39C": ["K-2", "K-1"], "5B-7A": "East Ext", "7B-33C": "Main East", "5C-7B": "Scale", "7A-13C": "Barn"}
-ENDS = {("3", "B"): "W-1", ("3", "C"): "W-2", ("11", "B"): "EH-1", ("9", "B"): "EH-2", ("9", "C"): "EH-3",
-        ("39", "B"): "Helix Outer", ("37", "B"): "Helix Inner"}
+STAGING = {
+    "1A-23A": "Main West",
+    "23B-35B": "West Ext",
+    "15B-23B": "S-R",
+    "17C-29C": "S-1",
+    "19C-27C": "S-2",
+    "21B-25B": "S-4",
+    "21C-25C": "S-3",
+    "33A-35A": "East Lead",
+    "1C-5A": "Brick-Plane",
+    "37C-39C": ["K-2", "K-1"],
+    "5B-7A": "East Ext",
+    "7B-33C": "Main East",
+    "5C-7B": "Scale",
+    "7A-13C": "Barn",
+}
+ENDS = {
+    ("3", "B"): "W-1",
+    ("3", "C"): "W-2",
+    ("11", "B"): "EH-1",
+    ("9", "B"): "EH-2",
+    ("9", "C"): "EH-3",
+    ("39", "B"): "Helix Outer",
+    ("37", "B"): "Helix Inner",
+}
 MAIN = {"1A-23A", "1C-5A", "23B-35B", "33A-35A", "35A-39A", "35B-37A", "5B-7A", "7B-33C"}
 
 
@@ -112,7 +135,6 @@ class Copy(unittest.TestCase):
         with self.assertRaisesRegex(L.LayerFileError, "run python3 tools/schematic/build_main_route.py"):
             L.merged(self.data)
 
-
     def test_build_main_route_reads_the_plan_without_its_own_flags(self) -> None:
         """A stale name_main (a run the plan no longer has) stops every reader but the script that rewrites it."""
         L.write_generated({"staging": {L.NAME_MAIN: ["17C-31C"]}}, self.data)
@@ -152,13 +174,19 @@ class Copy(unittest.TestCase):
         whole["staging"]["turnbacks"] = ["Brick-Plane"]
         whole["main_upper"]["le_band_labels"]["Main"]["numbers_below"] = ["Track 101-103"]
         L.path("preferences", self.data).write_text(L.dumps(whole), encoding="utf-8")
-        with self.assertRaisesRegex(L.LayerFileError, r"preferences.json\[staging\]: turnbacks\[0\] is 'Brick-Plane', "
-                                                      r"not a block ID"):
+        with self.assertRaisesRegex(
+            L.LayerFileError,
+            r"preferences.json\[staging\]: turnbacks\[0\] is 'Brick-Plane', "
+            r"not a block ID",
+        ):
             L.merged(self.data, "preferences")
         whole["staging"]["turnbacks"] = ["block:1C-5A#1+1C-5A#2"]
         L.path("preferences", self.data).write_text(L.dumps(whole), encoding="utf-8")
-        with self.assertRaisesRegex(L.LayerFileError, r"preferences.json\[main_upper\]: le_band_labels.Main.numbers_below"
-                                                      r"\[0\] names 'Track 101-103'"):
+        with self.assertRaisesRegex(
+            L.LayerFileError,
+            r"preferences.json\[main_upper\]: le_band_labels.Main.numbers_below"
+            r"\[0\] names 'Track 101-103'",
+        ):
             L.merged(self.data, "preferences")
 
     def test_an_id_the_store_has_not_is_kept_until_the_device_master_check(self) -> None:
@@ -184,27 +212,43 @@ class Copy(unittest.TestCase):
 class PrefSection(unittest.TestCase):
     """The track keys of a preferences section and the form each takes (step 5b)."""
 
-    NAMES = {"block:5C-7B": "Track Scale", "block:9B-end": "Track EH-2", "block:39B-helix": "Track Helix Outer",
-             "block:1B-3A:1/2": "Track 1-3 at 1"}
+    NAMES = {
+        "block:5C-7B": "Track Scale",
+        "block:9B-end": "Track EH-2",
+        "block:39B-helix": "Track Helix Outer",
+        "block:1B-3A:1/2": "Track 1-3 at 1",
+    }
 
     def test_each_key_takes_its_form(self) -> None:
-        sec = {"min_cells": [["5", "7", 5, "block:5C-7B"], ["7", "13", 4]], "turnbacks": ["block:5C-7B"],
-               "track_labels": {"block:39B-helix": "McKees Rocks"}, "title": ["Staging level"],
-               "le_labels": {"extra_steps": [["block:9B-end"]], "name_steps": [["block:9B-end"]],
-                             "optional_block_contents": ["block:1B-3A:1/2"]},
-               "le_band_labels": {"Main": {"hidden_names": ["block:5C-7B"], "numbers_below": ["101"],
-                                           "names_first": ["block:9B-end"]}}}
+        sec = {
+            "min_cells": [["5", "7", 5, "block:5C-7B"], ["7", "13", 4]],
+            "turnbacks": ["block:5C-7B"],
+            "track_labels": {"block:39B-helix": "McKees Rocks"},
+            "title": ["Staging level"],
+            "le_labels": {
+                "extra_steps": [["block:9B-end"]],
+                "name_steps": [["block:9B-end"]],
+                "optional_block_contents": ["block:1B-3A:1/2"],
+            },
+            "le_band_labels": {
+                "Main": {"hidden_names": ["block:5C-7B"], "numbers_below": ["101"], "names_first": ["block:9B-end"]}
+            },
+        }
         got = T.pref_section("staging", sec, self.NAMES)
         self.assertEqual(got["min_cells"], [["5", "7", 5, "Scale"], ["7", "13", 4]])
         self.assertEqual(got["turnbacks"], ["Scale"])
         self.assertEqual(got["track_labels"], {"Helix Outer": "McKees Rocks"})
-        self.assertEqual(got["le_labels"], {"extra_steps": [["Track EH-2"]], "name_steps": [["EH-2"]],
-                                            "optional_block_contents": ["Track 1-3 at 1"]})
-        self.assertEqual(got["le_band_labels"]["Main"], {"hidden_names": ["Scale"], "numbers_below": ["101"],
-                                                         "names_first": ["EH-2"]})
+        self.assertEqual(
+            got["le_labels"],
+            {"extra_steps": [["Track EH-2"]], "name_steps": [["EH-2"]], "optional_block_contents": ["Track 1-3 at 1"]},
+        )
+        self.assertEqual(
+            got["le_band_labels"]["Main"],
+            {"hidden_names": ["Scale"], "numbers_below": ["101"], "names_first": ["EH-2"]},
+        )
         self.assertEqual(T.pref_ids(sec), set(self.NAMES))
         self.assertEqual(T.pref_problems(sec), [])
-        self.assertEqual(sec["turnbacks"], ["block:5C-7B"])          # the section given is not changed
+        self.assertEqual(sec["turnbacks"], ["block:5C-7B"])  # the section given is not changed
 
     def test_a_section_with_no_id_reads_no_store(self) -> None:
         sec = {"title": ["Main levels"], "min_cells": [["105", "103B", 6]]}
@@ -214,16 +258,20 @@ class PrefSection(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "schematic").mkdir()
-            (root / T.FIELD_FILE).write_text("level,layer,id,user_name\n1,block,block:3B-end,Track Brick 1\n",
-                                             encoding="utf-8")
+            (root / T.FIELD_FILE).write_text(
+                "level,layer,id,user_name\n1,block,block:3B-end,Track Brick 1\n", encoding="utf-8"
+            )
             self.assertEqual(T.names_by_id({"block:3B-end"}, root / "schematic"), {"block:3B-end": "Track Brick 1"})
             with self.assertRaisesRegex(T.TrackNameError, "devices_generated.csv is missing"):
                 T.names_by_id({"block:3C-end"}, root / "schematic")
             (root / "devices_generated.csv").write_text(
                 "level,layer,id,user_name\n1,block,block:3B-end,Track W-1\n1,block,block:3C-end,Track W-2\n",
-                encoding="utf-8")
-            self.assertEqual(T.names_by_id({"block:3B-end", "block:3C-end"}, root / "schematic", "here"),
-                             {"block:3B-end": "Track Brick 1", "block:3C-end": "Track W-2"})
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                T.names_by_id({"block:3B-end", "block:3C-end"}, root / "schematic", "here"),
+                {"block:3B-end": "Track Brick 1", "block:3C-end": "Track W-2"},
+            )
 
             with self.assertRaisesRegex(T.TrackNameError, "here: block:3D-end is no block"):
                 T.names_by_id({"block:3D-end"}, root / "schematic", "here", missing=T.STOP)
@@ -236,21 +284,27 @@ class PrefSection(unittest.TestCase):
             (root / T.FIELD_FILE).write_text("level,layer,id,user_name\n", encoding="utf-8")
             (root / "devices_generated.csv").write_text(
                 "level,layer,id,user_name\n2,block,block:1A-3B,Track 1-3\n3,block,block:1A-3B,Track Up 1-3\n",
-                encoding="utf-8")
+                encoding="utf-8",
+            )
             with self.assertRaisesRegex(T.TrackNameError, "block:1A-3B is a block of levels 2 and 3"):
                 T.names_by_id({"block:1A-3B"}, root / "schematic")
-            self.assertEqual(T.names_by_id({"block:1A-3B"}, root / "schematic", levels={"3"}),
-                             {"block:1A-3B": "Track Up 1-3"})
+            self.assertEqual(
+                T.names_by_id({"block:1A-3B"}, root / "schematic", levels={"3"}), {"block:1A-3B": "Track Up 1-3"}
+            )
 
     def test_two_labels_for_one_track_stop(self) -> None:
         sec = {"track_labels": {"block:39B-helix": "A", "block:39X-helix": "B"}}
         with self.assertRaisesRegex(T.TrackNameError, "both 'Helix Outer'"):
-            T.pref_section("main_upper", sec, {"block:39B-helix": "Track Helix Outer",
-                                               "block:39X-helix": "Track Helix Outer"})
+            T.pref_section(
+                "main_upper", sec, {"block:39B-helix": "Track Helix Outer", "block:39X-helix": "Track Helix Outer"}
+            )
 
     def test_a_track_key_of_the_wrong_shape_is_a_problem(self) -> None:
-        sec = {"le_labels": {"extra_follow": ["block:3B-end"], "hidden_names": "block:3B-end"},
-               "track_labels": ["block:39B-helix"], "turnbacks": "S-1"}
+        sec = {
+            "le_labels": {"extra_follow": ["block:3B-end"], "hidden_names": "block:3B-end"},
+            "track_labels": ["block:39B-helix"],
+            "turnbacks": "S-1",
+        }
         got = T.pref_problems(sec)
         self.assertIn("le_labels.extra_follow[0] is 'block:3B-end', not a list of tracks", got)
         self.assertIn("le_labels.hidden_names is 'block:3B-end', not a list of tracks", got)
@@ -258,11 +312,15 @@ class PrefSection(unittest.TestCase):
         self.assertTrue(any(p.startswith("track_labels is") for p in got), got)
 
     def test_problems_name_each_wrong_value_once_and_scan_the_keys_as_written(self) -> None:
-        got = T.pref_problems({"turnbacks": ["Track S-1"], "track_labels": {"Helix Outer": "McKees Rocks"},
-                               "other": {"Track X": 1}})
+        got = T.pref_problems(
+            {"turnbacks": ["Track S-1"], "track_labels": {"Helix Outer": "McKees Rocks"}, "other": {"Track X": 1}}
+        )
         self.assertEqual(len([p for p in got if "turnbacks[0]" in p]), 1)
-        self.assertIn("track_labels key 'Helix Outer' is 'Helix Outer', not a block ID (block:...; the track's name "
-                      "is its row's in devices_field.csv)", got)
+        self.assertIn(
+            "track_labels key 'Helix Outer' is 'Helix Outer', not a block ID (block:...; the track's name "
+            "is its row's in devices_field.csv)",
+            got,
+        )
         self.assertTrue(any("key 'Track X'" in p for p in got), got)
 
 
@@ -286,10 +344,12 @@ class LabelTrackKeys(unittest.TestCase):
         self.assertEqual(T.label_track_keys(path), {"hidden_names": (1, "bare"), "name_steps": (2, "bare")})
 
     def test_a_bad_file_stops_naming_the_line(self) -> None:
-        cases = [("key,depth\nx,1\n", "form"),
-                 ("key,depth,form,notes\nx,3,bare,\n", "line 2: x: depth must be 1 or 2"),
-                 ("key,depth,form,notes\nx,1,short,\n", "line 2: x: depth must be 1 or 2 and form"),
-                 ("key,depth,form,notes\nx,1,bare,\nx,2,bare,\n", "line 3: key 'x' is empty or given twice")]
+        cases = [
+            ("key,depth\nx,1\n", "form"),
+            ("key,depth,form,notes\nx,3,bare,\n", "line 2: x: depth must be 1 or 2"),
+            ("key,depth,form,notes\nx,1,short,\n", "line 2: x: depth must be 1 or 2 and form"),
+            ("key,depth,form,notes\nx,1,bare,\nx,2,bare,\n", "line 3: key 'x' is empty or given twice"),
+        ]
         for text, msg in cases:
             with self.subTest(msg=msg), self.assertRaisesRegex(T.TrackNameError, msg):
                 T.label_track_keys(self.write(text))
@@ -310,8 +370,9 @@ class Pieces(unittest.TestCase):
 
     def test_pieces_with_one_name_are_one_name_and_different_names_a_list_from_the_lower_end(self) -> None:
         self.assertEqual(self.names({("1", "block:1C-5A#1+1C-5A#2"): "Brick-Plane"}), {"1C-5A": "Brick-Plane"})
-        self.assertEqual(self.names({("1", "block:37C-39C#2"): "K-1", ("1", "block:37C-39C#1"): "K-2"}),
-                         {"37C-39C": ["K-2", "K-1"]})
+        self.assertEqual(
+            self.names({("1", "block:37C-39C#2"): "K-1", ("1", "block:37C-39C#1"): "K-2"}), {"37C-39C": ["K-2", "K-1"]}
+        )
 
     def test_a_name_on_part_of_a_piece_or_a_missing_piece_stops(self) -> None:
         with self.assertRaisesRegex(T.TrackNameError, "a name on part of a piece"):
@@ -331,19 +392,42 @@ class Pieces(unittest.TestCase):
 class ByPiece(unittest.TestCase):
     """piece_names: what the readers by ID (block_layer, cats_panel, build_masts) take a drawn strand's name from."""
 
-    OWNER = {("1", "block:17C-29C"): "S-1", ("1", "block:1C-5A#1+1C-5A#2"): "Brick-Plane",
-             ("1", "block:37C-39C#2"): "K-1", ("1", "block:37C-39C#1"): "K-2", ("1", "block:39B-helix"): "Helix Outer"}
+    OWNER = {
+        ("1", "block:17C-29C"): "S-1",
+        ("1", "block:1C-5A#1+1C-5A#2"): "Brick-Plane",
+        ("1", "block:37C-39C#2"): "K-1",
+        ("1", "block:37C-39C#1"): "K-2",
+        ("1", "block:39B-helix"): "Helix Outer",
+    }
 
     def test_each_piece_takes_its_runs_name_or_its_own(self) -> None:
-        got = T.piece_names({"level": 1}, ["17C-29C", "1C-5A #1", "1C-5A #2", "37C-39C #1", "37C-39C #2",
-                                           "39B-helix", "19C-27C"], owner=self.OWNER)
-        self.assertEqual(got, {"17C-29C": "S-1", "1C-5A #1": "Brick-Plane", "1C-5A #2": "Brick-Plane",
-                               "37C-39C #1": "K-2", "37C-39C #2": "K-1", "39B-helix": "Helix Outer"})
+        got = T.piece_names(
+            {"level": 1},
+            ["17C-29C", "1C-5A #1", "1C-5A #2", "37C-39C #1", "37C-39C #2", "39B-helix", "19C-27C"],
+            owner=self.OWNER,
+        )
+        self.assertEqual(
+            got,
+            {
+                "17C-29C": "S-1",
+                "1C-5A #1": "Brick-Plane",
+                "1C-5A #2": "Brick-Plane",
+                "37C-39C #1": "K-2",
+                "37C-39C #2": "K-1",
+                "39B-helix": "Helix Outer",
+            },
+        )
 
     def test_a_helix_track_on_another_level_takes_its_staging_blocks_name(self) -> None:
-        sec = {"level": 2, "edits": [{"op": "relabel", "map": {"T131A": "131A"}}], "helix": {"T131A": "block:39B-helix"}}
-        self.assertEqual(T.piece_names(sec, ["131AA-helix", "131BB-helix", "101B-103A"], owner=self.OWNER),
-                         {"131AA-helix": "Helix Outer"})
+        sec = {
+            "level": 2,
+            "edits": [{"op": "relabel", "map": {"T131A": "131A"}}],
+            "helix": {"T131A": "block:39B-helix"},
+        }
+        self.assertEqual(
+            T.piece_names(sec, ["131AA-helix", "131BB-helix", "101B-103A"], owner=self.OWNER),
+            {"131AA-helix": "Helix Outer"},
+        )
         with self.assertRaisesRegex(T.TrackNameError, "helix T131A: block:37B-helix has no named block row"):
             T.piece_names({**sec, "helix": {"T131A": "block:37B-helix"}}, [], owner=self.OWNER)
 
@@ -356,9 +440,14 @@ class ByPiece(unittest.TestCase):
             T.piece_names({"level": 1}, ["37C-39C #1", "37C-39C #2"], owner={("1", "block:37C-39C#2"): "K-1"})
         with self.assertRaisesRegex(T.TrackNameError, r"piece 37C-39C #2: its run is named by piece \(#1 K-2\)"):
             T.piece_names({"level": 1}, ["37C-39C #1", "37C-39C #2"], owner={("1", "block:37C-39C#1"): "K-2"})
-        self.assertEqual(T.piece_names({"level": 1}, ["37C-39C #1", "37C-39C #2"],
-                                       owner={("1", "block:37C-39C#1"): "K", ("1", "block:37C-39C#2"): "K"}),
-                         {"37C-39C #1": "K", "37C-39C #2": "K"})
+        self.assertEqual(
+            T.piece_names(
+                {"level": 1},
+                ["37C-39C #1", "37C-39C #2"],
+                owner={("1", "block:37C-39C#1"): "K", ("1", "block:37C-39C#2"): "K"},
+            ),
+            {"37C-39C #1": "K", "37C-39C #2": "K"},
+        )
 
     def test_two_tracks_up_the_helix_from_one_switch_stop(self) -> None:
         sec = {"level": 2, "helix": {"131A": "block:39B-helix"}}
@@ -368,8 +457,12 @@ class ByPiece(unittest.TestCase):
 
 class EndKeys(unittest.TestCase):
     def test_one_end_key_for_the_plan_and_the_main_lines(self) -> None:
-        nodes = {"a": {"kind": "switch", "label": "23*"}, "b": {"kind": "end", "sub": "helix"},
-                 "c": {"kind": "end"}, "d": {"kind": "switch"}}
+        nodes = {
+            "a": {"kind": "switch", "label": "23*"},
+            "b": {"kind": "end", "sub": "helix"},
+            "c": {"kind": "end"},
+            "d": {"kind": "switch"},
+        }
         self.assertEqual(T.end_key(nodes["a"], "B", "a"), "23B")
         self.assertEqual(T.end_key(nodes["d"], "A", "d"), "dA")
         self.assertEqual(T.end_key(nodes["b"], "", "b"), "helix")
@@ -408,12 +501,17 @@ class Inputs(unittest.TestCase):
 
 class HandProblems(unittest.TestCase):
     def test_each_kind_of_name_in_a_hand_section_is_named(self) -> None:
-        got = T.hand_problems({"edits": [{"op": "name", "tracks": []},
-                                         {"op": "end", "ends": [["3", "B", "W-1", "bumper", ""]]}],
-                               "left_end": "W-1"})
+        got = T.hand_problems(
+            {
+                "edits": [{"op": "name", "tracks": []}, {"op": "end", "ends": [["3", "B", "W-1", "bumper", ""]]}],
+                "left_end": "W-1",
+            }
+        )
         self.assertEqual(len(got), 3)
-        self.assertEqual(T.hand_problems({"edits": [{"op": "end", "ends": [["3", "B", "bumper", ""]]}],
-                                          "left_end": "block:3B-end"}), [])
+        self.assertEqual(
+            T.hand_problems({"edits": [{"op": "end", "ends": [["3", "B", "bumper", ""]]}], "left_end": "block:3B-end"}),
+            [],
+        )
 
 
 class PlanSwitches(unittest.TestCase):
@@ -422,10 +520,10 @@ class PlanSwitches(unittest.TestCase):
     def test_the_staging_plan_has_its_twenty_switches(self) -> None:
         got = T.plan_switches("staging", L.read("plan_overrides", "staging", T.SCHEMATIC))
         self.assertEqual(list(got), [str(n) for n in range(1, 40, 2)])
-        self.assertEqual((got["7"], got["35"], got["1"]), (["7", "7"], ["35", "35"], ["1"]))   # a crossover's halves
+        self.assertEqual((got["7"], got["35"], got["1"]), (["7", "7"], ["35", "35"], ["1"]))  # a crossover's halves
 
     def test_a_switch_the_relabel_edit_leaves_unnumbered_stops(self) -> None:
-        section = {"edits": []}                     # no relabel edit: the plan's own labels (T33) are no numbers
+        section = {"edits": []}  # no relabel edit: the plan's own labels (T33) are no numbers
         with self.assertRaisesRegex(T.TrackNameError, r"has label 'T\d+', no switch number"):
             T.plan_switches("staging", section)
 

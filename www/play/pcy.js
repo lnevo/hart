@@ -173,13 +173,13 @@ function map(S){
   s+=`<rect x="14" y="82" width="184" height="20" fill="var(--sheet-2)"/><rect x="224" y="54" width="120" height="20" fill="var(--sheet-2)"/>`;
   // track: the PC&Y main, the 45 degree connection to the P&LE main, the P&LE main (heavier), the connection to the island, the bridge and the island track
   s+=`<g fill="none" stroke="var(--ink)" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="2.2" d="M14 92 H196 L224 64 L231 57"/><path stroke-width="3.4" d="M150 64 H470"/><path stroke-width="2.2" d="M430 64 L454 40 H575"/><path stroke-width="3.6" d="M470 40 H502"/><path stroke-width="2.2" d="M575 33 V47"/></g>`;
-  if(G.train){const x=G.train==="xing"?228:372;s+=`<rect x="${x}" y="59" width="40" height="10" rx="2" fill="var(--muted)" stroke="#fff" stroke-width=".8"/><text x="${x+20}" y="66.4" font-size="6" text-anchor="middle" fill="#fff" font-weight="700">P&amp;LE</text>`}
+  if(G.train){const x=G.train==="xing"?228:372;s+=`<rect x="${x}" y="59" width="40" height="10" rx="2" fill="var(--muted)" stroke="#fff" stroke-width=".8"/><text x="${x+20}" y="66.4" font-size="6" text-anchor="middle" class="tag" font-weight="300">P&amp;LE</text>`}
   // the signals and the interlockings
   SIGS.forEach(sg=>{s+=RE.sigDots(G,sg)});
   s+=`<path d="M224 59 L229 64 L224 69 L219 64 Z" fill="var(--rust)" opacity=".85" stroke="var(--ink)" stroke-width=".8"/><rect x="427" y="61" width="6" height="6" fill="var(--rust)" opacity=".85"/>`;
   // labels, clear of the track
   s+=`<g class="lbl" font-size="6.3" text-anchor="middle"><text x="30" y="110" font-weight="${G.pos===0?700:400}">SCULLY YARD</text><text x="105" y="110">PC&amp;Y MAIN</text><text x="224" y="52" font-weight="${G.pos===2?700:400}">MCKEES ROCKS · P&amp;LE MP 3.75</text><text x="335" y="102">P&amp;LE MAIN</text><text x="426" y="52" text-anchor="end" font-weight="${G.pos===4?700:400}">NEVILLE · P&amp;LE MP 5.7</text><text x="${W-8}" y="58" text-anchor="end" font-weight="${G.pos===6?700:400}">Y INTERCHANGE</text></g>`;
-  s+=`<g transform="translate(${P.x} ${P.y-1})"><rect x="-13" y="-5" width="26" height="10" rx="2" fill="var(--green)" stroke="var(--glow)" stroke-width="1.4"/><text x="0" y="2.4" font-size="6.4" text-anchor="middle" fill="#fff" font-weight="700">PC&amp;Y</text></g>`;
+  s+=`<g transform="translate(${P.x} ${P.y-1})"><rect x="-13" y="-5" width="26" height="10" rx="2" fill="var(--green)" stroke="var(--red)" stroke-width="1.4"/><text x="0" y="2.4" font-size="6.4" text-anchor="middle" class="tag" font-weight="300">PC&amp;Y</text></g>`;
   return s+`</svg>`;
 }
 

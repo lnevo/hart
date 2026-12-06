@@ -1,5 +1,6 @@
 """tools/pipeline/manifest.py: no file is an output of a step in checks.toml and of a step in panels.toml (writer_problems,
 load_both), as #1187 found www/data/crew.json with two writers. SHARED_OUTPUTS lists the deliberate exceptions."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -11,10 +12,15 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location("pipeline_manifest_writers", ROOT / "tools/pipeline/manifest.py")
 M = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = M          # its dataclasses look their module up while the class is made
+sys.modules[SPEC.name] = M  # its dataclasses look their module up while the class is made
 SPEC.loader.exec_module(M)
 
 TRACKED = {"tools/a.py", "tools/b.py", "tools/p.py", "www/x.json", "www/y.json", "docs/maps/one.svg"}
@@ -24,14 +30,18 @@ REPO = M.repo_from(TRACKED, GRAPH)
 
 def check_step(name: str, *outputs: str) -> str:
     outs = ", ".join(f'"{o}"' for o in outputs)
-    return (f'[[step]]\nname = "{name}"\nrunner = "check"\ncmd = ["python3", "tools/a.py"]\ngit = []\n'
-            f'domain = "layout"\nlabel = "a.py"\ndesc = "A check."\noutputs = [{outs}]\n')
+    return (
+        f'[[step]]\nname = "{name}"\nrunner = "check"\ncmd = ["python3", "tools/a.py"]\n'
+        f'domain = "layout"\nlabel = "a.py"\ndesc = "A check."\noutputs = [{outs}]\n'
+    )
 
 
 def panel_step(name: str, *outputs: str, script: str = "tools/p.py") -> str:
     outs = ", ".join(f'"{o}"' for o in outputs)
-    return (f'[[step]]\nname = "{name}"\nmode = "step"\ncmd = ["python3", "{script}"]\ncheck_args = ["--check"]\n'
-            f'domain = "layout"\nlabel = "p.py"\ndesc = "A panels step."\noutputs = [{outs}]\n')
+    return (
+        f'[[step]]\nname = "{name}"\nmode = "step"\ncmd = ["python3", "{script}"]\ncheck_args = ["--check"]\n'
+        f'domain = "layout"\nlabel = "p.py"\ndesc = "A panels step."\noutputs = [{outs}]\n'
+    )
 
 
 class WriterProblems(unittest.TestCase):
@@ -70,17 +80,29 @@ class WriterProblems(unittest.TestCase):
         shared = {"www/x.json": ("one", "build", "both write it whole the same way")}
         self.both(check_step("one", "www/x.json"), panel_step("build", "www/x.json"), shared)
         with self.assertRaisesRegex(M.ManifestError, "www/x.json: an output of step 'two'"):
-            self.both(check_step("one", "www/x.json") + check_step("two", "www/x.json"),
-                      panel_step("build", "www/x.json"), shared)
+            self.both(
+                check_step("one", "www/x.json") + check_step("two", "www/x.json"),
+                panel_step("build", "www/x.json"),
+                shared,
+            )
 
     def test_a_stale_or_unreasoned_shared_entry_fails(self) -> None:
-        with self.assertRaisesRegex(M.ManifestError, "SHARED_OUTPUTS .*: www/x.json: step 'one' in .* and step "
-                                                     "'build' in .* no longer both declare it; remove the entry"):
-            self.both(check_step("one", "www/x.json"), panel_step("build", "www/y.json"),
-                      {"www/x.json": ("one", "build", "why")})
+        with self.assertRaisesRegex(
+            M.ManifestError,
+            "SHARED_OUTPUTS .*: www/x.json: step 'one' in .* and step "
+            "'build' in .* no longer both declare it; remove the entry",
+        ):
+            self.both(
+                check_step("one", "www/x.json"),
+                panel_step("build", "www/y.json"),
+                {"www/x.json": ("one", "build", "why")},
+            )
         with self.assertRaisesRegex(M.ManifestError, "SHARED_OUTPUTS .*: www/x.json: give the reason"):
-            self.both(check_step("one", "www/x.json"), panel_step("build", "www/x.json"),
-                      {"www/x.json": ("one", "build", " ")})
+            self.both(
+                check_step("one", "www/x.json"),
+                panel_step("build", "www/x.json"),
+                {"www/x.json": ("one", "build", " ")},
+            )
 
     def test_check_command_reports_it_and_exits_1(self) -> None:
         tmp = tempfile.TemporaryDirectory()

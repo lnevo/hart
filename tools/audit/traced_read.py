@@ -3,15 +3,17 @@ set and a stamp, and compare a stamp with the checkout now (mismatch). traced.py
 folder and imports its names as its own (the hook and the callers know only traced); the capture half calls
 listing() and kind_of() from here. It imports nothing of the repo, so it loads from any cwd with nothing on
 sys.path."""
+
 from __future__ import annotations
 
 import os
 import sys
 
-TYPE_CHECKING = False   # typing is not imported: traced.py loads this file in every traced process
+TYPE_CHECKING = False  # typing is not imported: traced.py loads this file in every traced process
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
-    _Hasher = Callable[[str], str]     # a file path to its sha256
+
+    _Hasher = Callable[[str], str]  # a file path to its sha256
 
 VERSION = 1
 LITTER_NAMES = {"__pycache__", ".DS_Store"}
@@ -25,19 +27,19 @@ class Trace:
 
     def __init__(self) -> None:
         self.reads: set[str] = set()
-        self.code: set[str] = set()                             # "c" lines: reads (in reads too) that loaded code
+        self.code: set[str] = set()  # "c" lines: reads (in reads too) that loaded code
         self.writes: set[str] = set()
         self.misses: set[str] = set()
         self.present: dict[str, str] = {}
         self.listed: set[str] = set()
-        self.listed_as: dict[str, str] = {}                     # folder -> its names' hash when first listed
-        self.starts: list[tuple[int, int, str, int]] = []      # pid, ppid, token, time ns
-        self.start_argv: list[list[str]] = []                   # the argv of each start, in the same order
+        self.listed_as: dict[str, str] = {}  # folder -> its names' hash when first listed
+        self.starts: list[tuple[int, int, str, int]] = []  # pid, ppid, token, time ns
+        self.start_argv: list[list[str]] = []  # the argv of each start, in the same order
         self.spawns: list[tuple[int, str, str, list[str]]] = []  # pid, token, cwd, argv
         self.expected_roots = 0
-        self.runner_ns: list[int] = []                          # "t" lines: when the runner started a program
-        self.skips: list[tuple[str, str]] = []                  # (test id, reason), one per skip reported
-        self.which: set[tuple[str, str]] = set()                # (name, what shutil.which found or "")
+        self.runner_ns: list[int] = []  # "t" lines: when the runner started a program
+        self.skips: list[tuple[str, str]] = []  # (test id, reason), one per skip reported
+        self.which: set[tuple[str, str]] = set()  # (name, what shutil.which found or "")
 
     @property
     def started_ns(self) -> int | None:
@@ -83,7 +85,7 @@ def parse(log: str | os.PathLike) -> Trace:
         elif kind == "h" and len(rest) == 2:
             t.which.add((rest[0], rest[1]))
         elif kind == "c" and rest:
-            t.reads.add(rest[0])        # code is read like data for the stamps; t.code says which
+            t.reads.add(rest[0])  # code is read like data for the stamps; t.code says which
             t.code.add(rest[0])
         elif rest:
             {"r": t.reads, "w": t.writes, "m": t.misses, "d": t.listed}.get(kind, set()).add(rest[0])
@@ -106,12 +108,12 @@ def traced_spawns(t: Trace) -> set[str]:
             continue
         argv = found[1]
         args = argv[1:]
-        if args and child[-len(args):] == args or not args and PYTHON_NAME.search(program(argv)):
+        if (args and child[-len(args) :] == args) or (not args and PYTHON_NAME.search(program(argv))):
             done.add(token)
     return done
 
 
-RUNNER_PID = 0      # the pid a runner writes its own lines with ("b", and "x" for a program it starts unhooked)
+RUNNER_PID = 0  # the pid a runner writes its own lines with ("b", and "x" for a program it starts unhooked)
 
 
 def problem(t: Trace) -> str | None:
@@ -132,8 +134,25 @@ def problem(t: Trace) -> str | None:
 
 # git subcommands that only read (refs, index, objects, the working tree): a recorded one is run again at compare
 # time and its output compared (git_replay), so what it read is covered whatever it was
-GIT_READ = {"rev-parse", "merge-base", "symbolic-ref", "rev-list", "log", "show", "cat-file", "ls-tree", "describe",
-            "for-each-ref", "show-ref", "ls-files", "version", "--version", "name-rev", "diff", "check-ignore"}
+GIT_READ = {
+    "rev-parse",
+    "merge-base",
+    "symbolic-ref",
+    "rev-list",
+    "log",
+    "show",
+    "cat-file",
+    "ls-tree",
+    "describe",
+    "for-each-ref",
+    "show-ref",
+    "ls-files",
+    "version",
+    "--version",
+    "name-rev",
+    "diff",
+    "check-ignore",
+}
 GIT_READ_IF = {"config": {"--get", "--list", "-l", "--get-all", "--get-regexp"}, "worktree": {"list"}}
 ROOT_MARK = "{root}"
 
@@ -159,7 +178,7 @@ def git_reads_only(argv: list[str]) -> bool:
     sub, _, i = git_subcommand(argv)
     if sub in GIT_READ:
         return True
-    return sub in GIT_READ_IF and bool(GIT_READ_IF[sub] & set(argv[i + 1:]))
+    return sub in GIT_READ_IF and bool(GIT_READ_IF[sub] & set(argv[i + 1 :]))
 
 
 def program(argv: list[str]) -> str:
@@ -210,6 +229,7 @@ def git_replay(cmds: list[list[str]], root: str) -> list[str]:
     and make remote runs each check in a worktree of its own, so its stamps never matched the next run's (2026-11-25)."""
     import hashlib
     import subprocess
+
     out = []
     forms = sorted({f.encode() for f in _root_forms(root)}, key=len, reverse=True)
     for cmd in cmds:
@@ -231,9 +251,26 @@ def git_replay(cmds: list[list[str]], root: str) -> list[str]:
 
 def _skip_prefixes(root: str) -> tuple[str, ...]:
     import tempfile
-    out = {"/dev/", "/proc/", "/sys/", "/System/", "/usr/", "/Library/", "/opt/", "/etc/", "/private/etc/",
-           "/bin/", "/sbin/", "/Applications/", "/private/var/", "/var/", "/tmp/", "/private/tmp/",
-           os.path.expanduser("~/Library/")}
+
+    out = {
+        "/dev/",
+        "/proc/",
+        "/sys/",
+        "/System/",
+        "/usr/",
+        "/Library/",
+        "/opt/",
+        "/etc/",
+        "/private/etc/",
+        "/bin/",
+        "/sbin/",
+        "/Applications/",
+        "/private/var/",
+        "/var/",
+        "/tmp/",
+        "/private/tmp/",
+        os.path.expanduser("~/Library/"),
+    }
     for p in (tempfile.gettempdir(), sys.prefix, sys.base_prefix, sys.exec_prefix):
         if p:
             out.add(os.path.normpath(p) + os.sep)
@@ -256,16 +293,21 @@ def keep(path: str, root: str, skip: tuple[str, ...]) -> str | None:
     the schematic plugin (its commit is in the key), the system and the interpreter, temp folders."""
     p = os.path.normpath(path)
     rel = None
-    for r in _root_forms(root):         # the root as given and its real path (a process's cwd is the real one)
+    for r in _root_forms(root):  # the root as given and its real path (a process's cwd is the real one)
         if p == r:
             rel = "."
         elif p.startswith(r + os.sep):
-            rel = p[len(r) + 1:]
+            rel = p[len(r) + 1 :]
         if rel is not None:
             break
     parts = (rel or p).split(os.sep)
-    if ".cache" in parts or LITTER_NAMES & set(parts) or "site-packages" in parts or ".git" in parts[:-1] \
-            or (".git" in parts and parts[-1] != ".git"):
+    if (
+        ".cache" in parts
+        or LITTER_NAMES & set(parts)
+        or "site-packages" in parts
+        or ".git" in parts[:-1]
+        or (".git" in parts and parts[-1] != ".git")
+    ):
         return None
     if rel is not None:
         if rel == "external/model-railroad-skills" or rel.startswith("external/model-railroad-skills/"):
@@ -273,7 +315,7 @@ def keep(path: str, root: str, skip: tuple[str, ...]) -> str | None:
         return rel
     if p.startswith(skip) or p + os.sep in skip:
         return None
-    real = os.path.realpath(p)          # a link to the interpreter (uv's cpython-3.13-<platform> folder)
+    real = os.path.realpath(p)  # a link to the interpreter (uv's cpython-3.13-<platform> folder)
     if real != p and (real.startswith(skip) or real + os.sep in skip):
         return None
     return p
@@ -281,6 +323,7 @@ def keep(path: str, root: str, skip: tuple[str, ...]) -> str | None:
 
 def sha_file(p: str) -> str:
     import hashlib
+
     h = hashlib.sha256()
     with open(p, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -291,6 +334,7 @@ def sha_file(p: str) -> str:
 def listing(p: str) -> str | None:
     """sha256 of a folder's names (litter left out), or None when it is no folder."""
     import hashlib
+
     try:
         names = sorted(n for n in os.listdir(p) if n not in LITTER_NAMES and not n.endswith(".pyc"))
     except OSError:
@@ -299,7 +343,7 @@ def listing(p: str) -> str | None:
 
 
 def kind_of(p: str) -> str:
-    """"d" for a folder, "f:<size>" for a file (a check may decide on the size alone), "-" when absent."""
+    """ "d" for a folder, "f:<size>" for a file (a check may decide on the size alone), "-" when absent."""
     if os.path.isdir(p):
         return "d"
     try:
@@ -314,6 +358,7 @@ def read_set(t: Trace, root: str) -> dict[str, list[str]]:
 
     def names(paths: Iterable[str]) -> set[str]:
         return {n for n in (keep(p, root, skip) for p in paths) if n is not None}
+
     files = names(t.reads)
     missing = names(t.misses) - files
     dirs = names(t.listed)
@@ -358,15 +403,15 @@ def changed_since(t: Trace, rs: dict[str, list[str]], root: str, extra_files: It
             if os.stat(_abs(n, root)).st_mtime_ns >= since:
                 late.append(n)
         except OSError:
-            late.append(n)              # read, not written by the job, and gone now
+            late.append(n)  # read, not written by the job, and gone now
     holders = {os.path.dirname(w) or "." for w in written} | written
     as_listed = {n: v for n, v in ((keep(p, root, skip), v) for p, v in t.listed_as.items()) if n is not None}
     for n in rs["dirs"]:
         if n in holders:
-            continue                    # the job made or removed something in it itself
+            continue  # the job made or removed something in it itself
         p = _abs(n, root)
-        if as_listed.get(n, None) not in (None, listing(p) or kind_of(p)):
-            late.append(n)              # its names now are not the ones the job listed
+        if as_listed.get(n) not in (None, listing(p) or kind_of(p)):
+            late.append(n)  # its names now are not the ones the job listed
     seen = {n: v for n, v in ((keep(p, root, skip), v) for p, v in t.present.items()) if n is not None}
     for n in rs["missing"]:
         if n not in written and kind_of(_abs(n, root)) != "-":
@@ -379,8 +424,13 @@ def changed_since(t: Trace, rs: dict[str, list[str]], root: str, extra_files: It
 
 def make_stamp(key: str, t: Trace, root: str, hasher: _Hasher | None = None, **meta: object) -> dict:
     rs = read_set(t, root)
-    return {"version": VERSION, "key": key, **meta, "state": hash_entries(rs, root, hasher),
-            "which": [list(w) for w in sorted(t.which)]}
+    return {
+        "version": VERSION,
+        "key": key,
+        **meta,
+        "state": hash_entries(rs, root, hasher),
+        "which": [list(w) for w in sorted(t.which)],
+    }
 
 
 def mismatch(stamp: dict | None, key: str, root: str, hasher: _Hasher | None = None) -> str | None:
@@ -390,12 +440,13 @@ def mismatch(stamp: dict | None, key: str, root: str, hasher: _Hasher | None = N
     if stamp.get("key") != key:
         return "the code, command, interpreter, plugin or environment changed"
     import shutil
+
     for name, found in stamp.get("which") or ():
         now = shutil.which(name) or ""
         if now != found:
             return f"shutil.which({name!r}) finds {now or 'nothing'} now, not {found or 'nothing'}"
     st = stamp.get("state") or {}
-    rs = {k: sorted((st.get(k) or {})) for k in ("files", "missing", "dirs", "present")}
+    rs = {k: sorted(st.get(k) or {}) for k in ("files", "missing", "dirs", "present")}
     now = hash_entries(rs, root, hasher)
     for k, label in (("files", "read"), ("missing", "absent"), ("dirs", "listed"), ("present", "stat'ed")):
         for n, v in (st.get(k) or {}).items():
@@ -406,6 +457,7 @@ def mismatch(stamp: dict | None, key: str, root: str, hasher: _Hasher | None = N
 
 def load(path: str | os.PathLike[str]) -> dict | None:
     import json
+
     try:
         with open(path, encoding="utf-8") as f:
             stamp: dict = json.loads(f.read())
@@ -416,6 +468,7 @@ def load(path: str | os.PathLike[str]) -> dict | None:
 
 def save(path: str | os.PathLike[str], stamp: dict) -> None:
     import json
+
     os.makedirs(os.path.dirname(os.fspath(path)), exist_ok=True)
     tmp = f"{os.fspath(path)}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -437,7 +490,8 @@ def snapshot(root: str | os.PathLike[str], *parts: str) -> str:
         except (OSError, subprocess.SubprocessError):
             return "unavailable"
         return r.stdout.strip() if r.returncode == 0 else f"failed:{r.returncode}"
-    text = "\0".join((run("rev-parse", "HEAD"), run("rev-parse", "origin/main"),
-                      run("merge-base", "HEAD", "origin/main"), *parts))
-    return hashlib.sha256(text.encode()).hexdigest()
 
+    text = "\0".join(
+        (run("rev-parse", "HEAD"), run("rev-parse", "origin/main"), run("merge-base", "HEAD", "origin/main"), *parts)
+    )
+    return hashlib.sha256(text.encode()).hexdigest()

@@ -29,8 +29,13 @@ from docx.oxml.ns import qn
 from docx.oxml.xmlchemy import BaseOxmlElement
 from docx.text.paragraph import Paragraph
 
-ROOT = Path(__file__).resolve().parents[1]
-DOCS = ROOT.parents[1] / "docs/ops"
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+ROOT = REPO_ROOT / "ops/hart-ops"
+DOCS = REPO_ROOT / "docs/ops"
 CANONICAL = DOCS / "HART Railroad Scale Operating Instructions.docx"
 # Masthead and artwork baseline (Revision D layout): the canonical docx, else the Revision D copy.
 TEMPLATE_CANDIDATES = [
@@ -38,7 +43,7 @@ TEMPLATE_CANDIDATES = [
     DOCS / "HART Railroad Scale Operating Instructions_RevD.docx",
 ]
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+use("ops/hart-ops/publications")
 import crew_master  # noqa: E402
 
 # The title, publication line and body come from the crew master (ops/hart-ops/data/crew.json, "scale", ADR-039).
@@ -284,8 +289,7 @@ def _find_template() -> Path:
         if p.is_file():
             return p
     raise ScaleInstructionsError(
-        "No masthead template found. Expected one of:\n  "
-        + "\n  ".join(str(p) for p in TEMPLATE_CANDIDATES)
+        "No masthead template found. Expected one of:\n  " + "\n  ".join(str(p) for p in TEMPLATE_CANDIDATES)
     )
 
 
@@ -331,7 +335,7 @@ def _official_paragraph(doc: DocxDocument) -> Paragraph:
 def _remove_body_after(body: BaseOxmlElement, anchor: BaseOxmlElement) -> None:
     """Remove every body element after anchor up to the final w:sectPr."""
     children = list(body)
-    for child in children[children.index(anchor) + 1:]:
+    for child in children[children.index(anchor) + 1 :]:
         if child.tag == qn("w:sectPr"):
             break
         body.remove(child)

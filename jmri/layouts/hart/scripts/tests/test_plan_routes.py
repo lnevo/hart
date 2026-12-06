@@ -1,17 +1,22 @@
 """plan_routes: the walk of a route over plan parts, its errors, and the values read from the owner's plan 5.3c
 where it is on this machine (never in CI: the .any file stays private)."""
+
 import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests", "jmri/layouts/hart/scripts")
 import infer_block_lengths as ibl  # noqa: E402
 import lengths_fixture  # noqa: E402  the routes' values on the plan 5.3c
 import plan_routes as pr  # noqa: E402
 
-PLAN_C = pr.plan_path()     # plan_lengths.PLAN: ANYRAIL_PLAN, else the owner's copy; absent on GitHub CI
+PLAN_C = pr.plan_path()  # plan_lengths.PLAN: ANYRAIL_PLAN, else the owner's copy; absent on GitHub CI
 
 
 def turnout(index, x0=0.0):
@@ -22,8 +27,14 @@ def turnout(index, x0=0.0):
 
 # two turnouts in a loop: 5's straight leg to 7's points (100 cm), 7's straight leg back to 5's points (200 cm)
 PARTS = [turnout(0), turnout(1, 500.0)]
-RUNS = [(0, 1, 1, 0, 100.0), (1, 0, 0, 1, 100.0), (1, 1, 0, 0, 200.0), (0, 0, 1, 1, 200.0),
-        (0, 2, None, None, 50.0), (1, 2, None, None, 50.0)]
+RUNS = [
+    (0, 1, 1, 0, 100.0),
+    (1, 0, 0, 1, 100.0),
+    (1, 1, 0, 0, 200.0),
+    (0, 0, 1, 1, 200.0),
+    (0, 2, None, None, 50.0),
+    (1, 2, None, None, 50.0),
+]
 LABELS = {0: "5", 1: "7"}
 STEPS = (pr.Step("5", "straight", "Switch 5"), pr.Step("7", "straight", "Switch 7"))
 
@@ -43,7 +54,7 @@ class Walk(unittest.TestCase):
             pr.walk(PARTS, RUNS, LABELS, (STEPS[0], pr.Step("7", "points")))
 
     def test_leaving_by_a_leg_after_coming_in_on_one_stops(self):
-        runs = [(0, 1, 1, 1, 100.0), (1, 0, 0, 0, 200.0)]       # 5's straight leg meets 7's straight leg
+        runs = [(0, 1, 1, 1, 100.0), (1, 0, 0, 0, 200.0)]  # 5's straight leg meets 7's straight leg
         with self.assertRaisesRegex(pr.PlanRouteError, "leaves by the points, not the diverging leg"):
             pr.walk(PARTS, runs, LABELS, (STEPS[0], pr.Step("7", "diverging")))
 
@@ -110,7 +121,7 @@ class Routes(unittest.TestCase):
 
 class ReaderFails(unittest.TestCase):
     def test_a_plugin_that_will_not_load_is_a_plan_route_error(self) -> None:
-        pr._plan_lengths()                      # puts tools/schematic on the path, so le_common imports
+        pr._plan_lengths()  # puts tools/schematic on the path, so le_common imports
         import le_common
 
         broken = mock.Mock()

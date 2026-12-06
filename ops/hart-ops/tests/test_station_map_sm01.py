@@ -3,6 +3,7 @@
 The Mac system fonts are not on every test host, so the drawing tests load the PIL default
 font in their place. Pixel-exact output is checked by rebuilding the PNGs and comparing hashes.
 """
+
 import json
 import sys
 import tempfile
@@ -10,8 +11,13 @@ import unittest
 import unittest.mock as mock
 from pathlib import Path
 
-PUB = Path(__file__).resolve().parents[1] / "publications"
-sys.path.insert(0, str(PUB))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+PUB = REPO_ROOT / "ops/hart-ops/publications"
+use("ops/hart-ops/publications")
 
 from PIL import ImageFont  # noqa: E402
 
@@ -25,9 +31,9 @@ def default_font(path, size):
 
 
 def stand_in_fonts():
-    return mock.patch.multiple(
-        "rebuild_station_map", _font=default_font
-    ), mock.patch.object(station_compass, "font", default_font)
+    return mock.patch.multiple("rebuild_station_map", _font=default_font), mock.patch.object(
+        station_compass, "font", default_font
+    )
 
 
 class Fonts(unittest.TestCase):
@@ -133,8 +139,7 @@ class Drawing(unittest.TestCase):
                 self.assertEqual(img.getpixel((int(sp.mx), int(sp.y[key]))), rsm.INK)
 
     def test_diagram_only_has_no_footer_rule(self):
-        img = rsm.draw_subdivision_map(width=1000, height=2400, include_title=False,
-                                       include_footer=False, fill=True)
+        img = rsm.draw_subdivision_map(width=1000, height=2400, include_title=False, include_footer=False, fill=True)
         self.assertEqual(img.getpixel((500, 2400 - 160)), rsm.BG)
 
 
@@ -151,12 +156,13 @@ class Outputs(unittest.TestCase):
         from PIL import Image
 
         d = self.dir / "assets"
-        out = rsm.rebuild_png(d / "map.png", plain=d / "plain.png", diagram=d / "diagram.png",
-                              compass=d / "rose.png")
+        out = rsm.rebuild_png(d / "map.png", plain=d / "plain.png", diagram=d / "diagram.png", compass=d / "rose.png")
         self.assertEqual(out, d / "map.png")
         sizes = {p.name: Image.open(p).size for p in d.iterdir()}
-        self.assertEqual(sizes, {"map.png": (1400, 2450), "plain.png": (1400, 2450),
-                                 "diagram.png": (1000, 2400), "rose.png": (220, 220)})
+        self.assertEqual(
+            sizes,
+            {"map.png": (1400, 2450), "plain.png": (1400, 2450), "diagram.png": (1000, 2400), "rose.png": (220, 220)},
+        )
 
     def test_rebuild_docx_embeds_the_png_under_the_masthead(self):
         import zipfile
@@ -167,8 +173,9 @@ class Outputs(unittest.TestCase):
         rsm.draw_subdivision_map(width=140, height=245).save(png, "PNG")
         out = rsm.rebuild_docx(png, self.dir / "sm01.docx")
         texts = [p.text for p in Document(str(out)).paragraphs if p.text]
-        self.assertEqual(texts[:3], [rsm.TEXT["masthead"]["railroad"], rsm.TEXT["masthead"]["division"],
-                                     rsm.PUBLICATION["title"]])
+        self.assertEqual(
+            texts[:3], [rsm.TEXT["masthead"]["railroad"], rsm.TEXT["masthead"]["division"], rsm.PUBLICATION["title"]]
+        )
         with zipfile.ZipFile(out) as z:
             media = [n for n in z.namelist() if n.startswith("word/media/")]
             self.assertEqual([z.read(n) for n in media], [png.read_bytes()])
@@ -193,6 +200,8 @@ class CompassFontLoader(unittest.TestCase):
 
         import rebuild_local_station_maps as rlsm
 
-        with mock.patch.object(rlsm, "_font", default_font), \
-                mock.patch.object(station_compass, "font", side_effect=AssertionError("strict loader used")):
+        with (
+            mock.patch.object(rlsm, "_font", default_font),
+            mock.patch.object(station_compass, "font", side_effect=AssertionError("strict loader used")),
+        ):
             rlsm._hooks().paste_compass(Image.new("RGB", (300, 300)), cx=150, cy=150, size=200, north="up")

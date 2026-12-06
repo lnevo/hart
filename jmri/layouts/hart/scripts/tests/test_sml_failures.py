@@ -4,6 +4,7 @@ The reads and paints run on every property change and field report, so each fail
 distinct message and the rest of the work still runs. Run against an in-memory JMRI (jmri_fake); the MQTT
 adapter only records and nothing reaches a broker.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -14,7 +15,12 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 import jmri_fake as jf  # noqa: E402
 import test_signal_coordinator_behaviour as base  # noqa: E402
 
@@ -24,6 +30,7 @@ H = jf.SignalHead
 def _fail(message: str) -> Any:
     def call(*_args: object) -> None:
         raise RuntimeError(message)
+
     return call
 
 

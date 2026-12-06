@@ -2,15 +2,20 @@
 5.3c, where it is on this machine (never in CI: the .any files stay private): the committed parts list is what it
 reads, the plan has the same runs as the graphs built from AnyRail's own export, and the checks the owner asked of
 5.3c still hold. The reader's tests on made-up bytes and ends are the plugin's (plugins/schematic-maps/tests)."""
+
 import collections
 import json
 import sys
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
-sys.path.insert(0, str(REPO / "tools/schematic"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+REPO = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/schematic")
 import le_common  # noqa: E402  the pinned schematic-maps plugin
 
 PLANS = Path.home() / "Documents/Layout"
@@ -68,7 +73,7 @@ class Plan53cGraphs(unittest.TestCase):
         got = collections.Counter({k: (n if "END" in k else n // 2) for k, n in got.items()})
         self.assertEqual(+(want - got), collections.Counter(), "runs in the export graphs the .any file lacks")
         self.assertEqual(+(got - want), collections.Counter(), "runs in the .any file the export graphs lack")
-        self.assertEqual(stubs, collections.Counter({t: 1 for c in cuts for t in c}))      # one stub each side
+        self.assertEqual(stubs, collections.Counter({t: 1 for c in cuts for t in c}))  # one stub each side
 
 
 @unittest.skipUnless(PLAN_C.exists(), "the owner's plan 5.3c is not on this machine")
@@ -86,15 +91,26 @@ class Plan53c(unittest.TestCase):
         self.assertEqual(len(self.A.components(self.parts, self.links)), 1)
 
     def test_every_switch_is_level(self):
-        self.assertEqual([p["index"] for p in self.parts if len(p["ends"]) > 2
-                          and max(e["z"] for e in p["ends"]) - min(e["z"] for e in p["ends"]) > self.A.LEVEL_CM], [])
+        self.assertEqual(
+            [
+                p["index"]
+                for p in self.parts
+                if len(p["ends"]) > 2
+                and max(e["z"] for e in p["ends"]) - min(e["z"] for e in p["ends"]) > self.A.LEVEL_CM
+            ],
+            [],
+        )
 
     def test_no_free_end_nearly_meets_another(self):
         self.assertIn("none", self.A.report(self.parts)[-1])
 
     def test_no_flat_track_between_the_levels(self):
-        flat = [p["index"] for p in self.parts if all(1.5 < e["z"] < 5 for e in p["ends"])
-                and max(e["z"] for e in p["ends"]) - min(e["z"] for e in p["ends"]) <= self.A.LEVEL_CM]  # grades pass
+        flat = [
+            p["index"]
+            for p in self.parts
+            if all(1.5 < e["z"] < 5 for e in p["ends"])
+            and max(e["z"] for e in p["ends"]) - min(e["z"] for e in p["ends"]) <= self.A.LEVEL_CM
+        ]  # grades pass
         self.assertEqual(flat, [])
 
 

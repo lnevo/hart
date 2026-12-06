@@ -2,6 +2,7 @@
 industries.csv row whose name is the spots' Industry and a waybill order (the sheet and the waybill decks key spots
 by that name), every sheet industry has its history notes, and every spot usage has a label (spot_usages.csv). A one-sided
 rename in one file fails here instead of crashing the sheet build or dropping a page."""
+
 from __future__ import annotations
 
 import csv
@@ -10,8 +11,12 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
-sys.path[:0] = [str(REPO / "tools/hartlib/src")]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+REPO = REPO_ROOT
 from hartlib import operations  # noqa: E402
 
 SPOTS = operations.HART_OPS_DATA / "spot_assignments.csv"
@@ -32,9 +37,12 @@ class SheetMatchesSpots(unittest.TestCase):
             r = self.sheet.get(row["industry_id"])
             self.assertIsNotNone(r, f"{row['industry_id']} has spots but no industries.csv row")
             assert r is not None
-            self.assertEqual(r.name, row["Industry"],
-                             f"{row['industry_id']}: industries.csv's name is {r.name!r}, the spots' "
-                             f"{row['Industry']!r}; the sheet and the waybills key spots by this name")
+            self.assertEqual(
+                r.name,
+                row["Industry"],
+                f"{row['industry_id']}: industries.csv's name is {r.name!r}, the spots' "
+                f"{row['Industry']!r}; the sheet and the waybills key spots by this name",
+            )
             self.assertIsNotNone(r.waybill_order, f"{row['industry_id']} has spots but no waybill_order")
 
     def test_every_spot_usage_has_a_label(self):

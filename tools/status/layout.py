@@ -13,6 +13,7 @@ tools/ops/cs105.sh uses), skipped when another command is waiting there. Its ans
 command's result is never taken for it. LCOS comes from JMRI's JSON server, found in the panel lamp list
 (hartlib.hand_lists.read_panel_lamps) by user name, at the Pi's address from the network data.
 """
+
 from __future__ import annotations
 
 import sys
@@ -23,11 +24,15 @@ import json
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
+from collections.abc import Callable
 
-REPO = Path(os.environ.get("HART_REPO") or Path(__file__).resolve().parents[2])   # hartlib and the ping script from the checkout
+REPO = Path(
+    os.environ.get("HART_REPO") or Path(__file__).resolve().parents[2]
+)  # hartlib and the ping script from the checkout
 sys.path.insert(0, str(REPO / "tools/hartlib/src"))
-from hartlib import hand_lists  # noqa: E402  (the panel lamp list is read through hartlib, never directly)
+from hartlib import hand_lists  # why: the panel lamp list is read through hartlib, never directly
+
 LAMPS = {"lcos": "Bridge HBLOOP"}
 PING = REPO / "jmri/layouts/hart/scripts/cs105_ping.py"
 ORDER = ("mqtt", "bridge", "lcos", "cs")
@@ -44,13 +49,13 @@ def sensor_names() -> dict[str, str]:
 
 
 def fetch_json(url: str) -> Any:
-    with urllib.request.urlopen(url, timeout=TIMEOUT) as r:  # noqa: S310 (a LAN address from the network data)
+    with urllib.request.urlopen(url, timeout=TIMEOUT) as r:  # why: a LAN address from the network data
         return json.load(r)
 
 
-def lamps(host: Optional[str], names: dict[str, str], fetch: Fetch = fetch_json) -> dict[str, str]:
+def lamps(host: str | None, names: dict[str, str], fetch: Fetch = fetch_json) -> dict[str, str]:
     """{lamp key: "on" | "off" | "unknown"}; every lamp unknown when there is no host or JMRI does not answer."""
-    out = {key: "unknown" for key in LAMPS}
+    out = dict.fromkeys(LAMPS, "unknown")
     if not host:
         return out
     for key, name in names.items():
@@ -85,7 +90,13 @@ def parse(out: str, token: str) -> dict[str, str]:
     kv = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
     bridge = {"active": "on", "": "unknown"}.get(kv.get("bridge", ""), "off")
     broker, listening = kv.get("broker", ""), kv.get("listening", "")
-    mqtt = "unknown" if not broker else "on" if broker == "active" and listening.isdigit() and int(listening) > 0 else "off"
+    mqtt = (
+        "unknown"
+        if not broker
+        else "on"
+        if broker == "active" and listening.isdigit() and int(listening) > 0
+        else "off"
+    )
     words = kv.get("ping", "").split()
     cs = "unknown"
     if len(words) >= 2 and words[0] == token:
@@ -93,28 +104,38 @@ def parse(out: str, token: str) -> dict[str, str]:
     return {"bridge": bridge, "mqtt": mqtt, "cs": cs}
 
 
-def pi_checks(run: Callable[..., Any] = subprocess.run, token: Optional[str] = None) -> dict[str, str]:
+def pi_checks(run: Callable[..., Any] = subprocess.run, token: str | None = None) -> dict[str, str]:
     """One ssh call: the bridge, the broker, and the CS-105 ping. All unknown when ssh fails."""
     unknown = {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"}
     token = token or f"hartstatus{int(time.time())}{os.getpid()}"
     try:
-        target = run(["bash", "-c", 'source tools/env/load_env.sh && echo "$HART_PI_SSH"'], capture_output=True, text=True,
-                     cwd=str(REPO), timeout=10).stdout.strip()
+        target = run(
+            ["bash", "-c", 'source tools/env/load_env.sh && echo "$HART_PI_SSH"'],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+            timeout=10,
+        ).stdout.strip()
         if not target:
             return unknown
         script = PING.read_text(encoding="utf-8").replace("__TOKEN__", token)
-        done = run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-o", "LogLevel=ERROR", target, "bash -s"],
-                   input=REMOTE.replace("__SCRIPT__", script).replace("__TOKEN__", token),
-                   capture_output=True, text=True, timeout=30)
+        done = run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-o", "LogLevel=ERROR", target, "bash -s"],
+            input=REMOTE.replace("__SCRIPT__", script).replace("__TOKEN__", token),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
     except (OSError, subprocess.SubprocessError):
         return unknown
-    if done.returncode == 255:      # ssh itself failed
+    if done.returncode == 255:  # ssh itself failed
         return unknown
     return parse(done.stdout, token)
 
 
-def build(netdata: Optional[dict[str, Any]], built: str, fetch: Fetch = fetch_json,
-          run: Callable[..., Any] = subprocess.run) -> dict[str, Any]:
+def build(
+    netdata: dict[str, Any] | None, built: str, fetch: Fetch = fetch_json, run: Callable[..., Any] = subprocess.run
+) -> dict[str, Any]:
     host = ((netdata or {}).get("hosts") or {}).get("pi")
     got = {**lamps(host, sensor_names(), fetch), **pi_checks(run)}
     return {"schema": 1, "built": built, "lamps": {k: got.get(k, "unknown") for k in ORDER}}

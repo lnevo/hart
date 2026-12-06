@@ -5,15 +5,23 @@ is its id's name (the accurate name, which STS prints; owner, 2026-11-29), that 
 carries each industry once, under its public name, slug and blurb, with the waybill count and commodities the waybill
 list gives.
 """
+
 import csv
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 DATA = ROOT / "ops" / "hart-ops" / "data"
 INTERCHANGE_HEADER = "INTERCHANGE"  # the industry cell of the interchange rows of HART_Spot_Waybills.csv
+
 
 def _rows(path: Path) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as f:
@@ -48,12 +56,16 @@ class IndustryCopies(unittest.TestCase):
         self.assertEqual(len(slugs), len(set(slugs)), slugs)
 
     def test_spot_names_match_their_id(self):
-        bad = [(r["industry_id"], r["Industry"]) for r in self.spots
-               if self.master[r["industry_id"]]["name"] != r["Industry"]]
+        bad = [
+            (r["industry_id"], r["Industry"])
+            for r in self.spots
+            if self.master[r["industry_id"]]["name"] != r["Industry"]
+        ]
         self.assertEqual(bad, [])
 
     def test_waybill_names_match_their_id(self):
         """Interchange traffic belongs to no industry: no id, INTERCHANGE on the card."""
+
         def ok(r: dict[str, str]) -> bool:
             if r["traffic"] == "interchange":
                 return r["industry_id"] == "" and r["industry"] == INTERCHANGE_HEADER
@@ -63,14 +75,20 @@ class IndustryCopies(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_interchange_traffic_is_the_interchange_cards(self):
-        self.assertEqual([r["card_id"] for r in self.waybills if r["traffic"] == "interchange"],
-                         [r["card_id"] for r in self.waybills if r["card_kind"] == "interchange"])
+        self.assertEqual(
+            [r["card_id"] for r in self.waybills if r["traffic"] == "interchange"],
+            [r["card_id"] for r in self.waybills if r["card_kind"] == "interchange"],
+        )
 
     def test_waybill_spots_are_spots_of_their_industry(self):
         have = {(r["industry_id"], int(r["Spot #"])) for r in self.spots}
-        bad = [(r["card_id"], r["industry_id"], n) for r in self.waybills
-               if r["card_kind"] in ("loaded", "inbound_empty")
-               for n in sorted(_spots(r["spots"])) if (r["industry_id"], n) not in have]
+        bad = [
+            (r["card_id"], r["industry_id"], n)
+            for r in self.waybills
+            if r["card_kind"] in ("loaded", "inbound_empty")
+            for n in sorted(_spots(r["spots"]))
+            if (r["industry_id"], n) not in have
+        ]
         self.assertEqual(bad, [])
 
     def test_site_lists_each_industry_once_under_its_public_name_and_slug(self):
@@ -80,8 +98,9 @@ class IndustryCopies(unittest.TestCase):
         self.assertEqual([e.get("industry_id") for e in self.site if e.get("category") == "interchange"], [None])
         for e in industries:
             row = self.master[e["industry_id"]]
-            self.assertEqual((e["name"], e["spot"], e["blurb"]), (row["public_name"], row["slug"], row["blurb"]),
-                             e["industry_id"])
+            self.assertEqual(
+                (e["name"], e["spot"], e["blurb"]), (row["public_name"], row["slug"], row["blurb"]), e["industry_id"]
+            )
 
     def test_site_counts_and_commodities_follow_the_waybills(self):
         for e in self.site:

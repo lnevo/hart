@@ -22,16 +22,35 @@ from docx.shared import Inches, Pt
 from docx.table import Table, _Cell, _Row
 from docx.text.paragraph import Paragraph
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
 PUB = Path(__file__).resolve().parent
 ASSETS = PUB / "assets"
-if str(PUB) not in sys.path:
-    sys.path.insert(0, str(PUB))
+use("ops/hart-ops/publications")
 
 import crew_master  # noqa: E402
 from hart_ooxml import clear_table_borders, set_cell_margins, set_cell_width, set_row_height  # noqa: E402
 from hart_pub_styles import (  # noqa: E402,F401  (the rebuild scripts import these names from here)
-    ACCENT, BODY, MUTED, RULE, WHITE, _set_run_font, add_body, add_bullet_items, add_heading, add_horizontal_rule,
-    add_masthead, add_numbered_items, fill_header_row, fill_row, fill_swatch_cell, set_cell_shading, style_table,
+    ACCENT,
+    BODY,
+    MUTED,
+    RULE,
+    WHITE,
+    _set_run_font,
+    add_body,
+    add_bullet_items,
+    add_heading,
+    add_horizontal_rule,
+    add_masthead,
+    add_numbered_items,
+    fill_header_row,
+    fill_row,
+    fill_swatch_cell,
+    set_cell_shading,
+    style_table,
 )
 
 HEADER_FILL = "0F4761"
@@ -484,7 +503,7 @@ def add_abridged_color_key(
         _fill_key_title_row(table.rows[0], heading)
     _paint_key_header(table.rows[header_index], m)
 
-    body = list(table.rows)[header_index + 1:]
+    body = list(table.rows)[header_index + 1 :]
     _fill_key_rows(body, offline, island, m)
     _size_key_rows(table, header_index=header_index, pinned=pin_to_bottom, m=m)
     _repaint_key_swatches(body, offline, island, m)

@@ -1,6 +1,7 @@
 """cats_panel.py's bound level (staging): switches.csv and the cats_discipline blocks bound into the desk's
 switches, OS blocks, blocks and masts, with the shapes of cats_panel_shapes.py; cats_panel.py re-exports every
 name."""
+
 import re
 import sys
 from collections import Counter
@@ -8,7 +9,12 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 from hartlib.railroad_facts import Leg, Switch  # noqa: E402
 from hartlib.railroad_facts import half_text  # noqa: E402
 from hartlib.cats import station_plate  # noqa: E402
@@ -16,31 +22,41 @@ from hartlib.levels import level_text  # noqa: E402
 from hartlib import level_masts  # noqa: E402
 
 from cats_panel_facts import CatsPanelError, Facts, template_by_type  # noqa: E402
-from cats_panel_shapes import (STAGING_DISCIPLINE, STAGING_SENSOR_PREFIX, STAGING_TURNOUT_PREFIX,  # noqa: E402
-                               block_entry, legs_of, mast_template, occupancy_spec, turnout_routes)
+from cats_panel_shapes import (  # noqa: E402
+    STAGING_DISCIPLINE,
+    STAGING_SENSOR_PREFIX,
+    STAGING_TURNOUT_PREFIX,
+    block_entry,
+    legs_of,
+    mast_template,
+    occupancy_spec,
+    turnout_routes,
+)
 
 # A solved band of the schematic-maps plugin (nodes, strands ...): the plugin's own JSON shape, read by key, so its
 # values are Any at this boundary.
 Band = dict[str, Any]
-Bands = Sequence[tuple[str, Band, dict]]      # (title, band, options) of every band, in the plugin's order
-BlockKey = tuple[str, str]                    # a desk block key: (kind, "b<band index>:<strand or node>")
+Bands = Sequence[tuple[str, Band, dict]]  # (title, band, options) of every band, in the plugin's order
+BlockKey = tuple[str, str]  # a desk block key: (kind, "b<band index>:<strand or node>")
 
 
 class IoSpec(TypedDict):
     """One IOSPEC of a binding (cats_panel_shapes.turnout_routes, occupancy_spec): the decoder address, its JMRI
     prefix, the user name (left out of an UNOCCUPIEDSPEC) and the command."""
+
     DECADDR: str
     JMRIPREFIX: str
     USER_NAME: NotRequired[str]
     command: str
 
 
-Routes = dict[str, dict[str, IoSpec]]         # {leg: {"SELECTEDREPORT" | "ROUTECOMMAND": IoSpec}}
+Routes = dict[str, dict[str, IoSpec]]  # {leg: {"SELECTEDREPORT" | "ROUTECOMMAND": IoSpec}}
 
 
 class SwitchBinding(TypedDict):
     """A desk switch's binding, as the bindings file holds it: its OS block (staging), half label (a staging
     crossover drawn as halves), NORMAL leg, routes and a double crossover's corners ({leg or "X": block})."""
+
     block: NotRequired[str]
     label: NotRequired[str]
     normal: str
@@ -51,6 +67,7 @@ class SwitchBinding(TypedDict):
 class BlockBinding(TypedDict, total=False):
     """A desk block's binding: its JMRI block (left out when it is the panel name), station plate, discipline, the
     sensor's OCCUPIEDSPEC / UNOCCUPIEDSPEC and a main or upper block's planned detector's (_planned_*)."""
+
     name: str
     station: str
     discipline: str
@@ -62,11 +79,13 @@ class BlockBinding(TypedDict, total=False):
 
 class MastBinding(TypedDict):
     """A desk mast's binding: its JMRI user name and CATS signal template."""
+
     name: str
     template: str
 
 
 # --- the bound level (staging): switches.csv, the cats_discipline blocks --------------------------------------
+
 
 def switch_of(F: Facts, d: Mapping[str, Any]) -> Switch:
     """The switches.csv switch of staging switch node `d` (its label is the switch number)."""
@@ -81,6 +100,7 @@ def staging_names(band: Band, data: Path) -> dict[str, str]:
     solved from, by each strand's ID (staging_device_map.staging_names), never read off the drawing: what os_blocks,
     dest, block_bindings and helix_block take as `stored`."""
     import staging_device_map as sdm
+
     try:
         return sdm.staging_names(band, data)
     except sdm.StagingMapError as exc:
@@ -102,14 +122,16 @@ def os_blocks(band: Band, F: Facts, stored: Mapping[str, str]) -> dict[str, str]
         rows = [leg.os_block for leg in sw.legs if {leg.closed, leg.thrown} & touched]
         if len(rows) == 1:
             os_of[n] = rows[0]
-    for n, d in sw_nodes.items():                    # the rest by elimination
+    for n, d in sw_nodes.items():  # the rest by elimination
         if n not in os_of:
             sw = switch_of(F, d)
             mates = [m for m in sw_nodes if sw_nodes[m]["label"] == d["label"]]
             left = [leg.os_block for leg in sw.legs if leg.os_block not in {os_of.get(m) for m in mates}]
             if len(left) != 1:
-                raise CatsPanelError(f"switch {d['label']}: cannot tell which of {[l.os_block for l in sw.legs]} "
-                                 f"node {n} is from switches.csv")
+                raise CatsPanelError(
+                    f"switch {d['label']}: cannot tell which of {[l.os_block for l in sw.legs]} "
+                    f"node {n} is from switches.csv"
+                )
             os_of[n] = left[0]
     seen: dict[str, str] = {}
     for n, os_name in sorted(os_of.items()):
@@ -125,8 +147,9 @@ def track_block(name: str, helix: Mapping[str, str]) -> str:
     return helix.get(name) or "Track " + name
 
 
-def dest(band: Band, os_of: Mapping[str, str], n: str, port: str, helix: Mapping[str, str] | None,
-         stored: Mapping[str, str]) -> str:
+def dest(
+    band: Band, os_of: Mapping[str, str], n: str, port: str, helix: Mapping[str, str] | None, stored: Mapping[str, str]
+) -> str:
     """The block leg `port` of switch node n leads to, beyond its own OS: a named track (`stored`, staging_names;
     track_block, with `helix`), the next switch's OS, or through a turnback to the named half beyond it."""
     nodes, strands = band["nodes"], band["strands"]
@@ -142,7 +165,7 @@ def dest(band: Band, os_of: Mapping[str, str], n: str, port: str, helix: Mapping
             return os_of[nxt]
         if not d["kind"].startswith("turn"):
             break
-        onward = [k for k in legs_of(d).values() if k != sid]      # the other half of a fold
+        onward = [k for k in legs_of(d).values() if k != sid]  # the other half of a fold
         if len(onward) != 1:
             break
         sid, here = onward[0], nxt
@@ -156,8 +179,10 @@ def half_label(sw: Switch, leg: Leg, letters: Mapping[tuple[str, str], str]) -> 
     rename the half (devices_field.csv). CatsPanelError on a half with no letter there."""
     own = letters.get((level_text(sw.level), leg.os_id))
     if own is None:
-        raise CatsPanelError(f"Switch {sw.number}: {leg.os_block} ({leg.os_id or 'no OS block ID'}) has no crossover_half "
-                         "row in block_overrides.csv to give its half letter")
+        raise CatsPanelError(
+            f"Switch {sw.number}: {leg.os_block} ({leg.os_id or 'no OS block ID'}) has no crossover_half "
+            "row in block_overrides.csv to give its half letter"
+        )
     return f"{sw.number}{own.upper()}"
 
 
@@ -179,8 +204,9 @@ def os_plates(F: Facts) -> dict[str, str]:
     return out
 
 
-def switch_bindings(band: Band, F: Facts, os_of: Mapping[str, str],
-                    stored: Mapping[str, str]) -> dict[str, SwitchBinding]:
+def switch_bindings(
+    band: Band, F: Facts, os_of: Mapping[str, str], stored: Mapping[str, str]
+) -> dict[str, SwitchBinding]:
     """{switch key: binding} for the staging switches: each node's OS block (os_of), its M2T turnout, closed on the
     leg that leads to its switches.csv closed block (dest, by the `stored` names), NORMAL the thrown leg when CATS
     normal is JMRI thrown (cats_inverted); a switch drawn as halves is keyed label/alias and labelled by half
@@ -194,8 +220,10 @@ def switch_bindings(band: Band, F: Facts, os_of: Mapping[str, str],
         leg = next(l for l in sw.legs if l.os_block == os_of[n])
         to = {p: dest(band, os_of, n, p, F.helix, stored) for p in "BC"}
         if sorted(to.values()) != sorted((leg.closed, leg.thrown)):
-            raise CatsPanelError(f"{leg.os_block}: the schematic's legs lead to {to}, but switches.csv says "
-                             f"closed {leg.closed}, thrown {leg.thrown}")
+            raise CatsPanelError(
+                f"{leg.os_block}: the schematic's legs lead to {to}, but switches.csv says "
+                f"closed {leg.closed}, thrown {leg.thrown}"
+            )
         closed = next(p for p in "BC" if to[p] == leg.closed)
         thrown = "C" if closed == "B" else "B"
         if sw.le_ident not in F.turnout_io:
@@ -204,16 +232,18 @@ def switch_bindings(band: Band, F: Facts, os_of: Mapping[str, str],
         key = d["label"] if labels[d["label"]] == 1 else f"{d['label']}/{d['alias']}"
         normal = thrown if sw.cats_inverted else closed
         routes = turnout_routes(STAGING_TURNOUT_PREFIX, addr, uname, closed, thrown)
-        if labels[d["label"]] > 1:                                  # drawn as halves
-            out[key] = SwitchBinding(block=leg.os_block, label=half_label(sw, leg, F.half_letters), normal=normal,
-                                     routes=routes)
+        if labels[d["label"]] > 1:  # drawn as halves
+            out[key] = SwitchBinding(
+                block=leg.os_block, label=half_label(sw, leg, F.half_letters), normal=normal, routes=routes
+            )
         else:
             out[key] = SwitchBinding(block=leg.os_block, normal=normal, routes=routes)
     return out
 
 
-def block_bindings(band: Band, F: Facts, names: Mapping[BlockKey, str],
-                   stored: Mapping[str, str]) -> dict[str, BlockBinding]:
+def block_bindings(
+    band: Band, F: Facts, names: Mapping[BlockKey, str], stored: Mapping[str, str]
+) -> dict[str, BlockBinding]:
     """names: {block key: panel block name} of the staging band's blocks (a helix block, bound with the main and
     upper ones, left out: dark_bindings). A block is its JMRI block (by name, or Track + name), bound to its detector;
     a short track joining two switches that the name store does not name (`stored`, staging_names), with no JMRI
@@ -228,15 +258,18 @@ def block_bindings(band: Band, F: Facts, names: Mapping[BlockKey, str],
             s = strands.get(sid) if sid else None
             ends = [nodes[e[0]] for e in (s["src"], s["dst"])] if s else []
             if not s or not sid or stored.get(sid) or not all(d["kind"] == "switch" for d in ends):
-                raise CatsPanelError(f"block {name}: no JMRI block {name} or Track {name} in the CATS bindings / "
-                                 "tables.xml, and it is not a short unnamed track between two switches")
+                raise CatsPanelError(
+                    f"block {name}: no JMRI block {name} or Track {name} in the CATS bindings / "
+                    "tables.xml, and it is not a short unnamed track between two switches"
+                )
             a, b = (switch_of(F, d).le_ident for d in ends)
             out[name] = BlockBinding(name=F.layout.block_between(a, b, f"block {name}"))
             continue
         addr, sensor = F.occupancy[layout]
-        out[name] = BlockBinding(**block_entry(name, layout, F.discipline.get(layout, STAGING_DISCIPLINE),
-                                               plates.get(layout)),
-                                 **occupancy_spec(STAGING_SENSOR_PREFIX, addr, sensor))
+        out[name] = BlockBinding(
+            **block_entry(name, layout, F.discipline.get(layout, STAGING_DISCIPLINE), plates.get(layout)),
+            **occupancy_spec(STAGING_SENSOR_PREFIX, addr, sensor),
+        )
     return out
 
 

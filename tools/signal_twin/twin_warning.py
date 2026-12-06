@@ -15,6 +15,7 @@ the job summary. It always exits 0: that job runs it as an always-passing step o
 
     python3 tools/signal_twin/twin_warning.py [--base origin/main] [--stdin] [--github]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,14 +26,19 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "tools" / "audit"), str(ROOT / "tools/hartlib/src")]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/audit")
 from portal_inputs import ChangedFilesError, changed_files  # noqa: E402
 from hartlib import block_numbering, devices, hand_lists, layer_files, paths, tables_sml  # noqa: E402
 
 
 class Trigger(NamedTuple):
-    pattern: str     # fnmatch pattern on a repo-relative path
+    pattern: str  # fnmatch pattern on a repo-relative path
     reason: str
 
 
@@ -69,8 +75,10 @@ def note(changed: Iterable[str]) -> str:
     found = reasons(changed)
     if not found:
         return ""
-    return (f"signal twin: this change touches {', '.join(found)}; run `make twin` (about an hour, on the Mac) "
-            "before relying on the signals")
+    return (
+        f"signal twin: this change touches {', '.join(found)}; run `make twin` (about an hour, on the Mac) "
+        "before relying on the signals"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

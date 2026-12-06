@@ -37,6 +37,7 @@ Columns (COLUMNS):
 The JMRI address follows from node and index (address), and the wiring text from all four (wiring_text): the device master
 holds both only as written from here.
 """
+
 from __future__ import annotations
 
 import csv
@@ -55,55 +56,74 @@ if TYPE_CHECKING:
     from . import devices as devices_mod
 
 PATH = paths.WIRING
-NODES = paths.LAYOUT_DATA / "schematic" / "lcos_nodes.csv"   # each node's level and area (board_location)
-COLUMNS = ["level", "kind", "id", "device", "switch_a", "switch_b", "parallel", "half", "node", "index", "board", "ports",
-           "status", "notes"]
+NODES = paths.LAYOUT_DATA / "schematic" / "lcos_nodes.csv"  # each node's level and area (board_location)
+COLUMNS = [
+    "level",
+    "kind",
+    "id",
+    "device",
+    "switch_a",
+    "switch_b",
+    "parallel",
+    "half",
+    "node",
+    "index",
+    "board",
+    "ports",
+    "status",
+    "notes",
+]
 Kind = Literal["turnout", "fb", "head", "detector", "button", "relay", "calibration"]
 KINDS: tuple[Kind, ...] = get_args(Kind)
-LOCAL = ("button", "relay", "calibration")      # on a node, no JMRI device: no index, no address
+LOCAL = ("button", "relay", "calibration")  # on a node, no JMRI device: no index, no address
 STATUSES = ("wired", "planned")
 
 
 class LcosKind(NamedTuple):
     """How one kind of device sits on an LCOS node."""
-    prefix: str         # the JMRI system name prefix
-    uid: int            # the LCOS UID offset
-    word: str           # the word in the wiring text
-    board: str          # the board it lands on (OU or IN)
-    ports: int          # ports per device
+
+    prefix: str  # the JMRI system name prefix
+    uid: int  # the LCOS UID offset
+    word: str  # the word in the wiring text
+    board: str  # the board it lands on (OU or IN)
+    ports: int  # ports per device
 
 
 LCOS: dict[str, LcosKind] = {
-    "turnout": LcosKind("M2T", 8, "Turnout", "OU", 2), "fb": LcosKind("M2S", 67, "Sensor", "IN", 1),
-    "head": LcosKind("IH", 32, "Signal", "OU", 3), "detector": LcosKind("M2S", 0, "Block", "", 0),
-    "button": LcosKind("", 0, "", "IN", 1), "relay": LcosKind("", 0, "", "OU", 1),
-    "calibration": LcosKind("", 0, "", "OU", 1)}
-CAP = {"turnout": 8, "fb": 16, "head": 16, "detector": 8}     # LCOS numbers per node (a detector's from 1)
+    "turnout": LcosKind("M2T", 8, "Turnout", "OU", 2),
+    "fb": LcosKind("M2S", 67, "Sensor", "IN", 1),
+    "head": LcosKind("IH", 32, "Signal", "OU", 3),
+    "detector": LcosKind("M2S", 0, "Block", "", 0),
+    "button": LcosKind("", 0, "", "IN", 1),
+    "relay": LcosKind("", 0, "", "OU", 1),
+    "calibration": LcosKind("", 0, "", "OU", 1),
+}
+CAP = {"turnout": 8, "fb": 16, "head": 16, "detector": 8}  # LCOS numbers per node (a detector's from 1)
 # A wiring text names a board by one digit, OU1 to OU9: the device map adds boards where a zone needs them
 # (docs/wiring/README.md, "Digicon heads and OU boards"), and C4 has an OU5 for Mast 6R.
 BOARD = re.compile(r"^(OU|IN)([1-9])$")
-OWN_BOARD = re.compile(r"(OU[1-9])-([1-8])")       # a head's pin on another board than its row's: "OU3-8"
+OWN_BOARD = re.compile(r"(OU[1-9])-([1-8])")  # a head's pin on another board than its row's: "OU3-8"
 
 
 class Wire(NamedTuple):
     line: int
     level: Level
     kind: Kind
-    device: str                           # the user name (the name store's for a row with an id), a detector's block's
+    device: str  # the user name (the name store's for a row with an id), a detector's block's
     switch_a: str
     switch_b: str
     parallel: str
     half: str
     node: int
-    index: int | None   # type: ignore[assignment]  # a field named index hides tuple.index; callers read w.index
+    index: int | None  # type: ignore[assignment]  # a field named index hides tuple.index; callers read w.index
     board: str
     ports: tuple[int, ...]
     status: str
     notes: str
-    boards: tuple[str, ...] = ()          # each port's board (a head's may span two OU boards); `board` if empty
-    id: str = ""                          # the device's ID (a detector's det:<block id>); empty on a row with an own id
-    mast: str = ""                        # a head's mast's user name (the name store's of its id less the place)
-    row_id: str = ""                      # the row's id cell: the device's ID, or the row's own id (own_id)
+    boards: tuple[str, ...] = ()  # each port's board (a head's may span two OU boards); `board` if empty
+    id: str = ""  # the device's ID (a detector's det:<block id>); empty on a row with an own id
+    mast: str = ""  # a head's mast's user name (the name store's of its id less the place)
+    row_id: str = ""  # the row's id cell: the device's ID, or the row's own id (own_id)
 
     @property
     def place(self) -> str:
@@ -161,17 +181,18 @@ class Wire(NamedTuple):
         return f"Block {self.node}-{self.index}"
 
 
-ID_PREFIX = {"turnout": "switch:", "fb": "fb:", "head": "mast:", "detector": "det:"}    # a row's id by its kind
-OWN_WORDS = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")      # the tail of a button's or relay's own id
-TRACK_DETECTOR = "det:track:"       # a main or upper track detector's own id (track_detector_id)
-SPARE_DETECTOR = "det:spare:"       # a staging spare input's own id (spare_detector_id)
+ID_PREFIX = {"turnout": "switch:", "fb": "fb:", "head": "mast:", "detector": "det:"}  # a row's id by its kind
+OWN_WORDS = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # the tail of a button's or relay's own id
+TRACK_DETECTOR = "det:track:"  # a main or upper track detector's own id (track_detector_id)
+SPARE_DETECTOR = "det:spare:"  # a staging spare input's own id (spare_detector_id)
 
 
 def track_detector_id(switch_a: str, switch_b: str, parallel: str = "", half: str = "") -> str:
     """The own id of a main or upper detector named by its track's key: det:track:<a>-<b>, then :p<parallel> and
     #<half> when given (det:track:227-241#1). freeze_wiring.py writes it on the rows it adds."""
-    return (f"{TRACK_DETECTOR}{switch_a}-{switch_b}" + (f":p{parallel}" if parallel else "")
-            + (f"#{half}" if half else ""))
+    return (
+        f"{TRACK_DETECTOR}{switch_a}-{switch_b}" + (f":p{parallel}" if parallel else "") + (f"#{half}" if half else "")
+    )
 
 
 def spare_detector_id(node: int, index: int) -> str:
@@ -183,6 +204,7 @@ def names_beside(path: Path) -> Mapping[tuple[str, str], str]:
     """The name store's {(level, id): user name} for the wiring file `path`: the device master beside it (a test's
     copy puts devices_generated.csv and devices_field.csv there), else the repo's."""
     from . import devices
+
     data = Path(path).parent
     return devices.user_names(devices.Files.under(data) if (data / devices.GENERATED_FILE).is_file() else None)
 
@@ -202,12 +224,13 @@ class _Names:
     repo's: a staging builder reads the owner's cells there and never its own last output, ADR-029); any other level's
     by the merged view (`files`, else names_beside). Each file is read once, and only when a row needs it."""
 
-    def __init__(self, path: Path, given: Mapping[tuple[str, str], str] | None,
-                 files: devices_mod.Files | None = None) -> None:
+    def __init__(
+        self, path: Path, given: Mapping[tuple[str, str], str] | None, files: devices_mod.Files | None = None
+    ) -> None:
         self.path, self.given, self.files = path, given, files
         self.field: dict[tuple[str, str], str] | None = None
         self.merged: Mapping[tuple[str, str], str] | None = None
-        self.unloaded = ""                  # why the merged view did not load, for a staging row
+        self.unloaded = ""  # why the merged view did not load, for a staging row
         self._plan: set[str] | None = None
 
     def plan_switches(self) -> set[str]:
@@ -215,17 +238,20 @@ class _Names:
         wiring file when it has the plan, else the repo's. Read once, only when a row needs it."""
         if self._plan is None:
             from . import layer_files, track_names
+
             beside = Path(self.path).parent / "schematic"
             folder = beside if (beside / track_names.PLAN_GRAPHS["staging"]).is_file() else track_names.SCHEMATIC
             try:
-                self._plan = set(track_names.plan_switches(
-                    "staging", layer_files.read("plan_overrides", "staging", folder), folder))
+                self._plan = set(
+                    track_names.plan_switches("staging", layer_files.read("plan_overrides", "staging", folder), folder)
+                )
             except (track_names.TrackNameError, layer_files.LayerFileError) as exc:
                 raise _LoadFailed(str(exc)) from exc
         return self._plan
 
     def __call__(self, level: str, ident: str, where: str) -> str:
         from . import devices
+
         if self.given is not None:
             return devices.name_of(self.given, level, ident, where)
         if level == STAGING_LEVEL:
@@ -248,9 +274,11 @@ class _Names:
                 m = pattern.fullmatch(ident)
                 if m:
                     if name is None and m.group(1) not in self.plan_switches():
-                        raise FactsError(f"{where}: {ident} is no level {level} device of the device master (the "
-                                         f"staging plan has no switch {m.group(1)}: the ID is mistyped, or a new "
-                                         "export dropped it)")
+                        raise FactsError(
+                            f"{where}: {ident} is no level {level} device of the device master (the "
+                            f"staging plan has no switch {m.group(1)}: the ID is mistyped, or a new "
+                            "export dropped it)"
+                        )
                     return form.format(*m.groups())
             if name is not None:
                 raise FactsError(f"{where}: {ident}'s row in {devices.FIELD_FILE} has no user_name: give it its name")
@@ -277,11 +305,12 @@ class _BadRow(Exception):
 
 class _Numbers(NamedTuple):
     """A row's node, LCOS index and pins as numbers (_numbers)."""
+
     node: int
-    lcos: int | None        # the LCOS index (None for a button, relay or calibration relay)
+    lcos: int | None  # the LCOS index (None for a button, relay or calibration relay)
     ports: tuple[int, ...]
     boards: tuple[str, ...]
-    spans: tuple[re.Match[str] | None, ...]     # each port's "OU<n>-<pin>" match, None for a pin on the row's board
+    spans: tuple[re.Match[str] | None, ...]  # each port's "OU<n>-<pin>" match, None for a pin on the row's board
 
 
 def _read_rows(path: Path) -> list[dict[str | None, Any]]:
@@ -339,14 +368,17 @@ def own_id(r: Mapping[str, str], kind: Kind, keyed: bool, node: int, index: int 
     an empty id or an own id not in its form."""
     ident = r["id"]
     if not ident:
-        raise ValueError(f"{at}: every row has an id (a {kind} with no JMRI device has one of its own: the module "
-                         "text of hartlib.wiring)")
+        raise ValueError(
+            f"{at}: every row has an id (a {kind} with no JMRI device has one of its own: the module "
+            "text of hartlib.wiring)"
+        )
     if kind in LOCAL:
-        tail = ident[len(kind) + 1:] if ident.startswith(f"{kind}:") else ""
+        tail = ident[len(kind) + 1 :] if ident.startswith(f"{kind}:") else ""
         want = f"calibration:{node}" if kind == "calibration" else ""
         if not OWN_WORDS.fullmatch(tail) or (want and ident != want):
-            raise ValueError(f"{at}: a {kind}'s id is {want or kind + ':<lower-case words joined by ->'}, not "
-                             f"{ident!r}")
+            raise ValueError(
+                f"{at}: a {kind}'s id is {want or kind + ':<lower-case words joined by ->'}, not {ident!r}"
+            )
         return ""
     if kind != "detector":
         return ident
@@ -355,8 +387,10 @@ def own_id(r: Mapping[str, str], kind: Kind, keyed: bool, node: int, index: int 
         if r["level"] == "1":
             raise ValueError(f"{at}: a staging detector is named by its block's id alone, not by switches")
         if not ident.startswith(TRACK_DETECTOR):
-            raise ValueError(f"{at}: a detector is named by its id or, on main and upper, by its switches, not both "
-                             f"(its id is then {want})")
+            raise ValueError(
+                f"{at}: a detector is named by its id or, on main and upper, by its switches, not both "
+                f"(its id is then {want})"
+            )
         if ident != want:
             raise ValueError(f"{at}: a detector named by its track's switches has the id {want}, not {ident!r}")
         return ""
@@ -378,8 +412,10 @@ def _check_naming(r: Mapping[str, str], kind: Kind, keyed: bool, at: str) -> Non
         if ident or keyed or not r["device"]:
             raise _BadRow(f"{at}: a {kind} has no JMRI device, so no id or switches: give its label in device")
     elif r["device"]:
-        raise _BadRow(f"{at}: a {kind} is named by its id, not device (device is a button's, relay's or calibration "
-                      "relay's label)")
+        raise _BadRow(
+            f"{at}: a {kind} is named by its id, not device (device is a button's, relay's or calibration "
+            "relay's label)"
+        )
     elif ident and not ident.startswith(ID_PREFIX[kind]):
         raise _BadRow(f"{at}: a {kind}'s id starts {ID_PREFIX[kind]}, not {ident!r}")
 
@@ -402,15 +438,19 @@ def _check_pins(r: Mapping[str, str], kind: Kind, keyed: bool, nums: _Numbers, a
     if kind not in LOCAL and not ident:
         raise _BadRow(f"{at}: a {kind} needs its id")
     if not m or m.group(1) != want.board:
-        raise _BadRow(f"{at}: a {kind} lands on an {want.board} board ({want.board}1 to {want.board}4), "
-                      f"not {r['board']!r}")
+        raise _BadRow(
+            f"{at}: a {kind} lands on an {want.board} board ({want.board}1 to {want.board}4), not {r['board']!r}"
+        )
     spans, boards, ports = nums.spans, nums.boards, nums.ports
     if spans and spans[0]:
-        raise _BadRow(f"{at}: the first pin {r['ports'].split(',')[0].strip()} is on the row's board {r['board']}: "
-                      "give it as a pin alone")
+        raise _BadRow(
+            f"{at}: the first pin {r['ports'].split(',')[0].strip()} is on the row's board {r['board']}: "
+            "give it as a pin alone"
+        )
     if any(s and s.group(1) == r["board"] for s in spans):
-        raise _BadRow(f"{at}: a pin on the row's own board {r['board']} is given as a pin alone, not "
-                      f"{r['board']}-<pin>")
+        raise _BadRow(
+            f"{at}: a pin on the row's own board {r['board']} is given as a pin alone, not {r['board']}-<pin>"
+        )
     if len(set(boards)) > 2:
         raise _BadRow(f"{at}: a head spans at most two boards, not {', '.join(sorted(set(boards)))}")
     if any(boards[j] == r["board"] and boards[j - 1] != r["board"] for j in range(1, len(boards))):
@@ -422,8 +462,9 @@ def _check_pins(r: Mapping[str, str], kind: Kind, keyed: bool, nums: _Numbers, a
         raise _BadRow(f"{at}: a {kind} takes {took} port(s) of 1 to 8, not {r['ports']!r}")
 
 
-def _device_names(r: Mapping[str, str], kind: Kind, level: Level, store_name: _Names, wanted: set[str] | None,
-                  where: str, at: str) -> tuple[str, str]:
+def _device_names(
+    r: Mapping[str, str], kind: Kind, level: Level, store_name: _Names, wanted: set[str] | None, where: str, at: str
+) -> tuple[str, str]:
     """(device, mast): the row's user name from the name store and, for a wired staging head, its mast's."""
     ident = r["id"]
     device, mast = r["device"], ""
@@ -431,8 +472,8 @@ def _device_names(r: Mapping[str, str], kind: Kind, level: Level, store_name: _N
         raise _BadRow(f"{at}: a head's id is its mast's id and its place ({', '.join(HEAD_PLACES)}), not {ident!r}")
     if ident and (wanted is None or r["level"] in wanted):
         try:
-            device = store_name(r["level"], ident[len("det:"):] if kind == "detector" else ident, f"{where} {at}")
-            if kind == "head" and level == FIELD:     # a wired head's mast: digicon_rows, device_map_masts
+            device = store_name(r["level"], ident[len("det:") :] if kind == "detector" else ident, f"{where} {at}")
+            if kind == "head" and level == FIELD:  # a wired head's mast: digicon_rows, device_map_masts
                 mast = store_name(r["level"], ident.rsplit(":", 1)[0], f"{where} {at}")
         except _LoadFailed:
             raise
@@ -455,15 +496,18 @@ class _Claims:
             raise _BadRow(f"{at}: {kind} {name} is line {self.names[level, kind, name]}'s as well")
         number = (nums.node, LCOS[kind].word, nums.lcos)
         if kind not in LOCAL and number in self.numbers:
-            raise _BadRow(f"{at}: node {nums.node} {LCOS[kind].word} {nums.lcos} is line "
-                          f"{self.numbers[number]}'s as well")
+            raise _BadRow(
+                f"{at}: node {nums.node} {LCOS[kind].word} {nums.lcos} is line {self.numbers[number]}'s as well"
+            )
         own = list(zip(nums.boards, nums.ports))
         if len(set(own)) != len(own):
             raise _BadRow(f"{at}: a pin is given twice ({ports_text})")
         taken = [(b, p) for b, p in own if (nums.node, b, p) in self.pins]
         if taken:
-            raise _BadRow(f"{at}: node {nums.node} " + ", ".join(f"{b}-{p} is line {self.pins[nums.node, b, p]}'s"
-                                                                 for b, p in taken))
+            raise _BadRow(
+                f"{at}: node {nums.node} "
+                + ", ".join(f"{b}-{p} is line {self.pins[nums.node, b, p]}'s" for b, p in taken)
+            )
         if name:
             self.names[level, kind, name] = line
         if kind not in LOCAL:
@@ -472,8 +516,14 @@ class _Claims:
             self.pins[nums.node, b, p] = line
 
 
-def _row(raw: Mapping[str | None, object], line: int, where: str, store_name: _Names, wanted: set[str] | None,
-         claims: _Claims) -> Wire:
+def _row(
+    raw: Mapping[str | None, object],
+    line: int,
+    where: str,
+    store_name: _Names,
+    wanted: set[str] | None,
+    claims: _Claims,
+) -> Wire:
     """One csv row as a checked Wire; _BadRow naming its line otherwise."""
     at = f"line {line}"
     if None in raw:
@@ -487,18 +537,40 @@ def _row(raw: Mapping[str | None, object], line: int, where: str, store_name: _N
         ident = own_id(r, kind, keyed, nums.node, nums.lcos, at)
     except ValueError as exc:
         raise _BadRow(str(exc)) from exc
-    row_id, r = r["id"], {**r, "id": ident}         # the checks below see the device's ID ("" for an own id)
+    row_id, r = r["id"], {**r, "id": ident}  # the checks below see the device's ID ("" for an own id)
     _check_naming(r, kind, keyed, at)
     _check_pins(r, kind, keyed, nums, at)
     level = cast(Level, int(r["level"]))
     device, mast = _device_names(r, kind, level, store_name, wanted, where, at)
     claims.claim(line, level, kind, row_id, nums, r["ports"], at)
-    return Wire(line, level, kind, device, r["switch_a"], r["switch_b"], r["parallel"], r["half"], nums.node,
-                nums.lcos, r["board"], nums.ports, r["status"], r["notes"], nums.boards, ident, mast, row_id)
+    return Wire(
+        line,
+        level,
+        kind,
+        device,
+        r["switch_a"],
+        r["switch_b"],
+        r["parallel"],
+        r["half"],
+        nums.node,
+        nums.lcos,
+        r["board"],
+        nums.ports,
+        r["status"],
+        r["notes"],
+        nums.boards,
+        ident,
+        mast,
+        row_id,
+    )
 
 
-def read(path: Path | None = None, names: Mapping[tuple[str, str], str] | None = None,
-         levels: Iterable[int | str] | None = None, files: devices_mod.Files | None = None) -> list[Wire]:
+def read(
+    path: Path | None = None,
+    names: Mapping[tuple[str, str], str] | None = None,
+    levels: Iterable[int | str] | None = None,
+    files: devices_mod.Files | None = None,
+) -> list[Wire]:
     """The rows of wiring.csv, each checked. Stops (FactsError, naming the file and line) on a file not in COLUMNS, an
     unknown level, kind or status, a number that is not one, an index past its kind's range, a board or ports that do
     not fit the kind, a device given twice on its level, two devices on one LCOS number or on one port of a board, or
@@ -525,9 +597,25 @@ def read(path: Path | None = None, names: Mapping[tuple[str, str], str] | None =
 
 
 HEAD_NAME = re.compile(r"^Head (?P<key>\S+)(?: (?P<pos>Top|Bottom))?$")
-DIGICON_COLUMNS = ["port_id", "parent_node_id", "mqtt_node", "board_location", "signal_index", "uid", "packed",
-                   "system_name", "user_name", "mast_user_name", "disc_role", "head_role", "lamp_color", "topic",
-                   "device_type", "voltage_rail", "notes"]
+DIGICON_COLUMNS = [
+    "port_id",
+    "parent_node_id",
+    "mqtt_node",
+    "board_location",
+    "signal_index",
+    "uid",
+    "packed",
+    "system_name",
+    "user_name",
+    "mast_user_name",
+    "disc_role",
+    "head_role",
+    "lamp_color",
+    "topic",
+    "device_type",
+    "voltage_rail",
+    "notes",
+]
 
 
 _HEAD_TEXT = re.compile(r"Node: (\d+) Signal: (\d+)((?: \| OU: [1-9] Ports: \d+(?:,\d+)*)+)")
@@ -536,6 +624,7 @@ _HEAD_PORTS = re.compile(r"OU: ([1-9]) Ports: (\d+(?:,\d+)*)")
 
 class HeadText(NamedTuple):
     """A head's wiring text, parsed: its node, LCOS signal and pins in R, Y, G order ("OU1-1")."""
+
     node: int
     signal: int
     pins: tuple[str, ...]
@@ -558,6 +647,7 @@ def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
     the repo's. FactsError on such a row whose wiring text is not a head's, or whose jmri_name is not the LCOS head
     that text gives."""
     from . import devices
+
     rows = list(devices.load(files))
     masts = {(r.level_cell, r.id): r.user_name for r in rows if r.layer == "mast"}
     out, bad = [], []
@@ -566,17 +656,37 @@ def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
             continue
         h = head_text(r.wiring)
         if not h:
-            bad.append(f"level {r.level_cell} head {r.user_name}: wiring {r.wiring!r} is not "
-                       "Node: <n> Signal: <i> | OU: <b> Ports: <p,p,p>")
+            bad.append(
+                f"level {r.level_cell} head {r.user_name}: wiring {r.wiring!r} is not "
+                "Node: <n> Signal: <i> | OU: <b> Ports: <p,p,p>"
+            )
             continue
         pins = [(b, int(p)) for b, p in (pin.split("-") for pin in h.pins)]
-        level = parse_level(r.level_cell, f"head {r.user_name}")      # a level-less row stops here
-        w = Wire(0, level, "head", r.user_name, "", "", "", "", h.node, h.signal,
-                 pins[0][0], tuple(p for _b, p in pins), "wired", r.notes, tuple(b for b, _p in pins), r.id,
-                 masts.get((r.level_cell, r.id.rsplit(":", 1)[0]), ""))
+        level = parse_level(r.level_cell, f"head {r.user_name}")  # a level-less row stops here
+        w = Wire(
+            0,
+            level,
+            "head",
+            r.user_name,
+            "",
+            "",
+            "",
+            "",
+            h.node,
+            h.signal,
+            pins[0][0],
+            tuple(p for _b, p in pins),
+            "wired",
+            r.notes,
+            tuple(b for b, _p in pins),
+            r.id,
+            masts.get((r.level_cell, r.id.rsplit(":", 1)[0]), ""),
+        )
         if w.address != r.jmri_name:
-            bad.append(f"level {r.level_cell} head {r.user_name}: jmri_name {r.jmri_name!r} is not the LCOS head "
-                       f"{w.address} its wiring gives")
+            bad.append(
+                f"level {r.level_cell} head {r.user_name}: jmri_name {r.jmri_name!r} is not the LCOS head "
+                f"{w.address} its wiring gives"
+            )
             continue
         out.append(w)
     if bad:
@@ -595,6 +705,7 @@ def digicon_rows(path: Path | None = None, files: devices_mod.Files | None = Non
     place in lcos_nodes.csv ("West - Staging"). FactsError on a head whose name is not "Head <mast>[ Top| Bottom]"."""
     from . import devices
     from .railroad_facts import read_lcos_nodes
+
     level_name = {1: "Staging", 2: "Main", 3: "Upper"}
     place = {n.node: f"{n.area} - {level_name[n.level]}" for n in read_lcos_nodes(NODES)}
     if files is None:
@@ -606,20 +717,36 @@ def digicon_rows(path: Path | None = None, files: devices_mod.Files | None = Non
         # the mast and the place come from the head's id, not its name, so a renamed head keeps its lamps
         key = w.mast.removeprefix("Mast ")
         if not w.mast.startswith("Mast ") or not w.place:
-            bad.append(f"line {w.line}: {w.id!r} is no head of a mast (Mast <key>, its id ending top, bottom or single)")
+            bad.append(
+                f"line {w.line}: {w.id!r} is no head of a mast (Mast <key>, its id ending top, bottom or single)"
+            )
             continue
         role = {"top": "T", "bottom": "B"}.get(w.place, "S")
         lamp_of = f"Head {key} {role}" if role != "S" else f"Head {key}"
         uid = LCOS["head"].uid + w.lcos_index
         packed = w.node * 100 + uid
         for (board, port), lamp in zip(w.pins, "RYG"):
-            out.append(dict(port_id=f"C{w.node}-{board}-{port}", parent_node_id=f"C{w.node}",
-                            mqtt_node=str(w.node), board_location=place.get(w.node, ""), signal_index=str(w.index),
-                            uid=str(uid), packed=str(packed), system_name=f"IH{packed}",
-                            user_name=f"{lamp_of} {lamp}", mast_user_name=w.mast,
-                            disc_role=role, head_role=role, lamp_color=lamp, topic=f"track/signalhead/{packed}",
-                            device_type="Searchlight Signal Head", voltage_rail="5V",
-                            notes=f"LCOS Signal {w.index} UID {uid}; STOP/APPROACH/CLEAR; lamp {lamp}"))
+            out.append(
+                dict(
+                    port_id=f"C{w.node}-{board}-{port}",
+                    parent_node_id=f"C{w.node}",
+                    mqtt_node=str(w.node),
+                    board_location=place.get(w.node, ""),
+                    signal_index=str(w.index),
+                    uid=str(uid),
+                    packed=str(packed),
+                    system_name=f"IH{packed}",
+                    user_name=f"{lamp_of} {lamp}",
+                    mast_user_name=w.mast,
+                    disc_role=role,
+                    head_role=role,
+                    lamp_color=lamp,
+                    topic=f"track/signalhead/{packed}",
+                    device_type="Searchlight Signal Head",
+                    voltage_rail="5V",
+                    notes=f"LCOS Signal {w.index} UID {uid}; STOP/APPROACH/CLEAR; lamp {lamp}",
+                )
+            )
     if bad:
         raise FactsError(f"{(path or PATH).name}: " + "; ".join(bad))
     return out
@@ -635,8 +762,8 @@ def calibration_ports(path: Path | None = None) -> set[str]:
 # names the control point; that note is how a frozen control point is told from one the rule still proposes for.
 
 FREEZE_NOTE = re.compile(r"frozen from the device map's rule \((?P<cp>[^,()]+), \d{4}-\d{2}-\d{2}\)")
-FIELD = 1                                     # staging's level: kept by hand as built, never frozen
-FROZEN_KINDS = ("turnout", "fb", "head")      # the devices whose node, number and pins the build holds
+FIELD = 1  # staging's level: kept by hand as built, never frozen
+FROZEN_KINDS = ("turnout", "fb", "head")  # the devices whose node, number and pins the build holds
 
 
 def freeze_note(cp: str, day: str) -> str:
@@ -652,17 +779,21 @@ def frozen_cp(w: Wire) -> str | None:
 
 class Held(NamedTuple):
     """What wiring.csv holds of main and upper, which the build reads instead of proposing."""
-    devices: list[Wire]          # turnout, fb and head rows: node, LCOS number and pins kept (Nodes.freeze)
-    detectors: list[Wire]        # detector rows, planned (the owner's pin) or wired (frozen): inputs kept (read_pins)
-    cps: frozenset[str]          # the control points frozen: the build proposes no device for them
+
+    devices: list[Wire]  # turnout, fb and head rows: node, LCOS number and pins kept (Nodes.freeze)
+    detectors: list[Wire]  # detector rows, planned (the owner's pin) or wired (frozen): inputs kept (read_pins)
+    cps: frozenset[str]  # the control points frozen: the build proposes no device for them
 
 
 def held(path: Path | None = None, wires: list[Wire] | None = None) -> Held:
     """The main and upper rows of wiring.csv the build takes as given (`wires`: rows already read)."""
     wires = read(path) if wires is None else wires
     upper = [w for w in wires if w.level != FIELD]
-    return Held([w for w in upper if w.kind in FROZEN_KINDS], [w for w in upper if w.kind == "detector"],
-                frozenset(cp for w in upper if (cp := frozen_cp(w))))
+    return Held(
+        [w for w in upper if w.kind in FROZEN_KINDS],
+        [w for w in upper if w.kind == "detector"],
+        frozenset(cp for w in upper if (cp := frozen_cp(w))),
+    )
 
 
 def canonical(rows: list[dict]) -> str:
@@ -680,24 +811,26 @@ def audit(path: Path | None = None) -> list[str]:
     note, a frozen control point with a row not wired, or text that is not the form freeze_wiring.py writes.
     (Staging's rows are kept by hand, as built; main and upper rows still planned are the owner's pins.)"""
     path = path or PATH
-    text = path.read_bytes().decode("utf-8")           # as written: line ends and all
+    text = path.read_bytes().decode("utf-8")  # as written: line ends and all
     wires = read(path)
     problems = []
     for w in wires:
-        if w.level == FIELD or w.kind in LOCAL:         # staging's, and a node's own buttons and relays, are by hand
+        if w.level == FIELD or w.kind in LOCAL:  # staging's, and a node's own buttons and relays, are by hand
             continue
         who = w.device or "-".join(x for x in (w.switch_a, w.switch_b) if x)
         cp = frozen_cp(w)
         if w.status == "wired" and not cp:
-            problems.append(f"line {w.line}: main/upper {w.kind} {who} is wired, but no freeze wrote it "
-                            "(make wiring-freeze CP=...)")
+            problems.append(
+                f"line {w.line}: main/upper {w.kind} {who} is wired, but no freeze wrote it (make wiring-freeze CP=...)"
+            )
         if cp and w.status != "wired":
             problems.append(f"line {w.line}: {w.kind} {who} is of {cp}, which is frozen, but is {w.status}")
     try:
         same = canonical(list(csv.DictReader(io.StringIO(text, newline="")))) == text
-    except (ValueError, KeyError, csv.Error):                 # a row with fields past the columns
+    except (ValueError, KeyError, csv.Error):  # a row with fields past the columns
         same = False
     if not same:
-        problems.append("the text is not the form freeze_wiring.py writes (columns, LF lines, staging then main "
-                        "then upper)")
+        problems.append(
+            "the text is not the form freeze_wiring.py writes (columns, LF lines, staging then main then upper)"
+        )
     return problems

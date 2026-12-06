@@ -15,6 +15,7 @@ counter-clockwise, added on top. A car is re-cut from that view and sharpened fo
 locomotive goes through ``loco_backdrop.clean`` (wiki/pipelines/intake-stages.md), so its old
 print copy is removed. The OCR fields are left alone: a new crop does not re-read the photo.
 """
+
 from __future__ import annotations
 
 import json
@@ -106,8 +107,13 @@ def prepare(batch: Path, rows: list[dict], ctx, force: bool = False) -> int:
         small = img.convert("RGB")
         small.thumbnail((VIEW_WIDTH, VIEW_WIDTH * 4))
         small.save(out, quality=85)
-        data[r["photo"]] = {"kind": r["kind"], "src": f"{VIEW_DIR}/{out.name}",
-                            "w": img.size[0], "h": img.size[1], "auto": auto}
+        data[r["photo"]] = {
+            "kind": r["kind"],
+            "src": f"{VIEW_DIR}/{out.name}",
+            "w": img.size[0],
+            "h": img.size[1],
+            "auto": auto,
+        }
         made += 1
     write_data(batch, data)
     return made
@@ -264,8 +270,7 @@ def page_parts(batch: Path, rows: list[dict]) -> tuple[str, str, str, dict]:
             pick[r["photo"]] = {**d, "src": f"{VIEW_DIR}/{Path(d['src']).name}"}
     if not pick:
         return "", "", "", {}
-    script = PICKER_SCRIPT % {"pick": json.dumps(pick).replace("</", "<\\/"),
-                              "batch": json.dumps(batch.name)}
+    script = PICKER_SCRIPT % {"pick": json.dumps(pick).replace("</", "<\\/"), "batch": json.dumps(batch.name)}
     return PICKER_CSS, PICKER_HTML, script, pick
 
 

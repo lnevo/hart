@@ -26,6 +26,7 @@ Captions use Barlow Condensed, the site's display face, from tools/promo/fonts/
 (SIL OFL, licence beside it). Without it the script falls back to Avenir Next
 Condensed.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,9 +42,9 @@ from typing import IO
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-if str(Path(__file__).resolve().parent) not in sys.path:     # promo_shots and soundtrack sit beside this file
+if str(Path(__file__).resolve().parent) not in sys.path:  # promo_shots and soundtrack sit beside this file
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from promo_shots import BUILD_QUICK, CUT_PAGES, SITE_SECTIONS, PromoError, capture_pages  # noqa: E402
+from promo_shots import BUILD_QUICK, CUT_PAGES, SITE_SECTIONS, PromoError, capture_pages
 
 ROOT = Path(__file__).resolve().parents[2]
 PHOTOS = ROOT / "media" / "photos-layout"
@@ -58,6 +59,7 @@ FPS = 30
 @dataclass(frozen=True)
 class Format:
     """A video's frame: its size, and the stage box (x0, y0, x1, y1) that content sits in."""
+
     name: str
     w: int
     h: int
@@ -73,16 +75,17 @@ class Format:
 
 
 FORMATS: dict[str, Format] = {
-    "vertical": Format("vertical", 1080, 1920, (0, 0, 1080, 1920)),       # TikTok, Reels, Shorts
+    "vertical": Format("vertical", 1080, 1920, (0, 0, 1080, 1920)),  # TikTok, Reels, Shorts
     "landscape": Format("landscape", 1920, 1080, (720, 60, 1860, 1020)),  # YouTube
 }
-Frames = Callable[[int], Iterator[Image.Image]]     # n -> n RGB frames
+Frames = Callable[[int], Iterator[Image.Image]]  # n -> n RGB frames
 
 BRAND = (11, 52, 62)  # dark teal of the site footer band
 GOLD = (240, 192, 85)  # --accent-on-dark
 WHITE = (255, 255, 255)
 
 # ---------------------------------------------------------------- fonts / text
+
 
 class Fonts:
     def __init__(self, font_dir: Path | None) -> None:
@@ -128,8 +131,7 @@ def caption_layer(fonts: Fonts, fmt: Format, text: str, kicker: str = "", y: int
         line_h, pad, x0, x1 = 88, 40, 60, 680
         block_h = len(lines) * line_h + (60 if kicker else 0)
         top = (fmt.h - block_h) // 2
-        d.rounded_rectangle((x0, top - pad, x1, top + block_h + pad - 6), radius=26,
-                            fill=(*BRAND, 228))
+        d.rounded_rectangle((x0, top - pad, x1, top + block_h + pad - 6), radius=26, fill=(*BRAND, 228))
         cy = top
         if kicker:
             d.text((x0 + 40, cy), kicker.upper(), font=kfont, fill=GOLD)
@@ -159,6 +161,7 @@ def caption_layer(fonts: Fonts, fmt: Format, text: str, kicker: str = "", y: int
 
 # ---------------------------------------------------------------- segments
 
+
 @dataclass
 class Segment:
     frames: Frames
@@ -176,9 +179,15 @@ def cover(im: Image.Image, w: int, h: int, focus: tuple[float, float] = (0.5, 0.
     return ImageOps.fit(im, (w, h), Image.LANCZOS, centering=focus)
 
 
-def photo(fmt: Format, name: str, zoom: tuple[float, float] = (1.0, 1.1), focus: tuple[float, float] = (0.5, 0.5),
-          drift: tuple[float, float] = (0.0, 0.0)) -> Frames:
+def photo(
+    fmt: Format,
+    name: str,
+    zoom: tuple[float, float] = (1.0, 1.1),
+    focus: tuple[float, float] = (0.5, 0.5),
+    drift: tuple[float, float] = (0.0, 0.0),
+) -> Frames:
     """Slow push-in on one photo (Ken Burns), drawn from a 1.3x base."""
+
     def gen(n: int) -> Iterator[Image.Image]:
         src = ImageOps.exif_transpose(Image.open(PHOTOS / name)).convert("RGB")
         if fmt.land and src.height > src.width:
@@ -196,6 +205,7 @@ def photo(fmt: Format, name: str, zoom: tuple[float, float] = (1.0, 1.1), focus:
             cy = bh / 2 + drift[1] * fmt.h * t
             box = (cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2)
             yield base.resize((fmt.w, fmt.h), Image.BICUBIC, box=box)
+
     def framed(src: Image.Image, n: int) -> Iterator[Image.Image]:
         # Portrait photo in a 16:9 frame: sharp on the stage, blurred fill behind.
         blur = cover(src, fmt.w // 8, fmt.h // 8).filter(ImageFilter.GaussianBlur(4)).resize((fmt.w, fmt.h))
@@ -215,11 +225,13 @@ def photo(fmt: Format, name: str, zoom: tuple[float, float] = (1.0, 1.1), focus:
             frame = blur.copy()
             frame.paste(im, (cx - pw // 2, cy - ph // 2))
             yield frame
+
     return gen
 
 
-def video_frames(path: Path, vf: str, size: tuple[int, int], start: float = 0.0,
-                 seconds: float | None = None) -> Iterator[Image.Image]:
+def video_frames(
+    path: Path, vf: str, size: tuple[int, int], start: float = 0.0, seconds: float | None = None
+) -> Iterator[Image.Image]:
     cmd = ["ffmpeg", "-v", "error", "-ss", str(start)]
     if seconds:
         cmd += ["-t", str(seconds)]
@@ -243,14 +255,15 @@ def schematic(fmt: Format) -> Frames:
 
 def _schematic(fmt: Format, n: int) -> Iterator[Image.Image]:
     src = EVOLUTION / "schematic-evolution.mp4"
-    dur = float(subprocess.check_output(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "csv=p=0", str(src)]).strip())
+    dur = float(
+        subprocess.check_output(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)]
+        ).strip()
+    )
     speed = dur / (n / FPS)
     # Crop the frame border and fit the whole sheet to the phone width.
     fw, fh = (1140, 880) if fmt.land else (1040, 800)
-    vf = (f"setpts=PTS/{speed:.4f},fps={FPS},crop=1372:1058:14:11,"
-          f"scale={fw}:{fh}:flags=lanczos")
+    vf = f"setpts=PTS/{speed:.4f},fps={FPS},crop=1372:1058:14:11,scale={fw}:{fh}:flags=lanczos"
     frames = list(video_frames(src, vf, (fw, fh)))
     if not frames:
         raise PromoError(f"no frames from {src}")
@@ -306,9 +319,18 @@ def _backdrop(name: str | None, fmt: Format) -> Image.Image:
     return Image.blend(im, Image.new("RGB", (fmt.w, fmt.h), BRAND), 0.62)
 
 
-def phone_scroll(fmt: Format, shot: Path, travel: int = 3300, start: int = 0, top: int = 410,
-                 sh: int = 1500, bg: str | None = None, hold: float = 0.12) -> Frames:
+def phone_scroll(
+    fmt: Format,
+    shot: Path,
+    travel: int = 3300,
+    start: int = 0,
+    top: int = 410,
+    sh: int = 1500,
+    bg: str | None = None,
+    hold: float = 0.12,
+) -> Frames:
     """A page capture scrolling inside a rounded phone-sized card."""
+
     def gen(n: int) -> Iterator[Image.Image]:
         page = Image.open(shot).convert("RGB")
         sw, sh_, top_ = (560, 940, 70) if fmt.land else (900, sh, top)
@@ -320,8 +342,8 @@ def phone_scroll(fmt: Format, shot: Path, travel: int = 3300, start: int = 0, to
         base = backdrop(fmt, bg)
         shadow = Image.new("RGBA", (fmt.w, fmt.h), (0, 0, 0, 0))
         ImageDraw.Draw(shadow).rounded_rectangle(
-            (cx - sw // 2 - 6, top_ + 10, cx + sw // 2 + 6, top_ + sh_ + 18), radius=54,
-            fill=(0, 0, 0, 150))
+            (cx - sw // 2 - 6, top_ + 10, cx + sw // 2 + 6, top_ + sh_ + 18), radius=54, fill=(0, 0, 0, 150)
+        )
         shadow = shadow.filter(ImageFilter.GaussianBlur(18))
         base.paste(shadow, (0, 0), shadow)
         wait = int(n * hold)
@@ -332,11 +354,15 @@ def phone_scroll(fmt: Format, shot: Path, travel: int = 3300, start: int = 0, to
             frame = base.copy()
             frame.paste(page.crop((0, y, sw, y + sh_)), (cx - sw // 2, top_), mask)
             yield frame
+
     return gen
 
 
-def end_card(fonts: Fonts, fmt: Format, lines: Sequence[str] = ("Neville Island, Pittsburgh · HO scale",
-                                                               "Follow along as it gets built")) -> Frames:
+def end_card(
+    fonts: Fonts,
+    fmt: Format,
+    lines: Sequence[str] = ("Neville Island, Pittsburgh · HO scale", "Follow along as it gets built"),
+) -> Frames:
     def gen(n: int) -> Iterator[Image.Image]:
         card = Image.new("RGB", (fmt.w, fmt.h), BRAND)
         logo = Image.open(LOGO).convert("RGBA")
@@ -346,10 +372,10 @@ def end_card(fonts: Fonts, fmt: Format, lines: Sequence[str] = ("Neville Island,
         d = ImageDraw.Draw(card)
         d.text((fmt.w // 2, url_y), "HARTRAILROAD.COM", font=fonts.get(118), fill=GOLD, anchor="mt")
         for k, line in enumerate(lines):
-            d.text((fmt.w // 2, line_y + 75 * k), line,
-                   font=fonts.get(54, heavy=False), fill=WHITE, anchor="mt")
+            d.text((fmt.w // 2, line_y + 75 * k), line, font=fonts.get(54, heavy=False), fill=WHITE, anchor="mt")
         for _ in range(n):
             yield card
+
     return gen
 
 
@@ -360,26 +386,35 @@ def build_cut(fonts: Fonts, shots: Mapping[str, Path], fmt: Format) -> list[Segm
     segs = [Segment(photo(fmt, "IMG_4038.jpg", zoom=(1.0, 1.06)), 1.8, hook)]
     segs += [Segment(photo(fmt, q.name, zoom=(1.04, 1.12), focus=q.focus), 0.6, built) for q in BUILD_QUICK]
     segs += [
-        Segment(photo(fmt, "IMG_8904.jpg", zoom=(1.0, 1.12)), 2.6,
-                "Neville Island in HO", kicker="Pittsburgh · Ohio River"),
-        Segment(photo(fmt, "IMG_9288.jpg", zoom=(1.12, 1.0)), 2.2,
-                "Real industries. Real car forwarding."),
+        Segment(
+            photo(fmt, "IMG_8904.jpg", zoom=(1.0, 1.12)), 2.6, "Neville Island in HO", kicker="Pittsburgh · Ohio River"
+        ),
+        Segment(photo(fmt, "IMG_9288.jpg", zoom=(1.12, 1.0)), 2.2, "Real industries. Real car forwarding."),
         Segment(schematic(fmt), 4.0, "Every track drawn and numbered", caption_y=300),
         Segment(ctc_pan(fmt), 5.0, "Signals run from a CTC panel", caption_y=300),
-        Segment(phone_scroll(fmt, shots["home"]), 5.0, "The whole story is online",
-                caption_y=150),
+        Segment(phone_scroll(fmt, shots["home"]), 5.0, "The whole story is online", caption_y=150),
         Segment(end_card(fonts, fmt), 3.0),
     ]
     return segs
 
 
-def page_shot(fmt: Format, shot: Path, y0: int, y1: int, x0: int = 0, x1: int = 1080,
-              tilt: float = 0.0, bg: str | None = None, area: tuple[int, int] = (540, 1820)) -> Frames:
+def page_shot(
+    fmt: Format,
+    shot: Path,
+    y0: int,
+    y1: int,
+    x0: int = 0,
+    x1: int = 1080,
+    tilt: float = 0.0,
+    bg: str | None = None,
+    area: tuple[int, int] = (540, 1820),
+) -> Frames:
     """One region of a page capture as a card: pops in, then creeps closer.
 
     y0..x1 are pixels in the 1080 px wide capture. Full-width regions show at
     960 px; narrower crops show at 1000 px, so they read as a zoom.
     """
+
     def gen(n: int) -> Iterator[Image.Image]:
         region = Image.open(shot).convert("RGB").crop((x0, y0, x1, y1))
         dw = 960 if x1 - x0 >= 1080 else 1000
@@ -395,8 +430,9 @@ def page_shot(fmt: Format, shot: Path, y0: int, y1: int, x0: int = 0, x1: int = 
         pad = 60
         card = Image.new("RGBA", (dw + 2 * pad, dh + 2 * pad), (0, 0, 0, 0))
         sh = Image.new("RGBA", card.size, (0, 0, 0, 0))
-        ImageDraw.Draw(sh).rounded_rectangle((pad - 4, pad + 8, pad + dw + 4, pad + dh + 16),
-                                             radius=34, fill=(0, 0, 0, 160))
+        ImageDraw.Draw(sh).rounded_rectangle(
+            (pad - 4, pad + 8, pad + dw + 4, pad + dh + 16), radius=34, fill=(0, 0, 0, 160)
+        )
         card.alpha_composite(sh.filter(ImageFilter.GaussianBlur(16)))
         mask = Image.new("L", (dw, dh), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, dw, dh), radius=30, fill=255)
@@ -410,18 +446,19 @@ def page_shot(fmt: Format, shot: Path, y0: int, y1: int, x0: int = 0, x1: int = 
                 scale = 1.10 - 0.10 * (k * (2 - k))
             else:
                 scale = 1.0 + 0.035 * (i - pop) / max(n - pop, 1)
-            im = card.resize((round(card.width * scale), round(card.height * scale)),
-                             Image.BICUBIC)
+            im = card.resize((round(card.width * scale), round(card.height * scale)), Image.BICUBIC)
             if tilt:
                 im = im.rotate(tilt, resample=Image.BICUBIC, expand=True)
             frame = base.copy().convert("RGBA")
             frame.alpha_composite(im, (cx - im.width // 2, cy - im.height // 2))
             yield frame.convert("RGB")
+
     return gen
 
 
 def slam(fonts: Fonts, fmt: Format, word: str, count: str, bg: str | None) -> Frames:
     """Section title card: the name punches in over a gold rule."""
+
     def gen(n: int) -> Iterator[Image.Image]:
         base = backdrop(fmt, bg)
         for i in range(n):
@@ -438,21 +475,42 @@ def slam(fonts: Fonts, fmt: Format, word: str, count: str, bg: str | None) -> Fr
                 y += size * 0.95
             d.rectangle((fmt.w // 2 - 150, y + 30, fmt.w // 2 + 150, y + 42), fill=GOLD)
             yield frame
+
     return gen
 
 
 def site_cut(fonts: Fonts, shots: Mapping[str, Path], fmt: Format) -> list[Segment]:
     """Rapid-fire tour of the site: the sections of SITE_SECTIONS, each a title slam then quick shots."""
-    segs = [Segment(page_shot(fmt, shots["home"], 0, 1950, bg="IMG_8904.jpg"), 2.1,
-                    "My model railroad has its own website", caption_y=150)]
+    segs = [
+        Segment(
+            page_shot(fmt, shots["home"], 0, 1950, bg="IMG_8904.jpg"),
+            2.1,
+            "My model railroad has its own website",
+            caption_y=150,
+        )
+    ]
     for k, sec in enumerate(SITE_SECTIONS, 1):
         segs.append(Segment(slam(fonts, fmt, sec.name, f"{k} / {len(SITE_SECTIONS)}", sec.backdrop), 0.7))
         for r in sec.regions:
-            segs.append(Segment(page_shot(fmt, shots[r.page], r.y0, r.y1, r.x0, r.x1, r.tilt, sec.backdrop), 0.7,
-                                sec.caption, kicker=sec.name, caption_y=150))
-    segs.append(Segment(end_card(fonts, fmt, ("Prototype · Operations · Behind the Scenes",
-                                         "The Diverging Route: AI in model railroading")),
-                        3.5))
+            segs.append(
+                Segment(
+                    page_shot(fmt, shots[r.page], r.y0, r.y1, r.x0, r.x1, r.tilt, sec.backdrop),
+                    0.7,
+                    sec.caption,
+                    kicker=sec.name,
+                    caption_y=150,
+                )
+            )
+    segs.append(
+        Segment(
+            end_card(
+                fonts,
+                fmt,
+                ("Prototype · Operations · Behind the Scenes", "The Diverging Route: AI in model railroading"),
+            ),
+            3.5,
+        )
+    )
     return segs
 
 
@@ -476,8 +534,7 @@ class VoLine:
         """Timeline second just before `word` is spoken (first match after `after`)."""
         want = word.lower()
         for w in self.words:
-            if w["start"] + self.start >= after and \
-                    w["w"].lower().strip(".,!?:;'\"") .startswith(want):
+            if w["start"] + self.start >= after and w["w"].lower().strip(".,!?:;'\"").startswith(want):
                 return self.start + max(0.0, w["start"] - 0.08)
         raise PromoError(f"'{word}' not heard in {self.wav.name}; regenerate that line")
 
@@ -524,6 +581,7 @@ def timed(shots: Sequence[tuple[float, Frames, str, str]], end: float) -> list[S
 
 def route_card(fonts: Fonts, fmt: Format) -> Frames:
     """End card: the series name, where to find it, and the stay-tuned line."""
+
     def gen(n: int) -> Iterator[Image.Image]:
         card = Image.new("RGB", (fmt.w, fmt.h), BRAND)
         logo = Image.open(LOGO).convert("RGBA").resize((360, 360), Image.LANCZOS)
@@ -532,11 +590,15 @@ def route_card(fonts: Fonts, fmt: Format) -> Frames:
         d.text((fmt.w // 2, 760), "THE DIVERGING", font=fonts.get(150), fill=WHITE, anchor="mt")
         d.text((fmt.w // 2, 905), "ROUTE", font=fonts.get(150), fill=WHITE, anchor="mt")
         d.rectangle((fmt.w // 2 - 150, 1080, fmt.w // 2 + 150, 1092), fill=GOLD)
-        d.text((fmt.w // 2, 1130), "AI in model railroading", font=fonts.get(60, heavy=False),
-               fill=WHITE, anchor="mt")
+        d.text((fmt.w // 2, 1130), "AI in model railroading", font=fonts.get(60, heavy=False), fill=WHITE, anchor="mt")
         d.text((fmt.w // 2, 1250), "HARTRAILROAD.COM/AI", font=fonts.get(104), fill=GOLD, anchor="mt")
-        d.text((fmt.w // 2, 1400), "Video series coming soon · stay tuned",
-               font=fonts.get(54, heavy=False), fill=WHITE, anchor="mt")
+        d.text(
+            (fmt.w // 2, 1400),
+            "Video series coming soon · stay tuned",
+            font=fonts.get(54, heavy=False),
+            fill=WHITE,
+            anchor="mt",
+        )
         for i in range(n):
             k = min(1.0, (i + 1) / 5)
             if k < 1:  # quick settle from a slight zoom
@@ -546,6 +608,7 @@ def route_card(fonts: Fonts, fmt: Format) -> Frames:
                 yield im.crop((x, y, x + fmt.w, y + fmt.h))
             else:
                 yield card
+
     return gen
 
 
@@ -564,48 +627,47 @@ def diverging_cut(fonts: Fonts, shots: Mapping[str, Path], voice: str, fmt: Form
         (title.start, slam(fonts, fmt, "The Diverging Route", "A new series", "IMG_8904.jpg"), "", ""),
         (title.at("new"), ps(ai, 560, 1900, bg="IMG_9231.jpg"), title.caption, ""),
         (title.at("model"), photo(fmt, "IMG_8307.jpg", zoom=(1.05, 1.18)), title.caption, ""),
-        (switch.start, photo(fmt, "IMG_9231.jpg", zoom=(1.0, 1.16), drift=(0.0, -0.04)),
-         switch.caption, sw),
-        (switch.at("other"), photo(fmt, "IMG_8070.jpg", zoom=(1.04, 1.16), focus=(0.4, 0.6)),
-         switch.caption, sw),
-        (switch.at("switch"), ps(ai, 700, 1800, 0, 700, tilt=-2, bg="IMG_9231.jpg"),
-         switch.caption, sw),
+        (switch.start, photo(fmt, "IMG_9231.jpg", zoom=(1.0, 1.16), drift=(0.0, -0.04)), switch.caption, sw),
+        (switch.at("other"), photo(fmt, "IMG_8070.jpg", zoom=(1.04, 1.16), focus=(0.4, 0.6)), switch.caption, sw),
+        (switch.at("switch"), ps(ai, 700, 1800, 0, 700, tilt=-2, bg="IMG_9231.jpg"), switch.caption, sw),
         (switch.at("leaves"), photo(fmt, "IMG_7956.jpg", zoom=(1.04, 1.16)), switch.caption, sw),
-        (switch.at("somewhere"), photo(fmt, "IMG_9231.jpg", zoom=(1.25, 1.4), focus=(0.4, 0.7)),
-         switch.caption, sw),
+        (switch.at("somewhere"), photo(fmt, "IMG_9231.jpg", zoom=(1.25, 1.4), focus=(0.4, 0.7)), switch.caption, sw),
         (hob.start, photo(fmt, "IMG_7915.jpg", zoom=(1.0, 1.1)), hb, ""),
-        (hob.at("historian"), ps(shots["photos"], 1900, 3000, tilt=-2, bg="IMG_9231.jpg"),
-         "Historian", hb),
+        (hob.at("historian"), ps(shots["photos"], 1900, 3000, tilt=-2, bg="IMG_9231.jpg"), "Historian", hb),
         (hob.at("carpenter"), photo(fmt, "IMG_6653.jpg", zoom=(1.05, 1.15)), "Carpenter", hb),
         (hob.at("electrician"), photo(fmt, "IMG_7813.jpg", zoom=(1.05, 1.15)), "Electrician", hb),
         (hob.at("signal"), ctc_pan(fmt), "Signal engineer", hb),
         (hob.at("programmer"), photo(fmt, "IMG_7471.jpg", zoom=(1.05, 1.18)), "Programmer", hb),
         (jobs.start, ps(ai, 3880, 4460, bg="IMG_8904.jpg"), jobs.caption, kick),
         (jobs.at("every"), photo(fmt, "IMG_8120.jpg", zoom=(1.04, 1.14)), jobs.caption, kick),
-        (jobs.at("research"), ps(shots["ai-research"], 250, 1350, bg="IMG_9231.jpg"),
-         "The research", kick),
+        (jobs.at("research"), ps(shots["ai-research"], 250, 1350, bg="IMG_9231.jpg"), "The research", kick),
         (jobs.at("helix"), photo(fmt, "IMG_0883.jpg", zoom=(1.04, 1.16)), "The helix", kick),
-        (jobs.at("wiring"), ps(shots["ai-electronics"], 250, 1350, tilt=-2, bg="IMG_7813.jpg"),
-         "The wiring", kick),
-        (jobs.at("signals"), ps(shots["signals"], 1600, 2550, bg="IMG_7813.jpg"),
-         "The signals", kick),
-        (jobs.at("paperwork"), ps(shots["cards"], 3360, 4440, 150, 930, tilt=3,
-                                  bg="IMG_8904.jpg"), "The paperwork", kick),
-        (jobs.at("speed"), ps(shots["speed-runs"], 2600, 3450, bg="IMG_9288.jpg"),
-         "Even speed matching", kick),
-        (verdict.start, ps(shots["ai-research"], 1840, 2420, bg="IMG_9288.jpg"),
-         "What I asked", kick),
-        (verdict.at("came"), ps(shots["ai-research"], 2600, 2940, tilt=-2, bg="IMG_9288.jpg"),
-         "What came out", kick),
-        (verdict.at("honest"), ps(shots["ai-research"], 2950, 3360, tilt=2, bg="IMG_9288.jpg"),
-         "An honest verdict", kick),
+        (jobs.at("wiring"), ps(shots["ai-electronics"], 250, 1350, tilt=-2, bg="IMG_7813.jpg"), "The wiring", kick),
+        (jobs.at("signals"), ps(shots["signals"], 1600, 2550, bg="IMG_7813.jpg"), "The signals", kick),
+        (
+            jobs.at("paperwork"),
+            ps(shots["cards"], 3360, 4440, 150, 930, tilt=3, bg="IMG_8904.jpg"),
+            "The paperwork",
+            kick,
+        ),
+        (jobs.at("speed"), ps(shots["speed-runs"], 2600, 3450, bg="IMG_9288.jpg"), "Even speed matching", kick),
+        (verdict.start, ps(shots["ai-research"], 1840, 2420, bg="IMG_9288.jpg"), "What I asked", kick),
+        (verdict.at("came"), ps(shots["ai-research"], 2600, 2940, tilt=-2, bg="IMG_9288.jpg"), "What came out", kick),
+        (
+            verdict.at("honest"),
+            ps(shots["ai-research"], 2950, 3360, tilt=2, bg="IMG_9288.jpg"),
+            "An honest verdict",
+            kick,
+        ),
         (same.start, photo(fmt, "IMG_9288.jpg", zoom=(1.0, 1.16)), sm, ""),
-        (same.at("destination"), photo(fmt, "IMG_8904.jpg", zoom=(1.2, 1.35), focus=(0.5, 0.6)),
-         sm, ""),
-        (same.at("running"), photo(fmt, "IMG_8947.jpg", zoom=(1.1, 1.25)), "More time running trains",
-         ""),
-        (cta.start, phone_scroll(fmt, ai, travel=2600, start=0, bg="IMG_8904.jpg", hold=0.05),
-         "Find it at hartrailroad.com", kick),
+        (same.at("destination"), photo(fmt, "IMG_8904.jpg", zoom=(1.2, 1.35), focus=(0.5, 0.6)), sm, ""),
+        (same.at("running"), photo(fmt, "IMG_8947.jpg", zoom=(1.1, 1.25)), "More time running trains", ""),
+        (
+            cta.start,
+            phone_scroll(fmt, ai, travel=2600, start=0, bg="IMG_8904.jpg", hold=0.05),
+            "Find it at hartrailroad.com",
+            kick,
+        ),
         (cta.at("stay"), route_card(fonts, fmt), "", ""),
     ]
     times = [p[0] for p in plan]
@@ -627,7 +689,7 @@ def write_voice_track(voice: str, seconds: float, path: Path) -> None:
         x = x.astype(np.float32) / (32768 if x.dtype == np.int16 else 1)
         x = resample_poly(x, sr, rate).astype(np.float32)
         i = int(ln.start * sr)
-        buf[i:i + len(x)] += x[: len(buf) - i]
+        buf[i : i + len(x)] += x[: len(buf) - i]
     wavfile.write(path, sr, buf[: int(seconds * sr)])
 
 
@@ -642,26 +704,53 @@ def add_voice(voice: str, video: Path, seconds: float, tmp: Path, music: bool) -
         beat = 0.6
         end_card = seconds - VO_TAIL - 1.0
         soundtrack.CUES["diverging"] = soundtrack.Cue(
-            bpm=100, beats=int(seconds / beat) + 1,
+            bpm=100,
+            beats=int(seconds / beat) + 1,
             sections=[(0, 4, "intro"), (4, 8, "rise"), (8, int(end_card / beat), "full")],
-            outro=end_card / beat)
+            outro=end_card / beat,
+        )
         bed = tmp / "bed.wav"
         soundtrack.write("diverging", str(bed))
         inputs += ["-i", str(bed)]
-        graph = ("[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,loudnorm=I=-16:TP=-2,"
-                 "asplit=2[v][key];"
-                 "[2:a]aresample=48000,volume=0.22[m];"
-                 "[m][key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=350[duck];"
-                 f"[v][duck]amix=inputs=2:normalize=0:duration=first,"
-                 f"afade=t=out:st={seconds - 0.6:.3f}:d=0.6,"
-                 "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]")
+        graph = (
+            "[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,loudnorm=I=-16:TP=-2,"
+            "asplit=2[v][key];"
+            "[2:a]aresample=48000,volume=0.22[m];"
+            "[m][key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=350[duck];"
+            f"[v][duck]amix=inputs=2:normalize=0:duration=first,"
+            f"afade=t=out:st={seconds - 0.6:.3f}:d=0.6,"
+            "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]"
+        )
     else:
-        graph = ("[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,"
-                 "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]")
+        graph = "[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]"
     mixed = video.with_suffix(".vo.mp4")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", graph,
-                    "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                    "-t", f"{seconds:.3f}", "-movflags", "+faststart", str(mixed)], check=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            *inputs,
+            "-filter_complex",
+            graph,
+            "-map",
+            "0:v",
+            "-map",
+            "[a]",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-t",
+            f"{seconds:.3f}",
+            "-movflags",
+            "+faststart",
+            str(mixed),
+        ],
+        check=True,
+    )
     mixed.replace(video)
 
 
@@ -672,12 +761,44 @@ CUT_NAMES = ("build", "site", "diverging")
 
 def encoder_cmd(out: Path, fmt: Format) -> list[str]:
     """ffmpeg reading raw RGB frames on stdin and writing an H.264 MP4 with a silent audio track."""
-    return ["ffmpeg", "-v", "error", "-y",
-            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{fmt.w}x{fmt.h}", "-r", str(FPS), "-i", "-",
-            "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest",
-            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
-            "-profile:v", "high", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "128k",
-            str(out)]
+    return [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{fmt.w}x{fmt.h}",
+        "-r",
+        str(FPS),
+        "-i",
+        "-",
+        "-f",
+        "lavfi",
+        "-i",
+        "anullsrc=r=44100:cl=stereo",
+        "-shortest",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "slow",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
+        "-profile:v",
+        "high",
+        "-movflags",
+        "+faststart",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        str(out),
+    ]
 
 
 def render(segs: Sequence[Segment], fonts: Fonts, out: Path, fmt: Format, cmd: Sequence[str] | None = None) -> None:
@@ -690,14 +811,16 @@ def render(segs: Sequence[Segment], fonts: Fonts, out: Path, fmt: Format, cmd: S
         try:
             _write_frames(segs, fonts, fmt, enc.stdin)
             enc.stdin.close()
-        except BrokenPipeError:       # the encoder stopped reading before the last frame
+        except BrokenPipeError:  # the encoder stopped reading before the last frame
             early = True
         code = enc.wait()
         errors.seek(0)
         said = errors.read().decode("utf-8", "replace").strip()
     if code or early:
-        raise PromoError(f"ffmpeg failed ({f'exit {code}' if code else 'it stopped reading frames early'}) writing {out}"
-                         + (f":\n{said}" if said else ""))
+        raise PromoError(
+            f"ffmpeg failed ({f'exit {code}' if code else 'it stopped reading frames early'}) writing {out}"
+            + (f":\n{said}" if said else "")
+        )
     if said:
         print(said, file=sys.stderr)
 
@@ -734,12 +857,37 @@ def add_music(cut: str, video: Path, seconds: float, tmp: Path) -> None:
     wav = tmp / f"{cut}.wav"
     soundtrack.write(cut, str(wav))
     mixed = video.with_suffix(".music.mp4")
-    af = (f"atrim=0:{seconds:.3f},afade=t=out:st={seconds - 0.6:.3f}:d=0.6,"
-          "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(wav),
-                    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", af,
-                    "-c:a", "aac", "-b:a", "192k", "-t", f"{seconds:.3f}",
-                    "-movflags", "+faststart", str(mixed)], check=True)
+    af = f"atrim=0:{seconds:.3f},afade=t=out:st={seconds - 0.6:.3f}:d=0.6,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            str(video),
+            "-i",
+            str(wav),
+            "-map",
+            "0:v",
+            "-map",
+            "1:a",
+            "-c:v",
+            "copy",
+            "-af",
+            af,
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-t",
+            f"{seconds:.3f}",
+            "-movflags",
+            "+faststart",
+            str(mixed),
+        ],
+        check=True,
+    )
     mixed.replace(video)
 
 
@@ -754,17 +902,25 @@ def main() -> None:
 def _main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, default=OUT, help="output directory (media/promo)")
-    ap.add_argument("--font-dir", type=Path, default=FONTS,
-                    help="folder with Barlow Condensed .ttf files (tools/promo/fonts)")
-    ap.add_argument("--format", choices=("vertical", "landscape"), default="vertical",
-                    help="vertical 1080x1920 (TikTok/Shorts) or landscape 1920x1080 (YouTube)")
+    ap.add_argument(
+        "--font-dir", type=Path, default=FONTS, help="folder with Barlow Condensed .ttf files (tools/promo/fonts)"
+    )
+    ap.add_argument(
+        "--format",
+        choices=("vertical", "landscape"),
+        default="vertical",
+        help="vertical 1080x1920 (TikTok/Shorts) or landscape 1920x1080 (YouTube)",
+    )
     ap.add_argument("--cuts", default="build,site", help="comma list of: " + ", ".join(CUT_NAMES))
-    ap.add_argument("--music", action="store_true",
-                    help="mix in the cut's original soundtrack (soundtrack.py), -14 LUFS")
-    ap.add_argument("--voice", default="owner,generic",
-                    help="diverging cut: comma list of owner, generic (voiceover.py output)")
-    ap.add_argument("--shots", type=Path, default=OUT / "shots",
-                    help="folder for page captures; existing files are reused")
+    ap.add_argument(
+        "--music", action="store_true", help="mix in the cut's original soundtrack (soundtrack.py), -14 LUFS"
+    )
+    ap.add_argument(
+        "--voice", default="owner,generic", help="diverging cut: comma list of owner, generic (voiceover.py output)"
+    )
+    ap.add_argument(
+        "--shots", type=Path, default=OUT / "shots", help="folder for page captures; existing files are reused"
+    )
     args = ap.parse_args()
     cuts = args.cuts.split(",")
     unknown = [c for c in cuts if c not in CUT_NAMES]
@@ -792,8 +948,7 @@ def _main() -> None:
                     out = args.out / f"hart-promo-diverging-{voice}{suffix}.mp4"
                     segs = diverging_cut(fonts, shots, voice, fmt)
                     render(segs, fonts, out, fmt)
-                    add_voice(voice, out, sum(seg.n for seg in segs) / FPS, Path(tmp),
-                              args.music)
+                    add_voice(voice, out, sum(seg.n for seg in segs) / FPS, Path(tmp), args.music)
                     print(out)
                 continue
             out = args.out / f"hart-promo-{cut}{suffix}.mp4"

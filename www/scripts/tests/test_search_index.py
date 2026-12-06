@@ -1,4 +1,5 @@
 """search-index.json: record shape, which pages are skipped, the leak guard, and the build check's link test."""
+
 import contextlib
 import io
 import json
@@ -9,8 +10,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
+hartlib.root.use("www/scripts")
 import check_portal_build as check  # noqa: E402
 import prepare_github_pages as build  # noqa: E402
 import portal_search_index as search  # noqa: E402  (a patch goes on the module that holds the name)
@@ -37,7 +43,13 @@ def _index(root: Path) -> dict:
 
 class Shape(unittest.TestCase):
     def test_record_fields_and_limits(self):
-        root = _site({"crew/index.html": _page(body=f"<h1>Session paperwork</h1><p>{INTRO * 6}</p><h2>Crew sheets</h2>" + f"<p>{INTRO * 6}</p>")})
+        root = _site(
+            {
+                "crew/index.html": _page(
+                    body=f"<h1>Session paperwork</h1><p>{INTRO * 6}</p><h2>Crew sheets</h2>" + f"<p>{INTRO * 6}</p>"
+                )
+            }
+        )
         index = _index(root)
         self.assertEqual((index["version"], sorted(index)), (1, ["generated", "records", "version"]))
         self.assertRegex(index["generated"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
@@ -76,15 +88,23 @@ class SkipRules(unittest.TestCase):
     def test_skipped_pages(self):
         pages = {
             "404.html": _page("Train order annulled — HART"),
-            "fleet/index.html": _page("Moved — HART", head='<meta http-equiv="refresh" content="0; url=../photos/">', body="<h1>Redirecting</h1>"),
-            "docs/html/old.html": _page("Moved — HART", body="<h1>Moved</h1><p>This publication now has its own page: x.</p>"),
+            "fleet/index.html": _page(
+                "Moved — HART",
+                head='<meta http-equiv="refresh" content="0; url=../photos/">',
+                body="<h1>Redirecting</h1>",
+            ),
+            "docs/html/old.html": _page(
+                "Moved — HART", body="<h1>Moved</h1><p>This publication now has its own page: x.</p>"
+            ),
             "x/index.html": _page(head='<meta name="robots" content="noindex">'),
             "keep/index.html": _page(),
         }
         self.assertEqual([r["url"] for r in _index(_site(pages))["records"]], ["keep/index.html"])
 
     def test_data_heavy_pages_keep_only_title_and_intro(self):
-        body = f"<h1>Wiring viewer</h1><p>{INTRO}</p><h2>Radio node 12</h2><p>{INTRO} Pin B4 to the east throat motor.</p>"
+        body = (
+            f"<h1>Wiring viewer</h1><p>{INTRO}</p><h2>Radio node 12</h2><p>{INTRO} Pin B4 to the east throat motor.</p>"
+        )
         (rec,) = _index(_site({"behind/wiring.html": _page("Wiring viewer — HART", body)}))["records"]
         self.assertEqual(rec["text"], INTRO)
         self.assertNotIn("Radio node", rec["text"])
@@ -95,7 +115,13 @@ class SkipRules(unittest.TestCase):
 
 class LeakGuard(unittest.TestCase):
     def test_local_host_in_the_index_fails_the_build_and_leaves_no_file(self):
-        root = _site({"a/index.html": _page(body="<h1>Tools</h1><p>Open the service at http://localhost:8760 on the layout PC.</p>")})
+        root = _site(
+            {
+                "a/index.html": _page(
+                    body="<h1>Tools</h1><p>Open the service at http://localhost:8760 on the layout PC.</p>"
+                )
+            }
+        )
         with self.assertRaises(build.PortalBuildError) as raised:
             _index(root)
         self.assertNotIn("localhost", str(raised.exception))  # the text is not echoed
@@ -117,10 +143,15 @@ class LeakGuard(unittest.TestCase):
 
 class LinkCheck(unittest.TestCase):
     def _root(self, urls, extra=None):
-        pages = {"a/index.html": _page(body="<h1 id='top'>A</h1><p>" + INTRO + "</p><h2 id='jobs'>Jobs</h2>"), "b.html": _page()}
+        pages = {
+            "a/index.html": _page(body="<h1 id='top'>A</h1><p>" + INTRO + "</p><h2 id='jobs'>Jobs</h2>"),
+            "b.html": _page(),
+        }
         root = _site({**pages, **(extra or {})})
         recs = [{"title": "t", "url": u, "kind": "page", "snippet": "s", "text": ""} for u in urls]
-        (root / "search-index.json").write_text(json.dumps({"version": 1, "generated": "2026-01-01T00:00:00Z", "records": recs}))
+        (root / "search-index.json").write_text(
+            json.dumps({"version": 1, "generated": "2026-01-01T00:00:00Z", "records": recs})
+        )
         return root
 
     def test_good_urls_and_anchor_pass(self):
@@ -191,29 +222,86 @@ GLOSSARY = (
     "<dt id='nvl'>NVL</dt><dd>The Neville Island Turn.</dd></dl>"
 )
 CREW = {
-    "jobs": [{"id": "nvl", "code": "NVL", "name": "Neville Island Turn", "title": "Crew Instructions", "pub": "CI-NVL",
-              "engine": {"label": "POHC 2091", "img": "assets/crew/secret-thumb.jpg"}, "summary": "Work the island.",
-              "steps": ["Assign on the train."], "talk": [{"who": "Dispatcher", "why": "Clearance."}],
-              "source": "docs-ops/Secret_Crew.docx", "revision": "D"}],
-    "timetable": {"pub": "TT-23", "title": "Route 23 Timetable", "summary": "Station times.", "rows": [["9:00", "Barn", "5:00 PM"]],
-                  "source": "docs-ops/tt.pptx"},
-    "scale": {"pub": "EQ-01", "title": "Scale Operating Instructions", "summary": "Weigh cars.",
-              "sections": [{"heading": "Section 1", "parts": [{"h": "1.1 Approach", "items": ["Stop well short."]}]}]},
+    "jobs": [
+        {
+            "id": "nvl",
+            "code": "NVL",
+            "name": "Neville Island Turn",
+            "title": "Crew Instructions",
+            "pub": "CI-NVL",
+            "engine": {"label": "POHC 2091", "img": "assets/crew/secret-thumb.jpg"},
+            "summary": "Work the island.",
+            "steps": ["Assign on the train."],
+            "talk": [{"who": "Dispatcher", "why": "Clearance."}],
+            "source": "docs-ops/Secret_Crew.docx",
+            "revision": "D",
+        }
+    ],
+    "timetable": {
+        "pub": "TT-23",
+        "title": "Route 23 Timetable",
+        "summary": "Station times.",
+        "rows": [["9:00", "Barn", "5:00 PM"]],
+        "source": "docs-ops/tt.pptx",
+    },
+    "scale": {
+        "pub": "EQ-01",
+        "title": "Scale Operating Instructions",
+        "summary": "Weigh cars.",
+        "sections": [{"heading": "Section 1", "parts": [{"h": "1.1 Approach", "items": ["Stop well short."]}]}],
+    },
     "colors": [{"id": "blue", "label": "BLUE", "hex": "#0000CD", "dest": "Demmler Yard", "train": "D749"}],
-    "overview": {"pub": "SM-01", "title": "Subdivision Diagram", "what": "The whole railroad.", "alt": "Diagram.", "img": "assets/maps/a.png"},
-    "maps": [{"id": "west-yard", "pub": "SM-02", "title": "West Yard", "what": "Where D749 ties down.", "tracks": [{"track": "W-1", "purpose": "Yard track"}]}],
+    "overview": {
+        "pub": "SM-01",
+        "title": "Subdivision Diagram",
+        "what": "The whole railroad.",
+        "alt": "Diagram.",
+        "img": "assets/maps/a.png",
+    },
+    "maps": [
+        {
+            "id": "west-yard",
+            "pub": "SM-02",
+            "title": "West Yard",
+            "what": "Where D749 ties down.",
+            "tracks": [{"track": "W-1", "purpose": "Yard track"}],
+        }
+    ],
     "spotsheet": {
-        "industries": [{"id": "shenango", "name": "Shenango Coke Works", "traffic": "Coke out.", "history": ["Founded 1900."],
-                        "spots": [["1", "Coke Loading", "Hopper", "Empty", "Coke"]]}],
-        "offline": [{"id": "scully", "name": "Scully Yard", "about": ["POHC gateway."], "inbound": ["Exxon Chemical"], "inLabel": "Inbound"}],
+        "industries": [
+            {
+                "id": "shenango",
+                "name": "Shenango Coke Works",
+                "traffic": "Coke out.",
+                "history": ["Founded 1900."],
+                "spots": [["1", "Coke Loading", "Hopper", "Empty", "Coke"]],
+            }
+        ],
+        "offline": [
+            {
+                "id": "scully",
+                "name": "Scully Yard",
+                "about": ["POHC gateway."],
+                "inbound": ["Exxon Chemical"],
+                "inLabel": "Inbound",
+            }
+        ],
         "desk": [{"id": "south-yard-notes", "name": "South Yard"}],
     },
 }
-INDUSTRIES = {"industries": [
-    {"name": "Shenango Coke Works", "blurb": "Coke for steel customers.", "commodities": ["Coke"], "spot": "shenango", "logo": "ops-logo.png"},
-    {"name": "Interchange", "blurb": "Off-island shippers.", "spot": "interchange"},
-    {"name": "Orphan", "blurb": "No sheet.", "spot": "nowhere"},
-]}
+INDUSTRIES = {
+    "industries": [
+        {
+            "name": "Shenango Coke Works",
+            "blurb": "Coke for steel customers.",
+            "commodities": ["Coke"],
+            "spot": "shenango",
+            "logo": "ops-logo.png",
+        },
+        {"name": "Interchange", "blurb": "Off-island shippers.", "spot": "interchange"},
+        {"name": "Orphan", "blurb": "No sheet.", "spot": "nowhere"},
+    ]
+}
 
 
 def _extra_site() -> Path:
@@ -256,8 +344,17 @@ class ExtraKinds(unittest.TestCase):
 
     def test_crew_records_one_per_job_or_publication(self):
         crew = {r["url"]: r for r in self.kind("crew")}
-        self.assertEqual(sorted(crew), ["crew/colors/index.html", "crew/maps/index.html", "crew/maps/west-yard/index.html",
-                                        "crew/nvl/index.html", "crew/scale/index.html", "crew/tt23/index.html"])
+        self.assertEqual(
+            sorted(crew),
+            [
+                "crew/colors/index.html",
+                "crew/maps/index.html",
+                "crew/maps/west-yard/index.html",
+                "crew/nvl/index.html",
+                "crew/scale/index.html",
+                "crew/tt23/index.html",
+            ],
+        )
         self.assertEqual(crew["crew/nvl/index.html"]["title"], "NVL Neville Island Turn")
         self.assertIn("Assign on the train.", crew["crew/nvl/index.html"]["text"])
         self.assertIn("Stop well short.", crew["crew/scale/index.html"]["text"])
@@ -278,7 +375,9 @@ class ExtraKinds(unittest.TestCase):
 
     def test_drawn_anchor_must_exist_in_the_data(self):
         data = json.loads((self.root / "search-index.json").read_text())
-        data["records"].append({"title": "t", "url": "crew/industries/index.html#nowhere", "kind": "industry", "snippet": "s", "text": ""})
+        data["records"].append(
+            {"title": "t", "url": "crew/industries/index.html#nowhere", "kind": "industry", "snippet": "s", "text": ""}
+        )
         (self.root / "search-index.json").write_text(json.dumps(data))
         bad = check.index_problems(self.root)
         self.assertEqual(len(bad), 1)
@@ -287,13 +386,16 @@ class ExtraKinds(unittest.TestCase):
     def test_site_without_the_data_still_builds(self):
         self.assertEqual([r["kind"] for r in _index(_site({"a/index.html": _page()}))["records"]], ["page"])
 
+
 # The Photos page's own album-hash map, which the check reads for the chip names.
 PHOTOS_CATS = '<script>var CATS = { "rolling-stock": { chips: "#album-bar", attr: "data-album", subs: { locomotives: "locos", freight: "freight", mow: "mow" } } };</script>'
 
 
 def _fleet_site(items: list[dict]) -> Path:
     """A built tree holding data/fleet-gallery.json (as the build leaves it) and the Photos page."""
-    root = _site({"photos/index.html": _page(title="Photos — HART", body=f"<h1>Photos</h1><p>{INTRO}</p>" + PHOTOS_CATS)})
+    root = _site(
+        {"photos/index.html": _page(title="Photos — HART", body=f"<h1>Photos</h1><p>{INTRO}</p>" + PHOTOS_CATS)}
+    )
     (root / "data").mkdir(exist_ok=True)
     (root / "data" / "fleet-gallery.json").write_text(json.dumps({"albums": [], "items": items}), encoding="utf-8")
     return root
@@ -301,9 +403,19 @@ def _fleet_site(items: list[dict]) -> Path:
 
 def _car(fid, title, album="freight", type_="Boxcar", **extra):
     road, _, number = title.rpartition(" ")
-    return {"id": fid, "album": album, "src": f"assets/fleet/{album}/{fid}.jpg", "thumb": "t.jpg", "title": title,
-            "caption": f"{road} · {type_} · 40' steel", "credit": "Car roster", "road": road, "number": number,
-            "type": type_, **extra}
+    return {
+        "id": fid,
+        "album": album,
+        "src": f"assets/fleet/{album}/{fid}.jpg",
+        "thumb": "t.jpg",
+        "title": title,
+        "caption": f"{road} · {type_} · 40' steel",
+        "credit": "Car roster",
+        "road": road,
+        "number": number,
+        "type": type_,
+        **extra,
+    }
 
 
 def _fleet(index):
@@ -312,15 +424,19 @@ def _fleet(index):
 
 class FleetRecords(unittest.TestCase):
     def test_kinds_urls_and_text(self):
-        root = _fleet_site([
-            _car("csx-2738", "CSX 2738", "locos", "Locomotive"),
-            _car("c-o-w86", "C&O W86", "mow", "MOW"),
-            _car("ttc-4678", "TTC 4678", "mow", "Streetcar"),
-            _car("b-o-4674", "B&O 4674", "freight", "Hopper"),
-        ])
+        root = _fleet_site(
+            [
+                _car("csx-2738", "CSX 2738", "locos", "Locomotive"),
+                _car("c-o-w86", "C&O W86", "mow", "MOW"),
+                _car("ttc-4678", "TTC 4678", "mow", "Streetcar"),
+                _car("b-o-4674", "B&O 4674", "freight", "Hopper"),
+            ]
+        )
         recs = {r["title"]: r for r in _fleet(_index(root))}
-        self.assertEqual({t: r["kind"] for t, r in recs.items()},
-                         {"CSX 2738": "locomotive", "C&O W86": "mow", "TTC 4678": "mow", "B&O 4674": "car"})
+        self.assertEqual(
+            {t: r["kind"] for t, r in recs.items()},
+            {"CSX 2738": "locomotive", "C&O W86": "mow", "TTC 4678": "mow", "B&O 4674": "car"},
+        )
         self.assertEqual(recs["B&O 4674"]["url"], "photos/index.html#rolling-stock/b-o-4674")
         self.assertEqual(set(recs["B&O 4674"]), {"title", "url", "kind", "snippet", "text"})
         for word in ("B&O", "4674", "Hopper", "40' steel"):
@@ -410,8 +526,13 @@ class ReviewFixesStage2(unittest.TestCase):
     def test_crew_link_labels_are_indexed_but_not_their_paths(self):
         root = _site({"crew/ck1/index.html": _page()})
         (root / "data").mkdir()
-        job = {"id": "ck1", "code": "CK1", "name": "Coke Transfer", "summary": "Coke.",
-               "links": [{"label": "Scale Operating Instructions (EQ-01)", "href": "crew/scale/index.html"}]}
+        job = {
+            "id": "ck1",
+            "code": "CK1",
+            "name": "Coke Transfer",
+            "summary": "Coke.",
+            "links": [{"label": "Scale Operating Instructions (EQ-01)", "href": "crew/scale/index.html"}],
+        }
         (root / "data" / "crew.json").write_text(json.dumps({"jobs": [job]}), encoding="utf-8")
         (rec,) = build._crew_records(root)
         self.assertIn("EQ-01", rec["text"])
@@ -420,7 +541,7 @@ class ReviewFixesStage2(unittest.TestCase):
 
 # All three tabs' chip maps, as photos/index.html writes them.
 ALL_CATS = (
-    '<script>var CATS = {'
+    "<script>var CATS = {"
     ' historical: { chips: "#archive-kinds", attr: "data-kind", subs: { photos: "photo", ads: "ad", maps: "map" } },'
     ' layout: { chips: "#layout-albums", attr: "data-album", subs: { "session-night": "layout", panels: "panels", build: "progress" } },'
     ' "rolling-stock": { chips: "#album-bar", attr: "data-album", subs: { locomotives: "locos", freight: "freight" } } };</script>'
@@ -431,9 +552,11 @@ def _photos_site(archive=None, gallery=None, fleet=None, files=()) -> Path:
     """A built tree with the Photos page, any of the three data files, and small files at the given paths."""
     root = _site({"photos/index.html": _page(title="Photos — HART", body=f"<h1>Photos</h1><p>{INTRO}</p>" + ALL_CATS)})
     (root / "data").mkdir(exist_ok=True)
-    for name, items, extra in (("archive.json", archive, {"kinds": [{"id": "ad", "label": "Advertisement"}]}),
-                               ("gallery.json", gallery, {"albums": [{"id": "layout", "label": "Session night"}]}),
-                               ("fleet-gallery.json", fleet, {})):
+    for name, items, extra in (
+        ("archive.json", archive, {"kinds": [{"id": "ad", "label": "Advertisement"}]}),
+        ("gallery.json", gallery, {"albums": [{"id": "layout", "label": "Session night"}]}),
+        ("fleet-gallery.json", fleet, {}),
+    ):
         if items is not None:
             (root / "data" / name).write_text(json.dumps({**extra, "items": items}), encoding="utf-8")
     for rel in files:
@@ -443,16 +566,37 @@ def _photos_site(archive=None, gallery=None, fleet=None, files=()) -> Path:
 
 
 def _arch(aid="ad-1", **extra):
-    return {"id": aid, "bucket": "curated", "kind": "ad", "title": "Isle of Chemicals", "caption": "A 1949 advertisement.",
-            "date": "1949-05", "tags": ["neville-island", "chemicals"], "credit": "Chemical Society journal",
-            "src": f"assets/archive/{aid}.jpg", "thumb": f"assets/archive/thumbs/{aid}.jpg",
-            "source_url": "https://doi.org/10.1/x", "credit_confidence": "verified", "rights": "Trade advertisement",
-            "reason": "kept for the plant view", "origin": "Desktop/private folder", **extra}
+    return {
+        "id": aid,
+        "bucket": "curated",
+        "kind": "ad",
+        "title": "Isle of Chemicals",
+        "caption": "A 1949 advertisement.",
+        "date": "1949-05",
+        "tags": ["neville-island", "chemicals"],
+        "credit": "Chemical Society journal",
+        "src": f"assets/archive/{aid}.jpg",
+        "thumb": f"assets/archive/thumbs/{aid}.jpg",
+        "source_url": "https://doi.org/10.1/x",
+        "credit_confidence": "verified",
+        "rights": "Trade advertisement",
+        "reason": "kept for the plant view",
+        "origin": "Desktop/private folder",
+        **extra,
+    }
 
 
 def _pic(pid="layout-crew-lounge", **extra):
-    return {"id": pid, "album": "layout", "src": f"assets/gallery/layout/{pid}.jpg", "thumb": f"assets/gallery/thumbs/layout/{pid}.jpg",
-            "title": "Crew lounge", "caption": "Where operators gather.", "credit": "Layout photos", **extra}
+    return {
+        "id": pid,
+        "album": "layout",
+        "src": f"assets/gallery/layout/{pid}.jpg",
+        "thumb": f"assets/gallery/thumbs/layout/{pid}.jpg",
+        "title": "Crew lounge",
+        "caption": "Where operators gather.",
+        "credit": "Layout photos",
+        **extra,
+    }
 
 
 def _kind(index, kind):
@@ -471,14 +615,28 @@ class ArchiveRecords(unittest.TestCase):
         self.assertEqual(check.index_problems(root), [])
 
     def test_hidden_buckets_and_private_items_are_left_out(self):
-        items = [_arch("a"), _arch("b", bucket="discard"), _arch("c", bucket="review"), _arch("d", public=False), _arch("e", bucket=None)]
+        items = [
+            _arch("a"),
+            _arch("b", bucket="discard"),
+            _arch("c", bucket="review"),
+            _arch("d", public=False),
+            _arch("e", bucket=None),
+        ]
         (rec,) = _kind(_index(_photos_site(archive=items)), "archive")
         self.assertTrue(rec["url"].endswith("/a"))
 
     def test_internal_fields_never_appear(self):
         (rec,) = _kind(_index(_photos_site(archive=[_arch()])), "archive")
         blob = json.dumps(rec)
-        for leak in ("kept for the plant view", "Desktop", "Trade advertisement", "verified", "doi.org", "assets/archive/ad-1", ".jpg"):
+        for leak in (
+            "kept for the plant view",
+            "Desktop",
+            "Trade advertisement",
+            "verified",
+            "doi.org",
+            "assets/archive/ad-1",
+            ".jpg",
+        ):
             self.assertNotIn(leak, blob)
 
     def test_credit_with_contact_details_is_dropped(self):
@@ -514,7 +672,10 @@ class PhotoRecords(unittest.TestCase):
 
 class FleetThumbs(unittest.TestCase):
     def test_existing_thumb_is_carried_and_a_missing_one_is_not(self):
-        fleet = [_car("a-1", "A 1", thumb="assets/fleet/thumbs/a-1.jpg"), _car("a-2", "A 2", thumb="assets/fleet/thumbs/gone.jpg")]
+        fleet = [
+            _car("a-1", "A 1", thumb="assets/fleet/thumbs/a-1.jpg"),
+            _car("a-2", "A 2", thumb="assets/fleet/thumbs/gone.jpg"),
+        ]
         recs = {r["title"]: r for r in _fleet(_index(_photos_site(fleet=fleet, files=["assets/fleet/thumbs/a-1.jpg"])))}
         self.assertEqual(recs["A 1"]["thumb"], "assets/fleet/thumbs/a-1.jpg")
         self.assertNotIn("thumb", recs["A 2"])
@@ -528,7 +689,13 @@ class FleetThumbs(unittest.TestCase):
 class ArticleKind(unittest.TestCase):
     def test_only_listed_library_pages_are_articles(self):
         body = f"<h1>History</h1><p>{INTRO}</p>"
-        root = _site({"library/a.html": _page(body=body), "library/b.html": _page(body=body), "plants/index.html": _page(body=body)})
+        root = _site(
+            {
+                "library/a.html": _page(body=body),
+                "library/b.html": _page(body=body),
+                "plants/index.html": _page(body=body),
+            }
+        )
         (root / "data").mkdir()
         listed = [{"id": "a", "href": "library/a.html"}, {"id": "p", "href": "plants/index.html"}]
         (root / "data" / "articles.json").write_text(json.dumps({"items": listed}), encoding="utf-8")
@@ -556,7 +723,13 @@ class PhotoCheck(unittest.TestCase):
 
     def test_anchors_for_all_three_tabs_are_checked_against_the_data(self):
         root = _photos_site(archive=[_arch()], gallery=[_pic()], fleet=[_car("a-1", "A 1")])
-        good = ["historical/ad-1", "layout/layout-crew-lounge", "rolling-stock/a-1", "historical/ads", "layout/session-night"]
+        good = [
+            "historical/ad-1",
+            "layout/layout-crew-lounge",
+            "rolling-stock/a-1",
+            "historical/ads",
+            "layout/session-night",
+        ]
         for anchor in good:
             self.assertEqual(self._with(root, {"url": f"photos/index.html#{anchor}"}), [], anchor)
         for anchor in ("historical/gone", "layout/ad-1", "historical/a-1"):
@@ -594,8 +767,11 @@ class SourceDataIds(unittest.TestCase):
 
     def test_new_layout_items_get_a_numbered_slug(self):
         import serve_portal
+
         self.assertEqual(serve_portal._gallery_id("layout", "Dispatcher's desk", set()), "layout-dispatcher-s-desk")
-        self.assertEqual(serve_portal._gallery_id("layout", "Crew lounge", {"layout-crew-lounge"}), "layout-crew-lounge-2")
+        self.assertEqual(
+            serve_portal._gallery_id("layout", "Crew lounge", {"layout-crew-lounge"}), "layout-crew-lounge-2"
+        )
         self.assertEqual(serve_portal._gallery_id("layout", "", set()), "layout")
 
 
@@ -604,7 +780,9 @@ class ReviewFixesStage3(unittest.TestCase):
 
     def test_photo_outside_the_layout_tab_albums_gets_no_record_or_id(self):
         root = _photos_site(gallery=[_pic(), _pic("events-picnic", album="events")])
-        self.assertEqual([r["url"] for r in build._photo_records(root)], ["photos/index.html#layout/layout-crew-lounge"])
+        self.assertEqual(
+            [r["url"] for r in build._photo_records(root)], ["photos/index.html#layout/layout-crew-lounge"]
+        )
         self.assertEqual(check.tab_ids(root, "layout"), {"layout-crew-lounge"})
 
     def test_search_thumb_is_a_small_square_copy(self):
@@ -637,11 +815,12 @@ class ReviewFixesStage3(unittest.TestCase):
             (rec,) = build._photo_records(root)
             build._search_thumbs([rec], root)
             return root / rec["thumb"]
+
         small = run()
         first = small.read_bytes()
         self.assertEqual(run().read_bytes(), first)
         with mock.patch.object(Image.Image, "save", side_effect=AssertionError("regenerated")):
-            run()                                               # unchanged source: nothing is rebuilt
+            run()  # unchanged source: nothing is rebuilt
         # a replaced photo with an older mtime (as copy2 leaves it) and another size is still noticed
         Image.new("RGB", (700, 500), (200, 10, 10)).save(big)
         os.utime(big, (500_000, 500_000))

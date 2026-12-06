@@ -32,3 +32,22 @@ Owner's ruling (2026-11-29): the pipeline map stops being kept by hand. Nobody h
 - Every reader calls the derived graph: `pipeline_query.py`, `move_path.py`, `tools/ci/changed_kind.py` and `data_tests.py`, the manifest loader (the declarations only, without the lanes built from it), the coverage check and the site build. Over the last 30 merged PRs, `changed_kind.py` picks the same verdict and the same light jobs, and `pipeline_query.py node` gives the same boxes and links for every changed path.
 - Checks: `build_pipeline_map.py --check` fails only when the graph cannot be derived (a TOML error, a link to no box, a lane error) or a page fails to build, and when git still tracks the old graph file. A box whose path git does not track is a warning. `pipeline_map_coverage.py` warns on a script or output in no box (exit 1 only with `--strict`); a file in no box only makes `changed_kind.py` choose the full checks. An entry file that calls a file that is gone still fails.
 - `tools/pipeline/map/presets.toml` alone is a light change; any other lane file is full, since `changed_kind.py` reads the boxes to choose the checks.
+
+## Amendment (2026-12-04): the coverage check removed
+
+`pipeline_map_coverage.py` and its `pipeline-map-coverage` step are deleted (lane P-L4 of [process-reset](../projects/process-reset.md)). Since the amendment above it only warned, and it had one catch in the 60 days before, on 2026-11-26 (669359a2c), while it still failed. A file in no box still makes `changed_kind.py` choose the full checks, and `test_agent_docs_map.py` still holds every agent doc to a box.
+
+## Amendment (2026-12-04): no check-skipping stamps
+
+Point 3 and the consequence "lets an unchanged check skip after a commit and in CI" are withdrawn (lane P-L4b of [process-reset](../projects/process-reset.md)). Every queued `check.sh` job runs every time, in CI and locally. `tools/ci/changed_kind.py` (docs, light or full) is the only thing that picks the job set, from the changed paths, and no state passes between runs. The manifest (points 1, 2, 4 and 5) stays.
+
+Measured before the change (2026-12-04):
+
+- CI, 123 successful runs: pull request runs that skipped 50 or more jobs (29 runs, a median 26 % of the jobs) took a median 239 s; pull request runs that skipped none (37 runs) took 231 s. Main's push runs, which traced and recorded the stamps, took 280 s (54 runs), about 50 s more.
+- Only 32 of 69 full-path pull request runs skipped any job.
+- The Windows box, 18 complete runs: a full run took a median 730 s; runs that skipped 78 to 175 jobs took 667 s. The skipped jobs were 98 to 426 of about 2,400 job-seconds, and 11 of the 18 runs skipped at most 2 jobs.
+- The stamp code's own tests took 176 job-seconds in every full run.
+
+What goes: the CI stamp restore, gate, record and save steps and the weekly skip guard (`tools/ci/stamp_gate.py`); the cache probe in the deploy gate (`tools/hosts/deploy/ci_pass.py` needs every shard passed and the `panels-tables` job run, as before); the local stamps, the trace of each job and the declaration audit (`check_stamps.py`, `stamps_cache.py`, `stamps_audit.py`, `stamp_audit/`) with their tests. The weekly full run stays, without the skip guard and the audit. The unit-job declarations move beside `changed_kind.py`, which reads them; they lose their trace audit. `tools/audit/tests/test_unit_imports.py` checks that every module a unit job's tests import lies under its declaration; the data files a suite reads have no such check. `tools/audit/traced.py` and `tools/schematic/panel_stamps.py` stay: `make panels` uses them.
+
+Residual risk: a unit suite that starts reading a data file its declaration does not name can be skipped on a light pull request. Main's full push run, which runs every job, is the net.

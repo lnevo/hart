@@ -22,23 +22,31 @@ HERE = HISTORY
 SRC = Path(os.environ.get("HART_SCREENSHOTS", str(REPO / "media" / "screenshots")))
 OUT_MP4 = HERE / "CATS_Panel_Evolution.mp4"
 OUT_POSTER = HERE / "cats-poster.jpg"
-CANVAS = (1280, 720)    # 16:9 so the three-level desk of November is readable
+CANVAS = (1280, 720)  # 16:9 so the three-level desk of November is readable
 BG = (0, 0, 0)
 CAPTION_H = 44
 SCALE = 0.88
 
 
 class Frame(NamedTuple):
-    name: str          # screenshot file in SRC
-    box: Box | None    # crop box in source pixels, dropping other windows; None fits the whole image
+    name: str  # screenshot file in SRC
+    box: Box | None  # crop box in source pixels, dropping other windows; None fits the whole image
     caption: str
 
 
 FRAMES: list[Frame] = [
     Frame("cats_HART_ctc_20260808_230606.png", (0, 0, 1100, 240), "First draft: station names and bare track"),
     Frame("cats_HART_ctc_20260808_232006.png", (0, 0, 1300, 390), "Yard ladder grows; Barn and Main East appear"),
-    Frame("cats_HART_ctc_20260808_234941.png", (0, 0, 1200, 300), "Some labels renamed as control points (CP Brick, CP Plane, CP 112)"),
-    Frame("cats_HART_ctc_20260808_235941_crop.png", (0, 32, 1450, 300), "Main runs through to Shenango; yard ladder redrawn"),
+    Frame(
+        "cats_HART_ctc_20260808_234941.png",
+        (0, 0, 1200, 300),
+        "Some labels renamed as control points (CP Brick, CP Plane, CP 112)",
+    ),
+    Frame(
+        "cats_HART_ctc_20260808_235941_crop.png",
+        (0, 32, 1450, 300),
+        "Main runs through to Shenango; yard ladder redrawn",
+    ),
     Frame("cats_HART_ctc_20260809_001200.png", (0, 0, 1450, 300), "Route labels added along the diagram"),
     # Later frames come from the desktop and are fitted whole.
     Frame("cats_dispatcher_20260810_104619.png", None, "Live: West Yard, Brick and the yard tracks S-1 to S-5"),
@@ -48,7 +56,11 @@ FRAMES: list[Frame] = [
     Frame("cats_dispatcher_20260825_075630.png", None, "Retitled ABS Digicon; Brick-Plane, Scale and Barn labelled"),
     Frame("cats_dispatcher_20260826_123325.png", None, "Routes lined in green on the CTC Digicon"),
     Frame("cats_dispatcher_20260826_184626.png", None, "Rev A, effective 26 August"),
-    Frame("cats_dispatcher_20261116_225112.png", None, "16 November: generated from the schematic, staging, main and upper level (ABS)"),
+    Frame(
+        "cats_dispatcher_20261116_225112.png",
+        None,
+        "16 November: generated from the schematic, staging, main and upper level (ABS)",
+    ),
 ]
 
 
@@ -72,6 +84,7 @@ def compose(src: Path, box: Box | None, caption: str, font: Font) -> Image.Image
 
 def main() -> None:
     font = load_font(22)
-    build_film([partial(compose, SRC / f.name, f.box, f.caption, font) for f in FRAMES], OUT_MP4, OUT_POSTER,
-               "cats_evo_")
+    build_film(
+        [partial(compose, SRC / f.name, f.box, f.caption, font) for f in FRAMES], OUT_MP4, OUT_POSTER, "cats_evo_"
+    )
     print(f"Wrote {OUT_MP4} and {OUT_POSTER}")

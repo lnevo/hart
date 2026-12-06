@@ -10,6 +10,20 @@
   --k-button: #c99212;
   --k-cal: #7a6a9a;
   --k-relay: #8a5a2b;
+  --pin-motor: #e3eff2;
+  --pin-feedback: #edf4f6;
+  --pin-button: #f8f0dc;
+  --pin-cal: #efecf4;
+  --pin-relay: #f3ebe3;
+}
+/* Dark: the pin tints become dark washes of the same kind colours. */
+:root[data-theme="dark"] .wiring-page, :root[data-theme="dark"] .wr-dialog {
+  --pin-motor: #12333d; --pin-feedback: #16303a; --pin-button: #3a2e0e; --pin-cal: #2a2438; --pin-relay: #33261a;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-theme="device"] .wiring-page, :root[data-theme="device"] .wr-dialog {
+    --pin-motor: #12333d; --pin-feedback: #16303a; --pin-button: #3a2e0e; --pin-cal: #2a2438; --pin-relay: #33261a;
+  }
 }
 
 .visually-hidden {
@@ -29,7 +43,7 @@
   display: grid;
   gap: 0.55rem;
   padding: 0.6rem 0 0.4rem;
-  background: linear-gradient(180deg, var(--paper) 85%, rgba(228, 235, 240, 0));
+  background: linear-gradient(180deg, var(--paper) 85%, transparent);
 }
 
 .wr-search input {
@@ -112,7 +126,7 @@
   margin-top: 2px;
   border: 1px solid var(--rule);
   background: var(--card);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-pop);
 }
 
 .wr-dd-panel[hidden] {
@@ -161,7 +175,7 @@
 }
 
 .wr-dd-opt:hover span {
-  background: rgba(127, 127, 127, 0.14);
+  background: rgba(127, 127, 127, 0.14); /* colour-ok: neutral grey hover, right on both grounds */
 }
 
 .wr-tabs {
@@ -205,7 +219,7 @@
   font-size: 0.7rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #fff;
+  color: var(--on-media-strong);
   background: var(--paper-2);
   border: 1px solid transparent;
 }
@@ -215,7 +229,7 @@
 .wr-cell.k-button { background: var(--k-button); color: var(--ink); }
 .wr-cell.k-cal { background: var(--k-cal); }
 .wr-cell.k-relay { background: var(--k-relay); }
-.wr-cell.k-other { background: var(--ink-soft); }
+.wr-cell.k-other { background: var(--ink-soft); color: var(--surface-hover); }
 .wr-cell.k-reserved {
   color: var(--muted);
   background: repeating-linear-gradient(135deg, var(--paper-2) 0 3px, var(--card) 3px 6px);
@@ -459,9 +473,9 @@
   border-radius: 50%;
   font-size: 0.62rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--on-media-strong);
   flex: 0 0 auto;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); /* colour-ok: the lamp's edge */
 }
 
 .wr-lamp.wr-R { background: var(--lamp-r); }
@@ -527,11 +541,11 @@
   border: 1px solid var(--rule);
   background: var(--card);
   color: var(--ink);
-  box-shadow: 0 20px 60px rgba(18, 26, 34, 0.35);
+  box-shadow: var(--shadow-dialog);
 }
 
 .wr-dialog::backdrop {
-  background: rgba(18, 26, 34, 0.55);
+  background: var(--backdrop);
 }
 
 .wr-dialog-head {
@@ -614,11 +628,11 @@
   min-width: 0;
 }
 
-.wr-pin.k-motor { border-left-color: var(--k-motor); background: #e3eff2; }
-.wr-pin.k-feedback { border-left-color: var(--k-feedback); background: #edf4f6; }
-.wr-pin.k-button { border-left-color: var(--k-button); background: #f8f0dc; }
-.wr-pin.k-cal { border-left-color: var(--k-cal); background: #efecf4; }
-.wr-pin.k-relay { border-left-color: var(--k-relay); background: #f3ebe3; }
+.wr-pin.k-motor { border-left-color: var(--k-motor); background: var(--pin-motor); }
+.wr-pin.k-feedback { border-left-color: var(--k-feedback); background: var(--pin-feedback); }
+.wr-pin.k-button { border-left-color: var(--k-button); background: var(--pin-button); }
+.wr-pin.k-cal { border-left-color: var(--k-cal); background: var(--pin-cal); }
+.wr-pin.k-relay { border-left-color: var(--k-relay); background: var(--pin-relay); }
 .wr-pin.k-reserved { border-left-color: var(--muted); background: var(--paper); color: var(--muted); }
 .wr-pin.k-spare { border-style: dashed; border-left-style: solid; border-left-color: var(--rule); color: var(--muted); }
 .wr-pin.k-lamp.c-R { border-left-color: var(--lamp-r); }

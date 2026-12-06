@@ -4,6 +4,7 @@ The package is what lands on the Pi and Windows. Its layout must not change when
 repo moves the scripts around (ADR-007 amendment 2026-11-12): the host scripts stay at
 cats/scripts/pi and cats/scripts/windows inside it.
 """
+
 from __future__ import annotations
 
 import filecmp
@@ -19,17 +20,37 @@ import unittest.mock
 from pathlib import Path
 from typing import ClassVar
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pi_drop import LOGGER, applied, jython_rows  # noqa: E402
-from win_jython import windows_jython  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import LOGGER, applied, jython_rows
+    from win_jython import windows_jython
+
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
-STEPS = ROOT / "tools/hosts/deploy"   # the entry point's steps: gate, stage, ship_mac, ship_pi, ship_win; common.sh is shared
+STEPS = (
+    ROOT / "tools/hosts/deploy"
+)  # the entry point's steps: gate, stage, ship_mac, ship_pi, ship_win; common.sh is shared
 WRAPPER = ROOT / "cats/scripts/sync_hart_package.sh"
 PI_SRC = ROOT / "tools/hosts/pi"
 WIN_SRC = ROOT / "tools/hosts/windows"
-STAMP_KEYS = ("commit", "branch", "dirty", "dirty_paths", "tables_sha256", "tables_modified_by_deploy",
-              "date", "deployed_from", "target", "source", "redeploy_from")
+STAMP_KEYS = (
+    "commit",
+    "branch",
+    "dirty",
+    "dirty_paths",
+    "tables_sha256",
+    "tables_modified_by_deploy",
+    "date",
+    "deployed_from",
+    "target",
+    "source",
+    "redeploy_from",
+)
 
 
 def python_stub(tmp: Path, digicon_dry: bool = False) -> None:
@@ -44,13 +65,18 @@ def python_stub(tmp: Path, digicon_dry: bool = False) -> None:
     writing call of the Digicon SML script runs as a dry run and is logged in gates.log. Every other python3 call
     goes to the real one unchanged."""
     real = shutil.which("python3")
-    dry = f"""  if [[ "$a" == */disable_digicon_sml_in_tables.py && " $* " != *" --dry-run "* && " $* " != *" --check "* ]]; then
+    dry = (
+        f"""  if [[ "$a" == */disable_digicon_sml_in_tables.py && " $* " != *" --dry-run "* && " $* " != *" --check "* ]]; then
     echo "python3 $*" >>"{tmp}/gates.log"
     exec "{real}" "$@" --dry-run
   fi
-""" if digicon_dry else ""
+"""
+        if digicon_dry
+        else ""
+    )
     tool = tmp / "bin/python3"
-    tool.write_text(f"""#!/bin/bash
+    tool.write_text(
+        f"""#!/bin/bash
 for a in "$@"; do
 {dry}  if [[ "$a" == */disable_digicon_sml_in_tables.py && -f "{tmp}/digicon_enabled" ]]; then
     echo "ERROR: tables.xml has 1 Digicon SML destination(s) Enabled=yes" >&2
@@ -88,7 +114,9 @@ for a in "$@"; do
   fi
 done
 exec "{real}" "$@"
-""", encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
     tool.chmod(0o755)
 
 
@@ -103,8 +131,10 @@ def fake_bin(tmp: Path) -> Path:
         tool.write_text(f'#!/bin/sh\necho "{name} $*" >>"{tmp}/network.log"\nexit 99\n', encoding="utf-8")
         tool.chmod(0o755)
     gh = bin_dir / "gh"
-    gh.write_text(f'#!/bin/sh\necho "gh $*" >>"{tmp}/gh.log"\necho "stand-in: no GitHub in the tests" >&2\nexit 4\n',
-                  encoding="utf-8")
+    gh.write_text(
+        f'#!/bin/sh\necho "gh $*" >>"{tmp}/gh.log"\necho "stand-in: no GitHub in the tests" >&2\nexit 4\n',
+        encoding="utf-8",
+    )
     gh.chmod(0o755)
     python_stub(tmp)
     return bin_dir
@@ -150,8 +180,14 @@ def stage_env(tmp: Path) -> dict[str, str]:
 
 
 def run(script: Path, out: Path, env: dict[str, str], *flags: str, cwd: Path = ROOT) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", str(script), *flags, "--stage-only", str(out)],
-                          cwd=cwd, env=env, capture_output=True, text=True, timeout=600)  # 106 s alone, near 300 s on a loaded box
+    return subprocess.run(
+        ["bash", str(script), *flags, "--stage-only", str(out)],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )  # 106 s alone, near 300 s on a loaded box
 
 
 def read_stamp(path: Path) -> dict[str, str]:
@@ -165,9 +201,14 @@ def tree(root: Path) -> list[str]:
 
 def common_sh(tmp: Path, script: str, *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     """`script` run in bash after sourcing deploy/common.sh, as a deploy step does, in stage_env(`tmp`)."""
-    return subprocess.run(["bash", "-c", f'set -euo pipefail\nsource "$1"\n{script}', "common_sh",
-                           str(STEPS / "common.sh")], cwd=ROOT, env=env or stage_env(tmp), capture_output=True,
-                          text=True, timeout=60)
+    return subprocess.run(
+        ["bash", "-c", f'set -euo pipefail\nsource "$1"\n{script}', "common_sh", str(STEPS / "common.sh")],
+        cwd=ROOT,
+        env=env or stage_env(tmp),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
 
 
 def live_panels() -> list[str]:
@@ -226,8 +267,9 @@ class StageOnly(unittest.TestCase):
         pkg = self.out / "win"
         listing = pkg / "cats/scripts/pi/jython_scripts.txt"
         self.assertTrue(filecmp.cmp(ROOT / "tools/hosts/pi/jython_scripts.txt", listing, shallow=False))
-        self.assertTrue(filecmp.cmp(WIN_SRC / "jython_list.ps1", pkg / "cats/scripts/windows/jython_list.ps1",
-                                    shallow=False))
+        self.assertTrue(
+            filecmp.cmp(WIN_SRC / "jython_list.ps1", pkg / "cats/scripts/windows/jython_list.ps1", shallow=False)
+        )
         rows = windows_jython(listing, pkg)
         self.assertGreater(len(rows), 10, rows)
         self.assertEqual([r for r in rows if not (pkg / r).is_file()], [])
@@ -250,9 +292,8 @@ class StageOnly(unittest.TestCase):
 
     def test_signal_coordinator_ships_with_its_modules(self) -> None:
         """The script and every sibling module it loads (hartlib.coordinator) land, unchanged, in both packages."""
-        import sys
-        sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
         from hartlib import coordinator
+
         files = coordinator.files()
         self.assertGreater(len(files), 1)
         for host in ("pi", "win"):
@@ -264,9 +305,8 @@ class StageOnly(unittest.TestCase):
     def test_panel_status_ships_with_its_parts(self) -> None:
         """panel_status.py and every part it runs (its PARTS, hartlib.coordinator) land, unchanged, in both
         packages, in the folder the host apply scripts copy them from."""
-        import sys
-        sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
         from hartlib import coordinator
+
         files = coordinator.files(coordinator.PANEL_STATUS)
         self.assertGreater(len(files), 1)
         for host in ("pi", "win"):
@@ -284,50 +324,72 @@ class StageOnly(unittest.TestCase):
                 for name in tree(src):
                     if (src / name).is_file():
                         self.assertTrue(filecmp.cmp(src / name, staged / name, shallow=False), name)
-            for name in ("install_ops_files.sh", "patch_jmri_startup.py", "panel_window_sizes.py",
-                         "rewrite_button_icon_paths.py", "install_jmri_web_override.sh"):
+            for name in (
+                "install_ops_files.sh",
+                "patch_jmri_startup.py",
+                "panel_window_sizes.py",
+                "rewrite_button_icon_paths.py",
+                "install_jmri_web_override.sh",
+            ):
                 self.assertTrue((self.out / host / "cats/scripts" / name).is_file(), name)
         self.assertTrue(os.access(self.out / "pi/cats/scripts/pi/apply_hart_package_local.sh", os.X_OK))
 
     def test_the_profile_scripts_run_from_the_package_on_the_hartlib_it_carries(self) -> None:
         """patch_jmri_startup.py and panel_window_sizes.py find hartlib in the package (no checkout there), which
         holds only the modules they import, unchanged."""
-        import sys
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from pi_drop import HARTLIB_HOST_MODULES
+
         for host in ("pi", "win"):
             pkg = self.out / host
             staged = pkg / "tools/hartlib/src/hartlib"
             self.assertEqual(tree(staged), sorted(HARTLIB_HOST_MODULES), host)
             for name in HARTLIB_HOST_MODULES:
-                self.assertTrue(filecmp.cmp(ROOT / "tools/hartlib/src/hartlib" / name, staged / name,
-                                            shallow=False), f"{host}: {name}")
+                self.assertTrue(
+                    filecmp.cmp(ROOT / "tools/hartlib/src/hartlib" / name, staged / name, shallow=False),
+                    f"{host}: {name}",
+                )
             profile = self.tmp / f"{host}-profile.xml"
-            profile.write_text('<startup><perform class="jmri.util.startup.configurexml.PerformFileModelXml" '
-                               'name="preference:tables.xml"/></startup>', encoding="utf-8")
-            for argv in (["patch_jmri_startup.py", "load-tables", "--profile", str(profile),
-                          "--tables", "preference:tables.xml"],
-                         ["panel_window_sizes.py", "--help"]):
+            profile.write_text(
+                '<startup><perform class="jmri.util.startup.configurexml.PerformFileModelXml" '
+                'name="preference:tables.xml"/></startup>',
+                encoding="utf-8",
+            )
+            for argv in (
+                [
+                    "patch_jmri_startup.py",
+                    "load-tables",
+                    "--profile",
+                    str(profile),
+                    "--tables",
+                    "preference:tables.xml",
+                ],
+                ["panel_window_sizes.py", "--help"],
+            ):
                 with self.subTest(host=host, script=argv[0]):
                     # -B: no __pycache__ left in the package the other tests read
-                    done = subprocess.run([sys.executable, "-I", "-B", str(pkg / "cats/scripts" / argv[0]),
-                                           *argv[1:]], cwd=self.tmp, capture_output=True, text=True, timeout=60)
+                    done = subprocess.run(
+                        [sys.executable, "-I", "-B", str(pkg / "cats/scripts" / argv[0]), *argv[1:]],
+                        cwd=self.tmp,
+                        capture_output=True,
+                        text=True,
+                        timeout=60,
+                    )
                     self.assertEqual(done.returncode, 0, done.stderr)
             self.assertIn('name="preference:tables.xml"', profile.read_text(encoding="utf-8"))
 
     def test_parked_features_stay_out_of_the_package(self) -> None:
         """A parked feature's files outside tables.xml are not shipped (hartlib.parked), so the host apply scripts
         install none of them and leave the copies already on a host alone; an unparked one ships."""
-        import sys
-        sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
         from hartlib import parked
+
         dispatcher = "dispatcher" in parked.PARKED
         uss = "uss" in parked.PARKED
         for host in ("pi", "win"):
             pkg = self.out / host
             self.assertEqual((pkg / "jmri/layouts/hart/dispatcher").exists(), not dispatcher, host)
-            self.assertEqual((pkg / "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py").exists(),
-                             not dispatcher, host)
+            self.assertEqual(
+                (pkg / "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py").exists(), not dispatcher, host
+            )
             self.assertEqual((pkg / "ctc").exists(), not uss, host)
             self.assertTrue((pkg / "jmri/layouts/hart/scripts/hide_cats_desk_windows.py").is_file(), host)
 
@@ -443,8 +505,15 @@ class MacStepStopsOnAMissingScript(unittest.TestCase):
             gone = next(r.path for r in jython_rows() if r.role == "sibling")
             (repo / gone).unlink()
             env.update(HOME=str(tmp / "home"), JMRI_HOME=str(tmp / "jmri"), HART_EVENTS_DIR="off")
-            done = subprocess.run(["bash", str(repo / "tools/hosts/deploy/ship_mac.sh")], cwd=repo, env=env,
-                                  capture_output=True, text=True, timeout=300, check=False)
+            done = subprocess.run(
+                ["bash", str(repo / "tools/hosts/deploy/ship_mac.sh")],
+                cwd=repo,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=300,
+                check=False,
+            )
             self.assertEqual(done.returncode, 1, done.stdout[-2000:] + done.stderr[-2000:])
             self.assertIn(f"names jython the repo lacks: {gone}", done.stderr)
             self.assertFalse((tmp / "home/JMRI_UserFiles").exists(), "the Mac install began")
@@ -490,8 +559,9 @@ class StampNamesWhatWasShipped(unittest.TestCase):
             committed = git("show", "HEAD:jmri/layouts/hart/output/tables.xml", repo=self.repo, raw=True)
             want = "no" if hashlib.sha256(committed).hexdigest() == shipped else "yes"
             self.assertEqual(stamp["tables_modified_by_deploy"], want)
-        self.assertIn(f"WARNING: this checkout has {len(self.changes)} uncommitted or untracked path(s).",
-                      self.done.stderr)
+        self.assertIn(
+            f"WARNING: this checkout has {len(self.changes)} uncommitted or untracked path(s).", self.done.stderr
+        )
 
 
 class FinderLitterStaysOut(unittest.TestCase):
@@ -501,15 +571,19 @@ class FinderLitterStaysOut(unittest.TestCase):
     a killed run would leave it and other runs staging at the same time would copy it.
     """
 
-    PLANTED = ("jmri/resources/jmri-web/.DS_Store", "jmri/resources/jmri-web/servlet/.DS_Store",
-               "tools/hosts/pi/.DS_Store", "tools/hosts/windows/._apply_hart_package_local.ps1")
+    PLANTED = (
+        "jmri/resources/jmri-web/.DS_Store",
+        "jmri/resources/jmri-web/servlet/.DS_Store",
+        "tools/hosts/pi/.DS_Store",
+        "tools/hosts/windows/._apply_hart_package_local.ps1",
+    )
 
     def test_package_has_no_finder_files(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             tmp = Path(name)
             repo, env = private_clone(tmp)
             for rel in self.PLANTED:
-                self.assertTrue((repo / rel).parent.is_dir(), rel)     # a folder the stage copies
+                self.assertTrue((repo / rel).parent.is_dir(), rel)  # a folder the stage copies
                 (repo / rel).write_bytes(b"\0")
             out = tmp / "stage"
             done = run(repo / "tools/hosts/sync_hart_package.sh", out, env, cwd=repo)
@@ -547,8 +621,11 @@ class StageRsyncsSkipLitter(unittest.TestCase):
     def test_the_call_finder_sees_chained_and_split_rsyncs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / "fake.sh"
-            fake.write_text('[[ -d x ]] && rsync -a "$a/" "$b/"\nif true; then rsync \\\n  -a "$c/" "$d/"; fi\n'
-                            '# rsync -a "$commented/" out\n', encoding="utf-8")
+            fake.write_text(
+                '[[ -d x ]] && rsync -a "$a/" "$b/"\nif true; then rsync \\\n  -a "$c/" "$d/"; fi\n'
+                '# rsync -a "$commented/" out\n',
+                encoding="utf-8",
+            )
             with unittest.mock.patch(f"{__name__}.STEPS", Path(tmp)):
                 calls = self.rsync_calls("fake.sh")
         self.assertEqual(len(calls), 2, calls)
@@ -565,8 +642,9 @@ class StageOnlyRefusals(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             env = stage_env(Path(tmp))
             for flags in (["--stage-only="], ["--pi", "--stage-only="], ["--stage-only", ""]):
-                done = subprocess.run(["bash", str(SYNC), *flags], cwd=ROOT, env=env,
-                                      capture_output=True, text=True, timeout=60)
+                done = subprocess.run(
+                    ["bash", str(SYNC), *flags], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60
+                )
                 self.assertNotEqual(done.returncode, 0, flags)
                 self.assertIn("--stage-only needs a folder", done.stderr, flags)
             self.assertFalse((Path(tmp) / "network.log").exists())
@@ -598,8 +676,7 @@ class StageOnlyRefusals(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             keep = Path(tmp) / "keep.txt"
             keep.write_text("mine", encoding="utf-8")
-            done = subprocess.run(["bash", str(SYNC), "--stage-only", tmp], cwd=ROOT,
-                                  capture_output=True, text=True)
+            done = subprocess.run(["bash", str(SYNC), "--stage-only", tmp], cwd=ROOT, capture_output=True, text=True)
             self.assertNotEqual(done.returncode, 0)
             self.assertIn("is not empty", done.stderr)
             self.assertEqual(keep.read_text(encoding="utf-8"), "mine")
@@ -612,10 +689,15 @@ class HostApplyInstallsStampLast(unittest.TestCase):
     def test_pi(self) -> None:
         """The Pi's apply step, run on a made-up drop (pi_drop): its Operations and desktop icon steps log whether the
         stamp is already installed when they run."""
-        probe = (LOGGER + 'if [[ -e "$JMRI_USERFILES/cats/deploy_stamp.txt" ]]; then where=present; else where=absent; fi\n'
-                 'echo "stamp $where in $(basename "$0")" >>"$PI_DROP_LOG"\n')
-        package = {"cats/deploy_stamp.txt": "commit=abc\n", "cats/scripts/install_ops_files.sh": probe,
-                   "cats/scripts/pi/install_desktop_icons.sh": probe}
+        probe = (
+            LOGGER + 'if [[ -e "$JMRI_USERFILES/cats/deploy_stamp.txt" ]]; then where=present; else where=absent; fi\n'
+            'echo "stamp $where in $(basename "$0")" >>"$PI_DROP_LOG"\n'
+        )
+        package = {
+            "cats/deploy_stamp.txt": "commit=abc\n",
+            "cats/scripts/install_ops_files.sh": probe,
+            "cats/scripts/pi/install_desktop_icons.sh": probe,
+        }
         with applied(package) as pi:
             self.assertEqual(0, pi.code, pi.out[-2000:])
             self.assertEqual("commit=abc\n", (pi.user_files / "cats/deploy_stamp.txt").read_text(encoding="utf-8"))
@@ -634,8 +716,10 @@ class DirtyListUnderPipefail(unittest.TestCase):
     """A long dirty-path list must warn, not kill the deploy with SIGPIPE (exit 141): common.sh's deploy_facts, with
     git answering 20000 changed paths."""
 
-    GIT = ('git() { case " $* " in *" status "*) seq 1 20000 | sed "s/^/ M file/" ;; '
-           '*" --abbrev-ref "*) echo a-branch ;; *) echo 0123456789abcdef0123456789abcdef01234567 ;; esac; }')
+    GIT = (
+        'git() { case " $* " in *" status "*) seq 1 20000 | sed "s/^/ M file/" ;; '
+        '*" --abbrev-ref "*) echo a-branch ;; *) echo 0123456789abcdef0123456789abcdef01234567 ;; esac; }'
+    )
 
     def test_long_list_prints_ten_and_exits_zero(self) -> None:
         with tempfile.TemporaryDirectory() as name:

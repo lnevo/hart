@@ -8,7 +8,7 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
   project   project, status (running | done), text          a project starts or ends
   lane      project, lane, status, text [pr, branch]        a lane starts, changes state or ends
   worktree  branch, topic [project, lane]                   make wt made a worktree (maps the branch to its lane)
-  merge     pr, commit, text                                a PR merged through the land queue
+  merge     pr, commit, text                                a PR merged through make land
   land      pr, exit, text                                  a land job ended without a merge
   deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
   remote    branch, exit, text                              a make remote run ended
@@ -17,6 +17,7 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
 
 Shell: python3 tools/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit must be integers; the rest stays text)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,7 +26,8 @@ import os
 import sys
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
+from collections.abc import Iterator
 
 KINDS = ("project", "lane", "worktree", "merge", "land", "deploy", "remote", "note", "sample")
 
@@ -38,7 +40,16 @@ def now() -> datetime:
     return datetime.now().astimezone().replace(microsecond=0)
 
 
-def append(kind: str, text: str = "", *, at: datetime | None = None, folder: Path | None = None, **fields: Any) -> dict[str, Any]:
+def project_slug(value: Any) -> Any:
+    if not isinstance(value, str) or not value.strip():
+        return value
+    name = value.strip().rsplit("/", 1)[-1]
+    return name[:-3] if name.endswith(".md") else name
+
+
+def append(
+    kind: str, text: str = "", *, at: datetime | None = None, folder: Path | None = None, **fields: Any
+) -> dict[str, Any]:
     """Append one event and return it. One write call per line, so lines from several processes never interleave.
     HART_EVENTS_DIR=off writes nothing: tests of the tools that log set it."""
     if kind not in KINDS:
@@ -46,9 +57,15 @@ def append(kind: str, text: str = "", *, at: datetime | None = None, folder: Pat
     for key in NUMBERS:
         if fields.get(key) is not None and type(fields[key]) is not int:
             raise ValueError(f"{key} must be an integer, not {fields[key]!r}")
+    if "project" in fields:
+        fields["project"] = project_slug(fields["project"])
     when = at or now()
-    event = {"at": when.isoformat(), "kind": kind, **({"text": text} if text else {}),
-             **{k: v for k, v in fields.items() if v is not None and v != ""}}
+    event = {
+        "at": when.isoformat(),
+        "kind": kind,
+        **({"text": text} if text else {}),
+        **{k: v for k, v in fields.items() if v is not None and v != ""},
+    }
     if folder is None and os.environ.get("HART_EVENTS_DIR") == "off":
         return event
     folder = folder or events_dir()
@@ -77,10 +94,12 @@ def read(since: date, folder: Path | None = None) -> Iterator[dict[str, Any]]:
                 except ValueError:
                     continue
                 if isinstance(ev, dict) and "at" in ev and "kind" in ev:
+                    if "project" in ev:
+                        ev["project"] = project_slug(ev["project"])
                     yield ev
 
 
-NUMBERS = ("pr", "exit")   # the only CLI fields stored as numbers: a lane id, sha or ETA of digits stays a string
+NUMBERS = ("pr", "exit")  # the only CLI fields stored as numbers: a lane id, sha or ETA of digits stays a string
 
 
 def parse_value(key: str, raw: str) -> Any:
@@ -93,7 +112,9 @@ def parse_value(key: str, raw: str) -> Any:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Append one event to the HART event log (ADR-040 amendment of 2026-11-30).")
+    ap = argparse.ArgumentParser(
+        description="Append one event to the HART event log (ADR-040 amendment of 2026-11-30)."
+    )
     ap.add_argument("kind", choices=KINDS)
     ap.add_argument("text")
     ap.add_argument("fields", nargs="*", metavar="key=value")

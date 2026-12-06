@@ -5,6 +5,7 @@ The equipment card (generate_card_template.build_card) and the CC/WB label (card
 these, so a change here reaches both. Each helper writes its cell
 properties in one fixed order, as Word stores them in that order.
 """
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -69,6 +70,7 @@ FOOTER_CLR = (80, 80, 80)
 
 class CardImages(NamedTuple):
     """Logo and icon paths a builder draws; a missing file gets a text placeholder."""
+
     logo: Path
     road_name: Path
     road_num: Path
@@ -116,8 +118,16 @@ def card_table(cell: _Cell, rows: int) -> Table:
     return t
 
 
-def section(row: _Row, height: int, *, top: int, bottom: int, valign: WD_ALIGN_VERTICAL,
-            left: int = SIDE_PAD, right: int = SIDE_PAD) -> _Cell:
+def section(
+    row: _Row,
+    height: int,
+    *,
+    top: int,
+    bottom: int,
+    valign: WD_ALIGN_VERTICAL,
+    left: int = SIDE_PAD,
+    right: int = SIDE_PAD,
+) -> _Cell:
     """Size one body row and return its cell, padded and aligned."""
     row_h(row, height)
     cell = row.cells[0]

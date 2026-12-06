@@ -5,6 +5,7 @@ The checks read pixels where the drawing puts track, frogs and needles; those do
 on which fonts are installed. Fonts come from sheet_kit, which warns and uses the PIL default
 when the Mac fonts are absent; the warnings are swallowed here.
 """
+
 import io
 import sys
 import tempfile
@@ -14,9 +15,14 @@ from unittest import mock
 
 from PIL import Image, ImageDraw, ImageFont
 
-HART = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(HART / "ops/station_maps/scripts"))
-sys.path.insert(0, str(HART / "ops/hart-ops/publications"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HART = REPO_ROOT
+use("ops/station_maps/scripts")
+use("ops/hart-ops/publications")
 
 import pub_fonts  # noqa: E402
 import render_barn_station_map as barn  # noqa: E402
@@ -44,8 +50,15 @@ def default_font(path: str, size: int) -> ImageFont.ImageFont:
 class SheetCompass(unittest.TestCase):
     def draw(self, style: str, turned: bool = False) -> Image.Image:
         img = Image.new("RGB", (300, 300), WHITE)
-        station_compass.draw_sheet_compass(ImageDraw.Draw(img), 150, 150, 74, style=style,  # type: ignore[arg-type]
-                                           turned=turned, load_font=default_font)
+        station_compass.draw_sheet_compass(
+            ImageDraw.Draw(img),
+            150,
+            150,
+            74,
+            style=style,  # type: ignore[arg-type]
+            turned=turned,
+            load_font=default_font,
+        )
         return img
 
     def test_kite_points_gold_north_up(self) -> None:
@@ -72,8 +85,13 @@ class SheetCompass(unittest.TestCase):
         d = ImageDraw.Draw(Image.new("RGB", (300, 300), WHITE))
         station_compass.draw_sheet_compass(d, 150, 150, 50, style="kite", load_font=loader)
         station_compass.draw_sheet_compass(d, 150, 150, 74, style="split", load_font=loader)
-        self.assertEqual(sizes, [(pub_fonts.ARIAL_BOLD, station_compass.KITE_LETTER_PX),
-                                 (pub_fonts.ARIAL_BOLD, station_compass.SPLIT_LETTER_PX)])
+        self.assertEqual(
+            sizes,
+            [
+                (pub_fonts.ARIAL_BOLD, station_compass.KITE_LETTER_PX),
+                (pub_fonts.ARIAL_BOLD, station_compass.SPLIT_LETTER_PX),
+            ],
+        )
 
     def test_kite_has_no_turned_form_and_styles_are_checked(self) -> None:
         d = ImageDraw.Draw(Image.new("RGB", (10, 10)))
@@ -86,16 +104,20 @@ class SheetCompass(unittest.TestCase):
 
 class SheetKitLoadFont(unittest.TestCase):
     def test_looks_up_the_file_name_in_the_sheet_folders(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(sheet_kit, "SANS_DIRS", (Path(tmp),)), \
-                    mock.patch.object(sheet_kit, "find_font", return_value=None) as find, quiet():
-                sheet_kit.load_font("/elsewhere/Arial Bold.ttf", 14)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(sheet_kit, "SANS_DIRS", (Path(tmp),)),
+            mock.patch.object(sheet_kit, "find_font", return_value=None) as find,
+            quiet(),
+        ):
+            sheet_kit.load_font("/elsewhere/Arial Bold.ttf", 14)
         find.assert_called_once_with(["Arial Bold.ttf", "Arial.ttf"], 14, (Path(tmp),))
 
     def test_bold_missing_falls_back_to_arial_regular(self) -> None:
         regular = object()
-        with mock.patch.object(sheet_kit, "find_font",
-                               side_effect=lambda names, size, dirs: regular if "Arial.ttf" in names else None):
+        with mock.patch.object(
+            sheet_kit, "find_font", side_effect=lambda names, size, dirs: regular if "Arial.ttf" in names else None
+        ):
             self.assertIs(sheet_kit.load_font("/x/Arial Bold.ttf", 14), regular)
 
     def test_regular_is_looked_up_once(self) -> None:
@@ -147,11 +169,14 @@ class Barn(unittest.TestCase):
     def test_main_stops_with_the_template_name_when_it_is_missing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            with mock.patch.object(barn, "render"), mock.patch.object(barn, "HOPS", root), \
-                    mock.patch.object(barn, "ROOT", root), \
-                    mock.patch.object(barn, "DOCX_TEMPLATE", root / "none.docx"):
-                with self.assertRaises(SystemExit) as cm:
-                    barn.main()
+            with (
+                mock.patch.object(barn, "render"),
+                mock.patch.object(barn, "HOPS", root),
+                mock.patch.object(barn, "ROOT", root),
+                mock.patch.object(barn, "DOCX_TEMPLATE", root / "none.docx"),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                barn.main()
             self.assertIn(str(root / "none.docx"), str(cm.exception))
             self.assertIsInstance(cm.exception.__cause__, sheet_kit.SheetTemplateMissing)
 

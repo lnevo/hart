@@ -10,10 +10,25 @@ MIN_TURNS = 5
 PROGRESS = ".claude/progress"
 
 
+def rev_parse(cwd: str, *args: str) -> Path:
+    return Path(
+        subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", *args],
+            cwd=cwd or None,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        ).stdout.strip()
+    )
+
+
 def main_checkout(cwd: str) -> Path:
-    common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=cwd or None,
-                            capture_output=True, text=True, timeout=10, check=True).stdout.strip()
-    return Path(common).parent
+    return rev_parse(cwd, "--git-common-dir").parent
+
+
+def own_checkout(cwd: str) -> Path:
+    return rev_parse(cwd, "--show-toplevel")
 
 
 def transcript(path: str) -> tuple[int, float | None]:
@@ -35,16 +50,25 @@ def reason(payload: dict[str, object]) -> str:
         agent = str(payload.get("agent_type") or "")
         if payload.get("stop_hook_active") or not agent or "/" in agent:
             return ""
-        root = main_checkout(str(payload.get("cwd") or ""))
+        cwd = str(payload.get("cwd") or "")
+        root, own = main_checkout(cwd), own_checkout(cwd)
         if not (root / ".claude/agents" / f"{agent}.md").is_file():
             return ""
         turns, start = transcript(str(payload.get("agent_transcript_path") or ""))
         if turns <= MIN_TURNS:
             return ""
-        found = [p for p in (root / PROGRESS).glob(f"{agent}-*.md") if start is None or p.stat().st_mtime >= start]
+        found = [
+            p
+            for folder in {root, own}
+            for p in (folder / PROGRESS).glob(f"{agent}-*.md")
+            if start is None or p.stat().st_mtime >= start
+        ]
         if found:
             return ""
-        return (f"Before you stop: write your report and what is left to {root / PROGRESS}/{agent}-<topic>.md "
-                f"(the topic from your brief), so a stop or a cleared context loses nothing. Then stop.")
+        return (
+            f"Before you stop: write your report and what is left to {own / PROGRESS}/{agent}-<topic>.md "
+            f"(the topic from your brief; the worktree sweep keeps it), so a stop or a cleared context loses "
+            f"nothing. Then stop."
+        )
     except Exception:
         return ""

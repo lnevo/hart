@@ -14,6 +14,7 @@ Live CATS ABS is HOLD_ONLY on the same JMRI masts (ADR-005 names).
 CATS-prefixed twin masts are gone, so this compares SML aspect vs MQTT head
 appearance (what CATS ABS paints / LCOS sees). `held` is CATS ABS Hold.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -34,13 +35,14 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent
 # where the mosquitto clients are looked for: PATH, then MacPorts' bin folder (the Mac's install)
 CLIENT_DIRS = (*os.environ.get("PATH", "").split(os.pathsep), "/opt/local/bin")
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, level_masts, paths, railroad, sml_qa, tables as tables_mod  # noqa: E402
 from hartlib.hosts import jmri_json_url, mqtt_broker  # noqa: E402
 
-ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / "tools" / "audit"))
+hartlib.root.use("tools/audit")
 from check_wiring_crosswalk import read_tables  # noqa: E402
 
 HOST = mqtt_broker()
@@ -52,7 +54,7 @@ SETTLE = 4.5
 # the topic of each kind of retained state the QA drives (LCOS status topics, never a command topic)
 TURNOUT_TOPIC = "track/turnout/{}"
 SENSOR_TOPIC = "track/sensor/{}"
-HEAD_TOPICS = "track/signalhead/#"      # every signal head's appearance, read only
+HEAD_TOPICS = "track/signalhead/#"  # every signal head's appearance, read only
 
 
 class QAError(Exception):
@@ -80,8 +82,9 @@ SUB_DONE = (0, 27)
 def subscribe(topic: str, *options: str) -> str:
     """mosquitto_sub's output for one topic filter (-v: "topic payload" lines); SubscribeError naming the topic, the
     exit code and what the client said when it exits with any code but SUB_DONE."""
-    p = subprocess.run([client("mosquitto_sub"), "-h", HOST, "-t", topic, *options, "-W", "2", "-v"],
-                       capture_output=True, text=True)
+    p = subprocess.run(
+        [client("mosquitto_sub"), "-h", HOST, "-t", topic, *options, "-W", "2", "-v"], capture_output=True, text=True
+    )
     if p.returncode not in SUB_DONE:
         said = p.stderr.strip() or "nothing on stderr"
         raise SubscribeError(f"mosquitto_sub -h {HOST} on {topic} exited {p.returncode}: {said}")
@@ -90,7 +93,7 @@ def subscribe(topic: str, *options: str) -> str:
 
 STOPLIKE = {"Stop", "Unlit", "Dark", "Held", None, ""}
 
-Write = tuple[str, str]      # (topic, payload) of one retained message
+Write = tuple[str, str]  # (topic, payload) of one retained message
 
 
 def pub(topic: str, payload: str) -> None:
@@ -121,8 +124,10 @@ def writes(change: sml_qa.Change, drives: Mapping[str, sml_qa.Drive]) -> list[Wr
     if d.feedback:
         thrown = change.state == "THROWN"
         normal, reverse = d.feedback
-        out += [(SENSOR_TOPIC.format(normal), "INACTIVE" if thrown else "ACTIVE"),
-                (SENSOR_TOPIC.format(reverse), "ACTIVE" if thrown else "INACTIVE")]
+        out += [
+            (SENSOR_TOPIC.format(normal), "INACTIVE" if thrown else "ACTIVE"),
+            (SENSOR_TOPIC.format(reverse), "ACTIVE" if thrown else "INACTIVE"),
+        ]
     return out + [(TURNOUT_TOPIC.format(d.address), change.state)]
 
 
@@ -131,9 +136,11 @@ def touched_topics(drives: Mapping[str, sml_qa.Drive]) -> list[str]:
     their feedback sensors in the same order, then the occupancy sensors in the order the steps first name them
     (`drives` keeps that order)."""
     turnouts = sorted((d for d in drives.values() if d.layer == "turnout"), key=lambda d: int(d.address))
-    return ([TURNOUT_TOPIC.format(d.address) for d in turnouts]
-            + [SENSOR_TOPIC.format(a) for d in turnouts for a in d.feedback or ()]
-            + [SENSOR_TOPIC.format(d.address) for d in drives.values() if d.layer == "occupancy"])
+    return (
+        [TURNOUT_TOPIC.format(d.address) for d in turnouts]
+        + [SENSOR_TOPIC.format(a) for d in turnouts for a in d.feedback or ()]
+        + [SENSOR_TOPIC.format(d.address) for d in drives.values() if d.layer == "occupancy"]
+    )
 
 
 def capture_baseline(topics: Sequence[str]) -> dict:
@@ -164,19 +171,18 @@ def load_mast_heads(tables: Path | None = None) -> dict[str, tuple[str, ...]]:
     _comments, masts, bad = read_tables(root)
     if bad:
         raise QAError("tables.xml head masts the QA cannot read: " + "; ".join(bad))
-    return {mast: tuple(heads) for mast, heads in masts.items()
-            if not all(level_masts.is_level_head(h) for h in heads)}
+    return {mast: tuple(heads) for mast, heads in masts.items() if not all(level_masts.is_level_head(h) for h in heads)}
 
 
 # Mast userName -> head system names. MQTT appearance must match JMRI JSON for
 # CATS ABS HOLD_ONLY paint. Mast 6LB reads ("IH432",), its one wired head (ADR-024).
-MAST_HEADS: dict[str, tuple[str, ...]] = {}     # filled by main() from load_mast_heads()
+MAST_HEADS: dict[str, tuple[str, ...]] = {}  # filled by main() from load_mast_heads()
 
 
 STOP_HEAD = {"Red", "Dark", "Held", None, ""}
 
 
-MastState = dict[str, object]        # {"aspect": str | None, "held": bool | None}
+MastState = dict[str, object]  # {"aspect": str | None, "held": bool | None}
 
 
 def _mast_table_from_json(data: Sequence[Mapping[str, Mapping[str, object]]]) -> dict[str, MastState]:
@@ -260,12 +266,13 @@ def render(snap: Mapping[str, object], heads_mqtt: Mapping[str, str]) -> str:
     return "\n".join(lines)
 
 
-Want = str      # "stop", "nonstop", or an exact aspect name
+Want = str  # "stop", "nonstop", or an exact aspect name
 
 
 @dataclass
 class Run:
     """What one QA run collects: the notes file's sections and the failed checks."""
+
     notes: list[str] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
 
@@ -294,7 +301,7 @@ def check(run: Run, snap: Mapping[str, object], tag: str, expect: Iterable[tuple
 def check_mqtt_heads(run: Run, snap: Mapping[str, object], heads_mqtt: Mapping[str, str], tag: str) -> None:
     """Stop-like SML must not leave a live Green/Yellow on any mast head."""
     for mast, ihs in MAST_HEADS.items():
-        wired = [ih for ih in ihs if re.fullmatch(r"IH\d+", ih)]    # only wired heads publish (ADR-024)
+        wired = [ih for ih in ihs if re.fullmatch(r"IH\d+", ih)]  # only wired heads publish (ADR-024)
         aspect = aspect_of(snap, mast)
         if not wired or aspect is None:
             continue
@@ -345,8 +352,11 @@ def step_list(steps: Sequence[sml_qa.Step], drives: Mapping[str, sml_qa.Drive]) 
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("--list", action="store_true",
-                    help="print the steps and the retained messages each writes; nothing is published or read")
+    ap.add_argument(
+        "--list",
+        action="store_true",
+        help="print the steps and the retained messages each writes; nothing is published or read",
+    )
     args = ap.parse_args(argv)
     try:
         steps, drives = load_steps()
@@ -363,7 +373,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print("capturing retained baseline…", flush=True)
     try:
         baseline = capture_baseline(touched_topics(drives))
-    except SubscribeError as err:       # nothing published yet
+    except SubscribeError as err:  # nothing published yet
         print(f"run_native_sml_qa: baseline not captured, nothing driven: {err}", file=sys.stderr)
         return 2
     (OUT / "native_sml_qa_baseline.json").write_text(json.dumps(baseline, indent=1))
@@ -378,7 +388,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 pub(topic, payload)
             time.sleep(SETTLE)
             observe(run, "qa99_restored", "Retained baseline restored.")
-    except SubscribeError as err:       # the baseline was published back before this
+    except SubscribeError as err:  # the baseline was published back before this
         run.notes.append(f"## stopped\nA read failed, so the run stopped here: {err}\n")
         report(run)
         print(f"run_native_sml_qa: {err}", file=sys.stderr)

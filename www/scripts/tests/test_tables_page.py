@@ -1,4 +1,5 @@
 """The tables file page and its browser data follow tables.xml, and the check catches drift."""
+
 import contextlib
 import io
 import json
@@ -10,8 +11,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
+hartlib.root.use("www/scripts")
 import build_tables_browser as btb  # noqa: E402
 import prepare_github_pages  # noqa: E402
 import tables_page  # noqa: E402
@@ -59,15 +65,22 @@ class Facts(unittest.TestCase):
         raw, root = btb.load()
         jv = root.find("jmriversion")
         jv.find("test").text, jv.find("modifier").text = "3", "ish"
-        self.assertEqual(tables_page.facts(raw, root)["version"],
-                         f"{jv.findtext('major')}.{jv.findtext('minor')}.3ish")
+        self.assertEqual(tables_page.facts(raw, root)["version"], f"{jv.findtext('major')}.{jv.findtext('minor')}.3ish")
 
     def test_detector_named_by_system_name_counts_once(self):
         raw, root = btb.load()
-        sensors = {e.findtext("userName"): e.findtext("systemName")
-                   for m in root.findall("sensors") for e in m if e.tag == "sensor"}
-        lb = next(lb for m in root.findall("layoutblocks") for lb in m
-                  if lb.tag == "layoutblock" and lb.get("occupancysensor") == "BS K-1")
+        sensors = {
+            e.findtext("userName"): e.findtext("systemName")
+            for m in root.findall("sensors")
+            for e in m
+            if e.tag == "sensor"
+        }
+        lb = next(
+            lb
+            for m in root.findall("layoutblocks")
+            for lb in m
+            if lb.tag == "layoutblock" and lb.get("occupancysensor") == "BS K-1"
+        )
         lb.set("occupancysensor", sensors["BS K-1"])
         f = tables_page.facts(raw, root)
         self.assertEqual((f["detectors"], f["sharedCount"]), (self.f["detectors"], self.f["sharedCount"]))
@@ -90,6 +103,7 @@ class Facts(unittest.TestCase):
         # the occupancy sensor of the OS block it is part of (devices.csv part_of), so each such OS block's sensor is
         # shared, and no other
         from hartlib import devices
+
         parts = [r for r in devices.load(devices.master_path(btb.SRC.parents[1] / "data")) if r.role == "part"]
         self.assertEqual(self.f["sharedCount"], len({r.part_of for r in parts}))
         self.assertEqual(self.f["sharedExamples"], [])
@@ -103,8 +117,11 @@ class OtherPages(unittest.TestCase):
         text = (btb.WWW / "ai/control.html").read_text(encoding="utf-8")
         m = re.search(r"(\d+) signal masts and (\d+) Signal Mast Logic pairs", text)
         self.assertIsNotNone(m, "ai/control.html no longer states the counts; drop this test")
-        self.assertEqual((int(m.group(1)), int(m.group(2))), (meta["masts"], meta["smlDestinations"]),
-                         "update the counts in www/ai/control.html")
+        self.assertEqual(
+            (int(m.group(1)), int(m.group(2))),
+            (meta["masts"], meta["smlDestinations"]),
+            "update the counts in www/ai/control.html",
+        )
         # sections and transits are parked (hartlib.parked): the page keeps their last counts and says so
         if "dispatcher" in tables_page.parked.PARKED:
             self.assertIn("197 sections and 187 transits", text)
@@ -119,7 +136,10 @@ class Words(unittest.TestCase):
 
     def test_bar_never_runs_past_its_width(self):
         for obj, pan in ((0.7256, 0.2733), (0.5, 0.5), (0.999, 0.0005), (0.0, 1.0)):
-            rects = [(int(x), int(w)) for x, w in re.findall(r'<rect[^>]* x="(\d+)"[^>]* width="(\d+)"', tables_page.bar(obj, pan))]
+            rects = [
+                (int(x), int(w))
+                for x, w in re.findall(r'<rect[^>]* x="(\d+)"[^>]* width="(\d+)"', tables_page.bar(obj, pan))
+            ]
             self.assertLessEqual(rects[-1][0] + rects[-1][1], tables_page.BAR_X + tables_page.BAR_W, (obj, pan))
 
 
@@ -144,8 +164,11 @@ class Drift(Copy):
         self.assertEqual(btb.stale(self.www, self.src), [])
 
     def test_new_layout_block_makes_the_page_stale(self):
-        self.edit("</layoutblocks>", '  <layoutblock systemName="ILB999" occupancysensor="BS K-1">'
-                  "<systemName>ILB999</systemName><userName>Test block</userName></layoutblock>\n  </layoutblocks>")
+        self.edit(
+            "</layoutblocks>",
+            '  <layoutblock systemName="ILB999" occupancysensor="BS K-1">'
+            "<systemName>ILB999</systemName><userName>Test block</userName></layoutblock>\n  </layoutblocks>",
+        )
         self.assertIn(btb.PAGE_REL, btb.stale(self.www, self.src))
         before = int(self.region("layout-blocks"))
         btb.write(self.www, self.src)
@@ -175,8 +198,10 @@ class Drift(Copy):
             btb.outputs(self.www, self.src)
 
     def test_missing_conditionalng_action_gives_a_message(self):
-        self.edit("<systemName>IQDA:AUTO:0001</systemName>\n      </Socket>",
-                  "<systemName>IQDA:GONE</systemName>\n      </Socket>")
+        self.edit(
+            "<systemName>IQDA:AUTO:0001</systemName>\n      </Socket>",
+            "<systemName>IQDA:GONE</systemName>\n      </Socket>",
+        )
         self.src.write_text(self.xml, encoding="utf-8")
         with self.assertRaisesRegex(btb.BrowserDataError, "no connected action"):
             btb.outputs(self.www, self.src)
@@ -197,8 +222,11 @@ class Drift(Copy):
 
     def test_main_turns_a_page_error_into_exit_1(self):
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(tables_page, "fill", side_effect=tables_page.PageError("the page disagrees")), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with (
+            mock.patch.object(tables_page, "fill", side_effect=tables_page.PageError("the page disagrees")),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
             self.assertEqual(1, btb.main(["--check"]))
         self.assertEqual("the page disagrees\n", err.getvalue())
 
@@ -212,7 +240,8 @@ class Drift(Copy):
 class SiteBuild(Copy):
     def test_site_build_refreshes_a_stale_page_and_leaves_the_data_to_the_built_pages(self):
         (self.www / btb.PAGE_REL).write_text(
-            re.sub(r"(<!--tf:lines-->)(.*?)(<!--/tf-->)", r"\g<1>1\3", self.page()), encoding="utf-8")
+            re.sub(r"(<!--tf:lines-->)(.*?)(<!--/tf-->)", r"\g<1>1\3", self.page()), encoding="utf-8"
+        )
         prepare_github_pages._refresh_tables_page(self.www)
         self.assertEqual(btb.stale(self.www), [])
         self.assertFalse((self.www / btb.OUT_REL).exists(), "the data is a built page (_build_pages), written once")

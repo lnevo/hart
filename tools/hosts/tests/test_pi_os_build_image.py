@@ -2,15 +2,22 @@
 
 A stub `limactl` on PATH logs its arguments and succeeds, and HART_PI_OS_* point into a temporary folder, so nothing
 here starts, stops or builds a real VM."""
+
 from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 SCRIPT = ROOT / "tools/hosts/pi-os/build_image.sh"
 VM = "hart-pi-build-test"
 
@@ -25,13 +32,18 @@ class BuildImageArguments(unittest.TestCase):
         self.log = self.tmp / "limactl.log"
         (stub / "limactl").write_text(f'#!/bin/sh\necho "$*" >> "{self.log}"\nexit 0\n', encoding="utf-8")
         (stub / "limactl").chmod(0o755)
-        self.env = {"PATH": f"{stub}{os.pathsep}/usr/bin{os.pathsep}/bin", "HOME": str(self.tmp / "home"),
-                    "HART_PI_OS_PRIVATE": str(self.tmp / "private"), "HART_PI_OS_WORK": str(self.tmp / "work"),
-                    "HART_PI_OS_VM": VM}
+        self.env = {
+            "PATH": f"{stub}{os.pathsep}/usr/bin{os.pathsep}/bin",
+            "HOME": str(self.tmp / "home"),
+            "HART_PI_OS_PRIVATE": str(self.tmp / "private"),
+            "HART_PI_OS_WORK": str(self.tmp / "work"),
+            "HART_PI_OS_VM": VM,
+        }
 
     def run_it(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(["bash", str(SCRIPT), *args], env=self.env, cwd=self.tmp, capture_output=True,
-                              text=True, timeout=60)
+        return subprocess.run(
+            ["bash", str(SCRIPT), *args], env=self.env, cwd=self.tmp, capture_output=True, text=True, timeout=60
+        )
 
     def limactl_calls(self) -> list[str]:
         return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []

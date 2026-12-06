@@ -1,5 +1,6 @@
 """archive_catalogue.py: archive.json and the lineage charts checked against the archive catalogue, the
 portal's edits reaching the catalogue, and the repo's files passing (lane L6 of ADR-039)."""
+
 from __future__ import annotations
 
 import json
@@ -9,15 +10,27 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts")
 import archive_catalogue as A  # noqa: E402
 import serve_portal  # noqa: E402
 
 
 def row(item_id: str, collection: str = "archive", path: str = "../media/a.jpg", **cells) -> dict:
     text = {"title": "T", "caption": "C"} if collection == "archive" else {}
-    return {**{c: "" for c in A.COLUMNS}, "id": item_id, "collection": collection, "path": path,
-            "credit_confidence": "none", **text, **cells}
+    return {
+        **dict.fromkeys(A.COLUMNS, ""),
+        "id": item_id,
+        "collection": collection,
+        "path": path,
+        "credit_confidence": "none",
+        **text,
+        **cells,
+    }
 
 
 def item(item_id: str, src: str = "../media/a.jpg", **fields) -> dict:
@@ -36,13 +49,23 @@ class ArchiveTests(unittest.TestCase):
 
     def test_a_changed_title_or_caption_fails(self) -> None:
         problems = A.check_archive([row("a")], {"items": [item("a", title="T2", caption="C2")]})
-        self.assertEqual(problems, ["archive.json item 'a' title is 'T2'; the catalogue's title is 'T'",
-                                    "archive.json item 'a' caption is 'C2'; the catalogue's caption is 'C'"])
+        self.assertEqual(
+            problems,
+            [
+                "archive.json item 'a' title is 'T2'; the catalogue's title is 'T'",
+                "archive.json item 'a' caption is 'C2'; the catalogue's caption is 'C'",
+            ],
+        )
 
     def test_an_item_and_a_row_each_without_the_other_fail(self) -> None:
         problems = A.check_archive([row("a")], {"items": [item("b")]})
-        self.assertEqual(sorted(problems), ["archive.json item 'b' is not an archive row of the catalogue",
-                                            "catalogue archive row 'a' is not an item of archive.json"])
+        self.assertEqual(
+            sorted(problems),
+            [
+                "archive.json item 'b' is not an archive row of the catalogue",
+                "catalogue archive row 'a' is not an item of archive.json",
+            ],
+        )
 
     def test_a_logo_row_is_not_an_archive_item(self) -> None:
         self.assertEqual(A.check_archive([row("logo-x", "logo")], {"items": []}), [])
@@ -56,7 +79,9 @@ class LineageTests(unittest.TestCase):
         self.assertEqual(A.check_lineage(self.ROWS, "a-lineage.json", data), [])
 
     def test_a_missing_id_or_a_path_that_differs_fails(self) -> None:
-        data = {"steps": [{"name": "X", "logo": "../ops/x.png"}, {"name": "Y", "logo_id": "logo-x", "logo": "../y.png"}]}
+        data = {
+            "steps": [{"name": "X", "logo": "../ops/x.png"}, {"name": "Y", "logo_id": "logo-x", "logo": "../y.png"}]
+        }
         problems = A.check_lineage(self.ROWS, "a-lineage.json", data)
         self.assertEqual(len(problems), 2, problems)
         self.assertIn("logo_id '' is not a logo row", problems[0])
@@ -73,10 +98,12 @@ class EditTests(unittest.TestCase):
         A.write([row("a", credit="Ann"), row("logo-x", "logo")], self.catalogue)
         self.archive.write_text(json.dumps({"items": [item("a", credit="Ann")]}), encoding="utf-8")
         self.gallery.write_text(json.dumps({"albums": [{"id": "layout"}], "items": []}), encoding="utf-8")
-        self.patches = [mock.patch.object(serve_portal, "CATALOGUE_PATH", self.catalogue),
-                        mock.patch.object(serve_portal, "ARCHIVE_PATH", self.archive),
-                        mock.patch.object(serve_portal, "GALLERY_PATH", self.gallery),
-                        mock.patch.object(serve_portal, "ARCHIVE_LOG", d / "log.jsonl")]
+        self.patches = [
+            mock.patch.object(serve_portal, "CATALOGUE_PATH", self.catalogue),
+            mock.patch.object(serve_portal, "ARCHIVE_PATH", self.archive),
+            mock.patch.object(serve_portal, "GALLERY_PATH", self.gallery),
+            mock.patch.object(serve_portal, "ARCHIVE_LOG", d / "log.jsonl"),
+        ]
         for p in self.patches:
             p.start()
 

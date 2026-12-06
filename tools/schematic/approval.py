@@ -11,6 +11,7 @@ read from this checkout's tables.xml (paths.REPO_TABLES_XML), never from HART_TA
 fingerprint (le-candidate) and the staging panel's (approved_staging.sha256) are retired: le-panel
 is the one check of the Layout Editor panel.
 """
+
 from __future__ import annotations
 
 import copy
@@ -22,20 +23,54 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "hartlib" / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib import paths, tables  # noqa: E402
 
 DATA = paths.LAYOUT_DATA / "schematic"
 PANEL_NAME = "HART Railroad"
-NAME_ATTRS = ("ident", "signalmast", "text", "blockcontents", "sensor", "turnout", "TEMPLATENAME",
-              "NAME", "USERNAME", "FONTKEY", "KEY", "LABEL")
+NAME_ATTRS = (
+    "ident",
+    "signalmast",
+    "text",
+    "blockcontents",
+    "sensor",
+    "turnout",
+    "TEMPLATENAME",
+    "NAME",
+    "USERNAME",
+    "FONTKEY",
+    "KEY",
+    "LABEL",
+)
 # Written by PanelPro itself on every Store, or when the editor's mode is switched: not the panel's drawing.
-VIEW_ATTRS = frozenset({
-    "x", "y", "windowheight", "windowwidth", "panelheight", "panelwidth", "xscale", "yscale", "editable",
-    "positionable", "controlling", "showhelpbar", "drawgrid", "snaponadd", "snaponmove", "tooltipsnotedit",
-    "tooltipsinedit", "sliders", "scrollable", "gridSize", "gridSize2nd"})
+VIEW_ATTRS = frozenset(
+    {
+        "x",
+        "y",
+        "windowheight",
+        "windowwidth",
+        "panelheight",
+        "panelwidth",
+        "xscale",
+        "yscale",
+        "editable",
+        "positionable",
+        "controlling",
+        "showhelpbar",
+        "drawgrid",
+        "snaponadd",
+        "snaponmove",
+        "tooltipsnotedit",
+        "tooltipsinedit",
+        "sliders",
+        "scrollable",
+        "gridSize",
+        "gridSize2nd",
+    }
+)
 # Elements whose children are fingerprinted one by one (a desk keeps nearly everything in one TRACKPLAN).
 EXPAND = frozenset({"TRACKPLAN"})
 REAPPROVE = "python3 tools/schematic/check_approved.py --approve"
@@ -136,20 +171,37 @@ def compare(want: list[tuple[str, str]], got: list[tuple[str, str]]) -> str | No
 class Output:
     key: str
     what: str
-    source: Path      # the built file
-    approved: Path    # its fingerprint
+    source: Path  # the built file
+    approved: Path  # its fingerprint
     kind: str
-    panel: str | None = None                    # for tables.xml: the Layout Editor panel's name
-    drop_attrs: frozenset[str] = frozenset()    # attributes of the root left out of the hash
+    panel: str | None = None  # for tables.xml: the Layout Editor panel's name
+    drop_attrs: frozenset[str] = frozenset()  # attributes of the root left out of the hash
 
 
 OUTPUTS = (
-    Output("le-panel", 'the "HART Railroad" Layout Editor panel (staging, main and upper)', paths.REPO_TABLES_XML,
-           DATA / "approved_le_panel.sha256", "LayoutEditor", PANEL_NAME, VIEW_ATTRS),
-    Output("cats-ctc", "the CATS CTC desk", paths.REPO_ROOT / "cats/panels/HART_CTC.xml",
-           DATA / "approved_cats_ctc.sha256", "DOCUMENT"),
-    Output("cats-abs", "the CATS ABS desk", paths.REPO_ROOT / "cats/panels/HART_ABS.xml",
-           DATA / "approved_cats_abs.sha256", "DOCUMENT"),
+    Output(
+        "le-panel",
+        'the "HART Railroad" Layout Editor panel (staging, main and upper)',
+        paths.REPO_TABLES_XML,
+        DATA / "approved_le_panel.sha256",
+        "LayoutEditor",
+        PANEL_NAME,
+        VIEW_ATTRS,
+    ),
+    Output(
+        "cats-ctc",
+        "the CATS CTC desk",
+        paths.REPO_ROOT / "cats/panels/HART_CTC.xml",
+        DATA / "approved_cats_ctc.sha256",
+        "DOCUMENT",
+    ),
+    Output(
+        "cats-abs",
+        "the CATS ABS desk",
+        paths.REPO_ROOT / "cats/panels/HART_ABS.xml",
+        DATA / "approved_cats_abs.sha256",
+        "DOCUMENT",
+    ),
 )
 
 
@@ -171,11 +223,13 @@ def load_root(out: Output) -> ET.Element:
 
 
 def note_for(out: Output, date: str) -> str:
-    return (f"# {out.what[0].upper()}{out.what[1:]} ({paths.rel(out.source)}) as approved by the owner on {date}\n"
-            "# (recorded by tools/schematic/check_approved.py --approve; checked by ./tools/check.sh and make panels\n"
-            "# CHECK=1). One line per element, in order: its sha256 (attributes sorted, layout whitespace dropped, the\n"
-            "# editor's window and view attributes left out) and what it is; the first line is the root's own\n"
-            "# attributes, the last the whole document's hash.\n")
+    return (
+        f"# {out.what[0].upper()}{out.what[1:]} ({paths.rel(out.source)}) as approved by the owner on {date}\n"
+        "# (recorded by tools/schematic/check_approved.py --approve; checked by ./tools/check.sh and make panels\n"
+        "# CHECK=1). One line per element, in order: its sha256 (attributes sorted, layout whitespace dropped, the\n"
+        "# editor's window and view attributes left out) and what it is; the first line is the root's own\n"
+        "# attributes, the last the whole document's hash.\n"
+    )
 
 
 def approve(out: Output, date: str | None = None) -> None:
@@ -192,11 +246,15 @@ def check(out: Output) -> None:
     try:
         text = out.approved.read_text(encoding="utf-8")
     except OSError as exc:
-        raise ApprovalError(f"{out.key}: cannot read the approved fingerprint {paths.rel(out.approved)}: {exc}; "
-                            f"after the owner approves {out.what}, run {REAPPROVE} {out.key}") from exc
+        raise ApprovalError(
+            f"{out.key}: cannot read the approved fingerprint {paths.rel(out.approved)}: {exc}; "
+            f"after the owner approves {out.what}, run {REAPPROVE} {out.key}"
+        ) from exc
     want = parse_fingerprint(text, paths.rel(out.approved), out.kind)
     diff = compare(want, fingerprint(load_root(out), out.kind, out.drop_attrs))
     if diff:
-        raise ApprovalError(f"{out.key}: {out.what} ({paths.rel(out.source)}) is not the one the owner approved "
-                            f"({paths.rel(out.approved)}): {diff}. If the owner approved this change, run "
-                            f"{REAPPROVE} {out.key}; otherwise undo it")
+        raise ApprovalError(
+            f"{out.key}: {out.what} ({paths.rel(out.source)}) is not the one the owner approved "
+            f"({paths.rel(out.approved)}): {diff}. If the owner approved this change, run "
+            f"{REAPPROVE} {out.key}; otherwise undo it"
+        )

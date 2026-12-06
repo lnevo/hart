@@ -1,33 +1,42 @@
 """pi_sts_pull_backups.sh keeps the newest STS_PI_KEEP_DUMPS dumps and refuses a count below 1.
 
 Stub `ssh` and `rsync` on PATH stand in for the Pi; the dumps go to a temp folder."""
+
 from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 SCRIPT = ROOT / "tools/hosts/pi_sts_pull_backups.sh"
-OLD_DUMPS = ("sts_db3_20200101-000000.sql.gz", "sts_db3_20200102-000000.sql.gz",
-             "sts_db3_20200103-000000.sql.gz")
+OLD_DUMPS = ("sts_db3_20200101-000000.sql.gz", "sts_db3_20200102-000000.sql.gz", "sts_db3_20200103-000000.sql.gz")
 
 
 def run(tmp: Path, keep: str) -> subprocess.CompletedProcess[str]:
     """Run the script against stubs with STS_PI_KEEP_DUMPS=keep; dumps land in tmp/dest/db."""
     stub = tmp / "bin"
     stub.mkdir(exist_ok=True)
-    (stub / "ssh").write_text("#!/bin/sh\nprintf 'CREATE TABLE t;\\n-- Dump completed\\n'\n",
-                              encoding="utf-8")
+    (stub / "ssh").write_text("#!/bin/sh\nprintf 'CREATE TABLE t;\\n-- Dump completed\\n'\n", encoding="utf-8")
     (stub / "rsync").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     for name in ("ssh", "rsync"):
         (stub / name).chmod(0o755)
     env = {k: v for k, v in os.environ.items() if k != "_hart_env_loaded"}
-    env.update(PATH=f"{stub}:/usr/bin:/bin", STS_PI_COPY=str(tmp / "dest"),
-               STS_PI_KEEP_DUMPS=keep, HART_PI_SSH="pi.example.invalid",
-               HART_ENV_FILE=str(tmp / "hart.env"))
+    env.update(
+        PATH=f"{stub}:/usr/bin:/bin",
+        STS_PI_COPY=str(tmp / "dest"),
+        STS_PI_KEEP_DUMPS=keep,
+        HART_PI_SSH="pi.example.invalid",
+        HART_ENV_FILE=str(tmp / "hart.env"),
+    )
     return subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, cwd=tmp)
 
 

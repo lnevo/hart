@@ -11,6 +11,7 @@ Ask the pipeline map (derived from tools/pipeline/map/ at run time) what writes 
 Add --json for machine output. A node is named by its id, its repo-relative path or an absolute path inside the repo.
 An unknown name exits 1 with the closest matches. An edge runs from the writer or source to the reader.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,7 +23,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 _spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "tools/ops/build_pipeline_map.py")
 if _spec is None or _spec.loader is None:
     raise ImportError(f"cannot load {ROOT / 'tools/ops/build_pipeline_map.py'}")
@@ -30,7 +36,7 @@ BUILD = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(BUILD)
 
 
-Node = dict[str, Any]   # one node of the map's JSON: id, kind and path are str; the other fields vary by kind
+Node = dict[str, Any]  # one node of the map's JSON: id, kind and path are str; the other fields vary by kind
 
 
 class QueryError(Exception):
@@ -85,8 +91,11 @@ class Graph:
         t = text.lower()
         if not t:
             raise QueryError("empty search text")
-        return [n for n in self.nodes.values()
-                if any(t in str(n.get(k, "")).lower() for k in ("id", "path", "label", "desc"))]
+        return [
+            n
+            for n in self.nodes.values()
+            if any(t in str(n.get(k, "")).lower() for k in ("id", "path", "label", "desc"))
+        ]
 
     def walk(self, start: str, direction: str, depth: int) -> list[tuple[int, str, str, str]]:
         """Pre-order (level, id, edge label, ref). Each node sits at its shortest level and is expanded once;
@@ -119,6 +128,7 @@ class Graph:
                     go(nxt)
                 else:  # reached by a shorter route that is printed later, at its own level
                     out.append((level[nid] + 1, nxt, label, "below"))
+
         go(start)
         return out
 
@@ -171,8 +181,12 @@ def cmd_node(g: Graph, a: argparse.Namespace) -> tuple[str, object]:
     lines += [f"  {line(g.nodes[s], lab)}" for s, lab in g.ins[nid]] or ["  none"]
     lines.append("outputs (read or used by):")
     lines += [f"  {line(g.nodes[t], lab)}" for t, lab in g.outs[nid]] or ["  none"]
-    obj = {"node": nid, "detail": n, "inputs": [{"node": s, "label": lab} for s, lab in g.ins[nid]],
-           "outputs": [{"node": t, "label": lab} for t, lab in g.outs[nid]]}
+    obj = {
+        "node": nid,
+        "detail": n,
+        "inputs": [{"node": s, "label": lab} for s, lab in g.ins[nid]],
+        "outputs": [{"node": t, "label": lab} for t, lab in g.outs[nid]],
+    }
     return "\n".join(lines), obj
 
 
@@ -184,14 +198,23 @@ def cmd_walk(g: Graph, a: argparse.Namespace) -> tuple[str, object]:
     lines = [line(g.nodes[nid])]
     for level, rid, label, ref in rows:
         lines.append("  " * level + line(g.nodes[rid], label) + (f" (shown {ref})" if ref else ""))
-    obj = {"node": nid, "direction": a.cmd, "depth": a.depth,
-           "items": [{"level": lv, "node": rid, "label": lab, "shown": ag} for lv, rid, lab, ag in rows]}
+    obj = {
+        "node": nid,
+        "direction": a.cmd,
+        "depth": a.depth,
+        "items": [{"level": lv, "node": rid, "label": lab, "shown": ag} for lv, rid, lab, ag in rows],
+    }
     return "\n".join(lines), obj
 
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--graph", type=Path, default=BUILD.GRAPH, help="declarations folder or graph JSON file (default: the repo's declarations)")
+    p.add_argument(
+        "--graph",
+        type=Path,
+        default=BUILD.GRAPH,
+        help="declarations folder or graph JSON file (default: the repo's declarations)",
+    )
     p.add_argument("--json", action="store_true", help="print JSON")
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("find", help="search id, path, label and desc")

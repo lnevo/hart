@@ -4,6 +4,7 @@ Each test runs a script's main() in this process with its output paths pointed a
 directory, so nothing is written into the checkout. The sticker sheet is Apostrophe's file
 and is not in git, so a small stand-in (a 3x3 table) replaces it.
 """
+
 import contextlib
 import dataclasses
 import io
@@ -13,9 +14,14 @@ import unittest
 import unittest.mock as mock
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(HERE / "card_pipeline"))
-sys.path.insert(0, str(HERE / "publications"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HERE = REPO_ROOT / "ops/hart-ops"
+use("ops/hart-ops/card_pipeline")
+use("ops/hart-ops/publications")
 
 from docx import Document  # noqa: E402
 
@@ -42,9 +48,11 @@ class CardTemplateSmoke(unittest.TestCase):
             tmp = Path(tmp)
             sheet = fake_sticker_sheet(tmp / "sheet.docx")
             out = tmp / "out" / "template.docx"
-            with mock.patch.object(gct, "require_sticker_sheet", lambda: sheet), \
-                    mock.patch.object(gct, "OUTPUT_DIR", out.parent), \
-                    mock.patch.object(gct, "OUTPUT", out):
+            with (
+                mock.patch.object(gct, "require_sticker_sheet", lambda: sheet),
+                mock.patch.object(gct, "OUTPUT_DIR", out.parent),
+                mock.patch.object(gct, "OUTPUT", out),
+            ):
                 text = run_quietly(gct.main)
             self.assertTrue(out.is_file())
             self.assertIn("Wrote", text)
@@ -55,11 +63,15 @@ class StationMapsSmoke(unittest.TestCase):
     def test_main_writes_a_png_and_docx_per_map(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            maps = [dataclasses.replace(m, png=tmp / "assets" / m.png.name, docx=tmp / "docs" / m.docx.name)
-                    for m in rlsm.MAPS]
-            with mock.patch.object(rlsm, "MAPS", maps), \
-                    mock.patch.object(rlsm, "ASSETS", tmp / "assets"), \
-                    mock.patch.object(rlsm, "DOCS", tmp / "docs"):
+            maps = [
+                dataclasses.replace(m, png=tmp / "assets" / m.png.name, docx=tmp / "docs" / m.docx.name)
+                for m in rlsm.MAPS
+            ]
+            with (
+                mock.patch.object(rlsm, "MAPS", maps),
+                mock.patch.object(rlsm, "ASSETS", tmp / "assets"),
+                mock.patch.object(rlsm, "DOCS", tmp / "docs"),
+            ):
                 run_quietly(rlsm.main)
             drawn = [m for m in maps if not m.drawn_elsewhere]
             self.assertTrue(drawn)

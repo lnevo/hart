@@ -14,11 +14,13 @@ import re
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import paths, tables_build  # noqa: E402
 
-sys.path.insert(0, str(paths.LAYOUT_SCRIPTS))
+hartlib.root.use("jmri/layouts/hart/scripts")
 from check_bean_comments import refresh_comments  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -68,7 +70,8 @@ def main() -> int:
     if write:
         paths.exit_if_overridden(Path(__file__).name)
     from hartlib import parked
-    if "uss" in parked.PARKED:      # its sensors and panel are in the parked file (hartlib.parked)
+
+    if "uss" in parked.PARKED:  # its sensors and panel are in the parked file (hartlib.parked)
         print("SKIPPED: the USS CTC machine is parked (hartlib.parked.PARKED); tables.xml holds none of it")
         return 0
     for path in TABLES:

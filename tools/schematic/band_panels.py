@@ -30,6 +30,7 @@ width (open at the size the level needs, at the common window width). A host tha
 panel keeps its own window size in its profile's user-interface.xml, over this one: every Pi and Windows deploy sets
 the saved sizes to the installed tables' (tools/hosts/panel_window_sizes.py, hartlib.jmri_profile).
 """
+
 from __future__ import annotations
 
 import copy
@@ -37,7 +38,12 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 from le_common import BuildError, band_levels  # noqa: E402  (and hartlib on the path)
 from hartlib import tables  # noqa: E402
 
@@ -45,14 +51,28 @@ FULL_PANEL = "HART Railroad"
 # The band panels by the level of their band (plan_overrides.json), in the order they follow the full panel
 PANELS = tables.BAND_PANEL_NAMES
 EDGE = "EDGE_CONNECTOR"
-EVERY_PANEL = ("layoutTrackDrawingOptions",)           # and the generated-panel marker label
+EVERY_PANEL = ("layoutTrackDrawingOptions",)  # and the generated-panel marker label
 AREA_TAGS = ("positionablelabel", "sensoricon", "signalheadicon", "memoryicon", "MemoryIcon", "LocoIcon")
 Y_ATTRS = ("y", "ycen", "ya", "yb", "yc", "yd")
-MARGIN = 40          # px above and below a band in its panel (module text)
+MARGIN = 40  # px above and below a band in its panel (module text)
 # where JMRI 5.16 writes linkedpanel and linkpointid on a positionablepoint: after the slots, before class
-POINT_ORDER = ("ident", "type", "x", "y", "connect1name", "connect2name", "eastboundsignal", "westboundsignal",
-               "eastboundsignalmast", "westboundsignalmast", "eastboundsensor", "westboundsensor", "linkedpanel",
-               "linkpointid", "class")
+POINT_ORDER = (
+    "ident",
+    "type",
+    "x",
+    "y",
+    "connect1name",
+    "connect2name",
+    "eastboundsignal",
+    "westboundsignal",
+    "eastboundsignalmast",
+    "westboundsignalmast",
+    "eastboundsensor",
+    "westboundsensor",
+    "linkedpanel",
+    "linkpointid",
+    "class",
+)
 
 
 class BandPanelError(BuildError):
@@ -77,17 +97,27 @@ def add(root: ET.Element, P, bands, chrome: tuple[int, int]) -> list[dict]:
         check_links(panel)
         root.insert(list(root).index(after) + 1, panel)
         after = panel
-        out.append({"name": name, "band": bi, "translation": (0, dy),
-                    "edges": [(p.get("ident"), p.get("linkedpanel"), p.get("linkpointid"))
-                              for p in panel.findall("positionablepoint") if p.get("type") == EDGE]})
+        out.append(
+            {
+                "name": name,
+                "band": bi,
+                "translation": (0, dy),
+                "edges": [
+                    (p.get("ident"), p.get("linkedpanel"), p.get("linkpointid"))
+                    for p in panel.findall("positionablepoint")
+                    if p.get("type") == EDGE
+                ],
+            }
+        )
     return out
 
 
 def _full_panel(root: ET.Element) -> ET.Element:
     panels = [p for p in tables.layout_editors(root) if p.get("name") == FULL_PANEL]
     if len(panels) != 1:
-        raise BandPanelError(f"the tables hold {len(panels)} {FULL_PANEL!r} panels, expected one to copy the band "
-                             "panels from")
+        raise BandPanelError(
+            f"the tables hold {len(panels)} {FULL_PANEL!r} panels, expected one to copy the band panels from"
+        )
     taken = sorted({p.get("name") for p in tables.layout_editors(root)} & set(PANELS.values()))
     if taken:
         raise BandPanelError(f"the tables already hold a panel named {', '.join(taken)}")
@@ -99,8 +129,10 @@ def panel_names(bands) -> dict[int, str]:
     each level PANELS names."""
     levels = band_levels(bands)
     if sorted(levels) != sorted(PANELS):
-        raise BandPanelError(f"the band panels need one band at each level {', '.join(map(str, sorted(PANELS)))}; "
-                             f"the bands are at {', '.join(map(str, levels))}")
+        raise BandPanelError(
+            f"the band panels need one band at each level {', '.join(map(str, sorted(PANELS)))}; "
+            f"the bands are at {', '.join(map(str, levels))}"
+        )
     return {bi: PANELS[lv] for bi, lv in sorted(enumerate(levels), key=lambda x: x[1])}
 
 
@@ -147,6 +179,7 @@ def _drawn(P) -> dict:
 
     def put(key, band):
         out.setdefault(key, set()).add(band)
+
     for o in P.turnouts + P.segments + P.shapes:
         put(("ident", P.name(o["ident"])), o["band"])
     for ident, p in P.points.items():
@@ -186,8 +219,11 @@ def membership(full: ET.Element, P, areas) -> dict:
         if band is None and key == ("ident", el.get("ident")) and el.tag == "tracksegment" and el.get("ident") in joins:
             of[id(el)] = "join"
             continue
-        if band is None and el.tag in AREA_TAGS and (bands is not None or el.tag != "positionablelabel" or
-                                                     el.get("level") != "4"):
+        if (
+            band is None
+            and el.tag in AREA_TAGS
+            and (bands is not None or el.tag != "positionablelabel" or el.get("level") != "4")
+        ):
             y = el.get("y")
             band = _area_of(float(y), areas) if y is not None else None
         if band is None:
@@ -202,8 +238,9 @@ def membership(full: ET.Element, P, areas) -> dict:
     if lost:
         raise BandPanelError(f"{len(lost)} element(s) of {FULL_PANEL!r} in no band: {'; '.join(lost[:6])}")
     if astray:
-        raise BandPanelError(f"{len(astray)} element(s) of {FULL_PANEL!r} stand outside their band's area: "
-                             f"{'; '.join(astray[:6])}")
+        raise BandPanelError(
+            f"{len(astray)} element(s) of {FULL_PANEL!r} stand outside their band's area: {'; '.join(astray[:6])}"
+        )
     return of
 
 
@@ -239,8 +276,14 @@ def band_joins(full: ET.Element, P, of) -> dict[str, tuple[ET.Element, ET.Elemen
 def band_extent(full: ET.Element, of, bi: int) -> tuple[float, float]:
     """(top, bottom): the least and greatest y (Y_ATTRS) of band `bi`'s elements in the full panel. BandPanelError when
     the band has no element with a y."""
-    ys = [float(e.get(a)) for el in tables.elements(full) if of[id(el)] == bi
-          for e in el.iter() for a in Y_ATTRS if e.get(a) is not None]
+    ys = [
+        float(e.get(a))
+        for el in tables.elements(full)
+        if of[id(el)] == bi
+        for e in el.iter()
+        for a in Y_ATTRS
+        if e.get(a) is not None
+    ]
     if not ys:
         raise BandPanelError(f"band {bi} has no element with a position")
     return min(ys), max(ys)
@@ -254,8 +297,10 @@ def translation(full: ET.Element, of, bi: int, chrome) -> tuple[int, int]:
     height = round(bottom + dy + MARGIN)
     room = int(full.get("windowheight")) - chrome[1]
     if height > room:
-        raise BandPanelError(f"band {bi} needs a {height} px panel with its margins, more than the window's {room} px: "
-                             "its window would not show the whole band")
+        raise BandPanelError(
+            f"band {bi} needs a {height} px panel with its margins, more than the window's {room} px: "
+            "its window would not show the whole band"
+        )
     return dy, height
 
 
@@ -281,8 +326,10 @@ def edge_connector(point: ET.Element, join: str, linked: str, partner: str) -> E
     on the panel `linked`."""
     unknown = sorted(set(point.attrib) - set(POINT_ORDER))
     if unknown or len(point):
-        raise BandPanelError(f"anchor {point.get('ident')} has {', '.join(unknown) or 'child elements'}, which an "
-                             "edge connector made from it would drop (POINT_ORDER)")
+        raise BandPanelError(
+            f"anchor {point.get('ident')} has {', '.join(unknown) or 'child elements'}, which an "
+            "edge connector made from it would drop (POINT_ORDER)"
+        )
     keep = next(c for c in (point.get("connect1name"), point.get("connect2name")) if c != join)
     attrs = dict(point.attrib, type=EDGE, connect1name=keep, linkedpanel=linked, linkpointid=partner)
     attrs.pop("connect2name")
@@ -291,8 +338,9 @@ def edge_connector(point: ET.Element, join: str, linked: str, partner: str) -> E
     return el
 
 
-def band_panel(full: ET.Element, of, joins, names, bi: int, name: str, dy: int, height: int,
-               chrome: tuple[int, int]) -> ET.Element:
+def band_panel(
+    full: ET.Element, of, joins, names, bi: int, name: str, dy: int, height: int, chrome: tuple[int, int]
+) -> ET.Element:
     """The band panel of band `bi` (module text)."""
     edges = {}
     for ident, (a, b) in joins.items():
@@ -321,7 +369,13 @@ def band_panel(full: ET.Element, of, joins, names, bi: int, name: str, dy: int, 
 def check_links(panel: ET.Element) -> None:
     """Every connection a track object of `panel` names is an object of `panel`. BandPanelError otherwise."""
     idents = {el.get("ident") for el in tables.elements(panel) if el.get("ident")}
-    dangling = sorted(f"{el.get('ident')}.{k}={v}" for el in tables.elements(panel) for k, v in el.attrib.items()
-                      if k.startswith("connect") and k.endswith("name") and v not in idents)
+    dangling = sorted(
+        f"{el.get('ident')}.{k}={v}"
+        for el in tables.elements(panel)
+        for k, v in el.attrib.items()
+        if k.startswith("connect") and k.endswith("name") and v not in idents
+    )
     if dangling:
-        raise BandPanelError(f"band panel {panel.get('name')!r} names track it does not hold: {', '.join(dangling[:6])}")
+        raise BandPanelError(
+            f"band panel {panel.get('name')!r} names track it does not hold: {', '.join(dangling[:6])}"
+        )

@@ -30,6 +30,7 @@ HandListError naming the file and line (every read of layout data goes through h
 - panel_lamps.csv (schematic/): read_panel_lamps, one PanelLamp per status lamp, keyed by system name;
   tools/schematic/panel_items.py (status_rows) writes their device master rows and checks an item shows each one.
 """
+
 from __future__ import annotations
 
 import csv
@@ -54,7 +55,7 @@ class HandListError(HartlibError, ValueError):
 
 # ---------------------------------------------------------------- block_overrides.csv
 
-OVERRIDES_NAME = "block_overrides.csv"     # in the schematic data folder, beside plan_overrides.json
+OVERRIDES_NAME = "block_overrides.csv"  # in the schematic data folder, beside plan_overrides.json
 TRACK_KEY_COLUMNS = ["switch_a", "switch_b", "parallel"]
 # `parallel` has two uses: on a split or track row, the track's place among tracks with the same end switches (1 to
 # 4, plan order); on a crossover_half row, the half's letter, 1 a or 2 b (HALF_LETTERS). Both say which of two or
@@ -62,9 +63,9 @@ TRACK_KEY_COLUMNS = ["switch_a", "switch_b", "parallel"]
 OVERRIDE_COLUMNS = ["level", "kind"] + TRACK_KEY_COLUMNS + ["end", "block", "cm", "inside", "notes"]
 OVERRIDE_KINDS = ("split", "track", "crossover_half")
 SWITCH_NUMBER = re.compile(r"\d+")
-HALF_LETTERS = "ab"           # a crossover_half row's parallel 1 or 2: the half's letter
-PLAN_LETTERS = "AB"           # on main and upper, the same: the plan letter of the half's switch (119A, 119B)
-PLAN_LETTER_LEVELS = ("2", "3")   # the levels whose crossover halves are keyed by their plan letter
+HALF_LETTERS = "ab"  # a crossover_half row's parallel 1 or 2: the half's letter
+PLAN_LETTERS = "AB"  # on main and upper, the same: the plan letter of the half's switch (119A, 119B)
+PLAN_LETTER_LEVELS = ("2", "3")  # the levels whose crossover halves are keyed by their plan letter
 OS_ID = re.compile(r"os:(?P<n>\d+)(?::A-(?P<to>\d+)[A-Z]?[A-D]|:(?P<corner>[A-D]))?")
 
 
@@ -80,8 +81,11 @@ def key_problem(row: dict) -> str:
     return ""
 
 
-def read_block_overrides(path: Path = SCHEMATIC / OVERRIDES_NAME, kinds: tuple[str, ...] = OVERRIDE_KINDS,
-                         names: Mapping[tuple[str, str], str] | None = None) -> list[dict]:
+def read_block_overrides(
+    path: Path = SCHEMATIC / OVERRIDES_NAME,
+    kinds: tuple[str, ...] = OVERRIDE_KINDS,
+    names: Mapping[tuple[str, str], str] | None = None,
+) -> list[dict]:
     """The rows of `kinds` of block_overrides.csv (OVERRIDE_COLUMNS), the owner's hand facts about blocks, each with
     its `line` and its `cm` a number (None when blank); a short row's missing trailing fields are empty. Every row of
     every kind is checked for its shape, whichever kinds are asked for, so a bad row stops every reader of the file;
@@ -124,10 +128,10 @@ def read_block_overrides(path: Path = SCHEMATIC / OVERRIDES_NAME, kinds: tuple[s
         raise HandListError(f"{path.name}: columns {reader.fieldnames}, not {OVERRIDE_COLUMNS}")
     out: list[dict[str, Any]] = []
     bad: list[str] = []
-    halves: dict[tuple[str, str, str], str] = {}      # (level, switch, switch_b) -> the half's OS block
-    letters: dict[tuple[str, str, str], int] = {}     # (level, switch, half letter) -> its line
+    halves: dict[tuple[str, str, str], str] = {}  # (level, switch, switch_b) -> the half's OS block
+    letters: dict[tuple[str, str, str], int] = {}  # (level, switch, half letter) -> its line
     for i, r in enumerate(rows, 2):
-        if None in r:                       # a short row's missing trailing fields are empty, as csv reads them
+        if None in r:  # a short row's missing trailing fields are empty, as csv reads them
             bad.append(f"line {i}: more fields than the header's {len(OVERRIDE_COLUMNS)}")
             continue
         r = {k: (v or "").strip() for k, v in r.items()}
@@ -137,7 +141,7 @@ def read_block_overrides(path: Path = SCHEMATIC / OVERRIDES_NAME, kinds: tuple[s
             bad.append(f"line {i} (level {r['level']}, kind {r['kind']}): {problem}")
             continue
         r["cm"] = float(r["cm"]) if r["cm"] else None
-        if r["kind"] == "crossover_half":         # every half, whichever kinds are asked for: a track row's OS block
+        if r["kind"] == "crossover_half":  # every half, whichever kinds are asked for: a track row's OS block
             r["id"], r["half"] = r["block"], HALF_LETTERS[int(r["parallel"]) - 1]
             r["block"] = f"OS Switch {r['switch_a']}{r['half']}"
             other = letters.setdefault((r["level"], r["switch_a"], r["half"]), i)
@@ -165,8 +169,12 @@ def half_letters(path: Path = SCHEMATIC / OVERRIDES_NAME) -> dict[tuple[str, str
     return {(r["level"], r["id"]): r["half"] for r in read_block_overrides(path, ("crossover_half",))}
 
 
-def os_block_name(level: str, ident: str, halves: Mapping[tuple[str, str, str], str],
-                  names: Mapping[tuple[str, str], str] | None = None) -> str:
+def os_block_name(
+    level: str,
+    ident: str,
+    halves: Mapping[tuple[str, str, str], str],
+    names: Mapping[tuple[str, str], str] | None = None,
+) -> str:
     """The generated name of the OS block with device ID `ident`: os:<n> is OS Switch <n>; a crossover half,
     os:<n>:A-<end>, is the half whose leg A runs to the end's switch, named by its crossover_half row (`halves`:
     {(level, crossover, switch): name}); a double crossover's corner, os:<n>:<leg> (os:225:D), is named by the device
@@ -175,11 +183,14 @@ def os_block_name(level: str, ident: str, halves: Mapping[tuple[str, str, str], 
     lacks."""
     m = OS_ID.fullmatch(ident)
     if not m:
-        raise HandListError(f"block {ident!r} is no OS block ID (os:<switch>, a crossover half's os:<switch>:A-<end>, "
-                            "or a double crossover corner's os:<switch>:<leg>)")
+        raise HandListError(
+            f"block {ident!r} is no OS block ID (os:<switch>, a crossover half's os:<switch>:A-<end>, "
+            "or a double crossover corner's os:<switch>:<leg>)"
+        )
     if m.group("corner"):
         if names is None:
             from . import devices
+
             names = devices.user_names()
         name = names.get((level, ident))
         if name is None:
@@ -189,8 +200,9 @@ def os_block_name(level: str, ident: str, halves: Mapping[tuple[str, str, str], 
         return f"OS Switch {m.group('n')}"
     name = halves.get((level, m.group("n"), m.group("to")))
     if name is None:
-        raise HandListError(f"block {ident}: no crossover_half row of Switch {m.group('n')} whose leg A runs to "
-                            f"Switch {m.group('to')}")
+        raise HandListError(
+            f"block {ident}: no crossover_half row of Switch {m.group('n')} whose leg A runs to Switch {m.group('to')}"
+        )
     return name
 
 
@@ -204,25 +216,43 @@ def override_problem(r: dict) -> str:
             return "a split is a track's switch_a, switch_b and parallel, with no end, block, cm or inside"
         return key_problem(r)
     if kind == "track" and not OS_ID.fullmatch(r["block"]):
-        return (f"block {r['block']!r} is no OS block ID (a piece of track is part of a switch's OS block: os:<switch>, "
-                "a crossover half's os:<switch>:A-<end>, or a double crossover corner's os:<switch>:<leg>)")
+        return (
+            f"block {r['block']!r} is no OS block ID (a piece of track is part of a switch's OS block: os:<switch>, "
+            "a crossover half's os:<switch>:A-<end>, or a double crossover corner's os:<switch>:<leg>)"
+        )
     if kind == "crossover_half" and r["level"] in PLAN_LETTER_LEVELS:
         m = OS_ID.fullmatch(r["block"])
         letter = PLAN_LETTERS[int(r["parallel"]) - 1] if r["parallel"] in ("1", "2") else ""
-        if not (m and m.group("corner") and m.group("n") == r["switch_a"] and m.group("corner") == letter) or \
-                r["switch_b"] or r["end"] or r["cm"] or r["inside"]:
-            return ("a main or upper crossover half is switch_a (the crossover), no switch_b, parallel 1 or 2 (its "
-                    "plan letter A or B, 119A, 119B) and block os:<switch>:<that letter>, with no end, cm or inside")
+        if (
+            not (m and m.group("corner") and m.group("n") == r["switch_a"] and m.group("corner") == letter)
+            or r["switch_b"]
+            or r["end"]
+            or r["cm"]
+            or r["inside"]
+        ):
+            return (
+                "a main or upper crossover half is switch_a (the crossover), no switch_b, parallel 1 or 2 (its "
+                "plan letter A or B, 119A, 119B) and block os:<switch>:<that letter>, with no end, cm or inside"
+            )
         return ""
     if kind == "crossover_half":
         m = OS_ID.fullmatch(r["block"])
         if not (m and m.group("to")):
-            return (f"block {r['block']!r} is no crossover half's OS block ID (os:<switch>:A-<end>, the half whose "
-                    "leg A runs to that end)")
-        if (m.group("n"), m.group("to")) != (r["switch_a"], r["switch_b"]) or \
-                r["parallel"] not in ("1", "2") or r["end"] or r["cm"] or r["inside"]:
-            return ("a crossover half is switch_a (the crossover) and switch_b (where its leg A track runs), as its "
-                    "block ID has them, and parallel 1 or 2 (its letter a or b), with no end, cm or inside")
+            return (
+                f"block {r['block']!r} is no crossover half's OS block ID (os:<switch>:A-<end>, the half whose "
+                "leg A runs to that end)"
+            )
+        if (
+            (m.group("n"), m.group("to")) != (r["switch_a"], r["switch_b"])
+            or r["parallel"] not in ("1", "2")
+            or r["end"]
+            or r["cm"]
+            or r["inside"]
+        ):
+            return (
+                "a crossover half is switch_a (the crossover) and switch_b (where its leg A track runs), as its "
+                "block ID has them, and parallel 1 or 2 (its letter a or b), with no end, cm or inside"
+            )
         return ""
     try:
         cm = float(r["cm"]) if r["cm"] else None
@@ -263,21 +293,27 @@ def resolve_stop(token: str, names: Mapping[tuple[str, str], str] | None, where:
     label, at, track = token.rpartition("@") if "@" in token else ("", "", token)
     if not track.startswith("block:"):
         if at or " " in token:
-            raise HandListError(f"{where}: stop {token!r} names a track by its name; give its block id "
-                                "(devices_generated.csv's id column, as 35@block:33A-35A or block:39B-helix)")
+            raise HandListError(
+                f"{where}: stop {token!r} names a track by its name; give its block id "
+                "(devices_generated.csv's id column, as 35@block:33A-35A or block:39B-helix)"
+            )
         return token
     if names is None:
         from . import devices
+
         names = devices.user_names()
     hit = next((names[(lv, track)] for lv in ("1", "2", "3") if (lv, track) in names), None)
     if hit is None:
-        raise HandListError(f"{where}: stop {token!r}: {track} is no block of the device master (a new export "
-                            "dropped it: give the track's new id)")
+        raise HandListError(
+            f"{where}: stop {token!r}: {track} is no block of the device master (a new export "
+            "dropped it: give the track's new id)"
+        )
     return f"{label}{at}{hit.removeprefix(TRACK_PREFIX)}"
 
 
-def read_main_lines(sheet: str, path: Path = MAIN_LINES,
-                    names: Mapping[tuple[str, str], str] | None = None) -> list[dict]:
+def read_main_lines(
+    sheet: str, path: Path = MAIN_LINES, names: Mapping[tuple[str, str], str] | None = None
+) -> list[dict]:
     """The main lines of one sheet of main_lines.csv (MAIN_LINE_COLUMNS; build_main_route.py's module text says what
     each column holds). The whole file is checked first: its columns, a known sheet on every row, a line name used
     once per sheet, from and to given, count yes or blank and only on staging (the main and upper mileposts follow
@@ -293,43 +329,55 @@ def read_main_lines(sheet: str, path: Path = MAIN_LINES,
     except OSError as exc:
         raise HandListError(f"cannot read {path.name}: {exc}") from exc
     if reader.fieldnames != MAIN_LINE_COLUMNS:
-        raise HandListError(f"{path.name}: expected the columns {', '.join(MAIN_LINE_COLUMNS)}, got {reader.fieldnames}")
+        raise HandListError(
+            f"{path.name}: expected the columns {', '.join(MAIN_LINE_COLUMNS)}, got {reader.fieldnames}"
+        )
     seen = set()
     for n, r in enumerate(rows, 2):
         if None in r.values() or None in r:
-            raise HandListError(f"{path.name} line {n}: expected {len(MAIN_LINE_COLUMNS)} cells "
-                                f"({', '.join(MAIN_LINE_COLUMNS)})")
+            raise HandListError(
+                f"{path.name} line {n}: expected {len(MAIN_LINE_COLUMNS)} cells ({', '.join(MAIN_LINE_COLUMNS)})"
+            )
         r["sheet"] = r["sheet"].strip()
         if r["sheet"] not in SHEETS:
             raise HandListError(f"{path.name} line {n}: sheet {r['sheet']!r} is not one of {', '.join(SHEETS)}")
         if not r["line"].strip() or (r["sheet"], r["line"]) in seen:
-            raise HandListError(f"{path.name} line {n}: line name {r['line']!r} is empty or repeated on sheet "
-                                f"{r['sheet']}")
+            raise HandListError(
+                f"{path.name} line {n}: line name {r['line']!r} is empty or repeated on sheet {r['sheet']}"
+            )
         seen.add((r["sheet"], r["line"]))
         if not r["from"].strip() or not r["to"].strip():
             raise HandListError(f"{path.name} line {n} ({r['line']}): from and to are both needed")
         if r["count"].strip() not in ("", "yes"):
             raise HandListError(f"{path.name} line {n} ({r['line']}): count is yes or blank, not {r['count']!r}")
         if r["count"].strip() and r["sheet"] != "staging":
-            raise HandListError(f"{path.name} line {n} ({r['line']}): count is only read on the staging sheet; the "
-                                f"{r['sheet']} mileposts follow main_route")
+            raise HandListError(
+                f"{path.name} line {n} ({r['line']}): count is only read on the staging sheet; the "
+                f"{r['sheet']} mileposts follow main_route"
+            )
         if r["sheet"] == "staging" and (r["loop"].strip() or r["double"].strip()):
-            raise HandListError(f"{path.name} line {n} ({r['line']}): loop and double are only read on the "
-                                "main_upper sheet; a staging line names its junctions in via")
+            raise HandListError(
+                f"{path.name} line {n} ({r['line']}): loop and double are only read on the "
+                "main_upper sheet; a staging line names its junctions in via"
+            )
     mine = [r for r in rows if r["sheet"] == sheet]
     if not mine:
         raise HandListError(f"{path.name} has no main line on sheet {sheet}")
     if any("block:" in r[c] for r in mine for c in STOP_CELLS):
         if names is None:
             from . import devices
+
             names = devices.user_names()
     for n, r in enumerate(rows, 2):
         if r["sheet"] != sheet:
             continue
         for c in STOP_CELLS:
             where = f"{path.name} line {n} ({r['line']}), {c}"
-            r[c] = (";".join(resolve_stop(t, names, where) for t in split(r[c])) if c in ("via", "loop")
-                    else resolve_stop(r[c].strip(), names, where))
+            r[c] = (
+                ";".join(resolve_stop(t, names, where) for t in split(r[c]))
+                if c in ("via", "loop")
+                else resolve_stop(r[c].strip(), names, where)
+            )
     return mine
 
 
@@ -356,8 +404,10 @@ def read_retired_masts(path: Path = RETIRED_MASTS) -> dict[str, str]:
         m, sysname = (r["mast"] or "").strip(), (r["system_name"] or "").strip()
         k = level_masts.virtual_ordinal(sysname)
         if not m or m in out or k is None or k in seen:
-            raise HandListError(f"{path.name} line {n}: {m!r} {sysname!r} is empty, listed twice, not a virtual "
-                                "mast's system name, or reuses an ordinal")
+            raise HandListError(
+                f"{path.name} line {n}: {m!r} {sysname!r} is empty, listed twice, not a virtual "
+                "mast's system name, or reuses an ordinal"
+            )
         out[m] = sysname
         seen.add(k)
     return out
@@ -392,10 +442,34 @@ def read_mast_nodes(path: Path = MAST_NODES) -> dict[str, MastNode]:
     return out
 
 
+SWITCH_NODES = SCHEMATIC / "switch_nodes.csv"
+SWITCH_NODE_COLUMNS = ("level", "switch", "node")
+
+
+class SwitchNode(NamedTuple):
+    level: int
+    node: int
+    notes: str = ""
+
+
+def read_switch_nodes(path: Path = SWITCH_NODES) -> dict[str, SwitchNode]:
+    out: dict[str, SwitchNode] = {}
+    for line, r in read_rows(Path(path), SWITCH_NODE_COLUMNS, optional=("notes",)):
+        where = f"{Path(path).name} line {line}"
+        if r["level"] not in MAST_LEVELS:
+            raise HandListError(f"{where}: level {r['level']!r} is not main or upper ({', '.join(MAST_LEVELS)})")
+        if not r["switch"] or r["switch"] in out:
+            raise HandListError(f"{where}: switch {r['switch']!r} is empty, or is listed twice")
+        if not r["node"].isdigit():
+            raise HandListError(f"{where}: node {r['node']!r} is not a number")
+        out[r["switch"]] = SwitchNode(int(r["level"]), int(r["node"]), r.get("notes") or "")
+    return out
+
+
 # ---------------------------------------------------------------- sheets.csv
 
 SHEETS_FILE = SCHEMATIC / "sheets.csv"
-SHEET_COLUMNS = ("sheet_id", "level", "sheet", "stations")      # and notes, optional
+SHEET_COLUMNS = ("sheet_id", "level", "sheet", "stations")  # and notes, optional
 
 
 def read_sheet_rows(path: Path = SHEETS_FILE) -> list[tuple[int, dict[str, str]]]:
@@ -411,7 +485,7 @@ def read_sheet_rows(path: Path = SHEETS_FILE) -> list[tuple[int, dict[str, str]]
 PANEL_ITEMS = SCHEMATIC / "panel_items.json"
 
 
-def read_panel_items(path: Path = PANEL_ITEMS) -> Any:     # the JSON as json.loads gives it
+def read_panel_items(path: Path = PANEL_ITEMS) -> Any:  # the JSON as json.loads gives it
     """The Layout Editor panel's own items file, parsed; HandListError when it cannot be read or parsed. Its shape is
     checked by tools/schematic/panel_items.py (load)."""
     try:
@@ -427,17 +501,18 @@ PANEL_LAMP_COLUMNS = ["system_name", "layer", "user_name", "assignment", "icon",
 LampLayer = Literal["sensor", "head"]
 LampAssignment = Literal["field", "virtual"]
 LampIcon = Literal["sensor", "signalhead"]
-LAMP_ICONS: dict[LampLayer, LampIcon] = {"sensor": "sensor", "head": "signalhead"}    # a layer's icon attribute
+LAMP_ICONS: dict[LampLayer, LampIcon] = {"sensor": "sensor", "head": "signalhead"}  # a layer's icon attribute
 LAMP_ASSIGNMENTS: tuple[LampAssignment, ...] = get_args(LampAssignment)
 
 
 class PanelLamp(NamedTuple):
     """One status lamp of the Layout Editor panel: a row of panel_lamps.csv."""
+
     system_name: str
     layer: LampLayer
     user_name: str
     assignment: LampAssignment
-    icon: LampIcon               # the icon attribute that names it in panel_items.json
+    icon: LampIcon  # the icon attribute that names it in panel_items.json
     jmri_comment: str
     description: str
 
@@ -472,14 +547,24 @@ def read_panel_lamps(path: Path = PANEL_LAMPS) -> list[PanelLamp]:
         if icon != LAMP_ICONS[lamp_layer]:
             raise HandListError(f"{name} line {n}: icon {icon!r}; a {layer} lamp's is {LAMP_ICONS[lamp_layer]}")
         if assignment not in LAMP_ASSIGNMENTS:
-            raise HandListError(f"{name} line {n}: assignment {assignment!r} is not one of "
-                                f"{', '.join(LAMP_ASSIGNMENTS)}")
+            raise HandListError(
+                f"{name} line {n}: assignment {assignment!r} is not one of {', '.join(LAMP_ASSIGNMENTS)}"
+            )
         for col, names in seen.items():
             if cells[col] in names:
                 raise HandListError(f"{name} line {n}: {col} {cells[col]!r} is listed twice")
             names.add(cells[col])
-        out.append(PanelLamp(cells["system_name"], lamp_layer, cells["user_name"], cast(LampAssignment, assignment),
-                             LAMP_ICONS[lamp_layer], cells["jmri_comment"], cells["description"]))
+        out.append(
+            PanelLamp(
+                cells["system_name"],
+                lamp_layer,
+                cells["user_name"],
+                cast(LampAssignment, assignment),
+                LAMP_ICONS[lamp_layer],
+                cells["jmri_comment"],
+                cells["description"],
+            )
+        )
     if not out:
         raise HandListError(f"{name}: no lamps")
     return out
@@ -488,8 +573,18 @@ def read_panel_lamps(path: Path = PANEL_LAMPS) -> list[PanelLamp]:
 # ---------------------------------------------------------------- the USS CTC board (parked)
 
 MAST_CELLS = "mast_cells.csv"
-MAST_CELL_COLUMNS = ["mast", "x", "y", "edge", "uss_facing", "uss_kind", "uss_head", "sig_location", "sig_orient",
-                     "notes"]
+MAST_CELL_COLUMNS = [
+    "mast",
+    "x",
+    "y",
+    "edge",
+    "uss_facing",
+    "uss_kind",
+    "uss_head",
+    "sig_location",
+    "sig_orient",
+    "notes",
+]
 USS_CELLS = "uss_board_cells.csv"
 USS_PLANTS = "uss_board_plants.csv"
 EDGES = {"LEFT", "RIGHT", "TOP", "BOTTOM"}
@@ -499,13 +594,14 @@ USS_TRACKS = {"HORIZONTAL", "VERTICAL", "UPPERSLASH", "LOWERSLASH", "UPPERBACKSL
 @dataclass(frozen=True)
 class MastCell:
     """A mast's icon on the USS CTC board, and its lamp on the hand-wired CATS desks (whose grid the board keeps)."""
+
     mast: str
-    x: int             # the cell on the USS board's grid (uss_board_cells.csv)
+    x: int  # the cell on the USS board's grid (uss_board_cells.csv)
     y: int
-    edge: str          # hand-wired desks only: SEC_EDGE of the cell that holds the SECSIGNAL
-    uss_facing: str    # E or W on the USS board
-    uss_kind: str      # h2: mast icon (two heads); d1: head icon on the only head
-    uss_head: str      # that head for d1, blank for h2
+    edge: str  # hand-wired desks only: SEC_EDGE of the cell that holds the SECSIGNAL
+    uss_facing: str  # E or W on the USS board
+    uss_kind: str  # h2: mast icon (two heads); d1: head icon on the only head
+    uss_head: str  # that head for d1, blank for h2
     sig_location: str = ""  # hand-wired desks only: PANELSIGNAL SIGLOCATION / SIGORIENT to set, blank to keep
     sig_orient: str = ""
 
@@ -521,8 +617,9 @@ def read_mast_cells(data: Path = DATA) -> list[MastCell]:
     with (data / MAST_CELLS).open(newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
         if reader.fieldnames != MAST_CELL_COLUMNS:
-            raise HandListError(f"{MAST_CELLS}: columns {','.join(MAST_CELL_COLUMNS)}, not "
-                                f"{','.join(reader.fieldnames or [])}")
+            raise HandListError(
+                f"{MAST_CELLS}: columns {','.join(MAST_CELL_COLUMNS)}, not {','.join(reader.fieldnames or [])}"
+            )
         rows = []
         for row in reader:
             if None in row or any(v is None for v in row.values()):
@@ -535,8 +632,17 @@ def read_mast_cells(data: Path = DATA) -> list[MastCell]:
             x, y = int(row["x"]), int(row["y"])
         except ValueError as exc:
             raise HandListError(f"{where}: x and y are whole numbers, not {row['x']!r} and {row['y']!r}") from exc
-        cell = MastCell(row["mast"], x, y, row["edge"], row["uss_facing"],
-                        row["uss_kind"], row["uss_head"], row["sig_location"], row["sig_orient"])
+        cell = MastCell(
+            row["mast"],
+            x,
+            y,
+            row["edge"],
+            row["uss_facing"],
+            row["uss_kind"],
+            row["uss_head"],
+            row["sig_location"],
+            row["sig_orient"],
+        )
         key = (cell.x, cell.y, cell.edge)
         if cell.mast in seen:
             raise HandListError(f"{MAST_CELLS} lines {seen[cell.mast]} and {line}: same mast {cell.mast}")
@@ -565,11 +671,10 @@ def _noted_rows(path: Path, columns: list[str]) -> list[tuple[int, dict[str, str
             raise HandListError(f"{path.name}: columns {','.join(columns)}, not {','.join(reader.fieldnames or [])}")
         out = []
         for row in reader:
-            line = reader.line_num + 1              # + the note line, which the reader did not see
+            line = reader.line_num + 1  # + the note line, which the reader did not see
             if None in row or any(v is None for v in row.values()):
                 have = sum(v is not None for k, v in row.items() if k is not None) + len(row.get(None) or [])
-                raise HandListError(f"{path.name} line {line}: {len(columns)} fields ({','.join(columns)}), "
-                                    f"not {have}")
+                raise HandListError(f"{path.name} line {line}: {len(columns)} fields ({','.join(columns)}), not {have}")
             out.append((line, row))
         return out
 

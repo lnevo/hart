@@ -1,6 +1,7 @@
 """tools/hosts/pi/jmri_profile_match.sh, run in bash against made-up command lines and a fake ps: a profile is
 named as a whole word in either form (-Dorg.jmri.profile=, --profile=), a JMRI app naming none counts as on every
 profile, and its JMRI app pattern is hartlib's."""
+
 from __future__ import annotations
 
 import os
@@ -10,18 +11,27 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-HELPER = ROOT / "tools/hosts/pi/jmri_profile_match.sh"
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 from hartlib.tables import _JMRI_PROCESS  # noqa: E402
+
+ROOT = root.REPO_ROOT
+HELPER = ROOT / "tools/hosts/pi/jmri_profile_match.sh"
 
 PANELPRO = "java -Djava.awt.headless=false {word} -cp .:jmri.jar apps.PanelPro.PanelPro"
 
 
 def bash(script: str, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     """Run `script` in bash after sourcing the helper, with `args` as $1...; the bash on PATH (3.2 on the Mac)."""
-    return subprocess.run(["bash", "-c", f'set -euo pipefail; source "{HELPER}"; {script}', "test", *args],
-                          capture_output=True, text=True, timeout=30, env=env)
+    return subprocess.run(
+        ["bash", "-c", f'set -euo pipefail; source "{HELPER}"; {script}', "test", *args],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=env,
+    )
 
 
 def holds(function: str, cmd: str, profile: str = "") -> bool:
@@ -39,8 +49,16 @@ class NamesProfile(unittest.TestCase):
                 self.assertTrue(holds("jmri_cmd_names_profile", f"{word} at the end", "TCS_MQTT.3f32a166"))
 
     def test_a_name_takes_its_id_and_nothing_that_only_starts_the_same(self) -> None:
-        cases = {"TCS_MQTT": True, "TCS_MQTT.3f32a166": True, "TCS_MQTT_test": False, "TCS_MQTT_test.0badf00d": False,
-                 "TCS_MQTTX": False, "TCS_MQTT.": False, "TCS_MQTT.3f32-a1": False, "TCS": False}
+        cases = {
+            "TCS_MQTT": True,
+            "TCS_MQTT.3f32a166": True,
+            "TCS_MQTT_test": False,
+            "TCS_MQTT_test.0badf00d": False,
+            "TCS_MQTTX": False,
+            "TCS_MQTT.": False,
+            "TCS_MQTT.3f32-a1": False,
+            "TCS": False,
+        }
         for value, want in cases.items():
             with self.subTest(value=value):
                 cmd = PANELPRO.format(word=f"-Dorg.jmri.profile={value}")
@@ -58,11 +76,16 @@ class NamesProfile(unittest.TestCase):
         self.assertFalse(holds("jmri_cmd_names_profile", "java -Dorg.jmri.profile=/tmp/*", "/tmp/*x"))
 
     def test_text_that_is_not_one_of_the_two_words_names_nothing(self) -> None:
-        for cmd in ("grep org.jmri.profile=TCS_MQTT log", "x-Dorg.jmri.profile=TCS_MQTT", "-p TCS_MQTT",
-                    "--profile TCS_MQTT", ""):
+        for cmd in (
+            "grep org.jmri.profile=TCS_MQTT log",
+            "x-Dorg.jmri.profile=TCS_MQTT",
+            "-p TCS_MQTT",
+            "--profile TCS_MQTT",
+            "",
+        ):
             with self.subTest(cmd=cmd):
                 self.assertFalse(holds("jmri_cmd_names_profile", cmd, "TCS_MQTT"))
-        self.assertEqual(bash('jmri_cmd_names_profile "$1" ""', "--profile=").returncode, 1)    # no id names nothing
+        self.assertEqual(bash('jmri_cmd_names_profile "$1" ""', "--profile=").returncode, 1)  # no id names nothing
 
 
 class OnProfile(unittest.TestCase):
@@ -73,8 +96,9 @@ class OnProfile(unittest.TestCase):
         self.assertTrue(holds("jmri_cmd_on_profile", "java -cp cats.jar cats.apps.Crandic x.xml", "TCS_MQTT"))
 
     def test_a_jmri_app_naming_another_profile_is_not(self) -> None:
-        self.assertFalse(holds("jmri_cmd_on_profile", PANELPRO.format(word="-Dorg.jmri.profile=TCS_MQTT_test"),
-                               "TCS_MQTT"))
+        self.assertFalse(
+            holds("jmri_cmd_on_profile", PANELPRO.format(word="-Dorg.jmri.profile=TCS_MQTT_test"), "TCS_MQTT")
+        )
 
     def test_other_programs_are_not_jmri_apps(self) -> None:
         for cmd in ("java -jar sts.jar", "python3 apps.PanelPro.PanelPro.py", "bash -s -- TCS_MQTT"):
@@ -102,19 +126,25 @@ class ProcessList(unittest.TestCase):
         return bash(script, *args, env={**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}"})
 
     def test_pids_of_this_users_processes_on_the_profile_in_ps_order(self) -> None:
-        self.fake("ps", "printf '%s\\n' '  101 /bin/bash ./cats.csh --profile=TCS_MQTT.3f32a166 CTC.xml' "
-                        "'  102 java -Dorg.jmri.profile=TCS_MQTT_test -cp jmri.jar apps.PanelPro.PanelPro' "
-                        "'  103 java -Dorg.jmri.profile=TCS_MQTT.3f32a166 -cp jmri.jar cats.apps.Crandic CTC.xml' "
-                        "'  104 java -jar sts.jar'")
+        self.fake(
+            "ps",
+            "printf '%s\\n' '  101 /bin/bash ./cats.csh --profile=TCS_MQTT.3f32a166 CTC.xml' "
+            "'  102 java -Dorg.jmri.profile=TCS_MQTT_test -cp jmri.jar apps.PanelPro.PanelPro' "
+            "'  103 java -Dorg.jmri.profile=TCS_MQTT.3f32a166 -cp jmri.jar cats.apps.Crandic CTC.xml' "
+            "'  104 java -jar sts.jar'",
+        )
         done = self.run_helper('jmri_profile_pids "$1"', "TCS_MQTT")
         self.assertEqual((done.returncode, done.stdout.split()), (0, ["101", "103"]), done.stderr)
         uid = str(os.getuid())
         self.assertEqual(self.calls.read_text(encoding="utf-8").split(), ["ps", "-u", uid, "-o", "pid=,args="])
 
     def test_the_panelpro_jvm_is_picked_over_a_cats_shell_with_a_lower_pid(self) -> None:
-        self.fake("ps", "printf '%s\\n' '  101 /bin/bash ./cats.csh --profile=TCS_MQTT.3f32a166 CTC.xml' "
-                        "'  102 python3 tool.py' "
-                        "'  103 java -Dorg.jmri.profile=TCS_MQTT.3f32a166 -cp jmri.jar apps.PanelPro.PanelPro'")
+        self.fake(
+            "ps",
+            "printf '%s\\n' '  101 /bin/bash ./cats.csh --profile=TCS_MQTT.3f32a166 CTC.xml' "
+            "'  102 python3 tool.py' "
+            "'  103 java -Dorg.jmri.profile=TCS_MQTT.3f32a166 -cp jmri.jar apps.PanelPro.PanelPro'",
+        )
         done = self.run_helper('jmri_profile_panelpro_pid "$1"', "TCS_MQTT")
         self.assertEqual((done.returncode, done.stdout.split()), (0, ["103"]), done.stderr)
         self.fake("ps", "echo '  101 /bin/bash ./cats.csh --profile=TCS_MQTT.3f32a166 CTC.xml'")

@@ -28,6 +28,7 @@ Exit 0 when every finding got a verdict, 1 when one or more are not verified, 2 
 fetch, the head SHA, the verifier worktree or the findings cannot be read. It starts Claude processes, so it is the
 coordinator's: subagent_guard.py blocks it and `make triage` for subagents.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,12 +46,18 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Iterator, Literal
+from typing import Literal
+from collections.abc import Callable, Iterator
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent")
 import capacity  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = hartlib.root.REPO_ROOT
 DEFAULT_OUT = Path.home() / ".cache" / "hart" / "triage"
 DEFAULT_JOBS = 2
 DEFAULT_TIMEOUT = 300
@@ -101,6 +108,7 @@ class Result:
 @dataclass(frozen=True)
 class Run:
     """What one `claude -p` call returned: its exit code, stdout and stderr, or the timeout."""
+
     code: int
     out: str
     err: str
@@ -114,9 +122,15 @@ def load_findings(data: object) -> list[Finding]:
     for i, item in enumerate(data, 1):
         if not isinstance(item, dict) or not item.get("file") or not item.get("summary"):
             raise TriageError(f"finding {i} needs at least file and summary")
-        found.append(Finding(file=str(item["file"]), line=item.get("line", ""), summary=str(item["summary"]),
-                             failure_scenario=str(item.get("failure_scenario", "")),
-                             severity=str(item.get("severity", ""))))
+        found.append(
+            Finding(
+                file=str(item["file"]),
+                line=item.get("line", ""),
+                summary=str(item["summary"]),
+                failure_scenario=str(item.get("failure_scenario", "")),
+                severity=str(item.get("severity", "")),
+            )
+        )
     return found
 
 
@@ -127,21 +141,44 @@ def prompt_for(finding: Finding, head: Head) -> str:
         "files with Read, Grep and Glob; there is no shell. Submodules and gitignored files are not in it.\n\n"
         f"File: {finding.file}\nLine: {finding.line}\nSeverity: {finding.severity}\n"
         f"Summary: {finding.summary}\nFailure scenario: {finding.failure_scenario}\n\n"
-        "Answer CONFIRMED, PLAUSIBLE or WRONG on the first line, then file:line evidence and the smallest fix.")
+        "Answer CONFIRMED, PLAUSIBLE or WRONG on the first line, then file:line evidence and the smallest fix."
+    )
 
 
 def claude_command(prompt: str) -> list[str]:
-    return ["claude", "-p", prompt, "--agent", "finding-verifier", "--output-format", "json",
-            "--permission-mode", "dontAsk", "--allowedTools", *VERIFIER_TOOLS, "--max-turns", str(MAX_TURNS),
-            "--max-budget-usd", str(MAX_BUDGET_USD), "--no-session-persistence"]
+    return [
+        "claude",
+        "-p",
+        prompt,
+        "--agent",
+        "finding-verifier",
+        "--output-format",
+        "json",
+        "--permission-mode",
+        "dontAsk",
+        "--allowedTools",
+        *VERIFIER_TOOLS,
+        "--max-turns",
+        str(MAX_TURNS),
+        "--max-budget-usd",
+        str(MAX_BUDGET_USD),
+        "--no-session-persistence",
+    ]
 
 
 def run_process(argv: list[str], timeout: float, cwd: Path = ROOT) -> Run:
     """Run argv from cwd in its own process group; kill the whole group at the timeout, so a child holding the pipes
     open cannot keep the run waiting. macOS has no `timeout` command."""
     try:
-        proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True, start_new_session=True)
+        proc = subprocess.Popen(
+            argv,
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
     except OSError as exc:
         return Run(code=127, out="", err=f"could not start {argv[0]}: {exc}")
     try:
@@ -172,25 +209,39 @@ def parse_verdict(finding: Finding, run: Run, elapsed: float, timeout: float) ->
         data = None
     if not isinstance(data, dict):
         tail = first_line(run.err) or first_line(run.out) or "no output"
-        return Result(finding, NOT_VERIFIED, reason=f"exit {run.code}, no JSON result: {tail[:200]}",
-                      duration_s=elapsed)
+        return Result(
+            finding, NOT_VERIFIED, reason=f"exit {run.code}, no JSON result: {tail[:200]}", duration_s=elapsed
+        )
     text = str(data.get("result") or "")
     cost = float(data.get("total_cost_usd") or 0.0)
     turns = int(data.get("num_turns") or 0)
     duration = float(data.get("duration_ms") or elapsed * 1000) / 1000
     if data.get("is_error") or run.code != 0:
         reason = f"exit {run.code}, {data.get('subtype') or 'error'}: {first_line(text)[:200]}".rstrip(": ")
-        return Result(finding, NOT_VERIFIED, text=text, reason=reason, cost_usd=cost, duration_s=duration,
-                      num_turns=turns)
+        return Result(
+            finding, NOT_VERIFIED, text=text, reason=reason, cost_usd=cost, duration_s=duration, num_turns=turns
+        )
     match = VERDICT_WORD.match(first_line(text))
     if not match:
-        return Result(finding, NOT_VERIFIED, text=text, reason="no verdict on the first line", cost_usd=cost,
-                      duration_s=duration, num_turns=turns)
+        return Result(
+            finding,
+            NOT_VERIFIED,
+            text=text,
+            reason="no verdict on the first line",
+            cost_usd=cost,
+            duration_s=duration,
+            num_turns=turns,
+        )
     return Result(finding, VERDICTS[match.group(1)], text=text, cost_usd=cost, duration_s=duration, num_turns=turns)
 
 
-def verify(finding: Finding, head: Head, timeout: float, tree: Path = ROOT,
-           start: Callable[[list[str], float, Path], Run] = run_process) -> Result:
+def verify(
+    finding: Finding,
+    head: Head,
+    timeout: float,
+    tree: Path = ROOT,
+    start: Callable[[list[str], float, Path], Run] = run_process,
+) -> Result:
     began = time.monotonic()
     run = start(claude_command(prompt_for(finding, head)), timeout, tree)
     return parse_verdict(finding, run, time.monotonic() - began, timeout)
@@ -213,10 +264,17 @@ class SessionCap:
     """Waits before each start while the count of Claude processes is at or above the cap, for at most max_wait
     seconds. The lock makes the check and the start one step, so two workers never both take the last place."""
 
-    def __init__(self, cap: int, count: Callable[[], int] = running_claude,
-                 sleep: Callable[[float], None] = time.sleep, poll: float = CAP_POLL, settle: float = 0.5,
-                 max_wait: float = DEFAULT_MAX_WAIT, clock: Callable[[], float] = time.monotonic,
-                 room: Callable[[], bool] = lambda: True) -> None:
+    def __init__(
+        self,
+        cap: int,
+        count: Callable[[], int] = running_claude,
+        sleep: Callable[[float], None] = time.sleep,
+        poll: float = CAP_POLL,
+        settle: float = 0.5,
+        max_wait: float = DEFAULT_MAX_WAIT,
+        clock: Callable[[], float] = time.monotonic,
+        room: Callable[[], bool] = lambda: True,
+    ) -> None:
         self.cap, self.count, self.sleep, self.poll, self.settle = cap, count, sleep, poll, settle
         self.room = room
         self.max_wait, self.clock = max_wait, clock
@@ -243,8 +301,11 @@ def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: in
         since = cap.clock()  # time queued behind another worker's wait counts too
         with cap.lock:
             if not cap.wait(label, since):
-                result = Result(finding, NOT_VERIFIED, reason=f"waited {cap.max_wait:.0f} s at the capacity ceiling of "
-                                                              f"{cap.cap} Claude processes")
+                result = Result(
+                    finding,
+                    NOT_VERIFIED,
+                    reason=f"waited {cap.max_wait:.0f} s at the capacity ceiling of {cap.cap} Claude processes",
+                )
                 print(f"triage: {label}: {result.verdict} - {result.reason}", flush=True)
                 return result
             started = threading.Event()
@@ -283,12 +344,17 @@ def where(finding: Finding) -> str:
 
 
 def brief(pr: int, head: Head, results: list[Result]) -> str:
-    by: dict[str, list[Result]] = {v: [r for r in results if r.verdict == v]
-                                   for v in ("CONFIRMED", "PLAUSIBLE", "WRONG", NOT_VERIFIED)}
+    by: dict[str, list[Result]] = {
+        v: [r for r in results if r.verdict == v] for v in ("CONFIRMED", "PLAUSIBLE", "WRONG", NOT_VERIFIED)
+    }
     total = sum(r.cost_usd for r in results)
-    out = [f"# Fix brief for PR #{pr}", "",
-           f"Head {head.branch} at {head.sha}. {len(results)} findings: {len(by['CONFIRMED'])} confirmed, "
-           f"{len(by['PLAUSIBLE'])} plausible, {len(by['WRONG'])} wrong, {len(by[NOT_VERIFIED])} not verified.", ""]
+    out = [
+        f"# Fix brief for PR #{pr}",
+        "",
+        f"Head {head.branch} at {head.sha}. {len(results)} findings: {len(by['CONFIRMED'])} confirmed, "
+        f"{len(by['PLAUSIBLE'])} plausible, {len(by['WRONG'])} wrong, {len(by[NOT_VERIFIED])} not verified.",
+        "",
+    ]
     out += ["## Confirmed: fix these", ""]
     for r in by["CONFIRMED"]:
         out += [f"### {where(r.finding)}: {r.finding.summary}", "", evidence(r) or "(no evidence text)", ""]
@@ -296,8 +362,14 @@ def brief(pr: int, head: Head, results: list[Result]) -> str:
         out += ["None.", ""]
     out += ["## Plausible: check against the code", ""]
     for r in by["PLAUSIBLE"]:
-        out += [f"### {where(r.finding)}: {r.finding.summary}", "", "Check against the code.", "",
-                evidence(r) or "(no evidence text)", ""]
+        out += [
+            f"### {where(r.finding)}: {r.finding.summary}",
+            "",
+            "Check against the code.",
+            "",
+            evidence(r) or "(no evidence text)",
+            "",
+        ]
     if not by["PLAUSIBLE"]:
         out += ["None.", ""]
     out += ["## Wrong: no change", ""]
@@ -315,11 +387,24 @@ def write_outputs(out_dir: Path, pr: int, head: Head, results: list[Result]) -> 
     for i, r in enumerate(results, 1):
         (out_dir / f"finding-{i:02d}.json").write_text(json.dumps(asdict(r), indent=1) + "\n")
     counts = {v: sum(1 for r in results if r.verdict == v) for v in ("CONFIRMED", "PLAUSIBLE", "WRONG", NOT_VERIFIED)}
-    summary = {"pr": pr, "branch": head.branch, "sha": head.sha, "counts": counts,
-               "total_cost_usd": round(sum(r.cost_usd for r in results), 4),
-               "findings": [{"file": r.finding.file, "line": r.finding.line, "verdict": r.verdict,
-                             "reason": r.reason, "cost_usd": r.cost_usd, "duration_s": r.duration_s}
-                            for r in results]}
+    summary = {
+        "pr": pr,
+        "branch": head.branch,
+        "sha": head.sha,
+        "counts": counts,
+        "total_cost_usd": round(sum(r.cost_usd for r in results), 4),
+        "findings": [
+            {
+                "file": r.finding.file,
+                "line": r.finding.line,
+                "verdict": r.verdict,
+                "reason": r.reason,
+                "cost_usd": r.cost_usd,
+                "duration_s": r.duration_s,
+            }
+            for r in results
+        ],
+    }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     path = out_dir / "fix-brief.md"
     path.write_text(brief(pr, head, results))
@@ -328,8 +413,13 @@ def write_outputs(out_dir: Path, pr: int, head: Head, results: list[Result]) -> 
 
 def pr_head(pr: int) -> Head:
     try:
-        done = subprocess.run(["gh", "pr", "view", str(pr), "--json", "headRefName,headRefOid"], cwd=ROOT,
-                              capture_output=True, text=True, timeout=GH_TIMEOUT)
+        done = subprocess.run(
+            ["gh", "pr", "view", str(pr), "--json", "headRefName,headRefOid"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=GH_TIMEOUT,
+        )
     except (OSError, subprocess.SubprocessError) as exc:
         raise TriageError(f"gh pr view {pr} failed: {exc}") from exc
     if done.returncode != 0:
@@ -341,21 +431,34 @@ def pr_head(pr: int) -> Head:
 def fetch(head: Head, repo: Path = ROOT) -> None:
     """Fetch the PR's branch and check that its head SHA is a commit here; TriageError when it is not."""
     try:
-        done = subprocess.run(["git", "fetch", "origin", head.branch], cwd=repo, capture_output=True, text=True,
-                              timeout=GH_TIMEOUT)
+        done = subprocess.run(
+            ["git", "fetch", "origin", head.branch], cwd=repo, capture_output=True, text=True, timeout=GH_TIMEOUT
+        )
         if done.returncode != 0:
             raise TriageError(f"git fetch origin {head.branch} failed: {first_line(done.stderr)}")
-        got = subprocess.run(["git", "rev-parse", f"origin/{head.branch}"], cwd=repo, capture_output=True,
-                             text=True, timeout=GH_TIMEOUT).stdout.strip()
-        known = subprocess.run(["git", "cat-file", "-e", f"{head.sha}^{{commit}}"], cwd=repo, capture_output=True,
-                               text=True, timeout=GH_TIMEOUT).returncode == 0
+        got = subprocess.run(
+            ["git", "rev-parse", f"origin/{head.branch}"], cwd=repo, capture_output=True, text=True, timeout=GH_TIMEOUT
+        ).stdout.strip()
+        known = (
+            subprocess.run(
+                ["git", "cat-file", "-e", f"{head.sha}^{{commit}}"],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                timeout=GH_TIMEOUT,
+            ).returncode
+            == 0
+        )
     except (OSError, subprocess.SubprocessError) as exc:
         raise TriageError(f"git fetch origin {head.branch} failed: {exc}") from exc
     if not known:
         raise TriageError(f"the PR's head {head.sha} is not a commit here after git fetch origin {head.branch}")
     if got != head.sha:
-        print(f"triage: origin/{head.branch} is {got or 'missing'}, not the PR's head {head.sha}; the verifiers read "
-              f"a worktree at {head.sha}", flush=True)
+        print(
+            f"triage: origin/{head.branch} is {got or 'missing'}, not the PR's head {head.sha}; the verifiers read "
+            f"a worktree at {head.sha}",
+            flush=True,
+        )
 
 
 @contextmanager
@@ -364,14 +467,20 @@ def verifier_tree(sha: str, repo: Path = ROOT) -> Iterator[Path]:
     parent = Path(tempfile.mkdtemp(prefix="hart-triage-"))
     tree = parent / "tree"
     try:
-        done = subprocess.run(["git", "worktree", "add", "--detach", str(tree), sha], cwd=repo, capture_output=True,
-                              text=True, timeout=GH_TIMEOUT)
+        done = subprocess.run(
+            ["git", "worktree", "add", "--detach", str(tree), sha],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            timeout=GH_TIMEOUT,
+        )
         if done.returncode != 0:
             raise TriageError(f"git worktree add --detach at {sha} failed: {first_line(done.stderr)}")
         yield tree
     finally:
-        subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=repo, capture_output=True,
-                       timeout=GH_TIMEOUT)
+        subprocess.run(
+            ["git", "worktree", "remove", "--force", str(tree)], cwd=repo, capture_output=True, timeout=GH_TIMEOUT
+        )
         shutil.rmtree(parent, ignore_errors=True)
         subprocess.run(["git", "worktree", "prune"], cwd=repo, capture_output=True, timeout=GH_TIMEOUT)
 
@@ -399,9 +508,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"triage: {exc}", file=sys.stderr)
         return 2
     fixed = env_int("HART_SESSION_CAP", 0)
-    cap = SessionCap(fixed or capacity.snapshot().max_agents,
-                     max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT),
-                     room=(lambda: True) if fixed else (lambda: capacity.snapshot().can("light")[0]))
+    cap = SessionCap(
+        fixed or capacity.snapshot().max_agents,
+        max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT),
+        room=(lambda: True) if fixed else (lambda: capacity.snapshot().can("light")[0]),
+    )
     print(f"triage: PR #{args.pr}, {len(findings)} findings, {args.jobs} at once, head {head.sha}", flush=True)
     try:
         with verifier_tree(head.sha) as tree:
@@ -412,8 +523,11 @@ def main(argv: list[str] | None = None) -> int:
     path = write_outputs(args.out or DEFAULT_OUT / str(args.pr), args.pr, head, results)
     counts = {v: sum(1 for r in results if r.verdict == v) for v in ("CONFIRMED", "PLAUSIBLE", "WRONG", NOT_VERIFIED)}
     print(f"triage: {path}")
-    print("triage: " + ", ".join(f"{n} {v.lower()}" for v, n in counts.items())
-          + f"; ${sum(r.cost_usd for r in results):.2f}")
+    print(
+        "triage: "
+        + ", ".join(f"{n} {v.lower()}" for v, n in counts.items())
+        + f"; ${sum(r.cost_usd for r in results):.2f}"
+    )
     return 1 if counts[NOT_VERIFIED] else 0
 
 

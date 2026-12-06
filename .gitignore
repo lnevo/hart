@@ -37,6 +37,7 @@ tools/env/hart.env
 # build writes its own copy, and check.sh and CI build them in memory (build_pipeline_map.py --check)
 /docs/pipeline-map/index.html
 /www/library/pipeline-map.html
+/docs/INDEX.md
 # the site's generated JSON (ADR-036, 2026-11-25): www/scripts/site_views.py builds them; the site build writes its
 # own copies, the local preview (serve_portal.py, make site-data) writes these, check.sh builds them in memory
 /www/data/tables-browser.json
@@ -91,6 +92,7 @@ tools/cats/*.zip
 #   ./tools/cats/fetch_cats_src.sh
 # Do not commit the nested git checkout.
 tools/cats/src-repo
+.claude/allow-vendor-edit
 
 # Accidental `jar xf cats.jar` into this repo (runtime .class). Never commit.
 # Read Java from tools/cats/src-repo — do not explode the jar into cats/.

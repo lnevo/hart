@@ -1,4 +1,5 @@
 """crop_span: the body-span steps and their fallbacks, on small drawn bands and column arrays."""
+
 import sys
 import unittest
 from pathlib import Path
@@ -6,7 +7,12 @@ from unittest import mock
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
 
 import crop_span as span  # noqa: E402
 from crop_settings import CROP  # noqa: E402
@@ -95,18 +101,22 @@ class TooWideSteps(unittest.TestCase):
         self.assertIsNone(span._tighter_body_span(body, 999, W))
 
     def test_steps_run_in_order_and_stop_once_in_range(self):
-        with mock.patch.object(span, "_tighter_body_span", return_value=None) as tighter, \
-                mock.patch.object(span, "_deck_lettering_span", return_value=(100, 600)) as deck, \
-                mock.patch.object(span, "_umean_cut_span") as umean:
+        with (
+            mock.patch.object(span, "_tighter_body_span", return_value=None) as tighter,
+            mock.patch.object(span, "_deck_lettering_span", return_value=(100, 600)) as deck,
+            mock.patch.object(span, "_umean_cut_span") as umean,
+        ):
             self.assertEqual(span._narrow_wide_span(band(), read(np.ones(W)), 0, 999), (100, 600, False))
         tighter.assert_called_once()
         deck.assert_called_once()
         umean.assert_not_called()
 
     def test_upper_mean_span_out_of_range_keeps_the_wide_span(self):
-        with mock.patch.object(span, "_tighter_body_span", return_value=None), \
-                mock.patch.object(span, "_deck_lettering_span", return_value=None), \
-                mock.patch.object(span, "_umean_cut_span", return_value=(400, 500)):
+        with (
+            mock.patch.object(span, "_tighter_body_span", return_value=None),
+            mock.patch.object(span, "_deck_lettering_span", return_value=None),
+            mock.patch.object(span, "_umean_cut_span", return_value=(400, 500)),
+        ):
             self.assertEqual(span._narrow_wide_span(band(), read(np.ones(W)), 0, 999), (0, 999, False))
 
     def test_a_span_in_range_is_left_alone(self):
@@ -117,40 +127,50 @@ class TooWideSteps(unittest.TestCase):
 
 class TooNarrowSteps(unittest.TestCase):
     def test_upper_mean_span_skips_deck_and_bridge(self):
-        with mock.patch.object(span, "_deck_core_span") as deck, \
-                mock.patch.object(span, "_bridge_outboard_runs") as bridge:
+        with (
+            mock.patch.object(span, "_deck_core_span") as deck,
+            mock.patch.object(span, "_bridge_outboard_runs") as bridge,
+        ):
             self.assertEqual(span._widen_narrow_span(band(), read(np.zeros(W)), 480, 500, used_umean=True), (480, 500))
         deck.assert_not_called()
         bridge.assert_not_called()
 
     def test_trusted_silhouette_stops_after_the_deck_step(self):
-        with mock.patch.object(span, "_deck_core_span", return_value=(480, 600)), \
-                mock.patch.object(span, "_bridge_outboard_runs") as bridge, \
-                mock.patch.object(span, "_span_from_flags") as flags:
+        with (
+            mock.patch.object(span, "_deck_core_span", return_value=(480, 600)),
+            mock.patch.object(span, "_bridge_outboard_runs") as bridge,
+            mock.patch.object(span, "_span_from_flags") as flags,
+        ):
             self.assertEqual(span._widen_narrow_span(band(), read(np.zeros(W)), 450, 550, used_umean=False), (480, 600))
         bridge.assert_not_called()
         flags.assert_not_called()
 
     def test_untrusted_span_is_bridged(self):
-        with mock.patch.object(span, "_deck_core_span", return_value=(480, 500)), \
-                mock.patch.object(span, "_bridge_outboard_runs", return_value=(250, 700)):
+        with (
+            mock.patch.object(span, "_deck_core_span", return_value=(480, 500)),
+            mock.patch.object(span, "_bridge_outboard_runs", return_value=(250, 700)),
+        ):
             self.assertEqual(span._widen_narrow_span(band(), read(np.zeros(W)), 480, 500, used_umean=False), (250, 700))
 
     def test_light_car_last_step_uses_the_high_upper_band_percentile(self):
-        with mock.patch.object(span, "_deck_core_span", return_value=(480, 500)), \
-                mock.patch.object(span, "_bridge_outboard_runs", return_value=None), \
-                mock.patch.object(span, "_span_from_flags", return_value=(480, 500)), \
-                mock.patch.object(span, "_umean_cut_span", return_value=(300, 700)) as cut:
+        with (
+            mock.patch.object(span, "_deck_core_span", return_value=(480, 500)),
+            mock.patch.object(span, "_bridge_outboard_runs", return_value=None),
+            mock.patch.object(span, "_span_from_flags", return_value=(480, 500)),
+            mock.patch.object(span, "_umean_cut_span", return_value=(300, 700)) as cut,
+        ):
             got = span._widen_narrow_span(band(), read(np.zeros(W), light=True), 480, 500, used_umean=False)
         self.assertEqual(got, (300, 700))
         cut.assert_called_once()
         self.assertEqual(cut.call_args.args[2:], (CROP.tone.light_umean_pctile, CROP.tone.light_umean_pad))
 
     def test_dark_car_skips_the_light_step(self):
-        with mock.patch.object(span, "_deck_core_span", return_value=(480, 500)), \
-                mock.patch.object(span, "_bridge_outboard_runs", return_value=None), \
-                mock.patch.object(span, "_span_from_flags", return_value=(480, 500)), \
-                mock.patch.object(span, "_umean_cut_span") as cut:
+        with (
+            mock.patch.object(span, "_deck_core_span", return_value=(480, 500)),
+            mock.patch.object(span, "_bridge_outboard_runs", return_value=None),
+            mock.patch.object(span, "_span_from_flags", return_value=(480, 500)),
+            mock.patch.object(span, "_umean_cut_span") as cut,
+        ):
             self.assertEqual(span._widen_narrow_span(band(), read(np.zeros(W)), 480, 500, used_umean=False), (480, 500))
         cut.assert_not_called()
 

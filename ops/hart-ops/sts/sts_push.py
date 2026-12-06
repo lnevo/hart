@@ -60,8 +60,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
 
+use("ops/hart-ops/sts")
 import sts_snapshot  # noqa: E402
 from sts_snapshot import SnapshotError  # noqa: E402
 
@@ -73,14 +77,29 @@ HTTP_METHODS = ("get", "post", "put", "patch", "delete")
 SHIPMENT_OFF = 1000000  # STS's shipment switch: a last_ship_date above it is a shipment turned off (retired)
 # Master column -> API field, per kind. The location code and station need their own handling.
 LOCATION_FIELDS = ("track", "spot", "rpt_station", "color", "remarks")
-SHIPMENT_TEXT = ("description", "commodity", "car_code", "loading_location", "unloading_location",
-                 "special_instructions", "remarks")
+SHIPMENT_TEXT = (
+    "description",
+    "commodity",
+    "car_code",
+    "loading_location",
+    "unloading_location",
+    "special_instructions",
+    "remarks",
+)
 SHIPMENT_INTS = ("min_interval", "max_interval", "min_amount", "max_amount")
 SHIPMENT_NINTS = ("min_load_time", "max_load_time", "min_unload_time", "max_unload_time")
 # The order apply sends in: a shipment create or PATCH may name a commodity or location created before it.
-SEND_ORDER = (("commodities", "create"), ("locations", "create"), ("locations", "update"), ("shipments", "create"),
-              ("shipments", "update"), ("jobs", "update"), ("stations", "update"), ("shipments", "retire"),
-              ("locations", "retire"))
+SEND_ORDER = (
+    ("commodities", "create"),
+    ("locations", "create"),
+    ("locations", "update"),
+    ("shipments", "create"),
+    ("shipments", "update"),
+    ("jobs", "update"),
+    ("stations", "update"),
+    ("shipments", "retire"),
+    ("locations", "retire"),
+)
 KIND_NAMES = {"commodities": "commodity", "locations": "location"}
 
 
@@ -166,12 +185,15 @@ def location_create(code: str, row: dict[str, str], stations: set[str]) -> Chang
     if station not in stations:
         change.blocked = f"{NO_ROUTE}: station {station!r} is not in STS and stations have no create route"
         return change
-    return change.send("POST", "/locations", "/locations",
-                       {"code": code, "station": station, **{c: row.get(c) or "" for c in LOCATION_FIELDS}})
+    return change.send(
+        "POST",
+        "/locations",
+        "/locations",
+        {"code": code, "station": station, **{c: row.get(c) or "" for c in LOCATION_FIELDS}},
+    )
 
 
-def location_update(code: str, row: dict[str, str], cols: list[str], stations: set[str],
-                    ref: dict[str, Any]) -> Change:
+def location_update(code: str, row: dict[str, str], cols: list[str], stations: set[str], ref: dict[str, Any]) -> Change:
     """PATCH /locations/{id} (admin) with the master's value of each column that differs."""
     change = Change("locations", code, "update")
     body: dict[str, Any] = {}
@@ -197,19 +219,26 @@ def station_update(name: str, row: dict[str, str], cols: list[str], ref: dict[st
     if other:
         change.blocked = f"{NO_ROUTE} (station {', '.join(other)}; the station PATCH takes instructions only)"
         return change
-    return change.send("PATCH", "/stations/{id}", f"/stations/{ref['station_ids'][name]}",
-                       {"instructions": row.get("instructions") or ""}, ADMIN)
+    return change.send(
+        "PATCH",
+        "/stations/{id}",
+        f"/stations/{ref['station_ids'][name]}",
+        {"instructions": row.get("instructions") or ""},
+        ADMIN,
+    )
 
 
 def retire(kind: str, code: str, ref: dict[str, Any]) -> Change:
     """POST .../retire (admin) for a location or shipment only in STS; stations and jobs have no removal route."""
     change = Change(kind, code, "retire")
     if kind == "locations":
-        return change.send("POST", "/locations/{location}/retire",
-                           f"/locations/{ref['location_ids'][code]}/retire", {}, ADMIN)
+        return change.send(
+            "POST", "/locations/{location}/retire", f"/locations/{ref['location_ids'][code]}/retire", {}, ADMIN
+        )
     if kind == "shipments":
-        return change.send("POST", "/shipments/{id}/retire", f"/shipments/{ref['shipment_ids'][code]}/retire",
-                           {}, ADMIN)
+        return change.send(
+            "POST", "/shipments/{id}/retire", f"/shipments/{ref['shipment_ids'][code]}/retire", {}, ADMIN
+        )
     change.blocked = f"{NO_ROUTE} ({'station' if kind == 'stations' else 'job'} removal)"
     return change
 
@@ -232,8 +261,9 @@ def blank_id(sts_id: Any, commodity: str) -> str:
     return f"the master's consignment_id is blank: fill in STS's id {sts_id} for commodity {commodity}"
 
 
-def shipment_checks(row: dict[str, str], ref: dict[str, Any], change: Change, created: set[str],
-                    new_commodities: set[str]) -> None:
+def shipment_checks(
+    row: dict[str, str], ref: dict[str, Any], change: Change, created: set[str], new_commodities: set[str]
+) -> None:
     """Block the change when a code it names is not in STS and is not made first, or the master's
     consignment_id is blank or disagrees while STS has the commodity. A commodity STS lacks goes into
     new_commodities (a commodity POST); its shipment's consignment_id stays blank until STS has made it."""
@@ -242,8 +272,10 @@ def shipment_checks(row: dict[str, str], ref: dict[str, Any], change: Change, cr
     if commodity not in ref["commodities"]:
         reason = "the master's commodity is blank" if not commodity else digits_only(commodity)
         if not reason and want:
-            reason = (f"commodity {commodity!r} is not in STS yet, so the master's consignment_id {want} "
-                      "cannot be its id: blank it until STS has the commodity")
+            reason = (
+                f"commodity {commodity!r} is not in STS yet, so the master's consignment_id {want} "
+                "cannot be its id: blank it until STS has the commodity"
+            )
         if reason:
             change.blocked = reason
             return
@@ -254,8 +286,10 @@ def shipment_checks(row: dict[str, str], ref: dict[str, Any], change: Change, cr
         change.blocked = blank_id(ref["commodities"][commodity], commodity)
         return
     elif want != str(ref["commodities"][commodity]):
-        change.blocked = (f"the master's consignment_id {want} is not STS's id {ref['commodities'][commodity]} "
-                          f"for commodity {commodity}: fix the master")
+        change.blocked = (
+            f"the master's consignment_id {want} is not STS's id {ref['commodities'][commodity]} "
+            f"for commodity {commodity}: fix the master"
+        )
         return
     car_code = (row.get("car_code") or "").strip()
     if car_code not in ref["car_codes"]:
@@ -272,8 +306,15 @@ def shipment_checks(row: dict[str, str], ref: dict[str, Any], change: Change, cr
             return
 
 
-def shipment_change(code: str, row: dict[str, str], action: str, cols: list[str], ref: dict[str, Any],
-                    created: set[str], new_commodities: set[str]) -> Change:
+def shipment_change(
+    code: str,
+    row: dict[str, str],
+    action: str,
+    cols: list[str],
+    ref: dict[str, Any],
+    created: set[str],
+    new_commodities: set[str],
+) -> Change:
     change = Change("shipments", code, action)
     if action == "create":
         change.blocked = digits_only(code)
@@ -298,8 +339,10 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
     except (OSError, ValueError) as err:
         raise PushError(f"cannot read {snapshot / 'meta.json'}: {err}") from err
     header = f"{meta.get('source', '?')} ({meta.get('stack', '?')}), read {meta.get('taken_at', '?')}"
-    rows = {kind: sts_snapshot.read_snapshot_kind(snapshot, kind)
-            for kind in ("locations", "shipments", "commodities", "car_codes", "stations", "jobs")}
+    rows = {
+        kind: sts_snapshot.read_snapshot_kind(snapshot, kind)
+        for kind in ("locations", "shipments", "commodities", "car_codes", "stations", "jobs")
+    }
     ref = {
         "commodities": {str(r.get("code")): r.get("id") for r in rows["commodities"]},
         "car_codes": {str(r.get("code")) for r in rows["car_codes"]},
@@ -338,8 +381,9 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
             fill = [d for d in fields if d.column == "consignment_id" and not str(d.master or "").strip()]
             if kind == "shipments" and fill and len(fill) == len(fields):
                 # STS has the commodity now (made by an earlier push, say); the master's blank id is the gap.
-                change = Change(kind, code, "update",
-                                blocked=blank_id(fill[0].sts, (mrows[code].get("commodity") or "").strip()))
+                change = Change(
+                    kind, code, "update", blocked=blank_id(fill[0].sts, (mrows[code].get("commodity") or "").strip())
+                )
             elif kind == "shipments":
                 cols = [c for c, _, _ in fields if c != "consignment_id"]
                 if any(c in ("commodity", "consignment_id") for c, _, _ in fields):
@@ -347,8 +391,11 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
                 change = shipment_change(code, mrows[code], "update", cols, ref, created, new_commodities)
             elif kind == "jobs":
                 change = Change(kind, code, "update").send(
-                    "PATCH", "/jobs/{job}", f"/jobs/{urllib.parse.quote(code, safe='')}",
-                    {"description": mrows[code].get("description") or ""})
+                    "PATCH",
+                    "/jobs/{job}",
+                    f"/jobs/{urllib.parse.quote(code, safe='')}",
+                    {"description": mrows[code].get("description") or ""},
+                )
                 other = [c for c, _, _ in fields if c != "description"]
                 if other:
                     change = Change(kind, code, "update", blocked=f"{NO_ROUTE} (job {', '.join(other)})")
@@ -360,8 +407,9 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
             changes.append(change)
         changes.extend(retire(kind, code, ref) for code in report.only_sts)
     for code in sorted(new_commodities):
-        changes.append(Change("commodities", code, "create").send("POST", "/commodities", "/commodities",
-                                                                   {"code": code}, ADMIN))
+        changes.append(
+            Change("commodities", code, "create").send("POST", "/commodities", "/commodities", {"code": code}, ADMIN)
+        )
     drop_unneeded_commodities(changes)
     return Plan(header, changes, not_compared)
 
@@ -399,8 +447,7 @@ def read_stack(folder: Path, helpers: Helpers, operating: Callable[[], str | Non
         raise PushError(str(err)) from err
 
 
-def stack_plan(masters: list[tuple[str, Path, str]], helpers: Helpers,
-               operating: Callable[[], str | None]) -> Plan:
+def stack_plan(masters: list[tuple[str, Path, str]], helpers: Helpers, operating: Callable[[], str | None]) -> Plan:
     with tempfile.TemporaryDirectory(prefix="sts_push_") as tmp:
         read_stack(Path(tmp), helpers, operating)
         plan = plan_from(Path(tmp), masters)
@@ -439,14 +486,15 @@ def location_state(api: Any, change: Change) -> str:
     return f"other: GET {path} answers code {code!r}, not {change.key}"
 
 
-def retire_conflict(api: Any, change: Change, err: Exception, sent: list[Change],
-                    rest: list[Change]) -> RetireConflict:
+def retire_conflict(api: Any, change: Change, err: Exception, sent: list[Change], rest: list[Change]) -> RetireConflict:
     """The stop for a 409 on a location retire: STS's reason, the location read back, and what was applied."""
     applied = "; ".join(f"{c.kind} {c.key} {c.action}" for c in sent) or "none"
     left = "; ".join(f"{c.kind} {c.key} {c.action}" for c in [change, *rest])
-    return RetireConflict(f"location {change.key} retire refused with 409 ({getattr(err, 'message', '') or err}); "
-                          f"{location_state(api, change)}. Applied ({len(sent)}): {applied}. "
-                          f"Not applied ({len(rest) + 1}): {left}")
+    return RetireConflict(
+        f"location {change.key} retire refused with 409 ({getattr(err, 'message', '') or err}); "
+        f"{location_state(api, change)}. Applied ({len(sent)}): {applied}. "
+        f"Not applied ({len(rest) + 1}): {left}"
+    )
 
 
 def ask(prompt: str) -> bool:
@@ -528,8 +576,7 @@ def stack_routes(api: Any) -> set[tuple[str, str]] | None:
     return {(m.upper(), p) for p, ops in paths.items() if isinstance(ops, dict) for m in ops if m in HTTP_METHODS}
 
 
-def hold_back(plan: Plan, routes: set[tuple[str, str]] | None, admin_reason: str,
-              check_routes: bool = True) -> None:
+def hold_back(plan: Plan, routes: set[tuple[str, str]] | None, admin_reason: str, check_routes: bool = True) -> None:
     """Mark as not sent each change whose route the stack lacks, each admin change when there is no admin
     token, and each change that needs a create that is not sent. check_routes False (a --snapshot diff, no
     stack read) skips the route check."""
@@ -559,9 +606,12 @@ def drop_unneeded_commodities(changes: list[Change]) -> None:
             change.blocked = "no shipment this push sends names it"
 
 
-def diff_plan(masters: list[tuple[str, Path, str]], snapshot: Path | None,
-              helpers: Helpers = sts_snapshot.load_helpers,
-              operating: Callable[[], str | None] = sts_snapshot.operating_reason) -> Plan:
+def diff_plan(
+    masters: list[tuple[str, Path, str]],
+    snapshot: Path | None,
+    helpers: Helpers = sts_snapshot.load_helpers,
+    operating: Callable[[], str | None] = sts_snapshot.operating_reason,
+) -> Plan:
     """The plan diff prints: the same not-sent rules as apply (admin token, the stack's routes, a create
     not sent). A --snapshot diff reads no stack, so it does not check routes."""
     if snapshot is not None:
@@ -573,9 +623,14 @@ def diff_plan(masters: list[tuple[str, Path, str]], snapshot: Path | None,
     return plan
 
 
-def apply(masters: list[tuple[str, Path, str]], helpers: Helpers = sts_snapshot.load_helpers,
-          operating: Callable[[], str | None] = sts_snapshot.operating_reason,
-          confirm: Callable[[str], bool] = ask, interactive: bool | None = None, out: Any = sys.stdout) -> int:
+def apply(
+    masters: list[tuple[str, Path, str]],
+    helpers: Helpers = sts_snapshot.load_helpers,
+    operating: Callable[[], str | None] = sts_snapshot.operating_reason,
+    confirm: Callable[[str], bool] = ask,
+    interactive: bool | None = None,
+    out: Any = sys.stdout,
+) -> int:
     api, _ = helpers()
     stack = check_target(api, sys.stdin.isatty() if interactive is None else interactive, operating)
     admin, admin_reason = admin_token()
@@ -608,13 +663,15 @@ def apply(masters: list[tuple[str, Path, str]], helpers: Helpers = sts_snapshot.
                 send(change.path, change.body)
         except api.ApiError as err:
             if getattr(err, "status", None) == 404 and getattr(err, "message", "") == NO_SUCH_ROUTE:
-                print(f"not sent {change.kind} {change.key}: the stack has no route {change.method} {change.route}",
-                      file=out)
+                print(
+                    f"not sent {change.kind} {change.key}: the stack has no route {change.method} {change.route}",
+                    file=out,
+                )
                 skipped += 1
                 continue
             if getattr(err, "status", None) == 409 and (change.kind, change.action) == ("locations", "retire"):
                 # Declined, dependency-skipped and route-404 changes before it were not applied either.
-                rest = [c for c in todo[:n] if not any(c is a for a in applied)] + todo[n + 1:]
+                rest = [c for c in todo[:n] if not any(c is a for a in applied)] + todo[n + 1 :]
                 raise retire_conflict(api, change, err, applied, rest) from err
             print(f"stopped: {err}; {sent} write(s) sent before it", file=out)
             return 2
@@ -633,9 +690,13 @@ def apply(masters: list[tuple[str, Path, str]], helpers: Helpers = sts_snapshot.
     return 0 if not skipped and not any(c.sendable for c in after.changes) else 1
 
 
-def review(masters: list[tuple[str, Path, str]], snapshot: Path = sts_snapshot.SNAPSHOT_DIR,
-           helpers: Helpers = sts_snapshot.load_helpers,
-           operating: Callable[[], str | None] = sts_snapshot.operating_reason, out: Any = sys.stdout) -> int:
+def review(
+    masters: list[tuple[str, Path, str]],
+    snapshot: Path = sts_snapshot.SNAPSHOT_DIR,
+    helpers: Helpers = sts_snapshot.load_helpers,
+    operating: Callable[[], str | None] = sts_snapshot.operating_reason,
+    out: Any = sys.stdout,
+) -> int:
     read_stack(snapshot, helpers, operating)
     print(f"wrote {snapshot}", file=out)
     plan = plan_from(snapshot, masters)
@@ -657,8 +718,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_diff = sub.add_parser("diff", parents=[common], help="read-only: the stack (or --snapshot) against the masters")
     p_diff.add_argument("--snapshot", type=Path, help="compare this snapshot folder; no stack is read")
     sub.add_parser("apply", parents=[common], help="send each change the API can make, asking before each write")
-    p_rev = sub.add_parser("review", parents=[common],
-                           help="after a session: pull the live STS into the snapshot folder, then diff")
+    p_rev = sub.add_parser(
+        "review", parents=[common], help="after a session: pull the live STS into the snapshot folder, then diff"
+    )
     p_rev.add_argument("--out", type=Path, default=sts_snapshot.SNAPSHOT_DIR)
     args = parser.parse_args(args_in)
     masters = sts_snapshot.master_kinds(args.locations, args.shipments, args.stations, args.jobs)

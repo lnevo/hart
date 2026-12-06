@@ -1,4 +1,5 @@
 """check_tracked_policy reports ignored, symlinked and forbidden tracked files, and a git failure as FAIL."""
+
 from __future__ import annotations
 
 import contextlib
@@ -6,11 +7,17 @@ import importlib.util
 import io
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 spec = importlib.util.spec_from_file_location("check_tracked_policy", ROOT / "tools/audit/check_tracked_policy.py")
 assert spec is not None and spec.loader is not None
 POLICY = importlib.util.module_from_spec(spec)
@@ -47,12 +54,15 @@ class PolicyTest(unittest.TestCase):
         (self.repo / "media/p.jpg").write_text("x\n")
         os.symlink("README.md", self.repo / "link.md")
         self.add(".gitignore", "a.tmp", ".env", "media/p.jpg", "link.md")
-        self.assertEqual(POLICY.problems(self.repo), [
-            "tracked but ignored: a.tmp",
-            "tracked symlink: link.md",
-            "forbidden file: .env",
-            "belongs outside git: media/p.jpg",
-        ])
+        self.assertEqual(
+            POLICY.problems(self.repo),
+            [
+                "tracked but ignored: a.tmp",
+                "tracked symlink: link.md",
+                "forbidden file: .env",
+                "belongs outside git: media/p.jpg",
+            ],
+        )
 
     def test_git_failure_is_one_fail_line(self) -> None:
         with tempfile.TemporaryDirectory() as plain:

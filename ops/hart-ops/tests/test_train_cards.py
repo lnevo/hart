@@ -1,32 +1,41 @@
 """The six train cards: road and number from the train master, wording from train_cards.py, EXTRA left blank; a card
 and the master that disagree stop with a CardPipelineError."""
+
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
 import train_cards  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402
 from hartlib import operations  # noqa: E402
 
 HEADER = "train_symbol,train_name,road_name,card_number,on_desks\n"
-ROWS = ("D749,D749,CSX,D749,yes\nNVL,NVL,POHC,NVL,yes\nCK1,CK1,HART,CK1,yes\nR23A,Route 23 AM,PRC,Route 23,yes\n"
-        "R23P,Route 23 PM,PRC,,yes\nOCS1,OCS-1,CSX,OCS-1,yes\n")
+ROWS = (
+    "D749,D749,CSX,D749,yes\nNVL,NVL,POHC,NVL,yes\nCK1,CK1,HART,CK1,yes\nR23A,Route 23 AM,PRC,Route 23,yes\n"
+    "R23P,Route 23 PM,PRC,,yes\nOCS1,OCS-1,CSX,OCS-1,yes\n"
+)
 
 
 def test_six_trains_with_roads():
     roads = {t["RoadNumber"]: t["RoadName"] for t in train_cards.trains()}
-    assert roads == {"D749": "CSX", "NVL": "POHC", "CK1": "HART",
-                     "Route 23": "PRC", "OCS-1": "CSX", "EXTRA": "HART"}
+    assert roads == {"D749": "CSX", "NVL": "POHC", "CK1": "HART", "Route 23": "PRC", "OCS-1": "CSX", "EXTRA": "HART"}
 
 
 def test_road_and_number_come_from_the_master():
     master = operations.read_trains()
     for card, fields in zip(train_cards.CARD_TEXT, train_cards.trains()):
         if card.symbol is not None:
-            assert (fields["RoadName"], fields["RoadNumber"]) == (master[card.symbol].road,
-                                                                  master[card.symbol].card_number)
+            assert (fields["RoadName"], fields["RoadNumber"]) == (
+                master[card.symbol].road,
+                master[card.symbol].card_number,
+            )
 
 
 def test_extra_has_a_description_and_no_orders():
@@ -74,15 +83,19 @@ class MasterErrors(unittest.TestCase):
         self.fails(HEADER + ROWS.replace("POHC,NVL", "POHC,"), "train NVL has a card .* but no card_number")
 
     def test_a_card_number_with_no_card_text(self) -> None:
-        self.fails(HEADER + ROWS.replace("R23P,Route 23 PM,PRC,,", "R23P,Route 23 PM,PRC,Route 23 PM,"),
-                   "R23P has a card_number but no card text")
+        self.fails(
+            HEADER + ROWS.replace("R23P,Route 23 PM,PRC,,", "R23P,Route 23 PM,PRC,Route 23 PM,"),
+            "R23P has a card_number but no card text",
+        )
 
     def test_bad_master_rows(self) -> None:
-        cases = [(ROWS + "D749,x,CSX,,yes\n", "train D749 is listed twice"),
-                 (ROWS + ",x,CSX,,yes\n", "train_symbol is empty"),
-                 (ROWS + "X1,x,CSX,,maybe\n", "on_desks 'maybe' is not yes or no"),
-                 (ROWS + "X1,x,,,yes\n", "X1 is on the desks and has no road_name"),
-                 (ROWS + "X1,x,CSX,NVL,yes\n", "card_number NVL is NVL's too")]
+        cases = [
+            (ROWS + "D749,x,CSX,,yes\n", "train D749 is listed twice"),
+            (ROWS + ",x,CSX,,yes\n", "train_symbol is empty"),
+            (ROWS + "X1,x,CSX,,maybe\n", "on_desks 'maybe' is not yes or no"),
+            (ROWS + "X1,x,,,yes\n", "X1 is on the desks and has no road_name"),
+            (ROWS + "X1,x,CSX,NVL,yes\n", "card_number NVL is NVL's too"),
+        ]
         for rows, pattern in cases:
             with self.subTest(pattern=pattern):
                 self.fails(HEADER + rows, pattern)

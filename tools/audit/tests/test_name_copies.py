@@ -4,8 +4,9 @@ The 16R rename (PR #441) touched 13 files. Each test below renames in a temporar
 of devices.csv the way ADR-005 does it (the row takes the new name; the master keeps no alias row, so the
 old name is simply no longer anything's) and expects every copy of the old name to fail. Every test runs on a scratch
 tree: the check of the real checkout is the name-copies job of tools/pipeline/checks.toml, so this suite reads only the
-device master, tables.xml, masts.csv and code (tools/audit/check_stamps.py declares nothing more for it).
+device master, tables.xml, masts.csv and code (tools/ci/unit_decls.py declares nothing more for it).
 """
+
 from __future__ import annotations
 
 import io
@@ -19,11 +20,16 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/audit"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/audit")
 import check_name_copies as check  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "tools/hartlib/tests"))
+hartlib.root.use("tools/hartlib/tests")
 from master_edit import drop  # noqa: E402
 from hartlib import devices  # noqa: E402
 
@@ -40,9 +46,9 @@ class NameCopiesTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
-        self.map = (self.tmp / check.DEVICES_REL).with_name(devices.ONE_FILE)     # a one-file copy of the master
+        self.map = (self.tmp / check.DEVICES_REL).with_name(devices.ONE_FILE)  # a one-file copy of the master
         self.map.parent.mkdir(parents=True)
-        devices.one_file_copy(self.map)          # the master as one file (no field file beside it)
+        devices.one_file_copy(self.map)  # the master as one file (no field file beside it)
         self.tables = self.tmp / check.TABLES_REL
         self.tables.parent.mkdir(parents=True)
         self.tables.write_text(TABLES.read_text(encoding="utf-8"), encoding="utf-8")
@@ -85,33 +91,46 @@ class NameCopiesTest(unittest.TestCase):
         found, and no generated file, test, Markdown page or untracked file is read."""
         mast, track = "Mast 24RB", "Track Scale"
         sch = "jmri/layouts/hart/data/schematic/"
-        hand = {"tools/x.py": f'M = "{mast}"\n', "jmri/layouts/hart/data/block_lengths.csv": f"mast\n{mast}\n",
-                "tools/y.py": f'T = "{track}"\n'}
+        hand = {
+            "tools/x.py": f'M = "{mast}"\n',
+            "jmri/layouts/hart/data/block_lengths.csv": f"mast\n{mast}\n",
+            "tools/y.py": f'T = "{track}"\n',
+        }
         # masts.csv held the staging masts' copies as staging_masts.csv did; it is generated now (build_masts.py
         # --check names a stale one), as are signals.json and www/data/
-        not_read = {sch + "masts.csv": f"mast\n{mast}\n", sch + "signals.json": f'{{"m": "{mast}"}}\n',
-                    "www/data/x.json": f'{{"m": "{mast}"}}\n', "tools/tests/test_x.py": f'M = "{mast}"\n',
-                    "wiki/x.md": f"{mast} was renamed.\n"}
+        not_read = {
+            sch + "masts.csv": f"mast\n{mast}\n",
+            sch + "signals.json": f'{{"m": "{mast}"}}\n',
+            "www/data/x.json": f'{{"m": "{mast}"}}\n',
+            "tools/tests/test_x.py": f'M = "{mast}"\n',
+            "wiki/x.md": f"{mast} was renamed.\n",
+        }
         for rel, text in (*hand.items(), *not_read.items()):
             self.write(rel, text)
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}  # a hook's GIT_DIR must not leak in
         subprocess.run(["git", "init", "-q", str(self.tmp)], check=True, env=env)
-        subprocess.run(["git", "-C", str(self.tmp), "add", "--", *hand, *not_read, check.TABLES_REL],
-                       check=True, env=env)
-        self.write("tools/untracked.py", f'M = "{mast}"\n')        # not in git: never read
+        subprocess.run(
+            ["git", "-C", str(self.tmp), "add", "--", *hand, *not_read, check.TABLES_REL], check=True, env=env
+        )
+        self.write("tools/untracked.py", f'M = "{mast}"\n')  # not in git: never read
 
         def stale() -> list[str]:
-            with mock.patch.dict(os.environ, env, clear=True):   # tracked_files' git ls-files too
+            with mock.patch.dict(os.environ, env, clear=True):  # tracked_files' git ls-files too
                 hits, _counts, _used = check.run(self.tmp, devices_csv=self.map)
             return sorted(str(h) for h in hits)
 
         self.assertEqual([], stale(), "both names are current before the rename")
         self.assertIn(f"<userName>{track}</userName>", self.tables.read_text(encoding="utf-8"))
-        self.rename(mast=(mast, "Mast 24RBX"), track=(track, "Track Weigh"))   # PanelPro renames the block too
+        self.rename(mast=(mast, "Mast 24RBX"), track=(track, "Track Weigh"))  # PanelPro renames the block too
         # The master keeps no alias rows, so the renamed track's old name is no longer matched (tools/y.py); a mast
         # is matched by its shape. tables.xml, a source, is tracked here and not read.
-        self.assertEqual([f"jmri/layouts/hart/data/block_lengths.csv:2: '{mast}' is not a current name",
-                          f"tools/x.py:1: '{mast}' is not a current name"], stale())
+        self.assertEqual(
+            [
+                f"jmri/layouts/hart/data/block_lengths.csv:2: '{mast}' is not a current name",
+                f"tools/x.py:1: '{mast}' is not a current name",
+            ],
+            stale(),
+        )
 
     def test_a_block_with_no_identity_row_is_current_through_tables_xml(self):
         """A block with no identity row in the map (as the hidden yard throats had until 2026-11-17) is current while
@@ -151,12 +170,18 @@ class NameCopiesTest(unittest.TestCase):
         hit = check.Hit("tools/x.py", 1, "Mast 99X")
         many = {f"tools/f{i}.py": 1 for i in range(check.MIN_NAME_FILES)}
         used = {(k, n) for k, (names, _r) in check.ALLOW.items() for n in (names or {"x"})}
-        cases = (([], many, 0, "OK: every track"), ([hit], many, 1, "1 stale name copies"),
-                 ([], dict(list(many.items())[:-1]), 1, "the scan read almost nothing"),
-                 ([hit], {"tools/x.py": 1}, 1, "1 stale name copies"))   # a stale copy is named first
+        cases = (
+            ([], many, 0, "OK: every track"),
+            ([hit], many, 1, "1 stale name copies"),
+            ([], dict(list(many.items())[:-1]), 1, "the scan read almost nothing"),
+            ([hit], {"tools/x.py": 1}, 1, "1 stale name copies"),
+        )  # a stale copy is named first
         for hits, counts, code, line in cases:
-            with self.subTest(line), mock.patch.object(check, "run", return_value=(hits, counts, used)), \
-                    mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            with (
+                self.subTest(line),
+                mock.patch.object(check, "run", return_value=(hits, counts, used)),
+                mock.patch("sys.stdout", new_callable=io.StringIO) as out,
+            ):
                 self.assertEqual(code, check.main([]))
                 self.assertIn(line, out.getvalue())
 
@@ -175,8 +200,9 @@ class NameCopiesTest(unittest.TestCase):
         allow = {"tools/x.py": (frozenset({"Mast 32L", "Mast 31L"}), "dated record")}
         self.assertEqual(["tools/x.py:1: 'Mast 99Z' is not a current name"], self.stale([f], allow))
         _hits, _counts, used = check.run(self.tmp, [f], allow=allow, devices_csv=self.map)
-        self.assertEqual(["ALLOW tools/x.py: 'Mast 31L' is no longer there; remove it"],
-                         check.unused_allow(allow, used))
+        self.assertEqual(
+            ["ALLOW tools/x.py: 'Mast 31L' is no longer there; remove it"], check.unused_allow(allow, used)
+        )
 
 
 if __name__ == "__main__":

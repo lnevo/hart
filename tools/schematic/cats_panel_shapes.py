@@ -1,11 +1,17 @@
 """cats_panel.py's shapes of the bindings, the same on every level (turnout_routes, occupancy_spec,
 block_entry, mast_template), and the prefixes and disciplines they are made with; cats_panel.py re-exports every
 name."""
+
 import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 from hartlib.cats import station_plate  # noqa: E402
 
@@ -24,7 +30,7 @@ STAGING_SENSOR_PREFIX = "M2S"
 # It is closed on the drawn leg B: the Layout Editor builder gives these levels no normal leg, so the plugin draws leg
 # B as the route the turnout's closed state sets (continuing 2 when leg B is Layout Editor leg B, 4 when it is leg
 # C), as the desk's NORMAL is leg B.
-LEVEL_SENSOR_PREFIX = "IS"          # a main or upper block's virtual occupancy sensor (IS:HART:C3:B:...)
+LEVEL_SENSOR_PREFIX = "IS"  # a main or upper block's virtual occupancy sensor (IS:HART:C3:B:...)
 # A JMRI system name: the connection's letter and digits and the type letter (IT, M2T: the desk's JMRIPREFIX), then
 # the rest (its DECADDR)
 _SYSTEM_NAME = re.compile(r"([A-Z]\d*[A-Z])(.+)")
@@ -40,6 +46,7 @@ def split_system_name(system: str) -> tuple[str, str]:
 
 
 # --- every level: the shapes of the bindings -------------------------------------------------------------------
+
 
 def legs_of(d):
     """{leg: strand} of a drawn node, its in and out legs together."""
@@ -62,15 +69,19 @@ def turnout_routes(prefix, addr, user, closed, thrown) -> dict:
     if {closed, thrown} != {"B", "C"}:
         raise CatsPanelError(f"{user}: closed leg {closed!r} and thrown leg {thrown!r} must be legs B and C, one each")
     io = lambda cmd: {"DECADDR": addr, "JMRIPREFIX": prefix, "USER_NAME": user, "command": cmd}
-    return {closed: {"SELECTEDREPORT": io("close"), "ROUTECOMMAND": io("close")},
-            thrown: {"SELECTEDREPORT": io("throw"), "ROUTECOMMAND": io("throw")}}
+    return {
+        closed: {"SELECTEDREPORT": io("close"), "ROUTECOMMAND": io("close")},
+        thrown: {"SELECTEDREPORT": io("throw"), "ROUTECOMMAND": io("throw")},
+    }
 
 
 def occupancy_spec(prefix, addr, user) -> dict:
     """The OCCUPIEDSPEC / UNOCCUPIEDSPEC of a block bound to sensor `prefix` + `addr` (user name `user`): occupied
     when it closes, unoccupied when it throws."""
-    return {"occupied": {"DECADDR": addr, "JMRIPREFIX": prefix, "USER_NAME": user, "command": "close"},
-            "unoccupied": {"DECADDR": addr, "JMRIPREFIX": prefix, "command": "throw"}}
+    return {
+        "occupied": {"DECADDR": addr, "JMRIPREFIX": prefix, "USER_NAME": user, "command": "close"},
+        "unoccupied": {"DECADDR": addr, "JMRIPREFIX": prefix, "command": "throw"},
+    }
 
 
 def block_entry(panel_name, name, discipline, plate=None) -> dict:

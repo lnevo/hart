@@ -51,10 +51,11 @@
   /** target/rel for a link that leaves the page. */
   const out = h => (String(h).startsWith('http') && !String(h).startsWith(ROOT) ? ' target="_blank" rel="noopener"' : '');
 
-  /** Draw the portal bar into `el`; `current` is 'home', 'work' or 'net'. */
+  /** Draw the portal bar into `el`; `current` is 'home', 'work' or 'net' and is marked, still linking to its page
+   *  so a sub-page such as work/project.html leads back to the section. */
   function bar(el, current) {
-    el.innerHTML = '<b>HART</b>' + PAGES.map(([id, title]) => id === current ? `<a href="#" aria-current="page">${esc(title)}</a>`
-      : `<a href="${esc(page(id))}">${esc(title)}</a>`).join('') +
+    el.innerHTML = '<b>HART</b>' + PAGES.map(([id, title]) =>
+      `<a href="${esc(page(id))}"${id === current ? ' aria-current="page"' : ''}>${esc(title)}</a>`).join('') +
       `<a href="${SITE}"${out(SITE)} class="ext">HART site</a><a href="${REPO}"${out(REPO)} class="ext">HART repo</a>`;
   }
 

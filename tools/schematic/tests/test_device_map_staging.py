@@ -1,6 +1,7 @@
 """device_map_staging.py and device_map_staging_switches.py: the bean numbering of staging's parts, the helix ends, the
 switch rows' steps over fake wiring rows, and the one-row-per-device check every built set of staging rows keeps.
 None needs the schematic plugin."""
+
 from __future__ import annotations
 
 import subprocess
@@ -10,7 +11,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import device_map_staging as staging  # noqa: E402
 import device_map_staging_switches as switches  # noqa: E402
 from hartlib import devices  # noqa: E402
@@ -23,7 +29,7 @@ def wire(address: str, node: int = 4, text: str = "Node: 4 Turnout: 0") -> Simpl
 
 
 def field(**cells: str) -> dict[str, str]:
-    return dict({c: "" for c in devices.COLUMNS}, **cells)
+    return dict(dict.fromkeys(devices.COLUMNS, ""), **cells)
 
 
 class BeanNumbers(unittest.TestCase):
@@ -47,7 +53,6 @@ class BeanNumbers(unittest.TestCase):
 
 
 class TrackEnds(unittest.TestCase):
-
     def test_end_switches_are_the_switch_ends_in_number_order_once(self):
         track = {"ends": (("sw", "23"), ("sw", "7"))}
         self.assertEqual(staging.end_switches(track), ["7", "23"])
@@ -68,7 +73,6 @@ class TrackEnds(unittest.TestCase):
 
 
 class OneRowPerDevice(unittest.TestCase):
-
     def test_unique_rows_pass(self):
         switches.check_unique([{"layer": "fb", "id": "fb:1:N"}, {"layer": "fb", "id": "fb:1:R"}], "rows")
 
@@ -86,24 +90,35 @@ class SwitchSteps(unittest.TestCase):
 
     @staticmethod
     def wired(n: str = "5") -> dict:
-        return {("turnout", f"switch:{n}"): wire("M2T400"), ("fb", f"fb:{n}:N"): wire("M2S410"),
-                ("fb", f"fb:{n}:R"): wire("M2S411")}
+        return {
+            ("turnout", f"switch:{n}"): wire("M2T400"),
+            ("fb", f"fb:{n}:N"): wire("M2S410"),
+            ("fb", f"fb:{n}:R"): wire("M2S411"),
+        }
 
     def test_a_device_with_no_wiring_row_is_named_by_the_owners_name(self):
         w = self.inputs({("turnout", "switch:5"): wire("M2T400")})
-        got = switches._switch_wires(w, "5", "switch:5", {"N": "fb:5:N", "R": "fb:5:R"}, None,
-                                     {"N": field(user_name="Yard lead N"), "R": None})
+        got = switches._switch_wires(
+            w, "5", "switch:5", {"N": "fb:5:N", "R": "fb:5:R"}, None, {"N": field(user_name="Yard lead N"), "R": None}
+        )
         self.assertIsNone(got)
-        self.assertEqual(w.bad, ["staging fb Yard lead N: no fb row for fb:5:N in wiring.csv",
-                                 "staging fb FB Switch 5 R: no fb row for fb:5:R in wiring.csv"])
+        self.assertEqual(
+            w.bad,
+            [
+                "staging fb Yard lead N: no fb row for fb:5:N in wiring.csv",
+                "staging fb FB Switch 5 R: no fb row for fb:5:R in wiring.csv",
+            ],
+        )
 
     def test_a_wired_switch_gives_its_turnout_and_feedback_rows(self):
         w = self.inputs(self.wired())
         got = switches._switch_rows(w, "5", ["5"])
         self.assertEqual(w.bad, [])
-        self.assertEqual([(r["layer"], r["id"], r["jmri_name"]) for r in got],
-                         [("turnout", "switch:5", "M2T400"), ("fb", "fb:5:N", "M2S410"), ("fb", "fb:5:R", "M2S411")])
-        self.assertEqual([r["cp"] for r in got[1:]], ["CP Yard", "CP Yard"])      # the feedback: its interlocking
+        self.assertEqual(
+            [(r["layer"], r["id"], r["jmri_name"]) for r in got],
+            [("turnout", "switch:5", "M2T400"), ("fb", "fb:5:N", "M2S410"), ("fb", "fb:5:R", "M2S411")],
+        )
+        self.assertEqual([r["cp"] for r in got[1:]], ["CP Yard", "CP Yard"])  # the feedback: its interlocking
         self.assertTrue(all(r["description"] and r["written_by"] == switches.WRITER for r in got))
 
     def test_the_owners_dcc_address_gives_an_alias_row(self):
@@ -124,8 +139,9 @@ class SwitchSteps(unittest.TestCase):
         w = self.inputs(self.wired(), {("turnout", "switch:5"): field(user_name="Yard lead", jmri_name="Switch 5")})
         self.assertIsNone(switches._switch_rows(w, "5", ["5"]))
         self.assertEqual(len(w.bad), 1)
-        self.assertIn("staging turnout Yard lead (id switch:5): its jmri_name 'Switch 5' binds it by its old user "
-                      "name", w.bad[0])
+        self.assertIn(
+            "staging turnout Yard lead (id switch:5): its jmri_name 'Switch 5' binds it by its old user name", w.bad[0]
+        )
 
     def test_an_alias_note_needs_the_turnouts_address(self):
         with self.assertRaisesRegex(MapError, "LCC alias DCC Switch 5: Switch 5 has no turnout row in wiring.csv"):
@@ -144,10 +160,18 @@ class CommittedRows(unittest.TestCase):
 
 
 class TheSplit(unittest.TestCase):
-
     def test_device_map_staging_re_exports_the_switch_rows(self):
-        for name in ("STAGING_LEVEL", "WRITER", "alias_note", "check_unique", "field_row", "staging_cps",
-                     "staging_field", "staging_switches", "staging_wired_rows"):
+        for name in (
+            "STAGING_LEVEL",
+            "WRITER",
+            "alias_note",
+            "check_unique",
+            "field_row",
+            "staging_cps",
+            "staging_field",
+            "staging_switches",
+            "staging_wired_rows",
+        ):
             with self.subTest(name=name):
                 self.assertIs(getattr(staging, name), getattr(switches, name))
 

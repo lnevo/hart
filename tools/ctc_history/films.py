@@ -16,6 +16,11 @@ import importlib
 import sys
 from pathlib import Path
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 FILMS = {
     "ctc": "film_ctc",
     "cats": "film_cats",
@@ -32,7 +37,7 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """Build one film; a FilmError (a missing screenshot, ffmpeg's failure and its stderr) is printed and exits 1."""
     args = parser().parse_args(argv)
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    hartlib.root.use("tools/ctc_history")
     # imported here, so --help needs neither Pillow nor ffmpeg
     from film_common import FilmError
 

@@ -11,6 +11,7 @@ N/R switch lever (yard ladders default Local).
     python3 jmri/layouts/hart/scripts/gen_ctc_track_plan.py --preview media/screenshots/master4/uss_ctc_v77_preview.png
     python3 jmri/layouts/hart/scripts/gen_ctc_track_plan.py --tables jmri/layouts/hart/output/tables.xml
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,11 +20,15 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import levels, paths, root as hl_root, tables as hl_tables  # noqa: E402
+
+hl_root.use("jmri/layouts/hart/scripts")
 import layout_facts as facts  # noqa: E402
 from uss_switch_only_columns import ensure_columns  # noqa: E402
 
-from hartlib import levels, paths, tables as hl_tables  # noqa: E402  (layout_facts put hartlib on sys.path)
 ROOT = paths.REPO_ROOT
 
 # The board's grid: the cells of the hand-wired CATS desk, frozen on 2026-11-15 into
@@ -63,8 +68,10 @@ def uss_columns(switches: dict) -> dict:
     """Lever-column tables for the USS board from the switch facts."""
     other = sorted({sw.level for sw in switches.values()} - USS_LEVELS)
     if other:
-        raise SystemExit(f"switches.csv has level(s) {', '.join(map(str, other))}: the USS CTC board is only designed "
-                         f"for level(s) {', '.join(map(str, sorted(USS_LEVELS)))}; decide its layout first")
+        raise SystemExit(
+            f"switches.csv has level(s) {', '.join(map(str, other))}: the USS CTC board is only designed "
+            f"for level(s) {', '.join(map(str, sorted(USS_LEVELS)))}; decide its layout first"
+        )
     levers = {sw.uss_slot: sw for sw in switches.values()}
     n_slots = max(levers) + 1
     sw_num = {slot: sw.ctc_is for slot, sw in levers.items()}
@@ -102,12 +109,10 @@ def uss_plants(switches: dict, plant_cells: dict) -> dict:
     owner = {os_name: sw for sw in switches.values() for os_name in sw.os_blocks}
     missing = [f"{os_name} at {xy}" for xy, os_name in plant_cells.items() if os_name not in owner]
     if missing:
-        raise SystemExit("uss_board_plants.csv names OS blocks with no row in "
-                         "switches.csv: " + ", ".join(missing))
+        raise SystemExit("uss_board_plants.csv names OS blocks with no row in switches.csv: " + ", ".join(missing))
     undrawn = sorted(set(owner) - set(plant_cells.values()))
     if undrawn:
-        raise SystemExit("switches.csv OS blocks with no cell in uss_board_plants.csv: "
-                         + ", ".join(undrawn))
+        raise SystemExit("switches.csv OS blocks with no cell in uss_board_plants.csv: " + ", ".join(undrawn))
     return {
         xy: (owner[os_name].turnout, owner[os_name].cats_inverted)
         for xy, os_name in plant_cells.items()
@@ -120,9 +125,9 @@ PLANTS = uss_plants(SWITCHES, PLANT_CELLS)
 # Stock USS tiles (transparent copies in ctc/icons/). Offsets center the
 # native GIF on the CATS cell. Slashes stay half-cell custom tiles
 # at stock bar weight so frogs still meet.
-STOCK_H = ("stock-h.gif", -1, 6)       # line025 24×8 on 21×21
-STOCK_V = ("stock-v.gif", 6, -1)       # rotated line025 8×24
-STOCK_END = ("stock-end.gif", -2, 2)   # eotwht 26×16
+STOCK_H = ("stock-h.gif", -1, 6)  # line025 24×8 on 21×21
+STOCK_V = ("stock-v.gif", 6, -1)  # rotated line025 8×24
+STOCK_END = ("stock-end.gif", -2, 2)  # eotwht 26×16
 CELL_GIF = {
     "UPPERSLASH": "cell-us.gif",
     "LOWERSLASH": "cell-ls.gif",
@@ -144,8 +149,12 @@ SHIFT_WEST = 3
 SHIFT_CELLS = {(x, y) for x in range(38, 41) for y in (6, 7)}
 
 HIDE_TRACK_LABELS = {
-    "East Ext", "Track East Ext", "Track West Ext", "Track East Lead",
-    "Track Main West", "Track Main East",
+    "East Ext",
+    "Track East Ext",
+    "Track West Ext",
+    "Track East Lead",
+    "Track Main West",
+    "Track Main East",
 }
 LABEL_LEFT = {"Track EH-1", "Track EH-2", "Track EH-3", "Track Barn"}
 LABEL_AT = {
@@ -176,8 +185,11 @@ STATION_NAMES = facts.station_names() | {"BRICK", "PLANE"}
 # ("DS-CTC  Rev A  Eff <date>", "DS-ABS ...") changes with every Designer save, so
 # it is skipped by its "DS-" prefix.
 SKIP_LABELS = {
-    "HART RAILROAD", "NEVILLE ISLAND OPERATIONS", "P&CV DIVISION",
-    "CTC DIGICON", "ABS DIGICON",
+    "HART RAILROAD",
+    "NEVILLE ISLAND OPERATIONS",
+    "P&CV DIVISION",
+    "CTC DIGICON",
+    "ABS DIGICON",
 }
 SKIP_PREFIXES = ("DS-",)
 
@@ -201,10 +213,7 @@ def _save_gif(im, path: Path) -> None:
     w, h = im.size
     rgba = im.convert("RGBA")
     pal = Image.new("P", (w, h))
-    pal.putpalette(
-        [0, 0, 0, 255, 255, 255, 255, 214, 80, 255, 170, 40, 255, 40, 40]
-        + [0, 0, 0] * 251
-    )
+    pal.putpalette([0, 0, 0, 255, 255, 255, 255, 214, 80, 255, 170, 40, 255, 40, 40] + [0, 0, 0] * 251)
     data = []
     for y in range(h):
         for x in range(w):
@@ -301,8 +310,7 @@ def write_cell_icons() -> None:
         _save_gif(h, THIN_DIR / "stock-h.gif")
         _save_gif(h.rotate(90, expand=True), THIN_DIR / "stock-v.gif")
     if (block / "eotwht.gif").is_file():
-        _save_gif(_punch_black(Image.open(block / "eotwht.gif")),
-                  THIN_DIR / "stock-end.gif")
+        _save_gif(_punch_black(Image.open(block / "eotwht.gif")), THIN_DIR / "stock-end.gif")
     if not (THIN_DIR / "stock-h.gif").is_file():
         h = Image.new("RGBA", (24, 8), (0, 0, 0, 0))
         ImageDraw.Draw(h).rectangle((0, 1, 23, 6), fill=RAIL)
@@ -904,22 +912,25 @@ def build_block(cells: dict) -> str:
     for name, cx, cy, facing, kind, head in SIGNALS:
         x, y = signal_pos(cx, cy, facing, kind)
         if kind == "h2":
-            parts.append(MAST.format(
-                name=name, x=x, y=y,
-                imageset="default"))
+            parts.append(MAST.format(name=name, x=x, y=y, imageset="default"))
         else:
-            parts.append(HEAD.format(
-                name=name, head=head, x=x, y=y,
-                stop=sig_url("d1", "stop", facing),
-                rest=sig_url("d1", "restricting", facing),
-                clr=sig_url("d1", "slow-clear", facing),
-                unk=sig_url("d1", "unknown", facing)))
+            parts.append(
+                HEAD.format(
+                    name=name,
+                    head=head,
+                    x=x,
+                    y=y,
+                    stop=sig_url("d1", "stop", facing),
+                    rest=sig_url("d1", "restricting", facing),
+                    clr=sig_url("d1", "slow-clear", facing),
+                    unk=sig_url("d1", "unknown", facing),
+                )
+            )
     for slot in range(N_SLOTS):
         if slot in BLANK_SLOTS:
             continue  # no switch uses this plate number: blank plate, no levers
         origin = 12 + 65 * slot
-        parts.append(LOCK_TOGGLE.format(
-            uid=SLOT_LOCK_UID[slot], x=origin + 21, u=U))
+        parts.append(LOCK_TOGGLE.format(uid=SLOT_LOCK_UID[slot], x=origin + 21, u=U))
         parts.append(LOCK_CAP.format(x=origin + 48, y=536, text="Local"))
         parts.append(LOCK_CAP.format(x=origin + 48, y=560, text="Locked"))
         sw = SLOT_SW_NUM[slot]
@@ -1030,8 +1041,7 @@ def _replace_sensoricon(text: str, sensor: str, xml: str) -> str:
 
 def _replace_knockout_at(text: str, x: int, xml: str) -> str:
     return re.sub(
-        r'<positionablelabel x="%d" y="454"[^>]*>\s*<icon url="[^"]*knockout\.gif"[^>]*>.*?</positionablelabel>'
-        % x,
+        r'<positionablelabel x="%d" y="454"[^>]*>\s*<icon url="[^"]*knockout\.gif"[^>]*>.*?</positionablelabel>' % x,
         xml,
         text,
         count=1,
@@ -1164,15 +1174,13 @@ def store_format(panel: str) -> str:
     only what it means to: items locked (editable="false"), fonts as family plus name,
     and degrees="0" on every icon. GUIObjects.xml keeps the generator's own form."""
     panel = panel.replace('editable="true"', 'editable="false"')
-    panel = re.sub(r'fontname="([A-Za-z]+)\.(?:plain|bold|italic|bolditalic)"',
-                   r'fontFamily="\1" fontname="\1"', panel)
+    panel = re.sub(r'fontname="([A-Za-z]+)\.(?:plain|bold|italic|bolditalic)"', r'fontFamily="\1" fontname="\1"', panel)
     panel = re.sub(r'(<[a-zA-Z]+ url="[^"]*") scale="', r'\1 degrees="0" scale="', panel)
     # Mast icons: the Store writes degrees after litmode.
-    panel = re.sub(r'(<signalmasticon [^>]*?) degrees="0"( clickmode="\d+" litmode="\w+")',
-                   r'\1\2 degrees="0"', panel)
+    panel = re.sub(r'(<signalmasticon [^>]*?) degrees="0"( clickmode="\d+" litmode="\w+")', r'\1\2 degrees="0"', panel)
     # Head icons: no degrees on the tag, and no lunar icons (these heads have none).
     panel = re.sub(r'(<signalheadicon [^>]*?) degrees="0"', r"\1", panel)
-    panel = re.sub(r'\n\s*<(flash)?lunar [^>]*>\s*<rotation>0</rotation>\s*</(flash)?lunar>', "", panel)
+    panel = re.sub(r"\n\s*<(flash)?lunar [^>]*>\s*<rotation>0</rotation>\s*</(flash)?lunar>", "", panel)
     # The background plate sits at the panel's own indent.
     return re.sub(r'\n[ \t]+(<positionablelabel x="-?\d+" y="0" level="1" )', r"\n    \1", panel)
 
@@ -1194,7 +1202,7 @@ def apply(text: str, cells: dict, close_tag: str = "</paneleditor>") -> str:
 
 def resolve_icon(url: str) -> Path | None:
     if url.startswith("program:resources/"):
-        return JMRI_RES / url[len("program:resources/"):]
+        return JMRI_RES / url[len("program:resources/") :]
     if url.startswith("preference:ctc/icons/"):
         return THIN_DIR / url.split("/")[-1]
     return None
@@ -1270,8 +1278,7 @@ def render_preview(gui_text: str, out: Path) -> None:
         rgb = (int(m.group(5)), int(m.group(6)), int(m.group(7)))
         if y > H:
             continue
-        draw.text((x * S, y * S), text, fill=rgb + (255,),
-                  font=font if size >= 12 else font_sm)
+        draw.text((x * S, y * S), text, fill=rgb + (255,), font=font if size >= 12 else font_sm)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     img.convert("RGB").save(out)
@@ -1313,6 +1320,7 @@ def parked_target(path: Path) -> bool:
     """Whether `path` is the checkout's tables while the USS CTC machine is parked (hartlib.parked): its panel is in
     the parked file, so the rebuild leaves the tables alone (unpark it to put a new panel in)."""
     from hartlib import parked
+
     if "uss" in parked.PARKED and path.resolve() == OUTPUT_TABLES.resolve():
         print("%s: not changed, the USS CTC machine is parked (hartlib.parked.PARKED)" % path)
         return True
@@ -1322,15 +1330,23 @@ def parked_target(path: Path) -> bool:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--gui", type=Path, default=GUI_XML)
-    ap.add_argument("--tables", type=Path, default=None,
-                    help="Optional. output/tables.xml or jmri/layouts/hart/output/tables.xml — never tables/tables.xml")
+    ap.add_argument(
+        "--tables",
+        type=Path,
+        default=None,
+        help="Optional. output/tables.xml or jmri/layouts/hart/output/tables.xml — never tables/tables.xml",
+    )
     ap.add_argument("--preview", type=Path, default=None)
-    ap.add_argument("--xml-only", action="store_true",
-                    help="write only --gui and --tables; no icon GIFs and no profile copy (tests)")
+    ap.add_argument(
+        "--xml-only",
+        action="store_true",
+        help="write only --gui and --tables; no icon GIFs and no profile copy (tests)",
+    )
     args = ap.parse_args()
     if not args.xml_only and hl_tables.jmri_running():
-        sys.exit("PanelPro or CATS is open: quit it first; the rebuild installs icons and "
-                 "GUIObjects.xml into JMRI_UserFiles")
+        sys.exit(
+            "PanelPro or CATS is open: quit it first; the rebuild installs icons and GUIObjects.xml into JMRI_UserFiles"
+        )
     if args.tables and args.tables.resolve() == SOURCE_TABLES.resolve():
         sys.exit("refusing to write tables/tables.xml")
 
@@ -1358,11 +1374,13 @@ def main() -> None:
         patched = ensure_columns(patched)
         if patched != tables or replace_panel:
             path.write_text(patched)
-            print("%s: %s" % (
-                path,
-                "paneleditor replaced, Brick SIDI updated" if replace_panel
-                else "Brick SIDI updated",
-            ))
+            print(
+                "%s: %s"
+                % (
+                    path,
+                    "paneleditor replaced, Brick SIDI updated" if replace_panel else "Brick SIDI updated",
+                )
+            )
 
     if args.tables and not parked_target(args.tables):
         embed(args.tables, replace_panel=True)

@@ -22,6 +22,7 @@ virtual in JMRI until the device map swaps the physical ones in. A device frozen
 Stops (exit 2, naming the cause) on an unknown control point, a staging one, a head not placed, or a wiring.csv
 that cannot be read or written.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,29 +36,28 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-HERE = Path(__file__).resolve().parent
-_HARTLIB = [p / "tools/hartlib/src" for p in HERE.parents if (p / "tools/hartlib/src").is_dir()]
-if not _HARTLIB:
-    raise ImportError(f"no tools/hartlib/src above {__file__}")
-sys.path.insert(0, str(_HARTLIB[0]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, paths, wiring  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(1, str(ROOT / "tools/schematic"))
+hartlib.root.use("tools/schematic")
 from hartlib.railroad_facts import FactsError  # noqa: E402
 from hartlib.levels import MAIN_UPPER  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import build_layout_le as bl  # noqa: E402
 
 PORTS = re.compile(r"^Node: (\d+) (Turnout|Sensor|Signal): (\d+)((?: \| (?:OU|IN): \d+ Ports: [\d,]+)+)$")
-GROUP = re.compile(r"(OU|IN): (\d+) Ports: ([\d,]+)")   # one board's pins in a wiring text
+GROUP = re.compile(r"(OU|IN): (\d+) Ports: ([\d,]+)")  # one board's pins in a wiring text
 BLOCK = re.compile(r"^Node: (\d+) Block: (\d+)$")
 KIND = {"Turnout": "turnout", "Sensor": "fb", "Signal": "head"}
 PIN_LAYERS = ("turnout", "fb", "head")
 
-DeviceRow = Mapping[str, str]    # a device master row in the device-map form, plus role and id (device_rows)
-WiringRow = dict[str, str]       # a wiring.csv row: every key of wiring.COLUMNS, in that order (wiring_row)
-TrackKey = dict[str, str]        # a track detector's switch_a, switch_b, parallel and half (track_keys)
+DeviceRow = Mapping[str, str]  # a device master row in the device-map form, plus role and id (device_rows)
+WiringRow = dict[str, str]  # a wiring.csv row: every key of wiring.COLUMNS, in that order (wiring_row)
+TrackKey = dict[str, str]  # a track detector's switch_a, switch_b, parallel and half (track_keys)
 
 
 class FreezeError(Exception):
@@ -78,8 +78,11 @@ def wiring_row(**values: str) -> WiringRow:
 
 def device_rows(path: Path | None = None) -> list[dict[str, str]]:
     """Every main and upper row of the master in the device-map form plus its role and id, values stripped."""
-    return [{c: v.strip() for c, v in {**devices.device_map_row(r), "role": r.role, "id": r.id}.items()}
-            for r in devices.load(path) if r.level in MAIN_UPPER and r.role not in devices.OUT_OF_MAPS]
+    return [
+        {c: v.strip() for c, v in {**devices.device_map_row(r), "role": r.role, "id": r.id}.items()}
+        for r in devices.load(path)
+        if r.level in MAIN_UPPER and r.role not in devices.OUT_OF_MAPS
+    ]
 
 
 def track_keys(found: list[dict[str, Any]] | None = None) -> dict[str, TrackKey]:
@@ -87,7 +90,8 @@ def track_keys(found: list[dict[str, Any]] | None = None) -> dict[str, TrackKey]
     build_device_map.read_pins resolves them: the track's end switches (plan_tracks.track_key, lower first), `parallel`
     when two tracks share them (1, 2 in plan_tracks.plan_order, as resolve_track reads them back), `half` for a
     balloon loop's or a split track's halves."""
-    import plan_tracks                  # on sys.path once build_device_map is loaded
+    import plan_tracks  # on sys.path once build_device_map is loaded
+
     found = bdm.named_tracks() if found is None else found
     split = bdm.split_tracks(found=found)
     by_key: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
@@ -102,7 +106,8 @@ def track_keys(found: list[dict[str, Any]] | None = None) -> dict[str, TrackKey]
             halves = (1, 2) if (t["loop"] or t["name"] in split) else (None,)
             for half in halves:
                 out[bdm.loop_placeholder(t["name"], half)] = dict(
-                    switch_a=a, switch_b=b, parallel=str(i) if len(same) > 1 else "", half=str(half or ""))
+                    switch_a=a, switch_b=b, parallel=str(i) if len(same) > 1 else "", half=str(half or "")
+                )
     return out
 
 
@@ -126,19 +131,23 @@ def pin_row(r: DeviceRow, base: WiringRow) -> WiringRow:
     m = PORTS.match(r["comment"])
     if not m:
         raise Skip(f"{r['layer']} {r['user_name']}: its wiring {r['comment']!r} gives no port")
-    groups = GROUP.findall(m.group(4))           # a head's pins may span two boards
+    groups = GROUP.findall(m.group(4))  # a head's pins may span two boards
     if not groups or not all(pin for _kind, _node, pins in groups for pin in pins.split(",")):
         raise Skip(f"{r['layer']} {r['user_name']}: its wiring {r['comment']!r} gives no port")
     if len(groups) > 1 and r["layer"] != "head":
-        raise Skip(f"{r['layer']} {r['user_name']}: its wiring {r['comment']!r} spans two boards; only a head's pins may")
+        raise Skip(
+            f"{r['layer']} {r['user_name']}: its wiring {r['comment']!r} spans two boards; only a head's pins may"
+        )
     board = f"{groups[0][0]}{groups[0][1]}"
     ports = [p if f"{kind}{n}" == board else f"{kind}{n}-{p}" for kind, n, pins in groups for p in pins.split(",")]
-    return base | dict(kind=KIND[m.group(2)], id=r["id"], node=m.group(1), index=m.group(3), board=board,
-                       ports=",".join(ports))
+    return base | dict(
+        kind=KIND[m.group(2)], id=r["id"], node=m.group(1), index=m.group(3), board=board, ports=",".join(ports)
+    )
 
 
-def detector_row(r: DeviceRow, base: WiringRow, keys: Mapping[str, TrackKey], helix: set[str],
-                 is_os: bool) -> WiringRow:
+def detector_row(
+    r: DeviceRow, base: WiringRow, keys: Mapping[str, TrackKey], helix: set[str], is_os: bool
+) -> WiringRow:
     """The row of a detector on a node ("Node: 42 Block: 1"): an OS or helix block's by its id (det:<block id>, the
     name store names it), any other track's by its key. Skip on a text that gives no input or a track with no key."""
     m = BLOCK.match(r["comment"])
@@ -146,15 +155,16 @@ def detector_row(r: DeviceRow, base: WiringRow, keys: Mapping[str, TrackKey], he
         raise Skip(f"occupancy {r['user_name']}: its wiring {r['comment']!r} gives no input")
     row = base | dict(kind="detector", node=m.group(1), index=m.group(2))
     block = r["blocks"]
-    if is_os or block in helix:                  # its role is its block's
+    if is_os or block in helix:  # its role is its block's
         return row | dict(id=r["id"])
     if block in keys:
         return row | keys[block] | dict(id=wiring.track_detector_id(**keys[block]))
     raise Skip(f"{r['user_name']}: no track key for {block}")
 
 
-def freeze_rows(cp: str, rows: Iterable[DeviceRow], keys: Mapping[str, TrackKey], helix: set[str],
-                today: str) -> list[WiringRow]:
+def freeze_rows(
+    cp: str, rows: Iterable[DeviceRow], keys: Mapping[str, TrackKey], helix: set[str], today: str
+) -> list[WiringRow]:
     """The wiring.csv rows (wiring.COLUMNS, status wired) of control point `cp`'s devices on a node, in the device
     master's order. FreezeError on no such control point, or naming every device of it that cannot be frozen."""
     rows = list(rows)
@@ -163,13 +173,13 @@ def freeze_rows(cp: str, rows: Iterable[DeviceRow], keys: Mapping[str, TrackKey]
         cps = sorted({c for r in rows if (c := cp_of(r))}, key=_cp_sort)
         raise FreezeError(f"no main or upper control point {cp!r}; they are {', '.join(cps)}")
     note = wiring.freeze_note(cp, today)
-    where: Callable[[DeviceRow], Any] = devices.index().where    # a row's line in the device master, for a message
+    where: Callable[[DeviceRow], Any] = devices.index().where  # a row's line in the device master, for a message
     out: list[WiringRow] = []
     bad: list[str] = []
     for r in mine:
         base = wiring_row(level=r["level"], status="wired", notes=note)
         if r["layer"] == "turnout" and devices.row_role(r, where(r)) == "lcc_alias":
-            continue                                           # an LCC alias: its turnout's row carries it
+            continue  # an LCC alias: its turnout's row carries it
         try:
             if r["layer"] in PIN_LAYERS:
                 out.append(pin_row(r, base))
@@ -185,10 +195,20 @@ def freeze_rows(cp: str, rows: Iterable[DeviceRow], keys: Mapping[str, TrackKey]
 def key_of(r: Mapping[str, str] | object) -> tuple[object, ...]:
     """A wiring.csv row's identity: its level, kind and id (or a local device's label, or a track's switches and
     half). `r` is a row as csv reads it or a wiring.read record."""
+
     def get(c: str) -> object:
         return r.get(c) if isinstance(r, Mapping) else getattr(r, c)
-    return (str(get("level")), get("kind"), get("id"), get("device"), get("switch_a"), get("switch_b"),
-            get("parallel"), get("half"))
+
+    return (
+        str(get("level")),
+        get("kind"),
+        get("id"),
+        get("device"),
+        get("switch_a"),
+        get("switch_b"),
+        get("parallel"),
+        get("half"),
+    )
 
 
 def merge(text: str, new: list[WiringRow]) -> tuple[str, list[WiringRow], list[WiringRow]]:
@@ -207,16 +227,20 @@ def merge(text: str, new: list[WiringRow]) -> tuple[str, list[WiringRow], list[W
             added.append(r)
         elif rows[i]["status"] == "planned":
             if (rows[i]["node"], rows[i]["index"]) != (r["node"], r["index"]):
-                moved.append(f"{r['id'] or r['switch_a'] + '-' + r['switch_b']}: wiring.csv plans node "
-                             f"{rows[i]['node']} input {rows[i]['index']}, the device map has node {r['node']} "
-                             f"input {r['index']}")
+                moved.append(
+                    f"{r['id'] or r['switch_a'] + '-' + r['switch_b']}: wiring.csv plans node "
+                    f"{rows[i]['node']} input {rows[i]['index']}, the device map has node {r['node']} "
+                    f"input {r['index']}"
+                )
                 continue
             rows[i] = r | {"notes": "; ".join(x for x in (rows[i]["notes"], r["notes"]) if x)}
             turned.append(rows[i])
     if moved:
-        raise FreezeError("planned rows the device map does not follow (rebuild it: "
-                          "python3 tools/schematic/build_device_map.py): " + "; ".join(moved))
-    return wiring.canonical(rows), added, turned               # staging, then main, then upper: the one format
+        raise FreezeError(
+            "planned rows the device map does not follow (rebuild it: "
+            "python3 tools/schematic/build_device_map.py): " + "; ".join(moved)
+        )
+    return wiring.canonical(rows), added, turned  # staging, then main, then upper: the one format
 
 
 def merged_text(cp: str, today: str) -> tuple[str, list[WiringRow], list[WiringRow], int]:

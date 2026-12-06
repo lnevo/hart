@@ -6,10 +6,16 @@ import re
 import shutil
 import subprocess
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 HOME_PATH = ROOT / "jmri/resources/jmri-web/servlet/home/Home.html"
 HOME = HOME_PATH.read_text(encoding="utf-8")
 WIN = (ROOT / "tools/hosts/windows/apply_hart_package_local.ps1").read_text(encoding="utf-8")
@@ -17,13 +23,13 @@ INSTALL = ROOT / "cats/scripts/install_jmri_web_override.sh"
 MARKER = 'var HART_APPS_HOST = "";'
 PORT_MARKER = 'var HART_MIMIC_PORT = "";'
 PI_MARKER = 'var HART_PI_HOST = "";'
-SYNC = (ROOT / "tools/hosts/deploy/ship_mac.sh").read_text(encoding="utf-8")   # the Mac install step
+SYNC = (ROOT / "tools/hosts/deploy/ship_mac.sh").read_text(encoding="utf-8")  # the Mac install step
 NODE = shutil.which("node")
 
 
 def _link_script(html):
     start = html.index(MARKER.split("=")[0])
-    return html[html.rindex("<script>", 0, start) + len("<script>"): html.index("</script>", start)]
+    return html[html.rindex("<script>", 0, start) + len("<script>") : html.index("</script>", start)]
 
 
 def _links(html, page_host):
@@ -73,16 +79,21 @@ class Behaviour(unittest.TestCase):
     def test_on_the_pi_links_follow_the_page_host(self):
         self.assertEqual(
             _links(HOME, "10.0.0.150"),
-            {"sts-link": "http://10.0.0.150:8980/sts/", "mimic-link": "/web/mimic/",
-             "speedmatch-link": "/web/speedmatch/"},
+            {
+                "sts-link": "http://10.0.0.150:8980/sts/",
+                "mimic-link": "/web/mimic/",
+                "speedmatch-link": "/web/speedmatch/",
+            },
         )
 
     def test_off_the_pi_links_name_the_pi(self):
         self.assertEqual(
             _links(_filled("RPi-JMRI.local"), "10.0.0.28"),
-            {"sts-link": "http://RPi-JMRI.local:8980/sts/",
-             "mimic-link": "http://RPi-JMRI.local:12080/web/mimic/",
-             "speedmatch-link": "http://RPi-JMRI.local:12080/web/speedmatch/"},
+            {
+                "sts-link": "http://RPi-JMRI.local:8980/sts/",
+                "mimic-link": "http://RPi-JMRI.local:12080/web/mimic/",
+                "speedmatch-link": "http://RPi-JMRI.local:12080/web/speedmatch/",
+            },
         )
 
     def test_windows_host_is_a_working_value(self):
@@ -110,8 +121,7 @@ class Install(unittest.TestCase):
             env["HART_MIMIC_PORT"] = mimic_port
         if pi_host:
             env["HART_PI_HOST"] = pi_host
-        subprocess.run(["bash", str(tmp / "cats/scripts" / INSTALL.name)], env=env, check=True,
-                       capture_output=True)
+        subprocess.run(["bash", str(tmp / "cats/scripts" / INSTALL.name)], env=env, check=True, capture_output=True)
         return (home / "JMRI_UserFiles/web/servlet/home/Home.html").read_text(encoding="utf-8")
 
     def test_pi_install_keeps_the_marker_empty(self):
@@ -132,7 +142,6 @@ class Install(unittest.TestCase):
         self.assertIn('var HART_APPS_HOST = "RPi-JMRI.local";', installed)
         self.assertNotIn(MARKER, installed)
 
-
     def test_rejects_a_mimic_port_that_is_not_a_number(self):
         with self.assertRaises(subprocess.CalledProcessError):
             self._run(None, "8765/x")
@@ -144,8 +153,11 @@ class Install(unittest.TestCase):
         for host in ("localhost", "10.0.0.53"):
             self.assertEqual(
                 _links(installed, host),
-                {"sts-link": "http://%s:8980/sts/" % host, "mimic-link": "http://%s:8765/" % host,
-                 "speedmatch-link": "http://RPi-JMRI.local:12080/web/speedmatch/"},
+                {
+                    "sts-link": "http://%s:8980/sts/" % host,
+                    "mimic-link": "http://%s:8765/" % host,
+                    "speedmatch-link": "http://RPi-JMRI.local:12080/web/speedmatch/",
+                },
             )
 
 

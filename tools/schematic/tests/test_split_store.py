@@ -1,6 +1,7 @@
 """split_store.py (R9d): the base a kept Store is split against (read_base), and that a failed apply, the
 store_splits.csv row included, leaves every file as it was. Temporary folders only; the apply runs against stand-in
 files and a stand-in build, so nothing in the repo is written."""
+
 from __future__ import annotations
 
 import contextlib
@@ -14,8 +15,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hartlib/src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import split_store as S  # noqa: E402
 from hartlib import devices  # noqa: E402
 
@@ -30,8 +35,9 @@ class ReadBase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.dir)
         self.store = self.dir / "pi-20261120-120000.xml"
         self.store.write_bytes(b"<layout-config><store/></layout-config>")
-        self.head = subprocess.run(["git", "-C", str(S.ROOT), "rev-parse", "HEAD"], capture_output=True,
-                                   text=True, check=True).stdout.strip()
+        self.head = subprocess.run(
+            ["git", "-C", str(S.ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
 
     def note(self, text: str) -> None:
         Path(f"{self.store}.base").write_text(text + "\n", encoding="utf-8")
@@ -79,8 +85,12 @@ class ApplyUndo(unittest.TestCase):
         plan.of.return_value = []
         ctx = dict(template_doc=None, roots=dict(store=None, repo=None), rows=[], store_sha="x", base_what="none")
         with contextlib.ExitStack() as st:
-            for attr, key in (("TEMPLATE", "template.xml"), ("DEVICES", devices.MASTER_FILE), ("TABLES", "tables.xml"),
-                              ("SPLITS", "store_splits.csv")):
+            for attr, key in (
+                ("TEMPLATE", "template.xml"),
+                ("DEVICES", devices.MASTER_FILE),
+                ("TABLES", "tables.xml"),
+                ("SPLITS", "store_splits.csv"),
+            ):
                 st.enter_context(mock.patch.object(S, attr, files[key]))
             st.enter_context(mock.patch.object(S, "WRITES", tuple(files.values())))
             st.enter_context(mock.patch.object(S, "BUILD", build))
@@ -106,8 +116,10 @@ class ApplyWritesTheFieldFile(unittest.TestCase):
     def test_a_merged_device_lands_in_devices_field_csv_and_the_generated_file_is_untouched(self) -> None:
         """A DEVICE merge (here a Store's new device) is written to the field file, by key; the builders' file is
         never written by a split."""
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hartlib/tests"))
+        self.enterContext(mock.patch.object(sys, "path", list(sys.path)))
+        hartlib.root.use("tools/hartlib/tests")
         from test_devices import unplaced
+
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
         pair = devices.pair_copy(tmp / "data")
@@ -123,11 +135,16 @@ class ApplyWritesTheFieldFile(unittest.TestCase):
         ctx = dict(template_doc=None, roots=dict(store=None, repo=None), rows=[], store_sha="x", base_what="none")
         add = S.ss.RowAdd(tuple(unplaced().items()))
         with contextlib.ExitStack() as st:
-            for attr, value in (("TEMPLATE", others["template.xml"]), ("DEVICES", pair.field),
-                                ("DEVICE_FILES", pair), ("TABLES", others["tables.xml"]),
-                                ("SPLITS", others["store_splits.csv"]), ("BUILD", build), ("ROOT", tmp),
-                                ("WRITES", (others["template.xml"], pair.field, others["tables.xml"],
-                                            others["store_splits.csv"]))):
+            for attr, value in (
+                ("TEMPLATE", others["template.xml"]),
+                ("DEVICES", pair.field),
+                ("DEVICE_FILES", pair),
+                ("TABLES", others["tables.xml"]),
+                ("SPLITS", others["store_splits.csv"]),
+                ("BUILD", build),
+                ("ROOT", tmp),
+                ("WRITES", (others["template.xml"], pair.field, others["tables.xml"], others["store_splits.csv"])),
+            ):
                 st.enter_context(mock.patch.object(S, attr, value))
             st.enter_context(mock.patch.object(S.ss, "template_changes", return_value=[]))
             st.enter_context(mock.patch.object(S.ss, "new_template", return_value=new_doc))
@@ -138,7 +155,7 @@ class ApplyWritesTheFieldFile(unittest.TestCase):
             st.enter_context(mock.patch.object(S, "record"))
             st.enter_context(contextlib.redirect_stdout(io.StringIO()))
             self.assertEqual(0, S.apply(tmp / "pi-1.xml", plan, ctx, S.ss.Choices()))
-        devices._read.cache_clear()             # read the generated file again: the split must not have written it
+        devices._read.cache_clear()  # read the generated file again: the split must not have written it
         self.assertEqual(before, devices.generated_rows(pair))
         field = devices.field_rows(pair)
         self.assertEqual([r["user_name"] for r in field if not r["level"]], ["Test 999"])

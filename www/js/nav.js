@@ -22,6 +22,14 @@
     return out;
   }
 
+  // Keyboard stops for scrolling boxes and tab sets: every page that has the nav loads a11y.js once.
+  var a11yHost = document.head || document.documentElement;
+  if (a11yHost && a11yHost.appendChild && !window.HARTA11y && !document.querySelector('script[src*="js/a11y.js"]')) {
+    var a11y = document.createElement("script");
+    a11y.src = base() + "js/a11y.js";
+    a11yHost.appendChild(a11y);
+  }
+
   async function loadSite() {
     var res = await fetch(base() + "data/site.json", { cache: "no-cache" });
     if (!res.ok) throw new Error("site.json " + res.status);
@@ -76,6 +84,56 @@
     );
   }
 
+  // Light or dark (js/theme.js, loaded in <head>; without it the controls are left out). The header button switches
+  // between the two; the menu's Colours row adds Device, which follows the device's setting.
+  function themeButtonHtml() {
+    if (!window.HARTTheme || !window.HARTTheme.shown) return "";
+    return (
+      '<button type="button" class="theme-toggle" aria-pressed="false" aria-label="Dark mode">' +
+      '<svg class="nav-icon theme-icon-sun" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">' +
+      '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>' +
+      '<svg class="nav-icon theme-icon-moon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">' +
+      '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>'
+    );
+  }
+
+  function themeChoiceHtml() {
+    if (!window.HARTTheme || !window.HARTTheme.live) return "";
+    return (
+      '<div class="theme-choice" role="group" aria-label="Colours">' +
+      '<span class="theme-choice-label" aria-hidden="true">Colours</span>' +
+      '<button type="button" data-theme-choice="light" aria-pressed="false">Light</button>' +
+      '<button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>' +
+      '<button type="button" data-theme-choice="device" aria-pressed="false">Device</button></div>'
+    );
+  }
+
+  function mountTheme(header) {
+    var T = window.HARTTheme;
+    var toggle = header.querySelector(".theme-toggle");
+    if (!T || !toggle) return;
+    var choices = header.querySelectorAll("[data-theme-choice]");
+    function sync() {
+      var dark = T.effective() === "dark";
+      toggle.setAttribute("aria-pressed", dark ? "true" : "false");
+      toggle.title = dark ? "Dark colours on. Switch to light." : "Light colours on. Switch to dark.";
+      var chosen = T.choice();
+      for (var i = 0; i < choices.length; i++) {
+        choices[i].setAttribute("aria-pressed", choices[i].getAttribute("data-theme-choice") === chosen ? "true" : "false");
+      }
+    }
+    toggle.addEventListener("click", function () {
+      T.set(T.effective() === "dark" ? "light" : "dark");
+    });
+    for (var i = 0; i < choices.length; i++) {
+      choices[i].addEventListener("click", function (ev) {
+        T.set(ev.currentTarget.getAttribute("data-theme-choice"));
+      });
+    }
+    T.onChange(sync);
+    sync();
+  }
+
   function headerHtml(site, pageId) {
     var b = base();
     var section = sectionFor(site, pageId);
@@ -95,7 +153,9 @@
     }
     var links = (site.nav || [])
       .map(function (item) {
-        return link(item) + (item.sub || []).map(subLink).join("");
+        // site.json "rule": a divider line above the entry.
+        var rule = item.rule ? '<hr class="nav-rule">' : "";
+        return rule + link(item) + (item.sub || []).map(subLink).join("");
       })
       .join("");
     // The engineering desk link rides at the end of the menu (empty on the public site).
@@ -110,6 +170,7 @@
       'index.html">HART<span>Railroad · Neville Island</span></a>' +
       searchHtml() +
       '<nav class="nav" aria-label="Primary">' +
+      themeButtonHtml() +
       '<button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-menu" aria-label="Menu">' +
         '<svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">' +
         '<path class="nav-icon-bars" d="M4 7h16M4 12h16M4 17h16"/>' +
@@ -118,6 +179,7 @@
       '<div class="nav-panel" id="site-menu" hidden>' +
       links +
       eng +
+      themeChoiceHtml() +
       "</div></nav></div>"
     );
   }
@@ -230,11 +292,23 @@
 
   // Small "Section ›" trail above a child page's title so visitors can get back to the hub.
   // site.json "parents" adds a hub inside the section, e.g. guide → "Operations › Guides".
+  // Every trail, drawn here or written in the page, starts with a Home icon.
+  function homeCrumb(ol) {
+    if (ol.querySelector(".crumb-home")) return;
+    ol.insertAdjacentHTML(
+      "afterbegin",
+      '<li><a class="crumb-home" href="' + base() + 'index.html" aria-label="Home">' +
+        '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
+        '<path d="M4 11.5 12 4l8 7.5M6.5 9.5V20h11V9.5"/></svg></a></li>'
+    );
+  }
   function mountCrumb(site, pageId) {
+    var head = document.querySelector("main .page-head, main .feature-head");
+    if (!head) return;
+    var own = head.querySelector(".crumb ol");
+    if (own) return homeCrumb(own);
     var section = sectionFor(site, pageId);
     if (!section || section.id === pageId || section.id === "home") return;
-    var head = document.querySelector("main .page-head, main .feature-head");
-    if (!head || head.querySelector(".crumb")) return;
     // A section may name a shorter crumb than its menu label (site.json "crumb").
     var top = { href: section.href, label: section.crumb || section.label };
     var trail = [top].concat((site.parents || {})[pageId] || []);
@@ -249,6 +323,7 @@
         })
         .join("") +
       "</ol>";
+    homeCrumb(nav.querySelector("ol"));
     head.insertBefore(nav, head.firstChild);
   }
 
@@ -397,6 +472,7 @@
     if (header) {
       header.innerHTML = headerHtml(site, pageId);
       mountMenu(header);
+      mountTheme(header);
       mountSearch(header);
     }
     mountSkipTarget();
@@ -450,6 +526,7 @@
     loadSite: loadSite,
     loadJson: loadJson,
     mountChrome: mountChrome,
+    mountCrumb: mountCrumb,
     renderError: renderError,
     isLocal: isLocal,
     trapTab: trapTab,

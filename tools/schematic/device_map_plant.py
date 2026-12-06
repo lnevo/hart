@@ -12,6 +12,7 @@ mainline_switches), and a local switch switches.csv marks wired (the owner's exc
 main and upper switch is thrown by hand: its turnout row and DCC twin stay (JMRI keeps the bean and the DCC address),
 with no system name, node or pins, its notes starting level_devices.HAND_THROWN, and it has no feedback rows.
 """
+
 from __future__ import annotations
 
 import re
@@ -20,7 +21,12 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import cast
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import mast_rule  # noqa: E402  LOOP_HALF
 import block_override_rows  # noqa: E402
 from device_map_inputs import PINS, UID, loop_placeholder  # noqa: E402
@@ -33,19 +39,19 @@ from hartlib import device_ids, devices, level_devices, railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
 from plan_tracks import Track  # noqa: E402
 
-VIRTUAL_TURNOUT = level_devices.TURNOUT_PREFIX   # + switch number: the internal turnout the panels and desks use
+VIRTUAL_TURNOUT = level_devices.TURNOUT_PREFIX  # + switch number: the internal turnout the panels and desks use
 occupancy_user = level_devices.occupancy_user
 NOT_WIRED = "detector planned, not wired yet: no node or input"
 NO_DETECTOR = "no detector planned: dark until decided"
-CORNER = "xover_corner"         # a double crossover's corner block and its occupancy row
+CORNER = "xover_corner"  # a double crossover's corner block and its occupancy row
 OFF_MAIN = "no detector: off the main line"
-HAND_THROWN = level_devices.HAND_THROWN    # starts a hand-thrown switch's turnout notes (level_devices.hand_thrown)
-DETECTOR_OF_NOTE = {NOT_WIRED: "not_wired", NO_DETECTOR: "none"}    # an occupancy row with no input: its detector fact
+HAND_THROWN = level_devices.HAND_THROWN  # starts a hand-thrown switch's turnout notes (level_devices.hand_thrown)
+DETECTOR_OF_NOTE = {NOT_WIRED: "not_wired", NO_DETECTOR: "none"}  # an occupancy row with no input: its detector fact
 PART_OF_OS = re.compile(r"OS Switch (\d+)[a-d]?")
 PIN_RE = re.compile(r"^Node: (\d+) (Turnout|Signal|Sensor|Block): (\d+)$")
 
 
-UNWIRED = Wired("", "", "")     # a hand-thrown switch's turnout: no system name, node or wiring
+UNWIRED = Wired("", "", "")  # a hand-thrown switch's turnout: no system name, node or wiring
 
 
 def block_sensor(block: str) -> str:
@@ -70,37 +76,79 @@ def track_id(st: MapBuild, name: str) -> str:
     return st.track_ids[name]
 
 
-def add(st: MapBuild, level: int, cp: str, layer: Layer, user: str, *, role: str, ident: str, system: str = "",
-        node: int | str = "", comment: str = "", trial: str = "", notes: str = "", jmri: str = "",
-        **facts: str) -> None:
+def add(
+    st: MapBuild,
+    level: int,
+    cp: str,
+    layer: Layer,
+    user: str,
+    *,
+    role: str,
+    ident: str,
+    system: str = "",
+    node: int | str = "",
+    comment: str = "",
+    trial: str = "",
+    notes: str = "",
+    jmri: str = "",
+    **facts: str,
+) -> None:
     """A device-map row with the role (hartlib.devices.ROLES) its caller says it has: no role is read off a name;
     and its device ID (`ident`, hartlib.device_ids), from the plan facts its caller holds. A block row's ID is kept
     in st.block_ids for its detector and the masts facing it. MapError on a fact column that is not one."""
     # device_row gives every column of DeviceMapRow (its own check stops on any other)
-    st.rows.append(cast(DeviceMapRow, device_row(level, cp, layer, user, system, node, comment, trial, notes,
-                                                 jmri=jmri, role=role, ident=ident, **facts)))
+    st.rows.append(
+        cast(
+            DeviceMapRow,
+            device_row(
+                level, cp, layer, user, system, node, comment, trial, notes, jmri=jmri, role=role, ident=ident, **facts
+            ),
+        )
+    )
     if layer == "block":
         st.block_ids[(str(level), user)] = ident
 
 
-def occupancy(st: MapBuild, level: int, cp: str, block: str, *, role: str, system: str = "", node: int | str = "",
-              comment: str = "", notes: str = "") -> None:
+def occupancy(
+    st: MapBuild,
+    level: int,
+    cp: str,
+    block: str,
+    *,
+    role: str,
+    system: str = "",
+    node: int | str = "",
+    comment: str = "",
+    notes: str = "",
+) -> None:
     """The occupancy row of `block`, whose role (`role`) it shares: its virtual sensor (jmri_name), the block it
     serves and its detector: planned on an input (`system`, M2S), planned with no input yet (NOT_WIRED) or none
     planned (NO_DETECTOR). Its ID is its block's (det:<block id>): add the block row first."""
     detector = "planned" if system else DETECTOR_OF_NOTE.get(notes)
     if detector is None:
         raise MapError(f"occupancy of {block}: no detector and no reason why ({notes!r})")
-    add(st, level, cp, "occupancy", occupancy_user(block), system=system, node=node, comment=comment, notes=notes,
-        jmri=block_sensor(block), blocks=block, detector=detector, role=role,
-        ident=device_ids.det_id(st.block_ids[(str(level), block)]))
+    add(
+        st,
+        level,
+        cp,
+        "occupancy",
+        occupancy_user(block),
+        system=system,
+        node=node,
+        comment=comment,
+        notes=notes,
+        jmri=block_sensor(block),
+        blocks=block,
+        detector=detector,
+        role=role,
+        ident=device_ids.det_id(st.block_ids[(str(level), block)]),
+    )
 
 
 def detected(st: MapBuild, level: int, cp: str, block: str, on: DetectorInput, *, role: str) -> None:
     """The occupancy row of `block` with its detector planned on the input `on`."""
     node, k, packed = on
-    occupancy(st, level, cp, block, system=f"M2S{packed}", node=node, comment=f"Node: {node} Block: {k + 1}",
-              role=role)
+    occupancy(st, level, cp, block, system=f"M2S{packed}", node=node, comment=f"Node: {node} Block: {k + 1}", role=role)
 
 
 def mainline_switches(found: Iterable[Track]) -> set[str]:
@@ -125,21 +173,30 @@ def check_wired(st: MapBuild, cps: Sequence[railroad.Interlocking], mainline: se
     on its OS block."""
     off = sorted((s for cp in cps for s in cp.switches if s not in mainline), key=railroad.natural)
     if off:
-        raise MapError(f"switch {', '.join(off)}: in a control point of interlockings.csv but no leg on the main "
-                       "route; a control point holds mainline switches only")
+        raise MapError(
+            f"switch {', '.join(off)}: in a control point of interlockings.csv but no leg on the main "
+            "route; a control point holds mainline switches only"
+        )
     redundant = sorted(exceptions & mainline, key=railroad.natural)
     if redundant:
-        raise MapError(f"switch {', '.join(redundant)}: switches.csv marks it wired, but it has a leg on the main "
-                       "route and is wired by the rule; leave its wired cell blank")
+        raise MapError(
+            f"switch {', '.join(redundant)}: switches.csv marks it wired, but it has a leg on the main "
+            "route and is wired by the rule; leave its wired cell blank"
+        )
     held: list[str] = []
     for s in sorted(set(st.loc) - mainline - exceptions, key=railroad.natural):
-        held += [f"{k} {d}" for k, d in (("turnout", f"Switch {s}"), ("fb", f"FB Switch {s} N"),
-                                         ("fb", f"FB Switch {s} R")) if (k, d) in st.nodes.frozen]
+        held += [
+            f"{k} {d}"
+            for k, d in (("turnout", f"Switch {s}"), ("fb", f"FB Switch {s} N"), ("fb", f"FB Switch {s} R"))
+            if (k, d) in st.nodes.frozen
+        ]
         held += [f"detector {b}" for b in sorted(st.nodes.pins) if os_of(b) == s]
     if held:
-        raise MapError(f"{PINS.name} holds {', '.join(held)} of a switch with no leg on the main route, which is "
-                       "hand-thrown (no wiring); take those rows out of wiring.csv, or mark the switch wired in "
-                       "switches.csv (the owner's exception)")
+        raise MapError(
+            f"{PINS.name} holds {', '.join(held)} of a switch with no leg on the main route, which is "
+            "hand-thrown (no wiring); take those rows out of wiring.csv, or mark the switch wired in "
+            "switches.csv (the owner's exception)"
+        )
 
 
 def os_of(block: str) -> str | None:
@@ -163,15 +220,18 @@ def switch_and_os_rows(st: MapBuild, cps: Sequence[railroad.Interlocking]) -> No
     wired = wired_switches(st, cps)
     local = [(s, st.loc[s]) for s in sorted(st.loc, key=railroad.natural)]
     for cp in cps:
-        loose = [s for s in cp.switches if ("turnout", f"Switch {s}") not in st.nodes.frozen]
+        listed = {s: st.nodes.switch_node(s, cp.area) for s in cp.switches}
+        loose = [s for s in cp.switches if ("turnout", f"Switch {s}") not in st.nodes.frozen and listed[s] is None]
         node = st.nodes.pick(cp.level, cp.area, "turnout", len(loose)) if loose else None
         for s in cp.switches:
-            switch_rows(st, Group(cp.level, cp.area, cp.name), s, node)
-    for s, r in local:      # no control point: turnout and feedback, no signals or detection
+            switch_rows(st, Group(cp.level, cp.area, cp.name), s, listed[s] or node)
+    for s, r in local:  # no control point: turnout and feedback, no signals or detection
         if s not in wired:
             hand_thrown_rows(st, Group(r.level, r.area, ""), s, f"{HAND_THROWN}; no control point: {r.notes}")
             continue
-        node = st.nodes.pick(r.level, r.area, "turnout") if ("turnout", f"Switch {s}") not in st.nodes.frozen else None
+        node = st.nodes.switch_node(s, r.area) or (
+            st.nodes.pick(r.level, r.area, "turnout") if ("turnout", f"Switch {s}") not in st.nodes.frozen else None
+        )
         switch_rows(st, Group(r.level, r.area, ""), s, node, "no control point: " + r.notes)
     for cp in cps:
         for s in cp.switches:
@@ -187,7 +247,7 @@ def turnout_wiring(st: MapBuild, s: str, node: int | None) -> Wired:
     if frozen:
         packed = frozen.node * 100 + UID["turnout"] + frozen.index
         return Wired(f"M2T{packed}", frozen.node, frozen.wiring_text)
-    if node is None:            # switch_and_os_rows picks a node for every control point with a switch not frozen
+    if node is None:  # switch_and_os_rows picks a node for every control point with a switch not frozen
         raise MapError(f"Switch {s}: not frozen in {PINS.name}, and no node was picked for its turnout")
     k, packed = st.nodes.take(node, "turnout")
     return Wired(f"M2T{packed}", node, f"Node: {node} Turnout: {k}")
@@ -212,9 +272,23 @@ def switch_rows(st: MapBuild, group: Group, s: str, node: int | None, note: str 
     st.home[s], st.area_of[s] = cast(int, turnout.node), (group.level, group.area)
     fbs = {nr: feedback_wiring(st, group, s, nr, turnout.node) for nr in "NR"}
     # switch_device_rows makes each row with device_row: every column of DeviceMapRow
-    st.rows.extend(cast(list[DeviceMapRow], switch_device_rows(
-        group.level, group.cp, s, switch_labels(st, s), turnout, fbs, st.dcc[s], jmri=VIRTUAL_TURNOUT + s,
-        alias_notes="LCC alias of the MQTT turnout (ADR-005)", notes=note)))
+    st.rows.extend(
+        cast(
+            list[DeviceMapRow],
+            switch_device_rows(
+                group.level,
+                group.cp,
+                s,
+                switch_labels(st, s),
+                turnout,
+                fbs,
+                st.dcc[s],
+                jmri=VIRTUAL_TURNOUT + s,
+                alias_notes="LCC alias of the MQTT turnout (ADR-005)",
+                notes=note,
+            ),
+        )
+    )
 
 
 def switch_labels(st: MapBuild, s: str) -> list[str]:
@@ -227,9 +301,24 @@ def hand_thrown_rows(st: MapBuild, group: Group, s: str, note: str) -> None:
     virtual turnout binds as every main and upper turnout does, with no system name, node or pins, and no feedback
     rows. Sets st.area_of for the switch; st.home stays unset (no node)."""
     st.area_of[s] = (group.level, group.area)
-    st.rows.extend(cast(list[DeviceMapRow], switch_device_rows(
-        group.level, group.cp, s, switch_labels(st, s), UNWIRED, {}, st.dcc[s], jmri=VIRTUAL_TURNOUT + s,
-        alias_notes="LCC alias of the MQTT turnout (ADR-005)", notes=note, feedback=False)))
+    st.rows.extend(
+        cast(
+            list[DeviceMapRow],
+            switch_device_rows(
+                group.level,
+                group.cp,
+                s,
+                switch_labels(st, s),
+                UNWIRED,
+                {},
+                st.dcc[s],
+                jmri=VIRTUAL_TURNOUT + s,
+                alias_notes="LCC alias of the MQTT turnout (ADR-005)",
+                notes=note,
+                feedback=False,
+            ),
+        )
+    )
 
 
 def os_rows(st: MapBuild, group: Group, s: str, detect: bool = True) -> None:
@@ -246,19 +335,31 @@ def os_rows(st: MapBuild, group: Group, s: str, detect: bool = True) -> None:
     os_block_rows(st, group, s, block, device_ids.os_id(s), "os", "", detect)
 
 
-def os_block_rows(st: MapBuild, group: Group, s: str, block: str, ident: str, role: str, note: str,
-                  detect: bool) -> None:
+def os_block_rows(
+    st: MapBuild, group: Group, s: str, block: str, ident: str, role: str, note: str, detect: bool
+) -> None:
     lv, cp = group.level, group.cp
     on = st.nodes.pinned(block, lv, st.os_pin_level)
     if on is None and detect:
         on = st.nodes.detector(block, lv, group.area, home_of(st, s), st.os_pin_level)
     if on:
-        add(st, lv, cp, "block", block, node=on[0], comment=group.place, trial=block, notes=note, role=role,
-            ident=ident)
+        add(
+            st, lv, cp, "block", block, node=on[0], comment=group.place, trial=block, notes=note, role=role, ident=ident
+        )
         detected(st, lv, cp, block, on, role=role)
         return
-    add(st, lv, cp, "block", block, comment=group.place, trial=block,
-        notes=note if detect else ", ".join(filter(None, (note, OFF_MAIN))), role=role, ident=ident)
+    add(
+        st,
+        lv,
+        cp,
+        "block",
+        block,
+        comment=group.place,
+        trial=block,
+        notes=note if detect else ", ".join(filter(None, (note, OFF_MAIN))),
+        role=role,
+        ident=ident,
+    )
     occupancy(st, lv, cp, block, notes=NOT_WIRED if detect else NO_DETECTOR, role=role)
 
 
@@ -284,15 +385,34 @@ def corner_rows(st: MapBuild, group: Group, s: str, detect: bool) -> None:
     """A double crossover's block per corner, each corner's ID by the schematic leg it serves (xover_corners: {leg:
     block}), in block name order: corner a keeps the switch's detector, the others are wired later (NOT_WIRED)."""
     for leg, block in sorted(st.corner_blocks[s].items(), key=lambda kv: kv[1]):
-        os_half_rows(st, group, s, block, device_ids.os_id(s, leg), CORNER,
-                     f"corner {block[-1].upper()} of the double crossover", detect)
+        os_half_rows(
+            st,
+            group,
+            s,
+            block,
+            device_ids.os_id(s, leg),
+            CORNER,
+            f"corner {block[-1].upper()} of the double crossover",
+            detect,
+        )
 
 
-def os_half_rows(st: MapBuild, group: Group, s: str, block: str, ident: str, role: str, note: str,
-                 detect: bool) -> None:
+def os_half_rows(
+    st: MapBuild, group: Group, s: str, block: str, ident: str, role: str, note: str, detect: bool
+) -> None:
     if detect and not block.endswith("a") and block not in st.nodes.pins:
-        add(st, group.level, group.cp, "block", block, comment=group.place, trial=block, notes=note, role=role,
-            ident=ident)
+        add(
+            st,
+            group.level,
+            group.cp,
+            "block",
+            block,
+            comment=group.place,
+            trial=block,
+            notes=note,
+            role=role,
+            ident=ident,
+        )
         occupancy(st, group.level, group.cp, block, notes=NOT_WIRED, role=role)
         return
     os_block_rows(st, group, s, block, ident, role, note, detect)
@@ -305,16 +425,20 @@ def part_rows(st: MapBuild) -> list[MasterCells]:
     out = []
     for name, part in sorted(st.lay.parts.items(), key=lambda kv: railroad.natural(kv[0])):
         if name != part["track"]["name"]:
-            raise MapError(f"{name}: a piece at one end of a main or upper track ({part['why']}); the main and upper "
-                           "drawing gives each strand one block, so give the whole track to an OS block")
+            raise MapError(
+                f"{name}: a piece at one end of a main or upper track ({part['why']}); the main and upper "
+                "drawing gives each strand one block, so give the whole track to an OS block"
+            )
         m = PART_OF_OS.fullmatch(part["part_of"])
         if not m or m.group(1) not in st.switches:
-            raise MapError(f"{name} (level {part['level']}) is part of {part['part_of']}, the OS block of no main or "
-                           "upper switch")
+            raise MapError(
+                f"{name} (level {part['level']}) is part of {part['part_of']}, the OS block of no main or upper switch"
+            )
         lv = str(st.switches[m.group(1)].level)
         ident = track_id(st, name)
-        out.append(dict(part_row(lv, name, part, trial_of(st, name), ident),
-                        cp=line_cp(name, lv, part["track"], st.places)))
+        out.append(
+            dict(part_row(lv, name, part, trial_of(st, name), ident), cp=line_cp(name, lv, part["track"], st.places))
+        )
         st.block_ids[(lv, name)] = ident
     return out
 
@@ -326,9 +450,10 @@ def track_rows(st: MapBuild) -> None:
         sws = [v for k, v in t["ends"] if k == "sw" and v is not None]
         stray = [s for s in sws if s not in st.area_of]
         if stray:
-            raise MapError(f"{t['name']} ends at switch {', '.join(stray)}, which is on neither the main nor the "
-                           "upper level")
-        if t["name"] in st.lay.parts:               # a link inside an OS block: its part row, no block or detector
+            raise MapError(
+                f"{t['name']} ends at switch {', '.join(stray)}, which is on neither the main nor the upper level"
+            )
+        if t["name"] in st.lay.parts:  # a link inside an OS block: its part row, no block or detector
             continue
         split = t["name"] in st.split_names
         for half in sorted(mast_rule.LOOP_HALF.values()) if (t["loop"] or split) else [None]:
@@ -354,13 +479,23 @@ def track_half_rows(st: MapBuild, t: Track, sws: list[str], half: int | None, sp
     name, role, level = loop_placeholder(t["name"], half), line_role(t, half), t["level"]
     cp = line_cp(name, level, t, st.places, helix_ends(st.helix))
     pinned = st.nodes.take_pinned(name)
-    add(st, level, cp, "block", name, comment=" / ".join(ends_cp), trial=trial_of(st, name),
-        notes=track_note(t, half, split, pinned is not None), role=role, ident=track_id(st, name))
-    if pinned:                                            # the owner's input (wiring.csv)
+    add(
+        st,
+        level,
+        cp,
+        "block",
+        name,
+        comment=" / ".join(ends_cp),
+        trial=trial_of(st, name),
+        notes=track_note(t, half, split, pinned is not None),
+        role=role,
+        ident=track_id(st, name),
+    )
+    if pinned:  # the owner's input (wiring.csv)
         detected(st, level, cp, name, pinned, role=role)
     elif not (t["main"] and sws):
         occupancy(st, level, cp, name, notes=NO_DETECTOR, role=role)
-    elif half and half > 1:                               # wired later: no node or input yet
+    elif half and half > 1:  # wired later: no node or input yet
         occupancy(st, level, cp, name, notes=NOT_WIRED, role=role)
     else:
         detected(st, level, cp, name, track_detector(st, level, sws), role=role)
@@ -376,8 +511,9 @@ def track_detector(st: MapBuild, level: int, sws: list[str]) -> DetectorInput:
     return DetectorInput(node, k, packed)
 
 
-def check_frozen_cps(rows: Iterable[DeviceMapRow], cps: frozenset[str], held_devices: set[tuple[str, str]],
-                     held_blocks: set[str]) -> None:
+def check_frozen_cps(
+    rows: Iterable[DeviceMapRow], cps: frozenset[str], held_devices: set[tuple[str, str]], held_blocks: set[str]
+) -> None:
     """A control point wiring.csv holds (frozen) is read from it and proposed for no more: stop on a device the rule
     gave one of its rows (a turnout, feedback or head on a node, or a detector input) that wiring.csv does not
     hold. A switch added to a frozen control point is wired and frozen again (make wiring-freeze)."""
@@ -390,8 +526,10 @@ def check_frozen_cps(rows: Iterable[DeviceMapRow], cps: frozenset[str], held_dev
         elif r["layer"] == "occupancy" and r["system_name"] and r["blocks"] not in held_blocks:
             bad.append(f"occupancy of {r['blocks']}")
     if bad:
-        raise MapError(f"{PINS.name}: control point(s) {', '.join(sorted(cps))} are frozen, but the rule proposes "
-                       f"{', '.join(sorted(bad))} for them: wire and freeze again (make wiring-freeze CP=...)")
+        raise MapError(
+            f"{PINS.name}: control point(s) {', '.join(sorted(cps))} are frozen, but the rule proposes "
+            f"{', '.join(sorted(bad))} for them: wire and freeze again (make wiring-freeze CP=...)"
+        )
 
 
 def assign_ports(rows: Iterable[DeviceMapRow]) -> None:

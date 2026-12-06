@@ -15,6 +15,7 @@ newest first.
 Only steprun_, pass_ and stoptest_ logs are published. moveto_ (positioning) and the watch logs
 are not. The logs themselves are never copied; the repo holds no *.log files.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,6 +33,7 @@ import dashstate as state  # noqa: E402
 PUBLISH = ("steprun", "pass", "stoptest")
 DEFAULT_OUT = sources.REPO / "www/data/speedmatch"
 
+
 def load_labels(path):
     """The session's labels file: {"runs": {log name: {level, headline, text}}, "skip": {log name: why}}.
     level is used, superseded or not-used. Every published log needs an entry; skipped logs are
@@ -48,8 +50,12 @@ def stoptest_view(lines, name):
     """The facts of a stop-test log: step, trigger, which block lit how long after the stop
     command, and the last block lit. parse_line splits the lines; nothing else is read."""
     m = re.match(r"stoptest_(CSX_\d+)_(forward|reverse)_", name)  # a log with no STOPTEST line (the run never began)
-    info = {"step": None, "trigger": None, "loco": m.group(1).replace("_", " ") if m else None,
-            "direction": m.group(2) if m else None}
+    info = {
+        "step": None,
+        "trigger": None,
+        "loco": m.group(1).replace("_", " ") if m else None,
+        "direction": m.group(2) if m else None,
+    }
     cmd_t, rows, last, t_first, t_end = None, [], None, None, None
     for ln in lines:
         p = state.parse_line(ln)
@@ -58,7 +64,9 @@ def stoptest_view(lines, name):
         t, kind, rest = p
         t_first = t if t_first is None else t_first
         if kind == "STOPTEST":
-            m = re.match(r"loco=(.*?)\s+direction=(\S+)\s+step=(\d+)\s+trigger=(.*)$", rest)  # the loco id holds a space
+            m = re.match(
+                r"loco=(.*?)\s+direction=(\S+)\s+step=(\d+)\s+trigger=(.*)$", rest
+            )  # the loco id holds a space
             if m:
                 info.update(loco=m.group(1), direction=m.group(2), step=int(m.group(3)), trigger=m.group(4).strip())
         elif kind == "STOPCMD":
@@ -75,8 +83,9 @@ def stoptest_view(lines, name):
 
 def read_published(logdir, skip=()):
     """[(id, lines)] for the published logs, oldest first by their first timestamp."""
-    paths = [p for p in sorted(Path(logdir).glob("*.log"))
-             if state.kind_of_log(p.name) in PUBLISH and p.name not in skip]
+    paths = [
+        p for p in sorted(Path(logdir).glob("*.log")) if state.kind_of_log(p.name) in PUBLISH and p.name not in skip
+    ]
     logs = []
     for rid, lines in sources.read_logs(paths):
         first = next((p for p in map(state.parse_line, lines) if p), None)
@@ -99,11 +108,20 @@ def fix_focus(focus, kind, lines, name, replay_now=None):
             status, end = ("done" if stop["started"] else "stopped"), stop["t_end"]
         else:  # a replay frame part-way through the log
             status, end = ("measuring" if stop["started"] else "starting"), replay_now
-        focus.update(kind="stoptest", loco=loco, road=state.LOCO_ROAD.get(loco, stop["loco"]),
-                     direction=stop["direction"], step=stop["step"], banner=None, stoptest=stop,
-                     status=status, reason="did not start" if status == "stopped" else None,
-                     t0=stop["t_first"], t_end=stop["t_end"],
-                     elapsed=(end - stop["t_first"]) if end is not None and stop["t_first"] is not None else None)
+        focus.update(
+            kind="stoptest",
+            loco=loco,
+            road=state.LOCO_ROAD.get(loco, stop["loco"]),
+            direction=stop["direction"],
+            step=stop["step"],
+            banner=None,
+            stoptest=stop,
+            status=status,
+            reason="did not start" if status == "stopped" else None,
+            t0=stop["t_first"],
+            t_end=stop["t_end"],
+            elapsed=(end - stop["t_first"]) if end is not None and stop["t_first"] is not None else None,
+        )
         return stop
     if focus["banner"] and focus["status"] == "done":
         focus["banner"] = None  # a step run that finished is not a stop
@@ -129,7 +147,7 @@ def diff_frame(prev, cur):
                     ch[str(i)] = {"=": b}
             out["blocks~"] = ch
         elif k == "events" and isinstance(pv, list) and pv and isinstance(v, list) and pv[-1] in v:
-            out["events+"] = v[len(v) - 1 - v[::-1].index(pv[-1]) + 1:]
+            out["events+"] = v[len(v) - 1 - v[::-1].index(pv[-1]) + 1 :]
         else:
             out[k] = v
     gone = [k for k in prev if k not in cur]
@@ -150,7 +168,7 @@ def apply_frame(prev, d):
                 bl[int(i)] = dict(ch["="]) if "=" in ch else {**bl[int(i)], **ch}
             cur["blocks"] = bl
         elif k == "events+":
-            cur["events"] = (cur["events"] + v)[-state.EVENTS_SHOWN:]
+            cur["events"] = (cur["events"] + v)[-state.EVENTS_SHOWN :]
         elif k != "-":
             cur[k] = v
     return cur
@@ -172,23 +190,38 @@ def run_view(store, rid, lines, reference, note=None, now=None, mode="recorded")
     # the Pi's store holds them all. A run with no time yet is newer than everything; equal times
     # go by the order the store met the logs.
     order = {r: i for i, r in enumerate(store.order)}
+
     def began(r):
         t = r["t0"] if r["t0"] is not None else r["t_last"]
         return (t if t is not None else float("inf"), order.get(r["id"], 0))
+
     upto = began(focus)
-    snap["runs"] = [r for r in snap["runs"] if r is focus or (
-        began(r) <= upto and state.kind_of_log(Path(r["id"]).name) in PUBLISH)]
+    snap["runs"] = [
+        r for r in snap["runs"] if r is focus or (began(r) <= upto and state.kind_of_log(Path(r["id"]).name) in PUBLISH)
+    ]
     for r in snap["runs"]:
         r["photo"] = r["model"] = None
     snap["reference"] = reference
     snap["note"] = note
     note = note or {}
     entry = {
-        "id": rid_out, "file": "runs/%s.json" % rid_out, "kind": focus["kind"], "loco": focus["loco"],
-        "road": focus["road"], "direction": focus["direction"], "route": focus["route"], "start": focus["t0"],
-        "steps": [c["step"] for c in focus["curve"]], "pass_step": (focus["pass"] or {}).get("step"),
-        "stop_step": stop["step"] if stop else None, "status": focus["status"], "reason": focus["reason"],
-        "outcome": note.get("level"), "headline": note.get("headline"), "note": note.get("text")}
+        "id": rid_out,
+        "file": "runs/%s.json" % rid_out,
+        "kind": focus["kind"],
+        "loco": focus["loco"],
+        "road": focus["road"],
+        "direction": focus["direction"],
+        "route": focus["route"],
+        "start": focus["t0"],
+        "steps": [c["step"] for c in focus["curve"]],
+        "pass_step": (focus["pass"] or {}).get("step"),
+        "stop_step": stop["step"] if stop else None,
+        "status": focus["status"],
+        "reason": focus["reason"],
+        "outcome": note.get("level"),
+        "headline": note.get("headline"),
+        "note": note.get("text"),
+    }
     return snap, entry
 
 
@@ -253,16 +286,29 @@ def export(logdir, out, labels):
             raise SystemExit("%s: no readable line, nothing to publish (label it in skip or fix the log)" % rid)
         level, headline, text = notes[rid]
         snap, entry = run_view(store, rid, lines, reference, {"level": level, "headline": headline, "text": text})
-        (tmp / entry["file"]).write_text(json.dumps(snap, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+        (tmp / entry["file"]).write_text(
+            json.dumps(snap, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8"
+        )
         if frames:
             final = frames[0][1]
             for _, d in frames[1:]:
                 final = apply_frame(final, d)
-            frames.append([run.t_end or run.t_last or frames[-1][0], encode(final, next(r for r in snap["runs"] if r["id"] == rid))])
+            frames.append(
+                [
+                    run.t_end or run.t_last or frames[-1][0],
+                    encode(final, next(r for r in snap["runs"] if r["id"] == rid)),
+                ]
+            )
             if not frames[-1][1]:
                 frames.pop()  # the replay already ends where the record does
             entry["frames"] = "runs/%s.frames.json" % entry["id"]
-            (tmp / entry["frames"]).write_text(json.dumps({"events_shown": state.EVENTS_SHOWN, "frames": frames}, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+            (tmp / entry["frames"]).write_text(
+                json.dumps(
+                    {"events_shown": state.EVENTS_SHOWN, "frames": frames}, separators=(",", ":"), sort_keys=True
+                )
+                + "\n",
+                encoding="utf-8",
+            )
         index.append(entry)
     old_index = out / "index.json"
     if old_index.exists():  # keep the runs of other sessions
@@ -292,7 +338,11 @@ def export(logdir, out, labels):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("logdir", help="folder with the run logs, one session")
-    ap.add_argument("--labels", required=True, help="the session's labels JSON (docs/jmri/speedmatching/profile-<date>/site_labels.json)")
+    ap.add_argument(
+        "--labels",
+        required=True,
+        help="the session's labels JSON (docs/jmri/speedmatching/profile-<date>/site_labels.json)",
+    )
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="where the JSON goes (default www/data/speedmatch)")
     a = ap.parse_args(argv)
     print("%d runs published in %s" % (len(export(a.logdir, a.out, a.labels)), a.out))

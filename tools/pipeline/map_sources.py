@@ -16,6 +16,7 @@ the links of the boxes before it (order()); the layout breaks cycles in that ord
 
     python3 tools/pipeline/map_sources.py      print how many boxes and links each lane file declares
 """
+
 from __future__ import annotations
 
 import sys
@@ -23,7 +24,12 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root
+
+ROOT = hartlib.root.REPO_ROOT
 SOURCES = ROOT / "tools" / "pipeline" / "map"
 DOMAINS = "domains.toml"
 PRESETS = "presets.toml"
@@ -80,8 +86,10 @@ def read_sources(folder: Path = SOURCES, updated: str = "") -> dict[str, Any]:
     expected = {f"{i}.toml" for i in ids} | {DOMAINS, PRESETS}
     extra = sorted(p.name for p in folder.glob("*.toml") if p.name not in expected)
     if extra:
-        raise SourcesError(f"{_shown(folder)}: {', '.join(extra)} is no lane of {DOMAINS}; add the lane or move "
-                           f"its entries into a lane's file")
+        raise SourcesError(
+            f"{_shown(folder)}: {', '.join(extra)} is no lane of {DOMAINS}; add the lane or move "
+            f"its entries into a lane's file"
+        )
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
     for dom in ids:

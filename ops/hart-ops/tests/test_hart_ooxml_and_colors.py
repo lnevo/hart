@@ -1,5 +1,6 @@
 """Behaviour tests for the shared OOXML helpers (publications/hart_ooxml.py), the master's destination colours
 (crew_master.swatches) where the cards and publications read them, and hart_pub_helpers."""
+
 from __future__ import annotations
 
 import importlib
@@ -9,9 +10,14 @@ import unittest
 import unittest.mock as mock
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(HERE / "card_pipeline"))
-sys.path.insert(0, str(HERE / "publications"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HERE = REPO_ROOT / "ops/hart-ops"
+use("ops/hart-ops/card_pipeline")
+use("ops/hart-ops/publications")
 
 from docx import Document  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402
@@ -47,7 +53,7 @@ class Ooxml(unittest.TestCase):
 
     def test_set_cell_width_leaves_one_tcw(self):
         c = cell()
-        c.width = Inches(0.52)          # python-docx writes its own tcW (749)
+        c.width = Inches(0.52)  # python-docx writes its own tcW (749)
         hart_ooxml.set_cell_width(c, 748)
         widths = c._tc.tcPr.findall(qn("w:tcW"))
         self.assertEqual(len(widths), 1)
@@ -60,8 +66,10 @@ class Ooxml(unittest.TestCase):
         hart_ooxml.set_cell_margins(c, top=9)
         mars = c._tc.tcPr.findall(qn("w:tcMar"))
         self.assertEqual(len(mars), 1)
-        self.assertEqual([(e.tag.split("}")[1], e.get(qn("w:w"))) for e in mars[0]],
-                         [("top", "9"), ("left", "0"), ("bottom", "0"), ("right", "0")])
+        self.assertEqual(
+            [(e.tag.split("}")[1], e.get(qn("w:w"))) for e in mars[0]],
+            [("top", "9"), ("left", "0"), ("bottom", "0"), ("right", "0")],
+        )
 
     def test_set_row_height_leaves_one_exact_height_in_whole_twips(self):
         row = Document().add_table(rows=1, cols=1).rows[0]
@@ -93,12 +101,14 @@ class MasterColours(unittest.TestCase):
         sw = crew_master.swatches(MASTER)
         self.assertEqual(ctcc.sts_color_hex()["pink"], sw["pink"].fill)
         self.assertEqual(ctcc.sts_color_hex()["mediumblue"], sw["blue"].fill)
-        self.assertEqual(ctcc.sts_color_hex()["white"], "FFFFFF")      # STS-only
+        self.assertEqual(ctcc.sts_color_hex()["white"], "FFFFFF")  # STS-only
 
     def test_primer_legend_is_the_master_colours(self):
         sw = crew_master.swatches(MASTER)
-        self.assertEqual([(r[0], r[1], r[2], r[3]) for r in primer.BLOCK_LEGEND],
-                         [(s.label, s.fill, s.ink, s.dest) for s in sw.values()])
+        self.assertEqual(
+            [(r[0], r[1], r[2], r[3]) for r in primer.BLOCK_LEGEND],
+            [(s.label, s.fill, s.ink, s.dest) for s in sw.values()],
+        )
 
 
 class PubHelpers(unittest.TestCase):
@@ -140,7 +150,6 @@ class PubHelpers(unittest.TestCase):
         island = crew_master.color_key(MASTER)[1]
         self.assertEqual(len(doc.tables[0].rows), 2 + len(island))
 
-
     def test_missing_map_is_a_publication_asset_error(self):
         with self.assertRaises(hph.PublicationAssetError):
             hph.add_station_map_page(Document(), map_path="/nonexistent/nope.png")
@@ -152,8 +161,10 @@ class PubHelpers(unittest.TestCase):
         offline, island = crew_master.color_key(MASTER)
         table = doc.tables[0]
         self.assertEqual(len(table.rows), 1 + len(island))
-        fills = [[shd.get(qn("w:fill")) for shd in row.cells[0]._tc.tcPr.findall(qn("w:shd"))][-1]
-                 for row in table.rows[1:1 + len(offline)]]
+        fills = [
+            [shd.get(qn("w:fill")) for shd in row.cells[0]._tc.tcPr.findall(qn("w:shd"))][-1]
+            for row in table.rows[1 : 1 + len(offline)]
+        ]
         self.assertEqual(fills, [fill for fill, _ in offline])
         self.assertEqual([row.cells[3].text for row in table.rows[1:]], [dest for _, dest in island])
 

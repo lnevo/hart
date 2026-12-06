@@ -1,13 +1,13 @@
-"""tools/audit/check_mypy.py: which files are checked, the baseline comparison and its refusals, and mypy's answers.
+"""tools/audit/check_mypy.py: which files are checked, the comparison with the base commit, and mypy's answers.
 
 Fake pythons (bash scripts) stand in for mypy so the error paths run without it; one test runs the real pinned mypy
 on a scratch checkout where it is installed.
 """
+
 from __future__ import annotations
 
 import contextlib
 import io
-import json
 import os
 import subprocess
 import sys
@@ -16,8 +16,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools" / "audit"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/audit")
 import check_mypy as cm  # noqa: E402
 
 FAKE = """#!/usr/bin/env bash
@@ -61,8 +66,19 @@ class Scratch(unittest.TestCase):
         self.write("requirements.txt", "ruff==1\nmypy==9.9.9  # the pin\n")
         self.write("mypy.ini", MYPY_INI)
         self.write("ruff.toml", RUFF)
-        for rel in ("a.py", "tools/x.py", "other/a.py", "vendor/v.py", "old/one.py", "old/two.py", "skip/s.py",
-                    "jy/dual.py", "jy/inside.py", "src/pkg/m.py", "src/pkg/tests/t.py"):
+        for rel in (
+            "a.py",
+            "tools/x.py",
+            "other/a.py",
+            "vendor/v.py",
+            "old/one.py",
+            "old/two.py",
+            "skip/s.py",
+            "jy/dual.py",
+            "jy/inside.py",
+            "src/pkg/m.py",
+            "src/pkg/tests/t.py",
+        ):
             self.write(rel, "x = 1\n")
         self.write("jy/imports.py", "import os\nfrom java.lang import Thread\n")
         self.write("untracked.py", "x = 1\n")
@@ -73,8 +89,11 @@ class Scratch(unittest.TestCase):
         self.python.chmod(0o755)
 
     def tracked(self) -> list[str]:
-        return [str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file()
-                and p.name != "untracked.py" and ".git" not in p.parts]
+        return [
+            str(p.relative_to(self.root))
+            for p in self.root.rglob("*")
+            if p.is_file() and p.name != "untracked.py" and ".git" not in p.parts
+        ]
 
     def write(self, rel: str, text: str) -> Path:
         path = self.root / rel
@@ -88,8 +107,10 @@ class Scratch(unittest.TestCase):
 
 class Files(Scratch):
     def test_excludes_ruff_lists_jython_and_mypy_exclude(self) -> None:
-        self.assertEqual(sorted(cm.checked_files(self.root)),
-                         ["a.py", "old/two.py", "other/a.py", "src/pkg/m.py", "src/pkg/tests/t.py", "tools/x.py"])
+        self.assertEqual(
+            sorted(cm.checked_files(self.root)),
+            ["a.py", "old/two.py", "other/a.py", "src/pkg/m.py", "src/pkg/tests/t.py", "tools/x.py"],
+        )
 
     def test_under_matches_whole_segments(self) -> None:
         self.assertTrue(cm.under("vendor/v.py", ["vendor"]))
@@ -165,8 +186,11 @@ class Strict(Scratch):
         scope = cm.strict_scope(ROOT)
         for path in ("tools/hartlib/src/hartlib/paths.py", "tools/audit/check_mypy.py"):
             self.assertTrue(scope.holds(path), path)
-        for path in ("tools/hartlib/tests/test_paths.py", "tools/audit/tests/test_check_mypy.py",
-                     "tools/schematic/build.py"):
+        for path in (
+            "tools/hartlib/tests/test_paths.py",
+            "tools/audit/tests/test_check_mypy.py",
+            "tools/schematic/build.py",
+        ):
             self.assertFalse(scope.holds(path), path)
 
 
@@ -192,8 +216,10 @@ class Pin(Scratch):
     def test_find_refuses_other_version_or_none(self) -> None:
         with self.env(version="mypy 1.0.0"), self.assertRaisesRegex(cm.MypySetupError, "has mypy 1.0.0"):
             cm.find_mypy("9.9.9", [self.python])
-        with self.env(version="No module named mypy", version_rc="1"), \
-                self.assertRaisesRegex(cm.MypySetupError, "has no mypy"):
+        with (
+            self.env(version="No module named mypy", version_rc="1"),
+            self.assertRaisesRegex(cm.MypySetupError, "has no mypy"),
+        ):
             cm.find_mypy("9.9.9", [self.python])
         with self.assertRaisesRegex(cm.MypySetupError, "no python at"):
             cm.find_mypy("9.9.9", [self.root / "nothing"])
@@ -201,8 +227,7 @@ class Pin(Scratch):
 
 class Runs(Scratch):
     def test_counts_errors_not_notes(self) -> None:
-        out = ("a.py:3: error: bad  [x]\na.py:4:2: error: bad  [y]\na.py:4: note: see\n"
-               "tools/x.py:1: error: bad  [z]\n")
+        out = "a.py:3: error: bad  [x]\na.py:4:2: error: bad  [y]\na.py:4: note: see\ntools/x.py:1: error: bad  [z]\n"
         with self.env(out=out, rc="1"):
             self.assertEqual(cm.run_batch(self.python, self.root, ["a.py"]), {"a.py": 2, "tools/x.py": 1})
 
@@ -221,85 +246,101 @@ class Runs(Scratch):
             cm.run_batch(self.root / "nothing", self.root, ["a.py"])
 
 
-class Baseline(Scratch):
-    def test_absent_is_empty(self) -> None:
-        self.assertEqual(cm.read_baseline(self.root / "none.json"), {})
-
-    def test_bad_baseline(self) -> None:
-        for text in ("{", "[]", '{"a.py": 0}', '{"a.py": "2"}', '{"a.py": true}'):
-            path = self.write("b.json", text)
-            with self.subTest(text=text), self.assertRaises(cm.BaselineError):
-                cm.read_baseline(path)
-
+class Compare(Scratch):
     def test_compare(self) -> None:
         now = {"a.py": 3, "b.py": 1, "new.py": 2, "src/pkg/x.py": 1, "src/pkg/tests/t.py": 1}
         base = {"a.py": 2, "b.py": 4, "gone.py": 5, "src/pkg/tests/t.py": 1}
         v = cm.compare(now, base, cm.strict_scope(self.root))
         self.assertEqual(v.strict, {"src/pkg/x.py": 1})
-        self.assertEqual(v.rose, {"a.py": (2, 3), "new.py": (0, 2)})
-        self.assertEqual(v.fell, {"b.py": (4, 1), "gone.py": (5, 0)})
+        self.assertEqual(v.rose, {})
         self.assertFalse(v.ok)
-        self.assertTrue(cm.compare({"b.py": 1}, base, cm.strict_scope(self.root)).ok)
+        v = cm.compare({"a.py": 3, "new.py": 2}, {"a.py": 2, "b.py": 1}, cm.strict_scope(self.root))
+        self.assertEqual(v.rose, {"a.py": (2, 3), "new.py": (0, 2)})
 
-    def test_write_leaves_strict_folders_out_and_sorts(self) -> None:
-        path = self.root / "b.json"
-        cm.write_baseline(path, {"z.py": 1, "a.py": 2, "src/pkg/x.py": 1, "src/pkg/tests/t.py": 1},
-                          cm.strict_scope(self.root))
-        self.assertEqual(list(json.loads(path.read_text(encoding="utf-8"))), ["a.py", "src/pkg/tests/t.py", "z.py"])
-        self.assertEqual(cm.read_baseline(path), {"a.py": 2, "src/pkg/tests/t.py": 1, "z.py": 1})
+    def test_a_count_moved_between_files_passes(self) -> None:
+        self.assertTrue(cm.compare({"a.py": 1, "b.py": 4}, {"a.py": 4, "b.py": 1}, cm.strict_scope(self.root)).ok)
+
+    def test_a_strict_file_at_the_base_does_not_count_in_the_total(self) -> None:
+        v = cm.compare({"a.py": 1}, {"src/pkg/x.py": 3}, cm.strict_scope(self.root))
+        self.assertEqual(v.rose, {"a.py": (0, 1)})
+
+
+class Base(Scratch):
+    def commit(self) -> str:
+        git = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run([*git, "commit", "-q", "-m", "c"], check=True, capture_output=True)
+        return subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_extract_takes_the_base_files_and_this_checkouts_config(self) -> None:
+        base = self.commit()
+        self.write("a.py", "changed = 1\n")
+        self.write("mypy.ini", MYPY_INI + "\n[mypy-new.*]\nwarn_return_any = True\n")
+        tree = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        names = cm.extract(self.root, base, tree)
+        self.assertIn("a.py", names)
+        self.assertNotIn("untracked.py", names)
+        self.assertEqual((tree / "a.py").read_text(encoding="utf-8"), "x = 1\n")
+        self.assertIn("[mypy-new.*]", (tree / "mypy.ini").read_text(encoding="utf-8"))
+        self.assertEqual(cm.checked_files(tree, names), cm.checked_files(self.root))
+
+    def test_no_python_change_reuses_the_head_counts(self) -> None:
+        base = self.commit()
+        with mock.patch.object(cm, "run", side_effect=AssertionError("ran")):
+            self.assertEqual(cm.base_counts(self.root, base, self.python, {"a.py": 2}), {"a.py": 2})
+
+    def test_a_python_change_runs_mypy_on_the_base_tree(self) -> None:
+        base = self.commit()
+        self.write("a.py", "changed = 1\n")
+        with (
+            mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(self.root / ".cache")}),
+            self.env(out="a.py:1: error: one\\nother/a.py:2: error: two\\n", rc="1"),
+        ):
+            self.assertEqual(cm.base_counts(self.root, base, self.python, {}), {"a.py": 1, "other/a.py": 1})
+
+    def test_a_bad_base_is_a_base_error(self) -> None:
+        self.commit()
+        tree = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with self.assertRaises(cm.ratchet_base.BaseError):
+            cm.extract(self.root, "0" * 40, tree)
 
 
 class Main(Scratch):
     def main(self, now: dict[str, int] | Exception, *argv: str, base: dict[str, int] | None = None) -> tuple[int, str]:
-        baseline = self.root / "base.json"
-        if base is not None:
-            baseline.write_text(json.dumps(base), encoding="utf-8")
         out = io.StringIO()
-        with mock.patch.object(cm, "ROOT", self.root), mock.patch.object(cm, "BASELINE", "base.json"), \
-                mock.patch.object(cm, "run", side_effect=[now]), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        with (
+            mock.patch.object(cm, "ROOT", self.root),
+            mock.patch.object(cm.ratchet_base, "resolve", return_value="b" * 40),
+            mock.patch.object(cm, "find_mypy", return_value=self.python),
+            mock.patch.object(cm, "run", side_effect=[now]),
+            mock.patch.object(cm, "base_counts", return_value=base or {}),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(out),
+        ):
             rc = cm.main(list(argv))
         return rc, out.getvalue()
 
-    def test_pass_at_the_baseline(self) -> None:
+    def test_pass_at_the_base(self) -> None:
         rc, out = self.main({"a.py": 2}, base={"a.py": 2})
         self.assertEqual(rc, 0)
-        self.assertIn("no file above its baseline count", out)
-        self.assertNotIn("below the baseline", out)
+        self.assertIn("no file's count rose with the total", out)
 
-    def test_a_fall_passes_with_a_note_and_update_locks_it_in(self) -> None:
-        rc, out = self.main({"a.py": 1}, base={"a.py": 2, "gone.py": 1})
-        self.assertEqual(rc, 0)
-        self.assertIn("2 file(s) below the baseline; `--update` locks them in", out)
-        self.assertEqual(json.loads((self.root / "base.json").read_text(encoding="utf-8")), {"a.py": 2, "gone.py": 1})
-        rc, _ = self.main({"a.py": 1}, "--update")
-        self.assertEqual(rc, 0)
-        self.assertEqual(json.loads((self.root / "base.json").read_text(encoding="utf-8")), {"a.py": 1})
-        rc, out = self.main({"a.py": 1})
-        self.assertEqual(rc, 0)
-        self.assertNotIn("below the baseline", out)
+    def test_a_fall_passes(self) -> None:
+        self.assertEqual(self.main({"a.py": 1}, base={"a.py": 2, "gone.py": 1})[0], 0)
 
-    def test_a_fall_beside_a_rise_still_fails(self) -> None:
-        rc, out = self.main({"a.py": 1, "b.py": 2}, base={"a.py": 2, "b.py": 1})
+    def test_a_fall_beside_a_bigger_rise_fails(self) -> None:
+        rc, out = self.main({"a.py": 1, "b.py": 3}, base={"a.py": 2, "b.py": 1})
         self.assertEqual(rc, 1)
-        self.assertIn("rose: b.py: 1 -> 2", out)
+        self.assertIn("rose: b.py: 1 -> 3", out)
 
     def test_a_new_file_with_errors_fails(self) -> None:
-        rc, out = self.main({"new.py": 1}, base={"a.py": 1})
+        rc, out = self.main({"a.py": 1, "new.py": 1}, base={"a.py": 1})
         self.assertEqual(rc, 1)
         self.assertIn("rose: new.py: 0 -> 1", out)
 
-    def test_rise_fails(self) -> None:
-        rc, out = self.main({"a.py": 3}, base={"a.py": 2})
-        self.assertEqual(rc, 1)
-        self.assertIn("rose: a.py: 2 -> 3", out)
-
     def test_strict_folder_error_fails(self) -> None:
-        rc, out = self.main({"src/pkg/x.py": 1}, base={})
-        self.assertEqual(rc, 1)
-        self.assertIn("strict: src/pkg/x.py: 1 error(s)", out)
         rc, out = self.main({"src/pkg/x.py": 1}, base={"src/pkg/x.py": 1})
-        self.assertEqual(rc, 1, "a baseline row does not excuse a strict file")
+        self.assertEqual(rc, 1, "an error at the base does not excuse a strict file")
+        self.assertIn("strict: src/pkg/x.py: 1 error(s)", out)
 
     def test_bad_strict_section_is_exit_2(self) -> None:
         self.write("mypy.ini", "[mypy]\n[mypy-gone.*]\ndisallow_untyped_defs = True\n")
@@ -307,25 +348,22 @@ class Main(Scratch):
         self.assertEqual(rc, 2)
         self.assertIn("names no folder", out)
 
-    def test_update_writes_and_refuses_a_rise(self) -> None:
-        rc, _ = self.main({"a.py": 1}, "--update", base={"a.py": 2})
-        self.assertEqual(rc, 0)
-        self.assertEqual(json.loads((self.root / "base.json").read_text(encoding="utf-8")), {"a.py": 1})
-        rc, out = self.main({"a.py": 1, "n.py": 1}, "--update")
-        self.assertEqual(rc, 1)
-        self.assertIn("--update refused", out)
-        self.assertEqual(json.loads((self.root / "base.json").read_text(encoding="utf-8")), {"a.py": 1})
-
     def test_setup_error_is_exit_2(self) -> None:
-        rc, out = self.main(cm.MypySetupError("mypy 9.9.9 (requirements.txt) not found"), base=None)
+        rc, out = self.main(cm.MypySetupError("mypy 9.9.9 (requirements.txt) not found"))
         self.assertEqual(rc, 2)
         self.assertIn("check_mypy:", out)
 
-    def test_bad_baseline_is_exit_2(self) -> None:
-        (self.root / "base.json").write_text("{", encoding="utf-8")
-        rc, out = self.main({})
+    def test_no_base_is_exit_2(self) -> None:
+        out = io.StringIO()
+        with (
+            mock.patch.object(cm, "ROOT", self.root),
+            mock.patch.dict(os.environ, {"CHECK_BASE": ""}),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(out),
+        ):
+            rc = cm.main([])
         self.assertEqual(rc, 2)
-        self.assertIn("cannot read", out)
+        self.assertIn("no base commit", out.getvalue())
 
     def test_list(self) -> None:
         rc, out = self.main({}, "--list")

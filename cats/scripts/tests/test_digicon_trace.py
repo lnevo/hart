@@ -1,4 +1,5 @@
 """digicon_trace follows a points leg along the drawn track to the next block."""
+
 from __future__ import annotations
 
 import copy
@@ -7,10 +8,15 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import desks  # noqa: E402  (cats/scripts/tests/desks.py: the live desks)
+# why: desks is cats/scripts/tests/desks.py, the live desks.
+import desks
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+root.use("cats/scripts")
 import digicon_trace as trace  # noqa: E402
 
 # A plant at (2,1): points LEFT, legs RIGHT (straight) and BOTTOM (slash down to row 2).
@@ -28,7 +34,6 @@ GRID = """<TRACKPLAN>
   <SECTION X="1" Y="2"><TRACKGROUP><TRACK>HORIZONTAL</TRACK></TRACKGROUP>
     <SEC_EDGE EDGE="RIGHT"/><SEC_EDGE EDGE="LEFT"><BLOCK NAME="Track Siding"/></SEC_EDGE></SECTION>
 </TRACKPLAN>"""
-
 
 
 def grid() -> dict:
@@ -93,8 +98,9 @@ class DeskTest(unittest.TestCase):
     """Spot checks on the live CTC desk (generated), including a plant reached through another plant."""
 
     def test_switch_9(self) -> None:
-        self.assertEqual(desks.routes(desks.CTC, "OS Switch 9"),
-                         {"close": ("Track EH-2", True), "throw": ("Track EH-3", False)})
+        self.assertEqual(
+            desks.routes(desks.CTC, "OS Switch 9"), {"close": ("Track EH-2", True), "throw": ("Track EH-3", False)}
+        )
 
     def test_switch_11_thrown_reaches_switch_9(self) -> None:
         self.assertEqual(desks.routes(desks.CTC, "OS Switch 11")["throw"][0], "OS Switch 9")
@@ -102,7 +108,7 @@ class DeskTest(unittest.TestCase):
     def test_every_bound_plant_has_its_own_os(self) -> None:
         for desk in desks.LIVE:
             with self.subTest(desk=desk.name):
-                self.assertEqual(len(desks.plants(desk)[1]), 23)        # staging's; main and upper are dark
+                self.assertEqual(len(desks.plants(desk)[1]), 23)  # staging's; main and upper are dark
 
 
 if __name__ == "__main__":

@@ -1,16 +1,23 @@
 """tools/pipeline/map_lane.py: the pipeline map's manifest lane (ADR-037 stage 3), what it draws from the steps, where
 it puts new boxes and links, what it refuses, and the map derived with it (an edited generated entry is rebuilt)."""
+
 from __future__ import annotations
 
 import contextlib
 import importlib.util
 import io
 import json
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 _spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "tools/ops/build_pipeline_map.py")
 MAP = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(MAP)
@@ -21,23 +28,44 @@ DOMAINS = [{"id": "a", "label": "A", "color": "#000"}]
 
 
 def step(name: str, script: str, inputs=(), outputs=(), label: str = "", desc: str = "Checks.") -> object:
-    return M.Step(name=name, runner="check", cmd=("python3", script), domain="a", label=label or Path(script).name,
-                  desc=desc, script=script, inputs=tuple(M.Edge(*i) for i in inputs),
-                  outputs=tuple(M.Edge(*o) for o in outputs))
+    return M.Step(
+        name=name,
+        runner="check",
+        cmd=("python3", script),
+        domain="a",
+        label=label or Path(script).name,
+        desc=desc,
+        script=script,
+        inputs=tuple(M.Edge(*i) for i in inputs),
+        outputs=tuple(M.Edge(*o) for o in outputs),
+    )
 
 
 def box(nid: str, **extra) -> dict:
-    return {"id": nid, "label": nid, "kind": "structured", "status": "live", "domain": "a", "desc": "", "path": nid,
-            **extra}
+    return {
+        "id": nid,
+        "label": nid,
+        "kind": "structured",
+        "status": "live",
+        "domain": "a",
+        "desc": "",
+        "path": nid,
+        **extra,
+    }
 
 
 def graph(nodes=(), edges=()) -> dict:
-    return {"domains": DOMAINS, "nodes": [box("tools/check.sh", kind="generator", runner=True), box("data/x.csv"),
-                                          box("out/y.json"), *nodes], "edges": list(edges)}
+    return {
+        "domains": DOMAINS,
+        "nodes": [box("tools/check.sh", kind="generator", runner=True), box("data/x.csv"), box("out/y.json"), *nodes],
+        "edges": list(edges),
+    }
 
 
-STEPS = (step("one", "tools/one.py", inputs=[("data/x.csv", "reads", "")], outputs=[("out/y.json", "writes")]),
-         step("two", "tools/two.py", inputs=[("data/x.csv", "check", "check")]))
+STEPS = (
+    step("one", "tools/one.py", inputs=[("data/x.csv", "reads", "")], outputs=[("out/y.json", "writes")]),
+    step("two", "tools/two.py", inputs=[("data/x.csv", "check", "check")]),
+)
 
 
 def ids(data: dict) -> list[str]:
@@ -61,16 +89,37 @@ class DrawTest(Fixture):
     def test_a_box_per_step_with_its_inputs_outputs_and_check_link(self) -> None:
         out = LANE.regenerate(graph(), STEPS)
         one = next(n for n in out["nodes"] if n["id"] == "tools/one.py")
-        self.assertEqual(one, {"id": "tools/one.py", "label": "one.py", "kind": "generator", "status": "live",
-                               "domain": "a", "desc": "Checks.", "path": "tools/one.py", "gen": "manifest"})
-        self.assertEqual([e for e in out["edges"] if "tools/one.py" in (e["from"], e["to"])], [
-            {"from": "data/x.csv", "to": "tools/one.py", "label": "reads", "gen": "manifest"},
-            {"from": "tools/one.py", "to": "out/y.json", "label": "writes", "gen": "manifest"},
-            {"from": "tools/one.py", "to": "tools/check.sh", "label": "check one", "side": "check", "gen": "manifest"},
-        ])
+        self.assertEqual(
+            one,
+            {
+                "id": "tools/one.py",
+                "label": "one.py",
+                "kind": "generator",
+                "status": "live",
+                "domain": "a",
+                "desc": "Checks.",
+                "path": "tools/one.py",
+                "gen": "manifest",
+            },
+        )
+        self.assertEqual(
+            [e for e in out["edges"] if "tools/one.py" in (e["from"], e["to"])],
+            [
+                {"from": "data/x.csv", "to": "tools/one.py", "label": "reads", "gen": "manifest"},
+                {"from": "tools/one.py", "to": "out/y.json", "label": "writes", "gen": "manifest"},
+                {
+                    "from": "tools/one.py",
+                    "to": "tools/check.sh",
+                    "label": "check one",
+                    "side": "check",
+                    "gen": "manifest",
+                },
+            ],
+        )
         two_in = next(e for e in out["edges"] if e["to"] == "tools/two.py")
-        self.assertEqual(two_in, {"from": "data/x.csv", "to": "tools/two.py", "label": "check", "side": "check",
-                                  "gen": "manifest"})
+        self.assertEqual(
+            two_in, {"from": "data/x.csv", "to": "tools/two.py", "label": "check", "side": "check", "gen": "manifest"}
+        )
         MAP.validate(out)
 
     def test_quiet_inputs_are_not_drawn(self) -> None:
@@ -102,8 +151,15 @@ class DrawTest(Fixture):
         steps = (STEPS[0], three, STEPS[1])
         out = LANE.regenerate(once, steps)
         self.assertEqual(ids(out)[ids(out).index("tools/one.py") + 1], "tools/three.py")
-        grown = (step("one", "tools/one.py", inputs=[("data/x.csv", "reads", ""), ("z", "also", "")],
-                      outputs=[("out/y.json", "writes")]), STEPS[1])
+        grown = (
+            step(
+                "one",
+                "tools/one.py",
+                inputs=[("data/x.csv", "reads", ""), ("z", "also", "")],
+                outputs=[("out/y.json", "writes")],
+            ),
+            STEPS[1],
+        )
         out = LANE.regenerate(once, grown)
         k = keys(out)
         self.assertEqual(k.index(("z", "tools/one.py")), k.index(("tools/one.py", "tools/check.sh")) + 1)
@@ -111,8 +167,15 @@ class DrawTest(Fixture):
     def test_a_new_link_between_two_steps_scripts_goes_with_the_step_that_lists_it(self) -> None:
         """Review finding: an output to another step's script was placed among that script's links."""
         once = LANE.regenerate(graph(), STEPS)
-        grown = (step("one", "tools/one.py", inputs=[("data/x.csv", "reads", "")],
-                      outputs=[("out/y.json", "writes"), ("tools/two.py", "feeds")]), STEPS[1])
+        grown = (
+            step(
+                "one",
+                "tools/one.py",
+                inputs=[("data/x.csv", "reads", "")],
+                outputs=[("out/y.json", "writes"), ("tools/two.py", "feeds")],
+            ),
+            STEPS[1],
+        )
         k = keys(LANE.regenerate(once, grown))
         self.assertEqual(k.index(("tools/one.py", "tools/two.py")), k.index(("tools/one.py", "tools/check.sh")) + 1)
 
@@ -132,8 +195,10 @@ class DrawTest(Fixture):
     def test_hand_kept_steps_are_left_alone(self) -> None:
         LANE.HAND_KEPT_STEPS["panels"] = "a runner box"
         steps = STEPS + (step("panels", "tools/panels.sh"),)
-        hand = graph([box("tools/panels.sh", kind="generator")], [{"from": "tools/panels.sh", "to": "tools/check.sh",
-                                                                   "label": "check panels (all)"}])
+        hand = graph(
+            [box("tools/panels.sh", kind="generator")],
+            [{"from": "tools/panels.sh", "to": "tools/check.sh", "label": "check panels (all)"}],
+        )
         out = LANE.regenerate(hand, steps)
         self.assertIn(box("tools/panels.sh", kind="generator"), out["nodes"])
         self.assertIn({"from": "tools/panels.sh", "to": "tools/check.sh", "label": "check panels (all)"}, out["edges"])
@@ -144,8 +209,11 @@ class DrawTest(Fixture):
         other = {"from": "data/x.csv", "to": "tools/two.py", "label": "check", "side": "check", "gen": "agent-docs"}
         out = LANE.regenerate(graph([], [other]), STEPS)
         self.assertEqual([e for e in out["edges"] if (e["from"], e["to"]) == ("data/x.csv", "tools/two.py")], [other])
-        with self.assertRaisesRegex(LANE.MapLaneError, r"drawn by the agent-docs lane as 'checks' \(check\) and "
-                                                       r"listed in tools/pipeline/checks.toml as 'check' \(check\)"):
+        with self.assertRaisesRegex(
+            LANE.MapLaneError,
+            r"drawn by the agent-docs lane as 'checks' \(check\) and "
+            r"listed in tools/pipeline/checks.toml as 'check' \(check\)",
+        ):
             LANE.regenerate(graph([], [dict(other, label="checks")]), STEPS)
 
 
@@ -155,25 +223,46 @@ class RefuseTest(Fixture):
             LANE.regenerate(data, steps)
 
     def test_a_hand_kept_box_or_link_the_lane_generates(self) -> None:
-        self.assertRefused(graph([box("tools/one.py")]), STEPS,
-                           r"tools/one.py is a hand-kept box, but step 'one' of tools/pipeline/checks.toml generates "
-                           r"it: remove the hand-kept box")
-        self.assertRefused(graph([], [{"from": "tools/one.py", "to": "tools/check.sh", "label": "check"}]), STEPS,
-                           r"hand-kept link tools/one.py -> tools/check.sh: the manifest lane generates it; remove it")
+        self.assertRefused(
+            graph([box("tools/one.py")]),
+            STEPS,
+            r"tools/one.py is a hand-kept box, but step 'one' of tools/pipeline/checks.toml generates "
+            r"it: remove the hand-kept box",
+        )
+        self.assertRefused(
+            graph([], [{"from": "tools/one.py", "to": "tools/check.sh", "label": "check"}]),
+            STEPS,
+            r"hand-kept link tools/one.py -> tools/check.sh: the manifest lane generates it; remove it",
+        )
 
     def test_an_input_or_output_that_is_no_box(self) -> None:
-        self.assertRefused(graph(), (step("one", "tools/one.py", inputs=[("data/gone.csv", "", "")]),),
-                           r"step 'one': input data/gone.csv is no box of the map; add a hand-kept box")
-        self.assertRefused(graph(), (step("one", "tools/one.py", outputs=[("out/gone", "")]),),
-                           r"step 'one': output out/gone is no box of the map")
-        self.assertRefused(graph(), (step("one", "tools/one.py", inputs=[("tools/one.py", "", "")]),),
-                           r"input tools/one.py is the step's own script")
+        self.assertRefused(
+            graph(),
+            (step("one", "tools/one.py", inputs=[("data/gone.csv", "", "")]),),
+            r"step 'one': input data/gone.csv is no box of the map; add a hand-kept box",
+        )
+        self.assertRefused(
+            graph(),
+            (step("one", "tools/one.py", outputs=[("out/gone", "")]),),
+            r"step 'one': output out/gone is no box of the map",
+        )
+        self.assertRefused(
+            graph(),
+            (step("one", "tools/one.py", inputs=[("tools/one.py", "", "")]),),
+            r"input tools/one.py is the step's own script",
+        )
 
     def test_two_steps_of_one_script_and_a_link_listed_twice(self) -> None:
-        self.assertRefused(graph(), (step("one", "tools/one.py"), step("again", "tools/one.py")),
-                           r"steps 'one' and 'again' both run tools/one.py; the map draws one box per script")
-        self.assertRefused(graph(), (step("one", "tools/one.py", inputs=[("data/x.csv", "", ""), ("data/x.csv", "b", "")]),),
-                           r"data/x.csv -> tools/one.py comes from two entries of the manifest")
+        self.assertRefused(
+            graph(),
+            (step("one", "tools/one.py"), step("again", "tools/one.py")),
+            r"steps 'one' and 'again' both run tools/one.py; the map draws one box per script",
+        )
+        self.assertRefused(
+            graph(),
+            (step("one", "tools/one.py", inputs=[("data/x.csv", "", ""), ("data/x.csv", "b", "")]),),
+            r"data/x.csv -> tools/one.py comes from two entries of the manifest",
+        )
 
     def test_no_runner_box_and_a_stale_hand_kept_step(self) -> None:
         g = graph()
@@ -188,8 +277,10 @@ class RefuseTest(Fixture):
         with mock.patch.object(M, "tracked_files", side_effect=M.ManifestError("git ls-files failed in /r: boom")):
             self.assertRefused(graph(), None, r"git ls-files failed in /r: boom")
         err = io.StringIO()
-        with mock.patch.object(M, "load", side_effect=M.ManifestError("t.toml: broken")), \
-                contextlib.redirect_stderr(err):
+        with (
+            mock.patch.object(M, "load", side_effect=M.ManifestError("t.toml: broken")),
+            contextlib.redirect_stderr(err),
+        ):
             self.assertEqual(LANE.main(), 1)
         self.assertIn("manifest map lane: t.toml: broken", err.getvalue())
 
@@ -203,8 +294,9 @@ class BuildTest(unittest.TestCase):
         drawn = {n["id"] for n in data["nodes"] if n.get("gen") == LANE.GEN}
         steps = M.load()
         panels = M.load_panels()
-        self.assertEqual(drawn, {s.script for s in steps if s.name not in LANE.HAND_KEPT_STEPS}
-                         | {s.box for s in panels})
+        self.assertEqual(
+            drawn, {s.script for s in steps if s.name not in LANE.HAND_KEPT_STEPS} | {s.box for s in panels}
+        )
         checks = {(e["from"], e.get("label")) for e in data["edges"] if e["to"] == LANE.RUNNER}
         for s in steps:
             if s.name not in LANE.HAND_KEPT_STEPS:
@@ -215,7 +307,9 @@ class BuildTest(unittest.TestCase):
             if s.mode == "step":
                 self.assertIn((M.PANELS_RUNNER, s.box, f"step {s.name}"), runs)
             else:
-                self.assertTrue(any(a == s.box and b == M.PANELS_RUNNER and s.name in lbl for a, b, lbl in runs), s.name)
+                self.assertTrue(
+                    any(a == s.box and b == M.PANELS_RUNNER and s.name in lbl for a, b, lbl in runs), s.name
+                )
 
     def test_an_edited_dropped_or_extra_generated_entry_is_rebuilt(self) -> None:
         data = MAP.read(MAP.GRAPH)

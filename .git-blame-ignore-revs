@@ -1,0 +1,14 @@
+# Commits that only restyle code; git blame skips them with
+# git config blame.ignoreRevsFile .git-blame-ignore-revs (GitHub reads this file itself).
+
+# ruff format over the CPython files
+fb33adf964fbefb4f6d6ee2cf8a2ac0b16d6050e
+# the type: ignore comments ruff format moved, put back on the lines mypy reports
+3239e105b4a86f3918f837e0f71379e1b7b1568e
+# ruff's safe autofixes over the CPython files
+56f27c45e1e912cf3c43c341dcd239e3d07beca9
+# B010 left unfixed
+7c13d5bcfe9527075b7d1d766a0773d9fd5b804f
+# the same format and fixes over files the merges of origin/main brought in
+90e03617a385389c71934c70fccc1925187a7af0
+b778db6f61cb5ebaa4c15ead43f6f345b6c28a1f

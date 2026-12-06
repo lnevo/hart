@@ -15,13 +15,15 @@ lengths and the one JMRI holds, so it reads both sides (tools/hartlib/tests/test
 The main and upper levels' blocks (internal system names, IB:C3:...) are in the CSV too, with their plan lengths,
 so every level's JMRI length is checked.
 """
+
 import argparse
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import block_lengths, devices, paths, railroad, tables  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -49,17 +51,25 @@ def table_lengths() -> dict[str, float]:
     return out
 
 
-def render(rows: Mapping[str, block_lengths.Block], measured: Mapping[str, block_lengths.Measured],
-           operating: Mapping[str, float]) -> str:
+def render(
+    rows: Mapping[str, block_lengths.Block],
+    measured: Mapping[str, block_lengths.Measured],
+    operating: Mapping[str, float],
+) -> str:
     """The document: `rows` the plan blocks (block_lengths.plan_blocks), `measured` the timed blocks' rows
     (measured_lengths) and `operating` the length JMRI holds (operating_lengths), all by block name."""
+
     def fmt(b: block_lengths.Block) -> str:
         m = measured.get(b.user_name)
-        return (f"| {b.user_name} | {b.occupancy_sensor} | {b.plan_in:g} | {f'{m.measured_in:g}' if m else ''} | "
-                f"{'timed' if m else 'plan'} | {operating[b.user_name] * MM:.1f} | {m.note if m else b.note} |")
-    head = ("| Block | Occupancy sensor | Plan in | Measured in | Source | JMRI mm | Note |\n"
-            "|---|---|---|---|---|---|---|")
-    index = devices.index()         # a block's kind is its device-master role, never its name
+        return (
+            f"| {b.user_name} | {b.occupancy_sensor} | {b.plan_in:g} | {f'{m.measured_in:g}' if m else ''} | "
+            f"{'timed' if m else 'plan'} | {operating[b.user_name] * MM:.1f} | {m.note if m else b.note} |"
+        )
+
+    head = (
+        "| Block | Occupancy sensor | Plan in | Measured in | Source | JMRI mm | Note |\n|---|---|---|---|---|---|---|"
+    )
+    index = devices.index()  # a block's kind is its device-master role, never its name
     tracks = [b for b in rows.values() if not index.is_os(b.user_name)]
     osb = [b for b in rows.values() if index.is_os(b.user_name)]
     return f"""# Track and spur lengths
@@ -104,8 +114,10 @@ def drift(rows: Mapping[str, block_lengths.Block], operating: Mapping[str, float
     for name, inches in operating.items():
         v = tl.get(name)
         if v is None or abs(v - inches * MM) > TOLERANCE_MM:
-            bad.append(f"{name}: operating length {inches * MM:.1f} mm, tables {v}; run "
-                       "python3 tools/schematic/build_tables.py")
+            bad.append(
+                f"{name}: operating length {inches * MM:.1f} mm, tables {v}; run "
+                "python3 tools/schematic/build_tables.py"
+            )
     bad += [f"{k}: in tables.xml ({v} mm) but not in CSV" for k, v in tl.items() if k not in rows]
     if not DOC.exists() or DOC.read_text(encoding="utf-8") != text:
         bad.append("docs/jmri/TRACK_LENGTHS.md is stale; run the script without --check")
@@ -114,18 +126,21 @@ def drift(rows: Mapping[str, block_lengths.Block], operating: Mapping[str, float
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="Write or check docs/jmri/TRACK_LENGTHS.md.")
-    ap.add_argument("--check", action="store_true",
-                    help="exit 1 on drift between the CSVs, tables.xml and the document; write nothing")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="exit 1 on drift between the CSVs, tables.xml and the document; write nothing",
+    )
     return ap.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        rows = block_lengths.plan_blocks()                 # this checkout's files
+        rows = block_lengths.plan_blocks()  # this checkout's files
         operating = block_lengths.operating_lengths()
         text = render(rows, block_lengths.measured_lengths(), operating)
-    except railroad.FactsError as exc:          # devices.DevicesError too: a block with no row or no role
+    except railroad.FactsError as exc:  # devices.DevicesError too: a block with no row or no role
         print(exc, file=sys.stderr)
         return 1
     if not args.check:

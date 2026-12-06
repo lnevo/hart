@@ -1,12 +1,18 @@
 """The drawn share thumbnails: every recipe has a card entry, and the pure drawing helpers hold."""
+
 import io
 import sys
 import unittest
 from unittest import mock
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
+hartlib.root.use("www/scripts")
 import make_share_cards as gen  # noqa: E402
 import share_cards  # noqa: E402
 from share_card_recipes import CardError  # noqa: E402
@@ -25,9 +31,14 @@ class Recipes(unittest.TestCase):
     def test_a_recipe_module_imported_first_loads(self):
         # review of the split: the recipes and make_share_cards import each other; the package loads it first
         import subprocess
+
         for mod in ("composites", "page_figures"):
-            done = subprocess.run([sys.executable, "-c", f"import share_card_recipes.{mod}, make_share_cards as k; "
-                                   "print(len(k.CARDS))"], cwd=SCRIPTS, capture_output=True, text=True)
+            done = subprocess.run(
+                [sys.executable, "-c", f"import share_card_recipes.{mod}, make_share_cards as k; print(len(k.CARDS))"],
+                cwd=SCRIPTS,
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual((done.returncode, done.stdout.strip()), (0, str(len(gen.CARDS))), done.stderr)
 
     def test_captured_sources_are_in_the_repo(self):
@@ -38,6 +49,7 @@ class Recipes(unittest.TestCase):
 class Drawing(unittest.TestCase):
     def _sheet(self, *rows):
         from PIL import Image, ImageDraw
+
         im = Image.new("RGB", (400, 300), "white")
         for y in rows:
             ImageDraw.Draw(im).rectangle((100, y, 300, y + 3), fill="black")
@@ -61,8 +73,22 @@ class Drawing(unittest.TestCase):
 
     def test_route_map_names_every_station_in_the_plan(self):
         svg = gen._jfn_svg()
-        for name in ("West Staging", "Carrow", "Brae", "Dunmere", "Ferris Junction", "Linden", "East Staging",
-                     "Hollis Mill", "Oakhaven", "Pell Creek", "Northwood", "Sawyer", "Kessock", "Fiddle"):
+        for name in (
+            "West Staging",
+            "Carrow",
+            "Brae",
+            "Dunmere",
+            "Ferris Junction",
+            "Linden",
+            "East Staging",
+            "Hollis Mill",
+            "Oakhaven",
+            "Pell Creek",
+            "Northwood",
+            "Sawyer",
+            "Kessock",
+            "Fiddle",
+        ):
             self.assertIn(">" + name + "<", svg)
 
     def test_code_colouring_keeps_a_pointer_assignment_as_code(self):
@@ -81,10 +107,12 @@ if __name__ == "__main__":
 
 class ExamRunTitleTest(unittest.TestCase):
     def test_shot_passes_extra_flags_to_chrome(self):
-        with mock.patch.object(gen, "_chrome", return_value="chrome"), \
-                mock.patch.object(gen.subprocess, "run") as run, \
-                mock.patch.object(gen, "_tmp", Path("/tmp")), \
-                mock.patch("PIL.Image.open"):
+        with (
+            mock.patch.object(gen, "_chrome", return_value="chrome"),
+            mock.patch.object(gen.subprocess, "run") as run,
+            mock.patch.object(gen, "_tmp", Path("/tmp")),
+            mock.patch("PIL.Image.open"),
+        ):
             gen.shot("file:///x.html", flags=("--force-prefers-reduced-motion",))
         cmd = run.call_args.args[0]
         self.assertIn("--force-prefers-reduced-motion", cmd)
@@ -92,10 +120,13 @@ class ExamRunTitleTest(unittest.TestCase):
 
     def test_title_capture_fills_the_frame_with_the_canvas_and_stills_the_train(self):
         import tempfile
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(gen, "_tmp", Path(tmp)), \
-                mock.patch.object(gen, "shot", return_value="im") as shot, \
-                mock.patch.object(gen, "card", side_effect=lambda im: im):
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(gen, "_tmp", Path(tmp)),
+            mock.patch.object(gen, "shot", return_value="im") as shot,
+            mock.patch.object(gen, "card", side_effect=lambda im: im),
+        ):
             self.assertEqual(gen.link_exam_run_title(), "im")
             html = (Path(tmp) / "link-exam-run-title.html").read_text(encoding="utf-8")
         self.assertIn('<base href="', html)
@@ -104,10 +135,13 @@ class ExamRunTitleTest(unittest.TestCase):
 
     def test_play_title_capture_loads_the_play_page_from_its_own_folder(self):
         import tempfile
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(gen, "_tmp", Path(tmp)), \
-                mock.patch.object(gen, "shot", return_value="im") as shot, \
-                mock.patch.object(gen, "card", side_effect=lambda im: im):
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(gen, "_tmp", Path(tmp)),
+            mock.patch.object(gen, "shot", return_value="im") as shot,
+            mock.patch.object(gen, "card", side_effect=lambda im: im),
+        ):
             self.assertEqual(gen.link_play_title(), "im")
             html = (Path(tmp) / "link-play-title.html").read_text(encoding="utf-8")
         self.assertIn(f'<base href="{(gen.PORTAL / "play").as_uri()}/">', html)
@@ -127,10 +161,14 @@ class BuiltViews(unittest.TestCase):
 
     def setUp(self):
         import tempfile
+
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        for patch in (mock.patch.object(gen, "_tmp", Path(tmp.name)), mock.patch.object(gen, "_views", {}),
-                      mock.patch.object(gen, "_view_errors", [])):
+        for patch in (
+            mock.patch.object(gen, "_tmp", Path(tmp.name)),
+            mock.patch.object(gen, "_views", {}),
+            mock.patch.object(gen, "_view_errors", []),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
         self.handler = gen._Quiet.__new__(gen._Quiet)
@@ -148,8 +186,12 @@ class BuiltViews(unittest.TestCase):
         with mock.patch.dict(gen.site_views.VIEWS, {"data/wiring-inventory.json": boom}):
             path = Path(self.handler.translate_path("/www/data/wiring-inventory.json"))
         self.assertFalse(path.exists(), "nothing is served in its place")
-        with mock.patch.object(gen, "_chrome", return_value="chrome"), mock.patch.object(gen.subprocess, "run"), \
-                mock.patch("PIL.Image.open"), self.assertRaisesRegex(gen.ShareCardError, "'blocks' has no entries"):
+        with (
+            mock.patch.object(gen, "_chrome", return_value="chrome"),
+            mock.patch.object(gen.subprocess, "run"),
+            mock.patch("PIL.Image.open"),
+            self.assertRaisesRegex(gen.ShareCardError, "'blocks' has no entries"),
+        ):
             gen.shot("http://x/behind/wiring.html")
 
 
@@ -157,8 +199,12 @@ class MainExitTest(unittest.TestCase):
     def test_a_card_error_exits_with_its_message(self):
         name = next(iter(gen.CARDS))
         boom = mock.Mock(side_effect=gen.ShareCardError("Google Chrome not found"))
-        with mock.patch.dict(gen.CARDS, {name: boom}), mock.patch.object(gen, "serving"), \
-                mock.patch.object(sys, "argv", ["make_share_cards.py", name, "--out", "/nonexistent-dir-f2"]), \
-                mock.patch.object(gen.Path, "mkdir"), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+        with (
+            mock.patch.dict(gen.CARDS, {name: boom}),
+            mock.patch.object(gen, "serving"),
+            mock.patch.object(sys, "argv", ["make_share_cards.py", name, "--out", "/nonexistent-dir-f2"]),
+            mock.patch.object(gen.Path, "mkdir"),
+            mock.patch("sys.stderr", new_callable=io.StringIO) as err,
+        ):
             self.assertEqual(gen.main(), 1)
         self.assertIn("make_share_cards: Google Chrome not found", err.getvalue())

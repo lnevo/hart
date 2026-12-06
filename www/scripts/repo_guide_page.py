@@ -18,6 +18,7 @@ around the regions is still written by hand and checked by the repo audits
 
 prepare_github_pages.py fills the built copy on every site build.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,73 +30,121 @@ import sys
 from pathlib import Path
 from typing import TypedDict
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+ROOT = REPO_ROOT
 PAGE_REL = "library/repository-guide.html"
 REGION = re.compile(r"<!--rg:([a-z0-9-]+)-->(.*?)<!--/rg-->", re.S)
-WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
-         "sixteen seventeen eighteen nineteen twenty").split()
+WORDS = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+    "sixteen seventeen eighteen nineteen twenty"
+).split()
 
 # Top-level folders, in page order. Tracked folders come from git; an untracked one is marked False and need not
 # exist in a clone. Dot folders (tool settings) are left out.
 FOLDERS = {
-    "jmri": (True, "The layout's JMRI files: the tables file, the Operations Pro files, the layout data, and the "
-                   "scripts that build and check them. Also the icons and web pages JMRI uses."),
-    "cats": (True, "The CATS dispatcher desks only: the CTC and ABS desks built from the schematic, their scripts, "
-                   "and the reference panels they were modelled on."),
-    "ops": (True, "Operations: the car repository and its tools (<code>ops/hart-ops/</code>), station maps, "
-                  "car-card intake batches, and runbooks for the parts that run outside JMRI."),
-    "docs": (True, "Every document written for the railroad: wiring, CTC, benchwork, JMRI notes and the crew "
-                   "publications. <code>docs/INDEX.md</code> lists them, newest first."),
+    "jmri": (
+        True,
+        "The layout's JMRI files: the tables file, the Operations Pro files, the layout data, and the "
+        "scripts that build and check them. Also the icons and web pages JMRI uses.",
+    ),
+    "cats": (
+        True,
+        "The CATS dispatcher desks only: the CTC and ABS desks built from the schematic, their scripts, "
+        "and the reference panels they were modelled on.",
+    ),
+    "ops": (
+        True,
+        "Operations: the car repository and its tools (<code>ops/hart-ops/</code>), station maps, "
+        "car-card intake batches, and runbooks for the parts that run outside JMRI.",
+    ),
+    "docs": (
+        True,
+        "Every document written for the railroad: wiring, CTC, benchwork, JMRI notes and the crew "
+        "publications. <code>make docs-index</code> writes an index of them.",
+    ),
     "www": (True, "The source of this website and the scripts that build and publish it."),
-    "tools": (True, "Repository-wide tools: the checks, the shared library, the AnyRail plan reader, the schematic "
-                    "and panel builders, host and deploy scripts, MQTT helpers and the LCOS mimic."),
+    "tools": (
+        True,
+        "Repository-wide tools: the checks, the shared library, the AnyRail plan reader, the schematic "
+        "and panel builders, host and deploy scripts, MQTT helpers and the LCOS mimic.",
+    ),
     "external": (True, "The {n} submodules, and the STS data folder."),
     "wiki": (True, "Decision records, the live status of the railroad, and one page per pipeline."),
     "media": (False, "Photos, video and research material. Kept on the Mac, not in git."),
-    "archive": (True, "Retired files, kept for reference, grouped into <code>code/</code>, <code>data/</code> and "
-                       "<code>history/</code>. Nothing in it runs."),
+    "archive": (
+        True,
+        "Retired files, kept for reference, grouped into <code>code/</code>, <code>data/</code> and "
+        "<code>history/</code>. Nothing in it runs.",
+    ),
 }
 
 # Folders under jmri/layouts/hart/, in page order. Keys are joined with ", " when they share a row.
 LAYOUT_TREE = {
     ("output",): "<code>tables.xml</code>, the one tables file, with all three panels in it",
     ("data",): "The device master, switch files, block lengths, control points, the schematic's inputs, "
-               "and HART's settings for the STS-to-JMRI refresh",
+    "and HART's settings for the STS-to-JMRI refresh",
     ("operations",): "The {ops} Operations Pro files",
-    ("roster",): "The DecoderPro roster: roster.xml and one entry file per loco, which the deploy installs on every host",
+    (
+        "roster",
+    ): "The DecoderPro roster: roster.xml and one entry file per loco, which the deploy installs on every host",
     ("scripts",): "{scripts} scripts: most build, repair and check the tables on the Mac, and some run inside JMRI",
     ("ctc", "dispatcher"): "The USS CTC machine's icons and guide; the Dispatcher System's options and train files. "
-                           "Parked since the helix-join release (November 2026)",
+    "Parked since the helix-join release (November 2026)",
     ("parked",): "The Entry/Exit, Dispatcher System and USS CTC data kept out of the active tables while those "
-                 "features are parked",
+    "features are parked",
     ("anyrail",): "The AnyRail export the first panels were built from, kept for reference. The schematic now reads "
-                  "the plan itself (see <a href=\"#owners\">Where each fact lives</a>)",
+    'the plan itself (see <a href="#owners">Where each fact lives</a>)',
 }
 
 # Submodules by folder under external/: what it is, how it connects.
 SUBMODULES = {
-    "lcos-bridge": ("Firmware for the Arduino that listens to the LCOS radio nodes, and the bridge that turns their "
-                    "messages into MQTT", "The bridge runs on the Windows PC and publishes to the broker on the Pi"),
-    "sts-docker": ("The STS traffic simulator packaged to run in Docker",
-                   "The Pi runs its release build as the live STS; the Mac runs a copy for testing"),
-    "sts-plugins": ("Addons for STS: the track scale, coke orders, the JMRI refresh and HART's own settings",
-                    "Built into the STS image"),
+    "lcos-bridge": (
+        "Firmware for the Arduino that listens to the LCOS radio nodes, and the bridge that turns their "
+        "messages into MQTT",
+        "The bridge runs on the Windows PC and publishes to the broker on the Pi",
+    ),
+    "sts-docker": (
+        "The STS traffic simulator packaged to run in Docker",
+        "The Pi runs its release build as the live STS; the Mac runs a copy for testing",
+    ),
+    "sts-plugins": (
+        "Addons for STS: the track scale, coke orders, the JMRI refresh and HART's own settings",
+        "Built into the STS image",
+    ),
     "sts-helpers": ("Seeding, warm starts and switch lists for STS", "Run on the Mac, fed from the car repository"),
-    "model-railroad-skills": ("Skills and plugins for AI coding agents: JMRI panels, signals, MQTT, CATS, STS, "
-                              "Operations Pro, car cards and the schematic drawing",
-                              "Installed into the AI tools; the schematic plugin draws the panels and desks"),
-    "jmri-cs105-roster-sync": ("Copies the JMRI roster into the TCS CS-105 command station",
-                               "Run from <code>tools/ops/</code> after a roster change"),
+    "model-railroad-skills": (
+        "Skills and plugins for AI coding agents: JMRI panels, signals, MQTT, CATS, STS, "
+        "Operations Pro, car cards and the schematic drawing",
+        "Installed into the AI tools; the schematic plugin draws the panels and desks",
+    ),
+    "jmri-cs105-roster-sync": (
+        "Copies the JMRI roster into the TCS CS-105 command station",
+        "Run from <code>tools/ops/</code> after a roster change",
+    ),
 }
 
 # hartlib modules. The four main parts have their own paragraphs on the page; every other module is named in the
 # sentence before them with a short phrase. railroad_facts, railroad_invariants and device_rows are parts of railroad,
 # and store_items and store_plan of store_split.
 HARTLIB_MAIN = ("paths", "tables", "hosts", "railroad")
-HARTLIB_PARTS = {"railroad_facts": "railroad", "railroad_invariants": "railroad", "device_rows": "railroad",
-                 "store_items": "store_split", "store_plan": "store_split",
-                 "tables_sections": "tables_build", "tables_normal": "tables_build", "jmri_bean": "tables_build",
-                 "startup_logixng": "tables_build", "tables_sml": "tables_build", "tables_roundtrip": "tables_build"}
+HARTLIB_PARTS = {
+    "railroad_facts": "railroad",
+    "railroad_invariants": "railroad",
+    "device_rows": "railroad",
+    "lcos_routes": "railroad",
+    "store_items": "store_split",
+    "store_plan": "store_split",
+    "tables_sections": "tables_build",
+    "tables_normal": "tables_build",
+    "jmri_bean": "tables_build",
+    "startup_logixng": "tables_build",
+    "tables_sml": "tables_build",
+    "tables_roundtrip": "tables_build",
+}
 HARTLIB_OTHER = {
     "names": "the DCC group of a JMRI comment",
     "devices": "the device master, its dictionary and its checks",
@@ -114,11 +163,12 @@ HARTLIB_OTHER = {
     "wiring": "the physical wiring source (wiring.csv)",
     "block_numbering": "the main and upper blocks' JMRI numbers, from block_numbering.csv",
     "head_lamps": "the lamps JMRI can show on each signal head, from the SML snapshot, and the pins each head takes",
-    "hand_lists":"the owner's hand lists: block overrides, main lines and the parked USS board",
-    "hand_tables":"the railroad names in the data masters and the list of tables in code that hold railroad data",
+    "hand_lists": "the owner's hand lists: block overrides, main lines and the parked USS board",
+    "hand_tables": "the railroad names in the data masters and the list of tables in code that hold railroad data",
     "drawing_keys": "which device each piece of the drawing is, keyed by device ID",
     "film_pace": "the pace of the panel and schematic films",
     "files": "an atomic file write and the list of tracked files",
+    "root": "the checkout a script sits in, and the repo folders it imports from",
     "operations": "the Operations Pro rosters' cars, engines and trains",
     "coordinator": "the signal coordinator script and the modules it loads",
     "places": "the stations and control points by id, as the devices and masts name them",
@@ -139,6 +189,7 @@ class PageError(Exception):
 
 class Facts(TypedDict):
     """What facts() reads from the checkout for the page: counts of submodules, layout scripts and Operations files."""
+
     subs: int
     scripts: int
     ops: int
@@ -175,8 +226,10 @@ def facts(root: Path = ROOT) -> Facts:
     tracked = {d for d in _dirs(files, "") if not d.startswith(".")}
     listed = {k for k, (in_git, _) in FOLDERS.items() if in_git}
     if tracked != listed:
-        raise PageError("top-level folders differ from FOLDERS in repo_guide_page.py: not described %s, gone %s"
-                        % (sorted(tracked - listed) or "none", sorted(listed - tracked) or "none"))
+        raise PageError(
+            "top-level folders differ from FOLDERS in repo_guide_page.py: not described %s, gone %s"
+            % (sorted(tracked - listed) or "none", sorted(listed - tracked) or "none")
+        )
 
     gm = configparser.ConfigParser()
     gm.read_string(_git("show", ":.gitmodules", root=root))
@@ -186,24 +239,33 @@ def facts(root: Path = ROOT) -> Facts:
         raise PageError("submodules outside external/: %s; the page says all live there" % outside)
     names = {p.split("/", 1)[1] for p in subs}
     if names != set(SUBMODULES):
-        raise PageError("submodules differ from SUBMODULES in repo_guide_page.py: not described %s, gone %s"
-                        % (sorted(names - set(SUBMODULES)) or "none", sorted(set(SUBMODULES) - names) or "none"))
+        raise PageError(
+            "submodules differ from SUBMODULES in repo_guide_page.py: not described %s, gone %s"
+            % (sorted(names - set(SUBMODULES)) or "none", sorted(set(SUBMODULES) - names) or "none")
+        )
 
     tree = _dirs(files, "jmri/layouts/hart/")
     tree_listed = {d for key in LAYOUT_TREE for d in key}
     if tree != tree_listed:
-        raise PageError("jmri/layouts/hart/ folders differ from LAYOUT_TREE in repo_guide_page.py: not described %s, "
-                        "gone %s" % (sorted(tree - tree_listed) or "none", sorted(tree_listed - tree) or "none"))
-    scripts = [p for p in files if p.startswith("jmri/layouts/hart/scripts/")
-               and p.count("/") == 4]   # files directly in scripts/, not its tests or speedmatch folders
+        raise PageError(
+            "jmri/layouts/hart/ folders differ from LAYOUT_TREE in repo_guide_page.py: not described %s, "
+            "gone %s" % (sorted(tree - tree_listed) or "none", sorted(tree_listed - tree) or "none")
+        )
+    scripts = [
+        p for p in files if p.startswith("jmri/layouts/hart/scripts/") and p.count("/") == 4
+    ]  # files directly in scripts/, not its tests or speedmatch folders
     ops = [p for p in files if p.startswith("jmri/layouts/hart/operations/") and p.endswith(".xml")]
 
     lib = "tools/hartlib/src/hartlib/"
-    mods = {p[len(lib):-3] for p in files if p.startswith(lib) and p.endswith(".py") and p.count("/") == 4} - {"__init__"}
+    mods = {p[len(lib) : -3] for p in files if p.startswith(lib) and p.endswith(".py") and p.count("/") == 4} - {
+        "__init__"
+    }
     covered = set(HARTLIB_MAIN) | set(HARTLIB_PARTS) | set(HARTLIB_OTHER)
     if mods != covered:
-        raise PageError("hartlib modules differ from repo_guide_page.py: not described %s, gone %s"
-                        % (sorted(mods - covered) or "none", sorted(covered - mods) or "none"))
+        raise PageError(
+            "hartlib modules differ from repo_guide_page.py: not described %s, gone %s"
+            % (sorted(mods - covered) or "none", sorted(covered - mods) or "none")
+        )
 
     return Facts(subs=len(names), scripts=len(scripts), ops=len(ops))
 
@@ -212,15 +274,21 @@ def regions(f: Facts) -> dict[str, str]:
     """The contents of each region, by key."""
     sub_n = f["subs"]
     folder_rows = "\n".join(
-        '                <tr><td><code>%s/</code></td><td>%s</td></tr>' % (k, d.replace("{n}", word(sub_n)))
-        for k, (_, d) in FOLDERS.items())
+        "                <tr><td><code>%s/</code></td><td>%s</td></tr>" % (k, d.replace("{n}", word(sub_n)))
+        for k, (_, d) in FOLDERS.items()
+    )
     tree_rows = "\n".join(
-        '                <tr><td>%s</td><td>%s</td></tr>'
-        % (", ".join("<code>%s/</code>" % d for d in key), d_.replace("{ops}", word(f["ops"])).replace("{scripts}", str(f["scripts"])))
-        for key, d_ in LAYOUT_TREE.items())
+        "                <tr><td>%s</td><td>%s</td></tr>"
+        % (
+            ", ".join("<code>%s/</code>" % d for d in key),
+            d_.replace("{ops}", word(f["ops"])).replace("{scripts}", str(f["scripts"])),
+        )
+        for key, d_ in LAYOUT_TREE.items()
+    )
     sub_rows = "\n".join(
-        '                <tr><td><code>%s/</code></td><td>%s</td><td>%s</td></tr>' % (k, what, how)
-        for k, (what, how) in SUBMODULES.items())
+        "                <tr><td><code>%s/</code></td><td>%s</td><td>%s</td></tr>" % (k, what, how)
+        for k, (what, how) in SUBMODULES.items()
+    )
     other = list(HARTLIB_OTHER.values())
     return {
         "folder-count": word(len(FOLDERS)),
@@ -266,7 +334,7 @@ def write(www: Path, root: Path = ROOT) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fill www/%s's lists and counts from the checkout." % PAGE_REL)
     parser.add_argument("--check", action="store_true", help="exit 1 when the page is stale; write nothing")
-    args = parser.parse_args(argv)      # an unknown argument is a usage error (exit 2), never a write run
+    args = parser.parse_args(argv)  # an unknown argument is a usage error (exit 2), never a write run
     www = ROOT / "www"
     try:
         if args.check:

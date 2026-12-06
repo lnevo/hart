@@ -4,6 +4,7 @@ Each view is gitignored and untracked; a builder that fails or returns nothing i
 local preview refresh writes every view it can and removes the old copy of one it cannot, so no page reads a stale
 file; serve_portal says so at start. png_stamp writes, reads and checks the stamp the layout PNGs carry.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -18,38 +19,58 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
+hartlib.root.use("www/scripts")
 import png_stamp  # noqa: E402
 import serve_portal  # noqa: E402
 import site_views  # noqa: E402
 
-ROOT = SCRIPTS.parents[1]
+ROOT = hartlib.root.REPO_ROOT
 
 
 def _png(path: Path, w: int = 3, h: int = 2) -> Path:
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
     raw = b"".join(b"\0" + b"\0\0\0" * w for _ in range(h))
-    path.write_bytes(png_stamp.SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-                     + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    path.write_bytes(
+        png_stamp.SIGNATURE
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
     return path
 
 
 class TheViewsAreNotCommitted(unittest.TestCase):
     def test_every_view_is_gitignored_and_untracked(self) -> None:
         names = [f"www/{rel}" for rel in site_views.VIEWS]
-        tracked = subprocess.run(["git", "ls-files", "--", *names], cwd=ROOT, capture_output=True, text=True,
-                                 check=True).stdout.split()
+        tracked = subprocess.run(
+            ["git", "ls-files", "--", *names], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.split()
         self.assertEqual(tracked, [], "git rm --cached them (ADR-036)")
-        ignored = subprocess.run(["git", "check-ignore", "--no-index", *names], cwd=ROOT, capture_output=True,
-                                 text=True).stdout.split()
+        ignored = subprocess.run(
+            ["git", "check-ignore", "--no-index", *names], cwd=ROOT, capture_output=True, text=True
+        ).stdout.split()
         self.assertEqual(sorted(ignored), sorted(names))
 
     def test_the_views_are_the_six_files(self) -> None:
-        self.assertEqual(sorted(site_views.VIEWS), ["data/layout-index-cats.json", "data/layout-index.json",
-                                                    "data/lcos-sheets.json", "data/tables-browser.json",
-                                                    "data/wiring-inventory.json", "library/pipeline-map.html"])
+        self.assertEqual(
+            sorted(site_views.VIEWS),
+            [
+                "data/layout-index-cats.json",
+                "data/layout-index.json",
+                "data/lcos-sheets.json",
+                "data/tables-browser.json",
+                "data/wiring-inventory.json",
+                "library/pipeline-map.html",
+            ],
+        )
 
     def test_every_real_view_builds(self) -> None:
         for rel in site_views.VIEWS:
@@ -59,12 +80,16 @@ class TheViewsAreNotCommitted(unittest.TestCase):
 
 class Build(unittest.TestCase):
     def test_each_domain_error_becomes_a_view_error_naming_the_view(self) -> None:
-        for err in (site_views.pipeline_map.GraphError("graph"), site_views.build_tables_browser.BrowserDataError("t"),
-                    site_views.build_layout_index.LayoutIndexError("li"),
-                    site_views.build_cats_layout_index.CatsIndexError("c"),
-                    site_views.build_wiring_json.WiringDataError("w"), site_views.lcos_sheets.LcosRulesError("l"),
-                    png_stamp.PngError("png"),
-                    OSError("disk")):
+        for err in (
+            site_views.pipeline_map.GraphError("graph"),
+            site_views.build_tables_browser.BrowserDataError("t"),
+            site_views.build_layout_index.LayoutIndexError("li"),
+            site_views.build_cats_layout_index.CatsIndexError("c"),
+            site_views.build_wiring_json.WiringDataError("w"),
+            site_views.lcos_sheets.LcosRulesError("l"),
+            png_stamp.PngError("png"),
+            OSError("disk"),
+        ):
             with self.subTest(err=type(err).__name__):
                 with self.assertRaisesRegex(site_views.ViewError, f"Cannot build data/x.json:\n{err}"):
                     site_views.build("data/x.json", mock.Mock(side_effect=err))
@@ -113,7 +138,9 @@ class Refresh(unittest.TestCase):
         site_views._layout_index.cache_clear()
         self.addCleanup(site_views._layout_index.cache_clear)
         with mock.patch.object(site_views.build_layout_index, "PANEL", bad):
-            failed = site_views.refresh(self.root, {"data/layout-index.json": site_views.VIEWS["data/layout-index.json"]})
+            failed = site_views.refresh(
+                self.root, {"data/layout-index.json": site_views.VIEWS["data/layout-index.json"]}
+            )
         self.assertEqual(len(failed), 1)
         self.assertIn("ParseError", failed[0])
         self.assertFalse((self.root / "data/layout-index.json").exists())
@@ -136,8 +163,11 @@ class Refresh(unittest.TestCase):
 
     def test_make_site_data_fails_when_a_view_fails(self) -> None:
         err = io.StringIO()
-        with mock.patch.object(site_views, "refresh", return_value=["Cannot build data/a.json:\nbroken"]), \
-                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+        with (
+            mock.patch.object(site_views, "refresh", return_value=["Cannot build data/a.json:\nbroken"]),
+            contextlib.redirect_stderr(err),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             self.assertEqual(site_views.main([]), 1)
         self.assertIn("views not built", err.getvalue())
 
@@ -147,10 +177,13 @@ class ServePortalStart(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         server = mock.Mock()
         server.serve_forever.side_effect = KeyboardInterrupt
-        with mock.patch.object(serve_portal.site_views, "refresh", return_value=failed) as refresh, \
-                mock.patch.object(serve_portal, "HTTPServer", return_value=server), \
-                mock.patch.object(sys, "argv", ["serve_portal.py", "0"]), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with (
+            mock.patch.object(serve_portal.site_views, "refresh", return_value=failed) as refresh,
+            mock.patch.object(serve_portal, "HTTPServer", return_value=server),
+            mock.patch.object(sys, "argv", ["serve_portal.py", "0"]),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
             self.assertEqual(serve_portal.main(), 0)
         refresh.assert_called_once_with()
         return out.getvalue(), err.getvalue()
@@ -178,7 +211,7 @@ class PngStamp(unittest.TestCase):
         self.assertIsNone(png_stamp.stamp(self.png))
         png_stamp.write_stamp(self.png, "abc")
         self.assertEqual(png_stamp.stamp(self.png), "abc")
-        png_stamp.write_stamp(self.png, "def")   # replaced, not added
+        png_stamp.write_stamp(self.png, "def")  # replaced, not added
         self.assertEqual(png_stamp.stamp(self.png), "def")
         self.assertEqual(png_stamp.size(self.png), (3, 2))
 
@@ -198,9 +231,11 @@ class PngStamp(unittest.TestCase):
                 self.assertRegex(png_stamp.stamp(ROOT / png) or "", r"^[0-9a-f]{64}$")
 
     def test_a_broken_png_is_refused(self) -> None:
-        cases = {"not a PNG": b"GIF89a",
-                 "CRC is wrong": self.png.read_bytes()[:-1] + b"\0",
-                 "cut off": self.png.read_bytes()[:-6]}
+        cases = {
+            "not a PNG": b"GIF89a",
+            "CRC is wrong": self.png.read_bytes()[:-1] + b"\0",
+            "cut off": self.png.read_bytes()[:-6],
+        }
         for why, data in cases.items():
             with self.subTest(why=why):
                 self.png.write_bytes(data)

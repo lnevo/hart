@@ -2,6 +2,7 @@
 commits is already on origin/main, and kept lines say "kept" (needs a look) or "waiting" (clears by itself).
 
 Temporary repos stand in for hart, origin/main is a local ref, and GitHub is a dict of merged PR heads."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -16,7 +17,12 @@ from types import ModuleType
 from typing import Any
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 
 
 def _load(name: str, path: Path) -> ModuleType:
@@ -38,8 +44,9 @@ DATED = {**os.environ, "GIT_AUTHOR_DATE": "2026-01-01T12:00:00Z", "GIT_COMMITTER
 
 
 def git(*args: str, cwd: str) -> str:
-    return subprocess.run(["git", "-C", cwd, *args], check=True, capture_output=True, text=True,
-                          env=DATED).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", cwd, *args], check=True, capture_output=True, text=True, env=DATED
+    ).stdout.strip()
 
 
 class Extras(unittest.TestCase):
@@ -78,9 +85,11 @@ class Extras(unittest.TestCase):
 
     def sweep_lines(self, dry_run: bool = True) -> list[str]:
         by_branch = {"agent/claude/x": self.prs()}
-        with mock.patch.object(WT, "ROOT", Path(self.main)), \
-                mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: by_branch), \
-                mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh"):
+        with (
+            mock.patch.object(WT, "ROOT", Path(self.main)),
+            mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: by_branch),
+            mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh"),
+        ):
             return WT.sweep(dry_run=dry_run)
 
     def test_a_later_commit_whose_patch_is_on_main_lets_it_go(self) -> None:
@@ -97,8 +106,13 @@ class Extras(unittest.TestCase):
         self.commit(self.wt, "b.txt")
         self.assertIsNone(WT.merged_at(self.tree(), self.main, self.prs(), base="origin/main"))
         lines = self.sweep_lines()
-        self.assertEqual(lines, [f"kept {self.wt} (agent/claude/x): its PR is merged, but 1 commit(s) after the "
-                                 "merged head are not on origin/main"])
+        self.assertEqual(
+            lines,
+            [
+                f"kept {self.wt} (agent/claude/x): its PR is merged, but 1 commit(s) after the "
+                "merged head are not on origin/main"
+            ],
+        )
 
     def test_a_branch_that_merged_main_back_after_the_pick_lets_it_go(self) -> None:
         extra = self.commit(self.wt, "b.txt")

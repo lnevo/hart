@@ -6,13 +6,14 @@
   <title>Inside the repository — HART</title>
   <meta name="description" content="A guide to the HART repository: the top-level folders, where each fact is kept, the shared code, the submodules, how files reach the layout computers and the website, and how changes are made.">
   <link rel="stylesheet" href="../css/ops.css">
+  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
   <style>
     /* Overview figure: shapes use the site tokens, so it follows the light and dark themes. */
     .repo-svg { display: block; width: 100%; max-width: 34rem; height: auto; margin: 0 auto; font-family: var(--font-body); }
     .repo-svg .box { fill: var(--card); stroke: var(--rule); stroke-width: 1.5; }
     .repo-svg .sub { fill: var(--card); stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; }
-    .repo-svg .core { fill: var(--brand); stroke: var(--brand); }
+    .repo-svg .core { fill: var(--brand-bg); stroke: var(--brand-bg); }
     .repo-svg .line { fill: none; stroke: var(--ink-soft); stroke-width: 1.6; }
     .repo-svg .back { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 5 4; }
     .repo-svg .head { fill: var(--ink-soft); }
@@ -20,7 +21,7 @@
     .repo-svg text { fill: var(--ink); font-size: 15px; }
     .repo-svg .t-b { font-weight: 700; }
     .repo-svg .t-s { fill: var(--muted); font-size: 13px; }
-    .repo-svg .t-w { fill: #fff; }
+    .repo-svg .t-w { fill: var(--on-brand); }
     .repo-svg .t-l { fill: var(--ink-soft); font-size: 13px; }
     /* Where each fact lives: long rows; fixed widths stop the Owned by column taking the whole table. */
     table.owners { table-layout: fixed; min-width: 40rem; }
@@ -34,7 +35,7 @@
       <header class="feature-head">
         <h1>Inside the repository</h1>
         <p class="standfirst">Everything that runs this railroad, from the JMRI (Java Model Railroad Interface) tables to this website, is kept in one public git repository. This guide shows how it is laid out, where each fact lives, how the separate projects attach to it, and how a change reaches the layout.</p>
-        <p class="byline">Behind the Scenes · November 2026</p>
+        <p class="byline">Backstage · November 2026</p>
       </header>
 
       <nav class="feature-toc" aria-label="On this page">
@@ -119,7 +120,7 @@
                 <tr><td><code>jmri/</code></td><td>The layout's JMRI files: the tables file, the Operations Pro files, the layout data, and the scripts that build and check them. Also the icons and web pages JMRI uses.</td></tr>
                 <tr><td><code>cats/</code></td><td>The CATS dispatcher desks only: the CTC and ABS desks built from the schematic, their scripts, and the reference panels they were modelled on.</td></tr>
                 <tr><td><code>ops/</code></td><td>Operations: the car repository and its tools (<code>ops/hart-ops/</code>), station maps, car-card intake batches, and runbooks for the parts that run outside JMRI.</td></tr>
-                <tr><td><code>docs/</code></td><td>Every document written for the railroad: wiring, CTC, benchwork, JMRI notes and the crew publications. <code>docs/INDEX.md</code> lists them, newest first.</td></tr>
+                <tr><td><code>docs/</code></td><td>Every document written for the railroad: wiring, CTC, benchwork, JMRI notes and the crew publications. <code>make docs-index</code> writes an index of them.</td></tr>
                 <tr><td><code>www/</code></td><td>The source of this website and the scripts that build and publish it.</td></tr>
                 <tr><td><code>tools/</code></td><td>Repository-wide tools: the checks, the shared library, the AnyRail plan reader, the schematic and panel builders, host and deploy scripts, MQTT helpers and the LCOS mimic.</td></tr>
                 <tr><td><code>external/</code></td><td>The six submodules, and the STS data folder.</td></tr>
@@ -181,7 +182,7 @@
 
         <section id="hartlib" aria-labelledby="h-hartlib">
           <h2 id="h-hartlib"><span class="num">05</span>Shared code</h2>
-          <p>The Mac-side scripts share one small library, <code>hartlib</code>, in <code>tools/hartlib/</code>. These are its <!--rg:hartlib-main-count-->four<!--/rg--> main parts; the rest (<!--rg:hartlib-other-->the DCC group of a JMRI comment, the device master, its dictionary and its checks, each device's ID, taken from the track plan rather than its name, what a build changes in the device master: new, gone and renamed devices, the owner's track names, kept by ID, and how they reach the schematic drawing, the template and the other parts the generated tables.xml is built from, the split of a pulled PanelPro Store back into the template and the device master, the CATS desk conventions, the parked features, the edits to a JMRI profile: startup actions, window sizes and preferences, the main and upper levels' device names, their control-point masts, the station maps' revision, the schematic's layer files, a section per sheet, the physical wiring source (wiring.csv), the main and upper blocks' JMRI numbers, from block_numbering.csv, the lamps JMRI can show on each signal head, from the SML snapshot, and the pins each head takes, the owner's hand lists: block overrides, main lines and the parked USS board, the railroad names in the data masters and the list of tables in code that hold railroad data, which device each piece of the drawing is, keyed by device ID, the pace of the panel and schematic films, an atomic file write and the list of tracked files, the Operations Pro rosters' cars, engines and trains, the signal coordinator script and the modules it loads, the stations and control points by id, as the devices and masts name them, the CATS desks' occupancy bindings, each block by its ID, each block's plan length and measured length, and the operating length the Dispatcher takes, the error classes every hartlib reader raises, the layout's levels (1, 2, 3) and their one parser, the typed keys that pair a Store's items with the template's, the device master's row checks, the switch list's rows, read and checked and the native SML QA's steps and the staging devices they drive<!--/rg-->) serve narrower jobs:</p>
+          <p>The Mac-side scripts share one small library, <code>hartlib</code>, in <code>tools/hartlib/</code>. These are its <!--rg:hartlib-main-count-->four<!--/rg--> main parts; the rest (<!--rg:hartlib-other-->the DCC group of a JMRI comment, the device master, its dictionary and its checks, each device's ID, taken from the track plan rather than its name, what a build changes in the device master: new, gone and renamed devices, the owner's track names, kept by ID, and how they reach the schematic drawing, the template and the other parts the generated tables.xml is built from, the split of a pulled PanelPro Store back into the template and the device master, the CATS desk conventions, the parked features, the edits to a JMRI profile: startup actions, window sizes and preferences, the main and upper levels' device names, their control-point masts, the station maps' revision, the schematic's layer files, a section per sheet, the physical wiring source (wiring.csv), the main and upper blocks' JMRI numbers, from block_numbering.csv, the lamps JMRI can show on each signal head, from the SML snapshot, and the pins each head takes, the owner's hand lists: block overrides, main lines and the parked USS board, the railroad names in the data masters and the list of tables in code that hold railroad data, which device each piece of the drawing is, keyed by device ID, the pace of the panel and schematic films, an atomic file write and the list of tracked files, the checkout a script sits in, and the repo folders it imports from, the Operations Pro rosters' cars, engines and trains, the signal coordinator script and the modules it loads, the stations and control points by id, as the devices and masts name them, the CATS desks' occupancy bindings, each block by its ID, each block's plan length and measured length, and the operating length the Dispatcher takes, the error classes every hartlib reader raises, the layout's levels (1, 2, 3) and their one parser, the typed keys that pair a Store's items with the template's, the device master's row checks, the switch list's rows, read and checked and the native SML QA's steps and the staging devices they drive<!--/rg-->) serve narrower jobs:</p>
           <ul>
             <li><b><code>paths</code></b> names every file the tools use: the tables file, the device master, the wiring table, the layout folders. A path always points into the checkout the script sits in.</li>
             <li><b><code>tables</code></b> loads and saves <code>tables.xml</code>. A load followed by a save with no edit writes the same bytes JMRI wrote, so a script that changes one sensor changes one sensor in the diff. It also knows the file's traps: sensors and turnouts split over several sections, every block written twice, two kinds of mast.</li>
@@ -207,7 +208,7 @@
               <!--/rg--></tbody>
             </table>
           </div>
-          <p>The rule for what becomes a submodule: a project another modeler could use on their own layout. Those projects carry nothing specific to this railroad. HART's values live in the hart repository and are loaded as settings, such as the STS-to-JMRI names in <code>jmri/layouts/hart/data/sts_jmri_ops_settings.json</code>, or kept in one clearly named place, such as the <code>hart_layout</code> plugin in sts-plugins. A test in sts-plugins fails if a HART name appears anywhere else.</p>
+          <p class="wrap-anywhere">The rule for what becomes a submodule: a project another modeler could use on their own layout. Those projects carry nothing specific to this railroad. HART's values live in the hart repository and are loaded as settings, such as the STS-to-JMRI names in <code>jmri/layouts/hart/data/sts_jmri_ops_settings.json</code>, or kept in one clearly named place, such as the <code>hart_layout</code> plugin in sts-plugins. A test in sts-plugins fails if a HART name appears anywhere else.</p>
           <p>A project that mostly reads and writes this railroad's own files stays in hart. The car tools, <code>hart-ops</code>, were a separate repository until November 2026. Nearly everything they read and write is in hart, so every change needed two pull requests, one in each repository. They now live in <code>ops/hart-ops/</code>, and their tests run with the rest.</p>
           <p>Two folders look like submodules and are not. The STS data folder in <code>external/</code> holds the simulator's database, backups and photos, outside git. The research scans are a private repository of their own, cloned separately into <code>media/</code>.</p>
         </section>
@@ -279,7 +280,7 @@
             <li id="ref-6">Sibling repositories and submodules. <a href="https://github.com/lnevo/hart/blob/main/wiki/REPOS.md">wiki/REPOS.md</a></li>
             <li id="ref-7">Git and worktree conventions. <a href="https://github.com/lnevo/hart/blob/main/wiki/AGENTS_GIT.md">wiki/AGENTS_GIT.md</a></li>
           </ol>
-          <p class="feature-more">More: <a href="../behind/tables-file.html">The tables file</a> · <a href="../ai/workshop.html">The workshop</a> · <a href="how-it-was-built-article.html">Bringing the Railroad Together</a> · <a href="../behind/index.html">Behind the Scenes</a></p>
+          <p class="feature-more">More: <a href="../behind/tables-file.html">The tables file</a> · <a href="../ai/workshop.html">The workshop</a> · <a href="how-it-was-built-article.html">Bringing the Railroad Together</a> · <a href="../behind/index.html">Backstage</a></p>
         </section>
       </div>
     </article>

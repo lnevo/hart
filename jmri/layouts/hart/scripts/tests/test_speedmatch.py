@@ -5,6 +5,7 @@ The 2026-11-08 block transits (docs/jmri/speedmatching/profile-2026-11-08/block_
 are turned back into runner logs and analysed. Nothing here touches hardware, MQTT or the
 network, and the Jython files are only read as text.
 """
+
 from __future__ import annotations
 
 import ast
@@ -16,10 +17,15 @@ import unittest
 from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[5]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SM = ROOT / "jmri/layouts/hart/scripts/speedmatch"
 EVENTS = ROOT / "docs/jmri/speedmatching/profile-2026-11-08/block_events.csv"
-sys.path.insert(0, str(SM))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 from lengths_fixture import write_lengths  # noqa: E402
 import correct  # noqa: E402
@@ -42,8 +48,12 @@ def synth_log(log_name: str, loco: str, direction: str, warmup: bool = True) -> 
         # next row of the same lap supplies it (entry of the following transit)
     lines = ["1.0 RUN loco=%s direction=%s" % (loco, direction)]
     if warmup:
-        lines += ["2.0 WARMUP 64 laps=3", "3.0 SENS BS Main West ACTIVE", "3.5 SENS BS Main West INACTIVE",
-                  "4.0 WARMUP_DONE"]
+        lines += [
+            "2.0 WARMUP 64 laps=3",
+            "3.0 SENS BS Main West ACTIVE",
+            "3.5 SENS BS Main West INACTIVE",
+            "4.0 WARMUP_DONE",
+        ]
     for step in sorted(by_step):
         ev = sorted(by_step[step])
         lines.append("%.3f STEP %d" % (ev[0][0] - 1, step))
@@ -54,7 +64,7 @@ def synth_log(log_name: str, loco: str, direction: str, warmup: bool = True) -> 
 
 
 def nominal_lengths() -> dict[str, float | None]:
-    out: dict = {s: None for s in analyze.ORDER}
+    out: dict = dict.fromkeys(analyze.ORDER)
     for r in csv.DictReader(open(EVENTS)):
         out[sensor(r["block"])] = float(r["block_len_mm"])
     return out
@@ -143,13 +153,15 @@ class Lengths(unittest.TestCase):
         return p
 
     def test_source_decides_and_timed_rows_give_the_measured_length(self):
-        p = write_lengths(Path(tempfile.mkdtemp()) / "bl.csv",
-                          {"Track Main West": (231, 220), "Track East Lead": (172, None), "Track K-2": (122.9, 113.6)})
+        p = write_lengths(
+            Path(tempfile.mkdtemp()) / "bl.csv",
+            {"Track Main West": (231, 220), "Track East Lead": (172, None), "Track K-2": (122.9, 113.6)},
+        )
         got = analyze.load_lengths(p)
         self.assertAlmostEqual(got["BS Main West"], 220 * 25.4)
-        self.assertIsNone(got["BS East Lead"])          # a plan length counts only when passed
+        self.assertIsNone(got["BS East Lead"])  # a plan length counts only when passed
         self.assertAlmostEqual(got["BS K-2"], 113.6 * 25.4)
-        self.assertIsNone(got["BS K-1"])                # no row at all
+        self.assertIsNone(got["BS K-1"])  # no row at all
         both = analyze.load_lengths(p, trusted=("timed", "plan"))
         self.assertAlmostEqual(both["BS East Lead"], 172 * 25.4)
 
@@ -195,7 +207,7 @@ class OnTheOldData(unittest.TestCase):
         # the 2026-11-08 nominal lengths were not reliable (README), so only plausibility here
         self.assertTrue(350 < r2738[126]["median"] < 550, r2738[126]["median"])
         self.assertTrue(r2738[24]["median"] < 125)
-        self.assertEqual(r2738[24]["blocks"], 1)       # low step: every block
+        self.assertEqual(r2738[24]["blocks"], 1)  # low step: every block
         self.assertEqual(r2738[126]["blocks"], lr.HIGH_SPAN)  # top step: longer spans
 
     def test_steps_rise_with_throttle(self):
@@ -228,9 +240,11 @@ class OnTheOldData(unittest.TestCase):
 
 class Drift(unittest.TestCase):
     def test_repeat_of_the_top_step(self):
-        rows = [{"step": 64, "occurrence": 1, "median": 400.0},
-                {"step": 126, "occurrence": 1, "median": 430.0},
-                {"step": 126, "occurrence": 2, "median": 421.4}]
+        rows = [
+            {"step": 64, "occurrence": 1, "median": 400.0},
+            {"step": 126, "occurrence": 1, "median": 430.0},
+            {"step": 126, "occurrence": 2, "median": 421.4},
+        ]
         d = analyze.top_drift(rows)
         self.assertEqual(d["step"], 126)
         self.assertAlmostEqual(d["drift_pct"], -2.0, 1)
@@ -248,15 +262,19 @@ class Comparison(unittest.TestCase):
     def result(self):
         def row(step, med, travel="east", occ=1):
             return {"step": step, "occurrence": occ, "median": med, "travel": travel}
-        return {("CSX 2121", "forward"): [row(24, 200.0), row(48, 400.0)],
-                ("CSX 2738", "reverse"): [row(24, 190.0), row(48, 404.0)],
-                ("CSX 2121", "reverse"): [row(24, 210.0, "west")],
-                ("CSX 2738", "forward"): [row(24, 189.0, "east")]}
+
+        return {
+            ("CSX 2121", "forward"): [row(24, 200.0), row(48, 400.0)],
+            ("CSX 2738", "reverse"): [row(24, 190.0), row(48, 404.0)],
+            ("CSX 2121", "reverse"): [row(24, 210.0, "west")],
+            ("CSX 2738", "forward"): [row(24, 189.0, "east")],
+        }
 
     def test_the_two_consist_pairings(self):
-        self.assertEqual(analyze.pairings("CSX 2121", "CSX 2738"), [
-            (("CSX 2121", "forward"), ("CSX 2738", "reverse")),
-            (("CSX 2121", "reverse"), ("CSX 2738", "forward"))])
+        self.assertEqual(
+            analyze.pairings("CSX 2121", "CSX 2738"),
+            [(("CSX 2121", "forward"), ("CSX 2738", "reverse")), (("CSX 2121", "reverse"), ("CSX 2738", "forward"))],
+        )
 
     def test_compare_gives_follower_against_leader(self):
         a, b = analyze.pairings("CSX 2121", "CSX 2738")[0]
@@ -272,8 +290,9 @@ class Comparison(unittest.TestCase):
 
     def test_outputs_are_written(self):
         d = tempfile.mkdtemp()
-        res = analyze.summarize(analyze.parse_log(synth_log("steprun_2738_b.log", "CSX 2738", "reverse")),
-                                nominal_lengths())
+        res = analyze.summarize(
+            analyze.parse_log(synth_log("steprun_2738_b.log", "CSX 2738", "reverse")), nominal_lengths()
+        )
         analyze.write_outputs(res, ("CSX 2121", "CSX 2738"), d)
         header = open(Path(d) / "profile.csv").readline()
         self.assertIn("median_mm_s", header)
@@ -309,8 +328,9 @@ class Preflight(unittest.TestCase):
             pc.roster_cvs(self.roster(), "CSX 1")
 
     def test_log_lines_parse_with_failures(self):
-        vals, fails = pc.parse_preflight(["1.5 PREFLIGHT CSX 2738 cvs=3", "2.0 CV 2 0", "3.0 CV 25 16",
-                                          "4.0 CV 29 FAIL timeout", "5.0 END"])
+        vals, fails = pc.parse_preflight(
+            ["1.5 PREFLIGHT CSX 2738 cvs=3", "2.0 CV 2 0", "3.0 CV 25 16", "4.0 CV 29 FAIL timeout", "5.0 END"]
+        )
         self.assertEqual(vals, {2: 0, 25: 16})
         self.assertEqual(list(fails), [29])
 
@@ -328,8 +348,9 @@ class Preflight(unittest.TestCase):
         ros = str(self.roster())
         self.assertEqual(pc.main(["--log", str(log), "--roster-xml", ros, "--expect", "2,25"]), 0)
         log.write_text("1.0 CV 2 0\n2.0 CV 25 15\n3.0 END\n")
-        self.assertEqual(pc.main(["--log", str(log), "--roster-xml", ros, "--expect", "2,25",
-                                  "--save", str(d / "o.json")]), 1)
+        self.assertEqual(
+            pc.main(["--log", str(log), "--roster-xml", ros, "--expect", "2,25", "--save", str(d / "o.json")]), 1
+        )
         self.assertEqual(json.loads((d / "o.json").read_text())["read"]["25"], 15)
 
     def test_job_reads_the_cvs_the_plan_lists(self):
@@ -347,33 +368,33 @@ class Correction(unittest.TestCase):
         return {s: 430.0 * (correct.interp(float(s), pts) / 255.0) ** power for s in range(2, 127, 2)}
 
     def test_entry_is_scaled_by_the_measured_ratio(self):
-        measured = {s: 100.0 for s in range(0, 127, 6)}
-        target = {s: 120.0 for s in range(0, 127, 6)}
+        measured = dict.fromkeys(range(0, 127, 6), 100.0)
+        target = dict.fromkeys(range(0, 127, 6), 120.0)
         rep = correct.propose([100] * 28, measured, target, tol=0.03)
         self.assertEqual(rep["values"], [120] * 28)
         self.assertFalse(rep["all_within"])
 
     def test_within_tolerance_leaves_the_entry_alone(self):
-        flat = {s: 100.0 for s in range(0, 127, 6)}
-        rep = correct.propose([50] * 28, flat, {s: 102.0 for s in flat})
+        flat = dict.fromkeys(range(0, 127, 6), 100.0)
+        rep = correct.propose([50] * 28, flat, dict.fromkeys(flat, 102.0))
         self.assertEqual(rep["values"], [50] * 28)
         self.assertTrue(rep["all_within"])
 
     def test_clamped_and_monotonic(self):
         table = list(range(10, 38)) + []
-        measured = {s: 100.0 for s in range(0, 127, 6)}
+        measured = dict.fromkeys(range(0, 127, 6), 100.0)
         target = {s: (20.0 if s < 60 else 400.0) for s in range(0, 127, 6)}  # down then up
         rep = correct.propose(table, measured, target, max_ratio=100)
         v = rep["values"]
         self.assertTrue(all(1 <= x <= 255 for x in v))
         self.assertEqual(v, sorted(v))
-        sat = correct.propose([250] * 28, measured, {s: 400.0 for s in measured}, max_ratio=100)
+        sat = correct.propose([250] * 28, measured, dict.fromkeys(measured, 400.0), max_ratio=100)
         self.assertEqual(sat["values"], [255] * 28)
         self.assertIn("reaches 255", sat["anchors"][0]["note"])
 
     def test_one_round_cannot_move_an_entry_more_than_max_ratio(self):
-        measured = {s: 10.0 for s in range(0, 127, 6)}
-        target = {s: 100.0 for s in measured}
+        measured = dict.fromkeys(range(0, 127, 6), 10.0)
+        target = dict.fromkeys(measured, 100.0)
         rep = correct.propose([40] * 28, measured, target, max_ratio=1.5)
         self.assertEqual(rep["values"], [60] * 28)
 
@@ -407,7 +428,9 @@ class Correction(unittest.TestCase):
     def test_on_the_2026_11_08_profiles(self):
         lengths = nominal_lengths()
         res = analyze.summarize(analyze.parse_log(synth_log("steprun_2738_b.log", "CSX 2738", "reverse")), lengths)
-        res.update(analyze.summarize(analyze.parse_log(synth_log("steprun_2121_c.log", "CSX 2121", "forward")), lengths))
+        res.update(
+            analyze.summarize(analyze.parse_log(synth_log("steprun_2121_c.log", "CSX 2121", "forward")), lengths)
+        )
         slow = analyze.first_by_step(res[("CSX 2738", "reverse")])
         want = analyze.first_by_step(res[("CSX 2121", "forward")])
         rep = correct.propose(self.table, slow, want)
@@ -419,18 +442,39 @@ class Correction(unittest.TestCase):
 
     def test_proposal_record_and_cli(self):
         d = Path(tempfile.mkdtemp())
-        res = analyze.summarize(analyze.parse_log(synth_log("steprun_2738_b.log", "CSX 2738", "reverse")),
-                                nominal_lengths())
-        res.update(analyze.summarize(analyze.parse_log(synth_log("steprun_2121_c.log", "CSX 2121", "forward")),
-                                     nominal_lengths()))
+        res = analyze.summarize(
+            analyze.parse_log(synth_log("steprun_2738_b.log", "CSX 2738", "reverse")), nominal_lengths()
+        )
+        res.update(
+            analyze.summarize(
+                analyze.parse_log(synth_log("steprun_2121_c.log", "CSX 2121", "forward")), nominal_lengths()
+            )
+        )
         for rows in res.values():
             for r in rows:
                 r["reason"] = "settled"  # the old data is noisy; this test is about the record
                 r["settled"] = True
         analyze.write_outputs(res, None, d)
-        code = correct.main(["--table", ",".join(map(str, self.table)), "--profile", str(d / "profile.csv"),
-                             "--loco", "CSX 2738", "--direction", "reverse", "--target-loco", "CSX 2121",
-                             "--target-direction", "forward", "--round", "1", "--out", str(d / "p")])
+        code = correct.main(
+            [
+                "--table",
+                ",".join(map(str, self.table)),
+                "--profile",
+                str(d / "profile.csv"),
+                "--loco",
+                "CSX 2738",
+                "--direction",
+                "reverse",
+                "--target-loco",
+                "CSX 2121",
+                "--target-direction",
+                "forward",
+                "--round",
+                "1",
+                "--out",
+                str(d / "p"),
+            ]
+        )
         self.assertEqual(code, 2)
         prop = json.loads((d / "p" / "proposal.json").read_text())
         self.assertEqual(prop["kind"], "speed_table_proposal")
@@ -447,8 +491,16 @@ class Correction(unittest.TestCase):
         self.assertEqual(len(rows), 28)
 
 
-FORBIDDEN_EVERYWHERE = ["emergencyStop", "setPower", "PowerManager", "setCommandedState", "THROWN",
-                        "TurnoutManager", "sendMessage", "publish"]
+FORBIDDEN_EVERYWHERE = [
+    "emergencyStop",
+    "setPower",
+    "PowerManager",
+    "setCommandedState",
+    "THROWN",
+    "TurnoutManager",
+    "sendMessage",
+    "publish",
+]
 
 
 def mover(name):
@@ -482,8 +534,9 @@ class JythonFiles(unittest.TestCase):
     def test_shared_logic_is_python_2_compatible(self):
         tree = ast.parse((SM / "liverule.py").read_text())
         for node in ast.walk(tree):
-            self.assertNotIsInstance(node, (ast.JoinedStr, ast.AnnAssign, ast.AsyncFunctionDef,
-                                            ast.Nonlocal, ast.Starred, ast.NamedExpr))
+            self.assertNotIsInstance(
+                node, (ast.JoinedStr, ast.AnnAssign, ast.AsyncFunctionDef, ast.Nonlocal, ast.Starred, ast.NamedExpr)
+            )
             if isinstance(node, ast.FunctionDef):
                 self.assertIsNone(node.returns)
                 self.assertTrue(all(a.annotation is None for a in node.args.args))
@@ -503,8 +556,21 @@ class JythonFiles(unittest.TestCase):
         out = d / "job.py"
         lengths = d / "bl.csv"
         write_lengths(lengths, {"Track Main West": (231, 220)})
-        make_job.main(["steps", "--loco", "CSX 2738", "--direction", "reverse", "--out", str(out),
-                       "--lengths", str(lengths), "--guard", "BS W-1"])
+        make_job.main(
+            [
+                "steps",
+                "--loco",
+                "CSX 2738",
+                "--direction",
+                "reverse",
+                "--out",
+                str(out),
+                "--lengths",
+                str(lengths),
+                "--guard",
+                "BS W-1",
+            ]
+        )
         text = out.read_text()
         self.assertLess(text.index("def should_move_on"), text.index("P_FWD = False"))
         self.assertLess(text.index("P_FWD = False"), text.index("class SL("))
@@ -521,8 +587,21 @@ class JythonFiles(unittest.TestCase):
         d = Path(tempfile.mkdtemp())
         lengths = d / "bl.csv"
         write_lengths(lengths, {"Track Main West": (231, 220)})
-        make_job.main(["steps", "--loco", "CSX 2121", "--direction", "forward", "--out", str(d / "j.py"),
-                       "--lengths", str(lengths), "--guard", "none"])
+        make_job.main(
+            [
+                "steps",
+                "--loco",
+                "CSX 2121",
+                "--direction",
+                "forward",
+                "--out",
+                str(d / "j.py"),
+                "--lengths",
+                str(lengths),
+                "--guard",
+                "none",
+            ]
+        )
         self.assertIn("P_FWD = True", (d / "j.py").read_text())
 
     def test_a_job_with_no_trusted_lengths_is_refused(self):
@@ -530,8 +609,21 @@ class JythonFiles(unittest.TestCase):
         lengths = d / "bl.csv"
         write_lengths(lengths, {"Track Main West": (220, None)})
         with self.assertRaises(SystemExit):
-            make_job.main(["steps", "--loco", "CSX 2121", "--direction", "forward", "--out", str(d / "j.py"),
-                           "--lengths", str(lengths), "--guard", "none"])
+            make_job.main(
+                [
+                    "steps",
+                    "--loco",
+                    "CSX 2121",
+                    "--direction",
+                    "forward",
+                    "--out",
+                    str(d / "j.py"),
+                    "--lengths",
+                    str(lengths),
+                    "--guard",
+                    "none",
+                ]
+            )
 
     def test_preflight_job_lists_the_cvs(self):
         d = Path(tempfile.mkdtemp())

@@ -1,6 +1,7 @@
 # Session host: coordinating the people at an operating session
 
 Status: active (2026-12-04): release 1 built and running on the Mac only; not on GitHub or the website.
+Goal: Builds Crew Call, an app that coordinates the people at an operating session: sessions, answers by link, roster, contacts in groups and a sign-up page. Release 1 runs on the Mac with demo data; the code review, its GitHub repo and the site come next, on the owner's go.
 
 The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispatch.md) is one piece of a wider need. HART wants a site that coordinates the **people** at an operating session, as STS does the trains: make a session with a date and time, send the save-the-date and follow-up mail, keep contacts, and offer a sign-up page. It is built as a white-box app that HART runs, so other layouts can use it. The plan below is the agent's draft after a review by the advisor (Fable, 2026-12-04), which made it smaller and changed its order.
 

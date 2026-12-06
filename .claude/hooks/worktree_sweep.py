@@ -7,8 +7,8 @@ on GitHub is caught at the next session start. The sweep also covers the worktre
 (agent/* branches only). The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
 .claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make wt-sweep`, instead of being cut off mid-delete. At session start it
-also sets the repo's git merge drivers (tools/ops/merge_drivers.py --install, silent once set; a
-failure is shown in the session context), and starts tools/ops/orient.py --short (open claims and worktrees in
+removes the git config sections of the repo's old merge drivers (OLD_DRIVERS; one line names what it removed), and
+starts tools/ops/orient.py --short (open claims and worktrees in
 progress; local git and files only, no network) beside the sweep, under ORIENT_TIMEOUT. Its lines come first in the
 session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. At session
 start tools/agent/progress_prune.py also runs beside the sweep, under PRUNE_TIMEOUT: it archives the progress files of
@@ -18,6 +18,8 @@ summary names. At session start it also checks the project's Claude Code auto-me
 reads only) and adds at most one warning line (memory_line). A timeout or failure is one line. Never blocks: any
 failure exits 0.
 """
+
+import importlib.util
 import json
 import os
 import re
@@ -29,16 +31,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
-TIMEOUT = 45  # seconds for the whole sweep; with DRIVER_TIMEOUT before it, under the hook's 60 s
-DRIVER_TIMEOUT = 8  # seconds for setting the merge drivers (well under 1 s when they are set)
+TIMEOUT = 45  # seconds for the whole sweep, under the hook's 60 s
 BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
 ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
 PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it runs beside the sweep
 PRUNE_SCRIPT = "tools/agent/progress_prune.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
+# the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
+OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
+CONFIG_TIMEOUT = 5  # seconds for each git config call
 SEPARATORS = ";&|()<>\n"  # shell punctuation that ends one command and starts the next
 MERGE = re.compile(r"(^|[;&|\n]\s*)gh\s+pr\s+merge\b")  # fallback for a command shlex cannot split
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+MAIN_CHECKOUT = "The main checkout is read-only: start work with make wt TOPIC=<topic>"
 
 
 def is_merge(command: str) -> bool:
@@ -90,8 +95,7 @@ def main() -> int:
         return 0
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
-    # first, so a sweep that fails or runs out of time cannot leave a fresh clone without them
-    context = merge_drivers(project) if event == "SessionStart" else []
+    context = old_drivers_line(project) if event == "SessionStart" else []
     orient = start_orient(project, cwd) if event == "SessionStart" else None
     prune = start_prune(project) if event == "SessionStart" else None
     swept = sweep_lines(project, cwd)
@@ -100,13 +104,52 @@ def main() -> int:
         context = orient_lines(*orient) + context
     context += report(swept, pruned, Path(project) / LOG)
     if event == "SessionStart":
-        context += memory_line(memory_folder(project))
+        context = main_checkout_line(cwd) + context + memory_line(memory_folder(project))
     if context and event in ("PostToolUse", "SessionStart"):
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": event,
-            "additionalContext": "\n".join(context),
-        }}))
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": event,
+                        "additionalContext": "\n".join(context),
+                    }
+                }
+            )
+        )
     return 0
+
+
+def old_drivers_line(project: str) -> list[str]:
+    """Remove the merge.<driver> sections of OLD_DRIVERS from the git config at `project` (a section not there, or a
+    git that fails, is skipped). One line naming the sections removed, or none."""
+    removed = []
+    for name in OLD_DRIVERS:
+        try:
+            done = subprocess.run(
+                ["git", "-C", project, "config", "--remove-section", f"merge.{name}"],
+                capture_output=True,
+                text=True,
+                timeout=CONFIG_TIMEOUT,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if done.returncode == 0:
+            removed.append(f"merge.{name}")
+    return [f"Removed the old merge driver settings from git config: {', '.join(removed)}"] if removed else []
+
+
+def main_checkout_line(cwd: str) -> list[str]:
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "hart_main_guard_for_sweep", Path(__file__).with_name("main_guard.py")
+        )
+        if spec is None or spec.loader is None:
+            return []
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        return [MAIN_CHECKOUT] if guard.main_checkout(cwd) else []
+    except Exception:  # noqa: BLE001 - the session start never fails on this line
+        return []
 
 
 def start_orient(project: str, cwd: str) -> tuple[subprocess.Popen | str, float] | None:
@@ -116,8 +159,13 @@ def start_orient(project: str, cwd: str) -> tuple[subprocess.Popen | str, float]
     if not script.exists():
         return None
     try:
-        proc = subprocess.Popen([sys.executable, str(script), "--short"], cwd=cwd if os.path.isdir(cwd) else project,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(
+            [sys.executable, str(script), "--short"],
+            cwd=cwd if os.path.isdir(cwd) else project,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
     except OSError as err:
         return f"Orient did not start ({err}); run make orient", time.monotonic()
     return proc, time.monotonic()
@@ -153,8 +201,12 @@ def sweep_lines(project: str, cwd: str) -> Lines:
     if not script.exists():
         return Lines([], [])
     try:
-        done = subprocess.run([sys.executable, str(script), "sweep", "--keep", cwd, "--keep", project, "--budget",
-                               str(BUDGET)], capture_output=True, text=True, timeout=TIMEOUT)
+        done = subprocess.run(
+            [sys.executable, str(script), "sweep", "--keep", cwd, "--keep", project, "--budget", str(BUDGET)],
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+        )
     except subprocess.TimeoutExpired:
         return Lines([], [f"Worktree sweep took over {TIMEOUT} s and was stopped; run make wt-sweep"])
     except (OSError, subprocess.SubprocessError) as err:
@@ -162,8 +214,9 @@ def sweep_lines(project: str, cwd: str) -> Lines:
     lines = [l for l in done.stdout.splitlines() if l.startswith(("removed", "kept", "waiting", "left"))]
     if done.returncode != 0:
         errors = [l.strip() for l in done.stderr.splitlines() if l.strip()]
-        return Lines(lines, [f"Worktree sweep failed: {errors[-1] if errors else f'exit {done.returncode}'}; "
-                            "run make wt-sweep"])
+        return Lines(
+            lines, [f"Worktree sweep failed: {errors[-1] if errors else f'exit {done.returncode}'}; run make wt-sweep"]
+        )
     return Lines(lines, [])
 
 
@@ -173,8 +226,9 @@ def start_prune(project: str) -> tuple[subprocess.Popen | str, float] | None:
     if not script.exists():
         return None
     try:
-        proc = subprocess.Popen([sys.executable, str(script)], cwd=project, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(
+            [sys.executable, str(script)], cwd=project, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
     except OSError as err:
         return f"Progress files not pruned ({err}); run python3 {PRUNE_SCRIPT}", time.monotonic()
     return proc, time.monotonic()
@@ -193,14 +247,20 @@ def prune_lines(proc: subprocess.Popen | str, started: float) -> Lines:
     lines = [l for l in out.splitlines() if l.startswith(("archived", "left"))]
     if proc.returncode != 0:
         errors = [l.strip() for l in err.splitlines() if l.strip()]
-        return Lines(lines, [f"Progress files not pruned: {errors[-1] if errors else f'exit {proc.returncode}'}; "
-                            f"run python3 {PRUNE_SCRIPT}"])
+        return Lines(
+            lines,
+            [
+                f"Progress files not pruned: {errors[-1] if errors else f'exit {proc.returncode}'}; "
+                f"run python3 {PRUNE_SCRIPT}"
+            ],
+        )
     return Lines(lines, [])
 
 
 def summary(swept: list[str], pruned: list[str]) -> str:
     """One line: how many worktrees were removed and kept, naming those kept for a look (not the ones a later sweep
     removes by itself), and how many progress files were archived."""
+
     def count(lines: list[str], word: str) -> int:
         return sum(1 for l in lines if l.startswith(word + " "))
 
@@ -246,8 +306,12 @@ def memory_folder(project: str) -> Path:
         return Path(os.environ[MEMORY_ENV])
     main = Path(project).resolve()
     try:
-        common = subprocess.run(["git", "-C", project, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                                capture_output=True, text=True, timeout=5)
+        common = subprocess.run(
+            ["git", "-C", project, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
         if common.returncode == 0 and common.stdout.strip():
             main = Path(common.stdout.strip()).parent  # the main checkout, also from inside a worktree
     except (OSError, subprocess.SubprocessError):
@@ -272,37 +336,28 @@ def memory_line(folder: Path) -> list[str]:
         return [f"Memory: {folder} not read ({err})"]
     index = files.pop("MEMORY.md", "")
     listed = {os.path.basename(m) for m in INDEX_LINK.findall(index)}
-    dangling = sorted({f"[[{n.strip()}]]" for text in [index, *files.values()] for n in WIKI_LINK.findall(text)
-                       if f"{n.strip()}.md" not in files})
+    dangling = sorted(
+        {
+            f"[[{n.strip()}]]"
+            for text in [index, *files.values()]
+            for n in WIKI_LINK.findall(text)
+            if f"{n.strip()}.md" not in files
+        }
+    )
     problems = []
     if len(files) > MEMORY_CAP:
         problems.append(f"{len(files)} files (cap {MEMORY_CAP})")
     if dangling:
         problems.append(f"{len(dangling)} dangling link(s) {shown(dangling)}")
     if missing := sorted(listed - set(files)):
-        problems.append(f"{len(missing)} MEMORY.md entr{'y' if len(missing) == 1 else 'ies'} with no file: "
-                        f"{shown(missing)}")
+        problems.append(
+            f"{len(missing)} MEMORY.md entr{'y' if len(missing) == 1 else 'ies'} with no file: {shown(missing)}"
+        )
     if unlisted := sorted(set(files) - listed):
         problems.append(f"{len(unlisted)} file(s) not in MEMORY.md: {shown(unlisted)}")
     if not problems:
         return []
     return [f"Memory: {', '.join(problems)}; move rulings into the skill or wiki they govern."]
-
-
-def merge_drivers(project: str) -> list[str]:
-    """Set the repo's git merge drivers (tools/ops/merge_drivers.py --install; git config is shared by every
-    worktree, so a no-op once set). Return the lines to show: what it changed, or why it failed; none when set."""
-    script = Path(project) / "tools" / "ops" / "merge_drivers.py"
-    if not script.exists():  # a checkout from before the driver: nothing to set
-        return []
-    try:
-        done = subprocess.run([sys.executable, str(script), "--install", "--repo", project],
-                              capture_output=True, text=True, timeout=DRIVER_TIMEOUT)
-    except (OSError, subprocess.SubprocessError) as err:
-        return [f"Merge drivers not set ({err}); run python3 tools/ops/merge_drivers.py --install"]
-    if done.returncode != 0:
-        return [f"Merge drivers not set: {done.stderr.strip()}; run python3 tools/ops/merge_drivers.py --install"]
-    return ["Merge drivers:", *done.stdout.splitlines()] if done.stdout.strip() else []
 
 
 if __name__ == "__main__":

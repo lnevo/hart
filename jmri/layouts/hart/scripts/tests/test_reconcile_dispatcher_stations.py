@@ -10,9 +10,14 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "reconcile_dispatcher_stations.py"
-sys.path.insert(0, str(Path(__file__).resolve().parents[5] / "tools/hartlib/src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py"
 from hartlib import tables  # noqa: E402
+
 SPEC = importlib.util.spec_from_file_location("reconcile_dispatcher_stations", SCRIPT)
 assert SPEC and SPEC.loader
 reconciler = importlib.util.module_from_spec(SPEC)
@@ -28,9 +33,7 @@ def add_sensor(manager: ET.Element, system_name: str, user_name: str) -> None:
 
 def fixture_tree() -> ET.ElementTree:
     root = ET.Element("layout-config")
-    internal = ET.SubElement(
-        root, "sensors", {"class": reconciler.INTERNAL_SENSOR_CLASS}
-    )
+    internal = ET.SubElement(root, "sensors", {"class": reconciler.INTERNAL_SENSOR_CLASS})
     existing = (
         ("Track K-1", 1),
         ("Track K-2", 2),
@@ -41,9 +44,7 @@ def fixture_tree() -> ET.ElementTree:
         add_sensor(internal, f"IS:DSMT:{number}", move_to)
         add_sensor(internal, f"IS:DSMP:{number}", progress)
 
-    blocks = ET.SubElement(
-        root, "blocks", {"class": "jmri.configurexml.BlockManagerXml"}
-    )
+    blocks = ET.SubElement(root, "blocks", {"class": "jmri.configurexml.BlockManagerXml"})
     ET.SubElement(blocks, "defaultspeed").text = "Normal"
     for number, station in enumerate(reconciler.STATIONS, start=1):
         summary = ET.SubElement(blocks, "block", {"systemName": f"IB:{number}"})
@@ -71,12 +72,8 @@ def fixture_tree() -> ET.ElementTree:
     ET.SubElement(other, "userName").text = "Not A Station"
     ET.SubElement(other, "comment").text = "keep this; stop"
 
-    transits = ET.SubElement(
-        root, "transits", {"class": "jmri.configurexml.TransitManagerXml"}
-    )
-    ET.SubElement(
-        transits, "transit", {"systemName": "IZ:KEEP", "userName": "Keep Me"}
-    )
+    transits = ET.SubElement(root, "transits", {"class": "jmri.configurexml.TransitManagerXml"})
+    ET.SubElement(transits, "transit", {"systemName": "IZ:KEEP", "userName": "Keep Me"})
 
     editor = ET.SubElement(root, "LayoutEditor", {"name": "HART Railroad"})
     editor.append(tables.generated_marker_label())
@@ -94,11 +91,7 @@ def fixture_tree() -> ET.ElementTree:
 
     # The build places every station's MoveTo button; three stations have their progress lamp too
     for station in reconciler.STATIONS:
-        anchor = next(
-            icon
-            for icon in editor.findall("BlockContentsIcon")
-            if icon.get("blockcontents") == station
-        )
+        anchor = next(icon for icon in editor.findall("BlockContentsIcon") if icon.get("blockcontents") == station)
         x, y = int(anchor.get("x", "0")), int(anchor.get("y", "0"))
         move_to, progress = reconciler.sensor_names(station)
         editor.append(reconciler.icon_element(move_to, station, x + 12, y + 20, "move_to"))
@@ -119,40 +112,24 @@ class ReconcileDispatcherStationsTest(unittest.TestCase):
         self.assertGreater(changes.total, 0)
         reconciler.validate(root)
 
-        full_blocks = [
-            block
-            for block in root.find("blocks").findall("block")
-            if reconciler.is_full_block(block)
-        ]
+        full_blocks = [block for block in root.find("blocks").findall("block") if reconciler.is_full_block(block)]
         stopped = {
             reconciler.bean_user_name(block)
             for block in full_blocks
             if reconciler.comment_has_stop(block.findtext("comment") or "")
         }
         self.assertEqual(stopped, set(reconciler.STATIONS))
-        summaries = [
-            block
-            for block in root.find("blocks").findall("block")
-            if not reconciler.is_full_block(block)
-        ]
+        summaries = [block for block in root.find("blocks").findall("block") if not reconciler.is_full_block(block)]
         self.assertTrue(all(block.find("comment") is None for block in summaries))
-        other = next(
-            block
-            for block in full_blocks
-            if reconciler.bean_user_name(block) == "Not A Station"
-        )
+        other = next(block for block in full_blocks if reconciler.bean_user_name(block) == "Not A Station")
         self.assertEqual(other.findtext("comment"), "keep this")
 
         systems_by_user = {
             reconciler.bean_user_name(sensor): sensor.findtext("systemName")
             for sensor in root.find("sensors").findall("sensor")
         }
-        self.assertEqual(
-            systems_by_user["MoveToTrack_K-1_stored"], "IS:DSMT:1"
-        )
-        self.assertEqual(
-            systems_by_user["MoveInProgressTrack_W-1"], "IS:DSMP:3"
-        )
+        self.assertEqual(systems_by_user["MoveToTrack_K-1_stored"], "IS:DSMT:1")
+        self.assertEqual(systems_by_user["MoveInProgressTrack_W-1"], "IS:DSMP:3")
         self.assertEqual(ET.tostring(root.find("transits")), transit_before)
 
         editor = tables.layout_editor(root)
@@ -173,33 +150,19 @@ class ReconcileDispatcherStationsTest(unittest.TestCase):
             if (icon.get("sensor") or "") in reconciler.STATION_OCCUPANCY.values()
         ]
         self.assertEqual(len(occupancy), len(reconciler.STATIONS))
-        progress = next(
-            icon
-            for icon in managed
-            if icon.get("sensor") == "MoveInProgressTrack_East_Lead"
-        )
-        move_to = next(
-            icon
-            for icon in managed
-            if icon.get("sensor") == "MoveToTrack_East_Lead_stored"
-        )
+        progress = next(icon for icon in managed if icon.get("sensor") == "MoveInProgressTrack_East_Lead")
+        move_to = next(icon for icon in managed if icon.get("sensor") == "MoveToTrack_East_Lead_stored")
         self.assertEqual(move_to.get("text"), "East End")
         px, py = reconciler.xy(progress)
         mx, my = reconciler.xy(move_to)
         self.assertEqual((mx - px, my - py), (reconciler.PAIR_DX, 0))
-        occ = next(
-            icon
-            for icon in occupancy
-            if icon.get("sensor") == reconciler.STATION_OCCUPANCY["Track East Lead"]
-        )
+        occ = next(icon for icon in occupancy if icon.get("sensor") == reconciler.STATION_OCCUPANCY["Track East Lead"])
         ox, oy = reconciler.xy(occ)
         self.assertEqual(
             (ox - mx, oy - my),
             reconciler.OCCUPANCY_OFFSET,
         )
-        eh_progress, eh_move, eh_occ = reconciler.cluster_positions(
-            "Track EH-1", (100, 200)
-        )
+        eh_progress, eh_move, eh_occ = reconciler.cluster_positions("Track EH-1", (100, 200))
         self.assertEqual(eh_move[0] - eh_progress[0], reconciler.PAIR_DX)
         self.assertEqual(eh_progress[1], eh_occ[1])
         self.assertEqual(
@@ -252,9 +215,11 @@ class ReconcileDispatcherStationsTest(unittest.TestCase):
 
             reconciler.parse_xml = counted
             override = reconciler.paths.exit_if_overridden
-            reconciler.paths.exit_if_overridden = lambda name: None     # the test writes a temp panel, whatever HART_TABLES says
+            reconciler.paths.exit_if_overridden = lambda name: (
+                None
+            )  # the test writes a temp panel, whatever HART_TABLES says
             try:
-                with contextlib.redirect_stdout(io.StringIO()) as out:     # a quiet skip (docs/parked/UNPARK.md)
+                with contextlib.redirect_stdout(io.StringIO()) as out:  # a quiet skip (docs/parked/UNPARK.md)
                     self.assertEqual(reconciler.main(["--panel", str(panel), "--no-sync"]), 0)
                 self.assertIn("SKIPPED: the Dispatcher System is parked", out.getvalue())
                 self.assertIn("docs/parked/UNPARK.md", out.getvalue())
@@ -273,9 +238,7 @@ class StageOneLampsAndSensorsTest(unittest.TestCase):
         tree = fixture_tree()
         editor = tree.getroot().find("LayoutEditor")
         sensor = reconciler.STATION_OCCUPANCY["Track EH-1"]
-        ET.SubElement(
-            editor, "sensoricon", {"sensor": sensor, "x": "576", "y": "261", "level": "10"}
-        )
+        ET.SubElement(editor, "sensoricon", {"sensor": sensor, "x": "576", "y": "261", "level": "10"})
         reconciler.reconcile(tree)
         lamps = [
             (icon.get("level"), icon.get("x"), icon.get("y"))
@@ -327,8 +290,11 @@ class StageOneLampsAndSensorsTest(unittest.TestCase):
         names = [reconciler.bean_user_name(x) for x in internal.findall("sensor")]
         self.assertNotIn(move_to, names)
         self.assertNotIn(progress, names)
-        left = [(i.get("sensor"), i.get("level")) for i in editor.findall("sensoricon")
-                if i.get("sensor") in (move_to, lamp)]
+        left = [
+            (i.get("sensor"), i.get("level"))
+            for i in editor.findall("sensoricon")
+            if i.get("sensor") in (move_to, lamp)
+        ]
         self.assertEqual([(lamp, "10")], left)
 
     def test_current_tables_need_no_reconciliation(self) -> None:

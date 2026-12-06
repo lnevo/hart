@@ -3,15 +3,22 @@ hart.env, default "pi"), not from a private default.
 
 A stub `ssh` on PATH fails at once and the script says which host it tried, so nothing here
 touches the network."""
+
 from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 SCRIPTS = {
     "drop_job": ROOT / "jmri/layouts/hart/scripts/speedmatch/drop_job.sh",
     "cs105_reboot": ROOT / "tools/ops/cs105.sh",
@@ -39,11 +46,11 @@ def run(name: str, env: dict[str, str], file_text: str | None):
         job = tmp / "job.py"
         job.write_text("pass\n", encoding="utf-8")
         base = {k: v for k, v in os.environ.items() if k not in CLEAR}
-        base.update(env, HART_ENV_FILE=str(env_file), PATH=f"{stub}:/usr/bin:/bin",
-                    HART_OPERATING_FLAG=str(tmp / "operating"))     # drop_job.sh sets it; never the real one
+        base.update(
+            env, HART_ENV_FILE=str(env_file), PATH=f"{stub}:/usr/bin:/bin", HART_OPERATING_FLAG=str(tmp / "operating")
+        )  # drop_job.sh sets it; never the real one
         args = [str(job)] if name == "drop_job" else ARGS.get(name, [])
-        done = subprocess.run(["bash", str(SCRIPTS[name]), *args], env=base, capture_output=True,
-                              text=True, cwd=tmp)
+        done = subprocess.run(["bash", str(SCRIPTS[name]), *args], env=base, capture_output=True, text=True, cwd=tmp)
         return done.returncode, done.stderr
 
 
@@ -51,8 +58,11 @@ class PiHost(unittest.TestCase):
     def check(self, name: str) -> None:
         for env, file_text, want in (
             ({}, None, "running on pi (JMRI up?)"),
-            ({"HART_PI_SSH": "envpi.example.invalid"}, "HART_PI_SSH=filepi.example.invalid\n",
-             "running on envpi.example.invalid ("),
+            (
+                {"HART_PI_SSH": "envpi.example.invalid"},
+                "HART_PI_SSH=filepi.example.invalid\n",
+                "running on envpi.example.invalid (",
+            ),
             ({}, "HART_PI_SSH=filepi.example.invalid\n", "running on filepi.example.invalid ("),
         ):
             rc, err = run(name, env, file_text)

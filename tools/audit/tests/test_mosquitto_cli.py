@@ -2,6 +2,7 @@
 
 Every call passes a fake runner; nothing starts a mosquitto client or reaches a broker.
 """
+
 from __future__ import annotations
 
 import subprocess
@@ -11,8 +12,12 @@ import unittest.mock
 from collections.abc import Sequence
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/mqtt"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/mqtt")
 import mosquitto_cli as mc  # noqa: E402
 import turnout_feedback as tf  # noqa: E402
 
@@ -71,8 +76,10 @@ class SetRetained(unittest.TestCase):
 
 class RunCommand(unittest.TestCase):
     def test_a_missing_client_is_an_error(self) -> None:
-        with unittest.mock.patch.object(mc.subprocess, "run", side_effect=FileNotFoundError("no such file")), \
-                self.assertRaisesRegex(mc.MosquittoError, "could not be started"):
+        with (
+            unittest.mock.patch.object(mc.subprocess, "run", side_effect=FileNotFoundError("no such file")),
+            self.assertRaisesRegex(mc.MosquittoError, "could not be started"),
+        ):
             mc.run_command(["mosquitto_sub"])
 
     def test_a_network_timeout_is_a_failure_not_the_end_of_a_read(self) -> None:

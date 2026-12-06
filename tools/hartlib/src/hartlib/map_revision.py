@@ -19,6 +19,7 @@ tools/schematic/publish_draft.py calls it after it publishes, and in its --check
 hartlib.operations from hartlib (its callers pass the title block's values in), so importing it here makes no cycle; it is ops code and stays
 in ops/hart-ops/publications, loaded from there when planned() runs.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -36,8 +37,8 @@ REPO = paths.REPO_ROOT
 WWW = REPO / "www"
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 PUB_LINE = re.compile(r'(<p class="sheet-pub" id="page-pub">)([^<]*)(</p>)')
-PAGE_SHEET = "main_upper"          # the last input (publish_draft.INPUTS): its preferences set the page
-CREW_PUB = REPO / "ops/hart-ops/publications"   # crew_master.py, the one writer of www/data/crew.json
+PAGE_SHEET = "main_upper"  # the last input (publish_draft.INPUTS): its preferences set the page
+CREW_PUB = REPO / "ops/hart-ops/publications"  # crew_master.py, the one writer of www/data/crew.json
 
 
 def page_prefs(data: Path = SCHEMATIC) -> layer_files.Section:
@@ -45,8 +46,10 @@ def page_prefs(data: Path = SCHEMATIC) -> layer_files.Section:
     a sheet.preferences.json over every input's, so one there stops this (hart keeps the title block in one place)."""
     sheet = Path(data) / "sheet.preferences.json"
     if sheet.exists():
-        raise ValueError(f"{sheet.name}: hart keeps the page's preferences in preferences.json's {PAGE_SHEET} section; "
-                         "move its keys there and delete it")
+        raise ValueError(
+            f"{sheet.name}: hart keeps the page's preferences in preferences.json's {PAGE_SHEET} section; "
+            "move its keys there and delete it"
+        )
     return layer_files.Section("preferences", PAGE_SHEET, Path(data))
 
 
@@ -68,7 +71,7 @@ def pub_line(pub: str, rev: str, effective: str) -> str:
     return f"Publication {pub} · Revision {rev} · Effective {effective}"
 
 
-def _load(path: Path) -> Any:   # JSON as json.loads returns it
+def _load(path: Path) -> Any:  # JSON as json.loads returns it
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -91,14 +94,16 @@ def crew_text(crew_path: Path, rev: str, effective: str) -> str:
     try:
         return str(_crew_master().build((rev, effective)))
     except (ValueError, OSError) as e:
-        if isinstance(e, OSError):            # a missing master or industries.csv: the error names the file
+        if isinstance(e, OSError):  # a missing master or industries.csv: the error names the file
             problem = f"{e.filename}: {e.strerror or type(e).__name__}"
-        else:                                 # crew_master.build starts the message with the file at fault
+        else:  # crew_master.build starts the message with the file at fault
             head, *rest = [line.strip() for line in str(e).splitlines() if line.strip()] or [type(e).__name__]
             problem = " ".join([head, "; ".join(rest)]) if rest else head
-        print(f"map_revision: warning: the crew master does not build: {problem}. Setting only the revision and date "
-              f"in {crew_path.name}; build_crew_json.py --check (check.sh crew-json) fails until it is fixed",
-              file=sys.stderr)
+        print(
+            f"map_revision: warning: the crew master does not build: {problem}. Setting only the revision and date "
+            f"in {crew_path.name}; build_crew_json.py --check (check.sh crew-json) fails until it is fixed",
+            file=sys.stderr,
+        )
         crew = _load(crew_path)
         crew["schematic"]["revision"], crew["schematic"]["effective"] = rev, effective
         return _dump(crew)

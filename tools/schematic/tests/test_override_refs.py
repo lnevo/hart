@@ -1,6 +1,7 @@
 """The plan overrides name junctions the way the railroad does, not by the plan's part numbers where the plan has a
 better handle: the milepost route names crossover 35's half by its track (35@East Lead), and the three-way's halves are
 named by their part ids. Needs the schematic-maps plugin for the lookups (skipped without it)."""
+
 import csv
 import json
 import re
@@ -8,7 +9,12 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402
 from hartlib import layer_files  # noqa: E402
 
@@ -16,7 +22,7 @@ STAGING = layer_files.merged_section("staging", pd.DATA)
 MAIN_UPPER = layer_files.merged_section("main_upper", pd.DATA)
 PREFS = layer_files.dumps(layer_files.read("preferences", "main_upper", pd.DATA))
 PART = re.compile(r"T\d+")
-PART_REF = re.compile(r"T\d+|TO_\w+-\d")      # a plan part number or a three-way's part id
+PART_REF = re.compile(r"T\d+|TO_\w+-\d")  # a plan part number or a three-way's part id
 
 
 def strings(node):
@@ -60,8 +66,12 @@ class Refs(unittest.TestCase):
         self.assertNotRegex(PREFS, r'^\s*"5[01]",?$')
 
     def test_only_the_relabel_edit_keys_by_part_number(self):
-        found = {s for doc in (outside_relabel(STAGING), outside_relabel(MAIN_UPPER)) for s in strings(doc)
-                 if PART_REF.fullmatch(s)}
+        found = {
+            s
+            for doc in (outside_relabel(STAGING), outside_relabel(MAIN_UPPER))
+            for s in strings(doc)
+            if PART_REF.fullmatch(s)
+        }
         self.assertEqual(found, set())
         for name in ("staging", "main_upper"):
             prefs = layer_files.read("preferences", name, pd.DATA)
@@ -76,16 +86,19 @@ class Refs(unittest.TestCase):
         refs = {r for t in name["tracks"] for r in t[:2]}
         self.assertTrue(refs)
         self.assertLessEqual(refs, set(nodes))
-        self.assertFalse([e for e in layer_files.read("plan_overrides", "staging", pd.DATA)["edits"]
-                          if e["op"] == "name"])
+        self.assertFalse(
+            [e for e in layer_files.read("plan_overrides", "staging", pd.DATA)["edits"] if e["op"] == "name"]
+        )
 
     def test_the_main_upper_refs_resolve_by_label(self):
         import build_layout_le as bl
+
         try:
             sheet, _le, _core = bl.plugin()
         except bl.BuildError as exc:
             self.skipTest(str(exc))
         from schematic import edits
+
         graph = json.loads((pd.GRAPHS / "main.json").read_text())
         opts = dict(sheet.options("main_upper", pd.DATA))
         g = sheet.prepare(graph, opts, set())
@@ -103,19 +116,22 @@ class Refs(unittest.TestCase):
 
     def test_both_names_resolve_in_the_plugin(self):
         import build_layout_le as bl
+
         try:
             sheet, _le, _core = bl.plugin()
         except bl.BuildError as exc:
             self.skipTest(str(exc))
         from schematic import edits
+
         graph = json.loads((pd.GRAPHS / "main.json").read_text())
         g = sheet.prepare(graph, dict(sheet.options("main_upper", pd.DATA)), set())
         self.assertEqual(g["nodes"][edits.by_label(g, "TO_3W33789-1")]["label"], "101A")
         try:
-            sg = sheet.prepare(json.loads((pd.GRAPHS / "staging.json").read_text()),
-                               dict(sheet.options("staging", pd.DATA)), set())
+            sg = sheet.prepare(
+                json.loads((pd.GRAPHS / "staging.json").read_text()), dict(sheet.options("staging", pd.DATA)), set()
+            )
             half = edits.by_label(sg, "35@East Lead")
-        except Exception as exc:       # a plugin older than label@track
+        except Exception as exc:  # a plugin older than label@track
             self.skipTest(f"the plugin does not know label@track yet: {exc}")
         self.assertEqual(sg["nodes"][half]["alias"], "T95")
 

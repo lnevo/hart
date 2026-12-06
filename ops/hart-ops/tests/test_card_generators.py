@@ -1,6 +1,7 @@
 """Behaviour of the CC/WB label and single-card generators: the shipment reader, the labels a shipment gives, the
 STS export's errors and the single card's car argument. Each run writes to a temp directory against a stand-in
 sticker sheet."""
+
 from __future__ import annotations
 
 import contextlib
@@ -13,7 +14,12 @@ from pathlib import Path
 from typing import cast
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
 
 from docx import Document  # noqa: E402
 
@@ -25,7 +31,7 @@ from card_errors import CardPipelineError  # noqa: E402
 
 def shipment(**fields: str) -> gcl.Shipment:
     """A Shipment row: every field blank except FIELDS."""
-    row = {name: "" for name in gcl.SHIPMENT_FIELDS}
+    row = dict.fromkeys(gcl.SHIPMENT_FIELDS, "")
     row.update(fields)
     return cast("gcl.Shipment", row)  # the keys are SHIPMENT_FIELDS, the TypedDict's own
 
@@ -76,16 +82,42 @@ class ReadShipments(TempDir):
 
 class Labels(unittest.TestCase):
     def test_one_shipment_gives_an_empty_then_a_freight_label(self) -> None:
-        s = shipment(code=" S1 ", consignment="Coal", car_code="HT", load_loc="MINE", load_sta="Mine",
-                     load_trk="Staging", load_spot="OUT", unload_loc="AEP", unload_rpt="AEP plant",
-                     unload_sta="Columbus", unload_trk="T4", unload_spot="in", special=" hold ", load_color="pink")
+        s = shipment(
+            code=" S1 ",
+            consignment="Coal",
+            car_code="HT",
+            load_loc="MINE",
+            load_sta="Mine",
+            load_trk="Staging",
+            load_spot="OUT",
+            unload_loc="AEP",
+            unload_rpt="AEP plant",
+            unload_sta="Columbus",
+            unload_trk="T4",
+            unload_spot="in",
+            special=" hold ",
+            load_color="pink",
+        )
         with mock.patch.object(gcl, "logo_for_party", lambda party: f"logo:{party}"):
             empty, freight = gcl.labels_from_shipments([s])
-        self.assertEqual(empty, {
-            "BillKind": "empty", "ShipmentCode": "S1", "ToLocation": "MINE", "Station": "Mine",
-            "Track": "STAGING", "Spot": "IN", "Flow": "IN", "CarCode": "HT", "Consignment": "Coal",
-            "Color": "pink", "Description": "", "LogoParty": "Mine", "LogoPath": "logo:Mine",
-        })
+        self.assertEqual(
+            empty,
+            {
+                "BillKind": "empty",
+                "ShipmentCode": "S1",
+                "ToLocation": "MINE",
+                "Station": "Mine",
+                "Track": "STAGING",
+                "Spot": "IN",
+                "Flow": "IN",
+                "CarCode": "HT",
+                "Consignment": "Coal",
+                "Color": "pink",
+                "Description": "",
+                "LogoParty": "Mine",
+                "LogoPath": "logo:Mine",
+            },
+        )
         self.assertEqual(freight["Station"], "AEP plant")  # the reporting station wins over the routing one
         self.assertEqual((freight["Track"], freight["Spot"], freight["Flow"]), ("T4", "in", "IN"))
         self.assertEqual((freight["FromLocation"], freight["FromStation"]), ("MINE", "Mine"))
@@ -112,9 +144,11 @@ class CcMain(TempDir):
         data.write_text(json.dumps([shipment(code=f"S{i}") for i in range(5)]), encoding="utf-8")
         out = self.tmp / "out" / "labels.docx"
         built: list[int] = []
-        with mock.patch.object(gcl.car_paths, "require_sticker_sheet", lambda: sheet), \
-                mock.patch.object(gcl.g, "build_cc_waybill_label", lambda cell, *, idx, record: built.append(idx)), \
-                contextlib.redirect_stdout(io.StringIO()) as stdout:
+        with (
+            mock.patch.object(gcl.car_paths, "require_sticker_sheet", lambda: sheet),
+            mock.patch.object(gcl.g, "build_cc_waybill_label", lambda cell, *, idx, record: built.append(idx)),
+            contextlib.redirect_stdout(io.StringIO()) as stdout,
+        ):
             gcl.main(["--json", str(data), "--output", str(out)])
         self.assertEqual(built, list(range(18)))
         self.assertEqual(len(Document(str(out)).tables), 2)
@@ -129,9 +163,11 @@ def card_entry(roster_id: str, photo: str) -> gac.CardEntry:
 class SingleCard(TempDir):
     def run_main(self, *argv: str) -> str:
         sheet = stand_in_sheet(self.tmp / "sheet.docx")
-        with mock.patch.object(gsc.car_paths, "require_sticker_sheet", lambda: sheet), \
-                mock.patch.object(gsc.car_paths, "OUTPUT_DIR", self.tmp / "out"), \
-                contextlib.redirect_stdout(io.StringIO()) as stdout:
+        with (
+            mock.patch.object(gsc.car_paths, "require_sticker_sheet", lambda: sheet),
+            mock.patch.object(gsc.car_paths, "OUTPUT_DIR", self.tmp / "out"),
+            contextlib.redirect_stdout(io.StringIO()) as stdout,
+        ):
             gsc.main(list(argv))
         return stdout.getvalue()
 

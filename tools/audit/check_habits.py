@@ -1,29 +1,27 @@
 #!/usr/bin/env python3
-"""Ratchet on five code habits in the tracked Python files: a file's count of each may go down, never up.
+"""Seven code habits in the tracked Python files, and comments, may not grow against the base commit.
 
-    python3 tools/audit/check_habits.py            fail when a count rises above tools/audit/habits_baseline.json
-    python3 tools/audit/check_habits.py --update   write the lower counts; refuses while any count is higher
+    python3 tools/audit/check_habits.py      exit 1 when a count rose, 2 when there is no base commit
 
-The habits, counted per file over tracked CPython and Jython .py files (not archive/, external/, reference/, the
-parked features or tools/cats/src-repo/):
-- lost-cause: `raise X(str(err)) from None` or `raise X(f"...{err}...") from None` inside `except ... as err`: the
-  message keeps the error's text but the traceback loses it. A bare `from None` that drops no cause is allowed.
+Counted per tracked CPython and Jython .py file (not archive/, external/, reference/, parked, tools/cats/src-repo/):
+- lost-cause: `raise X(<err's text>) from None` inside `except ... as err`; a bare `from None` that drops no cause is fine.
 - dated-note: a dated owner note such as "(owner, <date>)" with a real date in a comment or docstring; git and the wiki hold it.
 - source-asserts: in a test file whose asserts mostly test the text of a .py file it read, each such assert.
-- import-exit: `raise SystemExit` or `sys.exit(...)` outside `main()` and outside `if __name__ == "__main__":`, in a
-  file other files import.
+- import-exit: `raise SystemExit` or `sys.exit(...)` outside `main()` and the `__main__` block, in a file others import.
 - exec-parts: `exec(...)` or `globals().update(...)`, the ways a script loads its parts into its own namespace.
+- root-climb: `.parents[N]` (N > 0) or `.parent.parent` on a path from `__file__` (any scope); hartlib.root finds the root.
+- path-edit: a sys.path insert, append, extend or assignment other than exactly the standard hartlib line, or hartlib.root.use.
+  Not counted: a file importing jmri, java or javax at top level, or anywhere in a non-test jmri/ file (tools/hartlib/README.md).
 
-A count below the baseline passes with one note; --update locks the lower count in. A new file with a habit is a rise
-from 0, so it fails.
+The base is tools/audit/ratchet_base.py's. A file's count fails when it is above the base and the habit's total is
+above the base too, so code may move between files. Comments and docstring lines too; a `# why:` comment is free.
 """
+
 from __future__ import annotations
 
 import argparse
 import ast
 import io
-import json
-import os
 import re
 import subprocess
 import sys
@@ -33,20 +31,38 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Literal, get_args
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
-BASELINE = ROOT / "tools/audit/habits_baseline.json"
+import ratchet_base  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 # what it reads: every tracked .py file (the step's quiet_inputs in tools/pipeline/checks.toml are these)
 SCAN_GLOBS = ("**/*.py",)
 EXCLUDED = ("archive/", "external/", "reference/", "jmri/layouts/hart/parked/", "tools/cats/src-repo/")
-Habit = Literal["lost-cause", "dated-note", "source-asserts", "import-exit", "exec-parts"]
+Habit = Literal["lost-cause", "dated-note", "source-asserts", "import-exit", "exec-parts", "root-climb", "path-edit"]
+FIXES = {
+    "root-climb": "take the root from hartlib.root",
+    "path-edit": "use the standard hartlib line and hartlib.root.use",
+}
+PATH_HELPER = "tools/hartlib/src/hartlib/root.py"
+JYTHON = {"jmri", "java", "javax"}
+STANDARD_LINE = ast.unparse(
+    ast.parse(
+        'sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents '
+        'if (p / "tools/hartlib/src").is_dir()][:1] '
+        'or sys.exit(f"no tools/hartlib/src above {__file__}")'
+    )
+)
 HABITS: tuple[str, ...] = get_args(Habit)
 Counts = dict[str, dict[str, int]]
 
-DATED_NOTE = re.compile(r"owner,?\s*20\d\d-\d\d-\d\d", re.I)   # "(owner, 2026-...)", "owner 2026-...", "(owner, 2026-...: ...)"
+DATED_NOTE = re.compile(
+    r"owner,?\s*20\d\d-\d\d-\d\d", re.I
+)  # "(owner, 2026-...)", "owner 2026-...", "(owner, 2026-...: ...)"
 # Python 2 (Jython) files ast cannot parse: the two habits a line can show
 PY2_LOST_CAUSE = re.compile(r"\braise\b[^\n]*\b(?:str\(\w+\)|\{\w+[^}]*\})[^\n]*\bfrom\s+None\b")
 PY2_EXEC = re.compile(r"^\s*(?:exec\b|.*\bglobals\(\)\.update\()", re.M)
@@ -55,13 +71,14 @@ FILE_NAME = re.compile(r"""["'/\\]([A-Za-z_]\w*)\.py["']""")
 
 
 DIRECTIVE = re.compile(r"#\s*(noqa|type:|pragma|pylint:|fmt:|ruff:|mypy:)")
+WHY_COMMENT = re.compile(r"#\s*why:\s*\S")
 DEFS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 CODING = re.compile(r"#.*coding[:=]")
-WHY = "put the why in a test named for the rule, the ruling page or ADR, or the commit message"
+WHY = "put the why in a `# why:` comment, a test named for the rule, the ruling page or ADR, or the commit message"
 
 
 class HabitsError(Exception):
-    """The files or the baseline cannot be read; the message names which and why."""
+    """The files cannot be read; the message names which and why."""
 
 
 def in_scope(rel: str) -> bool:
@@ -74,13 +91,18 @@ def _names(node: ast.AST) -> set[str]:
 
 def lost_causes(tree: ast.AST) -> int:
     """Raises `from None` inside `except ... as name` whose new exception reads `name`."""
-    found: set[int] = set()          # a raise inside nested handlers is one raise
+    found: set[int] = set()  # a raise inside nested handlers is one raise
     for handler in ast.walk(tree):
         if not isinstance(handler, ast.ExceptHandler) or not handler.name:
             continue
         for node in (n for stmt in handler.body for n in ast.walk(stmt)):
-            if (isinstance(node, ast.Raise) and isinstance(node.cause, ast.Constant) and node.cause.value is None
-                    and node.exc is not None and handler.name in _names(node.exc)):
+            if (
+                isinstance(node, ast.Raise)
+                and isinstance(node.cause, ast.Constant)
+                and node.cause.value is None
+                and node.exc is not None
+                and handler.name in _names(node.exc)
+            ):
                 found.add(id(node))
     return len(found)
 
@@ -91,7 +113,11 @@ def dated_notes(text: str) -> int:
         tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
     except (tokenize.TokenError, SyntaxError):
         return len(DATED_NOTE.findall(text))
-    kinds = {tokenize.COMMENT, tokenize.STRING, *([tokenize.FSTRING_MIDDLE] if hasattr(tokenize, "FSTRING_MIDDLE") else [])}
+    kinds = {
+        tokenize.COMMENT,
+        tokenize.STRING,
+        *([tokenize.FSTRING_MIDDLE] if hasattr(tokenize, "FSTRING_MIDDLE") else []),
+    }
     return sum(len(DATED_NOTE.findall(t.string)) for t in tokens if t.type in kinds)
 
 
@@ -106,8 +132,13 @@ READERS = ("read_text", "read", "source", "getsource")
 def _source_vars(tree: ast.Module) -> set[str]:
     """Names (and self.attributes) bound to the text of a .py file: a read (read_text, read, inspect.getsource, a
     source() helper) of something that names a .py file, or a call of a function in the file that returns one."""
-    py_names = {t.id for node in tree.body if isinstance(node, ast.Assign) and ".py" in ast.unparse(node.value)
-                for t in node.targets if isinstance(t, ast.Name)}
+    py_names = {
+        t.id
+        for node in tree.body
+        if isinstance(node, ast.Assign) and ".py" in ast.unparse(node.value)
+        for t in node.targets
+        if isinstance(t, ast.Name)
+    }
     funcs: set[str] = set()
 
     def is_source(expr: ast.AST) -> bool:
@@ -118,13 +149,16 @@ def _source_vars(tree: ast.Module) -> set[str]:
         return bool(called & set(READERS)) and (".py" in ast.unparse(expr) or bool(_names(expr) & py_names))
 
     defs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
-    for _ in range(2):          # a helper may call another helper
-        funcs |= {d.name for d in defs if any(isinstance(r, ast.Return) and r.value is not None and is_source(r.value)
-                                              for r in ast.walk(d))}
+    for _ in range(2):  # a helper may call another helper
+        funcs |= {
+            d.name
+            for d in defs
+            if any(isinstance(r, ast.Return) and r.value is not None and is_source(r.value) for r in ast.walk(d))
+        }
     found: set[str] = set(funcs)
     for node in ast.walk(tree):
         if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None and is_source(node.value):
-            for t in (node.targets if isinstance(node, ast.Assign) else [node.target]):
+            for t in node.targets if isinstance(node, ast.Assign) else [node.target]:
                 if isinstance(t, ast.Name):
                     found.add(t.id)
                 elif isinstance(t, ast.Attribute):
@@ -133,8 +167,10 @@ def _source_vars(tree: ast.Module) -> set[str]:
 
 
 def _refers(node: ast.AST, names: set[str]) -> bool:
-    return any(isinstance(n, ast.Name) and n.id in names or isinstance(n, ast.Attribute) and n.attr in names
-               for n in ast.walk(node))
+    return any(
+        (isinstance(n, ast.Name) and n.id in names) or (isinstance(n, ast.Attribute) and n.attr in names)
+        for n in ast.walk(node)
+    )
 
 
 def source_asserts(tree: ast.Module) -> int:
@@ -149,23 +185,35 @@ def source_asserts(tree: ast.Module) -> int:
         elif isinstance(node, ast.Assert):
             total += 1
             test = node.test.operand if isinstance(node.test, ast.UnaryOp) else node.test
-            if (isinstance(test, ast.Compare) and any(isinstance(op, (ast.In, ast.NotIn)) for op in test.ops)
-                    and any(_refers(c, sources) for c in test.comparators)):
+            if (
+                isinstance(test, ast.Compare)
+                and any(isinstance(op, (ast.In, ast.NotIn)) for op in test.ops)
+                and any(_refers(c, sources) for c in test.comparators)
+            ):
                 text_checks += 1
     return text_checks if sources and text_checks * 2 > total else 0
 
 
 def _is_main_guard(node: ast.AST) -> bool:
-    return (isinstance(node, ast.If) and isinstance(node.test, ast.Compare)
-            and "__name__" in _names(node.test) and "__main__" in ast.unparse(node.test))
+    return (
+        isinstance(node, ast.If)
+        and isinstance(node.test, ast.Compare)
+        and "__name__" in _names(node.test)
+        and "__main__" in ast.unparse(node.test)
+    )
 
 
 def _is_exit(node: ast.AST) -> bool:
     if isinstance(node, ast.Raise) and node.exc is not None:
         exc = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
         return isinstance(exc, ast.Name) and exc.id == "SystemExit"
-    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "exit"
-            and isinstance(node.func.value, ast.Name) and node.func.value.id == "sys")
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "exit"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "sys"
+    )
 
 
 def _is_hartlib_bootstrap(node: ast.AST) -> bool:
@@ -173,9 +221,13 @@ def _is_hartlib_bootstrap(node: ast.AST) -> bool:
     if not isinstance(node, ast.Assign) or len(node.targets) != 1:
         return False
     target = node.targets[0]
-    return (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Attribute)
-            and target.value.attr == "path" and isinstance(target.value.value, ast.Name)
-            and target.value.value.id == "sys")
+    return (
+        isinstance(target, ast.Subscript)
+        and isinstance(target.value, ast.Attribute)
+        and target.value.attr == "path"
+        and isinstance(target.value.value, ast.Name)
+        and target.value.value.id == "sys"
+    )
 
 
 def import_exits(tree: ast.AST) -> int:
@@ -185,13 +237,16 @@ def import_exits(tree: ast.AST) -> int:
     def visit(node: ast.AST) -> None:
         nonlocal count
         for child in ast.iter_child_nodes(node):
-            if _is_main_guard(child) or isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name == "main":
+            if _is_main_guard(child) or (
+                isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name == "main"
+            ):
                 continue
             if _is_hartlib_bootstrap(child):
                 continue
             if _is_exit(child):
                 count += 1
             visit(child)
+
     visit(tree)
     return count
 
@@ -202,12 +257,87 @@ def exec_parts(tree: ast.AST) -> int:
         if not isinstance(node, ast.Call):
             continue
         f = node.func
-        if isinstance(f, ast.Name) and f.id == "exec":
-            count += 1
-        elif (isinstance(f, ast.Attribute) and f.attr == "update" and isinstance(f.value, ast.Call)
-              and isinstance(f.value.func, ast.Name) and f.value.func.id == "globals"):
+        if (isinstance(f, ast.Name) and f.id == "exec") or (
+            isinstance(f, ast.Attribute)
+            and f.attr == "update"
+            and isinstance(f.value, ast.Call)
+            and isinstance(f.value.func, ast.Name)
+            and f.value.func.id == "globals"
+        ):
             count += 1
     return count
+
+
+def _is_sys_path(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "path"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "sys"
+    )
+
+
+def _imports_jython(node: ast.AST) -> bool:
+    if not isinstance(node, (ast.Import, ast.ImportFrom)):
+        return False
+    mods = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+    return any(m.split(".")[0] in JYTHON for m in mods)
+
+
+def _file_aliases(assigns: list[ast.Assign | ast.AnnAssign]) -> set[str]:
+    names = {"__file__"}
+    for _ in range(2):
+        for stmt in assigns:
+            if stmt.value is not None and _names(stmt.value) & names:
+                names |= {
+                    t.id
+                    for t in (stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target])
+                    if isinstance(t, ast.Name)
+                }
+    return names
+
+
+def climbs_and_edits(tree: ast.Module, rel: str = "") -> tuple[int, int]:
+    if any(map(_imports_jython, tree.body)):
+        return 0, 0
+    edits = 0
+    assigns: list[ast.Assign | ast.AnnAssign] = []
+    climbed: list[ast.AST] = []
+    inner: set[int] = set()
+    for node in ast.walk(tree):
+        if _imports_jython(node) and rel.startswith("jmri/") and not is_test(rel):
+            return 0, 0
+        if isinstance(node, ast.AnnAssign):
+            assigns.append(node)
+        elif isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "parents":
+            index = node.slice
+            if isinstance(index, ast.Constant) and type(index.value) is int and index.value > 0:
+                climbed.append(node.value.value)
+        elif (
+            isinstance(node, ast.Attribute)
+            and node.attr == "parent"
+            and id(node) not in inner
+            and isinstance(node.value, ast.Attribute)
+            and node.value.attr == "parent"
+        ):
+            below: ast.AST = node.value
+            while isinstance(below, ast.Attribute) and below.attr == "parent":
+                inner.add(id(below))
+                below = below.value
+            climbed.append(below)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            edits += node.func.attr in ("insert", "append", "extend") and _is_sys_path(node.func.value)
+        elif isinstance(node, ast.Assign):
+            assigns.append(node)
+            edits += (
+                any(_is_sys_path(t) or (isinstance(t, ast.Subscript) and _is_sys_path(t.value)) for t in node.targets)
+                and ast.unparse(node) != STANDARD_LINE
+            )
+        elif isinstance(node, ast.AugAssign):
+            edits += _is_sys_path(node.target)
+    assigns.sort(key=lambda a: (a.lineno, a.col_offset))
+    aliases = _file_aliases(assigns)
+    return sum(1 for base in climbed if _names(base) & aliases), edits
 
 
 def imported_stems(texts: Mapping[str, str]) -> set[str]:
@@ -215,7 +345,7 @@ def imported_stems(texts: Mapping[str, str]) -> set[str]:
     stems: set[str] = set()
     for text in texts.values():
         for frm, imp in IMPORT_NAME.findall(text):
-            for name in ([frm] if frm else [n.strip().split(" ")[0] for n in imp.split(",")]):
+            for name in [frm] if frm else [n.strip().split(" ")[0] for n in imp.split(",")]:
                 stems.add(name.rsplit(".", 1)[-1])
         stems.update(FILE_NAME.findall(text))
     return stems
@@ -225,25 +355,45 @@ def count_file(rel: str, text: str, imported: bool) -> dict[str, int]:
     """The habit counts of one file, without the zeros."""
     try:
         tree = ast.parse(text)
-    except SyntaxError:        # a Python 2 (Jython) file: line patterns only
-        counts = {"lost-cause": len(PY2_LOST_CAUSE.findall(text)), "dated-note": len(DATED_NOTE.findall(text)),
-                  "exec-parts": len(PY2_EXEC.findall(text))}
+    except SyntaxError:  # a Python 2 (Jython) file: line patterns only
+        counts = {
+            "lost-cause": len(PY2_LOST_CAUSE.findall(text)),
+            "dated-note": len(DATED_NOTE.findall(text)),
+            "exec-parts": len(PY2_EXEC.findall(text)),
+        }
     else:
-        counts = {"lost-cause": lost_causes(tree), "dated-note": dated_notes(text),
-                  "source-asserts": source_asserts(tree) if is_test(rel) else 0,
-                  "import-exit": import_exits(tree) if imported else 0,
-                  "exec-parts": exec_parts(tree)}
+        counts = {
+            "lost-cause": lost_causes(tree),
+            "dated-note": dated_notes(text),
+            "source-asserts": source_asserts(tree) if is_test(rel) else 0,
+            "import-exit": import_exits(tree) if imported else 0,
+            "exec-parts": exec_parts(tree),
+        }
+        counts["root-climb"], counts["path-edit"] = climbs_and_edits(tree, rel)
+        if rel == PATH_HELPER:
+            counts["path-edit"] = 0
     return {h: n for h, n in counts.items() if n}
 
 
 def comments(text: str) -> list[tuple[int, str]]:
     try:
-        found = [(t.start[0], t.string) for t in tokenize.generate_tokens(io.StringIO(text).readline)
-                 if t.type == tokenize.COMMENT]
+        found = [
+            (t.start[0], t.string)
+            for t in tokenize.generate_tokens(io.StringIO(text).readline)
+            if t.type == tokenize.COMMENT
+        ]
     except (tokenize.TokenError, SyntaxError):
         found = [(n, line.strip()) for n, line in enumerate(text.splitlines(), 1) if line.lstrip().startswith("#")]
-    return [(n, s) for n, s in found if not (DIRECTIVE.match(s) or n == 1 and s.startswith("#!")
-                                             or n <= 2 and CODING.match(s))]
+    return [
+        (n, s)
+        for n, s in found
+        if not (
+            DIRECTIVE.match(s)
+            or WHY_COMMENT.match(s)
+            or (n == 1 and s.startswith("#!"))
+            or (n <= 2 and CODING.match(s))
+        )
+    ]
 
 
 def docstrings(text: str) -> dict[str, int]:
@@ -260,6 +410,7 @@ def docstrings(text: str) -> dict[str, int]:
                 out[name] = max(out.get(name, 0), doc.count("\n") + 1)
         for child in ast.iter_child_nodes(node):
             visit(child, f"{name}.{child.name}" if isinstance(child, DEFS) else name)
+
     visit(tree, "<module>")
     return out
 
@@ -282,9 +433,11 @@ def comment_growth(old: str, new: str, root: Path | str = ROOT) -> list[str]:
         added = [n for n, s in after if not left[s] or left.subtract([s])]
         out.append(f"comments {len(before)} -> {len(after)}, new at line(s) {', '.join(map(str, added))}")
     was = docstrings(old)
-    out += [f"docstring of {name} {was.get(name, 0)} -> {n} line(s)" + (f": {MODULE_FIX}" if name == "<module>" else "")
-            for name, n in docstrings(new).items()
-            if n > was.get(name, 0) and not (name == "<module>" and n == 1 and points_to_page(new, root))]
+    out += [
+        f"docstring of {name} {was.get(name, 0)} -> {n} line(s)" + (f": {MODULE_FIX}" if name == "<module>" else "")
+        for name, n in docstrings(new).items()
+        if n > was.get(name, 0) and not (name == "<module>" and n == 1 and points_to_page(new, root))
+    ]
     return out
 
 
@@ -296,129 +449,119 @@ def committed(root: Path | str, ref: str, rel: str) -> str:
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else ""
 
 
-def comment_rises(root: Path) -> list[str]:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from check_process_budget import BudgetError, find_base
-    from portal_inputs import ChangedFilesError, GitCouldNotRun, git_paths
-    try:
-        base = find_base(root)
-        if base is None:
-            if os.environ.get("GITHUB_ACTIONS"):
-                return ["no merge base with origin/main and no HEAD~ under CI; the workflow must fetch the base"]
-            print("comment growth not checked: no merge base with origin/main and no HEAD~")
-            return []
-        changed = [r for r in git_paths(root, "diff", "--name-only", base, "--") if in_scope(r) and (root / r).is_file()]
-        rises = []
-        for rel in changed:
-            new = (root / rel).read_text(encoding="utf-8", errors="replace")
-            rises += [f"{rel}: {p}" for p in comment_growth(committed(root, base, rel), new, root)]
-    except (BudgetError, ChangedFilesError, GitCouldNotRun, OSError, subprocess.SubprocessError) as err:
-        raise HabitsError(f"cannot compare comments with the base: {err}") from err
-    return rises
+def docstring_lines(text: str, root: Path | str) -> dict[str, int]:
+    found = docstrings(text)
+    if found.get("<module>") == 1 and points_to_page(text, root):
+        found["<module>"] = 0
+    return found
 
 
-def count_all(root: Path, files: Iterable[str]) -> Counts:
+def comment_rises(root: Path, changed: Iterable[str], now: Mapping[str, str], was: Mapping[str, str]) -> list[str]:
+    files = sorted(set(changed))
+    out = []
+    count_now = {rel: len(comments(now.get(rel, ""))) for rel in files}
+    count_was = {rel: len(comments(was.get(rel, ""))) for rel in files}
+    for rel in ratchet_base.rises(count_now, count_was):
+        out += [
+            f"{rel}: {p}" for p in comment_growth(was.get(rel, ""), now.get(rel, ""), root) if p.startswith("comments ")
+        ]
+    doc_now = {f"{rel}\0{name}": n for rel in files for name, n in docstring_lines(now.get(rel, ""), root).items()}
+    doc_was = {f"{rel}\0{name}": n for rel in files for name, n in docstring_lines(was.get(rel, ""), root).items()}
+    for key, (a, b) in ratchet_base.rises(doc_now, doc_was).items():
+        rel, name = key.split("\0")
+        out.append(f"{rel}: docstring of {name} {a} -> {b} line(s)" + (f": {MODULE_FIX}" if name == "<module>" else ""))
+    return out
+
+
+def read_texts(root: Path, files: Iterable[str]) -> dict[str, str]:
     texts: dict[str, str] = {}
     for rel in files:
         path = root / rel
-        if not path.is_file():      # tracked, deleted, not yet staged
+        if not path.is_file():  # tracked, deleted, not yet staged
             continue
         try:
             texts[rel] = path.read_text(encoding="utf-8", errors="replace")
         except OSError as err:
             raise HabitsError(f"cannot read {rel}: {err}") from err
+    return dict(sorted(texts.items()))
+
+
+def count_texts(texts: Mapping[str, str], known: Counts | None = None, same: Iterable[str] = ()) -> Counts:
     stems = imported_stems(texts)
-    out = {rel: count_file(rel, text, Path(rel).stem in stems) for rel, text in sorted(texts.items())}
+    reuse = set(same) if known is not None else set()
+    out = {
+        rel: (known or {}).get(rel, {}) if rel in reuse else count_file(rel, text, Path(rel).stem in stems)
+        for rel, text in texts.items()
+    }
     return {rel: c for rel, c in out.items() if c}
 
 
-def scan(root: Path = ROOT) -> Counts:
+def count_all(root: Path, files: Iterable[str]) -> Counts:
+    return count_texts(read_texts(root, files))
+
+
+def head_texts(root: Path = ROOT) -> dict[str, str]:
     try:
         files = tracked_files(root, *(f":(glob){g}" for g in SCAN_GLOBS))
     except GitError as err:
         raise HabitsError(str(err)) from err
-    return count_all(root, (f for f in files if in_scope(f)))
+    return read_texts(root, (f for f in files if in_scope(f)))
 
 
-def read_baseline(path: Path = BASELINE) -> Counts | None:
-    """The committed counts, or None when there is no baseline file yet."""
+def scan(root: Path = ROOT) -> Counts:
+    return count_texts(head_texts(root))
+
+
+def base_texts(root: Path, base: str, now: Mapping[str, str]) -> tuple[dict[str, str], list[str]]:
+    changed = [rel for rel in ratchet_base.changed(root, base, "*.py") if in_scope(rel)]
+    was = {rel: text for rel, text in now.items() if rel not in set(changed)}
+    was.update({rel: text for rel, text in ratchet_base.texts(root, base, changed).items() if text is not None})
+    return dict(sorted(was.items())), changed
+
+
+def habit_rises(now: Counts, was: Counts) -> list[str]:
+    out = []
+    for habit in HABITS:
+        per_now = {rel: c[habit] for rel, c in now.items() if habit in c}
+        per_was = {rel: c[habit] for rel, c in was.items() if habit in c}
+        fix = f" ({FIXES[habit]}, tools/hartlib/README.md)" if habit in FIXES else ""
+        out += [f"{rel}: {habit} {a} -> {b}{fix}" for rel, (a, b) in ratchet_base.rises(per_now, per_was).items()]
+    return out
+
+
+def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
+    argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0]).parse_args(argv)
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, json.JSONDecodeError) as err:
-        raise HabitsError(f"cannot read {path}: {err}") from err
-    if not isinstance(data, dict):
-        raise HabitsError(f"{path}: must be an object of file -> habit -> count")
-    for rel, counts in data.items():
-        if not isinstance(counts, dict) or any(h not in HABITS or not isinstance(n, int) or n < 1
-                                               for h, n in counts.items()):
-            raise HabitsError(f"{path}: {rel}: each count must be a habit ({', '.join(HABITS)}) and a whole number "
-                              f"above 0")
-    return data
-
-
-def compare(now: Counts, base: Counts) -> tuple[list[str], list[str]]:
-    """(rises, falls): each file and habit whose count is above, or below, the baseline."""
-    rises, falls = [], []
-    for rel in sorted({*now, *base}):
-        for habit in HABITS:
-            a, b = base.get(rel, {}).get(habit, 0), now.get(rel, {}).get(habit, 0)
-            if b > a:
-                rises.append(f"{rel}: {habit} {a} -> {b}")
-            elif b < a:
-                falls.append(f"{rel}: {habit} {a} -> {b}")
-    return rises, falls
-
-
-def baseline_text(counts: Counts) -> str:
-    return json.dumps({rel: dict(sorted(c.items())) for rel, c in sorted(counts.items())}, indent=1) + "\n"
-
-
-def main(argv: list[str] | None = None, root: Path = ROOT, baseline: Path = BASELINE) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--update", action="store_true",
-                    help="write the lower counts to the baseline (or the first baseline, when there is none)")
-    args = ap.parse_args(argv)
-    try:
-        now, base = scan(root), read_baseline(baseline)
+        base = ratchet_base.resolve(root)
+        texts = head_texts(root)
+        was_texts, changed = base_texts(root, base, texts)
+    except ratchet_base.BaseError as err:
+        print(f"check_habits: {err}", file=sys.stderr)
+        return 2
     except HabitsError as err:
         print(f"FAIL {err}")
         return 1
-    if base is None:
-        if not args.update:
-            print(f"FAIL no baseline at {baseline}: run {Path(__file__).name} --update once to write the first one")
-            return 1
-        baseline.write_text(baseline_text(now), encoding="utf-8")
-        print(f"wrote the first baseline, {baseline}: {len(now)} file(s)")
-        return 0
-    rises, falls = compare(now, base)
+    now = count_texts(texts)
+    stems_now, stems_was = imported_stems(texts), imported_stems(was_texts)
+    same = [
+        rel
+        for rel in was_texts
+        if rel not in set(changed) and (Path(rel).stem in stems_now) == (Path(rel).stem in stems_was)
+    ]
+    was = count_texts(was_texts, now, same)
+    rises = habit_rises(now, was)
     for line in rises:
-        print(f"FAIL higher than the baseline: {line} (fix the new ones; the baseline never goes up)")
-    if not args.update:
-        try:
-            grown = comment_rises(root)
-        except HabitsError as err:
-            print(f"FAIL {err}")
-            return 1
-        for line in grown:
-            print(f"FAIL more comments than at the base: {line} ({WHY})")
-        rises += grown
-    if args.update:
-        if rises:
-            print(f"refused: {len(rises)} count(s) are higher; {baseline} is unchanged")
-            return 1
-        baseline.write_text(baseline_text(now), encoding="utf-8")
-        print(f"wrote {baseline}: {len(falls)} count(s) lowered")
-        return 0
-    if rises:
+        print(
+            f"FAIL more than at the base ({base[:12]}): {line} (fix the new ones; a count may move between files "
+            f"but its total may not grow)"
+        )
+    grown = comment_rises(root, changed, texts, was_texts)
+    for line in grown:
+        print(f"FAIL more comments than at the base: {line} ({WHY})")
+    if rises or grown:
         return 1
-    if falls:
-        # a note, not a failure: with strict up-to-date merges a fall on main would otherwise fail every open branch
-        files_below = len({line.split(": ", 1)[0] for line in falls})
-        print(f"{files_below} file(s) below the baseline; `--update` locks them in")
     total = {h: sum(c.get(h, 0) for c in now.values()) for h in HABITS}
-    print("OK: no habit count rose (" + ", ".join(f"{h} {n}" for h, n in total.items()) + ")")
+    print(f"OK: no habit count rose since {base[:12]} (" + ", ".join(f"{h} {n}" for h, n in total.items()) + ")")
     return 0
 
 

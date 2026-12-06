@@ -1,4 +1,5 @@
 """Behaviour tests for publications/rebuild_crew_instructions.py: crew loading, the engine block height and a sheet."""
+
 import importlib
 import sys
 import tempfile
@@ -6,8 +7,13 @@ import unittest
 import unittest.mock as mock
 from pathlib import Path
 
-PUB = Path(__file__).resolve().parents[1] / "publications"
-sys.path.insert(0, str(PUB))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+PUB = REPO_ROOT / "ops/hart-ops/publications"
+use("ops/hart-ops/publications")
 
 from docx import Document  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402
@@ -17,15 +23,25 @@ import rebuild_crew_instructions as rci  # noqa: E402
 
 
 def crew(pub_id, photo="", revision="A"):
-    return {"train": pub_id[3:], "pub_id": pub_id, "file": f"{pub_id}.docx", "subtitle": "Local",
-            "engine": "HART 1", "photo": photo, "intro": "Work the island.", "steps": ["Pick up.", "Set out."],
-            "publication": {"title": "Crew Instructions", "revision": revision, "effective": "1 May"}}
+    return {
+        "train": pub_id[3:],
+        "pub_id": pub_id,
+        "file": f"{pub_id}.docx",
+        "subtitle": "Local",
+        "engine": "HART 1",
+        "photo": photo,
+        "intro": "Work the island.",
+        "steps": ["Pick up.", "Set out."],
+        "publication": {"title": "Crew Instructions", "revision": revision, "effective": "1 May"},
+    }
 
 
 class LoadCrews(unittest.TestCase):
     def load(self, crews, photos_dir):
-        with mock.patch.object(rci.crew_master, "crews", lambda master: crews), \
-             mock.patch.object(rci, "ROSTER_PHOTOS", photos_dir):
+        with (
+            mock.patch.object(rci.crew_master, "crews", lambda master: crews),
+            mock.patch.object(rci, "ROSTER_PHOTOS", photos_dir),
+        ):
             return rci.load_crews({})
 
     def test_photo_paths_resolve_under_the_roster(self):
@@ -88,8 +104,14 @@ class RebuildCrew(unittest.TestCase):
     def build(self, tmp: Path, photo: Path | None):
         pub: rci.Publication = {"title": "Crew Instructions", "revision": "A", "effective": "1 May"}
         sheet: rci.CrewSheet = {
-            "train": "T", "pub_id": "CI-T", "subtitle": "Local", "engine": "HART 1", "photo": photo,
-            "intro": "Work the island.", "steps": ["Pick up.", "Set out."], "publication": {"title": "Crew Instructions", "revision": "A", "effective": "1 May"},
+            "train": "T",
+            "pub_id": "CI-T",
+            "subtitle": "Local",
+            "engine": "HART 1",
+            "photo": photo,
+            "intro": "Work the island.",
+            "steps": ["Pick up.", "Set out."],
+            "publication": {"title": "Crew Instructions", "revision": "A", "effective": "1 May"},
             "out": tmp / "ci.docx",
         }
         self.assertEqual(rci.rebuild_crew(sheet, pub), tmp / "ci.docx")
@@ -101,8 +123,9 @@ class RebuildCrew(unittest.TestCase):
         engine, steps = doc.tables[0], doc.tables[1]
         self.assertEqual(engine.rows[0].cells[0].text, "No assigned\nengine photo")
         self.assertIn("Engine:  HART 1", engine.rows[0].cells[1].text)
-        self.assertEqual([p.text for p in steps.rows[0].cells[0].paragraphs],
-                         ["CREW STEPS", "1.  Pick up.", "2.  Set out."])
+        self.assertEqual(
+            [p.text for p in steps.rows[0].cells[0].paragraphs], ["CREW STEPS", "1.  Pick up.", "2.  Set out."]
+        )
         for cell in engine.rows[0].cells:
             self.assertEqual([el.get(qn("w:val")) for el in cell._tc.tcPr.findall(qn("w:vAlign"))], ["center"])
         tblp = steps._tbl.tblPr.find(qn("w:tblpPr"))

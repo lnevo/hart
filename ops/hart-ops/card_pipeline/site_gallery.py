@@ -9,22 +9,25 @@ caption matches the card. An entry whose text contains the private name is never
 tools/ops/check_fleet_gallery.py (a check.sh step) holds the file to the car and loco masters.
 Deploy afterwards with www/scripts/deploy_hartrailroad.sh.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import re
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
-import hartlib_path
 from card_template_records import CardRecord
 from car_records import IntakeContext
 from car_repo import as_fields
 from private_name import contains_private_name
 
-hartlib_path.ensure_on_path()
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 
 HART_ROOT = paths.REPO_ROOT
@@ -84,7 +87,7 @@ def entry_for(record: CardRecord, source_image: str, known: Mapping[str, str]) -
     road, number = record["RoadName"], record["RoadNumber"]
     desc = record.get("Description", "")
     if desc.strip().lower().startswith(kind.strip().lower()):
-        desc = desc.strip()[len(kind.strip()):].strip(" ·,-")  # drop a repeated type, keep the rest (e.g. 40')
+        desc = desc.strip()[len(kind.strip()) :].strip(" ·,-")  # drop a repeated type, keep the rest (e.g. 40')
     title = f"{road} {number}".strip()
     return {
         "id": fleet_id(title),
@@ -145,7 +148,9 @@ def candidates(ctx: IntakeContext) -> list[Candidate]:
     for loco in locos.read_locos():
         if loco.get("source_image"):
             card, engine = locos.card_row(loco)
-            record, _image = gen.row_to_card(card, roster, {**engines, (loco["road_name"], loco["road_number"]): engine})
+            record, _image = gen.row_to_card(
+                card, roster, {**engines, (loco["road_name"], loco["road_number"]): engine}
+            )
             out.append(Candidate(record, loco["source_image"]))
     return out
 
@@ -162,7 +167,8 @@ def cmd_site(args: argparse.Namespace, ctx: IntakeContext) -> int:
     if not args.apply:
         print(f"{len(entries)} to add. Run again with --apply.")
         return 0
-    GALLERY.write_text(json.dumps(add_entries(data, entries), indent=2, ensure_ascii=False) + "\n",
-                       encoding="utf-8")
-    print(f"Added {len(entries)} to {GALLERY}. Commit it in the hart repo, then run www/scripts/deploy_hartrailroad.sh.")
+    GALLERY.write_text(json.dumps(add_entries(data, entries), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(
+        f"Added {len(entries)} to {GALLERY}. Commit it in the hart repo, then run www/scripts/deploy_hartrailroad.sh."
+    )
     return 0

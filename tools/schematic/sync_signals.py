@@ -18,6 +18,7 @@ naming it, and a logic left with none): stock discovery in a sandbox derives it 
 draws. A new head's comment is its device row's (comment and notes), read through hartlib.devices. Run with JMRI
 closed (a Store would undo it).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,7 +26,12 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft  # noqa: E402,F401  puts hartlib on the path
 import le_tables  # noqa: E402  place
 from hartlib import devices, level_masts, paths, railroad, tables, tables_build  # noqa: E402
@@ -54,10 +60,12 @@ def want_masts(path: Path = level_masts.PATH) -> list[dict]:
 
 def head_comments(files: devices.Files | None = None) -> dict:
     """{head JMRI name: its device row's comment and notes} of every level's head rows (hartlib.devices)."""
-    rows = devices.device_map_rows([r.cells() for r in devices.load(files)],
-                                   tuple(str(lv) for lv in level_masts.LEVELS))
-    return {r["jmri_name"]: " | ".join(x for x in (r["comment"], r["notes"]) if x)
-            for r in rows if r["layer"] == "head"}
+    rows = devices.device_map_rows(
+        [r.cells() for r in devices.load(files)], tuple(str(lv) for lv in level_masts.LEVELS)
+    )
+    return {
+        r["jmri_name"]: " | ".join(x for x in (r["comment"], r["notes"]) if x) for r in rows if r["layer"] == "head"
+    }
 
 
 def sync(root: ET.Element, rows: list[dict], comments: dict) -> dict:
@@ -65,8 +73,18 @@ def sync(root: ET.Element, rows: list[dict], comments: dict) -> dict:
     heads_el, masts_el = root.find("signalheads"), root.find("signalmasts")
     if heads_el is None or masts_el is None:
         raise SyncError("tables.xml has no signalheads or signalmasts section")
-    counts = dict.fromkeys(("masts kept", "masts added", "masts removed", "heads added", "heads removed",
-                            "logics removed", "destinations removed"), 0)
+    counts = dict.fromkeys(
+        (
+            "masts kept",
+            "masts added",
+            "masts removed",
+            "heads added",
+            "heads removed",
+            "logics removed",
+            "destinations removed",
+        ),
+        0,
+    )
     have = {tables.user_name(m): m for m in tables.masts(root) if is_mast(tables.user_name(m))}
     want = {r["mast"]: r for r in rows}
     used_heads = {h for r in rows for h in level_masts.mast_heads(r["system_name"])}
@@ -97,8 +115,10 @@ def sync(root: ET.Element, rows: list[dict], comments: dict) -> dict:
         for h, user in pairs:
             if h in head_by_sys:
                 if tables.user_name(head_by_sys[h]) != user:
-                    raise SyncError(f"head {h} is {tables.user_name(head_by_sys[h])!r} in tables.xml, "
-                                    f"{user!r} in {level_masts.PATH.name}")
+                    raise SyncError(
+                        f"head {h} is {tables.user_name(head_by_sys[h])!r} in tables.xml, "
+                        f"{user!r} in {level_masts.PATH.name}"
+                    )
                 continue
             el = ET.Element("signalhead", {"class": tables_build.HEAD_CLASS})
             ET.SubElement(el, "systemName").text = h
@@ -110,10 +130,14 @@ def sync(root: ET.Element, rows: list[dict], comments: dict) -> dict:
         if r["mast"] in kept:
             continue
         vsm = r["system_name"].startswith("IF$vsm:")
-        el = ET.Element("virtualsignalmast" if vsm else "signalmast", {"class": VSM_CLASS if vsm else tables_build.MAST_CLASS})
+        el = ET.Element(
+            "virtualsignalmast" if vsm else "signalmast", {"class": VSM_CLASS if vsm else tables_build.MAST_CLASS}
+        )
         ET.SubElement(el, "systemName").text = r["system_name"]
         ET.SubElement(el, "userName").text = r["mast"]
-        ET.SubElement(el, "comment").text = " | ".join(x for x in (r["cp"], f"Switch {r['switch']}" if r["switch"] else "") if x)
+        ET.SubElement(el, "comment").text = " | ".join(
+            x for x in (r["cp"], f"Switch {r['switch']}" if r["switch"] else "") if x
+        )
         ET.SubElement(el, "unlit", {"allowed": "yes" if vsm else "no"})
         (new_vsm if vsm else new_masts).append(el)
         counts["masts added"] += 1
@@ -150,7 +174,7 @@ def main(argv=None) -> int:
     t = tables.load(args.tables)
     try:
         rows, comments = want_masts(), head_comments()
-    except railroad.FactsError as exc:          # level_masts and hartlib.devices (DevicesError) name the file and line
+    except railroad.FactsError as exc:  # level_masts and hartlib.devices (DevicesError) name the file and line
         print(f"{Path(__file__).name}: {exc}", file=sys.stderr)
         return 2
     try:
@@ -161,11 +185,16 @@ def main(argv=None) -> int:
     changed = {k: v for k, v in counts.items() if v and k != "masts kept"}
     if args.check:
         if changed:
-            print(f"{paths.rel(args.tables)} differs from {level_masts.PATH.name}: {changed}; tables.xml is generated: "
-                  "run tools/schematic/build_masts.py, then tools/schematic/build_tables.py", file=sys.stderr)
+            print(
+                f"{paths.rel(args.tables)} differs from {level_masts.PATH.name}: {changed}; tables.xml is generated: "
+                "run tools/schematic/build_masts.py, then tools/schematic/build_tables.py",
+                file=sys.stderr,
+            )
             return 1
-        print(f"ok: every level's signals in {paths.rel(args.tables)} follow {level_masts.PATH.name} "
-              f"({counts['masts kept']} masts)")
+        print(
+            f"ok: every level's signals in {paths.rel(args.tables)} follow {level_masts.PATH.name} "
+            f"({counts['masts kept']} masts)"
+        )
         return 0
     try:
         tables_build.refuse_generated(args.tables, Path(__file__).name)

@@ -7,6 +7,7 @@ real host step) fails with 99. Nothing reaches a host. HOME and TMPDIR are tempo
 step that would rewrite tables.xml runs as a dry run and is logged (keep_repo_tables), and every test checks that the
 checkout is as it was where a deploy could change it (checkout_state).
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -15,12 +16,19 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_deploy_stage import git, keep_repo_tables, stage_env  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[3]
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from test_deploy_stage import git, keep_repo_tables, stage_env
+
+ROOT = root.REPO_ROOT
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
 DEPLOY_STEPS = ROOT / "tools/hosts/deploy"
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
@@ -155,8 +163,9 @@ class DeployHarness(unittest.TestCase):
         return [c.split(f"{PI} ", 1)[1] for c in self.calls() if f"{PI} " in c]
 
     def deploy(self, *flags: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["bash", str(SYNC), *flags], cwd=ROOT, env=self.env,
-                              capture_output=True, text=True, timeout=600)
+        return subprocess.run(
+            ["bash", str(SYNC), *flags], cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=600
+        )
 
 
 class CheckoutGuardTest(unittest.TestCase):
@@ -169,9 +178,16 @@ class CheckoutGuardTest(unittest.TestCase):
 
     def test_a_deploy_change_is_seen(self) -> None:
         clean = checkout_state("")
-        for dirt in (" M jmri/layouts/hart/output/tables.xml", "M  cats/panels/HART_CTC.xml",
-                     " M www/index.html", "?? jmri/layouts/hart/output/stage/", "?? cats/deploy_stamp.txt",
-                     "?? stage/", "?? deploy_stamp.txt", '?? "tools/hosts/a b.sh"'):
+        for dirt in (
+            " M jmri/layouts/hart/output/tables.xml",
+            "M  cats/panels/HART_CTC.xml",
+            " M www/index.html",
+            "?? jmri/layouts/hart/output/stage/",
+            "?? cats/deploy_stamp.txt",
+            "?? stage/",
+            "?? deploy_stamp.txt",
+            '?? "tools/hosts/a b.sh"',
+        ):
             self.assertNotEqual(clean, checkout_state(dirt), dirt)
 
     def test_a_second_edit_to_an_already_modified_file_is_seen(self) -> None:
@@ -221,8 +237,7 @@ class PreflightTest(DeployHarness):
         done = self.deploy("--pi", "--win")
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertIn(NO_FILE, done.stderr)
-        self.assertIn("The Pi answered: PanelPro there is started again if it was quit for this deploy",
-                      done.stderr)
+        self.assertIn("The Pi answered: PanelPro there is started again if it was quit for this deploy", done.stderr)
         self.assertIn(RESTARTING, done.stdout)
         # The no-op, the restart check, then pi_start_panelpro.sh's own ssh (which the stand-in fails).
         self.assertEqual(3, len(self.pi_calls()), self.calls())
@@ -277,14 +292,29 @@ class PreflightTest(DeployHarness):
         splits = ROOT / "jmri/layouts/hart/data/store_splits.csv"
         shas = [ln.split(",", 1)[0] for ln in splits.read_text().splitlines()[1:]] if splits.is_file() else []
         # and the hash of the Operations files this checkout ships (ops:), which a merged auto-pulled session equals
-        ops = hashlib.sha256(b"".join((ROOT / "jmri/layouts/hart/operations" / n).read_bytes() for n in (
-            "Operations.xml", "OperationsCarRoster.xml", "OperationsEngineRoster.xml", "OperationsLocationRoster.xml",
-            "OperationsRouteRoster.xml", "OperationsTrainRoster.xml"))).hexdigest()
+        ops = hashlib.sha256(
+            b"".join(
+                (ROOT / "jmri/layouts/hart/operations" / n).read_bytes()
+                for n in (
+                    "Operations.xml",
+                    "OperationsCarRoster.xml",
+                    "OperationsEngineRoster.xml",
+                    "OperationsLocationRoster.xml",
+                    "OperationsRouteRoster.xml",
+                    "OperationsTrainRoster.xml",
+                )
+            )
+        ).hexdigest()
         # and the hash of the DecoderPro roster this checkout ships (roster:, tools/hosts/pi/roster_sha.sh)
-        roster = subprocess.run(["bash", str(ROOT / "tools/hosts/pi/roster_sha.sh"), str(ROOT / "jmri/layouts/hart/roster")],
-                                capture_output=True, text=True, check=True).stdout.strip()
-        want = (f"{PI} bash -s -- '/srv/fake-pi/JMRI_UserFiles' '{generated}' ops:{ops} roster:{roster}"
-                + "".join(f" {h}" for h in shas))
+        roster = subprocess.run(
+            ["bash", str(ROOT / "tools/hosts/pi/roster_sha.sh"), str(ROOT / "jmri/layouts/hart/roster")],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        want = f"{PI} bash -s -- '/srv/fake-pi/JMRI_UserFiles' '{generated}' ops:{ops} roster:{roster}" + "".join(
+            f" {h}" for h in shas
+        )
         self.assertTrue(calls[2].endswith(want), calls)
         # Windows' probe is the last gate call; then the first real host step, which the stand-in fails.
         self.assertIn("hart-probe-", calls[3])
@@ -311,8 +341,9 @@ class PreflightTest(DeployHarness):
         (self.tmp / "tables_no_plugin").touch()
         done = self.deploy("--pi", "--win")
         self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn("STOP: the tables check needs the schematic-maps plugin at its pin: run git submodule update",
-                      done.stderr)
+        self.assertIn(
+            "STOP: the tables check needs the schematic-maps plugin at its pin: run git submodule update", done.stderr
+        )
         self.assertNotIn("is not what tools/schematic/build_tables.py writes", done.stderr)
         self.assertNotIn("Deploy → Pi", done.stdout)
 
@@ -320,8 +351,9 @@ class PreflightTest(DeployHarness):
         (self.tmp / "tables_source_error").touch()
         done = self.deploy("--pi", "--win")
         self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn("cannot make tables.xml from its sources: fix the source error above, or rerun discovery",
-                      done.stderr)
+        self.assertIn(
+            "cannot make tables.xml from its sources: fix the source error above, or rerun discovery", done.stderr
+        )
         self.assertNotIn("is not what tools/schematic/build_tables.py writes", done.stderr)
 
     def test_a_redeploy_skips_the_regeneration_but_checks_digicon(self) -> None:
@@ -391,8 +423,14 @@ class PreflightTest(DeployHarness):
     def test_redeploy_checks_the_hosts_before_the_older_commits_deploy(self) -> None:
         self.down(WIN)
         for hosts in (("--pi", "--win"), ("--win",)):
-            done = subprocess.run(["bash", str(REDEPLOY), "HEAD", "--allow-unmerged", *hosts], cwd=ROOT,
-                                  env=self.env, capture_output=True, text=True, timeout=600)
+            done = subprocess.run(
+                ["bash", str(REDEPLOY), "HEAD", "--allow-unmerged", *hosts],
+                cwd=ROOT,
+                env=self.env,
+                capture_output=True,
+                text=True,
+                timeout=600,
+            )
             self.assertEqual(1, done.returncode, done.stderr)
             self.assertIn(WIN_DOWN, done.stderr)
             self.assertNotIn("temporary worktree", done.stdout)
@@ -449,8 +487,9 @@ class SshReuseTest(DeployHarness):
         self.assertEqual(2, len(exits), self.calls())
         sockets = self.sockets()
         self.assertTrue(exits[0].endswith(f"-O exit {PI}") and f"ControlPath={sockets['pi']}" in exits[0], exits)
-        self.assertTrue(exits[1].endswith(f"-p 1 -O exit nobody@{WIN}")
-                        and f"ControlPath={sockets['win']}" in exits[1], exits)
+        self.assertTrue(
+            exits[1].endswith(f"-p 1 -O exit nobody@{WIN}") and f"ControlPath={sockets['win']}" in exits[1], exits
+        )
         self.assertFalse(sockets["pi"].parent.exists())
 
     def test_a_stopped_run_removes_the_folder_too(self) -> None:

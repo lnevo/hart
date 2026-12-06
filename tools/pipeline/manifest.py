@@ -12,13 +12,12 @@ print the lists its runners will read.
 tools/check.sh runs every step as a job of its own, named after the step (ADR-037 stage 4b): the static group's
 ahead of the unit tests, the steps in no group after them; tools/ci/docs_checks.sh runs the docs-only steps. The
 panels step (the one that runs build_panels.sh) is one job per step of panels.toml instead, panels-<step>, which runs
-that step's check (stage 6): its `jobs` lines and its job_keys and declarations are those jobs'. Both
-stop, naming the error, when `jobs` fails. check.sh's stamps (tools/audit/check_stamps.py) key each job on its own
-entry and on the git refs its `git` field names (job_keys), so an edited entry reruns that job only.
+that step's check (stage 6): its `jobs` lines and its declarations are those jobs'. Both stop, naming the error,
+when `jobs` fails. check.sh runs every queued job each time (ADR-037, amendment of 2026-12-04).
 
 A `jobs` line is shell text for check.sh to eval: each word shell-quoted, except "{python}", which is written as
 "$HOPS_PY", and an env PYTHONPATH=dir word, which is written as PYTHONPATH="dir${PYTHONPATH:+:$PYTHONPATH}" so the
-caller's PYTHONPATH (the trace hook) stays on it, as check.sh writes it today. A selection with no step is an error,
+caller's PYTHONPATH stays on it, as check.sh writes it today. A selection with no step is an error,
 so a runner reading it cannot pass with nothing run.
 
 What the loader checks (the file's header lists the fields): the file is TOML with [[step]] tables and at least one
@@ -26,23 +25,21 @@ step; each field has its type and no other field is set; names are unique; the c
 (python3, env PYTHONPATH=dir python3, or bash; "{python}" only for a step in no group) and names a tracked script,
 or a -m module that is a tracked file under its PYTHONPATH; every input, output and program glob is a plain repo path
 (no ./, ../, leading / or backslash) that names a tracked file or folder, or a map node marked "local"; the domain
-and every edge side are the map's (tools/pipeline/map/); `git` names each ref at most once, from
-GIT_REFS. Every problem is reported, each naming the file, the step and the field. load_both loads checks.toml and
+and every edge side are the map's (tools/pipeline/map/). Every problem is reported, each naming the file, the step and the field. load_both loads checks.toml and
 panels.toml and then checks them against each other: no file is an output of a step in each, unless SHARED_OUTPUTS
 (manifest_panels.py) lists it with the two steps and why (writer_problems; #1187 found crew.json with two writers).
 `check` and the map lane load them this way.
 
-The trace audit (ADR-037 stage 4a) reads the manifest through declarations(): each job's step with every path it
-declares (inputs, quiet_inputs, outputs, programs). undeclared() names the data reads its processes made that none
-of those cover; tools/audit/check_stamps.py takes those reads from the trace, leaving out the code the job imported
-or ran (the trace's "c" lines), and makes the report; it warns only.
+tools/ci/changed_kind.py reads the manifest through declarations(): each job's step with every path it declares
+(inputs, quiet_inputs, outputs, programs), to say whether a data change is light.
 
 The code is in four modules beside this one, which this file imports and re-exports, so a caller loads this file by
 path (under any name; put the module in sys.modules before it runs) and finds every name here: manifest_base.py (the
 error, Edge, Repo, the path and glob rules, reading a manifest), manifest_checks.py (checks.toml: Step, load, the
-`jobs` lines), manifest_jobs.py (check_stamps' job keys and the trace audit's declarations) and manifest_panels.py
+`jobs` lines), manifest_jobs.py (each job's declarations) and manifest_panels.py
 (panels.toml). FILES lists all five, for what must rerun or be copied when one of them changes.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -64,28 +61,73 @@ try:
 finally:
     if _added:
         sys.path.remove(str(HERE))
-from manifest_base import (MANIFEST, NAME_RE, PROGRAM_RE, ROOT, Edge, ManifestError,  # noqa: E402,F401
-                           Repo, _shown, glob_regex, is_glob, path_problem, pipeline_map, read, repo, repo_from,
-                           tracked_files)
-from manifest_checks import (EDGE_KEYS, FIELDS, GIT_REFS, GROUPS, MODULE_RE, PLAIN_DIR_RE,  # noqa: E402,F401
-                             PYTHON, RUNNERS, SHELL_PYTHON, WHOLE_REPO, Step, git_problem, load, parse, select,
-                             shell_line)
-from manifest_jobs import Declared, JobKey, covers, declarations, job_keys, panel_jobs, undeclared  # noqa: E402,F401
-from manifest_panels import (PANEL_BOX_TEXT, PANEL_EDGE_KEYS, PANEL_FIELDS, PANEL_JOB_PREFIX,  # noqa: E402,F401
-                             PANEL_MODES, PANEL_WORD_RE, PANELS, PANELS_RUNNER, PANELS_UNAUDITED, SHARED_OUTPUTS,
-                             PanelStep, load_panels, panel_check_lines, panel_lines, panel_order_problems,
-                             panel_steps, parse_panels, runs_panels, writer_problems)
+from manifest_base import (  # noqa: F401
+    MANIFEST,
+    NAME_RE,
+    PROGRAM_RE,
+    ROOT,
+    Edge,
+    ManifestError,
+    Repo,
+    _shown,
+    glob_regex,
+    is_glob,
+    path_problem,
+    pipeline_map,
+    read,
+    repo,
+    repo_from,
+    tracked_files,
+)
+from manifest_checks import (  # noqa: F401
+    EDGE_KEYS,
+    FIELDS,
+    GROUPS,
+    MODULE_RE,
+    PLAIN_DIR_RE,
+    PYTHON,
+    RUNNERS,
+    SHELL_PYTHON,
+    WHOLE_REPO,
+    Step,
+    load,
+    parse,
+    select,
+    shell_line,
+)
+from manifest_jobs import Declared, covers, declarations, panel_jobs  # noqa: F401
+from manifest_panels import (  # noqa: F401
+    PANEL_BOX_TEXT,
+    PANEL_EDGE_KEYS,
+    PANEL_FIELDS,
+    PANEL_JOB_PREFIX,
+    PANEL_MODES,
+    PANEL_WORD_RE,
+    PANELS,
+    PANELS_RUNNER,
+    SHARED_OUTPUTS,
+    PanelStep,
+    load_panels,
+    panel_check_lines,
+    panel_lines,
+    panel_order_problems,
+    panel_steps,
+    parse_panels,
+    runs_panels,
+    writer_problems,
+)
 
 PARTS = (manifest_base, manifest_checks, manifest_jobs, manifest_panels)
 _stray = [f"{m.__name__} from {m.__file__}" for m in PARTS if Path(m.__file__).resolve().parent != HERE]
-if _stray:      # a part already imported from another folder (a second checkout in one process): never mix the two
+if _stray:  # a part already imported from another folder (a second checkout in one process): never mix the two
     raise ImportError(f"manifest.py: its parts must be the files beside it in {HERE}, not {', '.join(_stray)}")
-# This file and its parts, from the repo root: an edit to any of them reruns every check.sh job (check_stamps.ALWAYS)
+# This file and its parts, from the repo root
 FILES = tuple(Path(f).resolve().relative_to(ROOT).as_posix() for f in (__file__, *(m.__file__ for m in PARTS)))
 
 
-def load_both(manifest: Path = MANIFEST, panels: Path = PANELS,
-              where: Repo | None = None) -> tuple[tuple[Step, ...], tuple[PanelStep, ...]]:
+def load_both(
+    manifest: Path = MANIFEST, panels: Path = PANELS, where: Repo | None = None
+) -> tuple[tuple[Step, ...], tuple[PanelStep, ...]]:
     """checks.toml's and panels.toml's steps, each checked against git and the map (load, load_panels), and then
     against each other: no file is an output of a step in each (writer_problems). ManifestError listing every
     problem."""
@@ -119,12 +161,18 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "check":
             steps, panels = load_both(args.manifest, args.panels)
-            print("\n".join((f"{_shown(args.manifest)}: {len(steps)} steps, all checked",
-                             f"{_shown(args.panels)}: {len(panels)} steps, all checked",
-                             "no file is an output of a step in both")))
+            print(
+                "\n".join(
+                    (
+                        f"{_shown(args.manifest)}: {len(steps)} steps, all checked",
+                        f"{_shown(args.panels)}: {len(panels)} steps, all checked",
+                        "no file is an output of a step in both",
+                    )
+                )
+            )
             return 0
         steps = load(args.manifest)
-        if args.command == "jobs":       # the panels step is one job per panels step (stage 6), named as job_keys
+        if args.command == "jobs":  # the panels step is one job per panels step (stage 6), panels-<step>
             lines = []
             for s in select(steps, args.runner, args.group, args.ungrouped, args.docs_only):
                 if not runs_panels(s.cmd):
@@ -133,8 +181,21 @@ def main(argv: list[str] | None = None) -> int:
                 jobs = panel_jobs({}, args.panels, {t.name for t in steps})
                 lines += panel_check_lines([step for _raw, step in jobs.values()])
         else:
-            lines = ["\t".join((s.name, s.runner, s.group or "-", "docs" if s.docs_only else "-", s.domain, s.script,
-                                f"{len(s.inputs)} in", f"{len(s.outputs)} out")) for s in steps]
+            lines = [
+                "\t".join(
+                    (
+                        s.name,
+                        s.runner,
+                        s.group or "-",
+                        "docs" if s.docs_only else "-",
+                        s.domain,
+                        s.script,
+                        f"{len(s.inputs)} in",
+                        f"{len(s.outputs)} out",
+                    )
+                )
+                for s in steps
+            ]
     except ManifestError as err:
         print(f"manifest.py: {err}", file=sys.stderr)
         return 1

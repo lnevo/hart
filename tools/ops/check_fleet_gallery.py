@@ -11,6 +11,7 @@ each car's ``roster_road`` to roads.csv (road_problems). It writes nothing.
 
     python3 tools/ops/check_fleet_gallery.py
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -19,11 +20,14 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import operations, paths  # noqa: E402
+
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
+hartlib.root.use("ops/hart-ops/card_pipeline")
 from private_name import contains_private_name  # noqa: E402  (the rule bin/cars site applies)
 
 GALLERY = ROOT / "www/data/fleet-gallery.json"
@@ -48,7 +52,9 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
         for photo, n in sorted(Counter(stem(r["source_image"]) for r in rows if r.get("source_image")).items()):
             if n > 1:
                 problems.append(f"{n} {name} rows share the photo {photo!r}; each photo is one row")
-    car_by_photo, loco_by_photo = ({stem(r["source_image"]): r for r in rows if r.get("source_image")} for rows in (cars, locos))
+    car_by_photo, loco_by_photo = (
+        {stem(r["source_image"]): r for r in rows if r.get("source_image")} for rows in (cars, locos)
+    )
     car_by_id, loco_by_id = ({r["roster_id"]: r for r in rows if r.get("roster_id")} for rows in (cars, locos))
     items = gallery.get("items", [])
     shown: set[str] = set()
@@ -63,14 +69,18 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
                 problems.append(f"item {label}: roster_id {item['roster_id']!r} is in neither master")
                 continue
         elif car is None and loco is None:
-            problems.append(f"item {label}: its photo {photo!r} is no master row's source_image, and it names no roster_id")
+            problems.append(
+                f"item {label}: its photo {photo!r} is no master row's source_image, and it names no roster_id"
+            )
             continue
         else:
             shown.add(photo)
             rids = {r["roster_id"] for r in (car, loco) if r and r.get("roster_id")}
             if item.get("roster_id") and item["roster_id"] not in rids:
-                problems.append(f"item {label}: roster_id {item['roster_id']!r}; its photo's row has "
-                                f"{' or '.join(sorted(rids)) or 'none'}")
+                problems.append(
+                    f"item {label}: roster_id {item['roster_id']!r}; its photo's row has "
+                    f"{' or '.join(sorted(rids)) or 'none'}"
+                )
         numbers = {r["road_number"] for r in (car, loco) if r}
         if item.get("number") and item["number"] not in numbers:
             problems.append(f"item {label}: number {item['number']!r}; the master has {' or '.join(sorted(numbers))}")
@@ -78,8 +88,10 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
         if item.get("type") != want_type:
             problems.append(f"item {label}: type {item.get('type')!r}; the master has {want_type!r}")
         if (item.get("type") == LOCO_TYPE) != (item.get("album") == LOCO_ALBUM):
-            problems.append(f"item {label}: type {item.get('type')!r} in album {item.get('album')!r}; "
-                            f"{LOCO_TYPE} goes in {LOCO_ALBUM!r} and nothing else does")
+            problems.append(
+                f"item {label}: type {item.get('type')!r} in album {item.get('album')!r}; "
+                f"{LOCO_TYPE} goes in {LOCO_ALBUM!r} and nothing else does"
+            )
         type_albums.setdefault(item.get("type", ""), set()).add(item.get("album", ""))
     for kind, albums in sorted(type_albums.items()):
         if len(albums) > 1:
@@ -88,7 +100,9 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
     album_ids = {album.get("id") for album in gallery.get("albums", [])}
     for album in gallery.get("albums", []):
         if album.get("count") != counts.get(album.get("id"), 0):
-            problems.append(f"album {album.get('id')!r} count is {album.get('count')}; it has {counts.get(album.get('id'), 0)} items")
+            problems.append(
+                f"album {album.get('id')!r} count is {album.get('count')}; it has {counts.get(album.get('id'), 0)} items"
+            )
     for album in sorted(set(counts) - album_ids, key=str):
         problems.append(f"album {album!r} has items but is not in albums")
     for item_id, n in sorted(Counter(i.get("id") for i in items).items(), key=lambda kv: str(kv[0])):
@@ -97,8 +111,10 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
     for name, by_photo in (("car", car_by_photo), ("loco", loco_by_photo)):
         for photo, row in sorted(by_photo.items()):
             if photo not in shown and not _private(row):
-                problems.append(f"{name} row {row.get('roster_id') or photo} ({row['source_image']}) has a photo but no "
-                                f"gallery item (bin/cars site --apply adds it)")
+                problems.append(
+                    f"{name} row {row.get('roster_id') or photo} ({row['source_image']}) has a photo but no "
+                    f"gallery item (bin/cars site --apply adds it)"
+                )
     return problems
 
 
@@ -106,15 +122,18 @@ def road_problems(cars: list[operations.Car], roads: operations.Roads) -> list[s
     """Ruling 15 of the data review: a roster car's roster_road is roads.csv's road for its painted reporting_marks
     (hartlib.operations.road_mismatches; read_cars stops on a roster_id on two rows or without its roster_road)."""
     off = {c.roster_id: c for c in operations.road_mismatches(cars, roads)}
-    problems = [f"car master row {rid}: roster_road {c.roster_road!r} for marks {c.reporting_marks!r}; roads.csv: "
-                f"{operations.marks_road(roads, c.reporting_marks) or '-'}" for rid, c in off.items()
-                if rid not in ROAD_GAPS]
+    problems = [
+        f"car master row {rid}: roster_road {c.roster_road!r} for marks {c.reporting_marks!r}; roads.csv: "
+        f"{operations.marks_road(roads, c.reporting_marks) or '-'}"
+        for rid, c in off.items()
+        if rid not in ROAD_GAPS
+    ]
     return problems + [f"ROAD_GAPS: {rid} is settled; remove it" for rid in sorted(set(ROAD_GAPS) - set(off))]
 
 
 def main() -> int:
     gallery = json.loads(GALLERY.read_text(encoding="utf-8"))
-    try:                                   # each reader stops on a row out of shape: one line, no traceback
+    try:  # each reader stops on a row out of shape: one line, no traceback
         cars, roads = operations.read_cars(CARS), operations.read_roads(ROADS)
         locos = [dataclasses.asdict(r) for r in operations.read_locos(LOCOS).values()]
     except operations.OpsDataError as exc:
@@ -126,8 +145,10 @@ def main() -> int:
     for p in problems:
         print(f"check_fleet_gallery: {p}", file=sys.stderr)
     if problems:
-        print(f"check_fleet_gallery: {len(problems)} difference(s) between {GALLERY.relative_to(ROOT)} and the masters",
-              file=sys.stderr)
+        print(
+            f"check_fleet_gallery: {len(problems)} difference(s) between {GALLERY.relative_to(ROOT)} and the masters",
+            file=sys.stderr,
+        )
         return 1
     albums = ", ".join(f"{a['id']} {a['count']}" for a in gallery.get("albums", []))
     print(f"check_fleet_gallery: ok ({len(gallery.get('items', []))} items: {albums})")

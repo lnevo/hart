@@ -9,6 +9,7 @@ Mac-only fonts exist; the call list does not. Fonts are replaced by a stand-in t
 its file name and size, and text width is len * size / 2. Nothing is written into the checkout.
 Golden data: tests/golden/w4c/maps_*.txt.
 """
+
 import contextlib
 import dataclasses
 import io
@@ -18,9 +19,14 @@ import unittest
 import unittest.mock as mock
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(HERE / "publications"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HERE = REPO_ROOT / "ops/hart-ops"
+use("ops/hart-ops/publications")
+use("ops/hart-ops/tests")
 
 from docx import Document  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -57,9 +63,7 @@ class Recorder:
     def __init__(self):
         self.calls = []
 
-    PRIMITIVES = frozenset(
-        {"ellipse", "line", "polygon", "rectangle", "rounded_rectangle", "text"}
-    )
+    PRIMITIVES = frozenset({"ellipse", "line", "polygon", "rectangle", "rounded_rectangle", "text"})
 
     def textlength(self, text, font=None):
         return len(text) * font.size / 2
@@ -95,9 +99,11 @@ def draw_with_recorder(drawer, meta):
     def paste(img, **kw):
         compass.append(f"compass {fmt(kw)}")
 
-    with mock.patch.object(rlsm, "_font", lambda path, size: FakeFont(path, size)), \
-            mock.patch.object(rlsm, "_canvas", canvas), \
-            mock.patch.object(rlsm, "_paste_compass", paste):
+    with (
+        mock.patch.object(rlsm, "_font", lambda path, size: FakeFont(path, size)),
+        mock.patch.object(rlsm, "_canvas", canvas),
+        mock.patch.object(rlsm, "_paste_compass", paste),
+    ):
         img = drawer(meta)
     return img, rec.calls + compass
 
@@ -251,10 +257,14 @@ class Tables(unittest.TestCase):
             self.assertIn(meta.key, rlsm.DRAWERS)
 
     def test_shared_revisions_are_one_record(self):
-        self.assertEqual({m.pub_id: m.revision for m in rlsm.MAPS},
-                         {"SM-02": rlsm.REV_A, "SM-03": rlsm.REV_A, "SM-04": rlsm.REV_A, "SM-05": rlsm.SM05_REV_B})
-        self.assertEqual([m.png.name for m in rlsm.MAPS if m.drawn_elsewhere],
-                         ["station_map_shenango.png", "station_map_shenango_rotated.png"])
+        self.assertEqual(
+            {m.pub_id: m.revision for m in rlsm.MAPS},
+            {"SM-02": rlsm.REV_A, "SM-03": rlsm.REV_A, "SM-04": rlsm.REV_A, "SM-05": rlsm.SM05_REV_B},
+        )
+        self.assertEqual(
+            [m.png.name for m in rlsm.MAPS if m.drawn_elsewhere],
+            ["station_map_shenango.png", "station_map_shenango_rotated.png"],
+        )
 
     def test_bad_records_are_named_errors(self):
         good = rlsm.MAPS[0]
@@ -274,8 +284,14 @@ class Tables(unittest.TestCase):
 
 
 def station_map(**fields):
-    base = {"key": "west_yard", "title": "T", "pub_id": "SM-1", "revision": rlsm.Revision("A", "x"),
-            "docx": Path("x.docx"), "png": Path("x.png")}
+    base = {
+        "key": "west_yard",
+        "title": "T",
+        "pub_id": "SM-1",
+        "revision": rlsm.Revision("A", "x"),
+        "docx": Path("x.docx"),
+        "png": Path("x.png"),
+    }
     return rlsm.StationMap(**{**base, **fields})
 
 
@@ -315,8 +331,16 @@ class DocxOutput(unittest.TestCase):
         self.assertEqual(doc.sections[0].page_width.inches, 8.0)
 
     def test_letter_page_has_title_block_and_picture(self):
-        doc = self.build(station_map(sheet="letter", title="Test Map", subtitle="A subtitle", pub_id="SM-9",
-                                     revision=rlsm.Revision("Q", "1 January 2030"), minimal_chrome=True))
+        doc = self.build(
+            station_map(
+                sheet="letter",
+                title="Test Map",
+                subtitle="A subtitle",
+                pub_id="SM-9",
+                revision=rlsm.Revision("Q", "1 January 2030"),
+                minimal_chrome=True,
+            )
+        )
         texts = [p.text for p in doc.paragraphs if p.text]
         self.assertEqual(texts[0], "HART RAILROAD")
         self.assertIn("Station Map  ·  Test Map", texts)
@@ -326,8 +350,15 @@ class DocxOutput(unittest.TestCase):
         self.assertEqual(doc.sections[0].footer.paragraphs[0].text, "")
 
     def test_letter_page_without_minimal_chrome_gets_a_publication_footer(self):
-        doc = self.build(station_map(sheet="letter", title="Test Map", pub_id="SM-9",
-                                     revision=rlsm.Revision("Q", "1 January 2030"), minimal_chrome=False))
+        doc = self.build(
+            station_map(
+                sheet="letter",
+                title="Test Map",
+                pub_id="SM-9",
+                revision=rlsm.Revision("Q", "1 January 2030"),
+                minimal_chrome=False,
+            )
+        )
         footer = " ".join(p.text for p in doc.sections[0].footer.paragraphs)
         self.assertIn("SM-9", footer)
         self.assertNotIn("A subtitle", [p.text for p in doc.paragraphs])
@@ -335,9 +366,14 @@ class DocxOutput(unittest.TestCase):
     def test_letter_title_block_without_subtitle(self):
         doc = self.build(station_map(sheet="letter", title="Test Map"))
         texts = [p.text for p in doc.paragraphs if p.text]
-        self.assertEqual(texts, ["HART RAILROAD",
-                                 "Pittsburgh & Chartiers Valley Division  ·  Neville Island Operations",
-                                 "Station Map  ·  Test Map"])
+        self.assertEqual(
+            texts,
+            [
+                "HART RAILROAD",
+                "Pittsburgh & Chartiers Valley Division  ·  Neville Island Operations",
+                "Station Map  ·  Test Map",
+            ],
+        )
 
 
 class MainRun(unittest.TestCase):
@@ -348,11 +384,13 @@ class MainRun(unittest.TestCase):
             fixed = []
             for m in maps:
                 fixed.append(dataclasses.replace(m, png=tmp / "a" / m.png.name, docx=tmp / "d" / m.docx.name))
-            with mock.patch.object(rlsm, "MAPS", fixed), \
-                    mock.patch.object(rlsm, "DRAWERS", drawers), \
-                    mock.patch.object(rlsm, "ASSETS", tmp / "a"), \
-                    mock.patch.object(rlsm, "DOCS", tmp / "d"), \
-                    contextlib.redirect_stdout(buf):
+            with (
+                mock.patch.object(rlsm, "MAPS", fixed),
+                mock.patch.object(rlsm, "DRAWERS", drawers),
+                mock.patch.object(rlsm, "ASSETS", tmp / "a"),
+                mock.patch.object(rlsm, "DOCS", tmp / "d"),
+                contextlib.redirect_stdout(buf),
+            ):
                 rlsm.main()
             written = sorted(p.relative_to(tmp).as_posix() for p in tmp.rglob("*") if p.is_file())
             report = buf.getvalue().replace(str(tmp), "<tmp>")

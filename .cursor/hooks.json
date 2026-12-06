@@ -2,7 +2,37 @@
   "version": 1,
   "hooks": {
     "beforeShellExecution": [
-      { "command": "python3 .cursor/hooks/main_guard.py", "timeout": 30 }
+      {
+        "command": "python3 .claude/hooks/cursor_adapter.py main_guard.py",
+        "timeout": 300,
+        "failClosed": true
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "python3 .claude/hooks/cursor_adapter.py edit_guard.py",
+        "matcher": "Write",
+        "timeout": 60,
+        "failClosed": true
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "python3 .claude/hooks/cursor_adapter.py check_after_edit.py",
+        "matcher": "Write",
+        "timeout": 60
+      },
+      {
+        "command": "python3 .claude/hooks/cursor_adapter.py worktree_sweep.py",
+        "matcher": "Shell",
+        "timeout": 60
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "python3 .claude/hooks/cursor_adapter.py worktree_sweep.py",
+        "timeout": 60
+      }
     ]
   }
 }

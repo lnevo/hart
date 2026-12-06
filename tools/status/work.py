@@ -12,6 +12,7 @@ A lane's state is its latest `lane` event, moved on by its PRs: an open PR is re
 
 Usage: python3 tools/status/work.py OUT.json [--no-sample]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,21 +24,28 @@ import sys
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
+from collections.abc import Callable
 
 CODE = Path(__file__).resolve().parents[2]
-REPO = Path(os.environ.get("HART_REPO") or CODE)   # the checkout git runs in; build.py sets it when it runs origin/main's code
+REPO = Path(
+    os.environ.get("HART_REPO") or CODE
+)  # the checkout git runs in; build.py sets it when it runs origin/main's code
 sys.path.insert(0, str(CODE / "tools" / "agent"))
-import events  # noqa: E402
+import events
+import summary
 
 SCHEMA = 1
-DAYS = 14                    # how far back the page looks
-SAMPLE_HOURS = 24            # host load chart
+REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # why: make status-preview reads a merge of branches
+DAYS = 14  # how far back the page looks
+SAMPLE_HOURS = 24  # host load chart
 BLOCKS_SHOWN = 30
 EVENTS_SHOWN = 200
-SAMPLES_SHOWN = 720          # per project page: thinned evenly when the project ran longer than 12 hours
+SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
-PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft"
+PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
+LANE_LINE = re.compile(r"\ALane ([A-Z][A-Za-z]*-[A-Za-z0-9]+)\b[^\n]*?\bof wiki/projects/([\w-]+)\.md")
+MERGED_NOTE = re.compile(r"merged #\d+", re.I)
 Run = Callable[..., Any]
 
 
@@ -49,7 +57,7 @@ class Lane:
     branch: str = ""
     prs: list[int] = field(default_factory=list)
     eta: str = ""
-    eta_at: str = ""                # the ETA as a full time: its next HH:MM after the note that gave it
+    eta_at: str = ""  # the ETA as a full time: its next HH:MM after the note that gave it
     blocker: str = ""
     started: str = ""
     updated: str = ""
@@ -59,39 +67,58 @@ class Lane:
 class Project:
     id: str
     title: str
-    status: str                 # running | done | proposed, from the wiki Status line, else from project events
-    page: str                   # the wiki page's path in the repo
+    status: str  # running | done | proposed, from the wiki Status line, else from project events
+    page: str  # the wiki page's path in the repo
     coordinator: str = ""
-    claims: list[str] = field(default_factory=list)   # the page's Claimed: lines, as written
+    claims: list[str] = field(default_factory=list)  # the page's Claimed: lines, as written
+    goal: str = ""
+    questions: list[str] = field(default_factory=list)
     started: str = ""
     ended: str = ""
     lanes: list[Lane] = field(default_factory=list)
     timeline: list[dict[str, Any]] = field(default_factory=list)
-    samples: list[dict[str, Any]] = field(default_factory=list)   # host load over the project's span, at most SAMPLES_SHOWN
+    samples: list[dict[str, Any]] = field(
+        default_factory=list
+    )  # host load over the project's span, at most SAMPLES_SHOWN
 
 
 # ---- wiki pages ----
+
 
 def wiki_status(text: str) -> tuple[str, str, str]:
     """(title, status, coordinator) of a wiki/projects page; status is running, done or the Status word itself."""
     title = next((ln[2:].strip() for ln in text.splitlines() if ln.startswith("# ")), "")
     m = re.search(r"^Status:\s*(\w+)", text, re.M)
-    word = (m.group(1).lower() if m else "")
+    word = m.group(1).lower() if m else ""
     status = {"active": "running", "done": "done"}.get(word, word)
     c = re.search(r"^Coordinator:\s*(.+)$", text, re.M)
     return title, status, (c.group(1).strip() if c else "")
 
 
-def wiki_pages(run: Run = subprocess.run) -> dict[str, str]:
-    """{slug: page text} for wiki/projects/*.md on origin/main; {} when git cannot answer."""
+PROJECTS = "wiki/projects/"
+ARCHIVED = "archive/history/wiki/projects/"
+
+
+def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
+    """{slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot answer."""
     try:
-        names = run(["git", "-C", str(REPO), "ls-tree", "--name-only", "origin/main", "wiki/projects/"],
-                    capture_output=True, text=True, check=True, timeout=20).stdout.split()
+        names = run(
+            ["git", "-C", str(REPO), "ls-tree", "--name-only", REF, folder],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=20,
+        ).stdout.split()
         out = {}
         for name in names:
-            if name.endswith(".md"):
-                out[Path(name).stem] = run(["git", "-C", str(REPO), "show", f"origin/main:{name}"],
-                                           capture_output=True, text=True, check=True, timeout=20).stdout
+            if name.endswith(".md") and (only is None or Path(name).stem in only):
+                out[Path(name).stem] = run(
+                    ["git", "-C", str(REPO), "show", f"{REF}:{name}"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    timeout=20,
+                ).stdout
         return out
     except (OSError, subprocess.SubprocessError):
         return {}
@@ -99,12 +126,19 @@ def wiki_pages(run: Run = subprocess.run) -> dict[str, str]:
 
 # ---- GitHub ----
 
-def pull_requests(run: Run = subprocess.run) -> Optional[list[dict[str, Any]]]:
+
+def pull_requests(run: Run = subprocess.run) -> list[dict[str, Any]] | None:
     """Open and recent PRs, newest first; None when gh fails (the page then says GitHub was not read, and the
     reason goes to stderr, which cron keeps in its log)."""
     try:
-        out = run(["gh", "pr", "list", "--repo", "lnevo/hart", "--state", "all", "--limit", "100", "--json", PR_FIELDS],
-                  capture_output=True, text=True, check=True, timeout=60, cwd=str(REPO)).stdout
+        out = run(
+            ["gh", "pr", "list", "--repo", "lnevo/hart", "--state", "all", "--limit", "100", "--json", PR_FIELDS],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+            cwd=str(REPO),
+        ).stdout
         prs = json.loads(out)
         return prs if isinstance(prs, list) else None
     except subprocess.CalledProcessError as e:
@@ -114,47 +148,108 @@ def pull_requests(run: Run = subprocess.run) -> Optional[list[dict[str, Any]]]:
     return None
 
 
-def local(ts: Optional[str]) -> str:
+def local(ts: str | None) -> str:
     """A GitHub UTC time as local ISO with offset; '' for none."""
     if not ts:
         return ""
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().isoformat(timespec="seconds")
 
 
-def main_ci(run: Run = subprocess.run, now: Optional[datetime] = None) -> Optional[dict[str, Any]]:
+# why: a cancelled, skipped or neutral run says nothing about main; the last pass or fail does.
+NO_VERDICT = frozenset({"cancelled", "skipped", "neutral"})
+
+
+def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str, Any] | None:
     """Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer."""
     try:
-        out = run(["gh", "run", "list", "--repo", "lnevo/hart", "--workflow", "check.yml", "--branch", "main", "--event", "push",
-                   "--limit", "10", "--json", "conclusion,status,createdAt,updatedAt,headSha,url"],
-                  capture_output=True, text=True, check=True, timeout=60, cwd=str(REPO)).stdout
+        out = run(
+            [
+                "gh",
+                "run",
+                "list",
+                "--repo",
+                "lnevo/hart",
+                "--workflow",
+                "check.yml",
+                "--branch",
+                "main",
+                "--event",
+                "push",
+                "--limit",
+                "10",
+                "--json",
+                "conclusion,status,createdAt,updatedAt,headSha,url",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+            cwd=str(REPO),
+        ).stdout
         runs = json.loads(out)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
     if not isinstance(runs, list) or not runs:
         return None
-    done = [r for r in runs if r.get("status") == "completed"]
-    mins = sorted((datetime.fromisoformat(r["updatedAt"].replace("Z", "+00:00")) -
-                   datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00"))).total_seconds() / 60 for r in done)
+    done = [r for r in runs if r.get("status") == "completed" and r.get("conclusion") not in NO_VERDICT]
+    mins = sorted(
+        (
+            datetime.fromisoformat(r["updatedAt"].replace("Z", "+00:00"))
+            - datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00"))
+        ).total_seconds()
+        / 60
+        for r in done
+    )
     last = runs[0]
+    last_done = done[0] if done else {}
     midnight = (now or datetime.now().astimezone()).replace(hour=0, minute=0, second=0, microsecond=0)
     try:
-        today = int(run(["git", "-C", str(REPO), "rev-list", "--count", f"--since={midnight.isoformat()}", "origin/main"],
-                        capture_output=True, text=True, check=True, timeout=20).stdout.strip() or 0)
+        today = int(
+            run(
+                ["git", "-C", str(REPO), "rev-list", "--count", f"--since={midnight.isoformat()}", "origin/main"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=20,
+            ).stdout.strip()
+            or 0
+        )
     except (OSError, subprocess.SubprocessError, ValueError):
         today = None
-    return {"status": last.get("status"), "conclusion": last.get("conclusion"), "at": local(last.get("createdAt")),
-            "sha": last.get("headSha", "")[:12], "url": last.get("url", ""),
-            "median_min": round(mins[len(mins) // 2], 1) if mins else None, "commits_today": today}
+    return {
+        "status": last.get("status"),
+        "conclusion": last.get("conclusion"),
+        "at": local(last.get("createdAt")),
+        "sha": last.get("headSha", "")[:12],
+        "url": last.get("url", ""),
+        "done_conclusion": last_done.get("conclusion"),
+        "done_at": local(last_done.get("createdAt")),
+        "done_url": last_done.get("url", ""),
+        "median_min": round(mins[len(mins) // 2], 1) if mins else None,
+        "commits_today": today,
+    }
 
 
 # ---- projects and lanes ----
 
-def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: dict[str, str], since: date) -> list[Project]:
-    """Every project with an event since `since`, plus every page whose Status is active."""
+
+def build_projects(
+    evs: list[dict[str, Any]],
+    prs: list[dict[str, Any]],
+    pages: dict[str, str],
+    since: date,
+    archived: dict[str, str] | None = None,
+) -> list[Project]:
+    """Every project with an event since `since`, plus every page whose Status is active; an archived page is done."""
+    archived = archived or {}
     branch_lane: dict[str, tuple[str, str]] = {}
     for ev in evs:
         if ev["kind"] in ("worktree", "lane") and ev.get("project") and ev.get("branch"):
             branch_lane[ev["branch"]] = (ev["project"], ev.get("lane") or ev.get("topic") or ev["branch"])
+    for pr in prs:
+        named = pr_lane(pr)
+        if named and named[0] in pages:
+            branch_lane.setdefault(pr.get("headRefName", ""), named)
     by_branch: dict[str, list[dict[str, Any]]] = {}
     for pr in prs:
         by_branch.setdefault(pr.get("headRefName", ""), []).append(pr)
@@ -164,10 +259,23 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
 
     def project(pid: str) -> Project:
         if pid not in projects:
+            if pid not in pages and pid in archived:
+                title = wiki_status(archived[pid])[0]
+                projects[pid] = Project(pid, title or pid, "done", f"{ARCHIVED}{pid}.md")
+                return projects[pid]
             text = pages.get(pid, "")
             title, status, coord = wiki_status(text)
             claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
-            projects[pid] = Project(pid, title or pid, status or "running", f"wiki/projects/{pid}.md", coord, claims)
+            projects[pid] = Project(
+                pid,
+                title or pid,
+                status or "running",
+                f"{PROJECTS}{pid}.md",
+                coord,
+                claims,
+                summary.page_goal(text),
+                summary.owner_questions(text),
+            )
         return projects[pid]
 
     def lane(p: Project, lid: str) -> Lane:
@@ -178,11 +286,11 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
         p.lanes.append(ln)
         return ln
 
-    def owner(ev: dict[str, Any]) -> Optional[tuple[str, str]]:
+    def owner(ev: dict[str, Any]) -> tuple[str, str] | None:
         """(project, lane) an event belongs to: named in it, or through its branch or PR."""
         branch = ev.get("branch") or pr_branch.get(ev.get("pr", -1), "")
         by_branch = branch_lane.get(branch)
-        if ev.get("project"):           # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
+        if ev.get("project"):  # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
             branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
             return ev["project"], ev.get("lane") or branch_lane_id
         return by_branch
@@ -197,7 +305,7 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
         if ev["kind"] == "project":
             if ev.get("status") == "done":
                 p.ended = ev["at"]
-            if ev.get("status") and pid_status_from_events(pages, own[0]):
+            if ev.get("status") and pid_status_from_events(pages, archived, own[0]):
                 p.status = "done" if ev["status"] == "done" else "running"
         if not own[1]:
             continue
@@ -207,7 +315,7 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
         if ev["kind"] in ("lane", "worktree"):
             ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
             if ln.status != "blocked":
-                ln.blocker = ""             # a lane that moves on is no longer waiting
+                ln.blocker = ""  # a lane that moves on is no longer waiting
             ln.text = ev.get("text", ln.text)
             ln.branch = ev.get("branch", ln.branch)
         if ev["kind"] == "note":
@@ -216,10 +324,20 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
             ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
             if ev.get("blocker"):
                 ln.status = "blocked"
+            if MERGED_NOTE.match(ev.get("text", "")):
+                ln.status, ln.blocker = "merged", ""
+            elif "blocker" not in ev and ln.status == "blocked":
+                ln.status, ln.blocker = "running", ""
 
-    for branch, (pid, lid) in branch_lane.items():
+    lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for branch, key in branch_lane.items():
+        lane_prs.setdefault(key, []).extend(by_branch.get(branch, []))
+    for (pid, lid), found in lane_prs.items():
         ln = lane(project(pid), lid)
-        branch_prs = sorted(by_branch.get(branch, []), key=lambda x: x["number"])
+        branch_prs = sorted(found, key=lambda x: x["number"])
+        if branch_prs and not ln.started:
+            ln.started = min(local(pr.get("createdAt")) for pr in branch_prs)
+            ln.text = ln.text or branch_prs[-1].get("title", "")
         for pr in branch_prs:
             if pr["number"] not in ln.prs:
                 ln.prs.append(pr["number"])
@@ -228,7 +346,7 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
         if ln.status in ("blocked", "failed", "done"):
             continue
         if any(pr["state"] == "OPEN" for pr in branch_prs):
-            ln.status = "review"            # one PR still waits, whatever the others did
+            ln.status = "review"  # one PR still waits, whatever the others did
         elif any(pr["state"] == "MERGED" for pr in branch_prs):
             ln.status = "merged"
 
@@ -238,12 +356,39 @@ def build_projects(evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: 
     for p in projects.values():
         p.timeline.sort(key=lambda e: e["at"])
         p.lanes.sort(key=lambda ln: ln.started or "~")
-    return sorted(projects.values(), key=lambda p: (p.status != "running", -(ms(p.timeline[-1]["at"]) if p.timeline else 0)))
+    return sorted(
+        projects.values(), key=lambda p: (p.status != "running", -(ms(p.timeline[-1]["at"]) if p.timeline else 0))
+    )
 
 
-def pid_status_from_events(pages: dict[str, str], pid: str) -> bool:
-    """Project events set the status only for a project with no wiki Status line of its own."""
-    return not wiki_status(pages.get(pid, ""))[1]
+def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
+    if pr.get("state") not in ("OPEN", "MERGED"):
+        return None
+    m = LANE_LINE.match((pr.get("body") or "").lstrip())
+    return (m.group(2), m.group(1)) if m else None
+
+
+def old_head(text: str, head: str) -> bool:
+    m = re.search(r"\b([0-9a-f]{12})\b", text)
+    return bool(m and head and not head.startswith(m.group(1)))
+
+
+def lands_stopped(evs: list[dict[str, Any]], prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    still_open = {pr["number"]: pr for pr in prs if pr["state"] == "OPEN"}
+    last: dict[int, dict[str, Any]] = {}
+    for ev in evs:
+        if ev["kind"] in ("land", "merge") and ev.get("pr") in still_open:
+            last[ev["pr"]] = ev
+    return [
+        {"pr": n, "at": ev["at"], "text": ev.get("text", ""), "url": still_open[n]["url"]}
+        for n, ev in sorted(last.items())
+        if ev["kind"] == "land" and not old_head(ev.get("text", ""), still_open[n].get("headRefOid", ""))
+    ]
+
+
+def pid_status_from_events(pages: dict[str, str], archived: dict[str, str], pid: str) -> bool:
+    """Project events set the status only for a project with no wiki Status line of its own and no archived page."""
+    return not wiki_status(pages.get(pid, ""))[1] and (pid in pages or pid not in archived)
 
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -258,11 +403,15 @@ def eta_at(eta: str, given: str) -> str:
       "2026-12-03 14:00"        that day and time (also with a T), for any ETA further off
     Days are counted on the local clock, and the offset is the one in force on the ETA's day (a DST change between)."""
     text = str(eta or "").strip()
-    base = datetime.fromisoformat(given).astimezone().replace(tzinfo=None)   # the local wall clock
+    base = datetime.fromisoformat(given).astimezone().replace(tzinfo=None)  # the local wall clock
     d = re.fullmatch(r"(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):?(\d{2})", text)
     if d:
         try:
-            return datetime.fromisoformat(f"{d.group(1)}T{int(d.group(2)):02d}:{d.group(3)}").astimezone().isoformat(timespec="seconds")
+            return (
+                datetime.fromisoformat(f"{d.group(1)}T{int(d.group(2)):02d}:{d.group(3)}")
+                .astimezone()
+                .isoformat(timespec="seconds")
+            )
         except ValueError:
             return ""
     m = re.fullmatch(r"(?:([A-Za-z]+)\s+)?(\d{1,2}):?(\d{2})", text)
@@ -289,11 +438,16 @@ def ms(ts: str) -> float:
 
 # ---- host load ----
 
-def sample(run: Run = subprocess.run, minute: Optional[int] = None) -> dict[str, Any]:
+
+def sample(run: Run = subprocess.run, minute: int | None = None) -> dict[str, Any]:
     """This Mac's load and Claude counts, and every 5 minutes the Windows box's (an ssh round trip)."""
     load = os.getloadavg()[0]
     ps = run(["ps", "-axo", "comm"], capture_output=True, text=True, timeout=10).stdout.split("\n")
-    out: dict[str, Any] = {"mac_load1": round(load, 2), "mac_cpus": os.cpu_count(), "sessions": sum(1 for c in ps if c.strip() == "claude")}
+    out: dict[str, Any] = {
+        "mac_load1": round(load, 2),
+        "mac_cpus": os.cpu_count(),
+        "sessions": sum(1 for c in ps if c.strip() == "claude"),
+    }
     tasks = Path(os.environ.get("CLAUDE_TASKS_ROOT") or f"/private/tmp/claude-{os.getuid()}")
     cutoff = datetime.now().timestamp() - 180
     try:
@@ -306,14 +460,39 @@ def sample(run: Run = subprocess.run, minute: Optional[int] = None) -> dict[str,
 
 
 def win_load(run: Run) -> dict[str, Any]:
-    env = run(["bash", "-c", 'source tools/env/load_env.sh && echo "$HART_WIN_SSH ${HART_WIN_SSH_PORT:-2222}"'],
-              capture_output=True, text=True, cwd=str(REPO), timeout=10).stdout.split()
+    env = run(
+        ["bash", "-c", 'source tools/env/load_env.sh && echo "$HART_WIN_SSH ${HART_WIN_SSH_PORT:-2222}"'],
+        capture_output=True,
+        text=True,
+        cwd=str(REPO),
+        timeout=10,
+    ).stdout.split()
     if len(env) != 2:
         return {}
     try:
-        got = run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "LogLevel=ERROR", "-p", env[1], env[0],
-                   "wsl.exe -d Ubuntu-24.04 -- bash -s"], input='cut -d" " -f1 /proc/loadavg; nproc; ls -d ~/wt/*/ 2>/dev/null | wc -l\n',
-                  capture_output=True, text=True, timeout=30).stdout.replace("\r", " ").split()
+        got = (
+            run(
+                [
+                    "ssh",
+                    "-o",
+                    "BatchMode=yes",
+                    "-o",
+                    "ConnectTimeout=8",
+                    "-o",
+                    "LogLevel=ERROR",
+                    "-p",
+                    env[1],
+                    env[0],
+                    "wsl.exe -d Ubuntu-24.04 -- bash -s",
+                ],
+                input='cut -d" " -f1 /proc/loadavg; nproc; ls -d ~/wt/*/ 2>/dev/null | wc -l\n',
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            .stdout.replace("\r", " ")
+            .split()
+        )
         return {"win_load1": float(got[0]), "win_cpus": int(got[1]), "win_remote_runs": int(got[2])}
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):
         return {}
@@ -321,7 +500,8 @@ def win_load(run: Run) -> dict[str, Any]:
 
 # ---- hook blocks ----
 
-def hook_blocks(path: Path = HOOK_BLOCKS, since: Optional[datetime] = None) -> list[dict[str, Any]]:
+
+def hook_blocks(path: Path = HOOK_BLOCKS, since: datetime | None = None) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
     out = []
@@ -338,6 +518,7 @@ def hook_blocks(path: Path = HOOK_BLOCKS, since: Optional[datetime] = None) -> l
 
 # ---- the whole file ----
 
+
 def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
     """The samples from the project's first event to its end (now while it runs), thinned to SAMPLES_SHOWN."""
     if not p.timeline:
@@ -349,40 +530,72 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
     return inside[::step]
 
 
-def build(evs: list[dict[str, Any]], prs: Optional[list[dict[str, Any]]], pages: dict[str, str], blocks: list[dict[str, Any]],
-          now: datetime, main: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+def build(
+    evs: list[dict[str, Any]],
+    prs: list[dict[str, Any]] | None,
+    pages: dict[str, str],
+    blocks: list[dict[str, Any]],
+    now: datetime,
+    main: dict[str, Any] | None = None,
+    archived: dict[str, str] | None = None,
+) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
-    sample_from = (now - timedelta(hours=SAMPLE_HOURS)).timestamp()   # compared as times: offsets differ across a DST change
+    sample_from = (
+        now - timedelta(hours=SAMPLE_HOURS)
+    ).timestamp()  # compared as times: offsets differ across a DST change
     prs_ok = prs is not None
     prs = prs or []
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
-    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since)
+    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since, archived)
     for p in projects:
         p.samples = project_samples(p, samples, now)
     today = now.date().isoformat()
-    merged = [{"number": p["number"], "title": p["title"], "branch": p["headRefName"], "at": local(p["mergedAt"]), "url": p["url"]}
-              for p in prs if p["state"] == "MERGED" and local(p["mergedAt"])[:10] >= since.isoformat()]
+    merged = [
+        {
+            "number": p["number"],
+            "title": p["title"],
+            "branch": p["headRefName"],
+            "at": local(p["mergedAt"]),
+            "url": p["url"],
+        }
+        for p in prs
+        if p["state"] == "MERGED" and local(p["mergedAt"])[:10] >= since.isoformat()
+    ]
     return {
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
         "projects": [asdict(p) for p in projects],
-        "open_prs": [{"number": p["number"], "title": p["title"], "branch": p["headRefName"], "draft": p.get("isDraft", False),
-                      "at": local(p["createdAt"]), "url": p["url"]} for p in prs if p["state"] == "OPEN"],
+        "open_prs": [
+            {
+                "number": p["number"],
+                "title": p["title"],
+                "branch": p["headRefName"],
+                "draft": p.get("isDraft", False),
+                "checks": summary.checks_state(p.get("statusCheckRollup")),
+                "at": local(p["createdAt"]),
+                "url": p["url"],
+            }
+            for p in prs
+            if p["state"] == "OPEN"
+        ],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
         "merged_today": sum(1 for m in merged if m["at"][:10] == today),
         "deploys": deploys[-30:][::-1],
-        "last_deploy": {h: next((d for d in reversed(deploys) if h in str(d.get("host", "")).split("+")), None)
-                        for h in ("pi", "win", "website")},
+        "last_deploy": {
+            h: next((d for d in reversed(deploys) if h in str(d.get("host", "")).split("+")), None)
+            for h in ("pi", "win", "website")
+        },
         "samples": [e for e in samples if ms(e["at"]) >= sample_from],
         "blocks": blocks,
         "main": main,
+        "lands_stopped": lands_stopped(evs, prs),
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
     }
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Write the status portal's work data (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out")
     ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
@@ -394,8 +607,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         except OSError as e:
             print(f"work: sample not written: {e}", file=sys.stderr)
     since = (now - timedelta(days=DAYS)).date()
-    data = build(list(events.read(since)), pull_requests(), wiki_pages(), hook_blocks(since=now - timedelta(days=1)), now,
-                 main_ci(now=now))
+    evs, pages = list(events.read(since)), wiki_pages()
+    archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
+    data = build(
+        evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), now, main_ci(now=now), archived
+    )
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

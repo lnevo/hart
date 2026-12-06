@@ -18,6 +18,7 @@ It reads ops/hart-ops/data/trains.csv and checks three copies against it:
 
 It prints each problem and exits 1 when there is one.
 """
+
 from __future__ import annotations
 
 import json
@@ -25,12 +26,14 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import operations, paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
+hartlib.root.use("ops/hart-ops/card_pipeline", root=ROOT)
 import locos  # noqa: E402  (cats_engine: the CATS form of a roster_id)
 
 MASTER = operations.TRAINS_CSV
@@ -46,16 +49,28 @@ HEADER_FIELDS = {"TRAIN_SYMBOL": "train_symbol", "TRAIN_NAME": "train_name", "EN
 
 
 def read_master(path: Path = MASTER) -> list[dict[str, str]]:
-    trains = operations.read_trains(path, need=("engine", "font", "opspro_name"))   # a header without one stops
-    return [{"train_symbol": t.symbol, "train_name": t.name, "engine": t.engine, "font": t.font, "opspro_name":
-             t.opspro_name, "on_desks": "yes" if t.on_desks else "no"} for t in trains.values()]
+    trains = operations.read_trains(path, need=("engine", "font", "opspro_name"))  # a header without one stops
+    return [
+        {
+            "train_symbol": t.symbol,
+            "train_name": t.name,
+            "engine": t.engine,
+            "font": t.font,
+            "opspro_name": t.opspro_name,
+            "on_desks": "yes" if t.on_desks else "no",
+        }
+        for t in trains.values()
+    ]
 
 
 def crew_problems(trains: list[dict[str, str]], crew: dict) -> list[str]:
     symbols = {t["train_symbol"] for t in trains}
-    return [f"{CREW.relative_to(ROOT)}: crew job {job.get('id')!r} has code {job.get('code')!r}, which is no "
-            f"train_symbol of {MASTER.relative_to(ROOT)}"
-            for job in crew.get("jobs", []) if job.get("kind") == "crew" and job.get("code") not in symbols]
+    return [
+        f"{CREW.relative_to(ROOT)}: crew job {job.get('id')!r} has code {job.get('code')!r}, which is no "
+        f"train_symbol of {MASTER.relative_to(ROOT)}"
+        for job in crew.get("jobs", [])
+        if job.get("kind") == "crew" and job.get("code") not in symbols
+    ]
 
 
 def roster_problems(trains: list[dict[str, str]], names: list[str]) -> list[str]:
@@ -67,15 +82,17 @@ def roster_problems(trains: list[dict[str, str]], names: list[str]) -> list[str]
     for t in trains:
         name = t.get("opspro_name")
         if name and name in seen:
-            problems.append(f"{MASTER.relative_to(ROOT)}: {seen[name]} and {t['train_symbol']} share the opspro_name "
-                            f"{name!r}")
+            problems.append(
+                f"{MASTER.relative_to(ROOT)}: {seen[name]} and {t['train_symbol']} share the opspro_name {name!r}"
+            )
         elif name:
             seen[name] = t["train_symbol"]
     for name in names:
         if name in symbols or name in mapped or name in NOT_TRAINS:
             continue
-        problems.append(f"{rel}: Operations Pro train {name!r} is no train_symbol and no opspro_name of "
-                        f"{MASTER.relative_to(ROOT)}")
+        problems.append(
+            f"{rel}: Operations Pro train {name!r} is no train_symbol and no opspro_name of {MASTER.relative_to(ROOT)}"
+        )
     for name, symbol in mapped.items():
         if name not in names:
             problems.append(f"{MASTER.relative_to(ROOT)}: {symbol}'s opspro_name {name!r} is no train in {rel}")
@@ -83,11 +100,15 @@ def roster_problems(trains: list[dict[str, str]], names: list[str]) -> list[str]
             problems.append(f"{MASTER.relative_to(ROOT)}: {symbol}'s opspro_name {name!r} is another train's symbol")
     for name, why in NOT_TRAINS.items():
         if name not in names:
-            problems.append(f"check_train_symbols.NOT_TRAINS: {name!r} ({why}) is no longer in {rel}; drop it from "
-                            "NOT_TRAINS, or give the renamed train a row in trains.csv")
+            problems.append(
+                f"check_train_symbols.NOT_TRAINS: {name!r} ({why}) is no longer in {rel}; drop it from "
+                "NOT_TRAINS, or give the renamed train a row in trains.csv"
+            )
         elif name in symbols or name in mapped:
-            problems.append(f"check_train_symbols.NOT_TRAINS: {name!r} is in {MASTER.relative_to(ROOT)} now; drop it from "
-                            "NOT_TRAINS")
+            problems.append(
+                f"check_train_symbols.NOT_TRAINS: {name!r} is in {MASTER.relative_to(ROOT)} now; drop it from "
+                "NOT_TRAINS"
+            )
     return problems
 
 
@@ -97,8 +118,11 @@ def header_problems(trains: list[dict[str, str]], root: ET.Element) -> list[str]
     if data is None:
         return [f"{rel}: no TRAINSTORE/TRAINDATA"]
     records = [{col: rec.get(attr, "") for attr, col in HEADER_FIELDS.items()} for rec in data.findall("DATARECORD")]
-    want = [{col: locos.cats_engine(t[col]) if col == "engine" else t[col] for col in HEADER_FIELDS.values()}
-            for t in trains if t.get("on_desks") == "yes"]
+    want = [
+        {col: locos.cats_engine(t[col]) if col == "engine" else t[col] for col in HEADER_FIELDS.values()}
+        for t in trains
+        if t.get("on_desks") == "yes"
+    ]
     if records == want:
         return []
     problems = [f"{rel}: the CATS train list differs from {MASTER.relative_to(ROOT)}"]
@@ -108,7 +132,7 @@ def header_problems(trains: list[dict[str, str]], root: ET.Element) -> list[str]
 
 
 def main() -> int:
-    try:                                   # read_trains stops on a row out of shape: one line, no traceback
+    try:  # read_trains stops on a row out of shape: one line, no traceback
         trains = read_master()
     except operations.OpsDataError as exc:
         print(f"FAIL     check_train_symbols: {exc}")
@@ -120,8 +144,10 @@ def main() -> int:
         print(p)
     if problems:
         return 1
-    print(f"check_train_symbols: {len(trains)} trains; crew jobs, Operations Pro trains and the CATS train list agree"
-          f" ({len(NOT_TRAINS)} Operations Pro trains are open questions)")
+    print(
+        f"check_train_symbols: {len(trains)} trains; crew jobs, Operations Pro trains and the CATS train list agree"
+        f" ({len(NOT_TRAINS)} Operations Pro trains are open questions)"
+    )
     return 0
 
 

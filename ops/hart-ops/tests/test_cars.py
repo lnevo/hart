@@ -1,4 +1,5 @@
 """Car queue and Operations Pro merge rules."""
+
 import argparse
 import contextlib
 import io
@@ -10,7 +11,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
 
 import car_compare  # noqa: E402
 import car_fields  # noqa: E402
@@ -170,8 +176,15 @@ class FieldDifferenceTests(unittest.TestCase):
     """compare: field differences for cars held by the repository and a tool."""
 
     def row(self, rid="NW2", **kw):
-        base = {"roster_id": rid, "roster_road": "NW", "road_number": rid[2:], "car_type": "Flatcar",
-                "roster_length_ft": "52", "color": "Black", "notes": "owner note"}
+        base = {
+            "roster_id": rid,
+            "roster_road": "NW",
+            "road_number": rid[2:],
+            "car_type": "Flatcar",
+            "roster_length_ft": "52",
+            "color": "Black",
+            "notes": "owner note",
+        }
         base.update(kw)
         return base
 
@@ -182,29 +195,38 @@ class FieldDifferenceTests(unittest.TestCase):
 
     def diffs(self, rows, path):
         return car_fields.field_diffs(
-            car_fields.expected_cars(rows, car_fields.OPS_SKIP_TYPES), car_ops_roster.ops_car_attrs(path),
+            car_fields.expected_cars(rows, car_fields.OPS_SKIP_TYPES),
+            car_ops_roster.ops_car_attrs(path),
             car_fields.OPS_FIELDS,
         )
 
     def test_match_reports_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = self.ops(tmp, '<car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" length="52" color="Black"/>')
+            path = self.ops(
+                tmp, '<car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" length="52" color="Black"/>'
+            )
             self.assertEqual(self.diffs([self.row()], path), [])
 
     def test_single_field_difference(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = self.ops(tmp, '<car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" length="50" color="Black"/>')
+            path = self.ops(
+                tmp, '<car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" length="50" color="Black"/>'
+            )
             self.assertEqual(self.diffs([self.row()], path), [("NW2", "length", "52", "50")])
 
     def test_field_the_tool_does_not_carry_is_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = self.ops(tmp, '<car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" length="52" color="Black" weight="1"/>')
+            path = self.ops(
+                tmp, '<car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" length="52" color="Black" weight="1"/>'
+            )
             row = self.row(notes="changed", capy_lbs="99", ld_lmt_lbs="5")
             self.assertEqual(self.diffs([row], path), [])
 
     def test_type_is_not_compared_and_missing_cars_are_not_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = self.ops(tmp, '<car id="NW2" roadName="NW" roadNumber="2" type="Coke Hopper" length="52" color="Black"/>')
+            path = self.ops(
+                tmp, '<car id="NW2" roadName="NW" roadNumber="2" type="Coke Hopper" length="52" color="Black"/>'
+            )
             rows = [self.row("NW2", car_type="Hopper"), self.row("NW6")]  # NW6 is not in the tool
             self.assertEqual(self.diffs(rows, path), [])
 
@@ -217,7 +239,7 @@ class FieldDifferenceTests(unittest.TestCase):
     def test_missing_tool_file_is_not_reported_as_zero(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            car_compare.print_if_present(Path("/nonexistent/ops.xml"), False, lambda: [])
+            car_compare.print_if_present(Path("/nonexistent/ops.xml"), False, list)
         self.assertIn("Cannot check: /nonexistent/ops.xml is missing", out.getvalue())
         self.assertNotIn("Field differences", out.getvalue())
 
@@ -244,8 +266,11 @@ class FieldDifferenceTests(unittest.TestCase):
             diffs = car_fields.seed_meta_diffs(repo, copy, gen)
         self.assertEqual(
             diffs,
-            [("NW2", "car_class", "XM", "XI"), ("NW2", "car_type", "Boxcar", "Flatcar"),
-             ("NW2", "notes", "CarImagesFinal/b", "CarImagesFinal/x")],
+            [
+                ("NW2", "car_class", "XM", "XI"),
+                ("NW2", "car_type", "Boxcar", "Flatcar"),
+                ("NW2", "notes", "CarImagesFinal/b", "CarImagesFinal/x"),
+            ],
         )
 
     def test_added_cars_marks_and_remarks(self):
@@ -285,8 +310,15 @@ class FieldDifferenceTests(unittest.TestCase):
 
 
 def queued(roster_id):
-    return {"roster_id": roster_id, "reason": "new car", "queued": "d", "card_built": "",
-            "card_printed": "", "sts": "", "ops": ""}
+    return {
+        "roster_id": roster_id,
+        "reason": "new car",
+        "queued": "d",
+        "card_built": "",
+        "card_printed": "",
+        "sts": "",
+        "ops": "",
+    }
 
 
 class PublishStsFailureTests(unittest.TestCase):
@@ -336,8 +368,7 @@ class PublishStsFailureTests(unittest.TestCase):
             self.publish({"add_hart_cars.py": 3, "sync_hart_status.py": 0})
         self.assertEqual(
             str(ctx.exception),
-            "Publish: STS step failed:\n"
-            "  add_hart_cars.py exited 3; these cars stay queued for STS: A1",
+            "Publish: STS step failed:\n  add_hart_cars.py exited 3; these cars stay queued for STS: A1",
         )
         self.assertEqual(self.ran, ["add_hart_cars.py", "sync_hart_status.py"])
         self.assertEqual(self.final[0]["sts"], "")
@@ -354,9 +385,11 @@ class PublishStsFailureTests(unittest.TestCase):
 
     def test_main_exits_non_zero_with_the_message(self):
         """main() turns the failure into a non-zero exit carrying the message."""
-        with unittest.mock.patch.object(sys, "argv", ["cars.py", "publish"]), \
-                self.stubbed({"add_hart_cars.py": 1, "sync_hart_status.py": 1}), \
-                self.assertRaises(SystemExit) as ctx:
+        with (
+            unittest.mock.patch.object(sys, "argv", ["cars.py", "publish"]),
+            self.stubbed({"add_hart_cars.py": 1, "sync_hart_status.py": 1}),
+            self.assertRaises(SystemExit) as ctx,
+        ):
             cars.main()
         self.assertIn("add_hart_cars.py exited 1", str(ctx.exception.code))
         self.assertIn("sync_hart_status.py (out-of-service sync) exited 1", str(ctx.exception.code))
@@ -369,17 +402,30 @@ class MidIntakeRowTests(unittest.TestCase):
 
     def test_rows_mid_intake_read_back(self):
         from hartlib import operations
+
         cols = operations.CAR_COLUMNS
-        added = dict.fromkeys(cols, "") | {"reporting_marks": "NW", "road_number": "99999", "car_type": "Boxcar",
-                                           "roster_id": "NW99999", "roster_road": "NW",
-                                           "match_confidence": "questionnaire"}
-        cropped = dict.fromkeys(cols, "") | {"source_image": "IMG_1.png", "crop_status": "review",
-                                             "reporting_marks": "PRR", "road_number": "1", "car_type": "Flatcar",
-                                             "match_confidence": "intake"}
+        added = dict.fromkeys(cols, "") | {
+            "reporting_marks": "NW",
+            "road_number": "99999",
+            "car_type": "Boxcar",
+            "roster_id": "NW99999",
+            "roster_road": "NW",
+            "match_confidence": "questionnaire",
+        }
+        cropped = dict.fromkeys(cols, "") | {
+            "source_image": "IMG_1.png",
+            "crop_status": "review",
+            "reporting_marks": "PRR",
+            "road_number": "1",
+            "car_type": "Flatcar",
+            "match_confidence": "intake",
+        }
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "image_metadata.csv"
-            path.write_text(",".join(cols) + "\n" + "".join(",".join(r[c] for c in cols) + "\n"
-                                                           for r in (added, cropped)), encoding="utf-8")
+            path.write_text(
+                ",".join(cols) + "\n" + "".join(",".join(r[c] for c in cols) + "\n" for r in (added, cropped)),
+                encoding="utf-8",
+            )
             with self.assertRaises(operations.OpsDataError):
                 operations.read_cars(path)
             with unittest.mock.patch.object(car_repo, "METADATA", path):
@@ -391,10 +437,13 @@ class MidIntakeRowTests(unittest.TestCase):
     def test_main_turns_a_hartlib_stop_into_one_line(self):
         """A master hartlib stops on ends cars.py with its message, not a traceback."""
         from hartlib import operations
+
         bad = operations.OpsDataError("loco_queue.csv:2: cs105 'x' is not a date (YYYY-MM-DD)")
-        with unittest.mock.patch.object(sys, "argv", ["cars.py", "status"]), \
-                unittest.mock.patch.object(cars, "cmd_status", side_effect=bad), \
-                self.assertRaises(SystemExit) as ctx:
+        with (
+            unittest.mock.patch.object(sys, "argv", ["cars.py", "status"]),
+            unittest.mock.patch.object(cars, "cmd_status", side_effect=bad),
+            self.assertRaises(SystemExit) as ctx,
+        ):
             cars.main()
         self.assertEqual(ctx.exception.code, str(bad))
 

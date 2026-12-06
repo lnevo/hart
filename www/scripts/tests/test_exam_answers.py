@@ -1,22 +1,33 @@
 """Extra East answer key: answers.html is current with run.html, every question is read without running the game's
 code, the game and the key share one data module, and the game and the study deck use the same section names. Runs
 build_exam_answers.js with node; skipped when node is missing."""
+
 import json
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
-WWW = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+WWW = hartlib.root.REPO_ROOT / "www"
 SCRIPT = WWW / "scripts" / "build_exam_answers.js"
-RUN = WWW / "exam" / "run.js"          # the game's core; the runs and pools are in RUN_FILES
-RUN_FILES = [RUN] + [WWW / "exam" / f for f in ("run-tto.js", "run-1949.js", "run-modern.js", "run-signals.js", "run-yard.js")]
+RUN = WWW / "exam" / "run.js"  # the game's core; the runs and pools are in RUN_FILES
+RUN_FILES = [RUN] + [
+    WWW / "exam" / f for f in ("run-tto.js", "run-1949.js", "run-modern.js", "run-signals.js", "run-yard.js")
+]
 
 
 def run_source() -> str:
     """The game's scripts as one text: every ask({ call the key reads."""
     return "\n".join(f.read_text() for f in RUN_FILES)
+
+
 RUN_PAGE = WWW / "exam" / "run.html"
 INDEX = WWW / "exam" / "index.html"
 DATA = WWW / "exam" / "run-data.js"
@@ -62,10 +73,12 @@ class ExamAnswers(unittest.TestCase):
         ]
 
     def mini(self, body="", modern="", yard="", pool=""):
-        return json.loads(node(
-            f"const m=require({json.dumps(str(SCRIPT))});"
-            f"console.log(JSON.stringify(m.extract({json.dumps(self.files(body, modern, yard, pool))})))"
-        ))
+        return json.loads(
+            node(
+                f"const m=require({json.dumps(str(SCRIPT))});"
+                f"console.log(JSON.stringify(m.extract({json.dumps(self.files(body, modern, yard, pool))})))"
+            )
+        )
 
     Q = 'ask({sec:"def",src:"GC · 6.13",title:"t",body:"b",right:"r",wrong:[["w"]],why:"y"%s});'
 
@@ -77,17 +90,17 @@ class ExamAnswers(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "right chosen at play time"):
             self.mini('ask({sec:"def",src:"SC",title:"t",body:"b",right:hold?"a":"b",wrong:[["w"]],why:"y"});')
         # Fields the key does not show may still depend on the run.
-        self.assertEqual(len(self.mini(self.Q % ',ok:can?{}:{marks:1},after:o=>{if(o&&can)x()}')), 1)
+        self.assertEqual(len(self.mini(self.Q % ",ok:can?{}:{marks:1},after:o=>{if(o&&can)x()}")), 1)
 
     def test_comments_and_nested_templates_are_skipped(self):
         q = self.mini(
             'ask({sec:"def",src:"SC",title:"t",// don\'t shuffle }\n'
-            "body:`a ${`b ${1+1}`} c`,/* ) */right:\"r\",wrong:[[\"w\"]],why:\"y\"});"
+            'body:`a ${`b ${1+1}`} c`,/* ) */right:"r",wrong:[["w"]],why:"y"});'
         )
         self.assertEqual(q[0]["body"], "a b 2 c")
 
     def test_modern_run_label_source_names_and_figures(self):
-        q = self.mini(self.Q % "", self.Q % ',extra:semSvg(0)', self.Q % "", "()=>" + self.Q % "")
+        q = self.mini(self.Q % "", self.Q % ",extra:semSvg(0)", self.Q % "", "()=>" + self.Q % "")
         self.assertEqual([x["where"] for x in q], ["1949 run", "Modern run", "Modern run, on the road", "Yard job"])
         self.assertEqual(q[0]["src"], "GCOR · 6.13")
         # the figure is drawn by the data module's semSvg, the one the game draws with
@@ -99,9 +112,11 @@ class ExamAnswers(unittest.TestCase):
             self.mini(yard='\nask({sec:"def",title:"t",body:"b",right:"r",wrong:[["w"]]});')
 
     def test_getters_and_play_time_values_read_as_slots(self):
-        q = self.mini('ask({sec:"def",src:"SC",title:"Too close to "+p.tr.name,get body(){return `at ${STATIONS[j].n}`;},'
-                      'right:`${Math.max(0,p.by)} min`,wrong:[[fmt(t)],["b",{marks:1},"c"]],why:"y",'
-                      'after:o=>{s.x=o.replace(/[)}"`]/g,"")}});')[0]
+        q = self.mini(
+            'ask({sec:"def",src:"SC",title:"Too close to "+p.tr.name,get body(){return `at ${STATIONS[j].n}`;},'
+            'right:`${Math.max(0,p.by)} min`,wrong:[[fmt(t)],["b",{marks:1},"c"]],why:"y",'
+            'after:o=>{s.x=o.replace(/[)}"`]/g,"")}});'
+        )[0]
         self.assertEqual((q["title"], q["body"], q["right"]), ("Too close to [train]", "at [station]", "[n] min"))
         self.assertEqual(q["wrong"], [{"t": "[time]", "why": ""}, {"t": "b", "why": "c"}])
 
@@ -147,22 +162,33 @@ class ExamAnswers(unittest.TestCase):
             self.mini(yard="const ROAD_TWC=[];")
 
     def warrant(self, plan, name="w1"):
-        return json.loads(node(
-            f"const m=require({json.dumps(str(SCRIPT))});"
-            f"console.log(JSON.stringify(m.warrant({plan},{json.dumps(name)})))"
-        ))
+        return json.loads(
+            node(
+                f"const m=require({json.dumps(str(SCRIPT))});"
+                f"console.log(JSON.stringify(m.warrant({plan},{json.dumps(name)})))"
+            )
+        )
 
     def test_warrant_from_the_plan(self):
-        w = self.warrant('{box5Lead:12,warrants:{w1:{no:"101",at:"A",boxes:{2:["A","B","Main"],5:null},'
-                         'draws:{hold:[{8:[]},{10:[]}]}}}}')
-        self.assertEqual(w["boxes"], {"2": {"vals": ["A", "B", "Main"], "some": False}, "5": {"vals": None, "some": False},
-                                      "8": {"vals": [], "some": True}, "10": {"vals": [], "some": True}})
+        w = self.warrant(
+            '{box5Lead:12,warrants:{w1:{no:"101",at:"A",boxes:{2:["A","B","Main"],5:null},'
+            "draws:{hold:[{8:[]},{10:[]}]}}}}"
+        )
+        self.assertEqual(
+            w["boxes"],
+            {
+                "2": {"vals": ["A", "B", "Main"], "some": False},
+                "5": {"vals": None, "some": False},
+                "8": {"vals": [], "some": True},
+                "10": {"vals": [], "some": True},
+            },
+        )
         with self.assertRaisesRegex(AssertionError, "warrant 101 sets box 8 twice"):
             self.warrant('{warrants:{w1:{no:"101",at:"A",boxes:{8:[]},draws:{hold:[{8:[]},{10:[]}]}}}}')
         with self.assertRaisesRegex(AssertionError, "draw hold is not a pair of box sets"):
             self.warrant('{warrants:{w1:{no:"101",at:"A",boxes:{},draws:{hold:[{8:[]}]}}}}')
         with self.assertRaisesRegex(AssertionError, "TWC_PLAN has no warrant w9"):
-            self.warrant('{warrants:{}}', "w9")
+            self.warrant("{warrants:{}}", "w9")
 
     def test_questions_needing_the_sheet_have_a_reference(self):
         out = node(
@@ -192,8 +218,7 @@ class ExamAnswers(unittest.TestCase):
             self.assertNotRegex(v, r"\{\w+\}", k)
 
     def special(self, notes):
-        return node(f"const m=require({json.dumps(str(SCRIPT))});"
-                    f"console.log(m.specialInstructions({notes}))").strip()
+        return node(f"const m=require({json.dumps(str(SCRIPT))});console.log(m.specialInstructions({notes}))").strip()
 
     def test_special_instructions_come_from_the_sheet_notes(self):
         self.assertEqual(self.special('{tto:["One.","Two (Rule 5)."]}'), "<li>One.</li><li>Two (Rule 5).</li>")
@@ -206,11 +231,13 @@ class ExamAnswers(unittest.TestCase):
 
     def test_key_and_game_read_one_data_module(self):
         """The key's references come from run-data.js, and the page loads it before every run file."""
-        out = json.loads(node(
-            f"const m=require({json.dumps(str(SCRIPT))}),d=require({json.dumps(str(DATA))});"
-            "const R=m.references();console.log(JSON.stringify({same:m.DATA===d,n:d.STATIONS.length,"
-            "rows:(R.tt.html.match(/<tr><td>/g)||[]).length}))"
-        ))
+        out = json.loads(
+            node(
+                f"const m=require({json.dumps(str(SCRIPT))}),d=require({json.dumps(str(DATA))});"
+                "const R=m.references();console.log(JSON.stringify({same:m.DATA===d,n:d.STATIONS.length,"
+                "rows:(R.tt.html.match(/<tr><td>/g)||[]).length}))"
+            )
+        )
         self.assertTrue(out["same"])
         self.assertEqual(out["rows"], out["n"], "one time-table row per station in run-data.js")
         scripts = re.findall(r'<script src="([^"]+)"', RUN_PAGE.read_text())
@@ -221,6 +248,7 @@ class ExamAnswers(unittest.TestCase):
 
     def test_a_question_outside_the_run_files_stops_the_build(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             for f in ("run.js", "run-data.js", "run-title.js", "run-tto.js"):
                 (Path(tmp) / f).write_text("// no questions\n")
@@ -236,8 +264,10 @@ class ExamAnswers(unittest.TestCase):
 
     def test_broken_data_stops_the_build(self):
         with self.assertRaisesRegex(AssertionError, "run-data.js: STATIONS is not a list.*; TWC_PLAN has no box5Lead"):
-            node(f"const m=require({json.dumps(str(SCRIPT))});"
-                 "m.references({...m.DATA,STATIONS:[{n:'A'}],TWC_PLAN:{warrants:{}}})")
+            node(
+                f"const m=require({json.dumps(str(SCRIPT))});"
+                "m.references({...m.DATA,STATIONS:[{n:'A'}],TWC_PLAN:{warrants:{}}})"
+            )
 
     def test_warrant_box_value_count_must_match_its_blanks(self):
         with self.assertRaisesRegex(AssertionError, "box 5 has 2 values for 1 blanks"):
@@ -305,7 +335,8 @@ class ExamAnswers(unittest.TestCase):
         block), and no other."""
         load = "".join(
             f"vm.runInContext(fs.readFileSync({json.dumps(str(WWW / f))},'utf8'),c,{{filename:{json.dumps(f)}}});"
-            for f in ("js/game-engine.js", "exam/run-data.js", "exam/signals.js"))
+            for f in ("js/game-engine.js", "exam/run-data.js", "exam/signals.js")
+        )
         fakes = (
             "const G=window.GameEngine,D=window.ExtraEastData,asked=[],noop=()=>{},scene=()=>noop;"
             "const S={fmt:G.fmt,randSetup:()=>Math.random(),rnd:(a,b)=>G.rnd(a,b,Math.random),pick:a=>G.pick(a,Math.random),"
@@ -316,8 +347,9 @@ class ExamAnswers(unittest.TestCase):
             "let s=3;Math.random=()=>(s=(s*16807)%2147483647)/2147483647;this.asked=asked;"
         )
         out = node(
-            "const vm=require('vm'),fs=require('fs');const c={};c.window=c;vm.createContext(c);" + load +
-            f"vm.runInContext({json.dumps(fakes)},c);"
+            "const vm=require('vm'),fs=require('fs');const c={};c.window=c;vm.createContext(c);"
+            + load
+            + f"vm.runInContext({json.dumps(fakes)},c);"
             f"vm.runInContext(fs.readFileSync({json.dumps(str(WWW / 'exam' / 'run-signals.js'))},'utf8'),c);"
             "for(let n=0;n<300;n++)c.window.ExtraEast.startSIG('speed');"
             "console.log(JSON.stringify({used:[...new Set(c.asked.filter(o=>o.gen==='speed').map(o=>o.src))],"
@@ -342,15 +374,19 @@ class SectionNames(unittest.TestCase):
     def test_guide_game_and_cards_share_sections(self):
         index = INDEX.read_text()
         engine = WWW / "js" / "game-engine.js"  # both games take their section names from it
-        got = json.loads(node(
-            "const vm=require('vm'),fs=require('fs');const c={};vm.createContext(c);"
-            f"vm.runInContext(fs.readFileSync({json.dumps(str(WWW / 'exam' / 'signals.js'))},'utf8'),c);"
-            f"vm.runInContext(fs.readFileSync({json.dumps(str(WWW / 'exam' / 'deck-data.js'))},'utf8')+';this.S=SECTIONS',c);"
-            f"console.log(JSON.stringify({{deck:Object.entries(c.S),game:Object.entries(require({json.dumps(str(engine))}).DECK_SECTIONS)}}))"
-        ))
+        got = json.loads(
+            node(
+                "const vm=require('vm'),fs=require('fs');const c={};vm.createContext(c);"
+                f"vm.runInContext(fs.readFileSync({json.dumps(str(WWW / 'exam' / 'signals.js'))},'utf8'),c);"
+                f"vm.runInContext(fs.readFileSync({json.dumps(str(WWW / 'exam' / 'deck-data.js'))},'utf8')+';this.S=SECTIONS',c);"
+                f"console.log(JSON.stringify({{deck:Object.entries(c.S),game:Object.entries(require({json.dumps(str(engine))}).DECK_SECTIONS)}}))"
+            )
+        )
         self.assertEqual(got["deck"], got["game"], "game-engine.js DECK_SECTIONS must match the deck's SECTIONS")
         names = dict(got["deck"])
-        guide = re.findall(r'<article id="learn-(\w+)" data-sec="\1" data-short="([^"]+)">\s*<h3>\d+\. ([^<]+)</h3>', index)
+        guide = re.findall(
+            r'<article id="learn-(\w+)" data-sec="\1" data-short="([^"]+)">\s*<h3>\d+\. ([^<]+)</h3>', index
+        )
         self.assertEqual([k for k, _, _ in guide], list(names), "study guide sections follow the card order")
         for k, short, h3 in guide:
             want = names[k].replace("&", "&amp;")

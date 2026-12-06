@@ -39,6 +39,7 @@ Every staging switch (level 1 of switches.csv) is in one desk area and every sta
 sheet's stations are stations. A row that breaks a rule stops the
 build with the file and line. --check regenerates in memory and exits 1 if a file differs.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,7 +48,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA
 from hartlib import hand_lists, layer_files, paths  # noqa: E402
 from hartlib import railroad_facts as rf  # noqa: E402
@@ -55,8 +61,8 @@ from hartlib.railroad_facts import DeskArea, FactsError, station_group_rows  # n
 
 LEVEL = "1"
 STATIONS = pd.DATA / "stations.csv"
-SHEETS = hand_lists.SHEETS_FILE      # the station detail sheets (hartlib.hand_lists.read_sheet_rows)
-SHEET = "staging"     # the sections of plan_generated.json and preferences_generated.json this writes
+SHEETS = hand_lists.SHEETS_FILE  # the station detail sheets (hartlib.hand_lists.read_sheet_rows)
+SHEET = "staging"  # the sections of plan_generated.json and preferences_generated.json this writes
 SWITCHES = paths.LAYOUT_DATA / "switches.csv"
 
 
@@ -69,8 +75,8 @@ class Station:
     line: int
     name: str
     switches: tuple[str, ...]
-    tracks: tuple[str, ...] | None       # None: the tracks that run from its switches
-    station_id: str = ""                 # its station_id (st:barn), which a sheet names it by
+    tracks: tuple[str, ...] | None  # None: the tracks that run from its switches
+    station_id: str = ""  # its station_id (st:barn), which a sheet names it by
 
 
 SHEET_ID = re.compile(r"sheet:[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -80,7 +86,7 @@ SHEET_ID = re.compile(r"sheet:[a-z0-9]+(?:-[a-z0-9]+)*")
 class Sheet:
     line: int
     name: str
-    stations: tuple[str, ...]            # the names of its stations
+    stations: tuple[str, ...]  # the names of its stations
     sheet_id: str = ""
 
 
@@ -97,10 +103,13 @@ def _staging_row(where: str, name: str, level: str) -> None:
     try:
         number = int(level)
     except ValueError as exc:
-        raise SetsError(f"{where} ({name}): level {level!r} is not a level number (1 staging, 2 main, 3 upper)") from exc
+        raise SetsError(
+            f"{where} ({name}): level {level!r} is not a level number (1 staging, 2 main, 3 upper)"
+        ) from exc
     if number != int(LEVEL):
-        raise SetsError(f"{where} ({name}): level {level!r}; only staging (level {LEVEL}) stations and sheets are "
-                        "built so far")
+        raise SetsError(
+            f"{where} ({name}): level {level!r}; only staging (level {LEVEL}) stations and sheets are built so far"
+        )
 
 
 def staging_switches(path: Path = SWITCHES) -> set[str]:
@@ -120,14 +129,20 @@ def read_masters(path: Path = STATIONS, switches: set[str] | None = None) -> tup
         for st in rows:
             _staging_row(_where(path, st.line), st.name, str(st.level))
         areas = rf.desk_areas(rows, path, known)
-        named = rf.station_tracks(rows, path)        # the tracks' names, by their block IDs, from the name store
+        named = rf.station_tracks(rows, path)  # the tracks' names, by their block IDs, from the name store
         ids = {r["station"]: r["station_id"] for _line, r in rf.read_rows(path, ("station",), optional=("station_id",))}
     except FactsError as exc:
         raise SetsError(str(exc)) from exc
-    stations = [Station(st.line, st.name, st.switches,
-                        None if st.track_ids is None else tuple(n.removeprefix("Track ") for n in named.get(st.name, ())),
-                        ids.get(st.name, ""))
-                for st in rows]
+    stations = [
+        Station(
+            st.line,
+            st.name,
+            st.switches,
+            None if st.track_ids is None else tuple(n.removeprefix("Track ") for n in named.get(st.name, ())),
+            ids.get(st.name, ""),
+        )
+        for st in rows
+    ]
     return areas, stations
 
 
@@ -137,8 +152,8 @@ def read_sheets(stations: list[Station], path: Path = SHEETS, stations_path: Pat
     is no station_id of the stations."""
     known = {s.station_id: s.name for s in stations if s.station_id}
     out: list[Sheet] = []
-    names: dict[str, int] = {}               # sheet name -> its line
-    sheet_ids: dict[str, int] = {}           # sheet_id -> its line
+    names: dict[str, int] = {}  # sheet name -> its line
+    sheet_ids: dict[str, int] = {}  # sheet_id -> its line
     try:
         rows = hand_lists.read_sheet_rows(path)
     except FactsError as exc:
@@ -150,8 +165,10 @@ def read_sheets(stations: list[Station], path: Path = SHEETS, stations_path: Pat
             raise SetsError(f"{where}: sheet {r['sheet']!r} is empty or also on line {names.get(r['sheet'])}")
         names[r["sheet"]] = line
         if not SHEET_ID.fullmatch(r["sheet_id"]) or r["sheet_id"] in sheet_ids:
-            raise SetsError(f"{where} ({r['sheet']}): sheet_id {r['sheet_id']!r} is not sheet:<lower-case words joined "
-                            f"by -> or is also on line {sheet_ids.get(r['sheet_id'])}")
+            raise SetsError(
+                f"{where} ({r['sheet']}): sheet_id {r['sheet_id']!r} is not sheet:<lower-case words joined "
+                f"by -> or is also on line {sheet_ids.get(r['sheet_id'])}"
+            )
         sheet_ids[r["sheet_id"]] = line
         st = _split(r["stations"])
         if not st:
@@ -174,16 +191,20 @@ def generated_keys(cps, stations) -> dict:
     over["stations"] = {s.name: list(s.switches) for s in stations}
     over["control_points"] = {c.name: {"switches": list(c.switches), "code": c.code} for c in cps}
     over["station_tracks"] = {s.name: list(s.tracks) for s in stations if s.tracks is not None}
-    over["_control_points"] = ("Written by tools/schematic/build_staging_sets.py from stations.csv (stations, "
-                               "station_tracks, and control_points: the desk areas, by desk_code); edit that "
-                               "file, not these keys.")
+    over["_control_points"] = (
+        "Written by tools/schematic/build_staging_sets.py from stations.csv (stations, "
+        "station_tracks, and control_points: the desk areas, by desk_code); edit that "
+        "file, not these keys."
+    )
     return over
 
 
-DETAIL_NOTE = ("Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations (stations.csv). "
-               "South Yard covers the yard and the Barn (owner, 2026-11-14); West Yard pairs the hand map with Brick "
-               "and Plane; Princess is the hand map's Shenango. Written by tools/schematic/build_staging_sets.py from "
-               "sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key.")
+DETAIL_NOTE = (
+    "Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations (stations.csv). "
+    "South Yard covers the yard and the Barn (owner, 2026-11-14); West Yard pairs the hand map with Brick "
+    "and Plane; Princess is the hand map's Shenango. Written by tools/schematic/build_staging_sets.py from "
+    "sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key."
+)
 
 
 def generated_preferences(sheets, stations) -> dict:
@@ -197,9 +218,11 @@ def check_hand_preferences(data: Path) -> None:
     hand = layer_files.read("preferences", SHEET, data)
     clash = [k for k in generated_preferences([], []) if k in hand and not k.startswith("_")]  # a note hides nothing
     if clash:
-        raise SetsError(f"preferences.json[{SHEET}] holds {', '.join(clash)}: build_staging_sets.py writes "
-                        f"{'it' if len(clash) == 1 else 'them'} to preferences_generated.json from sheets.csv; "
-                        "delete the hand copy")
+        raise SetsError(
+            f"preferences.json[{SHEET}] holds {', '.join(clash)}: build_staging_sets.py writes "
+            f"{'it' if len(clash) == 1 else 'them'} to preferences_generated.json from sheets.csv; "
+            "delete the hand copy"
+        )
 
 
 def wanted(data: Path | None = None) -> dict[Path, str]:
@@ -207,16 +230,19 @@ def wanted(data: Path | None = None) -> dict[Path, str]:
     data = pd.DATA if data is None else data
     cps, stations = read_masters()
     sheets = read_sheets(stations)
-    try:      # stop here, at the source, if a switch has no OS block: the website build and the layout checks read
-              # these rows through station_group_rows and would stop later (step 8)
+    try:  # stop here, at the source, if a switch has no OS block: the website build and the layout checks read
+        # these rows through station_group_rows and would stop later (step 8)
         station_group_rows(STATIONS, SWITCHES)
     except FactsError as exc:
         raise SetsError(str(exc)) from exc
     try:
         check_hand_preferences(data)
-        return {**layer_files.generated_texts({SHEET: generated_keys(cps, stations)}, data),
-                **layer_files.generated_texts({SHEET: generated_preferences(sheets, stations)}, data,
-                                              layer_files.PREFS_GENERATED)}
+        return {
+            **layer_files.generated_texts({SHEET: generated_keys(cps, stations)}, data),
+            **layer_files.generated_texts(
+                {SHEET: generated_preferences(sheets, stations)}, data, layer_files.PREFS_GENERATED
+            ),
+        }
     except layer_files.LayerFileError as exc:
         raise SetsError(str(exc)) from exc
 

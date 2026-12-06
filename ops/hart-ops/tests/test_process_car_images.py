@@ -1,4 +1,5 @@
 """process_car_images: roster rows, the metadata row of one photo, duplicates and the command guard."""
+
 import sys
 import tempfile
 import unittest
@@ -7,7 +8,12 @@ from unittest import mock
 
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
 
 import process_car_images as proc  # noqa: E402
 
@@ -19,8 +25,13 @@ ROSTER = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 NW = proc.RosterCar(
-    roster_id="NW32800", roster_road="NW", road_number="32800", car_type="Hopper",
-    roster_length_ft="40", roster_weight_oz="2.5", roster_weight_tons="30",
+    roster_id="NW32800",
+    roster_road="NW",
+    road_number="32800",
+    car_type="Hopper",
+    roster_length_ft="40",
+    roster_weight_oz="2.5",
+    roster_weight_tons="30",
 )
 
 
@@ -91,8 +102,7 @@ class Duplicates(unittest.TestCase):
 
 class Command(unittest.TestCase):
     def test_main_refuses_without_the_rebuild_flag(self):
-        with mock.patch.object(sys, "argv", ["process_car_images.py"]), \
-                mock.patch.object(proc, "process_all") as run:
+        with mock.patch.object(sys, "argv", ["process_car_images.py"]), mock.patch.object(proc, "process_all") as run:
             with self.assertRaises(SystemExit):
                 proc.main()
         run.assert_not_called()

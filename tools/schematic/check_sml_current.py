@@ -8,13 +8,19 @@ the base without what discovery cannot see, such as comments, sensor user names 
 base in memory (build_tables.py --base-hash does the same) and compares. A mismatch means a mast, turnout, block or
 track changed since the last discovery, so the file may name a pair that is gone or miss one that is new.
 """
+
 from __future__ import annotations
 
 import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import build_layout_le as ble  # noqa: E402
 import build_tables as bt  # noqa: E402
 import publish_draft as pd  # noqa: E402
@@ -22,8 +28,10 @@ from hartlib import paths  # noqa: E402
 from hartlib import tables_sml as sml  # noqa: E402
 
 STAMP = sml.DISCOVERED.with_suffix(".stamp")
-STALE = ("SML discovery is stale: make panels on the Mac discovers itself; elsewhere run "
-         "jmri/layouts/hart/scripts/run_sml_discover.sh on the Mac (PanelPro), then make panels")
+STALE = (
+    "SML discovery is stale: make panels on the Mac discovers itself; elsewhere run "
+    "jmri/layouts/hart/scripts/run_sml_discover.sh on the Mac (PanelPro), then make panels"
+)
 # The exit code for stale, apart from 1 (an uncaught exception) and 2 (a build error): make panels on the Mac discovers
 # only on this one (build_panels.sh, discover_sml).
 EXIT_STALE = 4

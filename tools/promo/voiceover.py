@@ -17,16 +17,23 @@ predictor. Listen to every line: rerun with --only key to redo one.
 
 f5-tts-mlx 0.2.6 with mlx 0.32 needs int(dur) in cfm.py's random.normal call.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import pkgutil
+import sys
 import tempfile
 from pathlib import Path
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+ROOT = hartlib.root.REPO_ROOT
 SR, HOP = 24000, 256
 GENERIC_TEXT = "Some call me nature, others call me mother nature."
 
@@ -110,11 +117,17 @@ def _main() -> None:
         if only and key not in only:
             continue
         frames = ref_frames + int(ref_frames / len(ref_text) * len(text) / args.speed)
-        wave, _ = model.sample(mx.expand_dims(audio, 0),
-                               text=convert_char_to_pinyin([ref_text + " " + text]),
-                               duration=frames, steps=args.steps, method="rk4",
-                               cfg_strength=2.0, sway_sampling_coef=-1.0, seed=args.seed + k)
-        wave = np.array(wave[audio.shape[0]:]) / gain
+        wave, _ = model.sample(
+            mx.expand_dims(audio, 0),
+            text=convert_char_to_pinyin([ref_text + " " + text]),
+            duration=frames,
+            steps=args.steps,
+            method="rk4",
+            cfg_strength=2.0,
+            sway_sampling_coef=-1.0,
+            seed=args.seed + k,
+        )
+        wave = np.array(wave[audio.shape[0] :]) / gain
         path = out / f"{k:02d}-{key}.wav"
         sf.write(path, wave, SR)
         print(f"{path}  {len(wave) / SR:.2f}s")
@@ -132,12 +145,15 @@ def write_words(wavs: list[Path], only: set[str] | None) -> None:
     for wav in wavs:
         if only and wav.stem.split("-", 1)[1] not in only:
             continue
-        r = mlx_whisper.transcribe(str(wav), word_timestamps=True,
-                                   path_or_hf_repo="mlx-community/whisper-large-v3-turbo")
-        words = [{"w": w["word"].strip(), "start": round(w["start"], 3), "end": round(w["end"], 3)}
-                 for seg in r["segments"] for w in seg["words"]]
-        wav.with_suffix(".json").write_text(json.dumps({"text": r["text"].strip(),
-                                                        "words": words}, indent=1))
+        r = mlx_whisper.transcribe(
+            str(wav), word_timestamps=True, path_or_hf_repo="mlx-community/whisper-large-v3-turbo"
+        )
+        words = [
+            {"w": w["word"].strip(), "start": round(w["start"], 3), "end": round(w["end"], 3)}
+            for seg in r["segments"]
+            for w in seg["words"]
+        ]
+        wav.with_suffix(".json").write_text(json.dumps({"text": r["text"].strip(), "words": words}, indent=1))
         print(f"{wav.name}: {r['text'].strip()}")
 
 

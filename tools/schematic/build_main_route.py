@@ -37,6 +37,7 @@ gives each of them an entry flagged "main" in the plugin's `name` edit, and no o
 the short link between the halves of a crossover are left out, as the plugin marks them itself. A line with `count` yes is the way the mileposts run: milepost_route is its stops, one hop from each to the
 next (the origin, Switch 1 at MP 5.7, stays in milepost_origin).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -49,16 +50,25 @@ from collections import defaultdict
 from collections.abc import Callable
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and the pinned plugin
-from hartlib import hand_lists, layer_files, track_names  # noqa: E402  (publish_draft put tools/hartlib/src on the path)
+from hartlib import (  # noqa: E402  (publish_draft put tools/hartlib/src on the path)
+    hand_lists,
+    layer_files,
+    track_names,
+)
 
 LINES = pd.DATA / hand_lists.MAIN_LINES_NAME
 GRAPH = pd.GRAPHS / "main.json"
 COLUMNS = hand_lists.MAIN_LINE_COLUMNS
 SHEETS = hand_lists.SHEETS
 STAGING_GRAPH = pd.GRAPHS / "staging.json"
-TIE = 1e-6          # centimetres: two ways this close are a tie
+TIE = 1e-6  # centimetres: two ways this close are a tie
 
 
 class RouteError(ValueError):
@@ -112,7 +122,7 @@ class Plan:
     def node(self, ref: str) -> str:
         try:
             return self.by_label(self.g, ref)
-        except RouteError as exc:    # none or several junctions answer to it
+        except RouteError as exc:  # none or several junctions answer to it
             raise RouteError(f"main line stop {ref!r}: {exc}") from exc
 
     def name(self, n: str) -> str:
@@ -120,7 +130,7 @@ class Plan:
         of one number) "number@track", by a track named at it; it must find only this node again."""
         d = self.g["nodes"][n]
         label = d.get("label")
-        if d["kind"] == "end":      # a helix end is called by its track's name
+        if d["kind"] == "end":  # a helix end is called by its track's name
             label = next((e["names"][0] for e in self.g["edges"] if n in (e["u"], e["v"]) and e["names"]), None)
         tries = [label] if label else []
         if d["kind"] != "end" and label:
@@ -160,8 +170,10 @@ class Plan:
         if len(ways) > 1 and self._parallel_only(ways, double):
             return ways[0]
         if len(ways) > 1:
-            raise RouteError(f"{self.name(a)} to {self.name(b)} has {len(ways)} equally short ways; name a switch "
-                             "between them in `via`")
+            raise RouteError(
+                f"{self.name(a)} to {self.name(b)} has {len(ways)} equally short ways; name a switch "
+                "between them in `via`"
+            )
         return ways[0]
 
     def _parallel_only(self, ways, double) -> bool:
@@ -171,8 +183,10 @@ class Plan:
         if len(stops) != 1:
             return False
         for hops in zip(*ways):
-            if len({id(e) for _f, e, _t in hops}) > 1 and \
-                    frozenset(self.name(x) for x in (hops[0][0], hops[0][2])) not in double:
+            if (
+                len({id(e) for _f, e, _t in hops}) > 1
+                and frozenset(self.name(x) for x in (hops[0][0], hops[0][2])) not in double
+            ):
                 return False
         return True
 
@@ -202,9 +216,10 @@ def line_hops(plan: Plan, row: dict, exact: bool = False) -> list[tuple[str, str
             continue
         near = plan.between(a, b)
         if not near:
-            raise RouteError(f"{row['line']}: no track joins {plan.name(a)} and {plan.name(b)}; name the junctions "
-                             "between them")
-        steps += [(a, e, b) for e in near]       # two or more: the hops below stop unless `double` names the pair
+            raise RouteError(
+                f"{row['line']}: no track joins {plan.name(a)} and {plan.name(b)}; name the junctions between them"
+            )
+        steps += [(a, e, b) for e in near]  # two or more: the hops below stop unless `double` names the pair
     loop = [plan.node(s) for s in split(row["loop"])]
     if loop:
         ring = [nodes[-1], *loop, nodes[-1]]
@@ -220,16 +235,20 @@ def line_hops(plan: Plan, row: dict, exact: bool = False) -> list[tuple[str, str
         if len(both) > 1:
             pair = frozenset(plan.name(x) for x in (a, b))
             if pair not in double:
-                raise RouteError(f"{row['line']}: {plan.name(a)} and {plan.name(b)} are joined by {len(both)} tracks; "
-                                 f"say in `double` ({plan.name(a)}-{plan.name(b)}) that both are main")
+                raise RouteError(
+                    f"{row['line']}: {plan.name(a)} and {plan.name(b)} are joined by {len(both)} tracks; "
+                    f"say in `double` ({plan.name(a)}-{plan.name(b)}) that both are main"
+                )
             double.discard(pair)
         elif frozenset(plan.name(x) for x in (a, b)) in double:
             raise RouteError(f"{row['line']}: `double` names {plan.name(a)}-{plan.name(b)}, which has one track")
         used[key] = used[(b, a)] = True
         hops.append((a, b, both))
     if double:
-        raise RouteError(f"{row['line']}: `double` names {', '.join('-'.join(sorted(p)) for p in double)}, "
-                         "which the line does not cross")
+        raise RouteError(
+            f"{row['line']}: `double` names {', '.join('-'.join(sorted(p)) for p in double)}, "
+            "which the line does not cross"
+        )
     return hops
 
 
@@ -240,12 +259,15 @@ def route(plan: Plan, rows: list[dict]) -> list[list[str]]:
     return hops
 
 
-def prepared(overrides: dict, layer: str = "main_upper", graph: Path = GRAPH) -> tuple[dict, Callable[[dict, str], str]]:
+def prepared(
+    overrides: dict, layer: str = "main_upper", graph: Path = GRAPH
+) -> tuple[dict, Callable[[dict, str], str]]:
     """(the plugin's graph with the overrides applied and no main_route, node_ref: how a route names a junction,
     its SchematicError a RouteError)."""
     import build_layout_le as bl
+
     sheet, _le, _core = bl.plugin()
-    from schematic import edits, layers   # the plugin's package: bl.plugin() has put it on the path
+    from schematic import edits, layers  # the plugin's package: bl.plugin() has put it on the path
     from schematic.core import SchematicError
 
     def node_ref(g: dict, ref: str) -> str:
@@ -253,6 +275,7 @@ def prepared(overrides: dict, layer: str = "main_upper", graph: Path = GRAPH) ->
             return edits.node_ref(g, ref)
         except SchematicError as exc:
             raise RouteError(str(exc)) from exc
+
     # the hand preferences name tracks by block ID: the plugin takes the merged view's, which gives their names
     prefs = layer_files.merged(pd.DATA, "preferences").get(layer, {})
     opts = dict(sheet.DEFAULTS, **layers.merge(layers.load(layer, pd.DATA, preferences=False), prefs))
@@ -285,8 +308,10 @@ def milepost_route(plan: Plan, rows: list[dict]) -> list[list[str]]:
         stops = [row["from"].strip(), *split(row["via"]), row["to"].strip()]
         for a, b in zip(stops, stops[1:]):
             if len(plan.between(plan.node(a), plan.node(b))) > 1:
-                raise RouteError(f"{row['line']}: the mileposts would count from {a} to {b} over a double track; "
-                                 "name a junction between them, or leave count blank")
+                raise RouteError(
+                    f"{row['line']}: the mileposts would count from {a} to {b} over a double track; "
+                    "name a junction between them, or leave count blank"
+                )
             hops.append([a, b])
     return hops
 
@@ -299,17 +324,22 @@ def staging_keys(overrides: dict, plan: Plan, rows: list[dict]) -> dict:
     g = plan.g
     N = g["nodes"]
 
-    def owned_by_plugin(e):         # a crossover's link between its halves, or a helix end: marked main by the plugin
+    def owned_by_plugin(e):  # a crossover's link between its halves, or a helix end: marked main by the plugin
         la, lb = (N[n].get("label") for n in (e["u"], e["v"]))
         return (la and la == lb) or any(N[n]["kind"] == "end" and N[n].get("sub") == "helix" for n in (e["u"], e["v"]))
 
-    main_ids = line_edges(plan, rows)     # each run by the name store's end keys (track_names.edge_run, as plan_runs)
+    main_ids = line_edges(plan, rows)  # each run by the name store's end keys (track_names.edge_run, as plan_runs)
     flagged = sorted({track_names.edge_run(N, e) for e in g["edges"] if e["id"] in main_ids and not owned_by_plugin(e)})
-    return {layer_files.NAME_MAIN: flagged, "milepost_route": milepost_route(plan, rows),
-            "_main_lines": ("name_main (the runs of the tracks on a main line, which the name store's `name` edit "
-                            "flags main: hartlib.track_names) and milepost_route are written by "
-                            "tools/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that "
-                            "file, not these.")}
+    return {
+        layer_files.NAME_MAIN: flagged,
+        "milepost_route": milepost_route(plan, rows),
+        "_main_lines": (
+            "name_main (the runs of the tracks on a main line, which the name store's `name` edit "
+            "flags main: hartlib.track_names) and milepost_route are written by "
+            "tools/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that "
+            "file, not these."
+        ),
+    }
 
 
 def main(argv=None) -> int:
@@ -317,16 +347,19 @@ def main(argv=None) -> int:
     ap.add_argument("--check", action="store_true", help="exit 1 if a main route or main line file is stale")
     args = ap.parse_args(argv)
     import build_layout_le as bl
+
     try:
         overrides = layer_files.read("plan_overrides", "main_upper", pd.DATA)
         g, by_label = prepared(overrides)
         hops = route(Plan(g, by_label), read_lines("main_upper"))
         st = layer_files.read("plan_overrides", "staging", pd.DATA)
         sg, sby = prepared(st, "staging", STAGING_GRAPH)
-        updates = {"main_upper": generated_main_upper(hops),
-                   "staging": staging_keys(st, Plan(sg, sby), read_lines("staging"))}
+        updates = {
+            "main_upper": generated_main_upper(hops),
+            "staging": staging_keys(st, Plan(sg, sby), read_lines("staging")),
+        }
         want = layer_files.generated_texts(updates, pd.DATA)
-    except bl.BuildError as exc:      # the plugin is not checked out
+    except bl.BuildError as exc:  # the plugin is not checked out
         if not args.check:
             raise
         print(f"SKIPPED main route check: {exc}")
@@ -336,13 +369,18 @@ def main(argv=None) -> int:
         return 2
     # which section differs, to say what is stale: main_upper's main_route, staging's main flags and milepost_route
     what = {"main_upper": f"main_route ({len(hops)} hops)", "staging": "main flags and milepost_route"}
-    stale = [what[sheet] for sheet, keys in updates.items()
-             if any(layer_files.read(layer_files.GENERATED, sheet, pd.DATA).get(k) != v for k, v in keys.items())]
+    stale = [
+        what[sheet]
+        for sheet, keys in updates.items()
+        if any(layer_files.read(layer_files.GENERATED, sheet, pd.DATA).get(k) != v for k, v in keys.items())
+    ]
     stale_files = [p for p, text in want.items() if p.read_text(encoding="utf-8") != text]
     if args.check:
         for p in stale_files:
-            print(f"{p.name} {', '.join(stale) or 'formatting'} is stale: run python3 tools/schematic/build_main_route.py",
-                  file=sys.stderr)
+            print(
+                f"{p.name} {', '.join(stale) or 'formatting'} is stale: run python3 tools/schematic/build_main_route.py",
+                file=sys.stderr,
+            )
         if not stale_files:
             print("main route and staging main lines are current")
         return 1 if stale_files else 0

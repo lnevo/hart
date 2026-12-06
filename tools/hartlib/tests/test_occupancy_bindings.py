@@ -1,6 +1,7 @@
 """hartlib.occupancy_bindings (ADR-039 lane L12): the blocks the CATS desks bind come from the cats_discipline cells of
 devices_field.csv, reach the CATS desk builder (digicon_lib.load_disciplines), and a bad cell fails both the master's
 check and the sidecar check."""
+
 from __future__ import annotations
 
 import csv
@@ -11,9 +12,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
-sys.path.insert(0, str(ROOT / "cats/scripts"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("cats/scripts")
 
 from hartlib import devices, occupancy_bindings, track_names  # noqa: E402
 import digicon_lib  # noqa: E402
@@ -52,8 +57,7 @@ class TheRepo(unittest.TestCase):
         self.assertEqual(by_name["Track Helix Inner"]["occupancy_sensor_user_name"], "BS Helix Inner")
 
     def test_only_block_rows_have_one(self):
-        self.assertEqual([devices.row_text(r) for r in devices.load()
-                          if r.cats_discipline and r.layer != "block"], [])
+        self.assertEqual([devices.row_text(r) for r in devices.load() if r.cats_discipline and r.layer != "block"], [])
 
 
 class OnACopy(unittest.TestCase):
@@ -65,9 +69,9 @@ class OnACopy(unittest.TestCase):
     def test_a_discipline_reaches_the_cats_builder(self):
         before = digicon_lib.load_disciplines(self.files.master)
         self.assertEqual(before["Track Main West"], "CTC")
-        self.assertEqual(before["Track W-1"], "CTC")          # YARD is written to the desks as CTC
-        set_field_cell(self.files, "block:1A-23A", "")         # Track Main West
-        set_field_cell(self.files, "block:3B-end", "CTC")      # Track W-1
+        self.assertEqual(before["Track W-1"], "CTC")  # YARD is written to the desks as CTC
+        set_field_cell(self.files, "block:1A-23A", "")  # Track Main West
+        set_field_cell(self.files, "block:3B-end", "CTC")  # Track W-1
         after = digicon_lib.load_disciplines(self.files.master)
         self.assertNotIn("Track Main West", after)
         self.assertEqual(len(after), 44)

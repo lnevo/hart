@@ -4,6 +4,7 @@ wiring.csv first, and checks the boards once every device is placed. Staging's n
 level 1) and are never handed out here. A head takes only the pins it lights (hartlib.head_lamps, from the SML
 snapshot build_device_map.py reads) and goes on a node of its zone (docs/wiring/README.md, "Digicon heads and OU
 boards")."""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -15,29 +16,32 @@ from hartlib import head_lamps, railroad, wiring
 from hartlib.hand_lists import MastNode
 from map_error import MapError
 
-Input = Literal["turnout", "block", "signal", "sensor"]     # what a node hands out, each numbered from 0
-Pin = tuple[int, int]                 # a pinned detector's (node, block input index from 0): read_pins' value
+Input = Literal["turnout", "block", "signal", "sensor"]  # what a node hands out, each numbered from 0
+Pin = tuple[int, int]  # a pinned detector's (node, block input index from 0): read_pins' value
 
 
 class InputSlot(NamedTuple):
     """An input a node gave out: its slot (the index among the node's inputs of that kind) and the packed LCOS ID."""
+
     slot: int
     packed: int
 
 
 class DetectorInput(NamedTuple):
     """A block detector's input: its LCOS node, the block input slot on it, and the packed LCOS ID."""
+
     node: int
     slot: int
     packed: int
 
 
-Port = tuple[int, int]                # (5V OU board, pin)
+Port = tuple[int, int]  # (5V OU board, pin)
 
 
 class HeadPlace(NamedTuple):
     """Where one head of a mast is placed: its signal slot on the node, the packed LCOS ID, and its pins in R, Y, G
     order (as many as it lights)."""
+
     signal: int
     packed: int
     ports: tuple[Port, ...]
@@ -56,8 +60,8 @@ CAP: dict[Input, int] = {"turnout": 8, "block": 8, "signal": 16, "sensor": 16}
 FROZEN_INPUT: dict[wiring.Kind, Input] = {"turnout": "turnout", "fb": "sensor", "head": "signal"}
 # DNOU8 boards per node: v85's most was 4; an OU5 goes where a zone needs a board and its nodes have four
 MAX_OU = 5
-FitMode = Literal["one", "span", "new"]   # one board in use, the node's boards in use together, a new board
-STAGING_LEVEL = 1                                 # staging: its nodes are as built (lcos_nodes.csv)
+FitMode = Literal["one", "span", "new"]  # one board in use, the node's boards in use together, a new board
+STAGING_LEVEL = 1  # staging: its nodes are as built (lcos_nodes.csv)
 
 
 class NoBoardRoom(MapError):
@@ -66,28 +70,31 @@ class NoBoardRoom(MapError):
 
 
 class Nodes:
-    """Hands out LCOS UIDs per node, in each level and area's node order. Staging's rows of lcos_nodes.csv are the
-    nodes as built, never handed out or pinned here."""
+    """Hands out LCOS UIDs per node, in each area's node order, a device's own level's nodes first. Staging's rows of
+    lcos_nodes.csv are the nodes as built, never handed out or pinned here."""
 
     def __init__(self, rows: Iterable[railroad.LcosNode]) -> None:
-        self.pool: defaultdict[tuple[int, str], list[int]] = defaultdict(list)    # (level, area) -> its nodes
+        self.pool: defaultdict[tuple[int, str], list[int]] = defaultdict(list)  # (level, area) -> its nodes
+        self.area: dict[int, str] = {}
         for r in rows:
             if r.level != STAGING_LEVEL:
                 self.pool[(r.level, r.area)].append(r.node)
+                self.area[r.node] = r.area
         # node -> {what: how many are given out or pinned}
         self.used: defaultdict[int, defaultdict[Input, int]] = defaultdict(lambda: defaultdict(int))
         # (node, what) -> the indices given out or pinned
         self.taken: defaultdict[tuple[int, Input], set[int]] = defaultdict(set)
-        self.pins: dict[str, Pin] = {}        # block -> (node, index): wiring.csv's main and upper detectors
+        self.pins: dict[str, Pin] = {}  # block -> (node, index): wiring.csv's main and upper detectors
         # node -> {OU board: the pins its heads use}
         self.boards: defaultdict[int, defaultdict[int, set[int]]] = defaultdict(lambda: defaultdict(set))
         # (kind, device) -> wiring.csv's Wire of a frozen main or upper device
         self.frozen: dict[tuple[wiring.Kind, str], wiring.Wire] = {}
-        self.turnout_boards: defaultdict[int, set[int]] = defaultdict(set)    # node -> its frozen turnouts' 12V boards
-        self.frozen_turnouts: defaultdict[int, set[int]] = defaultdict(set)   # node -> their LCOS numbers
-        self.snapshot: Mapping[str, object] | None = None     # sml_resolved.json (use_snapshot); None: 3 pins a head
-        self.routes: dict[str, list[tuple[str, str | None]]] = {}   # head_lamps.routes of the snapshot
+        self.turnout_boards: defaultdict[int, set[int]] = defaultdict(set)  # node -> its frozen turnouts' 12V boards
+        self.frozen_turnouts: defaultdict[int, set[int]] = defaultdict(set)  # node -> their LCOS numbers
+        self.snapshot: Mapping[str, object] | None = None  # sml_resolved.json (use_snapshot); None: 3 pins a head
+        self.routes: dict[str, list[tuple[str, str | None]]] = {}  # head_lamps.routes of the snapshot
         self.masts: dict[str, MastNode] = {}
+        self.switches: dict[str, int] = {}
         self.turnout_pins: defaultdict[int, set[Port]] = defaultdict(set)
         self.twelve_pins: defaultdict[int, set[Port]] = defaultdict(set)
 
@@ -124,14 +131,16 @@ class Nodes:
         known = {n for nodes in self.pool.values() for n in nodes}
         for w in wires:
             if w.node not in known:
-                raise MapError(f"{PINS.name} line {w.line}: {w.device} is on node {w.node}, which {NODES.name} does "
-                               "not list for main or upper")
+                raise MapError(
+                    f"{PINS.name} line {w.line}: {w.device} is on node {w.node}, which {NODES.name} does "
+                    "not list for main or upper"
+                )
             if w.index is None:
                 raise MapError(f"{PINS.name} line {w.line}: {w.device} has no LCOS number to freeze")
             what = FROZEN_INPUT[w.kind]
             self.taken[(w.node, what)].add(w.index)
             self.used[w.node][what] += 1
-            if w.kind == "head":                     # its pins, on one board or two
+            if w.kind == "head":  # its pins, on one board or two
                 for board, port in w.pins:
                     self.boards[w.node][int(board[2:])].add(port)
             elif w.kind == "turnout":
@@ -147,8 +156,10 @@ class Nodes:
     def check_frozen(self) -> None:
         """Stop when a frozen row names a device the map does not give (a stale or misspelt row)."""
         if self.frozen:
-            raise MapError(f"{PINS.name}: frozen rows for devices the device map does not give: "
-                           f"{sorted(f'{k} {d}' for k, d in self.frozen)}")
+            raise MapError(
+                f"{PINS.name}: frozen rows for devices the device map does not give: "
+                f"{sorted(f'{k} {d}' for k, d in self.frozen)}"
+            )
 
     def room(self, node: int, what: Input, n: int = 1) -> bool:
         """Whether `node` has `n` more inputs of `what` to give."""
@@ -157,25 +168,31 @@ class Nodes:
     def staging(self, level: int) -> None:
         """MapError when `level` is staging's, whose nodes are never handed out."""
         if level == STAGING_LEVEL:
-            raise MapError(f"level {level} is staging: its nodes in {NODES.name} are as built, and the rule hands "
-                           "none out")
+            raise MapError(
+                f"level {level} is staging: its nodes in {NODES.name} are as built, and the rule hands none out"
+            )
 
     def pick(self, level: int, area: str, what: Input, n: int = 1, prefer: Sequence[int] = ()) -> int:
-        """The first node with room for `n` of `what`: those of `prefer`, then the level and area's in their order.
+        """The first node with room for `n` of `what`: those of `prefer`, then the zone's (zone()) in their order.
         MapError when none has room, or on staging's level."""
         self.staging(level)
-        for node in list(prefer) + self.pool[(level, area)]:
+        for node in list(prefer) + self.zone(level, area):
             if self.room(node, what, n):
                 return node
-        raise MapError(f"level {level} {area}: no LCOS node left with room for {n} {what}(s); "
-                       f"add one to {NODES.name}")
+        raise MapError(f"level {level} {area}: no LCOS node left with room for {n} {what}(s); add one to {NODES.name}")
 
     def take(self, node: int, what: Input) -> InputSlot:
         """The node's lowest free index of `what` (one a pin holds is not free), and its packed id. A turnout's index
         is its board (index // 4 + 1, assign_ports): one on a board a frozen head is on is not free."""
         heads = {b for b, used in self.boards[node].items() if used}
-        k = next((i for i in range(CAP[what]) if i not in self.taken[(node, what)]
-                  and not (what == "turnout" and i // 4 + 1 in heads)), None)
+        k = next(
+            (
+                i
+                for i in range(CAP[what])
+                if i not in self.taken[(node, what)] and not (what == "turnout" and i // 4 + 1 in heads)
+            ),
+            None,
+        )
         if k is None:
             raise MapError(f"node {node}: no {what} left (frozen heads in wiring.csv hold boards {sorted(heads)})")
         self.taken[(node, what)].add(k)
@@ -259,9 +276,22 @@ class Nodes:
         return None
 
     def zone(self, level: int, area: str) -> list[int]:
-        """The nodes a head of `level` and `area` may go on: the level's nodes of the area, its zone (ruling 19)."""
+        """The nodes a head of `level` and `area` may go on: the area's nodes, the level's first, its zone (ruling 19)."""
         self.staging(level)
-        return list(self.pool[(level, area)])
+        others = [n for (lv, a), ns in sorted(self.pool.items()) if a == area and lv != level for n in ns]
+        return list(self.pool[(level, area)]) + others
+
+    def use_switches(self, switches: Mapping[str, int]) -> None:
+        bad = sorted(f"Switch {s} on {n}" for s, n in switches.items() if n not in self.area)
+        if bad:
+            raise MapError(f"switch_nodes.csv: {', '.join(bad)}, a node {NODES.name} does not list for main or upper")
+        self.switches = dict(switches)
+
+    def switch_node(self, s: str, area: str) -> int | None:
+        node = self.switches.get(s)
+        if node is not None and self.area[node] != area:
+            raise MapError(f"switch_nodes.csv (ruling 19): Switch {s} on node {node} is off its zone, {area}")
+        return node
 
     def use_masts(self, masts: Mapping[str, MastNode]) -> None:
         known = {n for nodes in self.pool.values() for n in nodes}
@@ -271,9 +301,12 @@ class Nodes:
         self.masts = dict(masts)
 
     def check_homes(self, rows: Iterable[Mapping[str, object]], cp_of: Mapping[str, str]) -> None:
-        zone = {n: key for key, ns in self.pool.items() for n in ns}
-        turnout = {str(r["user_name"]): int(str(r["node"])) for r in rows
-                   if r["layer"] == "turnout" and r["role"] == "turnout" and r["node"]}
+        zone = self.area
+        turnout = {
+            str(r["user_name"]): int(str(r["node"]))
+            for r in rows
+            if r["layer"] == "turnout" and r["role"] == "turnout" and r["node"]
+        }
         cp_nodes: defaultdict[str, set[int]] = defaultdict(set)
         for s, cp in cp_of.items():
             if f"Switch {s}" in turnout:
@@ -294,15 +327,20 @@ class Nodes:
                 bad.append(f"{r['id']} on node {mast.node} is off its home's zone (node {min(homes)})")
             elif mast.node not in homes and not mast.notes:
                 bad.append(f"{r['id']} on node {mast.node} is off its home node {min(homes)} with no notes")
-        bad += [f"Switch {s}'s masts are on nodes {', '.join(map(str, sorted(ns)))}" for s, ns in on.items()
-                if len(ns) > 1]
+        bad += [
+            f"Switch {s}'s masts are on nodes {', '.join(map(str, sorted(ns)))}" for s, ns in on.items() if len(ns) > 1
+        ]
         if bad:
             raise MapError(f"mast_nodes.csv (ruling 19): {'; '.join(bad)}")
 
     def _twelve_fit(self, node: int, pins: int) -> list[Port] | None:
         for board in sorted(self.twelve(node)):
-            rule = {2 * (k % 4) + d for k in self.taken[(node, "turnout")] - self.frozen_turnouts[node]
-                    if k // 4 + 1 == board for d in (1, 2)}
+            rule = {
+                2 * (k % 4) + d
+                for k in self.taken[(node, "turnout")] - self.frozen_turnouts[node]
+                if k // 4 + 1 == board
+                for d in (1, 2)
+            }
             used = rule | {p for b, p in self.turnout_pins[node] if b == board} | self.boards[node][board]
             free = [p for p in range(1, 9) if p not in used]
             run = next((f for f in free if all(f + i in free for i in range(pins))), None)
@@ -310,8 +348,9 @@ class Nodes:
                 return [(board, run + i) for i in range(pins)]
         return None
 
-    def place_mast(self, level: int, area: str, pins: Sequence[int], prefer: Sequence[int] = (), mast: str = ""
-                   ) -> tuple[int, list[HeadPlace]]:
+    def place_mast(
+        self, level: int, area: str, pins: Sequence[int], prefer: Sequence[int] = (), mast: str = ""
+    ) -> tuple[int, list[HeadPlace]]:
         """The node and each head's place for a mast whose heads take `pins` pins each, top first. The nodes are
         those of `prefer`, then the zone's (zone()); each needs signal inputs for every head. One board in use on any
         of them first (a board is added only where the zone needs it), then one new board, and only when no node has
@@ -333,15 +372,17 @@ class Nodes:
                     return node, self._take_ports(node, pins, ports)
         if listed:
             raise NoBoardRoom(f"{mast}: node {listed.node} has no board room for {sum(pins)} pins")
-        raise NoBoardRoom(f"level {level} {area}: no LCOS node of the zone has board room for a mast of "
-                          f"{sum(pins)} pins; raise MAX_OU or add a node to {NODES.name}")
+        raise NoBoardRoom(
+            f"level {level} {area}: no LCOS node of the zone has board room for a mast of "
+            f"{sum(pins)} pins; raise MAX_OU or add a node to {NODES.name}"
+        )
 
     def _take_ports(self, node: int, pins: Sequence[int], ports: Sequence[Port]) -> list[HeadPlace]:
         """Give each head its signal input and its share of `ports`, in order."""
         out, at = [], 0
         for n in pins:
             k, packed = self.take(node, "signal")
-            out.append(HeadPlace(k, packed, tuple(ports[at:at + n])))
+            out.append(HeadPlace(k, packed, tuple(ports[at : at + n])))
             at += n
         for board, pin in ports:
             self.boards[node][board].add(pin)
@@ -352,19 +393,28 @@ class Nodes:
         is on a 12V board, or on a detector node's calibration relay pin (pin 8 of its first 5V board)."""
         for node, boards in self.boards.items():
             n12 = self.n12(node)
-            on12 = sorted(b for b, used in boards.items() if b in self.twelve(node)
-                          and used - {p for bb, p in self.twelve_pins[node] if bb == b})
+            on12 = sorted(
+                b
+                for b, used in boards.items()
+                if b in self.twelve(node) and used - {p for bb, p in self.twelve_pins[node] if bb == b}
+            )
             if on12:
-                raise MapError(f"node {node}: heads on OU{', OU'.join(map(str, on12))}, a 12V board a turnout is on; "
-                               "move the frozen head or turnout in wiring.csv")
+                raise MapError(
+                    f"node {node}: heads on OU{', OU'.join(map(str, on12))}, a 12V board a turnout is on; "
+                    "move the frozen head or turnout in wiring.csv"
+                )
             if self.used[node]["block"] and 8 in boards.get(n12 + 1, set()):
-                raise MapError(f"node {node}: a head is on OU{n12 + 1}-8, the calibration relay's pin of a node with "
-                               "detectors; move it in wiring.csv")
+                raise MapError(
+                    f"node {node}: a head is on OU{n12 + 1}-8, the calibration relay's pin of a node with "
+                    "detectors; move it in wiring.csv"
+                )
         for node in self.boards:
             high = max(self.five_volt(node), default=0)
             if high > MAX_OU:
-                raise MapError(f"node {node}: a head is on OU{high}; a node has boards OU1 to OU{MAX_OU} at most; "
-                               "move the frozen head in wiring.csv")
+                raise MapError(
+                    f"node {node}: a head is on OU{high}; a node has boards OU1 to OU{MAX_OU} at most; "
+                    "move the frozen head in wiring.csv"
+                )
         for node, used in self.used.items():
             five = max(len(self.five_volt(node)), 1 if used["block"] else 0)
             if self.n12(node) + five > MAX_OU:

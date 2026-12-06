@@ -6,6 +6,7 @@ CSVs. The deploy runs this into the staged web folder, so the hosts get a fresh 
 
   python3 tools/mqtt-mimic/build_mimic_web.py --out <dir>
 """
+
 from __future__ import annotations
 
 import argparse
@@ -13,8 +14,12 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-# lcos_mqtt_mimic puts tools/hartlib/src on sys.path, so hartlib imports after it
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/mqtt-mimic")
 from lcos_mqtt_mimic import MimicError, load_layout  # noqa: E402
 from mimic_records import Layout  # noqa: E402
 
@@ -37,13 +42,13 @@ def main() -> int:
     out = ap.parse_args().out
     try:
         layout = load_layout()
-    except MimicError as exc:      # tables.xml is missing, or a device-map row the page cannot place
+    except MimicError as exc:  # tables.xml is missing, or a device-map row the page cannot place
         raise SystemExit(str(exc)) from exc
-    except devices.DevicesError as exc:      # a bad row in the device master, naming file, line and row
+    except devices.DevicesError as exc:  # a bad row in the device master, naming file, line and row
         raise SystemExit(f"build_mimic_web.py: the device master cannot be used: {exc}") from exc
     try:
         path = write(out, layout)
-    except OSError as exc:      # the folder cannot be made or the file cannot be written
+    except OSError as exc:  # the folder cannot be made or the file cannot be written
         raise SystemExit(f"build_mimic_web.py: cannot write {out / FILENAME}: {exc}") from exc
     print(f"{path}: {len(layout['turnouts'])} turnouts, {len(layout['blocks'])} blocks, {len(layout['heads'])} heads")
     return 0

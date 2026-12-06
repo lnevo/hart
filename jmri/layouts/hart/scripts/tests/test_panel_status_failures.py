@@ -3,6 +3,7 @@
 No PowerManager, a power state that cannot be read, and a plant turnout that refuses a listener.
 Run against an in-memory JMRI (jmri_fake); nothing reaches a broker.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -12,7 +13,12 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 import jmri_fake as jf  # noqa: E402
 import test_panel_status as base  # noqa: E402
 
@@ -39,7 +45,7 @@ class Failures(unittest.TestCase):
         out = self.boot()
         self.assertIn("panel_status: no PowerManager -- the Track Power lamp is not driven", out)
         self.assertEqual(self.lamp(), S.UNKNOWN)
-        self.assertTrue(self.ps["_armed"])                   # the Turnouts lamp still arms
+        self.assertTrue(self.ps["_armed"])  # the Turnouts lamp still arms
 
     def test_an_unreadable_power_state_is_printed_and_leaves_the_lamp(self) -> None:
         def refuse() -> int:
@@ -65,7 +71,7 @@ class Failures(unittest.TestCase):
     def test_a_listener_of_another_script_is_not_ours(self) -> None:
         ours = self.ps["_ours"]
 
-        class _TurnoutListener:                              # this script's class, from before the mark
+        class _TurnoutListener:  # this script's class, from before the mark
             pass
 
         class Other:

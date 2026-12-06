@@ -1,12 +1,18 @@
 """card_template_sheet: the shared sticker-grid helpers that every sheet generator uses for its extra pages."""
+
 import hashlib
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(HERE / "card_pipeline"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HERE = REPO_ROOT / "ops/hart-ops"
+use("ops/hart-ops/card_pipeline")
 
 from docx import Document  # noqa: E402
 from docx.opc.exceptions import PackageNotFoundError  # noqa: E402
@@ -40,9 +46,8 @@ class BlankStickerGrid(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["sheet.docx"])
 
     def test_missing_template_raises(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(PackageNotFoundError):
-                cts.blank_sticker_grid(Path(tmp) / "absent.docx")
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(PackageNotFoundError):
+            cts.blank_sticker_grid(Path(tmp) / "absent.docx")
 
 
 class AppendGrid(unittest.TestCase):

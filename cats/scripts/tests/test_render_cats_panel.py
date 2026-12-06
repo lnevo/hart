@@ -1,4 +1,5 @@
 """render_cats_panel draws a TRACKPLAN's cells and refuses a panel it cannot draw with a PanelError."""
+
 from __future__ import annotations
 
 import io
@@ -8,8 +9,12 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+root.use("cats/scripts")
 import digicon_lib  # noqa: E402
 import render_cats_panel as rcp  # noqa: E402
 
@@ -54,11 +59,11 @@ class Draw(Panel):
         src = self.write(PLAN)
         img = rcp.draw(src, rcp.read_sections(src))
         self.assertEqual(img.size, (rcp.PAD_X * 2 + 3 * rcp.CELL, rcp.PAD_Y + rcp.PAD_Y // 2 + 2 * rcp.CELL))
-        x0, y0 = rcp.PAD_X, rcp.PAD_Y                           # cell (3, 2)
+        x0, y0 = rcp.PAD_X, rcp.PAD_Y  # cell (3, 2)
         mid = y0 + rcp.CELL // 2
         self.assertEqual(img.getpixel((x0 + 20, mid)), rcp.TRACK)
-        self.assertEqual(img.getpixel((x0 + rcp.CELL + 40, mid)), rcp.PLANT)   # plant cell (4, 2)
-        self.assertEqual(img.getpixel((x0 + rcp.CELL, mid)), rcp.POINTS)       # its points on the LEFT edge
+        self.assertEqual(img.getpixel((x0 + rcp.CELL + 40, mid)), rcp.PLANT)  # plant cell (4, 2)
+        self.assertEqual(img.getpixel((x0 + rcp.CELL, mid)), rcp.POINTS)  # its points on the LEFT edge
         self.assertEqual(img.getpixel((x0, y0 + rcp.CELL + 50)), rcp.GRIDLINE)
         self.assertEqual(img.getpixel((x0 + 2 * rcp.CELL + 30, y0 + 1)), rcp.BG)
 

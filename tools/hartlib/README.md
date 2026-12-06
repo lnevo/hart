@@ -25,6 +25,15 @@ from hartlib import paths, tables  # noqa: E402
 They walk up from the script, so moving a script to another folder needs no edit. Outside
 a checkout the script stops with `no tools/hartlib/src above <script>`.
 
+The repo root and other folders come from `hartlib.root`, not from counting parent folders
+or editing `sys.path` (`check_habits.py` counts both as `root-climb` and `path-edit`):
+
+```python
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+use("tools/audit")                        # puts <checkout>/tools/audit first on sys.path
+import ratchet_base  # noqa: E402
+```
+
 Why not `pip install -e`:
 
 - Plain `python3` is Homebrew's, which refuses `pip install` (PEP 668). `tools/check.sh`
@@ -40,6 +49,15 @@ Why not `pip install -e`:
 `pyproject.toml` exists for editors and linters only.
 
 ## API
+
+### `hartlib.root`
+
+Reads no environment and runs nothing on import, so the CI, audit and pipeline tools that keep clear of
+`hartlib.paths` (whose import checks `HART_TABLES`) can use it. `find_root(start)` is the nearest folder at or above
+`start` that holds `tools/hartlib/src`, else `LookupError`; a test that copies a script into a fake repo makes that
+folder there. `REPO_ROOT` is `find_root` of the module itself; a copy outside a checkout fails to import.
+`use(*folders, root=None)` puts each repo-relative folder first on `sys.path`, in the order given, once each; a
+missing folder raises `FileNotFoundError` before any change. `MARKER` is `"tools/hartlib/src"`.
 
 ### `hartlib.files`
 
@@ -158,13 +176,12 @@ node, twelve)}`, the node `build_device_map.py` places each main and upper mast 
 
 ### `hartlib.hand_tables`
 
-The two inputs of `tools/audit/check_hand_tables.py` (owner, 2026-11-26: anything kept by hand goes in a CSV read
+The input of `tools/audit/check_hand_tables.py` (owner, 2026-11-26: anything kept by hand goes in a CSV read
 through hartlib). `railroad_names(entities, root)`: `{name or id: "kind (master)"}`, every value of the key column and
 the `NAME_COLUMNS` of each CSV master `docs/data/entities.csv` names (a cell's `;` items split, one- and two-character
 values and numbers under 100 left out), so a new master adds its names with no change here; `masters()` and
-`master_files()` say which files that reads. `read_listed(path)`: `tools/audit/hand_tables.csv` by `(file, table)` as
-`Listed` rows (entries, a status of `move`, `unreviewed` or `keep`, and the reason), stopping with `HandTablesError`
-(a `ValueError`) naming the file and line; `write_listed(path, rows)` writes it back sorted.
+`master_files()` say which files that reads. A master that cannot be read stops with `HandTablesError` (a
+`ValueError`) naming the file.
 
 ### `hartlib.drawing_keys`
 

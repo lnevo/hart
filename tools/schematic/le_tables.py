@@ -1,6 +1,7 @@
 """The tables side of the Layout Editor build: the panel put in place, the yard ladder retired, and the checks that
 every name the panel binds is a bean of the base (hartlib.tables_build.base, which holds every level's beans since
 naming-layers step 11) and that the main and upper blocks drawn are numbered as block_numbering.csv says."""
+
 from __future__ import annotations
 
 import copy
@@ -11,7 +12,12 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 from le_common import BLOCK_SYS, BuildError, DEVICE_MAP  # noqa: E402  (and hartlib on the path)
 from hartlib import block_numbering, devices, paths, tables  # noqa: E402
 from hartlib import tables_build as tb  # noqa: E402  a row's bean name
@@ -26,6 +32,7 @@ BandNames = Mapping[str, Any]
 
 class DrawnPanel(Protocol):
     """What the checks read of the plugin's drawn panel: its blocks, and its segments' and turnouts' rows."""
+
     blocks: Iterable[str]
     segments: Sequence[Mapping[str, Any]]
     turnouts: Sequence[Mapping[str, Any]]
@@ -39,8 +46,9 @@ NUMBERING = block_numbering.PATH
 NUMBERING_COLUMNS = block_numbering.COLUMNS
 
 
-def load_numbering(path: Path = NUMBERING,
-                   names: Mapping[tuple[str, str], str] | None = None) -> block_numbering.Numbering:
+def load_numbering(
+    path: Path = NUMBERING, names: Mapping[tuple[str, str], str] | None = None
+) -> block_numbering.Numbering:
     """block_numbering.csv by block name (hartlib.block_numbering.read, its ids named by `names`, default the repo's):
     numbered_as, appended and retired. BuildError on any problem."""
     try:
@@ -59,6 +67,7 @@ def numbering() -> block_numbering.Numbering:
 
 
 # ---------------------------------------------------------------- tables
+
 
 def place(parent: ET.Element, new: list[ET.Element], depth: int, after: ET.Element | None = None) -> None:
     """Insert `new` into `parent` after `after` (default: at the end), indented as JMRI writes."""
@@ -92,21 +101,30 @@ def retire_yard_ladder(root: ET.Element) -> int:
     the count taken out. Stops when any other reference to one is left."""
     gone, users = 0, set[str]()
     for sec in root.findall("turnouts"):
-        for t in [t for t in sec.findall("turnout")
-                  if (t.findtext("systemName") or "").startswith(RETIRED_TURNOUT_PREFIX)]:
+        for t in [
+            t for t in sec.findall("turnout") if (t.findtext("systemName") or "").startswith(RETIRED_TURNOUT_PREFIX)
+        ]:
             users |= {(t.findtext("userName") or "").strip()} - {""}
             sec.remove(t)
             gone += 1
     for sec in root.findall("routes"):
-        for r in [r for r in sec.findall("route")
-                  if (r.get("controlTurnout") or "").startswith(RETIRED_TURNOUT_PREFIX) or
-                  any((o.get("systemName") or "").startswith(RETIRED_TURNOUT_PREFIX)
-                      for o in r.findall("routeOutputTurnout"))]:
+        for r in [
+            r
+            for r in sec.findall("route")
+            if (r.get("controlTurnout") or "").startswith(RETIRED_TURNOUT_PREFIX)
+            or any(
+                (o.get("systemName") or "").startswith(RETIRED_TURNOUT_PREFIX) for o in r.findall("routeOutputTurnout")
+            )
+        ]:
             sec.remove(r)
             gone += 1
     # by system or user name, anywhere: any text or attribute value of any element
-    left = [el.tag for el in root.iter() if isinstance(el.tag, str) and tables.names_any(
-        el, users, lambda v: RETIRED_TURNOUT_PREFIX in v, references_only=False, deep=False)]
+    left = [
+        el.tag
+        for el in root.iter()
+        if isinstance(el.tag, str)
+        and tables.names_any(el, users, lambda v: RETIRED_TURNOUT_PREFIX in v, references_only=False, deep=False)
+    ]
     if left:
         raise BuildError(f"yard ladder: {RETIRED_TURNOUT_PREFIX}* still named by {sorted(set(left))}")
     return gone
@@ -187,15 +205,18 @@ def level_block_beans(path: Path = DEVICE_MAP) -> dict[str, tuple[str, str]]:
             bad.append(f"{r.user_name}: jmri_name {jn!r} and layout_block {lb!r}, not both or neither")
         elif jn:
             out[r.user_name] = (jn, lb)
-            if jn.startswith(BLOCK_SYS) and (not jn[len(BLOCK_SYS):].isdigit() or
-                                             lb != block_numbering.layout_block_name(int(jn[len(BLOCK_SYS):]))):
+            if jn.startswith(BLOCK_SYS) and (
+                not jn[len(BLOCK_SYS) :].isdigit() or lb != block_numbering.layout_block_name(int(jn[len(BLOCK_SYS) :]))
+            ):
                 bad.append(f"{r.user_name}: layout_block {lb!r} is not the pair of jmri_name {jn!r}")
     if bad:
         raise BuildError(f"{paths.rel(path)}: " + "; ".join(bad))
     stale = stale_block_beans(path)
     if stale:
-        raise BuildError(f"{paths.rel(path)}: main and upper block rows whose jmri_name and layout_block are not "
-                         f"{NUMBERING.name}'s: {', '.join(stale)}; run build_device_map.py")
+        raise BuildError(
+            f"{paths.rel(path)}: main and upper block rows whose jmri_name and layout_block are not "
+            f"{NUMBERING.name}'s: {', '.join(stale)}; run build_device_map.py"
+        )
     return out
 
 
@@ -205,39 +226,50 @@ def stale_block_beans(path: Path = DEVICE_MAP, numbering_path: Path = NUMBERING)
     numbers them): the file was edited after the last device-map build. An owner's field jmri_name (a swap) is not
     judged. BuildError on a numbering problem."""
     try:
-        rows = [r for r in devices.generated_rows(path) if r["level"] in block_numbering.LEVELS
-                and r["layer"] == "block" and r["role"] != "helix"]
+        rows = [
+            r
+            for r in devices.generated_rows(path)
+            if r["level"] in block_numbering.LEVELS and r["layer"] == "block" and r["role"] != "helix"
+        ]
         names = {(r["level"], r["id"]): r["user_name"] for r in rows}
         want = block_numbering.bean_names(names.values(), block_numbering.read(numbering_path, names))
     except (devices.DevicesError, block_numbering.NumberingError) as exc:
         raise BuildError(str(exc)) from exc
-    return [f"{r['user_name']} ({r['jmri_name'] or 'none'}, not {want[r['user_name']][0]})" for r in rows
-            if (r["jmri_name"], r["layout_block"]) != want[r["user_name"]]]
+    return [
+        f"{r['user_name']} ({r['jmri_name'] or 'none'}, not {want[r['user_name']][0]})"
+        for r in rows
+        if (r["jmri_name"], r["layout_block"]) != want[r["user_name"]]
+    ]
 
 
 def band_blocks(nm: BandNames) -> set[str]:
     """Every block one band's names (`nm`: the plugin's names of a band) give its track: its OS blocks, a double
     crossover's corner blocks and each track's blocks."""
-    return set(nm["os"].values()) | {b for v in nm.get("xover_blocks", {}).values() for b in v.values()} | \
-        {b for v in nm["blocks"].values() for b in v}
+    return (
+        set(nm["os"].values())
+        | {b for v in nm.get("xover_blocks", {}).values() for b in v.values()}
+        | {b for v in nm["blocks"].values() for b in v}
+    )
 
 
 def bean_names(root: ET.Element) -> dict[str, set[str]]:
     """{turnouts, blocks, masts}: the names a panel can bind in tables `root` (a turnout's system or user name, a
     layout block's user name, a mast's system or user name)."""
-    return dict(turnouts=set(tables.by_any_name(tables.turnouts(root))),
-                blocks={tables.user_name(b) for b in tables.layout_blocks(root)},
-                masts=set(tables.mast_system_names(root)))
+    return dict(
+        turnouts=set(tables.by_any_name(tables.turnouts(root))),
+        blocks={tables.user_name(b) for b in tables.layout_blocks(root)},
+        masts=set(tables.mast_system_names(root)),
+    )
 
 
 def drawn_blocks(P: DrawnPanel, bands: set[int]) -> set[str]:
     """The blocks the plugin drew on `bands` (band indexes): its track segments' and turnouts' legs'."""
-    return {s["block"] for s in P.segments if s.get("band") in bands and s.get("block")} | \
-        {b for t in P.turnouts if t.get("band") in bands for b in (t.get("blocks") or {}).values() if b}
+    return {s["block"] for s in P.segments if s.get("band") in bands and s.get("block")} | {
+        b for t in P.turnouts if t.get("band") in bands for b in (t.get("blocks") or {}).values() if b
+    }
 
 
-def check_level_blocks(root: ET.Element, P: DrawnPanel, staging_keys: set[str],
-                       names: Mapping[str, BandNames]) -> None:
+def check_level_blocks(root: ET.Element, P: DrawnPanel, staging_keys: set[str], names: Mapping[str, BandNames]) -> None:
     """The numbering checks on the main and upper blocks the panel draws (every drawn block but the staging bands'
     names', `staging_keys`), now that the base holds their beans (hartlib.tables_build.base): none is a retired block
     drawn again (block_numbering.csv's retired rows), no block_numbering.csv row names a block not drawn (a stale row:
@@ -248,37 +280,50 @@ def check_level_blocks(root: ET.Element, P: DrawnPanel, staging_keys: set[str],
     drawn = {b for b in P.blocks if b not in staging_blocks}
     retired = set(numbering().retired)
     if drawn & retired:
-        raise BuildError(f"retired blocks drawn again: {sorted(drawn & retired)}; take them out of "
-                         f"{NUMBERING.name}'s retired rows")
-    numbered_blocks(drawn | retired, require_listed=True)           # a stale block_numbering.csv row stops
+        raise BuildError(
+            f"retired blocks drawn again: {sorted(drawn & retired)}; take them out of {NUMBERING.name}'s retired rows"
+        )
+    numbered_blocks(drawn | retired, require_listed=True)  # a stale block_numbering.csv row stops
     beans = level_block_beans()
     unnamed = sorted(drawn - set(beans))
     if unnamed:
-        raise BuildError(f"main and upper blocks whose device-master row gives no jmri_name and layout_block: "
-                         f"{unnamed}; run build_device_map.py")
+        raise BuildError(
+            f"main and upper blocks whose device-master row gives no jmri_name and layout_block: "
+            f"{unnamed}; run build_device_map.py"
+        )
     full = {tables.user_name(b): b for b in tables.blocks(root)}
     unbound = sorted(b for b in drawn if b in full and not (full[b].findtext("occupancysensor") or "").strip())
     if unbound:
-        raise BuildError(f"main and upper blocks with no occupancy sensor (no detector row names them in the device "
-                         f"map): {unbound}")
+        raise BuildError(
+            f"main and upper blocks with no occupancy sensor (no detector row names them in the device map): {unbound}"
+        )
 
 
-def check_bound(root: ET.Element, P: DrawnPanel, names: Mapping[str, BandNames], staging_keys: set[str],
-                staging_ix: set[int], base_name: str) -> None:
+def check_bound(
+    root: ET.Element,
+    P: DrawnPanel,
+    names: Mapping[str, BandNames],
+    staging_keys: set[str],
+    staging_ix: set[int],
+    base_name: str,
+) -> None:
     """One check for every level, on the tables the panel is drawn on (`root`: the base, which holds every level's
     beans, base_name names it): each turnout, block and mast a band's names bind (`names`: {band key: names}) is a
     bean of `root`; the staging bands (`staging_keys`, band indexes `staging_ix`: their names are the staging device
     map's) draw only blocks their names hold; and each block the panel draws (P.blocks) is a bean of `root`.
     BuildError names each by band."""
     if staging_keys - set(names):
-        raise BuildError(f"the staging bands {sorted(staging_keys - set(names))} are not among the bands named "
-                         f"{sorted(names)}")
+        raise BuildError(
+            f"the staging bands {sorted(staging_keys - set(names))} are not among the bands named {sorted(names)}"
+        )
     have = bean_names(root)
     bad = []
     for key, nm in names.items():
-        lost = [f"turnouts {sorted(t for t in set(nm['turnouts'].values()) if t not in have['turnouts'])}",
-                f"blocks {sorted(b for b in band_blocks(nm) if b not in have['blocks'])}",
-                f"masts {sorted(m['mast'] for m in nm.get('masts', []) if m['mast'] not in have['masts'])}"]
+        lost = [
+            f"turnouts {sorted(t for t in set(nm['turnouts'].values()) if t not in have['turnouts'])}",
+            f"blocks {sorted(b for b in band_blocks(nm) if b not in have['blocks'])}",
+            f"masts {sorted(m['mast'] for m in nm.get('masts', []) if m['mast'] not in have['masts'])}",
+        ]
         lost = [x for x in lost if not x.endswith(" []")]
         if lost:
             bad.append(f"{key}: {', '.join(lost)}")

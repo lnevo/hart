@@ -15,6 +15,7 @@ Allowlist only: each table lists the fields it emits. File history,
 connections and paths are never read into the output. Output is in file order
 with no timestamps.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,11 +27,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import paths, tables  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("www/scripts")
 import tables_page  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -48,8 +51,15 @@ class BrowserDataError(Exception):
 
 
 MAST_RE = re.compile(r"\$(shsm|vsm):([^:]+):([^(]+)\(")
-FEEDBACK = {"TWOSENSOR": "Two sensors", "DIRECT": "Direct", "ONESENSOR": "One sensor", "MONITORING": "Monitoring",
-            "DELAYED": "Delayed", "EXACT": "Exact", "INDIRECT": "Indirect"}
+FEEDBACK = {
+    "TWOSENSOR": "Two sensors",
+    "DIRECT": "Direct",
+    "ONESENSOR": "One sensor",
+    "MONITORING": "Monitoring",
+    "DELAYED": "Delayed",
+    "EXACT": "Exact",
+    "INDIRECT": "Indirect",
+}
 SECTION_MADE = {"signalmastlogic": "From a mast pair", "userdefined": "Defined by hand"}
 
 Cell = str | int
@@ -100,6 +110,7 @@ def load(src: Path | str = SRC) -> tuple[bytes, ET.Element]:
 
 # —— One function per table: its rows, in file order ——
 
+
 def sensor_rows(r: ET.Element) -> list[Row]:
     """Sensors: MQTT or internal, from the system name prefix."""
     return [named(e) + ["MQTT" if names(e)[0].startswith("M2S") else "Internal", note(e)] for e in tables.sensors(r)]
@@ -138,8 +149,10 @@ def mast_rows(r: ET.Element) -> list[Row]:
 
 def block_rows(r: ET.Element) -> list[Row]:
     """Blocks: the second, full pass only (the first pass lists names)."""
-    return [named(e) + [e.get("length", ""), e.findtext("occupancysensor", "") or "", len(e.findall("path")), note(e)]
-            for e in tables.blocks(r)]
+    return [
+        named(e) + [e.get("length", ""), e.findtext("occupancysensor", "") or "", len(e.findall("path")), note(e)]
+        for e in tables.blocks(r)
+    ]
 
 
 def layout_block_rows(r: ET.Element) -> list[Row]:
@@ -147,8 +160,11 @@ def layout_block_rows(r: ET.Element) -> list[Row]:
 
 
 def section_rows(r: ET.Element) -> list[Row]:
-    return [named(e) + [SECTION_MADE.get(e.get("creationtype", ""), e.get("creationtype", "")),
-                        len(e.findall("blockentry"))] for e in tables.section(r, "sections", "section")]
+    return [
+        named(e)
+        + [SECTION_MADE.get(e.get("creationtype", ""), e.get("creationtype", "")), len(e.findall("blockentry"))]
+        for e in tables.section(r, "sections", "section")
+    ]
 
 
 def transit_rows(r: ET.Element) -> list[Row]:
@@ -156,24 +172,41 @@ def transit_rows(r: ET.Element) -> list[Row]:
 
 
 def route_rows(r: ET.Element) -> list[Row]:
-    return [named(e) + [e.get("controlTurnout", ""), len(e.findall("routeOutputTurnout")), note(e)]
-            for e in tables.section(r, "routes", "route")]
+    return [
+        named(e) + [e.get("controlTurnout", ""), len(e.findall("routeOutputTurnout")), note(e)]
+        for e in tables.section(r, "routes", "route")
+    ]
 
 
 def sml_rows(r: ET.Element) -> list[Row]:
     """One row per source and destination mast pair."""
-    return [[e.findtext("sourceSignalMast", ""), d.findtext("destinationSignalMast", ""), yes(d.findtext("enabled")),
-             note(d)] for e in tables.section(r, "signalmastlogics", "signalmastlogic") for d in e.findall("destinationMast")]
+    return [
+        [
+            e.findtext("sourceSignalMast", ""),
+            d.findtext("destinationSignalMast", ""),
+            yes(d.findtext("enabled")),
+            note(d),
+        ]
+        for e in tables.section(r, "signalmastlogics", "signalmastlogic")
+        for d in e.findall("destinationMast")
+    ]
 
 
 def entry_exit_rows(r: ET.Element) -> list[Row]:
-    return [[s.get("item", ""), d.get("item", "")] for ee in r.findall("entryexitpairs")
-            for p in ee.findall("layoutPanel") for s in p.findall("source") for d in s.findall("destination")]
+    return [
+        [s.get("item", ""), d.get("item", "")]
+        for ee in r.findall("entryexitpairs")
+        for p in ee.findall("layoutPanel")
+        for s in p.findall("source")
+        for d in s.findall("destination")
+    ]
 
 
 def logix_rows(r: ET.Element) -> list[Row]:
-    return [named(e) + [yes(e.get("enabled")), len(e.findall("logixConditional"))]
-            for e in tables.section(r, "logixs", "logix")]
+    return [
+        named(e) + [yes(e.get("enabled")), len(e.findall("logixConditional"))]
+        for e in tables.section(r, "logixs", "logix")
+    ]
 
 
 def logixng_rows(r: ET.Element) -> list[Row]:
@@ -188,28 +221,68 @@ NAMES = (("sys", "System name"), ("user", "User name"))
 # (id, label, columns, rows, its count in meta); the page and the browser show the tables in this order.
 TABLES: tuple[tuple[str, str, tuple[tuple[str, str], ...], Callable[[ET.Element], list[Row]], str], ...] = (
     ("sensors", "Sensors", NAMES + (("kind", "Kind"), ("note", "Comment")), sensor_rows, "sensors"),
-    ("turnouts", "Turnouts", NAMES + (("fb", "Feedback"), ("sens", "Feedback sensors"), ("note", "Comment")),
-     turnout_rows, "turnouts"),
+    (
+        "turnouts",
+        "Turnouts",
+        NAMES + (("fb", "Feedback"), ("sens", "Feedback sensors"), ("note", "Comment")),
+        turnout_rows,
+        "turnouts",
+    ),
     ("memories", "Memories", NAMES + (("note", "Comment"),), memory_rows, "memories"),
     ("heads", "Signal heads", NAMES + (("type", "Head type"), ("note", "Comment")), head_rows, "heads"),
-    ("masts", "Signal masts", NAMES + (("kind", "Heads"), ("app", "Appearance system"), ("shape", "Mast type"),
-                                       ("note", "Comment")), mast_rows, "masts"),
-    ("blocks", "Blocks", NAMES + (("len", "Length (mm)"), ("occ", "Occupancy sensor"), ("paths", "Paths"),
-                                  ("note", "Comment")), block_rows, "blocks"),
+    (
+        "masts",
+        "Signal masts",
+        NAMES + (("kind", "Heads"), ("app", "Appearance system"), ("shape", "Mast type"), ("note", "Comment")),
+        mast_rows,
+        "masts",
+    ),
+    (
+        "blocks",
+        "Blocks",
+        NAMES + (("len", "Length (mm)"), ("occ", "Occupancy sensor"), ("paths", "Paths"), ("note", "Comment")),
+        block_rows,
+        "blocks",
+    ),
     ("layoutblocks", "Layout blocks", NAMES + (("occ", "Occupancy sensor"),), layout_block_rows, "layoutBlocks"),
     ("sections", "Sections", NAMES + (("made", "How made"), ("blocks", "Blocks listed")), section_rows, "sections"),
     ("transits", "Transits", NAMES + (("secs", "Sections"),), transit_rows, "transits"),
-    ("routes", "Routes", NAMES + (("ctl", "Control turnout"), ("outs", "Turnout settings"), ("note", "Comment")),
-     route_rows, "routes"),
-    ("sml", "Signal Mast Logic", (("src", "Source mast"), ("dst", "Destination mast"), ("on", "Enabled"),
-                                  ("note", "Comment")), sml_rows, "smlDestinations"),
+    (
+        "routes",
+        "Routes",
+        NAMES + (("ctl", "Control turnout"), ("outs", "Turnout settings"), ("note", "Comment")),
+        route_rows,
+        "routes",
+    ),
+    (
+        "sml",
+        "Signal Mast Logic",
+        (("src", "Source mast"), ("dst", "Destination mast"), ("on", "Enabled"), ("note", "Comment")),
+        sml_rows,
+        "smlDestinations",
+    ),
     ("entryexit", "Entry/Exit", (("src", "Source"), ("dst", "Destination")), entry_exit_rows, "entryExit"),
     ("logix", "Logix", NAMES + (("on", "Enabled"), ("conds", "Conditionals")), logix_rows, "logix"),
     ("logixng", "LogixNG", NAMES + (("on", "Enabled"), ("conds", "ConditionalNGs")), logixng_rows, "logixng"),
 )
 # meta's keys in the order the JSON writes them; smlSources counts mast logic sources, not a table.
-META_ORDER = ("sensors", "turnouts", "memories", "heads", "masts", "smlSources", "smlDestinations", "blocks",
-              "layoutBlocks", "sections", "transits", "routes", "entryExit", "logix", "logixng")
+META_ORDER = (
+    "sensors",
+    "turnouts",
+    "memories",
+    "heads",
+    "masts",
+    "smlSources",
+    "smlDestinations",
+    "blocks",
+    "layoutBlocks",
+    "sections",
+    "transits",
+    "routes",
+    "entryExit",
+    "logix",
+    "logixng",
+)
 
 
 def build(r: ET.Element) -> dict:
@@ -301,16 +374,19 @@ def view(src: Path | str = SRC) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Write www/%s and www/%s from the tables file." % (PAGE_REL, OUT_REL))
-    parser.add_argument("--check", action="store_true",
-                        help="exit 1 when the page is stale or the data fails a check; write nothing")
-    args = parser.parse_args(argv)      # an unknown argument is a usage error (exit 2), never a write run
+    parser.add_argument(
+        "--check", action="store_true", help="exit 1 when the page is stale or the data fails a check; write nothing"
+    )
+    args = parser.parse_args(argv)  # an unknown argument is a usage error (exit 2), never a write run
     if not args.check:
         paths.exit_if_overridden(Path(__file__).name)
     try:
         if args.check:
             if stale():
-                print("www/%s is stale; run python3 www/scripts/build_tables_browser.py and commit it" % PAGE_REL,
-                      file=sys.stderr)
+                print(
+                    "www/%s is stale; run python3 www/scripts/build_tables_browser.py and commit it" % PAGE_REL,
+                    file=sys.stderr,
+                )
                 return 1
             print("tables-file.html is current and tables-browser.json builds and passes its checks")
             return 0

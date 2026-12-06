@@ -2,6 +2,7 @@
 the Mac's and the package's arrays from it, and the Pi apply step reads the copy the package carries. The reader
 (jython_list.sh) refuses a malformed list, and the Pi apply step refuses a package without a listed script before
 it changes anything."""
+
 from __future__ import annotations
 
 import shutil
@@ -9,11 +10,18 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pi_drop import JYTHON, ROOT, applied, files_under, jython_rows  # noqa: E402
-from win_jython import PWSH, PwshError, declared_roles, run_reader, windows_jython  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import JYTHON, ROOT, applied, files_under, jython_rows
+    from win_jython import PWSH, PwshError, declared_roles, run_reader, windows_jython
 
 COMMON = ROOT / "tools/hosts/deploy/common.sh"
 ARRAYS = {"startup": "JYTHON_STARTUP_SCRIPTS", "sibling": "JYTHON_SIBLING_MODULES", "part": "JYTHON_PANEL_STATUS_PARTS"}
@@ -23,8 +31,13 @@ def common_arrays() -> dict[str, list[str]]:
     """Each JYTHON_* array common.sh sets, by role, as paths relative to the repo."""
     out = {}
     for role, name in ARRAYS.items():
-        done = subprocess.run(["bash", "-c", f'source "$1" && printf "%s\\n" "${{{name}[@]}}"', "common", str(COMMON)],
-                              capture_output=True, text=True, timeout=60, check=False)
+        done = subprocess.run(
+            ["bash", "-c", f'source "$1" && printf "%s\\n" "${{{name}[@]}}"', "common", str(COMMON)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
         if done.returncode != 0:
             raise AssertionError(f"sourcing common.sh failed ({done.returncode}): {done.stderr.strip()}")
         out[role] = [str(Path(p).relative_to(ROOT)) for p in done.stdout.splitlines()]
@@ -36,7 +49,7 @@ class OneList(unittest.TestCase):
         arrays = common_arrays()
         for role in ARRAYS:
             with self.subTest(role=role):
-                roles = ("startup", "macpi") if role == "startup" else (role,)   # a macpi row is a Mac Start Up one
+                roles = ("startup", "macpi") if role == "startup" else (role,)  # a macpi row is a Mac Start Up one
                 self.assertEqual(arrays[role], [r.path for r in JYTHON if r.role in roles])
 
     def test_the_pi_installs_every_row_and_nothing_else(self) -> None:
@@ -87,16 +100,17 @@ class WindowsReader(unittest.TestCase):
         return listing, tmp
 
     def test_installs_the_windows_rows_in_order(self) -> None:
-        listing, pkg = self.package("# c\nstartup a/x.py\nmacpi a/m.py\npi a/p.py\npart b/y.py\n",
-                                    ("a/x.py", "b/y.py"))
+        listing, pkg = self.package("# c\nstartup a/x.py\nmacpi a/m.py\npi a/p.py\npart b/y.py\n", ("a/x.py", "b/y.py"))
         self.assertEqual(run_reader(listing, pkg), ["a/x.py", "b/y.py"])
 
     def test_refuses_what_it_cannot_install(self) -> None:
-        cases = (("startup a/x.py\nmodule b/y.py\n", ("a/x.py",), r":2: unknown role 'module'"),
-                 ("startup ../x.py\n", (), r":1: expected 'startup PATH'"),
-                 ("startup a/x.py extra\n", (), r":1: expected 'startup PATH'"),
-                 ("startup a/x.py\nsibling a/y.py\n", (), r"The package lacks jython Windows installs .*a/x.py a/y.py"),
-                 ("pi a/p.py\n", (), "names no script Windows installs"))
+        cases = (
+            ("startup a/x.py\nmodule b/y.py\n", ("a/x.py",), r":2: unknown role 'module'"),
+            ("startup ../x.py\n", (), r":1: expected 'startup PATH'"),
+            ("startup a/x.py extra\n", (), r":1: expected 'startup PATH'"),
+            ("startup a/x.py\nsibling a/y.py\n", (), r"The package lacks jython Windows installs .*a/x.py a/y.py"),
+            ("pi a/p.py\n", (), "names no script Windows installs"),
+        )
         for text, files, message in cases:
             with self.subTest(text=text):
                 listing, pkg = self.package(text, files)
@@ -113,8 +127,9 @@ class MissingScript(unittest.TestCase):
         gone = next(r.path for r in JYTHON if r.role == "sibling")
         with applied({}, omit=(gone,)) as pi:
             self.assertEqual(pi.code, 1, pi.out)
-            self.assertIn(f"The package lacks jython the Pi installs (cats/scripts/pi/jython_scripts.txt): {gone}",
-                          pi.out)
+            self.assertIn(
+                f"The package lacks jython the Pi installs (cats/scripts/pi/jython_scripts.txt): {gone}", pi.out
+            )
             self.assertFalse(pi.user_files.exists(), "the apply step changed JMRI_UserFiles")
             self.assertEqual(pi.calls, [], "the apply step ran a step after the check")
 
@@ -139,8 +154,9 @@ class Reader(unittest.TestCase):
             self.rows(text)
 
     def test_reads_rows_in_order_without_comments_or_blank_lines(self) -> None:
-        self.assertEqual(self.rows("# a comment\n\nstartup a/x.py\n  \npart b/y.py"),
-                         (("startup", "a/x.py"), ("part", "b/y.py")))
+        self.assertEqual(
+            self.rows("# a comment\n\nstartup a/x.py\n  \npart b/y.py"), (("startup", "a/x.py"), ("part", "b/y.py"))
+        )
 
     def test_reads_a_macpi_row(self) -> None:
         self.assertEqual(self.rows("macpi a/x.py\n"), (("macpi", "a/x.py"),))
@@ -149,8 +165,14 @@ class Reader(unittest.TestCase):
         self.refused("startup a/x.py\nmodule b/y.py\n", r":2: unknown role 'module'")
 
     def test_refuses_a_path_it_cannot_install(self) -> None:
-        for line in ("startup", "startup /abs/x.py", "startup a/../x.py", "startup ./x.py", "startup a/x.txt",
-                     "startup a/x.py extra"):
+        for line in (
+            "startup",
+            "startup /abs/x.py",
+            "startup a/../x.py",
+            "startup ./x.py",
+            "startup a/x.txt",
+            "startup a/x.py extra",
+        ):
             with self.subTest(line=line):
                 self.refused(line + "\n", r":1: expected 'startup PATH'")
 
@@ -161,8 +183,10 @@ class Reader(unittest.TestCase):
         self.refused("startup a/x.py\npart b/x.py\n", r":2: another row installs a file named x.py")
         self.refused("startup x.py\npart b/x.py\n", r":2: another row installs a file named x.py")
         self.refused("startup a/x.py\npart x.py\n", r":2: another row installs a file named x.py")
-        self.assertEqual(self.rows("startup a/x.py\npart a/xx.py\npart b/ax.py\n"),
-                         (("startup", "a/x.py"), ("part", "a/xx.py"), ("part", "b/ax.py")))
+        self.assertEqual(
+            self.rows("startup a/x.py\npart a/xx.py\npart b/ax.py\n"),
+            (("startup", "a/x.py"), ("part", "a/xx.py"), ("part", "b/ax.py")),
+        )
 
     def test_refuses_an_empty_or_missing_list(self) -> None:
         self.refused("# only comments\n", "names no script")

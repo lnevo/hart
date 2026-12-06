@@ -30,14 +30,19 @@ from pptx.shapes.base import BaseShape
 from pptx.slide import Slide
 from pptx.util import Inches, Pt
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+ROOT = REPO_ROOT / "ops/hart-ops"
 PUB = Path(__file__).resolve().parent
 ASSETS = PUB / "assets"
-sys.path.insert(0, str(PUB))
+use("ops/hart-ops/publications")
 
 from rebuild_station_map import draw_subdivision_map  # noqa: E402
 
-PPTX = ROOT.parents[1] / "docs/ops" / "TT-23_Route23_NevilleQueen_RevisionB.pptx"
+PPTX = REPO_ROOT / "docs/ops" / "TT-23_Route23_NevilleQueen_RevisionB.pptx"
 ORIG_MAP = ASSETS / "station_map_subdivision_tt23_original.png"
 BACKUP_PPTX = ASSETS / "TT-23_Route23_NevilleQueen_RevisionA_v6_pre_map_replace.pptx"
 BODY_PNG = ASSETS / "station_map_subdivision_tt23_panel.png"
@@ -187,9 +192,7 @@ def update_pptx(pptx_path: Path = PPTX, *, archive_original: bool = True) -> Pat
     slide = prs.slides[0]
     _compact_left_footer(slide)
     _clear_left_chrome_and_map(slide)
-    slide.shapes.add_picture(
-        str(body), Inches(SLOT_L), Inches(SLOT_T), Inches(SLOT_W), Inches(SLOT_H)
-    )
+    slide.shapes.add_picture(str(body), Inches(SLOT_L), Inches(SLOT_T), Inches(SLOT_W), Inches(SLOT_H))
     print(f'map box {SLOT_W:.2f}" × {SLOT_H:.2f}"  panel png {body.name}')
     prs.save(str(pptx_path))
     return pptx_path

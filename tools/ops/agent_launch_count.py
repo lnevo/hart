@@ -20,6 +20,7 @@ subfolders, and session scratchpads named after it, and gives two counts:
 Dates are local, and both ends are included. A subagent is dated by the first timestamp in its transcript. The health round 2 target (archive/history/wiki/projects/health-round2-handoff.md, item 3) is general-purpose
 under 50% of launches; the 2026-11-21 baseline was 404 general-purpose launches, 68%.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -33,7 +34,12 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TypedDict
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 DEFAULT_TYPE = "general-purpose"
 LAUNCH_TOOLS = ("Agent", "Task")
 
@@ -45,6 +51,7 @@ class CountError(Exception):
 class Summary(TypedDict):
     """One count: launches in all, how many were general-purpose (and the share, None for no launches), and per type
     from most to fewest."""
+
     total: int
     general_purpose: int
     general_purpose_pct: float | None
@@ -54,8 +61,12 @@ class Summary(TypedDict):
 def main_checkout(root: Path = ROOT) -> Path:
     """The main checkout of the repo `root` belongs to (a worktree resolves to its main checkout)."""
     try:
-        common = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                                capture_output=True, text=True, check=True).stdout.strip()
+        common = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
     except (OSError, subprocess.CalledProcessError) as e:
         raise CountError(f"cannot find the main checkout of {root}: git rev-parse failed ({e})") from e
     return Path(common).parent
@@ -78,7 +89,7 @@ def belongs(name: str, key: str, entries: tuple[str, ...]) -> bool:
         return True
     if not name.startswith(key + "-"):
         return False
-    rest = name[len(key) + 1:]
+    rest = name[len(key) + 1 :]
     return any(rest == e or rest.startswith(e + "-") for e in entries)
 
 
@@ -128,8 +139,9 @@ def launches(files: Iterable[Path], since: dt.date, until: dt.date) -> tuple[dic
                 if not isinstance(content, list):
                     continue
                 for part in content:
-                    if not (isinstance(part, dict) and part.get("type") == "tool_use"
-                            and part.get("name") in LAUNCH_TOOLS):
+                    if not (
+                        isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") in LAUNCH_TOOLS
+                    ):
                         continue
                     if day is None or not part.get("id"):
                         unreadable += 1
@@ -180,9 +192,12 @@ def summary(found: dict[str, str] | list[str]) -> Summary:
     by_type = Counter(found.values() if isinstance(found, dict) else found)
     total = sum(by_type.values())
     gp = by_type.get(DEFAULT_TYPE, 0)
-    return {"total": total, "general_purpose": gp,
-            "general_purpose_pct": round(100 * gp / total, 1) if total else None,
-            "by_type": dict(by_type.most_common())}
+    return {
+        "total": total,
+        "general_purpose": gp,
+        "general_purpose_pct": round(100 * gp / total, 1) if total else None,
+        "by_type": dict(by_type.most_common()),
+    }
 
 
 def _date(text: str) -> dt.date:
@@ -209,16 +224,25 @@ def main(argv: list[str] | None = None) -> int:
         print(f"agent_launch_count: {e}", file=sys.stderr)
         return 2
     chosen, all_started = summary(found), summary(every)
-    out = {"since": str(args.since), "until": str(args.until), "project_dirs": len(dirs), "transcripts": len(files),
-           "chosen": chosen, "every": all_started,
-           "unreadable_lines": bad_lines, "unreadable_subagents": bad_metas,
-           "baseline": {"window": "2026-10-31 to 2026-11-21", "general_purpose": 404, "general_purpose_pct": 68}}
+    out = {
+        "since": str(args.since),
+        "until": str(args.until),
+        "project_dirs": len(dirs),
+        "transcripts": len(files),
+        "chosen": chosen,
+        "every": all_started,
+        "unreadable_lines": bad_lines,
+        "unreadable_subagents": bad_metas,
+        "baseline": {"window": "2026-10-31 to 2026-11-21", "general_purpose": 404, "general_purpose_pct": 68},
+    }
     if args.json:
         print(json.dumps(out, indent=2))
         return 0
     print(f"{out['since']} to {out['until']}, from {len(files)} transcripts in {len(dirs)} project folders")
-    for s, label in ((chosen, "launches a session chose (Agent calls; compare with the baseline)"),
-                     (all_started, "every launch (skill forks and their reviewers included)")):
+    for s, label in (
+        (chosen, "launches a session chose (Agent calls; compare with the baseline)"),
+        (all_started, "every launch (skill forks and their reviewers included)"),
+    ):
         print(f"\n{label}: {s['total']}")
         if s["total"]:
             print(f"general-purpose: {s['general_purpose']} ({s['general_purpose_pct']}%), target under 50%")
@@ -226,7 +250,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {n:5d}  {name}")
     print("\nbaseline (2026-10-31 to 2026-11-21): 404 general-purpose, 68%")
     if bad_lines or bad_metas:
-        print(f"not counted: {bad_lines} transcript line(s) and {bad_metas} subagent(s) that could not be read or dated")
+        print(
+            f"not counted: {bad_lines} transcript line(s) and {bad_metas} subagent(s) that could not be read or dated"
+        )
     return 0
 
 

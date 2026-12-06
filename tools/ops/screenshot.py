@@ -9,6 +9,7 @@ file:// URLs. A www/ page is built first, so it shows what a deploy would publis
 Uses headless Google Chrome and writes <name>-desktop.png and
 <name>-phone.png. Read them back to check the result.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,7 +22,12 @@ import tempfile
 import threading
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SIZES = {"desktop": "1440,1000", "phone": "390,844"}
 MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
@@ -66,8 +72,11 @@ def main() -> int:
             # Published images exist only in the build, as on the live site.
             build = tempfile.TemporaryDirectory()
             site = Path(build.name) / "dist"
-            subprocess.run([sys.executable, str(ROOT / "www/scripts/prepare_github_pages.py"), str(site)],
-                           check=True, capture_output=True)
+            subprocess.run(
+                [sys.executable, str(ROOT / "www/scripts/prepare_github_pages.py"), str(site)],
+                check=True,
+                capture_output=True,
+            )
         handler = functools.partial(Quiet, directory=str(site))
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -80,10 +89,19 @@ def main() -> int:
         for label, size in SIZES.items():
             target = out / f"{name}-{label}.png"
             subprocess.run(
-                [chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                 f"--user-data-dir={profile}", f"--window-size={size}",
-                 "--virtual-time-budget=5000", f"--screenshot={target}", url],
-                capture_output=True, timeout=60,
+                [
+                    chrome,
+                    "--headless=new",
+                    "--disable-gpu",
+                    "--hide-scrollbars",
+                    f"--user-data-dir={profile}",
+                    f"--window-size={size}",
+                    "--virtual-time-budget=5000",
+                    f"--screenshot={target}",
+                    url,
+                ],
+                capture_output=True,
+                timeout=60,
             )
             if target.is_file():
                 print(target)

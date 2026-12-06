@@ -1,14 +1,15 @@
 """The mimic's web side: the page, its shared style and render files, and the JSON API over one Bus.
 
-    GET  /                      the page (lcos_mqtt_mimic.html)
-    GET  /mimic.css, ...        the files shared with the JMRI-hosted page (shared_files)
-    GET  /api/layout            the layout (mimic_records.Layout)
-    GET  /api/state             what the broker has said so far (mimic_bus.State)
-    GET  /api/events            a server-sent event stream of each change
-    POST /api/occupancy         {"addr", "state"}: set one detector
-    POST /api/turnout           {"addr", "state"}: set one switch's status (and its feedback sensors)
-    POST /api/occupancy/clear   set every detector INACTIVE
+GET  /                      the page (lcos_mqtt_mimic.html)
+GET  /mimic.css, ...        the files shared with the JMRI-hosted page (shared_files)
+GET  /api/layout            the layout (mimic_records.Layout)
+GET  /api/state             what the broker has said so far (mimic_bus.State)
+GET  /api/events            a server-sent event stream of each change
+POST /api/occupancy         {"addr", "state"}: set one detector
+POST /api/turnout           {"addr", "state"}: set one switch's status (and its feedback sensors)
+POST /api/occupancy/clear   set every detector INACTIVE
 """
+
 from __future__ import annotations
 
 import json
@@ -27,10 +28,12 @@ from mimic_records import Layout
 POST_PATHS = frozenset({"/api/occupancy", "/api/turnout", "/api/occupancy/clear"})
 
 
-def make_handler(layout: Layout, bus: Bus, html: bytes, shared_web: Path,
-                 shared_files: Mapping[str, str]) -> type[BaseHTTPRequestHandler]:
+def make_handler(
+    layout: Layout, bus: Bus, html: bytes, shared_web: Path, shared_files: Mapping[str, str]
+) -> type[BaseHTTPRequestHandler]:
     """The request handler class for one server: `html` at /, each of shared_files (URL path -> content type) read
     from shared_web on each request, and the API over layout and bus."""
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
             if "GET /api/events" in (format % args):
@@ -124,7 +127,7 @@ def make_handler(layout: Layout, bus: Bus, html: bytes, shared_web: Path,
             except (KeyError, ValueError, json.JSONDecodeError, subprocess.CalledProcessError) as e:
                 self._json(400, {"ok": False, "error": str(e)})
                 return
-            except OSError as e:            # the client could not be run (mosquitto_pub gone): the page shows it
+            except OSError as e:  # the client could not be run (mosquitto_pub gone): the page shows it
                 self._json(503, {"ok": False, "error": str(e)})
                 return
             self._json(200, {"ok": True})

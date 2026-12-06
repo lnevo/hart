@@ -2,6 +2,7 @@
 
 Git-only: temp repos, no ssh (a fake ssh stands in for the stamp read), no MQTT.
 """
+
 from __future__ import annotations
 
 import json
@@ -12,19 +13,22 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import paths, root  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / "tools/hosts"))
-import live_paths  # noqa: E402
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts")
+    import live_paths
 
 STEPS = ROOT / "tools/hosts/deploy"
-SYNC = (ROOT / "tools/hosts/sync_hart_package.sh").read_text(encoding="utf-8")   # the entry point
-GATE = (STEPS / "gate.sh").read_text(encoding="utf-8")                             # runs the live paths check
+SYNC = (ROOT / "tools/hosts/sync_hart_package.sh").read_text(encoding="utf-8")  # the entry point
+GATE = (STEPS / "gate.sh").read_text(encoding="utf-8")  # runs the live paths check
 COMMON = (STEPS / "common.sh").read_text(encoding="utf-8")
 STAGE = (STEPS / "stage.sh").read_text(encoding="utf-8")
 MAC = (STEPS / "ship_mac.sh").read_text(encoding="utf-8")
@@ -33,10 +37,16 @@ JYTHON_LIST = (ROOT / "tools/hosts/pi/jython_scripts.txt").read_text(encoding="u
 
 
 def git(repo: Path, *args: str) -> str:
-    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
-           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True,
-                          env=env).stdout.strip()
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.invalid",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.invalid",
+    }
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True, env=env
+    ).stdout.strip()
 
 
 def commit_file(repo: Path, rel: str, text: str) -> str:
@@ -95,8 +105,7 @@ class Changed(TempRepo):
         side = commit_file(self.repo, "live/tables.xml", "side\n")
         git(self.repo, "checkout", "-q", "main")
         commit_file(self.repo, "live/folder/m.txt", "m\n")
-        self.assertEqual(self.changed(side), {"ahead": (1, ["live/folder/m.txt"]),
-                                              "behind": (1, ["live/tables.xml"])})
+        self.assertEqual(self.changed(side), {"ahead": (1, ["live/folder/m.txt"]), "behind": (1, ["live/tables.xml"])})
 
     def test_host_ahead_of_checkout_is_reported_behind(self) -> None:
         deployed = commit_file(self.repo, "live/tables.xml", "v2\n")
@@ -161,8 +170,10 @@ class ListFile(TempRepo):
         self.assertEqual(live_paths.check(self.repo, self.list_file), ["live/tables.xml", "live/folder"])
 
     def test_parked_paths_left_out(self) -> None:
-        self.write("live/tables.xml\njmri/layouts/hart/dispatcher\njmri/layouts/hart/dispatcher/x.xml\n"
-                   "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py\njmri/layouts/hart/ctc\n")
+        self.write(
+            "live/tables.xml\njmri/layouts/hart/dispatcher\njmri/layouts/hart/dispatcher/x.xml\n"
+            "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py\njmri/layouts/hart/ctc\n"
+        )
         self.assertEqual(live_paths.shipped(self.list_file), ["live/tables.xml"])
 
 
@@ -171,8 +182,11 @@ class RealList(unittest.TestCase):
         live_paths.check()
 
     def test_cli_error_is_one_clear_line(self) -> None:
-        done = subprocess.run([sys.executable, str(ROOT / "tools/hosts/live_paths.py"), "changed", "0" * 40],
-                              capture_output=True, text=True)
+        done = subprocess.run(
+            [sys.executable, str(ROOT / "tools/hosts/live_paths.py"), "changed", "0" * 40],
+            capture_output=True,
+            text=True,
+        )
         self.assertEqual(done.returncode, 2)
         self.assertEqual(done.stdout, "")
         self.assertRegex(done.stderr, r"^live_paths: .* is not a commit in this checkout.*\n$")
@@ -183,7 +197,9 @@ class RealList(unittest.TestCase):
         self.assertIn("gate.sh", SYNC)
 
     def test_sync_check_runs_after_argument_parsing(self) -> None:
-        self.assertGreater(SYNC.index('bash "$DEPLOY_STEPS/gate.sh"'), SYNC.index("Unknown option"))  # the entry parses its flags first
+        self.assertGreater(
+            SYNC.index('bash "$DEPLOY_STEPS/gate.sh"'), SYNC.index("Unknown option")
+        )  # the entry parses its flags first
         self.assertGreater(GATE.index('live_paths.py" check'), GATE.index("unknown option"))
 
     def test_sync_help_is_not_blocked_by_a_bad_list(self) -> None:
@@ -213,14 +229,20 @@ class RealList(unittest.TestCase):
             shutil.copy(ROOT / "tools/hosts" / f, hosts / f)
         shutil.copytree(STEPS, hosts / "deploy")
         (hosts / "pi").mkdir()
-        for f in ("jython_list.sh", "jython_scripts.txt"):   # the jython list the steps' shared file reads
+        for f in ("jython_list.sh", "jython_scripts.txt"):  # the jython list the steps' shared file reads
             shutil.copy(ROOT / "tools/hosts/pi" / f, hosts / "pi" / f)
         (hosts / "live_paths.txt").write_text(listing, encoding="utf-8")
         args = [flag] + ([str(tmp / "stage")] if flag == "--stage-only" else [])
         env = {k: v for k, v in os.environ.items() if not k.startswith("HART_") and k != "PI_HOST"}
         env["HART_ENV_FILE"] = str(tmp / "none.env")
-        return subprocess.run(["bash", str(hosts / "sync_hart_package.sh"), *args], env=env, cwd=tmp,
-                              capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            ["bash", str(hosts / "sync_hart_package.sh"), *args],
+            env=env,
+            cwd=tmp,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     def run_builder(self, *argv: str) -> set[str]:
         """Run a deploy builder; return the repo files it opened or imported (paths relative to the repo)."""
@@ -235,15 +257,22 @@ class RealList(unittest.TestCase):
             "except SystemExit as e:\n"
             "    if e.code not in (None, 0): raise\n"
             "seen |= {os.path.realpath(m.__file__) for m in sys.modules.values() if getattr(m, '__file__', None)}\n"
-            "print(json.dumps(sorted(p[len(root) + 1:] for p in seen if p.startswith(root + os.sep))))\n")
+            "print(json.dumps(sorted(p[len(root) + 1:] for p in seen if p.startswith(root + os.sep))))\n"
+        )
         out = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, out)
         env = {k: v for k, v in os.environ.items() if k != "HART_TABLES"}
-        done = subprocess.run([sys.executable, "-c", code, str(ROOT), *[a.replace("OUT", str(out)) for a in argv]],
-                              capture_output=True, text=True, env=env, cwd=ROOT, timeout=120)
+        done = subprocess.run(
+            [sys.executable, "-c", code, str(ROOT), *[a.replace("OUT", str(out)) for a in argv]],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=ROOT,
+            timeout=120,
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
-        # the check.sh hooks (the stamps' trace, the audit) load in every Python there: they are no builder input
-        hooks = ("tools/audit/traced.py", "tools/audit/traced_read.py", "tools/audit/trace_hook/", "tools/audit/stamp_audit/")
+        # make panels' trace hook loads in every Python there: it is no builder input
+        hooks = ("tools/audit/traced.py", "tools/audit/traced_read.py", "tools/audit/trace_hook/")
         return {p for p in json.loads(done.stdout.strip().splitlines()[-1]) if not p.startswith(hooks)}
 
     def assert_inputs_listed(self, files: set[str]) -> None:
@@ -259,24 +288,31 @@ class RealList(unittest.TestCase):
         # lcos_mqtt_mimic.py's parts: load_layout's module imports them, so a change to one is a deploy input
         for part in ("mimic_records.py", "mimic_bus.py", "mimic_http.py"):
             self.assertIn(f"tools/mqtt-mimic/{part}", files)
-        from hartlib import devices         # the CATS bindings read the device master (hartlib.occupancy_bindings)
+        from hartlib import devices  # the CATS bindings read the device master (hartlib.occupancy_bindings)
+
         for master in (devices.MASTER, devices.FIELD):
             self.assertIn(master.relative_to(ROOT).as_posix(), files)
         self.assert_inputs_listed(files)
 
     def test_speedmatch_page_builder_inputs_are_listed(self) -> None:
-        files = self.run_builder("jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py",
-                                 "--build-page", "OUT")
+        files = self.run_builder(
+            "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py", "--build-page", "OUT"
+        )
         self.assertIn("jmri/layouts/hart/scripts/speedmatch/dashboard/static/index.html", files)
         self.assert_inputs_listed(files)
 
     def test_deploy_script_paths_are_all_listed(self) -> None:
         """Every repo path stage_package and the jython lists name is under a live_paths.txt entry."""
         listed = live_paths.read_list()
-        text = (COMMON[COMMON.index("JYTHON_STARTUP_SCRIPTS=("):COMMON.index("# ---- the stamp")] + MAC + JYTHON_LIST
-                + STAGE[STAGE.index("stage_package() {"):STAGE.index("# stage_host_finish")])
-        region = "\n".join(line for line in text.splitlines()
-                           if not line.strip().startswith("#") and "local sm=" not in line)
+        text = (
+            COMMON[COMMON.index("JYTHON_STARTUP_SCRIPTS=(") : COMMON.index("# ---- the stamp")]
+            + MAC
+            + JYTHON_LIST
+            + STAGE[STAGE.index("stage_package() {") : STAGE.index("# stage_host_finish")]
+        )
+        region = "\n".join(
+            line for line in text.splitlines() if not line.strip().startswith("#") and "local sm=" not in line
+        )
         sm = "jmri/layouts/hart/scripts/speedmatch"
         region = region.replace('"$sm', f'"$ROOT/{sm}')
         tokens = set(re.findall(r"(?:\$ROOT/|\s)((?:jmri|cats|tools|docs)/[A-Za-z0-9_./-]+)", region))
@@ -284,10 +320,11 @@ class RealList(unittest.TestCase):
         # bare-name patterns (lamp_*.png) end at the folder; the regex stops at "*"
         found = {t.rstrip("/") for t in tokens if not t.endswith("/") or t.count("/") > 2}
         self.assertGreater(len(found), 25, found)
-        self.assertIn("jmri/scripts/sml_beans.py", found)   # the jython list's rows are read
-        unlisted = sorted(t for t in found
-                          if not any(t == p or t.startswith(p + "/") for p in listed))
-        self.assertEqual(unlisted, [], "named by the deploy steps (tools/hosts/deploy) but absent from tools/hosts/live_paths.txt")
+        self.assertIn("jmri/scripts/sml_beans.py", found)  # the jython list's rows are read
+        unlisted = sorted(t for t in found if not any(t == p or t.startswith(p + "/") for p in listed))
+        self.assertEqual(
+            unlisted, [], "named by the deploy steps (tools/hosts/deploy) but absent from tools/hosts/live_paths.txt"
+        )
 
 
 class DeployStatusReport(TempRepo):
@@ -312,11 +349,20 @@ class DeployStatusReport(TempRepo):
         ssh.write_text(f'#!/bin/sh\ncat "{stamp}"\n', encoding="utf-8")
         ssh.chmod(0o755)
         env = {k: v for k, v in os.environ.items() if not k.startswith("HART_") and k != "PI_HOST"}
-        env.update(PATH=f"{self.tmp / 'bin'}{os.pathsep}{env['PATH']}", HART_ENV_FILE=str(self.tmp / "none.env"),
-                   HART_PI_SSH="pi.example.invalid", HART_PI_USERFILES="/srv/pi/JMRI_UserFiles",
-                   HOME=str(self.tmp))
-        return subprocess.run(["bash", str(self.repo / "tools/hosts/deploy_status.sh"), "--pi"], env=env,
-                              capture_output=True, text=True, timeout=60)
+        env.update(
+            PATH=f"{self.tmp / 'bin'}{os.pathsep}{env['PATH']}",
+            HART_ENV_FILE=str(self.tmp / "none.env"),
+            HART_PI_SSH="pi.example.invalid",
+            HART_PI_USERFILES="/srv/pi/JMRI_UserFiles",
+            HOME=str(self.tmp),
+        )
+        return subprocess.run(
+            ["bash", str(self.repo / "tools/hosts/deploy_status.sh"), "--pi"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     def test_ahead_with_no_live_change(self) -> None:
         commit_file(self.repo, "docs/note.md", "n2\n")
@@ -339,8 +385,9 @@ class DeployStatusReport(TempRepo):
         commit_file(self.repo, "live/tables.xml", "v2\n")
         commit_file(self.repo, "live/tables.xml", "v1\n")
         done = self.status(self.base)
-        self.assertIn("Of them, 2 touch live artifacts, but the changes cancel out: a deploy would ship nothing new.",
-                      done.stdout)
+        self.assertIn(
+            "Of them, 2 touch live artifacts, but the changes cancel out: a deploy would ship nothing new.", done.stdout
+        )
 
     def test_host_has_live_changes_checkout_lacks(self) -> None:
         deployed = commit_file(self.repo, "live/tables.xml", "v2\n")
@@ -365,6 +412,27 @@ class DeployStatusReport(TempRepo):
         done = self.status("0" * 40)
         self.assertIn("The deployed commit is not in this checkout", done.stdout)
         self.assertNotIn("live artifact", done.stdout)
+
+
+class RootIsTheCopysOwnRepo(unittest.TestCase):
+    def test_a_copy_in_a_temp_repo_linking_the_real_hartlib_takes_the_temp_repo_not_repo_root(self) -> None:
+        tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp / "tools/hosts").mkdir(parents=True)
+        (tmp / "tools/hartlib").symlink_to(ROOT / "tools/hartlib")
+        shutil.copy(ROOT / "tools/hosts/live_paths.py", tmp / "tools/hosts/live_paths.py")
+        code = (
+            "import sys; sys.path.insert(0, sys.argv[1]); import live_paths, hartlib.root; "
+            "print(live_paths.ROOT); print(hartlib.root.REPO_ROOT)"
+        )
+        done = subprocess.run(
+            [sys.executable, "-I", "-B", "-c", code, str(tmp / "tools/hosts")],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [str(tmp), str(ROOT.resolve())])
 
 
 if __name__ == "__main__":

@@ -1,9 +1,10 @@
-"""The unit jobs' stamp declarations (tools/audit/stamps_tables.py BY_KIND and EXTRA) name the files each suite reads,
+"""The unit jobs' declarations (tools/ci/unit_decls.py BY_KIND and EXTRA) name the files each suite reads,
 not whole folders, so a data edit no suite reads is light (tools/ci/changed_kind.py). For each narrowed declaration:
 a file the suite reads is still covered and makes the change full, and a file beside it that the suite does not read
 is not covered. With that job's declaration the only one loaded, an edit to the file beside it is not full because of
 that job. With the real declarations, the data files in LIGHT are light and the files in FULL are full for the reason
 given, and the master lists the data checks' tests declare are the ones their sources name."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -12,39 +13,59 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools" / "ci"))
-sys.path.insert(0, str(ROOT / "tools" / "audit"))
-sys.path.insert(0, str(ROOT / "tools" / "hartlib" / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/audit", "tools/ci")
 import changed_kind  # noqa: E402
-import check_stamps  # noqa: E402
+import unit_decls  # noqa: E402
 from hartlib import hand_tables  # noqa: E402
 
 ENTITIES = hand_tables.ENTITIES.relative_to(ROOT).as_posix()
-PROFILE_08 = "docs/jmri/speedmatching/profile-2026-11-08"       # the speed matching runs the jmri tests replay
-PROFILE_13 = "docs/jmri/speedmatching/profile-2026-11-13"       # a later profile no test reads
-LCOS_LOGIC = "docs/wiring/lcos/lcos_signal_logic.csv"           # an LCOS master with a sidecar
+PROFILE_08 = "docs/jmri/speedmatching/profile-2026-11-08"  # the speed matching runs the jmri tests replay
+PROFILE_13 = "docs/jmri/speedmatching/profile-2026-11-13"  # a later profile no test reads
+LCOS_LOGIC = "docs/wiring/lcos/lcos_signal_logic.csv"  # an LCOS master with a sidecar
 TRAINS = "ops/hart-ops/data/trains.csv"
 LOCOS = "ops/hart-ops/data/locos.csv"
-CREW = "ops/hart-ops/data/crew.json"                            # the crew master
+CREW = "ops/hart-ops/data/crew.json"  # the crew master
 
 # job -> (files it reads, files beside them it does not read): each a tracked file, from a traced run of the job
 CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "unit-portal": (("ops/hart-ops/data/industries.csv", "docs/ops/schematic-system-draft.svg", "docs/INDEX.md"),
-                    (TRAINS, LCOS_LOGIC, ENTITIES)),
-    "unit-hart-ops": (("ops/hart-ops/data/image_metadata.csv", "ops/hart-ops/data/OperationsCarRoster.xml",
-                       "ops/hart-ops/operator_logos/party_logo_map.json", "ops/hart-ops/requirements-test.txt",
-                       "docs/ops/HART Railroad Scale Operating Instructions.docx", "www/data/crew.json"),
-                      (ENTITIES, LCOS_LOGIC, TRAINS, LOCOS, "ops/packages/README.md",
-                       "www/data/site.json")),
-    "unit-schematic": ((CREW, "ops/hart-ops/data/industries.csv", "ops/hart-ops/publications/crew_master.py",
-                        "docs/ops/stations/barn.svg", "www/data/publications.json",
-                        "www/crew/maps/barn/index.html"),
-                       (TRAINS, "ops/hart-ops/data/image_metadata.csv", "www/data/site.json")),
+    "unit-portal": (
+        ("ops/hart-ops/data/industries.csv", "docs/ops/schematic-system-draft.svg"),
+        (TRAINS, LCOS_LOGIC, ENTITIES),
+    ),
+    "unit-hart-ops": (
+        (
+            "ops/hart-ops/data/image_metadata.csv",
+            "ops/hart-ops/data/OperationsCarRoster.xml",
+            "ops/hart-ops/operator_logos/party_logo_map.json",
+            "ops/hart-ops/requirements-test.txt",
+            "docs/ops/HART Railroad Scale Operating Instructions.docx",
+            "www/data/crew.json",
+        ),
+        (ENTITIES, LCOS_LOGIC, TRAINS, LOCOS, "ops/packages/README.md", "www/data/site.json"),
+    ),
+    "unit-schematic": (
+        (
+            CREW,
+            "ops/hart-ops/data/industries.csv",
+            "ops/hart-ops/publications/crew_master.py",
+            "docs/ops/stations/barn.svg",
+            "www/data/publications.json",
+            "www/crew/maps/barn/index.html",
+        ),
+        (TRAINS, "ops/hart-ops/data/image_metadata.csv", "www/data/site.json"),
+    ),
     "unit-anyrail": (("www/build/track-plan.html",), (ENTITIES,)),
     "unit-guards test_check_sh_tables": (("www/assets/layout/HART_le_schematic.png",), ("www/data/site.json",)),
-    "unit-guards test_hart_tables_writers": (("www/scripts/build_tables_browser.py",),
-                                             ("www/scripts/share-cards.json",)),
+    "unit-guards test_hart_tables_writers": (
+        ("www/scripts/build_tables_browser.py",),
+        ("www/scripts/share-cards.json",),
+    ),
     "unit-guards test_helix_stl_index": (("www/scripts/build_helix_page.py",), ("www/scripts/provenance.json",)),
     "unit-guards test_jmri_process_patterns": (("ops/hart-ops/bin/apply_hart_seed.sh",), (TRAINS, ENTITIES)),
     "unit-guards test_manifest_scans": ((ENTITIES,), (LCOS_LOGIC,)),
@@ -52,11 +73,14 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unit-guards test_write_inventory": (("docs/wiring/LCOS_Layout_Inventory_v86.xlsx",), (LCOS_LOGIC,)),
     "unit-guards test_docs_index": ((), (ENTITIES,)),
     "unit-guards test_name_copies": ((), (ENTITIES, LCOS_LOGIC, TRAINS, f"{PROFILE_13}/profile.csv")),
-    "unit-guards test_check_data": ((LCOS_LOGIC, "docs/wiring/lcos/lcos_signal_logic.columns.csv", TRAINS),
-                                    (ENTITIES, "ops/packages/README.md")),
-    "unit-guards test_check_hand_tables": ((ENTITIES, LCOS_LOGIC, "ops/hart-ops/data/image_metadata.csv"),
-                                           ("docs/wiring/lcos/lcos_signal_logic.columns.csv",
-                                            "ops/hart-ops/data/car_queue.csv")),
+    "unit-guards test_check_data": (
+        (LCOS_LOGIC, "docs/wiring/lcos/lcos_signal_logic.columns.csv", TRAINS),
+        (ENTITIES, "ops/packages/README.md"),
+    ),
+    "unit-guards test_check_hand_tables": (
+        (ENTITIES, LCOS_LOGIC, "ops/hart-ops/data/image_metadata.csv"),
+        ("docs/wiring/lcos/lcos_signal_logic.columns.csv", "ops/hart-ops/data/car_queue.csv"),
+    ),
     "unit-guards test_check_fleet_gallery": ((LOCOS, "ops/hart-ops/data/image_metadata.csv"), (TRAINS,)),
     "unit-guards test_check_locos": ((LOCOS, "ops/hart-ops/data/loco_queue.csv"), (TRAINS,)),
     "unit-guards test_check_roster": ((LOCOS,), ("ops/hart-ops/data/loco_queue.csv",)),
@@ -71,8 +95,10 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unit-jmri test_speedmatch_dashboard": ((), (f"{PROFILE_13}/profile.csv",)),
     "unit-jmri test_speedmatch_publish_live": ((), (f"{PROFILE_13}/profile.csv",)),
     "unit-jmri test_speedmatch_site_export": (("www/ai/speed-runs.html",), (f"{PROFILE_13}/profile.csv",)),
-    "unit-jmri test_speedmatch_speed_table": ((f"{PROFILE_08}/manual_laps.csv", f"{PROFILE_08}/results.csv"),
-                                              (f"{PROFILE_08}/block_summary.csv",)),
+    "unit-jmri test_speedmatch_speed_table": (
+        (f"{PROFILE_08}/manual_laps.csv", f"{PROFILE_08}/results.csv"),
+        (f"{PROFILE_08}/block_summary.csv",),
+    ),
 }
 
 # Data files that the real declarations call light: no unit job reads them, and only make static's checks do.
@@ -105,7 +131,7 @@ class NarrowedDeclarations(unittest.TestCase):
         cls.d = changed_kind.load_declarations()
 
     def declared(self, job: str) -> tuple[str, ...]:
-        pats = check_stamps.declared(job)
+        pats = unit_decls.declared(job)
         assert pats is not None, job
         return pats
 
@@ -128,7 +154,7 @@ class NarrowedDeclarations(unittest.TestCase):
 
     def test_each_hart_ops_data_name_is_a_file(self) -> None:
         """A renamed or removed master left in UNIT_HART_OPS_DATA would match nothing, and its replacement go light."""
-        for name in check_stamps.UNIT_HART_OPS_DATA:
+        for name in unit_decls.UNIT_HART_OPS_DATA:
             with self.subTest(name=name):
                 self.assertTrue((ROOT / "ops/hart-ops/data" / name).is_file(), name)
 
@@ -169,11 +195,12 @@ class NarrowedDeclarations(unittest.TestCase):
                 self.assertEqual("full", v.kind, v.why)
                 self.assertIn(why, v.why)
 
-
     def test_with_the_real_declarations_the_plan_readers_send_their_inputs_to_the_remote(self) -> None:
         # the AnyRail plan is on the remote box and the Mac, never in CI: make ready runs make remote for these
-        for path, job in (("tools/anyrail/levels_svg.py", "levels-svg"),
-                          ("tools/schematic/plan_lengths.py", "panels-plan-lengths")):
+        for path, job in (
+            ("tools/anyrail/levels_svg.py", "levels-svg"),
+            ("tools/schematic/plan_lengths.py", "panels-plan-lengths"),
+        ):
             with self.subTest(path):
                 line = changed_kind.private_line([path], load=lambda _root: self.d)
                 self.assertEqual(f"remote: {path} reads ext:anyrail-plan (check {job})", line)
@@ -183,22 +210,23 @@ class NarrowedDeclarations(unittest.TestCase):
 
 
 class MasterLists(unittest.TestCase):
-    """check_stamps.SIDECAR_MASTERS and ENTITY_MASTERS are the masters outside the unit jobs' code that the data
+    """unit_decls.SIDECAR_MASTERS and ENTITY_MASTERS are the masters outside the unit jobs' code that the data
     checks' sources name: a new master there must join the declaration, or an edit to it would be called light."""
 
     @staticmethod
     def outside_code(paths: list[str]) -> list[str]:
-        cover = check_stamps.pm.covers
-        return sorted(p for p in set(paths) if not any(cover(pat, p) for pat in check_stamps.CODE))
+        cover = changed_kind.load_declarations().covers
+        return sorted(p for p in set(paths) if not any(cover(pat, p) for pat in unit_decls.CODE))
 
     def test_the_sidecar_masters_are_check_data_s(self) -> None:
         check_data = load("check_data_for_declarations", "tools/ops/check_data.py")
-        masters = [m.relative_to(ROOT).as_posix() for s in check_data.find_sidecars() for m in check_data.master_files(s)]
-        self.assertEqual(self.outside_code(masters), sorted(check_stamps.SIDECAR_MASTERS))
+        masters = [
+            m.relative_to(ROOT).as_posix() for s in check_data.find_sidecars() for m in check_data.master_files(s)
+        ]
+        self.assertEqual(self.outside_code(masters), sorted(unit_decls.SIDECAR_MASTERS))
 
     def test_the_entity_masters_are_entities_csv_s(self) -> None:
-        self.assertEqual(self.outside_code([ENTITIES, *hand_tables.master_files()]),
-                         sorted(check_stamps.ENTITY_MASTERS))
+        self.assertEqual(self.outside_code([ENTITIES, *hand_tables.master_files()]), sorted(unit_decls.ENTITY_MASTERS))
 
 
 if __name__ == "__main__":

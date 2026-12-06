@@ -1,5 +1,6 @@
 """hartlib.block_numbering: block_numbering.csv's reader and the rule that numbers the main and upper blocks
 (naming-layers step 8). The builder copies these numbers into the block rows; the committed rows must hold them."""
+
 from __future__ import annotations
 
 import sys
@@ -7,8 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import block_numbering as bn, devices  # noqa: E402
 
 HEADER = ",".join(bn.COLUMNS) + "\n"
@@ -26,13 +28,20 @@ def numbering(text: str, names=NAMES) -> bn.Numbering:
 class Rule(unittest.TestCase):
     def test_os_blocks_first_then_by_number_appended_last_retired_held(self):
         n = numbering("block:107B-107C#1,Track 107 Loop,,,\nblock:107B-107C#2,,1,,\n,,,Track 106 Gone,\n")
-        self.assertEqual(n, bn.Numbering({"Track 107 Loop 1": "Track 107 Loop"}, ("Track 107 Loop 2",),
-                                         ("Track 106 Gone",)))
-        self.assertEqual(bn.bean_names(BLOCKS, n), {
-            "OS Switch 105": ("IB:C3:0001", "ILB1001"), "OS Switch 201": ("IB:C3:0002", "ILB1002"),
-            # Track 106 Gone holds 0003
-            "Track 107 Loop 1": ("IB:C3:0004", "ILB1004"), "Track 105-109": ("IB:C3:0005", "ILB1005"),
-            "Track 107 Loop 2": ("IB:C3:0006", "ILB1006")})
+        self.assertEqual(
+            n, bn.Numbering({"Track 107 Loop 1": "Track 107 Loop"}, ("Track 107 Loop 2",), ("Track 106 Gone",))
+        )
+        self.assertEqual(
+            bn.bean_names(BLOCKS, n),
+            {
+                "OS Switch 105": ("IB:C3:0001", "ILB1001"),
+                "OS Switch 201": ("IB:C3:0002", "ILB1002"),
+                # Track 106 Gone holds 0003
+                "Track 107 Loop 1": ("IB:C3:0004", "ILB1004"),
+                "Track 105-109": ("IB:C3:0005", "ILB1005"),
+                "Track 107 Loop 2": ("IB:C3:0006", "ILB1006"),
+            },
+        )
 
     def test_a_row_moves_a_number(self):
         """A block takes its numbers from the file: numbered_as gives it another's sort place."""
@@ -70,14 +79,18 @@ class CommittedRows(unittest.TestCase):
         owner's rename keeps them), and only those rows have them."""
         rows = [r for r in devices.load() if r.level_cell in bn.LEVELS and r.layer == "block"]
         numbered = [r for r in rows if r.role != "helix"]
-        generated = {(r["level"], r["id"]): r["user_name"] for r in devices.generated_rows()
-                     if r["level"] in bn.LEVELS and r["layer"] == "block" and r["role"] != "helix"}
+        generated = {
+            (r["level"], r["id"]): r["user_name"]
+            for r in devices.generated_rows()
+            if r["level"] in bn.LEVELS and r["layer"] == "block" and r["role"] != "helix"
+        }
         want = bn.bean_names(generated.values(), bn.read(bn.PATH, generated))
-        self.assertEqual({(r.level_cell, r.id): (r.jmri_name, r.layout_block) for r in numbered},
-                         {k: want[name] for k, name in generated.items()})
+        self.assertEqual(
+            {(r.level_cell, r.id): (r.jmri_name, r.layout_block) for r in numbered},
+            {k: want[name] for k, name in generated.items()},
+        )
         self.assertEqual({r.assignment for r in numbered}, {"virtual"})
-        self.assertEqual([(r.jmri_name, r.layout_block) for r in rows if r.role == "helix"],
-                         [("", "")] * 2)
+        self.assertEqual([(r.jmri_name, r.layout_block) for r in rows if r.role == "helix"], [("", "")] * 2)
 
 
 if __name__ == "__main__":

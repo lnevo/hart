@@ -1,4 +1,5 @@
 """mimic_relay.py in the JMRI fake: what a memory request publishes, and what it refuses."""
+
 from __future__ import annotations
 
 import unittest
@@ -6,7 +7,14 @@ from pathlib import Path
 
 from jmri_fake import Layout, load_script, running
 
-SCRIPT = Path(__file__).resolve().parents[1] / "mimic_relay.py"
+import sys
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/mimic_relay.py"
 
 
 class MimicRelay(unittest.TestCase):

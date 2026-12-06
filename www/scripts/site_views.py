@@ -12,6 +12,7 @@ gitignored; tools/check.sh builds each in memory and runs its checks (its own st
 
 The two layout indexes are built once per process: the CATS index joins to the layout index.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,8 +21,13 @@ import importlib.util
 import sys
 from pathlib import Path
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+hartlib.root.use("www/scripts")
 import build_cats_layout_index  # noqa: E402
 import build_layout_index  # noqa: E402
 import build_tables_browser  # noqa: E402
@@ -71,9 +77,16 @@ VIEWS = {
     lcos_sheets.OUT_REL: lcos_sheets.view,
 }
 # what a builder raises when its sources are broken or what it built fails a check
-ERRORS = (pipeline_map.GraphError, build_tables_browser.BrowserDataError, build_layout_index.LayoutIndexError,
-          build_cats_layout_index.CatsIndexError, build_wiring_json.WiringDataError,
-          lcos_sheets.LcosRulesError, png_stamp.PngError, OSError)
+ERRORS = (
+    pipeline_map.GraphError,
+    build_tables_browser.BrowserDataError,
+    build_layout_index.LayoutIndexError,
+    build_cats_layout_index.CatsIndexError,
+    build_wiring_json.WiringDataError,
+    lcos_sheets.LcosRulesError,
+    png_stamp.PngError,
+    OSError,
+)
 
 
 def build(rel: str, make=None) -> str:

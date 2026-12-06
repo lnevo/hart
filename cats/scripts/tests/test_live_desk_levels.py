@@ -3,6 +3,7 @@ their plants command only the turnouts their device-master rows give (internal t
 blocks take the desk's discipline and report their virtual occupancy sensors (IS:HART:C3:B:<block key>, the device
 map's jmri_name).
 """
+
 from __future__ import annotations
 
 import json
@@ -11,14 +12,17 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-ROOT = SCRIPTS.parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+ROOT = root.REPO_ROOT
+root.use("cats/scripts")
+
 from hartlib import devices, level_devices, level_masts, tables_build  # noqa: E402
 
-LEVEL_MASTS = level_masts.visible_names(levels=(2, 3))    # the hidden virtual masts are never drawn
+LEVEL_MASTS = level_masts.visible_names(levels=(2, 3))  # the hidden virtual masts are never drawn
 BINDINGS = ROOT / "cats/panels/HART_CTC.bindings.json"
 # DECADDR of a main or upper virtual occupancy sensor (IS:HART:C3:B:<block key>): the prefix less JMRIPREFIX "IS"
 LEVEL_SENSOR = level_devices.SENSOR_PREFIX.removeprefix("IS")
@@ -34,8 +38,12 @@ def blocks(root: ET.Element) -> dict[str, set[tuple]]:
     for b in root.iter("BLOCK"):
         if not b.get("NAME"):
             continue
-        spec = tuple((tag, tuple(ios(i) for i in el.iter("IOSPEC")))
-                     for tag in ("OCCUPIEDSPEC", "UNOCCUPIEDSPEC") for el in [b.find(tag)] if el is not None)
+        spec = tuple(
+            (tag, tuple(ios(i) for i in el.iter("IOSPEC")))
+            for tag in ("OCCUPIEDSPEC", "UNOCCUPIEDSPEC")
+            for el in [b.find(tag)]
+            if el is not None
+        )
         out.setdefault(b.get("NAME"), set()).add((b.get("STATION"), b.get("DISCIPLINE"), spec))
     return out
 
@@ -48,7 +56,7 @@ class LiveDeskLevels(unittest.TestCase):
         cls.desk = ET.parse(cls.DESK).getroot()
 
     def test_main_and_upper_bind_only_their_rows_turnouts_and_masts(self) -> None:
-        turnouts = tables_build.level_turnouts([r.cells() for r in devices.load()])   # {user name: bean name}
+        turnouts = tables_build.level_turnouts([r.cells() for r in devices.load()])  # {user name: bean name}
         level = [i for i in self.desk.iter("IOSPEC") if i.get("USER_NAME") in turnouts]
         self.assertEqual({i.get("USER_NAME") for i in level}, set(turnouts))
         on_routes = {id(i) for ri in self.desk.iter("ROUTEINFO") for c in ri for i in c.iter("IOSPEC")}
@@ -63,8 +71,13 @@ class LiveDeskLevels(unittest.TestCase):
         # CTC on the CTC desk, as staging is: CATS holds their signals and releases them;
         # ABS on the ABS twin. Each reports its virtual occupancy sensor; only the middle of 225's X has none.
         bound = json.loads(BINDINGS.read_text(encoding="utf-8"))["blocks"]
-        level = {e.get("name", k): e for k, e in bound.items() if "_planned_occupied" in e or
-                 e.get("occupied", {}).get("DECADDR", "").startswith(LEVEL_SENSOR) or k == "OS Switch 225"}
+        level = {
+            e.get("name", k): e
+            for k, e in bound.items()
+            if "_planned_occupied" in e
+            or e.get("occupied", {}).get("DECADDR", "").startswith(LEVEL_SENSOR)
+            or k == "OS Switch 225"
+        }
         self.assertGreater(len(level), 100)
         self.assertEqual(sorted(n for n, e in level.items() if "occupied" not in e), ["OS Switch 225"])
         found = blocks(self.desk)
@@ -78,8 +91,7 @@ class LiveDeskLevels(unittest.TestCase):
                 self.assertEqual([t for t, _ in spec], ["OCCUPIEDSPEC", "UNOCCUPIEDSPEC"])
                 for _tag, specs in spec:
                     self.assertEqual([dict(x[:-1])["JMRIPREFIX"] for x in specs], ["IS"])
-                    self.assertEqual([dict(x[:-1])["DECADDR"] for x in specs],
-                                     [e["occupied"]["DECADDR"]])
+                    self.assertEqual([dict(x[:-1])["DECADDR"] for x in specs], [e["occupied"]["DECADDR"]])
         self.assertEqual({d[1] for defs in found.values() for d in defs}, {self.DISCIPLINE})
 
 

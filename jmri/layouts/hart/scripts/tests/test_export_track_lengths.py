@@ -1,6 +1,7 @@
 """export_track_lengths: the document is rendered from hartlib.block_lengths (the plan blocks, the measured rows and
 the operating length JMRI holds), each row's note included, importing the script writes nothing, and --check
 reports every disagreement with tables.xml or the document."""
+
 import contextlib
 import io
 import sys
@@ -10,7 +11,12 @@ from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts")
 import export_track_lengths as m  # noqa: E402  the import runs no main
 from hartlib import block_lengths  # noqa: E402  on the path through the script
 
@@ -26,7 +32,7 @@ class Render(unittest.TestCase):
 
     def test_the_note_column_is_the_rows_note(self):
         rows = block_lengths.plan_blocks()
-        name, b = next(iter(rows.items()))          # Track W-1: a plan block
+        name, b = next(iter(rows.items()))  # Track W-1: a plan block
         rows[name] = replace(b, note="a test note")
         line = next(t for t in render(rows).splitlines() if t.startswith(f"| {name} |"))
         self.assertTrue(line.endswith("| a test note |"), line)
@@ -65,8 +71,11 @@ class Check(unittest.TestCase):
         name = next(iter(self.held))
         held = {k: v for k, v in self.held.items() if k != name} | {"Track Nowhere": 10.0}
         bad = self.drift(held)
-        self.assertIn(f"{name}: operating length {self.held[name]:.1f} mm, tables None; run "
-                      "python3 tools/schematic/build_tables.py", bad)
+        self.assertIn(
+            f"{name}: operating length {self.held[name]:.1f} mm, tables None; run "
+            "python3 tools/schematic/build_tables.py",
+            bad,
+        )
         self.assertIn("Track Nowhere: in tables.xml (10.0 mm) but not in CSV", bad)
 
     def test_a_stale_or_missing_document(self):
@@ -85,8 +94,11 @@ class Check(unittest.TestCase):
 
     def test_check_exits_1_and_prints_the_drift(self):
         out = io.StringIO()
-        with mock.patch.object(m, "table_lengths", return_value={}), mock.patch.object(m, "DOC", self.doc), \
-                contextlib.redirect_stdout(out):
+        with (
+            mock.patch.object(m, "table_lengths", return_value={}),
+            mock.patch.object(m, "DOC", self.doc),
+            contextlib.redirect_stdout(out),
+        ):
             self.assertEqual(m.main(["--check"]), 1)
         self.assertIn("tables None", out.getvalue())
 
@@ -101,8 +113,12 @@ class Arguments(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             doc = Path(tmp) / "TRACK_LENGTHS.md"
             for argv in (["--tables"], ["--checks"], ["check"]):
-                with self.subTest(argv=argv), mock.patch.object(m, "DOC", doc), \
-                        contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+                with (
+                    self.subTest(argv=argv),
+                    mock.patch.object(m, "DOC", doc),
+                    contextlib.redirect_stderr(io.StringIO()),
+                    self.assertRaises(SystemExit) as stop,
+                ):
                     m.main(argv)
                 self.assertEqual(stop.exception.code, 2)
                 self.assertFalse(doc.exists())

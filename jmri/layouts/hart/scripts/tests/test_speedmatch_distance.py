@@ -2,6 +2,7 @@
 step end rule), the jobs make_job.py builds, the log tags the runners emit (the contract in
 docs/jmri/speedmatching/RUNBOOK.md), the analysis replay and the switch placement from passes.
 Nothing here touches hardware, MQTT or the network; the Jython files are read as text."""
+
 from __future__ import annotations
 
 import csv
@@ -14,11 +15,12 @@ from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_speedmatch import SM, analyze, lr, make_job, mover  # noqa: E402
+from test_speedmatch import SM, analyze, lr, make_job, mover
 from lengths_fixture import LOOP2, write_lengths  # noqa: E402  LOOP2: loop 2 on the plan 5.3c
 
-sys.path.insert(0, str(SM.parent))
+import hartlib.root
+
+hartlib.root.use("jmri/layouts/hart/scripts")
 import infer_block_lengths as ibl  # noqa: E402
 import lengths_fixture  # noqa: E402
 
@@ -28,9 +30,10 @@ def read_rows(path, **kw):
     with open(path, **kw) as f:
         return list(csv.DictReader(f))
 
-RUNBOOK = SM.parents[4] / "docs/jmri/speedmatching/RUNBOOK.md"
+
+RUNBOOK = hartlib.root.REPO_ROOT / "docs/jmri/speedmatching/RUNBOOK.md"
 ORDER1 = analyze.route_order("loop1")
-LEN1 = {s: 1500.0 for s in ORDER1}
+LEN1 = dict.fromkeys(ORDER1, 1500.0)
 
 
 def steady(order, start, v, lengths, n, t0=100.0, step=1):
@@ -45,11 +48,14 @@ def steady(order, start, v, lengths, n, t0=100.0, step=1):
 
 def distance_log(step_events, loco="CSX 2121", direction="forward", extra_cfg=""):
     """A distance-mode runner log: step_events is [(step, [(t, sensor)])]."""
-    lines = ["1.000 RUN loco=%s direction=%s" % (loco, direction),
-             "1.001 CFG route=loop1 mode=distance steps=%s target_mm=6000 min_blocks=2 max_s=60 rel=0.03 "
-             "warm_s=60 warm_step=48 cv3=26 cv4=24 mid=BS_Switch_23a%s" % (
-                 ",".join(str(s) for s, _ in step_events), extra_cfg)]
+    lines = [
+        "1.000 RUN loco=%s direction=%s" % (loco, direction),
+        "1.001 CFG route=loop1 mode=distance steps=%s target_mm=6000 min_blocks=2 max_s=60 rel=0.03 "
+        "warm_s=60 warm_step=48 cv3=26 cv4=24 mid=BS_Switch_23a%s"
+        % (",".join(str(s) for s, _ in step_events), extra_cfg),
+    ]
     import json
+
     lines.append("1.002 LENGTHS " + json.dumps(LEN1))
     lines += ["2.000 WARMUP 48 secs=60", "62.000 WARMUP_DONE"]
     for st, ev in step_events:
@@ -235,11 +241,20 @@ class Jobs(unittest.TestCase):
         return re.search(r"^%s = (.*)$" % name, text, re.M).group(1)
 
     def test_distance_defaults(self):
-        t = self.build("steps", "--loco", "CSX 2121", "--direction", "forward", "--mode", "distance",
-                       "--guard", "default")
+        t = self.build(
+            "steps", "--loco", "CSX 2121", "--direction", "forward", "--mode", "distance", "--guard", "default"
+        )
         self.assertEqual(self.setting(t, "STEPS_LIST"), "[8, 16, 24, 32, 48, 64, 96, 126]")
-        for k, v in dict(WARM_S="60.0", WARM_STEP="48", TARGET_MM="6000.0", MIN_BLOCKS="2", MAX_S="60.0",
-                         REL="0.03", CV3="26", CV4="24").items():
+        for k, v in dict(
+            WARM_S="60.0",
+            WARM_STEP="48",
+            TARGET_MM="6000.0",
+            MIN_BLOCKS="2",
+            MAX_S="60.0",
+            REL="0.03",
+            CV3="26",
+            CV4="24",
+        ).items():
             self.assertEqual(self.setting(t, k), v, k)
         self.assertIn("class DistanceStep", t)
         self.assertIn("def settle_time", t)
@@ -247,34 +262,96 @@ class Jobs(unittest.TestCase):
         self.assertLess(t.index("P_FWD = True"), t.index("class SL("))
 
     def test_warm_step_is_checked_only_when_a_warm_up_runs(self):
-        base = ["steps", "--loco", "CSX 2121", "--direction", "forward", "--mode", "distance", "--guard", "none",
-                "--warm-step", "0"]
+        base = [
+            "steps",
+            "--loco",
+            "CSX 2121",
+            "--direction",
+            "forward",
+            "--mode",
+            "distance",
+            "--guard",
+            "none",
+            "--warm-step",
+            "0",
+        ]
         self.build(*base, "--warm-s", "0")
         with self.assertRaises(SystemExit):
             self.build(*base, "--warm-s", "30")
 
     def test_path_between_takes_the_shorter_way(self):
         o = analyze.route_order("loop2")
-        self.assertEqual(lr.path_between(o, "BS Switch 5", "BS Barn"), ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn"])
-        self.assertEqual(lr.path_between(o, "BS Switch 15", "BS Switch 7"),
-                         ["BS Switch 15", "BS Switch 13", "BS Barn", "BS Switch 7"])
+        self.assertEqual(
+            lr.path_between(o, "BS Switch 5", "BS Barn"), ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn"]
+        )
+        self.assertEqual(
+            lr.path_between(o, "BS Switch 15", "BS Switch 7"),
+            ["BS Switch 15", "BS Switch 13", "BS Barn", "BS Switch 7"],
+        )
 
     def test_distance_overrides_and_validation(self):
-        t = self.build("steps", "--loco", "CSX 2738", "--direction", "reverse", "--mode", "distance",
-                       "--guard", "none", "--steps", "24,48", "--warm-s", "0", "--target-mm", "4000",
-                       "--min-blocks", "3", "--max-s", "30", "--rel", "0.05", "--cv3", "10", "--cv4", "12",
-                       "--route", "loop2")
+        t = self.build(
+            "steps",
+            "--loco",
+            "CSX 2738",
+            "--direction",
+            "reverse",
+            "--mode",
+            "distance",
+            "--guard",
+            "none",
+            "--steps",
+            "24,48",
+            "--warm-s",
+            "0",
+            "--target-mm",
+            "4000",
+            "--min-blocks",
+            "3",
+            "--max-s",
+            "30",
+            "--rel",
+            "0.05",
+            "--cv3",
+            "10",
+            "--cv4",
+            "12",
+            "--route",
+            "loop2",
+        )
         self.assertEqual(self.setting(t, "STEPS_LIST"), "[24, 48]")
         self.assertEqual(self.setting(t, "WARM_S"), "0.0")
         self.assertEqual(self.setting(t, "TARGET_MM"), "4000.0")
         self.assertEqual(self.setting(t, "ROUTE"), "'loop2'")
         self.assertEqual((self.setting(t, "CV3"), self.setting(t, "CV4")), ("10", "12"))
         with self.assertRaises(SystemExit):
-            self.build("steps", "--loco", "CSX 2738", "--direction", "reverse", "--mode", "distance",
-                       "--guard", "none", "--steps", "0,8")
+            self.build(
+                "steps",
+                "--loco",
+                "CSX 2738",
+                "--direction",
+                "reverse",
+                "--mode",
+                "distance",
+                "--guard",
+                "none",
+                "--steps",
+                "0,8",
+            )
         with self.assertRaises(SystemExit):
-            self.build("steps", "--loco", "CSX 2738", "--direction", "reverse", "--mode", "distance",
-                       "--guard", "none", "--steps", "8,127")
+            self.build(
+                "steps",
+                "--loco",
+                "CSX 2738",
+                "--direction",
+                "reverse",
+                "--mode",
+                "distance",
+                "--guard",
+                "none",
+                "--steps",
+                "8,127",
+            )
 
     def test_laps_mode_is_still_the_default(self):
         t = self.build("steps", "--loco", "CSX 2121", "--direction", "forward", "--guard", "none")
@@ -285,21 +362,41 @@ class Jobs(unittest.TestCase):
         self.assertNotRegex(t, r"(?m)^TARGET_MM = ")
 
     def test_pass_job(self):
-        t = self.build("pass", "--loco", "CSX 2121", "--direction", "forward", "--step", "24",
-                       "--from", "BS Switch 5", "--to", "BS Switch 15", "--route", "loop2", "--guard", "default")
+        t = self.build(
+            "pass",
+            "--loco",
+            "CSX 2121",
+            "--direction",
+            "forward",
+            "--step",
+            "24",
+            "--from",
+            "BS Switch 5",
+            "--to",
+            "BS Switch 15",
+            "--route",
+            "loop2",
+            "--guard",
+            "default",
+        )
         self.assertEqual(self.setting(t, "FROM_S"), "'BS Switch 5'")
         self.assertEqual(self.setting(t, "TO_S"), "'BS Switch 15'")
         self.assertEqual(self.setting(t, "AFTER_S"), "'BS S-R'")  # one more block
-        self.assertEqual(eval(self.setting(t, "PATH")), ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn",
-                                                       "BS Switch 13", "BS Switch 15"])
+        self.assertEqual(
+            eval(self.setting(t, "PATH")),
+            ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn", "BS Switch 13", "BS Switch 15"],
+        )
         self.assertEqual(self.setting(t, "P_STEP"), "24")
         self.assertNotIn("'BS Switch 5'", self.setting(t, "GUARD"))
         self.assertLess(t.index("P_FWD = True"), t.index("class SL("))
 
     def test_pass_job_refuses_bad_sensors(self):
         base = ["pass", "--loco", "CSX 2121", "--direction", "forward", "--step", "24", "--route", "loop2"]
-        for frm, to, guard in [("BS Switch 5", "BS Nowhere", "none"), ("BS Switch 5", "BS Switch 5", "none"),
-                               ("BS Switch 5", "BS Switch 15", "BS S-R")]:
+        for frm, to, guard in [
+            ("BS Switch 5", "BS Nowhere", "none"),
+            ("BS Switch 5", "BS Switch 5", "none"),
+            ("BS Switch 5", "BS Switch 15", "BS S-R"),
+        ]:
             with self.assertRaises(SystemExit, msg=(frm, to)):
                 self.build(*base, "--from", frm, "--to", to, "--guard", guard)
 
@@ -312,8 +409,23 @@ class RunnerSource(unittest.TestCase):
 
     def test_distance_runner_emits_every_tag(self):
         src = mover("distance_runner.py")
-        want = {"RUN", "CFG", "LENGTHS", "WARMUP", "WARMUP_DONE", "STEP", "SETTLE", "MEASURE", "SENS",
-                "BLOCK", "FREEZE", "STEPDONE", "EXTRA", "STOP", "END"}
+        want = {
+            "RUN",
+            "CFG",
+            "LENGTHS",
+            "WARMUP",
+            "WARMUP_DONE",
+            "STEP",
+            "SETTLE",
+            "MEASURE",
+            "SENS",
+            "BLOCK",
+            "FREEZE",
+            "STEPDONE",
+            "EXTRA",
+            "STOP",
+            "END",
+        }
         self.assertEqual(want - self.tags(src), set())
 
     def test_pass_runner_emits_every_tag(self):
@@ -324,17 +436,49 @@ class RunnerSource(unittest.TestCase):
     def test_the_runbook_states_the_contract(self):
         text = RUNBOOK.read_text()
         self.assertIn("## Log lines", text)
-        for tag in ("RUN loco=", "CFG route=", "mode=distance", "LENGTHS ", "WARMUP ", "WARMUP_DONE", "STEP ",
-                    "SETTLE ", "MEASURE ", "SENS ", "BLOCK ", "FREEZE ", "STEPDONE ", "PATH ", "PASS step=", "PASSDONE reason=",
-                    "STOP ", "END"):
+        for tag in (
+            "RUN loco=",
+            "CFG route=",
+            "mode=distance",
+            "LENGTHS ",
+            "WARMUP ",
+            "WARMUP_DONE",
+            "STEP ",
+            "SETTLE ",
+            "MEASURE ",
+            "SENS ",
+            "BLOCK ",
+            "FREEZE ",
+            "STEPDONE ",
+            "PATH ",
+            "PASS step=",
+            "PASSDONE reason=",
+            "STOP ",
+            "END",
+        ):
             self.assertIn(tag, text, tag)
 
     def test_cfg_line_has_the_contract_keys_in_order(self):
         src = (SM / "jython" / "distance_runner.py").read_text()
         cfg = re.search(r'L\("(CFG route=.*?)" %', src, re.S).group(1)
         keys = re.findall(r"(\w+)=", cfg)
-        self.assertEqual(keys, ["route", "mode", "steps", "target_mm", "min_blocks", "max_s", "rel", "warm_s",
-                                "warm_step", "cv3", "cv4", "mid"])
+        self.assertEqual(
+            keys,
+            [
+                "route",
+                "mode",
+                "steps",
+                "target_mm",
+                "min_blocks",
+                "max_s",
+                "rel",
+                "warm_s",
+                "warm_step",
+                "cv3",
+                "cv4",
+                "mid",
+            ],
+        )
 
     def test_no_runner_keeps_its_own_listener_or_waits(self):
         kit = (SM / "jython" / "jobkit.py").read_text()
@@ -346,8 +490,19 @@ class RunnerSource(unittest.TestCase):
     def test_both_stop_with_their_own_throttle_only(self):
         for name in ("distance_runner.py", "pass_runner.py"):
             src = mover(name)
-            for bad in ["emergencyStop", "setPower", "PowerManager", "setCommandedState", "THROWN",
-                        "TurnoutManager", "sendMessage", "publish", "readCV", "writeCV", "Programmer"]:
+            for bad in [
+                "emergencyStop",
+                "setPower",
+                "PowerManager",
+                "setCommandedState",
+                "THROWN",
+                "TurnoutManager",
+                "sendMessage",
+                "publish",
+                "readCV",
+                "writeCV",
+                "Programmer",
+            ]:
                 self.assertNotIn(bad, src, (name, bad))
             self.assertIn("setSpeedSetting(0.0)", src)
             self.assertIn("/tmp/speedrun.kill", src)
@@ -364,8 +519,12 @@ class AnalyzeDistance(unittest.TestCase):
         return analyze.summarize_runs(runs, LEN1)
 
     def test_a_distance_log_becomes_profile_rows(self):
-        sm = self.profile([(8, steady(ORDER1, ORDER1[0], 250.0, LEN1, 12, t0=100.0)),
-                           (16, steady(ORDER1, ORDER1[4], 500.0, LEN1, 12, t0=500.0))])
+        sm = self.profile(
+            [
+                (8, steady(ORDER1, ORDER1[0], 250.0, LEN1, 12, t0=100.0)),
+                (16, steady(ORDER1, ORDER1[4], 500.0, LEN1, 12, t0=500.0)),
+            ]
+        )
         self.assertEqual(len(sm), 1)
         r8, r16 = sm[0]["rows"]
         self.assertEqual((r8["step"], r8["reason"], r8["settled"], r8["n"]), (8, "settled", True, 4))
@@ -385,8 +544,15 @@ class AnalyzeDistance(unittest.TestCase):
     def test_a_sensor_between_freeze_and_stepdone_is_not_counted(self):
         ev = steady(ORDER1, ORDER1[0], 250.0, LEN1, 6, t0=100.0)
         lines = distance_log([(8, ev)])
-        lines = [ln.replace("STEPDONE 8", "FREEZE 8\n%.3f SENS %s ACTIVE\n%.3f STEPDONE 8" % (
-            ev[-1][0] + 0.005, ORDER1[8], ev[-1][0] + 0.01)) if "STEPDONE 8" in ln else ln for ln in lines]
+        lines = [
+            ln.replace(
+                "STEPDONE 8",
+                "FREEZE 8\n%.3f SENS %s ACTIVE\n%.3f STEPDONE 8" % (ev[-1][0] + 0.005, ORDER1[8], ev[-1][0] + 0.01),
+            )
+            if "STEPDONE 8" in ln
+            else ln
+            for ln in lines
+        ]
         lines = [x for ln in lines for x in ln.split("\n")]
         # the line before STEPDONE carries the FREEZE time stamp of the STEPDONE line it replaced
         run = analyze.parse_log(lines)[0]
@@ -394,9 +560,16 @@ class AnalyzeDistance(unittest.TestCase):
         self.assertEqual(len(run["steps"][0]["events"]), 6)
 
     def test_pass_logs_are_not_runs(self):
-        lines = ["1.000 RUN loco=CSX 2121 direction=forward", "1.001 CFG route=loop2 mode=pass step=24 max_s=240",
-                 "2.000 PATH BS Switch 5,BS Scale", "2.001 PASS step=24 from=BS Switch 5 to=BS Scale",
-                 "3.000 SENS BS Switch 5 ACTIVE", "9.0 PASSDONE reason=passed", "9.1 STOP passed", "9.2 END"]
+        lines = [
+            "1.000 RUN loco=CSX 2121 direction=forward",
+            "1.001 CFG route=loop2 mode=pass step=24 max_s=240",
+            "2.000 PATH BS Switch 5,BS Scale",
+            "2.001 PASS step=24 from=BS Switch 5 to=BS Scale",
+            "3.000 SENS BS Switch 5 ACTIVE",
+            "9.0 PASSDONE reason=passed",
+            "9.1 STOP passed",
+            "9.2 END",
+        ]
         self.assertEqual(analyze.parse_log(lines, source="p.log"), [])
 
     def test_distance_mode_comes_from_the_log_even_without_its_settings(self):
@@ -407,11 +580,14 @@ class AnalyzeDistance(unittest.TestCase):
 
     def test_correct_reads_the_settled_column_and_old_files_by_reason(self):
         import correct as corr
+
         d = Path(tempfile.mkdtemp())
         head = "loco,direction,step,median_mm_s,reason,run,run_complete,route"
-        (d / "a.csv").write_text(head + ",settled\nL,forward,8,50,timed,1,True,loop1,True\n"
-                                 "L,forward,16,90,settled,1,True,loop1,False\n"
-                                 "L,forward,24,120,max,1,True,loop1,False\n")
+        (d / "a.csv").write_text(
+            head + ",settled\nL,forward,8,50,timed,1,True,loop1,True\n"
+            "L,forward,16,90,settled,1,True,loop1,False\n"
+            "L,forward,24,120,max,1,True,loop1,False\n"
+        )
         got, skipped = corr.read_profile(d / "a.csv", "L", "forward")
         self.assertEqual(got, {8: 50.0})
         self.assertEqual(sorted(s[0] for s in skipped), [16, 24])
@@ -424,18 +600,26 @@ class AnalyzeDistance(unittest.TestCase):
         self.assertAlmostEqual(sm[0]["rows"][0]["median"], 250.0)  # the SENS in SETTLE was a different block
 
     def test_profile_csv_carries_distance_rows(self):
-        sm = self.profile([(8, steady(ORDER1, ORDER1[0], 250.0, LEN1, 12)),
-                           (16, steady(ORDER1, ORDER1[0], 500.0, LEN1, 12, t0=500.0))])
+        sm = self.profile(
+            [
+                (8, steady(ORDER1, ORDER1[0], 250.0, LEN1, 12)),
+                (16, steady(ORDER1, ORDER1[0], 500.0, LEN1, 12, t0=500.0)),
+            ]
+        )
         d = Path(tempfile.mkdtemp())
         analyze.write_outputs(analyze.latest_runs(sm), None, d, sm)
         rows = read_rows(d / "profile.csv")
-        self.assertEqual([(r["step"], r["median_mm_s"], r["settled"]) for r in rows],
-                         [("8", "250.0", "True"), ("16", "500.0", "True")])
+        self.assertEqual(
+            [(r["step"], r["median_mm_s"], r["settled"]) for r in rows],
+            [("8", "250.0", "True"), ("16", "500.0", "True")],
+        )
 
     def test_timed_step_is_used_and_max_step_is_not(self):
         ev = steady(ORDER1, ORDER1[0], 56.0, LEN1, 5)  # 26.8 s a block: 2 blocks fit in 60 s
         lines = distance_log([(8, ev)])
-        sm = analyze.summarize_runs(analyze.parse_log([x.replace("reason=settled", "reason=timed") for x in lines]), LEN1)
+        sm = analyze.summarize_runs(
+            analyze.parse_log([x.replace("reason=settled", "reason=timed") for x in lines]), LEN1
+        )
         row = sm[0]["rows"][0]
         self.assertEqual((row["reason"], row["settled"], row["n"]), ("timed", True, 2))
         self.assertAlmostEqual(row["median"], 56.0, delta=0.01)
@@ -443,6 +627,7 @@ class AnalyzeDistance(unittest.TestCase):
         analyze.write_outputs(analyze.latest_runs(sm), None, d, sm)
         self.assertEqual(read_rows(d / "profile.csv")[0]["settled"], "True")
         import correct as corr
+
         got, skipped = corr.read_profile(d / "profile.csv", "CSX 2121", "forward")
         self.assertIn(8, got)
 
@@ -472,14 +657,17 @@ class AnalyzeDistance(unittest.TestCase):
         self.assertEqual(runs[0]["cfg"]["max_s"], 60.0)
 
 
-def pass_log(step, v, order, start_t=1000.0, direction="forward", reverse=False, frm="BS Switch 5",
-             to="BS Switch 15", lens=None):
+def pass_log(
+    step, v, order, start_t=1000.0, direction="forward", reverse=False, frm="BS Switch 5", to="BS Switch 15", lens=None
+):
     """A pass log with constant speed v over the route: sensor entry times from true lengths."""
-    lens = lens or {s: 1000.0 for s in order}
+    lens = lens or dict.fromkeys(order, 1000.0)
     seq = order if not reverse else list(reversed(order))
     i0 = seq.index(frm) - 1 if not reverse else seq.index(frm) - 1
-    lines = ["%.3f RUN loco=CSX 2121 direction=%s" % (start_t - 5, direction),
-             "%.3f PASS step=%d from=%s to=%s" % (start_t - 1, step, frm, to)]
+    lines = [
+        "%.3f RUN loco=CSX 2121 direction=%s" % (start_t - 5, direction),
+        "%.3f PASS step=%d from=%s to=%s" % (start_t - 1, step, frm, to),
+    ]
     t = start_t
     i = i0
     while True:
@@ -503,8 +691,15 @@ class Locate(unittest.TestCase):
     def lens(self, sw7=900.0, sw13=700.0):
         """True section lengths: Switch 5 and 15 are 600 mm sections centred on their pins; Scale and
         Barn make up the rest of the stretch. Sections are laid end to end from Switch 5's entry."""
-        return {"BS Switch 5": 600.0, "BS Scale": 1500.0, "BS Switch 7": sw7, "BS Barn": 1000.0,
-                "BS Switch 13": sw13, "BS Switch 15": 600.0, "BS S-R": 2000.0}
+        return {
+            "BS Switch 5": 600.0,
+            "BS Scale": 1500.0,
+            "BS Switch 7": sw7,
+            "BS Barn": 1000.0,
+            "BS Switch 13": sw13,
+            "BS Switch 15": 600.0,
+            "BS S-R": 2000.0,
+        }
 
     def events(self, v, lens):
         order = self.ORDER2
@@ -584,10 +779,21 @@ class Locate(unittest.TestCase):
             lines.append("%.3f PASSDONE reason=passed" % (ev[-1][0] + 1))
             (d / name).write_text("\n".join(lines) + "\n")
         out = io.StringIO()
-        argv = ["infer_block_lengths.py", "--route", "loop2", "--locate", "--pass-log", str(d / "a.log"), str(d / "b.log")]
-        with redirect_stdout(out), mock.patch.object(sys, "argv", argv), \
-                mock.patch.object(ibl.plan_routes, "plan_routes", return_value=lengths_fixture.PLAN_ROUTES):
-            ibl.main()          # the fixture's 5.3c values: CI has no plan file
+        argv = [
+            "infer_block_lengths.py",
+            "--route",
+            "loop2",
+            "--locate",
+            "--pass-log",
+            str(d / "a.log"),
+            str(d / "b.log"),
+        ]
+        with (
+            redirect_stdout(out),
+            mock.patch.object(sys, "argv", argv),
+            mock.patch.object(ibl.plan_routes, "plan_routes", return_value=lengths_fixture.PLAN_ROUTES),
+        ):
+            ibl.main()  # the fixture's 5.3c values: CI has no plan file
         text = out.getvalue()
         self.assertIn("pass 1:", text)
         self.assertIn("pass 2:", text)
@@ -601,19 +807,22 @@ class Locate(unittest.TestCase):
         got = analyze.parse_pass_log(lines, "p.log")
         self.assertEqual(len(got), 1)
         p = got[0]
-        self.assertEqual((p["loco"], p["direction"], p["step"], p["frm"], p["to"], p["reason"]),
-                         ("CSX 2121", "forward", 24, "BS Switch 5", "BS Switch 15", "passed"))
+        self.assertEqual(
+            (p["loco"], p["direction"], p["step"], p["frm"], p["to"], p["reason"]),
+            ("CSX 2121", "forward", 24, "BS Switch 5", "BS Switch 15", "passed"),
+        )
         self.assertEqual([n for _, n in p["events"]][0], "BS Switch 5")
         self.assertEqual(p["events"][-1][1], "BS S-R")
 
 
-class FakeLayout(object):
+class FakeLayout:
     """A virtual clock and a loco on a ring of sensors, standing in for JMRI so the Jython runners
     can be run for real as Python 3 (they are written so both parse them). The loco runs at
     SPEED_PER_STEP mm/s per throttle step; nothing leaves the process."""
+
     SPEED_PER_STEP = 10.0
 
-    class Sensor(object):
+    class Sensor:
         def __init__(self, name):
             self.name = name
             self.state = 4
@@ -636,21 +845,22 @@ class FakeLayout(object):
 
     def __init__(self, order, lengths, start_index, extra_sensors=()):
         import types
+
         self.now = 1000.0
         self.order = order
         self.lengths = lengths
-        self.idx = start_index          # the sensor the loco is in
-        self.into = 0.0                 # mm into that block
+        self.idx = start_index  # the sensor the loco is in
+        self.into = 0.0  # mm into that block
         self.speed = 0.0
         self.forward = True
-        self.after = []                 # (time, fn)
-        self.speeds = []                # throttle settings, in order
+        self.after = []  # (time, fn)
+        self.speeds = []  # throttle settings, in order
         self.sensors = {n: self.Sensor(n) for n in list(order) + list(extra_sensors)}
         outer = self
 
-        self.ignore_dir = 0             # direction sets the "train node" overwrites (the 2026-11-13 race)
+        self.ignore_dir = 0  # direction sets the "train node" overwrites (the 2026-11-13 race)
 
-        class Throttle(object):
+        class Throttle:
             def setIsForward(t, f):
                 if outer.ignore_dir > 0:
                     outer.ignore_dir -= 1
@@ -672,23 +882,24 @@ class FakeLayout(object):
                     return lambda on: None
                 raise AttributeError(name)
 
-        class Roster(object):
+        class Roster:
             @staticmethod
             def getDefault():
-                class R(object):
+                class R:
                     def getEntryForId(r, rid):
                         return rid
+
                 return R()
 
-        class SensorMgr(object):
+        class SensorMgr:
             def getNamedBeanSet(m):
                 return list(outer.sensors.values())
 
-        class ThrottleMgr(object):
+        class ThrottleMgr:
             def requestThrottle(m, entry, tl, steal):
                 tl.notifyThrottleFound(Throttle())
 
-        class IM(object):
+        class IM:
             sensorManagerInstance = staticmethod(lambda: SensorMgr())
             throttleManagerInstance = staticmethod(lambda: ThrottleMgr())
 
@@ -739,11 +950,12 @@ class FakeLayout(object):
         """Run a job as Python 3 on the virtual clock."""
         import threading
         import time as _time
+
         src = job_text.replace("/tmp/speedrun", str(tmp / "speedrun"))
         saved = (_time.time, _time.sleep, threading.Thread, {k: sys.modules.get(k) for k in ("java", "jmri")})
         clock = self
 
-        class Thread(object):
+        class Thread:
             def __init__(t, target):
                 t.target = target
 
@@ -777,7 +989,7 @@ class SimulatedRuns(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.csv = self.tmp / "bl.csv"
         loop_csv(self.csv, analyze.LOOP)
-        self.len = {s: 1500.0 for s in ORDER1}
+        self.len = dict.fromkeys(ORDER1, 1500.0)
 
     def job(self, *args):
         out = self.tmp / "job.py"
@@ -805,15 +1017,18 @@ class SimulatedRuns(unittest.TestCase):
             self.assertRegex(ln[0], r"^\d+\.\d{3}$")
         self.assertIn("RUN loco=CSX 2121 direction=forward", msgs)
         cfg = [m for m in msgs if m.startswith("CFG ")][0]
-        self.assertIn("mode=distance steps=8,24,48 target_mm=6000 min_blocks=2 max_s=60 rel=0.03 warm_s=5 "
-                      "warm_step=24 cv3=26 cv4=24 mid=BS_Switch_23a", cfg)
+        self.assertIn(
+            "mode=distance steps=8,24,48 target_mm=6000 min_blocks=2 max_s=60 rel=0.03 warm_s=5 "
+            "warm_step=24 cv3=26 cv4=24 mid=BS_Switch_23a",
+            cfg,
+        )
         self.assertTrue(any(m.startswith("LENGTHS ") for m in msgs))
         self.assertIn("WARMUP 24 secs=5", msgs)
         self.assertIn("WARMUP_DONE", msgs)
         for st in (8, 24, 48):
             i = msgs.index("STEP %d" % st)
             self.assertTrue(msgs[i + 1].startswith("SETTLE %d secs=" % st), msgs[i + 1])
-            order = [m.split(" ", 1)[0] for m in msgs[i + 2:] if not m.startswith("SENS")]
+            order = [m.split(" ", 1)[0] for m in msgs[i + 2 :] if not m.startswith("SENS")]
             self.assertEqual(order[0], "MEASURE")
             self.assertIn("BLOCK", order)
             self.assertIn("STEPDONE", order)
@@ -861,8 +1076,21 @@ class SimulatedRuns(unittest.TestCase):
         self.assertIn("STOP guard already ACTIVE: BS Guard", self.msgs(log))
 
     def test_the_kill_flag_ends_the_run(self):
-        text, log = self.job("steps", "--loco", "CSX 2121", "--direction", "reverse", "--mode", "distance",
-                             "--guard", "none", "--steps", "8", "--warm-s", "0")
+        text, log = self.job(
+            "steps",
+            "--loco",
+            "CSX 2121",
+            "--direction",
+            "reverse",
+            "--mode",
+            "distance",
+            "--guard",
+            "none",
+            "--steps",
+            "8",
+            "--warm-s",
+            "0",
+        )
         sim = FakeLayout(ORDER1, self.len, 6)
         sim.after.append((sim.now + 30.0, lambda: (self.tmp / "speedrun.kill").write_text("")))
         sim.run(text, self.tmp)
@@ -872,8 +1100,21 @@ class SimulatedRuns(unittest.TestCase):
         self.assertIn("RUN loco=CSX 2121 direction=reverse", msgs)
 
     def test_direction_is_set_again_when_the_train_node_overwrites_it(self):
-        text, log = self.job("steps", "--loco", "CSX 2121", "--direction", "reverse", "--mode", "distance",
-                             "--guard", "none", "--steps", "8", "--warm-s", "0")
+        text, log = self.job(
+            "steps",
+            "--loco",
+            "CSX 2121",
+            "--direction",
+            "reverse",
+            "--mode",
+            "distance",
+            "--guard",
+            "none",
+            "--steps",
+            "8",
+            "--warm-s",
+            "0",
+        )
         sim = FakeLayout(ORDER1, self.len, 6)
         sim.ignore_dir = 1
         sim.after.append((sim.now + 40.0, lambda: (self.tmp / "speedrun.kill").write_text("")))
@@ -886,8 +1127,21 @@ class SimulatedRuns(unittest.TestCase):
         self.assertLess(msgs.index("DIR reverse held"), msgs.index("STEP 8"))
 
     def test_a_direction_that_never_holds_ends_the_run_before_any_speed(self):
-        text, log = self.job("steps", "--loco", "CSX 2121", "--direction", "reverse", "--mode", "distance",
-                             "--guard", "none", "--steps", "8", "--warm-s", "0")
+        text, log = self.job(
+            "steps",
+            "--loco",
+            "CSX 2121",
+            "--direction",
+            "reverse",
+            "--mode",
+            "distance",
+            "--guard",
+            "none",
+            "--steps",
+            "8",
+            "--warm-s",
+            "0",
+        )
         sim = FakeLayout(ORDER1, self.len, 6)
         sim.ignore_dir = 99
         sim.run(text, self.tmp)
@@ -919,14 +1173,29 @@ class SimulatedRuns(unittest.TestCase):
 
     def pass_job(self, *extra):
         loop_csv(self.csv, analyze.LOOP2)
-        return self.job("pass", "--loco", "CSX 2121", "--direction", "forward", "--step", "24",
-                        "--from", "BS Switch 5", "--to", "BS Switch 15", "--route", "loop2",
-                        "--guard", "none", *extra)
+        return self.job(
+            "pass",
+            "--loco",
+            "CSX 2121",
+            "--direction",
+            "forward",
+            "--step",
+            "24",
+            "--from",
+            "BS Switch 5",
+            "--to",
+            "BS Switch 15",
+            "--route",
+            "loop2",
+            "--guard",
+            "none",
+            *extra,
+        )
 
     def test_pass_job_stops_one_block_after_the_target(self):
         order = analyze.route_order("loop2")
         text, log = self.pass_job()
-        sim = FakeLayout(order, {s: 1500.0 for s in order}, order.index("BS Switch 5") - 1)
+        sim = FakeLayout(order, dict.fromkeys(order, 1500.0), order.index("BS Switch 5") - 1)
         sim.run(text, self.tmp)
         msgs = self.msgs(log)
         self.assertIn("PASS step=24 from=BS Switch 5 to=BS Switch 15", msgs)
@@ -947,7 +1216,7 @@ class SimulatedRuns(unittest.TestCase):
         text, log = self.pass_job()
         text = text.replace("P_FWD = True", "P_FWD = False")  # runs against the route order
         i = order.index("BS Switch 5")
-        sim = FakeLayout(order, {s: 1500.0 for s in order}, i)
+        sim = FakeLayout(order, dict.fromkeys(order, 1500.0), i)
         sim.sensors["BS Switch 5"].state = 2  # starts inside FROM
         sim.run(text, self.tmp)
         msgs = self.msgs(log)
@@ -961,7 +1230,7 @@ class SimulatedRuns(unittest.TestCase):
     def test_pass_job_is_cut_off_by_the_time_limit(self):
         order = analyze.route_order("loop2")
         text, log = self.pass_job("--max-s", "10")
-        sim = FakeLayout(order, {s: 1500.0 for s in order}, 0)
+        sim = FakeLayout(order, dict.fromkeys(order, 1500.0), 0)
         sim.run(text, self.tmp)
         self.assertIn("PASSDONE reason=max", self.msgs(log))
         self.assertEqual(sim.speeds[-1], 0.0)

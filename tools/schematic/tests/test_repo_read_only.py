@@ -1,5 +1,6 @@
 """repo_read_only() refuses writes inside the repo, but lets the builders use the shared cache (hartlib.paths.cache_dir,
 <main checkout>/.cache/hart), which now sits inside the main checkout."""
+
 from __future__ import annotations
 
 import sys
@@ -7,8 +8,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parents[2] / "tools/hartlib/src")]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic/tests")
 
 import repo_read_only as rro  # noqa: E402
 

@@ -3,6 +3,7 @@ temporary files, and, as data checks under a guard that fails any write into the
 committed data. Staging's masts by the rule (part 1 of this script until naming-layers step 12) are tested in
 test_device_map_masts.py, the wired heads in tools/audit/tests/test_staging_wired_heads.py, file_rows in
 test_masts_file.py."""
+
 from __future__ import annotations
 
 import contextlib
@@ -15,8 +16,12 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))     # repo_read_only.py
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
 
 import build_masts as bsm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
@@ -24,10 +29,28 @@ from hartlib import level_masts  # noqa: E402
 from hartlib import devices  # noqa: E402
 from repo_read_only import RepoReadOnly, in_repo, repo_read_only  # noqa: E402
 
-GEN = [dict(mast="Mast 2L", cp="Brick", switch="1", facing="Track Main West", protects="OS Switch 1",
-            kind="two-searchlight", heads=2, dir="west"),
-       dict(mast="Mast 67", cp="Princess", switch="", facing="Track K-2", protects="Track K-1", kind="one-searchlight",
-            heads=1, dir="west")]
+GEN = [
+    dict(
+        mast="Mast 2L",
+        cp="Brick",
+        switch="1",
+        facing="Track Main West",
+        protects="OS Switch 1",
+        kind="two-searchlight",
+        heads=2,
+        dir="west",
+    ),
+    dict(
+        mast="Mast 67",
+        cp="Princess",
+        switch="",
+        facing="Track K-2",
+        protects="Track K-1",
+        kind="one-searchlight",
+        heads=1,
+        dir="west",
+    ),
+]
 
 
 def rows_of(text: str) -> list[dict]:
@@ -44,19 +67,23 @@ class CsvText(unittest.TestCase):
         """A masts.csv copy beside its own stations.csv is written by those lists, the ones level_masts.read
         names it by; the repo's file by the repo's."""
         from hartlib import places
+
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / places.SCHEMATIC.name
             folder.mkdir()
             (folder / places.INTERLOCKINGS.name).write_bytes(places.INTERLOCKINGS.read_bytes())
             (folder / places.STATIONS.name).write_text(
-                places.STATIONS.read_text(encoding="utf-8").replace(",Engine House,", ",Roundhouse,"),
-                encoding="utf-8")
+                places.STATIONS.read_text(encoding="utf-8").replace(",Engine House,", ",Roundhouse,"), encoding="utf-8"
+            )
             row = [dict(cp="Barn;Roundhouse")]
             self.assertEqual(bsm.csv_text(row, ("cp",), folder / "masts.csv"), "cp\nst:barn;st:engine-house\n")
-            self.assertEqual(bsm.csv_text(row, ("cp",), level_masts.PATH), "cp\nst:barn;Roundhouse\n")  # the repo has no Roundhouse
+            self.assertEqual(
+                bsm.csv_text(row, ("cp",), level_masts.PATH), "cp\nst:barn;Roundhouse\n"
+            )  # the repo has no Roundhouse
 
     def test_the_rule_error_is_device_map_masts(self):
         self.assertIs(bsm.RuleError, dmm.RuleError)
+
 
 class Cli(unittest.TestCase):
     """main() on temporary files (build() stubbed): --check and --show write nothing; a rule error is exit 2."""
@@ -79,17 +106,24 @@ class Cli(unittest.TestCase):
     def run_main(self, *args):
         out, err = io.StringIO(), io.StringIO()
         # main() looks for the plugin first, which prints where it was found; these tests are about what follows
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
-                unittest.mock.patch.object(bsm.sdm.lc, "plugin", lambda: None):
+        with (
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+            unittest.mock.patch.object(bsm.sdm.lc, "plugin", lambda: None),
+        ):
             code = bsm.main(list(args))
         return code, out.getvalue(), err.getvalue()
 
     def test_check_names_each_stale_or_missing_file_and_writes_nothing(self):
         code, out, err = self.run_main("--check")
         self.assertEqual((code, out), (1, ""))
-        self.assertEqual(err.splitlines(),
-                         ["masts.csv is stale: run python3 tools/schematic/build_masts.py",
-                          "missing.csv is stale: run python3 tools/schematic/build_masts.py"])
+        self.assertEqual(
+            err.splitlines(),
+            [
+                "masts.csv is stale: run python3 tools/schematic/build_masts.py",
+                "missing.csv is stale: run python3 tools/schematic/build_masts.py",
+            ],
+        )
         self.assertEqual(self.stale.read_text(encoding="utf-8"), "mast\nold\n")
         self.assertFalse(self.missing.exists())
 
@@ -109,8 +143,25 @@ class Cli(unittest.TestCase):
         self.assertEqual(code, 0)
         lines = out.splitlines()
         self.assertEqual(len(lines), 2)
-        self.assertEqual(lines[0].split(), ["Mast", "2L", "two-searchlight", "2h", "Track", "Main", "West", "->", "OS",
-                                            "Switch", "1", "switch", "1", "west"])
+        self.assertEqual(
+            lines[0].split(),
+            [
+                "Mast",
+                "2L",
+                "two-searchlight",
+                "2h",
+                "Track",
+                "Main",
+                "West",
+                "->",
+                "OS",
+                "Switch",
+                "1",
+                "switch",
+                "1",
+                "west",
+            ],
+        )
         self.assertTrue(lines[1].endswith("anchor     west  MP 6.714"), lines[1])
         self.assertEqual(self.stale.read_text(encoding="utf-8"), "mast\nold\n")
         self.assertFalse(self.missing.exists())
@@ -122,6 +173,7 @@ class Cli(unittest.TestCase):
     def test_a_rule_error_is_exit_2(self):
         def stop(check=False):
             raise bsm.RuleError("the rule names a mast twice: ['Mast 2L']")
+
         with unittest.mock.patch.object(bsm, "build", stop):
             code, out, err = self.run_main("--check")
         self.assertEqual((code, out), (2, ""))
@@ -135,12 +187,18 @@ class WriteGuard(unittest.TestCase):
         target = Path(__file__).with_name("never_written.tmp")
         self.assertTrue(in_repo(target))
         with repo_read_only():
-            for write in (lambda: target.write_text("x", encoding="utf-8"), lambda: target.write_bytes(b"x"),
-                          lambda: open(target, "w"), lambda: target.open("a"), target.touch, target.mkdir,
-                          lambda: Path(__file__).rename(target)):
+            for write in (
+                lambda: target.write_text("x", encoding="utf-8"),
+                lambda: target.write_bytes(b"x"),
+                lambda: open(target, "w"),
+                lambda: target.open("a"),
+                target.touch,
+                target.mkdir,
+                lambda: Path(__file__).rename(target),
+            ):
                 with self.assertRaisesRegex(AssertionError, "data checks only read it"):
                     write()
-            self.assertEqual(Path(__file__).read_text(encoding="utf-8")[:3], '"""')      # reading still works
+            self.assertEqual(Path(__file__).read_text(encoding="utf-8")[:3], '"""')  # reading still works
         self.assertFalse(target.exists())
 
     def test_a_write_outside_the_repo_goes_through(self):
@@ -153,7 +211,7 @@ class WriteGuard(unittest.TestCase):
     def test_a_link_outside_the_repo_that_points_into_it_may_be_swapped_but_not_written_through(self):
         """layer_files.view replaces a cache link to the checkout's data: the link moves, the repo does not."""
         stray = Path(__file__).with_name("never_written.tmp")
-        self.addCleanup(lambda: stray.unlink(missing_ok=True))      # only there if the guard let it through
+        self.addCleanup(lambda: stray.unlink(missing_ok=True))  # only there if the guard let it through
         with tempfile.TemporaryDirectory() as d, repo_read_only():
             tmp, link = Path(d) / "tmp.link", Path(d) / "view"
             os.symlink(Path(__file__).parent, tmp)
@@ -163,7 +221,8 @@ class WriteGuard(unittest.TestCase):
                 open(link / "never_written.tmp", "w")
             link.unlink()
             with self.assertRaisesRegex(AssertionError, "data checks only read it"):
-                os.symlink(d, stray)                # a link made inside the repo is a write
+                os.symlink(d, stray)  # a link made inside the repo is a write
+
 
 class CommittedData(RepoReadOnly, unittest.TestCase):
     """Data checks, not rule tests: the real build() over the repo's committed plan and data (built once), under

@@ -8,6 +8,7 @@ the facing and protecting layout blocks with their sensors, and each block, turn
 requires with the state it requires and the state it has. ``probe_text`` turns the replies into ``probe.txt``; the
 replies go to ``probe.json``. The script reads only; this module only writes request files in the twin profile.
 """
+
 from __future__ import annotations
 
 import json
@@ -17,15 +18,22 @@ import time
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/signal_twin")
 from twin_tables import TwinError  # noqa: E402
 
 PROBE_DIR = "probe"
-SERVE_ERROR = "serve.error"    # jython/sml_probe.py's ERROR: its request loop failed and no reply will come
-ANY_BLOCK_STATE = 3        # a required block state the SML takes as satisfied by any state
-NAMES = {"block": {1: "unknown", 2: "occupied", 3: "any", 4: "unoccupied", 8: "inconsistent"},
-         "turnout": {1: "unknown", 2: "closed", 4: "thrown", 8: "inconsistent"},
-         "sensor": {1: "unknown", 2: "active", 4: "inactive", 8: "inconsistent"}}
+SERVE_ERROR = "serve.error"  # jython/sml_probe.py's ERROR: its request loop failed and no reply will come
+ANY_BLOCK_STATE = 3  # a required block state the SML takes as satisfied by any state
+NAMES = {
+    "block": {1: "unknown", 2: "occupied", 3: "any", 4: "unoccupied", 8: "inconsistent"},
+    "turnout": {1: "unknown", 2: "closed", 4: "thrown", 8: "inconsistent"},
+    "sensor": {1: "unknown", 2: "active", 4: "inactive", 8: "inconsistent"},
+}
 
 
 REPLY_KEYS = ("source", "dest", "enabled", "active", "valid", "destinations", "checks")  # what probe_text reads
@@ -118,9 +126,11 @@ def unsatisfied(reply: dict[str, Any]) -> list[dict[str, Any]]:
     """The required states the pair does not have now (or could not be read), as the SML checks them."""
     out = []
     for c in reply.get("checks", []):
-        if "error" in c or "want" not in c:
-            out.append(c)
-        elif c["want"] != c.get("have") and not (c["kind"] == "block" and c["want"] == ANY_BLOCK_STATE):
+        if (
+            "error" in c
+            or "want" not in c
+            or (c["want"] != c.get("have") and not (c["kind"] == "block" and c["want"] == ANY_BLOCK_STATE))
+        ):
             out.append(c)
     return out
 
@@ -140,9 +150,11 @@ def _layout_block(what: str, lb: dict[str, Any] | None) -> str:
         return f"{what}: none"
     if "error" in lb:
         return f"{what}: {lb['error']}"
-    text = (f"{what} {lb.get('name')}: occupancy {state_name('sensor', lb.get('occupancy'))}, "
-            f"sensor {lb.get('sensor', '-')} {state_name('sensor', lb.get('sensor_state'))}, "
-            f"block {state_name('block', lb.get('block_state'))}")
+    text = (
+        f"{what} {lb.get('name')}: occupancy {state_name('sensor', lb.get('occupancy'))}, "
+        f"sensor {lb.get('sensor', '-')} {state_name('sensor', lb.get('sensor_state'))}, "
+        f"block {state_name('block', lb.get('block_state'))}"
+    )
     shared = lb.get("sensor_shared_with")
     return text + (f"; sensor shared with {', '.join(shared)}" if shared else "")
 
@@ -151,8 +163,9 @@ def _check(c: dict[str, Any]) -> str:
     name = f"{c['kind']} {c.get('name', '?')}" + (" (auto)" if c.get("auto") else "")
     if "error" in c:
         return f"{name}: {c['error']}"
-    return (f"{name} wants {state_name(c['kind'], c['want'])}, has {state_name(c['kind'], c.get('have'))}"
-            + (f" [sensor {c['sensor']}]" if c.get("sensor") else ""))
+    return f"{name} wants {state_name(c['kind'], c['want'])}, has {state_name(c['kind'], c.get('have'))}" + (
+        f" [sensor {c['sensor']}]" if c.get("sensor") else ""
+    )
 
 
 def entry(pair: str, status: str, aspect: str | None, reply: dict[str, Any]) -> dict[str, Any]:
@@ -167,12 +180,18 @@ def probe_text(entries: list[dict[str, Any]]) -> str:
         if "error" in r:
             lines.append(f"  probe error: {r['error']}")
             continue
-        lines.append(f"  SML: enabled {_yes(r.get('enabled'))}, active {_yes(r.get('active'))}, valid "
-                     f"{_yes(r.get('valid'))}; active destination {r.get('active_destination') or 'none'}; "
-                     f"max speed {r.get('max_speed')}")
-        lines.append("  destinations: " + ", ".join(
-            f"{d.get('name')} (enabled {_yes(d.get('enabled'))}, active {_yes(d.get('active'))})"
-            for d in r.get("destinations", [])))
+        lines.append(
+            f"  SML: enabled {_yes(r.get('enabled'))}, active {_yes(r.get('active'))}, valid "
+            f"{_yes(r.get('valid'))}; active destination {r.get('active_destination') or 'none'}; "
+            f"max speed {r.get('max_speed')}"
+        )
+        lines.append(
+            "  destinations: "
+            + ", ".join(
+                f"{d.get('name')} (enabled {_yes(d.get('enabled'))}, active {_yes(d.get('active'))})"
+                for d in r.get("destinations", [])
+            )
+        )
         lines.append(f"  source {_mast(r.get('source'))}; destination {_mast(r.get('dest'))}")
         lines.append("  " + _layout_block("facing block", r.get("facing_block")))
         lines.append("  " + _layout_block("protecting block", r.get("protecting_block")))

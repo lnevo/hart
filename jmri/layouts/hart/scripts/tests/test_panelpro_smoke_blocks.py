@@ -4,6 +4,7 @@ field sensor (a detector swapped in by its device row, ADR-028) passes when it i
 
 The script cannot load outside JMRI, so its plain functions are taken from the source and run here.
 """
+
 from __future__ import annotations
 
 import ast
@@ -13,22 +14,35 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[5]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SCRIPT = ROOT / "jmri/layouts/hart/scripts/panelpro_smoke_test.py"
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
 from hartlib import level_devices  # noqa: E402
 
-PLAIN = ("LEVEL_BLOCK_PREFIX", "LEVEL_SENSOR_PREFIX", "field_detected", "block_sensor_errors", "level_sensors",
-         "level_block_errors")
+PLAIN = (
+    "LEVEL_BLOCK_PREFIX",
+    "LEVEL_SENSOR_PREFIX",
+    "field_detected",
+    "block_sensor_errors",
+    "level_sensors",
+    "level_block_errors",
+)
 
 
 def plain_parts(names: tuple[str, ...] = PLAIN, ns: dict | None = None) -> dict:
     """The script's named constants, plain functions and classes, run in a namespace of their own (`ns`, which may
     hold what they use: Jython's builtins or the script's other globals)."""
     tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
-    keep = [n for n in tree.body
-            if (isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in names)
-            or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in names)]
+    keep = [
+        n
+        for n in tree.body
+        if (isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in names)
+        or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in names)
+    ]
     ns = {"os": os, **(ns or {})}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(SCRIPT), "exec"), ns)
     missing = [name for name in names if name not in ns]
@@ -55,22 +69,37 @@ class SmokeBlocks(unittest.TestCase):
     def test_a_swapped_detector_passes_on_its_field_sensor(self):
         field = self.ns["field_detected"]("IB:C3:0041 M2S3305;")
         self.assertEqual(field, {"IB:C3:0041": "M2S3305"})
-        self.assertEqual(self.check([("Track 107 Loop 1", "IB:C3:0041", "M2S3305"),
-                                     ("Track 107-109", "IB:C3:0042", "IS:HART:C3:B:107-109")], field), [])
+        self.assertEqual(
+            self.check(
+                [
+                    ("Track 107 Loop 1", "IB:C3:0041", "M2S3305"),
+                    ("Track 107-109", "IB:C3:0042", "IS:HART:C3:B:107-109"),
+                ],
+                field,
+            ),
+            [],
+        )
 
     def test_a_block_with_no_sensor_fails(self):
         field = {"IB:C3:0041": "M2S3305"}
         for f in ({}, field):
-            self.assertEqual(self.check([("Track 107 Loop 1", "IB:C3:0041", None)], f),
-                             ["main and upper blocks with no occupancy sensor: Track 107 Loop 1"])
+            self.assertEqual(
+                self.check([("Track 107 Loop 1", "IB:C3:0041", None)], f),
+                ["main and upper blocks with no occupancy sensor: Track 107 Loop 1"],
+            )
 
     def test_a_field_sensor_the_tables_do_not_bind_fails(self):
-        self.assertEqual(self.check([("Track 107 Loop 1", "IB:C3:0041", "M2S3305")]),
-                         ["main and upper blocks with no virtual occupancy sensor: Track 107 Loop 1"])
-        self.assertEqual(self.check([("Track 107 Loop 1", "IB:C3:0041", "IS:HART:C3:B:107_Loop_1")],
-                                    {"IB:C3:0041": "M2S3305"}),
-                         ["main and upper blocks not on their field sensor: Track 107 Loop 1 "
-                          "(IS:HART:C3:B:107_Loop_1, not M2S3305)"])
+        self.assertEqual(
+            self.check([("Track 107 Loop 1", "IB:C3:0041", "M2S3305")]),
+            ["main and upper blocks with no virtual occupancy sensor: Track 107 Loop 1"],
+        )
+        self.assertEqual(
+            self.check([("Track 107 Loop 1", "IB:C3:0041", "IS:HART:C3:B:107_Loop_1")], {"IB:C3:0041": "M2S3305"}),
+            [
+                "main and upper blocks not on their field sensor: Track 107 Loop 1 "
+                "(IS:HART:C3:B:107_Loop_1, not M2S3305)"
+            ],
+        )
 
     def test_the_variable_is_read_strictly(self):
         self.assertEqual(self.ns["field_detected"](""), {})
@@ -108,8 +137,9 @@ class LevelBlockErrors(unittest.TestCase):
         ns = plain_parts()
         virtual = _Bean("IS:HART:C3:B:107-109")
         field = _Bean("M2S3305")
-        blocks = _Manager([_Bean("IB:C3:0041", "Track 107 Loop 1", field),
-                           _Bean("IB:C3:0042", "Track 107-109", virtual)])
+        blocks = _Manager(
+            [_Bean("IB:C3:0041", "Track 107 Loop 1", field), _Bean("IB:C3:0042", "Track 107-109", virtual)]
+        )
         with unittest.mock.patch.dict(os.environ, env, clear=False):
             return ns["level_block_errors"](blocks, _Manager([virtual, field]))
 
@@ -117,8 +147,10 @@ class LevelBlockErrors(unittest.TestCase):
         self.assertEqual(self.run_check({"HART_FIELD_DETECTED": "IB:C3:0041 M2S3305;"}), [])
 
     def test_a_bad_variable_is_a_failure_line_not_a_traceback(self):
-        self.assertEqual(self.run_check({"HART_FIELD_DETECTED": "IB:C3:0041;"}),
-                         ["HART_FIELD_DETECTED: 'IB:C3:0041' is not <block> <sensor>"])
+        self.assertEqual(
+            self.run_check({"HART_FIELD_DETECTED": "IB:C3:0041;"}),
+            ["HART_FIELD_DETECTED: 'IB:C3:0041' is not <block> <sensor>"],
+        )
 
 
 class WrapperPassesIt(unittest.TestCase):

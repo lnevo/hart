@@ -16,6 +16,7 @@ Prints one line per test file (`ok` or `FAILED`, with the last TAIL lines of a f
 naming the failed ones; --list prints the files only.
 No data file changed, or none has a test: one line, exit 0. Git unable to say what changed: exit 2.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,11 +27,16 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools" / "audit"))
-from portal_inputs import ChangedFilesError, changed_files, git_lines  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root
 
-MAP = "tools/pipeline/map"      # the map's declarations; load_graph derives the map from them
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/audit")
+from portal_inputs import ChangedFilesError, changed_files, git_lines
+
+MAP = "tools/pipeline/map"  # the map's declarations; load_graph derives the map from them
 
 
 def load_graph(root: Path = ROOT) -> dict:
@@ -44,9 +50,11 @@ def load_graph(root: Path = ROOT) -> dict:
     spec.loader.exec_module(module)
     graph: dict = module.graph()
     return graph
+
+
 WORKERS = 8
-TIMEOUT = 600         # seconds one test file may run
-TAIL = 30             # output lines shown under a FAILED line
+TIMEOUT = 600  # seconds one test file may run
+TAIL = 30  # output lines shown under a FAILED line
 LEFT_OUT = ("archive/", "external/", "reference/", "jmri/layouts/hart/parked/")
 OPS = "ops/hart-ops/"
 OPS_PY = "ops/hart-ops/.venv/bin/python"
@@ -58,7 +66,7 @@ def data_files(paths: list[str], graph: dict) -> list[str]:
     structured = {n["path"].rstrip("/") for n in graph["nodes"] if n.get("kind") == "structured" and n.get("path")}
     found = [p for p in paths if p in structured]
     for p in paths:
-        folder = max((s for s in structured if p.startswith(s + "/")), key=len, default=None)    # innermost
+        folder = max((s for s in structured if p.startswith(s + "/")), key=len, default=None)  # innermost
         if p not in structured and folder is not None and folder not in found:
             found.append(folder)
     return found
@@ -67,7 +75,7 @@ def data_files(paths: list[str], graph: dict) -> list[str]:
 def tests_for(data: list[str], graph: dict, test_files: list[str], read=lambda p: p.read_text("utf-8")) -> list[str]:
     """The test files that name a data file, or are named test_<reader>.py for a script the map says reads one."""
     readers = {Path(e["to"]).stem for e in graph["edges"] if e["from"] in data and e["to"].endswith(".py")}
-    names = {Path(d).name for d in data if Path(d).suffix}    # a folder box's name ("map") is no file name
+    names = {Path(d).name for d in data if Path(d).suffix}  # a folder box's name ("map") is no file name
     found = []
     for rel in test_files:
         if Path(rel).stem.removeprefix("test_") in readers:
@@ -116,8 +124,14 @@ def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT, main: Path |
     path = Path(rel)
     python, note = python_for(rel, root, main)
     try:
-        done = subprocess.run([python, "-m", "unittest", "discover", "-b", "-q", "-s", str(path.parent), "-p",
-                               path.name], cwd=root, capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(
+            [python, "-m", "unittest", "discover", "-b", "-q", "-s", str(path.parent), "-p", path.name],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
     except subprocess.TimeoutExpired:
         return False, f"timed out after {timeout:g} s" + (f"\n{note}" if note else "")
     output = done.stdout + done.stderr
@@ -142,8 +156,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
     all_tests = [t for t in git_lines(root, "ls-files", "*tests/test_*.py") if not t.startswith(LEFT_OUT)]
     tests = tests_for(data, graph, all_tests) if data else []
     if not tests:
-        print(f"data tests: none ({len(data)} changed data file(s) and no test reads them)" if data
-              else "data tests: no changed data file")
+        print(
+            f"data tests: none ({len(data)} changed data file(s) and no test reads them)"
+            if data
+            else "data tests: no changed data file"
+        )
         return 0
     if args.list:
         print("\n".join(tests))
@@ -151,11 +168,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
     main_root = main_checkout(root) if any(t.startswith(OPS) for t in tests) else None
     with ThreadPoolExecutor(WORKERS) as pool:
         passed = list(pool.map(lambda t: run(t, root, main=main_root), tests))
-    for rel, (ok, output) in zip(tests, passed):
+    for rel, (ok, output) in zip(tests, passed, strict=True):
         print(f"{'ok' if ok else 'FAILED'} {rel}")
         if not ok:
             print("\n".join(f"    {line}" for line in output.strip().splitlines()[-TAIL:]))
-    failed = [t for t, (ok, _) in zip(tests, passed) if not ok]
+    failed = [t for t, (ok, _) in zip(tests, passed, strict=True) if not ok]
     if failed:
         print(f"data tests: {len(failed)} of {len(tests)} failed, reading {', '.join(data)}: {' '.join(failed)}")
         return 1

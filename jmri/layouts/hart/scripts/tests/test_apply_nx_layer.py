@@ -5,9 +5,13 @@ import sys
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 PARKED = SCRIPTS.parent / "parked"  # apply_nx_layer.py lives with the parked features
-sys.path.insert(0, str(SCRIPTS.parents[3] / "tools/hartlib/src"))
 from hartlib import tables  # noqa: E402
 
 MARKER = f'<positionablelabel text="{tables.GENERATED_PANEL_MARKER}" hidden="yes" />'
@@ -70,7 +74,7 @@ class FrozenIsnx(unittest.TestCase):
         self.assertEqual(out.count("<systemName>ISNX:"), 23)
         self.assertNotIn("SML mode: throws the path", out)
         self.assertNotIn("Full interlock. CATS CTC", out)
-        self.assertIn('<sensorA>NX Mast 2L</sensorA>', out)
+        self.assertIn("<sensorA>NX Mast 2L</sensorA>", out)
         self.assertEqual(counts["sensors"], 22)
         self.assertEqual(counts["comments"], 1)
 
@@ -94,7 +98,8 @@ class Slots(unittest.TestCase):
         '    <signalmasticon signalmast="Mast 6LA" x="900" y="100" degrees="270" />\n'
         '    <sensoricon sensor="NX Mast 2L" x="650" y="90" level="11" />\n'
         '    <positionablepoint ident="A1" type="ANCHOR" x="10.0" y="10.0" westboundsignalmast="Mast 2L" '
-        'class="x" />')
+        'class="x" />',
+    )
 
     def test_a_mast_whose_sensor_is_bound_gets_no_second_slot(self) -> None:
         apply_nx = _load("apply_nx_layer")
@@ -114,9 +119,11 @@ class Slots(unittest.TestCase):
     def test_the_main_panel_ends_at_its_own_closing_tag(self) -> None:
         # the Dispatcher System panel parked or not, a binding never lands in the panel after the main one
         apply_nx = _load("apply_nx_layer")
-        after = ('  <LayoutEditor class="jmri.jmrit.display.layoutEditor.configurexml.LayoutEditorXml" '
-                 'name="Dispatcher System">\n    <layoutturnout ident="X1" type="RH_TURNOUT">\n'
-                 '      <signalAMast>Mast 6LA</signalAMast>\n    </layoutturnout>\n  </LayoutEditor>\n')
+        after = (
+            '  <LayoutEditor class="jmri.jmrit.display.layoutEditor.configurexml.LayoutEditorXml" '
+            'name="Dispatcher System">\n    <layoutturnout ident="X1" type="RH_TURNOUT">\n'
+            "      <signalAMast>Mast 6LA</signalAMast>\n    </layoutturnout>\n  </LayoutEditor>\n"
+        )
         out, counts = apply_nx.apply_text(MINIMAL.replace("</layout-config>", after + "</layout-config>"))
         self.assertEqual(counts["turnouts"], 1)
         self.assertNotIn("<sensorA>NX Mast 6LA</sensorA>", out)

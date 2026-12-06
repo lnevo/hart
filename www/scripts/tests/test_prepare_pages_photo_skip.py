@@ -3,6 +3,7 @@
 A skipped build must give the same files and bytes as a full one, read no original, and fall back to a full run
 (saying so in one line) whenever the stamp is missing, unreadable, or no longer fits.
 """
+
 import contextlib
 import io
 import json
@@ -13,7 +14,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts/tests")
 import test_prepare_pages_stages as base  # noqa: E402
 
 build = base.build
@@ -25,6 +31,7 @@ real_open = Image.open if Image else None
 def _large_photo(seed: int):
     """Blurred coloured dots: over 200 KB as a JPEG and more than 15% smaller as WebP, so the WebP stage has work."""
     from PIL import ImageDraw, ImageFilter
+
     rng = random.Random(seed)
     im = Image.new("RGB", (1400, 1400), (90, 120, 160))
     draw = ImageDraw.Draw(im)
@@ -41,11 +48,21 @@ class PhotoSkip(base.FullBuild):
     def setUp(self):
         super().setUp()
         _large_photo(1).save(self.repo / "media/p1.png")
-        self.track("docs/photo.html", base._page("Photo — HART", '<h1>Photo</h1><p>A large photo on a page, shown in the page body for the build.</p><img src="../assets/gallery/night/p1.jpg" alt="p1">'))
+        self.track(
+            "docs/photo.html",
+            base._page(
+                "Photo — HART",
+                '<h1>Photo</h1><p>A large photo on a page, shown in the page body for the build.</p><img src="../assets/gallery/night/p1.jpg" alt="p1">',
+            ),
+        )
 
     def build(self, *args):
         err, out = io.StringIO(), io.StringIO()
-        with mock.patch.object(sys, "argv", ["prepare", str(self.out), *args]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with (
+            mock.patch.object(sys, "argv", ["prepare", str(self.out), *args]),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
             code = build.main()
         self.assertEqual(code, 0, err.getvalue())
         return out.getvalue()
@@ -64,10 +81,12 @@ class PhotoSkip(base.FullBuild):
 
     def test_a_matching_stamp_reuses_the_photos_and_reads_no_original(self):
         self.assertIn("photo stages: full run (no saved run)", self.build())
-        with mock.patch.object(photos, "_web_jpeg", side_effect=AssertionError("resized")), \
-                mock.patch.object(photos, "_render_jpeg", side_effect=AssertionError("rendered")), \
-                mock.patch.object(Image, "open", side_effect=self.no_original_read), \
-                mock.patch.object(photos, "_webp_companions", side_effect=AssertionError("webp")):
+        with (
+            mock.patch.object(photos, "_web_jpeg", side_effect=AssertionError("resized")),
+            mock.patch.object(photos, "_render_jpeg", side_effect=AssertionError("rendered")),
+            mock.patch.object(Image, "open", side_effect=self.no_original_read),
+            mock.patch.object(photos, "_webp_companions", side_effect=AssertionError("webp")),
+        ):
             out = self.build()
         self.assertIn("photo stages: reused the saved run", out)
         self.assertIn("WebP companions:", out)
@@ -79,15 +98,23 @@ class PhotoSkip(base.FullBuild):
         self.assertIn("reused", self.build())
         skipped = self.snapshot()
         self.assertEqual(sorted(skipped), sorted(full))
+
         # assets/search/*.jpg carries the grid thumb's mtime in a JPEG comment, and search-index.json its build
         # time to the second, so two full builds differ there too: compare the index without "generated".
         def index(snap):
             data = json.loads(snap["search-index.json"])
             data.pop("generated", None)
             return data
+
         self.assertEqual(index(skipped), index(full))
-        self.assertEqual([n for n in full if full[n] != skipped[n]
-                          and not n.startswith("assets/search/") and n != "search-index.json"], [])
+        self.assertEqual(
+            [
+                n
+                for n in full
+                if full[n] != skipped[n] and not n.startswith("assets/search/") and n != "search-index.json"
+            ],
+            [],
+        )
 
     def test_a_changed_data_file_misses(self):
         self.build()
@@ -104,7 +131,13 @@ class PhotoSkip(base.FullBuild):
 
     def test_a_changed_page_misses_only_the_late_stage(self):
         self.build()
-        self.track("docs/photo.html", base._page("Photo — HART", '<h1>Photo again</h1><p>A large photo on a page, shown in the page body for the build.</p><img src="../assets/gallery/night/p1.jpg" alt="p1">'))
+        self.track(
+            "docs/photo.html",
+            base._page(
+                "Photo — HART",
+                '<h1>Photo again</h1><p>A large photo on a page, shown in the page body for the build.</p><img src="../assets/gallery/night/p1.jpg" alt="p1">',
+            ),
+        )
         with mock.patch.object(photos, "_render_jpeg", side_effect=AssertionError("rendered")):
             out = self.build()
         self.assertIn("photo stages: reused", out)
@@ -158,7 +191,9 @@ class PhotoSkip(base.FullBuild):
 
     def test_an_edit_to_any_photo_code_file_misses(self):
         # The key hashes whole files, so a helper the group calls (portal_common._source, _archive_px) counts too.
-        self.assertEqual({p.name for p in photos.PHOTO_CODE_FILES}, {"portal_photos.py", "portal_common.py", "share_cards.py"})
+        self.assertEqual(
+            {p.name for p in photos.PHOTO_CODE_FILES}, {"portal_photos.py", "portal_common.py", "share_cards.py"}
+        )
         copies = []
         for path in photos.PHOTO_CODE_FILES:
             copy = Path(self._tmp.name) / f"code-{path.name}"

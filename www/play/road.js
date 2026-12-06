@@ -35,7 +35,7 @@ const STN=[
   {sec:"sup",src:"SC · Rule S-89",title:"Backing into the siding",body:"The switch at the north end of this siding is blocked by a car, so you must back into the siding from the south end. What does Rule S-89 require?",right:"Protect the train as prescribed by Rule 99",wrong:[["Get a train order first"],["Sound — — o — while backing"],["Nothing, if the superior train is not in sight"]],why:"Rule S-89: if the inferior train must back in, it is protected as prescribed by Rule 99, unless otherwise provided."},
   {sec:"sup",src:"SC · Rule 82",title:"A very late train",body:"The operator says yesterday's No 304, a regular train, is more than 12 hours behind its schedule at this station. What is its standing now?",right:"It has lost both right and schedule and may move only by train order",wrong:[["It became an extra automatically"],["It keeps its schedule but loses right"],["It runs on its schedule at restricted speed"]],why:"Rule 82: a regular train more than 12 hours behind its arriving or leaving time at any station loses both right and schedule."},
   {sec:"sup",src:"SC · Rule 94",title:"A disabled train",body:"Word comes of a southward freight disabled ahead and unable to move. If needed, your train may…",right:"Pass it if practicable, and if necessary take its schedule and orders",wrong:[["Push it to the next siding"],["Wait until the dispatcher annuls its orders"],["Become a work extra"]],why:"Rule 94: pass the disabled train if practicable; if necessary assume its schedule and take its train orders, then report from the next point of communication."},
-  {sec:"sup",src:"SC · Rule S-72",title:"Same class, opposite ways",body:"No 305 South and No 302 North, both first class, are due to meet. With nothing in the orders, which is superior?",right:"No 302: the time-table makes northward trains superior between trains of the same class",wrong:[["The southward train, which is running late"],["Whichever left its terminal first"],["Neither; they need a meet order"]],why:"Rule S-72: trains in the direction specified by the time-table are superior to trains of the same class in the opposite direction. On the Chartiers Branch time-table that is northward."},
+  {sec:"sup",src:"SC · Rule S-72",title:"Same class, opposite ways",body:"No 305 South and No 302 North, both first class, are due to meet. The time-table's special instructions name northward as the superior direction. With nothing in the orders, which is superior?",right:"No 302: the time-table makes northward trains superior between trains of the same class",wrong:[["The southward train, which is running late"],["Whichever left its terminal first"],["Neither; they need a meet order"]],why:"Rule S-72: trains in the direction specified by the time-table are superior to trains of the same class in the opposite direction. On the Chartiers Branch time-table that is northward."},
   {sec:"sup",src:"SC · Rule 72",title:"First and second class",body:"No 305 is first class and No 92 is second class. Which is superior?",right:"No 305: first class is superior to second",wrong:[["No 92, being a freight"],["They are equal; direction decides"],["Whichever is closer to its schedule"]],why:"Rule 72: trains of the first class are superior to those of the second, second to third, and so on."},
   {sec:"sup",src:"SC · Rule 85",title:"Sections passing",body:"First 305 is delayed here, and Second 305 wants to go around it. What must happen first?",right:"The two sections exchange train orders, signals and numbers",wrong:[["Second 305 gets a train order from the dispatcher"],["Second 305 waits 10 minutes"],["First 305 takes down its green flags"]],why:"Rule 85: a section must not pass another section of the same schedule without first exchanging train orders, signals and numbers with it, and the change is reported from the next point of communication."},
   {sec:"sup",src:"SC · Rule 92",title:"Ready early",body:"No 302 is ready to leave here four minutes before its schedule time. May it go?",right:"No; a train must not leave a station before its schedule leaving time",wrong:[["Yes, first-class trains may run early"],["Yes, if the dispatcher says so by phone"],["Yes, if no opposing train is due"]],why:"Rule 92: a train must not leave a station in advance of its schedule leaving time."},
@@ -130,8 +130,9 @@ const coal={group:"chartiers",covers:["sup","to","sem","yl"],code:"Extra 4619 So
       const sev=fault.find(p=>p.kind==="headon"||p.kind==="rear");
       if(sev){crash(sev,k,j);return}
       const notes=[];
-      fault.filter(p=>p.kind==="margin").forEach(p=>notes.push(H.ask(q.margin(p.tr.name,ST[p.at].n,Math.max(0,p.by)))));
-      fault.filter(p=>p.kind==="r86").forEach(p=>notes.push(H.ask(q.r86(p.tr.name,ST[j].n))));
+      fault.filter(p=>p.kind==="margin").forEach(p=>notes.push(RE.others(H,G,[RE.near(p.tr,p.at)]),H.ask(q.margin(p.tr.name,ST[p.at].n,Math.max(0,p.by)))));
+      fault.filter(p=>p.kind==="r86").forEach(p=>notes.push(RE.others(H,G,[RE.near(p.tr,j)]),H.ask(q.r86(p.tr.name,ST[j].n))));
+      if(notes.length)notes.push(RE.others(H,G,null));
       S.clock=a0;G.pos=j;G.moving=null;G.inSiding=!!ST[j].sd&&j>0&&j<LAST;
       arrive(j,notes);
     }
@@ -178,8 +179,9 @@ const coal={group:"chartiers",covers:["sup","to","sem","yl"],code:"Extra 4619 So
     function arden(){
       G.phase="done-B";
       H.front(
+        RE.others(H,G,[{label:"2231",at:ARD,side:1}]),
         H.info("Arden","Extra 2231 North","<p>Extra 2231 North comes up from Washington and stops at Arden. The Manifold branch leaves the single track here.</p>"),
-        H.ask(Qs.s88),H.done(2),
+        H.ask(Qs.s88),RE.others(H,G,null),H.done(2),
         H.info("Arden","The Manifold branch",`<p>The Manifold branch is one of the coal branches the Chartiers Branch served (${lib("Railroads of the Chartiers Valley")}). The head brakeman lines the switch and the engine goes in for the loads.</p>`),
         ()=>{G.inSiding=false;H.next()}, // out of the siding onto the main for the Manifold switch
         H.ask(Qs.stopped),

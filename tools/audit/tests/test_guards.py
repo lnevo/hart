@@ -5,6 +5,7 @@ the publish cases are checked in this process with the command as plain data, an
 every hook started as a process gets a PATH holding only git, so no MQTT client
 could be found even if something tried to run one.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -17,13 +18,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run  # noqa: E402
+hartlib.root.use("tools/audit/tests")
+
+from guards_case import GIT_ONLY_PATH, HOOK_PATH, ROOT, load, mock_env, run  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
-CURSOR_GUARD = ROOT / ".cursor/hooks/main_guard.py"
+CURSOR_ADAPTER = ROOT / ".claude/hooks/cursor_adapter.py"
 
 
 # Command text for the publish rule. Never executed: a reserved .invalid host and a TEST topic.
@@ -38,7 +44,11 @@ def in_process(command: str, cwd: str) -> tuple[int, str]:
     saved = sys.stdin
     sys.stdin = io.StringIO(json.dumps({"tool_input": {"command": command}, "cwd": cwd}))
     try:
-        with mock_env(CLAUDE_PROJECT_DIR=cwd), contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        with (
+            mock_env(CLAUDE_PROJECT_DIR=cwd),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
             code = guard.main()
     finally:
         sys.stdin = saved
@@ -117,8 +127,9 @@ class MainGuard(unittest.TestCase):
         def code(command: str, cwd: str) -> int:
             env = dict(os.environ, CLAUDE_PROJECT_DIR=self.repo, PATH=GIT_ONLY_PATH)
             payload = json.dumps({"tool_input": {"command": command}, "cwd": cwd})
-            return subprocess.run([sys.executable, str(MAIN_GUARD)], input=payload,
-                                  capture_output=True, text=True, env=env).returncode
+            return subprocess.run(
+                [sys.executable, str(MAIN_GUARD)], input=payload, capture_output=True, text=True, env=env
+            ).returncode
 
         self.assertEqual(code("git push origin HEAD:main", tree), 2)
         os.makedirs(os.path.join(tree, "sub"))
@@ -150,22 +161,26 @@ class MainGuard(unittest.TestCase):
 
 
 class CursorGuard(unittest.TestCase):
-    """Cursor sends {command, cwd, workspace_roots} and reads {permission, ...} back."""
+    """Cursor sends {command, cwd, workspace_roots}; the adapter runs main_guard.py and answers {permission, ...}."""
 
     def setUp(self) -> None:
         self.repo = git_repo(self)
-        self.hook = load(CURSOR_GUARD, "hart_cursor_guard_test")
+        self.hook = load(CURSOR_ADAPTER, "hart_cursor_adapter_test")
 
     def permission(self, command: str) -> str:
-        data = {"command": command, "cwd": self.repo, "workspace_roots": [self.repo],
-                "hook_event_name": "beforeShellExecution"}
+        data = {
+            "command": command,
+            "cwd": self.repo,
+            "workspace_roots": [self.repo],
+            "hook_event_name": "beforeShellExecution",
+        }
         with mock_env(CURSOR_PROJECT_DIR=self.repo):
-            return self.hook.decide(data)["permission"]
+            return self.hook.run("main_guard.py", data)["permission"]
 
     def test_hooks_json_runs_the_guard(self) -> None:
         hooks = json.loads((ROOT / ".cursor/hooks.json").read_text())
         commands = [h["command"] for h in hooks["hooks"]["beforeShellExecution"]]
-        self.assertIn("python3 .cursor/hooks/main_guard.py", commands)
+        self.assertIn("python3 .claude/hooks/cursor_adapter.py main_guard.py", commands)
 
     def test_main_rules_deny(self) -> None:
         self.assertEqual(self.permission("git commit -m x"), "deny")
@@ -181,90 +196,154 @@ class CursorGuard(unittest.TestCase):
 
     def test_reply_is_cursor_json(self) -> None:
         """The hook as Cursor starts it: JSON in, one JSON reply out, exit 0."""
-        payload = json.dumps({"command": "git commit -m x", "cwd": self.repo, "workspace_roots": [self.repo]})
-        done = subprocess.run([sys.executable, str(CURSOR_GUARD)], input=payload, capture_output=True, text=True,
-                              env=dict(os.environ, CURSOR_PROJECT_DIR=self.repo, PATH=GIT_ONLY_PATH))
+        payload = json.dumps(
+            {
+                "command": "git commit -m x",
+                "cwd": self.repo,
+                "workspace_roots": [self.repo],
+                "hook_event_name": "beforeShellExecution",
+            }
+        )
+        done = subprocess.run(
+            [sys.executable, str(CURSOR_ADAPTER), "main_guard.py"],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, CURSOR_PROJECT_DIR=self.repo, PATH=HOOK_PATH),
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["permission"], "deny")
 
 
 class SubagentGuard(unittest.TestCase):
     def test_make_ready_is_the_one_way_to_ship(self) -> None:
-        for command in ('make ready FILES="a.py b.md" MSG="fix(x): git commit wording"',
-                        "make ready FILES=a.py MSG=m TITLE=t BODY_FILE=/tmp/body.md",
-                        "make ready MSG='fix: deploy-layout docs' 2>&1",
-                        "python3 tools/agent/ready.py --files a.py --msg 'fix: git push text'",
-                        "python3 ./tools/agent/ready.py --help",
-                        "make ready TITLE='fix: x' BODY_FILE=/tmp/b.md",
-                        "make ready TITLE='fix: x' TOPIC=x BODY_FILE=/tmp/b.md > /tmp/ready.log 2>&1",
-                        "make ready FILES=a.py MSG='fix: x\n\nWhy.\n\nCo-Authored-By: C <c@example.invalid>' "
-                        "BODY_FILE=/tmp/b.md BRANCH=agent/claude/x 2>&1 | tail -20",
-                        "cd /tmp/wt && make ready TITLE=t BODY_FILE=/tmp/b.md >> /tmp/r.log"):
+        for command in (
+            'make ready FILES="a.py b.md" MSG="fix(x): git commit wording"',
+            "make ready FILES=a.py MSG=m TITLE=t BODY_FILE=/tmp/body.md",
+            "make ready MSG='fix: deploy-layout docs' 2>&1",
+            "python3 tools/agent/ready.py --files a.py --msg 'fix: git push text'",
+            "python3 ./tools/agent/ready.py --help",
+            "make ready TITLE=t TOPIC=second NEW_PR=1 BODY_FILE=/tmp/b.md",
+            "python3 tools/agent/ready.py --topic second --new-pr --body b",
+            "make ready TITLE='fix: x' BODY_FILE=/tmp/b.md",
+            "make ready TITLE='fix: x' TOPIC=x BODY_FILE=/tmp/b.md > /tmp/ready.log 2>&1",
+            "make ready FILES=a.py MSG='fix: x\n\nWhy.\n\nCo-Authored-By: C <c@example.invalid>' "
+            "BODY_FILE=/tmp/b.md BRANCH=agent/claude/x 2>&1 | tail -20",
+            "cd /tmp/wt && make ready TITLE=t BODY_FILE=/tmp/b.md >> /tmp/r.log",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
-        for command in ("git commit -m x", "git add a.py", "git push -u origin HEAD", "gh pr create --fill",
-                        "gh pr merge 5", "gh pr merge 5 --merge --auto", "make deploy-layout",
-                        "make ready && git push origin main", "make ready; gh pr merge 5",
-                        "make ready deploy-layout", "make ready redeploy", "make -C /tmp ready",
-                        "make ready CMD=x", "make ready MAKEFLAGS=-n", "HART_READY_ATTRIBUTION=/tmp/x make ready",
-                        "env FOO=1 make ready", "SCHEMATIC_PLUGIN=/x make ready TITLE=t", "make ready ready",
-                        "make ready TITLE=t > /tmp/r.log && git push origin HEAD", "make ready < /tmp/x deploy-layout",
-                        "python3 tools/agent/ready.py --force",
-                        "make ready TITLE=t > .claude/hooks/edit_guard.py", "make ready TITLE=t >> ~/.zshrc",
-                        "make ready TITLE=t 2> x",
-                        "git push --force origin HEAD", "git push origin HEAD:main",
-                        "./tools/hosts/sync_hart_package.sh --pi --win"):
+        for command in (
+            "git commit -m x",
+            "git add a.py",
+            "git push -u origin HEAD",
+            "gh pr create --fill",
+            "gh pr merge 5",
+            "gh pr merge 5 --merge --auto",
+            "make deploy-layout",
+            "make ready && git push origin main",
+            "make ready; gh pr merge 5",
+            "make ready deploy-layout",
+            "make ready redeploy",
+            "make -C /tmp ready",
+            "make ready CMD=x",
+            "make ready MAKEFLAGS=-n",
+            "HART_READY_ATTRIBUTION=/tmp/x make ready",
+            "env FOO=1 make ready",
+            "SCHEMATIC_PLUGIN=/x make ready TITLE=t",
+            "make ready ready",
+            "make ready TITLE=t > /tmp/r.log && git push origin HEAD",
+            "make ready < /tmp/x deploy-layout",
+            "python3 tools/agent/ready.py --force",
+            "make ready TITLE=t > .claude/hooks/edit_guard.py",
+            "make ready TITLE=t >> ~/.zshrc",
+            "make ready TITLE=t 2> x",
+            "git push --force origin HEAD",
+            "git push origin HEAD:main",
+            "./tools/hosts/sync_hart_package.sh --pi --win",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
 
     def test_make_sync_main_passes_in_its_own_forms_only(self) -> None:
-        for command in ("make sync-main", "make sync-main CONTINUE=1", "make sync-main ABORT=1",
-                        "python3 tools/agent/sync_main.py", "python3 tools/agent/sync_main.py --continue",
-                        "python3 ./tools/agent/sync_main.py --abort", "make sync-main 2>&1",
-                        "make sync-main && make ready FILES=a.py MSG=m"):
+        for command in (
+            "make sync-main",
+            "make sync-main CONTINUE=1",
+            "make sync-main ABORT=1",
+            "python3 tools/agent/sync_main.py",
+            "python3 tools/agent/sync_main.py --continue",
+            "python3 ./tools/agent/sync_main.py --abort",
+            "make sync-main 2>&1",
+            "make sync-main && make ready FILES=a.py MSG=m",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
-        for command in ("git merge origin/main", "git fetch origin", "git merge --continue", "git merge --abort",
-                        "make sync-main CONTINUE=1 ABORT=1", "make sync-main FOO=1", "make sync-main CONTINUE=yes",
-                        "make -C /tmp sync-main", "make sync-main deploy-layout", "make sync-main sync-main",
-                        "make sync-main ready", "GIT_DIR=/tmp/x make sync-main", "env A=1 make sync-main",
-                        "python3 tools/agent/sync_main.py --continue --abort",
-                        "python3 tools/agent/sync_main.py -X theirs", "python3 tools/agent/sync_main.py origin/x",
-                        "make sync-main; git push origin HEAD"):
+        for command in (
+            "git merge origin/main",
+            "git merge --continue",
+            "git merge --abort",
+            "make sync-main CONTINUE=1 ABORT=1",
+            "make sync-main FOO=1",
+            "make sync-main CONTINUE=yes",
+            "make -C /tmp sync-main",
+            "make sync-main deploy-layout",
+            "make sync-main sync-main",
+            "make sync-main ready",
+            "GIT_DIR=/tmp/x make sync-main",
+            "env A=1 make sync-main",
+            "python3 tools/agent/sync_main.py --continue --abort",
+            "python3 tools/agent/sync_main.py -X theirs",
+            "python3 tools/agent/sync_main.py origin/x",
+            "make sync-main; git push origin HEAD",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
 
     def test_make_ready_values_that_make_would_expand_are_blocked(self) -> None:
-        for command in ("make ready FILES=x MSG='$(shell git push --force origin HEAD:main)'",
-                        'make ready FILES=x MSG="$(shell ssh pi true)"', "make ready FILES=x TITLE='${HOME}'",
-                        'make ready FILES=x MSG="a" BODY="`id`"'):
+        for command in (
+            "make ready FILES=x MSG='$(shell git push --force origin HEAD:main)'",
+            'make ready FILES=x MSG="$(shell ssh pi true)"',
+            "make ready FILES=x TITLE='${HOME}'",
+            'make ready FILES=x MSG="a" BODY="`id`"',
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("make ready FILES=x MSG='fix: costs $5' BRANCH=agent/claude/topic",
-                        "make ready TITLE='fix: `make land` waits' BODY_FILE=/tmp/b.md"):
+        for command in (
+            "make ready FILES=x MSG='fix: costs $5' BRANCH=agent/claude/topic",
+            "make ready TITLE='fix: `make land` waits' BODY_FILE=/tmp/b.md",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 
     def test_review_fixes_on_an_open_pr_go_through_make_ready_only(self) -> None:
         # the new description and a commit message of more than one line go in files; ready.py runs gh pr edit
-        for command in ("make ready FILES=a.py MSG_FILE=/tmp/msg.md BODY_FILE=/tmp/body.md",
-                        "make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REMOTE=1",
-                        "python3 tools/agent/ready.py --files a.py --msg-file /tmp/msg.md --body-file /tmp/body.md",
-                        "python3 tools/agent/ready.py --files a.py --msg m --remote"):
+        for command in (
+            "make ready FILES=a.py MSG_FILE=/tmp/msg.md BODY_FILE=/tmp/body.md",
+            "make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REMOTE=1",
+            "make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REPLACE_BODY=1",
+            "python3 tools/agent/ready.py --files a.py --msg-file /tmp/msg.md --body-file /tmp/body.md",
+            "python3 tools/agent/ready.py --files a.py --msg m --remote --replace-body",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
-        for command in ("gh pr edit 7 --body-file /tmp/body.md", "gh pr edit --body x",
-                        "gh pr edit 7 --title x", "make ready BODY_FILE=/tmp/b.md && gh pr edit 7 --body-file b.md",
-                        "make ready FILES=x MSG_FILE='$(shell gh pr edit 7)'",
-                        "make ready FILES=x TRAILERS=/tmp/t.json",
-                        "python3 tools/agent/ready.py --msg-file m.md --gh-args edit"):
+        for command in (
+            "gh pr edit 7 --body-file /tmp/body.md",
+            "gh pr edit --body x",
+            "gh pr edit 7 --title x",
+            "make ready BODY_FILE=/tmp/b.md && gh pr edit 7 --body-file b.md",
+            "make ready FILES=x MSG_FILE='$(shell gh pr edit 7)'",
+            "make ready FILES=x TRAILERS=/tmp/t.json",
+            "python3 tools/agent/ready.py --msg-file m.md --gh-args edit",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
 
     def test_heredoc_code_fed_to_an_interpreter_is_read(self) -> None:
-        for command in ("python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['git', 'push'])\nEOF",
-                        "python3 <<EOF\nimport os\nos.system('./www/scripts/deploy_hartrailroad.sh')\nEOF",
-                        "node <<'JS'\nrequire('child_process').exec('ssh fakepi.test reboot')\nJS"):
+        for command in (
+            "python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['git', 'push'])\nEOF",
+            "python3 <<EOF\nimport os\nos.system('./www/scripts/deploy_hartrailroad.sh')\nEOF",
+            "node <<'JS'\nrequire('child_process').exec('ssh fakepi.test reboot')\nJS",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
         for command in ("python3 - <<'EOF'\nprint(open('a.txt').read())\nEOF",):
@@ -272,8 +351,13 @@ class SubagentGuard(unittest.TestCase):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 
     def test_the_makefile_does_not_expand_ready_values(self) -> None:
-        out = subprocess.run(["make", "-n", "ready", "FILES=x", "MSG=$(shell echo EXPANDED >&2)"], cwd=ROOT,
-                             capture_output=True, text=True, timeout=60)
+        out = subprocess.run(
+            ["make", "-n", "ready", "FILES=x", "MSG=$(shell echo EXPANDED >&2)"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         self.assertNotIn("EXPANDED", out.stderr)
         self.assertIn("--msg '$(shell echo EXPANDED >&2)'", out.stdout)
 
@@ -288,17 +372,38 @@ class SubagentGuard(unittest.TestCase):
         self.assertEqual(run(SUBAGENT_GUARD, "grep -n land Makefile", str(ROOT)).returncode, 0)
 
     def test_land_py_run_directly_is_blocked(self) -> None:  # make land's script, called without make
-        for command in ("python3 tools/agent/land.py 12", "tools/agent/land.py 12", "./tools/agent/land.py --pr 12",
-                        "env python3 tools/agent/land.py 12", "cd tools/agent && python3 land.py 12"):
+        for command in (
+            "python3 tools/agent/land.py 12",
+            "tools/agent/land.py 12",
+            "./tools/agent/land.py --pr 12",
+            "python3 -u tools/agent/land.py 12",
+            "bash tools/hosts/pi_quit_panelpro.sh",
+            "env python3 tools/agent/land.py 12",
+            "cd tools/agent && python3 land.py 12",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("grep -n merge tools/agent/land.py", "python3 -m unittest tools/audit/tests/test_land.py"):
+        for command in (
+            "grep -n merge tools/agent/land.py",
+            "python3 -m unittest tools/audit/tests/test_land.py",
+            "python3 -m mypy tools/agent/land.py",
+            "ruff check tools/agent/land.py",
+            "python3 -m py_compile tools/agent/land.py",
+            "python3 -m ruff check tools/agent/land.py",
+            "python3 -c 'import ast' tools/agent/land.py",
+            "python3 tools/audit/check_x.py tools/agent/land.py",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 
     def test_triage_is_blocked(self) -> None:  # it starts headless Claude processes
-        for command in ("make triage PR=12 FINDINGS=/tmp/f.json", "make -s triage PR=12", "tools/agent/triage.py 12",
-                        "python3 tools/agent/triage.py 12 --findings f.json", "cd tools/agent && python3 triage.py 1"):
+        for command in (
+            "make triage PR=12 FINDINGS=/tmp/f.json",
+            "make -s triage PR=12",
+            "tools/agent/triage.py 12",
+            "python3 tools/agent/triage.py 12 --findings f.json",
+            "cd tools/agent && python3 triage.py 1",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
         for command in ("grep -n triage Makefile", "python3 -m unittest tools/audit/tests/test_triage.py"):
@@ -306,23 +411,47 @@ class SubagentGuard(unittest.TestCase):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 
     def test_reading_git_that_writes_or_runs_is_blocked(self) -> None:
-        for command in ("git show --output=/tmp/x HEAD:README.md", "git show --output /tmp/x HEAD",
-                        "git grep --open-files-in-pager=sh foo", "git grep -Osh foo", "git grep -O foo",
-                        "git grep -iOsh foo", "git grep --open-files=sh foo", "git diff --ext-diff HEAD~1",
-                        "git log -p --textconv", "git diff --outp=/tmp/x", "git -C . show --output=/tmp/x HEAD",
-                        "git --exec-path=/tmp/bin log", "ssh -o BatchMode=yes pi git log -Ofoo",
-                        "ssh -o BatchMode=yes pi git show --output /tmp/x HEAD"):
+        for command in (
+            "git show --output=/tmp/x HEAD:README.md",
+            "git show --output /tmp/x HEAD",
+            "git grep --open-files-in-pager=sh foo",
+            "git grep -Osh foo",
+            "git grep -O foo",
+            "git grep -iOsh foo",
+            "git grep --open-files=sh foo",
+            "git diff --ext-diff HEAD~1",
+            "git log -p --textconv",
+            "git diff --outp=/tmp/x",
+            "git -C . show --output=/tmp/x HEAD",
+            "git --exec-path=/tmp/bin log",
+            "ssh -o BatchMode=yes pi git log -Ofoo",
+            "ssh -o BatchMode=yes pi git show --output /tmp/x HEAD",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("git show HEAD:README.md", "git grep -n foo", "git grep --text foo", "git diff --stat HEAD~1",
-                        "git log --oneline -5", "git diff --no-ext-diff --no-textconv", "git grep -- --output",
-                        "git log -S needle", "grep -n -- --output tools/x.py"):
+        for command in (
+            "git show HEAD:README.md",
+            "git grep -n foo",
+            "git grep --text foo",
+            "git diff --stat HEAD~1",
+            "git log --oneline -5",
+            "git diff --no-ext-diff --no-textconv",
+            "git grep -- --output",
+            "git log -S needle",
+            "grep -n -- --output tools/x.py",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 
     def test_pulls_from_the_pi_are_blocked(self) -> None:
-        for command in ("make ops-pull", "make roster-pull", "tools/ops/pull_ops.sh", "./tools/ops/pull_roster.sh",
-                        "bash tools/ops/pull_roster.sh", "timeout 60 tools/ops/pull_roster.sh"):
+        for command in (
+            "make ops-pull",
+            "make roster-pull",
+            "tools/ops/pull_ops.sh",
+            "./tools/ops/pull_roster.sh",
+            "bash tools/ops/pull_roster.sh",
+            "timeout 60 tools/ops/pull_roster.sh",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
         for command in ("grep -n roster-pull Makefile", "sed -n 1,20p tools/ops/pull_roster.sh"):
@@ -438,7 +567,7 @@ class SubagentGuard(unittest.TestCase):
             "python3.11 serial_to_mqtt.py",
             "uv run tools/x/serial_to_mqtt.py",
             "dash -c 'git push'",
-            'python3 -c "import os; os.system(\'ssh pi reboot\')"',
+            "python3 -c \"import os; os.system('ssh pi reboot')\"",
             "ssh pi tail -f /var/log/syslog",
             "ssh pi docker logs --follow web",
             "ssh pi git status",
@@ -449,7 +578,7 @@ class SubagentGuard(unittest.TestCase):
             "echo `git push`",
             "uv run git push",
             "uv run make deploy-layout",
-            'python3 -c "import os; os.popen(\'git push\')"',
+            "python3 -c \"import os; os.popen('git push')\"",
             "perl -ne 'system(\"git push\")' x",
             "gh pr merge 5 --merge",
             "gh api -X DELETE repos/o/r/git/refs/heads/x",
@@ -465,127 +594,99 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
 
-    def test_variables_set_in_the_line_are_checked_as_they_expand(self) -> None:
-        for command in ('F="push origin"; git $F', "G=git; $G push", "F=push; git ${F}", "F=push; eval \"git $F\"",
-                        "F=push; bash -c 'git $F'", "S=tools/hosts/sync_hart_package.sh; $S --pi",
-                        "A=push; B=$A; git $B", 'F="a b"; make ready FILES=$F MSG=m'):
-            with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ('F="a.py b.py"; mypy $F', "F=log; git $F --oneline", 'F="a b"; make ready FILES="$F" MSG=m',
-                        "export F=log; git $F -1", "X=1; echo $X; git log"):
-            with self.subTest(command=command):
-                done = run(SUBAGENT_GUARD, command, str(ROOT))
-                self.assertEqual(done.returncode, 0, done.stderr)
-
-    def test_unresolved_expansions_in_guarded_commands_are_blocked(self) -> None:
-        for command in ("git log $X", "git $(echo push)", "git `echo push`", "a=$(git rev-parse HEAD); git log $a",
-                        "${G} push", "sudo $X", "find . -exec $X \\;", "$(echo /usr/bin/git) push", "$0 -c 'git push'",
-                        "echo push; git $_", "F=push; git ${F:-log}", "python3 $F", "source $F", "make $T",
-                        "F=log; read F; git $F", "F=log; for F in push; do git $F; done", "F=log; F=push; git $F",
-                        "F='a;b'; git $F", "gh pr $X 5"):
-            with self.subTest(command=command):
-                done = run(SUBAGENT_GUARD, command, str(ROOT))
-                self.assertEqual(done.returncode, 2)
-        self.assertIn("cannot resolve", run(SUBAGENT_GUARD, "git log $X", str(ROOT)).stderr)
-
-    def test_only_earlier_top_level_assignments_count(self) -> None:
-        for command in ("git $F; F=log", "(F=log); git $F", "{ F=log; }; git $F", "if true; then F=log; fi; git $F",
-                        "true && F=log; git $F", "false || F=log; git $F", "F=log | cat; git $F", "F=log & git $F",
-                        "echo $(F=log); git $F", "bash -c 'F=log'; git $F"):
-            with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("F=log && git $F -1", "F=log\ngit $F -1", "(true); F=log; git $F -1"):
-            with self.subTest(command=command):
-                done = run(SUBAGENT_GUARD, command, str(ROOT))
-                self.assertEqual(done.returncode, 0, done.stderr)
-
-    def test_literal_for_loops_bind_each_word(self) -> None:
-        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_loops")
+    def test_an_expansion_blocks_only_where_it_decides_what_runs(self) -> None:
+        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_expansions")
         for command in (
-            'for p in a.csv b.csv; do python3 tools/ops/pipeline_query.py node "$p"; done',
-            'for t in a.py b.py; do python3 -m unittest -q "$t"; done', 'for n in 1462 1464; do gh pr view "$n"; done',
-            "for a in log show; do for b in HEAD main; do git $a $b; done; done",
-            'for p in x.py; do python3 -m unittest discover -s tools/audit/tests -p "$p"; done',     # -p sets nothing
-            # real commands from the overnight block log, paths shortened
-            'cd /w; for q in block_overrides wiring.csv; do echo "== $q"; python3 tools/ops/pipeline_query.py find '
-            '"$q" 2>&1 | head -12; done; git ls-files -s external | head',
-            'cd /w/tools/schematic; for t in test_block_layer test_mast_plan; do echo "== $t"; python3 -m unittest '
-            'tests.$t 2>&1 | tail -3; done',
-            "cd /w; for n in 1462 1464; do gh pr view $n --json number,state -q '[.number,.state]|@tsv'; done",
-            'cd /w; for p in www/a.html www/b.html; do echo "$p $(git log -1 --format=%ad --date=short -- $p)"; done',
-            "for n in borders grid; do c=$(git grep -lw \"$n\" -- ops/x | wc -l | tr -d ' '); echo \"$n $c\"; done",
-            "cd /w; F=tools/hartlib/x.py; sed -n 12p $F; git show origin/main:$F | awk 'length($0)>120' | wc -l",
-        ):
-            with self.subTest(command=command):
-                self.assertEqual(guard.problem(command), "")
-        for command in (
-            'for b in main x; do git push origin "$b"; done', "for s in log push; do git $s; done",
-            "for a in log; do for b in show push; do git $b; done; done", "for p in log; do :; done; git $p",
-            "for f in *.py; do git log -- $f; done", "for c in $(git log --format=%h); do git show $c; done",
-            "for f in a/{b,c}; do git log -- $f; done", 'for f in "$X"; do git log $f; done',
-            "for p in log; do p=push; git $p; done", "for p in log; do read p; git $p; done",
-            "for p in log; do printf -vp push; git $p; done", "for p in log; do for p in push; do :; done; git $p; done",
-            "bash -c 'for p in log; do git $p; done'", "for PATH in /tmp; do git log; done",
-            "for p in log; do echo $(git $p push); done; for q in push; do echo $(git $q); done",
-            # a nested shell, eval or watch reads its text again, without the loop's name
-            "for p in status; do bash -c 'git $p push origin'; done", 'for p in status; do bash -c "git \\$p push origin"; done',
-            "for p in status; do eval 'git $p push origin'; done", "for p in status; do sh -c 'echo $(git $p push)'; done",
-            "for p in status; do echo $(bash -c 'git $p push'); done",
+            'F="push origin"; git $F',
+            "G=git; $G push",
+            "F=push; git ${F}",
+            'F=push; eval "git $F"',
+            "F=push; bash -c 'git $F'",
+            "S=tools/hosts/sync_hart_package.sh; $S --pi",
+            "git $(echo push)",
+            "git `echo push`",
+            "${G} push",
+            "sudo $X",
+            "find . -exec $X \\;",
+            "$(echo /usr/bin/git) push",
+            "$0 -c 'git push'",
+            "echo push; git $_",
+            "F=push; git ${F:-log}",
+            "python3 $F",
+            "source $F",
+            "make $T",
+            "for s in log push; do git $s; done",
+            "gh pr $X 5",
+            "git branch $X x",
+            "git worktree $X x",
+            "c=push; git $=c",
+            "c=xpush; git $c[2,-1]",
+            "bash $x",
+            'F="a b"; make ready FILES=$F MSG=m',
+            "python3 $'\\x2e'",
         ):
             with self.subTest(command=command):
                 self.assertNotEqual(guard.problem(command), "")
-        words = " ".join(f"w{i}" for i in range(17))
-        done = run(SUBAGENT_GUARD, f"for a in {words}; do for b in {words}; do git $a $b; done; done", str(ROOT))
-        self.assertEqual(done.returncode, 2)
-        self.assertIn("too many loop combinations", done.stderr)
-        self.assertEqual(guard.block_rule(done.stderr), "unresolved expansion")
-
-    def test_a_line_that_names_ifs_leaves_unquoted_expansions_unresolved(self) -> None:
-        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_ifs")
-        for command in ("IFS=x; for v in pushxorigin; do git $v; done", "for v in pushxorigin; do IFS=x; git $v; done",
-                        "IFS=@; for v in push@origin; do git $v; done", "IFS=x; V=pushxorigin; git $V",
-                        "V=pushxorigin; IFS=x git $V", "V=pushxorigin; export I\"\"FS=x; git $V",
-                        "V=pushxorigin; bash -c 'IFS=x'; git $V"):
-            with self.subTest(command=command):
-                self.assertIn("cannot resolve", guard.problem(command))
-        self.assertEqual(guard.problem('IFS=x; for v in a b; do python3 tools/ops/pipeline_query.py node "$v"; done'), "")
-        self.assertEqual(guard.problem('IFS=x; V=log; git "$V" -1'), "")
-
-    def test_names_a_builtin_or_zsh_may_change_stay_unresolved(self) -> None:
-        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_implicit")
         for command in (
-            'declare "$(printf I)FS=x"; c=.xpush; git -C $c', "x=I; export ${x}FS=x; c=.xpush; git -C $c",
-            # read, select, mapfile and getopts set a name the line does not write out
-            "REPLY=status; read <<< push; git $REPLY", "for REPLY in status; do read; git $REPLY; done <<< push",
-            "REPLY=log; select x in a; do :; done; git $REPLY", "MAPFILE=log; mapfile <<< push; git $MAPFILE",
-            "OPTARG=log; getopts a: x -a push; git $OPTARG", "p=log; read -r p <<< push; git $p",
-            "p=log; mapfile p <<< push; git $p", "p=log; getopts ab p; git $p",
-            # zsh reads a subscript or a modifier after a bare name
-            "c=xpush; git $c[2,-1]", "c=push; git $c:s/p/p/", "c=x; git $c(e)", "for c in x; do git $c[1]; done",
+            "git log $X",
+            "a=$(git rev-parse HEAD); git log $a",
+            'F="a.py b.py"; mypy $F',
+            'for n in 1462 1464; do gh pr view "$n"; done',
+            "d=tools; git -C $d log -1",
+            'git -C "$HOME/dev/x" status',
+            "python3 -m py_compile $f",
+            'python3 tools/x.py "$(cat f)"',
+            'f=a.py; make ready FILES="$f" MSG=m',
+            "F=x git show origin/main:$F",
+            "for f in *.py; do git log -- $f; done",
+            "gh run view $ID --log-failed",
+            'for p in a.csv b.csv; do python3 tools/ops/pipeline_query.py node "$p"; done',
         ):
             with self.subTest(command=command):
-                self.assertIn("cannot resolve", guard.problem(command))
-        for command in ("c=log; git ${c} -1", "declare F=log; git $F -1", "for c in log; do git ${c}; done"):
+                self.assertEqual(guard.problem(command), "")
+        self.assertTrue(guard.problem("git $X").startswith("[expansion-subcommand]"))
+        self.assertTrue(guard.problem("$G log").startswith("[expansion-program]"))
+        self.assertTrue(guard.problem("make ready FILES=$f").startswith("[make-split]"))
+
+    def test_gh_run_reads_pass_and_its_writes_block(self) -> None:
+        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_gh_run")
+        for command in (
+            "gh run list --limit 5",
+            "gh run view 123 --log-failed",
+            "gh run watch 123",
+            "gh -R o/r run view 5",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(guard.problem(command), "")
+        for command in (
+            "gh run rerun 123",
+            "gh run cancel 123",
+            "gh run delete 123",
+            "gh workflow run check.yml",
+            "gh workflow disable check.yml",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(guard.problem(command).startswith("[gh-write]"))
+
+    def test_git_fetch_passes(self) -> None:
+        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_fetch")
+        for command in ("git fetch origin", "git fetch origin main && git log origin/main -1", "git fetch --prune"):
             with self.subTest(command=command):
                 self.assertEqual(guard.problem(command), "")
 
-    def test_assignments_after_and_and_stay_unresolved(self) -> None:
-        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_and")
-        for command in ("cd /tmp; F=log; git $F -1", "F=log && git $F -1"):
+    def test_a_redirect_outside_make_ready_passes(self) -> None:
+        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_redirect")
+        for command in (
+            "echo x >> notes.txt",
+            "cat > notes.md <<'EOF'\nx\nEOF",
+            "python3 x.py > out.txt",
+            "date | tee -a progress.md",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(guard.problem(command), "")
-        # when the left side fails, F keeps what the shell's profile gave it, which the guard cannot see
-        self.assertNotIn("HART_GUARD_PROFILE_F", os.environ)
-        for command in ("false && HART_GUARD_PROFILE_F=x; git $HART_GUARD_PROFILE_F origin",
-                        "cd /tmp && F=log; git $F -1", "cd /tmp && export F=log; git $F", "true && F=a && G=b; git log $F$G",
-                        "cd /tmp && F=$(echo log); git $F", "F=x git show origin/main:$F",
-                        "F=$(git ls-files | head -1); git diff -- $F", "F=log; echo ${F:=push}; git $F"):
+        for command in ("make ready TITLE=t >> ~/.zshrc", "python3 tools/agent/ready.py --help > x"):
             with self.subTest(command=command):
-                self.assertIn("cannot resolve", guard.problem(command))
-        message = run(SUBAGENT_GUARD, "F=$(echo log); git $F", str(ROOT)).stderr
-        self.assertIn("What passes", message)
-        self.assertIn("for NAME in", message)
-        self.assertIn("not after `&&`", message)
+                self.assertTrue(guard.problem(command).startswith("[make-ready-options]"))
 
     def test_ansi_c_quoting_with_an_escape_is_blocked(self) -> None:
         for command in ("git $'\\x70ush' origin HEAD", "git $'\\160ush'", "$'\\x67it' push", "python3 $'\\x2e'"):
@@ -595,51 +696,89 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 done = run(SUBAGENT_GUARD, command, str(ROOT))
                 self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(run(SUBAGENT_GUARD, "git $'push'", str(ROOT)).returncode, 2)     # decoded, then checked
-
-    def test_only_the_value_of_an_unquoted_expansion_splits(self) -> None:
-        guard = load(SUBAGENT_GUARD, "hart_subagent_guard_split")
-        mark = guard.shell_parse.QUOTED_DOLLAR
-        self.assertEqual(guard.expand_word("--grep=a$F", {"F": "x y"}), (["--grep=ax", "y"], []))
-        self.assertEqual(guard.expand_word("$F", {"F": ""}), ([], []))
-        self.assertEqual(guard.expand_word(f"a {mark}F", {"F": "x y"}), (["a x y"], []))
+        self.assertEqual(run(SUBAGENT_GUARD, "git $'push'", str(ROOT)).returncode, 2)  # decoded, then checked
 
     def test_quoted_dollars_and_unguarded_commands_stay_allowed(self) -> None:
-        for command in ("git log --grep='$F'", "grep -n '$HOME' x", 'grep "$HOME" x', 'grep -n "foo\\$" x',
-                        "echo $HOME", "cd $HOME && git log", "git log --format='%H $x'", "$HOME/bin/python3 x.py",
-                        "$(git rev-parse --show-toplevel)/tools/check.sh", "make ready FILES=x MSG='fix: costs $5'",
-                        "rg -n 'git \\$X' tools", "sed -n '1,$p' f"):
+        for command in (
+            "git log --grep='$F'",
+            "grep -n '$HOME' x",
+            'grep "$HOME" x',
+            'grep -n "foo\\$" x',
+            "echo $HOME",
+            "cd $HOME && git log",
+            "git log --format='%H $x'",
+            "$HOME/bin/python3 x.py",
+            "$(git rev-parse --show-toplevel)/tools/check.sh",
+            "make ready FILES=x MSG='fix: costs $5'",
+            "rg -n 'git \\$X' tools",
+            "sed -n '1,$p' f",
+        ):
             with self.subTest(command=command):
                 done = run(SUBAGENT_GUARD, command, str(ROOT))
                 self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_git_config_that_runs_a_program_is_blocked(self) -> None:
-        for command in ("git -c core.fsmonitor=x status", "git -c core.pager=less log", "git -c Core.SshCommand=x log",
-                        "git -c core.editor=vi log", "git -c core.hooksPath=/tmp/h status",
-                        "git -c diff.external=x diff",
-                        "git -c diff.foo.textconv=x diff", "git -c filter.lfs.smudge=x status",
-                        "git -c filter.a.clean=x status", "git -c filter.a.process=x status", "git -c alias.l=!sh log",
-                        "git -c credential.helper=x log", "git -c sequence.editor=x log", "git -c core.pager log",
-                        "git --config-env=core.editor=ED log", "git --config-env core.hooksPath=H status",
-                        "git -C . -c core.fsmonitor=x log", "git -c include.path=/tmp/c log", "GIT_PAGER=x git -p log",
-                        "export GIT_PAGER=x; git -p log", "GIT_CONFIG_COUNT=1 git log", "GIT_SSH_COMMAND=x; git log",
-                        "git -c uploadpack.packObjectsHook=/tmp/x ls-remote origin",
-                        "git -c protocol.ext.allow=always ls-remote ext::sh", "git -c difftool.x.cmd=y difftool",
-                        "git -c core.worktree=/tmp status", "git -c", "git --config-env=protocol.allow=E log",
-                        "PATH=./bin git log", "XDG_CONFIG_HOME=/x/cfg git log", "HOME=/tmp git log",
-                        "LD_PRELOAD=/tmp/x.so git log", "DYLD_INSERT_LIBRARIES=/tmp/x git log",
-                        "GIT_PROXY_COMMAND=x git log", "GIT_TEMPLATE_DIR=/tmp/t git log", "SSH_ASKPASS=x git log",
-                        "GIT_SSH_COMMAND=x make ready FILES=a MSG=m",
-                        "export GIT_SSH_COMMAND=x; make ready FILES=a MSG=m", "HOME=/tmp gh pr view 5",
-                        "export PATH=./bin; python3 tools/agent/ready.py --help"):
+        for command in (
+            "git -c core.fsmonitor=x status",
+            "git -c core.pager=less log",
+            "git -c Core.SshCommand=x log",
+            "git -c core.editor=vi log",
+            "git -c core.hooksPath=/tmp/h status",
+            "git -c diff.external=x diff",
+            "git -c diff.foo.textconv=x diff",
+            "git -c filter.lfs.smudge=x status",
+            "git -c filter.a.clean=x status",
+            "git -c filter.a.process=x status",
+            "git -c alias.l=!sh log",
+            "git -c credential.helper=x log",
+            "git -c sequence.editor=x log",
+            "git -c core.pager log",
+            "git --config-env=core.editor=ED log",
+            "git --config-env core.hooksPath=H status",
+            "git -C . -c core.fsmonitor=x log",
+            "git -c include.path=/tmp/c log",
+            "GIT_PAGER=x git -p log",
+            "export GIT_PAGER=x; git -p log",
+            "GIT_CONFIG_COUNT=1 git log",
+            "GIT_SSH_COMMAND=x; git log",
+            "git -c uploadpack.packObjectsHook=/tmp/x ls-remote origin",
+            "git -c protocol.ext.allow=always ls-remote ext::sh",
+            "git -c difftool.x.cmd=y difftool",
+            "git -c core.worktree=/tmp status",
+            "git -c",
+            "git --config-env=protocol.allow=E log",
+            "PATH=./bin git log",
+            "XDG_CONFIG_HOME=/x/cfg git log",
+            "HOME=/tmp git log",
+            "LD_PRELOAD=/tmp/x.so git log",
+            "DYLD_INSERT_LIBRARIES=/tmp/x git log",
+            "GIT_PROXY_COMMAND=x git log",
+            "GIT_TEMPLATE_DIR=/tmp/t git log",
+            "SSH_ASKPASS=x git log",
+            "GIT_SSH_COMMAND=x make ready FILES=a MSG=m",
+            "export GIT_SSH_COMMAND=x; make ready FILES=a MSG=m",
+            "HOME=/tmp gh pr view 5",
+            "export PATH=./bin; python3 tools/agent/ready.py --help",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("git -c user.name=x log", "git -c color.ui=never log --oneline", "FOO=1 git log",
-                        "git -c core.quotepath=off status --short", "GIT_PAGER=x; ls",
-                        "git -c advice.detachedHead=false log",
-                        "git -c safe.directory=/x log", "git -c commit.gpgsign=false log", "PATH=./bin ls",
-                        "make remote CMD=./tools/check.sh", "make ready FILES=a MSG=m", "git -C . log --oneline -3",
-                        "git rev-parse --show-toplevel", "git status --porcelain", "git diff --name-only origin/main"):
+        for command in (
+            "git -c user.name=x log",
+            "git -c color.ui=never log --oneline",
+            "FOO=1 git log",
+            "git -c core.quotepath=off status --short",
+            "GIT_PAGER=x; ls",
+            "git -c advice.detachedHead=false log",
+            "git -c safe.directory=/x log",
+            "git -c commit.gpgsign=false log",
+            "PATH=./bin ls",
+            "make remote CMD=./tools/check.sh",
+            "make ready FILES=a MSG=m",
+            "git -C . log --oneline -3",
+            "git rev-parse --show-toplevel",
+            "git status --porcelain",
+            "git diff --name-only origin/main",
+        ):
             with self.subTest(command=command):
                 done = run(SUBAGENT_GUARD, command, str(ROOT))
                 self.assertEqual(done.returncode, 0, done.stderr)
@@ -648,10 +787,18 @@ class SubagentGuard(unittest.TestCase):
 class OperatingFlag(unittest.TestCase):
     """While the operating flag is set, what reaches the Pi and Windows waits; the Mac's own work does not."""
 
-    HOSTS = {"HART_PI_SSH": "pi", "HART_PI_WEB_HOST": "RPi-JMRI.local", "HART_MQTT_BROKER": "10.0.0.150",
-             "HART_WIN_SSH": "lnevo@minipc-e5h6x.local"}
-    FAKE_HOSTS = {"HART_PI_SSH": "fakepi.test", "HART_PI_WEB_HOST": "fakeweb.test", "HART_MQTT_BROKER": "192.0.2.1",
-                  "HART_WIN_SSH": "user@fakewin.test"}
+    HOSTS = {
+        "HART_PI_SSH": "pi",
+        "HART_PI_WEB_HOST": "RPi-JMRI.local",
+        "HART_MQTT_BROKER": "10.0.0.150",
+        "HART_WIN_SSH": "lnevo@minipc-e5h6x.local",
+    }
+    FAKE_HOSTS = {
+        "HART_PI_SSH": "fakepi.test",
+        "HART_PI_WEB_HOST": "fakeweb.test",
+        "HART_MQTT_BROKER": "192.0.2.1",
+        "HART_WIN_SSH": "user@fakewin.test",
+    }
 
     def op_code(self, command: str, flag: str | None, hosts: dict[str, str] | None = None) -> int:
         """The guard's exit code with the operating flag file holding `flag` (None: no file) and the layout
@@ -667,55 +814,82 @@ class OperatingFlag(unittest.TestCase):
             saved = sys.stdin
             sys.stdin = io.StringIO(json.dumps({"tool_input": {"command": command}, "cwd": str(ROOT)}))
             try:
-                with mock_env(CLAUDE_PROJECT_DIR=str(ROOT), HART_GUARD_OPERATING="", **(hosts or self.HOSTS)), \
-                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                with (
+                    mock_env(CLAUDE_PROJECT_DIR=str(ROOT), HART_GUARD_OPERATING="", **(hosts or self.HOSTS)),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    contextlib.redirect_stderr(io.StringIO()),
+                ):
                     return guard.main()
             finally:
                 sys.stdin = saved
 
     def test_only_what_reaches_the_layout_hosts_waits(self) -> None:
         owner = "by=owner\nsince=2026-11-18T15:00:00-0500\nreason=ops session\n"
-        blocked = ("./tools/hosts/sync_hart_package.sh --pi --win", "./tools/hosts/sync_hart_package.sh --all",
-                   "./tools/hosts/sync_hart_package.sh --win", "make deploy-layout", "make -s deploy-all",
-                   'make redeploy COMMIT=abc HOSTS="--win"', 'export HOSTS="--win"; make redeploy COMMIT=abc',
-                   'make redeploy COMMIT=abc HOSTS="--pi --win"', "./tools/hosts/redeploy_commit.sh abc --pi",
-                   'HOSTS="--pi --win" make redeploy COMMIT=abc', 'export HOSTS="--pi"; make redeploy COMMIT=abc',
-                   "HOSTS=--all && make redeploy COMMIT=abc",
-                   "tools/hosts/pi_quit_panelpro.sh --for-deploy", "tools/hosts/pi_start_panelpro.sh",
-                   "tools/hosts/pi_sts_update.sh", "ssh pi 'pkill -f PanelPro'", "ssh pi pkill java",
-                   "ssh -o BatchMode=yes pi 'sudo reboot'",
-                   "ssh -p 2222 lnevo@minipc-e5h6x.local taskkill /IM python.exe",
-                   "bash -c 'tools/hosts/pi_quit_panelpro.sh --for-deploy'", "zsh -c \"ssh pi pkill -f PanelPro\"",
-                   "env HART_PI_RESTART=0 timeout 60 tools/hosts/pi_quit_panelpro.sh",
-                   "jmri/layouts/hart/scripts/speedmatch/drop_job.sh /tmp/job.py",
-                   "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/job.py",
-                   "python3 -u jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --send",
-                   "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --se",
-                   "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --s --apply",
-                   "python3 -W ignore jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --send",
-                   "python3 -X dev -W ignore -u jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/j.py",
-                   "python3 -Wignore jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/j.py",
-                   "cd jmri/layouts/hart/scripts/speedmatch && python3 -m speedmatch pom p.json --send",
-                   'make speedmatch ARGS="pom p.json --apply --consists-broken --send"',
-                   "make speedmatch ARGS='drop /tmp/job.py'")
+        blocked = (
+            "./tools/hosts/sync_hart_package.sh --pi --win",
+            "./tools/hosts/sync_hart_package.sh --all",
+            "./tools/hosts/sync_hart_package.sh --win",
+            "make deploy-layout",
+            "make -s deploy-all",
+            'make redeploy COMMIT=abc HOSTS="--win"',
+            'export HOSTS="--win"; make redeploy COMMIT=abc',
+            'make redeploy COMMIT=abc HOSTS="--pi --win"',
+            "./tools/hosts/redeploy_commit.sh abc --pi",
+            'HOSTS="--pi --win" make redeploy COMMIT=abc',
+            'export HOSTS="--pi"; make redeploy COMMIT=abc',
+            "HOSTS=--all && make redeploy COMMIT=abc",
+            "tools/hosts/pi_quit_panelpro.sh --for-deploy",
+            "tools/hosts/pi_start_panelpro.sh",
+            "tools/hosts/pi_sts_update.sh",
+            "ssh pi 'pkill -f PanelPro'",
+            "ssh pi pkill java",
+            "ssh -o BatchMode=yes pi 'sudo reboot'",
+            "ssh -p 2222 lnevo@minipc-e5h6x.local taskkill /IM python.exe",
+            "bash -c 'tools/hosts/pi_quit_panelpro.sh --for-deploy'",
+            'zsh -c "ssh pi pkill -f PanelPro"',
+            "env HART_PI_RESTART=0 timeout 60 tools/hosts/pi_quit_panelpro.sh",
+            "jmri/layouts/hart/scripts/speedmatch/drop_job.sh /tmp/job.py",
+            "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/job.py",
+            "python3 -u jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --send",
+            "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --se",
+            "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --s --apply",
+            "python3 -W ignore jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --send",
+            "python3 -X dev -W ignore -u jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/j.py",
+            "python3 -Wignore jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/j.py",
+            "cd jmri/layouts/hart/scripts/speedmatch && python3 -m speedmatch pom p.json --send",
+            'make speedmatch ARGS="pom p.json --apply --consists-broken --send"',
+            "make speedmatch ARGS='drop /tmp/job.py'",
+        )
         for cmd in blocked:
             self.assertEqual(self.op_code(cmd, owner), 2, cmd)
-            self.assertEqual(self.op_code(cmd, None), 0, cmd)          # no flag: allowed
+            self.assertEqual(self.op_code(cmd, None), 0, cmd)  # no flag: allowed
         # the Mac's own work stays open; Windows stays guarded, as it runs the LCOS bridge
-        for cmd in ("make tables-pull", "./tools/hosts/sync_hart_package.sh", "make panelpro-test",
-                    "osascript -e 'tell application \"PanelPro\" to quit'", "open -a /Applications/JMRI/PanelPro.app",
-                    "jmri/layouts/hart/scripts/run_sml_discover.sh", "make deploy-site", "./tools/check.sh",
-                    'make redeploy COMMIT=abc HOSTS="--mac"', "./tools/hosts/sync_hart_package.sh --stage-only /tmp/x",
-                    "ssh pi uptime", "ssh other-host pkill java", "ssh -p 2222 lnevo@minipc-e5h6x.local hostname",
-                    "cat tools/hosts/pi_quit_panelpro.sh",
-                    "tools/hosts/operating.sh off --owner", "tools/hosts/operating.sh status",
-                    "jmri/layouts/hart/scripts/speedmatch/drop_job.sh --fetch /tmp/x.log",
-                    "jmri/layouts/hart/scripts/speedmatch/drop_job.sh --kill",
-                    "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --out /tmp/d.py",
-                    "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop --kill",
-                    "python3 -W ignore jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --out /tmp/d.py",
-                    "python3 -c 'print(1)'",
-                    'make speedmatch ARGS="job steps --loco x --out /tmp/j.py"', "make speedmatch"):
+        for cmd in (
+            "make tables-pull",
+            "./tools/hosts/sync_hart_package.sh",
+            "make panelpro-test",
+            "osascript -e 'tell application \"PanelPro\" to quit'",
+            "open -a /Applications/JMRI/PanelPro.app",
+            "jmri/layouts/hart/scripts/run_sml_discover.sh",
+            "make deploy-site",
+            "./tools/check.sh",
+            'make redeploy COMMIT=abc HOSTS="--mac"',
+            "./tools/hosts/sync_hart_package.sh --stage-only /tmp/x",
+            "ssh pi uptime",
+            "ssh other-host pkill java",
+            "ssh -p 2222 lnevo@minipc-e5h6x.local hostname",
+            "cat tools/hosts/pi_quit_panelpro.sh",
+            "tools/hosts/operating.sh off --owner",
+            "tools/hosts/operating.sh status",
+            "jmri/layouts/hart/scripts/speedmatch/drop_job.sh --fetch /tmp/x.log",
+            "jmri/layouts/hart/scripts/speedmatch/drop_job.sh --kill",
+            "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --out /tmp/d.py",
+            "python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop --kill",
+            "python3 -W ignore jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --out /tmp/d.py",
+            "python3 -c 'print(1)'",
+            'make speedmatch ARGS="job steps --loco x --out /tmp/j.py"',
+            "make speedmatch",
+        ):
             self.assertEqual(self.op_code(cmd, owner), 0, cmd)
         # a speed-matching run's own flag lets the run's next job through, never a host deploy
         speed = "by=speedmatch\nsince=2026-11-18T15:00:00-0500\nreason=job\n"
@@ -724,39 +898,76 @@ class OperatingFlag(unittest.TestCase):
 
     def test_ssh_behind_substitutions_pipes_and_wrappers_waits(self) -> None:
         owner = "by=owner\nsince=2026-11-18T15:00:00-0500\nreason=ops session\n"
-        blocked = ("ssh fakepi.test reboot", "echo $(ssh fakepi.test reboot)", "echo `ssh fakepi.test reboot`",
-                   "echo $(echo $(ssh fakepi.test reboot))", "echo `echo \\`ssh fakepi.test reboot\\``",
-                   'echo "$(ssh fakepi.test reboot)"', "a=$(ssh fakepi.test reboot)",
-                   "echo fakepi.test | xargs -I{} ssh {} reboot",
-                   "echo fakepi.test | xargs -n1 -P2 -I {} ssh {} reboot", "echo reboot | xargs ssh fakepi.test",
-                   "bash -c 'ssh fakepi.test reboot'", 'sh -c "ssh fakepi.test reboot"',
-                   "zsh -lc 'ssh fakepi.test reboot'", "env A=1 ssh fakepi.test reboot",
-                   "nohup ssh fakepi.test reboot", "time ssh fakepi.test reboot",
-                   "timeout -s KILL 10 ssh fakepi.test reboot", "sudo -u x ssh fakepi.test reboot",
-                   "nice -n 5 ssh fakepi.test reboot", "exec ssh fakepi.test reboot",
-                   "command ssh fakepi.test reboot", "watch -n 2 'ssh fakepi.test reboot'",
-                   "if ssh fakepi.test reboot; then :; fi", "while true; do ssh fakepi.test reboot; done",
-                   "until ssh fakepi.test reboot; do :; done", "for h in fakepi.test; do ssh $h reboot; done",
-                   "ls; ssh fakepi.test reboot", "true && ssh fakepi.test reboot", "false || ssh fakepi.test reboot",
-                   "ls | ssh fakepi.test reboot", "(ssh fakepi.test reboot)", "{ ssh fakepi.test reboot; }",
-                   "find . -exec ssh {} reboot \\;", "ssh user@fakewin.test taskkill /IM java.exe",
-                   "ssh $HART_PI_SSH reboot", "H=fakepi.test; ssh $H reboot",
-                   "cat <<EOF | ssh fakepi.test\nreboot\nEOF", "ssh fakepi.test bash -s <<EOF\nreboot\nEOF",
-                   "bash <<EOF\nssh fakepi.test reboot\nEOF", "2>/dev/null ssh fakepi.test reboot",
-                   "2>&1 ssh fakepi.test reboot", "setsid ssh fakepi.test reboot",
-                   "flock /tmp/l ssh fakepi.test reboot", "$(echo ssh) fakepi.test reboot",
-                   # lines the parser cannot split block when they name a layout host
-                   "echo $(ssh fakepi.test reboot", "ssh fakepi.test 'reboot", "echo `ssh fakepi.test reboot")
+        blocked = (
+            "ssh fakepi.test reboot",
+            "echo $(ssh fakepi.test reboot)",
+            "echo `ssh fakepi.test reboot`",
+            "echo $(echo $(ssh fakepi.test reboot))",
+            "echo `echo \\`ssh fakepi.test reboot\\``",
+            'echo "$(ssh fakepi.test reboot)"',
+            "a=$(ssh fakepi.test reboot)",
+            "echo fakepi.test | xargs -I{} ssh {} reboot",
+            "echo fakepi.test | xargs -n1 -P2 -I {} ssh {} reboot",
+            "echo reboot | xargs ssh fakepi.test",
+            "bash -c 'ssh fakepi.test reboot'",
+            'sh -c "ssh fakepi.test reboot"',
+            "zsh -lc 'ssh fakepi.test reboot'",
+            "env A=1 ssh fakepi.test reboot",
+            "nohup ssh fakepi.test reboot",
+            "time ssh fakepi.test reboot",
+            "timeout -s KILL 10 ssh fakepi.test reboot",
+            "sudo -u x ssh fakepi.test reboot",
+            "nice -n 5 ssh fakepi.test reboot",
+            "exec ssh fakepi.test reboot",
+            "command ssh fakepi.test reboot",
+            "watch -n 2 'ssh fakepi.test reboot'",
+            "if ssh fakepi.test reboot; then :; fi",
+            "while true; do ssh fakepi.test reboot; done",
+            "until ssh fakepi.test reboot; do :; done",
+            "for h in fakepi.test; do ssh $h reboot; done",
+            "ls; ssh fakepi.test reboot",
+            "true && ssh fakepi.test reboot",
+            "false || ssh fakepi.test reboot",
+            "ls | ssh fakepi.test reboot",
+            "(ssh fakepi.test reboot)",
+            "{ ssh fakepi.test reboot; }",
+            "find . -exec ssh {} reboot \\;",
+            "ssh user@fakewin.test taskkill /IM java.exe",
+            "ssh $HART_PI_SSH reboot",
+            "H=fakepi.test; ssh $H reboot",
+            "cat <<EOF | ssh fakepi.test\nreboot\nEOF",
+            "ssh fakepi.test bash -s <<EOF\nreboot\nEOF",
+            "bash <<EOF\nssh fakepi.test reboot\nEOF",
+            "2>/dev/null ssh fakepi.test reboot",
+            "2>&1 ssh fakepi.test reboot",
+            "setsid ssh fakepi.test reboot",
+            "flock /tmp/l ssh fakepi.test reboot",
+            "$(echo ssh) fakepi.test reboot",
+            # lines the parser cannot split block when they name a layout host
+            "echo $(ssh fakepi.test reboot",
+            "ssh fakepi.test 'reboot",
+            "echo `ssh fakepi.test reboot",
+        )
         for cmd in blocked:
             with self.subTest(cmd=cmd):
                 self.assertEqual(self.op_code(cmd, owner, self.FAKE_HOSTS), 2)
                 self.assertEqual(self.op_code(cmd, None, self.FAKE_HOSTS), 0)
-        for cmd in ("echo ssh", "echo ssh fakepi.test reboot", "grep fakepi.test file",
-                    "grep -rn 'ssh fakepi.test reboot' .", "ssh other.test reboot", "echo $(ssh other.test reboot)",
-                    "bash -c 'ssh other.test reboot'", "ssh fakepi.test uptime", "echo $(ssh fakepi.test uptime)",
-                    "ssh fakepi.test cat ~/x.sh", "echo 'unbalanced",
-                    "$(git rev-parse --show-toplevel)/tools/check.sh", "2>/dev/null ssh other.test reboot",
-                    "git commit -m \"$(cat <<'EOF'\nit's done on fakepi.test\nEOF\n)\""):
+        for cmd in (
+            "echo ssh",
+            "echo ssh fakepi.test reboot",
+            "grep fakepi.test file",
+            "grep -rn 'ssh fakepi.test reboot' .",
+            "ssh other.test reboot",
+            "echo $(ssh other.test reboot)",
+            "bash -c 'ssh other.test reboot'",
+            "ssh fakepi.test uptime",
+            "echo $(ssh fakepi.test uptime)",
+            "ssh fakepi.test cat ~/x.sh",
+            "echo 'unbalanced",
+            "$(git rev-parse --show-toplevel)/tools/check.sh",
+            "2>/dev/null ssh other.test reboot",
+            "git commit -m \"$(cat <<'EOF'\nit's done on fakepi.test\nEOF\n)\"",
+        ):
             with self.subTest(cmd=cmd):
                 self.assertEqual(self.op_code(cmd, owner, self.FAKE_HOSTS), 0)
 
@@ -771,8 +982,10 @@ class OperatingFlag(unittest.TestCase):
         saved = sys.stdin
         sys.stdin = io.StringIO(json.dumps({"tool_input": {"command": command}, "cwd": str(ROOT)}))
         try:
-            with mock_env(CLAUDE_PROJECT_DIR=str(ROOT), HART_GUARD_OPERATING="1", **self.FAKE_HOSTS), \
-                    contextlib.redirect_stderr(io.StringIO()):
+            with (
+                mock_env(CLAUDE_PROJECT_DIR=str(ROOT), HART_GUARD_OPERATING="1", **self.FAKE_HOSTS),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
                 self.assertEqual(guard.main(), 0)
         finally:
             sys.stdin = saved

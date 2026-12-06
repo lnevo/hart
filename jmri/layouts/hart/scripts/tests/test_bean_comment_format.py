@@ -4,13 +4,18 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
+import sys
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 
 
 def load_module():
-    spec = importlib.util.spec_from_file_location(
-        "check_bean_comments", SCRIPTS / "check_bean_comments.py"
-    )
+    spec = importlib.util.spec_from_file_location("check_bean_comments", SCRIPTS / "check_bean_comments.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -112,6 +117,7 @@ class BeanCommentFormatTest(unittest.TestCase):
         """A head's comment is its node, LCOS signal and ports as wiring.csv gives them, grouped by board when its
         pins span two."""
         import tempfile
+
         rows = [
             "level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,status,notes",
             # each head by its device ID; the name store (the repo's device master) names it
@@ -131,9 +137,7 @@ class BeanCommentFormatTest(unittest.TestCase):
 
     def test_head_comment_from_wiring(self) -> None:
         self.assertEqual(
-            self.m.comment_for(
-                "signalhead", "IH432", "Head 6LB", "Node: 4 | OU-2: Port: 1,2"
-            ),
+            self.m.comment_for("signalhead", "IH432", "Head 6LB", "Node: 4 | OU-2: Port: 1,2"),
             "Node: 4 Signal: 0 | OU: 2 Ports: 1,2,3",
         )
 
@@ -151,10 +155,7 @@ class BeanCommentFormatTest(unittest.TestCase):
         self.assertNotIn("alias", leftover.lower())
 
     def test_section_direction_sensor_comment(self) -> None:
-        text = (
-            '<section systemName="IY:AUTO:0482" userName="Mast 6LB:Mast 24RA" '
-            'creationtype="signalmastlogic">'
-        )
+        text = '<section systemName="IY:AUTO:0482" userName="Mast 6LB:Mast 24RA" creationtype="signalmastlogic">'
         names = self.m.section_names(text)
         self.assertEqual(names, {"IY:AUTO:0482": "Mast 6LB:Mast 24RA"})
         self.assertEqual(
@@ -179,8 +180,7 @@ class BeanCommentFormatTest(unittest.TestCase):
         self.assertNotIn("<comment>", out)
         self.assertFalse(
             self.m.is_block_name_pass(
-                "<systemName>IB3</systemName><userName>Track Scale</userName>"
-                "<permissive>no</permissive>"
+                "<systemName>IB3</systemName><userName>Track Scale</userName><permissive>no</permissive>"
             )
         )
 

@@ -26,14 +26,15 @@ empty list, is "full". The paths are
 repo-relative with "/" separators (git diff --name-only).
 
 Which checks read a data file comes from the declarations, never a list here: each check.sh job's step in
-tools/pipeline/checks.toml (inputs, quiet_inputs, outputs, programs; manifest.declarations), the unit jobs' stamp
-declarations in tools/audit/stamps_tables.py (BY_KIND, EXTRA, RUNS_JOBS: check_stamps.declared), and the writers of
+tools/pipeline/checks.toml (inputs, quiet_inputs, outputs, programs; manifest.declarations), the unit jobs'
+declarations in tools/ci/unit_decls.py (BY_KIND, EXTRA: unit_decls.declared), and the writers of
 each box of the pipeline map (derived from tools/pipeline/map/ at run time). A path those cannot settle is full, with the reason.
 
 With --git the paths are the branch against its merge base with --base, plus uncommitted and untracked files, read
 the way the portal job reads them (tools/audit/portal_inputs.changed_files). "unknown" means git could not say what
 changed (no merge base: a shallow clone, no origin/main); the caller runs the full checks and prints the reason.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -49,7 +50,7 @@ from typing import Literal, NamedTuple, TypedDict
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "audit"))
-from portal_inputs import ChangedFilesError, changed_files, git_lines  # noqa: E402
+from portal_inputs import ChangedFilesError, changed_files, git_lines
 
 # Rules for agents: tools/audit/check_agent_docs.py reads these and the rest of check.sh follows from them.
 AGENT_FILES = {"AGENTS.md", "CLAUDE.md"}
@@ -59,7 +60,7 @@ ROOT_AGENTS = "AGENTS.md"
 # Generated from the repo and compared by tests that only the full run executes.
 GENERATED = ("docs/pipeline-map/",)
 # The folders under .claude/ whose Markdown is docs: the skills and the subagents. The unit suites that read them
-# declare them (tools/audit/stamps_tables.py AGENT_DOCS) and the docs path runs those (tools/ci/docs_unit_tests.py).
+# declare them (tools/ci/unit_decls.py AGENT_DOCS) and the docs path runs those (tools/ci/docs_unit_tests.py).
 # Every other file under .claude/ (hooks, settings, commands) is code or agent rules.
 CLAUDE_DOCS = (".claude/skills/", ".claude/agents/")
 # Code, for the light rule: the suffixes of programs, configuration and JMRI or CATS files, and the folders whose every
@@ -97,7 +98,7 @@ Kind = Literal["docs", "light", "full"]
 class Verdict:
     kind: Kind
     why: str
-    jobs: tuple[str, ...] = ()          # light: the check.sh jobs to run, make static's first
+    jobs: tuple[str, ...] = ()  # light: the check.sh jobs to run, make static's first
 
     @property
     def line(self) -> str:
@@ -107,13 +108,15 @@ class Verdict:
 
 class JobDecl(NamedTuple):
     """A check.sh manifest job as the light rule and the private-reads rule read it."""
-    patterns: tuple[str, ...]       # its declared inputs, quiet inputs, outputs and programs
-    on_light_path: bool             # in the static group or on the docs-only path
-    script: str = ""                # the file its command runs (a box of the map)
+
+    patterns: tuple[str, ...]  # its declared inputs, quiet inputs, outputs and programs
+    on_light_path: bool  # in the static group or on the docs-only path
+    script: str = ""  # the file its command runs (a box of the map)
 
 
 class MapNode(TypedDict, total=False):
     """A box of the pipeline map (the keys the light rule reads)."""
+
     id: str
     path: str
     kind: str
@@ -127,8 +130,9 @@ MapEdge = TypedDict("MapEdge", {"from": str, "to": str, "side": str}, total=Fals
 class Declarations:
     """What the light rule reads, loaded once: check.sh's manifest jobs, the unit jobs' stamp declarations, the
     paths the deploy ships, and the pipeline map's boxes and links."""
+
     jobs: dict[str, JobDecl]
-    static: tuple[str, ...]                 # make static's jobs: the static group less the panels-* jobs
+    static: tuple[str, ...]  # make static's jobs: the static group less the panels-* jobs
     units: dict[str, tuple[str, ...]]
     live: tuple[str, ...]
     nodes: list[MapNode]
@@ -157,6 +161,24 @@ def is_docs(path: str) -> bool:
     return p.endswith(".md")
 
 
+def _by_path(name: str, rel: str) -> ModuleType:
+    """The module in the file `rel`, loaded once under `name` in sys.modules (the manifest's dataclasses look their
+    module up there); tools/schematic/panel_stamps.py loads tools/pipeline/manifest.py under the same name."""
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {rel}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        del sys.modules[name]
+        raise
+    return module
+
+
 @functools.cache
 def _map_module() -> ModuleType:
     """tools/ops/build_pipeline_map.py, loaded once: it derives the map (graph())."""
@@ -174,8 +196,8 @@ def load_declarations(root: Path = ROOT) -> Declarations:
     another `root` (a scratch repo) is refused rather than read half from each."""
     if root.resolve() != ROOT:
         raise ValueError(f"the declarations are read from {ROOT}, not {root}")
-    import check_stamps
-    pm = check_stamps.pm
+    pm = _by_path("pipeline_manifest", "tools/pipeline/manifest.py")
+    unit_decls = _by_path("unit_decls", "tools/ci/unit_decls.py")
     steps = pm.load()
     by_name = {s.name: s for s in steps}
     panels = next((s for s in steps if pm.runs_panels(s.cmd)), None)
@@ -187,11 +209,13 @@ def load_declarations(root: Path = ROOT) -> Declarations:
         jobs[job] = JobDecl(tuple(decl.patterns), step.group == "static" or step.docs_only, decl.script)
     static = tuple(s.name for s in pm.select(steps, "check", group="static") if not pm.runs_panels(s.cmd))
     units: dict[str, tuple[str, ...]] = {}
-    for name in (*(k for k in check_stamps.BY_KIND if k.startswith("unit-")), *check_stamps.EXTRA,
-                 *check_stamps.RUNS_JOBS):
-        units[name] = tuple(p for p in (check_stamps.declared(name) or ()) if p != "tools/check.sh")
-    live = tuple(line.strip() for line in (root / LIVE_PATHS).read_text(encoding="utf-8").splitlines()
-                 if line.strip() and not line.lstrip().startswith("#"))
+    for name in (*unit_decls.BY_KIND, *unit_decls.EXTRA):
+        units[name] = tuple(p for p in (unit_decls.declared(name) or ()) if p != "tools/check.sh")
+    live = tuple(
+        line.strip()
+        for line in (root / LIVE_PATHS).read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    )
     graph = _map_module().graph()
     return Declarations(jobs, static, units, live, graph["nodes"], graph["edges"], pm.covers)
 
@@ -217,13 +241,21 @@ def light_problem(p: str, d: Declarations) -> tuple[str | None, tuple[str, ...]]
     shipped = [lp for lp in d.live if p == lp or p.startswith(lp.rstrip("/") + "/")]
     if shipped:
         return f"ships to the layout hosts ({LIVE_PATHS}: {shipped[0]})", ()
-    ids = {n["id"] for n in d.nodes if isinstance(n.get("path"), str)
-           and (p == n["path"] or p.startswith(n["path"].rstrip("/") + "/"))}
+    ids = {
+        n["id"]
+        for n in d.nodes
+        if isinstance(n.get("path"), str) and (p == n["path"] or p.startswith(n["path"].rstrip("/") + "/"))
+    }
     if not ids:
         return f"is in no box of {MAP}, so whether a build writes it is unknown", ()
     generators = {n["id"] for n in d.nodes if n.get("kind") == "generator"}
-    writers = sorted({e["from"] for e in d.edges if e.get("to") in ids and e.get("from") in generators
-                      and e.get("side") != "pointer"})
+    writers = sorted(
+        {
+            e["from"]
+            for e in d.edges
+            if e.get("to") in ids and e.get("from") in generators and e.get("side") != "pointer"
+        }
+    )
     if writers:
         return f"is written by {writers[0]} ({MAP}): a built file, which full-only tests compare", ()
     readers = [j for j, job in d.jobs.items() if any(d.covers(pat, p) for pat in job.patterns)]
@@ -233,13 +265,17 @@ def light_problem(p: str, d: Declarations) -> tuple[str | None, tuple[str, ...]]
     units = [u for u, pats in d.units.items() if any(d.covers(pat, p) for pat in pats)]
     if units:
         more = f" and {len(units) - 1} more" if len(units) > 1 else ""
-        return f"may be read by {units[0]}{more} (tools/audit/check_stamps.py), which only the full run runs", ()
+        return f"may be read by {units[0]}{more} (tools/ci/unit_decls.py), which only the full run runs", ()
     # a docs-only step in no group (public-text) runs from docs_checks.sh's list
     return None, tuple(j for j in readers if j.startswith("panels-"))
 
 
-def verdict(paths: list[str], root: Path = ROOT, compare: str | None = None,
-            load: Callable[[Path], Declarations] = load_declarations) -> Verdict:
+def verdict(
+    paths: list[str],
+    root: Path = ROOT,
+    compare: str | None = None,
+    load: Callable[[Path], Declarations] = load_declarations,
+) -> Verdict:
     """The verdict for `paths`. `compare` (the base ref) is accepted for the callers that pass it; no rule reads a
     base copy since the map is no longer committed."""
     paths = [p for p in paths if p.strip()]
@@ -254,7 +290,7 @@ def verdict(paths: list[str], root: Path = ROOT, compare: str | None = None,
         p = plain(raw)
         if p is None:
             return Verdict("full", f"{raw.strip()} is not a plain repo path")
-        if p == PRESETS:        # only the map pages read it; the pipeline-map check builds them
+        if p == PRESETS:  # only the map pages read it; the pipeline-map check builds them
             extra.append(MAP_READER)
             continue
         why = first_rule(p)
@@ -263,7 +299,7 @@ def verdict(paths: list[str], root: Path = ROOT, compare: str | None = None,
         data.append(p)
     try:
         d = load(root)
-    except Exception as err:   # noqa: BLE001 - a declaration that cannot be read makes the run full, with the reason
+    except Exception as err:  # why: a declaration that cannot be read makes the run full, with the reason
         return Verdict("full", f"the declarations cannot be read ({type(err).__name__}: {err})")
     for p in data:
         why, jobs = light_problem(p, d)
@@ -272,23 +308,28 @@ def verdict(paths: list[str], root: Path = ROOT, compare: str | None = None,
         extra += jobs
     named = [*data, *([PRESETS] if PRESETS in map(plain, paths) else [])]
     shown = ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
-    return Verdict("light", f"{n}, docs or data that only static checks read: {shown}",
-                   tuple(dict.fromkeys((*d.static, *extra))))
+    return Verdict(
+        "light", f"{n}, docs or data that only static checks read: {shown}", tuple(dict.fromkeys((*d.static, *extra)))
+    )
 
 
 class PrivateRead(NamedTuple):
     """A changed path that feeds a check step whose script reads a private box of the map."""
+
     path: str
-    job: str            # the check.sh job of that step
+    job: str  # the check.sh job of that step
     script: str
-    source: str         # the private box, "ext:anyrail-plan" for one
+    source: str  # the private box, "ext:anyrail-plan" for one
 
 
 def private_sources(d: Declarations) -> dict[str, tuple[str, ...]]:
     """Script path -> the private boxes linked into it. A box is private when its id starts PRIVATE_PREFIX, it has
     no repo path and its kind is not in OUTPUT_KINDS (the caches and built trees the repo's own tools write)."""
-    private = {n["id"] for n in d.nodes if n.get("id", "").startswith(PRIVATE_PREFIX) and not n.get("path")
-               and n.get("kind") not in OUTPUT_KINDS}
+    private = {
+        n["id"]
+        for n in d.nodes
+        if n.get("id", "").startswith(PRIVATE_PREFIX) and not n.get("path") and n.get("kind") not in OUTPUT_KINDS
+    }
     path_of = {n["id"]: n["path"] for n in d.nodes if n.get("path")}
     found: dict[str, set[str]] = {}
     for e in d.edges:
@@ -313,9 +354,14 @@ def _imported_names(tree: ast.AST) -> list[tuple[int, str]]:
             base = node.module or ""
             names.append((node.level, base))
             names += [(node.level, f"{base}.{a.name}" if base else a.name) for a in node.names]
-        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-              and node.func.attr == "import_module" and node.args and isinstance(node.args[0], ast.Constant)
-              and isinstance(node.args[0].value, str)):
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "import_module"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ):
             names.append((0, node.args[0].value))
     return [(level, name) for level, name in names if name or level]
 
@@ -344,22 +390,33 @@ def import_closure(script: str, root: Path = ROOT) -> set[str]:
             continue
         seen.add(rel)
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+            mtime = path.stat().st_mtime_ns
+        except OSError:
             continue
-        for level, name in _imported_names(tree):
-            if level:
-                folder = path.parent
-                for _ in range(level - 1):
-                    folder = folder.parent
-                folders = [folder]
-            else:
-                folders = [path.parent, *(root / r for r in IMPORT_ROOTS)]
-            hit = next((f for f in (_module_file(d, name) for d in folders) if f is not None), None)
-            if hit is not None:
-                todo.append(hit)
+        todo += _direct_imports(path, root, mtime)
     seen.discard(script)
     return seen
+
+
+@functools.cache
+def _direct_imports(path: Path, root: Path, mtime_ns: int) -> list[Path]:
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+        return []
+    found = []
+    for level, name in _imported_names(tree):
+        if level:
+            folder = path.parent
+            for _ in range(level - 1):
+                folder = folder.parent
+            folders = [folder]
+        else:
+            folders = [path.parent, *(root / r for r in IMPORT_ROOTS)]
+        hit = next((f for f in (_module_file(d, name) for d in folders) if f is not None), None)
+        if hit is not None:
+            found.append(hit)
+    return found
 
 
 def private_reads(paths: list[str], d: Declarations, root: Path = ROOT) -> list[PrivateRead]:
@@ -373,26 +430,32 @@ def private_reads(paths: list[str], d: Declarations, root: Path = ROOT) -> list[
         boxes = sources.get(decl.script)
         if not boxes:
             continue
-        feeders = [path_of[e["from"]] for e in d.edges
-                   if path_of.get(e.get("to", "")) == decl.script and e.get("from") in path_of]
+        feeders = [
+            path_of[e["from"]]
+            for e in d.edges
+            if path_of.get(e.get("to", "")) == decl.script and e.get("from") in path_of
+        ]
         imports = import_closure(decl.script, root)
         for raw in paths:
             p = plain(raw) or raw.strip()
-            if p and (p == decl.script or p in imports or p in STEP_FILES
-                      or any(d.covers(pat, p) for pat in decl.patterns)
-                      or any(_under(p, f) or f.startswith(p.rstrip("/") + "/") for f in feeders)):
+            if p and (
+                p == decl.script
+                or p in imports
+                or p in STEP_FILES
+                or any(d.covers(pat, p) for pat in decl.patterns)
+                or any(_under(p, f) or f.startswith(p.rstrip("/") + "/") for f in feeders)
+            ):
                 found.append(PrivateRead(p, job, decl.script, boxes[0]))
     return found
 
 
-def private_line(paths: list[str], root: Path = ROOT,
-                 load: Callable[[Path], Declarations] = load_declarations) -> str:
+def private_line(paths: list[str], root: Path = ROOT, load: Callable[[Path], Declarations] = load_declarations) -> str:
     """make ready's gate for a full change: "remote: <why>" when a changed path feeds a check step that reads a
     private file (only the remote box has it), else "github: <why>" (GitHub's check covers every step)."""
     paths = [p for p in paths if p.strip()]
     try:
         d = load(root)
-    except Exception as err:   # noqa: BLE001 - declarations that cannot be read send the branch to the remote box
+    except Exception as err:  # why: declarations that cannot be read send the branch to the remote box
         return f"remote: the declarations cannot be read ({type(err).__name__}: {err})"
     hits = private_reads(paths, d, root)
     if hits:
@@ -438,11 +501,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compare", help="without --git: the ref holding the base copies of the changed files")
     parser.add_argument("--why", action="store_true", help="without --git: print the verdict with its reason")
     parser.add_argument("--jobs", action="store_true", help="print the check.sh jobs of a light change")
-    parser.add_argument("--private", action="store_true",
-                        help='print "remote: <why>" when a changed path feeds a check step that reads a private '
-                             'file, else "github: <why>" (make ready\'s gate)')
-    parser.add_argument("-z", dest="nul", action="store_true",
-                        help="without --git: the paths on stdin are NUL-separated (git diff -z --name-only)")
+    parser.add_argument(
+        "--private",
+        action="store_true",
+        help='print "remote: <why>" when a changed path feeds a check step that reads a private '
+        'file, else "github: <why>" (make ready\'s gate)',
+    )
+    parser.add_argument(
+        "-z",
+        dest="nul",
+        action="store_true",
+        help="without --git: the paths on stdin are NUL-separated (git diff -z --name-only)",
+    )
     args = parser.parse_args(argv)
     if args.base is not None and not args.git:
         parser.error("--base goes with --git")
@@ -461,11 +531,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.private:
         print(checkout_private(ROOT, base) if args.git else private_line(stdin_paths))
         return 0
-    v: Verdict | str
-    if args.git:
-        v = checkout(ROOT, base)
-    else:
-        v = verdict(stdin_paths, compare=args.compare)
+    v: Verdict | str = checkout(ROOT, base) if args.git else verdict(stdin_paths, compare=args.compare)
     line = v if isinstance(v, str) else v.line
     if args.jobs:
         if isinstance(v, str) or v.kind != "light":
@@ -479,5 +545,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
-

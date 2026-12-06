@@ -3,13 +3,19 @@
 Run against an in-memory JMRI (jmri_fake), with the Hold wait and worker threads of
 test_signal_coordinator_behaviour.Sequences; nothing reaches a broker.
 """
+
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 import jmri_fake as jf  # noqa: E402
 import test_signal_coordinator_behaviour as base  # noqa: E402
 

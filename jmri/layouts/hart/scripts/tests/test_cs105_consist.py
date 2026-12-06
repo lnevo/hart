@@ -1,5 +1,6 @@
 """cs105_consist.py, run whole under CPython against a fake JMRI and a fake CS-105: the messages it sends, the
 log it writes for cs105.sh and the POM guard, and the errors it logs instead of dropping."""
+
 import runpy
 import sys
 import tempfile
@@ -11,7 +12,12 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parent / "cs105_consist.py"
-sys.path.insert(0, str(HERE.parent / "speedmatch"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import pom_guard_roster  # noqa: E402  the log's reader in the POM guard
 
 A = "06.01.00.00.C8.49"
@@ -75,8 +81,9 @@ class FakeCs105:
             reply = Reply(dst, [0x30, 0x03, len(entries)], length=len(entries), bad=self.bad)
         else:
             flags, node = entries[data[2]]
-            reply = Reply(dst, [0x30, 0x03, len(entries), data[2], flags] + [int(x, 16) for x in node.split(".")],
-                          bad=self.bad)
+            reply = Reply(
+                dst, [0x30, 0x03, len(entries), data[2], flags] + [int(x, 16) for x in node.split(".")], bad=self.bad
+            )
         for h in self.handlers:
             h.handleTractionControlReply(reply, None)
 
@@ -88,7 +95,8 @@ def fake_modules(iface):
     memo = None if iface is None else types.SimpleNamespace(get=lambda cls: iface if cls is olcb_cls else None)
     jmri = types.SimpleNamespace(
         InstanceManager=types.SimpleNamespace(getNullableDefault=lambda cls: memo if cls is memo_cls else None),
-        jmrix=types.SimpleNamespace(can=types.SimpleNamespace(CanSystemConnectionMemo=memo_cls)))
+        jmrix=types.SimpleNamespace(can=types.SimpleNamespace(CanSystemConnectionMemo=memo_cls)),
+    )
     org = types.ModuleType("org")
     openlcb = types.ModuleType("org.openlcb")
     openlcb.NodeID = str
@@ -96,9 +104,14 @@ def fake_modules(iface):
     openlcb.OlcbInterface = olcb_cls
     messages = types.ModuleType("org.openlcb.messages")
     messages.TractionControlRequestMessage = lambda src, dst, data: (dst, list(data))
-    return {"jarray": types.SimpleNamespace(array=lambda values, code: list(values)),
-            "jmri": jmri, "java": types.SimpleNamespace(lang=types.SimpleNamespace(Throwable=Throwable)),
-            "org": org, "org.openlcb": openlcb, "org.openlcb.messages": messages}
+    return {
+        "jarray": types.SimpleNamespace(array=lambda values, code: list(values)),
+        "jmri": jmri,
+        "java": types.SimpleNamespace(lang=types.SimpleNamespace(Throwable=Throwable)),
+        "org": org,
+        "org.openlcb": openlcb,
+        "org.openlcb.messages": messages,
+    }
 
 
 class Run(unittest.TestCase):
@@ -117,7 +130,7 @@ class Run(unittest.TestCase):
         settings.setdefault("FOLLOW", B)
         settings.setdefault("FLAGS", 6)
         with mock.patch.dict(sys.modules, fake_modules(iface)), warnings.catch_warnings():
-            warnings.filterwarnings("ignore", "setDaemon", DeprecationWarning)   # the call Jython 2.7 has
+            warnings.filterwarnings("ignore", "setDaemon", DeprecationWarning)  # the call Jython 2.7 has
             env = runpy.run_path(str(SRC), init_globals=dict(settings, LOGF=str(self.logf)))
         env["t"].join(10)
         self.assertFalse(env["t"].is_alive())
@@ -127,15 +140,20 @@ class Run(unittest.TestCase):
         cs = FakeCs105({A: [(0x06, B)], B: []})
         env, lines = self.run_script(cs, ACTION="query", NODES=[A, B, "06.01.00.00.C0.03"])
         self.assertEqual(env["RESULT"], "started")
-        self.assertEqual(lines, [
-            A + " listeners: 1",
-            "  raw payload: 30 03 01 00 06 06 01 00 00 CA B2",
-            "  [0] flags 0x06 node 06.01.00.00.CA.B2",
-            B + " listeners: 0",
-            "06.01.00.00.C0.03 listeners: None",
-            "END"])
-        self.assertEqual(cs.sent, [(A, [0x30, 0x03]), (A, [0x30, 0x03, 0]), (B, [0x30, 0x03]),
-                                   ("06.01.00.00.C0.03", [0x30, 0x03])])
+        self.assertEqual(
+            lines,
+            [
+                A + " listeners: 1",
+                "  raw payload: 30 03 01 00 06 06 01 00 00 CA B2",
+                "  [0] flags 0x06 node 06.01.00.00.CA.B2",
+                B + " listeners: 0",
+                "06.01.00.00.C0.03 listeners: None",
+                "END",
+            ],
+        )
+        self.assertEqual(
+            cs.sent, [(A, [0x30, 0x03]), (A, [0x30, 0x03, 0]), (B, [0x30, 0x03]), ("06.01.00.00.C0.03", [0x30, 0x03])]
+        )
         self.assertEqual(cs.unregistered, cs.handlers)
         state = pom_guard_roster.parse_consist_log("\n".join(lines))
         self.assertTrue(state["complete"])
@@ -153,8 +171,13 @@ class Run(unittest.TestCase):
     def test_detach_drops_the_listener_on_both_sides_and_queries_both(self):
         cs = FakeCs105({A: [], B: []})
         _, lines = self.run_script(cs, ACTION="detach")
-        self.assertEqual(cs.sent[:2], [(A, [0x30, 0x02, 0x00, 0x06, 0x01, 0x00, 0x00, 0xCA, 0xB2]),
-                                       (B, [0x30, 0x02, 0x00, 0x06, 0x01, 0x00, 0x00, 0xC8, 0x49])])
+        self.assertEqual(
+            cs.sent[:2],
+            [
+                (A, [0x30, 0x02, 0x00, 0x06, 0x01, 0x00, 0x00, 0xCA, 0xB2]),
+                (B, [0x30, 0x02, 0x00, 0x06, 0x01, 0x00, 0x00, 0xC8, 0x49]),
+            ],
+        )
         self.assertEqual([d for d, _ in cs.sent[2:]], [A, B])
         self.assertEqual(lines[:2], ["detach %s on %s" % (B, A), "detach %s on %s" % (A, B)])
 
@@ -176,9 +199,11 @@ class Run(unittest.TestCase):
         self.assertEqual(cs.unregistered, cs.handlers)
 
     def test_unreadable_replies_are_decode_errors_the_guard_refuses(self):
-        for bad, want in (("cmd", "reply decode error unreadable reply"),
-                          ("length", A + " count decode error no length"),
-                          ("payload", "  [0] decode error short payload")):
+        for bad, want in (
+            ("cmd", "reply decode error unreadable reply"),
+            ("length", A + " count decode error no length"),
+            ("payload", "  [0] decode error short payload"),
+        ):
             with self.subTest(bad=bad):
                 cs = FakeCs105({A: [(0x06, B)]}, bad=bad if bad != "payload" else None)
                 if bad == "payload":
@@ -187,6 +212,7 @@ class Run(unittest.TestCase):
                     def put(msg, _, real=real, cs=cs):
                         cs.bad = "payload" if len(msg[1]) == 3 else None
                         real(msg, _)
+
                     cs.put = put
                 _, lines = self.run_script(cs, ACTION="query", NODES=[A])
                 self.assertIn(want, lines)
@@ -197,10 +223,11 @@ class Run(unittest.TestCase):
         real = cs.put
 
         def put(msg, _):
-            if list(msg[1])[:2] == [0x30, 0x03] and len(msg[1]) == 2:   # a late answer of another kind first
+            if list(msg[1])[:2] == [0x30, 0x03] and len(msg[1]) == 2:  # a late answer of another kind first
                 for h in cs.handlers:
                     h.handleTractionControlReply(Reply(A, [0x30, 0x01], bad="length"), None)
             real(msg, _)
+
         cs.put = put
         _, lines = self.run_script(cs, ACTION="query", NODES=[A])
         self.assertEqual(lines, [A + " listeners: 0", "END"])

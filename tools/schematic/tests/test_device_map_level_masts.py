@@ -1,5 +1,6 @@
 """device_map_level_masts.py: the main and upper masts' IDs and names and their rows, run over a small MapBuild with
 a stand-in node allocator (no plugin, no data file)."""
+
 from __future__ import annotations
 
 import sys
@@ -7,8 +8,12 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent), str(HERE.parents[2] / "tools/hartlib/src")]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import device_map_level_masts as lm  # noqa: E402
 import device_map_records as rec  # noqa: E402
 import mast_plan  # noqa: E402
@@ -37,8 +42,9 @@ class Nodes:
     def place_mast(self, level, area, pins, prefer=(), mast=""):
         if self.full:
             raise NoBoardRoom(f"no board room in {area}")
-        return 7, [HeadPlace(k, 7 * 100 + 32 + k, tuple((3, 1 + 3 * k + i) for i in range(n)))
-                   for k, n in enumerate(pins)]
+        return 7, [
+            HeadPlace(k, 7 * 100 + 32 + k, tuple((3, 1 + 3 * k + i) for i in range(n))) for k, n in enumerate(pins)
+        ]
 
 
 def state(**over) -> rec.MapBuild:
@@ -48,15 +54,29 @@ def state(**over) -> rec.MapBuild:
 
 
 def home(name="202L", heads=1, **over):
-    start = dict(name=name, heads=heads, kind="one-searchlight" if heads == 1 else "two-searchlight", level=2,
-                 cp="CP 201", switch="201", track="Track 201-203", facing="Track 201-203",
-                 protects="OS Switch 201", dir="west", id=f"mast:{name}")
+    start = dict(
+        name=name,
+        heads=heads,
+        kind="one-searchlight" if heads == 1 else "two-searchlight",
+        level=2,
+        cp="CP 201",
+        switch="201",
+        track="Track 201-203",
+        facing="Track 201-203",
+        protects="OS Switch 201",
+        dir="west",
+        id=f"mast:{name}",
+    )
     return {**start, **over}
 
 
 def frozen_head(node, index):
-    return SimpleNamespace(node=node, index=index, address=f"IH{node * 100 + 32 + index}",
-                           port_text=f"OU: 2 Ports: {1 + 3 * index},{2 + 3 * index},{3 + 3 * index}")
+    return SimpleNamespace(
+        node=node,
+        index=index,
+        address=f"IH{node * 100 + 32 + index}",
+        port_text=f"OU: 2 Ports: {1 + 3 * index},{2 + 3 * index},{3 + 3 * index}",
+    )
 
 
 class Names(unittest.TestCase):
@@ -66,12 +86,19 @@ class Names(unittest.TestCase):
             lm.head_name("Top 108R", 3)
 
     def test_a_masts_system_name_lists_its_heads(self):
-        self.assertEqual(lm.mast_system_name("two-searchlight", ["IH432", "IH433"]),
-                         "IF$shsm:basic:two-searchlight(IH432)(IH433)")
+        self.assertEqual(
+            lm.mast_system_name("two-searchlight", ["IH432", "IH433"]), "IF$shsm:basic:two-searchlight(IH432)(IH433)"
+        )
 
     def test_the_block_a_mast_faces_is_found_on_its_level_then_on_the_other(self):
-        st = state(block_ids={("2", "Track 1-3"): "block:a", ("3", "Track Helix Outer"): "block:h",
-                              ("2", "Track 5-7"): "block:x", ("3", "Track 5-7"): "block:y"})
+        st = state(
+            block_ids={
+                ("2", "Track 1-3"): "block:a",
+                ("3", "Track Helix Outer"): "block:h",
+                ("2", "Track 5-7"): "block:x",
+                ("3", "Track 5-7"): "block:y",
+            }
+        )
         self.assertEqual(lm.facing_id(st, 2, "Track 1-3"), "block:a")
         self.assertEqual(lm.facing_id(st, 2, "Track Helix Outer"), "block:h")
         self.assertEqual(lm.facing_id(st, "3", "Track 5-7"), "block:y")
@@ -88,8 +115,10 @@ class Names(unittest.TestCase):
         self.assertEqual(lm.block_mast_id(st, mast), device_ids.block_mast_id("block:a", "west"))
         home, line, virtual = dict(mast), dict(mast), dict(mast)
         got = list(lm.mast_ids(st, [home], [line], [virtual]))
-        self.assertEqual([ident for _m, ident in got], [device_ids.home_mast_id("201A", "B", "west")]
-                         + [device_ids.block_mast_id("block:a", "west")] * 2)
+        self.assertEqual(
+            [ident for _m, ident in got],
+            [device_ids.home_mast_id("201A", "B", "west")] + [device_ids.block_mast_id("block:a", "west")] * 2,
+        )
         for (m, _ident), given in zip(got, (home, line, virtual)):
             self.assertIs(m, given)
 
@@ -125,7 +154,9 @@ class Names(unittest.TestCase):
 
     def test_owner_renames_reach_a_virtual_masts_needed_by(self):
         ms = [dict(home("202L"), band=0, node="n1", leg="B")]
-        st = state(bands=[("Main", {"nodes": {"n1": {"label": "201"}}}, {})], block_ids={("2", "Track 201 Spur"): "block:s"})
+        st = state(
+            bands=[("Main", {"nodes": {"n1": {"label": "201"}}}, {})], block_ids={("2", "Track 201 Spur"): "block:s"}
+        )
         virtual = [dict(name="2001", level=2, facing="Track 201 Spur", dir="east", needed_by=["202L"])]
         owner = {device_ids.home_mast_id("201", "B", "west"): "Mast 300R"}
         self.assertEqual(lm.owner_renames(lm.mast_ids(st, ms, [], virtual), owner), {"202L": "300R"})
@@ -137,8 +168,9 @@ class VirtualMemory(unittest.TestCase):
 
     def test_a_mast_keeps_its_system_name_by_its_id(self):
         virtual = [{"id": "mast:block:x:east", "name": "210R"}]
-        self.assertEqual(lm.virtual_memory(virtual, {"mast:block:x:east": ("Mast 208R", self.OLD)}),
-                         {2: {"Mast 210R": self.OLD}})
+        self.assertEqual(
+            lm.virtual_memory(virtual, {"mast:block:x:east": ("Mast 208R", self.OLD)}), {2: {"Mast 210R": self.OLD}}
+        )
 
     def test_a_name_that_is_no_virtual_masts_stops(self):
         with self.assertRaisesRegex(MapError, "is no level's virtual mast system name"):
@@ -152,23 +184,34 @@ class VirtualMemory(unittest.TestCase):
     def test_a_rename_to_bumper_keeps_every_ordinal_and_retires_none(self):
         """Ruling 47: Mast 4LA -> Bumper W-1 and Mast 120RC -> Bumper 119 Spur keep $1001 and $2007 by their IDs, and
         virtual_system_names asks for no retired_virtual_masts.csv row (it would stop on a dropped name)."""
-        old = {"mast:block:3B-end:west": ("Mast 4LA", "IF$vsm:basic:one-low($1001)"),
-               "mast:block:3C-end:west": ("Mast 4LB", "IF$vsm:basic:one-low($1002)"),
-               "mast:block:119BB-end:east": ("Mast 120RC", "IF$vsm:basic:one-low($2007)")}
-        virtual = [{"id": "mast:block:3B-end:west", "name": "Bumper W-1"},
-                   {"id": "mast:block:3C-end:west", "name": "Bumper W-2"},
-                   {"id": "mast:block:119BB-end:east", "name": "Bumper 119 Spur"}]
+        old = {
+            "mast:block:3B-end:west": ("Mast 4LA", "IF$vsm:basic:one-low($1001)"),
+            "mast:block:3C-end:west": ("Mast 4LB", "IF$vsm:basic:one-low($1002)"),
+            "mast:block:119BB-end:east": ("Mast 120RC", "IF$vsm:basic:one-low($2007)"),
+        }
+        virtual = [
+            {"id": "mast:block:3B-end:west", "name": "Bumper W-1"},
+            {"id": "mast:block:3C-end:west", "name": "Bumper W-2"},
+            {"id": "mast:block:119BB-end:east", "name": "Bumper 119 Spur"},
+        ]
         memory = lm.virtual_memory(virtual, old)
-        self.assertEqual(memory, {1: {"Bumper W-1": "IF$vsm:basic:one-low($1001)",
-                                      "Bumper W-2": "IF$vsm:basic:one-low($1002)"},
-                                  2: {"Bumper 119 Spur": "IF$vsm:basic:one-low($2007)"}})
+        self.assertEqual(
+            memory,
+            {
+                1: {"Bumper W-1": "IF$vsm:basic:one-low($1001)", "Bumper W-2": "IF$vsm:basic:one-low($1002)"},
+                2: {"Bumper 119 Spur": "IF$vsm:basic:one-low($2007)"},
+            },
+        )
         retired = {"Mast 16L": "IF$vsm:basic:one-low($1016)"}
         names = mast_plan.virtual_system_names(["Bumper W-1", "Bumper W-2"], 1, memory[1], retired)
-        self.assertEqual(names, {"Bumper W-1": "IF$vsm:basic:one-low($1001)",
-                                 "Bumper W-2": "IF$vsm:basic:one-low($1002)"})
-        self.assertEqual(retired, {"Mast 16L": "IF$vsm:basic:one-low($1016)"})     # no row added
-        self.assertEqual(mast_plan.virtual_system_names(["Bumper 119 Spur"], 2, memory[2], {}),
-                         {"Bumper 119 Spur": "IF$vsm:basic:one-low($2007)"})
+        self.assertEqual(
+            names, {"Bumper W-1": "IF$vsm:basic:one-low($1001)", "Bumper W-2": "IF$vsm:basic:one-low($1002)"}
+        )
+        self.assertEqual(retired, {"Mast 16L": "IF$vsm:basic:one-low($1016)"})  # no row added
+        self.assertEqual(
+            mast_plan.virtual_system_names(["Bumper 119 Spur"], 2, memory[2], {}),
+            {"Bumper 119 Spur": "IF$vsm:basic:one-low($2007)"},
+        )
 
     def test_a_rename_by_name_alone_would_ask_for_retired_rows(self):
         """Without the ID memory the old lever names read as dropped: the build stops rather than hand out new
@@ -196,6 +239,7 @@ class OwnerName(unittest.TestCase):
 
     def test_staging_collects_the_same_message(self):
         import device_map_masts as dmm
+
         placed = [{"mast": "Mast 2R"}]
         with self.assertRaisesRegex(dmm.RuleError, r"mast mast:1:A:east named 'Signal 2', not Mast <number>"):
             dmm.owner_names(placed, ["mast:1:A:east"], {"mast:1:A:east": {"user_name": "Signal 2"}})
@@ -245,17 +289,30 @@ class Rows(unittest.TestCase):
         st = state()
         lm.mast_rows(st, GROUP, "201", home(heads=2))
         mast, top, bottom = st.rows
-        self.assertEqual((mast["user_name"], mast["role"], mast["comment"], mast["notes"]),
-                         ("Mast 202L", "home", "CP 201 | Switch 201", "home signal from Track 201-203 into OS Switch 201"))
-        self.assertEqual((mast["system_name"], mast["jmri_name"], mast["node"]),
-                         ("IF$shsm:basic:two-searchlight(IH732)(IH733)",
-                          "IF$shsm:basic:two-searchlight(IH:HART:C3:202L_Top)(IH:HART:C3:202L_Bottom)", 7))
-        self.assertEqual((mast["switch"], mast["facing"], mast["protects"], mast["dir"]),
-                         ("201", "Track 201-203", "OS Switch 201", "west"))
-        self.assertEqual((top["user_name"], top["system_name"], top["comment"], top["jmri_name"]),
-                         ("Head 202L Top", "IH732", "Node: 7 Signal: 0 | OU: 3 Ports: 1,2,3", "IH:HART:C3:202L_Top"))
-        self.assertEqual([r["id"] for r in (top, bottom)],
-                         [device_ids.head_id("mast:202L", device_ids.head_place(i, 2)) for i in (0, 1)])
+        self.assertEqual(
+            (mast["user_name"], mast["role"], mast["comment"], mast["notes"]),
+            ("Mast 202L", "home", "CP 201 | Switch 201", "home signal from Track 201-203 into OS Switch 201"),
+        )
+        self.assertEqual(
+            (mast["system_name"], mast["jmri_name"], mast["node"]),
+            (
+                "IF$shsm:basic:two-searchlight(IH732)(IH733)",
+                "IF$shsm:basic:two-searchlight(IH:HART:C3:202L_Top)(IH:HART:C3:202L_Bottom)",
+                7,
+            ),
+        )
+        self.assertEqual(
+            (mast["switch"], mast["facing"], mast["protects"], mast["dir"]),
+            ("201", "Track 201-203", "OS Switch 201", "west"),
+        )
+        self.assertEqual(
+            (top["user_name"], top["system_name"], top["comment"], top["jmri_name"]),
+            ("Head 202L Top", "IH732", "Node: 7 Signal: 0 | OU: 3 Ports: 1,2,3", "IH:HART:C3:202L_Top"),
+        )
+        self.assertEqual(
+            [r["id"] for r in (top, bottom)],
+            [device_ids.head_id("mast:202L", device_ids.head_place(i, 2)) for i in (0, 1)],
+        )
 
     def test_an_intermediate_mast_names_its_milepost_and_no_switch(self):
         st = state()
@@ -271,31 +328,56 @@ class Rows(unittest.TestCase):
         mast, head = st.rows
         self.assertEqual((mast["system_name"], mast["node"]), ("", ""))
         self.assertEqual(mast["jmri_name"], "IF$shsm:basic:one-searchlight(IH:HART:C3:202L)")
-        self.assertEqual((head["system_name"], head["notes"], head["comment"], head["jmri_name"]),
-                         ("", lm.HEAD_NOT_WIRED, "CP 201 | Switch 201", "IH:HART:C3:202L"))
+        self.assertEqual(
+            (head["system_name"], head["notes"], head["comment"], head["jmri_name"]),
+            ("", lm.HEAD_NOT_WIRED, "CP 201 | Switch 201", "IH:HART:C3:202L"),
+        )
 
     def test_two_head_masts_are_placed_before_one_head_masts(self):
         cp = SimpleNamespace(level=2, area="North", name="CP 201", switches=("201",))
         local = SimpleNamespace(level=2, area="Yard")
         st = state(loc={"9": local}, home={"201": 4, "9": 5})
-        ms = [home("202L"), home("202R", heads=2), home("10L", cp="", switch="9", heads=2), home("10R", cp="", switch="9")]
+        ms = [
+            home("202L"),
+            home("202R", heads=2),
+            home("10L", cp="", switch="9", heads=2),
+            home("10R", cp="", switch="9"),
+        ]
         lm.head_rows(st, [cp], ms)
-        self.assertEqual([r["user_name"] for r in st.rows if r["layer"] == "mast"],
-                         ["Mast 202R", "Mast 10L", "Mast 202L", "Mast 10R"])
-        self.assertEqual({r["user_name"]: r["comment"] for r in st.rows if r["layer"] == "mast"}["Mast 10L"],
-                         "Yard | Switch 9")
+        self.assertEqual(
+            [r["user_name"] for r in st.rows if r["layer"] == "mast"],
+            ["Mast 202R", "Mast 10L", "Mast 202L", "Mast 10R"],
+        )
+        self.assertEqual(
+            {r["user_name"]: r["comment"] for r in st.rows if r["layer"] == "mast"}["Mast 10L"], "Yard | Switch 9"
+        )
 
     def test_a_virtual_mast_is_hidden_with_no_heads(self):
         st = state(switches={"201": SimpleNamespace(cp="", area="Yard")})
-        virtual = [dict(name="2001", level=2, switch="201", facing="Track 201 Spur", dir="east", id="mast:v",
-                        needed_by=["202L", "204L"])]
+        virtual = [
+            dict(
+                name="2001",
+                level=2,
+                switch="201",
+                facing="Track 201 Spur",
+                dir="east",
+                id="mast:v",
+                needed_by=["202L", "204L"],
+            )
+        ]
         lm.virtual_mast_rows(st, virtual, {"2001": "IF$vsm:basic:one-low($2001)"})
         (row,) = st.rows
-        self.assertEqual((row["user_name"], row["role"], row["system_name"], row["jmri_name"], row["node"]),
-                         ("Mast 2001", "hidden", "IF$vsm:basic:one-low($2001)", "IF$vsm:basic:one-low($2001)", ""))
-        self.assertEqual((row["comment"], row["notes"]),
-                         ("Yard | buffer stop", "virtual bumper mast facing Track 201 Spur at its buffer stop: the "
-                                                "destination of Mast 202L, Mast 204L"))
+        self.assertEqual(
+            (row["user_name"], row["role"], row["system_name"], row["jmri_name"], row["node"]),
+            ("Mast 2001", "hidden", "IF$vsm:basic:one-low($2001)", "IF$vsm:basic:one-low($2001)", ""),
+        )
+        self.assertEqual(
+            (row["comment"], row["notes"]),
+            (
+                "Yard | buffer stop",
+                "virtual bumper mast facing Track 201 Spur at its buffer stop: the destination of Mast 202L, Mast 204L",
+            ),
+        )
 
 
 class PlanRows(unittest.TestCase):
@@ -303,37 +385,75 @@ class PlanRows(unittest.TestCase):
 
     def plan(self) -> mast_plan.MastPlan:
         home_mast = dict(home("202L", heads=2), band=0, node="n1", leg="B")
-        del home_mast["id"]                      # the plan gives no IDs: the device map does
-        line = mast_plan.Intermediate(name="A83", level=2, band=0, dir="west", protects="Track 3-5",
-                                      facing="Track 201-203", milepost=8.39, start=("n1", "A"), end=("n2", "A"),
-                                      to=("n1", "A"), toward="201", other="203", dist=120.0, total=400.0, cp="CP 201")
-        virtual = mast_plan.VirtualMast(name="952L", level=2, band=0, node="n1", leg="C", switch="201",
-                                        bumper="e1", dir="east", facing="Track 201 Spur", seq=["Track 201 Spur"],
-                                        total=90.0, needed_by=["202L"])
+        del home_mast["id"]  # the plan gives no IDs: the device map does
+        line = mast_plan.Intermediate(
+            name="A83",
+            level=2,
+            band=0,
+            dir="west",
+            protects="Track 3-5",
+            facing="Track 201-203",
+            milepost=8.39,
+            start=("n1", "A"),
+            end=("n2", "A"),
+            to=("n1", "A"),
+            toward="201",
+            other="203",
+            dist=120.0,
+            total=400.0,
+            cp="CP 201",
+        )
+        virtual = mast_plan.VirtualMast(
+            name="952L",
+            level=2,
+            band=0,
+            node="n1",
+            leg="C",
+            switch="201",
+            bumper="e1",
+            dir="east",
+            facing="Track 201 Spur",
+            seq=["Track 201 Spur"],
+            total=90.0,
+            needed_by=["202L"],
+        )
         return mast_plan.MastPlan(home=[home_mast], intermediates=[line], virtual=[virtual])
 
     def rows(self, owner):
-        st = state(bands=[("Main", {"nodes": {"n1": {"label": "201"}}}, {})],
-                   block_ids={("2", "Track 201-203"): "block:a", ("2", "Track 201 Spur"): "block:s"},
-                   switches={"201": SimpleNamespace(cp="CP 201", area="North")})
+        st = state(
+            bands=[("Main", {"nodes": {"n1": {"label": "201"}}}, {})],
+            block_ids={("2", "Track 201-203"): "block:a", ("2", "Track 201 Spur"): "block:s"},
+            switches={"201": SimpleNamespace(cp="CP 201", area="North")},
+        )
         plan = self.plan()
         lm.plan_rows(st, [SimpleNamespace(level=2, area="North", name="CP 201", switches=("201",))], plan, owner, {})
         return plan, st.rows
 
     def test_each_kind_of_mast_gets_its_rows_and_its_id(self):
         plan, rows = self.rows({})
-        ids = {"home": device_ids.home_mast_id("201", "B", "west"), "line": device_ids.block_mast_id("block:a", "west"),
-               "virtual": device_ids.block_mast_id("block:s", "east")}
-        self.assertEqual([(r["layer"], r["user_name"], r["role"]) for r in rows],
-                         [("mast", "Mast 202L", "home"), ("head", "Head 202L Top", "head"),
-                          ("head", "Head 202L Bottom", "head"), ("mast", "Mast A83", "intermediate"),
-                          ("head", "Head A83", "head"), ("mast", "Mast 952L", "hidden")])
+        ids = {
+            "home": device_ids.home_mast_id("201", "B", "west"),
+            "line": device_ids.block_mast_id("block:a", "west"),
+            "virtual": device_ids.block_mast_id("block:s", "east"),
+        }
+        self.assertEqual(
+            [(r["layer"], r["user_name"], r["role"]) for r in rows],
+            [
+                ("mast", "Mast 202L", "home"),
+                ("head", "Head 202L Top", "head"),
+                ("head", "Head 202L Bottom", "head"),
+                ("mast", "Mast A83", "intermediate"),
+                ("head", "Head A83", "head"),
+                ("mast", "Mast 952L", "hidden"),
+            ],
+        )
         self.assertEqual([r["id"] for r in rows if r["layer"] == "mast"], list(ids.values()))
         self.assertEqual((plan["home"][0]["id"], plan["virtual"][0]["id"]), (ids["home"], ids["virtual"]))
         line = rows[3]
-        self.assertEqual((line["notes"], line["switch"], line["comment"]),
-                         ("intermediate signal from Track 201-203 into Track 3-5 at MP A 8.39", "",
-                          "CP 201 | intermediate"))
+        self.assertEqual(
+            (line["notes"], line["switch"], line["comment"]),
+            ("intermediate signal from Track 201-203 into Track 3-5 at MP A 8.39", "", "CP 201 | intermediate"),
+        )
         self.assertEqual(line["jmri_name"], "IF$shsm:basic:one-searchlight(IH:HART:C3:A83)")
 
     def test_the_plans_intermediate_is_placed_as_a_copy(self):

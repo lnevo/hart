@@ -11,7 +11,12 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sts"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/sts")
 
 import sts_snapshot  # noqa: E402
 
@@ -36,8 +41,14 @@ def master_rows(name: str) -> list[dict]:
 class TheMastersAgreeWithTheSnapshot(unittest.TestCase):
     def test_compare_shows_only_the_pending_push(self):
         out = io.StringIO()
-        code = sts_snapshot.compare(SNAP, sts_snapshot.LOCATIONS_MASTER, sts_snapshot.SHIPMENTS_MASTER,
-                                    sts_snapshot.STATIONS_MASTER, sts_snapshot.JOBS_MASTER, out=out)
+        code = sts_snapshot.compare(
+            SNAP,
+            sts_snapshot.LOCATIONS_MASTER,
+            sts_snapshot.SHIPMENTS_MASTER,
+            sts_snapshot.STATIONS_MASTER,
+            sts_snapshot.JOBS_MASTER,
+            out=out,
+        )
         self.assertEqual(code, 1 if PENDING_PUSH else 0, out.getvalue())
         for kind in NOT_COMPARED:
             self.assertIn(f"{kind}: ", out.getvalue())

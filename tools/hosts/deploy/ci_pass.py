@@ -28,24 +28,21 @@ names the reason:
    shards: the jobs "check shard <i>/<n>", every i from 1 to n present once with one n, each with its
    "Run ./tools/check.sh" step a success. A missing shard, or a run of the shape before the shards (one job "check"
    that ran check.sh itself), is no pass: G4 runs;
-5. main's check stamps for SHA (the actions/cache entry check-stamps-SHA on refs/heads/main, which that run saves only
-   after check.sh passed; tools/ci/stamp_gate.py "main's last full pass") are in CI's cache;
-6. the shards' logs together show a full run that did what G4 does. G4 is `SCHEMATIC_REQUIRED=1 build_tables.py --check` with the
+5. the shards' logs together show a full run that did what G4 does. G4 is `SCHEMATIC_REQUIRED=1 build_tables.py --check` with the
    plugin at the commit's pin; in CI that is check.sh's "panels-tables" job (the "tables" step of
-   tools/pipeline/panels.toml run with its check_args, one job per panels step since ADR-037 stage 6). So each shard's
-   log must show: the check.sh step with CHECK_SHARD <i>/<n> (its own shard), SCHEMATIC_REQUIRED 1, stamps recorded
-   (CHECK_RECORD_TO set), none skipped on older ones (CHECK_SKIP_FROM empty) and no CHECK_ONLY; its last line
-   "ALL PASSED"; no "panels-tables: ..., skipped" line in any; and across the shards one "--- panels-tables (Ns)" job
-   heading, not FAILED; in that job's own output (up to its "--- stamps" block or the next job) "plugin: submodule at <the pin>" (no other plugin line) and
-   "ok: jmri/layouts/hart/output/tables.xml current (...)", and no SKIPPED, "skipped" or FAILED. A log of the shape
-   before stage 6 (one "panels" job) has no such heading: G4 runs.
+   tools/pipeline/panels.toml run with its check_args, one job per panels step since ADR-037 stage 6). check.sh runs
+   every queued job each time, so each shard's log must show: the check.sh step with CHECK_SHARD <i>/<n> (its own
+   shard), SCHEMATIC_REQUIRED 1 and no CHECK_ONLY; its last line "ALL PASSED"; and across the shards one
+   "--- panels-tables (Ns)" job heading, not FAILED; in that job's own output (up to its fold's end, the next job's
+   heading or the step's last line) "plugin: submodule at <the pin>" (no other plugin line) and
+   "ok: jmri/layouts/hart/output/tables.xml current (...)", and no SKIPPED, "skipped" or FAILED. A log of the shape before stage 6 (one "panels" job) has no such heading: G4 runs.
 
-The stamps themselves cannot be downloaded off a runner (GitHub has no API for a cache's contents), so the cache entry
-is read by its key and ref, and the run's own log is the record of what that check.sh run covered. Anything that cannot
-be read (no gh, no network, no login, an unexpected answer) is "stamps unreadable" and G4 runs. A log of another shape
-than check.sh prints (a format change) is "no CI pass", never a skip: tools/hosts/tests/fixtures/ci_pass/main_pass.txt
-is a real main run's log, and the tests keep this check passing on it.
+The run's own log is the record of what that check.sh run covered. Anything that cannot be read (no gh, no network,
+no login, an unexpected answer) is "CI record unreadable" and G4 runs. A log of another shape than check.sh prints (a
+format change) is "no CI pass", never a skip: tools/hosts/tests/fixtures/ci_pass/shard_pass.txt is a real shard's
+log of check.sh as it prints today, and the tests keep this check passing on it.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -67,30 +64,37 @@ JOB = "check"
 SHARD_JOB = re.compile(r"check shard (?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
 CHECK_STEP = "Run ./tools/check.sh"
 PLUGIN = "external/model-railroad-skills"
-TABLES_JOB = "panels-tables"       # check.sh's job for panels.toml's tables step (manifest_panels.PANEL_JOB_PREFIX)
+TABLES_JOB = "panels-tables"  # check.sh's job for panels.toml's tables step (manifest_panels.PANEL_JOB_PREFIX)
 TABLES_OK = "ok: jmri/layouts/hart/output/tables.xml current ("
 # check.sh's heading for a job that finished: "--- <name> (<s>s)", or "--- <name> FAILED (<s>s)"
 JOB_HEAD = re.compile(r"--- (?P<name>.+?)(?P<failed> FAILED)? \([^()]*s\)")
-# in CI check.sh folds each job's lines: "##[group]<name> (<s>s, passed|failed)" or "<name> (skipped)", then
-# "##[endgroup]" (tools/check.sh, ci_group); a fold is not the next step's group
-JOB_FOLD = re.compile(r"##\[group\].+ \((?:[^()]*s, )?(?:passed|failed|skipped)\)")
+# in CI check.sh folds each job's lines: "##[group]<name> (<s>s, passed|failed)", then "##[endgroup]" (tools/check.sh,
+# ci_group); a fold is not the next step's group
+JOB_FOLD = re.compile(r"##\[group\].+ \([^()]*s, (?:passed|failed)\)")
 FOLD_END = "##[endgroup]"
 # and wraps each job's log in "::stop-commands::<token>" ... "::<token>::" (job_log), if the log shows them
 STOP_COMMANDS = re.compile(r"::stop-commands::(?P<token>\S+)")
 
 
 def without_command_stops(lines: list[str]) -> list[str]:
-    """The lines less each ::stop-commands:: line and the resume line of its token."""
+    """The lines less each ::stop-commands:: line and the resume line of its token; a fold's end ("##[endgroup]")
+    that a job printed itself, between them, is its text and comes back as an empty line."""
     out, resume = [], None
     for line in lines:
         stop = STOP_COMMANDS.fullmatch(line)
         if stop:
             resume = f"::{stop.group('token')}::"
-        elif line != resume:
-            out.append(line)
+        elif line == resume:
+            resume = None
+        else:
+            out.append("" if resume is not None and line == FOLD_END else line)
     return out
+
+
 SHA = re.compile(r"[0-9a-f]{40}")
-GITHUB_URL = re.compile(r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
+GITHUB_URL = re.compile(
+    r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+)/([\w.-]+?)(?:\.git)?/?"
+)
 LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 GH_TIMEOUT = 30
@@ -105,6 +109,7 @@ LOG_TIMEOUT = 90
 
 class CiPassError(Exception):
     """Why G4 runs. `lead` starts the gate's line."""
+
     lead = "no CI pass"
 
 
@@ -114,11 +119,13 @@ class NoPass(CiPassError):
 
 class Unreadable(CiPassError):
     """CI's record could not be read (gh, the network, an answer of another shape)."""
-    lead = "CI stamps unreadable"
+
+    lead = "CI record unreadable"
 
 
 class CheckoutUnreadable(CiPassError):
     """git could not say what the checkout holds."""
+
     lead = "the checkout cannot be read"
 
 
@@ -173,10 +180,14 @@ def check_checkout(root: Path, sha: str) -> None:
     head = git(root, "rev-parse", "--verify", "HEAD^{commit}").strip()
     if head != sha:
         raise NoPass(f"the checkout is at {head[:12]}, not the commit {sha[:12]} the deploy names")
-    changes = [line for line in git(root, "status", "--porcelain", "--ignore-submodules=dirty").splitlines() if line.strip()]
+    changes = [
+        line for line in git(root, "status", "--porcelain", "--ignore-submodules=dirty").splitlines() if line.strip()
+    ]
     if changes:
-        raise NoPass(f"the checkout has {len(changes)} uncommitted or untracked path(s) (first: {changes[0].strip()}); "
-                     "CI checked the commit, not these files")
+        raise NoPass(
+            f"the checkout has {len(changes)} uncommitted or untracked path(s) (first: {changes[0].strip()}); "
+            "CI checked the commit, not these files"
+        )
 
 
 def plugin_pin(root: Path, sha: str) -> str:
@@ -252,6 +263,7 @@ def _entries(obj: Json, key: str, what: str) -> list[Json]:
 @dataclass(frozen=True)
 class WorkflowRun:
     """A run of a workflow, as GitHub's workflow runs list gives it."""
+
     id: int
     run_number: int
     status: str
@@ -261,9 +273,13 @@ class WorkflowRun:
     @classmethod
     def parse(cls, obj: Json) -> WorkflowRun:
         what = "a check.yml run"
-        return cls(run_number=_int(obj, "run_number", what), status=_str(obj, "status", what),
-                   id=_int(obj, "id", what), conclusion=_str_or_none(obj, "conclusion", what),
-                   html_url=_url_or_none(obj, "html_url"))
+        return cls(
+            run_number=_int(obj, "run_number", what),
+            status=_str(obj, "status", what),
+            id=_int(obj, "id", what),
+            conclusion=_str_or_none(obj, "conclusion", what),
+            html_url=_url_or_none(obj, "html_url"),
+        )
 
 
 @dataclass(frozen=True)
@@ -275,6 +291,7 @@ class JobStep:
 @dataclass(frozen=True)
 class Job:
     """A job of a run, as GitHub's jobs list gives it."""
+
     id: int
     head_sha: str | None
     conclusion: str | None
@@ -284,37 +301,52 @@ class Job:
     def parse(cls, obj: Json, run_id: int) -> Job:
         job_id = _int(obj, "id", f"run {run_id}'s job")
         what = f"job {job_id}"
-        steps = tuple(JobStep(_str(s, "name", f"a step of {what}"), _str_or_none(s, "conclusion", f"a step of {what}"))
-                      for s in _entries(obj, "steps", what))
-        return cls(id=job_id, head_sha=_str_or_none(obj, "head_sha", what),
-                   conclusion=_str_or_none(obj, "conclusion", what), steps=steps)
-
-
-@dataclass(frozen=True)
-class CacheEntry:
-    """An actions/cache entry, as GitHub's cache list gives it."""
-    key: str
-    ref: str
-
-    @classmethod
-    def parse(cls, obj: Json) -> CacheEntry:
-        what = "a CI cache entry"
-        return cls(key=_str(obj, "key", what), ref=_str(obj, "ref", what))
+        steps = tuple(
+            JobStep(_str(s, "name", f"a step of {what}"), _str_or_none(s, "conclusion", f"a step of {what}"))
+            for s in _entries(obj, "steps", what)
+        )
+        return cls(
+            id=job_id,
+            head_sha=_str_or_none(obj, "head_sha", what),
+            conclusion=_str_or_none(obj, "conclusion", what),
+            steps=steps,
+        )
 
 
 def newest_run(slug: str, sha: str, gh: Gh) -> WorkflowRun:
     """The newest push run of check.yml on main for `sha`; NoPass when GitHub has none. Only the newest matching run is
     read as a record: an older run's other fields never decide, so they cannot turn a red main into "unreadable"."""
     what = "the check.yml runs"
-    data = _json(gh(["api", "-X", "GET", f"repos/{slug}/actions/workflows/check.yml/runs", "-f", f"head_sha={sha}",
-                     "-f", "event=push", "-f", "branch=main", "-f", "per_page=100"], GH_TIMEOUT), what)
+    data = _json(
+        gh(
+            [
+                "api",
+                "-X",
+                "GET",
+                f"repos/{slug}/actions/workflows/check.yml/runs",
+                "-f",
+                f"head_sha={sha}",
+                "-f",
+                "event=push",
+                "-f",
+                "branch=main",
+                "-f",
+                "per_page=100",
+            ],
+            GH_TIMEOUT,
+        ),
+        what,
+    )
     listed = _list(data, "workflow_runs", what)
     total = _int(data, "total_count", what)
     if total > len(listed):
         raise Unreadable(f"{total} check.yml runs for {sha[:12]}, more than one page")
-    mine = [run for run in _objects(listed, what)
-            if (run.get("head_sha"), run.get("event"), run.get("head_branch"), run.get("path")) == (sha, "push", "main",
-                                                                                                   WORKFLOW)]
+    mine = [
+        run
+        for run in _objects(listed, what)
+        if (run.get("head_sha"), run.get("event"), run.get("head_branch"), run.get("path"))
+        == (sha, "push", "main", WORKFLOW)
+    ]
     if not mine:
         raise NoPass(f"CI has no push run of {WORKFLOW} on main for it (not merged yet, or another commit)")
     return WorkflowRun.parse(max(mine, key=lambda r: _int(r, "run_number", "a check.yml run")))
@@ -341,8 +373,22 @@ def find_jobs(slug: str, sha: str, run_id: int, gh: Gh) -> list[tuple[str, int]]
     """The run's check.sh shards as (their CHECK_SHARD "<i>/<n>", job id), in shard order: every shard passed with its
     check.sh step, and so did the one "check" job that needs them."""
     what = f"run {run_id}'s jobs"
-    data = _json(gh(["api", "-X", "GET", f"repos/{slug}/actions/runs/{run_id}/jobs", "-f", "filter=latest",
-                     "-f", "per_page=100"], GH_TIMEOUT), what)
+    data = _json(
+        gh(
+            [
+                "api",
+                "-X",
+                "GET",
+                f"repos/{slug}/actions/runs/{run_id}/jobs",
+                "-f",
+                "filter=latest",
+                "-f",
+                "per_page=100",
+            ],
+            GH_TIMEOUT,
+        ),
+        what,
+    )
     entries = _entries(data, "jobs", what)
     checks = [Job.parse(j, run_id) for j in entries if j.get("name") == JOB]
     if len(checks) != 1:
@@ -359,8 +405,10 @@ def find_jobs(slug: str, sha: str, run_id: int, gh: Gh) -> list[tuple[str, int]]
     if not shards:
         raise NoPass(f"{what} hold no 'check shard <i>/<n>' job: not a sharded check.sh run")
     if len(counts) != 1 or sorted(shards) != [(i, n) for n in counts for i in range(1, n + 1)]:
-        raise NoPass(f"{what} hold the shards {', '.join(f'{i}/{n}' for i, n in sorted(shards))}: one is missing "
-                     "or counted another way")
+        raise NoPass(
+            f"{what} hold the shards {', '.join(f'{i}/{n}' for i, n in sorted(shards))}: one is missing "
+            "or counted another way"
+        )
     _passed_job(checks[0], sha)
     out = []
     for (i, n), job in sorted(shards.items()):
@@ -374,33 +422,22 @@ def find_jobs(slug: str, sha: str, run_id: int, gh: Gh) -> list[tuple[str, int]]
     return out
 
 
-def check_stamps(slug: str, sha: str, gh: Gh) -> None:
-    """main's check stamps for `sha` are in CI's cache (check.yml saves them only after check.sh passed)."""
-    key = f"check-stamps-{sha}"
-    what = "CI's cache list"
-    data = _json(gh(["api", "-X", "GET", f"repos/{slug}/actions/caches", "-f", f"key={key}",
-                     "-f", "ref=refs/heads/main", "-f", "per_page=100"], GH_TIMEOUT), what)
-    caches = [CacheEntry.parse(c) for c in _entries(data, "actions_caches", what)]
-    if CacheEntry(key, "refs/heads/main") not in caches:
-        raise NoPass(f"no check stamps {key[:25]} on main in CI's cache (not saved, or expired)")
-
-
 def _tables_job(out: list[str]) -> list[str]:
-    """The panels-tables job's own output: after its "--- panels-tables (Ns)" heading, up to its stamps block or the
-    next job's heading."""
-    if any(re.fullmatch(rf"{TABLES_JOB}: .*, skipped", line) for line in out):
-        raise NoPass(f"its check.sh run skipped the {TABLES_JOB} job (current on older stamps): G4's tables check did "
-                     "not run in it")
-    heads = [(i, m) for i, m in ((i, JOB_HEAD.fullmatch(line)) for i, line in enumerate(out))
-             if m and m.group("name") == TABLES_JOB]
+    """The panels-tables job's own output: after its "--- panels-tables (Ns)" heading, up to its fold's end, the next
+    job's heading or the step's last line ("ALL PASSED", which check_log made sure of), whichever comes first."""
+    heads = [
+        (i, m)
+        for i, m in ((i, JOB_HEAD.fullmatch(line)) for i, line in enumerate(out))
+        if m and m.group("name") == TABLES_JOB
+    ]
     if len(heads) != 1:
         raise NoPass(f"its check.sh log has {len(heads)} '--- {TABLES_JOB} (Ns)' job headings, not one")
     at, head = heads[0]
     if head.group("failed"):
         raise NoPass(f"its {TABLES_JOB} job FAILED")
     job = []
-    for line in out[at + 1:]:
-        if JOB_HEAD.fullmatch(line) or line == f"--- stamps ({TABLES_JOB}):":
+    for line in out[at + 1 : -1]:
+        if line == FOLD_END or JOB_HEAD.fullmatch(line):
             break
         job.append(line)
     return job
@@ -414,22 +451,24 @@ def _tables_ran(job: list[str], pin: str) -> None:
     plugins = [line for line in job if line.startswith("plugin: ")]
     want = f"plugin: submodule at {pin[:8]}"
     if not plugins or any(line != want for line in plugins):
-        raise NoPass(f"its {TABLES_JOB} job did not draw with the commit's plugin pin {pin[:8]} "
-                     f"(it printed {plugins[0] if plugins else 'no plugin line'!r})")
+        raise NoPass(
+            f"its {TABLES_JOB} job did not draw with the commit's plugin pin {pin[:8]} "
+            f"(it printed {plugins[0] if plugins else 'no plugin line'!r})"
+        )
     if not any(line.startswith(TABLES_OK) for line in job):
         raise NoPass(f"its {TABLES_JOB} job did not print that tables.xml is current")
 
 
 def check_log(text: str, shard: str) -> list[str]:
-    """One shard's check.sh step log shows a full run of that shard that passed (the module docstring, 6); its
+    """One shard's check.sh step log shows a full run of that shard that passed (the module docstring, 5); its
     output lines, for the tables check across the shards."""
     lines = [ANSI.sub("", LOG_TIME.sub("", raw)).rstrip("\r") for raw in text.splitlines()]
     starts = [i for i, line in enumerate(lines) if line == f"##[group]{CHECK_STEP}"]
     if len(starts) != 1:
         raise Unreadable(f"the job log has {len(starts)} check.sh steps, not one")
     step = []
-    resume = None       # inside a job's stopped commands a "##[group]" line is the job's text, not the next step
-    for line in lines[starts[0] + 1:]:
+    resume = None  # inside a job's stopped commands a "##[group]" line is the job's text, not the next step
+    for line in lines[starts[0] + 1 :]:
         stop = STOP_COMMANDS.fullmatch(line)
         if stop:
             resume = f"::{stop.group('token')}::"
@@ -445,40 +484,41 @@ def check_log(text: str, shard: str) -> list[str]:
     if env_at > end_at:
         raise Unreadable("the check.sh step's env block is out of order")
     env = {}
-    for line in step[env_at + 1:end_at]:
+    for line in step[env_at + 1 : end_at]:
         k, sep, v = line.strip().partition(":")
         if sep:
             env[k] = v.strip()
     if env.get("CHECK_SHARD") != shard:
         raise NoPass(f"its check.sh shard {shard} ran with CHECK_SHARD {env.get('CHECK_SHARD')!r}, not {shard!r}")
-    if env.get("CHECK_SKIP_FROM"):
-        raise NoPass("its check.sh run skipped jobs on older stamps (CHECK_SKIP_FROM set)")
-    if not env.get("CHECK_RECORD_TO"):
-        raise NoPass("its check.sh run recorded no stamps (CHECK_RECORD_TO empty): not main's full run")
     if "CHECK_ONLY" in env:
         raise NoPass("its check.sh run had CHECK_ONLY: a partial run")
     if env.get("SCHEMATIC_REQUIRED") != "1":
-        raise NoPass(f"its check.sh run had SCHEMATIC_REQUIRED {env.get('SCHEMATIC_REQUIRED')!r}, not 1 as G4 runs: a "
-                     "missing plugin could have passed as SKIPPED")
-    out = [line for line in without_command_stops(step[end_at + 1:])
-           if line.strip() and line != FOLD_END and not JOB_FOLD.fullmatch(line)]
-    if not out or out[-1] != "ALL PASSED":
-        raise NoPass(f"its check.sh log of shard {shard} does not end ALL PASSED "
-                     f"(last line {out[-1] if out else 'none'!r})")
+        raise NoPass(
+            f"its check.sh run had SCHEMATIC_REQUIRED {env.get('SCHEMATIC_REQUIRED')!r}, not 1 as G4 runs: a "
+            "missing plugin could have passed as SKIPPED"
+        )
+    out = [line for line in without_command_stops(step[end_at + 1 :]) if line.strip() and not JOB_FOLD.fullmatch(line)]
+    said = [line for line in out if line != FOLD_END]
+    if not said or said[-1] != "ALL PASSED":
+        raise NoPass(
+            f"its check.sh log of shard {shard} does not end ALL PASSED (last line {said[-1] if said else 'none'!r})"
+        )
+    while out[-1] == FOLD_END:
+        out.pop()
     return out
 
 
 def check_logs(outs: list[list[str]], pin: str) -> None:
     """Across the shards' outputs, the one panels-tables job ran G4's tables check and passed."""
-    for out in outs:
-        if any(re.fullmatch(rf"{TABLES_JOB}: .*, skipped", line) for line in out):
-            raise NoPass(f"its check.sh run skipped the {TABLES_JOB} job (current on older stamps): G4's tables check "
-                         "did not run in it")
-    has = [out for out in outs if any((m := JOB_HEAD.fullmatch(line)) and m.group("name") == TABLES_JOB
-                                      for line in out)]
+    has = [
+        out for out in outs if any((m := JOB_HEAD.fullmatch(line)) and m.group("name") == TABLES_JOB for line in out)
+    ]
     if len(has) != 1:
-        raise NoPass(f"its check.sh shards' logs hold {len(has)} '--- {TABLES_JOB} (Ns)' job headings in all, not one"
-                     if len(has) > 1 else f"its check.sh log has 0 '--- {TABLES_JOB} (Ns)' job headings, not one")
+        raise NoPass(
+            f"its check.sh shards' logs hold {len(has)} '--- {TABLES_JOB} (Ns)' job headings in all, not one"
+            if len(has) > 1
+            else f"its check.sh log has 0 '--- {TABLES_JOB} (Ns)' job headings, not one"
+        )
     _tables_ran(_tables_job(has[0]), pin)
 
 
@@ -489,9 +529,13 @@ def decide(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> int:
     slug = repo_slug(root)
     run_id = find_run(slug, sha, gh)
     jobs = find_jobs(slug, sha, run_id, gh)
-    check_stamps(slug, sha, gh)
-    check_logs([check_log(gh(["api", f"repos/{slug}/actions/jobs/{job_id}/logs"], LOG_TIMEOUT), shard)
-                for shard, job_id in jobs], pin)
+    check_logs(
+        [
+            check_log(gh(["api", f"repos/{slug}/actions/jobs/{job_id}/logs"], LOG_TIMEOUT), shard)
+            for shard, job_id in jobs
+        ],
+        pin,
+    )
     return run_id
 
 
@@ -515,16 +559,21 @@ def main_red(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> tuple[bool, str]:
     url = run_url(slug, run)
     status, conclusion = run.status, run.conclusion
     if status != "completed":
-        return False, (f"main red check: main's push run for {sha[:12]} is {status} ({url}); not waiting for it, "
-                       f"{NOT_BLOCKING}")
+        return False, (
+            f"main red check: main's push run for {sha[:12]} is {status} ({url}); not waiting for it, {NOT_BLOCKING}"
+        )
     if conclusion in RED:
-        return True, (f"STOP: main is red: the push run of {WORKFLOW} on main for {sha[:12]} ended {conclusion} "
-                      f"({url}). Fix forward or revert first, then deploy the fixed main. Nothing was sent to any "
-                      "host.")
+        return True, (
+            f"STOP: main is red: the push run of {WORKFLOW} on main for {sha[:12]} ended {conclusion} "
+            f"({url}). Fix forward or revert first, then deploy the fixed main. Nothing was sent to any "
+            "host."
+        )
     if conclusion == "success":
         return False, f"main red check: main's push run for {sha[:12]} passed ({url})"
-    return False, (f"main red check: main's push run for {sha[:12]} ended {conclusion} ({url}), not "
-                   f"{', '.join(RED)}; {NOT_BLOCKING}")
+    return False, (
+        f"main red check: main's push run for {sha[:12]} ended {conclusion} ({url}), not "
+        f"{', '.join(RED)}; {NOT_BLOCKING}"
+    )
 
 
 def main_red_verdict(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> int:
@@ -553,11 +602,18 @@ class _Parser(argparse.ArgumentParser):
 
 
 def parser() -> _Parser:
-    ap = _Parser(prog="ci_pass.py", allow_abbrev=False, description="Whether CI's full check.sh pass covers the commit a deploy ships "
-                                                "(--commit), or whether main is red for it (--main-red).")
+    ap = _Parser(
+        prog="ci_pass.py",
+        allow_abbrev=False,
+        description="Whether CI's full check.sh pass covers the commit a deploy ships "
+        "(--commit), or whether main is red for it (--main-red).",
+    )
     ap.add_argument("--commit", required=True, help="the 40-character commit the deploy ships")
-    ap.add_argument("--main-red", action="store_true",
-                    help="exit 4 when main's push run for the commit finished red (failure, cancelled, timed_out)")
+    ap.add_argument(
+        "--main-red",
+        action="store_true",
+        help="exit 4 when main's push run for the commit finished red (failure, cancelled, timed_out)",
+    )
     return ap
 
 
@@ -574,7 +630,7 @@ def g4_verdict(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> int:
     except Exception as e:  # a bug here: say so in the gate's line (exit 3), never as exit 1 with no reason
         print(f"ran G4: the CI pass check failed for {sha[:12]}: {type(e).__name__}: {e}")
         return 3
-    print(f"skipped G4: CI full pass for {sha[:12]} (check.yml run {run_id}, stamps check-stamps-{sha[:12]}...)")
+    print(f"skipped G4: CI full pass for {sha[:12]} (check.yml run {run_id})")
     return 0
 
 

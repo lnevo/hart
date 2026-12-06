@@ -8,6 +8,7 @@ The expected values come from the committed bindings and the source files, not f
 rebuild after a layout edit still passes. Skipped when the schematic plugin is not checked out; a plugin at another
 commit than the pinned one fails.
 """
+
 import contextlib
 import io
 import json
@@ -16,12 +17,17 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import build_cats_panel as B  # noqa: E402
 from hartlib import devices, level_devices  # noqa: E402
 
 BUILT = {}
-PLUGIN = B.pd.REPO / "external/model-railroad-skills/plugins/schematic-maps"     # where publish_draft.plugin looks
+PLUGIN = B.pd.REPO / "external/model-railroad-skills/plugins/schematic-maps"  # where publish_draft.plugin looks
 
 
 def built():
@@ -32,7 +38,7 @@ def built():
         raise unittest.SkipTest(f"no schematic plugin at {PLUGIN.relative_to(B.pd.REPO)}")
     try:
         plugin = B.pd.plugin()
-    except B.pd.PluginMissing as e:     # there, but not at its pinned commit: a failure, with the plugin's message
+    except B.pd.PluginMissing as e:  # there, but not at its pinned commit: a failure, with the plugin's message
         raise AssertionError(f"schematic plugin: {e}") from e
     cats, sheet = B.plugin_modules(plugin)
     F = B.load_facts()
@@ -56,19 +62,21 @@ def staging_turnout(e):
 class Whole(unittest.TestCase):
     def test_the_bindings_are_the_committed_ones(self):
         k = built()
-        self.assertEqual(json.dumps(k["got"], indent=1, sort_keys=True) + "\n",
-                         B.BINDINGS.read_text(encoding="utf-8"))
+        self.assertEqual(json.dumps(k["got"], indent=1, sort_keys=True) + "\n", B.BINDINGS.read_text(encoding="utf-8"))
 
     def test_the_counts_follow_the_sources(self):
         """One staging switch binding per staging row of switches.csv, the main and upper ones the internal turnouts of
         tables.xml, one mast per drawn staging mast and visible main or upper masts.csv row."""
         k = built()
         c, F = k["committed"], k["F"]
-        self.assertEqual(sum(staging_turnout(e) for e in c["switches"].values()),
-                         sum(len(sw.legs) for sw in F.switches.values()))
+        self.assertEqual(
+            sum(staging_turnout(e) for e in c["switches"].values()), sum(len(sw.legs) for sw in F.switches.values())
+        )
         level = {B.bdm.base(key) for key, e in c["switches"].items() if not staging_turnout(e)}
-        self.assertEqual(level, {u.removeprefix("Switch ") for u, sn in F.turnouts.items()
-                                 if sn.startswith(level_devices.TURNOUT_PREFIX)})
+        self.assertEqual(
+            level,
+            {u.removeprefix("Switch ") for u, sn in F.turnouts.items() if sn.startswith(level_devices.TURNOUT_PREFIX)},
+        )
         staging_masts = [sg for sg in k["bands"][k["bi"]][2].get("signals") or () if sg["kind"] != "virtual"]
         self.assertEqual(len(c["masts"]), len(staging_masts) + len(B.level_masts.visible_names(levels=(2, 3))))
 
@@ -86,7 +94,7 @@ class StagingSwitches(unittest.TestCase):
         self.assertEqual(set(self.os_of), nodes)
         self.assertEqual(len(set(self.os_of.values())), len(nodes))  # never two nodes on one OS block
         legs = {leg.os_block for sw in self.F.switches.values() for leg in sw.legs}
-        self.assertEqual(set(self.os_of.values()), legs)              # every staging row of switches.csv drawn once
+        self.assertEqual(set(self.os_of.values()), legs)  # every staging row of switches.csv drawn once
 
     def test_switch_bindings_are_the_committed_staging_ones(self):
         got = B.switch_bindings(self.band, self.F, self.os_of, self.stored)
@@ -108,7 +116,7 @@ class StagingSwitches(unittest.TestCase):
                 self.assertEqual(B.half_label(sw, leg, self.F.half_letters), e["label"])
         self.assertTrue(by_number)
         for number, labels in by_number.items():
-            self.assertEqual(labels, {f"{number}{c}" for c in "ABCD"[:len(self.F.switches[number].legs)]})
+            self.assertEqual(labels, {f"{number}{c}" for c in "ABCD"[: len(self.F.switches[number].legs)]})
 
     def test_destinations_are_the_closed_and_thrown_legs(self):
         """Each staging switch's legs B and C lead to its switches.csv closed and thrown blocks, the closed one
@@ -129,7 +137,7 @@ class StagingSwitches(unittest.TestCase):
             dests |= set(to.values())
         # the helix tracks lead up the helix as one block each
         self.assertLessEqual(set(self.F.helix.values()), dests)
-        self.assertEqual(set(self.F.helix.values()), {"Track " + plan for plan in self.F.helix})    # the ordinary rule
+        self.assertEqual(set(self.F.helix.values()), {"Track " + plan for plan in self.F.helix})  # the ordinary rule
 
 
 class Helix(unittest.TestCase):
@@ -137,7 +145,7 @@ class Helix(unittest.TestCase):
         """Each helix track is its block on staging: by track_block, and by helix_block on the
         staging band's strands of that plan name; any other track is Track <name>."""
         k = built()
-        helix = B.bdm.plan_bands.read_helix_tracks()          # by plan name, as dark_bindings reads them
+        helix = B.bdm.plan_bands.read_helix_tracks()  # by plan name, as dark_bindings reads them
         self.assertEqual(set(helix), {"Helix Outer", "Helix Inner"})
         self.assertEqual(k["F"].helix, {plan: h["block"] for plan, h in helix.items()})
         for plan, h in helix.items():
@@ -154,7 +162,7 @@ class Helix(unittest.TestCase):
         # the name store's names, by strand ID, not the drawing's
         drawn = {sid: s["name"] for sid, s in band["strands"].items() if s["name"]}
         self.assertEqual({sid: n for sid, n in stored.items() if sid in drawn}, drawn)
-        key = lambda sid: ("track", f"b{k['bi']}:{sid}")         # noqa: E731
+        key = lambda sid: ("track", f"b{k['bi']}:{sid}")  # noqa: E731
         drawn_helix = next(sid for sid, n in drawn.items() if n in helix)
         plain = next(sid for sid, s in band["strands"].items() if not s["name"])
         # a strand drawn with a helix name but stored as another track (or not at all) is no helix block
@@ -185,13 +193,20 @@ class Blocks(unittest.TestCase):
         named.update({key: {"corners": v["corners"]} for key, v in level_sw.items() if "corners" in v})
         named.update({key: {"block": v["block"]} for key, v in level_sw.items() if "block" in v})
         o = k["o"]
-        self.P = k["cats"].panel(k["bands"], scale=o["scale"], helix_blocks=o["helix_blocks"],
-                                 band_gap=o["band_gap"], title_gap=o["title_gap"], bindings={"switches": named})
+        self.P = k["cats"].panel(
+            k["bands"],
+            scale=o["scale"],
+            helix_blocks=o["helix_blocks"],
+            band_gap=o["band_gap"],
+            title_gap=o["title_gap"],
+            bindings={"switches": named},
+        )
 
     def level_switches(self):
         k = self.k
-        return B.level_switch_bindings(k["bands"], k["F"], k["bi"],
-                                       B.bdm.dx_corners(k["bands"], B.cats_le(k["cats"]), k["page"]))
+        return B.level_switch_bindings(
+            k["bands"], k["F"], k["bi"], B.bdm.dx_corners(k["bands"], B.cats_le(k["cats"]), k["page"])
+        )
 
     def test_staging_and_main_upper_blocks_are_the_committed_ones(self):
         k = self.k
@@ -249,8 +264,11 @@ class Masts(unittest.TestCase):
     def test_intermediates_stand_on_their_own_loop_half(self):
         """The APB intermediates (rows with no switch) stand at a turnback, on an edge of their loop half's own."""
         k = built()
-        rows = {r["mast"]: r for r in k["F"].level_masts if not r["switch"]
-                and not B.level_masts.is_level_virtual(r["system_name"])}
+        rows = {
+            r["mast"]: r
+            for r in k["F"].level_masts
+            if not r["switch"] and not B.level_masts.is_level_virtual(r["system_name"])
+        }
         placed = {}
         for _bi, _band, opts in B.level_bands(k["bands"], k["bi"]):
             for sg in opts.get("signals") or ():
@@ -277,6 +295,7 @@ class LoopHalvesByID(unittest.TestCase):
         import tempfile
         from types import SimpleNamespace
         from hartlib import devices
+
         k = built()
         halves = {s["name"] for _t, band, _o in k["bands"] for s in band["strands"].values() if s.get("loop_half")}
         self.assertIn("107 Loop 1", halves)
@@ -297,11 +316,12 @@ class LoopHalvesByID(unittest.TestCase):
             self.assertNotIn("107 Loop 1", named)
             cp = sys.modules["cats_panel"]
             self.assertEqual(cp.part_blocks(device), cp.part_blocks())
-            self.assertEqual(cp.part_blocks(B.DeviceMap()), {})         # a map made in memory holds no part
+            self.assertEqual(cp.part_blocks(B.DeviceMap()), {})  # a map made in memory holds no part
             with self.assertRaisesRegex(B.CatsPanelError, "made in memory"):
                 cp.drawn_keys(B.DeviceMap())
             # read once per state of the master's files: the desk build asks for every block
             from unittest import mock
+
             fresh = SimpleNamespace(path=devices.master_path(data))
             cp._DRAWN_KEYS.clear()
             with mock.patch.object(cp.drawing_keys, "read", wraps=cp.drawing_keys.read) as read:
@@ -309,9 +329,12 @@ class LoopHalvesByID(unittest.TestCase):
                 cp.block_names(fresh)
             self.assertEqual(read.call_count, 1)
         from unittest import mock
+
         bad = cp.drawing_keys.DrawingKeyError("Track 107 Loop 2 (level 2, block) has no trial_name")
-        with mock.patch.object(cp.drawing_keys, "read", side_effect=bad), \
-                self.assertRaisesRegex(B.CatsPanelError, r"devices_generated\.csv: Track 107 Loop 2 .* has no trial_name"):
+        with (
+            mock.patch.object(cp.drawing_keys, "read", side_effect=bad),
+            self.assertRaisesRegex(B.CatsPanelError, r"devices_generated\.csv: Track 107 Loop 2 .* has no trial_name"),
+        ):
             B.name_loop_halves(k["bands"])
 
 
@@ -322,12 +345,16 @@ class TestDeskErrors(unittest.TestCase):
         import contextlib
         import io
         from unittest import mock
+
         bad = B.CatsPanelError("switch 107 is drawn twice on main and upper")
         for argv in (["--check"], []):
             err = io.StringIO()
-            with mock.patch.object(B.pd, "plugin", return_value=Path("plugin")), \
-                    mock.patch.object(B.pd.paths, "exit_if_overridden"), \
-                    mock.patch.object(B, "generate", side_effect=bad), contextlib.redirect_stderr(err):
+            with (
+                mock.patch.object(B.pd, "plugin", return_value=Path("plugin")),
+                mock.patch.object(B.pd.paths, "exit_if_overridden"),
+                mock.patch.object(B, "generate", side_effect=bad),
+                contextlib.redirect_stderr(err),
+            ):
                 self.assertEqual(B.main(argv), 1, argv)
             self.assertEqual(err.getvalue(), "switch 107 is drawn twice on main and upper\n")
 
@@ -335,13 +362,18 @@ class TestDeskErrors(unittest.TestCase):
         import contextlib
         import io
         from unittest import mock
+
         gone = B.pd.PluginMissing("schematic-maps plugin not found")
         for argv, env, status in ((["--check"], {}, 0), (["--check"], {"SCHEMATIC_REQUIRED": "1"}, 1), ([], {}, 1)):
             out, err = io.StringIO(), io.StringIO()
-            with mock.patch.object(B.pd, "plugin", side_effect=gone), \
-                    mock.patch.object(B.pd.paths, "exit_if_overridden"), \
-                    mock.patch.dict(B.os.environ, env), mock.patch.object(B, "generate") as generate, \
-                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with (
+                mock.patch.object(B.pd, "plugin", side_effect=gone),
+                mock.patch.object(B.pd.paths, "exit_if_overridden"),
+                mock.patch.dict(B.os.environ, env),
+                mock.patch.object(B, "generate") as generate,
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
                 if "SCHEMATIC_REQUIRED" not in env:
                     B.os.environ.pop("SCHEMATIC_REQUIRED", None)
                 self.assertEqual(B.main(argv), status, (argv, env))
@@ -356,6 +388,7 @@ class TestDeskErrors(unittest.TestCase):
         import io
         import tempfile
         from unittest import mock
+
         with tempfile.TemporaryDirectory() as tmp:
             live, fresh = Path(tmp) / "live.xml", Path(tmp) / "fresh.xml"
             live.write_text("old\n", encoding="utf-8")
@@ -372,12 +405,14 @@ class TestDeskErrors(unittest.TestCase):
     def test_the_cause_is_kept(self):
         with self.assertRaises(B.CatsPanelError) as caught:
             sys.modules["cats_panel"].turnout_routes("M2T", "1", "Switch 1", "A", "B")
-        self.assertIsNone(caught.exception.__cause__)       # a check of its own, no cause to keep
+        self.assertIsNone(caught.exception.__cause__)  # a check of its own, no cause to keep
         from hartlib.errors import HartlibError
+
         self.assertIsInstance(caught.exception, HartlibError)
 
     def test_a_rewritten_master_is_read_again(self):
         import tempfile
+
         cp = sys.modules["cats_panel"]
         with tempfile.TemporaryDirectory() as tmp:
             field = Path(tmp) / devices.FIELD_FILE
@@ -392,14 +427,15 @@ class TestDeskErrors(unittest.TestCase):
         import tempfile
         from types import SimpleNamespace
         from unittest import mock
+
         cp = sys.modules["cats_panel"]
         with tempfile.TemporaryDirectory() as tmp:
             field = Path(tmp) / devices.FIELD_FILE
             field.write_text("aa\n", encoding="utf-8")
             st = field.stat()
             before = cp._master_state(field)
-            field.write_text("bb\n", encoding="utf-8")               # the same size
-            os.utime(field, ns=(st.st_atime_ns, st.st_mtime_ns))     # and the same change time
+            field.write_text("bb\n", encoding="utf-8")  # the same size
+            os.utime(field, ns=(st.st_atime_ns, st.st_mtime_ns))  # and the same change time
             self.assertNotEqual(before, cp._master_state(field))
             cp._DRAWN_KEYS.clear()
             master = SimpleNamespace(path=field)
@@ -410,7 +446,7 @@ class TestDeskErrors(unittest.TestCase):
                 os.utime(field, ns=(st.st_atime_ns, st.st_mtime_ns))
                 self.assertIsNot(cp.drawn_keys(master), first)
             self.assertEqual(read.call_count, 2)
-            self.assertEqual(list(cp._DRAWN_KEYS), [field.resolve()])   # one entry per master: the latest read
+            self.assertEqual(list(cp._DRAWN_KEYS), [field.resolve()])  # one entry per master: the latest read
 
 
 class DressBoxes(unittest.TestCase):
@@ -419,15 +455,17 @@ class DressBoxes(unittest.TestCase):
 
     def test_near_counts_the_gap_side_to_side_only(self):
         import cats_panel_dress as dress
+
         a = dress.Box(0, 0, 10, 10)
-        self.assertTrue(a.near(dress.Box(15, 0, 20, 10)))           # 5 px apart: inside the 6 px gap
-        self.assertFalse(a.near(dress.Box(16, 0, 20, 10)))          # 6 px apart: clear
-        self.assertFalse(a.near(dress.Box(0, 10, 10, 20)))          # touching above and below: clear
+        self.assertTrue(a.near(dress.Box(15, 0, 20, 10)))  # 5 px apart: inside the 6 px gap
+        self.assertFalse(a.near(dress.Box(16, 0, 20, 10)))  # 6 px apart: clear
+        self.assertFalse(a.near(dress.Box(0, 10, 10, 20)))  # touching above and below: clear
         self.assertTrue(dress.Box(15, 0, 20, 10).near(a))
 
     def test_a_section_without_a_cell_stops(self):
         import xml.etree.ElementTree as ET
         import cats_panel_dress as dress
+
         self.assertEqual(dress._cell(ET.Element("SECTION", X="3", Y="4")), (3, 4))
         with self.assertRaisesRegex(B.CatsPanelError, "X '3', Y None: not a cell"):
             dress._cell(ET.Element("SECTION", X="3"))

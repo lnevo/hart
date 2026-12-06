@@ -3,6 +3,7 @@
 Each writer runs on a copy of tables.xml in a temp folder with a throwaway HOME, so the repo
 file and ~/JMRI_UserFiles stay untouched.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -13,9 +14,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 from hartlib import paths  # noqa: E402
 
 TABLES = paths.TABLES_XML
@@ -40,7 +44,10 @@ def run(script: str, *args: str, home: Path) -> subprocess.CompletedProcess:
     env = dict(os.environ, HOME=str(home))
     return subprocess.run(
         [sys.executable, str(SCRIPTS / script), *args],
-        capture_output=True, text=True, env=env, cwd=home,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=home,
     )
 
 

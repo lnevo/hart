@@ -19,23 +19,43 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-PUB = Path(__file__).resolve().parents[1]
-if str(PUB) not in sys.path:
-    sys.path.insert(0, str(PUB))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+PUB = REPO_ROOT / "ops/hart-ops/publications"
+use("ops/hart-ops/publications")
 
 import pub_fonts  # noqa: E402
 
 if Path(pub_fonts.__file__).resolve().parent != PUB:
     raise ImportError(
-        f"pub_fonts was loaded from {pub_fonts.__file__}, not from {PUB}; "
-        "another checkout is earlier on sys.path"
+        f"pub_fonts was loaded from {pub_fonts.__file__}, not from {PUB}; another checkout is earlier on sys.path"
     )
 
 Point = tuple[float, float]
 RGB = tuple[int, int, int]
 
 # Switch pills use the CTC numbers (ADR-005), not the old 100-series.
-SWNUM = {100: 1, 101: 3, 102: 5, 103: 15, 104: 17, 105: 19, 106: 21, 107: 25, 108: 27, 109: 29, 110: 31, 111: 23, 112: 33, 113: 35, 114: 37, 115: 39}
+SWNUM = {
+    100: 1,
+    101: 3,
+    102: 5,
+    103: 15,
+    104: 17,
+    105: 19,
+    106: 21,
+    107: 25,
+    108: 27,
+    109: 29,
+    110: 31,
+    111: 23,
+    112: 33,
+    113: 35,
+    114: 37,
+    115: 39,
+}
 
 # TT-23 palette (match SM-01)
 BG = (255, 255, 255)
@@ -79,8 +99,7 @@ def _font(path: str, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     try:
         return ImageFont.truetype(path, size)
     except OSError as exc:
-        print(f"local station maps: cannot load font {path} ({exc}); using the PIL default font",
-              file=sys.stderr)
+        print(f"local station maps: cannot load font {path} ({exc}); using the PIL default font", file=sys.stderr)
         return ImageFont.load_default()
 
 
@@ -119,8 +138,9 @@ def _dot(draw: ImageDraw.ImageDraw, p: Point, *, r: float = 7, fill: RGB = INK) 
     draw.ellipse([x - r, y - r, x + r, y + r], fill=fill, outline=fill)
 
 
-def _label(draw: ImageDraw.ImageDraw, p: Point, text: str, font: ImageFont.FreeTypeFont, *,
-           anchor: str = "mm", fill: RGB = INK) -> None:
+def _label(
+    draw: ImageDraw.ImageDraw, p: Point, text: str, font: ImageFont.FreeTypeFont, *, anchor: str = "mm", fill: RGB = INK
+) -> None:
     draw.text(p, text, font=font, fill=fill, anchor=anchor)
 
 
@@ -188,8 +208,7 @@ def _yard_rows(y_top: float) -> tuple[float, ...]:
     Main West, S-R and S-1 … S-4 one ladder pitch apart from y_top, then Main East YARD_ME_GAP below S-4.
     """
     g = LADDER_TRACK_GAP
-    return (y_top, y_top + g, y_top + 2 * g, y_top + 3 * g, y_top + 4 * g, y_top + 5 * g,
-            y_top + 5 * g + YARD_ME_GAP)
+    return (y_top, y_top + g, y_top + 2 * g, y_top + 3 * g, y_top + 4 * g, y_top + 5 * g, y_top + 5 * g + YARD_ME_GAP)
 
 
 def _ladder_x_at(top: Point, bot: Point, y: float) -> float:

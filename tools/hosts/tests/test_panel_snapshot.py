@@ -4,6 +4,7 @@ with the reason and exits 1 instead of leaving PanelPro open.
 
 The script runs under CPython in a subprocess with fake jmri, java, javax and time modules: the fake clock moves a
 second per call, so the 120 s wait ends at once. FAKE_PANEL picks the panel the fake JMRI holds."""
+
 from __future__ import annotations
 
 import subprocess
@@ -13,10 +14,15 @@ import textwrap
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 SCRIPT = ROOT / "tools/hosts/sandbox/panel_snapshot.py"
 
-BOOT = textwrap.dedent('''
+BOOT = textwrap.dedent("""
     import os, runpy, sys, types
 
     def mod(name, **attrs):
@@ -115,7 +121,7 @@ BOOT = textwrap.dedent('''
         print("invokeAndWait calls: %d" % len(Swing.calls))
         print("graphics disposed: %d" % Graphics.disposed)
         raise
-''')
+""")
 
 
 class Snapshot(unittest.TestCase):
@@ -125,8 +131,14 @@ class Snapshot(unittest.TestCase):
         out = Path(tmp.name) / "panel.png"
         boot = Path(tmp.name) / "boot.py"
         boot.write_text(BOOT, encoding="utf-8")
-        done = subprocess.run([sys.executable, "-I", str(boot), str(SCRIPT)], capture_output=True, text=True,
-                              env={"HART_SNAPSHOT_OUT": str(out), "FAKE_PANEL": kind}, cwd=tmp.name, timeout=30)
+        done = subprocess.run(
+            [sys.executable, "-I", str(boot), str(SCRIPT)],
+            capture_output=True,
+            text=True,
+            env={"HART_SNAPSHOT_OUT": str(out), "FAKE_PANEL": kind},
+            cwd=tmp.name,
+            timeout=30,
+        )
         return done, out
 
     def test_the_panel_is_painted_whole_and_the_size_written(self) -> None:
@@ -135,7 +147,7 @@ class Snapshot(unittest.TestCase):
         self.assertEqual(out.read_bytes(), b"PNG 1900x1000")
         self.assertEqual(Path(f"{out}.done").read_text(encoding="utf-8"), "1900x1000\n")
         self.assertFalse(Path(f"{out}.error").exists())
-        self.assertEqual(done.stdout.count("frame 2100x1200"), 2)       # grown once to load, once to paint
+        self.assertEqual(done.stdout.count("frame 2100x1200"), 2)  # grown once to load, once to paint
         self.assertIn("invokeAndWait calls: 2", done.stdout)
         self.assertIn("graphics disposed: 1", done.stdout)
 
@@ -151,8 +163,10 @@ class Snapshot(unittest.TestCase):
     def test_a_panel_with_no_size_is_an_error(self) -> None:
         done, out = self.run_with("zero")
         self.assertEqual(1, done.returncode, done.stderr)
-        self.assertIn('grow failed: panel "HART Railroad" has no size to paint (0x0)',
-                      Path(f"{out}.error").read_text(encoding="utf-8"))
+        self.assertIn(
+            'grow failed: panel "HART Railroad" has no size to paint (0x0)',
+            Path(f"{out}.error").read_text(encoding="utf-8"),
+        )
         self.assertFalse(Path(f"{out}.done").exists())
 
     def test_an_error_on_the_swing_thread_is_written_and_exits_1(self) -> None:

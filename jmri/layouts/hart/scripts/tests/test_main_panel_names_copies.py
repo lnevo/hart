@@ -1,6 +1,7 @@
 """Jython scripts cannot import hartlib, so any that name the main Layout Editor panels carry their own copy.
 Fail when a copy drifts from hartlib.tables.MAIN_PANEL_NAMES. Scans every script in the dirs that hold
 JMRI-run scripts, skipping CPython ones that import hartlib."""
+
 from __future__ import annotations
 
 import re
@@ -8,9 +9,13 @@ import sys
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-REPO = SCRIPTS.parents[3]
-sys.path.insert(0, str(REPO / "tools/hartlib/src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+REPO = hartlib.root.REPO_ROOT
 from hartlib import tables  # noqa: E402
 
 DIRS = (SCRIPTS, REPO / "jmri/scripts")
@@ -46,9 +51,11 @@ class MainPanelNamesCopiesTest(unittest.TestCase):
             for vals in copies(path):
                 total += 1
                 self.assertEqual(
-                    sorted(vals), sorted(tables.MAIN_PANEL_NAMES),
+                    sorted(vals),
+                    sorted(tables.MAIN_PANEL_NAMES),
                     f"{path.relative_to(REPO)} has main panel names {vals} but hartlib.tables.MAIN_PANEL_NAMES "
-                    f"is {tables.MAIN_PANEL_NAMES}; change them together")
+                    f"is {tables.MAIN_PANEL_NAMES}; change them together",
+                )
         self.assertTrue(total, "no copy of the main panel names found in any Jython script; update this test")
 
 

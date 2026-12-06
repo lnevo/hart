@@ -25,6 +25,7 @@ size, 2026-11-26), which imports the fixture board from here.
 Not covered: render_preview's drawing (only that it writes a PNG of the right size); it needs a JMRI install for its
 icons and fonts.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -40,8 +41,13 @@ import warnings
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+hartlib.root.use("jmri/layouts/hart/scripts")
 import gen_ctc_track_plan as gen  # noqa: E402
 
 GOLDEN = Path(__file__).resolve().parent / "golden/gen_ctc_track_plan.json"
@@ -59,6 +65,7 @@ def setUpModule() -> None:
 
 def tearDownModule() -> None:
     _QUIET.__exit__(None, None, None)
+
 
 # the fixture board: three lever slots (slot 1 has no switch: a blank plate; slot 2 has no signal levers), one
 # plant (Switch 1 on OS Switch 1) and two signals
@@ -102,6 +109,7 @@ def sha(data: bytes) -> str:
 def icon_digest(folder: Path) -> dict:
     """File name -> size and a hash of the decoded pixels (so it does not depend on the GIF encoder's bytes)."""
     from PIL import Image
+
     out = {}
     for p in sorted(folder.glob("*.gif")):
         with Image.open(p) as raw:
@@ -134,18 +142,26 @@ class Golden(unittest.TestCase):
             self.skipTest(f"UPDATE_GOLDEN set: wrote {GOLDEN}")
         self.assertTrue(GOLDEN.is_file(), f"{GOLDEN} is missing: UPDATE_GOLDEN=1 writes it")
         want = json.loads(GOLDEN.read_text(encoding="utf-8"))
-        self.assertEqual(got["icons"], want["icons"],
-                         "an icon GIF differs from the golden snapshot (UPDATE_GOLDEN=1 refreshes it after an intended change)")
+        self.assertEqual(
+            got["icons"],
+            want["icons"],
+            "an icon GIF differs from the golden snapshot (UPDATE_GOLDEN=1 refreshes it after an intended change)",
+        )
         bad = [i + 1 for i, (a, b) in enumerate(zip(got["block"], want["block"])) if a != b]
-        self.assertFalse(bad, f"board XML lines differ from the golden snapshot: {bad[:10]} "
-                              f"(UPDATE_GOLDEN=1 refreshes it after an intended change)")
+        self.assertFalse(
+            bad,
+            f"board XML lines differ from the golden snapshot: {bad[:10]} "
+            f"(UPDATE_GOLDEN=1 refreshes it after an intended change)",
+        )
         self.assertEqual(len(got["block"]), len(want["block"]), "the board XML has a different number of lines")
 
     def test_block_has_the_expected_parts(self):
         with fixture_board():
             block = gen.build_block(FIXTURE_CELLS)
-        counts = {tag: len(re.findall(rf"<{tag}\b", block))
-                  for tag in ("turnouticon", "sensoricon", "signalmasticon", "signalheadicon", "multisensoricon")}
+        counts = {
+            tag: len(re.findall(rf"<{tag}\b", block))
+            for tag in ("turnouticon", "sensoricon", "signalmasticon", "signalheadicon", "multisensoricon")
+        }
         # one turnout dot; the signals draw one mast and one head icon
         self.assertEqual(counts["turnouticon"], 1)
         self.assertEqual(counts["signalmasticon"], 1)
@@ -161,9 +177,22 @@ class Golden(unittest.TestCase):
     def test_icons_are_written_for_every_cell_kind(self):
         with tempfile.TemporaryDirectory() as t:
             names = set(written_icons(Path(t)))
-        self.assertEqual(names, {"cell-us.gif", "cell-ls.gif", "cell-ub.gif", "cell-lb.gif", "stock-h.gif",
-                                 "stock-v.gif", "stock-end.gif", "pts-closed.gif", "pts-thrown.gif",
-                                 "pts-unknown.gif", "pts-inconsistent.gif"})
+        self.assertEqual(
+            names,
+            {
+                "cell-us.gif",
+                "cell-ls.gif",
+                "cell-ub.gif",
+                "cell-lb.gif",
+                "stock-h.gif",
+                "stock-v.gif",
+                "stock-end.gif",
+                "pts-closed.gif",
+                "pts-thrown.gif",
+                "pts-unknown.gif",
+                "pts-inconsistent.gif",
+            },
+        )
 
 
 class Icons(unittest.TestCase):
@@ -174,11 +203,12 @@ class Icons(unittest.TestCase):
 
     def test_stock_icons_are_cut_from_the_jmri_install_when_it_is_there(self):
         from PIL import Image
+
         with tempfile.TemporaryDirectory() as t:
             res = Path(t) / "res"
             block = res / "icons/USS/track/block"
             block.mkdir(parents=True)
-            line = Image.new("RGBA", (24, 8), (0, 0, 0, 255))        # black background is punched out
+            line = Image.new("RGBA", (24, 8), (0, 0, 0, 255))  # black background is punched out
             line.paste((255, 255, 255, 255), (0, 2, 24, 5))
             line.save(block / "line025.gif")
             Image.new("RGBA", (26, 16), (255, 255, 255, 255)).save(block / "eotwht.gif")
@@ -188,14 +218,15 @@ class Icons(unittest.TestCase):
             with Image.open(out / "stock-h.gif") as raw:
                 h = raw.convert("RGBA")
             self.assertEqual(h.size, (24, 8))
-            self.assertEqual(h.getpixel((5, 0))[3], 0)               # background transparent
-            self.assertEqual(h.getpixel((5, 3))[3], 255)             # the white bar stays
+            self.assertEqual(h.getpixel((5, 0))[3], 0)  # background transparent
+            self.assertEqual(h.getpixel((5, 3))[3], 255)  # the white bar stays
             for name, size in (("stock-v.gif", (8, 24)), ("stock-end.gif", (26, 16))):
                 with Image.open(out / name) as im:
                     self.assertEqual(im.size, size, name)
 
     def test_save_gif_maps_colours_to_the_palette(self):
         from PIL import Image
+
         im = Image.new("RGBA", (4, 1), (0, 0, 0, 0))
         for x, rgba in enumerate([(255, 255, 255, 255), (255, 170, 40, 255), (255, 40, 40, 255)], start=1):
             im.putpixel((x, 0), rgba)
@@ -216,13 +247,24 @@ class Icons(unittest.TestCase):
             (thin / "a.gif").write_bytes(b"GIF-A")
             gui.write_bytes(b"<gui/>")
             (home / "JMRI_UserFiles" / "x.jmri").mkdir(parents=True)
-            with mock.patch.object(Path, "home", return_value=home), \
-                    mock.patch.object(gen, "THIN_DIR", thin), mock.patch.object(gen, "GUI_XML", gui):
+            with (
+                mock.patch.object(Path, "home", return_value=home),
+                mock.patch.object(gen, "THIN_DIR", thin),
+                mock.patch.object(gen, "GUI_XML", gui),
+            ):
                 written = gen.install_preference_icons()
             base = home / "JMRI_UserFiles"
-            self.assertEqual(sorted(written), sorted([base / "ctc/icons/a.gif", base / "ctc/GUIObjects.xml",
-                                                      base / "x.jmri/ctc/icons/a.gif",
-                                                      base / "x.jmri/ctc/GUIObjects.xml"]))
+            self.assertEqual(
+                sorted(written),
+                sorted(
+                    [
+                        base / "ctc/icons/a.gif",
+                        base / "ctc/GUIObjects.xml",
+                        base / "x.jmri/ctc/icons/a.gif",
+                        base / "x.jmri/ctc/GUIObjects.xml",
+                    ]
+                ),
+            )
             self.assertEqual((base / "ctc/icons/a.gif").read_bytes(), b"GIF-A")
             self.assertEqual((base / "x.jmri/ctc/GUIObjects.xml").read_bytes(), b"<gui/>")
 
@@ -231,18 +273,21 @@ class Icons(unittest.TestCase):
             home, thin = Path(t) / "home", Path(t) / "thin"
             thin.mkdir()
             with mock.patch.object(Path, "home", return_value=home), mock.patch.object(gen, "THIN_DIR", thin):
-                self.assertEqual(gen.install_preference_icons(), [])          # no JMRI_UserFiles
+                self.assertEqual(gen.install_preference_icons(), [])  # no JMRI_UserFiles
                 (home / "JMRI_UserFiles").mkdir(parents=True)
-                self.assertEqual(gen.install_preference_icons(), [])          # no GIFs
+                self.assertEqual(gen.install_preference_icons(), [])  # no GIFs
                 self.assertFalse((home / "JMRI_UserFiles/ctc").exists())
 
     def test_render_preview_writes_a_png_at_double_scale(self):
         from PIL import Image
+
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "sub" / "p.png"
-            with mock.patch.object(gen, "JMRI_RES", Path(t) / "no-jmri"), \
-                    mock.patch.object(gen, "THIN_DIR", Path(t) / "no-thin"), \
-                    contextlib.redirect_stdout(io.StringIO()) as printed:
+            with (
+                mock.patch.object(gen, "JMRI_RES", Path(t) / "no-jmri"),
+                mock.patch.object(gen, "THIN_DIR", Path(t) / "no-thin"),
+                contextlib.redirect_stdout(io.StringIO()) as printed,
+            ):
                 gen.render_preview('<sensoricon sensor="IS1:LEVER" x="1" y="2"/>', out)
             with Image.open(out) as png:
                 self.assertEqual(png.size, (gen.PANEL_W * 2, 560 * 2))
@@ -252,9 +297,13 @@ class Icons(unittest.TestCase):
 class Main(unittest.TestCase):
     """main() on temp copies: the arguments, the refusals and what it writes."""
 
-    GUI_TEXT = '<layout>\n  <paneleditor name="USS CTC" x="1" y="1" height="1" width="1">\n  </paneleditor>\n</layout>\n'
-    TABLES_TEXT = ('<tables>\n<other/>\n  <paneleditor name="USS CTC" x="1" y="1" height="1" width="1">\n'
-                   '  </paneleditor>\n</tables>\n')
+    GUI_TEXT = (
+        '<layout>\n  <paneleditor name="USS CTC" x="1" y="1" height="1" width="1">\n  </paneleditor>\n</layout>\n'
+    )
+    TABLES_TEXT = (
+        '<tables>\n<other/>\n  <paneleditor name="USS CTC" x="1" y="1" height="1" width="1">\n'
+        "  </paneleditor>\n</tables>\n"
+    )
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -265,15 +314,20 @@ class Main(unittest.TestCase):
         self.gui.write_text(self.GUI_TEXT, encoding="utf-8")
         self.tables.write_text(self.TABLES_TEXT, encoding="utf-8")
         repo_before = gen.OUTPUT_TABLES.read_bytes()
-        self.addCleanup(lambda: self.assertEqual(gen.OUTPUT_TABLES.read_bytes(), repo_before,
-                                                 "a test changed the repo's tables.xml"))
+        self.addCleanup(
+            lambda: self.assertEqual(
+                gen.OUTPUT_TABLES.read_bytes(), repo_before, "a test changed the repo's tables.xml"
+            )
+        )
 
     def run_main(self, *argv, running=False, cells=None, **patches):
         with contextlib.ExitStack() as stack:
             stack.enter_context(fixture_board())
             stack.enter_context(mock.patch.object(sys, "argv", ["gen_ctc_track_plan.py", *argv]))
             stack.enter_context(mock.patch.object(gen.hl_tables, "jmri_running", return_value=running))
-            stack.enter_context(mock.patch.object(gen.facts, "load_uss_cells", return_value=FIXTURE_CELLS if cells is None else cells))
+            stack.enter_context(
+                mock.patch.object(gen.facts, "load_uss_cells", return_value=FIXTURE_CELLS if cells is None else cells)
+            )
             stack.enter_context(mock.patch.object(gen, "ensure_columns", side_effect=lambda t: t))
             # whatever PARKED says, a run without --tables must land on the temp copy, never the repo's tables.xml
             patches.setdefault("OUTPUT_TABLES", self.tables)
@@ -285,15 +339,16 @@ class Main(unittest.TestCase):
         return out.getvalue()
 
     def test_xml_only_rewrites_the_gui_and_the_tables_panel(self):
-        out = self.run_main("--xml-only", "--gui", str(self.gui), "--tables", str(self.tables),
-                            parked_target=lambda p: False)
+        out = self.run_main(
+            "--xml-only", "--gui", str(self.gui), "--tables", str(self.tables), parked_target=lambda p: False
+        )
         for path in (self.gui, self.tables):
             text = path.read_text(encoding="utf-8")
             self.assertIn("Panel-left-7.gif", text, path)
             self.assertIn('<turnouticon turnout="Switch 1"', text, path)
-        self.assertIn("<other/>", self.tables.read_text(encoding="utf-8"))      # outside the panel untouched
-        self.assertIn('editable="false"', self.tables.read_text(encoding="utf-8"))     # the Store's form
-        self.assertIn('editable="true"', self.gui.read_text(encoding="utf-8"))         # the generator's own form
+        self.assertIn("<other/>", self.tables.read_text(encoding="utf-8"))  # outside the panel untouched
+        self.assertIn('editable="false"', self.tables.read_text(encoding="utf-8"))  # the Store's form
+        self.assertIn('editable="true"', self.gui.read_text(encoding="utf-8"))  # the generator's own form
         self.assertIn(f"{self.gui}: Digicon track plan regenerated", out)
         self.assertIn("paneleditor replaced, Brick SIDI updated", out)
 
@@ -329,12 +384,14 @@ class Main(unittest.TestCase):
     def test_tables_without_a_panel_fail_loudly(self):
         self.tables.write_text("<tables/>", encoding="utf-8")
         with self.assertRaisesRegex(AssertionError, "no paneleditor in"):
-            self.run_main("--xml-only", "--gui", str(self.gui), "--tables", str(self.tables),
-                          parked_target=lambda p: False)
+            self.run_main(
+                "--xml-only", "--gui", str(self.gui), "--tables", str(self.tables), parked_target=lambda p: False
+            )
 
     def test_a_parked_target_is_left_alone(self):
-        out = self.run_main("--xml-only", "--gui", str(self.gui), "--tables", str(self.tables),
-                            parked_target=lambda p: True)
+        out = self.run_main(
+            "--xml-only", "--gui", str(self.gui), "--tables", str(self.tables), parked_target=lambda p: True
+        )
         self.assertEqual(self.tables.read_text(encoding="utf-8"), self.TABLES_TEXT)
         self.assertNotIn("paneleditor replaced", out)
 

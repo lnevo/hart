@@ -8,30 +8,48 @@ apply path deletes it.
 
 The Pi's apply step runs here on a made-up drop (pi_drop) holding the retired names. The Mac's step (ship_mac.sh)
 installs on this machine and the Windows step is PowerShell, so for those two the tests read the script text."""
+
 from __future__ import annotations
 
 import re
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pi_drop import applied, files_under, profile_scripts, start_up  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[3]
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import applied, files_under, profile_scripts, start_up
+
+ROOT = root.REPO_ROOT
 APPLY = (
     ROOT / "tools/hosts/deploy/ship_mac.sh",
     ROOT / "tools/hosts/pi/apply_hart_package_local.sh",
     ROOT / "tools/hosts/windows/apply_hart_package_local.ps1",
 )
-NOT_RUN = (APPLY[0], APPLY[2])      # the Mac's and Windows' steps: these tests read their text
+NOT_RUN = (APPLY[0], APPLY[2])  # the Mac's and Windows' steps: these tests read their text
 STARTUP_STRIP = ("apply_maintain_mqtt.py", "apply_mqtt_retain_at_startup.py", "prepare_nx_sml_paths.py")
 RETIRED = (
-    "hart_dispatcher_startup.py", "patch_dispatcher_facing.py",
-    "sync_turnout_buttons.py", "sync_yard_ladder_buttons.py", "apply_dispatcher_roster_profiles.py",
-    "SetBlockPreviewValues.py", "sync_layout_button.py", "mqtt_signalhead_publisher.py",
+    "hart_dispatcher_startup.py",
+    "patch_dispatcher_facing.py",
+    "sync_turnout_buttons.py",
+    "sync_yard_ladder_buttons.py",
+    "apply_dispatcher_roster_profiles.py",
+    "SetBlockPreviewValues.py",
+    "sync_layout_button.py",
+    "mqtt_signalhead_publisher.py",
     "linear5_panel_bg.jpg",
-    "cats-masts", "hart-aar", "C&O-1980", "install_cats_masts.ps1", "HART_Master", "launch_hart_master",
+    "cats-masts",
+    "hart-aar",
+    "C&O-1980",
+    "install_cats_masts.ps1",
+    "HART_Master",
+    "launch_hart_master",
 )
 
 
@@ -40,12 +58,17 @@ class PiKeepsRetiredNames(unittest.TestCase):
     deletes none: only the one retired Start Up entry it strips goes."""
 
     def test_nothing_by_a_retired_name_is_installed_or_deleted(self) -> None:
-        planted = {f"{where}/{name}": "retired\n" for name in RETIRED
-                   for where in ("JMRI_UserFiles", "JMRI_UserFiles/jython", "JMRI/xml/signals")}
-        package = {**profile_scripts(),
-                   **{f"jmri/layouts/hart/scripts/{name}": "retired\n" for name in RETIRED}}
-        kept = ("preference:jython/panel_status.py", "preference:jython/signal_coordinator.py",
-                "preference:jython/jmri_cmd_watcher.py")
+        planted = {
+            f"{where}/{name}": "retired\n"
+            for name in RETIRED
+            for where in ("JMRI_UserFiles", "JMRI_UserFiles/jython", "JMRI/xml/signals")
+        }
+        package = {**profile_scripts(), **{f"jmri/layouts/hart/scripts/{name}": "retired\n" for name in RETIRED}}
+        kept = (
+            "preference:jython/panel_status.py",
+            "preference:jython/signal_coordinator.py",
+            "preference:jython/jmri_cmd_watcher.py",
+        )
         with applied(package, installed=planted, profile=start_up(*kept, "home:prepare_nx_sml_paths.py")) as pi:
             self.assertEqual(pi.code, 0, pi.out)
             left = files_under(pi.home)
@@ -56,8 +79,10 @@ class PiKeepsRetiredNames(unittest.TestCase):
             self.assertFalse([rel for rel in installed if any(name in rel for name in RETIRED)], installed)
             profile = pi.profile.read_text(encoding="utf-8")
         self.assertNotIn("prepare_nx_sml_paths.py", profile)
-        self.assertEqual(re.findall(r'name="([^"]+)"', profile),
-                         [*kept, "preference:jython/sts_car_sync.py", "preference:jython/mimic_relay.py"])
+        self.assertEqual(
+            re.findall(r'name="([^"]+)"', profile),
+            [*kept, "preference:jython/sts_car_sync.py", "preference:jython/mimic_relay.py"],
+        )
 
 
 class NoRetiredNames(unittest.TestCase):
@@ -99,8 +124,8 @@ class WindowsStartUpStrip(unittest.TestCase):
         self.text = WINDOWS.read_text(encoding="utf-8")
 
     def test_every_per_computer_profile_is_stripped_too(self) -> None:
-        block = self.text[self.text.index("$retiredStartup = "):]
-        block = block[:block.index("Set-Content")]
+        block = self.text[self.text.index("$retiredStartup = ") :]
+        block = block[: block.index("Set-Content")]
         self.assertIn("profile\\profile.xml", block)
         self.assertRegex(block, r"Get-ChildItem \(Join-Path \$r 'profile'\) -Directory")
         self.assertIn("Join-Path $_.FullName 'profile.xml'", block)
@@ -114,20 +139,33 @@ class WindowsStartUpStrip(unittest.TestCase):
         entry = re.search(r"^\$retiredEntry = '([^']+)'$", self.text, re.MULTILINE)
         assert entry is not None, "no $retiredEntry pattern"
         # the same file name inside a longer one, or with more after it, is another script and stays
-        kept = ['  <perform class="jmri.util.startup.configurexml.PerformScriptModelXml" enabled="yes" '
-                f'name="{name}" type="ScriptFile"/>'
-                for name in ("preference:jython/old_apply_maintain_mqtt.py", "C:\\jython\\apply_maintain_mqtt.py.bak",
-                             "xprepare_nx_sml_paths.py")]
+        kept = [
+            '  <perform class="jmri.util.startup.configurexml.PerformScriptModelXml" enabled="yes" '
+            f'name="{name}" type="ScriptFile"/>'
+            for name in (
+                "preference:jython/old_apply_maintain_mqtt.py",
+                "C:\\jython\\apply_maintain_mqtt.py.bak",
+                "xprepare_nx_sml_paths.py",
+            )
+        ]
         dirty = DIRTY.replace("</startup>", "\n".join(kept) + "\n</startup>")
-        dirty = dirty.replace("</startup>", '  <perform class="jmri.util.startup.configurexml.PerformScriptModelXml" '
-                              'name="C:\\jython\\prepare_nx_sml_paths.py" type="ScriptFile"/>\n</startup>')
+        dirty = dirty.replace(
+            "</startup>",
+            '  <perform class="jmri.util.startup.configurexml.PerformScriptModelXml" '
+            'name="C:\\jython\\prepare_nx_sml_paths.py" type="ScriptFile"/>\n</startup>',
+        )
         out = dirty
         for name in STARTUP_STRIP:
             # .NET -f fills {0}; the pattern uses no other braces
             out = re.sub(entry.group(1).replace("{0}", re.escape(name)), "", out)
-        self.assertEqual(out.splitlines(), [line for line in dirty.splitlines()
-                                            if "scripts/apply_maintain_mqtt.py" not in line
-                                            and "jython\\prepare_nx_sml_paths.py" not in line])
+        self.assertEqual(
+            out.splitlines(),
+            [
+                line
+                for line in dirty.splitlines()
+                if "scripts/apply_maintain_mqtt.py" not in line and "jython\\prepare_nx_sml_paths.py" not in line
+            ],
+        )
         self.assertIn("panel_status.py", out)
         self.assertEqual(out.count("<perform"), 1 + len(kept))
 

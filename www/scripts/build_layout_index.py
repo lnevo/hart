@@ -28,19 +28,21 @@ from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple, TypedDict
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices as device_master, names, paths, railroad_facts, tables  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("www/scripts")
 import png_stamp  # noqa: E402
 
-PORTAL = Path(__file__).resolve().parents[1]
+PORTAL = hartlib.root.REPO_ROOT / "www"
 ROOT = paths.REPO_ROOT
 
 PANEL = paths.TABLES_XML
 NAMES = device_master.MASTER
-STATIONS = paths.LAYOUT_DATA / "schematic" / "stations.csv"   # its desk areas, with switches.csv: station_group_rows
+STATIONS = paths.LAYOUT_DATA / "schematic" / "stations.csv"  # its desk areas, with switches.csv: station_group_rows
 OUT_JSON = PORTAL / "data/layout-index.json"
 SCHEMATIC = PORTAL / "assets/layout/HART_le_schematic.png"
 RENDER = paths.LAYOUT_SCRIPTS / "render_le_layout.py"
@@ -59,6 +61,7 @@ class LayoutIndexError(Exception):
 
 class NameRecord(TypedDict, total=False):
     """A staging row of the device master, as the index joins it ({} when a device has none)."""
+
     current: str
     proposed: str
     cp: str
@@ -68,14 +71,16 @@ class NameRecord(TypedDict, total=False):
 
 class Device(TypedDict, total=False):
     """A layout device read from tables.xml ({} when a name has none)."""
+
     kind: str
     userName: str
-    mqtt: str            # its MQTT address, "" for internal hardware
+    mqtt: str  # its MQTT address, "" for internal hardware
     comment: str
 
 
 class Item(TypedDict):
     """One entry of layout-index.json; x and y are None for a device the panel does not draw."""
+
     id: str
     kind: str
     x: float | None
@@ -183,7 +188,7 @@ def load_devices(path: Path = PANEL, master_files: device_master.Files | None = 
         sn, d = entry
         addr = d["mqtt"] or turnout_at.get(pair.get(sn, ""), "")
         late = sn in pair or d["kind"] in ("block", "os block")
-        return (int(addr) if addr.isdigit() else 10 ** 9, late, not sn.startswith("IB:AUTO"))
+        return (int(addr) if addr.isdigit() else 10**9, late, not sn.startswith("IB:AUTO"))
 
     return dict(sorted(out.items(), key=key))
 
@@ -213,6 +218,7 @@ def cp_for(public: str, pairs: Sequence[tuple[str, str]], fallback: str) -> str:
 class Overview(NamedTuple):
     """Panel coordinates to pixels on the schematic, as render_le_layout.render_view draws its overview
     (xmin=None)."""
+
     bx0: float
     by0: float
     scale: float
@@ -226,8 +232,9 @@ class Overview(NamedTuple):
         return TOP + (v - self.by0) * self.scale
 
 
-def overview_xy(turnouts: Sequence[dict], segs: Sequence[tuple], signals: Sequence[dict],
-                stations: Sequence[dict]) -> Overview:
+def overview_xy(
+    turnouts: Sequence[dict], segs: Sequence[tuple], signals: Sequence[dict], stations: Sequence[dict]
+) -> Overview:
     """The overview window around every turnout, track segment, signal and station label."""
     pts = []
     for a, b, _m, _bl in segs:
@@ -278,20 +285,41 @@ def build() -> dict:
         raise LayoutIndexError(f"cannot build the layout index from its sources: {type(err).__name__}: {err}") from err
 
 
-def item(id_: str, kind: str, xy: tuple[float, float] | None, system_name: str, public: str, cp: str, hardware: str,
-         mqtt: str, comment: str, block: str) -> Item:
+def item(
+    id_: str,
+    kind: str,
+    xy: tuple[float, float] | None,
+    system_name: str,
+    public: str,
+    cp: str,
+    hardware: str,
+    mqtt: str,
+    comment: str,
+    block: str,
+) -> Item:
     """One index entry; xy None for a device the panel does not draw."""
-    return {"id": id_, "kind": kind, "x": round(xy[0], 1) if xy else None, "y": round(xy[1], 1) if xy else None,
-            "systemName": system_name, "publicName": public, "cp": cp, "hardware": hardware, "mqtt": mqtt,
-            "comment": comment, "block": block}
+    return {
+        "id": id_,
+        "kind": kind,
+        "x": round(xy[0], 1) if xy else None,
+        "y": round(xy[1], 1) if xy else None,
+        "systemName": system_name,
+        "publicName": public,
+        "cp": cp,
+        "hardware": hardware,
+        "mqtt": mqtt,
+        "comment": comment,
+        "block": block,
+    }
 
 
 class Sources(NamedTuple):
     """What the items are joined from: the device master's names, the panel's devices, the desk areas."""
+
     by_hw: dict[str, NameRecord]
     by_name: dict[str, NameRecord]
     devices: dict[str, Device]
-    by_user: dict[str, str]          # device user name -> system name
+    by_user: dict[str, str]  # device user name -> system name
     cps: list[tuple[str, str]]
 
 
@@ -311,9 +339,20 @@ def turnout_items(turnouts: Sequence[dict], ov: Overview, src: Sources, on_panel
         cp = cp_for(public, src.cps, rec.get("cp") or "")
         if not cp and block.startswith("OS "):
             cp = block
-        out.append(item(f"to-{t.get('ident') or i}", "turnout", (ov.x(t["cen"][0]), ov.y(t["cen"][1])), tn, public, cp,
-                        rec.get("hardware") or tn, str(dev.get("mqtt") or ""),
-                        rec.get("comment") or (dev.get("comment") or ""), block))
+        out.append(
+            item(
+                f"to-{t.get('ident') or i}",
+                "turnout",
+                (ov.x(t["cen"][0]), ov.y(t["cen"][1])),
+                tn,
+                public,
+                cp,
+                rec.get("hardware") or tn,
+                str(dev.get("mqtt") or ""),
+                rec.get("comment") or (dev.get("comment") or ""),
+                block,
+            )
+        )
     return out
 
 
@@ -323,9 +362,20 @@ def signal_items(signals: Sequence[dict], ov: Overview, src: Sources, on_panel: 
         mast = s.get("name") or ""
         on_panel.add(mast if mast in src.devices else src.by_user.get(mast, ""))
         rec: NameRecord = src.by_name.get(mast) or src.by_hw.get(mast) or {}
-        out.append(item(f"sig-{i}", "signal", (ov.x(s["x"]), ov.y(s["y"])), mast,
-                        rec.get("proposed") or rec.get("current") or mast, rec.get("cp") or "",
-                        rec.get("hardware") or "", "", rec.get("comment") or "", ""))
+        out.append(
+            item(
+                f"sig-{i}",
+                "signal",
+                (ov.x(s["x"]), ov.y(s["y"])),
+                mast,
+                rec.get("proposed") or rec.get("current") or mast,
+                rec.get("cp") or "",
+                rec.get("hardware") or "",
+                "",
+                rec.get("comment") or "",
+                "",
+            )
+        )
     return out
 
 
@@ -349,10 +399,20 @@ def device_items(src: Sources, on_panel: set[str]) -> list[Item]:
             continue
         un = (dev.get("userName") or sn).strip()
         rec: NameRecord = src.by_hw.get(sn) or src.by_name.get(un) or {}
-        out.append(item(f"dev-{sn}", item_kind(dev.get("kind") or ""), None, sn,
-                        rec.get("proposed") or rec.get("current") or un, rec.get("cp") or "",
-                        rec.get("hardware") or sn, str(dev.get("mqtt") or ""),
-                        rec.get("comment") or (dev.get("comment") or ""), ""))
+        out.append(
+            item(
+                f"dev-{sn}",
+                item_kind(dev.get("kind") or ""),
+                None,
+                sn,
+                rec.get("proposed") or rec.get("current") or un,
+                rec.get("cp") or "",
+                rec.get("hardware") or sn,
+                str(dev.get("mqtt") or ""),
+                rec.get("comment") or (dev.get("comment") or ""),
+                "",
+            )
+        )
     return out
 
 
@@ -372,8 +432,9 @@ def _build() -> dict:
     ov = overview_xy(turnouts, segs, signals, stations)
     by_hw, by_name = load_names(NAMES)
     devices = load_devices(PANEL)
-    src = Sources(by_hw, by_name, devices, {d["userName"]: sn for sn, d in devices.items() if d["userName"]},
-                  load_cps(STATIONS))
+    src = Sources(
+        by_hw, by_name, devices, {d["userName"]: sn for sn, d in devices.items() if d["userName"]}, load_cps(STATIONS)
+    )
     on_panel: set[str] = set()  # device system names already drawn from the panel, so no dev- item repeats them
     items = turnout_items(turnouts, ov, src, on_panel) + signal_items(signals, ov, src, on_panel)
     items += device_items(src, on_panel)
@@ -423,8 +484,10 @@ def problems(payload: dict) -> list[str]:
         out.append(str(err))
     else:
         if have != want:
-            out.append(f"{paths.rel(SCHEMATIC)} was drawn from other inputs (its stamp is {have}, they hash to "
-                       f"{want}): run {BUILD} and commit the PNG")
+            out.append(
+                f"{paths.rel(SCHEMATIC)} was drawn from other inputs (its stamp is {have}, they hash to "
+                f"{want}): run {BUILD} and commit the PNG"
+            )
     return out
 
 
@@ -440,9 +503,12 @@ def index_text(payload: dict | None = None) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--check", action="store_true",
-                    help="build in memory and write nothing; exit 1 if the index fails a check or the PNG "
-                         "(by its render stamp) is stale")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="build in memory and write nothing; exit 1 if the index fails a check or the PNG "
+        "(by its render stamp) is stale",
+    )
     args = ap.parse_args(argv)
     if not args.check:
         # never render the public site's schematic from a HART_TABLES candidate the owner has not approved
@@ -450,8 +516,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.check:
             text = index_text()
-            print(f"{paths.rel(OUT_JSON)} builds and passes its checks "
-                  f"({len(json.loads(text)['items'])} items, the PNG's render stamp is current)")
+            print(
+                f"{paths.rel(OUT_JSON)} builds and passes its checks "
+                f"({len(json.loads(text)['items'])} items, the PNG's render stamp is current)"
+            )
             return 0
         refresh_schematic()
         payload = build()
@@ -463,8 +531,10 @@ def main(argv: list[str] | None = None) -> int:
         print(err, file=sys.stderr)
         return 1
     c = json.loads(text)["counts"]
-    print(f"wrote {paths.rel(SCHEMATIC)} (to commit) and {paths.rel(OUT_JSON)} (not committed) "
-          f"total={c['total']} mapped={c['mapped']} to={c['turnout']} sig={c['signal']}")
+    print(
+        f"wrote {paths.rel(SCHEMATIC)} (to commit) and {paths.rel(OUT_JSON)} (not committed) "
+        f"total={c['total']} mapped={c['mapped']} to={c['turnout']} sig={c['signal']}"
+    )
     return 0
 
 

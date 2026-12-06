@@ -22,6 +22,7 @@ two halves apart: a switch's mast the leg it stands at, an APB intermediate the 
 plugin submodule is not checked out or not at its pinned commit, --check prints SKIPPED and exits 0, so a checkout
 without submodules still runs check.sh; with SCHEMATIC_REQUIRED=1 (set in CI) that skip is a failure instead.
 """
+
 from __future__ import annotations
 
 import difflib
@@ -34,21 +35,31 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, NotRequired, TypedDict
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging masts' plan facts, tracks and signal rows
 import mast_rule  # noqa: E402  LOOP_HALF: a balloon loop's half by its leg
-from hartlib import block_lengths, layer_files, level_masts, railroad  # noqa: E402  the signals file; masts.csv; plan lengths
+from hartlib import (  # noqa: E402  the signals file; masts.csv; plan lengths
+    block_lengths,
+    layer_files,
+    level_masts,
+    railroad,
+)
 
 if TYPE_CHECKING:
     from mast_plan import VirtualMast
     from mast_rule import HomeMast
 
-LEVELS = [("staging.json", "staging"), ("main.json", "main_upper")]   # plan graph in inputs/, section of signals.json
+LEVELS = [("staging.json", "staging"), ("main.json", "main_upper")]  # plan graph in inputs/, section of signals.json
 SCHEMA = "schematic.signals/1"
 BLOCK_LENGTHS = block_lengths.PLAN
-TOLERANCE_CM = 0.2          # the reader rounds each length to 0.1 cm
-TURNBACK_CM = 1.0           # a mast measured from a turnback stands just off it (not "at the points")
+TOLERANCE_CM = 0.2  # the reader rounds each length to 0.1 cm
+TURNBACK_CM = 1.0  # a mast measured from a turnback stands just off it (not "at the points")
 
 
 class SignalsError(Exception):
@@ -58,6 +69,7 @@ class SignalsError(Exception):
 class SignalRow(TypedDict):
     """One mast of a signals.json section: `_edge` and `_toward_node` are the plan graph's edge and the node it is
     measured from (the plugin's keys), `leg` only on a balloon loop."""
+
     mast: str
     toward: str
     run: list[str]
@@ -73,7 +85,7 @@ class SignalRow(TypedDict):
     leg: NotRequired[str]
 
 
-Graph = dict[str, Any]          # a plan graph: {"nodes": {id: node}, "edges": [edge]}
+Graph = dict[str, Any]  # a plan graph: {"nodes": {id: node}, "edges": [edge]}
 
 
 def block_cm(path=BLOCK_LENGTHS) -> dict:
@@ -87,7 +99,7 @@ def block_cm(path=BLOCK_LENGTHS) -> dict:
 
 def check_lengths(masts: list[dict], chains: list[dict], cm: dict) -> list[str]:
     """Problems with each mast's edge_cm and cm_from_toward against the frozen tracks' block lengths."""
-    near = lambda a, b: abs(a - b) <= TOLERANCE_CM      # noqa: E731
+    near = lambda a, b: abs(a - b) <= TOLERANCE_CM  # noqa: E731
     missing = sorted({b for c in chains for b in c["blocks"]} - set(cm))
     bad = [f"block_lengths.csv has no plan length for {missing}"] if missing else []
     if bad:
@@ -96,8 +108,10 @@ def check_lengths(masts: list[dict], chains: list[dict], cm: dict) -> list[str]:
         tracks = [c for c in chains if m["facing"] in c["blocks"]]
         totals = [sum(cm[b] for b in c["blocks"]) for c in tracks]
         if not any(near(t, m["edge_cm"]) for t in totals):
-            bad.append(f"{m['signal']}: edge_cm {m['edge_cm']} is not the length of a track holding "
-                       f"{m['facing']} ({', '.join(f'{t:.1f}' for t in totals) or 'no such track'})")
+            bad.append(
+                f"{m['signal']}: edge_cm {m['edge_cm']} is not the length of a track holding "
+                f"{m['facing']} ({', '.join(f'{t:.1f}' for t in totals) or 'no such track'})"
+            )
             continue
         if m["kind"] == "turnout":
             want = [0.0]
@@ -109,18 +123,20 @@ def check_lengths(masts: list[dict], chains: list[dict], cm: dict) -> list[str]:
                 bl, total = c["blocks"], sum(cm[b] for b in c["blocks"])
                 for i in range(len(bl) - 1):
                     if {bl[i], bl[i + 1]} == {m["facing"], *m["protects"]}:
-                        d = sum(cm[b] for b in bl[:i + 1])
+                        d = sum(cm[b] for b in bl[: i + 1])
                         want += [d, total - d]
         if not any(near(w, m["cm_from_toward"]) for w in want):
-            bad.append(f"{m['signal']}: cm_from_toward {m['cm_from_toward']} is not where its {m['kind']} stands "
-                       f"({', '.join(f'{w:.1f}' for w in want) or 'no boundary of its blocks on the track'})")
+            bad.append(
+                f"{m['signal']}: cm_from_toward {m['cm_from_toward']} is not where its {m['kind']} stands "
+                f"({', '.join(f'{w:.1f}' for w in want) or 'no boundary of its blocks on the track'})"
+            )
     return bad
 
 
 def plan_graph(plugin: Path, graph_name: str, name: str) -> Graph:
     """The plan graph of a level after the overrides' edits."""
     if str(plugin) not in sys.path:
-        sys.path.insert(0, str(plugin))
+        hartlib.root.use(".", root=plugin)
     layers = importlib.import_module("schematic.layers")
     edits = importlib.import_module("schematic.edits")
     overrides = layers.load(name, str(layer_files.view(pd.DATA)), preferences=False)
@@ -139,8 +155,10 @@ def leg_problems(row: Mapping[str, Any], edge: Mapping[str, Any]) -> list[str]:
     its two legs, since the plugin draws the mast on the half that leaves from it; any other edge names none."""
     if edge["u"] == edge["v"]:
         if row.get("leg") not in (edge["up"], edge["vp"]):
-            return [f"{row['mast']}: edge {row['_edge']} is a loop at legs {edge['up']} and {edge['vp']} of one "
-                    f"switch, so its leg must be one of them, not {row.get('leg')!r}"]
+            return [
+                f"{row['mast']}: edge {row['_edge']} is a loop at legs {edge['up']} and {edge['vp']} of one "
+                f"switch, so its leg must be one of them, not {row.get('leg')!r}"
+            ]
     elif "leg" in row:
         return [f"{row['mast']}: edge {row['_edge']} is no loop, but its row names leg {row['leg']!r}"]
     return []
@@ -152,6 +170,7 @@ def check_runs(g: Graph, rows: Sequence[Mapping[str, Any]]) -> list[str]:
 
     def lab(n: str) -> str:
         return node_label(nodes, n)
+
     bad = []
     for r in rows:
         e = edges.get(r["_edge"])
@@ -160,7 +179,7 @@ def check_runs(g: Graph, rows: Sequence[Mapping[str, Any]]) -> list[str]:
             continue
         bad += leg_problems(r, e)
         if r["_toward_node"].startswith("turn:") and r["_edge"] == r["_toward_node"].removeprefix("turn:"):
-            continue            # measured from the turnback of its own folded edge (a balloon loop's APB mast)
+            continue  # measured from the turnback of its own folded edge (a balloon loop's APB mast)
         if r["_toward_node"] not in (e["u"], e["v"]):
             bad.append(f"{r['mast']}: node {r['_toward_node']} is not an end of edge {r['_edge']}")
             continue
@@ -169,8 +188,9 @@ def check_runs(g: Graph, rows: Sequence[Mapping[str, Any]]) -> list[str]:
         if r["toward"] != toward:
             bad.append(f"{r['mast']}: toward {r['toward']!r}, but node {r['_toward_node']} is switch {toward!r}")
         if [lab(r["_toward_node"]), lab(far)] != r["run"]:
-            bad.append(f"{r['mast']}: edge {r['_edge']} runs {lab(r['_toward_node'])} to {lab(far)}, masts.csv says "
-                       f"{r['run']}")
+            bad.append(
+                f"{r['mast']}: edge {r['_edge']} runs {lab(r['_toward_node'])} to {lab(far)}, masts.csv says {r['run']}"
+            )
         if e["names"] != r["names"]:
             bad.append(f"{r['mast']}: edge {r['_edge']} carries {e['names']}, masts.csv says {r['names']}")
     return bad
@@ -191,18 +211,21 @@ def staging_facts() -> tuple[list[dict], list[dict]]:
         with pd.cache_on():
             band, _opts, _core = sdm.staging_band()
     except (sdm.StagingMapError, sdm.lc.BuildError, ValueError, KeyError, OSError) as exc:
-        raise SignalsError(f"ERROR: cannot solve the staging band for its tracks ({type(exc).__name__}: {exc}). The "
-                           f"solve reads {signals.name}, which this script writes: if that file is damaged, restore it "
-                           f"(git checkout -- {pd.paths.rel(signals)}) and run this again") from exc
+        raise SignalsError(
+            f"ERROR: cannot solve the staging band for its tracks ({type(exc).__name__}: {exc}). The "
+            f"solve reads {signals.name}, which this script writes: if that file is damaged, restore it "
+            f"(git checkout -- {pd.paths.rel(signals)}) and run this again"
+        ) from exc
     try:
         return masts, sdm.staging_chains(band, sdm.load(band))
-    except (sdm.StagingMapError, sdm.lc.BuildError) as exc:      # the map against the drawing
+    except (sdm.StagingMapError, sdm.lc.BuildError) as exc:  # the map against the drawing
         raise SignalsError(f"ERROR: staging device map: {exc}") from exc
 
 
 class Placed(NamedTuple):
     """A main or upper mast placed on the drawn band, before signal_row puts it in signals.json's form: `edge` and
     `node` are the plan graph's edge and the node it is measured from, `leg` the balloon loop leg (None elsewhere)."""
+
     mast: str
     toward: str
     run: list[str]
@@ -219,17 +242,19 @@ class Placed(NamedTuple):
 class MainUpperPlan(NamedTuple):
     """The solved main and upper bands with the rule's masts, as main_upper_rows places them: the named tracks by name,
     the home masts and the virtual (destination) masts by name."""
+
     bands: Any
     by_name: dict[str, dict]
     placed: dict[str, HomeMast]
     destinations: dict[str, VirtualMast]
-    levels: tuple[int, ...]             # the device map's levels, whose masts.csv rows are placed
+    levels: tuple[int, ...]  # the device map's levels, whose masts.csv rows are placed
 
 
 def main_upper_plan() -> MainUpperPlan:
     """The main and upper masts as build_device_map.py places them: the solve, its named tracks (the store, then the
     rule) and mast_plan.plan's masts (bdm.plan_masts)."""
     import build_device_map as bdm
+
     bands, joined, runs, corners = bdm.solve()
     found = bdm.named_tracks(bands, joined, runs)
     rr = railroad.Railroad(bdm.sources(), upto="inputs")
@@ -237,8 +262,13 @@ def main_upper_plan() -> MainUpperPlan:
     cp_of = {s: v.cp for s, v in sw.items() if v.cp}
     planned = bdm.plan_masts(bands, joined, runs, found, cp_of, corners).masts
     dm_levels = {r.level for r in railroad.Railroad(bdm.sources(), upto="device_map").device_map.rows}
-    return MainUpperPlan(bands, {t["name"]: t for t in found}, {m["name"]: m for m in planned["home"]},
-                         {m["name"]: m for m in planned["virtual"]}, tuple(sorted(dm_levels)))
+    return MainUpperPlan(
+        bands,
+        {t["name"]: t for t in found},
+        {m["name"]: m for m in planned["home"]},
+        {m["name"]: m for m in planned["virtual"]},
+        tuple(sorted(dm_levels)),
+    )
 
 
 def strand_edge(band: Mapping[str, Any], sid: str) -> str:
@@ -260,16 +290,29 @@ def virtual_row(plan: MainUpperPlan, r: Mapping[str, Any], name: str) -> Placed:
     (the whole track: an end bumper), as staging's virtual masts are."""
     m = plan.destinations.get(name)
     if m is None:
-        raise SignalsError(f"{r['mast']}: {level_masts.PATH.name} names a virtual mast the rule no longer places; "
-                           "rebuild it with build_device_map.py (every level's mast rows) and build_masts.py")
+        raise SignalsError(
+            f"{r['mast']}: {level_masts.PATH.name} names a virtual mast the rule no longer places; "
+            "rebuild it with build_device_map.py (every level's mast rows) and build_masts.py"
+        )
     band = plan.bands[m["band"]][1]
     d = band["nodes"][m["node"]]
     t = plan.by_name.get(r["facing"])
     if t is None:
         raise SignalsError(f"{r['mast']}: faces {r['facing']!r}, which is no whole track of the plan")
     sid = d["ins"].get(m["leg"]) or d["outs"].get(m["leg"])
-    return Placed(name, m["switch"], [m["switch"], ""], strand_edge(band, sid), m["node"], t["cm"], t["cm"],
-                  r["dir"], 1, None, kind="virtual")
+    return Placed(
+        name,
+        m["switch"],
+        [m["switch"], ""],
+        strand_edge(band, sid),
+        m["node"],
+        t["cm"],
+        t["cm"],
+        r["dir"],
+        1,
+        None,
+        kind="virtual",
+    )
 
 
 def home_row(plan: MainUpperPlan, r: Mapping[str, Any], name: str) -> Placed:
@@ -277,18 +320,32 @@ def home_row(plan: MainUpperPlan, r: Mapping[str, Any], name: str) -> Placed:
     no longer places it, its track has no end at that leg, or a loop mast faces the other half."""
     m = plan.placed.get(name)
     if m is None:
-        raise SignalsError(f"{r['mast']}: {level_masts.PATH.name} names a home mast the rule no longer places; "
-                           "rebuild it with build_device_map.py and build_masts.py")
+        raise SignalsError(
+            f"{r['mast']}: {level_masts.PATH.name} names a home mast the rule no longer places; "
+            "rebuild it with build_device_map.py and build_masts.py"
+        )
     band = plan.bands[m["band"]][1]
     t = track_of(plan, m["track"], r["mast"])
     far = [v for (n, p), (_k, v) in zip(t["legs"], reversed(t["ends"])) if (n, p) == (m["node"], m["leg"])]
     if not far:
         raise SignalsError(f"{r['mast']}: {t['name']} has no end at leg {m['leg']} of Switch {r['switch']}")
     if t["loop"] and loop_leg(r["facing"]) != m["leg"]:
-        raise SignalsError(f"{r['mast']}: stands on leg {m['leg']} of Switch {r['switch']}, but faces "
-                           f"{r['facing']}, the half that leaves from leg {loop_leg(r['facing'])}")
-    return Placed(name, r["switch"], [r["switch"], far[0] or ""], strand_edge(band, m["strand"]), m["node"], t["cm"],
-                  0.0, r["dir"], len(r["heads"]), m["leg"] if t["loop"] else None)
+        raise SignalsError(
+            f"{r['mast']}: stands on leg {m['leg']} of Switch {r['switch']}, but faces "
+            f"{r['facing']}, the half that leaves from leg {loop_leg(r['facing'])}"
+        )
+    return Placed(
+        name,
+        r["switch"],
+        [r["switch"], far[0] or ""],
+        strand_edge(band, m["strand"]),
+        m["node"],
+        t["cm"],
+        0.0,
+        r["dir"],
+        len(r["heads"]),
+        m["leg"] if t["loop"] else None,
+    )
 
 
 def apb_row(plan: MainUpperPlan, r: Mapping[str, Any], name: str) -> Placed:
@@ -304,24 +361,49 @@ def apb_row(plan: MainUpperPlan, r: Mapping[str, Any], name: str) -> Placed:
     node_of = {v: n for (n, _p), (k, v) in zip(t["legs"], t["ends"]) if k == "sw"}
     ends = sorted(node_of, key=railroad.natural)
     half = int(r["protects"][-1])
-    label = ends[0] if t["loop"] else ends[half - 1]       # half 1 is at the lower-numbered switch
+    label = ends[0] if t["loop"] else ends[half - 1]  # half 1 is at the lower-numbered switch
     other = [e for e in ends if e != label] or [label]
     node, cm = node_of[label], t["cm"] / 2
     if t["loop"] and r["dir"] == "west":
-        turns = [n for sid in t["strands"] for n in (band["strands"][sid]["src"][0], band["strands"][sid]["dst"][0])
-                 if band["nodes"][n]["kind"].startswith("turn")]
+        turns = [
+            n
+            for sid in t["strands"]
+            for n in (band["strands"][sid]["src"][0], band["strands"][sid]["dst"][0])
+            if band["nodes"][n]["kind"].startswith("turn")
+        ]
         if not turns:
             raise SignalsError(f"{r['mast']}: balloon loop {track} has no turnback to measure from")
         node, label, cm = turns[0], "", TURNBACK_CM
-    return Placed(name, label, [label, other[0]], strand_edge(band, t["strands"][0]), node, t["cm"], round(cm, 1),
-                  r["dir"], len(r["heads"]), loop_leg(r["facing"]) if t["loop"] else None)
+    return Placed(
+        name,
+        label,
+        [label, other[0]],
+        strand_edge(band, t["strands"][0]),
+        node,
+        t["cm"],
+        round(cm, 1),
+        r["dir"],
+        len(r["heads"]),
+        loop_leg(r["facing"]) if t["loop"] else None,
+    )
 
 
 def signal_row(x: Placed) -> SignalRow:
     """A placed mast in signals.json's form; its names, toward and run follow from the plan graph (generate)."""
-    row = SignalRow(mast=x.mast, toward=x.toward, run=x.run, names=[], edge_cm=x.edge_cm,
-                    cm_from_toward=x.cm_from_toward, dir=x.dir, kind=x.kind, heads=x.heads,
-                    source=level_masts.PATH.name, _edge=x.edge, _toward_node=x.node)
+    row = SignalRow(
+        mast=x.mast,
+        toward=x.toward,
+        run=x.run,
+        names=[],
+        edge_cm=x.edge_cm,
+        cm_from_toward=x.cm_from_toward,
+        dir=x.dir,
+        kind=x.kind,
+        heads=x.heads,
+        source=level_masts.PATH.name,
+        _edge=x.edge,
+        _toward_node=x.node,
+    )
     if x.leg:
         row["leg"] = x.leg
     return row
@@ -350,8 +432,10 @@ def loop_leg(facing: str) -> str:
     as mast_rule.LOOP_HALF numbers them: the leg a mast standing on that half names in the signals file ("leg")."""
     m = re.fullmatch(r".* Loop ([12])", facing)
     if not m:
-        raise SignalsError(f"{level_masts.PATH.name}: a mast on a balloon loop faces {facing!r}, not one of its "
-                           "halves (Loop 1, Loop 2)")
+        raise SignalsError(
+            f"{level_masts.PATH.name}: a mast on a balloon loop faces {facing!r}, not one of its "
+            "halves (Loop 1, Loop 2)"
+        )
     return {half: leg for leg, half in mast_rule.LOOP_HALF.items()}[int(m.group(1))]
 
 
@@ -365,12 +449,13 @@ def generate(plugin: Path, graph: str, name: str) -> dict:
 
         def lab(n: str) -> str:
             return node_label(nodes, n)
-        for r in rows:          # toward and run as the plan graph labels them (crossover halves 119A, a helix end "")
+
+        for r in rows:  # toward and run as the plan graph labels them (crossover halves 119A, a helix end "")
             e = edges.get(r["_edge"])
             if e is None or r["_toward_node"].startswith("turn:"):
                 if e is not None:
                     r["names"] = e["names"]
-                continue        # check_runs names an unknown edge; a turnback is no plan node
+                continue  # check_runs names an unknown edge; a turnback is no plan node
             far = e["v"] if r["_toward_node"] == e["u"] else e["u"]
             r["names"], r["toward"], r["run"] = e["names"], lab(r["_toward_node"]), [lab(r["_toward_node"]), lab(far)]
         bad = check_runs(g, rows)
@@ -386,20 +471,22 @@ def generate(plugin: Path, graph: str, name: str) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    if {"-h", "--help"} & set(argv):     # help wins over --check and over a typo beside it: it only prints
-        print(__doc__ or "build_signals.py [--check]")       # python -OO strips the docstring
+    if {"-h", "--help"} & set(argv):  # help wins over --check and over a typo beside it: it only prints
+        print(__doc__ or "build_signals.py [--check]")  # python -OO strips the docstring
         return 0
     unknown = [a for a in argv if a != "--check"]
-    if unknown:         # a typo must not fall through to a rebuild
-        print(f"build_signals.py: unknown argument {unknown[0]!r}; usage: build_signals.py [--check] (--help for more)",
-              file=sys.stderr)
+    if unknown:  # a typo must not fall through to a rebuild
+        print(
+            f"build_signals.py: unknown argument {unknown[0]!r}; usage: build_signals.py [--check] (--help for more)",
+            file=sys.stderr,
+        )
         return 2
     check = "--check" in argv
     if not check:
         pd.paths.exit_if_overridden(Path(__file__).name)
     try:
         plugin = pd.plugin()
-    except pd.PluginMissing as e:       # submodule missing or off its pin, and no SCHEMATIC_PLUGIN
+    except pd.PluginMissing as e:  # submodule missing or off its pin, and no SCHEMATIC_PLUGIN
         if not check:
             print(e, file=sys.stderr)
             return 1
@@ -424,7 +511,7 @@ def main(argv: list[str]) -> int:
         elif check:
             stale = 1
             print(f"{where} is stale; run python3 tools/schematic/build_signals.py")
-            lines = lambda section: layer_files.dumps(section).splitlines(True)      # noqa: E731
+            lines = lambda section: layer_files.dumps(section).splitlines(True)  # noqa: E731
             sys.stdout.writelines(difflib.unified_diff(lines(old[name]), lines(new), where, "fresh", n=1))
     if target.read_text(encoding="utf-8") != want[target]:
         if check:

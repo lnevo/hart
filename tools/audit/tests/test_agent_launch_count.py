@@ -1,4 +1,5 @@
 """agent_launch_count.py: what counts as a launch, dates, de-duplication and the error paths, on a fake projects tree."""
+
 from __future__ import annotations
 
 import contextlib
@@ -6,12 +7,18 @@ import datetime as dt
 import importlib.util
 import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 _spec = importlib.util.spec_from_file_location("agent_launch_count", ROOT / "tools/ops/agent_launch_count.py")
 ALC = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ALC)
@@ -21,8 +28,9 @@ D = dt.date
 
 def call(tool_id: str, kind: str | None = None, stamp: str = "2026-11-25T15:00:00Z", name: str = "Agent") -> str:
     inp = {"prompt": "x"} if kind is None else {"prompt": "x", "subagent_type": kind}
-    return json.dumps({"timestamp": stamp, "message": {"content": [
-        {"type": "tool_use", "id": tool_id, "name": name, "input": inp}]}})
+    return json.dumps(
+        {"timestamp": stamp, "message": {"content": [{"type": "tool_use", "id": tool_id, "name": name, "input": inp}]}}
+    )
 
 
 class Tree:
@@ -51,8 +59,11 @@ class Tree:
 
     def run(self, *args: str) -> tuple[int, dict | str]:
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(ALC, "main_checkout", return_value=self.checkout), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with (
+            mock.patch.object(ALC, "main_checkout", return_value=self.checkout),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
             rc = ALC.main(["--projects", str(self.projects), *args])
         text = out.getvalue()
         return rc, (json.loads(text) if "--json" in args and rc == 0 else text + err.getvalue())
@@ -77,8 +88,13 @@ class CountTest(unittest.TestCase):
         self.assertEqual(out["chosen"]["general_purpose_pct"], 50.0)
 
     def test_dates_are_inclusive_and_local(self) -> None:
-        self.t.transcript(self.t.key, "a.jsonl", call("in1", stamp="2026-11-22T12:00:00Z"),
-                          call("in2", stamp="2026-12-05T12:00:00Z"), call("out", stamp="2026-12-07T12:00:00Z"))
+        self.t.transcript(
+            self.t.key,
+            "a.jsonl",
+            call("in1", stamp="2026-11-22T12:00:00Z"),
+            call("in2", stamp="2026-12-05T12:00:00Z"),
+            call("out", stamp="2026-12-07T12:00:00Z"),
+        )
         with mock.patch.object(ALC, "_local_date", side_effect=lambda s: dt.date.fromisoformat(s[:10]) if s else None):
             rc, out = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")
         self.assertEqual(out["chosen"]["total"], 2)
@@ -87,8 +103,9 @@ class CountTest(unittest.TestCase):
         k = self.t.key
         self.t.transcript(k + "--claude-worktrees-x", "w.jsonl", call("w1"))
         self.t.transcript(k + "-external-sts", "e.jsonl", call("e1"))
-        self.t.transcript("-private-tmp-claude-501-" + k + "-0123abcd-0000-4000-8000-0123456789ab-scratchpad-x",
-                          "s.jsonl", call("s1"))
+        self.t.transcript(
+            "-private-tmp-claude-501-" + k + "-0123abcd-0000-4000-8000-0123456789ab-scratchpad-x", "s.jsonl", call("s1")
+        )
         for sibling in (k + "2", k + "-old", k + "-other-thing", "-private-tmp-" + k + "-scratchpad"):
             self.t.transcript(sibling, "o.jsonl", call("o-" + sibling))
         rc, out = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")
@@ -98,7 +115,7 @@ class CountTest(unittest.TestCase):
     def test_every_launch_counts_forks_and_reads_meta(self) -> None:
         self.t.subagent(self.t.key, "agent-a1", "general-purpose")
         self.t.subagent(self.t.key, "agent-a2", "schematic-builder")
-        self.t.subagent(self.t.key, "agent-a3", None)                      # no agentType: the default
+        self.t.subagent(self.t.key, "agent-a3", None)  # no agentType: the default
         self.t.subagent(self.t.key, "agent-a4", "panel-tracer", stamp="2026-10-01T12:00:00Z")
         rc, out = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")
         self.assertEqual(out["every"]["total"], 3)
@@ -106,11 +123,13 @@ class CountTest(unittest.TestCase):
         self.assertEqual(out["chosen"]["total"], 0)
 
     def test_unreadable_lines_and_subagents_are_reported_not_hidden(self) -> None:
-        self.t.transcript(self.t.key, "a.jsonl", call("t1"), '{"tool_use", "name": "Agent" broken', call("t2", stamp=None))
+        self.t.transcript(
+            self.t.key, "a.jsonl", call("t1"), '{"tool_use", "name": "Agent" broken', call("t2", stamp=None)
+        )
         sub = self.t.projects / self.t.key / "sess" / "subagents"
         sub.mkdir(parents=True)
         (sub / "agent-b.meta.json").write_text("{not json")
-        (sub / "agent-c.meta.json").write_text(json.dumps({"agentType": "Explore"}))   # no transcript: undated
+        (sub / "agent-c.meta.json").write_text(json.dumps({"agentType": "Explore"}))  # no transcript: undated
         rc, out = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")
         self.assertEqual(out["chosen"]["total"], 1)
         self.assertEqual(out["unreadable_lines"], 2)
@@ -131,10 +150,14 @@ class CountTest(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("is before --since", text)
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(ALC, "main_checkout", return_value=self.t.checkout), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            rc = ALC.main(["--projects", str(self.t.projects / "nowhere"), "--since", "2026-11-22",
-                           "--until", "2026-12-05"])
+        with (
+            mock.patch.object(ALC, "main_checkout", return_value=self.t.checkout),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            rc = ALC.main(
+                ["--projects", str(self.t.projects / "nowhere"), "--since", "2026-11-22", "--until", "2026-12-05"]
+            )
         self.assertEqual(rc, 2)
         self.assertIn("no Claude Code projects folder", err.getvalue())
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -158,17 +181,27 @@ class CountTest(unittest.TestCase):
 
     def test_a_resumed_copy_keeps_the_earliest_date(self) -> None:
         self.t.transcript(self.t.key, "a.jsonl", call("t1", stamp="2026-11-21T12:00:00Z"))
-        self.t.transcript(self.t.key, "b.jsonl", call("t1", stamp="2026-11-23T12:00:00Z"),
-                          call("t2", stamp="2026-11-23T12:00:00Z"))
+        self.t.transcript(
+            self.t.key, "b.jsonl", call("t1", stamp="2026-11-23T12:00:00Z"), call("t2", stamp="2026-11-23T12:00:00Z")
+        )
         with mock.patch.object(ALC, "_local_date", side_effect=lambda s: dt.date.fromisoformat(s[:10]) if s else None):
             rc, out = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")
         self.assertEqual(out["chosen"]["total"], 1)
 
     def test_only_broken_launch_lines_count_as_unreadable(self) -> None:
-        idless = json.dumps({"timestamp": "2026-11-25T15:00:00Z", "message": {"content": [
-            {"type": "tool_use", "name": "Agent", "input": {}}]}})
-        self.t.transcript(self.t.key, "a.jsonl", '{"type": "tool_use", "name": "Read" broken',
-                          '{"type": "tool_use", "name": "Agent" broken', idless)
+        idless = json.dumps(
+            {
+                "timestamp": "2026-11-25T15:00:00Z",
+                "message": {"content": [{"type": "tool_use", "name": "Agent", "input": {}}]},
+            }
+        )
+        self.t.transcript(
+            self.t.key,
+            "a.jsonl",
+            '{"type": "tool_use", "name": "Read" broken',
+            '{"type": "tool_use", "name": "Agent" broken',
+            idless,
+        )
         rc, out = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")
         self.assertEqual(out["unreadable_lines"], 2)
 

@@ -752,6 +752,17 @@ links = [
 ]
 
 [[node]]
+id = "www/scripts/add_build_photos.py"
+label = "add_build_photos.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/add_build_photos.py"
+desc = "Adds the build photos in media/incoming to the build timeline: list --draft dates them from EXIF; add copies them into the layout photo mirror and its source log, inserts gallery.json items in date order and recounts the album."
+links = [
+  { to = "www/data/gallery.json", label = "progress items" },
+]
+
+[[node]]
 id = "www/scripts/build_opspro_guide.py"
 label = "build_opspro_guide.py"
 kind = "generator"
@@ -987,6 +998,17 @@ path = "www/scripts/portal_nojs_pages.py"
 desc = "Site build part, stage 7b: About, Articles, the Industry and Railroads lineage charts and the Layout Explorer as plain HTML from their data files, in the markup their page scripts and js/lineage.js write."
 links = [
   { to = "www/scripts/portal_nojs.py", label = "About, Articles, lineage charts and Layout Explorer without JavaScript (import)" },
+]
+
+[[node]]
+id = "www/scripts/portal_nojs_photos.py"
+label = "portal_nojs_photos.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_nojs_photos.py"
+desc = "Site build part, stage 7b: Photos (the archive, layout and rolling-stock items from data/archive.json, gallery.json and fleet-gallery.json) and the Device viewer table (data/layout-index.json) as plain HTML, in the markup js/archive.js, gallery.js, fleet.js and roster.js write."
+links = [
+  { to = "www/scripts/portal_nojs.py", label = "Photos and Device viewer without JavaScript (import)" },
 ]
 
 [[node]]

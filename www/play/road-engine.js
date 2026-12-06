@@ -85,7 +85,7 @@ function checkMove(G,k,j,c,a){
 /* ---------- drawings ---------- */
 /* Semaphore, blade at a degrees (0 is horizontal, upper quadrant). */
 function semSvg(a){
-  return `<svg viewBox="0 0 120 120" width="110" height="110" aria-label="Semaphore, blade at ${a} degrees" role="img" style="align-self:flex-start"><rect x="57" y="20" width="6" height="96" fill="#1d2733"/><circle cx="60" cy="16" r="5" fill="#1d2733"/><g transform="rotate(${-a} 60 40)"><rect x="60" y="34" width="52" height="11" fill="#a3302b" stroke="#1d2733" stroke-width="1.5"/><rect x="100" y="34" width="4" height="11" fill="#fff"/></g><circle cx="52" cy="40" r="6" fill="#f3ecbf" stroke="#1d2733" stroke-width="1.5"/></svg>`;
+  return `<svg viewBox="0 0 120 120" width="110" height="110" aria-label="Semaphore, blade at ${a} degrees" role="img" style="align-self:flex-start"><rect x="57" y="20" width="6" height="96" fill="var(--fig-ink)"/><circle cx="60" cy="16" r="5" fill="var(--fig-ink)"/><g transform="rotate(${-a} 60 40)"><rect x="60" y="34" width="52" height="11" fill="#a3302b" stroke="var(--fig-ink)" stroke-width="1.5"/><rect x="100" y="34" width="4" height="11" fill="#fff"/></g><circle cx="52" cy="40" r="6" fill="#f3ecbf" stroke="var(--fig-ink)" stroke-width="1.5"/></svg>`;
 }
 
 /* The line sketch: Carnegie to Washington, the branches and junctions at 45 degrees, the player's engine lit at its station.
@@ -116,9 +116,15 @@ function map(S,o){
     if(st.il)s+=`<rect x="${x-3}" y="${y-5}" width="6" height="6" fill="var(--rust)" opacity=".85"/>`});
   lab.forEach(([x,yy,t])=>{s+=`<text x="${x}" y="${yy}" font-size="5.8" class="lbl">${t}</text>`});
   s+=`<text x="${xs[ARD]+16}" y="${y-16}" font-size="5.8" class="lbl">MANIFOLD</text><text x="${xs[BV]+38}" y="${y2+11}" font-size="5.8" class="lbl">P&amp;WV</text><text x="${xs[HOU]+24}" y="${y+25}" font-size="5.8" class="lbl">WESTLAND</text><text x="${xs[TYL]+26}" y="${y+13}" font-size="5.8" class="lbl">B&amp;O</text>`;
+  // the other trains a question is about: grey, or their road's colour (fill, edge, and ink for the letters), on the main just short of the station on the side they come from, or on the
+  // Tylerdale Connecting; never in a siding, so the map does not answer which train takes it
+  (G.others||[]).forEach(t=>{
+    const cx=t.conn?xs[TYL]+12:xs[t.at]+t.side*28,cy=t.conn?y+10:y-1;
+    s+=`<g transform="translate(${cx} ${cy})"><rect x="-13" y="-5" width="26" height="10" rx="2" fill="${t.fill||"var(--muted)"}" stroke="${t.edge||"var(--white)"}" stroke-width=".8"/><text x="0" y="2.4" font-size="6" text-anchor="middle" class="tag${t.ink?" "+t.ink:""}" font-weight="300">${esc(t.label)}</text></g>`;
+  });
   // the engine, the job's own lit; between two stations it stands midway
   const ex=G.moving&&G.to!==undefined?(xs[at]+xs[G.to])/2:me;
-  s+=`<g transform="translate(${ex} ${y-1})"><rect x="-13" y="-5" width="26" height="10" rx="2" fill="var(--green)" stroke="var(--glow)" stroke-width="1.4"/><text x="0" y="2.4" font-size="6.4" text-anchor="middle" fill="#fff" font-weight="700">${esc(o.label)}</text></g>`;
+  s+=`<g transform="translate(${ex} ${y-1})"><rect x="-13" y="-5" width="26" height="10" rx="2" fill="var(--green)" stroke="var(--red)" stroke-width="1.4"/><text x="0" y="2.4" font-size="6.4" text-anchor="middle" class="tag" font-weight="300">${esc(o.label)}</text></g>`;
   return s+`</svg>`;
 }
 
@@ -204,6 +210,13 @@ function sigDots(g,s){
   return o;
 }
 
+/* ---------- the other trains on the map ---------- */
+/* A step that shows these trains on the map (none clears them). Each is {label, at, side}: side 1 stands it south of station
+   at (a northward train coming up), -1 north of it; or {label, conn:true} on the Tylerdale Connecting. */
+function others(H,G,list){return ()=>{G.others=list||[];H.renderStatus();H.next()}}
+/* A train of the time-table as a marker near station at: northward trains come from the south. */
+const near=(tr,at)=>({label:tr.id,at,side:tr.dir===-1?1:-1});
+
 /* ---------- a draw from a pool, each question once per run ---------- */
 function draw(G,R,H,key,pool,p){
   if(R()>p)return null;
@@ -211,5 +224,5 @@ function draw(G,R,H,key,pool,p){
   return H.ask(pool[b.pop()]);
 }
 
-window.RoadEngine={ST,LAST,HOU,ARD,TYL,BV,HIL,LIB,WIKI,lib,fmt,esc,TT,newTT,train,run,checkMove,semSvg,map,sheet,clearNums,paper,take,Q,aspectQ,plateQ,PAIR,SPEEDS,sigDots,draw};
+window.RoadEngine={ST,LAST,HOU,ARD,TYL,BV,HIL,LIB,WIKI,lib,fmt,esc,TT,newTT,train,run,checkMove,semSvg,map,sheet,clearNums,paper,take,Q,aspectQ,plateQ,PAIR,SPEEDS,sigDots,draw,others,near};
 })();

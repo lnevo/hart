@@ -1,16 +1,23 @@
 """pi_quit_panelpro.sh answers only JMRI's store-on-quit request, and only with No; it and pi_start_panelpro.sh
 find a JMRI app on the profile through pi/jmri_profile_match.sh."""
+
 from __future__ import annotations
 
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 SCRIPT = ROOT / "tools/hosts/pi_quit_panelpro.sh"
 JMRI_BUNDLE_REQUEST = (
     "<html>Table and/or panel changes have been made since the last store.<br> "
@@ -33,16 +40,21 @@ def ssh_calls(tmp: Path, name: str, env: dict[str, str]) -> list[str]:
     (stub / "ssh").write_text(f'#!/bin/sh\necho "$*" >> "{log}"\nexit 1\n', encoding="utf-8")
     (stub / "ssh").chmod(0o755)
     base = {k: v for k, v in os.environ.items() if k not in ("_hart_env_loaded", "HART_PI_PROFILE")}
-    base.update(env, PATH=f"{stub}:/usr/bin:/bin", HART_PI_SSH="pi.example.invalid",
-                HART_ENV_FILE=str(tmp / "hart.env"))
-    subprocess.run(["bash", str(ROOT / "tools/hosts" / name)], env=base, capture_output=True, text=True,
-                   cwd=tmp, timeout=60)
+    base.update(
+        env, PATH=f"{stub}:/usr/bin:/bin", HART_PI_SSH="pi.example.invalid", HART_ENV_FILE=str(tmp / "hart.env")
+    )
+    subprocess.run(
+        ["bash", str(ROOT / "tools/hosts" / name)], env=base, capture_output=True, text=True, cwd=tmp, timeout=60
+    )
     return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
 
 
 def jython() -> str:
     return subprocess.run(
-        ["bash", str(SCRIPT), "--print"], check=True, capture_output=True, text=True,
+        ["bash", str(SCRIPT), "--print"],
+        check=True,
+        capture_output=True,
+        text=True,
         env={"PATH": "/usr/bin:/bin", "HART_PI_SSH": "example.invalid"},
     ).stdout
 
@@ -71,7 +83,7 @@ class PiQuitPanelProTest(unittest.TestCase):
     def test_scans_swing_on_the_event_thread(self) -> None:
         src = jython()
         self.assertIn("SwingUtilities.invokeAndWait(_Scan(seen))", src)
-        self.assertNotIn("Window.getWindows()", src[src.index('open(LOG, "w")'):])
+        self.assertNotIn("Window.getWindows()", src[src.index('open(LOG, "w")') :])
 
     def test_jython_waits_as_long_as_the_shell(self) -> None:
         text = SCRIPT.read_text(encoding="utf-8")
@@ -82,7 +94,7 @@ class PiQuitPanelProTest(unittest.TestCase):
 
     def test_remote_checks_are_safe(self) -> None:
         text = SCRIPT.read_text(encoding="utf-8")
-        remote = text[text.index("<<'REMOTE'"):]
+        remote = text[text.index("<<'REMOTE'") :]
         # A ready file left from an earlier PanelPro does not count.
         self.assertIn('stat -c %Y "$READY") < started', remote)
         # An unread quit is never left for the next start.
@@ -104,8 +116,7 @@ class PiQuitPanelProTest(unittest.TestCase):
                     calls = ssh_calls(Path(tmp), name, env)
                     self.assertTrue(calls, name)
                     folder = want.split(".")[0]
-                    self.assertTrue(f" {want} " in f" {calls[0]} " or f"~/.jmri/{folder}.jmri/" in calls[0],
-                                    calls[0])
+                    self.assertTrue(f" {want} " in f" {calls[0]} " or f"~/.jmri/{folder}.jmri/" in calls[0], calls[0])
 
 
 class PiHostRun:
@@ -125,8 +136,11 @@ class PiHostRun:
         self.procs.write_text("".join(f"{p}\n" for p in processes), encoding="utf-8")
         tools = {
             "ssh": 'while [ "$1" = -o ]; do shift 2; done\nshift\nexec "$@"',
-            "ps": ("exit 1" if ps_fails else
-                   f'n=100; while IFS= read -r l; do n=$((n + 1)); echo "$n $l"; done <"{self.procs}"'),
+            "ps": (
+                "exit 1"
+                if ps_fails
+                else f'n=100; while IFS= read -r l; do n=$((n + 1)); echo "$n $l"; done <"{self.procs}"'
+            ),
             "setsid": 'exec "$@"',
         }
         for name, body in tools.items():
@@ -136,21 +150,32 @@ class PiHostRun:
         panelpro.write_text(
             "#!/bin/bash\n"
             f'echo "$*" >>"{self.starts}"\n'
-            'sleep 1.2    # the start line is newer than the marker the script made before it\n'
+            "sleep 1.2    # the start line is newer than the marker the script made before it\n"
             'mkdir -p "$HOME/.jmri/log"\n'
             'echo "PanelPro version 5.16.0 starts" >"$HOME/.jmri/log/session.log"\n'
             f'echo "java -Dorg.jmri.profile=$2 -cp .:jmri.jar apps.PanelPro.PanelPro" >>"{self.procs}"\n',
-            encoding="utf-8")
+            encoding="utf-8",
+        )
         panelpro.chmod(0o755)
         self.marker = self.home / ".hart_panelpro_quit_for_deploy"
         self.marker.write_text("quit", encoding="utf-8")
         self.path = f"{stub}:/usr/bin:/bin"
 
     def run(self, name: str) -> subprocess.CompletedProcess[str]:
-        env = {"HOME": str(self.home), "PATH": self.path, "HART_PI_SSH": "pi.example.invalid",
-               "HART_ENV_FILE": str(self.tmp / "hart.env")}
-        return subprocess.run(["bash", str(ROOT / "tools/hosts" / name)], env=env, capture_output=True, text=True,
-                              cwd=self.tmp, timeout=60)
+        env = {
+            "HOME": str(self.home),
+            "PATH": self.path,
+            "HART_PI_SSH": "pi.example.invalid",
+            "HART_ENV_FILE": str(self.tmp / "hart.env"),
+        }
+        return subprocess.run(
+            ["bash", str(ROOT / "tools/hosts" / name)],
+            env=env,
+            capture_output=True,
+            text=True,
+            cwd=self.tmp,
+            timeout=60,
+        )
 
     def started(self) -> list[str]:
         return self.starts.read_text(encoding="utf-8").splitlines() if self.starts.exists() else []
@@ -163,6 +188,7 @@ CATS_SH = "/bin/bash ./cats.csh -Dcats.folder=/home/pi/JMRI_UserFiles/cats/panel
 class Started(NamedTuple):
     """One pi_start_panelpro.sh run: its result, the stand-in PanelPro's arguments per start, and whether the
     quit-for-deploy marker is still there."""
+
     done: subprocess.CompletedProcess[str]
     started_lines: list[str]
     marker_left: bool
@@ -176,8 +202,11 @@ class PiStartSeesTheProfile(unittest.TestCase):
             return Started(done, pi.started(), pi.marker.exists())
 
     def test_a_jmri_app_on_the_profile_in_any_form_refuses_the_start(self) -> None:
-        for line in (JVM.format(word=f"-Dorg.jmri.profile={DEFAULT_PROFILE}"), CATS_SH.format(id=DEFAULT_PROFILE),
-                     JVM.format(word="")):
+        for line in (
+            JVM.format(word=f"-Dorg.jmri.profile={DEFAULT_PROFILE}"),
+            CATS_SH.format(id=DEFAULT_PROFILE),
+            JVM.format(word=""),
+        ):
             with self.subTest(line=line):
                 pi = self.start([line])
                 done = pi.done
@@ -232,9 +261,19 @@ class PiQuitRefusesUnknownArguments(unittest.TestCase):
             log = tmp / "ssh.log"
             (stub / "ssh").write_text(f'#!/bin/sh\necho "$*" >> "{log}"\nexit 1\n', encoding="utf-8")
             (stub / "ssh").chmod(0o755)
-            done = subprocess.run(["bash", str(SCRIPT), *args], capture_output=True, text=True, cwd=tmp, timeout=60,
-                                  env={"PATH": f"{stub}:/usr/bin:/bin", "HART_PI_SSH": "pi.example.invalid",
-                                       "HART_ENV_FILE": str(tmp / "hart.env"), "HOME": str(tmp)})
+            done = subprocess.run(
+                ["bash", str(SCRIPT), *args],
+                capture_output=True,
+                text=True,
+                cwd=tmp,
+                timeout=60,
+                env={
+                    "PATH": f"{stub}:/usr/bin:/bin",
+                    "HART_PI_SSH": "pi.example.invalid",
+                    "HART_ENV_FILE": str(tmp / "hart.env"),
+                    "HOME": str(tmp),
+                },
+            )
             return done, log.read_text(encoding="utf-8").splitlines() if log.exists() else []
 
     def test_an_unknown_argument_is_named_and_nothing_runs(self) -> None:
@@ -256,9 +295,9 @@ class PiQuitRefusesUnknownArguments(unittest.TestCase):
 
     def test_for_deploy_reaches_the_pi(self) -> None:
         done, calls = self.run_it("--for-deploy")
-        self.assertEqual(1, done.returncode, done.stderr)      # the stub ssh's exit
+        self.assertEqual(1, done.returncode, done.stderr)  # the stub ssh's exit
         self.assertEqual(1, len(calls), calls)
-        self.assertTrue(calls[0].endswith(" 1"), calls[0])      # the remote part's for_deploy argument
+        self.assertTrue(calls[0].endswith(" 1"), calls[0])  # the remote part's for_deploy argument
 
 
 if __name__ == "__main__":

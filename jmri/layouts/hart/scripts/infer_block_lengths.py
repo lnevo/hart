@@ -41,17 +41,19 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import block_lengths  # noqa: E402  the measured file's one writer; speed matching's operating lengths
 from hartlib import paths  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("jmri/layouts/hart/scripts")
 import plan_routes  # noqa: E402  the routes' plan lengths and turnout centres, read from the AnyRail plan
 
 REPO = paths.REPO_ROOT
 EVENTS = REPO / "docs/jmri/speedmatching/profile-2026-11-08/block_events.csv"
-EVENTS_DATE = "2026-11-08"      # the run EVENTS holds
+EVENTS_DATE = "2026-11-08"  # the run EVENTS holds
 MM_PER_IN = 25.4
 
 MIN_STEP = 24
@@ -60,7 +62,7 @@ DEFAULT_ROUTE = "loop1"
 # The loop's sensors and their blocks come from the speed-match analysis
 # (speedmatch/analyze.py LOOP), so there is one list to keep. block_events.csv names the
 # sensors without the "BS " prefix.
-sys.path.insert(0, str(Path(__file__).resolve().parent / "speedmatch"))
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 
 SENSOR_ROWS = {sensor[3:]: row for sensor, row in analyze.LOOP}  # loop1
@@ -121,7 +123,7 @@ def infer(rows, loop_mm: float, **kw):
 
 
 _ORDER = list(SENSOR_ROWS)
-ROUTE_FROM_SW5 = _ORDER[_ORDER.index("Switch 5"):] + _ORDER[:_ORDER.index("Switch 5")]
+ROUTE_FROM_SW5 = _ORDER[_ORDER.index("Switch 5") :] + _ORDER[: _ORDER.index("Switch 5")]
 # route -> the run a measured row names (block_lengths_measured.csv `run`)
 RUN = {"loop1": "loop1 laps", "loop2": "loop2 passes"}
 
@@ -186,8 +188,7 @@ def locate(result, turnouts, route, targets=("Switch 7", "Switch 13"), anchor="S
     return {t: (centre[t], centre[anchor] - centre[t]) for t in targets}
 
 
-def pass_centres(events, route, pins, targets=("Switch 7", "Switch 13"), frm="Switch 5", to="Switch 15",
-                 path=None):
+def pass_centres(events, route, pins, targets=("Switch 7", "Switch 13"), frm="Switch 5", to="Switch 15", path=None):
     """Place the targets' centres from one timed pass (pass_runner.py), the loco at one speed
     between the two pins. events: [(epoch, "BS ...")] ACTIVE events, the first of each sensor
     counts. A section's centre time is halfway between its entry and the entry of the next
@@ -212,8 +213,13 @@ def pass_centres(events, route, pins, targets=("Switch 7", "Switch 13"), frm="Sw
         lit = sorted((first[n], n) for n in want if n in first)
         got = [n for _, n in lit]
         if got != want:
-            raise ValueError("the sensors lit in the order " + ",".join(got) + " but the logged PATH is "
-                             + ",".join(want) + " (the loco went the wrong way, or a sensor was missed)")
+            raise ValueError(
+                "the sensors lit in the order "
+                + ",".join(got)
+                + " but the logged PATH is "
+                + ",".join(want)
+                + " (the loco went the wrong way, or a sensor was missed)"
+            )
         sign = 1 if len(want) > 1 and seq[(seq.index(want[0]) + 1) % len(seq)] == want[1] else -1
     else:
         sign = 1 if first[to] > first[frm] else -1  # +1: the route's own order
@@ -245,8 +251,10 @@ def measured_rows(result, route=DEFAULT_ROUTE, only=None, date=EVENTS_DATE, plan
     for sensor, name in sensor_rows.items():
         length, spread, n = result[sensor]
         ident = analyze.BLOCK_IDS[name]
-        note = (f"timed share of the AnyRail 5.3c {route} loop, pinned to the plan turnouts either side; "
-                f"+-{spread / MM_PER_IN:.1f} in over {n} laps")
+        note = (
+            f"timed share of the AnyRail 5.3c {route} loop, pinned to the plan turnouts either side; "
+            f"+-{spread / MM_PER_IN:.1f} in over {n} laps"
+        )
         have[ident] = block_lengths.Measured(0, ident, round(length / MM_PER_IN, 1), RUN[route], date, note)
         mm[name] = have[ident].measured_in * MM_PER_IN
     return list(have.values()), mm
@@ -263,18 +271,24 @@ def report_passes(logs, route, pins):
                 print(f"pass at step {ps['step']} in {ps['log']} skipped: {e}")
                 continue
             found.append((ps, res))
-            print(f"pass {len(found)}: {ps['loco']} {ps['direction']} step {ps['step']} ({ps['log']}, "
-                  f"ended {ps['reason'] or 'unknown'}): {res['speed']:.1f} mm/s between the pins")
+            print(
+                f"pass {len(found)}: {ps['loco']} {ps['direction']} step {ps['step']} ({ps['log']}, "
+                f"ended {ps['reason'] or 'unknown'}): {res['speed']:.1f} mm/s between the pins"
+            )
             for t in ("Switch 7", "Switch 13"):
                 pos, before = res[t]
-                print(f"  OS {t} centre {pos:.0f} mm from Switch 5's points, {before:.0f} mm before OS Switch 15's centre")
+                print(
+                    f"  OS {t} centre {pos:.0f} mm from Switch 5's points, {before:.0f} mm before OS Switch 15's centre"
+                )
     if not found:
         raise SystemExit("no usable pass in the logs")
     for t in ("Switch 7", "Switch 13"):
         pos = [r[t][0] for _, r in found]
         before = [r[t][1] for _, r in found]
-        print(f"locate: OS {t} centre {statistics.mean(pos):.0f} mm from Switch 5's points, "
-              f"{statistics.mean(before):.0f} mm before OS Switch 15's centre (mean of {len(found)} passes)")
+        print(
+            f"locate: OS {t} centre {statistics.mean(pos):.0f} mm from Switch 5's points, "
+            f"{statistics.mean(before):.0f} mm before OS Switch 15's centre (mean of {len(found)} passes)"
+        )
         if len(found) > 1:
             print(f"  passes differ by {max(pos) - min(pos):.0f} mm (last minus first {pos[-1] - pos[0]:+.0f} mm)")
 
@@ -282,18 +296,33 @@ def report_passes(logs, route, pins):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--route", choices=sorted(analyze.ROUTES), default=analyze.DEFAULT_ROUTE)
-    ap.add_argument("--events", type=Path, help="block_events-style CSV (analyze.py --events-out for "
-                    "a new run); required for loop2, default for loop1 is the 2026-11-08 file")
+    ap.add_argument(
+        "--events",
+        type=Path,
+        help="block_events-style CSV (analyze.py --events-out for "
+        "a new run); required for loop2, default for loop1 is the 2026-11-08 file",
+    )
     ap.add_argument("--apply", action="store_true", help="write the lengths into block_lengths_measured.csv")
-    ap.add_argument("--date", help="with --apply: the date of the run (YYYY-MM-DD); given for --events, "
-                                   "default %s for the 2026-11-08 file" % EVENTS_DATE)
-    ap.add_argument("--overwrite", action="store_true",
-                    help="loop2: also rewrite the rows loop 1 already set (loop 1 owns them otherwise)")
-    ap.add_argument("--pass-log", nargs="+", type=Path, metavar="LOG",
-                    help="with --locate: place OS Switch 7 and 13 from pass-job logs "
-                         "(make_job.py pass), no laps needed")
-    ap.add_argument("--locate", action="store_true",
-                    help="print where the OS Switch 7 and 13 section centres fall along the route")
+    ap.add_argument(
+        "--date",
+        help="with --apply: the date of the run (YYYY-MM-DD); given for --events, "
+        "default %s for the 2026-11-08 file" % EVENTS_DATE,
+    )
+    ap.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="loop2: also rewrite the rows loop 1 already set (loop 1 owns them otherwise)",
+    )
+    ap.add_argument(
+        "--pass-log",
+        nargs="+",
+        type=Path,
+        metavar="LOG",
+        help="with --locate: place OS Switch 7 and 13 from pass-job logs (make_job.py pass), no laps needed",
+    )
+    ap.add_argument(
+        "--locate", action="store_true", help="print where the OS Switch 7 and 13 section centres fall along the route"
+    )
     a = ap.parse_args()
     route = a.route
     try:
@@ -312,9 +341,14 @@ def main():
     if a.apply and not a.date:
         ap.error("--apply with --events needs --date, the date of the run")
     names = route_rows(route)
-    result = pinned(infer(list(csv.DictReader(open(a.events, newline=""))), loop_mm=loop_mm,
-                          ref=route_ref(route), blocks=list(names)),
-                    loop_mm, pins, route_from_sw5(route))
+    result = pinned(
+        infer(
+            list(csv.DictReader(open(a.events, newline=""))), loop_mm=loop_mm, ref=route_ref(route), blocks=list(names)
+        ),
+        loop_mm,
+        pins,
+        route_from_sw5(route),
+    )
     print(f"{route}: {'sensor':30} {'mm':>8} {'+-mm':>6} {'in':>7} {'laps':>5}")
     for sensor in route_from_sw5(route):
         mm, spread, n = result[sensor]
@@ -323,7 +357,7 @@ def main():
     only = None
     if route != DEFAULT_ROUTE:
         owned = set(SENSOR_ROWS)  # loop 1 owns its 17 rows
-        operating = block_lengths.operating_lengths()      # measured where there is one, else the plan length
+        operating = block_lengths.operating_lengths()  # measured where there is one, else the plan length
         print("rows on both routes (loop 1 value from the block lengths, this run beside it):")
         for s in names:
             if s in owned:
@@ -332,13 +366,17 @@ def main():
         only = set(names) if a.overwrite else set(names) - owned
     if a.locate:
         for t, (pos, before) in locate(result, pins, route_from_sw5(route)).items():
-            print(f"locate: OS {t} centre {pos:.0f} mm from Switch 5's points, "
-                  f"{before:.0f} mm before OS Switch 15's centre")
+            print(
+                f"locate: OS {t} centre {pos:.0f} mm from Switch 5's points, "
+                f"{before:.0f} mm before OS Switch 15's centre"
+            )
     if a.apply:
         rows, mm = measured_rows(result, route, only, a.date)
         out = block_lengths.write_measured(rows)
-        print(f"updated {len(mm)} rows in {out.relative_to(REPO)}; now run python3 tools/schematic/build_tables.py "
-              "and export_track_lengths.py")
+        print(
+            f"updated {len(mm)} rows in {out.relative_to(REPO)}; now run python3 tools/schematic/build_tables.py "
+            "and export_track_lengths.py"
+        )
 
 
 if __name__ == "__main__":

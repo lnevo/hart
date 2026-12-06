@@ -1,6 +1,7 @@
 """tools/check.sh's choice of path on a scratch repo (the docs-only path, the light path, the full path and why), and
 tools/ci/light_checks.sh on stand-in scripts. The verdict itself (tools/ci/changed_kind.py) is tested in
 test_check_docs_only.py, whose scratch repo these use."""
+
 from __future__ import annotations
 
 import os
@@ -10,8 +11,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/audit/tests")
 from test_check_docs_only import Scratch, git  # noqa: E402
 
 
@@ -34,8 +40,10 @@ class CheckSh(unittest.TestCase):
 
     def test_a_light_verdict_runs_the_light_checks_and_their_exit_is_the_run_s(self) -> None:
         self.s.write("tools/ci/changed_kind.py", 'print("light: 1 changed path, a stand-in verdict")\n')
-        self.s.write("tools/ci/light_checks.sh", 'echo "STUB LIGHT $* HOPS_PY=$HOPS_PY"\necho "LIGHT CHECKS PASSED"\n'
-                                                 'exit "${STUB_LIGHT_RC:-0}"\n')
+        self.s.write(
+            "tools/ci/light_checks.sh",
+            'echo "STUB LIGHT $* HOPS_PY=$HOPS_PY"\necho "LIGHT CHECKS PASSED"\nexit "${STUB_LIGHT_RC:-0}"\n',
+        )
         done = self.s.check_sh(STUB_PIN="")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         lines = done.stdout.splitlines()
@@ -45,7 +53,7 @@ class CheckSh(unittest.TestCase):
         self.assertNotIn("ALL PASSED", done.stdout.replace("LIGHT CHECKS PASSED", ""))
         self.assertNotIn("STUB DOCS CHECKS", done.stdout)
         self.assertEqual(3, self.s.check_sh(STUB_PIN="", STUB_LIGHT_RC="3").returncode)
-        stopped = self.s.check_sh()     # the plugin pin guard still stops it before any check
+        stopped = self.s.check_sh()  # the plugin pin guard still stops it before any check
         self.assertEqual(2, stopped.returncode)
         self.assertNotIn("STUB LIGHT", stopped.stdout)
 
@@ -65,14 +73,21 @@ class CheckSh(unittest.TestCase):
     def test_a_code_change_or_an_explicit_request_takes_the_full_path(self) -> None:
         self.s.write("tools/x.py", "x = 2\n")
         done = self.s.check_sh()
-        self.assertEqual(2, done.returncode, done.stdout)   # the stub pin guard stops the full path before any job
+        self.assertEqual(2, done.returncode, done.stdout)  # the stub pin guard stops the full path before any job
         # the first line names the path that made it full, so a run that goes full says why
-        self.assertEqual("Full checks: tools/x.py is code or configuration (.py) (tools/ci/changed_kind.py; "
-                         "make pr-kind)\n", done.stdout)
+        self.assertEqual(
+            "Full checks: tools/x.py is code or configuration (.py) (tools/ci/changed_kind.py; make pr-kind)\n",
+            done.stdout,
+        )
         self.s.write("tools/x.py", "x = 1\n")
         self.s.write("wiki/a.md", "# A, edited\n")
-        for env in ({"FULL": "1"}, {"CI": "true"}, {"CHECK_ONLY": "phase02"}, {"PORTAL_CHECK": "1"},
-                    {"CHECK_AUDIT_FAILS": "1"}):
+        for env in (
+            {"FULL": "1"},
+            {"CI": "true"},
+            {"CHECK_ONLY": "phase02"},
+            {"PORTAL_CHECK": "1"},
+            {"CHECK_SHARD": "1/1"},
+        ):
             with self.subTest(env):
                 done = self.s.check_sh(**env)
                 self.assertNotIn("Docs-only", done.stdout)
@@ -84,8 +99,9 @@ class CheckSh(unittest.TestCase):
         self.s.write("wiki/a.md", "# A, edited\n")
         done = self.s.check_sh()
         first = done.stdout.splitlines()[0]
-        self.assertTrue(first.startswith("Full checks: cannot tell what changed, no merge base with origin/main"),
-                        first)
+        self.assertTrue(
+            first.startswith("Full checks: cannot tell what changed, no merge base with origin/main"), first
+        )
         self.assertNotIn("STUB DOCS CHECKS", done.stdout)
         self.assertIn("STOP: stub", done.stderr)
 
@@ -97,7 +113,9 @@ class CheckSh(unittest.TestCase):
         self.assertIn("STOP: stub", done.stderr)
 
 
-STUB_KIND = 'import os, sys\nif os.environ.get("STUB_JOBS") is None: sys.exit("not light")\nprint(os.environ["STUB_JOBS"])\n'
+STUB_KIND = (
+    'import os, sys\nif os.environ.get("STUB_JOBS") is None: sys.exit("not light")\nprint(os.environ["STUB_JOBS"])\n'
+)
 STUB_CHECK = '#!/usr/bin/env bash\necho "STUB CHECK.SH CHECK_ONLY=$CHECK_ONLY"\necho "$CHECK_PASS_LINE"\nexit "${STUB_CHECK_RC:-0}"\n'
 STUB_DOCS = '#!/usr/bin/env bash\necho "STUB DOCS"\nexit "${STUB_DOCS_RC:-0}"\n'
 
@@ -107,17 +125,25 @@ class LightChecks(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        for rel, text in (("tools/ci/light_checks.sh", (ROOT / "tools/ci/light_checks.sh").read_text()),
-                          ("tools/ci/changed_kind.py", STUB_KIND), ("tools/check.sh", STUB_CHECK),
-                          ("tools/ci/docs_checks.sh", STUB_DOCS)):
+        for rel, text in (
+            ("tools/ci/light_checks.sh", (ROOT / "tools/ci/light_checks.sh").read_text()),
+            ("tools/ci/changed_kind.py", STUB_KIND),
+            ("tools/check.sh", STUB_CHECK),
+            ("tools/ci/docs_checks.sh", STUB_DOCS),
+        ):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.root / rel).write_text(text)
         (self.root / "tools/check.sh").chmod(0o755)
 
     def run_light(self, **env: str) -> subprocess.CompletedProcess:
         base = {k: v for k, v in os.environ.items() if not k.startswith(("STUB_", "CHECK_"))}
-        return subprocess.run(["bash", str(self.root / "tools/ci/light_checks.sh"), "--git"], env={**base, **env},
-                              capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            ["bash", str(self.root / "tools/ci/light_checks.sh"), "--git"],
+            env={**base, **env},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     def test_runs_the_jobs_then_the_docs_checks_and_ends_light(self) -> None:
         done = self.run_light(STUB_JOBS="lint\npipeline-map")

@@ -7,6 +7,7 @@ PNG itself, as a tEXt chunk named KEY, written right after the renderer draws it
 hash of the current inputs: a PNG drawn from older inputs, or never stamped, fails. Standard library only, so the
 check needs no Pillow.
 """
+
 from __future__ import annotations
 
 import os
@@ -30,8 +31,8 @@ def _chunks(data: bytes, path: Path) -> list[tuple[bytes, bytes]]:
     while i < len(data):
         if i + 8 > len(data):
             raise PngError(f"{path}: a chunk header is cut off at byte {i}")
-        (n,), kind = struct.unpack(">I", data[i:i + 4]), data[i + 4:i + 8]
-        body, crc = data[i + 8:i + 8 + n], data[i + 8 + n:i + 12 + n]
+        (n,), kind = struct.unpack(">I", data[i : i + 4]), data[i + 4 : i + 8]
+        body, crc = data[i + 8 : i + 8 + n], data[i + 8 + n : i + 12 + n]
         if len(body) != n or len(crc) != 4 or struct.unpack(">I", crc)[0] != zlib.crc32(kind + body):
             raise PngError(f"{path}: chunk {kind!r} at byte {i} is cut off or its CRC is wrong")
         out.append((kind, body))
@@ -56,7 +57,7 @@ def size(path: Path) -> tuple[int, int]:
 
 def stamp(path: Path) -> str | None:
     """The render stamp written into the PNG, or None when it has none."""
-    found = [body[len(KEY) + 1:] for kind, body in _read(path) if kind == b"tEXt" and body.startswith(KEY + b"\0")]
+    found = [body[len(KEY) + 1 :] for kind, body in _read(path) if kind == b"tEXt" and body.startswith(KEY + b"\0")]
     if len(found) > 1:
         raise PngError(f"{path} has {len(found)} {KEY.decode()} stamps")
     return found[0].decode("latin-1") if found else None
@@ -70,8 +71,9 @@ def write_stamp(path: Path, value: str) -> None:
     body = KEY + b"\0" + value.encode("ascii")
     kept = [(k, b) for k, b in _read(path) if not (k == b"tEXt" and b.startswith(KEY + b"\0"))]
     kept.insert(len(kept) - 1, (b"tEXt", body))  # before IEND
-    data = SIGNATURE + b"".join(struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b))
-                                for k, b in kept)
+    data = SIGNATURE + b"".join(
+        struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b)) for k, b in kept
+    )
     tmp = path.with_name(path.name + ".tmp")
     try:
         tmp.write_bytes(data)

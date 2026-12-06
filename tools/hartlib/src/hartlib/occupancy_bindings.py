@@ -15,6 +15,7 @@ tools/audit/check_layout_facts.py and tools/mqtt-mimic/lcos_mqtt_mimic.py.
 
 Every failure is a railroad_facts.FactsError (devices.DevicesError for the master).
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -48,15 +49,24 @@ def rows(files: devices.Files | Path | str | None = None) -> list[dict[str, str]
         if not (r.level is not None and r.layer == "block" and r.cats_discipline):
             continue
         level = r.level_cell
-        if r.level != STAGING:          # the desks bind staging's blocks; a name is unique within a level only
+        if r.level != STAGING:  # the desks bind staging's blocks; a name is unique within a level only
             raise FactsError(f"{r.id}: cats_discipline is for staging (level 1) blocks, not level {level}")
         name = r.user_name
         sensor = by_sensor.get((level, name)) or (by_sensor.get((level, r.part_of)) if r.part_of else None)
         if sensor is None:
             if not r.id.endswith("-helix"):
-                raise FactsError(f"{r.id} ({name}): a block with a cats_discipline needs an occupancy row whose "
-                                 "blocks cell names it (only a helix block takes the main levels' virtual sensor)")
+                raise FactsError(
+                    f"{r.id} ({name}): a block with a cats_discipline needs an occupancy row whose "
+                    "blocks cell names it (only a helix block takes the main levels' virtual sensor)"
+                )
             sensor = level_devices.occupancy_user(name)
-        out.append({"level": level, "block_id": r.id, "block_user_name": name,
-                    "occupancy_sensor_user_name": sensor, "cats_discipline": r.cats_discipline})
+        out.append(
+            {
+                "level": level,
+                "block_id": r.id,
+                "block_user_name": name,
+                "occupancy_sensor_user_name": sensor,
+                "cats_discipline": r.cats_discipline,
+            }
+        )
     return out

@@ -1,5 +1,6 @@
 """compose of the CATS and Layout Editor films (tools/ctc_history/film_cats.py, film_le.py): where a screenshot lands
 on the canvas, how it is scaled, and the caption band, on small made-up screenshots."""
+
 from __future__ import annotations
 
 import sys
@@ -9,8 +10,12 @@ from pathlib import Path
 
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/ctc_history"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/ctc_history")
 import film_cats  # noqa: E402
 import film_common  # noqa: E402
 import film_le  # noqa: E402
@@ -37,8 +42,12 @@ class Shot(unittest.TestCase):
         (the font smooths its edges, so only the strongest match exactly or nearly)."""
         band = canvas.crop((0, top, canvas.width, canvas.height))
         ground = band.getpixel((0, band.height - 1))
-        ink = [(x, band.getpixel((x, y))) for y in range(band.height) for x in range(band.width)
-               if band.getpixel((x, y)) != ground]
+        ink = [
+            (x, band.getpixel((x, y)))
+            for y in range(band.height)
+            for x in range(band.width)
+            if band.getpixel((x, y)) != ground
+        ]
         self.assertTrue(ink, "no caption in the band")
         xs = [x for x, _c in ink]
         self.assertLessEqual(abs(min(xs) + max(xs) - canvas.width), 4, "the caption is not centred")
@@ -81,7 +90,7 @@ class Cats(Shot):
         self.assertEqual(small.getpixel((99, 99)), RED)
         self.assertEqual(small.getpixel((100, 50)), film_cats.BG)
         wide = film_cats.compose(self.shot((2560, 400)), None, "Live", self.font)
-        self.assertEqual(wide.getpixel((1279, 199)), RED)        # halved to the canvas width
+        self.assertEqual(wide.getpixel((1279, 199)), RED)  # halved to the canvas width
         self.assertEqual(wide.getpixel((640, 201)), film_cats.BG)
 
     def test_the_caption_band_hides_a_tall_shot(self) -> None:

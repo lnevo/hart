@@ -13,6 +13,7 @@ internal, and no word left that looks like a hardware system name.
 
     python3 tools/signal_twin/twin_tables.py --out <scratch>/twin/tables.xml [--tables <tables.xml>]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,8 +24,9 @@ from collections import Counter
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
 
@@ -48,8 +50,8 @@ class TwinError(HartlibError, ValueError):
 class Rename(NamedTuple):
     old: str
     new: str
-    kind: str          # the manager tag: sensors, turnouts, lights, reporters
-    manager: str       # the hardware manager class it came from
+    kind: str  # the manager tag: sensors, turnouts, lights, reporters
+    manager: str  # the hardware manager class it came from
 
 
 def _is_hardware_manager(element: ET.Element) -> bool:
@@ -67,7 +69,8 @@ def _system_name(bean: ET.Element) -> str:
 
 def _all_system_names(root: ET.Element) -> set[str]:
     return {(n.text or "").strip() for n in root.iter("systemName")} | {
-        e.get("systemName", "") for e in root.iter() if e.get("systemName")}
+        e.get("systemName", "") for e in root.iter() if e.get("systemName")
+    }
 
 
 def _internal_manager(root: ET.Element, kind: str, beside: ET.Element) -> ET.Element:
@@ -77,7 +80,7 @@ def _internal_manager(root: ET.Element, kind: str, beside: ET.Element) -> ET.Ele
         if element.get("class") == cls:
             return element
     element = ET.Element(kind, {"class": cls})
-    element.extend(c for c in beside if c.tag != INTERNAL_MANAGERS[kind][0])     # its settings, as JMRI stores them
+    element.extend(c for c in beside if c.tag != INTERNAL_MANAGERS[kind][0])  # its settings, as JMRI stores them
     root.insert(list(root).index(beside), element)
     return element
 
@@ -88,13 +91,15 @@ def move_hardware_beans(root: ET.Element) -> list[Rename]:
     renames: list[Rename] = []
     for manager in [e for e in root if _is_hardware_manager(e)]:
         if manager.tag not in INTERNAL_MANAGERS:
-            raise TwinError(f"hardware manager <{manager.tag} class={manager.get('class')!r}> has no internal "
-                            f"counterpart in the twin; known kinds: {', '.join(INTERNAL_MANAGERS)}")
+            raise TwinError(
+                f"hardware manager <{manager.tag} class={manager.get('class')!r}> has no internal "
+                f"counterpart in the twin; known kinds: {', '.join(INTERNAL_MANAGERS)}"
+            )
         bean_tag, letter, _ = INTERNAL_MANAGERS[manager.tag]
         target = _internal_manager(root, manager.tag, manager)
         for child in list(manager):
             if child.tag != bean_tag:
-                continue                       # manager settings (operations, default speeds): the internal one has its own
+                continue  # manager settings (operations, default speeds): the internal one has its own
             old = _system_name(child)
             new = f"I{letter}:{TWIN_TAG}:{old}"
             if new in taken:
@@ -111,14 +116,18 @@ def rewrite_references(root: ET.Element, renames: list[Rename]) -> Counter[str]:
     if not renames:
         return Counter()
     mapping = {r.old: r.new for r in renames}
-    pattern = re.compile(r"(?<![A-Za-z0-9$])(" + "|".join(re.escape(o) for o in sorted(mapping, key=len, reverse=True))
-                         + r")(?![A-Za-z0-9])")
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9$])("
+        + "|".join(re.escape(o) for o in sorted(mapping, key=len, reverse=True))
+        + r")(?![A-Za-z0-9])"
+    )
     hits: Counter[str] = Counter()
 
     def sub(value: str) -> str:
         def one(m: re.Match[str]) -> str:
             hits[m.group(1)] += 1
             return mapping[m.group(1)]
+
         return pattern.sub(one, value)
 
     for element in root.iter():
@@ -146,7 +155,9 @@ def hardware_problems(root: ET.Element, prefixes: frozenset[str] = frozenset()) 
     problems = [f"hardware manager <{e.tag} class={e.get('class')}>" for e in root if _is_hardware_manager(e)]
     problems += [f"system name {n!r} is not internal" for n in sorted(_all_system_names(root)) if not n.startswith("I")]
     patterns = [HARDWARE_WORD] + [
-        re.compile(r"(?<![A-Za-z0-9$:])" + re.escape(p) + r"[STLR][A-Za-z0-9]*\d(?![A-Za-z0-9])") for p in sorted(prefixes)]
+        re.compile(r"(?<![A-Za-z0-9$:])" + re.escape(p) + r"[STLR][A-Za-z0-9]*\d(?![A-Za-z0-9])")
+        for p in sorted(prefixes)
+    ]
     words: set[str] = set()
     for element in root.iter():
         values = list(element.attrib.values()) + ([] if element.tag == "comment" else [element.text or ""])
@@ -197,7 +208,9 @@ def summary(renames: list[Rename]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--tables", type=Path, default=paths.TABLES_XML, help="source tables file (default: the master)")
+    parser.add_argument(
+        "--tables", type=Path, default=paths.TABLES_XML, help="source tables file (default: the master)"
+    )
     parser.add_argument("--out", type=Path, required=True, help="where to write the twin copy (a scratch folder)")
     args = parser.parse_args(argv)
     try:

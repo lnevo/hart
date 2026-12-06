@@ -1,32 +1,44 @@
 """hartlib.names: devices.csv's dcc column goes back into the JMRI comment where it was."""
+
 import re
 import sys
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve()
-sys.path.insert(0, str(HERE.parents[1] / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib import devices, names, paths, tables  # noqa: E402
 
 
 class CommentTest(unittest.TestCase):
     def test_dcc_is_the_second_group(self):
-        self.assertEqual(names.jmri_comment("Node: 4 Turnout: 0 | OU: 1 Ports: 1,2", "100"),
-                         "Node: 4 Turnout: 0 | DCC: 100 | OU: 1 Ports: 1,2")
+        self.assertEqual(
+            names.jmri_comment("Node: 4 Turnout: 0 | OU: 1 Ports: 1,2", "100"),
+            "Node: 4 Turnout: 0 | DCC: 100 | OU: 1 Ports: 1,2",
+        )
         self.assertEqual(names.jmri_comment("Node: 4 Turnout: 0", "100"), "Node: 4 Turnout: 0 | DCC: 100")
-        self.assertEqual(names.jmri_comment("Node: 4 Turnout: 0 | OU: 1 Ports: 1,2", ""),
-                         "Node: 4 Turnout: 0 | OU: 1 Ports: 1,2")
+        self.assertEqual(
+            names.jmri_comment("Node: 4 Turnout: 0 | OU: 1 Ports: 1,2", ""), "Node: 4 Turnout: 0 | OU: 1 Ports: 1,2"
+        )
 
     def test_split_takes_the_group_out(self):
-        self.assertEqual(names.split_dcc("Node: 4 Turnout: 0 | DCC: 100 | OU: 1 Ports: 1,2"),
-                         ("Node: 4 Turnout: 0 | OU: 1 Ports: 1,2", "100"))
+        self.assertEqual(
+            names.split_dcc("Node: 4 Turnout: 0 | DCC: 100 | OU: 1 Ports: 1,2"),
+            ("Node: 4 Turnout: 0 | OU: 1 Ports: 1,2", "100"),
+        )
         self.assertEqual(names.split_dcc("Node: 4 Turnout: 0 | DCC: 100"), ("Node: 4 Turnout: 0", "100"))
         self.assertEqual(names.split_dcc("Brick | Switch 1"), ("Brick | Switch 1", ""))
 
     def test_a_dcc_group_it_cannot_put_back_is_refused(self):
-        for odd in ("DCC: 100 | Node: 4", "Node: 4 | OU: 1 | DCC: 100", "Node: 4 |DCC: 100| OU: 1",
-                    "Node: 4 | DCC 100", "Node: 4 | DCC: 100 | DCC: 101"):
+        for odd in (
+            "DCC: 100 | Node: 4",
+            "Node: 4 | OU: 1 | DCC: 100",
+            "Node: 4 |DCC: 100| OU: 1",
+            "Node: 4 | DCC 100",
+            "Node: 4 | DCC: 100 | DCC: 101",
+        ):
             with self.subTest(comment=odd), self.assertRaises(ValueError):
                 names.split_dcc(odd)
 
@@ -52,12 +64,19 @@ class CommentTest(unittest.TestCase):
         self.assertTrue(all(r.dcc and r.system_name == f"MTT{r.dcc}" for r in aliases))
 
     def test_every_mqtt_turnout_comment_in_tables_xml_comes_from_the_master(self):
-        want = {row.system_name: devices.comment_of(row) for row in devices.load()
-                if row.role == "turnout" and row.assignment == "field" and row.dcc}
+        want = {
+            row.system_name: devices.comment_of(row)
+            for row in devices.load()
+            if row.role == "turnout" and row.assignment == "field" and row.dcc
+        }
         root = tables.read(paths.TABLES_XML)
-        have = {tables.system_name(t): tables.text(t, "comment") for t in tables.turnouts(root)
-                if re.search(r"DCC:\s*\d", tables.text(t, "comment"))}
+        have = {
+            tables.system_name(t): tables.text(t, "comment")
+            for t in tables.turnouts(root)
+            if re.search(r"DCC:\s*\d", tables.text(t, "comment"))
+        }
         self.assertEqual(have, want)
+
 
 if __name__ == "__main__":
     unittest.main()

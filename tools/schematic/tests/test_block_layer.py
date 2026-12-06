@@ -1,6 +1,7 @@
 """block_layer.py, the one block process of every level, and build_device_map.staging_rows, which writes staging's
 block and occupancy rows from it: the rule, block_overrides.csv's rows and stops, and the invariants. Runs over the committed drawing (needs the plugin; skipped without it,
 failing with SCHEMATIC_REQUIRED=1); every write goes to a temporary folder."""
+
 from __future__ import annotations
 
 import os
@@ -11,9 +12,12 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))     # repo_read_only.py
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
+hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
 import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 from hartlib import devices  # noqa: E402
@@ -28,14 +32,30 @@ SCALE_AT_7 = "1,track,5,7,2,7,os:7:A-13C,23,,a test row\n"
 # home mast stands at a switch's points facing the link: then in the OS block at its other end (125-129, 201-205,
 # 227-231, 229-233 for Masts 126RB, 202R, 228RA and 230LB: the block boundary is at the mast)
 MAIN_UPPER_LINKS = {
-    "Track 101-103": "OS Switch 101", "Track 105-109": "OS Switch 105", "Track 109-111": "OS Switch 109",
-    "Track 111-117": "OS Switch 111", "Track 113-115": "OS Switch 113", "Track 115-117": "OS Switch 115",
-    "Track 117-119": "OS Switch 117", "Track 121-123": "OS Switch 121", "Track 123-125": "OS Switch 123",
-    "Track 125-129": "OS Switch 129", "Track 127-131 2": "OS Switch 127", "Track 201-203": "OS Switch 201",
-    "Track 201-205": "OS Switch 205", "Track 201-219": "OS Switch 201", "Track 205-209": "OS Switch 205",
-    "Track 213-215": "OS Switch 213", "Track 219-221": "OS Switch 219", "Track 225-227": "OS Switch 225c",
-    "Track 225-229": "OS Switch 225b", "Track 227-231": "OS Switch 231", "Track 229-233": "OS Switch 233",
-    "Track 231-237": "OS Switch 231", "Track 235-243": "OS Switch 235", "Track 237-239": "OS Switch 237",
+    "Track 101-103": "OS Switch 101",
+    "Track 105-109": "OS Switch 105",
+    "Track 109-111": "OS Switch 109",
+    "Track 111-117": "OS Switch 111",
+    "Track 113-115": "OS Switch 113",
+    "Track 115-117": "OS Switch 115",
+    "Track 117-119": "OS Switch 117",
+    "Track 121-123": "OS Switch 121",
+    "Track 123-125": "OS Switch 123",
+    "Track 125-129": "OS Switch 129",
+    "Track 127-131 2": "OS Switch 127",
+    "Track 201-203": "OS Switch 201",
+    "Track 201-205": "OS Switch 205",
+    "Track 201-219": "OS Switch 201",
+    "Track 205-209": "OS Switch 205",
+    "Track 213-215": "OS Switch 213",
+    "Track 219-221": "OS Switch 219",
+    "Track 225-227": "OS Switch 225c",
+    "Track 225-229": "OS Switch 225b",
+    "Track 227-231": "OS Switch 231",
+    "Track 229-233": "OS Switch 233",
+    "Track 231-237": "OS Switch 231",
+    "Track 235-243": "OS Switch 235",
+    "Track 237-239": "OS Switch 237",
     "Track 239-245": "OS Switch 239",
 }
 
@@ -58,6 +78,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
     def setUpClass(cls):
         super().setUpClass()
         import build_layout_le as bl
+
         try:
             cls.bands, cls.joined, runs, cls.corners = bdm.solve()
         except bl.BuildError as exc:
@@ -74,8 +95,14 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
     def layer(self, text: str | None = None) -> BL.Layer:
         """The staging layer with block_overrides.csv's text `text` (default: the committed file)."""
         if text is None:
-            return BL.layer(self.bands, self.runs, self.found, self.levels, self.split,
-                            BL.read_exceptions(self.found, self.bands, self.levels))
+            return BL.layer(
+                self.bands,
+                self.runs,
+                self.found,
+                self.levels,
+                self.split,
+                BL.read_exceptions(self.found, self.bands, self.levels),
+            )
         p = temp_file("block_overrides.csv", text)
         try:
             ex = BL.read_exceptions(self.found, self.bands, self.levels, p)
@@ -83,7 +110,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
             remove(p)
         return BL.layer(self.bands, self.runs, self.found, self.levels, self.split, ex)
 
-    posts = None            # the home masts' places for main_upper (None: the rule's)
+    posts = None  # the home masts' places for main_upper (None: the rule's)
 
     def main_upper(self, text: str | None = None) -> BL.Layer:
         """The main and upper layer (build_device_map.main_upper_layer) with block_overrides.csv's text `text`
@@ -93,13 +120,15 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         switches = bdm.railroad.join_main_upper(rr.level_control_points, rr.local_switches, bdm.SWITCHES.name)
         cp_of = {s: sw.cp for s, sw in switches.items() if sw.cp}
         p = bdm.block_overrides() if text is None else temp_file("block_overrides.csv", text)
-        try:                    # one file for every kind of its rows: the splits and the track pieces alike
+        try:  # one file for every kind of its rows: the splits and the track pieces alike
             split, corners = bdm.split_edges(p, found=found), bdm.corner_blocks_of(self.bands, self.corners)
-            _home, posts = bdm.home_and_posts(self.bands, self.joined, found, bdm.LEVELS, cp_of, corners,
-                                              set(split.values()))
+            _home, posts = bdm.home_and_posts(
+                self.bands, self.joined, found, bdm.LEVELS, cp_of, corners, set(split.values())
+            )
             self.last_posts, self.mu_found = posts, found
-            return bdm.main_upper_layer(self.bands, self.runs, found, split, corners,
-                                        posts if self.posts is None else self.posts, overrides=p)
+            return bdm.main_upper_layer(
+                self.bands, self.runs, found, split, corners, posts if self.posts is None else self.posts, overrides=p
+            )
         finally:
             if text is not None:
                 remove(p)
@@ -126,8 +155,10 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
 
     def test_pieces_at_both_ends_part_the_track_with_no_block_of_its_own(self):
         lay = self.layer()
-        self.assertEqual({k: v["part_of"] for k, v in lay.parts.items() if k.startswith("Track 1-3")},
-                         {"Track 1-3 at 1": "OS Switch 1", "Track 1-3 at 3": "OS Switch 3"})
+        self.assertEqual(
+            {k: v["part_of"] for k, v in lay.parts.items() if k.startswith("Track 1-3")},
+            {"Track 1-3 at 1": "OS Switch 1", "Track 1-3 at 3": "OS Switch 3"},
+        )
         self.assertNotIn("Track 1-3", lay.tracks)
 
     def test_a_piece_marked_inside_stays_in_its_os_block_with_no_block_of_its_own(self):
@@ -165,12 +196,12 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         self.assertEqual(os_, {"OS Switch 7"})
 
     def test_every_level_folds_its_links(self):
-        self.assertFalse(hasattr(BL, "FOLD_LINKS"))      # one rule for every level
+        self.assertFalse(hasattr(BL, "FOLD_LINKS"))  # one rule for every level
         lay = self.main_upper()
         self.assertEqual({k: v["part_of"] for k, v in lay.parts.items()}, MAIN_UPPER_LINKS)
         for name in MAIN_UPPER_LINKS:
             self.assertNotIn(name, lay.tracks)
-        self.assertIn("Track 127-131 1", lay.tracks)    # 73.6 cm: over LINK_CM, a block of its own
+        self.assertIn("Track 127-131 1", lay.tracks)  # 73.6 cm: over LINK_CM, a block of its own
 
     def test_a_mast_at_a_links_end_puts_the_boundary_at_the_mast(self):
         ends = {"125": "OS Switch 125", "129": "OS Switch 129"}
@@ -185,8 +216,14 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
 
     def test_a_link_with_a_mast_facing_it_at_both_ends_stops(self):
         bad = []
-        got = BL.masted_block({"name": "Track 125-129"}, {"125": "OS Switch 125", "129": "OS Switch 129"},
-                              {"125": "126RB", "129": "130L"}, 2, "x.csv", bad)
+        got = BL.masted_block(
+            {"name": "Track 125-129"},
+            {"125": "OS Switch 125", "129": "OS Switch 129"},
+            {"125": "126RB", "129": "130L"},
+            2,
+            "x.csv",
+            bad,
+        )
         self.assertEqual(got, (None, None))
         self.assertEqual(len(bad), 1)
         self.assertIn("Mast 126RB at Switch 125, Mast 130L at Switch 129", bad[0])
@@ -197,8 +234,11 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         far = next((n, p) for (n, p), (k, v) in zip(t["legs"], t["ends"]) if v == "129")
         self.posts[(t["band"], *far)] = "130X"
         try:
-            with self.assertRaisesRegex(BL.BlockError, "Track 125-129 has a home mast facing it at both ends "
-                                                       r"\(Mast 126RB at Switch 125, Mast 130X at Switch 129\)"):
+            with self.assertRaisesRegex(
+                BL.BlockError,
+                "Track 125-129 has a home mast facing it at both ends "
+                r"\(Mast 126RB at Switch 125, Mast 130X at Switch 129\)",
+            ):
                 self.main_upper()
         finally:
             self.posts = None
@@ -226,8 +266,10 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
 
     def test_a_row_that_matches_no_track_or_half_stops(self):
         self.stops(self.committed + "1,track,2,4,,,os:2,,,\n", "no track runs Switch 2 to Switch 4")
-        self.stops(self.without("1,crossover_half,7,13,") + "1,crossover_half,7,9,1,,os:7:A-9B,,,\n",
-                   "no crossover half of Switch 7 has its leg A track running to Switch 9")
+        self.stops(
+            self.without("1,crossover_half,7,13,") + "1,crossover_half,7,9,1,,os:7:A-9B,,,\n",
+            "no crossover half of Switch 7 has its leg A track running to Switch 9",
+        )
 
     def test_a_track_rows_block_is_an_os_block_id(self):
         """A track row gives its OS block's device ID (os:<n>, a crossover half's
@@ -237,20 +279,28 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         self.assertEqual(got[("13", "15", "")], ("os:15", "OS Switch 15"))
         self.assertEqual(got[("35", "37", "")], ("os:35:A-33A", "OS Switch 35a"))
         self.stops(self.without("1,track,13,15,") + "1,track,13,15,,,OS Switch 15,,,\n", "is no OS block ID")
-        self.stops(self.committed + "1,track,9,11,,,os:9:A-99A,,,\n",
-                   "no crossover_half row of Switch 9 whose leg A runs to Switch 99")
+        self.stops(
+            self.committed + "1,track,9,11,,,os:9:A-99A,,,\n",
+            "no crossover_half row of Switch 9 whose leg A runs to Switch 99",
+        )
 
     def test_a_row_given_twice_stops(self):
         self.stops(self.committed + "1,track,13,15,,,os:15,,,\n", "Track 13-15 is given a block on line")
         self.stops(self.committed + "1,crossover_half,7,13,1,,os:7:A-13C,,,\n", "Switch 7's half a is given on line")
-        self.stops(self.without("1,crossover_half,7,5,") + "1,crossover_half,7,13,2,,os:7:A-13C,,,\n",
-                   "given its block on line")
+        self.stops(
+            self.without("1,crossover_half,7,5,") + "1,crossover_half,7,13,2,,os:7:A-13C,,,\n",
+            "given its block on line",
+        )
 
     def test_a_block_that_is_not_the_os_block_at_its_end_stops(self):
-        self.stops(self.without("1,track,13,15,") + "1,track,13,15,,,os:17,,,\n",
-                   "Track 13-15 is given OS Switch 17, the OS block of neither")
-        self.stops(self.without("1,track,1,3,,1,") + "1,track,1,3,,1,os:3,,,\n",
-                   "the piece of Track 1-3 at Switch 1 is given OS Switch 3, not that switch's OS block OS Switch 1")
+        self.stops(
+            self.without("1,track,13,15,") + "1,track,13,15,,,os:17,,,\n",
+            "Track 13-15 is given OS Switch 17, the OS block of neither",
+        )
+        self.stops(
+            self.without("1,track,1,3,,1,") + "1,track,1,3,,1,os:3,,,\n",
+            "the piece of Track 1-3 at Switch 1 is given OS Switch 3, not that switch's OS block OS Switch 1",
+        )
 
     def test_one_crossover_half_alone_stops(self):
         self.stops(self.without("1,crossover_half,7,5,"), "crossover 7: give both halves")
@@ -309,6 +359,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         owner row, by its ID (staging_device_map.band_refs), renamed; the drawing is left as it is."""
         import staging_device_map as sdm
         from hartlib import device_ids, track_names
+
         bi = next(i for i, (t, _b, _o) in enumerate(self.bands) if self.levels.get(t) == 1)
         refs = sdm.band_refs(self.bands, self.joined, bi)
         owner = track_names.owner_names()
@@ -321,6 +372,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         """The drawn strand names are not read: a strand renamed on the drawing keeps the store's name, and a rename
         in the store is the block's name."""
         import copy
+
         bands = copy.deepcopy(self.bands)
         bi = next(i for i, (t, _b, _o) in enumerate(bands) if self.levels.get(t) == 1)
         for s in bands[bi][1]["strands"].values():
@@ -335,8 +387,14 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
 
     def halves_layer(self, names: dict) -> BL.Layer:
         bands, found = self.renamed(names)
-        return BL.layer(bands, self.runs, found, self.levels, BL.split_edges(found, self.levels, bdm.block_overrides()),
-                        BL.read_exceptions(found, bands, self.levels))
+        return BL.layer(
+            bands,
+            self.runs,
+            found,
+            self.levels,
+            BL.split_edges(found, self.levels, bdm.block_overrides()),
+            BL.read_exceptions(found, bands, self.levels),
+        )
 
     def test_halves_with_one_plan_name_are_numbered_not_merged(self):
         lay = self.halves_layer({"e15.0": "K", "e15.1": "K"})
@@ -363,10 +421,19 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         self.assertEqual(by_name, {"Track Helix Outer": {1, 2}, "Track Helix Inner": {1, 3}})
 
     def test_a_track_with_two_plan_names_must_be_split(self):
-        with self.assertRaisesRegex(BL.BlockError, r"Track 37-39 carries plan names \['K-1', 'K-2'\] but is one "
-                                                   "block"):
-            BL.layer(self.bands, self.runs, self.found, self.levels, {},
-                     BL.read_exceptions(self.found, self.bands, self.levels))
+        with self.assertRaisesRegex(
+            BL.BlockError,
+            r"Track 37-39 carries plan names \['K-1', 'K-2'\] but is one "
+            "block",
+        ):
+            BL.layer(
+                self.bands,
+                self.runs,
+                self.found,
+                self.levels,
+                {},
+                BL.read_exceptions(self.found, self.bands, self.levels),
+            )
 
 
 class Drawings(RepoReadOnly, unittest.TestCase):
@@ -397,7 +464,7 @@ class Drawings(RepoReadOnly, unittest.TestCase):
         try:
             with self.assertRaises(BL.BlockError):
                 BL.drawings(folder)
-            with self.assertRaisesRegex(BL.BlockError, "plan_overrides"):    # the store's lookup too
+            with self.assertRaisesRegex(BL.BlockError, "plan_overrides"):  # the store's lookup too
                 BL.store_names([], [], {}, {}, folder)
         finally:
             os.rmdir(folder)
@@ -419,14 +486,17 @@ class TheCommand(RepoReadOnly, unittest.TestCase):
         import contextlib
         import io
         import staging_device_map as sdm
+
         try:
             bdm.solve()
         except Exception as exc:  # noqa: BLE001  no plugin: nothing to run
             raise unittest.SkipTest(str(exc))
         for exc in (sdm.StagingMapError("staging: bad"), bdm.railroad.FactsError("facts: bad")):
-            with self.subTest(exc=type(exc).__name__), \
-                    unittest.mock.patch.object(bdm, "staging_rows", side_effect=exc), \
-                    contextlib.redirect_stderr(io.StringIO()) as err:
+            with (
+                self.subTest(exc=type(exc).__name__),
+                unittest.mock.patch.object(bdm, "staging_rows", side_effect=exc),
+                contextlib.redirect_stderr(io.StringIO()) as err,
+            ):
                 self.assertEqual(bdm.main(["--check"]), 2)
             self.assertIn("bad", err.getvalue())
 
@@ -439,6 +509,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
     def setUpClass(cls):
         super().setUpClass()
         import build_layout_le as bl
+
         try:
             cls.bands, cls.joined, runs, _corners = bdm.solve()
         except bl.BuildError as exc:
@@ -449,10 +520,10 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         """A copy of the master's two files in a temporary folder, its field file's rows `edit`ed (the owner's hand:
         written as text, unchecked, as a hand edit would be)."""
         d = Path(tempfile.mkdtemp())
-        self.addCleanup(os.rmdir, d)            # runs last: cleanups run in reverse
+        self.addCleanup(os.rmdir, d)  # runs last: cleanups run in reverse
         files = devices.pair_copy(d)
         for p in (files.master, files.field, files.dictionary):
-            self.addCleanup(os.remove, p)       # by full path (rmtree's relative unlinks look like repo writes)
+            self.addCleanup(os.remove, p)  # by full path (rmtree's relative unlinks look like repo writes)
         if edit:
             rows = edit([dict(r) for r in devices.field_rows(files)])
             files.field.write_text(devices.master_text(rows), encoding="utf-8")
@@ -480,98 +551,139 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
     def test_the_wiring_comes_from_the_pins(self):
         """Track Barn and Track EH-1 swap inputs in wiring.csv: both detectors' node, sensor and wiring, and both
         blocks' node and comment, follow; nothing else changes, and no hand file is edited."""
+
         def swap(text):
-            return (text.replace("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,det:block:7A-13C,,,,,,13,7,,,wired,")
-                        .replace("1,detector,det:block:11B-end,,,,,,13,7,,,wired,", "1,detector,det:block:11B-end,,,,,,13,1,,,wired,"))
+            return text.replace(
+                "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,det:block:7A-13C,,,,,,13,7,,,wired,"
+            ).replace(
+                "1,detector,det:block:11B-end,,,,,,13,7,,,wired,", "1,detector,det:block:11B-end,,,,,,13,1,,,wired,"
+            )
+
         got = self.by(self.rows(pins=swap))
         want = self.by(self.rows())
         occ, blk = got[("occupancy", "BS Barn")], got[("block", "Track Barn")]
-        self.assertEqual((occ["system_name"], occ["jmri_name"], occ["wiring"]),
-                         ("M2S1306", "M2S1306", "Node: 13 Block: 7"))
+        self.assertEqual(
+            (occ["system_name"], occ["jmri_name"], occ["wiring"]), ("M2S1306", "M2S1306", "Node: 13 Block: 7")
+        )
         self.assertEqual(blk["node"], "13")
         self.assertEqual(blk["jmri_comment"], "Lead Switch 7 to Switch 13; occupancy Block 13-7 / M2S1306")
         self.assertEqual(got[("occupancy", "BS EH-1")]["system_name"], "M2S1300")
         changed = {k for k in want if got[k] != want[k]}
-        self.assertEqual(changed, {("occupancy", "BS Barn"), ("block", "Track Barn"),
-                                   ("occupancy", "BS EH-1"), ("block", "Track EH-1")})
-        self.assertEqual(self.field(devices.field_rows(self.files), "Track Barn")["jmri_comment"],
-                         "Lead Switch 7 to Switch 13; {occupancy}")      # the owner's words, as they were
+        self.assertEqual(
+            changed,
+            {("occupancy", "BS Barn"), ("block", "Track Barn"), ("occupancy", "BS EH-1"), ("block", "Track EH-1")},
+        )
+        self.assertEqual(
+            self.field(devices.field_rows(self.files), "Track Barn")["jmri_comment"],
+            "Lead Switch 7 to Switch 13; {occupancy}",
+        )  # the owner's words, as they were
 
     def test_a_parts_cells_follow_its_rewired_block(self):
         """OS Switch 9 and OS Switch 11 swap inputs in wiring.csv: their parts (Track 9-11 and Track 11-13) take the
         rewired block's detector (the occupancy part of its comment) on the same build."""
+
         def swap(text):
-            return (text.replace("1,detector,det:os:9,,,,,,13,8,", "1,detector,det:os:9,,,,,,13,2,")
-                        .replace("1,detector,det:os:11,,,,,,13,2,", "1,detector,det:os:11,,,,,,13,8,"))
+            return text.replace("1,detector,det:os:9,,,,,,13,8,", "1,detector,det:os:9,,,,,,13,2,").replace(
+                "1,detector,det:os:11,,,,,,13,2,", "1,detector,det:os:11,,,,,,13,8,"
+            )
+
         got, want = self.by(self.rows(pins=swap)), self.by(self.rows())
         for part, block in (("Track 9-11", "OS Switch 9"), ("Track 11-13", "OS Switch 11")):
             p, b = got[("block", part)], got[("block", block)]
             self.assertNotEqual(b["jmri_comment"], want[("block", block)]["jmri_comment"])
-            self.assertEqual(re.search("occupancy .*$", p["jmri_comment"]).group(0),
-                             re.search("occupancy .*$", b["jmri_comment"]).group(0), part)
+            self.assertEqual(
+                re.search("occupancy .*$", p["jmri_comment"]).group(0),
+                re.search("occupancy .*$", b["jmri_comment"]).group(0),
+                part,
+            )
 
     def test_a_line_blocks_cp_is_the_rule_not_the_owners(self):
         """A line block's cp (and its sensor's, its block's) lists the stations of the switches at its ends, plus a
         station whose tracks name it: written by the rule on every build, so a cp in its field
         row does not stand (and the write would refuse to override it: devices.unmerge)."""
+
         def edit(rows):
             for r in rows:
                 if r["level"] == "1" and r["user_name"] in ("Track Barn", "BS Barn"):
                     r["cp"] = "Brick Plane"
             return rows
+
         by = self.by(self.rows(edit))
-        self.assertEqual((by[("block", "Track Barn")]["cp"], by[("occupancy", "BS Barn")]["cp"]),
-                         ("Barn;Engine House", "Barn;Engine House"))
-        self.assertEqual(by[("block", "Track 9-11")]["cp"], "Barn;Engine House")      # a part: its own ends
+        self.assertEqual(
+            (by[("block", "Track Barn")]["cp"], by[("occupancy", "BS Barn")]["cp"]),
+            ("Barn;Engine House", "Barn;Engine House"),
+        )
+        self.assertEqual(by[("block", "Track 9-11")]["cp"], "Barn;Engine House")  # a part: its own ends
         self.assertEqual(by[("block", "Track East Ext")]["cp"], "Brick Plane;Barn")
         self.assertEqual(by[("block", "Track W-1")]["cp"], "Brick Plane;West Yard")
-        self.assertEqual(by[("block", "OS Switch 1")]["cp"], "Brick Plane")                # an OS block keeps the owner's
+        self.assertEqual(by[("block", "OS Switch 1")]["cp"], "Brick Plane")  # an OS block keeps the owner's
 
     def test_a_station_that_lists_a_track_adds_itself(self):
         places = bdm.read_places()
         more = places._replace(tracks={**places.tracks, "Track Barn": ["Princess"]})
-        self.assertEqual(self.by(self.rows(places=more))[("block", "Track Barn")]["cp"],
-                         "Barn;Engine House;Princess")
+        self.assertEqual(self.by(self.rows(places=more))[("block", "Track Barn")]["cp"], "Barn;Engine House;Princess")
         with self.assertRaisesRegex(bdm.MapError, "Princess lists Nowhere in its tracks, which is no staging block"):
             self.rows(places=places._replace(tracks={"Track Nowhere": ["Princess"]}))
 
     def test_wiring_cells_in_the_field_file_are_overwritten_by_the_pins(self):
-        stale = {"BS Barn": dict(node="4", system_name="M2S498", jmri_name="M2S498"),
-                 "Track Barn": dict(node="4")}
+        stale = {"BS Barn": dict(node="4", system_name="M2S498", jmri_name="M2S498"), "Track Barn": dict(node="4")}
 
         def edit(rows):
             for r in rows:
                 if r["level"] == "1" and r["user_name"] in stale:
                     r.update(stale[r["user_name"]])
             return rows
+
         self.assertEqual(self.rows(edit), self.rows())
 
     def test_pins_that_do_not_fit_stop(self):
         for pins, msg in (
-                (lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n", ""),
-                 "staging block Track Barn: its detector BS Barn has no level 1 row"),
-                # wiring.csv keys a pin by its block's id: an id staging draws no block for, and one the master lacks
-                (lambda t: t + "1,detector,det:mast:5:B:west,,,,,,5,1,,,wired,\n",
-                 r"staging has no block Mast 6LB \(mast:5:B:west\)"),
-                (lambda t: t + "1,detector,det:block:99Z-end,,,,,,5,1,,,wired,\n",
-                 "block:99Z-end is no level 1 device of the device master"),
-                (lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,det:block:37B-helix,,,,,,13,1,,,wired,"),
-                 "Track Helix Inner is a helix block"),
-                (lambda t: t.replace("2,detector,det:block:131AA-helix,,,,,,41,2,,,planned,", "2,detector,det:block:131AA-helix,,,,,,41,x,,,planned,"),
-                 "node, index and ports are numbers")):
+            (
+                lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n", ""),
+                "staging block Track Barn: its detector BS Barn has no level 1 row",
+            ),
+            # wiring.csv keys a pin by its block's id: an id staging draws no block for, and one the master lacks
+            (
+                lambda t: t + "1,detector,det:mast:5:B:west,,,,,,5,1,,,wired,\n",
+                r"staging has no block Mast 6LB \(mast:5:B:west\)",
+            ),
+            (
+                lambda t: t + "1,detector,det:block:99Z-end,,,,,,5,1,,,wired,\n",
+                "block:99Z-end is no level 1 device of the device master",
+            ),
+            (
+                lambda t: t.replace(
+                    "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,",
+                    "1,detector,det:block:37B-helix,,,,,,13,1,,,wired,",
+                ),
+                "Track Helix Inner is a helix block",
+            ),
+            (
+                lambda t: t.replace(
+                    "2,detector,det:block:131AA-helix,,,,,,31,2,,,planned,",
+                    "2,detector,det:block:131AA-helix,,,,,,31,x,,,planned,",
+                ),
+                "node, index and ports are numbers",
+            ),
+        ):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
                 self.rows(pins=pins)
 
     def test_a_block_swapped_onto_a_spare_input_moves_the_spare(self):
         """Track Barn moves to the spare input 2-2 in wiring.csv alone: BS Barn follows, 13-1 becomes a new
         spare row and the old spare row of 2-2 goes: a spare is wiring.csv's alone, so nothing stops."""
-        got = self.rows(pins=lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,det:spare:13-1,,,,,,13,1,,,wired,")
-                        .replace("1,detector,det:spare:2-2,,,,,,2,2,,,wired,", "1,detector,det:block:7A-13C,,,,,,2,2,,,wired,"))
+        got = self.rows(
+            pins=lambda t: t.replace(
+                "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,det:spare:13-1,,,,,,13,1,,,wired,"
+            ).replace("1,detector,det:spare:2-2,,,,,,2,2,,,wired,", "1,detector,det:block:7A-13C,,,,,,2,2,,,wired,")
+        )
         by = self.by(got)
         self.assertEqual(by[("occupancy", "BS Barn")]["system_name"], "M2S201")
         spare = by[("occupancy", "unused Block 13-1")]
-        self.assertEqual((spare["role"], spare["system_name"], spare["wiring"], spare["cp"]),
-                         ("spare", "M2S1300", "Node: 13 Block: 1", ""))
+        self.assertEqual(
+            (spare["role"], spare["system_name"], spare["wiring"], spare["cp"]),
+            ("spare", "M2S1300", "Node: 13 Block: 1", ""),
+        )
         self.assertNotIn(("occupancy", "unused Block 2-2"), by)
 
     def test_a_block_that_becomes_a_part_stops_until_its_field_rows_go(self):
@@ -580,9 +692,12 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         the part, a JMRI block of its own, takes its OS block's control point and detector; the next build over that
         output gives the same rows."""
         extra = "1,track,33,35,,,os:33,,,\n"
-        with self.assertRaisesRegex(bdm.MapError, r"staging block Track East Lead is now part of OS Switch 33 .* still "
-                                                  r"has its block row Track East Lead and occupancy row BS East Lead: "
-                                                  r"remove them"):
+        with self.assertRaisesRegex(
+            bdm.MapError,
+            r"staging block Track East Lead is now part of OS Switch 33 .* still "
+            r"has its block row Track East Lead and occupancy row BS East Lead: "
+            r"remove them",
+        ):
             self.rows(extra_exception=extra)
         gone = ("Track East Lead", "BS East Lead")
         files = self.pair(lambda rows: [r for r in rows if r["user_name"] not in gone])
@@ -590,22 +705,27 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         by = self.by(got)
         part = by[("block", "Track East Lead")]
         self.assertEqual((part["role"], part["part_of"], part["assignment"]), ("part", "OS Switch 33", "virtual"))
-        self.assertEqual(part["cp"], "East End;Princess")                  # its ends, Switches 33 and 35
+        self.assertEqual(part["cp"], "East End;Princess")  # its ends, Switches 33 and 35
         # a JMRI block of its own under new names, the next free number: not the old block's
         self.assertRegex(part["jmri_name"] + " " + part["layout_block"], r"^IB:AUTO:00(\d\d) ILB\1$")
         self.assertNotIn(("occupancy", "BS East Lead"), by)
         spare = by[("occupancy", "unused Block 1-7")]
-        self.assertEqual((spare["role"], spare["assignment"], spare["system_name"], spare["blocks"]),
-                         ("spare", "spare", "M2S106", ""))
+        self.assertEqual(
+            (spare["role"], spare["assignment"], spare["system_name"], spare["blocks"]),
+            ("spare", "spare", "M2S106", ""),
+        )
         # the master takes it and reads it back as written, and the next build over it gives the same rows
         wired = bdm.staging_wired_rows(files)
         # staging's masts and heads are the builder's too: kept as they are here
-        field = devices.field_index(files)          # the owner's cells over them (the merged view is broken here)
-        masts = [{**r, **{c: v for c, v in field.get(devices.key_of(r), {}).items() if c in devices.FIELD_COLUMNS and v}}
-                 for r in devices.generated_rows(files) if r["level"] == "1" and r["layer"] in ("mast", "head")
-                 and r["written_by"] == "build_device_map.py"]
-        out = devices.outputs_after("build_device_map.py", [], files, master_rows=got + wired + masts,
-                                    warn=lambda line: None)     # main and upper's rows are left out: gone
+        field = devices.field_index(files)  # the owner's cells over them (the merged view is broken here)
+        masts = [
+            {**r, **{c: v for c, v in field.get(devices.key_of(r), {}).items() if c in devices.FIELD_COLUMNS and v}}
+            for r in devices.generated_rows(files)
+            if r["level"] == "1" and r["layer"] in ("mast", "head") and r["written_by"] == "build_device_map.py"
+        ]
+        out = devices.outputs_after(
+            "build_device_map.py", [], files, master_rows=got + wired + masts, warn=lambda line: None
+        )  # main and upper's rows are left out: gone
         self.assertIn("unused Block 1-7", out[files.master])
         devices.write_all(files, out)
         self.assertEqual(self.rows(extra_exception=extra, files=files), got)
@@ -614,22 +734,32 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         def edit(rows):
             self.field(rows, "Track Barn")["jmri_comment"] = "Lead Switch 7 to Switch 13; stop"
             return rows
-        with self.assertRaisesRegex(bdm.MapError, r"Track Barn: its jmri_comment .* has no \{occupancy\} for its "
-                                                  r"detector's \"occupancy Block 13-1"):
+
+        with self.assertRaisesRegex(
+            bdm.MapError,
+            r"Track Barn: its jmri_comment .* has no \{occupancy\} for its "
+            r"detector's \"occupancy Block 13-1",
+        ):
             self.rows(edit)
 
     def test_an_owner_rename_is_kept_by_the_rows_id(self):
         """The field file is keyed by id, so a user name the owner changes there renames the
         block (OS Switch 9, id os:9); its part (Track 9-11) and its detector's blocks cell follow, and its beans and
         wiring stay."""
+
         def edit(rows):
             next(r for r in rows if r["id"] == "os:9")["user_name"] = "OS Engine House West"
             return rows
+
         got, want = self.by(self.rows(edit)), self.by(self.rows())
         new, old = got[("block", "OS Engine House West")], want[("block", "OS Switch 9")]
-        self.assertEqual({c: new[c] for c in new if new[c] != old[c]},
-                         {"user_name": "OS Engine House West",
-                          "description": "Block OS Engine House West: the track through the points of its switch."})
+        self.assertEqual(
+            {c: new[c] for c in new if new[c] != old[c]},
+            {
+                "user_name": "OS Engine House West",
+                "description": "Block OS Engine House West: the track through the points of its switch.",
+            },
+        )
         self.assertNotIn(("block", "OS Switch 9"), got)
         self.assertEqual(got[("block", "Track 9-11")]["part_of"], "OS Engine House West")
         self.assertEqual(got[("occupancy", "BS Switch 9")]["blocks"], "OS Engine House West")
@@ -637,13 +767,17 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
     def test_a_field_row_whose_id_is_gone_stops_naming_the_row(self):
         """Decision 3: a field row whose id the plan no longer gives names no row; the build stops and lists it
         (the drawn block with no field row of its id is generated)."""
+
         def edit(rows):
             next(r for r in rows if r["id"] == "os:9")["id"] = "os:99"
             return rows
+
         with self.assertRaises(bdm.MapError) as cm:
             self.rows(edit)
-        self.assertEqual(str(cm.exception), f"staging rows of {devices.FIELD_FILE} the drawing has no block for: "
-                                            "block OS Switch 9 (id os:99)")
+        self.assertEqual(
+            str(cm.exception),
+            f"staging rows of {devices.FIELD_FILE} the drawing has no block for: block OS Switch 9 (id os:99)",
+        )
 
     def test_the_committed_rows_come_back_as_they_are(self):
         got = self.rows()
@@ -657,20 +791,26 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         got, want = self.by(self.rows(drop)), self.by(self.rows())
         new, old = got[("block", "Track Barn")], want[("block", "Track Barn")]
         # its layout block may come back as it was: the next free number can be the one the owner's row held
-        self.assertEqual({c for c in new if new[c] != old[c]} - {"layout_block"},
-                         {"assignment", "system_name", "jmri_name", "jmri_comment", "cats_discipline"})
-        self.assertEqual((new["assignment"], new["system_name"], new["jmri_comment"]),
-                         ("virtual", "", "Track Barn; occupancy Block 13-1 / M2S1300"))
+        self.assertEqual(
+            {c for c in new if new[c] != old[c]} - {"layout_block"},
+            {"assignment", "system_name", "jmri_name", "jmri_comment", "cats_discipline"},
+        )
+        self.assertEqual(
+            (new["assignment"], new["system_name"], new["jmri_comment"]),
+            ("virtual", "", "Track Barn; occupancy Block 13-1 / M2S1300"),
+        )
         self.assertRegex(new["jmri_name"] + " " + new["layout_block"], r"^IB:AUTO:00(\d\d) ILB\1$")
         self.assertEqual(got[("occupancy", "BS Barn")], want[("occupancy", "BS Barn")])
 
     def test_a_block_whose_field_row_gives_no_bean_names_is_numbered(self):
         """A field row with the owner's name and words but no bean names (jmri_name,
         layout_block) gets the builder's numbers; a row with one of the two stops."""
+
         def edit(rows):
             r = self.field(rows, "Track Barn")
             r.update(user_name="Track Barn Lead", system_name="", jmri_name="", layout_block="", assignment="")
             return rows
+
         files = self.pair(edit)
         got = self.by(self.rows(files=files))[("block", "Track Barn Lead")]
         self.assertEqual(got["assignment"], "virtual")
@@ -680,39 +820,61 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         def half(rows):
             self.field(rows, "Track Barn")["layout_block"] = ""
             return rows
-        with self.assertRaisesRegex(bdm.MapError, r"Track Barn \(id block:7A-13C\): it gives jmri_name but not "
-                                                  "layout_block"):
+
+        with self.assertRaisesRegex(
+            bdm.MapError,
+            r"Track Barn \(id block:7A-13C\): it gives jmri_name but not "
+            "layout_block",
+        ):
             self.rows(half)
 
     def test_a_field_row_the_drawing_has_no_block_for_stops(self):
         def add(rows):
-            extra = dict(self.field(rows, "Track Barn"), user_name="Track Nowhere", system_name="IB:AUTO:9999",
-                         jmri_name="IB:AUTO:9999", layout_block="ILB999", id="test:nowhere")
+            extra = dict(
+                self.field(rows, "Track Barn"),
+                user_name="Track Nowhere",
+                system_name="IB:AUTO:9999",
+                jmri_name="IB:AUTO:9999",
+                layout_block="ILB999",
+                id="test:nowhere",
+            )
             at = next(i for i, r in enumerate(rows) if r["level"] == "1" and r["layer"] == "block")
             return rows[:at] + [extra] + rows[at:]
+
         with self.assertRaisesRegex(bdm.MapError, "the drawing has no block for: block Track Nowhere"):
             self.rows(add)
 
     def test_a_spare_in_the_field_file_stops(self):
         """A spare detector is wiring.csv's: a field row for one is refused, naming it."""
+
         def add(rows):
             occ = next(i for i, r in enumerate(rows) if r["level"] == "1" and r["layer"] == "occupancy")
             spare = dict.fromkeys(devices.COLUMNS, "")
-            spare.update(level="1", layer="occupancy", user_name="unused Block 2-2", role="spare", assignment="spare",
-                         id="spare:M2S201")
+            spare.update(
+                level="1",
+                layer="occupancy",
+                user_name="unused Block 2-2",
+                role="spare",
+                assignment="spare",
+                id="spare:M2S201",
+            )
             return rows[:occ] + [spare] + rows[occ:]
-        with self.assertRaisesRegex(bdm.MapError, "occupancy unused Block 2-2 is a spare input .* remove the field "
-                                                  "row"):
+
+        with self.assertRaisesRegex(
+            bdm.MapError, "occupancy unused Block 2-2 is a spare input .* remove the field row"
+        ):
             self.rows(add)
 
     def test_a_spare_in_the_field_file_with_no_name_is_found_by_its_id(self):
         """A field row's user name may be empty (the generated one stands), so a spare's
         field row is found by its id too: one error for it, not a second "no block for" one."""
+
         def add(rows):
             occ = next(i for i, r in enumerate(rows) if r["level"] == "1" and r["layer"] == "occupancy")
             spare = dict.fromkeys(devices.COLUMNS, "")
             spare.update(level="1", layer="occupancy", role="spare", assignment="spare", id="spare:M2S201")
             return rows[:occ] + [spare] + rows[occ:]
+
         with self.assertRaises(bdm.MapError) as cm:
             self.rows(add)
         self.assertIn("occupancy unused Block 2-2 is a spare input", str(cm.exception))
@@ -738,24 +900,36 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
     def test_the_wiring_comes_from_wiring_csv(self):
         """Switches 1 and 3 swap their LCOS numbers and ports: both turnouts and their aliases follow; the alias keeps
         its MTT name and Switch 23 keeps the JMRI name the panel binds ("Switch 23")."""
+
         def swap(t):
-            return (t.replace('1,turnout,switch:1,,,,,,4,0,OU1,"1,2"', "1,turnout,switch:1,,,,,,4,9,OU1,X")
-                     .replace('1,turnout,switch:3,,,,,,4,1,OU1,"3,4"', '1,turnout,switch:3,,,,,,4,0,OU1,"1,2"')
-                     .replace("1,turnout,switch:1,,,,,,4,9,OU1,X", '1,turnout,switch:1,,,,,,4,1,OU1,"3,4"'))
+            return (
+                t.replace('1,turnout,switch:1,,,,,,4,0,OU1,"1,2"', "1,turnout,switch:1,,,,,,4,9,OU1,X")
+                .replace('1,turnout,switch:3,,,,,,4,1,OU1,"3,4"', '1,turnout,switch:3,,,,,,4,0,OU1,"1,2"')
+                .replace("1,turnout,switch:1,,,,,,4,9,OU1,X", '1,turnout,switch:1,,,,,,4,1,OU1,"3,4"')
+            )
+
         by = {r["user_name"]: r for r in self.rows(swap)}
-        self.assertEqual((by["Switch 1"]["system_name"], by["Switch 1"]["jmri_name"], by["Switch 1"]["wiring"]),
-                         ("M2T409", "M2T409", "Node: 4 Turnout: 1 | OU: 1 Ports: 3,4"))
-        self.assertEqual((by["DCC Switch 1"]["system_name"], by["DCC Switch 1"]["wiring"]),
-                         ("MTT100", "Node: 4 Turnout: 1 | OU: 1 Ports: 3,4"))
+        self.assertEqual(
+            (by["Switch 1"]["system_name"], by["Switch 1"]["jmri_name"], by["Switch 1"]["wiring"]),
+            ("M2T409", "M2T409", "Node: 4 Turnout: 1 | OU: 1 Ports: 3,4"),
+        )
+        self.assertEqual(
+            (by["DCC Switch 1"]["system_name"], by["DCC Switch 1"]["wiring"]),
+            ("MTT100", "Node: 4 Turnout: 1 | OU: 1 Ports: 3,4"),
+        )
         self.assertEqual(by["Switch 3"]["system_name"], "M2T408")
         self.assertEqual(by["Switch 23"]["jmri_name"], "Switch 23")
-        self.assertEqual(by["DCC Switch 1"]["dcc"], "100")              # the alias keeps its address
-        self.assertEqual(by["DCC Switch 1"]["notes"], "LCC alias of Switch 1 (M2T409)")    # and names its turnout's
+        self.assertEqual(by["DCC Switch 1"]["dcc"], "100")  # the alias keeps its address
+        self.assertEqual(by["DCC Switch 1"]["notes"], "LCC alias of Switch 1 (M2T409)")  # and names its turnout's
         self.assertEqual(by["DCC Switch 3"]["notes"], "LCC alias of Switch 3 (M2T408)")
 
     def test_the_description_names_the_new_node(self):
-        got = {r["user_name"]: r for r in self.rows(lambda t: t.replace('1,turnout,switch:13,,,,,,4,3,OU1,"7,8"',
-                                                                        '1,turnout,switch:13,,,,,,13,5,OU3,"1,2"'))}
+        got = {
+            r["user_name"]: r
+            for r in self.rows(
+                lambda t: t.replace('1,turnout,switch:13,,,,,,4,3,OU1,"7,8"', '1,turnout,switch:13,,,,,,13,5,OU3,"1,2"')
+            )
+        }
         self.assertEqual(got["Switch 13"]["system_name"], "M2T1313")
         self.assertIn("LCOS node 13", got["Switch 13"]["description"])
 
@@ -773,8 +947,9 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
         got = {r["id"]: r for r in bdm.staging_wired_rows(files)}
         want = {r["id"]: r for r in self.rows()}
         self.assertEqual(got["switch:1"]["user_name"], "Switch Brick West")
-        self.assertEqual({c for c in got["switch:1"] if got["switch:1"][c] != want["switch:1"][c]},
-                         {"user_name", "description"})
+        self.assertEqual(
+            {c for c in got["switch:1"] if got["switch:1"][c] != want["switch:1"][c]}, {"user_name", "description"}
+        )
 
     def field_copy(self, edit) -> devices.Files:
         """A copy of the master's two files with its field rows `edit`ed ({id: {column: value}})."""
@@ -797,41 +972,61 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
     def test_a_turnout_bound_by_its_name_is_renamed_with_its_binding(self):
         """Switch 23's panels bind it by its user name (its field
         jmri_name), so a rename of the user name alone stops, naming both cells; both together pass."""
-        with self.assertRaisesRegex(bdm.MapError, r"staging turnout Switch East \(id switch:23\): its jmri_name "
-                                                  r"'Switch 23' binds it by its old user name; change jmri_name and "
-                                                  r"user_name together"):
+        with self.assertRaisesRegex(
+            bdm.MapError,
+            r"staging turnout Switch East \(id switch:23\): its jmri_name "
+            r"'Switch 23' binds it by its old user name; change jmri_name and "
+            r"user_name together",
+        ):
             bdm.staging_wired_rows(self.field_copy({"switch:23": {"user_name": "Switch East"}}))
-        got = {r["id"]: r for r in bdm.staging_wired_rows(
-            self.field_copy({"switch:23": {"user_name": "Switch East", "jmri_name": "Switch East"}}))}
+        got = {
+            r["id"]: r
+            for r in bdm.staging_wired_rows(
+                self.field_copy({"switch:23": {"user_name": "Switch East", "jmri_name": "Switch East"}})
+            )
+        }
         self.assertEqual((got["switch:23"]["user_name"], got["switch:23"]["jmri_name"]), ("Switch East", "Switch East"))
 
     def test_a_feedback_bound_by_its_old_name_stops(self):
         """The binding check holds a feedback row too, after the owner's values go over it."""
-        with self.assertRaisesRegex(bdm.MapError, r"staging fb FB Switch 1 N \(id fb:1:N\): its jmri_name 'FB Old' "
-                                                  r"binds it by its old user name"):
+        with self.assertRaisesRegex(
+            bdm.MapError,
+            r"staging fb FB Switch 1 N \(id fb:1:N\): its jmri_name 'FB Old' "
+            r"binds it by its old user name",
+        ):
             bdm.staging_wired_rows(self.field_copy({"fb:1:N": {"jmri_name": "FB Old"}}))
 
     def test_an_alias_with_no_dcc_address_stops(self):
         """An alias field row whose switch has no DCC address anywhere stops (it would be a
         broken alias, system name MTT)."""
         with self.assertRaisesRegex(bdm.MapError, r"\(id dcc:1\): an LCC alias needs a DCC address"):
-            bdm.staging_wired_rows(self.field_copy({"dcc:1": {"dcc": "", "system_name": "", "jmri_name": ""},
-                                                    "switch:1": {"dcc": ""}}))
+            bdm.staging_wired_rows(
+                self.field_copy({"dcc:1": {"dcc": "", "system_name": "", "jmri_name": ""}, "switch:1": {"dcc": ""}})
+            )
 
     def test_rows_that_do_not_match_stop(self):
-        for edit, msg in ((lambda t: t.replace('1,turnout,switch:1,,,,,,4,0,OU1,"1,2",wired,\n', ""),
-                           "staging turnout Switch 1: no turnout row for switch:1 in wiring.csv"),
-                          # wiring.csv keys a turnout by its id: one the device master lacks is refused as it is read
-                          (lambda t: t + '1,turnout,switch:999,,,,,,5,0,OU1,"1,2",wired,\n',
-                           "switch:999 is no level 1 device of the device master"),
-                          (lambda t: t.replace('1,turnout,switch:13,,,,,,4,3,', '1,turnout,switch:13,,,,,,41,3,'),
-                           "turnout Switch 13 is on node 41, no staging node")):
+        for edit, msg in (
+            (
+                lambda t: t.replace('1,turnout,switch:1,,,,,,4,0,OU1,"1,2",wired,\n', ""),
+                "staging turnout Switch 1: no turnout row for switch:1 in wiring.csv",
+            ),
+            # wiring.csv keys a turnout by its id: one the device master lacks is refused as it is read
+            (
+                lambda t: t + '1,turnout,switch:999,,,,,,5,0,OU1,"1,2",wired,\n',
+                "switch:999 is no level 1 device of the device master",
+            ),
+            (
+                lambda t: t.replace("1,turnout,switch:13,,,,,,4,3,", "1,turnout,switch:13,,,,,,41,3,"),
+                "turnout Switch 13 is on node 41, no staging node",
+            ),
+        ):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
                 self.rows(edit)
 
 
 class StagingPins(unittest.TestCase):
     """read_staging_pins: staging's detectors as wired, the level 1 rows of wiring.csv."""
+
     HEAD = ",".join(bdm.wiring.COLUMNS) + "\n"
 
     def read(self, text):
@@ -840,29 +1035,37 @@ class StagingPins(unittest.TestCase):
         return bdm.read_staging_pins(p, {1, 2, 13})
 
     def test_read(self):
-        got = self.read("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n1,detector,det:spare:2-2,,,,,,2,2,,,wired,spare\n"
-                        "3,detector,det:block:131BB-helix,,,,,,41,1,,,planned,\n")
-        self.assertEqual([(p.block, p.id, p.sensor, p.wiring, p.input) for p in got],
-                         [("Track Barn", "block:7A-13C", "M2S1300", "Node: 13 Block: 1", "Block 13-1"),
-                          ("", "", "M2S201", "Node: 2 Block: 2", "Block 2-2")])
-        self.assertEqual(len(bdm.read_staging_pins()), 45)                       # the committed file: 43 and 2 spares
+        got = self.read(
+            "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n1,detector,det:spare:2-2,,,,,,2,2,,,wired,spare\n"
+            "3,detector,det:block:131BB-helix,,,,,,41,1,,,planned,\n"
+        )
+        self.assertEqual(
+            [(p.block, p.id, p.sensor, p.wiring, p.input) for p in got],
+            [
+                ("Track Barn", "block:7A-13C", "M2S1300", "Node: 13 Block: 1", "Block 13-1"),
+                ("", "", "M2S201", "Node: 2 Block: 2", "Block 2-2"),
+            ],
+        )
+        self.assertEqual(len(bdm.read_staging_pins()), 45)  # the committed file: 43 and 2 spares
 
     def test_bad_rows_stop(self):
         barn, eh1 = "1,detector,det:block:7A-13C,", "1,detector,det:block:11B-end,"
-        for text, msg in ((barn + ",7,13,,,13,1,,,wired,\n", "named by its block's id alone"),
-                          (barn + ",,,,,41,1,,,wired,\n", "node 41 is no staging node"),
-                          (barn + ",,,,,13,9,,,wired,\n", "a detector's index is 1 to 8, not 9"),
-                          (barn + ",,,,,13,x,,,wired,\n", "node, index and ports are numbers"),
-                          (barn + ",,,,,13,1,,,wired,\n" + eh1 + ",,,,,13,1,,,wired,\n", "node 13 Block 1 is line 2's as well"),
-                          (barn + ",,,,,13,1,,,wired,\n" + barn + ",,,,,13,2,,,wired,\n",
-                           "det:block:7A-13C is line 2's as well"),
-                          ("1,detector,det:block:7A-13C,Track Barn,,,,,13,1,,,wired,\n", "a detector is named by its id, not device"),
-                          ("1,detector,block:7A-13C,,,,,,13,1,,,wired,\n", "a detector's id starts det:")):
+        for text, msg in (
+            (barn + ",7,13,,,13,1,,,wired,\n", "named by its block's id alone"),
+            (barn + ",,,,,41,1,,,wired,\n", "node 41 is no staging node"),
+            (barn + ",,,,,13,9,,,wired,\n", "a detector's index is 1 to 8, not 9"),
+            (barn + ",,,,,13,x,,,wired,\n", "node, index and ports are numbers"),
+            (barn + ",,,,,13,1,,,wired,\n" + eh1 + ",,,,,13,1,,,wired,\n", "node 13 Block 1 is line 2's as well"),
+            (barn + ",,,,,13,1,,,wired,\n" + barn + ",,,,,13,2,,,wired,\n", "det:block:7A-13C is line 2's as well"),
+            ("1,detector,det:block:7A-13C,Track Barn,,,,,13,1,,,wired,\n", "a detector is named by its id, not device"),
+            ("1,detector,block:7A-13C,,,,,,13,1,,,wired,\n", "a detector's id starts det:"),
+        ):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
                 self.read(text)
 
     def test_the_main_and_upper_reader_leaves_staging_rows_alone(self):
         self.assertNotIn("Track Barn", bdm.read_pins())
+
 
 if __name__ == "__main__":
     unittest.main()

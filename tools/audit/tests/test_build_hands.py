@@ -1,5 +1,6 @@
 """build_hands.py: switches.csv holds the current plan hands (not the drawn ones), and only plan rows are rewritten;
 staging rows, which give IDs only, are left as they are."""
+
 from __future__ import annotations
 
 import csv
@@ -7,14 +8,20 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/schematic"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import build_hands as BH  # noqa: E402
 
 # Drawn hands on REV 5 (archive/history/wiki/projects/schematic-maps-handoff.md), in the numbers of 2026-11-19 (121 and 125 crossovers)
 DRAWN_R = "101A 101B 105 107 115 119A 119B 121B 125A 129 131A 131B 211A 211B 221A 221B 223 227 233 231 235 241".split()
-DRAWN_L = ("103A 103B 109 111 113 117 121A 123 127A 125B 127B 201 203 205 209 207 213 215 217A 217B 219 229 237 "
-           "243A 243B 239 245A 245B").split()
+DRAWN_L = (
+    "103A 103B 109 111 113 117 121A 123 127A 125B 127B 201 203 205 209 207 213 215 217A 217B 219 229 237 "
+    "243A 243B 239 245A 245B"
+).split()
 FLIPPED = "101A 101B 103A 103B 105 107 109 111".split()
 
 
@@ -28,6 +35,7 @@ class BuildHands(unittest.TestCase):
     def test_unknown_argument_is_refused(self):
         import contextlib
         import io
+
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             self.assertEqual(BH.main(["--chek"]), 2)
@@ -63,29 +71,37 @@ class PlanAndOwnerRows(unittest.TestCase):
 
     def apply(self, body, plan):
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "switches.csv"
             p.write_text(HEADER + STAGING + body, encoding="utf-8")
             return BH.apply(p, plan)
 
     def test_a_plan_row_takes_the_plan_hand_and_an_owner_row_keeps_its_own(self):
-        body = ("2,101,101A,,,,L,plan,Peninsula,,,,,Yard throat crossover\n"
-                "2,101,101B,,,,L,owner,,,,,,\n"
-                "2,105,105,,,,R,plan,West,,,,,\"Yard ladder, west\"\n")
+        body = (
+            "2,101,101A,,,,L,plan,Peninsula,,,,,Yard throat crossover\n"
+            "2,101,101B,,,,L,owner,,,,,,\n"
+            '2,105,105,,,,R,plan,West,,,,,"Yard ladder, west"\n'
+        )
         got = self.apply(body, {"101A": "R", "101B": "R", "105": "R"})
-        self.assertEqual(got, HEADER + STAGING + "2,101,101A,,,,R,plan,Peninsula,,,,,Yard throat crossover\n"
-                         "2,101,101B,,,,L,owner,,,,,,\n"
-                         "2,105,105,,,,R,plan,West,,,,,\"Yard ladder, west\"\n")
+        self.assertEqual(
+            got,
+            HEADER + STAGING + "2,101,101A,,,,R,plan,Peninsula,,,,,Yard throat crossover\n"
+            "2,101,101B,,,,L,owner,,,,,,\n"
+            '2,105,105,,,,R,plan,West,,,,,"Yard ladder, west"\n',
+        )
 
     def test_a_file_already_current_comes_back_byte_for_byte(self):
-        body = "2,105,105,,,,R,plan,West,,,,,\"Yard ladder\"\n"      # quoting the writer would not use is kept
+        body = '2,105,105,,,,R,plan,West,,,,,"Yard ladder"\n'  # quoting the writer would not use is kept
         self.assertEqual(self.apply(body, {"105": "R"}), HEADER + STAGING + body)
 
     def test_a_new_plan_row_with_no_hand_is_filled(self):
         """The way to add a plan switch, as the no-row message says: a row with hand_source plan and the hand blank."""
         body = "2,105,105,,,,R,plan,West,,,,,\n3,247,247,,,,,plan,Helix,,,,,\n"
-        self.assertEqual(self.apply(body, {"105": "R", "247": "L"}),
-                         HEADER + STAGING + "2,105,105,,,,R,plan,West,,,,,\n3,247,247,,,,L,plan,Helix,,,,,\n")
+        self.assertEqual(
+            self.apply(body, {"105": "R", "247": "L"}),
+            HEADER + STAGING + "2,105,105,,,,R,plan,West,,,,,\n3,247,247,,,,L,plan,Helix,,,,,\n",
+        )
 
     def test_cells_are_compared_as_the_reader_strips_them(self):
         body = "2,105,105 ,,,, L ,plan,West,,,,,\n"
@@ -100,24 +116,31 @@ class PlanAndOwnerRows(unittest.TestCase):
             self.apply("2,105,105,,,,R,plan,West,,,,,\n", {})
 
     def test_a_plan_label_on_a_row_with_no_hand_source_stops(self):
-        with self.assertRaisesRegex(BH.HandsError, r"line 3 \(105\): the plan has a hand for it \(R\); set hand_source"):
+        with self.assertRaisesRegex(
+            BH.HandsError, r"line 3 \(105\): the plan has a hand for it \(R\); set hand_source"
+        ):
             self.apply("2,105,105,,,,,,West,,,,,\n", {"105": "R"})
 
     def test_a_staging_row_is_left_as_it_is(self):
         """naming-layers step 5: a staging row holds IDs only, so a renamed device changes no cell of it; the read
         checks the IDs against the name store given (or the repo's)."""
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "switches.csv"
             p.write_text(HEADER + STAGING, encoding="utf-8")
-            self.assertEqual(BH.apply(p, {}), HEADER + STAGING)              # the repo's name store
-            names = {("1", "os:1"): "OS Switch 1", ("1", "os:3"): "OS Brick West",
-                     ("1", "block:1C-5A#1+1C-5A#2"): "Track Brick"}
+            self.assertEqual(BH.apply(p, {}), HEADER + STAGING)  # the repo's name store
+            names = {
+                ("1", "os:1"): "OS Switch 1",
+                ("1", "os:3"): "OS Brick West",
+                ("1", "block:1C-5A#1+1C-5A#2"): "Track Brick",
+            }
             self.assertEqual(BH.apply(p, {}, names), HEADER + STAGING)
 
     def test_a_staging_id_the_device_master_does_not_have_stops(self):
         with self.assertRaisesRegex(BH.HandsError, r"line 2 \(Switch 1\): thrown_id block:9Z-end is no level 1 device"):
             import tempfile
+
             with tempfile.TemporaryDirectory() as tmp:
                 p = Path(tmp) / "switches.csv"
                 p.write_text(HEADER + STAGING.replace("block:1C-5A#1+1C-5A#2", "block:9Z-end"), encoding="utf-8")
@@ -135,6 +158,7 @@ class Refusals(unittest.TestCase):
         import json
         import tempfile
         from hartlib import layer_files
+
         whole = layer_files.read_file("plan_overrides", BH.OVERRIDES.parent)
         change(whole["main_upper"])
         with tempfile.TemporaryDirectory() as tmp:
@@ -163,6 +187,7 @@ class GraphRead(unittest.TestCase):
 
     def nodes_of(self, text: str | None) -> dict:
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "main.json"
             if text is not None:
@@ -173,7 +198,9 @@ class GraphRead(unittest.TestCase):
         self.assertEqual(self.nodes_of('{"nodes": {"T1": {"kind": "switch"}}}'), {"T1": {"kind": "switch"}})
 
     def test_a_missing_graph_stops(self):
-        with self.assertRaisesRegex(BH.HandsError, r"^build_hands.py: main.json does not read as the plan graph") as stop:
+        with self.assertRaisesRegex(
+            BH.HandsError, r"^build_hands.py: main.json does not read as the plan graph"
+        ) as stop:
             self.nodes_of(None)
         self.assertIsInstance(stop.exception.__cause__, OSError)
 
@@ -183,8 +210,12 @@ class GraphRead(unittest.TestCase):
 
     def test_a_graph_with_no_nodes_object_stops(self):
         for text in ("[]", '{"edges": []}', '{"nodes": []}', '{"nodes": {"T1": 1}}'):
-            with self.subTest(text=text), self.assertRaisesRegex(BH.HandsError, "main.json has no `nodes` object|"
-                                                                 "main.json does not read as the plan graph"):
+            with (
+                self.subTest(text=text),
+                self.assertRaisesRegex(
+                    BH.HandsError, "main.json has no `nodes` object|main.json does not read as the plan graph"
+                ),
+            ):
                 self.nodes_of(text)
 
 
@@ -193,9 +224,12 @@ class MainExit(unittest.TestCase):
         import contextlib
         import io
         from unittest import mock
+
         err = io.StringIO()
-        with mock.patch.object(BH, "build", side_effect=BH.HandsError("build_hands.py: bad row")), \
-                contextlib.redirect_stderr(err):
+        with (
+            mock.patch.object(BH, "build", side_effect=BH.HandsError("build_hands.py: bad row")),
+            contextlib.redirect_stderr(err),
+        ):
             self.assertEqual(BH.main(["--check"]), 1)
         self.assertEqual(err.getvalue(), "build_hands.py: bad row\n")
 

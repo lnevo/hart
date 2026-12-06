@@ -1,5 +1,6 @@
 """hartlib.places (ADR-039 lane L4c): place ids in the cp cells, each read back to the names the builders used
 before. hartlib.occupancy_bindings has its own test (test_occupancy_bindings.py)."""
+
 from __future__ import annotations
 
 import csv
@@ -8,7 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib import devices, level_masts, places  # noqa: E402
 from hartlib.railroad_facts import FactsError  # noqa: E402
@@ -51,7 +54,7 @@ class PlacesTest(unittest.TestCase):
     def test_an_unknown_id_stops_and_a_plain_name_is_kept(self):
         with self.assertRaises(FactsError):
             places.names("st:nowhere", "x line 2")
-        self.assertEqual(places.names("CP 1"), "CP 1")        # a test's own place name
+        self.assertEqual(places.names("CP 1"), "CP 1")  # a test's own place name
         self.assertEqual(places.ids("CP 1"), "CP 1")
 
     def test_readers_see_names(self):
@@ -93,24 +96,30 @@ class NameOnceTest(unittest.TestCase):
     names both rows; a staging interlocking named as a station of its own level is the one exception."""
 
     def test_the_repo_lists_pass(self):
-        t = places.table()                   # raises on a name given twice
+        t = places.table()  # raises on a name given twice
         shared = sorted(n for n in t.by_name if sum(1 for v in t.by_id.values() if v == n) > 1)
-        self.assertEqual(shared, ["Barn", "Brick Plane", "East End", "Princess"])   # the four staging interlockings
+        self.assertEqual(shared, ["Barn", "Brick Plane", "East End", "Princess"])  # the four staging interlockings
         for name in shared:
             ids = sorted(i for i, v in t.by_id.items() if v == name)
             self.assertEqual([i.split(":")[0] for i in ids], ["cp", "st"], name)
             self.assertTrue(t.by_name[name].startswith("st:"), name)
 
     def test_two_stations_of_one_name_on_a_level_stop_naming_both(self):
-        with self.assertRaisesRegex(FactsError, r"stations.csv line 3 \(A, level 1\): station 'A' is the name of "
-                                                r"stations.csv line 2 \(A, level 1\) as well"):
+        with self.assertRaisesRegex(
+            FactsError,
+            r"stations.csv line 3 \(A, level 1\): station 'A' is the name of "
+            r"stations.csv line 2 \(A, level 1\) as well",
+        ):
             places._table(b"station_id,level,station\nst:a,1,A\nst:b,1,A\n", NO_CPS)
 
     def test_a_name_on_two_levels_stops(self):
         with self.assertRaisesRegex(FactsError, r"line 3 \(A, level 2\).* is the name of .*line 2 \(A, level 1\)"):
             places._table(b"station_id,level,station\nst:a,1,A\nst:b,2,A\n", NO_CPS)
-        with self.assertRaisesRegex(FactsError, r"interlockings.csv line 3 \(CP 1, level 3\): interlocking 'CP 1' "
-                                                r"is the name of interlockings.csv line 2 \(CP 1, level 2\)"):
+        with self.assertRaisesRegex(
+            FactsError,
+            r"interlockings.csv line 3 \(CP 1, level 3\): interlocking 'CP 1' "
+            r"is the name of interlockings.csv line 2 \(CP 1, level 2\)",
+        ):
             places._table(b"station_id,level,station\n", b"cp_id,level,interlocking\ncp:1,2,CP 1\ncp:2,3,CP 1\n")
 
     def test_an_interlocking_may_carry_its_stations_name_on_its_level_only(self):
@@ -118,10 +127,12 @@ class NameOnceTest(unittest.TestCase):
         self.assertEqual((t.by_name["A"], t.by_id["cp:a"]), ("st:a", "A"))
         with self.assertRaisesRegex(FactsError, r"interlockings.csv line 2 \(A, level 2\).*stations.csv line 2"):
             places._table(b"station_id,level,station\nst:a,1,A\n", b"cp_id,level,interlocking\ncp:a,2,A\n")
-        with self.assertRaisesRegex(FactsError, r"interlockings.csv line 3 \(A, level 1\): interlocking 'A' is the "
-                                                r"name of interlockings.csv line 2 \(A, level 1\) as well"):
-            places._table(b"station_id,level,station\nst:a,1,A\n",
-                          b"cp_id,level,interlocking\ncp:a,1,A\ncp:b,1,A\n")
+        with self.assertRaisesRegex(
+            FactsError,
+            r"interlockings.csv line 3 \(A, level 1\): interlocking 'A' is the "
+            r"name of interlockings.csv line 2 \(A, level 1\) as well",
+        ):
+            places._table(b"station_id,level,station\nst:a,1,A\n", b"cp_id,level,interlocking\ncp:a,1,A\ncp:b,1,A\n")
 
 
 def copy_with_lists(data: Path, renames: dict[str, str]) -> devices.Files:
@@ -154,9 +165,9 @@ class CopyListsTest(unittest.TestCase):
     def test_table_and_names_take_the_copys_lists(self):
         self.assertEqual(places.lists_beside(self.files), self.folder)
         self.assertEqual(places.names("st:barn;st:engine-house", schematic=self.folder), "Barn;Roundhouse")
-        self.assertEqual(places.names("st:barn;st:engine-house"), "Barn;Engine House")      # the repo's
+        self.assertEqual(places.names("st:barn;st:engine-house"), "Barn;Engine House")  # the repo's
         self.assertEqual(places.ids("Roundhouse", schematic=self.folder), "st:engine-house")
-        self.assertEqual(places.ids("Roundhouse"), "Roundhouse")             # the repo has no such place
+        self.assertEqual(places.ids("Roundhouse"), "Roundhouse")  # the repo has no such place
         self.assertIs(places.table(self.folder), places.table(self.folder))  # one Table per content
 
     def test_the_copied_master_reads_and_writes_by_its_lists(self):
@@ -168,7 +179,7 @@ class CopyListsTest(unittest.TestCase):
         self.assertIn("st:barn;st:engine-house", text)
         self.assertNotIn("Roundhouse", text)
         devices.write_generated(devices.generated_rows(self.files), self.files)
-        self.assertEqual(self.files.master.read_bytes(), devices.MASTER.read_bytes())   # read back byte for byte
+        self.assertEqual(self.files.master.read_bytes(), devices.MASTER.read_bytes())  # read back byte for byte
 
     def test_the_copied_masts_file_reads_by_its_lists(self):
         masts = level_masts.read(self.folder / level_masts.PATH.name)
@@ -181,8 +192,7 @@ class CopyListsTest(unittest.TestCase):
     def test_a_changed_list_is_read_again(self):
         self.assertIn("Barn;Roundhouse", {r.cp for r in devices.load(self.files)})
         stations = self.folder / places.STATIONS.name
-        stations.write_text(stations.read_text(encoding="utf-8").replace("Roundhouse", "Engine Shed"),
-                            encoding="utf-8")
+        stations.write_text(stations.read_text(encoding="utf-8").replace("Roundhouse", "Engine Shed"), encoding="utf-8")
         self.assertIn("Barn;Engine Shed", {r.cp for r in devices.load(self.files)})
 
     def test_a_copy_with_no_lists_reads_the_repos(self):
@@ -195,8 +205,11 @@ class CopyListsTest(unittest.TestCase):
         stations = self.folder / places.STATIONS.name
         lines = stations.read_text(encoding="utf-8").splitlines(keepends=True)
         stations.write_text("".join(l for l in lines if not l.startswith("st:engine-house,")), encoding="utf-8")
-        with self.assertRaisesRegex(devices.DevicesError, r"devices_generated.csv line \d+: st:engine-house is no "
-                                                          "station_id"):
+        with self.assertRaisesRegex(
+            devices.DevicesError,
+            r"devices_generated.csv line \d+: st:engine-house is no "
+            "station_id",
+        ):
             devices.load(self.files)
 
 
@@ -211,11 +224,18 @@ class OneErrorTypeTest(unittest.TestCase):
 # The cp each turnout row held before the owner dropped it (2026-11-25): staging's desk area, main and upper's
 # interlocking, with Plane's Switch 5 since in Brick Plane. Every other turnout (a local switch of a yard or spur) had
 # none.
-BEFORE = {"1": {"st:brick": "1 3 5", "st:barn": "7", "st:engine-house": "9 11 13",
-                "st:south-yard": "15 17 19 21", "st:east-end": "23 25 27 29 31 33", "st:princess": "35 37 39"},
-          "2": {"cp:107": "107 109 111 117 119", "cp:123": "123 125", "cp:127": "127 131"},
-          "3": {"cp:201": "201 203 219 221", "cp:211": "211", "cp:217": "217", "cp:223": "223",
-                "cp:225": "225 227 229"}}
+BEFORE = {
+    "1": {
+        "st:brick": "1 3 5",
+        "st:barn": "7",
+        "st:engine-house": "9 11 13",
+        "st:south-yard": "15 17 19 21",
+        "st:east-end": "23 25 27 29 31 33",
+        "st:princess": "35 37 39",
+    },
+    "2": {"cp:107": "107 109 111 117 119", "cp:123": "123 125", "cp:127": "127 131"},
+    "3": {"cp:201": "201 203 219 221", "cp:211": "211", "cp:217": "217", "cp:223": "223", "cp:225": "225 227 229"},
+}
 
 
 class SwitchPlaceTest(unittest.TestCase):
@@ -235,10 +255,10 @@ class SwitchPlaceTest(unittest.TestCase):
             self.assertEqual(devices.place(r), places.names(want.get((level, number), "")), r.id)
 
     def test_a_switch_in_two_stations_takes_its_desk_area(self):
-        self.assertEqual(places.switch_place(1, 3), "st:brick")            # also in West Yard, of the Brick area
+        self.assertEqual(places.switch_place(1, 3), "st:brick")  # also in West Yard, of the Brick area
         self.assertEqual(places.switch_place("1", "9"), "st:engine-house")  # also in Barn; a desk area of its own
-        self.assertEqual(places.switch_place("1", "5"), "st:brick")         # staging's interlocking Brick Plane has it
-        self.assertEqual(places.switch_place("2", "101"), "")               # a local switch
+        self.assertEqual(places.switch_place("1", "5"), "st:brick")  # staging's interlocking Brick Plane has it
+        self.assertEqual(places.switch_place("2", "101"), "")  # a local switch
 
     def test_a_copy_of_the_lists_names_its_own_turnouts(self):
         """A device master read from a copy takes the copy's switch lists (places.lists_beside), not the repo's."""
@@ -250,12 +270,12 @@ class SwitchPlaceTest(unittest.TestCase):
             text = (data / "schematic" / places.INTERLOCKINGS.name).read_text(encoding="utf-8")
             row = next(line for line in text.splitlines() if line.startswith("cp:217,"))
             self.assertIn(",CP 217,217,", row)
-            moved = text.replace(row, row.replace(",CP 217,217,", ',CP 217,"217,219",'))   # 219 is CP 201's too
+            moved = text.replace(row, row.replace(",CP 217,217,", ',CP 217,"217,219",'))  # 219 is CP 201's too
             (data / "schematic" / places.INTERLOCKINGS.name).write_text(moved, encoding="utf-8")
             folder = places.lists_beside(data)
             self.assertEqual(folder, data / "schematic")
             self.assertEqual(places.lists_beside(None), None)
-            with self.assertRaisesRegex(FactsError, "switch 219 .*is in"):     # the copy's lists are read
+            with self.assertRaisesRegex(FactsError, "switch 219 .*is in"):  # the copy's lists are read
                 places.switch_places(folder)
             (data / "schematic" / places.INTERLOCKINGS.name).write_text(text, encoding="utf-8")
             self.assertEqual(places.switch_place(3, 217, folder), "cp:217")
@@ -266,30 +286,44 @@ class SwitchPlaceTest(unittest.TestCase):
 
     def test_a_turnout_id_that_names_no_switch_stops(self):
         for ident in ("", "switch:", "switch:07", "switch:7a", "test:turnout:Switch 7", "os:7"):
-            with self.subTest(ident), self.assertRaisesRegex(FactsError, rf"turnout 'Switch 7' \(level 2\): id "
-                                                                         rf"'{ident}' is not switch:<n> or dcc:<n>"):
+            with (
+                self.subTest(ident),
+                self.assertRaisesRegex(
+                    FactsError,
+                    rf"turnout 'Switch 7' \(level 2\): id "
+                    rf"'{ident}' is not switch:<n> or dcc:<n>",
+                ),
+            ):
                 places.of({"layer": "turnout", "id": ident, "level": "2", "cp": "", "user_name": "Switch 7"})
 
     def test_check_rows_holds_every_turnout_id_to_its_role(self):
         rows = [r.cells() for r in devices.load()]
         turnouts = [r for r in rows if r["layer"] == "turnout" and r["level"]]
-        self.assertEqual({r["role"] for r in turnouts}, {"turnout", "lcc_alias"})      # every real row passes
+        self.assertEqual({r["role"] for r in turnouts}, {"turnout", "lcc_alias"})  # every real row passes
         devices.check_rows(rows)
         switch = next(r for r in turnouts if r["role"] == "turnout")
         alias = next(r for r in turnouts if r["role"] == "lcc_alias")
-        for row, ident, why in ((switch, "switch:07", "is not switch:<switch number>"),
-                                (switch, "switch:1a", "is not switch:<switch number>"),
-                                (switch, alias["id"], "is not switch:<switch number>"),
-                                (alias, switch["id"], "is not dcc:<switch number>"),
-                                (alias, "dcc:", "is not dcc:<switch number>")):
+        for row, ident, why in (
+            (switch, "switch:07", "is not switch:<switch number>"),
+            (switch, "switch:1a", "is not switch:<switch number>"),
+            (switch, alias["id"], "is not switch:<switch number>"),
+            (alias, switch["id"], "is not dcc:<switch number>"),
+            (alias, "dcc:", "is not dcc:<switch number>"),
+        ):
             with self.subTest(ident):
                 changed = [dict(r, id=ident) if r is row else r for r in rows]
-                with self.assertRaisesRegex(devices.DevicesError, rf"{row['user_name']} \(level {row['level']}, "
-                                                                  rf"turnout\): id '{ident}' {why}"):
+                with self.assertRaisesRegex(
+                    devices.DevicesError,
+                    rf"{row['user_name']} \(level {row['level']}, "
+                    rf"turnout\): id '{ident}' {why}",
+                ):
                     devices.check_rows(changed)
         changed = [dict(r, role="os") if r is switch else r for r in rows]
-        with self.assertRaisesRegex(devices.DevicesError, rf"{switch['user_name']} .*a turnout row's role is turnout "
-                                                          "or lcc_alias, not 'os'"):
+        with self.assertRaisesRegex(
+            devices.DevicesError,
+            rf"{switch['user_name']} .*a turnout row's role is turnout "
+            "or lcc_alias, not 'os'",
+        ):
             devices.check_rows(changed)
 
     def test_a_cp_put_back_on_a_turnout_row_stops(self):

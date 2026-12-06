@@ -7,6 +7,7 @@ the one panel, every staging turnout as the live panel in tables.xml has it (ide
 name, type, continuing route and leg blocks), every mast resolving to the blocks and kind of slot masts.csv gives it, the panel's own items
 (panel_items.json) each once, no Entry/Exit sensor (parked), and the audits passing on it.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -22,7 +23,12 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/audit/tests")
 import test_build_layout_le as T  # noqa: E402  loads the builder and the audit once
 
 B, AUDIT = T.B, T.AUDIT
@@ -38,6 +44,7 @@ def optional_staging() -> set:
     """Staging's optional block contents icons (preferences.json's staging section, le_labels): its parts, named
     as the plugin reads them (the hand file gives their block IDs; hartlib.layer_files.merged names them)."""
     from hartlib import layer_files
+
     prefs = layer_files.merged(B.pd.DATA, "preferences")
     return set(prefs["staging"]["le_labels"].get("optional_block_contents", []))
 
@@ -73,18 +80,18 @@ def item_elements(data: dict) -> list[ET.Element]:
     return [ET.fromstring(m["xml"]) for it in data["items"] for m in (it.get("members") or [it])]
 
 
-
 # South Yard's tracks, whose names stand on one centre x (preferences.json[staging] le_labels name_columns)
 SOUTH_YARD = ("S-R", "S-1", "S-2", "S-3", "S-4")
+
 
 class Cutover(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.data, cls.P, cls.names, cls.bands = cutover()
         cls.root = tables.loads(cls.data).root
-        cls.live = T.stripped()                                     # the tables the build draws on
+        cls.live = T.stripped()  # the tables the build draws on
         cls.le = tables.layout_editor(cls.root, LIVE)
-        cls.live_le = tables.layout_editor(tables.read(paths.REPO_TABLES_XML), LIVE)     # the live generated panel
+        cls.live_le = tables.layout_editor(tables.read(paths.REPO_TABLES_XML), LIVE)  # the live generated panel
         cls.items = B.panel_items.load(B.PANEL_ITEMS)
         cls.slots = B.slots_module()
 
@@ -105,10 +112,12 @@ class Cutover(unittest.TestCase):
         self.assertEqual(self.items["attributes"]["scrollable"], "none")
         w, h = int(self.le.get("panelwidth")), int(self.le.get("panelheight"))
         # the window is the panel and its frame, at most the le_window; the stretched panel (le_stretch) is wider than it
-        self.assertEqual((int(self.le.get("windowwidth")), int(self.le.get("windowheight"))),
-                         (min(w + 18, T.le_window()[0]), min(h + 60, T.le_window()[1])))
+        self.assertEqual(
+            (int(self.le.get("windowwidth")), int(self.le.get("windowheight"))),
+            (min(w + 18, T.le_window()[0]), min(h + 60, T.le_window()[1])),
+        )
         self.assertEqual(self.P.scale, (self.P.staging_fit[0] * stretch()[0], self.P.staging_fit[1]))
-        self.assertTrue(0.7 < self.P.staging_fit[0] < 0.9, self.P.staging_fit)     # staging's own fit to le_window
+        self.assertTrue(0.7 < self.P.staging_fit[0] < 0.9, self.P.staging_fit)  # staging's own fit to le_window
 
     def test_no_placeholders_in_staging_mode(self) -> None:
         """Staging drawn alone binds only staging's beans, though the base holds every level's (naming-layers step
@@ -116,9 +125,10 @@ class Cutover(unittest.TestCase):
         live_lb = {tables.user_name(b) for b in tables.layout_blocks(self.live) if not T.is_new(b)}
         self.assertLessEqual(T.used_blocks(self.le), live_lb)
         staging = set(self.names[staging_key(self.bands)]["os"].values()) | {
-            b for v in self.names[staging_key(self.bands)]["blocks"].values() for b in v}
-        self.assertEqual(T.used_blocks(self.le), staging)          # the staging device map's blocks, all drawn
-        self.assertEqual({s.get("hidden") for s in self.le.findall("tracksegment")}, {"no"})     # no helix joins
+            b for v in self.names[staging_key(self.bands)]["blocks"].values() for b in v
+        }
+        self.assertEqual(T.used_blocks(self.le), staging)  # the staging device map's blocks, all drawn
+        self.assertEqual({s.get("hidden") for s in self.le.findall("tracksegment")}, {"no"})  # no helix joins
 
     def test_levels_are_checked(self) -> None:
         with self.assertRaisesRegex(B.BuildError, "levels must be"):
@@ -130,28 +140,31 @@ class Cutover(unittest.TestCase):
         self.assertEqual({t.get("ident") for t in self.le.findall("layoutturnout")}, idents)
         live = {i: f for i, f in B.turnout_facts(self.live_le).items() if i in idents}
         self.assertEqual(len(live), 20)
-        self.assertEqual(B.turnout_facts(self.le), live)          # ident, name, type, continuing, leg blocks
+        self.assertEqual(B.turnout_facts(self.le), live)  # ident, name, type, continuing, leg blocks
 
     def test_every_mast_resolves_exactly_as_staging_masts_says(self) -> None:
-        key = lambda m: (m["kind"], m["facing"], list(m["protects"]), m.get("turnout"))      # noqa: E731
+        key = lambda m: (m["kind"], m["facing"], list(m["protects"]), m.get("turnout"))  # noqa: E731
         gen = {m["mast"]: key(m) for m in self.slots.Index(self.le).masts()}
         facts = {n: key(f) for n, f in B.sdm.mast_facts().items()}
         self.assertEqual(len(facts), 30)
-        self.assertEqual(gen, facts)                   # kind, blocks and turnout: what discovery reads
-        self.assertEqual(self.P.moved, [])             # no helix-entrance exception in staging mode
+        self.assertEqual(gen, facts)  # kind, blocks and turnout: what discovery reads
+        self.assertEqual(self.P.moved, [])  # no helix-entrance exception in staging mode
         self.assertEqual(self.P.unplaced, [])
 
     def test_no_entry_exit_sensor_icon_or_ladder_button(self) -> None:
         # Entry/Exit is parked (hartlib.parked): no NX sensor in any slot, no NX icon, no yard ladder button
-        slots = [el for el in self.le.iter() if (el.tag.startswith("sensor") and el.tag[-1:] in "ABCD"
-                                                 and el.tag != "sensoricon")
-                 or any(k.endswith("boundsensor") for k in el.attrib)]
+        slots = [
+            el
+            for el in self.le.iter()
+            if (el.tag.startswith("sensor") and el.tag[-1:] in "ABCD" and el.tag != "sensoricon")
+            or any(k.endswith("boundsensor") for k in el.attrib)
+        ]
         self.assertEqual(slots, [])
         self.assertFalse([i for i in self.le.iter("sensoricon") if (i.get("sensor") or "").startswith("NX ")])
         self.assertFalse([i for i in self.le.iter("turnouticon") if (i.get("turnout") or "").startswith("IT:HART:YL:")])
 
     def test_audit_passes_strict_on_the_candidate(self) -> None:
-        staging = AUDIT.load_staging_masts()        # the mast rule's file
+        staging = AUDIT.load_staging_masts()  # the mast rule's file
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "tables_cutover.xml"
             path.write_bytes(self.data)
@@ -161,8 +174,9 @@ class Cutover(unittest.TestCase):
                 cli = AUDIT.main(["--strict", "--tables", str(path), "--generated"])
         self.assertEqual(audit.errors, [])
         # the candidate holds no logic (the generator adds the discovered file), the rest waits for Stage 1
-        self.assertTrue(all("run Stage 1" in w or "adds the discovered logic" in w for w in audit.warnings),
-                        audit.warnings)
+        self.assertTrue(
+            all("run Stage 1" in w or "adds the discovered logic" in w for w in audit.warnings), audit.warnings
+        )
         self.assertEqual(drift, [])
         self.assertEqual(audit.facts["panel"], LIVE)
         self.assertEqual(cli, 1)
@@ -171,8 +185,9 @@ class Cutover(unittest.TestCase):
     def test_the_candidate_carries_one_generated_panel_marker(self) -> None:
         self.assertTrue(tables.generated_panel(self.le))
         self.assertFalse([el for el in item_elements(self.items) if el.get("text") == tables.GENERATED_PANEL_MARKER])
-        self.assertEqual(1, sum(lb.get("text") == tables.GENERATED_PANEL_MARKER
-                                for lb in self.root.iter("positionablelabel")))
+        self.assertEqual(
+            1, sum(lb.get("text") == tables.GENERATED_PANEL_MARKER for lb in self.root.iter("positionablelabel"))
+        )
 
     # ---- the panel's own items (panel_items.json)
     def test_every_panel_item_once(self) -> None:
@@ -185,8 +200,8 @@ class Cutover(unittest.TestCase):
                 c.attrib.pop("y")
                 c.tail = None
                 got[B.canon(c)] += 1
-        self.assertEqual(want - got, Counter())               # each item there, attributes as the file has them
-        self.assertEqual(len(item_elements(self.items)), 15)          # the compass back
+        self.assertEqual(want - got, Counter())  # each item there, attributes as the file has them
+        self.assertEqual(len(item_elements(self.items)), 15)  # the compass back
         self.assertEqual(self.P.items["count"], 15)
 
     def test_what_panel_status_and_signal_coordinator_look_up(self) -> None:
@@ -199,7 +214,7 @@ class Cutover(unittest.TestCase):
         self.assertLessEqual({"LCOS", "Turnouts", "Signals", "Track Power", "HART RAILROAD"}, texts)
         self.assertNotIn("Neville Island", texts)
         bcis = Counter(i.get("blockcontents") for i in self.le.findall("BlockContentsIcon"))
-        self.assertEqual(set(bcis.values()), {1})              # one block contents icon per block
+        self.assertEqual(set(bcis.values()), {1})  # one block contents icon per block
         # but the optional ones with no clean spot (logged): staging's Track 29-31 at candidate C1's grid (owner,
         # 2026-11-21; Track 27-29 and 31-33 at the 1920 x 1032 window's grid before it, 11-13 and 13-15 at 1900 x 1140)
         self.assertEqual(T.used_blocks(self.le) - set(bcis), {"Track 29-31"})
@@ -217,13 +232,13 @@ class Cutover(unittest.TestCase):
         lower = Counter(t.lower() for t in texts if t)
         for caption in ("Brick Plane", "South Yard", "Princess"):
             with self.subTest(caption=caption):
-                self.assertGreaterEqual(lower[caption.lower()], 1)         # the plugin's station caption
+                self.assertGreaterEqual(lower[caption.lower()], 1)  # the plugin's station caption
 
     def test_the_run_reports_the_panel_items(self) -> None:
         with mock.patch.object(B, "build", return_value=(self.data, self.P, self.names, self.bands)) as built:
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(B.main(["--levels", "staging"]), 0)
-        built.assert_called_with(levels="staging", as_live=True)       # on the generator's base, never a tables file
+        built.assert_called_with(levels="staging", as_live=True)  # on the generator's base, never a tables file
         self.assertIn("nothing written", out.getvalue())
         self.assertIn("  panel items: 15 elements from", out.getvalue())
         self.assertIn("panel 'HART Railroad'", out.getvalue())
@@ -234,13 +249,23 @@ class Cutover(unittest.TestCase):
         for levels in B.LEVELS:
             with self.subTest(levels=levels), self.assertRaisesRegex(B.BuildError, "retired.*as_live"):
                 B.build(levels=levels)
-        for name in ("TRIAL", "TRIAL_STAGING", "TRIAL_LE_LABELS", "PANEL_NAME", "CUTOVER", "CUTOVER_STAGING",
-                     "default_out", "staging_out", "live_target", "APPROVED", "check_approved",
-                     "check_staging_unchanged"):
+        for name in (
+            "TRIAL",
+            "TRIAL_STAGING",
+            "TRIAL_LE_LABELS",
+            "PANEL_NAME",
+            "CUTOVER",
+            "CUTOVER_STAGING",
+            "default_out",
+            "staging_out",
+            "live_target",
+            "APPROVED",
+            "check_approved",
+            "check_staging_unchanged",
+        ):
             self.assertFalse(hasattr(B, name), name)
         for argv in (["--as-live"], ["--check"], ["--out", "x.xml"], ["--approve-staging"], ["--review"]):
-            with self.subTest(argv=argv), self.assertRaises(SystemExit), \
-                    contextlib.redirect_stderr(io.StringIO()):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
                 B.main(argv)
 
 
@@ -264,8 +289,8 @@ class ThreeLevels(unittest.TestCase):
 
     def test_staging_is_joined_at_the_helix(self) -> None:
         # The helix-join release: the helix bumpers become anchors, their tracks run on
-        self.assertTrue([j for (b, j) in self.P.join_ends if b == 0])           # the helix joins reach staging
-        self.assertEqual(self.names[staging_key(self.bands)]["joins"], "other")               # the build joins the helix
+        self.assertTrue([j for (b, j) in self.P.join_ends if b == 0])  # the helix joins reach staging
+        self.assertEqual(self.names[staging_key(self.bands)]["joins"], "other")  # the build joins the helix
         self.assertEqual(sum(1 for s in self.le.findall("tracksegment") if s.get("hidden") == "yes"), 4)
         self.assertEqual(self.P.scale, self.base[1].scale)
 
@@ -279,16 +304,20 @@ class ThreeLevels(unittest.TestCase):
 
     def test_the_compass_rose_beside_the_status_cluster_and_the_plain_backdrop(self) -> None:
         urls = [el.find("icon").get("url") for el in self.le.iter("positionablelabel") if el.find("icon") is not None]
-        self.assertEqual(sorted(u for u in urls if "hart_panel" in u),
-                         ["preference:resources/misc/hart_panel_bg_plain.jpg",
-                          "preference:resources/misc/hart_panel_compass.png"])       # owner, 2026-11-18
+        self.assertEqual(
+            sorted(u for u in urls if "hart_panel" in u),
+            ["preference:resources/misc/hart_panel_bg_plain.jpg", "preference:resources/misc/hart_panel_compass.png"],
+        )  # owner, 2026-11-18
         for name in ("hart_panel_bg_plain.jpg", "hart_panel_compass.png"):
             self.assertTrue((T.ROOT / "jmri/resources/misc" / name).exists(), name)
-        rose = next(el for el in self.le.iter("positionablelabel")
-                    if el.find("icon") is not None and el.find("icon").get("url").endswith("hart_panel_compass.png"))
+        rose = next(
+            el
+            for el in self.le.iter("positionablelabel")
+            if el.find("icon") is not None and el.find("icon").get("url").endswith("hart_panel_compass.png")
+        )
         caption = next(el for el in self.le.iter("positionablelabel") if el.get("text") == "Track Power")
         compass = next(it for it in B.panel_items.load(B.PANEL_ITEMS)["items"] if it["id"] == "compass")
-        self.assertEqual(int(rose.get("x")) + compass["size"][0] + 10, int(caption.get("x")))   # 10 px left of them
+        self.assertEqual(int(rose.get("x")) + compass["size"][0] + 10, int(caption.get("x")))  # 10 px left of them
         # the backdrop is panel_items.json's: the plain picture, at the panel's corner
         backdrop = next(it for it in B.panel_items.load(B.PANEL_ITEMS)["items"] if it["id"] == "backdrop")
         self.assertIn("hart_panel_bg_plain.jpg", backdrop["xml"])
@@ -297,6 +326,7 @@ class ThreeLevels(unittest.TestCase):
     def test_the_status_cluster_stands_between_staging_and_main(self) -> None:
         def box(el):
             return int(el.get("x")), int(el.get("y"))
+
         status = {"LCOS", "Turnouts", "Signals", "Track Power", "Bridge HBLOOP", "SML Mode", "IH9990"}
         rows = {}
         for el in self.le:
@@ -307,19 +337,19 @@ class ThreeLevels(unittest.TestCase):
         self.assertEqual((len(captions), len(lamps)), (4, 4))
         # right edges in one line as JMRI draws Dialog on the Pi (pi_dialog), 4 px left of the lamps
         rights = {box(c)[0] + B.panel_items.pi_dialog.width(c.get("text"), 12) for c in captions}
-        self.assertEqual(len(rights), 1)                    # right-justified ...
+        self.assertEqual(len(rights), 1)  # right-justified ...
         self.assertTrue(all(c.get("justification") == "right" for c in captions))
-        self.assertEqual(len({box(l)[0] for l in lamps}), 1)                     # ... lamps in a column beside them
+        self.assertEqual(len({box(l)[0] for l in lamps}), 1)  # ... lamps in a column beside them
         self.assertEqual(min(box(l)[0] for l in lamps) - rights.pop(), 4)
-        right = max(box(l)[0] + 21 for l in lamps)          # the lamps' right edge: by the panel's right edge
+        right = max(box(l)[0] + 21 for l in lamps)  # the lamps' right edge: by the panel's right edge
         width = int(tables.layout_editor(tables.loads(self.base[0]).root, LIVE).get("panelwidth"))
         self.assertLessEqual(right, width - B.panel_items.EDGE)
         self.assertGreater(right, width - B.panel_items.EDGE - 80)
         staging_low = self.P.band_boxes[0][3]
         main_title = next(lb for lb in self.P.labels if lb["text"] == "MAIN LEVEL")
         for el in captions + lamps:
-            self.assertGreater(box(el)[1], staging_low - 40)                          # in the gap ...
-            self.assertLess(box(el)[1] + 20, main_title["box"][1])                    # ... above the main level
+            self.assertGreater(box(el)[1], staging_low - 40)  # in the gap ...
+            self.assertLess(box(el)[1] + 20, main_title["box"][1])  # ... above the main level
 
     def test_the_gaps_between_levels_are_as_small_as_is_clean(self) -> None:
         self.assertEqual(len(self.P.gaps), 2)
@@ -329,24 +359,29 @@ class ThreeLevels(unittest.TestCase):
         titles = [lb for lb in self.P.labels if lb.get("kind") == "title"][1:]
         extent = B.plugin()[1].extent
         lows = [max(extent(self.P, 0)[3], self.base[1].items["bottom"]), extent(self.P, 1)[3]]
-        room = page_prefs().get("le_title_room", {})       # a band's title that much lower again (Upper: 20 px)
+        room = page_prefs().get("le_title_room", {})  # a band's title that much lower again (Upper: 20 px)
         for (title, low), below in zip(zip(titles, lows), ("Main", "Upper")):
-            self.assertAlmostEqual(title["box"][1] - low, page_prefs()["le_title_clear"] + room.get(below, 0),
-                                   delta=1.0)
+            self.assertAlmostEqual(
+                title["box"][1] - low, page_prefs()["le_title_clear"] + room.get(below, 0), delta=1.0
+            )
 
     def test_owner_layout_rules_of_2026_11_16(self) -> None:
         import math
+
         angles = [a for _t, _b, o in B.schematic()[0] for a in (o.get("le_crossover_angle") or {}).values()]
         self.assertEqual(set(angles), {45})
         # every crossover at its level's angle, or as near as its track allows (the plugin logs those: no room, or
         # its crossover rounded to whole pixels past its room, 243 since schematic-maps 0.1.42)
-        limited = {re.search(r"switch (\d+)", line).group(1) for line in self.P.log if "crossover" in line
-                   and ("no room for" in line or "rounded to whole pixels" in line)}
+        limited = {
+            re.search(r"switch (\d+)", line).group(1)
+            for line in self.P.log
+            if "crossover" in line and ("no room for" in line or "rounded to whole pixels" in line)
+        }
         for t in self.le.findall("layoutturnout"):
             if "XOVER" not in t.get("type"):
                 continue
             p = {L: (float(t.get("x" + L.lower())), float(t.get("y" + L.lower()))) for L in "ABCD"}
-            if t.get("type") == "DOUBLE_XOVER":     # JMRI draws from 5/8 of the way from A to A-B's middle
+            if t.get("type") == "DOUBLE_XOVER":  # JMRI draws from 5/8 of the way from A to A-B's middle
                 am = [p["A"][k] + 5 / 8 * ((p["A"][k] + p["B"][k]) / 2 - p["A"][k]) for k in (0, 1)]
                 dx, dy = float(t.get("xcen")) - am[0], float(t.get("ycen")) - am[1]
             else:
@@ -363,7 +398,7 @@ class ThreeLevels(unittest.TestCase):
         # South Yard's names on one centre x
         jt = importlib.import_module("schematic.jmri_text")
         yard = [el for el in self.le.iter("positionablelabel") if el.get("text") in SOUTH_YARD]
-        self.assertEqual(sorted(el.get("text") for el in yard), sorted(SOUTH_YARD))     # every name drawn, once
+        self.assertEqual(sorted(el.get("text") for el in yard), sorted(SOUTH_YARD))  # every name drawn, once
         centres = {round(int(el.get("x")) + jt.width(el.get("text"), int(el.get("size")), False) / 2) for el in yard}
         self.assertLessEqual(max(centres) - min(centres), 1, centres)
         # the engine house's buttons step alike, and West Yard's W-2 follows W-1 one row down at that step: kept
@@ -378,7 +413,7 @@ class ThreeLevels(unittest.TestCase):
             el = ET.fromstring(it["xml"])
             if (el.get("sensor") or "").startswith("MoveToTrack_"):
                 at[el.get("sensor")] = B.panel_items.anchor_point(it["anchor"], whole, blocks, it["id"])
-        button = lambda n: at[f"MoveToTrack_{n}_stored"]       # noqa: E731
+        button = lambda n: at[f"MoveToTrack_{n}_stored"]  # noqa: E731
         # (EH-1 is 36 in since 2026-11-18, longer than EH-2 and EH-3, so its button stands just west of its own
         # track's end, east of EH-2's; EH-2 and EH-3 still step one row apart as W-1 and W-2 do)
         xs = [round(button(f"EH-{n}")[0]) for n in (1, 2, 3)]
@@ -386,16 +421,17 @@ class ThreeLevels(unittest.TestCase):
         self.assertGreater(xs[1], xs[2])
         w1, w2 = button("W-1"), button("W-2")
         rows = (w2[1] - w1[1]) / (button("EH-3")[1] - button("EH-2")[1])
-        self.assertAlmostEqual(w2[0] - w1[0], rows * (xs[2] - xs[1]), delta=2)      # parked; within 2 px
+        self.assertAlmostEqual(w2[0] - w1[0], rows * (xs[2] - xs[1]), delta=2)  # parked; within 2 px
         self.assertLess(w2[0], w1[0])
         # the title is HART RAILROAD (panel_items.json), not the hand-drawn panel's Neville Island
         texts = {el.get("text") for el in self.le.iter("positionablelabel")}
         self.assertIn("HART RAILROAD", texts)
         self.assertNotIn("Neville Island", texts)
-        self.assertEqual(self.base[1].extra_x, {})            # no caller's items: the station clusters are parked
+        self.assertEqual(self.base[1].extra_x, {})  # no caller's items: the station clusters are parked
 
     def test_owner_layout_rules_of_2026_11_16_second_round(self) -> None:
         import math
+
         xo = {t.get("turnoutname"): t for t in self.le.findall("layoutturnout") if "XOVER" in t.get("type")}
         # 101 and 103 (one three-way switch): each two plain turnouts on its one name, their throats on the shared
         # track two legs and Track 101-103's least length apart, each diagonal at 45 degrees
@@ -403,10 +439,12 @@ class ThreeLevels(unittest.TestCase):
         for t in self.le.findall("layoutturnout"):
             if t.get("turnoutname") in ("Switch 101", "Switch 103"):
                 plain[t.get("turnoutname")].append(t)
-        self.assertEqual({k: sorted(t.get("type") for t in v) for k, v in plain.items()},
-                         {"Switch 101": ["RH_TURNOUT", "RH_TURNOUT"], "Switch 103": ["LH_TURNOUT", "LH_TURNOUT"]})
+        self.assertEqual(
+            {k: sorted(t.get("type") for t in v) for k, v in plain.items()},
+            {"Switch 101": ["RH_TURNOUT", "RH_TURNOUT"], "Switch 103": ["LH_TURNOUT", "LH_TURNOUT"]},
+        )
         shared = {t.get("ycen") for t in plain["Switch 101"]} & {t.get("ycen") for t in plain["Switch 103"]}
-        self.assertEqual(len(shared), 1)                    # the one track both crossovers stand on
+        self.assertEqual(len(shared), 1)  # the one track both crossovers stand on
         middle = {k: next(t for t in v if t.get("ycen") in shared) for k, v in plain.items()}
         throats = abs(float(middle["Switch 103"].get("xcen")) - float(middle["Switch 101"].get("xcen")))
         self.assertLessEqual(throats, 37)
@@ -414,15 +452,21 @@ class ThreeLevels(unittest.TestCase):
             (x0, y0), (x1, y1) = sorted((float(t.get("xcen")), float(t.get("ycen"))) for t in v)
             self.assertAlmostEqual(abs(y1 - y0), abs(x1 - x0), delta=0.5, msg=k)
         self.assertNotIn("101-103", {el.get("text") for el in self.le.iter("positionablelabel")})
-        limited = {re.search(r"switch (\d+)", line).group(1) for line in self.P.log if "no room for" in line
-                   and "crossover" in line}
+        limited = {
+            re.search(r"switch (\d+)", line).group(1)
+            for line in self.P.log
+            if "no room for" in line and "crossover" in line
+        }
         self.assertFalse(limited & {"225", "243"})
         # 243 (241 before the upper renumber, 2026-11-19) was short of room from the straight-level rules
         # (2026-11-18) until the 1920 x 1032 window's wider grid (2026-11-21): drawn at 45.8 degrees, owner accepted,
         # then slid to the band's angle and rounded to whole pixels (schematic-maps 0.1.42). It has room now and stands
         # at 45 degrees; whichever way it is drawn it stays at no more than 46
-        x243 = next(t for t in self.le.findall("layoutturnout")
-                    if t.get("turnoutname") == "Switch 243" and "XOVER" in t.get("type"))
+        x243 = next(
+            t
+            for t in self.le.findall("layoutturnout")
+            if t.get("turnoutname") == "Switch 243" and "XOVER" in t.get("type")
+        )
         p243 = {L: (float(x243.get("x" + L.lower())), float(x243.get("y" + L.lower()))) for L in "ABCD"}
         dx = (p243["D"][0] + p243["C"][0] - p243["A"][0] - p243["B"][0]) / 2
         dy = (p243["D"][1] + p243["C"][1] - p243["A"][1] - p243["B"][1]) / 2
@@ -434,8 +478,9 @@ class ThreeLevels(unittest.TestCase):
         # the OS lamps are parked with the Dispatcher System: none on the panel, and the parked
         # file keeps one for every half of a single crossover, each anchored to its half's own OS block
         self.assertFalse([el for el in self.le.iter("sensoricon") if (el.get("sensor") or "").startswith("BS ")])
-        lamps = {it["anchor"]["block"] for it in B.panel_items.load(PARKED_LAMPS)["items"]
-                 if it["id"].startswith("lamp ")}
+        lamps = {
+            it["anchor"]["block"] for it in B.panel_items.load(PARKED_LAMPS)["items"] if it["id"].startswith("lamp ")
+        }
         for name in ("Switch 7", "Switch 23", "Switch 35"):
             t = xo[name]
             self.assertLessEqual({t.get("blockname"), t.get("blockcname")}, lamps, name)
@@ -448,25 +493,32 @@ class ThreeLevels(unittest.TestCase):
         moved = {n for n in raw[0][1]["x"] if drawn[0][1]["x"][n] != raw[0][1]["x"][n]}
         self.assertTrue(moved)
         self.assertEqual({drawn[0][1]["x"][n] - raw[0][1]["x"][n] for n in moved}, {-2})
-        changed = [(i, sid) for i, ((_t, b0, _o), (_u, b1, _p)) in enumerate(zip(raw, drawn))
-                   for sid in b0["need"] if b0["need"][sid] != b1["need"][sid]]
+        changed = [
+            (i, sid)
+            for i, ((_t, b0, _o), (_u, b1, _p)) in enumerate(zip(raw, drawn))
+            for sid in b0["need"]
+            if b0["need"][sid] != b1["need"][sid]
+        ]
         self.assertEqual(len(changed), 1)
         i, sid = changed[0]
-        self.assertAlmostEqual(raw[i][1]["need"][sid][0] - drawn[i][1]["need"][sid][0],
-                               page_prefs()["le_longer_straights"]["Upper"][0]["columns"])
+        self.assertAlmostEqual(
+            raw[i][1]["need"][sid][0] - drawn[i][1]["need"][sid][0],
+            page_prefs()["le_longer_straights"]["Upper"][0]["columns"],
+        )
 
     def test_station_buttons_show_no_track_word(self) -> None:
         # parked with the Dispatcher System: none on the candidate, all 12 in the parked lamps file
         self.assertIn("dispatcher", B.PARKED)
         self.assertFalse([el for el in self.le.iter("sensoricon") if (el.get("sensor") or "").startswith("Move")])
-        buttons = [ET.fromstring(it["xml"]) for it in B.panel_items.load(PARKED_LAMPS)["items"]
-                   if "MoveTo" in it["xml"]]
+        buttons = [
+            ET.fromstring(it["xml"]) for it in B.panel_items.load(PARKED_LAMPS)["items"] if "MoveTo" in it["xml"]
+        ]
         self.assertEqual(len(buttons), 12)
         for el in buttons:
             for e in [el] + [c for c in el if c.tag.endswith("Text")]:
                 self.assertFalse((e.get("text") or "").startswith("Track "), el.get("sensor"))
         self.assertIn("EH-1", {el.get("text") for el in buttons})
-        self.assertIn("MoveToTrack_EH-1_stored", {el.get("sensor") for el in buttons})      # the names keep it
+        self.assertIn("MoveToTrack_EH-1_stored", {el.get("sensor") for el in buttons})  # the names keep it
         stations = T._load("reconcile_dispatcher_stations", paths.LAYOUT_SCRIPTS / "reconcile_dispatcher_stations.py")
         self.assertEqual(stations.station_display("Track EH-1"), "EH-1")
         self.assertEqual(stations.station_display("Track East Lead"), "East End")
@@ -477,14 +529,18 @@ class ThreeLevels(unittest.TestCase):
         added_b = {tables.user_name(b) for b in tables.blocks(self.root) if T.is_new(b)}
         self.assertEqual(len(added_t), 39)
         self.assertTrue(all(tables.system_name(t).startswith("IT:HART:C3:") for t in added_t))
-        self.assertEqual({tables.user_name(t) for t in added_t}, {v for k, v in self.device.items()
-                                                                   if k.startswith("Switch ")})
-        self.assertEqual({tables.user_name(b) for b in added_lb}, {v for k, v in self.device.items()
-                                                                    if not k.startswith("Switch ")} - T.HELIX_BLOCKS)
+        self.assertEqual(
+            {tables.user_name(t) for t in added_t}, {v for k, v in self.device.items() if k.startswith("Switch ")}
+        )
+        self.assertEqual(
+            {tables.user_name(b) for b in added_lb},
+            {v for k, v in self.device.items() if not k.startswith("Switch ")} - T.HELIX_BLOCKS,
+        )
         self.assertEqual(added_b, {tables.user_name(b) for b in added_lb})
-        self.assertEqual(len(added_lb), T.LEVEL_BLOCKS)   # the 107 Loop's and 227-241's halves, 225's four corners
-        self.assertTrue(all(tables.system_name(b).startswith("IB:C3:") for b in tables.blocks(self.root)
-                            if T.is_new(b)))
+        self.assertEqual(len(added_lb), T.LEVEL_BLOCKS)  # the 107 Loop's and 227-241's halves, 225's four corners
+        self.assertTrue(
+            all(tables.system_name(b).startswith("IB:C3:") for b in tables.blocks(self.root) if T.is_new(b))
+        )
 
     def test_main_and_upper_masts_and_no_sensors(self) -> None:
         """Main and upper: their masts (masts.csv: control-point masts and APB intermediates), each in the slot JMRI resolves to its
@@ -500,7 +556,7 @@ class ThreeLevels(unittest.TestCase):
         for m in on_level:
             ident = self.P.name(m["ident"])
             f, pr = ix.blocks(m["kind"], ident, m["slot"])
-            want = [rows[m["mast"]]["protects"]] if rows[m["mast"]]["protects"] else []     # a virtual mast: a bumper
+            want = [rows[m["mast"]]["protects"]] if rows[m["mast"]]["protects"] else []  # a virtual mast: a bumper
             self.assertEqual((f, pr), (rows[m["mast"]]["facing"], want), m["mast"])
             if rows[m["mast"]]["leg"]:
                 normal = "B" if turnouts[ident]["continuing"] == "2" else "C"
@@ -508,13 +564,20 @@ class ThreeLevels(unittest.TestCase):
         slot = {m["mast"]: (self.P.name(m["ident"]), m["slot"]) for m in on_level}
         normal = "B" if turnouts[slot["Mast 108LA"][0]]["continuing"] == "2" else "C"
         self.assertEqual((slot["Mast 108LA"][1], slot["Mast 108LB"][1]), (normal, "BC".replace(normal, "")))
-        self.assertEqual({m: (rows[m]["facing"], rows[m]["protects"]) for m in ("Mast 226RA", "Mast 226RB")},
-                         {"Mast 226RA": ("Track 223-225 1", "OS Switch 225a"),
-                          "Mast 226RB": ("Track 223-225 2", "OS Switch 225d")})
-        self.assertEqual(B.lcos_named([r["system_name"] for r in rows.values()]
-                                      + [h for r in rows.values() for h, _u in r["heads"]]), [])
-        self.assertEqual(B.lcos_named(["IH3332", "IF$shsm:basic:one-low(IH3332)", "IH:HART:C3:108LA"]),
-                         ["IF$shsm:basic:one-low(IH3332)", "IH3332"])
+        self.assertEqual(
+            {m: (rows[m]["facing"], rows[m]["protects"]) for m in ("Mast 226RA", "Mast 226RB")},
+            {"Mast 226RA": ("Track 223-225 1", "OS Switch 225a"), "Mast 226RB": ("Track 223-225 2", "OS Switch 225d")},
+        )
+        self.assertEqual(
+            B.lcos_named(
+                [r["system_name"] for r in rows.values()] + [h for r in rows.values() for h, _u in r["heads"]]
+            ),
+            [],
+        )
+        self.assertEqual(
+            B.lcos_named(["IH3332", "IF$shsm:basic:one-low(IH3332)", "IH:HART:C3:108LA"]),
+            ["IF$shsm:basic:one-low(IH3332)", "IH3332"],
+        )
         heads = [h for h in self.root.find("signalheads") if T.is_new(h)]
         masts = [m for m in self.root.find("signalmasts") if T.is_new(m)]
         self.assertEqual((len(heads), len(masts)), (T.LEVEL_HEADS, T.LEVEL_MASTS))
@@ -533,8 +596,11 @@ class ThreeLevels(unittest.TestCase):
             with self.subTest(anchor=anchor):
                 pp = next(p for p in self.le.findall("positionablepoint") if p.get("ident") == anchor)
                 self.assertFalse([k for k in pp.attrib if k.endswith("signalmast")])
-                segs = {s.get("blockname") for s in self.le.findall("tracksegment")
-                        if anchor in (s.get("connect1name"), s.get("connect2name"))}
+                segs = {
+                    s.get("blockname")
+                    for s in self.le.findall("tracksegment")
+                    if anchor in (s.get("connect1name"), s.get("connect2name"))
+                }
                 self.assertEqual(segs, {block})
         self.assertFalse([m for m in self.P.masts if m["mast"] in ("Mast 38RA", "Mast 40RA")])
         self.assertEqual(self.P.moved, [])
@@ -554,9 +620,9 @@ class ThreeLevels(unittest.TestCase):
         self.assertEqual(set(icons) | left_out, T.used_blocks(self.le))
         self.assertEqual(set(icons.values()), {1})
         staging = {b["block"] for b in self.base[1].bcis}
-        self.assertEqual(len(staging), 58)        # 45 blocks and 14 parts, less 29-31 (C1)
+        self.assertEqual(len(staging), 58)  # 45 blocks and 14 parts, less 29-31 (C1)
         size = {el.get("blockcontents"): el.get("size") for el in self.le.iter("BlockContentsIcon")}
-        self.assertEqual({size[b] for b in staging}, {"11"})         # candidate C1
+        self.assertEqual({size[b] for b in staging}, {"11"})  # candidate C1
         # each level's icons at that level's own size (a level with the wrong size must not hide behind another's)
         per_level = defaultdict(set)
         for b in self.P.bcis:
@@ -566,7 +632,7 @@ class ThreeLevels(unittest.TestCase):
             self.assertTrue(per_level[key], key)
             self.assertEqual({size[b] for b in per_level[key]}, {str(entry["block_contents_size"])}, key)
         self.assertEqual(set(per_level) - set(wanted), {"Staging"})
-        self.assertEqual(per_level["Staging"], staging)        # no block's icon moved between staging and a level
+        self.assertEqual(per_level["Staging"], staging)  # no block's icon moved between staging and a level
         self.assertEqual(set().union(*per_level.values()) - staging, set(size) - staging)
 
     def test_switch_numbers_and_track_names(self) -> None:
@@ -579,11 +645,11 @@ class ThreeLevels(unittest.TestCase):
         for n in ("121", "125"):
             self.assertEqual([t for t in numbers if re.fullmatch(rf"SW-{n}[AB]?", t)], [f"SW-{n}"], n)
         self.assertNotIn("SW-101A", numbers)
-        self.assertEqual(set(numbers.values()), {"12"})             # candidate C1: SW- kept, 12 px (2026-11-21)
+        self.assertEqual(set(numbers.values()), {"12"})  # candidate C1: SW- kept, 12 px (2026-11-21)
         names = {lb["text"] for lb in self.P.labels if lb.get("kind") == "name" and lb["band"]}
         tracks = {v.removeprefix("Track ") for v in self.device.values() if v.startswith("Track ")}
         self.assertTrue(names)
-        self.assertLessEqual(names - {"McKees Rocks", "McKeesport"}, tracks)    # the helix tracks keep their names
+        self.assertLessEqual(names - {"McKees Rocks", "McKeesport"}, tracks)  # the helix tracks keep their names
         self.assertEqual(len(self.P.names_skipped), len([x for x in self.P.log if "names_last: left out" in x]))
 
     def test_window_fits_the_display_and_the_panel_scrolls(self) -> None:
@@ -591,7 +657,7 @@ class ThreeLevels(unittest.TestCase):
         self.assertGreater(h, T.le_window()[1])
         self.assertLessEqual(int(self.le.get("windowwidth")), T.le_window()[0])
         self.assertLessEqual(int(self.le.get("windowheight")), T.le_window()[1])
-        self.assertEqual(self.le.get("scrollable"), "both")        # larger than its window: it scrolls both ways
+        self.assertEqual(self.le.get("scrollable"), "both")  # larger than its window: it scrolls both ways
         self.assertGreaterEqual(w, self.P.size[0])
 
     def test_audit_reconcile_and_facts_on_the_candidate(self) -> None:
@@ -606,8 +672,8 @@ class ThreeLevels(unittest.TestCase):
             path = Path(tmp) / "tables.xml"
             path.write_bytes(data)
             with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(stations.main(["--panel", str(path), "--check", "--no-sync"]), 0)   # parked: skips
-                self.assertEqual(AUDIT.main(["--tables", str(path)]), 0)   # --strict waits for Stage 1
+                self.assertEqual(stations.main(["--panel", str(path), "--check", "--no-sync"]), 0)  # parked: skips
+                self.assertEqual(AUDIT.main(["--tables", str(path)]), 0)  # --strict waits for Stage 1
                 self.assertEqual(facts.main(["--tables", str(path)]), 0)
             self.assertEqual(path.read_bytes(), data)
 
@@ -622,7 +688,7 @@ class Rebuilt(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             again = B.build(levels="all", as_live=True, base_data=B.base_tables())[0]
         self.assertEqual(again, data)
-        approval = importlib.import_module("approval")      # the fingerprints (tools/schematic is on the path)
+        approval = importlib.import_module("approval")  # the fingerprints (tools/schematic is on the path)
         out = next(o for o in approval.OUTPUTS if o.key == "le-panel")
         want = approval.parse_fingerprint(out.approved.read_text(encoding="utf-8"), out.key, out.kind)
         got = approval.fingerprint(tables.layout_editor(tables.loads(data).root, LIVE), out.kind, out.drop_attrs)
@@ -680,7 +746,7 @@ class RetiredYardLadder(unittest.TestCase):
         self.assertEqual([r.findtext("systemName") for r in root.iter("route")], ["IO:AUTO:0400"])
 
     def test_another_reference_left_stops(self) -> None:
-        root = ET.fromstring(self.TABLES.replace("IT:KEEP", "IT:KEEP\" comment=\"IT:HART:YL:L3"))
+        root = ET.fromstring(self.TABLES.replace("IT:KEEP", 'IT:KEEP" comment="IT:HART:YL:L3'))
         root.find("routes/route[3]").set("note", "IT:HART:YL:L3")
         with self.assertRaisesRegex(B.BuildError, "yard ladder"):
             B.retire_yard_ladder(root)
@@ -689,8 +755,12 @@ class RetiredYardLadder(unittest.TestCase):
         self.assertNotIn(B.RETIRED_TURNOUT_PREFIX, Path(B.paths.REPO_TABLES_XML).read_text(encoding="utf-8"))
 
     def test_a_reference_by_user_name_stops(self) -> None:
-        root = ET.fromstring(self.TABLES.replace("<systemName>IT:HART:YL:L1</systemName>",
-                                                 "<systemName>IT:HART:YL:L1</systemName><userName>Ladder L1</userName>"))
+        root = ET.fromstring(
+            self.TABLES.replace(
+                "<systemName>IT:HART:YL:L1</systemName>",
+                "<systemName>IT:HART:YL:L1</systemName><userName>Ladder L1</userName>",
+            )
+        )
         root.find("routes/route[3]").set("note", "Ladder L1")
         with self.assertRaisesRegex(B.BuildError, "yard ladder"):
             B.retire_yard_ladder(root)

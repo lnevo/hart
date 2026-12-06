@@ -1,14 +1,20 @@
 """Speed-match dashboard: log parser, run state machine, scale maths, replay, ssh poller.
 
 No network and no ssh: the poller gets a fake fetcher."""
+
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
 
-DASH = Path(__file__).resolve().parents[1] / "speedmatch" / "dashboard"
-sys.path.insert(0, str(DASH))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+DASH = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch/dashboard"
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch/dashboard")
 import dashsources as src  # noqa: E402
 import dashstate as st  # noqa: E402
 
@@ -40,7 +46,10 @@ class ParserTests(unittest.TestCase):
             "SENS BS A ACTIVE": ("SENS", "BS A ACTIVE"),
             "BLOCK 8 block=Track_A mm=100 dt=2 mm_s=50": ("BLOCK", "8 block=Track_A mm=100 dt=2 mm_s=50"),
             "READ 1 50.0 dt=2 mm=100 blocks=1": ("READ", "1 50.0 dt=2 mm=100 blocks=1"),
-            "STEPDONE 8 reason=target n=6 mm=600 s=12 mm_s=50 relsd=0.01": ("STEPDONE", "8 reason=target n=6 mm=600 s=12 mm_s=50 relsd=0.01"),
+            "STEPDONE 8 reason=target n=6 mm=600 s=12 mm_s=50 relsd=0.01": (
+                "STEPDONE",
+                "8 reason=target n=6 mm=600 s=12 mm_s=50 relsd=0.01",
+            ),
             "PASS step=8 from=A to=B": ("PASS", "step=8 from=A to=B"),
             "PASSDONE reason=ok": ("PASSDONE", "reason=ok"),
             "STOP sensor lit": ("STOP", "sensor lit"),
@@ -73,9 +82,11 @@ class ParserTests(unittest.TestCase):
 
 class StateMachineTests(unittest.TestCase):
     def head(self):
-        return [L(0, "RUN loco=2121 direction=forward"),
-                L(1, "CFG route=loop1 mode=distance steps=8,12 target_mm=600 min_blocks=2 warm_s=30"),
-                L(1, 'LENGTHS {"BS East Ext": 1000, "BS Switch 7b": 200}')]
+        return [
+            L(0, "RUN loco=2121 direction=forward"),
+            L(1, "CFG route=loop1 mode=distance steps=8,12 target_mm=600 min_blocks=2 warm_s=30"),
+            L(1, 'LENGTHS {"BS East Ext": 1000, "BS Switch 7b": 200}'),
+        ]
 
     def test_warmup_settle_measure_stepdone(self):
         r = feed(st.Run("steprun_a.log"), self.head() + [L(2, "WARMUP 64 secs=30")])
@@ -88,9 +99,14 @@ class StateMachineTests(unittest.TestCase):
         feed(r, [L(39, "MEASURE 8 from=BS_East_Ext"), L(40, "SENS BS East Ext ACTIVE")])
         self.assertEqual(r.status, "measuring")
         self.assertEqual(r.active, "BS East Ext")
-        feed(r, [L(60, "BLOCK 8 block=BS_East_Ext mm=1000 dt=20 mm_s=50"),
-                 L(64, "BLOCK 8 block=BS_Switch_7b mm=200 dt=4 mm_s=50"),
-                 L(65, "STEPDONE 8 reason=settled n=2 mm=1200 s=24 mm_s=50 relsd=0.0")])
+        feed(
+            r,
+            [
+                L(60, "BLOCK 8 block=BS_East_Ext mm=1000 dt=20 mm_s=50"),
+                L(64, "BLOCK 8 block=BS_Switch_7b mm=200 dt=4 mm_s=50"),
+                L(65, "STEPDONE 8 reason=settled n=2 mm=1200 s=24 mm_s=50 relsd=0.0"),
+            ],
+        )
         self.assertEqual(r.done[8]["mm_s"], 50)
         d = r.to_dict(T + 66)
         self.assertEqual(d["curve"], [{"step": 8, "mm_s": 50}])
@@ -100,15 +116,23 @@ class StateMachineTests(unittest.TestCase):
         self.assertAlmostEqual(d["speed_mph"], 50 * 3.6 * 87 / 1609.34)
 
     def test_old_mode_read_and_median(self):
-        r = feed(st.Run("o"), [L(0, "RUN loco=2738 direction=reverse"), L(1, "STEP 16"),
-                               L(5, "READ 1 70.5 dt=10 mm=705 blocks=3"),
-                               L(9, "STEPDONE 16 reason=k n=2 median=71.2")])
+        r = feed(
+            st.Run("o"),
+            [
+                L(0, "RUN loco=2738 direction=reverse"),
+                L(1, "STEP 16"),
+                L(5, "READ 1 70.5 dt=10 mm=705 blocks=3"),
+                L(9, "STEPDONE 16 reason=k n=2 median=71.2"),
+            ],
+        )
         self.assertEqual(r.reads[0]["mm_s"], 70.5)
         self.assertEqual(r.done[16]["mm_s"], 71.2)
         self.assertEqual(r.road(), "CSX 2738")
 
     def test_old_warmup_laps(self):
-        r = feed(st.Run("o"), [L(0, "WARMUP 64 laps=2"), L(5, "WARMUP_LAP 1"), L(9, "WARMUP_LAP 2"), L(10, "WARMUP_DONE")])
+        r = feed(
+            st.Run("o"), [L(0, "WARMUP 64 laps=2"), L(5, "WARMUP_LAP 1"), L(9, "WARMUP_LAP 2"), L(10, "WARMUP_DONE")]
+        )
         self.assertEqual(r.status, "settling")
         self.assertIsNone(r.warm)
 
@@ -176,8 +200,9 @@ class ReplayTests(unittest.TestCase):
 
     def test_source_releases_lines_with_the_clock(self):
         now = [0.0]
-        rs = src.ReplaySource([("a.log", [L(0, "RUN loco=2121 direction=forward"), L(20, "END")])],
-                              rate=10, clock=lambda: now[0])
+        rs = src.ReplaySource(
+            [("a.log", [L(0, "RUN loco=2121 direction=forward"), L(20, "END")])], rate=10, clock=lambda: now[0]
+        )
         store = st.Store()
         rs.poll(store)
         self.assertEqual(store.runs["a.log"].status, "starting")
@@ -230,22 +255,34 @@ class DemoTests(unittest.TestCase):
         for x in logs["pass_CSX_2121_forward_step24_demo.log"]:
             r.feed_line(x)
         rows = r.to_dict(r.t_last)["pass"]["rows"]
-        self.assertEqual([x["sensor"] for x in rows], ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn",
-                                                       "BS Switch 13", "BS Switch 15", "BS S-R"])
+        self.assertEqual(
+            [x["sensor"] for x in rows],
+            ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn", "BS Switch 13", "BS Switch 15", "BS S-R"],
+        )
         self.assertTrue(all(x["t_rel"] is not None for x in rows))
 
 
 class RunnerContractTests(unittest.TestCase):
     def test_extra_gap_and_reasons(self):
-        r = feed(st.Run("a"), [
-            L(0, "RUN loco=2121 direction=forward"),
-            L(1, "STEP 16"), L(2, "SETTLE 16 secs=3.0"), L(5, "MEASURE 16 from=BS Switch 35a"),
-            L(9, "EXTRA 16 relsd=0.0412"),
-            L(10, "STEPDONE 16 reason=settled n=4 mm=6100.0 s=40.00 mm_s=152.5 relsd=0.0200"),
-            L(11, "STEP 8"), L(70, "STEPDONE 8 reason=max n=0 mm=0.0 s=0.00 mm_s=0.0 relsd=0.0000"),
-            L(71, "STEP 24"), L(130, "STEPDONE 24 reason=max n=2 mm=3810.0 s=60.00 mm_s=63.5 relsd=0.0100"),
-            L(131, "STEP 32"), L(140, "STEPDONE 32 reason=timed n=3 mm=4000.0 s=30.00 mm_s=133.3 relsd=0.0100"),
-            L(141, "STEP 48"), L(150, "STEPDONE 48 reason=stalled n=1 mm=500.0 s=5.00 mm_s=100.0 relsd=0.0")])
+        r = feed(
+            st.Run("a"),
+            [
+                L(0, "RUN loco=2121 direction=forward"),
+                L(1, "STEP 16"),
+                L(2, "SETTLE 16 secs=3.0"),
+                L(5, "MEASURE 16 from=BS Switch 35a"),
+                L(9, "EXTRA 16 relsd=0.0412"),
+                L(10, "STEPDONE 16 reason=settled n=4 mm=6100.0 s=40.00 mm_s=152.5 relsd=0.0200"),
+                L(11, "STEP 8"),
+                L(70, "STEPDONE 8 reason=max n=0 mm=0.0 s=0.00 mm_s=0.0 relsd=0.0000"),
+                L(71, "STEP 24"),
+                L(130, "STEPDONE 24 reason=max n=2 mm=3810.0 s=60.00 mm_s=63.5 relsd=0.0100"),
+                L(131, "STEP 32"),
+                L(140, "STEPDONE 32 reason=timed n=3 mm=4000.0 s=30.00 mm_s=133.3 relsd=0.0100"),
+                L(141, "STEP 48"),
+                L(150, "STEPDONE 48 reason=stalled n=1 mm=500.0 s=5.00 mm_s=100.0 relsd=0.0"),
+            ],
+        )
         self.assertEqual(r.measure_from, "BS Switch 35a")  # spaces kept
         d = r.to_dict(T + 151)
         self.assertEqual([c["step"] for c in d["curve"]], [16, 32])  # settled and timed
@@ -266,11 +303,17 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual((r.loco, r.road()), ("2121", "CSX 2121"))
 
     def test_pass_job(self):
-        r = feed(st.Run("pass_CSX_2121_forward_step24_x.log"), [
-            L(0, "RUN loco=2121 direction=forward"),
-            L(0.1, "CFG route=loop2 mode=pass step=24 max_s=300"),
-            L(1, "PASS step=24 from=BS Switch 5 to=BS Switch 15"),
-            L(5, "SENS BS Switch 5 ACTIVE"), L(9, "SENS BS Scale ACTIVE"), L(11, "SENS BS Switch 7 ACTIVE")])
+        r = feed(
+            st.Run("pass_CSX_2121_forward_step24_x.log"),
+            [
+                L(0, "RUN loco=2121 direction=forward"),
+                L(0.1, "CFG route=loop2 mode=pass step=24 max_s=300"),
+                L(1, "PASS step=24 from=BS Switch 5 to=BS Switch 15"),
+                L(5, "SENS BS Switch 5 ACTIVE"),
+                L(9, "SENS BS Scale ACTIVE"),
+                L(11, "SENS BS Switch 7 ACTIVE"),
+            ],
+        )
         self.assertEqual(r.kind, "pass")
         d = r.to_dict(T + 12)
         self.assertEqual((d["pass"]["from"], d["pass"]["to"]), ("BS Switch 5", "BS Switch 15"))
@@ -281,8 +324,15 @@ class RunnerContractTests(unittest.TestCase):
         feed(r, [L(20, "PASSDONE reason=max"), L(21, "STOP max"), L(22, "END")])
         self.assertEqual(r.status, "stopped")
         self.assertIn("max", r.banner[1])
-        ok = feed(st.Run("q"), [L(0, "PASS step=24 from=BS Switch 5 to=BS Switch 15"), L(9, "PASSDONE reason=passed"),
-                                L(10, "STOP passed"), L(11, "END")])
+        ok = feed(
+            st.Run("q"),
+            [
+                L(0, "PASS step=24 from=BS Switch 5 to=BS Switch 15"),
+                L(9, "PASSDONE reason=passed"),
+                L(10, "STOP passed"),
+                L(11, "END"),
+            ],
+        )
         self.assertEqual((ok.status, ok.banner), ("done", None))
 
     def test_runner_simulation_matches_analyze(self):
@@ -291,13 +341,36 @@ class RunnerContractTests(unittest.TestCase):
         import tempfile
         from contextlib import redirect_stdout
         import test_speedmatch_distance as td
+
         tmp = Path(tempfile.mkdtemp())
         csvp, out, log = tmp / "bl.csv", tmp / "job.py", tmp / "run.log"
         td.loop_csv(csvp, td.analyze.LOOP)
         with redirect_stdout(io.StringIO()):
-            td.make_job.main(["steps", "--loco", "CSX 2121", "--direction", "forward", "--mode", "distance",
-                              "--guard", "none", "--steps", "8,24,48", "--warm-s", "5", "--warm-step", "24",
-                              "--out", str(out), "--log", str(log), "--lengths", str(csvp)])
+            td.make_job.main(
+                [
+                    "steps",
+                    "--loco",
+                    "CSX 2121",
+                    "--direction",
+                    "forward",
+                    "--mode",
+                    "distance",
+                    "--guard",
+                    "none",
+                    "--steps",
+                    "8,24,48",
+                    "--warm-s",
+                    "5",
+                    "--warm-step",
+                    "24",
+                    "--out",
+                    str(out),
+                    "--log",
+                    str(log),
+                    "--lengths",
+                    str(csvp),
+                ]
+            )
         td.FakeLayout(td.ORDER1, td.LEN1, 2).run(out.read_text(), tmp)
         lines = log.read_text().splitlines()
         run = st.Run("steprun_CSX_2121_forward_sim.log")
@@ -322,9 +395,17 @@ class RunnerContractTests(unittest.TestCase):
 
 class FinalContractTests(unittest.TestCase):
     def test_freeze_ignores_late_blocks_until_stepdone(self):
-        r = feed(st.Run("a"), [L(0, "RUN loco=2121 direction=forward"), L(1, "STEP 24"), L(2, "SETTLE 24 secs=3.0"),
-                               L(5, "MEASURE 24 from=BS A"),
-                               L(9, "BLOCK 24 block=BS_A mm=1000 dt=4 mm_s=250"), L(10, "FREEZE 24")])
+        r = feed(
+            st.Run("a"),
+            [
+                L(0, "RUN loco=2121 direction=forward"),
+                L(1, "STEP 24"),
+                L(2, "SETTLE 24 secs=3.0"),
+                L(5, "MEASURE 24 from=BS A"),
+                L(9, "BLOCK 24 block=BS_A mm=1000 dt=4 mm_s=250"),
+                L(10, "FREEZE 24"),
+            ],
+        )
         self.assertEqual(r.status, "computing")
         feed(r, [L(10.2, "SENS BS B ACTIVE"), L(10.3, "BLOCK 24 block=BS_B mm=900 dt=3.6 mm_s=250")])
         self.assertEqual(len(r.blocks), 1)  # the late block did not count
@@ -336,12 +417,20 @@ class FinalContractTests(unittest.TestCase):
         self.assertFalse(r.frozen)
 
     def test_path_drives_the_pass_rows(self):
-        r = feed(st.Run("p"), [
-            L(0, "RUN loco=2121 direction=forward"), L(0.1, "CFG route=loop2 mode=pass step=24 max_s=300"),
-            L(0.5, "PATH BS Switch 5,BS Scale,BS Switch 7,BS Barn"),
-            L(1, "PASS step=24 from=BS Switch 5 to=BS Barn"), L(3, "SENS BS Switch 5 ACTIVE")])
+        r = feed(
+            st.Run("p"),
+            [
+                L(0, "RUN loco=2121 direction=forward"),
+                L(0.1, "CFG route=loop2 mode=pass step=24 max_s=300"),
+                L(0.5, "PATH BS Switch 5,BS Scale,BS Switch 7,BS Barn"),
+                L(1, "PASS step=24 from=BS Switch 5 to=BS Barn"),
+                L(3, "SENS BS Switch 5 ACTIVE"),
+            ],
+        )
         rows = r.to_dict(T + 4)["pass"]["rows"]
-        self.assertEqual([x["sensor"] for x in rows], ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn", "BS Switch 13"])
+        self.assertEqual(
+            [x["sensor"] for x in rows], ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn", "BS Switch 13"]
+        )
 
     def test_wrong_way(self):
         for lines in ([L(0, "PASSDONE reason=wrong_way")], [L(0, "STOP wrong way")]):
@@ -364,8 +453,16 @@ class FinalContractTests(unittest.TestCase):
 class ReviewFixTests(unittest.TestCase):
     def test_stop_after_error_keeps_the_error(self):
         for first, level in (("ERROR boom", "error"), ("ABORTED kill flag", "error")):
-            r = feed(st.Run("a"), [L(0, "RUN loco=2121 direction=forward"), L(1, first), L(2, "STOP boom"),
-                                   L(3, "PASSDONE reason=max"), L(4, "END")])
+            r = feed(
+                st.Run("a"),
+                [
+                    L(0, "RUN loco=2121 direction=forward"),
+                    L(1, first),
+                    L(2, "STOP boom"),
+                    L(3, "PASSDONE reason=max"),
+                    L(4, "END"),
+                ],
+            )
             self.assertIn(r.status, ("error", "aborted"))
             self.assertEqual(r.banner[0], level)
             self.assertTrue(r.banner[1].startswith(("Error", "Aborted")))
@@ -468,14 +565,21 @@ class ReviewFixTests(unittest.TestCase):
         r = feed(st.Run("a"), [L(0, "RUN loco=2121 direction=forward"), L(1, "CFG route=nowhere mode=distance")])
         self.assertTrue(r.to_dict(T + 2)["blocks"])  # an unknown route falls back to the default
         self.assertEqual(r.resolved_route(), st.DEFAULT_ROUTE)
-        p = feed(st.Run("pass_x.log"), [
-            L(0, "RUN loco=2121 direction=forward"),
-            L(1, "PATH BS Switch 5,BS Scale,BS Switch 7"), L(2, "PASS step=24 from=BS Switch 5 to=BS Switch 7"),
-            L(3, "SENS BS Switch 5 ACTIVE")])
+        p = feed(
+            st.Run("pass_x.log"),
+            [
+                L(0, "RUN loco=2121 direction=forward"),
+                L(1, "PATH BS Switch 5,BS Scale,BS Switch 7"),
+                L(2, "PASS step=24 from=BS Switch 5 to=BS Switch 7"),
+                L(3, "SENS BS Switch 5 ACTIVE"),
+            ],
+        )
         self.assertEqual(p.resolved_route(), "loop2")  # no CFG: found from the PATH names
         rows = p.to_dict(T + 4)["pass"]["rows"]
         self.assertEqual([x["sensor"] for x in rows][:3], ["BS Switch 5", "BS Scale", "BS Switch 7"])
-        q = feed(st.Run("pass_y.log"), [L(0, "PATH Nowhere A,Nowhere B"), L(1, "PASS step=8 from=Nowhere A to=Nowhere B")])
+        q = feed(
+            st.Run("pass_y.log"), [L(0, "PATH Nowhere A,Nowhere B"), L(1, "PASS step=8 from=Nowhere A to=Nowhere B")]
+        )
         self.assertEqual([x["sensor"] for x in q.to_dict(T + 2)["pass"]["rows"]], ["Nowhere A", "Nowhere B"])
         self.assertTrue(q.to_dict(T + 2)["blocks"] is not None)  # no KeyError
 
@@ -490,7 +594,9 @@ class ReviewFixTests(unittest.TestCase):
 
     def test_invalid_reason_follows_liverule(self):
         for reason, ok in (("settled", True), ("timed", True), ("max", False), ("stalled", False)):
-            r = feed(st.Run("a"), [L(0, "STEP 8"), L(1, "STEPDONE 8 reason=%s n=2 mm=100 s=2 mm_s=50 relsd=0" % reason)])
+            r = feed(
+                st.Run("a"), [L(0, "STEP 8"), L(1, "STEPDONE 8 reason=%s n=2 mm=100 s=2 mm_s=50 relsd=0" % reason)]
+            )
             self.assertEqual(r.done[8]["valid"], ok, reason)
         r = feed(st.Run("o"), [L(0, "STEP 8"), L(1, "STEPDONE 8 n=2 median=71.2")])  # an older log: no reason
         self.assertTrue(r.done[8]["valid"])
@@ -551,9 +657,31 @@ class LineHandlerTests(unittest.TestCase):
         return [L(0, "RUN loco=2121 direction=forward"), L(1, "CFG route=loop1 mode=distance steps=8")]
 
     def test_every_contract_kind_has_a_handler(self):
-        for kind in ("RUN", "CFG", "LENGTHS", "WARMUP", "WARMUP_LAP", "WARMUP_DONE", "STEP", "SETTLE",
-                     "MEASURE", "FREEZE", "PATH", "EXTRA", "SENS", "BLOCK", "READ", "STEPDONE", "PASS",
-                     "PASSDONE", "STOP", "END", "ERROR", "ABORTED", "NO_GUARD"):
+        for kind in (
+            "RUN",
+            "CFG",
+            "LENGTHS",
+            "WARMUP",
+            "WARMUP_LAP",
+            "WARMUP_DONE",
+            "STEP",
+            "SETTLE",
+            "MEASURE",
+            "FREEZE",
+            "PATH",
+            "EXTRA",
+            "SENS",
+            "BLOCK",
+            "READ",
+            "STEPDONE",
+            "PASS",
+            "PASSDONE",
+            "STOP",
+            "END",
+            "ERROR",
+            "ABORTED",
+            "NO_GUARD",
+        ):
             self.assertIn(kind, st.LINE_HANDLERS, kind)
 
     def test_unknown_kind_is_a_debug_event(self):
@@ -578,8 +706,7 @@ class LineHandlerTests(unittest.TestCase):
         self.assertIn("no number for BS B, BS D", r.events[-1]["text"])
 
     def test_stepdone_without_a_step_still_ends_the_step(self):
-        r = feed(st.Run("steprun_a.log"), self.head() + [L(2, "STEP 8"), L(3, "FREEZE 8"),
-                                                         L(4, "STEPDONE median=4")])
+        r = feed(st.Run("steprun_a.log"), self.head() + [L(2, "STEP 8"), L(3, "FREEZE 8"), L(4, "STEPDONE median=4")])
         self.assertTrue(r.frozen)
         self.assertEqual(r.status, "measuring")
         self.assertEqual(r.done, {})

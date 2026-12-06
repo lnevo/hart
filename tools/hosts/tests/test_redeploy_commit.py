@@ -5,6 +5,7 @@ the stamp differs. The refusals (unknown, unmerged or too old a commit, an
 unpulled PanelPro Store, no host named) must stop before any worktree is made or any host
 is reached. HEAD is usually this branch's unmerged commit, hence --allow-unmerged.
 """
+
 from __future__ import annotations
 
 import filecmp
@@ -14,12 +15,19 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_deploy_stage import read_stamp, stage_env, tree  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[3]
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from test_deploy_stage import read_stamp, stage_env, tree
+
+ROOT = root.REPO_ROOT
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
 SYNC_REL = "tools/hosts/sync_hart_package.sh"
 # Taken per run, or naming how the package was built rather than what is in it.
@@ -46,14 +54,19 @@ def own_tmpdir(env: dict[str, str], tmp: Path) -> Path:
 def redeploy_trees(under: Path) -> list[str]:
     """The hart-redeploy.* worktrees still registered under `under` (this test's TMPDIR)."""
     roots = {under, under.resolve()}
-    return [line for line in git("worktree", "list", "--porcelain").stdout.splitlines()
-            if line.startswith("worktree ") and "hart-redeploy." in line
-            and any(Path(line[len("worktree "):]).is_relative_to(r) for r in roots)]
+    return [
+        line
+        for line in git("worktree", "list", "--porcelain").stdout.splitlines()
+        if line.startswith("worktree ")
+        and "hart-redeploy." in line
+        and any(Path(line[len("worktree ") :]).is_relative_to(r) for r in roots)
+    ]
 
 
 def run(env: dict[str, str], *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", str(REDEPLOY), *args], cwd=ROOT, env=env,
-                          capture_output=True, text=True, timeout=600)
+    return subprocess.run(
+        ["bash", str(REDEPLOY), *args], cwd=ROOT, env=env, capture_output=True, text=True, timeout=600
+    )
 
 
 def differing(a: Path, b: Path) -> list[str]:
@@ -62,6 +75,7 @@ def differing(a: Path, b: Path) -> list[str]:
         for name, sub in d.subdirs.items():
             found += walk(sub, f"{prefix}{name}/")
         return found
+
     return walk(filecmp.dircmp(a, b))
 
 
@@ -85,20 +99,28 @@ class RedeployHead(unittest.TestCase):
             # The copy has no submodule checked out: hand it this checkout's plugin, as redeploy_commit.sh does.
             plugin = Path(env.get("SCHEMATIC_PLUGIN") or ROOT / "external/model-railroad-skills/plugins/schematic-maps")
             if not (plugin / "schematic" / "slots.py").is_file():
-                raise unittest.SkipTest("the schematic-maps plugin is not checked out: "
-                                        "git submodule update --init external/model-railroad-skills")
+                raise unittest.SkipTest(
+                    "the schematic-maps plugin is not checked out: "
+                    "git submodule update --init external/model-railroad-skills"
+                )
             normal_env = dict(env, SCHEMATIC_PLUGIN=str(plugin))
         try:
-            cls.normal = subprocess.run(["bash", str(src / SYNC_REL), "--stage-only", str(cls.tmp / "normal")],
-                                        cwd=src, env=normal_env, capture_output=True, text=True, timeout=600)
+            cls.normal = subprocess.run(
+                ["bash", str(src / SYNC_REL), "--stage-only", str(cls.tmp / "normal")],
+                cwd=src,
+                env=normal_env,
+                capture_output=True,
+                text=True,
+                timeout=600,
+            )
         finally:
             if src != ROOT:
                 git("worktree", "remove", "--force", str(src), check=False)
 
     @classmethod
     def tearDownClass(cls) -> None:
-        for line in redeploy_trees(cls.tmpdir):      # a run killed before its trap: unregister what it left
-            git("worktree", "remove", "--force", line[len("worktree "):], check=False)
+        for line in redeploy_trees(cls.tmpdir):  # a run killed before its trap: unregister what it left
+            git("worktree", "remove", "--force", line[len("worktree ") :], check=False)
         shutil.rmtree(cls.tmp, ignore_errors=True)
         git("worktree", "prune", check=False)
 
@@ -108,8 +130,10 @@ class RedeployHead(unittest.TestCase):
         self.assertIn("DONE (stage only)", self.done.stdout)
         made = re.search(r"temporary worktree (\S+)", self.done.stdout)
         self.assertIsNotNone(made, "the redeploy did not name its temporary worktree")
-        self.assertTrue(Path(made.group(1)).resolve().is_relative_to(self.tmpdir.resolve()),
-                        "the redeploy did not make its worktree under TMPDIR, so the leak check cannot see it")
+        self.assertTrue(
+            Path(made.group(1)).resolve().is_relative_to(self.tmpdir.resolve()),
+            "the redeploy did not make its worktree under TMPDIR, so the leak check cannot see it",
+        )
         self.assertFalse(self.network_log.exists(), "a stage-only redeploy called ssh or scp")
 
     def test_same_package_as_a_normal_stage(self) -> None:
@@ -129,8 +153,11 @@ class RedeployHead(unittest.TestCase):
             if marks:
                 self.assertEqual(got["source"], "redeploy")
                 self.assertEqual(got["redeploy_from"], self.head)
-            self.assertEqual({k: v for k, v in got.items() if k not in STAMP_RUN_KEYS},
-                             {k: v for k, v in want.items() if k not in STAMP_RUN_KEYS}, host)
+            self.assertEqual(
+                {k: v for k, v in got.items() if k not in STAMP_RUN_KEYS},
+                {k: v for k, v in want.items() if k not in STAMP_RUN_KEYS},
+                host,
+            )
 
     def test_worktree_is_removed(self) -> None:
         self.assertEqual(redeploy_trees(self.tmpdir), [])
@@ -139,8 +166,10 @@ class RedeployHead(unittest.TestCase):
 
 def has_stamp(commit: str) -> bool:
     """Whether the commit's deploy writes the stamp: in the entry point (older commits) or in deploy/common.sh."""
-    return any("write_deploy_stamp" in git("show", f"{commit}:{rel}", check=False).stdout
-               for rel in (SYNC_REL, "tools/hosts/deploy/common.sh"))
+    return any(
+        "write_deploy_stamp" in git("show", f"{commit}:{rel}", check=False).stdout
+        for rel in (SYNC_REL, "tools/hosts/deploy/common.sh")
+    )
 
 
 class Refusals(unittest.TestCase):
@@ -156,7 +185,9 @@ class Refusals(unittest.TestCase):
         self.assertIn(text, done.stderr)
         self.assertFalse((self.tmp / "network.log").exists(), "a refusal reached for the network")
         self.assertEqual(redeploy_trees(self.tmpdir), [])
-        self.assertEqual(list(self.tmpdir.iterdir()), [], "a refusal made a temporary folder (so it got past the checks)")
+        self.assertEqual(
+            list(self.tmpdir.iterdir()), [], "a refusal made a temporary folder (so it got past the checks)"
+        )
 
     def test_unknown_commit(self) -> None:
         self.assert_refused(run(self.env, "0" * 40, "--stage-only", str(self.tmp / "s")), "is not a commit")
@@ -192,8 +223,10 @@ class Refusals(unittest.TestCase):
         first = self.first_with_script()
         if not first or not has_commit(f"{first}^"):
             self.skipTest("history before the ADR-007 move is not in this clone")
-        self.assert_refused(run(self.env, f"{first}^", "--allow-unmerged", "--stage-only", str(self.tmp / "s")),
-                            "predates the deploy's move to tools/hosts/")
+        self.assert_refused(
+            run(self.env, f"{first}^", "--allow-unmerged", "--stage-only", str(self.tmp / "s")),
+            "predates the deploy's move to tools/hosts/",
+        )
 
     def test_the_stamp_is_found_in_either_file(self) -> None:
         """redeploy_commit.sh accepts write_deploy_stamp in the entry point (older commits) or in deploy/common.sh
@@ -208,8 +241,9 @@ class Refusals(unittest.TestCase):
         first = self.first_with_script()
         if not first or has_stamp(first):
             self.skipTest("no commit with the script but without the stamp in this clone")
-        self.assert_refused(run(self.env, first, "--allow-unmerged", "--stage-only", str(self.tmp / "s")),
-                            "predates the deploy stamp")
+        self.assert_refused(
+            run(self.env, first, "--allow-unmerged", "--stage-only", str(self.tmp / "s")), "predates the deploy stamp"
+        )
 
     def test_unpulled_store_stops_a_real_redeploy(self) -> None:
         uf = self.tmp / "home/JMRI_UserFiles"
@@ -233,7 +267,7 @@ class Source(unittest.TestCase):
         self.assertIn('HART_OVERWRITE_OPS="${HART_OVERWRITE_OPS:-0}"', source)
 
     def test_store_test_is_shared_with_the_deploy(self) -> None:
-        for path in (REDEPLOY, ROOT / "tools/hosts/deploy/common.sh"):   # common.sh: the steps' shared file
+        for path in (REDEPLOY, ROOT / "tools/hosts/deploy/common.sh"):  # common.sh: the steps' shared file
             text = path.read_text(encoding="utf-8")
             self.assertIn("profile_tables_guard.sh", text, path.name)
             self.assertIn("profile_tables_unpulled", text, path.name)

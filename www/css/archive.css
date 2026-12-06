@@ -26,9 +26,9 @@
 
 .archive-tab[aria-selected="true"],
 .photo-tabs [role="tab"][aria-selected="true"] {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #f3f6f8;
+  background: var(--brand-bg);
+  border-color: var(--brand-bg);
+  color: var(--on-media);
 }
 
 .archive-tab .count {
@@ -106,7 +106,7 @@
 .archive-open img {
   display: block;
   width: 100%;
-  background: #1a2229;
+  background: var(--media-bg);
 }
 
 .archive-meta {
@@ -139,7 +139,7 @@
 }
 
 .conf-likely {
-  color: #8a6508;
+  color: var(--text-gold);
 }
 
 .conf-none {
@@ -170,9 +170,9 @@
 }
 
 .archive-move button[aria-pressed="true"] {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #f3f6f8;
+  background: var(--brand-bg);
+  border-color: var(--brand-bg);
+  color: var(--on-media);
   cursor: default;
 }
 
@@ -246,7 +246,7 @@
   font: inherit;
   font-weight: 400;
   border: 1px solid var(--rule);
-  background: #fff;
+  background: var(--surface-hover);
   color: var(--ink);
   padding: 0.35rem 0.5rem;
 }
@@ -255,8 +255,8 @@
   justify-self: start;
   font: inherit;
   font-weight: 700;
-  background: var(--brand);
-  color: #f3f6f8;
+  background: var(--brand-bg);
+  color: var(--on-media);
   border: 0;
   padding: 0.4rem 1rem;
   cursor: pointer;
@@ -268,8 +268,8 @@
   bottom: 1.25rem;
   transform: translateX(-50%) translateY(1rem);
   z-index: 90;
-  background: var(--ink);
-  color: #f3f6f8;
+  background: var(--toast-bg);
+  color: var(--on-media);
   padding: 0.55rem 1rem;
   font-size: 0.9rem;
   opacity: 0;

@@ -1,5 +1,6 @@
 """Mast and slot checks of the Layout Editor build: every mast of every level in the one slot that resolves to its
 blocks, on its switch's turnout and leg (check_masts, with mast_turnouts)."""
+
 from __future__ import annotations
 
 import sys
@@ -7,7 +8,12 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 from le_common import BuildError, slots_module  # noqa: E402
 from hartlib import level_masts as level_masts_lib  # noqa: E402  masts.csv and its virtual masts
 
@@ -20,6 +26,7 @@ def mast_turnouts(rows: list[dict], facts: dict | None = None) -> dict[str, tupl
     turnouts by it). Only a turnout mast has a switch; a virtual mast is an end bumper one. Stops on a mast given in
     both."""
     import staging_device_map as sdm
+
     if facts is None:
         try:
             facts = sdm.mast_facts()
@@ -30,7 +37,7 @@ def mast_turnouts(rows: list[dict], facts: dict | None = None) -> dict[str, tupl
     both = sorted(set(facts) & {r["mast"] for r in rows})
     if both:
         raise BuildError(f"{name}: the base level's masts and the added levels' both give {', '.join(both)}")
-    for r in rows:      # as le_names.level_masts gives each its kind of slot
+    for r in rows:  # as le_names.level_masts gives each its kind of slot
         if level_masts_lib.is_level_virtual(r["system_name"]):
             out[r["mast"]] = (name, None, "end bumper")
         elif r["switch"]:
@@ -73,35 +80,45 @@ def check_masts(P, masts: dict[str, list[dict]], le_mod, turnouts: dict[str, str
             continue
         where = f"{name} ({key}) at {got['ident']} {got['slot']}"
         if (got["facing"], list(got["protects"])) != (m["facing"], list(m["protects"])):
-            bad.append(f"{where} faces {got['facing']} and protects {got['protects']}, not {m['facing']} into "
-                       f"{m['protects']}")
-        if got["kind"] != m["kind"]:        # its turnout, leg and other slots mean nothing in a slot of another kind
+            bad.append(
+                f"{where} faces {got['facing']} and protects {got['protects']}, not {m['facing']} into {m['protects']}"
+            )
+        if got["kind"] != m["kind"]:  # its turnout, leg and other slots mean nothing in a slot of another kind
             bad.append(f"{where} is in a {got['kind']} slot, not a {m['kind']} one")
             continue
         same = fits[(got["kind"], got["facing"], tuple(got["protects"]))]
         if m["kind"] == "turnout":
             source, want, kind = turnouts.get(name, (None, None, None))
             if source is None:
-                bad.append(f"{name} ({key}) is a turnout mast on the panel, but {level_masts_lib.PATH.name} "
-                           "does not list it (mast_turnouts)")
+                bad.append(
+                    f"{name} ({key}) is a turnout mast on the panel, but {level_masts_lib.PATH.name} "
+                    "does not list it (mast_turnouts)"
+                )
             elif want is None:
-                bad.append(f"{name} ({key}) is a turnout mast on the panel, but {source} gives it no switch (a {kind} "
-                           "mast there)")
+                bad.append(
+                    f"{name} ({key}) is a turnout mast on the panel, but {source} gives it no switch (a {kind} "
+                    "mast there)"
+                )
             elif got.get("turnout") != want:
                 bad.append(f"{name} ({key}) is on turnout {got.get('turnout')}, its switch's is {want} ({source})")
             same = [c for c in same if ix.turnouts[c[1]].get("turnoutname") == want]
-        if m.get("leg"):                    # a turnout mast (the plugin allows a leg on no other kind)
+        if m.get("leg"):  # a turnout mast (the plugin allows a leg on no other kind)
+
             def normal(c):
                 return "B" if ix.turnouts[c[1]].get("continuing") == "2" else "C"
+
             if got["slot"] not in ("B", "C"):
-                bad.append(f"{name} ({key}) has leg {m['leg']} but stands on leg {got['slot']} of {got['ident']}, "
-                           "not B or C")
+                bad.append(
+                    f"{name} ({key}) has leg {m['leg']} but stands on leg {got['slot']} of {got['ident']}, not B or C"
+                )
             elif (got["slot"] == normal((got["kind"], got["ident"]))) != (m["leg"] == "normal"):
                 bad.append(f"{name} ({key}) is on leg {got['slot']} of {got['ident']}, not its {m['leg']} leg")
             same = [c for c in same if c[2] in ("B", "C") and (c[2] == normal(c)) == (m["leg"] == "normal")]
         if len(same) > 1:
-            bad.append(f"{name} ({key}) fits {len(same)} slots ({', '.join(f'{c[1]} {c[2]}' for c in same)}): which "
-                       "one is a guess")
+            bad.append(
+                f"{name} ({key}) fits {len(same)} slots ({', '.join(f'{c[1]} {c[2]}' for c in same)}): which "
+                "one is a guess"
+            )
     if bad:
         raise BuildError("masts not placed for certain: " + "; ".join(bad))
 
@@ -109,8 +126,10 @@ def check_masts(P, masts: dict[str, list[dict]], le_mod, turnouts: dict[str, str
 def check_unplaced(P) -> list[str]:
     """Stop on any mast the plugin could not place; a note for each buffer-stop mast moved to a helix join."""
     if P.unplaced:
-        raise BuildError("masts with no matching slot on the new panel: " +
-                         "; ".join(f"{mast}: {why}" for _t, mast, why in P.unplaced))
+        raise BuildError(
+            "masts with no matching slot on the new panel: "
+            + "; ".join(f"{mast}: {why}" for _t, mast, why in P.unplaced)
+        )
     return [f"{mast}: {why}" for _t, mast, why in P.moved]
 
 
@@ -121,8 +140,11 @@ def turnout_facts(le: ET.Element) -> dict:
     out = {}
     for t in le.findall("layoutturnout"):
         legs = {L: segs.get(t.get(f"connect{L.lower()}name")) for L in "ABCD" if t.get(f"connect{L.lower()}name")}
-        out[t.get("ident")] = dict(name=t.get("turnoutname"), type=t.get("type"),
-                                   continuing=t.get("continuing") if "XOVER" not in t.get("type") else None,
-                                   blocks=tuple(t.get(a) for a in ("blockname", "blockbname", "blockcname",
-                                                                     "blockdname")), legs=legs)
+        out[t.get("ident")] = dict(
+            name=t.get("turnoutname"),
+            type=t.get("type"),
+            continuing=t.get("continuing") if "XOVER" not in t.get("type") else None,
+            blocks=tuple(t.get(a) for a in ("blockname", "blockbname", "blockcname", "blockdname")),
+            legs=legs,
+        )
     return out

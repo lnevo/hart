@@ -1,4 +1,5 @@
 """ops/station_maps/scripts/sheet_kit.py and the local station map font loader."""
+
 import io
 import sys
 import tempfile
@@ -9,16 +10,23 @@ from unittest import mock
 
 from PIL import Image, ImageDraw
 
-HART = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(HART / "ops/station_maps/scripts"))
-sys.path.insert(0, str(HART / "ops/hart-ops/publications"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+HART = REPO_ROOT
+use("ops/station_maps/scripts")
+use("ops/hart-ops/publications")
 
 import sheet_kit  # noqa: E402
 from local_station_maps import kit  # noqa: E402
 
-CORE = (b'<?xml version="1.0" encoding="UTF-8"?>'
-        b'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
-        b'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Old</dc:title></cp:coreProperties>')
+CORE = (
+    b'<?xml version="1.0" encoding="UTF-8"?>'
+    b'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+    b'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Old</dc:title></cp:coreProperties>'
+)
 
 
 def template(path: Path) -> Path:
@@ -38,9 +46,13 @@ class WriteSheetDocx(unittest.TestCase):
             png.write_bytes(b"new-png")
             dest = root / "out" / "sheet.docx"
             with mock.patch.object(sys, "stdout", io.StringIO()):
-                sheet_kit.write_sheet_docx(template(root / "t.docx"), png, dest,
-                                           media_names=("station_map_west_yard.png", "station_map_barn.png"),
-                                           title="Barn")
+                sheet_kit.write_sheet_docx(
+                    template(root / "t.docx"),
+                    png,
+                    dest,
+                    media_names=("station_map_west_yard.png", "station_map_barn.png"),
+                    title="Barn",
+                )
             with zipfile.ZipFile(dest) as z:
                 self.assertEqual(z.read("word/media/image1.png"), b"new-png")
                 self.assertEqual(z.read("word/document.xml"), b"<doc>station_map_barn.png</doc>")
@@ -109,6 +121,7 @@ class Fonts(unittest.TestCase):
 class Arrow(unittest.TestCase):
     def test_arrow_points_the_named_way(self):
         from PIL import Image, ImageDraw
+
         img = Image.new("RGB", (60, 40), sheet_kit.WHITE)
         d = ImageDraw.Draw(img)
         sheet_kit.arrow(d, (10, 20), "left", size=20)

@@ -5,12 +5,18 @@ ids. While neither input (the car master, the legacy roster) holds one, the buil
 roster with the map or without it: these tests hold that. On 2026-11-25 a build before and after
 the change gave the same 109 cars.
 """
+
 import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "card_pipeline"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
 
 import build_merged_car_roster as b  # noqa: E402
 

@@ -8,6 +8,7 @@
 
 Errors are one line on stderr and exit 2. Reads git only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,12 +16,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import parked  # noqa: E402
 
 LIST = Path(__file__).resolve().with_name("live_paths.txt")
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = hartlib.root.find_root(__file__)
 JYTHON_DIR = "jmri/layouts/hart/scripts/"
 
 
@@ -57,8 +60,7 @@ def shipped(list_file: Path = LIST) -> list[str]:
     """The listed paths minus those of a parked feature (what the deploy skips)."""
     skip_dirs = parked.shipped_dirs()
     skip_files = [JYTHON_DIR + name for name in parked.shipped_jython()]
-    return [p for p in read_list(list_file)
-            if not any(_under(p, d) for d in skip_dirs) and p not in skip_files]
+    return [p for p in read_list(list_file) if not any(_under(p, d) for d in skip_dirs) and p not in skip_files]
 
 
 def check(root: Path = ROOT, list_file: Path = LIST) -> list[str]:
@@ -95,8 +97,12 @@ def changed(commit: str, rev: str = "HEAD", root: Path = ROOT, list_file: Path =
     for ref in (commit, rev):
         if not ref or ref.startswith("-"):
             raise LivePathsError(f"not a commit name: {ref!r}")
-        if subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{ref}^{{commit}}"],
-                          capture_output=True).returncode != 0:
+        if (
+            subprocess.run(
+                ["git", "-C", str(root), "cat-file", "-e", f"{ref}^{{commit}}"], capture_output=True
+            ).returncode
+            != 0
+        ):
             raise LivePathsError(f"{ref} is not a commit in this checkout (fetch, or it was never pushed)")
     pathspec = ["--", *shipped(list_file)]
     return {"ahead": _live_range(root, commit, rev, pathspec), "behind": _live_range(root, rev, commit, pathspec)}

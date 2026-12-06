@@ -6,6 +6,7 @@
   <title>The schematic-maps plugin — HART</title>
   <meta name="description" content="A free plugin that draws a schematic sheet, a JMRI Layout Editor panel and a CATS dispatcher desk from a track plan, and how it did on the 38 example layouts AnyRail publishes.">
   <link rel="stylesheet" href="../css/ops.css">
+  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
   <style>
     .feature-body .cta { border-top-color: var(--accent); }
@@ -16,8 +17,8 @@
     .sm-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); gap: 1.25rem; margin-top: 1rem; }
     .sm-gallery .sm-pair { margin: 0; }
     .sm-imgs { display: grid; grid-template-columns: 2fr 3fr; gap: 0.5rem; align-items: start; }
-    .sm-imgs img { display: block; width: 100%; height: auto; border: 1px solid var(--border, #ccc); background: #fff; }
-    .sm-none { padding: 1rem 0.5rem; border: 1px dashed var(--border, #ccc); font-size: 0.85rem; text-align: center; }
+    .sm-imgs img { display: block; width: 100%; height: auto; border: 1px solid var(--border); background: var(--matte); }
+    .sm-none { padding: 1rem 0.5rem; border: 1px dashed var(--border); font-size: 0.85rem; text-align: center; }
     .sm-pair figcaption { font-size: 0.88rem; margin-top: 0.4rem; }
     @media (max-width: 30rem) { .sm-imgs { grid-template-columns: 1fr; } }
   </style>
@@ -29,7 +30,7 @@
       <header class="feature-head">
         <h1>The schematic-maps plugin</h1>
         <p class="standfirst">A free plugin that reads a track plan and draws a schematic sheet, a JMRI (Java Model Railroad Interface) Layout Editor panel and a CATS (Crandic Automated Traffic System) dispatcher desk. It drew 37 of the 38 example layouts that AnyRail publishes.</p>
-        <p class="byline">Behind the Scenes · November 2026</p>
+        <p class="byline">Backstage · November 2026</p>
       </header>
 
       <nav class="feature-toc" aria-label="On this page">
@@ -367,7 +368,7 @@
             <li id="ref-2">Results on AnyRail's example layouts, with credits and every sheet (GitHub). <a href="https://github.com/lnevo/model-railroad-skills/blob/main/plugins/schematic-maps/docs/anyrail-examples/README.md">plugins/schematic-maps/docs/anyrail-examples</a></li>
             <li id="ref-3">AnyRail example layouts, DRail Software. <a href="https://www.anyrail.com/examples">anyrail.com/examples</a></li>
           </ol>
-          <p class="feature-more">More: <a href="car-cards-article.html">The Car Cards Plugin</a> · <a href="operations-pro-article.html">The Operations Pro Plugin</a> · <a href="../behind/index.html#tools">Behind the Scenes</a></p>
+          <p class="feature-more">More: <a href="car-cards-article.html">The Car Cards Plugin</a> · <a href="operations-pro-article.html">The Operations Pro Plugin</a> · <a href="../behind/index.html#tools">Backstage</a></p>
         </section>
       </div>
     </article>

@@ -1,5 +1,6 @@
 """The session paperwork pages (js/crew.js) drawn from data/crew.json: runs crew_pages_test.js with node; skipped when
 node is missing."""
+
 import shutil
 import subprocess
 import unittest

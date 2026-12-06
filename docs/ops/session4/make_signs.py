@@ -3,13 +3,19 @@
 Run: /Users/lnevo/hart/.venv/bin/python docs/ops/session4/make_signs.py
 The PDF step needs PyMuPDF (the root .venv has it); without it only the SVGs are written.
 """
+
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("docs/ops/session4")
 import facts
 
 OUT = Path(__file__).parent / "out"
@@ -21,8 +27,10 @@ LEVEL_FILL = {"Staging": "#6b7280", "Main": "#1d4ed8", "Upper": "#b45309"}
 
 def t(x, y, s, size, fill="#000", anchor="middle", weight="bold", rot=0):
     r = f' transform="rotate({rot} {x} {y})"' if rot else ""
-    return (f'<text x="{x:.2f}" y="{y:.2f}" font-family="{FONT}" font-size="{size}" font-weight="{weight}" '
-            f'fill="{fill}" text-anchor="{anchor}"{r}>{escape(s)}</text>')
+    return (
+        f'<text x="{x:.2f}" y="{y:.2f}" font-family="{FONT}" font-size="{size}" font-weight="{weight}" '
+        f'fill="{fill}" text-anchor="{anchor}"{r}>{escape(s)}</text>'
+    )
 
 
 def rect(x, y, w, h, fill="none", stroke="#000", sw=0.3, dash=""):
@@ -31,8 +39,10 @@ def rect(x, y, w, h, fill="none", stroke="#000", sw=0.3, dash=""):
 
 
 def page(w, h, body):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}">'
-            f'<rect width="{w}" height="{h}" fill="#fff"/>' + "".join(body) + "</svg>")
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}">'
+        f'<rect width="{w}" height="{h}" fill="#fff"/>' + "".join(body) + "</svg>"
+    )
 
 
 def fit(s, width, top):
@@ -47,12 +57,15 @@ def sw_text(cp):
 def sign_a(x, y, cp):
     """Plate 62 x 42, level colour band on top; a dashed strip below marks where the stick is glued on the back."""
     w, h = 62, 42
-    return [rect(x, y, w, h, "#fff", sw=0.4), rect(x, y, w, 8, LEVEL_FILL[cp["level"]], stroke="none"),
-            t(x + w / 2, y + 5.6, f"CONTROL POINT  -  {cp['level'].upper()}", 3.6, "#fff"),
-            t(x + w / 2, y + 26, cp["name"], fit(cp["name"], 56, 15)),
-            t(x + w / 2, y + 36, sw_text(cp), 4, weight="normal"),
-            rect(x + w / 2 - 6, y + h + 1, 12, 7, "none", "#888", 0.2, "1,1"),
-            t(x + w / 2, y + h + 5.8, "stick", 3, "#888", weight="normal")]
+    return [
+        rect(x, y, w, h, "#fff", sw=0.4),
+        rect(x, y, w, 8, LEVEL_FILL[cp["level"]], stroke="none"),
+        t(x + w / 2, y + 5.6, f"CONTROL POINT  -  {cp['level'].upper()}", 3.6, "#fff"),
+        t(x + w / 2, y + 26, cp["name"], fit(cp["name"], 56, 15)),
+        t(x + w / 2, y + 36, sw_text(cp), 4, weight="normal"),
+        rect(x + w / 2 - 6, y + h + 1, 12, 7, "none", "#888", 0.2, "1,1"),
+        t(x + w / 2, y + h + 5.8, "stick", 3, "#888", weight="normal"),
+    ]
 
 
 # One letter page of plates: cell (mm), columns, rows. A plate and its stick strip take 50 mm of a 52 mm row.
@@ -63,15 +76,17 @@ def sheets(cps, draw, cell, title, cols, rows):
     per, pages = cols * rows, []
     for p in range(0, len(cps), per):
         body = [t(10, 8, f"{title}: print at 100 percent, cut on the outline", 3.5, anchor="start", weight="normal")]
-        for i, cp in enumerate(cps[p:p + per]):
+        for i, cp in enumerate(cps[p : p + per]):
             body += draw(10 + (i % cols) * cell[0], 12 + (i // cols) * cell[1], cp)
         pages.append(page(*LETTER, body))
     return pages
 
 
 def chips(x, y, colours, size=9, gap=2, per_row=4):
-    return [rect(x + (k % per_row) * (size + gap), y + (k // per_row) * (size + gap), size, size, c["hex"], "#000", 0.2)
-            for k, c in enumerate(colours)]
+    return [
+        rect(x + (k % per_row) * (size + gap), y + (k // per_row) * (size + gap), size, size, c["hex"], "#000", 0.2)
+        for k, c in enumerate(colours)
+    ]
 
 
 def board_b(jobs):
@@ -81,10 +96,15 @@ def board_b(jobs):
     cw = (w - 20 - 4 * (len(jobs) - 1)) / len(jobs)
     for i, j in enumerate(jobs):
         x = 10 + i * (cw + 4)
-        body += [rect(x, 30, cw, 235, "#fff", sw=0.5), rect(x, 30, cw, 16, "#111", stroke="none"),
-                 t(x + cw / 2, 42, str(i + 1), 11, "#fff"), t(x + cw / 2, 66, j["code"], 12 if len(j["code"]) < 8 else 9),
-                 t(x + cw / 2, 78, j["name"], 4.2, weight="normal"), rect(x + 5, 215, cw - 10, 40, "none", "#888", 0.3),
-                 t(x + cw / 2, 222, "name", 3.5, "#888", weight="normal")] + chips(x + 6, 90, j["colors"], 7, 1)
+        body += [
+            rect(x, 30, cw, 235, "#fff", sw=0.5),
+            rect(x, 30, cw, 16, "#111", stroke="none"),
+            t(x + cw / 2, 42, str(i + 1), 11, "#fff"),
+            t(x + cw / 2, 66, j["code"], 12 if len(j["code"]) < 8 else 9),
+            t(x + cw / 2, 78, j["name"], 4.2, weight="normal"),
+            rect(x + 5, 215, cw - 10, 40, "none", "#888", 0.3),
+            t(x + cw / 2, 222, "name", 3.5, "#888", weight="normal"),
+        ] + chips(x + 6, 90, j["colors"], 7, 1)
     return page(w, h, body)
 
 

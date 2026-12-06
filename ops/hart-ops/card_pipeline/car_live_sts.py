@@ -4,12 +4,12 @@ Reads are GET /health and GET /cars; sync's only write is PATCH /cars/{id} with 
 backup (ADR-018). Every refusal raises LiveStsError, and nothing falls back to the seed. A non-local
 STS is not touched while the operating flag is set.
 """
+
 from __future__ import annotations
 
 import contextlib
 import os
 import subprocess
-import sys
 import time
 import urllib.request
 from collections.abc import Callable, Iterator, Sequence
@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 from car_fields import expected_cars, field_diffs, print_diffs, seed_helpers
 from car_records import CarRow, FieldDiff
 from car_repo import HART_ROOT, NO_SEED_DIR, STS_HELPERS
+from hartlib.root import use
 
 LIVE_STS_TIMEOUT = 20
 BACKUP_TIMEOUT = 120  # a database backup takes longer than a read
@@ -83,9 +84,7 @@ class LiveCars:
 def operating_reason() -> str | None:
     """The operating flag's reason when it is set, else None (operating.sh status exits 0 when set)."""
     try:
-        out = subprocess.run(
-            [str(OPERATING_SH), "status"], capture_output=True, text=True, timeout=15, check=False
-        )
+        out = subprocess.run([str(OPERATING_SH), "status"], capture_output=True, text=True, timeout=15, check=False)
     except (OSError, subprocess.SubprocessError) as err:
         raise LiveStsError(f"cannot read the operating flag ({err}); not touching the live STS") from err
     if out.returncode == 1:
@@ -132,11 +131,9 @@ def capped_timeout(seconds: int) -> Iterator[None]:
 
 def load_sts_api() -> StsApi:
     """The sts-helpers client, the one place the car workflow imports it (and sts_paths beside it)."""
-    helpers_lib = str(STS_HELPERS / "lib")
     if not (STS_HELPERS / "lib/sts_api.py").is_file():
         raise LiveStsError(NO_SEED_DIR.format(path=STS_HELPERS / "lib"))
-    if helpers_lib not in sys.path:
-        sys.path.insert(0, helpers_lib)
+    use("lib", root=STS_HELPERS)
     import sts_api
 
     return sts_api  # type: ignore[no-any-return]  # the submodule is not on mypy's path
@@ -164,8 +161,9 @@ def fetch_live_cars() -> LiveCars:
     return LiveCars(url, str(health.get("stack", "unknown")), [LiveCar.from_api(c, url) for c in cars])
 
 
-def live_sts_diffs(rows: list[CarRow], live: Sequence[LiveCar], passenger_types: frozenset[str] | set[str]
-                   ) -> list[FieldDiff]:
+def live_sts_diffs(
+    rows: list[CarRow], live: Sequence[LiveCar], passenger_types: frozenset[str] | set[str]
+) -> list[FieldDiff]:
     """Differences between the repository and the live STS car list, keyed by reporting marks.
 
     Compared: remarks ("{type} {length}ft"), as the seed builds it. Reporting marks are the key.
@@ -180,8 +178,12 @@ def live_sts_diffs(rows: list[CarRow], live: Sequence[LiveCar], passenger_types:
     return field_diffs(want, tool, {"remarks": "remarks"})
 
 
-def print_live_sts(rows: list[CarRow], show_all: bool, fetch: Callable[[], LiveCars] = fetch_live_cars,
-                   operating: Callable[[], str | None] = operating_reason) -> int:
+def print_live_sts(
+    rows: list[CarRow],
+    show_all: bool,
+    fetch: Callable[[], LiveCars] = fetch_live_cars,
+    operating: Callable[[], str | None] = operating_reason,
+) -> int:
     """The opt-in live STS section. Returns 0, or 2 when it could not run (nothing else is read instead)."""
     print("\nSTS API fields (GET /cars, read only):")
     try:

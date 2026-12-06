@@ -1,4 +1,5 @@
 """Deploy guards: a build without the photo mirrors, or with no last-deploy record, must stop."""
+
 import io
 import json
 import sys
@@ -8,8 +9,13 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
+hartlib.root.use("www/scripts")
 import check_portal_build as check  # noqa: E402
 import prepare_github_pages as build  # noqa: E402
 
@@ -60,7 +66,9 @@ class PreviousManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp) / "dist"
             dist.mkdir()
-            (dist / "search-index.json").write_text('{"version": 1, "generated": "2026-01-01T00:00:00Z", "records": []}')
+            (dist / "search-index.json").write_text(
+                '{"version": 1, "generated": "2026-01-01T00:00:00Z", "records": []}'
+            )
             argv = ["check_portal_build.py", "--dist", str(dist), "--previous", str(Path(tmp) / "absent.json"), *extra]
             with mock.patch.object(sys, "argv", argv), mock.patch.object(check.share_cards, "report", return_value=0):
                 with redirect_stdout(io.TextIOWrapper(io.BytesIO())), redirect_stderr(io.StringIO()):
@@ -104,14 +112,53 @@ class SkippedLinksTest(unittest.TestCase):
                 encoding="utf-8",
             )
             bad = check.skipped_links(root, {Path("helix/build-status.html")}, {Path("scripts")})
-        self.assertEqual(bad, [
-            "ai/construction.html: ../helix/build-status.html (skipped by the build)",
-            "ai/construction.html: /scripts/x.py (skipped by the build)",
-        ])
+        self.assertEqual(
+            bad,
+            [
+                "ai/construction.html: ../helix/build-status.html (skipped by the build)",
+                "ai/construction.html: /scripts/x.py (skipped by the build)",
+            ],
+        )
 
     def test_build_skip_lists_are_read(self):
         self.assertIn(Path("helix/build-status.html"), build.SKIP_FILES)
         self.assertIn(Path("scripts"), build.SKIP_DIRS)
+
+
+class ThemeHeadTest(unittest.TestCase):
+    def problems(self, pages: dict[str, str]) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel, text in pages.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text, encoding="utf-8")
+            return check.theme_head_problems(root)
+
+    def test_pages_with_the_script_pass(self):
+        head = '<head><link rel="stylesheet" href="../css/ops.css"><script src="../js/theme.js"></script></head>'
+        headless = '<meta charset="utf-8"><script src="../../js/theme.js"></script><style></style><body></body>'
+        self.assertEqual(
+            self.problems(
+                {
+                    "a/index.html": head,
+                    "404.html": head.replace("../", "/"),
+                    "b/c.html": headless,
+                    "d.html": '<head><script src="js/theme.js?v=2"></script></head>',
+                }
+            ),
+            [],
+        )
+
+    def test_missing_deferred_or_body_script_is_named(self):
+        pages = {
+            "none.html": "<head><title>x</title></head><body></body>",
+            "defer.html": '<head><script defer src="js/theme.js"></script></head>',
+            "body.html": '<head></head><body><script src="js/theme.js"></script></body>',
+        }
+        self.assertEqual([p.split(":")[0] for p in self.problems(pages)], ["body.html", "defer.html", "none.html"])
+
+    def test_the_google_verification_file_is_left_out(self):
+        self.assertEqual(self.problems({"google542f49f1175c633f.html": "google-site-verification: x"}), [])
 
 
 if __name__ == "__main__":

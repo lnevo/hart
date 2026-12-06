@@ -21,6 +21,7 @@ Sources, all read only:
 Values the data does not hold print as a dash; values the old legend's rule gives are marked "rule". The pages have
 no date, so a rerun on the same data writes the same bytes.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,12 +32,14 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, head_lamps, level_masts, paths, railroad_facts, tables_sml, wiring  # noqa: E402
 from hartlib.errors import FactsError  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("tools/wiring")
 from build_lcos_signal_manager_plan import LOGIC, NOTES, load_keyed, mast_names, port_index  # noqa: E402
 from head_plan import WIRING_README, PlanHead, read_plan, read_unplaced  # noqa: E402  (re-exported for the tests)
 
@@ -59,17 +62,17 @@ class PageError(ValueError):
 @dataclass
 class Head:
     mast: str
-    role: str                 # T, B or S
-    name: str                 # Head 6LB
+    role: str  # T, B or S
+    name: str  # Head 6LB
     system_name: str
-    lamp: int                 # 0 top or single, 1 bottom: its place in the appearance tuple
+    lamp: int  # 0 top or single, 1 bottom: its place in the appearance tuple
     wired: dict = field(default_factory=dict)
 
 
 @dataclass
 class Route:
-    polarity: str             # Main or Diverged
-    exit_block: str           # the block the route leaves the plant into
+    polarity: str  # Main or Diverged
+    exit_block: str  # the block the route leaves the plant into
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -82,7 +85,7 @@ def run_ends(block_id: str) -> set[str]:
     track_names.run_of of its two ends, a switch's points end its number then "A"; a crossover half's OS
     ("os:35:A-39A" -> {"A", "39A"}, the half that leads to Switch 39's points). A plain OS ("os:5") has none."""
     if block_id.startswith("block:"):
-        return {end for run in block_id[len("block:"):].split("+") for end in run.split("#", 1)[0].split("-")}
+        return {end for run in block_id[len("block:") :].split("+") for end in run.split("#", 1)[0].split("-")}
     parts = block_id.split(":", 2)
     return set(parts[2].split("-")) if parts[0] == "os" and len(parts) == 3 else set()
 
@@ -138,8 +141,11 @@ class Data:
         self.detector_of = {r.blocks: r for r in index if r.level == 1 and r.layer == "occupancy" and r.blocks}
         self.block_ends = {r.user_name: run_ends(r.id) for r in index if r.level == 1 and r.layer == "block" and r.id}
         self.masts = [m for m in read_csv(level_masts.PATH) if m["level"] == "1"]
-        self.switch_rows = [s for s in railroad_facts.read_switch_rows(railroad_facts.Sources.under().switches)
-                            if s.level == 1 and s.os_block]
+        self.switch_rows = [
+            s
+            for s in railroad_facts.read_switch_rows(railroad_facts.Sources.under().switches)
+            if s.level == 1 and s.os_block
+        ]
         names = mast_names(index)
         self.logic = load_keyed(LOGIC, names)
         self.notes = load_keyed(NOTES, names)
@@ -152,8 +158,11 @@ class Data:
             entry["lamps"][row["lamp_color"]] = row["port_id"]
         self.sml: dict[str, list[str]] = {}
         for logic in ET.parse(tables_sml.DISCOVERED).getroot().iter("signalmastlogic"):
-            self.sml[logic.get("source", "")] = [d.get("destination", "") for d in logic.iter("destinationMast")
-                                                 if (d.findtext("enabled") or "") == "yes"]
+            self.sml[logic.get("source", "")] = [
+                d.get("destination", "")
+                for d in logic.iter("destinationMast")
+                if (d.findtext("enabled") or "") == "yes"
+            ]
 
     def turnout_node(self, switch: str) -> tuple[int, int] | None:
         row = self.by_name.get(("turnout", f"Switch {switch}"))
@@ -196,8 +205,10 @@ class Data:
             row = next((s for s in self.switch_rows if s.os_block == protects), None)
             found = {name for name, ends in self.block_ends.items() if row and f"{row.switch}A" in ends}
             if len(found) > 1:
-                raise PageError(f"{protects}: no mast or plant names its points side, and the plan runs at "
-                                f"Switch {row.switch if row else '?'}'s points end in {', '.join(sorted(found))}")
+                raise PageError(
+                    f"{protects}: no mast or plant names its points side, and the plan runs at "
+                    f"Switch {row.switch if row else '?'}'s points end in {', '.join(sorted(found))}"
+                )
         return " / ".join(sorted(found)) or "-"
 
     def detector_of_name(self, name: str) -> str:
@@ -243,7 +254,7 @@ def port_rows(data: Data, key: tuple[str, str], node: int) -> list[str]:
             pid = f"C{node}-{ou}"
             out.append(f"| Port {port} | plan: {port_index(pid)} ({pid}) | plan: README.md |")
         # a head has only the pins it lights (docs/wiring/README.md): the lamps it does not have get no pin
-        for port in ("A (Stop)", "B (Approach)", "C (Clear)")[len(plan.ports):]:
+        for port in ("A (Stop)", "B (Approach)", "C (Clear)")[len(plan.ports) :]:
             out.append(f"| Port {port} | none | plan: README.md, the head does not light this lamp |")
         return out
     other = data.planned_heads(key[0])
@@ -251,8 +262,9 @@ def port_rows(data: Data, key: tuple[str, str], node: int) -> list[str]:
     if key in data.unplaced:
         why = f"not wired; README.md lists it on C{data.unplaced[key]} as not placed (no free pins yet)"
     if other:
-        why += (f"; README.md plans {key[0]} on C{other[0][1].node} as "
-                + ", ".join("single head" if r == "S" else f"head {r}" for r, _p in other))
+        why += f"; README.md plans {key[0]} on C{other[0][1].node} as " + ", ".join(
+            "single head" if r == "S" else f"head {r}" for r, _p in other
+        )
     out = [f"| LCOS signal | - | {why} |"]
     return out + [f"| Port {port} | - | as LCOS signal |" for port in ("A (Stop)", "B (Approach)", "C (Clear)")]
 
@@ -263,16 +275,20 @@ def check_head(mast: dict[str, str], head: Head, wired: dict | None) -> None:
     mtype = mast_type(mast)
     if mtype not in APPEARANCE:
         shown = repr(mtype) if mtype else "(none)"
-        raise PageError(f"{mast['mast']}: mast type {shown} in {mast['system_name']!r} is not one of "
-                        f"{', '.join(sorted(APPEARANCE))}")
+        raise PageError(
+            f"{mast['mast']}: mast type {shown} in {mast['system_name']!r} is not one of "
+            f"{', '.join(sorted(APPEARANCE))}"
+        )
     count = len(APPEARANCE[mtype]["Stop"])
     if head.lamp >= count:
         raise PageError(f"{mast['mast']}: {head.name} is head {head.lamp + 1}, and a {mtype} mast has {count}")
     lamps = wired["lamps"] if wired else {}
     missing = [c for c in ("R", "Y", "G") if c not in lamps] if wired else []
     if missing:
-        raise PageError(f"{mast['mast']}, head {head.role}: wiring.csv has no {', '.join(missing)} lamp "
-                        f"(it has {', '.join(sorted(lamps)) or 'none'})")
+        raise PageError(
+            f"{mast['mast']}, head {head.role}: wiring.csv has no {', '.join(missing)} lamp "
+            f"(it has {', '.join(sorted(lamps)) or 'none'})"
+        )
 
 
 def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> list[str]:
@@ -285,9 +301,13 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
     key = (mast["mast"], head.role)
     logic, notes = data.logic.get(key), data.notes.get(key)
     label = f"{mast['mast']}, head {head.role}" if head.role != "S" else f"{mast['mast']}, single head"
-    out = [f"### {label}", "",
-           f"{head.name} (`{head.system_name}`), {mtype}, faces {mast['facing']} into {mast['protects'] or '-'} "
-           f"({mast['dir']}bound).", ""]
+    out = [
+        f"### {label}",
+        "",
+        f"{head.name} (`{head.system_name}`), {mtype}, faces {mast['facing']} into {mast['protects'] or '-'} "
+        f"({mast['dir']}bound).",
+        "",
+    ]
     out += ["**Screen 1: signal and ports**", "", "| Field | Value | From |", "|---|---|---|"]
     out += port_rows(data, key, node)
     out += ["", "**Screen 2: aligned turnout and OR aspect**", "", "| Field | Value | From |", "|---|---|---|"]
@@ -298,9 +318,15 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
         out.append(f"| OR aspect | {logic['or_aspect']} | lcos_signal_logic.csv |")
     else:
         pol = " or ".join(r.polarity for r in mine) or "-"
-        rule = ("two-head top Main, bottom Diverged" if len(mine) == 1 and len(all_routes) == 2
-                else "the leg the head faces from" if len(all_routes) == 1
-                else "one head, two routes: owner to pick" if all_routes else "no plant")
+        rule = (
+            "two-head top Main, bottom Diverged"
+            if len(mine) == 1 and len(all_routes) == 2
+            else "the leg the head faces from"
+            if len(all_routes) == 1
+            else "one head, two routes: owner to pick"
+            if all_routes
+            else "no plant"
+        )
         out.append(f"| Aligned | {pol} | rule: {rule} |")
         out.append(f"| OR aspect | {or_aspect(mast)} | rule: Stop except the balloon intermediates |")
     out += ["", "**Screen 3: blocks that force Stop**", ""]
@@ -308,8 +334,10 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
         for group in ("blocks_throat", "blocks_main", "blocks_diverge"):
             names = [n.strip() for n in notes[group].split("|") if n.strip()]
             if names:
-                out.append(f"- {group.split('_')[1]} (lcos_signal_plan_notes.csv): " + "; ".join(
-                    data.detector(data.detector_of_name(n), node) for n in names))
+                out.append(
+                    f"- {group.split('_')[1]} (lcos_signal_plan_notes.csv): "
+                    + "; ".join(data.detector(data.detector_of_name(n), node) for n in names)
+                )
     else:
         seen: list[str] = []
         for block in [mast["protects"]] + [r.exit_block for r in mine]:
@@ -317,31 +345,39 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
                 if b not in seen and b not in ("-", ""):
                     seen.append(b)
         out += [f"- {data.detector(b, node)} (rule: the OS and the block the route leaves into)" for b in seen]
-    out += ["", "**Aspects this head lights, and Stop**", "",
-            "| Aspect | This head | Port lit | JMRI: route and destination |", "|---|---|---|---|"]
+    out += [
+        "",
+        "**Aspects this head lights, and Stop**",
+        "",
+        "| Aspect | This head | Port lit | JMRI: route and destination |",
+        "|---|---|---|---|",
+    ]
     dests = data.sml.get(mast["mast"], [])
-    aspects = APPEARANCE[mtype]       # check_head stopped on any other type
+    aspects = APPEARANCE[mtype]  # check_head stopped on any other type
     plan = None if data.wired.get(key) else data.plan.get(key)
-    pins = len(plan.ports) if plan else 3           # a planned head has only the pins it lights (README)
+    pins = len(plan.ports) if plan else 3  # a planned head has only the pins it lights (README)
     for aspect in [a for a in aspects if a != "Stop"] + ["Stop"]:
         lamp = aspects[aspect][head.lamp]
         if lamp == "red" and aspect != "Stop":
-            continue          # the other head shows this aspect; this one stays red
+            continue  # the other head shows this aspect; this one stays red
         if pins == 1 and aspect != "Stop":
-            continue          # pinned red: no other lamp
+            continue  # pinned red: no other lamp
         if pins == 2 and lamp == "green":
-            lamp = "yellow"   # red and yellow only: Clear on the yellow pin
+            lamp = "yellow"  # red and yellow only: Clear on the yellow pin
         if aspect == "Stop":
             cond = "any watched block occupied, the route not set, or no destination clear"
         else:
             diverging = aspect.startswith("Diverging")
-            want = ([r for r in all_routes if (r.polarity == "Diverged") == diverging] if mtype in TWO_HEAD
-                    else all_routes)
+            want = (
+                [r for r in all_routes if (r.polarity == "Diverged") == diverging] if mtype in TWO_HEAD else all_routes
+            )
             parts = []
             for r in want:
                 ahead = [d for d in dests if facing_of(data, d) == r.exit_block]
-                parts.append(f"Switch {mast['switch']} {r.polarity}, into {r.exit_block}"
-                             + (f", to {', '.join(ahead)}" if ahead else ""))
+                parts.append(
+                    f"Switch {mast['switch']} {r.polarity}, into {r.exit_block}"
+                    + (f", to {', '.join(ahead)}" if ahead else "")
+                )
             nxt = "showing Stop" if aspect.endswith("Approach") else "showing a proceed aspect"
             cond = "; ".join(parts) + f"; destination {nxt}" if parts else "-"
         out.append(f"| {aspect} | {lamp} | {PORT_OF[lamp]} | {cond} |")
@@ -378,20 +414,30 @@ def page(data: Data, node: int, heads: list[tuple[dict[str, str], Head]]) -> str
     planned = sum(1 for m, h in heads if (m["mast"], h.role) not in data.wired and (m["mast"], h.role) in data.plan)
     unplaced = len(heads) - wired - planned
     counts = f"{wired} wired, {planned} planned" + (f", {unplaced} not on a board yet" if unplaced else "")
-    lines = [HEADER.format(node=node).rstrip("\n"), "", f"## Node C{node}", "",
-             f"{len(masts)} masts, {len(heads)} heads: {counts}. Order: by plant (switch), "
-             "then mast, top head first.", ""]
+    lines = [
+        HEADER.format(node=node).rstrip("\n"),
+        "",
+        f"## Node C{node}",
+        "",
+        f"{len(masts)} masts, {len(heads)} heads: {counts}. Order: by plant (switch), then mast, top head first.",
+        "",
+    ]
     for mast, head in sorted(heads, key=sort_key):
         lines += head_section(data, mast, head, node)
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def index_page(data: Data, by_node: dict[int | None, list[tuple[dict[str, str], Head]]]) -> str:
-    lines = ["# LCOS Signal Manager reference", "",
-             "One page per LCOS node that drives a signal head, each head with its ports, aligned turnout, OR aspect, "
-             "block checkboxes and the aspects it lights; written by `tools/wiring/build_lcos_node_pages.py` from the "
-             "live data.", "",
-             "| Node | Heads | Wired | Masts |", "|---|---|---|---|"]
+    lines = [
+        "# LCOS Signal Manager reference",
+        "",
+        "One page per LCOS node that drives a signal head, each head with its ports, aligned turnout, OR aspect, "
+        "block checkboxes and the aspects it lights; written by `tools/wiring/build_lcos_node_pages.py` from the "
+        "live data.",
+        "",
+        "| Node | Heads | Wired | Masts |",
+        "|---|---|---|---|",
+    ]
     for node in sorted(n for n in by_node if n is not None):
         heads = sorted(by_node[node], key=sort_key)
         masts = list(dict.fromkeys(m["mast"].removeprefix("Mast ") for m, _h in heads))
@@ -399,8 +445,12 @@ def index_page(data: Data, by_node: dict[int | None, list[tuple[dict[str, str], 
         lines.append(f"| [C{node}](node_C{node}.md) | {len(heads)} | {wired} | {', '.join(masts)} |")
     loose = sorted(by_node.get(None, []), key=sort_key)
     if loose:
-        lines += ["", "Heads with no node yet (not wired, no row in `docs/wiring/README.md`, no plant turnout): "
-                  + ", ".join(h.name for _m, h in loose) + "."]
+        lines += [
+            "",
+            "Heads with no node yet (not wired, no row in `docs/wiring/README.md`, no plant turnout): "
+            + ", ".join(h.name for _m, h in loose)
+            + ".",
+        ]
     return "\n".join(lines) + "\n"
 
 

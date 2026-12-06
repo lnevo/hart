@@ -5,6 +5,7 @@ Split out of test_gen_ctc_track_plan.py on 2026-11-26 with no change in the test
 limit (tools/audit/check_py_sizes.py). The fixture board and the module under test come from that file, which says
 who uses the generator, and keeps the golden snapshot, the icon and the main() tests.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -26,7 +27,7 @@ class Geometry(unittest.TestCase):
     def test_shifted_cells_move_west_and_others_do_not(self):
         x, y = sorted(gen.SHIFT_CELLS)[0]
         self.assertEqual(gen.ux(x, y), gen.ux(x) - gen.SHIFT_WEST * gen.CELL_W)
-        self.assertEqual(gen.ux(x, 1), gen.ux(x))     # same column, a row that does not shift
+        self.assertEqual(gen.ux(x, 1), gen.ux(x))  # same column, a row that does not shift
 
     def test_turnout_urls_swap_closed_and_thrown_when_inverted(self):
         plain, inv = gen.turnout_urls(False), gen.turnout_urls(True)
@@ -92,7 +93,7 @@ class Geometry(unittest.TestCase):
 
     def test_overlaps(self):
         self.assertTrue(gen._overlaps((0, 0, 10, 10), (9, 9, 5, 5)))
-        self.assertFalse(gen._overlaps((0, 0, 10, 10), (10, 0, 5, 5)))     # touching edges do not overlap
+        self.assertFalse(gen._overlaps((0, 0, 10, 10), (10, 0, 5, 5)))  # touching edges do not overlap
         self.assertFalse(gen._overlaps((0, 0, 10, 10), (0, 11, 5, 5)))
 
     def test_signal_and_points_rects_follow_the_board_data(self):
@@ -106,8 +107,10 @@ class Geometry(unittest.TestCase):
 
 class Jewels(unittest.TestCase):
     def placer(self, sigs):
-        with mock.patch.object(gen, "signal_rects", return_value=sigs), \
-                mock.patch.object(gen, "points_rects", return_value=[]):
+        with (
+            mock.patch.object(gen, "signal_rects", return_value=sigs),
+            mock.patch.object(gen, "points_rects", return_value=[]),
+        ):
             return gen.JewelPlacer()
 
     def test_a_clear_jewel_stays_where_it_is(self):
@@ -132,7 +135,7 @@ class Jewels(unittest.TestCase):
 
     def test_a_jewel_does_not_pass_one_already_placed(self):
         p = self.placer([(100, 100, 6, 20)])
-        p.taken.append((100 + gen.JEWEL - 1, 100, gen.JEWEL, gen.JEWEL))      # blocks the east side
+        p.taken.append((100 + gen.JEWEL - 1, 100, gen.JEWEL, gen.JEWEL))  # blocks the east side
         x, _ = p.place((100, 100), 6, {(5, 6), (6, 6), (7, 6), (8, 6)})
         self.assertLess(x, 100 + gen.JEWEL)
 
@@ -162,16 +165,17 @@ class BuildGeometry(unittest.TestCase):
     def test_the_shift_hole_is_filled_with_main_track(self):
         stock_h = gen.STOCK_H
         for x, y in gen.SHIFT_CELLS:
-            self.assertIn((gen.OX + (x - 1) * gen.CELL_W + stock_h[1], gen.bar_y(y) + stock_h[2], stock_h[0], 0),
-                          self.tracks)
+            self.assertIn(
+                (gen.OX + (x - 1) * gen.CELL_W + stock_h[1], gen.bar_y(y) + stock_h[2], stock_h[0], 0), self.tracks
+            )
 
     def test_lamps_one_per_occupancy_sensor_os_first(self):
         sensors = [lamp[0] for lamp in self.lamps]
         # Track Main East has no occupancy edge, so FALLBACK_LABEL_SENSORS gives its label a lamp
         self.assertEqual(sorted(sensors), ["BS A", "BS B", "BS Main East", "BS OS 1"])
-        self.assertEqual(self.lamps[0][0], "BS OS 1")               # OS cuts are placed before the track lamps
+        self.assertEqual(self.lamps[0][0], "BS OS 1")  # OS cuts are placed before the track lamps
         self.assertEqual(self.lamps[0][3], "OS Switch 1")
-        self.assertNotIn("BS Far", sensors)                         # row 20 is off the board
+        self.assertNotIn("BS Far", sensors)  # row 20 is off the board
 
     def test_labels_skip_desk_titles_and_hidden_names_and_keep_stations(self):
         by_text = {t[2]: t for t in self.texts}
@@ -179,8 +183,8 @@ class BuildGeometry(unittest.TestCase):
         self.assertEqual(by_text["BRICK"][1], gen.STATION_Y)
         self.assertEqual(by_text["BRICK"][4], gen.WHITE)
         self.assertNotIn("DS-CTC  Rev A  Eff 2026-11-12", by_text)
-        self.assertNotIn("Track Main East", by_text)                # in HIDE_TRACK_LABELS
-        self.assertIn("Track B", by_text)                           # ", PA" dropped
+        self.assertNotIn("Track Main East", by_text)  # in HIDE_TRACK_LABELS
+        self.assertIn("Track B", by_text)  # ", PA" dropped
         self.assertEqual(by_text["Track B"][4], gen.CREAM)
         self.assertEqual([t[2] for t in self.texts].count("Main"), 2)
         self.assertEqual(self.texts[0][2], "HART RAILROAD - NEVILLE ISLAND")
@@ -190,22 +194,24 @@ class BuildGeometry(unittest.TestCase):
             turnouts, tracks, lamps, texts = gen.build_geometry({})
         self.assertEqual(len(turnouts), 1)
         self.assertEqual(lamps, [])
-        self.assertEqual(len(tracks), len(gen.SHIFT_CELLS))         # only the shift fill
+        self.assertEqual(len(tracks), len(gen.SHIFT_CELLS))  # only the shift fill
         self.assertEqual(len(texts), 3)
 
 
 class Editing(unittest.TestCase):
     def test_reposition_levers_slides_a_lever_group_onto_its_slot(self):
-        text = ('<sensoricon sensor="IS1:LEVER" x="20" y="379" />\n'
-                '<sensoricon sensor="IS1:SWNI" x="16" y="340" />\n'
-                '<sensoricon sensor="IS9:LEVER" x="20" y="379" />\n'
-                '<multisensoricon x="20" y="492"><a sensor="IS2:CB"/></multisensoricon>\n'
-                '<multisensoricon x="20" y="492"><a sensor="IS9:CB"/></multisensoricon>')
+        text = (
+            '<sensoricon sensor="IS1:LEVER" x="20" y="379" />\n'
+            '<sensoricon sensor="IS1:SWNI" x="16" y="340" />\n'
+            '<sensoricon sensor="IS9:LEVER" x="20" y="379" />\n'
+            '<multisensoricon x="20" y="492"><a sensor="IS2:CB"/></multisensoricon>\n'
+            '<multisensoricon x="20" y="492"><a sensor="IS9:CB"/></multisensoricon>'
+        )
         with mock.patch.object(gen, "UID_SLOT", {1: 1, 2: 1}):
             out = gen.reposition_levers(text)
         self.assertIn('sensor="IS1:LEVER" x="85"', out)
         self.assertIn('sensor="IS1:SWNI" x="81"', out)
-        self.assertIn('sensor="IS9:LEVER" x="20"', out)           # not a slot UID: untouched
+        self.assertIn('sensor="IS9:LEVER" x="20"', out)  # not a slot UID: untouched
         self.assertIn('<multisensoricon x="85" y="492"><a sensor="IS2:CB"/>', out)
         self.assertIn('<multisensoricon x="20" y="492"><a sensor="IS9:CB"/>', out)
 
@@ -215,12 +221,14 @@ class Editing(unittest.TestCase):
             self.assertEqual(gen.reposition_levers(text), text)
 
     def test_fix_brick_signal_levers_is_idempotent(self):
-        base = ('<multisensoricon x="5" y="492" level="10"><a sensor="IS4:CB"/></multisensoricon>\n'
-                '<multisensoricon x="5" y="492" level="10"><a sensor="IS2:CB"/></multisensoricon>\n'
-                '<sensoricon sensor="IS6:NGK" x="170" y="454" level="10"></sensoricon>\n')
+        base = (
+            '<multisensoricon x="5" y="492" level="10"><a sensor="IS4:CB"/></multisensoricon>\n'
+            '<multisensoricon x="5" y="492" level="10"><a sensor="IS2:CB"/></multisensoricon>\n'
+            '<sensoricon sensor="IS6:NGK" x="170" y="454" level="10"></sensoricon>\n'
+        )
         once = gen.fix_brick_signal_levers(base)
-        self.assertIn('x="20" y="492"', once)                    # IS4 lever column
-        self.assertIn('x="85" y="492"', once)                    # IS2 lever column
+        self.assertIn('x="20" y="492"', once)  # IS4 lever column
+        self.assertIn('x="85" y="492"', once)  # IS2 lever column
         self.assertTrue(gen._has_knockout_at(once, 180))
         self.assertEqual(gen.fix_brick_signal_levers(once), once)
 
@@ -235,27 +243,34 @@ class Editing(unittest.TestCase):
         self.assertEqual(gen._replace_sensoricon("[" + sens + "]", "IS4:LDGK", "NEW"), "[NEW]")
 
     def test_store_format_locks_items_and_rewrites_fonts_and_degrees(self):
-        panel = ('<positionablelabel x="1" y="0" level="1" editable="true" fontname="Dialog.bold">\n'
-                 '  <icon url="a.gif" scale="1.0" />\n</positionablelabel>')
+        panel = (
+            '<positionablelabel x="1" y="0" level="1" editable="true" fontname="Dialog.bold">\n'
+            '  <icon url="a.gif" scale="1.0" />\n</positionablelabel>'
+        )
         out = gen.store_format(panel)
         self.assertIn('editable="false"', out)
         self.assertIn('fontFamily="Dialog" fontname="Dialog"', out)
         self.assertIn('<icon url="a.gif" degrees="0" scale="1.0"', out)
 
     def test_store_format_head_and_mast_icons(self):
-        head = ('<signalheadicon signalhead="IH1" degrees="0" x="1">\n'
-                '  <lunar url="u" scale="1"><rotation>0</rotation></lunar>\n'
-                '  <flashlunar url="u" scale="1"><rotation>0</rotation></flashlunar>\n</signalheadicon>')
+        head = (
+            '<signalheadicon signalhead="IH1" degrees="0" x="1">\n'
+            '  <lunar url="u" scale="1"><rotation>0</rotation></lunar>\n'
+            '  <flashlunar url="u" scale="1"><rotation>0</rotation></flashlunar>\n</signalheadicon>'
+        )
         out = gen.store_format(head)
         self.assertNotIn("degrees", out)
         self.assertNotIn("lunar", out)
         mast = '<signalmasticon signalmast="M" degrees="0" clickmode="3" litmode="false" x="1"/>'
-        self.assertEqual(gen.store_format(mast),
-                         '<signalmasticon signalmast="M" clickmode="3" litmode="false" degrees="0" x="1"/>')
+        self.assertEqual(
+            gen.store_format(mast), '<signalmasticon signalmast="M" clickmode="3" litmode="false" degrees="0" x="1"/>'
+        )
 
     def test_store_format_outdents_the_background_plate(self):
-        self.assertEqual(gen.store_format('<a>\n        <positionablelabel x="0" y="0" level="1" b/>'),
-                         '<a>\n    <positionablelabel x="0" y="0" level="1" b/>')
+        self.assertEqual(
+            gen.store_format('<a>\n        <positionablelabel x="0" y="0" level="1" b/>'),
+            '<a>\n    <positionablelabel x="0" y="0" level="1" b/>',
+        )
 
 
 CTC_BLOCK = """<ctcCodeButtonData>
@@ -275,8 +290,10 @@ CTC_BLOCK = """<ctcCodeButtonData>
 class BrickSidi(unittest.TestCase):
     def test_sidi_signal_list_empty_and_full(self):
         self.assertEqual(gen._sidi_signal_list("T", []), "      <T />")
-        self.assertEqual(gen._sidi_signal_list("T", ["A", "B"]),
-                         "      <T>\n        <signal>A</signal>\n        <signal>B</signal>\n      </T>")
+        self.assertEqual(
+            gen._sidi_signal_list("T", ["A", "B"]),
+            "      <T>\n        <signal>A</signal>\n        <signal>B</signal>\n      </T>",
+        )
 
     def test_set_sidi_lists_sets_direction_and_swaps_rules_once(self):
         out = gen._set_sidi_lists(CTC_BLOCK % 13, "RIGHT", ["Mast 2L"], [], swap_trl=True)
@@ -298,7 +315,7 @@ class BrickSidi(unittest.TestCase):
         self.assertIn("<signal>Mast 2L</signal>", once)
         self.assertIn("<signal>Mast 4RA</signal>", once)
         self.assertIn("<signal>Mast 4RB</signal>", once)
-        self.assertEqual(once.count("<signal>Old</signal>"), 1)            # UID 15 untouched
+        self.assertEqual(once.count("<signal>Old</signal>"), 1)  # UID 15 untouched
         self.assertEqual(gen.patch_brick_sidi(once), once)
 
     def test_patch_brick_sidi_without_those_blocks_changes_nothing(self):
@@ -306,16 +323,18 @@ class BrickSidi(unittest.TestCase):
 
 
 class Apply(unittest.TestCase):
-    PANEL = ('<paneleditor class="x" name="USS CTC" x="1" y="2" height="3" width="4">\n'
-             '    <positionablelabel x="0" y="9" level="3"><icon url="preference:ctc/icons/old.gif" scale="1"/>'
-             '</positionablelabel>\n'
-             '    <turnouticon turnout="Gone" x="1" y="1"><closed url="a"/></turnouticon>\n'
-             '    <sensoricon sensor="BS Gone" x="1" y="1"><active url="a"/></sensoricon>\n'
-             '    <sensoricon sensor="IS5:CB" x="1" y="1"><active url="a"/></sensoricon>\n'
-             '    <positionablelabel x="3" y="3" level="4" text="BRICK" size="12"></positionablelabel>\n'
-             '    <positionablelabel x="3" y="3" level="4" text="Keep me" size="12"></positionablelabel>\n'
-             '    <signalmasticon signalmast="Old"/>\n'
-             '  </paneleditor>\n')
+    PANEL = (
+        '<paneleditor class="x" name="USS CTC" x="1" y="2" height="3" width="4">\n'
+        '    <positionablelabel x="0" y="9" level="3"><icon url="preference:ctc/icons/old.gif" scale="1"/>'
+        "</positionablelabel>\n"
+        '    <turnouticon turnout="Gone" x="1" y="1"><closed url="a"/></turnouticon>\n'
+        '    <sensoricon sensor="BS Gone" x="1" y="1"><active url="a"/></sensoricon>\n'
+        '    <sensoricon sensor="IS5:CB" x="1" y="1"><active url="a"/></sensoricon>\n'
+        '    <positionablelabel x="3" y="3" level="4" text="BRICK" size="12"></positionablelabel>\n'
+        '    <positionablelabel x="3" y="3" level="4" text="Keep me" size="12"></positionablelabel>\n'
+        '    <signalmasticon signalmast="Old"/>\n'
+        "  </paneleditor>\n"
+    )
 
     def applied(self):
         with fixture_board():
@@ -353,13 +372,14 @@ class Apply(unittest.TestCase):
 class ParkedTarget(unittest.TestCase):
     def test_the_checkouts_tables_are_left_alone_while_uss_is_parked(self):
         from hartlib import parked
-        with mock.patch.object(parked, "PARKED", frozenset({"uss"})), \
-                contextlib.redirect_stdout(io.StringIO()) as out:
+
+        with mock.patch.object(parked, "PARKED", frozenset({"uss"})), contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertTrue(gen.parked_target(gen.OUTPUT_TABLES))
         self.assertIn("the USS CTC machine is parked", out.getvalue())
 
     def test_other_files_and_an_unparked_machine_are_written(self):
         from hartlib import parked
+
         with mock.patch.object(parked, "PARKED", frozenset({"uss"})):
             self.assertFalse(gen.parked_target(Path("/nonexistent/other-tables.xml")))
         with mock.patch.object(parked, "PARKED", frozenset({"nx"})):

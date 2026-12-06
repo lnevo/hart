@@ -15,11 +15,23 @@
 nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
 nav.tabs a{font-family:var(--f-head);font-weight:600;font-size:1rem;text-decoration:none;color:var(--mute);padding:6px 14px;border:1px solid var(--line);border-radius:4px}
 nav.tabs a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
-.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px 16px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:4px 16px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
 .prow:first-child{border-top:0}
 .prow a.t{font-weight:600;color:var(--fg);text-decoration:none} .prow a.t:hover{text-decoration:underline}
 .prow .m{font-family:var(--f-mono);font-size:.82rem;color:var(--mute);white-space:nowrap}
+.prow .m.warn-t{color:var(--warn)}
 @media (max-width:620px){.prow{grid-template-columns:1fr auto}.prow .m.x{display:none}}
+dl.exec{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:0;margin:0}
+dl.exec dt,dl.exec dd{padding:7px 0;border-top:1px solid var(--line);margin:0;min-width:0}
+dl.exec dt:first-of-type,dl.exec dt:first-of-type+dd{border-top:0}
+dl.exec dt{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding-top:9px}
+dl.exec dd{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+dl.exec ul{list-style:none;margin:0;padding:0;display:grid;gap:3px;width:100%}
+.grade{font-family:var(--f-mono);font-size:.86rem;white-space:nowrap;color:var(--fg);text-decoration:none}
+.grade b{font-family:var(--f-head);font-size:1.05rem;margin-left:4px}
+.trend{margin-left:3px} .trend.up{color:var(--good)} .trend.down{color:var(--bad)} .trend.flat,.trend.first{color:var(--mute)}
+.ok{color:var(--good)} .bad{color:var(--bad)}
+@media (max-width:620px){dl.exec{grid-template-columns:1fr}dl.exec dt{border-top:1px solid var(--line);padding-bottom:0}dl.exec dd{border-top:0}}
 </style>
 
 <div class="wrap">
@@ -38,6 +50,10 @@ nav.tabs a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
 
   <main>
     <div class="view" id="v-runs">
+      <section class="panel" id="exec" aria-labelledby="exec-h">
+        <div class="head"><h2 id="exec-h">Executive summary</h2><span class="note" id="exec-note"></span></div>
+        <dl class="exec" id="execrows"><dd class="note">Loading…</dd></dl>
+      </section>
       <section aria-label="Now"><div class="tiles" id="tiles"></div></section>
       <section class="panel">
         <div class="head"><h2>Last 5 runs</h2><span class="note">Click one for its page.</span></div>
@@ -110,6 +126,26 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 
+// ---- Executive summary (tools/status/summary.py writes data/summary.json) ----
+const SUMMARY_SCHEMA=1, ARROW={up:'↑',down:'↓',flat:'→',first:'new'};
+function execSummary(X){
+  const m=X.main, rows=[];
+  const mainTxt=m.state==='unknown'?'<span class="pill">unknown</span> <span class="note">GitHub was not read</span>'
+    :`<span class="pill ${m.state==='green'?'good':'bad'}">${esc(m.state)}</span><span class="mono">last check run ${m.url?`<a href="${esc(m.url)}"${Portal.out(m.url)}>${esc(when(m.at.slice(0,16)))}</a>`:esc(when(m.at.slice(0,16)))}</span>${m.running?'<span class="note">a newer run is going</span>':''}`;
+  rows.push(['Main',mainTxt]);
+  rows.push(['Report cards',X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}">${esc(c.title)}<b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></a>`).join('')||'<span class="note">No scores.</span>']);
+  const T=X.totals, parts=[`${X.projects.length} project${X.projects.length===1?'':'s'}`,`${T.running} lane${T.running===1?'':'s'} running`];
+  if(T.review) parts.push(`${T.review} in review`);
+  if(T.blocked) parts.push(`<span class="bad">${T.blocked} blocked</span>`);
+  if(X.next_eta) parts.push(`next ETA ${esc(when(X.next_eta.slice(0,16)))}`);
+  rows.push(['In progress',`<span class="mono">${parts.join(' · ')}</span>`]);
+  rows.push(['Active projects',X.projects.length?'<ul>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a><span class="mute">:</span>&nbsp; <span class="mono">${p.running} running · ${p.review} in review${p.blocked?` · <span class="bad">${p.blocked} blocked</span>`:''} · ${p.merged_today.length} merged today</span></li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
+  if(X.waiting.length) rows.push(['Waiting on the owner','<ul>'+X.waiting.map(q=>`<li><span class="mute">${esc(q.title)}:</span> ${esc(q.text)}</li>`).join('')+'</ul>']);
+  rows.push(['Needs attention',X.attention.length?'<ul>'+X.attention.map(a=>`<li class="bad">${a.url?`<a href="${esc(a.url)}"${Portal.out(a.url)}>${esc(a.text)}</a>`:esc(a.text)}</li>`).join('')+'</ul>':'<span class="ok">nothing</span>']);
+  $('#execrows').innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('#exec-note').textContent=X.github?'Generated from the event log, GitHub, wiki/projects and the report card scores.':'GitHub was not read this time: PR and check states may be behind.';
+}
+
 // ---- Runs tab ----
 function tiles(D){
   const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
@@ -147,13 +183,16 @@ function gantt(){
   $('#runkey').innerHTML='<span><i style="background:var(--blue)"></i>finished</span><span><i style="background:var(--accent)"></i>running</span><span>│ merge</span><span>◆ deploy</span>';
 }
 let allProjects=false;
+/** A running project's ETA (the latest among its unfinished lanes), or a warning when none was logged. */
+const etaCell=(p,built)=>p.status!=='running'?'<span class="m x"></span>':p.lanes&&!p.open?'<span class="m x">lanes done</span>'
+  :p.eta?`<span class="m x${ms(p.eta)<ms(built)?' warn-t':''}">ETA ${esc(Portal.hm(p.eta))}</span>`:'<span class="m x warn-t">no ETA</span>';
 function projects(D){
   const recent=ms(D.built)-RECENT_DAYS*864e5;
   const P=D.projects.map(p=>({...p,...runSummary(p,D.built)}))
     .filter(p=>allProjects||p.status==='running'||(p.timeline.length&&ms(p.z)>=recent));
   const shown=allProjects?P:P.slice(0,PROJECTS_SHOWN);
   $('#plist').innerHTML=shown.map(p=>`<div class="prow"><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${pill(p.status)}
-    <span class="m">${p.timeline.length?dur(p.min):'—'}</span><span class="m x">${p.lanes?`${p.done}/${p.lanes} lanes`:'no lanes logged'}</span></div>`).join('')||'<p class="note">Nothing running.</p>';
+    <span class="m">${p.timeline.length?dur(p.min):'—'}</span><span class="m x">${p.lanes?`${p.done}/${p.lanes} lanes`:'no lanes logged'}</span>${etaCell(p,D.built)}</div>`).join('')||'<p class="note">Nothing running.</p>';
   $('#pmore').hidden=allProjects||D.projects.length<=shown.length;
 }
 $('#pmore').onclick=()=>{allProjects=true;S.work&&projects(S.work)};
@@ -244,6 +283,7 @@ function drawRuns(){run('runs',gantt); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');
 route();
 Portal.every(async()=>{const D=await Portal.data('work'); if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`); S.work=D; drawWork(); drawRuns();},e=>Portal.fail($('#tiles'),'The work data',e));
+Portal.every(async()=>{const X=await Portal.data('summary'); if(X.schema!==SUMMARY_SCHEMA) throw new Error(`summary.json is schema ${X.schema}, this page reads schema ${SUMMARY_SCHEMA}`); run('exec',()=>execSummary(X));},e=>Portal.fail($('#execrows'),'The executive summary',e));
 Portal.every(async()=>{S.hist=await Portal.data('history'); drawRuns();},e=>Portal.fail($('#gantt'),'The earlier runs',e),10);
 Portal.every(async()=>{const C=await Portal.data('cards'); S.cards=C; cards(C); drawRuns(); route();},e=>Portal.fail($('#cardlist'),'The report cards',e),10);
 </script>

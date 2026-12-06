@@ -52,6 +52,7 @@ portal_search_index.py, and PORTAL, SITE_URL and the manifest lookups in portal_
 re-exports them. A patch goes on the module that holds the name (PORTAL on both prepare_github_pages and
 portal_common, which each read it).
 """
+
 import contextlib
 import io
 import json
@@ -59,12 +60,18 @@ import os
 import subprocess
 import sys
 import tempfile
+import zipfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
+hartlib.root.use("www/scripts")
 import prepare_github_pages as build  # noqa: E402
 import portal_common  # noqa: E402
 import portal_photos as photos  # noqa: E402
@@ -86,7 +93,10 @@ def _write(root: Path, rel: str, text: str = "x") -> Path:
     return path
 
 
-def _page(title="Session paperwork — HART", body="<h1>Session paperwork</h1><p>Everything on the clipboard, readable on a phone, with a page for each job.</p>"):
+def _page(
+    title="Session paperwork — HART",
+    body="<h1>Session paperwork</h1><p>Everything on the clipboard, readable on a phone, with a page for each job.</p>",
+):
     return f"<!doctype html><html><head><title>{title}</title></head><body><main>{body}</main></body></html>"
 
 
@@ -143,8 +153,14 @@ class CopyAndSkipLists(_Repo):
         for rel in kept:
             self.track(rel)
         skipped = [str(p) for p in build.SKIP_FILES] + [
-            "scripts/build.py", "review/a.html", "review-data/a.json", "tools/t.html", "reference/r.md",
-            "docs/note.md", "stale.pyc", "assets/.DS_Store",
+            "scripts/build.py",
+            "review/a.html",
+            "review-data/a.json",
+            "tools/t.html",
+            "reference/r.md",
+            "docs/note.md",
+            "stale.pyc",
+            "assets/.DS_Store",
         ]
         for rel in skipped:
             self.track(rel)
@@ -186,10 +202,19 @@ class DataScrub(unittest.TestCase):
         data = {
             "keep": "assets/a.png",
             "doc": "../external/a.docx",
-            "items": [{"id": "x", "pdf": "../ops/car-cards/a.pdf", "src": "../media/a.jpg", "title": "T"}, {"deep": {"note": "../docs/n.md", "ok": "https://example.invalid/"}}],
+            "items": [
+                {"id": "x", "pdf": "../ops/car-cards/a.pdf", "src": "../media/a.jpg", "title": "T"},
+                {"deep": {"note": "../docs/n.md", "ok": "https://example.invalid/"}},
+            ],
         }
         build._drop_external_paths(data)
-        self.assertEqual(data, {"keep": "assets/a.png", "items": [{"id": "x", "title": "T"}, {"deep": {"ok": "https://example.invalid/"}}]})
+        self.assertEqual(
+            data,
+            {
+                "keep": "assets/a.png",
+                "items": [{"id": "x", "title": "T"}, {"deep": {"ok": "https://example.invalid/"}}],
+            },
+        )
 
     def test_strip_external_data_rewrites_every_data_file_and_only_data_files(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -219,6 +244,17 @@ class LeakCheck(unittest.TestCase):
             hits = build._check_leaks(root)
             self.assertEqual(sorted(h.rsplit(":", 1)[0] for h in hits), ["a/index.html:2", "b.css:1", "data/d.json:1"])
 
+    def test_a_published_zip_is_scanned_and_only_the_r47_address_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "remote").mkdir()
+            with zipfile.ZipFile(root / "remote/p.zip", "w") as z:
+                z.writestr("p/profile.xml", '<connection address="10.99.0.150"/>\n<connection address="10.0.0.150"/>')
+                z.writestr("p/x.py", "if host == 'localhost':\n    path = '/Users/someone/x'")
+                z.writestr("p/icon.gif", "10.0.0.1 localhost")
+            hits = build._check_leaks(root)
+            self.assertEqual(hits, ["remote/p.zip!p/profile.xml:2: 10.0.0.150", "remote/p.zip!p/x.py:2: /Users/"])
+
     def test_a_clean_tree_has_no_hits(self):
         with tempfile.TemporaryDirectory() as tmp:
             _write(Path(tmp), "a.html", "<p>nothing here</p>")
@@ -227,7 +263,11 @@ class LeakCheck(unittest.TestCase):
     def test_a_planted_private_name_stops_the_search_index_without_echoing_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _write(root, "a/index.html", _page(body=f"<h1>Crew</h1><p>This paragraph is long enough to be indexed and holds {PLANTED}.</p>"))
+            _write(
+                root,
+                "a/index.html",
+                _page(body=f"<h1>Crew</h1><p>This paragraph is long enough to be indexed and holds {PLANTED}.</p>"),
+            )
             with mock.patch.object(search, "contains_private_name", side_effect=lambda t: PLANTED in t):
                 with self.assertRaises(build.PortalBuildError) as raised:
                     build.build_search_index(root)
@@ -240,13 +280,56 @@ class SearchRecordsFromData(unittest.TestCase):
     def test_fleet_archive_and_photo_records_come_from_the_built_data_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _write(root, "data/fleet-gallery.json", json.dumps({"items": [{"id": "loco-1", "title": "GP9 1750", "album": "locos", "road": "P&OV", "number": "1750", "caption": "On the ready track"}]}))
-            _write(root, "data/archive.json", json.dumps({"kinds": [{"id": "map", "label": "Map"}], "items": [
-                {"id": "a1", "title": "Plant map", "bucket": "curated", "kind": "map", "date": "1951", "tags": ["neville-island"], "reason": "private note", "src": "assets/archive/a1.jpg"},
-                {"id": "a2", "title": "Hidden", "bucket": "review"},
-            ]}))
-            _write(root, "data/gallery.json", json.dumps({"items": [{"id": "p1", "title": "Staging", "album": "session-night", "caption": "Night"}]}))
-            _write(root, "photos/index.html", _page(body="<h1>Photos</h1>") + ' layout: { subs: { "session-night": "session-night" } }')
+            _write(
+                root,
+                "data/fleet-gallery.json",
+                json.dumps(
+                    {
+                        "items": [
+                            {
+                                "id": "loco-1",
+                                "title": "GP9 1750",
+                                "album": "locos",
+                                "road": "P&OV",
+                                "number": "1750",
+                                "caption": "On the ready track",
+                            }
+                        ]
+                    }
+                ),
+            )
+            _write(
+                root,
+                "data/archive.json",
+                json.dumps(
+                    {
+                        "kinds": [{"id": "map", "label": "Map"}],
+                        "items": [
+                            {
+                                "id": "a1",
+                                "title": "Plant map",
+                                "bucket": "curated",
+                                "kind": "map",
+                                "date": "1951",
+                                "tags": ["neville-island"],
+                                "reason": "private note",
+                                "src": "assets/archive/a1.jpg",
+                            },
+                            {"id": "a2", "title": "Hidden", "bucket": "review"},
+                        ],
+                    }
+                ),
+            )
+            _write(
+                root,
+                "data/gallery.json",
+                json.dumps({"items": [{"id": "p1", "title": "Staging", "album": "session-night", "caption": "Night"}]}),
+            )
+            _write(
+                root,
+                "photos/index.html",
+                _page(body="<h1>Photos</h1>") + ' layout: { subs: { "session-night": "session-night" } }',
+            )
             with mock.patch.object(search, "tab_subs", return_value={"s": "session-night"}):
                 index = build.build_search_index(root)
             by_url = {r["url"]: r for r in index["records"]}
@@ -266,7 +349,18 @@ class PhotoStages(_Repo):
     def test_logo_is_vendored_into_assets_and_the_original_path_is_rewritten(self):
         _write(self.repo, "external/logos/a.png", "logo-bytes")
         dest = Path(self._tmp.name) / "out"
-        path = _write(dest, "data/industries.json", json.dumps({"industries": [{"id": "i", "logo": "../external/logos/a.png"}, {"id": "j", "logo": "../external/logos/none.png"}]}))
+        path = _write(
+            dest,
+            "data/industries.json",
+            json.dumps(
+                {
+                    "industries": [
+                        {"id": "i", "logo": "../external/logos/a.png"},
+                        {"id": "j", "logo": "../external/logos/none.png"},
+                    ]
+                }
+            ),
+        )
         build._vendor_json_logos(path, dest)
         logos = [i["logo"] for i in json.loads(path.read_text())["industries"]]
         self.assertEqual(logos, ["assets/logos/a.png", ""])
@@ -282,15 +376,21 @@ class PhotoStages(_Repo):
     def gallery(self):
         _png(self.repo / "media/p1.png")
         dest = Path(self._tmp.name) / "out"
-        path = _write(dest, "data/gallery.json", json.dumps({
-            "albums": [{"id": "night", "label": "Night"}, {"id": "empty", "label": "Empty"}],
-            "items": [
-                {"id": "p1", "album": "night", "src": "../media/p1.png"},
-                {"id": "p2", "album": "night", "src": "../media/missing.png"},
-                {"id": "p3", "album": "empty", "src": "assets/not-there.jpg"},
-                {"id": "p4", "album": "night", "src": "https://example.invalid/p.jpg"},
-            ],
-        }))
+        path = _write(
+            dest,
+            "data/gallery.json",
+            json.dumps(
+                {
+                    "albums": [{"id": "night", "label": "Night"}, {"id": "empty", "label": "Empty"}],
+                    "items": [
+                        {"id": "p1", "album": "night", "src": "../media/p1.png"},
+                        {"id": "p2", "album": "night", "src": "../media/missing.png"},
+                        {"id": "p3", "album": "empty", "src": "assets/not-there.jpg"},
+                        {"id": "p4", "album": "night", "src": "https://example.invalid/p.jpg"},
+                    ],
+                }
+            ),
+        )
         return dest, path
 
     def run_gallery(self, dest, path):
@@ -317,7 +417,11 @@ class PhotoStages(_Repo):
             first = spy.call_count
         self.assertEqual(first, 2)  # the 1600 px copy and the 640 px thumb
         dest2 = Path(self._tmp.name) / "out2"
-        path2 = _write(dest2, "data/gallery.json", json.dumps({"items": [{"id": "p1", "album": "night", "src": "../media/p1.png"}]}))
+        path2 = _write(
+            dest2,
+            "data/gallery.json",
+            json.dumps({"items": [{"id": "p1", "album": "night", "src": "../media/p1.png"}]}),
+        )
         with mock.patch.object(photos, "_render_jpeg", wraps=build._render_jpeg) as spy:
             self.run_gallery(dest2, path2)
             self.assertEqual(spy.call_count, 0)
@@ -328,7 +432,11 @@ class PhotoStages(_Repo):
         self.run_gallery(dest, path)
         _png(self.repo / "media/p1.png", colour=(1, 2, 3))
         dest2 = Path(self._tmp.name) / "out2"
-        path2 = _write(dest2, "data/gallery.json", json.dumps({"items": [{"id": "p1", "album": "night", "src": "../media/p1.png"}]}))
+        path2 = _write(
+            dest2,
+            "data/gallery.json",
+            json.dumps({"items": [{"id": "p1", "album": "night", "src": "../media/p1.png"}]}),
+        )
         with mock.patch.object(photos, "_render_jpeg", wraps=build._render_jpeg) as spy:
             self.run_gallery(dest2, path2)
             self.assertEqual(spy.call_count, 2)
@@ -337,16 +445,41 @@ class PhotoStages(_Repo):
         _png(self.repo / "media/h1.png")
         _png(self.repo / "media/h2.png")
         dest = Path(self._tmp.name) / "out"
-        path = _write(dest, "data/archive.json", json.dumps({"items": [
-            {"id": "h1", "bucket": "curated", "src": "../media/h1.png", "pdf": "../media/h1.pdf", "origin": "found at home"},
-            {"id": "h2", "bucket": "curated", "public": False, "src": "../media/h2.png"},
-            {"id": "h3", "bucket": "review", "src": "../media/h2.png"},
-            {"id": "h4", "bucket": "curated", "src": "../media/none.png"},
-        ]}))
+        path = _write(
+            dest,
+            "data/archive.json",
+            json.dumps(
+                {
+                    "items": [
+                        {
+                            "id": "h1",
+                            "bucket": "curated",
+                            "src": "../media/h1.png",
+                            "pdf": "../media/h1.pdf",
+                            "origin": "found at home",
+                        },
+                        {"id": "h2", "bucket": "curated", "public": False, "src": "../media/h2.png"},
+                        {"id": "h3", "bucket": "review", "src": "../media/h2.png"},
+                        {"id": "h4", "bucket": "curated", "src": "../media/none.png"},
+                    ]
+                }
+            ),
+        )
         build._vendor_archive_images(path, dest)
         items = json.loads(path.read_text())["items"]
-        self.assertEqual(items, [{"id": "h1", "bucket": "curated", "src": "assets/archive/h1.jpg", "thumb": "assets/archive/thumbs/h1.jpg",
-                                  "width": 300, "height": 200}])
+        self.assertEqual(
+            items,
+            [
+                {
+                    "id": "h1",
+                    "bucket": "curated",
+                    "src": "assets/archive/h1.jpg",
+                    "thumb": "assets/archive/thumbs/h1.jpg",
+                    "width": 300,
+                    "height": 200,
+                }
+            ],
+        )
         self.assertTrue((dest / "assets/archive/h1.jpg").is_file())
         self.assertFalse((dest / "assets/archive/h2.jpg").exists())
 
@@ -379,19 +512,32 @@ class WithoutPillow(unittest.TestCase):
     def test_archive_without_resizing_drops_mirror_items_and_gives_no_thumbs(self):
         _write(self.dest, "assets/archive/local.png")
         _write(self.dest, "media/m.png")
-        path = _write(self.dest, "data/archive.json", json.dumps({"items": [
-            {"id": "m", "src": "../media/m.png"},
-            {"id": "l", "src": "assets/archive/local.png", "origin": "x"},
-        ]}))
+        path = _write(
+            self.dest,
+            "data/archive.json",
+            json.dumps(
+                {
+                    "items": [
+                        {"id": "m", "src": "../media/m.png"},
+                        {"id": "l", "src": "assets/archive/local.png", "origin": "x"},
+                    ]
+                }
+            ),
+        )
         with mock.patch.object(photos, "_source", side_effect=lambda rel: self.dest / rel.removeprefix("../")):
             build._vendor_archive_images(path, self.dest, resize=False)
         self.assertEqual(json.loads(path.read_text())["items"], [{"id": "l", "src": "assets/archive/local.png"}])
 
     def test_the_photo_stages_warn_once_each_and_drop_mirror_photos(self):
-        _write(self.dest, "data/gallery.json", json.dumps({"items": [{"id": "m", "album": "a", "src": "../media/m.png"}]}))
+        _write(
+            self.dest, "data/gallery.json", json.dumps({"items": [{"id": "m", "album": "a", "src": "../media/m.png"}]})
+        )
         err, out = io.StringIO(), io.StringIO()
-        with mock.patch.object(photos, "_jpeg_cache", return_value=None), \
-                contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+        with (
+            mock.patch.object(photos, "_jpeg_cache", return_value=None),
+            contextlib.redirect_stderr(err),
+            contextlib.redirect_stdout(out),
+        ):
             stamp, _, reused = build._photo_early(self.dest, full=False)
             build._photo_late(self.dest, stamp, set(), full=False)
         self.assertFalse(reused)
@@ -409,8 +555,11 @@ class BuiltPages(unittest.TestCase):
             for rel in existing:
                 _write(root, rel, "committed copy")
             err = io.StringIO()
-            with mock.patch.object(build, "BUILT_PAGES", pages), contextlib.redirect_stderr(err), \
-                    contextlib.redirect_stdout(io.StringIO()):
+            with (
+                mock.patch.object(build, "BUILT_PAGES", pages),
+                contextlib.redirect_stderr(err),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 ok = build._build_pages(root)
             written = {rel: (root / rel).read_text() for rel in pages if (root / rel).is_file()}
             return ok, err.getvalue(), written
@@ -420,7 +569,7 @@ class BuiltPages(unittest.TestCase):
         self.assertTrue(ok, err)
         page = written["library/pipeline-map.html"]
         data = build.pipeline_map.load(build.pipeline_map.GRAPH)
-        self.assertIn(f'{len(data["nodes"])} boxes, {len(data["edges"])} links', page)
+        self.assertIn(f"{len(data['nodes'])} boxes, {len(data['edges'])} links", page)
         self.assertIn("data-ops-header", page)
 
     def test_a_failing_builder_stops_with_its_message(self):
@@ -453,8 +602,10 @@ class BuiltPages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             _write(Path(tmp), "library", "a file where the folder goes")
             err = io.StringIO()
-            with mock.patch.object(build, "BUILT_PAGES", {"library/map.html": lambda: "<p>page</p>"}), \
-                    contextlib.redirect_stderr(err):
+            with (
+                mock.patch.object(build, "BUILT_PAGES", {"library/map.html": lambda: "<p>page</p>"}),
+                contextlib.redirect_stderr(err),
+            ):
                 self.assertFalse(build._build_pages(Path(tmp)))
         self.assertIn("cannot write", err.getvalue())
         self.assertNotIn("Traceback", err.getvalue())
@@ -516,11 +667,26 @@ class FullBuild(_Repo):
     """main() on a small fixture site: the output list must stay the same however the stages are split."""
 
     EXPECTED = [
-        "404.html", "about/index.html", "assets/archive/h1.jpg", "assets/archive/thumbs/h1.jpg",
-        "assets/gallery/night/p1.jpg", "assets/gallery/thumbs/night/p1.jpg", "assets/logos/a.png",
+        "404.html",
+        "about/index.html",
+        "assets/archive/h1.jpg",
+        "assets/archive/thumbs/h1.jpg",
+        "assets/gallery/night/p1.jpg",
+        "assets/gallery/thumbs/night/p1.jpg",
+        "assets/logos/a.png",
         "assets/search/assets-archive-thumbs-h1.jpg",
-        "data/archive.json", "data/fleet-gallery.json", "data/gallery.json", "data/industries.json", "data/site.json",
-        "docs/page.html", "index.html", "library/map.html", "llms.txt", "robots.txt", "search-index.json",
+        "data/archive.json",
+        "data/fleet-gallery.json",
+        "data/gallery.json",
+        "data/industries.json",
+        "data/site.json",
+        "docs/page.html",
+        "index.html",
+        "library/map.html",
+        "llms.txt",
+        "remote/HART_Remote_JMRI.zip",
+        "robots.txt",
+        "search-index.json",
         "sitemap.xml",
     ]
 
@@ -528,16 +694,35 @@ class FullBuild(_Repo):
         super().setUp()
         self.out = Path(self._tmp.name) / "out"
         # Small fixtures, so the real provenance.json and share-cards.json can change without touching this test.
-        prov = _write(Path(self._tmp.name), "prov/provenance.json", json.dumps({
-            "site": {"name": "Test Railroad", "summary": "A test site.", "notes": ["Everything here is a fixture."], "setting": "Nowhere"},
-            "classes": {c: f"{c} pages" for c in ("prototype", "fiction", "hobby", "mixed")},
-            "rules": {"index.html": {"class": "hobby"}, "about/": {"class": "hobby"}, "docs/": {"class": "hobby"},
-                      "library/": {"class": "hobby"}},
-        }))
+        prov = _write(
+            Path(self._tmp.name),
+            "prov/provenance.json",
+            json.dumps(
+                {
+                    "site": {
+                        "name": "Test Railroad",
+                        "summary": "A test site.",
+                        "notes": ["Everything here is a fixture."],
+                        "setting": "Nowhere",
+                    },
+                    "classes": {c: f"{c} pages" for c in ("prototype", "fiction", "hobby", "mixed")},
+                    "rules": {
+                        "index.html": {"class": "hobby"},
+                        "about/": {"class": "hobby"},
+                        "docs/": {"class": "hobby"},
+                        "library/": {"class": "hobby"},
+                    },
+                }
+            ),
+        )
         original_load = build.provenance.load
         for patch in (
             mock.patch.object(build.provenance, "load", lambda path=prov: original_load(path)),
-            mock.patch.object(build.share_cards, "load", return_value={"about/index.html": {"image": "assets/share/about.jpg", "alt": "About card"}}),
+            mock.patch.object(
+                build.share_cards,
+                "load",
+                return_value={"about/index.html": {"image": "assets/share/about.jpg", "alt": "About card"}},
+            ),
             mock.patch.object(build.share_cards, "load_links", return_value={}),
             mock.patch.object(build, "BUILT_PAGES", {"library/map.html": lambda: _page("Map — HART", "<h1>Map</h1>")}),
         ):
@@ -546,21 +731,72 @@ class FullBuild(_Repo):
         _png(self.repo / "media/p1.png")
         _png(self.repo / "media/h1.png")
         _write(self.repo, "external/logos/a.png", "logo")
-        self.track("index.html", _page("Home — HART", '<h1>Home</h1><p>The layout, the crews and the plants of Neville Island, in one place.</p><div data-local-only><p>Engineering desk</p></div>'))
-        self.track("about/index.html", _page("About — HART", "<h1>About</h1><p>What the layout is and who runs the sessions, in plain words for visitors.</p>"))
+        self.track(
+            "index.html",
+            _page(
+                "Home — HART",
+                "<h1>Home</h1><p>The layout, the crews and the plants of Neville Island, in one place.</p><div data-local-only><p>Engineering desk</p></div>",
+            ),
+        )
+        self.track(
+            "about/index.html",
+            _page(
+                "About — HART",
+                "<h1>About</h1><p>What the layout is and who runs the sessions, in plain words for visitors.</p>",
+            ),
+        )
         self.track("404.html", _page("Not found — HART", "<h1>Not found</h1>"))
-        self.track("docs/page.html", _page("Doc — HART", "<h1>Doc</h1><p>A document published from the docs folder for the public site to show.</p>"))
+        self.track(
+            "docs/page.html",
+            _page(
+                "Doc — HART",
+                "<h1>Doc</h1><p>A document published from the docs folder for the public site to show.</p>",
+            ),
+        )
         for rel in ("README.md", "docs/note.md", "scripts/tool.py", "review/a.html", "data/invites.json"):
             self.track(rel, f"skip me {PLANTED}")
-        self.track_json("data/site.json", {"engDesk": "http://localhost:8760", "tools": {"sts": "http://localhost:8980"}, "name": "HART"})
-        self.track_json("data/industries.json", {"industries": [{"id": "i", "logo": "../external/logos/a.png", "source": "../external/x.docx"}]})
-        self.track_json("data/gallery.json", {"albums": [{"id": "night", "label": "Night"}], "items": [{"id": "p1", "album": "night", "src": "../media/p1.png"}, {"id": "p2", "album": "night", "src": "../media/gone.png"}]})
+        self.track_json(
+            "data/site.json",
+            {"engDesk": "http://localhost:8760", "tools": {"sts": "http://localhost:8980"}, "name": "HART"},
+        )
+        self.track_json(
+            "data/industries.json",
+            {"industries": [{"id": "i", "logo": "../external/logos/a.png", "source": "../external/x.docx"}]},
+        )
+        self.track_json(
+            "data/gallery.json",
+            {
+                "albums": [{"id": "night", "label": "Night"}],
+                "items": [
+                    {"id": "p1", "album": "night", "src": "../media/p1.png"},
+                    {"id": "p2", "album": "night", "src": "../media/gone.png"},
+                ],
+            },
+        )
         self.track_json("data/fleet-gallery.json", {"items": []})
-        self.track_json("data/archive.json", {"items": [{"id": "h1", "title": "Plant", "bucket": "curated", "src": "../media/h1.png", "pdf": "../media/h1.pdf", "origin": "home"}]})
+        self.track_json(
+            "data/archive.json",
+            {
+                "items": [
+                    {
+                        "id": "h1",
+                        "title": "Plant",
+                        "bucket": "curated",
+                        "src": "../media/h1.png",
+                        "pdf": "../media/h1.pdf",
+                        "origin": "home",
+                    }
+                ]
+            },
+        )
 
     def run_main(self):
         err, out = io.StringIO(), io.StringIO()
-        with mock.patch.object(sys, "argv", ["prepare", str(self.out)]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with (
+            mock.patch.object(sys, "argv", ["prepare", str(self.out)]),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
             code = build.main()
         return code, out.getvalue(), err.getvalue()
 
@@ -616,12 +852,20 @@ class FullBuild(_Repo):
         self.assertEqual(code, 0, err)
         index = json.loads((self.out / build.INDEX_NAME).read_text())
         urls = sorted(r["url"] for r in index["records"])
-        self.assertEqual(urls, ["about/index.html", "docs/page.html", "index.html", "library/map.html",
-                                "photos/index.html#historical/h1"])
+        self.assertEqual(
+            urls,
+            ["about/index.html", "docs/page.html", "index.html", "library/map.html", "photos/index.html#historical/h1"],
+        )
         self.assertNotIn("Engineering desk", json.dumps(index))
 
     def test_a_leak_in_a_page_fails_the_build_before_the_index_is_written(self):
-        self.track("about/index.html", _page("About — HART", "<h1>About</h1><p>Open the tool at http://localhost:8760 on the layout PC for the desk.</p>"))
+        self.track(
+            "about/index.html",
+            _page(
+                "About — HART",
+                "<h1>About</h1><p>Open the tool at http://localhost:8760 on the layout PC for the desk.</p>",
+            ),
+        )
         code, _, err = self.run_main()
         self.assertEqual(code, 1)
         self.assertIn("about/index.html", err)
@@ -629,7 +873,13 @@ class FullBuild(_Repo):
         self.assertFalse((self.out / build.INDEX_NAME).exists())
 
     def test_a_planted_private_name_in_a_page_stops_the_build(self):
-        self.track("about/index.html", _page("About — HART", f"<h1>About</h1><p>This paragraph is long enough to be indexed and holds {PLANTED} in it.</p>"))
+        self.track(
+            "about/index.html",
+            _page(
+                "About — HART",
+                f"<h1>About</h1><p>This paragraph is long enough to be indexed and holds {PLANTED} in it.</p>",
+            ),
+        )
         with mock.patch.object(search, "contains_private_name", side_effect=lambda t: PLANTED in t):
             with self.assertRaises(SystemExit) as raised:
                 self.run_main()
@@ -638,7 +888,13 @@ class FullBuild(_Repo):
         self.assertFalse((self.out / build.INDEX_NAME).exists())
 
     def test_a_page_with_no_provenance_rule_stops_the_build(self):
-        self.track("zz-unclassified/index.html", _page("Other — HART", "<h1>Other</h1><p>A page that provenance.json does not classify at all, so it stops.</p>"))
+        self.track(
+            "zz-unclassified/index.html",
+            _page(
+                "Other — HART",
+                "<h1>Other</h1><p>A page that provenance.json does not classify at all, so it stops.</p>",
+            ),
+        )
         code, _, err = self.run_main()
         self.assertEqual(code, 1)
         self.assertIn("zz-unclassified/index.html", err)

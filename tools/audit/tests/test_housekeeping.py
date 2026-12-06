@@ -2,8 +2,10 @@
 
 Temporary repos stand in for hart; the sweep and prune scripts are stubs that write down how they were called, and
 launchctl is never run."""
+
 from __future__ import annotations
 
+import ast
 import contextlib
 import importlib.util
 import io
@@ -19,8 +21,13 @@ from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/agent"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/agent")
 
 
 def _load(name: str, path: Path) -> ModuleType:
@@ -60,7 +67,7 @@ class Branches(unittest.TestCase):
         self.base = Path(os.path.realpath(tmp.name))
         self.repo = new_repo(self.base)
         repo = self.repo
-        git("branch", "agent/claude/merged", cwd=repo)                   # on origin/main already
+        git("branch", "agent/claude/merged", cwd=repo)  # on origin/main already
         git("checkout", "-q", "-b", "agent/claude/unmerged", cwd=repo)
         git("commit", "-q", "--allow-empty", "-m", "work nowhere else", cwd=repo)
         git("checkout", "-q", "main", cwd=repo)
@@ -81,8 +88,10 @@ class Branches(unittest.TestCase):
         ok, lines = HK.prune_branches(self.repo, dry_run=True)
         self.assertTrue(ok)
         self.assertEqual(self.branches(), before)
-        self.assertEqual(lines, ["would delete agent/claude/merged",
-                                 "branches: would delete 1, keep 1 merged ones a worktree has out"])
+        self.assertEqual(
+            lines,
+            ["would delete agent/claude/merged", "branches: would delete 1, keep 1 merged ones a worktree has out"],
+        )
 
     def test_a_refusal_is_a_line_and_the_branch_stays(self) -> None:
         # merged into origin/main, but the main checkout's main lags it and the branch has no upstream: -d refuses
@@ -104,6 +113,39 @@ with open(Path(__file__).resolve().parents[2] / "calls.txt", "a") as out:
 print("stub line from " + Path(__file__).name)
 sys.exit({code})
 """
+
+
+def scripts_and_their_folders_modules(*rels: str) -> set[str]:
+    todo, found = list(rels), set()
+    while todo:
+        rel = todo.pop()
+        if rel in found:
+            continue
+        found.add(rel)
+        path = ROOT / rel
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = (
+                [a.name for a in node.names]
+                if isinstance(node, ast.Import)
+                else [node.module]
+                if isinstance(node, ast.ImportFrom) and node.module and not node.level
+                else []
+            )
+            for name in names:
+                folders = [Path(rel).parent.as_posix(), *(Path(r).parent.as_posix() for r in rels), "."]
+                hit = [
+                    f"{d}/{name.replace('.', '/')}.py".removeprefix("./")
+                    for d in folders
+                    if (ROOT / d / f"{name.replace('.', '/')}.py").is_file()
+                ]
+                if hit:
+                    todo.append(hit[0])
+                elif name.split(".")[0] not in sys.stdlib_module_names | {"__future__"}:
+                    raise ImportError(
+                        f"{rel} imports {name}: no module of the scripts' folders, the repo root "
+                        "or the standard library"
+                    )
+    return found
 
 
 def dead_pid() -> int:
@@ -151,12 +193,11 @@ class Locks(unittest.TestCase):
         self.assertEqual(HK.locked_paths(self.repo), [])
 
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
-        for rel in ("tools/agent/worktrees.py", "tools/agent/worktree_rules.py", "tools/agent/worktree_busy.py",
-                    "tools/agent/worktree_setup.py", "tools/agent/land_queue.py", "tools/ops/orient.py",
-                    "tools/ops/orient_overlap.py", "tools/ops/orient_pages.py", "tools/ops/orient_caps.py"):
+        for rel in scripts_and_their_folders_modules("tools/agent/worktrees.py", "tools/ops/orient.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
         (self.repo / "tools/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
+        shutil.copy(ROOT / "tools/agent/housekeeping.py", self.repo / "tools/agent/housekeeping.py")
         bin_dir = self.base / "bin"
         bin_dir.mkdir()
         (bin_dir / "gh").write_text("#!/bin/sh\necho '[]'\n", encoding="utf-8")  # no PRs, open or merged
@@ -170,7 +211,28 @@ class Locks(unittest.TestCase):
         self.assertTrue(ok, lines)
         self.assertFalse(dead.exists(), lines)
         self.assertTrue(live.exists(), lines)
-        self.assertIn("no stale claim line", lines)       # the drop-stale step ran from the copied orient.py
+        self.assertIn("no stale claim line", lines)  # the drop-stale step ran from the copied orient.py
+
+
+class Siblings(unittest.TestCase):
+    def test_the_sweep_test_copies_each_module_the_scripts_import_from_their_folders(self) -> None:
+        got = scripts_and_their_folders_modules("tools/agent/worktrees.py", "tools/ops/orient.py")
+        self.assertLessEqual(
+            {
+                "tools/agent/worktree_rules.py",
+                "tools/agent/worktree_busy.py",
+                "tools/ops/orient_overlap.py",
+                "tools/ops/orient_pages.py",
+            },
+            got,
+        )
+        self.assertNotIn("tools/ops/os.py", got)
+
+    def test_an_import_from_neither_the_folder_nor_the_standard_library_fails_loudly(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT / "tools") as d:
+            (Path(d) / "s.py").write_text("import os\nimport not_a_module_here\n", encoding="utf-8")
+            with self.assertRaisesRegex(ImportError, "imports not_a_module_here"):
+                scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
 
 
 class AfterLand(unittest.TestCase):
@@ -184,6 +246,9 @@ class AfterLand(unittest.TestCase):
         git("worktree", "lock", "--reason", "claude agent wt-held (pid 1)", str(self.locked), cwd=self.root)
         self.lock = self.base / "cache/housekeeping.lock"
         self.stubs(0)
+        patch = mock.patch.object(HK, "fast_forward_main", return_value=(True, []))
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def stubs(self, code: int) -> None:
         (self.root / "tools/agent").mkdir(parents=True, exist_ok=True)
@@ -197,16 +262,32 @@ class AfterLand(unittest.TestCase):
 
     def test_a_landed_branch_goes_to_the_sweep_as_landed(self) -> None:
         HK.after_land(self.root, lock=self.lock, landed="agent/claude/x")
-        self.assertEqual(self.calls()[0], f"worktrees.py sweep --keep {self.root} --keep {self.locked} "
-                                          "--landed agent/claude/x")
+        self.assertEqual(
+            self.calls()[0], f"worktrees.py sweep --keep {self.root} --keep {self.locked} --landed agent/claude/x"
+        )
 
     def test_runs_the_sweep_keeping_locked_worktrees_then_the_prune(self) -> None:
         lines = HK.after_land(self.root, lock=self.lock)
-        self.assertEqual(self.calls(), [f"worktrees.py sweep --keep {self.root} --keep {self.locked}",
-                                        "orient.py drop-stale", "progress_prune.py "])
-        self.assertEqual(lines, ["housekeeping after the merge:", "worktree sweep: 1 line(s)",
-                                 "stub line from worktrees.py", "stale claims: 1 line(s)", "stub line from orient.py",
-                                 "progress prune: 1 line(s)", "stub line from progress_prune.py"])
+        self.assertEqual(
+            self.calls(),
+            [
+                f"worktrees.py sweep --keep {self.root} --keep {self.locked}",
+                "orient.py drop-stale",
+                "progress_prune.py ",
+            ],
+        )
+        self.assertEqual(
+            lines,
+            [
+                "housekeeping after the merge:",
+                "worktree sweep: 1 line(s)",
+                "stub line from worktrees.py",
+                "stale claims: 1 line(s)",
+                "stub line from orient.py",
+                "progress prune: 1 line(s)",
+                "stub line from progress_prune.py",
+            ],
+        )
 
     def test_a_failing_step_is_a_line_and_the_next_still_runs(self) -> None:
         self.stubs(3)
@@ -225,6 +306,147 @@ class AfterLand(unittest.TestCase):
             lines = HK.after_land(self.root, lock=self.lock)
         self.assertEqual(lines, ["housekeeping: another run holds the lock; the hourly run takes the rest"])
         self.assertEqual(self.calls(), [])
+
+
+class FastForward(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(os.path.realpath(tmp.name))
+        self.repo = new_repo(self.base)
+        self.tree = self.base / "wt"
+        git("worktree", "add", "-q", "-b", "agent/claude/wt", str(self.tree), cwd=self.repo)
+        other = self.base / "other"
+        git("clone", "-q", str(self.base / "origin.git"), str(other), cwd=self.base)
+        for n in (1, 2):
+            git(
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.invalid",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                f"merged {n}",
+                cwd=other,
+            )
+        git("push", "-q", "origin", "main", cwd=other)
+        self.origin_head = git("rev-parse", "HEAD", cwd=other)
+        self.start = git("rev-parse", "HEAD", cwd=self.repo)
+
+    def head(self) -> str:
+        return git("rev-parse", "HEAD", cwd=self.repo)
+
+    def test_a_clean_main_checkout_is_fast_forwarded_from_a_worktree(self) -> None:
+        self.assertEqual(
+            HK.fast_forward_main(self.tree), (True, ["main checkout: fast-forwarded 2 commit(s) to origin/main"])
+        )
+        self.assertEqual(self.head(), self.origin_head)
+        self.assertEqual(HK.fast_forward_main(self.tree), (True, ["main checkout: up to date with origin/main"]))
+
+    def test_untracked_files_do_not_stop_it(self) -> None:
+        (self.repo / "note.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(
+            HK.fast_forward_main(self.tree)[1], ["main checkout: fast-forwarded 2 commit(s) to origin/main"]
+        )
+        self.assertEqual(self.head(), self.origin_head)
+
+    def test_dry_run_names_the_count_and_moves_nothing(self) -> None:
+        self.assertEqual(
+            HK.fast_forward_main(self.tree, dry_run=True)[1],
+            ["main checkout: would fast-forward 2 commit(s) to origin/main"],
+        )
+        self.assertEqual(self.head(), self.start)
+
+    def test_a_dirty_checkout_is_left(self) -> None:
+        (self.repo / "note.txt").write_text("x", encoding="utf-8")
+        git("add", "note.txt", cwd=self.repo)
+        self.assertEqual(
+            HK.fast_forward_main(self.tree), (True, ["main checkout: not fast-forwarded: has changes to tracked files"])
+        )
+        self.assertEqual(self.head(), self.start)
+        self.assertEqual(
+            HK.main_state(self.tree),
+            "main checkout: make land and housekeeping will not fast-forward it: has changes to tracked files",
+        )
+
+    def test_another_branch_is_left(self) -> None:
+        git("checkout", "-q", "-b", "side", cwd=self.repo)
+        self.assertEqual(HK.fast_forward_main(self.tree)[1], ["main checkout: not fast-forwarded: on side, not main"])
+        self.assertEqual(self.head(), self.start)
+        self.assertEqual(
+            HK.main_state(self.tree),
+            "main checkout: make land and housekeeping will not fast-forward it: on side, not main",
+        )
+
+    def test_a_diverged_checkout_is_left(self) -> None:
+        git("commit", "-q", "--allow-empty", "-m", "local only", cwd=self.repo)
+        local = self.head()
+        self.assertEqual(
+            HK.fast_forward_main(self.tree)[1],
+            ["main checkout: not fast-forwarded: has 1 commit(s) not on origin/main"],
+        )
+        self.assertEqual(self.head(), local)
+        self.assertTrue(HK.main_state(self.tree).endswith("has 1 commit(s) not on origin/main"))
+
+    def test_a_merge_in_progress_is_left(self) -> None:
+        merge_head = Path(git("rev-parse", "--absolute-git-dir", cwd=self.repo)) / "MERGE_HEAD"
+        merge_head.write_text(self.origin_head + "\n", encoding="utf-8")
+        self.assertIn("MERGE_HEAD is present", HK.fast_forward_main(self.tree)[1][0])
+        self.assertEqual(self.head(), self.start)
+
+    def test_a_failure_is_one_line_and_not_ok_never_an_exception(self) -> None:
+        ok, lines = HK.fast_forward_main(self.base / "not-a-repo")
+        self.assertFalse(ok)
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("main checkout: not fast-forwarded"), lines)
+        self.assertEqual(HK.main_state(self.base / "not-a-repo"), "")
+
+    def test_main_state_counts_from_origin_main_as_last_fetched(self) -> None:
+        self.assertEqual(HK.main_state(self.tree), "")
+        git("fetch", "-q", "origin", "main", cwd=self.repo)
+        self.assertEqual(
+            HK.main_state(self.tree),
+            "main checkout is 2 behind origin/main; hooks run from it (make land and housekeeping fast-forward it)",
+        )
+
+    def test_main_state_says_nothing_when_git_prints_no_count(self) -> None:
+        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            if "rev-list" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, "garbage\n", "")
+            return HK.run_cmd(cmd, cwd, timeout)
+
+        self.assertEqual(HK.main_state(self.tree, run), "")
+
+    def test_a_failed_fetch_makes_the_hourly_run_exit_1(self) -> None:
+        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            if "fetch" in cmd:
+                return subprocess.CompletedProcess(cmd, 128, "", "no network")
+            if cmd[0] == "git":
+                return HK.run_cmd(cmd, cwd, timeout)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = HK.run_all(self.tree, False, run, lock=self.base / "lock", log=self.base / "none.log")
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "main checkout: not fast-forwarded (GitCommandError: git fetch failed: no network)",
+            out.getvalue().splitlines(),
+        )
+        self.assertEqual(self.head(), self.start)
+
+    def test_after_land_fast_forwards_first(self) -> None:
+        lines = HK.after_land(
+            self.tree,
+            lock=self.base / "cache/housekeeping.lock",
+            run=lambda args, cwd, timeout: (
+                HK.run_cmd(args, cwd, timeout) if args[0] == "git" else subprocess.CompletedProcess(args, 0, "", "")
+            ),
+        )
+        self.assertEqual(lines[0], "main checkout: fast-forwarded 2 commit(s) to origin/main")
+        self.assertEqual(self.head(), self.origin_head)
 
 
 class BranchFailures(unittest.TestCase):
@@ -303,8 +525,10 @@ class Launchd(unittest.TestCase):
             self.assertEqual(plistlib.loads(target.read_bytes())["ProgramArguments"][2], str(repo))
             self.assertTrue(logs.is_dir())
             domain = f"gui/{os.getuid()}"
-            self.assertEqual(calls, [["launchctl", "bootout", f"{domain}/{HK.LABEL}"],
-                                     ["launchctl", "bootstrap", domain, str(target)]])
+            self.assertEqual(
+                calls,
+                [["launchctl", "bootout", f"{domain}/{HK.LABEL}"], ["launchctl", "bootstrap", domain, str(target)]],
+            )
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(HK.uninstall(repo, run, agents), 0)
             self.assertFalse(target.exists())
@@ -313,8 +537,9 @@ class Launchd(unittest.TestCase):
 
 class MakeTargets(unittest.TestCase):
     def dry(self, *args: str) -> str:
-        return subprocess.run(["make", "--no-print-directory", "-n", "-C", str(ROOT), *args], check=True, capture_output=True,
-                              text=True).stdout.strip()
+        return subprocess.run(
+            ["make", "--no-print-directory", "-n", "-C", str(ROOT), *args], check=True, capture_output=True, text=True
+        ).stdout.strip()
 
     def test_the_targets_call_housekeeping_py(self) -> None:
         self.assertEqual(self.dry("housekeeping"), "python3 tools/agent/housekeeping.py run")

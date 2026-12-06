@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<auxiliary-configuration xmlns="http://www.netbeans.org/ns/auxiliary-configuration/1">
+    <connections xmlns="http://jmri.org/xml/schema/auxiliary-configuration/connections-2-9-6.xsd">
+        <connection xmlns="" class="jmri.jmrix.can.adapters.loopback.configurexml.ConnectionConfigXml" disabled="no" manufacturer="LCC" port="(none)" systemPrefix="M" turnoutInterval="100" userName="LCC">
+            <options>
+                <option>
+                    <name>Protocol</name>
+                    <value>OpenLCB</value>
+                </option>
+            </options>
+        </connection>
+        <connection xmlns="" address="10.99.0.150" class="jmri.jmrix.mqtt.configurexml.MqttConnectionConfigXml" disabled="no" manufacturer="MQTT" mdnsConfigure="false" port="1883" reconnectMaxAttempts="100" reconnectMaxInterval="120" systemPrefix="M2" turnoutInterval="250" userName="MQTT">
+            <options>
+                <option>
+                    <name>0 MQTTchannel</name>
+                    <value/>
+                </option>
+                <option>
+                    <name>0.1</name>
+                    <value/>
+                </option>
+                <option>
+                    <name>0.2</name>
+                    <value/>
+                </option>
+                <option>
+                    <name>10.3</name>
+                    <value>track/cmd/turnout/{0}</value>
+                </option>
+                <option>
+                    <name>10.5</name>
+                    <value>track/turnout/{0}</value>
+                </option>
+                <option>
+                    <name>11.3</name>
+                    <value>track/sensor/{0}</value>
+                </option>
+                <option>
+                    <name>11.5</name>
+                    <value>track/sensor/{0}</value>
+                </option>
+                <option>
+                    <name>12.3</name>
+                    <value>track/cmd/light/{0}</value>
+                </option>
+                <option>
+                    <name>12.5</name>
+                    <value>track/light/{0}</value>
+                </option>
+                <option>
+                    <name>13</name>
+                    <value>track/reporter/{0}</value>
+                </option>
+                <option>
+                    <name>14</name>
+                    <value>track/signalhead/{0}</value>
+                </option>
+                <option>
+                    <name>15</name>
+                    <value>track/signalmast/</value>
+                </option>
+                <option>
+                    <name>16.3</name>
+                    <value>cab/{0}/throttle</value>
+                </option>
+                <option>
+                    <name>16.5</name>
+                    <value>cab/{0}/throttle</value>
+                </option>
+                <option>
+                    <name>17.3</name>
+                    <value>cab/{0}/direction</value>
+                </option>
+                <option>
+                    <name>17.5</name>
+                    <value>cab/{0}/direction</value>
+                </option>
+                <option>
+                    <name>18.3</name>
+                    <value>cab/{0}/function/{1}</value>
+                </option>
+                <option>
+                    <name>18.5</name>
+                    <value>cab/{0}/function/{1}</value>
+                </option>
+                <option>
+                    <name>19.3</name>
+                    <value>cab/{0}/consist</value>
+                </option>
+                <option>
+                    <name>20.3</name>
+                    <value>track/power</value>
+                </option>
+                <option>
+                    <name>20.5</name>
+                    <value>track/power</value>
+                </option>
+                <option>
+                    <name>LastWillMessage</name>
+                    <value/>
+                </option>
+                <option>
+                    <name>LastWillTopic</name>
+                    <value/>
+                </option>
+            </options>
+        </connection>
+    </connections>
+    <startup xmlns="http://jmri.org/xml/schema/auxiliary-configuration/startup-4-3-5.xsd">
+        <perform xmlns="" class="jmri.util.startup.configurexml.PerformActionModelXml" enabled="yes" name="apps.SystemConsoleAction" type="Action">
+            <property name="systemPrefix" value=""/>
+        </perform>
+        <perform xmlns="" class="jmri.util.startup.configurexml.PerformFileModelXml" enabled="yes" name="preference:tables.xml" type="XmlFile"/>
+        <perform xmlns="" class="jmri.util.startup.configurexml.PerformScriptModelXml" enabled="yes" name="preference:jython/panel_status.py" type="ScriptFile"/>
+        <perform xmlns="" class="jmri.util.startup.configurexml.PerformScriptModelXml" enabled="yes" name="preference:jython/signal_coordinator.py" type="ScriptFile"/>
+    </startup>
+</auxiliary-configuration>

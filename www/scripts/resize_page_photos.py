@@ -17,6 +17,7 @@ Needs Pillow and media/; without media/ it says so and exits 0. --check compares
 is not attempted, since another Pillow or libjpeg build encodes the same pixels to other bytes. To change a photo,
 replace its original in media/site-page-photos/ and run this.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,20 +26,25 @@ import os
 import sys
 from pathlib import Path
 
-WWW = Path(__file__).resolve().parent.parent
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+WWW = REPO_ROOT / "www"
 MEDIA = Path(os.environ.get("HART_MEDIA") or WWW.parent / "media")
 ORIGINALS = MEDIA / "site-page-photos"
 QUALITY = 80
 
 LAYOUT_DOCS = "behind/layout-docs/photos"
-LAYOUT_DOCS_FIT = (1088, 896)           # width, height of the largest display at 2x
+LAYOUT_DOCS_FIT = (1088, 896)  # width, height of the largest display at 2x
 
 CLINIC = "ai/clinic"
 CLINIC_SCALE = 1.15
 # A photo's box on the 1920 x 1080 slide (width, height); the image covers it.
-COVER_BOX = (920, 1080)     # cover slide, right-hand panel
-STORY_BOX = (980, 824)      # story slide; the wide layout's column is the largest
-FIXTURE_BOX = (460, 330)    # four-up row of printed fixtures
+COVER_BOX = (920, 1080)  # cover slide, right-hand panel
+STORY_BOX = (980, 824)  # story slide; the wide layout's column is the largest
+FIXTURE_BOX = (460, 330)  # four-up row of printed fixtures
 COVER_PHOTOS = ("staging.jpg",)
 STORY_PHOTOS = ("helix.jpg", "card-bins.jpg")
 
@@ -61,7 +67,8 @@ def target(rel: str, size: tuple[int, int]) -> tuple[int, int]:
 
 
 def render(src: Path, rel: str) -> bytes:
-    from PIL import Image, ImageOps   # here, so the size arithmetic above runs without Pillow
+    from PIL import Image, ImageOps  # here, so the size arithmetic above runs without Pillow
+
     with Image.open(src) as im:
         im = ImageOps.exif_transpose(im).convert("RGB")
         im = im.resize(target(rel, im.size), Image.LANCZOS) if target(rel, im.size) != im.size else im

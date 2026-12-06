@@ -3,20 +3,36 @@
 Order: the environment, then hart.env, then the default. Older names follow the new one.
 No ssh, no MQTT: the shell only prints what it resolved.
 """
+
 from __future__ import annotations
 
 import importlib.util
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 LOAD_ENV = ROOT / "tools/env/load_env.sh"
 EXAMPLE = ROOT / "tools/env/hart.env.example"
-NAMES = ("HART_MQTT_BROKER", "HART_MQTT_PORT", "HART_JMRI_JSON", "HART_PI_SSH", "HART_PI_USERFILES",
-         "HART_PI_WEB_HOST", "HART_WIN_SSH", "HART_WIN_SSH_PORT", "HART_WIN_USERFILES")
+NAMES = (
+    "HART_MQTT_BROKER",
+    "HART_MQTT_PORT",
+    "HART_JMRI_JSON",
+    "HART_PI_SSH",
+    "HART_PI_USERFILES",
+    "HART_PI_WEB_HOST",
+    "HART_WIN_SSH",
+    "HART_WIN_SSH_PORT",
+    "HART_WIN_USERFILES",
+)
 DEFAULTS_ENV = ROOT / "tools/env/defaults.env"
 
 
@@ -45,10 +61,10 @@ def resolve(env: dict[str, str], file_text: str | None) -> dict[str, str]:
         base = {k: v for k, v in os.environ.items() if k not in CLEAR}
         base.update(env, HART_ENV_FILE=str(env_file))
         script = f'set -euo pipefail; source "{LOAD_ENV}"; ' + "; ".join(
-            f'printf "%s=%s\\n" {n} "${{{n}}}"' for n in NAMES)
+            f'printf "%s=%s\\n" {n} "${{{n}}}"' for n in NAMES
+        )
         for shell in ("/bin/bash", "bash"):
-            done = subprocess.run([shell, "-c", script], env=base, capture_output=True, text=True,
-                                  check=True)
+            done = subprocess.run([shell, "-c", script], env=base, capture_output=True, text=True, check=True)
             values = dict(line.split("=", 1) for line in done.stdout.splitlines())
         return values
 
@@ -71,8 +87,10 @@ class Defaults(unittest.TestCase):
 
 class Order(unittest.TestCase):
     def test_environment_beats_file(self) -> None:
-        got = resolve({"HART_PI_SSH": "envpi", "HART_WIN_SSH_PORT": "22"},
-                      "HART_PI_SSH=filepi\nHART_WIN_SSH_PORT=2200\nHART_WIN_SSH=me@filewin\n")
+        got = resolve(
+            {"HART_PI_SSH": "envpi", "HART_WIN_SSH_PORT": "22"},
+            "HART_PI_SSH=filepi\nHART_WIN_SSH_PORT=2200\nHART_WIN_SSH=me@filewin\n",
+        )
         self.assertEqual(got["HART_PI_SSH"], "envpi")
         self.assertEqual(got["HART_WIN_SSH_PORT"], "22")
         self.assertEqual(got["HART_WIN_SSH"], "me@filewin")
@@ -100,8 +118,13 @@ class Order(unittest.TestCase):
             env_file.write_text("X=$UNSET_LATER\n", encoding="utf-8")
             env = {k: v for k, v in os.environ.items() if k not in CLEAR}
             env["HART_ENV_FILE"] = str(env_file)
-            done = subprocess.run(["bash", "-c", f'set -u; source "{LOAD_ENV}"; echo "[$-]"'],
-                                  env=env, capture_output=True, text=True, check=True)
+            done = subprocess.run(
+                ["bash", "-c", f'set -u; source "{LOAD_ENV}"; echo "[$-]"'],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
             self.assertIn("u", done.stdout.strip().strip("[]"))
 
     def test_same_answers_as_hartlib_hosts(self) -> None:
@@ -155,11 +178,16 @@ class DefaultsFile(unittest.TestCase):
             (env_dir / "load_env.sh").write_text(LOAD_ENV.read_text(encoding="utf-8"), encoding="utf-8")
             text = DEFAULTS_ENV.read_text(encoding="utf-8")
             (env_dir / "defaults.env").write_text(
-                "\n".join(l for l in text.splitlines() if not l.startswith("HART_WIN_SSH=")) + "\n",
-                encoding="utf-8")
+                "\n".join(l for l in text.splitlines() if not l.startswith("HART_WIN_SSH=")) + "\n", encoding="utf-8"
+            )
             env = {k: v for k, v in os.environ.items() if k not in CLEAR}
-            done = subprocess.run(["bash", "-c", f'set -e; source "{env_dir}/load_env.sh"; echo "after:${{HART_WIN_SSH-unset}}"'],
-                                  capture_output=True, text=True, timeout=30, env=env)
+            done = subprocess.run(
+                ["bash", "-c", f'set -e; source "{env_dir}/load_env.sh"; echo "after:${{HART_WIN_SSH-unset}}"'],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                env=env,
+            )
         self.assertNotIn("after:", done.stdout)
         self.assertIn("HART_WIN_SSH has no default", done.stderr)
 
@@ -175,8 +203,9 @@ class DefaultsFile(unittest.TestCase):
             env_dir.mkdir(parents=True)
             (env_dir / "load_env.sh").write_text(LOAD_ENV.read_text(encoding="utf-8"), encoding="utf-8")
             env = {k: v for k, v in os.environ.items() if k not in CLEAR}
-            done = subprocess.run(["bash", "-c", f'source "{env_dir}/load_env.sh"'],
-                                  capture_output=True, text=True, timeout=30, env=env)
+            done = subprocess.run(
+                ["bash", "-c", f'source "{env_dir}/load_env.sh"'], capture_output=True, text=True, timeout=30, env=env
+            )
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("defaults.env", done.stderr)
 
@@ -189,11 +218,15 @@ class NoHardCodedHosts(unittest.TestCase):
 
     def test_scripts_source_load_env(self) -> None:
         for path in self.MAC_SIDE:
-            if path.name in ("profile_tables_guard.sh", "panelpro_session.sh", "operating.sh",
-                             "run_panelpro_roundtrip.sh"):
+            if path.name in (
+                "profile_tables_guard.sh",
+                "panelpro_session.sh",
+                "operating.sh",
+                "run_panelpro_roundtrip.sh",
+            ):
                 continue  # Mac-only helpers and the Mac PanelPro round trip: no host
             text = path.read_text(encoding="utf-8")
-            if path.name == "sync_hart_package.sh":   # the entry point sources it through the steps' shared file
+            if path.name == "sync_hart_package.sh":  # the entry point sources it through the steps' shared file
                 text += (ROOT / "tools/hosts/deploy/common.sh").read_text(encoding="utf-8")
             self.assertIn("load_env.sh", text, path.name)
 

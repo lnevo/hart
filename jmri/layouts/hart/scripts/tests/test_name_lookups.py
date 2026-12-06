@@ -7,6 +7,7 @@
 - audit_panel_contracts.py: the Dispatcher virtual masts are staging's hidden masts
   (role hidden) in devices.csv.
 """
+
 from __future__ import annotations
 
 import csv
@@ -18,11 +19,15 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-REPO = SCRIPTS.parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+REPO = hartlib.root.REPO_ROOT
 DATA = REPO / "jmri/layouts/hart/data"
-sys.path.insert(0, str(SCRIPTS / "speedmatch"))
-sys.path.insert(0, str(SCRIPTS))
+hartlib.root.use("jmri/layouts/hart/scripts", "jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 import build_routes  # noqa: E402
 from hartlib import devices  # noqa: E402
@@ -47,8 +52,12 @@ MINI = """<layout-config><blocks>
 
 
 # the name store's answer for MINI's blocks ({(level, id): user name}, as hartlib.devices.user_names gives it)
-NAMES = {("1", "block:A"): "Track A", ("1", "os:2"): "OS Switch 2", ("1", "block:NS"): "Track No Sensor",
-         ("1", "block:G"): "Track Gone"}
+NAMES = {
+    ("1", "block:A"): "Track A",
+    ("1", "os:2"): "OS Switch 2",
+    ("1", "block:NS"): "Track No Sensor",
+    ("1", "block:G"): "Track Gone",
+}
 
 
 class RouteLookupTest(unittest.TestCase):
@@ -63,15 +72,14 @@ class RouteLookupTest(unittest.TestCase):
 
     def test_a_block_without_a_sensor_stops_with_its_name(self):
         with self.assertRaises(SystemExit) as cm:
-            build_routes.build(ET.fromstring(MINI), {"r": ["block:A", "block:NS", "block:G"]}, {"r": "block:A"},
-                               NAMES)
+            build_routes.build(ET.fromstring(MINI), {"r": ["block:A", "block:NS", "block:G"]}, {"r": "block:A"}, NAMES)
         self.assertIn("Track Gone, Track No Sensor", str(cm.exception))
 
     def test_an_id_the_device_master_lacks_stops_with_the_id(self):
         with self.assertRaises(SystemExit) as cm:
             build_routes.build(ET.fromstring(MINI), {"r": ["block:A", "block:X"]}, {"r": "block:A"}, NAMES)
         self.assertIn("block:X", str(cm.exception))
-        with self.assertRaises(SystemExit) as cm:       # a main level block of the same id is not staging's
+        with self.assertRaises(SystemExit) as cm:  # a main level block of the same id is not staging's
             build_routes.build(ET.fromstring(MINI), {"r": ["block:A"]}, {"r": "block:A"}, {("2", "block:A"): "A"})
         self.assertIn("block:A", str(cm.exception))
 
@@ -79,7 +87,9 @@ class RouteLookupTest(unittest.TestCase):
         """naming-layers step 6: the routes are typed by ID, so an owner's new name for a block (devices_field.csv,
         here the name store's answer) changes the name and sensor build_routes writes, and no line of analyze.py."""
         root = ET.fromstring(MINI.replace("Track A<", "Track Renamed<"))
-        data = build_routes.build(root, {"r": ["block:A"]}, {"r": "block:A"}, {**NAMES, ("1", "block:A"): "Track Renamed"})
+        data = build_routes.build(
+            root, {"r": ["block:A"]}, {"r": "block:A"}, {**NAMES, ("1", "block:A"): "Track Renamed"}
+        )
         self.assertEqual([["BS A", "Track Renamed"]], data["routes"]["r"])
         self.assertEqual({"r": ["block:A"]}, data["ids"])
 
@@ -100,24 +110,32 @@ class RouteLookupTest(unittest.TestCase):
     def test_a_routes_json_out_of_step_with_the_order_stops(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "routes.json"
-            p.write_text(json.dumps({"routes": {"r": [["BS A", "Track A"]]}, "ids": {"r": ["block:A"]},
-                                     "mid": {"r": "BS A"}}))
+            p.write_text(
+                json.dumps({"routes": {"r": [["BS A", "Track A"]]}, "ids": {"r": ["block:A"]}, "mid": {"r": "BS A"}})
+            )
             routes, mid = analyze.load_routes(p, {"r": ["block:A"]}, {"r": "block:A"})
             self.assertEqual({"r": [("BS A", "Track A")]}, routes)
-            for order, mid_block in (({"r": ["block:A", "block:B"]}, "block:A"),     # a block more
-                                     ({"r": ["block:B"]}, "block:B"),                 # another block
-                                     ({"r": ["block:A"]}, "block:B")):                # a mid block off the route
+            for order, mid_block in (
+                ({"r": ["block:A", "block:B"]}, "block:A"),  # a block more
+                ({"r": ["block:B"]}, "block:B"),  # another block
+                ({"r": ["block:A"]}, "block:B"),
+            ):  # a mid block off the route
                 with self.subTest(order=order, mid=mid_block), self.assertRaises(analyze.RoutesError) as cm:
                     analyze.load_routes(p, order, {"r": mid_block})
                 self.assertIn("build_routes.py", str(cm.exception))
             p.write_text(json.dumps({"routes": {"r": [["BS A", "Track A"]]}, "mid": {"r": "BS A"}}))
-            with self.assertRaises(analyze.RoutesError):        # a routes.json from before the ids
+            with self.assertRaises(analyze.RoutesError):  # a routes.json from before the ids
                 analyze.load_routes(p, {"r": ["block:A"]}, {"r": "block:A"})
 
     def test_a_log_with_a_sensor_off_the_route_stops_and_names_it(self):
         good = analyze.LOOP[0][0]
-        lines = ["1.0 RUN loco=CSX 1 direction=forward", "1.1 CFG route=loop1", "2.0 STEP 24",
-                 f"3.0 SENS {good} ACTIVE", "4.0 SENS BS Renamed Block ACTIVE"]
+        lines = [
+            "1.0 RUN loco=CSX 1 direction=forward",
+            "1.1 CFG route=loop1",
+            "2.0 STEP 24",
+            f"3.0 SENS {good} ACTIVE",
+            "4.0 SENS BS Renamed Block ACTIVE",
+        ]
         with self.assertRaises(analyze.LogError) as cm:
             analyze.parse_log(lines, source="old.log")
         self.assertIn("old.log logs sensor(s) not on route loop1: BS Renamed Block", str(cm.exception))
@@ -133,19 +151,35 @@ class DispatcherVirtualsTest(unittest.TestCase):
     def test_virtual_masts_are_the_dispatcher_ones(self):
         audit = load("audit_panel_contracts")
         with tempfile.TemporaryDirectory() as tmp:
-            nm = Path(tmp) / devices.ONE_FILE                 # a master of four masts, two of them staging's hidden ones
+            nm = Path(tmp) / devices.ONE_FILE  # a master of four masts, two of them staging's hidden ones
             blank = dict.fromkeys(audit.devices.COLUMNS, "")
 
             def mast(user, role, n, level="1"):
                 system = f"IF$vsm:basic:one-low(${n})" if role == "hidden" else f"IF$shsm:basic:one-low(IH{n})"
-                return dict(blank, level=level, layer="mast", role=role, assignment="virtual", system_name=system,
-                            jmri_name=system, written_by="build_device_map.py", description="A mast of the test.",
-                            user_name=user, id=f"test:mast:{user}")
-            rows = [mast("Mast 1A", "hidden", 1001), mast("Mast 1B", "home", 100), mast("Mast 1C", "hidden", 1002),
-                    mast("Mast 9Z", "hidden", 2001, level="2")]          # a main level mast is no staging one
+                return dict(
+                    blank,
+                    level=level,
+                    layer="mast",
+                    role=role,
+                    assignment="virtual",
+                    system_name=system,
+                    jmri_name=system,
+                    written_by="build_device_map.py",
+                    description="A mast of the test.",
+                    user_name=user,
+                    id=f"test:mast:{user}",
+                )
+
+            rows = [
+                mast("Mast 1A", "hidden", 1001),
+                mast("Mast 1B", "home", 100),
+                mast("Mast 1C", "hidden", 1002),
+                mast("Mast 9Z", "hidden", 2001, level="2"),
+            ]  # a main level mast is no staging one
             nm.write_text(audit.devices.master_text(rows), encoding="utf-8")
-            self.assertEqual({"Mast 1A", "Mast 1C"},
-                             audit.dispatcher_virtuals({"Mast 1A", "Mast 1B", "Mast 1C", "Mast 9Z"}, nm))
+            self.assertEqual(
+                {"Mast 1A", "Mast 1C"}, audit.dispatcher_virtuals({"Mast 1A", "Mast 1B", "Mast 1C", "Mast 9Z"}, nm)
+            )
             with self.assertRaisesRegex(audit.devices.DevicesError, "cannot read it"):
                 audit.dispatcher_virtuals({"Mast 1A"}, Path(tmp) / "missing.csv")
 

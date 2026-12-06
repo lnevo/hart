@@ -47,6 +47,7 @@ Uses the run_twin safety path: the twin copy, the hardware-free profile, the ope
 port, JMRI stopped by its process group. ``<scratch>/result.json`` has the per-mast results. Exit 1 when a check
 fails or the twin cannot run; the caller decides whether that warns or blocks.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -55,12 +56,31 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Callable, Literal, NamedTuple, TextIO
+from typing import Any, Literal, NamedTuple, TextIO
+from collections.abc import Callable
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/signal_twin")
 import run_twin  # noqa: E402
-from run_twin import (ACTIVE, CLOSED, INACTIVE, THROWN, DeviceSetter, JsonClient, Names,  # noqa: E402
-                      all_block_sensors, await_aspect, block_sensor, shared_feedback, system_name, turnout_feedback)
+from run_twin import (  # noqa: E402
+    ACTIVE,
+    CLOSED,
+    INACTIVE,
+    THROWN,
+    DeviceSetter,
+    JsonClient,
+    Names,
+    all_block_sensors,
+    await_aspect,
+    block_sensor,
+    shared_feedback,
+    system_name,
+    turnout_feedback,
+)
 from twin_tables import TwinError, paths  # noqa: E402
 
 TURNOUT_STATES = {"CLOSED": CLOSED, "THROWN": THROWN}
@@ -71,20 +91,20 @@ Rule = Literal["clear-ahead", "stop-when-occupied", "recovers"]
 
 class Route(NamedTuple):
     key: str
-    source: str                            # the first mast passed
-    dest: str                              # the last SML destination; the route ends in its approach block
+    source: str  # the first mast passed
+    dest: str  # the last SML destination; the route ends in its approach block
     turnouts: tuple[tuple[str, str], ...]  # (turnout user name, CLOSED or THROWN)
-    blocks: tuple[str, ...]                # running order; blocks[0] is the approach block of the first mast
-    masts: tuple[tuple[str, int], ...]     # (mast, index of the block it protects), in running order
+    blocks: tuple[str, ...]  # running order; blocks[0] is the approach block of the first mast
+    masts: tuple[tuple[str, int], ...]  # (mast, index of the block it protects), in running order
 
 
 class MastSite(NamedTuple):
-    sides: frozenset[str]                  # the blocks on either side of the mast
-    protected: str | None                  # the block it protects when the panel says which side (a turnout leg)
+    sides: frozenset[str]  # the blocks on either side of the mast
+    protected: str | None  # the block it protects when the panel says which side (a turnout leg)
 
 
 class Panels(NamedTuple):
-    touching: frozenset[frozenset[str]]    # block pairs that meet at a turnout, anchor or edge connector
+    touching: frozenset[frozenset[str]]  # block pairs that meet at a turnout, anchor or edge connector
     masts: dict[str, list[MastSite]]
 
 
@@ -96,28 +116,49 @@ class Check(NamedTuple):
 
 
 # Hand lists, each from one SML pair in tables.xml; the panel checks in check_route keep them honest.
-ROUTES: dict[str, Route] = {r.key: r for r in (
-    Route("4RA-24RA", "Mast 4RA", "Mast 24RA",
-          (("Switch 3", "CLOSED"), ("Switch 1", "CLOSED")),
-          ("Track W-1", "OS Switch 3", "Track 1-3 at 3", "Track 1-3 at 1", "OS Switch 1", "Track Main West"),
-          (("Mast 4RA", 1),)),
-    Route("40LB-24L-2L", "Mast 40LB", "Mast 2L",
-          (("Switch 39", "CLOSED"), ("Switch 35", "CLOSED"), ("Switch 23", "CLOSED")),
-          ("Track Helix Outer", "OS Switch 39", "OS Switch 35b", "Track West Ext", "OS Switch 23a",
-           "Track Main West"),
-          (("Mast 40LB", 1), ("Mast 24L", 4))),
-    Route("40LA-24L-2L", "Mast 40LA", "Mast 2L",
-          (("Switch 39", "THROWN"), ("Switch 35", "CLOSED"), ("Switch 23", "CLOSED")),
-          ("Track K-1", "OS Switch 39", "OS Switch 35b", "Track West Ext", "OS Switch 23a", "Track Main West"),
-          (("Mast 40LA", 1), ("Mast 24L", 4))),
-)}
+ROUTES: dict[str, Route] = {
+    r.key: r
+    for r in (
+        Route(
+            "4RA-24RA",
+            "Mast 4RA",
+            "Mast 24RA",
+            (("Switch 3", "CLOSED"), ("Switch 1", "CLOSED")),
+            ("Track W-1", "OS Switch 3", "Track 1-3 at 3", "Track 1-3 at 1", "OS Switch 1", "Track Main West"),
+            (("Mast 4RA", 1),),
+        ),
+        Route(
+            "40LB-24L-2L",
+            "Mast 40LB",
+            "Mast 2L",
+            (("Switch 39", "CLOSED"), ("Switch 35", "CLOSED"), ("Switch 23", "CLOSED")),
+            (
+                "Track Helix Outer",
+                "OS Switch 39",
+                "OS Switch 35b",
+                "Track West Ext",
+                "OS Switch 23a",
+                "Track Main West",
+            ),
+            (("Mast 40LB", 1), ("Mast 24L", 4)),
+        ),
+        Route(
+            "40LA-24L-2L",
+            "Mast 40LA",
+            "Mast 2L",
+            (("Switch 39", "THROWN"), ("Switch 35", "CLOSED"), ("Switch 23", "CLOSED")),
+            ("Track K-1", "OS Switch 39", "OS Switch 35b", "Track West Ext", "OS Switch 23a", "Track Main West"),
+            (("Mast 40LA", 1), ("Mast 24L", 4)),
+        ),
+    )
+}
 
 
 def read_panels(root: ET.Element) -> Panels:
     """Block contacts and mast sites from every Layout Editor panel in the tables."""
     touching: set[frozenset[str]] = set()
     masts: dict[str, list[MastSite]] = {}
-    edges: dict[tuple[str, str], tuple[str, str, str]] = {}    # (panel, ident) -> (block, linked panel, link id)
+    edges: dict[tuple[str, str], tuple[str, str, str]] = {}  # (panel, ident) -> (block, linked panel, link id)
 
     def touch(a: str, b: str) -> None:
         if a and b and a != b:
@@ -151,7 +192,7 @@ def read_panels(root: ET.Element) -> Panels:
         if (other_panel, other_id) in edges:
             other = edges[(other_panel, other_id)][0]
             touch(block, other)
-            for sites in masts.values():   # a mast on an edge connector names one side; the far panel has the other
+            for sites in masts.values():  # a mast on an edge connector names one side; the far panel has the other
                 for i, site in enumerate(sites):
                     if site.protected is None and site.sides in (frozenset((block,)), frozenset((other,))):
                         sites[i] = MastSite(frozenset((block, other)), None)
@@ -159,8 +200,11 @@ def read_panels(root: ET.Element) -> Panels:
 
 
 def sml_pairs(root: ET.Element) -> set[tuple[str, str]]:
-    return {((sml.findtext("sourceSignalMast") or "").strip(), (dest.findtext("destinationSignalMast") or "").strip())
-            for sml in root.iter("signalmastlogic") for dest in sml.iter("destinationMast")}
+    return {
+        ((sml.findtext("sourceSignalMast") or "").strip(), (dest.findtext("destinationSignalMast") or "").strip())
+        for sml in root.iter("signalmastlogic")
+        for dest in sml.iter("destinationMast")
+    }
 
 
 def check_route(route: Route, root: ET.Element, panels: Panels, pairs: set[tuple[str, str]]) -> list[str]:
@@ -207,10 +251,17 @@ def load_routes(path: Path) -> dict[str, Route]:
     """Routes from a JSON file: a list of objects with the Route fields; masts and turnouts as pairs."""
     try:
         items = json.loads(path.read_text(encoding="utf-8"))
-        routes = [Route(str(d["key"]), str(d["source"]), str(d["dest"]),
-                                         tuple((str(n), str(s)) for n, s in d["turnouts"]),
-                                         tuple(str(b) for b in d["blocks"]),
-                                         tuple((str(m), int(i)) for m, i in d["masts"])) for d in items]
+        routes = [
+            Route(
+                str(d["key"]),
+                str(d["source"]),
+                str(d["dest"]),
+                tuple((str(n), str(s)) for n, s in d["turnouts"]),
+                tuple(str(b) for b in d["blocks"]),
+                tuple((str(m), int(i)) for m, i in d["masts"]),
+            )
+            for d in items
+        ]
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise TwinError(f"cannot read routes from {path}: {exc}") from exc
     keys = [r.key for r in routes]
@@ -223,8 +274,9 @@ def load_routes(path: Path) -> dict[str, Route]:
 class Walk:
     """One route walked over one JSON connection; events go to ``log`` as they happen."""
 
-    def __init__(self, client: JsonClient, root: ET.Element, route: Route, log: TextIO, length: int,
-                 settle: float) -> None:
+    def __init__(
+        self, client: JsonClient, root: ET.Element, route: Route, log: TextIO, length: int, settle: float
+    ) -> None:
         if length < 1:
             raise TwinError(f"train length {length} must be at least one block")
         self.client, self.route, self.log = client, route, log
@@ -234,14 +286,20 @@ class Walk:
         self.setter = DeviceSetter(client, feedback)
         self.shared = shared_feedback(feedback)
         self.sensor = {b: self.names.system("sensor", block_sensor(root, b)) for b in route.blocks}
-        self.mast = {m: self.names.system("signalmast", m) for m, _ in route.masts}   # JSON replies by system name
+        self.mast = {m: self.names.system("signalmast", m) for m, _ in route.masts}  # JSON replies by system name
         self.t0 = time.monotonic()
         self.checks: list[Check] = []
         self.aspects: dict[str, dict[str, str | None]] = {m: {} for m, _ in route.masts}
 
     def event(self, kind: str, name: str, value: Any, **extra: Any) -> None:
-        line = {"t": round(time.monotonic() - self.t0, 1), "route": self.route.key, "kind": kind, "name": name,
-                "value": value, **extra}
+        line = {
+            "t": round(time.monotonic() - self.t0, 1),
+            "route": self.route.key,
+            "kind": kind,
+            "name": name,
+            "value": value,
+            **extra,
+        }
         self.log.write(json.dumps(line) + "\n")
         self.log.flush()
 
@@ -305,7 +363,7 @@ class Walk:
             if len(occupied) > self.length:
                 self.set_block(occupied.pop(0), False)
             self.recover(set(occupied), head, recovered)
-        while occupied:                    # the train leaves the route
+        while occupied:  # the train leaves the route
             self.set_block(occupied.pop(0), False)
             self.recover(set(occupied), len(route.blocks), recovered)
         ok = all(c.ok for c in self.checks)
@@ -335,8 +393,11 @@ def run(args: argparse.Namespace, routes: list[Route]) -> dict[str, Any]:
                 walk = Walk(client, root, route, log, args.length, args.settle)
                 ok = walk.run(sensors)
                 result["routes"][route.key] = {
-                    "ok": ok, "aspects": walk.aspects,
-                    "failed": [c._asdict() for c in walk.checks if not c.ok], "checks": len(walk.checks)}
+                    "ok": ok,
+                    "aspects": walk.aspects,
+                    "failed": [c._asdict() for c in walk.checks if not c.ok],
+                    "checks": len(walk.checks),
+                }
         client.close()
     except OSError as exc:
         raise TwinError(f"lost the JMRI JSON connection on port {args.port}: {exc}") from exc

@@ -1,4 +1,5 @@
 """hartlib.paths: one checkout, one layout, and a check that the old shims are gone."""
+
 import importlib
 import os
 import subprocess
@@ -8,12 +9,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve()
-sys.path.insert(0, str(HERE.parents[1] / "src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
+import hartlib.root  # noqa: E402
 from hartlib import devices, paths  # noqa: E402
 
-CHECKOUT = HERE.parents[3]
+CHECKOUT = hartlib.root.find_root(__file__)
 
 
 class CheckoutTest(unittest.TestCase):
@@ -45,8 +48,7 @@ class CarImagesTest(unittest.TestCase):
 
     def test_defaults_to_repo_copy(self):
         with mock.patch.dict(os.environ, {"HART_CAR_IMAGES_FINAL": ""}):
-            self.assertEqual(paths.car_images_final(),
-                             CHECKOUT / "ops/car-cards/car-images/CarImagesFinal")
+            self.assertEqual(paths.car_images_final(), CHECKOUT / "ops/car-cards/car-images/CarImagesFinal")
             self.assertNotIn("Desktop/HART", str(paths.car_images_final()))
 
     def test_env_override_still_wins(self):
@@ -55,8 +57,17 @@ class CarImagesTest(unittest.TestCase):
 
 
 class LayoutPathsTest(unittest.TestCase):
-    KEYS = {"layout_dir", "anyrail", "authoritative", "output", "excel", "merge",
-            "nx_pairs", "working", "style_defaults"}
+    KEYS = {
+        "layout_dir",
+        "anyrail",
+        "authoritative",
+        "output",
+        "excel",
+        "merge",
+        "nx_pairs",
+        "working",
+        "style_defaults",
+    }
 
     def test_keys_and_values(self):
         got = paths.layout_paths()
@@ -94,6 +105,7 @@ class BootstrapTest(unittest.TestCase):
     def run_script(self, where):
         import subprocess
         import tempfile
+
         # A folder of its own, so two runs at once do not share one probe.py.
         with tempfile.TemporaryDirectory(dir=where) as d:
             script = Path(d) / "probe.py"
@@ -116,6 +128,7 @@ class BootstrapTest(unittest.TestCase):
 
     def test_clear_message_outside_a_checkout(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as d:
             done = self.run_script(d)
         self.assertEqual(done.returncode, 1)
@@ -127,11 +140,21 @@ class PinnedLayout(unittest.TestCase):
     def test_stale_jmri_layout_does_not_move_paths(self) -> None:
         import subprocess
         import sys as _sys
+
         src = str(Path(paths.__file__).resolve().parents[1])
         out = subprocess.run(
-            [_sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-             "from hartlib import paths; print(paths.LAYOUT, paths.TABLES_XML)", src],
-            env={**os.environ, "JMRI_LAYOUT": "linear5"}, capture_output=True, text=True, check=True)
+            [
+                _sys.executable,
+                "-c",
+                "import sys; sys.path.insert(0, sys.argv[1]); "
+                "from hartlib import paths; print(paths.LAYOUT, paths.TABLES_XML)",
+                src,
+            ],
+            env={**os.environ, "JMRI_LAYOUT": "linear5"},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         self.assertTrue(out.stdout.startswith("hart "), out.stdout)
         self.assertIn("jmri/layouts/hart/output/tables.xml", out.stdout)
 
@@ -141,6 +164,7 @@ class TablesOverrideTest(unittest.TestCase):
 
     def probe(self, value, home=None):
         import subprocess
+
         src = str(Path(paths.__file__).resolve().parents[1])
         env = {k: v for k, v in os.environ.items() if k != "HART_TABLES"}
         if home is not None:
@@ -148,10 +172,18 @@ class TablesOverrideTest(unittest.TestCase):
         if value is not None:
             env["HART_TABLES"] = value
         return subprocess.run(
-            [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); from hartlib import paths; "
-             "print(paths.TABLES_XML); print(paths.REPO_TABLES_XML); print(paths.TABLES_OVERRIDDEN); "
-             "print(paths.layout_paths()['authoritative'])", src],
-            env=env, capture_output=True, text=True)
+            [
+                sys.executable,
+                "-c",
+                "import sys; sys.path.insert(0, sys.argv[1]); from hartlib import paths; "
+                "print(paths.TABLES_XML); print(paths.REPO_TABLES_XML); print(paths.TABLES_OVERRIDDEN); "
+                "print(paths.layout_paths()['authoritative'])",
+                src,
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
 
     def test_unset_is_the_checkout_file(self):
         out = self.probe(None)
@@ -163,6 +195,7 @@ class TablesOverrideTest(unittest.TestCase):
 
     def test_set_points_at_the_file_but_not_the_repo_path(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "tables.xml"
             f.write_text("<layout-config/>")
@@ -179,6 +212,7 @@ class TablesOverrideTest(unittest.TestCase):
         self.assertNotEqual(0, out.returncode)
         self.assertIn("HART_TABLES=/nowhere/tables.xml: no such file", out.stderr)
         import tempfile
+
         with tempfile.TemporaryDirectory() as home:
             profile = Path(home) / "JMRI_UserFiles" / "tables.xml"
             profile.parent.mkdir()
@@ -204,7 +238,9 @@ class SharedFoldersTest(unittest.TestCase):
         self.assertEqual(main / ".cache/hart/schematic", cache)
         self.assertTrue(self.ignored(cache))
         self.assertEqual(main / "media/pulled-stores", paths.pulled_stores_dir())
-        self.assertTrue(self.ignored(paths.main_checkout() / "media"))   # media/ is a link in a worktree: ask about the folder itself
+        self.assertTrue(
+            self.ignored(paths.main_checkout() / "media")
+        )  # media/ is a link in a worktree: ask about the folder itself
 
     def test_the_override_moves_the_cache_base(self):
         with mock.patch.dict(os.environ, {"HART_CACHE_DIR": "/x/c"}):
@@ -213,8 +249,8 @@ class SharedFoldersTest(unittest.TestCase):
     def test_pulled_stores_dir_honours_the_override_and_refuses_a_worktree_or_unignored_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch.dict(os.environ, {"HART_PULLED_DIR": str(Path(tmp) / "kept")}):
-                self.assertEqual(Path(tmp) / "kept", paths.pulled_stores_dir())          # outside every checkout
-            inside = paths.REPO_ROOT / "jmri/layouts/hart/output/pulled-test/kept"      # not ignored
+                self.assertEqual(Path(tmp) / "kept", paths.pulled_stores_dir())  # outside every checkout
+            inside = paths.REPO_ROOT / "jmri/layouts/hart/output/pulled-test/kept"  # not ignored
             with mock.patch.dict(os.environ, {"HART_PULLED_DIR": str(inside)}):
                 with self.assertRaises(ValueError):
                     paths.pulled_stores_dir()
@@ -225,9 +261,15 @@ class SharedFoldersTest(unittest.TestCase):
     def test_a_linked_worktree_folder_is_refused(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+
         def git(*args):
-            subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                            *args], check=True, env=env, capture_output=True)
+            subprocess.run(
+                ["git", "-c", "commit.gpgsign=false", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                check=True,
+                env=env,
+                capture_output=True,
+            )
+
         with tempfile.TemporaryDirectory() as tmp:
             main, work = Path(tmp).resolve() / "main", Path(tmp).resolve() / "work"
             git("init", "-q", str(main))

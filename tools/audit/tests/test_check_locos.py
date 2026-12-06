@@ -1,5 +1,6 @@
 """tools/ops/check_locos.py: each gap it finds, the repo passing, and the loco master's two existing rows
 still building the import list that is committed (lane L4d of ADR-039)."""
+
 from __future__ import annotations
 
 import csv
@@ -12,7 +13,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location("check_locos", ROOT / "tools/ops/check_locos.py")
 L = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(L)
@@ -43,8 +49,9 @@ class GapTests(unittest.TestCase):
 
 class RepoTests(unittest.TestCase):
     def test_the_repo_passes(self) -> None:
-        run = subprocess.run([sys.executable, str(ROOT / "tools/ops/check_locos.py")], capture_output=True,
-                             text=True, cwd=ROOT)
+        run = subprocess.run(
+            [sys.executable, str(ROOT / "tools/ops/check_locos.py")], capture_output=True, text=True, cwd=ROOT
+        )
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
     def test_the_two_published_locos_still_build_the_committed_import_list(self) -> None:
@@ -58,9 +65,12 @@ class RepoTests(unittest.TestCase):
         saved = (locos.LOCOS, locos.LOCO_QUEUE, locos.ENGINE_ROSTER, locos.IMPORT_LIST)
         with tempfile.TemporaryDirectory() as d:
             t = Path(d)
-            for src, name in ((data / "locos.csv", "locos.csv"), (data / "loco_queue.csv", "queue.csv"),
-                              (ROOT / "jmri/layouts/hart/operations/OperationsEngineRoster.xml", "engines.xml"),
-                              (ROOT / "jmri/layouts/hart/data/new_locos.json", "new_locos.json")):
+            for src, name in (
+                (data / "locos.csv", "locos.csv"),
+                (data / "loco_queue.csv", "queue.csv"),
+                (ROOT / "jmri/layouts/hart/operations/OperationsEngineRoster.xml", "engines.xml"),
+                (ROOT / "jmri/layouts/hart/data/new_locos.json", "new_locos.json"),
+            ):
                 shutil.copy(src, t / name)
             before = {p.name: p.read_bytes() for p in t.iterdir()}
             locos.LOCOS, locos.LOCO_QUEUE = t / "locos.csv", t / "queue.csv"
@@ -70,7 +80,7 @@ class RepoTests(unittest.TestCase):
             finally:
                 locos.LOCOS, locos.LOCO_QUEUE, locos.ENGINE_ROSTER, locos.IMPORT_LIST = saved
             self.assertEqual({p.name: p.read_bytes() for p in t.iterdir()}, before)
-        with (data / "loco_queue.csv").open(newline="", encoding="utf-8") as fh:   # bin/cars cards: the same queue
+        with (data / "loco_queue.csv").open(newline="", encoding="utf-8") as fh:  # bin/cars cards: the same queue
             self.assertEqual([q["roster_id"] for q in csv.DictReader(fh) if not q["card_printed"]], [])
 
     def test_the_master_is_keyed_on_roster_id(self) -> None:
@@ -80,8 +90,9 @@ class RepoTests(unittest.TestCase):
         self.assertEqual((locos.loco_roster_id("CSX", "2121"), locos.ops_id("CSX", "2121")), ("CSX 2121", "CSX2121"))
 
     def test_each_system_formats_the_roster_id(self) -> None:
-        self.assertEqual([locos.cats_engine(v) for v in ("PRC 4678", "NWR 06", " CR 1993 ", "")],
-                         ["4678", "06", "1993", ""])
+        self.assertEqual(
+            [locos.cats_engine(v) for v in ("PRC 4678", "NWR 06", " CR 1993 ", "")], ["4678", "06", "1993", ""]
+        )
 
     def test_every_train_engine_is_a_roster_id_or_blank(self) -> None:
         with (ROOT / "ops/hart-ops/data/locos.csv").open(newline="", encoding="utf-8") as fh:

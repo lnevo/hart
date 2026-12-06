@@ -1,5 +1,6 @@
 """hartlib.operations readers of the car master, the two card queues and the four STS masters: each reader keeps to
 the .columns.csv beside its file (columns, required columns, types, values), and stops on a bad row at its line."""
+
 from __future__ import annotations
 
 import csv
@@ -11,8 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / "src")]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import operations as ops  # noqa: E402
 from hartlib.operations import OpsDataError  # noqa: E402
 
@@ -95,10 +97,19 @@ class ColumnFileContract(Temp):
 
 
 def car(**cells: str) -> dict[str, str]:
-    base = {c: "" for c in ops.CAR_COLUMNS}
-    base.update(source_image="IMG_1.png", crop_status="ok", reporting_marks="N&W", road_number="32800",
-                car_type="Flatcar", roster_id="NW32800", roster_road="NW", match_confidence="visual_review",
-                capy_lbs="54000", roster_length_ft="52")
+    base = dict.fromkeys(ops.CAR_COLUMNS, "")
+    base.update(
+        source_image="IMG_1.png",
+        crop_status="ok",
+        reporting_marks="N&W",
+        road_number="32800",
+        car_type="Flatcar",
+        roster_id="NW32800",
+        roster_road="NW",
+        match_confidence="visual_review",
+        capy_lbs="54000",
+        roster_length_ft="52",
+    )
     base.update(cells)
     return base
 
@@ -108,11 +119,23 @@ class Cars(Temp):
         return ops.read_cars(self.write("image_metadata.csv", ops.CAR_COLUMNS, *rows))
 
     def test_typed_rows_in_file_order(self):
-        cars = self.read(car(), car(source_image="", crop_status="", roster_id="BO1", roster_road="BO",
-                                    reporting_marks="B&O", road_number="1", capy_lbs="", out_of_service="yes"))
+        cars = self.read(
+            car(),
+            car(
+                source_image="",
+                crop_status="",
+                roster_id="BO1",
+                roster_road="BO",
+                reporting_marks="B&O",
+                road_number="1",
+                capy_lbs="",
+                out_of_service="yes",
+            ),
+        )
         self.assertEqual([c.roster_id for c in cars], ["NW32800", "BO1"])
-        self.assertEqual((cars[0].line, cars[0].capy_lbs, cars[0].roster_length_ft, cars[0].out_of_service),
-                         (2, 54000, 52.0, False))
+        self.assertEqual(
+            (cars[0].line, cars[0].capy_lbs, cars[0].roster_length_ft, cars[0].out_of_service), (2, 54000, 52.0, False)
+        )
         self.assertEqual((cars[1].capy_lbs, cars[1].roster_weight_oz, cars[1].out_of_service), (None, None, True))
 
     def test_a_questionnaire_row_reads(self):
@@ -148,25 +171,40 @@ class CarRoads(Temp):
     def setUp(self) -> None:
         super().setUp()
         path = self.dir / "roads.csv"
-        path.write_text("road,marks,car_spellings,engine_spellings,notes\nNW,N&W,NW;N W,,\nCSX,,,,\n",
-                        encoding="utf-8")
+        path.write_text("road,marks,car_spellings,engine_spellings,notes\nNW,N&W,NW;N W,,\nCSX,,,,\n", encoding="utf-8")
         self.roads = ops.read_roads(path)
 
     def test_marks_road_by_marks_code_or_spelling(self):
-        self.assertEqual([ops.marks_road(self.roads, m) for m in ("N&W", "NW", "n w", "CSX", "RMP")],
-                         ["NW", "NW", "NW", "CSX", ""])
+        self.assertEqual(
+            [ops.marks_road(self.roads, m) for m in ("N&W", "NW", "n w", "CSX", "RMP")], ["NW", "NW", "NW", "CSX", ""]
+        )
 
     def test_road_mismatches_are_the_roster_cars_off_their_marks(self):
-        cars = ops.read_cars(self.write("image_metadata.csv", ops.CAR_COLUMNS, car(), car(
-            source_image="IMG_2.png", reporting_marks="RMP", roster_id="RMP50", roster_road="RMP", road_number="50"),
-            car(source_image="IMG_3.png", roster_id="", roster_road="", reporting_marks="XYZ")))
+        cars = ops.read_cars(
+            self.write(
+                "image_metadata.csv",
+                ops.CAR_COLUMNS,
+                car(),
+                car(
+                    source_image="IMG_2.png",
+                    reporting_marks="RMP",
+                    roster_id="RMP50",
+                    roster_road="RMP",
+                    road_number="50",
+                ),
+                car(source_image="IMG_3.png", roster_id="", roster_road="", reporting_marks="XYZ"),
+            )
+        )
         self.assertEqual([c.roster_id for c in ops.road_mismatches(cars, self.roads)], ["RMP50"])
 
 
 class Queues(Temp):
     def test_car_queue_steps_and_open_steps(self):
-        path = self.write("car_queue.csv", ops.CAR_QUEUE_COLUMNS,
-                          {"roster_id": "NW1", "reason": "new car", "queued": "2026-11-08", "card_built": "2026-11-08"})
+        path = self.write(
+            "car_queue.csv",
+            ops.CAR_QUEUE_COLUMNS,
+            {"roster_id": "NW1", "reason": "new car", "queued": "2026-11-08", "card_built": "2026-11-08"},
+        )
         (item,) = ops.read_car_queue(path)
         self.assertEqual((item.line, item.reason, item.queued), (2, "new car", "2026-11-08"))
         self.assertEqual(list(item.steps), ["card_built", "card_printed", "sts", "ops"])
@@ -183,18 +221,20 @@ class Queues(Temp):
         row = {"roster_id": "CSX 2121", "queued": "2026-11-08", "traininfo": "n/a"}
         items = ops.read_loco_queue(self.write("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, row))
         self.assertEqual(items["CSX 2121"].reason, "")
-        self.assertEqual(items["CSX 2121"].open_steps, ["published", "card_built", "card_printed", "jmri_roster",
-                                                        "cs105"])
+        self.assertEqual(
+            items["CSX 2121"].open_steps, ["published", "card_built", "card_printed", "jmri_roster", "cs105"]
+        )
         with self.assertRaisesRegex(OpsDataError, r"loco_queue.csv:3: CSX 2121 is on line 2 too"):
             ops.read_loco_queue(self.write("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, row, row))
 
     def test_a_step_that_is_not_a_date_stops(self):
-        cases = [("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, ops.read_loco_queue, {"card_built": "n/a"}, "card_built"),
-                 ("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, ops.read_loco_queue, {"queued": "11/8/26"}, "queued"),
-                 ("car_queue.csv", ops.CAR_QUEUE_COLUMNS, ops.read_car_queue, {"sts": "yes"}, "sts"),
-                 ("car_queue.csv", ops.CAR_QUEUE_COLUMNS, ops.read_car_queue, {"card_built": "2026-11-31"},
-                  "card_built"),
-                 ("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, ops.read_loco_queue, {"queued": "2026-13-01"}, "queued")]
+        cases = [
+            ("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, ops.read_loco_queue, {"card_built": "n/a"}, "card_built"),
+            ("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, ops.read_loco_queue, {"queued": "11/8/26"}, "queued"),
+            ("car_queue.csv", ops.CAR_QUEUE_COLUMNS, ops.read_car_queue, {"sts": "yes"}, "sts"),
+            ("car_queue.csv", ops.CAR_QUEUE_COLUMNS, ops.read_car_queue, {"card_built": "2026-11-31"}, "card_built"),
+            ("loco_queue.csv", ops.LOCO_QUEUE_COLUMNS, ops.read_loco_queue, {"queued": "2026-13-01"}, "queued"),
+        ]
         for name, cols, read, cells, col in cases:
             row = {"roster_id": "X1", "reason": "new car", "queued": "2026-11-08"} | cells
             with self.subTest(f"{name} {col}"), self.assertRaisesRegex(OpsDataError, rf"{name}:2: {col} .* a date"):
@@ -206,8 +246,10 @@ def sts_copy(folder: Path) -> None:
     a real train is check_data.py's (sts_jobs.columns.csv refs), and the unit job does not read trains.csv."""
     for path in (ops.STS_STATIONS, ops.STS_LOCATIONS, ops.STS_SHIPMENTS, ops.STS_JOBS):
         shutil.copy(path, folder / path.name)
-    trains = [dict.fromkeys(ops.TRAIN_COLUMNS, "") | {"train_symbol": name, "on_desks": "no"}
-              for name in ops.read_sts_jobs(folder / ops.STS_JOBS.name)]
+    trains = [
+        dict.fromkeys(ops.TRAIN_COLUMNS, "") | {"train_symbol": name, "on_desks": "no"}
+        for name in ops.read_sts_jobs(folder / ops.STS_JOBS.name)
+    ]
     (folder / ops.TRAINS_CSV.name).write_text(csv_text(ops.TRAIN_COLUMNS, *trains), encoding="utf-8")
 
 
@@ -235,9 +277,11 @@ class StsMasters(Temp):
             ops.read_sts_locations(self.write("sts_locations.csv", ops.STS_LOCATION_COLUMNS, row, row))
 
     def test_a_code_the_other_master_lacks_stops(self):
-        cases = [("sts_locations.csv", ops.STS_LOCATION_COLUMNS, "station_name", "Nowhere Yard"),
-                 ("sts_shipments.csv", ops.STS_SHIPMENT_COLUMNS, "unloading_location", "NO-SUCH-SPOT"),
-                 ("sts_jobs.csv", ops.STS_JOB_COLUMNS, "name", "NO-SUCH-TRAIN")]
+        cases = [
+            ("sts_locations.csv", ops.STS_LOCATION_COLUMNS, "station_name", "Nowhere Yard"),
+            ("sts_shipments.csv", ops.STS_SHIPMENT_COLUMNS, "unloading_location", "NO-SUCH-SPOT"),
+            ("sts_jobs.csv", ops.STS_JOB_COLUMNS, "name", "NO-SUCH-TRAIN"),
+        ]
         for name, cols, col, value in cases:
             with self.subTest(name):
                 saved = (self.dir / name).read_text(encoding="utf-8")
@@ -261,8 +305,9 @@ class RepoFiles(unittest.TestCase):
     def test_only_the_unsettled_car_roads_are_off_their_marks(self):
         # only the roads roads.csv has yet to hold, which check_fleet_gallery.py lists in ROAD_GAPS; a settled one
         # leaves both
-        spec = importlib.util.spec_from_file_location("check_fleet_gallery",
-                                                      ops.paths.REPO_ROOT / "tools/ops/check_fleet_gallery.py")
+        spec = importlib.util.spec_from_file_location(
+            "check_fleet_gallery", ops.paths.REPO_ROOT / "tools/ops/check_fleet_gallery.py"
+        )
         gallery = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gallery)
         mismatched = {c.roster_id for c in ops.road_mismatches(ops.read_cars(), ops.read_roads())}

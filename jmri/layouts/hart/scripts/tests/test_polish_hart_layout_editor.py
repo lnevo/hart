@@ -6,6 +6,7 @@ show (jmri/layouts/hart/parked/staging_panel_lamps.json): the generated panel as
 is unparked. Stage 1 then deletes and re-adds the lamps and block
 contents labels at its own spots; the repair puts them back.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -22,12 +23,18 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-ROOT = Path(__file__).resolve().parents[5]
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+ROOT = hartlib.root.REPO_ROOT
 from hartlib import parked, paths, tables  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("polish_hart_layout_editor", SCRIPTS.parent / "parked" / "polish_hart_layout_editor.py")
+_spec = importlib.util.spec_from_file_location(
+    "polish_hart_layout_editor", SCRIPTS.parent / "parked" / "polish_hart_layout_editor.py"
+)
 polish = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(polish)
 
@@ -63,9 +70,18 @@ def write(root: ET.Element, folder: Path, name: str = "tables.xml") -> Path:
 
 def spots(root: ET.Element) -> list[tuple]:
     le = tables.layout_editor(root)
-    return sorted((el.tag, el.get("sensor") or el.get("blockcontents") or "", el.get("x") or "", el.get("y") or "",
-                   el.get("level") or "", el.get("forcecontroloff") or "")
-                  for el in le if el.tag in {"sensoricon", "BlockContentsIcon"})
+    return sorted(
+        (
+            el.tag,
+            el.get("sensor") or el.get("blockcontents") or "",
+            el.get("x") or "",
+            el.get("y") or "",
+            el.get("level") or "",
+            el.get("forcecontroloff") or "",
+        )
+        for el in le
+        if el.tag in {"sensoricon", "BlockContentsIcon"}
+    )
 
 
 def stage1_scramble(root: ET.Element) -> ET.Element:
@@ -132,7 +148,7 @@ class Repair(unittest.TestCase):
     def test_without_reference_a_lamp_is_kept_where_it_stands(self) -> None:
         root = stage1_scramble(FIXTURE)
         le = tables.layout_editor(root)
-        le.remove(le[-1])          # no doubled lamp: every sensor has one lamp, at Stage 1's spot
+        le.remove(le[-1])  # no doubled lamp: every sensor has one lamp, at Stage 1's spot
         (_n, errors), _ = run(write(root, self.dir), check=True)
         self.assertEqual([], [e for e in errors if "Stage 1 lamp" in e or "expected (" in e])
 
@@ -145,8 +161,11 @@ class Repair(unittest.TestCase):
         _result, out = run(path)
         self.assertIn("lamp BS Switch 21: 2 on the panel", out)
         target = polish.computed_lamp_targets(root, le)["BS Switch 21"]
-        kept = [i for i in tables.layout_editor(tables.read(path)).findall("sensoricon")
-                if i.get("sensor") == "BS Switch 21"]
+        kept = [
+            i
+            for i in tables.layout_editor(tables.read(path)).findall("sensoricon")
+            if i.get("sensor") == "BS Switch 21"
+        ]
         self.assertEqual([(str(target[0]), str(target[1]))], [(i.get("x"), i.get("y")) for i in kept])
 
     def test_a_missing_switch_lamp_is_added_where_the_reference_had_it(self) -> None:
@@ -194,8 +213,9 @@ class Repair(unittest.TestCase):
         run(path, reference=reference)
         after = tables.layout_editor(tables.read(path))
         self.assertEqual(mast.get("hidden"), after.find("signalmasticon").get("hidden"))
-        self.assertEqual("20", next(l for l in after.findall("positionablelabel")
-                                    if l.get("text") == "HART RAILROAD").get("size"))
+        self.assertEqual(
+            "20", next(l for l in after.findall("positionablelabel") if l.get("text") == "HART RAILROAD").get("size")
+        )
         self.assertEqual("9", after.get("mainlinetrackwidth"))
 
     def test_the_cluster_lamps_are_left_alone(self) -> None:
@@ -205,14 +225,13 @@ class Repair(unittest.TestCase):
         cluster.set("x", "3")
         path = write(root, self.dir)
         run(path, reference=write(FIXTURE, self.dir, "before.xml"))
-        self.assertIn(("sensoricon", cluster.get("sensor"), "3"),
-                      [s[:3] for s in spots(tables.read(path))])
+        self.assertIn(("sensoricon", cluster.get("sensor"), "3"), [s[:3] for s in spots(tables.read(path))])
 
     def test_switch_lamps_centre_on_circles_and_track_lamps_sit_on_track(self) -> None:
         le = tables.layout_editor(FIXTURE)
         half = polish.LAMP_SIZE / 2
         circles: dict[str, ET.Element] = {}
-        for t in le.findall("layoutturnout"):          # a crossover's two halves on one block: the first
+        for t in le.findall("layoutturnout"):  # a crossover's two halves on one block: the first
             circles.setdefault(t.get("blockname"), t)
         blocks: dict[str, list[str]] = {}
         for b in FIXTURE.iter("block"):
@@ -259,17 +278,19 @@ class Refusals(unittest.TestCase):
 
     def test_a_reference_that_is_not_generated_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "--reference .*not a generated one"):
-            polish.repair(write(FIXTURE, self.dir), check=True,
-                          reference=write(self.unmarked(), self.dir, "hand.xml"))
+            polish.repair(write(FIXTURE, self.dir), check=True, reference=write(self.unmarked(), self.dir, "hand.xml"))
 
     def test_tables_with_the_dispatcher_system_parked_are_refused_by_repair_and_skipped_by_main(self) -> None:
         with self.assertRaisesRegex(ValueError, "Dispatcher System is parked"):
             polish.repair(paths.REPO_TABLES_XML, check=True)
         for argv in (["--check"], []):
-            with self.subTest(argv=argv), mock.patch.object(polish.paths, "exit_if_overridden"), \
-                    mock.patch.object(polish.tables.Tables, "save", side_effect=AssertionError("written")), \
-                    mock.patch.object(sys, "argv", ["polish", "--panel", str(paths.REPO_TABLES_XML), *argv]), \
-                    contextlib.redirect_stdout(io.StringIO()) as out:
+            with (
+                self.subTest(argv=argv),
+                mock.patch.object(polish.paths, "exit_if_overridden"),
+                mock.patch.object(polish.tables.Tables, "save", side_effect=AssertionError("written")),
+                mock.patch.object(sys, "argv", ["polish", "--panel", str(paths.REPO_TABLES_XML), *argv]),
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
                 self.assertEqual(0, polish.main())
             self.assertIn("SKIPPED: the Dispatcher System is parked", out.getvalue())
 
@@ -282,17 +303,24 @@ class Refusals(unittest.TestCase):
     def test_main_reports_a_refusal_and_a_failed_save_as_failures(self) -> None:
         path = write(FIXTURE, self.dir)
         hand = write(self.unmarked(), self.dir, "hand.xml")
-        for argv, said in ((["--panel", str(path), "--check", "--reference", str(hand)], "not a generated one"),
-                           (["--panel", str(hand), "--check"], "not a generated one")):
-            with self.subTest(said=said), mock.patch.object(sys, "argv", ["polish", *argv]), \
-                    contextlib.redirect_stdout(io.StringIO()) as out:
+        for argv, said in (
+            (["--panel", str(path), "--check", "--reference", str(hand)], "not a generated one"),
+            (["--panel", str(hand), "--check"], "not a generated one"),
+        ):
+            with (
+                self.subTest(said=said),
+                mock.patch.object(sys, "argv", ["polish", *argv]),
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
                 self.assertEqual(1, polish.main())
             self.assertIn(said, out.getvalue())
         broken = write(stage1_scramble(FIXTURE), self.dir, "scrambled.xml")
-        with mock.patch.object(polish.tables.Tables, "save", side_effect=RuntimeError("save refused")), \
-                mock.patch.object(polish.paths, "exit_if_overridden"), \
-                mock.patch.object(sys, "argv", ["polish", "--panel", str(broken)]), \
-                contextlib.redirect_stdout(io.StringIO()) as out:
+        with (
+            mock.patch.object(polish.tables.Tables, "save", side_effect=RuntimeError("save refused")),
+            mock.patch.object(polish.paths, "exit_if_overridden"),
+            mock.patch.object(sys, "argv", ["polish", "--panel", str(broken)]),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
             self.assertEqual(1, polish.main())
         self.assertIn("not changed: save refused", out.getvalue())
 
@@ -346,8 +374,10 @@ class Lamps(unittest.TestCase):
             '<sensoricon sensor="BS K-1" x="943" y="354" level="12" /></LayoutEditor>'
         )
         polish.place_stage1_lamps(le, check=False, targets={"BS K-1": (195, 195)})
-        self.assertEqual([("195", "195", "10"), ("943", "354", "12")],
-                         [(i.get("x"), i.get("y"), i.get("level")) for i in le.findall("sensoricon")])
+        self.assertEqual(
+            [("195", "195", "10"), ("943", "354", "12")],
+            [(i.get("x"), i.get("y"), i.get("level")) for i in le.findall("sensoricon")],
+        )
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 """The mast sheets read the LCOS standard: wiki/projects/lcos-standard-build.md."""
+
 from __future__ import annotations
 
 import json
@@ -6,11 +7,18 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/wiring"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/wiring")
 import lcos_head_rules as RULES  # noqa: E402
 
-PLAN = json.loads((ROOT / "docs/wiring/lcos-staging-plan.json").read_text(encoding="utf-8"))["heads"]
+DOC = json.loads((ROOT / "docs/wiring/lcos-staging-plan.json").read_text(encoding="utf-8"))
+PLAN = DOC["heads"]
+LEFT_OUT = {h for r in DOC["left_out"] for h in r["heads"]}
 
 
 def sheets() -> dict:
@@ -18,7 +26,6 @@ def sheets() -> dict:
 
 
 class SheetsFromCodeTest(unittest.TestCase):
-
     doc: dict
     heads: dict
 
@@ -32,18 +39,24 @@ class SheetsFromCodeTest(unittest.TestCase):
             with self.subTest(hid):
                 got = self.heads[hid]["lcos"]
                 self.assertEqual(self.heads[hid]["node"], plan["node"])
-                self.assertEqual([(t["name"], t["clear"], t["otherwise"]) for t in got["turnouts"]],
-                                 [(t["name"], t["clear"], t["otherwise"]) for t in plan["turnouts"]])
+                self.assertEqual(
+                    [(t["name"], t["clear"], t["otherwise"]) for t in got["turnouts"]],
+                    [(t["name"], t["clear"], t["otherwise"]) for t in plan["turnouts"]],
+                )
                 self.assertLessEqual({u["name"] for u in plan["unchecked"]}, {u["name"] for u in got["unchecked"]})
-                self.assertEqual(sorted((b["sensor"], b["set"], bool(b.get("optional"))) for b in got["blocks"]),
-                                 sorted((b["sensor"], b["set"], bool(b.get("optional"))) for b in plan["blocks"]))
+                self.assertEqual(
+                    sorted((b["sensor"], b["set"], bool(b.get("optional"))) for b in got["blocks"]),
+                    sorted((b["sensor"], b["set"], bool(b.get("optional"))) for b in plan["blocks"]),
+                )
                 self.assertEqual(self.heads[hid]["status"], "ruled")
-                self.assertIsNone(self.heads[hid]["cap"])
+                self.assertEqual(self.heads[hid]["cap"] is not None, hid in LEFT_OUT)
 
     def test_remote_slots_number_from_eight_without_a_collision(self):
         for hid in PLAN:
             for kind in ("blocks", "turnouts"):
-                boxes = [b["checkbox"] for b in self.heads[hid]["lcos"][kind] if b.get("checkbox", "").startswith("Remote")]
+                boxes = [
+                    b["checkbox"] for b in self.heads[hid]["lcos"][kind] if b.get("checkbox", "").startswith("Remote")
+                ]
                 self.assertEqual(len(boxes), len(set(boxes)))
 
     def test_optional_blocks_that_do_not_fit_are_not_entered(self):

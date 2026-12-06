@@ -10,14 +10,13 @@ main itself and a detached HEAD are refused. A plain run also needs no merge in 
 the worktree: git merges around them, and refuses on its own (its message is printed, exit 2) when the merge would
 overwrite a changed file.
 
-The merge is local, so the merge drivers in .gitattributes run; when hand_tables.csv's driver
-is not in the git config yet, `tools/ops/merge_drivers.py --install` sets it first. On a conflict the merge stays in place: each
+On a conflict the merge stays in place: each
 conflicted file is printed with the line ranges of its conflict hunks (from `<<<<<<<` to `>>>>>>>`), or with git's
 reason when it has none (a file deleted on one side), and the run exits 1, keeping each file's digest (RECORD, in
 the git dir). Edit the files, then run --continue: it refuses (exit 1, naming each file) while a file holds a
 `<<<<<<<`, `|||||||` or `>>>>>>>` line or is unchanged since the merge stopped (a file left without markers, such as
-a driver's merge that fails its checks, needs an edit, a delete or --keep PATH once checked; with no RECORD, every
-such file needs --keep), stages each by name (`git add`, or `git rm --cached` for one resolved by deleting it) and
+one deleted on one side and changed on the other, needs an edit, a delete or --keep PATH once checked; with no
+RECORD, every such file needs --keep), stages each by name (`git add`, or `git rm --cached` for one resolved by deleting it) and
 commits with git's merge message. Files outside the conflict that the agent changed stay unstaged. --abort runs
 `git merge --abort`.
 
@@ -27,6 +26,7 @@ origin, merge origin/main, add or remove the conflicted paths by name, commit an
 
 Exit codes: 0 done (merged, already up to date, continued or aborted), 1 conflicts left, 2 refused or failed.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,22 +36,33 @@ import re
 import shlex
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ready import WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent")
+import ready_pr  # noqa: E402
+from ready import BRANCH, WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
 
 UPSTREAM = "origin/main"
-DRIVER_KEYS = ("merge.hand-tables.driver",)  # merge_drivers.DRIVERS
-DRIVER_SCRIPT = "tools/ops/merge_drivers.py"
 START = re.compile(r"<{7}(?: |$)")
-BASE = re.compile(r"\|{7} \S")    # git's labelled base line of a diff3-style hunk (a bare ||||||| is a table row)
+BASE = re.compile(r"\|{7} \S")  # git's labelled base line of a diff3-style hunk (a bare ||||||| is a table row)
 END = re.compile(r">{7}(?: |$)")
 RECORD = "hart-sync-main-conflicts.json"  # in the worktree's git dir: each conflicted file as the merge left it
-UNMERGED = {"DD": "deleted on both sides", "AU": "added here", "UD": "deleted on main", "UA": "added on main",
-            "DU": "deleted here", "AA": "added on both sides", "UU": "changed on both sides"}
+UNMERGED = {
+    "DD": "deleted on both sides",
+    "AU": "added here",
+    "UD": "deleted on main",
+    "UA": "added on main",
+    "DU": "deleted here",
+    "AA": "added on both sides",
+    "UU": "changed on both sides",
+}
 
 
 class SyncError(ReadyError):
@@ -61,7 +72,7 @@ class SyncError(ReadyError):
 @dataclass(frozen=True)
 class Conflict:
     path: str
-    reason: str                         # git's two-letter status in words
+    reason: str  # git's two-letter status in words
     hunks: tuple[tuple[int, int], ...]  # 1-based first and last line of each conflict hunk
 
 
@@ -83,8 +94,10 @@ def check_place(repo: Path) -> tuple[Path, str]:
 
 
 def merging(top: Path) -> bool:
-    return subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=top,
-                          capture_output=True).returncode == 0
+    return (
+        subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=top, capture_output=True).returncode
+        == 0
+    )
 
 
 def hunks(text: str) -> tuple[tuple[int, int], ...]:
@@ -112,6 +125,10 @@ def digest(path: Path) -> str | None:
         raise SyncError(f"cannot read {path}: {exc}") from exc
 
 
+def pr_path(top: Path) -> Path:
+    return Path(git(top, "rev-parse", "--path-format=absolute", "--git-dir")) / "hart-sync-main-pr"
+
+
 def record_path(top: Path) -> Path:
     return Path(git(top, "rev-parse", "--path-format=absolute", "--git-dir")) / RECORD
 
@@ -136,8 +153,11 @@ def unresolved(top: Path, found: list[Conflict], keep: set[str]) -> list[str]:
     """A line per conflicted file --continue must not stage: markers left, or none and unchanged or unrecorded."""
     kept, out = record(top), []
     for c in found:  # make splits KEEP on whitespace: such a path is named to the script itself
-        hint = f"python3 tools/agent/sync_main.py --continue --keep {shlex.quote(c.path)}" if re.search(
-            r"\s", c.path) else f"KEEP={c.path}"
+        hint = (
+            f"python3 tools/agent/sync_main.py --continue --keep {shlex.quote(c.path)}"
+            if re.search(r"\s", c.path)
+            else f"KEEP={c.path}"
+        )
         if has_markers(top / c.path):
             out.append(f"  {c.path}: conflict markers are still in it ({c.reason})")
         elif c.path in keep or (c.reason == UNMERGED["DD"] and not (top / c.path).exists()):
@@ -145,8 +165,10 @@ def unresolved(top: Path, found: list[Conflict], keep: set[str]) -> list[str]:
         elif kept is None or c.path not in kept:
             out.append(f"  {c.path}: {c.reason}, no record of how the merge left it; check it, then pass {hint}")
         elif kept[c.path] == digest(top / c.path):
-            out.append(f"  {c.path}: {c.reason}, unchanged since the merge stopped; edit or delete it, or pass "
-                       f"{hint} once it is right as it is")
+            out.append(
+                f"  {c.path}: {c.reason}, unchanged since the merge stopped; edit or delete it, or pass "
+                f"{hint} once it is right as it is"
+            )
     return out
 
 
@@ -170,23 +192,6 @@ def describe(conflict: Conflict) -> str:
     return f"  {conflict.path}: {conflict.reason}, {len(conflict.hunks)} hunk(s) at lines {ranges}"
 
 
-def ensure_drivers(top: Path, say: Callable[[str], None]) -> None:
-    """Set the merge drivers when the git config lacks one of DRIVER_KEYS (the session-start hook normally has)."""
-    unset = [key for key in DRIVER_KEYS
-             if subprocess.run(["git", "config", "--get", key], cwd=top, capture_output=True).returncode != 0]
-    if not unset:
-        return
-    script = top / DRIVER_SCRIPT
-    if not script.is_file():
-        say(f"{' and '.join(unset)} not set and {DRIVER_SCRIPT} is missing; merging without it")
-        return
-    done = subprocess.run([sys.executable, str(script), "--install", "--repo", str(top)], cwd=top,
-                          capture_output=True, text=True)
-    if done.returncode != 0:
-        raise SyncError(f"setting the merge drivers failed:\n{(done.stdout + done.stderr).strip()}")
-    say("set the merge drivers (merge_drivers.py --install)")
-
-
 def report_conflicts(top: Path, say: Callable[[str], None]) -> int:
     found = conflicts(top)
     say(f"merge of {UPSTREAM} stopped on {len(found)} conflicted file(s):")
@@ -197,24 +202,45 @@ def report_conflicts(top: Path, say: Callable[[str], None]) -> int:
     return 1
 
 
-def sync(top: Path, branch: str, say: Callable[[str], None]) -> int:
+def gh_run(top: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["gh", *args], cwd=top, capture_output=True, text=True)
+
+
+def pr_head(top: Path, number: int) -> str:
+    try:
+        return f"origin/{ready_pr.open_head(top, gh_run, number, BRANCH.fullmatch)}"
+    except ValueError as exc:
+        raise SyncError(str(exc)) from exc
+
+
+def sync(top: Path, branch: str, say: Callable[[str], None], pr: int = 0) -> int:
     if merging(top):
         raise SyncError("a merge is in progress; run make sync-main CONTINUE=1 or ABORT=1")
-    git(top, "fetch", "-q", "origin")
-    ensure_drivers(top, say)
+    if pr:
+        upstream = pr_head(top, pr)
+        git(top, "fetch", "-q", "origin", f"+refs/heads/{upstream[7:]}:refs/remotes/{upstream}")
+    else:
+        git(top, "fetch", "-q", "origin")
+        upstream = UPSTREAM
     record_path(top).unlink(missing_ok=True)  # one left by a merge aborted outside this script
-    done = subprocess.run(["git", "merge", "--no-edit", UPSTREAM], cwd=top, capture_output=True, text=True)
+    pr_path(top).unlink(missing_ok=True)
+    done = subprocess.run(["git", "merge", "--no-edit", upstream], cwd=top, capture_output=True, text=True)
     if done.returncode == 0:
         if "Already up to date" in done.stdout:
-            say(f"{branch} already has {UPSTREAM}; nothing to merge")
+            say(f"{branch} already has {upstream}; nothing to merge")
         else:
-            say(f"merged {UPSTREAM} into {branch}: {git(top, 'rev-parse', 'HEAD')}")
+            say(f"merged {upstream} into {branch}: {git(top, 'rev-parse', 'HEAD')}")
+        if pr:
+            say(f"edit, then ship with make ready PR={pr} (it pushes to {upstream[7:]})")
         return 0
     if merging(top) and conflicts(top):
+        if pr:
+            pr_path(top).write_text(str(pr))
+            say(f"then ship with make ready PR={pr}")
         return report_conflicts(top, say)
     if merging(top):
         subprocess.run(["git", "merge", "--abort"], cwd=top, capture_output=True)
-    raise SyncError(f"git merge {UPSTREAM} failed:\n{(done.stdout + done.stderr).strip()}")
+    raise SyncError(f"git merge {upstream} failed:\n{(done.stdout + done.stderr).strip()}")
 
 
 def resume(top: Path, branch: str, say: Callable[[str], None], keep: tuple[str, ...] = ()) -> int:
@@ -226,7 +252,9 @@ def resume(top: Path, branch: str, say: Callable[[str], None], keep: tuple[str, 
         raise SyncError(f"--keep names a file that is not conflicted: {', '.join(stray)}")
     left = unresolved(top, found, set(keep))
     if left:
-        say(f"not resolved, so nothing was staged ({len(left)} of {len(found)} conflicted file(s)):\n" + "\n".join(left))
+        say(
+            f"not resolved, so nothing was staged ({len(left)} of {len(found)} conflicted file(s)):\n" + "\n".join(left)
+        )
         return 1
     for conflict in found:
         if (top / conflict.path).exists():
@@ -236,7 +264,10 @@ def resume(top: Path, branch: str, say: Callable[[str], None], keep: tuple[str, 
         say(f"staged {conflict.path}")
     git(top, "commit", "--no-edit", "-q")
     record_path(top).unlink(missing_ok=True)
-    say(f"merged {UPSTREAM} into {branch}: {git(top, 'rev-parse', 'HEAD')}")
+    say(f"merge committed on {branch}: {git(top, 'rev-parse', 'HEAD')}")
+    if pr_path(top).exists():
+        say(f"edit, then ship with make ready PR={pr_path(top).read_text().strip()}")
+        pr_path(top).unlink()
     unstaged = lines(git(top, "status", "--porcelain", "--untracked-files=no"))
     if unstaged:
         say("left unstaged (not part of the conflict): " + ", ".join(e[3:] for e in unstaged))
@@ -248,6 +279,7 @@ def abort(top: Path, branch: str, say: Callable[[str], None]) -> int:
         raise SyncError("no merge in progress to abort")
     git(top, "merge", "--abort")
     record_path(top).unlink(missing_ok=True)
+    pr_path(top).unlink(missing_ok=True)
     say(f"merge aborted; {branch} is back at {git(top, 'rev-parse', 'HEAD')}")
     return 0
 
@@ -257,16 +289,26 @@ def main(argv: list[str] | None = None, repo: Path | None = None, say: Callable[
     step = parser.add_mutually_exclusive_group()
     step.add_argument("--continue", dest="resume", action="store_true", help="stage the resolved files and commit")
     step.add_argument("--abort", action="store_true", help="give up the merge in progress")
-    parser.add_argument("--keep", action="append", default=[], metavar="PATH",
-                        help="with --continue: a conflicted file without markers that is right as the merge left it")
+    parser.add_argument(
+        "--keep",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="with --continue: a conflicted file without markers that is right as the merge left it",
+    )
+    parser.add_argument("--pr", type=int, default=0, metavar="N", help="merge open PR N's branch, not origin/main")
     args = parser.parse_args(argv)
     if args.keep and not args.resume:
         parser.error("--keep goes with --continue")
+    if args.pr and (args.resume or args.abort):
+        parser.error("--pr starts a merge; --continue and --abort need no PR")
     try:
         top, branch = check_place(repo or Path.cwd())
         if args.resume:
             return resume(top, branch, say, tuple(args.keep))
-        return (abort if args.abort else sync)(top, branch, say)
+        if args.abort:
+            return abort(top, branch, say)
+        return sync(top, branch, say, args.pr)
     except ReadyError as exc:
         print(f"make sync-main: {exc}", file=sys.stderr)
         return 2

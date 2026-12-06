@@ -2,6 +2,7 @@
 
 A fake broker stands in for mosquitto_sub and mosquitto_pub; nothing connects to a broker.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -12,9 +13,14 @@ import unittest
 from pathlib import Path
 from types import ModuleType
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SCRIPT = ROOT / "tools/mqtt/clear_mqtt_cmd_sensor_retain.py"
-sys.path.insert(0, str(SCRIPT.parent))      # its sibling mosquitto_cli, as when the script runs
+hartlib.root.use("tools/mqtt")  # its sibling mosquitto_cli, as when the script runs
 
 
 def _load() -> ModuleType:
@@ -51,7 +57,7 @@ class FakeBroker:
 class ClearRetain(unittest.TestCase):
     def _run(self, broker: FakeBroker, err: io.StringIO | None = None) -> tuple[int, str]:
         mod = _load()
-        setattr(mod, "_sub", broker.sub)       # the broker calls, replaced by the fake
+        setattr(mod, "_sub", broker.sub)  # the broker calls, replaced by the fake
         setattr(mod, "_clear", broker.clear)
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err or io.StringIO()):
@@ -84,11 +90,13 @@ class ClearRetain(unittest.TestCase):
         self.assertIn("connection refused", err.getvalue())
 
     def test_a_non_digit_ih_leaf_is_neither_cleared_nor_left_over(self) -> None:
-        broker = FakeBroker({
-            "track/signalhead/IHfoo": "x",
-            "track/signalhead/IH12": "Green",
-            "track/signalhead/12": "Green",
-        })
+        broker = FakeBroker(
+            {
+                "track/signalhead/IHfoo": "x",
+                "track/signalhead/IH12": "Green",
+                "track/signalhead/12": "Green",
+            }
+        )
         code, out = self._run(broker)
         self.assertEqual(code, 0, out)
         self.assertEqual(broker.cleared, ["track/signalhead/IH12"])

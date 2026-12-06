@@ -1,11 +1,17 @@
 """wiring_sheet.py: how the wiring viewer reads one inventory sheet's cells (tables, notes, port ids, pin kinds)."""
+
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts")
 import wiring_sheet as WS  # noqa: E402
 
 
@@ -38,7 +44,9 @@ class Ports(unittest.TestCase):
         self.assertIsNone(WS.parse_port("C13-OU2"))
 
     def test_nodes_sort_m_c_d_then_others_and_boards_by_number(self) -> None:
-        self.assertEqual(sorted(["X1", "D1", "C10", "C2", "M1", "?"], key=WS.node_sort), ["M1", "C2", "C10", "D1", "X1", "?"])
+        self.assertEqual(
+            sorted(["X1", "D1", "C10", "C2", "M1", "?"], key=WS.node_sort), ["M1", "C2", "C10", "D1", "X1", "?"]
+        )
         self.assertEqual(sorted(["OU10", "IN1", "OU2"], key=WS.board_sort), ["IN1", "OU2", "OU10"])
 
 

@@ -10,15 +10,20 @@ from __future__ import annotations
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from html.parser import HTMLParser
 from pathlib import Path
 
 from photo_tabs import tab_subs
-from portal_common import LEAK_PATTERNS, PORTAL, SHARE_DESCRIPTION, PortalBuildError
+from portal_common import LEAK_PATTERNS, SHARE_DESCRIPTION, PortalBuildError
 
 # The private-name check works by fingerprint, so the name itself is never written in this script.
-sys.path.insert(0, str(PORTAL.parent / "ops/hart-ops/card_pipeline"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("ops/hart-ops/card_pipeline")
 from private_name import contains_private_name  # noqa: E402
 
 
@@ -33,7 +38,19 @@ SNIPPET_MAX, TEXT_MAX = 160, 8000  # about 95 KB gzipped for the whole index, fe
 INDEX_SKIP_PAGES = {"404.html", "docs/view.html", "google542f49f1175c633f.html"}
 # Pages whose content is rows drawn by script: only the title and the intro paragraph are indexed.
 INDEX_TITLE_ONLY = {"behind/tables-file.html", "behind/wiring.html"}
-_INDEX_SKIP_TAGS = {"script", "style", "template", "noscript", "svg", "header", "nav", "footer", "button", "select", "option"}
+_INDEX_SKIP_TAGS = {
+    "script",
+    "style",
+    "template",
+    "noscript",
+    "svg",
+    "header",
+    "nav",
+    "footer",
+    "button",
+    "select",
+    "option",
+}
 _REDIRECT = re.compile(r'http-equiv=["\']?refresh|location\.replace\(|(?<![\w-])location(?:\.href)?\s*=[^=]', re.I)
 # Publication headers ("SM-02 · Revision A · Effective 23 July 2026") say nothing about the page.
 _BOILERPLATE = re.compile(r"\bRevision [A-Z]\b|\bEffective \d", re.I)
@@ -92,6 +109,27 @@ class _PageText(HTMLParser):
             self._buf.append(data)
 
 
+_BODY_PAGE = re.compile(r'<body[^>]*\sdata-page=["\x27]([\w-]+)')
+_CALL_PAGE = re.compile(r'(?:mountChrome|HARTLineage\.mount|HARTAchievements\.mount)\(\s*["\x27]([\w-]+)["\x27]')
+_SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script>", re.S | re.I)
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_SCRIPT_TYPE = re.compile(r'\btype=["\x27]?([^"\x27\s>]+)', re.I)
+
+
+def _page_id(text: str) -> str | None:
+    # why: quoted calls in <code>, comments or data scripts mount nothing; body data-page wins over any call
+    text = _COMMENT.sub("", text)
+    if m := _BODY_PAGE.search(text):
+        return m.group(1)
+    for attrs, code in _SCRIPT.findall(text):
+        kind = _SCRIPT_TYPE.search(attrs)
+        if kind and kind.group(1).lower() not in ("module", "text/javascript", "application/javascript"):
+            continue  # why: JSON data and templates are not run, so a call inside them mounts nothing
+        if m := _CALL_PAGE.search(code):
+            return m.group(1)
+    return None
+
+
 def _clip(text: str, limit: int) -> str:
     text = re.sub(r"<[^<>]{0,60}>", " ", text)  # tags quoted as page text (code samples) are noise
     text = re.sub(r"\s+", " ", text).strip()
@@ -124,13 +162,16 @@ def _index_record(rel: Path, text: str) -> dict | None:
         heads = [h for h in page.h1[:1] + page.h2 if h.lower() != title.lower()]
         rest = [p for p in page.paras + page.other if p != intro and not _BOILERPLATE.search(p)]
         body = heads + rest
-    return {
+    rec = {
         "title": title,
         "url": name,
         "kind": "page",
         "snippet": _clip(intro or title, SNIPPET_MAX),
         "text": _clip(" ".join(b for b in body if b), TEXT_MAX),
     }
+    if page_id := _page_id(text):
+        rec["page"] = page_id
+    return rec
 
 
 def _check_index(index: dict) -> list[str]:
@@ -185,7 +226,13 @@ def _read_json(path: Path):
 
 
 def _record(title: str, url: str, kind: str, snippet: str, text: str, thumb: str = "") -> dict:
-    rec = {"title": title, "url": url, "kind": kind, "snippet": _clip(snippet or title, SNIPPET_MAX), "text": _clip(text, TEXT_MAX)}
+    rec = {
+        "title": title,
+        "url": url,
+        "kind": kind,
+        "snippet": _clip(snippet or title, SNIPPET_MAX),
+        "text": _clip(text, TEXT_MAX),
+    }
     if thumb:
         rec["thumb"] = thumb  # the one optional field: a small built image, for photo-like kinds only
     return rec
@@ -238,7 +285,13 @@ def _industry_records(dest_root: Path) -> list[dict]:
 def _industry(card: dict, s: dict, sid: str) -> dict:
     name = s.get("name") or card.get("name") or sid
     blurb = card.get("blurb") or (s.get("about") or [""])[0]
-    parts = [blurb, ", ".join(card.get("commodities") or []), s.get("traffic", ""), *(s.get("history") or []), *(s.get("about") or [])]
+    parts = [
+        blurb,
+        ", ".join(card.get("commodities") or []),
+        s.get("traffic", ""),
+        *(s.get("history") or []),
+        *(s.get("about") or []),
+    ]
     parts += [s.get("inLabel", ""), *(s.get("inbound") or []), s.get("outLabel", ""), *(s.get("outbound") or [])]
     parts += [" ".join(r[1:3]) for r in s.get("spots") or []]  # spot name and car type
     return _record(name, f"{SPOT_SHEETS}#{sid}", "industry", blurb, " ".join(p for p in parts if p))
@@ -269,16 +322,45 @@ def _crew_records(dest_root: Path) -> list[dict]:
             out.append(_record(title, url, "crew", snippet, " ".join(_flat(*parts))))
 
     for j in crew.get("jobs") or []:
-        add(f"{j['code']} {j['name']}", f"crew/{j['id']}/index.html", j.get("summary", ""), j.get("title"), j.get("pub"),
-            (j.get("engine") or {}).get("label"), j.get("summary"), j.get("steps"), j.get("sequence"), j.get("priority"),
-            j.get("lineup"), j.get("talk"), [link.get("label") for link in j.get("links") or [] if isinstance(link, dict)])
+        add(
+            f"{j['code']} {j['name']}",
+            f"crew/{j['id']}/index.html",
+            j.get("summary", ""),
+            j.get("title"),
+            j.get("pub"),
+            (j.get("engine") or {}).get("label"),
+            j.get("summary"),
+            j.get("steps"),
+            j.get("sequence"),
+            j.get("priority"),
+            j.get("lineup"),
+            j.get("talk"),
+            [link.get("label") for link in j.get("links") or [] if isinstance(link, dict)],
+        )
     tt = crew.get("timetable")
     if tt:
-        add(f"{tt['pub']} {tt['title']}", "crew/tt23/index.html", tt.get("summary", ""), tt.get("name"), tt.get("subtitle"),
-            tt.get("summary"), tt.get("columns"), tt.get("rows"), tt.get("note"), tt.get("instructions"), tt.get("bulletin"))
+        add(
+            f"{tt['pub']} {tt['title']}",
+            "crew/tt23/index.html",
+            tt.get("summary", ""),
+            tt.get("name"),
+            tt.get("subtitle"),
+            tt.get("summary"),
+            tt.get("columns"),
+            tt.get("rows"),
+            tt.get("note"),
+            tt.get("instructions"),
+            tt.get("bulletin"),
+        )
     sc = crew.get("scale")
     if sc:
-        add(f"{sc['pub']} {sc['title']}", "crew/scale/index.html", sc.get("summary", ""), sc.get("summary"), sc.get("sections"))
+        add(
+            f"{sc['pub']} {sc['title']}",
+            "crew/scale/index.html",
+            sc.get("summary", ""),
+            sc.get("summary"),
+            sc.get("sections"),
+        )
     colors = crew.get("colors") or []
     if colors:
         rows = [f"{c['label']} {c.get('dest', '')} {c.get('train', '')}" for c in colors]
@@ -287,8 +369,16 @@ def _crew_records(dest_root: Path) -> list[dict]:
     if ov:
         add(f"{ov['pub']} {ov['title']}", "crew/maps/index.html", ov.get("what", ""), ov.get("what"), ov.get("alt"))
     for m in crew.get("maps") or []:
-        add(f"{m['pub']} {m['title']} station map", f"crew/maps/{m['id']}/index.html", m.get("what", ""), m.get("what"),
-            m.get("alt"), m.get("tracks"), m.get("switches"), m.get("connects"))
+        add(
+            f"{m['pub']} {m['title']} station map",
+            f"crew/maps/{m['id']}/index.html",
+            m.get("what", ""),
+            m.get("what"),
+            m.get("alt"),
+            m.get("tracks"),
+            m.get("switches"),
+            m.get("connects"),
+        )
     return out
 
 
@@ -313,7 +403,16 @@ def _fleet_records(dest_root: Path) -> list[dict]:
         caption = str(item.get("caption") or "")
         kind = FLEET_KINDS.get(item.get("album"), "locomotive" if item.get("type") == "Locomotive" else "car")
         words = [str(item.get(k) or "") for k in ("road", "number", "type")] + [caption]
-        records.append(_record(title, f"{FLEET_PAGE}#rolling-stock/{fid}", kind, caption, " ".join(w for w in words if w), _thumb(dest_root, item)))
+        records.append(
+            _record(
+                title,
+                f"{FLEET_PAGE}#rolling-stock/{fid}",
+                kind,
+                caption,
+                " ".join(w for w in words if w),
+                _thumb(dest_root, item),
+            )
+        )
     return records
 
 
@@ -341,7 +440,16 @@ def _archive_records(dest_root: Path) -> list[dict]:
         tags = [str(t).replace("-", " ") for t in item.get("tags") or []]
         words = [str(item.get("date") or ""), labels.get(item.get("kind"), ""), *tags, credit]
         caption = str(item.get("caption") or "")
-        records.append(_record(title, f"{FLEET_PAGE}#historical/{aid}", "archive", caption, " ".join(w for w in [caption, *words] if w), _thumb(dest_root, item)))
+        records.append(
+            _record(
+                title,
+                f"{FLEET_PAGE}#historical/{aid}",
+                "archive",
+                caption,
+                " ".join(w for w in [caption, *words] if w),
+                _thumb(dest_root, item),
+            )
+        )
     return records
 
 
@@ -361,7 +469,16 @@ def _photo_records(dest_root: Path) -> list[dict]:
             continue
         caption = str(item.get("caption") or "")
         words = [caption, labels.get(item.get("album"), ""), str(item.get("date") or ""), str(item.get("credit") or "")]
-        records.append(_record(title, f"{FLEET_PAGE}#layout/{pid}", "photo", caption, " ".join(w for w in words if w), _thumb(dest_root, item)))
+        records.append(
+            _record(
+                title,
+                f"{FLEET_PAGE}#layout/{pid}",
+                "photo",
+                caption,
+                " ".join(w for w in words if w),
+                _thumb(dest_root, item),
+            )
+        )
     return records
 
 
@@ -379,6 +496,7 @@ SEARCH_THUMB_PX = 80  # shown at 40 px; 2x for sharp screens
 def _search_thumb_stamp(dest: Path) -> bytes | None:
     """The source stamp saved in a search copy's JPEG comment, or None when there is no readable copy."""
     from PIL import Image
+
     try:
         with Image.open(dest) as im:
             return im.info.get("comment")
@@ -393,8 +511,11 @@ def _search_thumbs(records: list[dict], dest_root: Path) -> None:
     try:
         from PIL import Image, ImageOps
     except ImportError:
-        print("WARNING: Pillow is not installed (python3 -m pip install Pillow), so search results show the grid"
-              " thumbnails", file=sys.stderr)
+        print(
+            "WARNING: Pillow is not installed (python3 -m pip install Pillow), so search results show the grid"
+            " thumbnails",
+            file=sys.stderr,
+        )
         return
     out_dir = dest_root / "assets" / "search"
     for rec in records:
@@ -412,7 +533,7 @@ def _search_thumbs(records: list[dict], dest_root: Path) -> None:
                 stamp = None
             if stamp is None:
                 if not dest.is_file():
-                    continue                                      # no source and no copy: keep the grid thumb
+                    continue  # no source and no copy: keep the grid thumb
             elif _search_thumb_stamp(dest) != stamp:
                 out_dir.mkdir(parents=True, exist_ok=True)
                 with Image.open(source) as im:
@@ -420,7 +541,9 @@ def _search_thumbs(records: list[dict], dest_root: Path) -> None:
                     small.save(dest, "JPEG", quality=78, optimize=True, comment=stamp)
             rec["thumb"] = dest.relative_to(dest_root).as_posix()
         except OSError as exc:
-            print(f"search index: no small thumbnail for {src} ({exc}); the record keeps its grid thumb", file=sys.stderr)
+            print(
+                f"search index: no small thumbnail for {src} ({exc}); the record keeps its grid thumb", file=sys.stderr
+            )
 
 
 def build_search_index(dest_root: Path) -> dict:
@@ -440,10 +563,12 @@ def build_search_index(dest_root: Path) -> dict:
     _search_thumbs(records, dest_root)
     index = {
         "version": INDEX_VERSION,
-        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "records": records,
     }
     if bad := _check_index(index):
         raise PortalBuildError("search index holds text that must not publish:\n" + "\n".join("  " + b for b in bad))
-    (dest_root / INDEX_NAME).write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    (dest_root / INDEX_NAME).write_text(
+        json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
     return index

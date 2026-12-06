@@ -1,0 +1,16 @@
+prefix,why
+.claude/hooks/,hooks and guards that stop unsafe commands
+.claude/agents/,agent definitions agents run by
+.github/,CI workflows and the merge gate
+Makefile,the make targets every session runs
+tools/agent/,make ready and make land
+tools/ci/,the checks CI runs
+tools/hosts/,layout host deploy and live paths
+tools/hartlib/,the shared library every tool imports
+tools/schematic/,panel and schematic builders
+www/scripts/deploy,the site deploy scripts
+.claude/settings.json,hook wiring and permissions every session runs with
+.claude/workflows/,the workflows that run and review lanes
+wiki/rulings.toml,the owner's standing rulings and their enforcers
+jmri/,JMRI panels and tables the layout runs
+cats/,CATS panels the dispatcher runs

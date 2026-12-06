@@ -1,14 +1,21 @@
 """A Pi deploy brings back PanelPro it quit; one closed by hand stays closed."""
+
 from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 DUE = ROOT / "tools/hosts/pi/panelpro_restart_due.sh"
 HOSTS = ROOT / "tools/hosts"
 
@@ -36,7 +43,10 @@ class RestartDueTest(unittest.TestCase):
         env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin"}
         out = subprocess.run(
             ["bash", str(DUE), max_age],
-            check=True, capture_output=True, text=True, env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+            env=env,
         )
         return out.stdout.strip()
 
@@ -90,11 +100,19 @@ class DeploySendsTheHelperTest(unittest.TestCase):
             for tool in ("ssh", "pgrep"):
                 (stub / tool).chmod(0o755)
             (tmp / ".hart_panelpro_quit_for_deploy").write_text("quit", encoding="utf-8")
-            env = {"HOME": str(tmp), "PATH": f"{stub}:/usr/bin:/bin", "HART_ENV_FILE": str(tmp / "none"),
-                   "HART_PI_SSH": "pi.example.invalid"}
-            return subprocess.run(["bash", "-c", 'source "$1"; pi_restart_if_due', "x",
-                                   str(HOSTS / "deploy/common.sh")],
-                                  env=env, capture_output=True, text=True, timeout=60)
+            env = {
+                "HOME": str(tmp),
+                "PATH": f"{stub}:/usr/bin:/bin",
+                "HART_ENV_FILE": str(tmp / "none"),
+                "HART_PI_SSH": "pi.example.invalid",
+            }
+            return subprocess.run(
+                ["bash", "-c", 'source "$1"; pi_restart_if_due', "x", str(HOSTS / "deploy/common.sh")],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
 
     def test_a_running_jmri_is_seen_through_the_helper(self) -> None:
         done = self.restart(0)
@@ -128,7 +146,7 @@ class ScriptsAgreeTest(unittest.TestCase):
         # the entry point restarts while PI_STEP is set, from the checks passing through the staging and the Mac
         # install; ship_pi.sh takes over (its own EXIT trap) for the rsync and the apply
         entry = (HOSTS / "sync_hart_package.sh").read_text(encoding="utf-8")
-        entry_exit = entry[entry.index("on_exit() {"):entry.index("trap on_exit EXIT")]
+        entry_exit = entry[entry.index("on_exit() {") : entry.index("trap on_exit EXIT")]
         self.assertIn('if [[ "$PI_STEP" -eq 1 ]]; then', entry_exit)
         self.assertIn("pi_restart_if_due", entry_exit)
         armed = entry.index('PI_STEP="$DO_PI"')
@@ -138,14 +156,14 @@ class ScriptsAgreeTest(unittest.TestCase):
         self.assertLess(entry.index('bash "$DEPLOY_STEPS/ship_mac.sh"'), entry.index("PI_STEP=0   # ship_pi.sh"))
         self.assertLess(entry.index("PI_STEP=0   # ship_pi.sh"), entry.index('ship_pi.sh" ${ship_flags'))
         src = (HOSTS / "deploy/ship_pi.sh").read_text(encoding="utf-8")
-        on_exit = src[src.index("on_exit() {"):src.index("trap on_exit EXIT")]
+        on_exit = src[src.index("on_exit() {") : src.index("trap on_exit EXIT")]
         self.assertIn('if [[ "$PI_STEP" -eq 1 ]]; then', on_exit)
         self.assertIn("pi_restart_if_due", on_exit)
         step_at = src.index("PI_STEP=1")
         apply_at = src.index("bash ${PI_DROP}/cats/scripts/pi/apply_hart_package_local.sh")
         done_at = src.index('echo "Pi deploy done."')
         self.assertLess(step_at, apply_at)
-        self.assertIn("PI_STEP=0\npi_restart_if_due", src[done_at: done_at + 80])
+        self.assertIn("PI_STEP=0\npi_restart_if_due", src[done_at : done_at + 80])
 
     def test_only_a_for_deploy_quit_leaves_the_marker(self) -> None:
         src = (HOSTS / "pi_quit_panelpro.sh").read_text(encoding="utf-8")
@@ -160,6 +178,7 @@ class ScriptsAgreeTest(unittest.TestCase):
         clear = src.rindex('rm -f "$HOME/.hart_panelpro_quit_for_deploy"')
         self.assertLess(did_not_start, clear)
         self.assertLess(clear, started)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,7 @@
 holding only git, the operating-flag stand-in, and the helpers that load a hook or start one as Claude Code does.
 Each test file names the hooks it tests itself, so the after-edit hook finds it by their names. Not a test
 file: it holds no tests."""
+
 from __future__ import annotations
 
 import contextlib
@@ -14,18 +15,29 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
+ROOT = hartlib.root.REPO_ROOT
+
+_GIT = shutil.which("git")
+assert _GIT is not None, "the guard tests need git on PATH"
 _BIN = tempfile.TemporaryDirectory()
-os.symlink(shutil.which("git"), os.path.join(_BIN.name, "git"))
+os.symlink(_GIT, os.path.join(_BIN.name, "git"))
 GIT_ONLY_PATH = _BIN.name
+_HOOK_BIN = tempfile.TemporaryDirectory()
+os.symlink(_GIT, os.path.join(_HOOK_BIN.name, "git"))
+with open(os.path.join(_HOOK_BIN.name, "python3"), "w", encoding="utf-8") as _py:
+    _py.write(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+os.chmod(os.path.join(_HOOK_BIN.name, "python3"), 0o755)
+HOOK_PATH = _HOOK_BIN.name
 
 
 # The guard reads the Mac's operating flag (tools/hosts/operating.sh); these tests never see the real one.
 os.environ["HART_OPERATING_FLAG"] = "/nonexistent/hart-test-operating-flag"
 os.environ.pop("HART_GUARD_OPERATING", None)
-# Nor the real land queue: no tickets, unless a test sets them.
-os.environ["HART_LAND_QUEUE"] = "/nonexistent/hart-test-land-queue"
 
 
 def load(path: Path, name: str):
@@ -35,12 +47,11 @@ def load(path: Path, name: str):
     return module
 
 
-def run(hook: Path, command: str, cwd: str):
+def run(hook: Path, command: str, cwd: str, agent: str = "", agent_id: str = ""):
     """Start a hook as Claude Code does, with no MQTT client reachable on PATH."""
     env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, PATH=GIT_ONLY_PATH)
-    payload = json.dumps({"tool_input": {"command": command}, "cwd": cwd})
+    payload = json.dumps({"tool_input": {"command": command}, "cwd": cwd, "agent_type": agent, "agent_id": agent_id})
     return subprocess.run([sys.executable, str(hook)], input=payload, capture_output=True, text=True, env=env)
-
 
 
 @contextlib.contextmanager

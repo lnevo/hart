@@ -5,6 +5,7 @@ _dest_states is the one walk of a source logic's destinations; the count, the ma
 out (counted as off) and printed once. Run against an in-memory JMRI (jmri_fake); nothing
 reaches a broker.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -14,7 +15,12 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts/tests")
 import test_signal_coordinator_behaviour as base  # noqa: E402
 
 
@@ -81,8 +87,9 @@ class DestStates(unittest.TestCase):
         self.assertEqual(c._dest_enable_map(logic), {"Mast 10RA": True})
         self.assertEqual(c._pairs_still_on(), "Mast 6LB -> Mast 10RA")
         lines = [l for l in out.getvalue().splitlines() if "cannot read SML" in l]
-        self.assertEqual(lines, ["mqtt_signalhead: cannot read SML Mast 6LB -> Mast 8RA "
-                                 "(left out, counted as off): bean gone"])
+        self.assertEqual(
+            lines, ["mqtt_signalhead: cannot read SML Mast 6LB -> Mast 8RA (left out, counted as off): bean gone"]
+        )
 
     def test_a_failure_after_a_recovery_prints_again(self) -> None:
         out = self.capture()

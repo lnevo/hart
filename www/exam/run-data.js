@@ -59,7 +59,7 @@ const TWC_PLAN={box5Lead:12,warrants:{
 /* semaphore picture, angle in degrees (0 = horizontal, upper quadrant) */
 function semSvg(a){
   const r=a*Math.PI/180;
-  return `<svg viewBox="0 0 120 120" width="110" height="110" aria-label="Semaphore, blade at ${a} degrees" role="img" style="align-self:flex-start"><rect x="57" y="20" width="6" height="96" fill="#1d2733"/><circle cx="60" cy="16" r="5" fill="#1d2733"/><g transform="rotate(${-a} 60 40)"><rect x="60" y="34" width="52" height="11" fill="#a3302b" stroke="#1d2733" stroke-width="1.5"/><rect x="100" y="34" width="4" height="11" fill="#fff"/></g><circle cx="52" cy="40" r="6" fill="#f3ecbf" stroke="#1d2733" stroke-width="1.5"/></svg>`;
+  return `<svg viewBox="0 0 120 120" width="110" height="110" aria-label="Semaphore, blade at ${a} degrees" role="img" style="align-self:flex-start"><rect x="57" y="20" width="6" height="96" fill="var(--fig-ink)"/><circle cx="60" cy="16" r="5" fill="var(--fig-ink)"/><g transform="rotate(${-a} 60 40)"><rect x="60" y="34" width="52" height="11" fill="#a3302b" stroke="var(--fig-ink)" stroke-width="1.5"/><rect x="100" y="34" width="4" height="11" fill="#fff"/></g><circle cx="52" cy="40" r="6" fill="#f3ecbf" stroke="var(--fig-ink)" stroke-width="1.5"/></svg>`;
 }
 
 const api={STATIONS,REGULARS,TIME_ORDER,SHEET_NOTES,TWC_PLAN,semSvg};

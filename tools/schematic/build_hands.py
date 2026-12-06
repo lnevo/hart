@@ -16,6 +16,7 @@ the plan has no hand for, and a row of a plan label with no hand_source.
 
 --check regenerates in memory and exits 1 if the file differs.
 """
+
 import csv
 import io
 import json
@@ -24,7 +25,12 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and hartlib paths
 from hartlib import railroad  # noqa: E402  the plan overrides and switches.csv, read and checked once
 
@@ -32,7 +38,7 @@ GRAPH = pd.GRAPHS / "main.json"
 OVERRIDES = railroad.Sources.under().plan_overrides
 OUT = railroad.Sources.under().switches
 
-KNOWN_EDITS = {"relabel"}     # switch-changing edits this script reads; any other fails loudly
+KNOWN_EDITS = {"relabel"}  # switch-changing edits this script reads; any other fails loudly
 
 
 class HandsError(Exception):
@@ -68,14 +74,14 @@ def plan_hands() -> dict[str, str]:
     if unknown:
         raise HandsError(f"build_hands.py does not read {unknown} edits yet: teach it before writing hands")
     by_label = {n["label"]: n for n in nodes.values() if n["kind"] == "switch"}
-    by_label.update({i: n for i, n in nodes.items() if n["kind"] == "switch"})      # a switch the plan numbers no part for
+    by_label.update({i: n for i, n in nodes.items() if n["kind"] == "switch"})  # a switch the plan numbers no part for
     dx = {n["label"] for n in nodes.values() if n["kind"] == "dx"}
     out: dict[str, str] = {}
     for old, new in relabel.items():
         node = by_label.get(old)
         if node is None:
             if old in dx:
-                continue                    # the double crossover: no hand
+                continue  # the double crossover: no hand
             raise HandsError(f"relabel {old!r} -> {new!r}: no switch {old!r} in {GRAPH.name}")
         if node.get("hand") in (1, -1):
             out[new] = "R" if node["hand"] == 1 else "L"
@@ -96,9 +102,11 @@ def apply(path: Path, hands: Mapping[str, str], names: Mapping[tuple[str, str], 
         raise HandsError(f"build_hands.py: {exc}") from exc
     # by each row's key, not its level: plan hands for the rows keyed by their half
     by_half = {r.half: r for r in rows if not r.by_os}
-    bad = [f"{name}: plan switch {label} has no row; add one (level, switch, half {label}, hand_source plan, "
-           "hand blank) and run build_hands.py"
-           for label in sorted(set(hands) - set(by_half), key=railroad.natural)]
+    bad = [
+        f"{name}: plan switch {label} has no row; add one (level, switch, half {label}, hand_source plan, "
+        "hand blank) and run build_hands.py"
+        for label in sorted(set(hands) - set(by_half), key=railroad.natural)
+    ]
     for r in by_half.values():
         where = f"{name} line {r.line} ({r.half})"
         if r.hand_source == "plan" and r.half not in hands:
@@ -114,8 +122,8 @@ def apply(path: Path, hands: Mapping[str, str], names: Mapping[tuple[str, str], 
         if r.hand_source != "plan" or r.hand == hands[r.half]:
             continue
         # read_rows counts lines as the csv reader does; no cell of switches.csv holds a line break, so row N is line N
-        cells = next(csv.reader(lines[r.line - 1:r.line]))
-        if (cells[col].strip(), cells[half_col].strip()) != (r.hand, r.half):        # the reader strips values
+        cells = next(csv.reader(lines[r.line - 1 : r.line]))
+        if (cells[col].strip(), cells[half_col].strip()) != (r.hand, r.half):  # the reader strips values
             raise HandsError(f"build_hands.py: {name} line {r.line}: cannot find the row of {r.half} on its line")
         cells[col] = hands[r.half]
         out = io.StringIO()
@@ -142,8 +150,7 @@ def main(argv: list[str]) -> int:
         return 1
     if "--check" in argv:
         if OUT.read_text(encoding="utf-8") != text:
-            print(f"{OUT.relative_to(pd.REPO)}: its plan hands are out of date: run "
-                  "tools/schematic/build_hands.py")
+            print(f"{OUT.relative_to(pd.REPO)}: its plan hands are out of date: run tools/schematic/build_hands.py")
             return 1
         print("switches.csv plan hands up to date")
         return 0

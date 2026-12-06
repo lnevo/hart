@@ -1,4 +1,5 @@
 """tools/agent/friction.py: per-day counts of hook blocks, land ends and turn-limit stops, from fixture logs."""
+
 from __future__ import annotations
 
 import contextlib
@@ -11,8 +12,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools" / "agent"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent")
 import friction  # noqa: E402
 
 DAY1, DAY2 = datetime.date(2026, 11, 26), datetime.date(2026, 11, 27)
@@ -23,15 +28,18 @@ def noon(day: datetime.date) -> datetime.datetime:
 
 
 def notification(task: str, agent: str, limit: int = 80) -> str:
-    return (f"<task-notification>\n<task-id>{task}</task-id>\n<status>completed</status>\n"
-            f'<summary>Agent "{agent}" stopped at its {limit}-turn limit (partial result; SendMessage to task-id '
-            "to continue)</summary>\n</task-notification>")
+    return (
+        f"<task-notification>\n<task-id>{task}</task-id>\n<status>completed</status>\n"
+        f'<summary>Agent "{agent}" stopped at its {limit}-turn limit (partial result; SendMessage to task-id '
+        "to continue)</summary>\n</task-notification>"
+    )
 
 
 def enqueue(task: str, agent: str, when: datetime.datetime) -> str:
-    stamp = when.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-    return json.dumps({"type": "queue-operation", "operation": "enqueue", "timestamp": stamp,
-                       "content": notification(task, agent)})
+    stamp = when.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    return json.dumps(
+        {"type": "queue-operation", "operation": "enqueue", "timestamp": stamp, "content": notification(task, agent)}
+    )
 
 
 class Fixture(unittest.TestCase):
@@ -44,31 +52,52 @@ class Fixture(unittest.TestCase):
         self.transcripts = self.root / "projects"
         self.land.mkdir()
         (self.transcripts / "s1" / "subagents").mkdir(parents=True)
-        self.blocks.write_text("\n".join([
-            json.dumps({"at": noon(DAY1).isoformat(), "hook": "main_guard", "rule": "push to main", "session": "a"}),
-            json.dumps({"at": noon(DAY1).isoformat(), "hook": "main_guard", "rule": "push to main", "session": "b"}),
-            json.dumps({"at": noon(DAY2).isoformat(), "hook": "subagent_guard", "rule": "blocked scp"}),
-            "not json",
-            json.dumps({"at": "2026-11-27T10:00:00", "hook": "edit_guard", "rule": "r"}),     # no offset
-            json.dumps({"at": noon(DAY2).isoformat(), "hook": "edit_guard", "rule": 5}),       # rule not text
-        ]) + "\n", encoding="utf-8")
-        for name, code, day in (("1-t1", 0, DAY1), ("2-t2", 1, DAY1), ("3-t3", 4, DAY2), ("4-t4", 5, DAY2),
-                                ("5-t5", 0, DAY2)):
+        self.blocks.write_text(
+            "\n".join(
+                [
+                    json.dumps(
+                        {"at": noon(DAY1).isoformat(), "hook": "main_guard", "rule": "push to main", "session": "a"}
+                    ),
+                    json.dumps(
+                        {"at": noon(DAY1).isoformat(), "hook": "main_guard", "rule": "push to main", "session": "b"}
+                    ),
+                    json.dumps({"at": noon(DAY2).isoformat(), "hook": "subagent_guard", "rule": "blocked scp"}),
+                    "not json",
+                    json.dumps({"at": "2026-11-27T10:00:00", "hook": "edit_guard", "rule": "r"}),  # no offset
+                    json.dumps({"at": noon(DAY2).isoformat(), "hook": "edit_guard", "rule": 5}),  # rule not text
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        for name, code, day in (
+            ("1-t1", 0, DAY1),
+            ("2-t2", 1, DAY1),
+            ("3-t3", 4, DAY2),
+            ("4-t4", 5, DAY2),
+            ("5-t5", 0, DAY2),
+        ):
             (self.land / f"{name}.result").write_text(
-                json.dumps({"ticket": 1, "code": code, "at": noon(day).timestamp()}), encoding="utf-8")
+                json.dumps({"ticket": 1, "code": code, "at": noon(day).timestamp()}), encoding="utf-8"
+            )
         (self.land / "6-t6.result").write_text('{"code": "x", "at": 1}', encoding="utf-8")
         stop = enqueue("t1", "L1 lane", noon(DAY1))
-        parent = [stop, enqueue("t1", "L1 lane", noon(DAY2)), enqueue("t2", "L2 lane", noon(DAY2)),
-                  json.dumps({"type": "user", "content": notification("t9", "copy in a message")}),
-                  '{"broken": "-turn limit (partial']
+        parent = [
+            stop,
+            enqueue("t1", "L1 lane", noon(DAY2)),
+            enqueue("t2", "L2 lane", noon(DAY2)),
+            json.dumps({"type": "user", "content": notification("t9", "copy in a message")}),
+            '{"broken": "-turn limit (partial',
+        ]
         (self.transcripts / "s1.jsonl").write_text("\n".join(parent) + "\n", encoding="utf-8")
         (self.transcripts / "s1" / "subagents" / "agent-x.jsonl").write_text(stop + "\n", encoding="utf-8")
 
     def run_main(self, *args: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = friction.main(["--blocks", str(self.blocks), "--land", str(self.land),
-                                  "--transcripts", str(self.transcripts), *args])
+            code = friction.main(
+                ["--blocks", str(self.blocks), "--land", str(self.land), "--transcripts", str(self.transcripts), *args]
+            )
         return code, out.getvalue(), err.getvalue()
 
 
@@ -80,8 +109,9 @@ class Counts(Fixture):
         one, two = got["days"][DAY1.isoformat()], got["days"][DAY2.isoformat()]
         self.assertEqual((one["blocks"], one["lands"], one["refused"], one["turn_limits"]), (2, 2, 1, 1))
         self.assertEqual(one["blocks_by_rule"], {"main_guard: push to main": 2})
-        self.assertEqual((two["blocks"], two["lands"], two["main_red"], two["unwatched"], two["turn_limits"]),
-                         (1, 3, 1, 1, 2))
+        self.assertEqual(
+            (two["blocks"], two["lands"], two["main_red"], two["unwatched"], two["turn_limits"]), (1, 3, 1, 1, 2)
+        )
         self.assertEqual(two["stopped_agents"], ["L1 lane (80 turns)", "L2 lane (80 turns)"])
         self.assertEqual(got["unreadable"], {"blocks": 3, "lands": 1, "turn_limits": 1})
         self.assertIn("hand-resolved merge conflicts", got["not_counted"])
@@ -101,8 +131,9 @@ class Counts(Fixture):
         code, out, _err = self.run_main("--since", DAY1.isoformat())
         self.assertEqual(code, 0)
         lines = out.splitlines()
-        self.assertEqual(lines[0].split(), ["day", "blocks", "lands", "refused", "main", "red", "unwatched", "turn",
-                                            "limits"])
+        self.assertEqual(
+            lines[0].split(), ["day", "blocks", "lands", "refused", "main", "red", "unwatched", "turn", "limits"]
+        )
         self.assertEqual(lines[1].split(), [DAY1.isoformat(), "2", "2", "1", "0", "0", "1"])
         self.assertIn(f"{DAY1.isoformat()} block    2  main_guard: push to main", lines)
         self.assertNotIn("L1 lane", out)
@@ -138,7 +169,7 @@ class Errors(Fixture):
     def test_a_transcript_that_cannot_be_opened_counts_as_unreadable(self) -> None:
         (self.transcripts / "dir.jsonl").mkdir()
         source = friction.read_turn_limits([self.transcripts], DAY1)
-        self.assertEqual(source.unreadable, 2)      # the folder named .jsonl and the broken line
+        self.assertEqual(source.unreadable, 2)  # the folder named .jsonl and the broken line
         self.assertEqual(len(source.events), 4)
 
     def test_a_missing_land_folder_exits_2(self) -> None:
@@ -151,7 +182,7 @@ class Errors(Fixture):
         self.assertEqual(friction.read_blocks(self.root / "none.jsonl"), friction.Source([], 0))
 
     def test_a_z_time_reads_as_utc(self) -> None:
-        when = datetime.datetime(2026, 11, 27, 12, tzinfo=datetime.timezone.utc)
+        when = datetime.datetime(2026, 11, 27, 12, tzinfo=datetime.UTC)
         self.assertEqual(friction.local_day("2026-11-27T12:00:00.000Z"), when.astimezone().date().isoformat())
 
     def test_a_missing_transcript_folder_is_refused(self) -> None:

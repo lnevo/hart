@@ -25,6 +25,7 @@
       "id": "history",
       "href": "history/index.html",
       "label": "Prototype",
+      "rule": true,
       "pages": [
         "history",
         "articles",
@@ -58,7 +59,7 @@
     {
       "id": "behind",
       "href": "behind/index.html",
-      "label": "Behind the Scenes",
+      "label": "Backstage",
       "pages": [
         "behind",
         "behind-signals",
@@ -95,8 +96,7 @@
     {
       "id": "ai",
       "href": "ai/index.html",
-      "label": "The Diverging Route",
-      "crumb": "AI",
+      "label": "Rerouted",
       "pages": [
         "behind-ai",
         "behind-ai-research",
@@ -115,8 +115,17 @@
       "id": "about",
       "href": "about/index.html",
       "label": "About",
+      "rule": true,
       "pages": [
         "about"
+      ]
+    },
+    {
+      "id": "sitemap",
+      "href": "sitemap/index.html",
+      "label": "Sitemap",
+      "pages": [
+        "sitemap"
       ]
     }
   ],

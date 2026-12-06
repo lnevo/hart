@@ -5,6 +5,7 @@ published HTML page is classified in provenance.json (prototype, fiction, hobby 
 build writes that class into each page's head as schema.org JSON-LD and lists it in llms.txt,
 and writes robots.txt and sitemap.xml beside them. A page the map does not cover stops the build.
 """
+
 from __future__ import annotations
 
 import html
@@ -67,9 +68,9 @@ class _Meta(HTMLParser):
         if tag != "meta":
             return
         a = {k.lower(): (v or "") for k, v in attrs}
-        if a.get("http-equiv", "").lower() == "refresh":
-            self.skip = True
-        elif a.get("name", "").lower() == "robots" and "noindex" in a.get("content", "").lower():
+        if a.get("http-equiv", "").lower() == "refresh" or (
+            a.get("name", "").lower() == "robots" and "noindex" in a.get("content", "").lower()
+        ):
             self.skip = True
 
 
@@ -202,8 +203,11 @@ def llms_txt(pages: dict[Path, tuple[str, str]], data: dict, site_url: str) -> s
         out += [f"## {data['classes'][cls]}", ""]
         # A folder's note covers every page in it, so it is written once, above the pages.
         folders = sorted(
-            (pattern, rule["note"]) for pattern, rule in data["rules"].items()
-            if pattern.endswith("/") and rule["class"] == cls and rule.get("note")
+            (pattern, rule["note"])
+            for pattern, rule in data["rules"].items()
+            if pattern.endswith("/")
+            and rule["class"] == cls
+            and rule.get("note")
             and any(rule_for(rel, data) is rule for rel, _, _ in rows)
         )
         out += [f"Everything under /{pattern}: {note}" for pattern, note in folders]
@@ -214,7 +218,12 @@ def llms_txt(pages: dict[Path, tuple[str, str]], data: dict, site_url: str) -> s
             own = data["rules"].get(rel.as_posix()) is rule
             extra = (rule.get("note") if own else None) or desc
             if rule.get("parts"):
-                extra = (extra + " " if extra else "") + "Sections: " + "; ".join(f"{p['section']} ({p['class']})" for p in rule["parts"]) + "."
+                extra = (
+                    (extra + " " if extra else "")
+                    + "Sections: "
+                    + "; ".join(f"{p['section']} ({p['class']})" for p in rule["parts"])
+                    + "."
+                )
             line = f"- [{title}]({site_url}{url_path(rel)})"
             out.append(f"{line}: {extra}" if extra else line)
         out.append("")

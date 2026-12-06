@@ -23,6 +23,7 @@ Coordinates are plan centimetres, y down, so the three drawings line up. What a 
   plan_overrides.json (the plan's T number is the part's place in the file); one the maps do not name carries its T
   number.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,21 +39,23 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple, NotRequired, TypedDict
 
-SCHEMATIC_TOOLS = Path(__file__).resolve().parents[1] / "schematic"
-
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import railroad_facts  # noqa: E402
 
+SCHEMATIC_TOOLS = hartlib.root.REPO_ROOT / "tools/schematic"
+
 Level = Literal["staging", "main", "upper"]
-LEVELS: tuple[Level, Level, Level] = ("staging", "main", "upper")          # lowest to highest
+LEVELS: tuple[Level, Level, Level] = ("staging", "main", "upper")  # lowest to highest
 
 
 def le_common() -> types.ModuleType:
     """tools/schematic/le_common.py, which finds the pinned schematic-maps plugin. Imported only when the plan is read,
     so levels_page.py (which imports this file for switch_key) never loads the Layout Editor build's modules."""
     if str(SCHEMATIC_TOOLS) not in sys.path:
-        sys.path.insert(0, str(SCHEMATIC_TOOLS))
+        hartlib.root.use("tools/schematic")
     return importlib.import_module("le_common")
 
 
@@ -66,19 +69,23 @@ def anyplan() -> types.ModuleType:
 def switch_key(label: str) -> tuple[int, str]:
     """Sort key for switch labels: by the leading number ("7", "101A/103A", "211A"), then the text; T labels last."""
     m = re.match(r"\d+", label)
-    return (int(m.group()) if m else 10 ** 6, label)
+    return (int(m.group()) if m else 10**6, label)
 
 
-OVERLAP_CM = 1.5        # a helix track lies this close in plan to where it ran one turn higher
-SELF_GAP_CM = 100.0     # ... and that far back along the track, so a piece's own next points never count
-CLEAR_CM = 1.0          # another helix track this much higher where they cross is over this one
-HELIX_CUT_CM = -5.0     # the height that parts staging's graph from the main and upper graph (anyplan --cut -5)
-SNAP_CM = 0.5           # a flat part this close to a level's height is on that level
+OVERLAP_CM = 1.5  # a helix track lies this close in plan to where it ran one turn higher
+SELF_GAP_CM = 100.0  # ... and that far back along the track, so a piece's own next points never count
+CLEAR_CM = 1.0  # another helix track this much higher where they cross is over this one
+HELIX_CUT_CM = -5.0  # the height that parts staging's graph from the main and upper graph (anyplan --cut -5)
+SNAP_CM = 0.5  # a flat part this close to a level's height is on that level
 CM_PER_IN = 2.54
 DEFAULT_PLAN = Path.home() / "Documents/Layout/Lee Nevo Design Version 5.3c.any"
-OVERRIDES: dict[Level, str] = {"staging": "staging", "main": "main_upper", "upper": "main_upper"}   # plan_overrides.json section
+OVERRIDES: dict[Level, str] = {
+    "staging": "staging",
+    "main": "main_upper",
+    "upper": "main_upper",
+}  # plan_overrides.json section
 VERSION = re.compile(r"Version (\d+(?:\.\d+)*[a-z]?)\b")
-THREEWAY_KEY = re.compile(r"TO_3W\w+-\d+")       # the relabel keys of the three-way's halves: no T number
+THREEWAY_KEY = re.compile(r"TO_3W\w+-\d+")  # the relabel keys of the three-way's halves: no T number
 
 
 class LevelsError(ValueError):
@@ -91,7 +98,7 @@ class End(TypedDict):
     x: float
     y: float
     z: float
-    a: float                # heading, radians
+    a: float  # heading, radians
 
 
 PartKind = Literal["end", "track", "turnout", "threeway", "double_crossover", "crossing"]
@@ -101,16 +108,17 @@ class Part(TypedDict):
     index: int
     kind: PartKind
     ends: list[End]
-    curve: Sequence[Sequence[float]] | None     # cubic Bezier control points (x, y) of a two-ended part
-    cm: float | None                            # a two-ended part's length
-    points: NotRequired[int]                    # a turnout's or three-way's points end
+    curve: Sequence[Sequence[float]] | None  # cubic Bezier control points (x, y) of a two-ended part
+    cm: float | None  # a two-ended part's length
+    points: NotRequired[int]  # a turnout's or three-way's points end
 
 
-Link = tuple[int, int, int, int]                # (part, end, part, end): two ends that meet
+Link = tuple[int, int, int, int]  # (part, end, part, end): two ends that meet
 
 
 class LevelCut(TypedDict):
     """anyplan.level_cuts: a run that climbs through the cut, its ends and its length on each side."""
+
     low: tuple[int, int]
     high: tuple[int, int]
     low_cm: float
@@ -120,12 +128,13 @@ class LevelCut(TypedDict):
 Point = tuple[float, float]
 Point3 = tuple[float, float, float]
 Segment3 = tuple[Point3, Point3]
-Line = tuple[float, float, float, float]        # (x1, y1, x2, y2)
+Line = tuple[float, float, float, float]  # (x1, y1, x2, y2)
 
 
 class Cut(NamedTuple):
     """The piece a helix track's top layer ends in, split there: (x, y) points above and below the split, and the
     share of the piece's length above it."""
+
     piece: int
     upper: list[Point]
     lower: list[Point]
@@ -133,12 +142,13 @@ class Cut(NamedTuple):
 
 
 class TopLayer(NamedTuple):
-    whole: set[int]         # the pieces of the top layer drawn whole
+    whole: set[int]  # the pieces of the top layer drawn whole
     cut: Cut
 
 
 class Split(NamedTuple):
     """One level's part of a helix piece split between two levels: its points and its share of the plan length."""
+
     points: list[Point]
     cm: float
 
@@ -146,6 +156,7 @@ class Split(NamedTuple):
 class Assignment(NamedTuple):
     """assign()'s result: each part's level, the helix pieces drawn dotted, the plan's joins, and the pieces a helix
     layer splits between two levels."""
+
     where: dict[int, Level]
     ramp: set[int]
     links: list[Link]
@@ -154,6 +165,7 @@ class Assignment(NamedTuple):
 
 class LevelCounts(TypedDict):
     """A level's entry in levels_meta.json, less its height."""
+
     switches: int
     crossovers: int
     threeways: int
@@ -165,10 +177,10 @@ class LevelCounts(TypedDict):
 
 
 class HelixTrack(TypedDict):
-    foot: str               # the owner's number of the switch at its foot
-    top: str                # ... and at its top
-    cm: float               # its length along the flex
-    below_cut_cm: float     # the part of it below the schematic's cut
+    foot: str  # the owner's number of the switch at its foot
+    top: str  # ... and at its top
+    cm: float  # its length along the flex
+    below_cut_cm: float  # the part of it below the schematic's cut
 
 
 class Ramp(TypedDict):
@@ -181,12 +193,13 @@ def bezier(ctrl: Sequence[Sequence[float]], n: int = 14) -> list[Point]:
     """Points along the cubic Bezier segments of ``ctrl``, n + 1 per segment."""
     out: list[Point] = []
     for s in range(0, len(ctrl) - 3, 3):
-        q = ctrl[s:s + 4]
+        q = ctrl[s : s + 4]
         for i in range(n + 1):
             t = i / n
             u = 1 - t
-            x, y = (u ** 3 * q[0][j] + 3 * u * u * t * q[1][j] + 3 * u * t * t * q[2][j] + t ** 3 * q[3][j]
-                    for j in range(2))
+            x, y = (
+                u**3 * q[0][j] + 3 * u * u * t * q[1][j] + 3 * u * t * t * q[2][j] + t**3 * q[3][j] for j in range(2)
+            )
             out.append((x, y))
     return out
 
@@ -243,6 +256,7 @@ def helix_chains(parts: Sequence[Part], links: Iterable[Link]) -> list[set[int]]
             root[x] = root[root[x]]
             x = root[x]
         return x
+
     for a, _, b, _ in links:
         if a in sloped and b in sloped:
             root[find(a)] = find(b)
@@ -262,8 +276,10 @@ def helix_walk(parts: Sequence[Part], links: Iterable[Link], chain: set[int]) ->
             nxt[b].add(a)
     ends = list(chain) if len(chain) == 1 else [i for i in chain if len(nxt[i]) < 2]
     if len(ends) not in (1, 2):
-        raise LevelsError(f"the helix track of T{min(chain)} does not form one run (its ends are "
-                          f"{', '.join('T%d' % i for i in sorted(ends))})")
+        raise LevelsError(
+            f"the helix track of T{min(chain)} does not form one run (its ends are "
+            f"{', '.join('T%d' % i for i in sorted(ends))})"
+        )
     start = max(ends, key=lambda i: max(e["z"] for e in parts[i]["ends"]))
     top_end = max(parts[start]["ends"], key=lambda e: e["z"])
     here: int | None = start
@@ -278,7 +294,7 @@ def helix_walk(parts: Sequence[Part], links: Iterable[Link], chain: set[int]) ->
         if math.dist(pts[-1], last) < math.dist(pts[0], last):
             pts = pts[::-1]
         e0, e1 = sorted(parts[here]["ends"], key=lambda e: math.dist((e["x"], e["y"]), pts[0]))
-        n = max(len(pts) - 1, 1)        # the height runs evenly along the piece from the end the walk enters at
+        n = max(len(pts) - 1, 1)  # the height runs evenly along the piece from the end the walk enters at
         out.append((here, [(q[0], q[1], e0["z"] + (e1["z"] - e0["z"]) * k / n) for k, q in enumerate(pts)]))
         seen.add(here)
         last = pts[-1]
@@ -286,8 +302,9 @@ def helix_walk(parts: Sequence[Part], links: Iterable[Link], chain: set[int]) ->
     return out
 
 
-def _crossing(p1: Sequence[float], p2: Sequence[float], q1: Sequence[float],
-              q2: Sequence[float]) -> tuple[float, float] | None:
+def _crossing(
+    p1: Sequence[float], p2: Sequence[float], q1: Sequence[float], q2: Sequence[float]
+) -> tuple[float, float] | None:
     """(t, u) where segment p1-p2 crosses segment q1-q2 at p1 + t (p2 - p1) = q1 + u (q2 - q1), or None when they do
     not cross (touching at an end, or running along each other, does not count)."""
     rx, ry = p2[0] - p1[0], p2[1] - p1[1]
@@ -319,7 +336,7 @@ def top_layer(walk: Sequence[tuple[int, Sequence[Point3]]], others: Sequence[Seg
     or crossing it), or a segment of another helix track in `others` that is more than CLEAR_CM higher where they
     cross. None when the track never passes under anything (less than one turn).
     """
-    segs: list[tuple[Point3, Point3, float]] = []   # (a, b, distance along the track at b)
+    segs: list[tuple[Point3, Point3, float]] = []  # (a, b, distance along the track at b)
     whole: set[int] = set()
     s = 0.0
     for piece, pts in walk:
@@ -330,11 +347,12 @@ def top_layer(walk: Sequence[tuple[int, Sequence[Point3]]], others: Sequence[Seg
             step = math.dist(a[:2], q[:2])
             s += step
             old = [o for o in segs if s - o[2] > SELF_GAP_CM]
-            under = (any(_to_segment(q, o[0], o[1]) < OVERLAP_CM or _crosses(a, q, o[0], o[1]) for o in old)
-                     or any(_higher(a, q, o) for o in others))
+            under = any(_to_segment(q, o[0], o[1]) < OVERLAP_CM or _crosses(a, q, o[0], o[1]) for o in old) or any(
+                _higher(a, q, o) for o in others
+            )
             if under:
                 flat: list[Point] = [(p[0], p[1]) for p in pts]
-                return TopLayer(whole, Cut(piece, flat[:k], flat[k - 1:], done / run))
+                return TopLayer(whole, Cut(piece, flat[:k], flat[k - 1 :], done / run))
             segs.append((a, q, s))
             done += step
         whole.add(piece)
@@ -361,18 +379,23 @@ def top_layers(parts: Sequence[Part], links: Sequence[Link], chains: Sequence[se
 
 def _flat_levels(parts: Sequence[Part], heights: Mapping[Level, float]) -> dict[int, Level]:
     """{part index: level} for every part whose ends lie at one height."""
-    return {p["index"]: nearest_level(p["ends"][0]["z"], heights, f"T{p['index']}")
-            for p in parts if _height_span(p) <= anyplan().LEVEL_CM}
+    return {
+        p["index"]: nearest_level(p["ends"][0]["z"], heights, f"T{p['index']}")
+        for p in parts
+        if _height_span(p) <= anyplan().LEVEL_CM
+    }
 
 
-def _helix_spans(parts: Sequence[Part], chains: Sequence[set[int]],
-                 heights: Mapping[Level, float]) -> list[tuple[Level, Level]]:
+def _helix_spans(
+    parts: Sequence[Part], chains: Sequence[set[int]], heights: Mapping[Level, float]
+) -> list[tuple[Level, Level]]:
     """(top, bottom) level of each helix track; one that does not climb stops."""
     span: list[tuple[Level, Level]] = []
     for chain in chains:
         top = nearest_level(max(e["z"] for i in chain for e in parts[i]["ends"]), heights, "the top of a helix track")
-        bottom = nearest_level(min(e["z"] for i in chain for e in parts[i]["ends"]), heights,
-                               "the foot of a helix track")
+        bottom = nearest_level(
+            min(e["z"] for i in chain for e in parts[i]["ends"]), heights, "the foot of a helix track"
+        )
         if LEVELS.index(top) <= LEVELS.index(bottom):
             raise LevelsError(f"a helix track runs from {bottom} to {top}; it must climb")
         span.append((top, bottom))
@@ -425,8 +448,9 @@ def label_of(p: Part, names: Mapping[str, str]) -> str:
     t = "T%d" % p["index"]
     if p["kind"] == "threeway":
         if sum(1 for k in names if THREEWAY_KEY.fullmatch(k)) > 2:
-            raise LevelsError("the relabel map names more than one three-way on a level; "
-                              "label_of cannot tell them apart")
+            raise LevelsError(
+                "the relabel map names more than one three-way on a level; label_of cannot tell them apart"
+            )
         halves = sorted(v for k, v in names.items() if THREEWAY_KEY.fullmatch(k))
         return "/".join(halves) if halves else t
     return names.get(t, t)
@@ -454,7 +478,8 @@ def _double_crossover_lines(p: Part, e: Sequence[Point]) -> list[Line]:
 
     def mid(q: Point, r: Point, f: float) -> Point:
         return (q[0] + (r[0] - q[0]) * f, q[1] + (r[1] - q[1]) * f)
-    for i in s1:        # a rail runs straight across to the end on the other side that lies closest abeam
+
+    for i in s1:  # a rail runs straight across to the end on the other side that lies closest abeam
         j = min(s2, key=lambda m: abs((e[m][0] - e[i][0]) * -uy + (e[m][1] - e[i][1]) * ux))
         out.append(e[i] + e[j])
         other = [m for m in s2 if m != j][0]
@@ -530,8 +555,13 @@ def _draw_part(sheet: _Sheet, p: Part, ramp: set[int], names: Mapping[str, str])
     sheet.turnout(p, label_of(p, names))
 
 
-def draw(parts: Sequence[Part], where: Mapping[int, Level], ramp: set[int], level: Level,
-         partial: Mapping[int, Mapping[Level, Split]] | None = None) -> tuple[str, LevelCounts]:
+def draw(
+    parts: Sequence[Part],
+    where: Mapping[int, Level],
+    ramp: set[int],
+    level: Level,
+    partial: Mapping[int, Mapping[Level, Split]] | None = None,
+) -> tuple[str, LevelCounts]:
     """(svg text, counts) of one level. partial: the helix pieces split between two levels, drawn on each from its own
     points and counted at its share of the piece's plan length."""
     partial = partial or {}
@@ -546,11 +576,16 @@ def draw(parts: Sequence[Part], where: Mapping[int, Level], ramp: set[int], leve
         if where[p["index"]] == level and p["index"] not in partial:
             _draw_part(sheet, p, ramp, names)
     on_level = [p for p in parts if where[p["index"]] == level]
-    counts = LevelCounts(switches=len(sheet.switches),
-                         crossovers=sum(1 for p in on_level if p["kind"] == "double_crossover"),
-                         threeways=sum(1 for p in on_level if p["kind"] == "threeway"),
-                         flex=sheet.flex_n, flex_m=round(sheet.flex_cm / 100, 2), ramp_m=round(sheet.ramp_cm / 100, 2),
-                         bbox=sheet.bbox(), labels=sorted(sheet.switches, key=switch_key))
+    counts = LevelCounts(
+        switches=len(sheet.switches),
+        crossovers=sum(1 for p in on_level if p["kind"] == "double_crossover"),
+        threeways=sum(1 for p in on_level if p["kind"] == "threeway"),
+        flex=sheet.flex_n,
+        flex_m=round(sheet.flex_cm / 100, 2),
+        ramp_m=round(sheet.ramp_cm / 100, 2),
+        bbox=sheet.bbox(),
+        labels=sorted(sheet.switches, key=switch_key),
+    )
     return "\n".join(sheet.out) + "\n", counts
 
 
@@ -565,8 +600,9 @@ def helix_tracks(parts: Sequence[Part], links: Sequence[Link], heights: Mapping[
     cuts: list[LevelCut] = anyplan().level_cuts(parts, links, HELIX_CUT_CM)
     for c in cuts:
         foot, top = (_switch_name(parts[part], heights) for part, _end in (c["low"], c["high"]))
-        out.append(HelixTrack(foot=foot, top=top, cm=round(c["low_cm"] + c["high_cm"], 1),
-                              below_cut_cm=round(c["low_cm"], 1)))
+        out.append(
+            HelixTrack(foot=foot, top=top, cm=round(c["low_cm"] + c["high_cm"], 1), below_cut_cm=round(c["low_cm"], 1))
+        )
     return sorted(out, key=lambda t: t["foot"])
 
 
@@ -575,15 +611,19 @@ def ramps(parts: Sequence[Part], links: Sequence[Link], heights: Mapping[Level, 
     out: list[Ramp] = []
     for chain in helix_chains(parts, links):
         zs = [e["z"] for i in chain for e in parts[i]["ends"]]
-        out.append(Ramp(foot=nearest_level(min(zs), heights, "a ramp"), top=nearest_level(max(zs), heights, "a ramp"),
-                        flex_m=round(sum(_cm(parts[i]) for i in chain) / 100, 2)))
+        out.append(
+            Ramp(
+                foot=nearest_level(min(zs), heights, "a ramp"),
+                top=nearest_level(max(zs), heights, "a ramp"),
+                flex_m=round(sum(_cm(parts[i]) for i in chain) / 100, 2),
+            )
+        )
     return sorted(out, key=lambda r: (LEVELS.index(r["foot"]), LEVELS.index(r["top"]), r["flex_m"]))
 
 
 def _max_grade_pct(parts: Sequence[Part], ramp: Iterable[int]) -> float:
     """The steepest ramp piece's grade, per cent."""
-    return round(max(100 * abs(parts[i]["ends"][0]["z"] - parts[i]["ends"][1]["z"]) / _cm(parts[i])
-                     for i in ramp), 2)
+    return round(max(100 * abs(parts[i]["ends"][0]["z"] - parts[i]["ends"][1]["z"]) / _cm(parts[i]) for i in ramp), 2)
 
 
 def build(plan_path: str | Path) -> dict[str, str]:
@@ -595,15 +635,20 @@ def build(plan_path: str | Path) -> dict[str, str]:
     counts: dict[Level, LevelCounts] = {}
     for level in LEVELS:
         files[level + ".svg"], counts[level] = draw(parts, where, ramp, level, partial)
-    meta = dict(plan=plan_version(plan_path), parts=len(parts), cut_cm=HELIX_CUT_CM,
-                levels={level: dict(height_cm=heights[level], **c) for level, c in counts.items()},
-                helix=helix_tracks(parts, links, heights), ramps=ramps(parts, links, heights),
-                max_grade_pct=_max_grade_pct(parts, ramp))
+    meta = dict(
+        plan=plan_version(plan_path),
+        parts=len(parts),
+        cut_cm=HELIX_CUT_CM,
+        levels={level: dict(height_cm=heights[level], **c) for level, c in counts.items()},
+        helix=helix_tracks(parts, links, heights),
+        ramps=ramps(parts, links, heights),
+        max_grade_pct=_max_grade_pct(parts, ramp),
+    )
     drawn = sum(c["switches"] for c in counts.values())
     total = sum(1 for p in parts if len(p["ends"]) > 2)
     flat = sum(c["flex"] for c in counts.values())
     flex_all = sum(1 for p in parts if len(p["ends"]) == 2 and p["index"] not in ramp)
-    if drawn != total or flat != flex_all:      # every part is drawn once
+    if drawn != total or flat != flex_all:  # every part is drawn once
         raise LevelsError(f"drew {drawn} of {total} switches and {flat} of {flex_all} flex pieces")
     files["levels_meta.json"] = json.dumps(meta, indent=1, sort_keys=True) + "\n"
     return files
@@ -624,7 +669,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         reader = anyplan()
     except le_common().BuildError as e:
-        if a.check and os.environ.get("SCHEMATIC_REQUIRED") != "1":     # as the schematic checks in tools/check.sh
+        if a.check and os.environ.get("SCHEMATIC_REQUIRED") != "1":  # as the schematic checks in tools/check.sh
             print(f"levels_svg: SKIPPED, the schematic-maps plugin: {e}")
             return 0
         print(f"levels_svg: the schematic-maps plugin: {e}", file=sys.stderr)
@@ -641,8 +686,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if a.check:
         stale = [n for n, t in files.items() if not (out / n).is_file() or (out / n).read_text() != t]
         if stale:
-            print(f"levels_svg: {', '.join(stale)} in {out} differ from the plan; rerun without --check",
-                  file=sys.stderr)
+            print(
+                f"levels_svg: {', '.join(stale)} in {out} differ from the plan; rerun without --check", file=sys.stderr
+            )
             return 1
         print("levels_svg: the committed drawings match the plan")
         return 0

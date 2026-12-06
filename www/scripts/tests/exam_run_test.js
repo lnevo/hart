@@ -66,6 +66,10 @@ function copyWarrant() {
 }
 
 const scene = doc.getElementById("xwScene");
+/* The questions about another train, and the label that train shows on the line map while they are asked. */
+const OTHERS = { "Meeting Extra 530 West": "530", "Box 7": "2211", "The other warrant": "2211" };
+const othersSeen = new Set();
+const marker = (label) => `font-weight="300">${label}</text>`;
 /* Plays one run of era to its end screen. choose picks the button to press from the ones that can be pressed; screens,
    when given, collects every screen and its result box and, at the end, the log, the misses and the status line. */
 function play(era, choose, screens) {
@@ -76,6 +80,13 @@ function play(era, choose, screens) {
   while (!scene.querySelector("#again")) {
     assert.ok(++steps < MAX_STEPS, `${era}: no end screen after ${MAX_STEPS} clicks`);
     if (screens) screens.push(scene.innerHTML, doc.getElementById("xwSheet").innerHTML);
+    const h2 = (scene.querySelector("h2") || { innerHTML: "" }).innerHTML;
+    if (OTHERS[h2]) { // the train the question is about is on the map
+      assert.ok(doc.getElementById("xwMap").innerHTML.includes(marker(OTHERS[h2])), `${era}: "${h2}" asked with no ${OTHERS[h2]} on the map`);
+      othersSeen.add(h2);
+      // a question about the meet at a siding: our engine waits on the main, so the map does not say who takes the siding
+      if (h2 === "Meeting Extra 530 West") assert.ok(!X.state.inSiding, `${era}: our engine drawn in the siding during "${h2}"`);
+    }
     const live = scene.querySelectorAll("button").filter((x) => !x.disabled && x.onclick);
     assert.ok(live.length, `${era}: a scene with no button to press:\n${scene.innerHTML.slice(0, 300)}`);
     const b = choose(live);
@@ -126,6 +137,27 @@ for (let d = 0; d < 40 && !copied.some((l) => /Warrant 103 OK/.test(l)); d++) {
   copied.push(X.state.log.join("\n"));
 }
 assert.ok(copied.some((l) => /Warrant 101 OK/.test(l)), "no warrant run got warrant 101 read back right");
+// the 1949 run meets Extra 530 West at Granite on some draws. A patient player reaches it: it answers from the answer key,
+// waits in each siding until no more trains are due, then runs to the next siding.
+{
+  const KEY = require(path.join(WWW, "scripts", "build_exam_answers.js"));
+  const pat = (t) => new RegExp("^" + t.split(/\[[^\]]*\]/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+") + "$");
+  const key = KEY.extract(KEY.readRun()).map((q) => ({ t: pat(q.title), r: pat(q.right) }));
+  const unesc = (t) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  let quiet = false;
+  const patient = (bs) => {
+    const title = unesc((scene.querySelector("h2") || { innerHTML: "" }).innerHTML);
+    if (/Nothing comes/.test(scene.innerHTML)) quiet = true;
+    const right = bs.find((b) => key.some((q) => q.t.test(title) && q.r.test(unesc(b.innerHTML))));
+    if (right) return right;
+    const wait = bs.find((b) => b.id === "dw");
+    if (wait) { const run = bs.find((b) => b.dataset && b.dataset.i === "0"); if (quiet && run) { quiet = false; return run; } return wait; }
+    return bs[0];
+  };
+  for (let d = 0; d < 30 && !othersSeen.has("Meeting Extra 530 West"); d++) play("tto", patient);
+  for (let d = 0; d < 10 && !othersSeen.has("The other warrant"); d++) play("twc", patient); // 2211 West at Dunmore
+}
+for (const t of Object.keys(OTHERS)) assert.ok(othersSeen.has(t), `no run asked "${t}", so its map marker went unchecked`);
 // every box of the track warrant form has a spoken line, so any warrant the exam builds can be read out
 const { BOXES, SAY } = X.warrantForm;
 const said = Array.from(BOXES, ([n]) => n).filter((n) => typeof SAY[n] !== "function");

@@ -1,6 +1,7 @@
 """The checks audit_panel_contracts runs from audit_panel_tables.py and audit_panel_base.py, on small tables of
 their own: MQTT sensor names, turnout feedback names, turnout lookups, placeholder labels and the reporter that
 sends a problem to the errors or the warnings. Also: a panel with two generated-panel markers is one error."""
+
 from __future__ import annotations
 
 import os
@@ -10,7 +11,12 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("jmri/layouts/hart/scripts")
 import audit_panel_contracts as apc  # noqa: E402
 from hartlib import paths, tables  # noqa: E402
 
@@ -78,15 +84,17 @@ class TurnoutFeedback(unittest.TestCase):
     def test_an_old_convert_name_is_named(self) -> None:
         a = audit()
         apc.audit_turnout_feedback_sensors(turnouts_root("Switch 4-1 FB R"), a, required=True)
-        self.assertEqual(a.errors, ["turnout feedback still uses pre-convert FB userNames: "
-                                    "DCC Switch 1 sensor1=Switch 4-1 FB R"])
+        self.assertEqual(
+            a.errors, ["turnout feedback still uses pre-convert FB userNames: DCC Switch 1 sensor1=Switch 4-1 FB R"]
+        )
 
     def test_a_name_no_sensor_has_warns_when_not_required(self) -> None:
         a = audit()
         apc.audit_turnout_feedback_sensors(turnouts_root("FB Switch 9 R"), a, required=False)
         self.assertEqual(a.errors, [])
-        self.assertEqual(a.warnings, ["turnout feedback sensors are not sensor userNames: "
-                                      "DCC Switch 1 sensor1=FB Switch 9 R"])
+        self.assertEqual(
+            a.warnings, ["turnout feedback sensors are not sensor userNames: DCC Switch 1 sensor1=FB Switch 9 R"]
+        )
 
 
 class TurnoutLookups(unittest.TestCase):
@@ -115,9 +123,11 @@ class Placeholders(unittest.TestCase):
         self.assertIn("['Block 1-1']", a.errors[0])
 
 
-@unittest.skipUnless(os.environ.get("SCHEMATIC_PLUGIN")
-                     or (paths.REPO_ROOT / "external/model-railroad-skills/plugins/schematic-maps").is_dir(),
-                     "needs the schematic-maps plugin (SCHEMATIC_PLUGIN or the submodule)")
+@unittest.skipUnless(
+    os.environ.get("SCHEMATIC_PLUGIN")
+    or (paths.REPO_ROOT / "external/model-railroad-skills/plugins/schematic-maps").is_dir(),
+    "needs the schematic-maps plugin (SCHEMATIC_PLUGIN or the submodule)",
+)
 class DoubledMarker(unittest.TestCase):
     def test_two_markers_are_one_error(self) -> None:
         root = tables.read(paths.TABLES_XML)

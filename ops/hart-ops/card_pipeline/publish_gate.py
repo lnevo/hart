@@ -7,6 +7,7 @@ check so one car can be tested alone; the other checks still apply.
 Each check returns a list of problems (empty when it passes). ``--skip-check NAME`` skips
 one by name, and the skip is printed.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -18,9 +19,14 @@ from card_errors import CardPipelineError
 
 CHECKS = ("batches", "committed", "pi", "backup")
 BACKUP_MAX_AGE_HOURS = 12
-OPS_FILES = ["Operations.xml", "OperationsCarRoster.xml", "OperationsEngineRoster.xml",
-             "OperationsLocationRoster.xml", "OperationsRouteRoster.xml",
-             "OperationsTrainRoster.xml"]
+OPS_FILES = [
+    "Operations.xml",
+    "OperationsCarRoster.xml",
+    "OperationsEngineRoster.xml",
+    "OperationsLocationRoster.xml",
+    "OperationsRouteRoster.xml",
+    "OperationsTrainRoster.xml",
+]
 
 
 def unfinished_batches(batch_root: Path) -> list[str]:
@@ -41,8 +47,12 @@ def uncommitted(paths: list[Path], run=subprocess.run) -> list[str]:
     """Repository files changed since the last commit: stage 2 is not committed yet."""
     problems = []
     for path in paths:
-        out = run(["git", "status", "--porcelain", "--", str(path)], capture_output=True,
-                  text=True, cwd=path.parent if path.parent.is_dir() else None)
+        out = run(
+            ["git", "status", "--porcelain", "--", str(path)],
+            capture_output=True,
+            text=True,
+            cwd=path.parent if path.parent.is_dir() else None,
+        )
         if out.returncode:
             problems.append(f"git status failed for {path}")
         elif out.stdout.strip():
@@ -59,8 +69,15 @@ def ops_hash(directory: Path) -> str:
 
 def pi_out_of_step(local_dir: Path, pi_host: str, pi_dir: str, run=subprocess.run) -> list[str]:
     """The Pi's Operations files must equal the repo copy: otherwise run make ops-pull first."""
-    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", pi_host,
-           f"cd '{pi_dir}' && cat {' '.join(OPS_FILES)} | sha256sum | cut -d' ' -f1"]
+    cmd = [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=15",
+        pi_host,
+        f"cd '{pi_dir}' && cat {' '.join(OPS_FILES)} | sha256sum | cut -d' ' -f1",
+    ]
     try:
         out = run(cmd, capture_output=True, text=True, timeout=45)
     except Exception as err:  # unreachable Pi, ssh missing, timeout
@@ -68,8 +85,10 @@ def pi_out_of_step(local_dir: Path, pi_host: str, pi_dir: str, run=subprocess.ru
     if out.returncode:
         return [f"could not read the Pi's Operations files: {out.stderr.strip()[:120]}"]
     if out.stdout.strip() != ops_hash(local_dir):
-        return ["the Pi's Operations files differ from the repo copy: run make ops-pull "
-                "(JMRI closed) and commit what it brings in"]
+        return [
+            "the Pi's Operations files differ from the repo copy: run make ops-pull "
+            "(JMRI closed) and commit what it brings in"
+        ]
     return []
 
 
@@ -81,13 +100,14 @@ def backup_missing(backups_dir: Path, now: float | None = None) -> list[str]:
         for entry in backups_dir.iterdir():
             newest = max(newest, entry.stat().st_mtime)
     if now - newest > BACKUP_MAX_AGE_HOURS * 3600:
-        return [f"no STS backup newer than {BACKUP_MAX_AGE_HOURS} hours in {backups_dir}: "
-                "take one in the STS web app or with the sts_backup tool"]
+        return [
+            f"no STS backup newer than {BACKUP_MAX_AGE_HOURS} hours in {backups_dir}: "
+            "take one in the STS web app or with the sts_backup tool"
+        ]
     return []
 
 
-def run_gate(*, batch_root, tracked, ops_local, pi_host, pi_dir, backups_dir,
-             only: bool, skip: list[str]) -> list[str]:
+def run_gate(*, batch_root, tracked, ops_local, pi_host, pi_dir, backups_dir, only: bool, skip: list[str]) -> list[str]:
     """All problems from the checks that apply. An empty list means publish may go ahead."""
     problems = []
     for name in skip:

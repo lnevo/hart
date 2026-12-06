@@ -21,10 +21,15 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple
 
-from card_errors import CardPipelineError
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT, use  # noqa: E402
 
-BASE = Path(__file__).resolve().parent.parent  # ops/hart-ops
-HART_ROOT = BASE.parent.parent
+from card_errors import CardPipelineError  # noqa: E402
+
+BASE = REPO_ROOT / "ops/hart-ops"
+HART_ROOT = REPO_ROOT
 INVENTORY = BASE / "docs" / "print" / "waybills" / "HART_CC_Waybill_Inventory.csv"
 
 # The STS stacks by name: live is the Pi (the default), uat the Mac's container, sandbox the Mac's scratch stack.
@@ -60,9 +65,7 @@ def load_client(root: Path | None = None) -> ModuleType:
             f"{client} does not exist: set HART_STS_HELPERS to an sts-helpers checkout "
             "(the main checkout's external/sts-helpers), or run make submodules"
         )
-    lib = str(root / "lib")
-    if lib not in sys.path:
-        sys.path.insert(0, lib)
+    use("lib", root=root)
     import sts_api
 
     return sts_api
@@ -125,15 +128,17 @@ def shipments_from_api(get_all: GetAll) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     for ship in get_all("/shipments"):
         commodity_id, car_code_id = _id(ship, "commodity_id"), _id(ship, "car_code_id")
-        rows.append({
-            "code": _str(ship.get("code")),
-            "consignment": commodities.get(commodity_id, "") if commodity_id is not None else "",
-            "car_code": car_codes.get(car_code_id, "") if car_code_id is not None else "",
-            "description": _str(ship.get("description")),
-            "special": _str(ship.get("special_instructions")),
-            **end("load", _id(ship, "loading_location_id")),
-            **end("unload", _id(ship, "unloading_location_id")),
-        })
+        rows.append(
+            {
+                "code": _str(ship.get("code")),
+                "consignment": commodities.get(commodity_id, "") if commodity_id is not None else "",
+                "car_code": car_codes.get(car_code_id, "") if car_code_id is not None else "",
+                "description": _str(ship.get("description")),
+                "special": _str(ship.get("special_instructions")),
+                **end("load", _id(ship, "loading_location_id")),
+                **end("unload", _id(ship, "unloading_location_id")),
+            }
+        )
     return sorted(rows, key=lambda r: r["code"])
 
 
@@ -143,8 +148,11 @@ def open_waybills(orders: Iterable[Mapping[str, Any]], session: int | None = Non
     An empty-car order (is_empty_move, waybill NNN-E##) has no shipment and needs no CCWB label: it is left out.
     """
     prefix = f"{session:03d}-" if session is not None else ""
-    return Counter(_str(o.get("shipment")) for o in orders
-                   if not o.get("is_empty_move") and _str(o.get("waybill_number")).startswith(prefix))
+    return Counter(
+        _str(o.get("shipment"))
+        for o in orders
+        if not o.get("is_empty_move") and _str(o.get("waybill_number")).startswith(prefix)
+    )
 
 
 def read_inventory(path: Path = INVENTORY) -> dict[str, int]:
@@ -224,8 +232,9 @@ def record_printed(codes: Iterable[str], path: Path = INVENTORY) -> None:
         if n:
             row["on_hand_pairs"] = str(_pairs(row, path) + n)
             if ruled:
-                s5, peak, status = inventory_rule(_pairs(row, path), _pairs(row, path, "need_through_s5"),
-                                                  _pairs(row, path, "need_peak_s1_s20"))
+                s5, peak, status = inventory_rule(
+                    _pairs(row, path), _pairs(row, path, "need_through_s5"), _pairs(row, path, "need_peak_s1_s20")
+                )
                 row["short_through_s5"], row["short_peak_s20"], row["status"] = str(s5), str(peak), status
             elif row.get("status") == "not_printed":
                 row["status"] = "printed"

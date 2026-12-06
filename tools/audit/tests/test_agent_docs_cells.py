@@ -1,13 +1,20 @@
 """The cell-length rule of tools/audit/check_agent_docs.py: a table cell in wiki/ or AGENTS.md over 80 words fails."""
+
 from __future__ import annotations
 
 import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 _spec = importlib.util.spec_from_file_location("check_agent_docs", ROOT / "tools/audit/check_agent_docs.py")
 DOCS = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(DOCS)
@@ -156,9 +163,11 @@ class ErrorTest(unittest.TestCase):
                     DOCS.long_cells("wiki/bad.md")
 
     def test_main_reports_an_unreadable_file_as_fail(self) -> None:
-        with mock.patch.object(DOCS, "agent_files", return_value=[]), \
-                mock.patch.object(DOCS, "cell_files", return_value=["wiki/gone.md"]), \
-                mock.patch("builtins.print") as out:
+        with (
+            mock.patch.object(DOCS, "agent_files", return_value=[]),
+            mock.patch.object(DOCS, "cell_files", return_value=["wiki/gone.md"]),
+            mock.patch("builtins.print") as out,
+        ):
             self.assertEqual(DOCS.main(), 1)
         self.assertIn("FAIL wiki/gone.md: cannot read", out.call_args[0][0])
 
@@ -176,6 +185,7 @@ class ExemptTest(unittest.TestCase):
 
     def test_exemption_keeps_forward_slashes_on_windows(self) -> None:
         import ntpath
+
         with mock.patch("os.path", ntpath):
             self.assertTrue(DOCS.is_cell_exempt("wiki/./archive/old.md"))
             self.assertTrue(DOCS.is_cell_exempt("wiki/archive/old.md"))

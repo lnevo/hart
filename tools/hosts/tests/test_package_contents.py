@@ -9,18 +9,24 @@ The Pi's apply step runs here on a made-up drop (pi_drop). The staged package is
 the Windows step is PowerShell, which does not run here: for those two the tests read the one install block each
 check needs.
 """
+
 from __future__ import annotations
 
 import re
 import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/hartlib/src"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hartlib import parked, paths  # noqa: E402
-from pi_drop import applied, files_under  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import parked, paths, root  # noqa: E402
+
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from pi_drop import applied, files_under
 
 ROOT = paths.REPO_ROOT
 MAC = (ROOT / "tools/hosts/deploy/ship_mac.sh").read_text(encoding="utf-8")
@@ -47,7 +53,7 @@ def mac_install(function: str) -> str:
     """The profile folder ship_mac.sh's `function` copies into, and check it is called on ~/JMRI_UserFiles."""
     found = re.search(rf'^  {function}\(\) {{\n    local dest="\$1/([^"]+)"', MAC, flags=re.MULTILINE)
     if found is None:
-        raise AssertionError(f"ship_mac.sh: no {function} with a local dest=\"$1/...\"")
+        raise AssertionError(f'ship_mac.sh: no {function} with a local dest="$1/..."')
     if f'\n  {function} "${{HOME}}/JMRI_UserFiles"\n' not in MAC:
         raise AssertionError(f"ship_mac.sh: {function} is not called on ${{HOME}}/JMRI_UserFiles")
     return found.group(1)
@@ -72,8 +78,13 @@ class ProfileResources(unittest.TestCase):
                 with self.subTest(rel=rel):
                     self.assertEqual((pi.user_files / rel).read_bytes(), (ROOT / "jmri" / rel).read_bytes())
             self.assertFalse((pi.home / "JMRI").exists(), "the apply step wrote into the JMRI install")
-            self.assertEqual(pi.calls, [f"install_ops_files.sh {pi.drop}/operations {pi.user_files}/operations --guard",
-                                        f"install_roster.sh {pi.drop}/roster {pi.user_files}"])
+            self.assertEqual(
+                pi.calls,
+                [
+                    f"install_ops_files.sh {pi.drop}/operations {pi.user_files}/operations --guard",
+                    f"install_roster.sh {pi.drop}/roster {pi.user_files}",
+                ],
+            )
 
     def test_windows_copies_each_package_folder_to_the_same_profile_folder(self) -> None:
         self.assertEqual(windows_install("miscSrc"), ("cats/resources/misc", "resources/misc"))
@@ -87,15 +98,24 @@ class ProfileResources(unittest.TestCase):
         for line in WIN.splitlines():
             if "Copy-Item" in line or "New-Item" in line:
                 self.assertNotIn("Program Files", line)
-        install = WIN[WIN.index("$ussSrc ="):WIN.index("$ctcSrc =")]
+        install = WIN[WIN.index("$ussSrc =") : WIN.index("$ctcSrc =")]
         self.assertNotIn("Program Files", install)
 
 
 def shipped_jython() -> list[str]:
     """The Jython scripts stage.sh copies into the package: HART_JYTHON_SCRIPTS as common.sh's load_parked sets it."""
     done = subprocess.run(
-        ["bash", "-c", 'source tools/hosts/deploy/common.sh && load_parked && printf "%s\\n" "${HART_JYTHON_SCRIPTS[@]}"'],
-        cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+        [
+            "bash",
+            "-c",
+            'source tools/hosts/deploy/common.sh && load_parked && printf "%s\\n" "${HART_JYTHON_SCRIPTS[@]}"',
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     if done.returncode != 0:
         raise AssertionError(f"load_parked failed ({done.returncode}): {done.stderr.strip()}")
     return done.stdout.splitlines()
@@ -121,8 +141,10 @@ class ParkedFeatures(unittest.TestCase):
     OLD = "JMRI_UserFiles/dispatcher/traininfo/Old_Route.xml"
 
     def test_the_parked_setting_names_the_folders_left_out(self) -> None:
-        self.assertEqual(parked.shipped_dirs(frozenset({"dispatcher", "uss"})),
-                         ["jmri/layouts/hart/dispatcher", "jmri/layouts/hart/ctc"])
+        self.assertEqual(
+            parked.shipped_dirs(frozenset({"dispatcher", "uss"})),
+            ["jmri/layouts/hart/dispatcher", "jmri/layouts/hart/ctc"],
+        )
         self.assertEqual(parked.shipped_jython(frozenset({"dispatcher"})), ["repair_dispatcher_traininfo.py"])
         self.assertEqual(parked.shipped_dirs(frozenset()), [])
 
@@ -140,9 +162,9 @@ class ParkedFeatures(unittest.TestCase):
 
     def test_windows_and_the_mac_mirror_only_from_the_package(self) -> None:
         # the mirror that deletes (robocopy /PURGE, rsync --delete) runs only when the package holds the traininfo
-        win = WIN[WIN.index("$trainInfoSrc = "):]
+        win = WIN[WIN.index("$trainInfoSrc = ") :]
         self.assertLess(win.index("if (Test-Path $trainInfoSrc)"), win.index("/PURGE"))
-        mac = MAC[MAC.index("install_jython_scripts() {"):]
+        mac = MAC[MAC.index("install_jython_scripts() {") :]
         self.assertLess(mac.index("if parked_dir jmri/layouts/hart/dispatcher; then"), mac.index("rsync -a --delete"))
 
 

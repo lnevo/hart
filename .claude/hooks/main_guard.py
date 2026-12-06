@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Stop or question the shell commands AGENTS.md rules out, in every session.
 
-Blocks a commit on main, a push to main, any force-push from this repo and an
-admin merge, which would skip the required check. Asks first for a track/cmd
-publish. Other merges through gh pass: agents may merge a PR once its required
-check is green, and GitHub refuses it otherwise. A `gh pr merge --auto` is blocked while
-the land queue holds a live ticket (auto_merge_problem):
-beside other sessions merges go through `make land`. Submodules keep their own rules, so
-pushes from external/ pass.
+Blocks a commit on main, a push to main, any force-push from this repo, an admin merge,
+staging everything (`git add -A`, `.`, `--all`, `git commit -a`), `pkill -f` on a pattern
+naming neither a worktree nor this checkout, and killall (RULES: an id and a Do instead
+line each). Asks first for a track/cmd publish. A push or gh pr create runs the docs checks
+when its commit has no recorded pass (push_gate.py). Submodules keep their own rules.
 
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body
 file holds the railroad's private name (checked by fingerprint, never spelled out); if that
@@ -32,6 +30,7 @@ worktree under .claude/worktrees/, so no session switches the branch under anoth
 This is a guardrail against mistakes, not a security boundary: it reads the command text,
 so a script that publishes is not seen.
 """
+
 import importlib.util
 import json
 import os
@@ -43,11 +42,11 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:        # loaded by path from the Cursor hook, edit_guard.py and the tests
+if HERE not in sys.path:  # loaded by path from edit_guard.py, worktree_sweep.py and the tests
     sys.path.insert(0, HERE)
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
-from block_log import log_block  # noqa: E402
+from block_log import Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
 
 SPLIT = shell_parse.ROUGH_SPLIT
@@ -57,41 +56,127 @@ BRANCHED = re.compile(r"^\s*git\s+(checkout\s+(-q\s+)?-[bB]|switch\s+(-q\s+)?-[c
 # Commands that publish text: commits, tags, PRs, issues, comments, reviews and releases.
 PUBLISHING = re.compile(
     r"^\s*(gh\s+(pr|issue)\s+(create|edit|comment|review)|gh\s+release\s+(create|edit)"
-    r"|git\s+(-\S+\s+)*(commit|tag)|git\s+(-\S+\s+)*notes\s+(add|append|edit))\b")
+    r"|git\s+(-\S+\s+)*(commit|tag)|git\s+(-\S+\s+)*notes\s+(add|append|edit))\b"
+)
 FILE_FLAGS = ("-F", "--file", "--body-file", "--notes-file")
 # The operating flag file (tools/hosts/operating.sh) and what it rules out (host_control).
 OPERATING_FLAG = os.environ.get("HART_OPERATING_FLAG") or os.path.expanduser("~/.hart_operating")
 HOST_SCRIPTS = {"pi_quit_panelpro.sh", "pi_start_panelpro.sh", "pi_sts_update.sh"}
-HOST_FLAGS = ("--pi", "--win", "--all")          # sync_hart_package.sh and redeploy_commit.sh: a layout host
+HOST_FLAGS = ("--pi", "--win", "--all")  # sync_hart_package.sh and redeploy_commit.sh: a layout host
 # The deploy steps in tools/hosts/deploy/: the entry point's own steps. The ship steps for a host always reach one;
 # the gate does with a host flag (it asks the hosts over ssh); the Mac step and staging never do.
 DEPLOY_ENTRY = ("sync_hart_package.sh", "redeploy_commit.sh")
 DEPLOY_SHIP_HOST = ("ship_pi.sh", "ship_win.sh")
-SSH_VALUE_OPTS = {"-b", "-c", "-D", "-E", "-e", "-F", "-I", "-i", "-J", "-L", "-l", "-m", "-O", "-o", "-p", "-Q",
-                  "-R", "-S", "-W", "-w"}     # ssh options that take the next word as their value
-HOST_TARGETS = {"deploy-layout", "deploy-all"}    # make targets that deploy to the hosts (redeploy: by HOSTS)
-REMOTE_TOUCH = re.compile(r"PanelPro|JMRI|\bcats\b|\bjava\b|\bdocker\b|\breboot\b|\bshutdown\b|\bsystemctl\b|"
-                          r"\bkill(all)?\b|\bpkill\b|jmri_cmd|speedrun|\btaskkill\b|Stop-Process|Restart-Computer|"
-                          r"Stop-Computer|serial_to_mqtt|\bpython|(?<![.\w-])(ba|z|da|k)?sh\b|\bpowershell|"
-                          r"\bpwsh\b|\bcmd(\.exe)?\s+/[ck]\b", re.I)     # Windows runs LCOS MASTER and takes the deploys
-UNSHOWN = re.compile(r"[$`{}*?\[]")                # an ssh target the text does not spell out
+SSH_VALUE_OPTS = {
+    "-b",
+    "-c",
+    "-D",
+    "-E",
+    "-e",
+    "-F",
+    "-I",
+    "-i",
+    "-J",
+    "-L",
+    "-l",
+    "-m",
+    "-O",
+    "-o",
+    "-p",
+    "-Q",
+    "-R",
+    "-S",
+    "-W",
+    "-w",
+}  # ssh options that take the next word as their value
+HOST_TARGETS = {"deploy-layout", "deploy-all"}  # make targets that deploy to the hosts (redeploy: by HOSTS)
+REMOTE_TOUCH = re.compile(
+    r"PanelPro|JMRI|\bcats\b|\bjava\b|\bdocker\b|\breboot\b|\bshutdown\b|\bsystemctl\b|"
+    r"\bkill(all)?\b|\bpkill\b|jmri_cmd|speedrun|\btaskkill\b|Stop-Process|Restart-Computer|"
+    r"Stop-Computer|serial_to_mqtt|\bpython|(?<![.\w-])(ba|z|da|k)?sh\b|\bpowershell|"
+    r"\bpwsh\b|\bcmd(\.exe)?\s+/[ck]\b",
+    re.I,
+)  # Windows runs LCOS MASTER and takes the deploys
+UNSHOWN = re.compile(r"[$`{}*?\[]")  # an ssh target the text does not spell out
 HOST_KEYS = ("HART_PI_SSH", "HART_WIN_SSH", "HART_PI_WEB_HOST", "HART_MQTT_BROKER")
 ENV_FILES = [os.path.join(HERE, "..", "..", "tools", "env", n) for n in ("defaults.env", "hart.env")]
 NAME_CHECK = os.path.join(HERE, "..", "..", "ops", "hart-ops", "card_pipeline", "private_name.py")
-# A queued auto-merge (auto_merge_problem): the land queue's tickets.
-LAND_QUEUE = os.path.join(HERE, "..", "..", "tools", "agent", "land_queue.py")
-GH_VALUE_OPTS = {"-R", "--repo"}    # gh options before `pr merge` that take the next word as their value
-LAND = "make land PR=N"
-# The rule a refusal falls under in block_log's line, by a phrase its message holds; the first that matches names it.
-BLOCK_RULES = (("in the main checkout", "main checkout"), ("force-push", "force-push"),
-               ("push of every branch", "push of every branch"), ("push to main", "push to main"),
-               ("commit on main", "commit on main"), ("--auto while", "auto-merge beside the land queue"),
-               ("admin merge", "admin merge"), ("the private", "private name"))
+AGENT_PUSH = "git push -u origin HEAD:agent/claude/<topic>"
+RULES = {
+    "main-checkout": Rule(
+        "The main checkout stays on main; agents commit and switch branches in their own worktree.",
+        "make wt TOPIC=<topic>, then work in .claude/worktrees/<topic>/",
+    ),
+    "force-push": Rule(
+        "A force-push rewrites history others may have fetched.",
+        "git push -u origin HEAD (add a new commit instead of replacing one)",
+    ),
+    "push-every-branch": Rule("A push of every branch also pushes main and stale branches.", "git push -u origin HEAD"),
+    "push-to-main": Rule("A push to main skips the PR and its required check.", AGENT_PUSH),
+    "commit-on-main": Rule(
+        "A commit on main skips the PR and its required check.", "git switch -c agent/claude/<topic>, then commit there"
+    ),
+    "admin-merge": Rule(
+        "An admin merge skips the required check; that override is the owner's.",
+        "gh pr checks N --watch, then gh pr merge N --merge",
+    ),
+    "private-name": Rule(
+        "The repo is public and the text holds the railroad's private name.",
+        "the same command with the private name taken out of its text and body file",
+    ),
+    "docs-gate": Rule(
+        f"{push_gate.DOCS_CHECKS} failed on the commit being pushed.",
+        f"bash {push_gate.DOCS_CHECKS}, fix what it names, commit, then push again",
+    ),
+    "operating-flag": Rule(
+        "The operating flag is set: the layout is in use.",
+        "tools/hosts/operating.sh status, and wait for the run to end or ask the owner",
+    ),
+    "stage-everything": Rule(
+        "Staging everything can take in another session's files, .env.local or credentials.",
+        'git add <file> <file>, or make ready FILES="<files>" MSG="<message>"',
+    ),
+    "nested-shells": Rule(
+        "The line nests shells or substitutions deeper than the guard reads.",
+        "the same commands one level deep, one per line",
+    ),
+    "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
+    "kill-shared-name": Rule(
+        "A name pattern also stops the same script run by other sessions and worktrees.",
+        "kill <PID> (pgrep -fl <your worktree path> lists yours)",
+    ),
+}
+STAGE_ALL = {"-A", "--all", ".", "./", ":/"}
+COMMIT_ALL = re.compile(r"-[avnsqe]*a[avnsqe]*m?")
+PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
+PKILL_VALUE_OPTS = {
+    "-P",
+    "-g",
+    "-G",
+    "-s",
+    "-t",
+    "-u",
+    "-U",
+    "-F",
+    "-J",
+    "-j",
+    "-L",
+    "--signal",
+    "--parent",
+    "--pgroup",
+    "--group",
+    "--session",
+    "--terminal",
+    "--euid",
+    "--uid",
+    "--pidfile",
+}
 
 
 @dataclass(frozen=True)
 class OperatingFlag:
     """The operating flag file's fields (tools/hosts/operating.sh writes them as key=value lines)."""
+
     by: str = "?"
     since: str = ""
     reason: str = ""
@@ -100,6 +185,7 @@ class OperatingFlag:
 @dataclass(frozen=True)
 class LayoutEnv:
     """The layout hosts' names (host part only, lower case) and the HART_ values they came from."""
+
     hosts: frozenset[str]
     values: Mapping[str, str]
 
@@ -190,11 +276,11 @@ def speedmatch_call(head: str, args: list[str], assigned: Mapping[str, str]) -> 
             # -W and -X take the next word as their value unless it is joined (-Wignore)
             args = args[2:] if args[0] in ("-W", "-X") else args[1:]
         if args[:1] == ["-m"]:
-            args = args[1:]         # python3 -m speedmatch ...: the module stands for the script
+            args = args[1:]  # python3 -m speedmatch ...: the module stands for the script
         head, args = (os.path.basename(args[0]), args[1:]) if args and args[0] not in ("-c", "-") else (head, [])
         head = "speedmatch.py" if head == "speedmatch" else head
     if head == "make" and "speedmatch" in args:
-        make_args = [a[len("ARGS="):] for a in args if a.startswith("ARGS=")] or [assigned.get("ARGS", "")]
+        make_args = [a[len("ARGS=") :] for a in args if a.startswith("ARGS=")] or [assigned.get("ARGS", "")]
         try:
             return "speedmatch.py", shlex.split(make_args[-1])
         except ValueError:
@@ -212,8 +298,9 @@ def expand_vars(word: str, values: Mapping[str, str]) -> str:
     return re.sub(r"\$\{?(\w+)\}?", lambda m: values.get(m.group(1), m.group(0)), word)
 
 
-def ssh_problem(cmd: SimpleCommand, args: list[str], values: Mapping[str, str], env: LayoutEnv,
-                line: str) -> str | None:
+def ssh_problem(
+    cmd: SimpleCommand, args: list[str], values: Mapping[str, str], env: LayoutEnv, line: str
+) -> str | None:
     """An ssh command to a layout host that touches the layout software or opens a shell there, or None.
     A target the text does not show counts as a layout host; xargs may add remote words from its input,
     so then the whole line counts as the remote command."""
@@ -231,7 +318,7 @@ def ssh_problem(cmd: SimpleCommand, args: list[str], values: Mapping[str, str], 
     if not (unshown or host in env.hosts):
         return None
     where = target or "a host from xargs' input"
-    remote = " ".join(args[i + 1:]) if target else ""
+    remote = " ".join(args[i + 1 :]) if target else ""
     if not remote and not cmd.from_input:
         return f"an ssh shell on {where}, which runs whatever it reads"
     if REMOTE_TOUCH.search("\n".join((remote, cmd.stdin, line if cmd.from_input else ""))):
@@ -239,8 +326,9 @@ def ssh_problem(cmd: SimpleCommand, args: list[str], values: Mapping[str, str], 
     return None
 
 
-def host_control(cmd: SimpleCommand, flag: OperatingFlag, exported: Mapping[str, str], env: LayoutEnv,
-                 line: str = "") -> str | None:
+def host_control(
+    cmd: SimpleCommand, flag: OperatingFlag, exported: Mapping[str, str], env: LayoutEnv, line: str = ""
+) -> str | None:
     """What this command reaches on a layout host while the operating flag `flag` is set, or None: a host
     deploy, a Pi PanelPro or STS script, an ssh command to the Pi or Windows that touches the layout software,
     or (under the owner's flag) a new speed-matching job. `line` is the whole command line."""
@@ -252,15 +340,14 @@ def host_control(cmd: SimpleCommand, flag: OperatingFlag, exported: Mapping[str,
     found = deploy_problem(head, args, assigned)
     if found:
         return found
-    if head == "drop_job.sh" and flag.by == "owner" and args and \
-            args[0] not in ("--fetch", "--kill", "-h", "--help"):
+    if head == "drop_job.sh" and flag.by == "owner" and args and args[0] not in ("--fetch", "--kill", "-h", "--help"):
         return "a speed-matching job during the owner's session"
     head, args = speedmatch_call(head, args, assigned)
     if head == "speedmatch.py" and flag.by == "owner" and speedmatch_sends(args):
         return "a speed-matching job during the owner's session"
     if head == "ssh":
         return ssh_problem(cmd, args, {**env.values, **assigned}, env, line)
-    if re.search(r"[$`]", cmd.words[0]):         # a program the text does not show may be ssh
+    if re.search(r"[$`]", cmd.words[0]):  # a program the text does not show may be ssh
         rest = " ".join(args)
         if names_host(rest, env.hosts) and REMOTE_TOUCH.search(rest):
             return f"{cmd.words[0]}, a program the guard cannot see, aimed at a layout host"
@@ -278,7 +365,7 @@ def host_problem(command: str, flag: OperatingFlag, env: LayoutEnv) -> str | Non
         if names_host(command, env.hosts):
             return f"a command the guard cannot split ({err}) that names a layout host"
         commands = shell_parse.rough_commands(command)
-    exported: dict[str, str] = {}     # VAR=value and export VAR=value commands seen so far (make redeploy's HOSTS)
+    exported: dict[str, str] = {}  # VAR=value and export VAR=value commands seen so far (make redeploy's HOSTS)
     for cmd in commands:
         if not cmd.words:
             exported.update(cmd.assigned)
@@ -307,7 +394,7 @@ def file_values(words: Sequence[str]) -> Iterator[str]:
             if word == flag and i + 1 < len(words):
                 yield words[i + 1]
             elif flag.startswith("--") and word.startswith(flag + "="):
-                yield word[len(flag) + 1:]
+                yield word[len(flag) + 1 :]
             elif flag == "-F" and word.startswith("-F") and len(word) > 2 and not word.startswith("--"):
                 yield word[2:]
 
@@ -360,11 +447,10 @@ def git_call(part: str) -> tuple[str | None, str, list[str]] | None:
             i += 1
     if i >= len(words):
         return None
-    return where, words[i], words[i + 1:]
+    return where, words[i], words[i + 1 :]
 
 
 WORKTREE_TOOL = os.path.join("tools", "agent", "worktrees.py")
-NEW_WORKTREE = "python3 tools/agent/worktrees.py new <topic> (make wt TOPIC=<topic>)"
 
 
 def common_dir(path: str) -> str:
@@ -417,38 +503,61 @@ def push_problem(target: str, args: Sequence[str], branched: bool) -> str | None
     if any(a.startswith("+") for a in refs):
         return "force-push"
     if any(a == "--all" or a == "--mirror" for a in args):
-        return "push of every branch"
+        return "push-every-branch"
     if any(r.split(":")[-1] in ("main", "refs/heads/main") for r in refs):
-        return "push to main"
+        return "push-to-main"
     if on_main(target, branched) and (not refs or any(r.split(":")[-1] == "HEAD" for r in refs)):
-        return "push to main"
+        return "push-to-main"
     return None
 
 
-def git_problem(part: str, cwd: str, project: str, branched: bool) -> str | None:
-    """The message for a commit or switch in the main checkout, or a commit or push on main, or None."""
+Found = tuple[str, str]
+
+
+def git_problem(part: str, cwd: str, project: str, branched: bool) -> Found | None:
+    """(rule id, why) for a commit or switch in the main checkout, or a commit or push on main, or None."""
     call = git_call(part)
     if call and call[1] in ("commit", "switch", "checkout"):
         target = os.path.join(cwd, call[0]) if call[0] else cwd
         if main_checkout(target):
             what = "a commit" if call[1] == "commit" else switch_problem(target, call[1], call[2])
             if what:
-                return (f"Blocked: {what} in the main checkout, which stays on main. Work in your own "
-                        f"worktree: {NEW_WORKTREE} (AGENTS.md).")
+                return "main-checkout", f"{what.capitalize()} in the main checkout, which stays on main."
     if call and call[1] in ("push", "commit"):
         target = os.path.join(cwd, call[0]) if call[0] else cwd
-        problem = None
         if in_project(target, project):
             if call[1] == "push":
                 problem = push_problem(target, call[2], branched)
+                if problem:
+                    return problem, ""
             elif on_main(target, branched):
-                problem = "commit on main"
-        if problem:
-            return f"Blocked: {problem}. Use an agent/ branch and a PR (AGENTS.md)."
+                return "commit-on-main", ""
     return None
 
 
-def gate_problem(part: str, cwd: str, project: str) -> str | None:
+def staging_problem(cmd: SimpleCommand, top: str = "") -> Found | None:
+    if not cmd.words:
+        return None
+    head, args = shell_parse.base(cmd.words[0]), list(cmd.words[1:])
+    if head == "git":
+        call = git_call(shlex.join(cmd.words))
+        if call and call[1] == "add" and STAGE_ALL & set(call[2]):
+            return "stage-everything", ""
+        if call and call[1] == "commit" and any(a == "--all" or COMMIT_ALL.fullmatch(a) for a in call[2]):
+            return "stage-everything", ""
+    if head == "killall":
+        return "kill-shared-name", ""
+    if head == "pkill" and any(PKILL_FULL.fullmatch(a) or a == "--full" for a in args):
+        patterns = [
+            a for k, a in enumerate(args) if not a.startswith("-") and (k == 0 or args[k - 1] not in PKILL_VALUE_OPTS)
+        ]
+        tops = {t + "/" for t in (top, os.path.realpath(top)) if t}
+        if not patterns or not all(".claude/worktrees/" in p or p.startswith(tuple(tops)) for p in patterns):
+            return "kill-shared-name", ""
+    return None
+
+
+def gate_problem(part: str, cwd: str, project: str, commits_first: bool = False) -> Found | None:
     call = git_call(part)
     if call and call[1] == "push":
         target, revs = (os.path.join(cwd, call[0]) if call[0] else cwd), push_gate.pushed_revs(call[2])
@@ -456,17 +565,21 @@ def gate_problem(part: str, cwd: str, project: str) -> str | None:
         target, revs = cwd, ["HEAD"]
     else:
         return None
-    return push_gate.problem(target, revs) if revs and in_project(target, project) else None
+    if not revs or not in_project(target, project):
+        return None
+    found = push_gate.problem(target, revs, commits_first=commits_first)
+    return ("docs-gate", found) if found else None
 
 
-def repo_problem(command: str, cwd: str, project: str) -> str | None:
-    """The message for the first part of `command` that breaks a repo rule (git, private name, admin merge)."""
-    branched = False  # an earlier step in this command left main
+def repo_problem(command: str, cwd: str, project: str) -> Found | None:
+    """(rule id, why) for the first part of `command` that breaks a repo rule (git, private name, admin merge)."""
+    branched = False
+    committed = False
     pos = 0
     for part in SPLIT.split(command):
         start = command.find(part, pos)
         pos = start + len(part) if start >= 0 else pos
-        rest = command[start:] if start >= 0 else part  # this part onward, so a heredoc body counts
+        rest = command[start:] if start >= 0 else part
         moved = re.match(r"\s*cd\s+(\S+)\s*$", part)
         if moved:
             cwd = os.path.join(cwd, os.path.expanduser(moved.group(1).strip("\"'")))
@@ -476,111 +589,72 @@ def repo_problem(command: str, cwd: str, project: str) -> str | None:
         found = git_problem(part, cwd, project, branched)
         if found:
             return found
-        found = private_name_problem(part, rest, cwd)
-        if found:
-            return f"Blocked: {found}. The repo is public; see AGENTS.md. Reword it."
+        found_name = private_name_problem(part, rest, cwd)
+        if found_name:
+            return "private-name", f"{found_name[0].upper()}{found_name[1:]}: the repo is public."
         if MERGE.search(part) and re.search(r"(^|\s)--admin\b", part):
-            return "Blocked: an admin merge skips the required check. That override is the owner's."
-        found = gate_problem(part, cwd, project)
+            return "admin-merge", ""
+        found = gate_problem(part, cwd, project, committed)
         if found:
             return found
+        committed = committed or (git_call(part) or ("", "", []))[1] == "commit"
     return None
+
+
+def line_problem(command: str, cwd: str = "") -> Found | None:
+    try:
+        try:
+            commands = shell_parse.simple_commands(command)
+        except shell_parse.TooDeep:
+            raise
+        except shell_parse.ParseError:
+            commands = shell_parse.rough_commands(command)
+    except shell_parse.TooDeep:
+        return "nested-shells", ""
+    top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
+    return next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
     since = f", since {flag.since}" if flag.since else ""
     reason = f": {flag.reason}" if flag.reason else ""
-    return (f"Blocked: {what} must wait: the operating flag is set (by {flag.by}{since}{reason}). The layout is "
-            "in use; ask the owner, or wait for the run to end (tools/hosts/operating.sh status).")
-
-
-def auto_merge(cmd: SimpleCommand) -> bool:
-    """True for `gh [-R REPO] pr merge ... --auto` (or `--auto=VALUE`, VALUE not false or 0)."""
-    if not cmd.words or shell_parse.base(cmd.words[0]) != "gh":
-        return False
-    words, i = list(cmd.words[1:]), 0
-    verbs: list[str] = []
-    while i < len(words) and len(verbs) < 2:
-        if words[i] in GH_VALUE_OPTS:
-            i += 2
-            continue
-        if not words[i].startswith("-"):
-            verbs.append(words[i])
-        i += 1
-    if verbs != ["pr", "merge"]:
-        return False
-    return any(w == "--auto" or (w.startswith("--auto=") and w[7:].lower() not in ("false", "0")) for w in words[i:])
-
-
-def load_module(path: str, name: str):
-    """The module at `path`, registered by `name` (a dataclass looks its module up by name)."""
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"no module at {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def live_tickets() -> list[str]:
-    """The merge queue's tickets that hold their place, as land_queue.py judges them (LandQueue.stale: the job's
-    PID is alive and the ticket is not past LOCK_CEILING)."""
-    lq = load_module(LAND_QUEUE, "hart_land_queue_for_guard")
-    queue = lq.LandQueue(lq.QUEUE_DIR, lambda _line: None)
-    return [t.label() for t in queue.tickets() if not queue.stale(t)]
-
-
-def auto_merge_problem(command: str) -> str | None:
-    """Why a `gh pr merge --auto` in `command` must wait, or None: the land queue holds a live ticket. Beside other
-    sessions merges go one at a time through `make land`
-    (.claude/skills/coordinate/merging.md). A queue that cannot be read blocks."""
-    try:
-        commands = shell_parse.simple_commands(command)
-    except shell_parse.ParseError:
-        commands = shell_parse.rough_commands(command)
-    if not any(auto_merge(c) for c in commands):
-        return None
-    try:
-        tickets = live_tickets()
-    except Exception as err:  # noqa: BLE001 - a queue the guard cannot read blocks the auto-merge
-        why = f"the merge queue could not be read ({type(err).__name__}: {err})"
-    else:
-        if not tickets:
-            return None
-        why = f"the land queue holds {len(tickets)} live ticket(s): {'; '.join(tickets)}"
-    return (f"Blocked: gh pr merge --auto while {why}. Beside other sessions merges go one at a time through the "
-            f"queue: use {LAND} (.claude/skills/coordinate/merging.md).")
-
-
-def block_rule(message: str) -> str:
-    """The BLOCK_RULES name of a repo_problem or auto_merge_problem message; "other" for one no phrase matches."""
-    return next((rule for phrase, rule in BLOCK_RULES if phrase in message), "other")
+    return f"While the operating flag is set (by {flag.by}{since}{reason}), {what} must wait."
 
 
 def main() -> int:
-    data = json.load(sys.stdin)
+    data: dict = {}
+    try:
+        data = json.load(sys.stdin)
+        return decide(data)
+    except Exception as exc:  # noqa: BLE001 - a broken guard must block, not wave the command through
+        return refuse(data, "main_guard", RULES, "guard-error", "", f"The guard failed ({exc!r}).")
+
+
+def decide(data: dict) -> int:
     command = data.get("tool_input", {}).get("command", "")
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
-    found = repo_problem(command, cwd, project) or auto_merge_problem(command)
+    found = line_problem(command, cwd) or repo_problem(command, cwd, project)
     if found:
-        print(found, file=sys.stderr)
-        log_block(data, "main_guard", lambda: block_rule(found))
-        return 2
+        shown = "" if found[0] == "private-name" else command
+        return refuse(data, "main_guard", RULES, found[0], shown, found[1])
     flag = operating()
     if flag is not None:
         what = host_problem(command, flag, layout_env())
         if what:
-            print(operating_message(what, flag), file=sys.stderr)
-            log_block(data, "main_guard", lambda: "operating flag")
-            return 2
+            return refuse(data, "main_guard", RULES, "operating-flag", command, operating_message(what, flag))
     if PUBLISH.search(command):
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": "This publishes to track/cmd, which commands field turnouts.",
-        }}))
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "ask",
+                        "permissionDecisionReason": "This publishes to track/cmd, which commands field turnouts.",
+                    }
+                }
+            )
+        )
     return 0
 
 

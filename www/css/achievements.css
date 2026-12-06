@@ -27,7 +27,7 @@
   background: var(--paper-2);
   color: var(--ink-soft);
 }
-.ap-mark.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+.ap-mark.done { background: var(--ok); border-color: var(--ok); color: var(--on-status-ok); }
 .ap-mark.part { background: var(--card); border-color: var(--accent); color: var(--accent-text); }
 .ap-mark.todo { background: var(--card); border-color: var(--rule); color: var(--muted); }
 .ap-mark.ask { background: var(--card); border-color: var(--brand-2); color: var(--brand-2); }

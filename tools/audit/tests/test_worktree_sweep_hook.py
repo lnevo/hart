@@ -2,12 +2,14 @@
 session context and go in full to a log; a sweep that fails, cannot start or runs out of time is one line too, and
 the memory folder check gives at most one warning line. Fake tools/agent/ scripts stand in for the sweep and the
 prune. is_merge decides whether a Bash call was a merge."""
+
 from __future__ import annotations
 
 import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,7 +18,12 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 
 
 def _load(name: str, path: Path) -> ModuleType:
@@ -37,18 +44,38 @@ class IsMerge(unittest.TestCase):
     """Only gh as the command word with pr merge as its arguments counts, not the words inside an argument."""
 
     def test_a_real_merge_matches(self) -> None:
-        for command in ("gh pr merge 12", "cd x && gh pr merge --squash 12", "git fetch; gh pr merge 3",
-                        "ls\ngh pr merge 4", "GH_REPO=a/b gh pr merge 5 | tee log", "(gh pr merge 6)",
-                        "/opt/homebrew/bin/gh pr merge 7", "echo a#b && gh pr merge 5",
-                        "cd x # note\ngh pr merge 5", "gh -R lnevo/hart pr merge 1404 --squash",
-                        "gh --repo x pr merge 1", "gh --repo=x pr merge 1", "env gh pr merge 1",
-                        "command gh pr merge 1", "env A=1 gh pr merge 1"):
+        for command in (
+            "gh pr merge 12",
+            "cd x && gh pr merge --squash 12",
+            "git fetch; gh pr merge 3",
+            "ls\ngh pr merge 4",
+            "GH_REPO=a/b gh pr merge 5 | tee log",
+            "(gh pr merge 6)",
+            "/opt/homebrew/bin/gh pr merge 7",
+            "echo a#b && gh pr merge 5",
+            "cd x # note\ngh pr merge 5",
+            "gh -R lnevo/hart pr merge 1404 --squash",
+            "gh --repo x pr merge 1",
+            "gh --repo=x pr merge 1",
+            "env gh pr merge 1",
+            "command gh pr merge 1",
+            "env A=1 gh pr merge 1",
+        ):
             with self.subTest(command=command):
                 self.assertTrue(HOOK.is_merge(command))
 
     def test_the_words_inside_an_argument_do_not_match(self) -> None:
-        for command in ('grep "gh pr merge" log', "echo 'gh pr merge'", "cd x && grep -n 'a; gh pr merge' f",
-                        "gh pr view 12", "gh pr", "gh -R x pr view 1", "cd x # gh pr merge 5", "python3 -c 'print(1)\ngh pr merge 1'", ""):
+        for command in (
+            'grep "gh pr merge" log',
+            "echo 'gh pr merge'",
+            "cd x && grep -n 'a; gh pr merge' f",
+            "gh pr view 12",
+            "gh pr",
+            "gh -R x pr view 1",
+            "cd x # gh pr merge 5",
+            "python3 -c 'print(1)\ngh pr merge 1'",
+            "",
+        ):
             with self.subTest(command=command):
                 self.assertFalse(HOOK.is_merge(command))
 
@@ -63,8 +90,11 @@ class MainAfterABashCall(unittest.TestCase):
     def run_main(self, command: str) -> tuple[mock.MagicMock, str]:
         event = {"hook_event_name": "PostToolUse", "tool_input": {"command": command}, "cwd": "/nowhere"}
         out = io.StringIO()
-        with mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])) as sweep, \
-                mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))), mock.patch.object(sys, "stdout", out):
+        with (
+            mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])) as sweep,
+            mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
+            mock.patch.object(sys, "stdout", out),
+        ):
             self.assertEqual(HOOK.main(), 0)
         return sweep, out.getvalue()
 
@@ -98,13 +128,16 @@ class SweepLines(unittest.TestCase):
 
     def test_a_failure_is_one_line_with_its_last_error(self) -> None:
         project = self.project('print("removed a"); sys.stderr.write("Traceback\\nOSError: disk full\\n"); sys.exit(1)')
-        self.assertEqual(HOOK.sweep_lines(project, project),
-                         HOOK.Lines(["removed a"], ["Worktree sweep failed: OSError: disk full; run make wt-sweep"]))
+        self.assertEqual(
+            HOOK.sweep_lines(project, project),
+            HOOK.Lines(["removed a"], ["Worktree sweep failed: OSError: disk full; run make wt-sweep"]),
+        )
 
     def test_a_silent_failure_names_the_exit_code(self) -> None:
         project = self.project("sys.exit(3)")
-        self.assertEqual(HOOK.sweep_lines(project, project),
-                         HOOK.Lines([], ["Worktree sweep failed: exit 3; run make wt-sweep"]))
+        self.assertEqual(
+            HOOK.sweep_lines(project, project), HOOK.Lines([], ["Worktree sweep failed: exit 3; run make wt-sweep"])
+        )
 
     def test_a_timeout_is_one_line(self) -> None:
         project = self.project("time.sleep(5)")
@@ -126,22 +159,30 @@ class Report(unittest.TestCase):
         return Path(tmp.name) / "logs" / "sweep.log"
 
     def test_one_line_names_only_what_needs_a_look_and_the_log_has_every_line(self) -> None:
-        swept = HOOK.Lines(["removed /w/a (agent/claude/a, PR merged)",
-                            "kept /w/b (agent/claude/b): merged, but has uncommitted or untracked changes",
-                            "waiting /w/c (agent/claude/c): locked",
-                            "kept /w/d: git worktree remove refused: busy"], [])
+        swept = HOOK.Lines(
+            [
+                "removed /w/a (agent/claude/a, PR merged)",
+                "kept /w/b (agent/claude/b): merged, but has uncommitted or untracked changes",
+                "waiting /w/c (agent/claude/c): locked",
+                "kept /w/d: git worktree remove refused: busy",
+            ],
+            [],
+        )
         pruned = HOOK.Lines(["archived /p/x.md to /p/archive/2026-11-25"], [])
         log = self.log()
         lines = HOOK.report(swept, pruned, log)
-        self.assertEqual(lines, [f"Worktree sweep: removed 1, kept 3 (2 need a look: b, d); progress files archived 1; "
-                                 f"details: {log}"])
+        self.assertEqual(
+            lines,
+            [f"Worktree sweep: removed 1, kept 3 (2 need a look: b, d); progress files archived 1; details: {log}"],
+        )
         self.assertEqual(log.read_text(encoding="utf-8").splitlines()[1:], swept.details + pruned.details)
 
     def test_problems_follow_the_summary_and_stand_alone_when_nothing_else_was_said(self) -> None:
         problem = "Worktree sweep failed: exit 3; run make wt-sweep"
         self.assertEqual(HOOK.report(HOOK.Lines([], [problem]), HOOK.Lines([], []), self.log()), [problem])
-        lines = HOOK.report(HOOK.Lines(["left 2 merged worktree(s) for the next sweep"], [problem]),
-                            HOOK.Lines([], []), self.log())
+        lines = HOOK.report(
+            HOOK.Lines(["left 2 merged worktree(s) for the next sweep"], [problem]), HOOK.Lines([], []), self.log()
+        )
         self.assertEqual(len(lines), 2)
         self.assertIn("some left for the next sweep", lines[0])
         self.assertEqual(lines[1], problem)
@@ -166,12 +207,14 @@ class PruneLines(unittest.TestCase):
 
     def test_a_failure_and_a_timeout_are_one_line(self) -> None:
         failed = self.run_prune('sys.stderr.write("error: gh pr list failed\\n"); sys.exit(1)')
-        self.assertEqual(failed.problems, [f"Progress files not pruned: error: gh pr list failed; run python3 "
-                                           f"{HOOK.PRUNE_SCRIPT}"])
+        self.assertEqual(
+            failed.problems, [f"Progress files not pruned: error: gh pr list failed; run python3 {HOOK.PRUNE_SCRIPT}"]
+        )
         with mock.patch.object(HOOK, "PRUNE_TIMEOUT", 0.5):
             slow = self.run_prune("time.sleep(5)")
-        self.assertEqual(slow.problems, [f"Progress prune took over 0.5 s and was stopped; run python3 "
-                                         f"{HOOK.PRUNE_SCRIPT}"])
+        self.assertEqual(
+            slow.problems, [f"Progress prune took over 0.5 s and was stopped; run python3 {HOOK.PRUNE_SCRIPT}"]
+        )
 
     def test_a_checkout_without_the_script_starts_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -198,9 +241,14 @@ class Memory(unittest.TestCase):
         files["m0.md"] = "[[nowhere]]"
         files["MEMORY.md"] = "".join(f"- [M](m{i}.md)\n" for i in range(40)) + "- [Gone](gone.md)\n"
         lines = HOOK.memory_line(self.folder(files))
-        self.assertEqual(lines, ["Memory: 41 files (cap 40), 1 dangling link(s) [[nowhere]], 1 MEMORY.md entry with "
-                                 "no file: gone.md, 1 file(s) not in MEMORY.md: m40.md; move rulings into the skill "
-                                 "or wiki they govern."])
+        self.assertEqual(
+            lines,
+            [
+                "Memory: 41 files (cap 40), 1 dangling link(s) [[nowhere]], 1 MEMORY.md entry with "
+                "no file: gone.md, 1 file(s) not in MEMORY.md: m40.md; move rulings into the skill "
+                "or wiki they govern."
+            ],
+        )
 
     def test_the_folder_follows_the_main_checkout_and_the_env_var_overrides_it(self) -> None:
         with mock.patch.dict(os.environ, {HOOK.MEMORY_ENV: "/elsewhere/memory"}):
@@ -209,6 +257,57 @@ class Memory(unittest.TestCase):
             real = Path(tmp).resolve()
             slug = str(real).replace("/", "-").replace(".", "-").replace("_", "-")
             self.assertEqual(HOOK.memory_folder(tmp), Path.home() / ".claude" / "projects" / slug / "memory")
+
+
+class OldDrivers(unittest.TestCase):
+    """The old merge drivers' git config sections go at session start; other merge settings stay."""
+
+    def test_old_sections_are_removed_once_and_others_kept(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            git = ["git", "-C", tmp]
+            subprocess.run([*git, "init", "-q"], check=True)
+            for key, value in (
+                ("merge.hand-tables.driver", "x"),
+                ("merge.hand-tables.name", "y"),
+                ("merge.pipeline-map.driver", "z"),
+                ("merge.other.driver", "keep"),
+                ("merge.conflictStyle", "diff3"),
+            ):
+                subprocess.run([*git, "config", key, value], check=True)
+            self.assertEqual(
+                HOOK.old_drivers_line(tmp),
+                ["Removed the old merge driver settings from git config: merge.hand-tables, merge.pipeline-map"],
+            )
+            left = subprocess.run(
+                [*git, "config", "--get-regexp", "^merge\\."], capture_output=True, text=True, check=True
+            ).stdout.split()
+            self.assertEqual(left[0::2], ["merge.other.driver", "merge.conflictstyle"])
+            self.assertEqual(HOOK.old_drivers_line(tmp), [])
+
+    def test_a_folder_that_is_not_a_repo_says_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(HOOK.old_drivers_line(tmp), [])
+
+
+class MainCheckoutLine(unittest.TestCase):
+    def test_the_main_checkout_gets_one_line_and_a_worktree_none(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            main = os.path.realpath(os.path.join(tmp, "main"))
+            os.makedirs(os.path.join(main, "tools", "agent"))
+            Path(main, "tools", "agent", "worktrees.py").write_text("", encoding="utf-8")
+            git = ["git", "-C", main, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+            subprocess.run(["git", "init", "-q", "-b", "main", main], check=True)
+            subprocess.run([*git, "add", "tools"], check=True)
+            subprocess.run([*git, "commit", "-qm", "x"], check=True)
+            tree = os.path.join(tmp, "wt")
+            subprocess.run([*git, "worktree", "add", "-q", "-b", "agent/claude/x", tree], check=True)
+            self.assertEqual(
+                HOOK.main_checkout_line(main), ["The main checkout is read-only: start work with make wt TOPIC=<topic>"]
+            )
+            self.assertEqual(HOOK.main_checkout_line(tree), [])
+            self.assertEqual(HOOK.main_checkout_line(tmp), [])
 
 
 if __name__ == "__main__":

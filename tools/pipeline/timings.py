@@ -32,6 +32,7 @@ With an empty log, or one whose runs are all of steps no manifest names, summari
 and otherwise writes SEED: the cold figures of the timed
 full rebuild in docs/pipeline-map/efficiency-plan.md ("Full rebuild timed"), source "efficiency-plan.md".
 """
+
 from __future__ import annotations
 
 import argparse
@@ -44,11 +45,12 @@ import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Optional, TypedDict, cast, get_args
+from typing import Literal, TypedDict, cast, get_args
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import files, paths  # noqa: E402
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import files, paths
 
 Runner = Literal["panels", "check"]
 Result = Literal["ok", "failed", "skipped"]
@@ -74,10 +76,11 @@ TIME_RE = re.compile(r"(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}Z?")
 @dataclass(frozen=True)
 class Run:
     """One line of the log."""
+
     day: str
     runner: Runner
     step: str
-    seconds: Optional[float]
+    seconds: float | None
     result: Result
     mode: Mode
 
@@ -90,9 +93,9 @@ class StepSummary(TypedDict):
     runner: str
     step: str
     runs: int
-    warm_s: Optional[float]
-    cold_s: Optional[float]
-    skip_rate: Optional[float]
+    warm_s: float | None
+    cold_s: float | None
+    skip_rate: float | None
     last: str
 
 
@@ -102,18 +105,18 @@ class Summary(TypedDict):
     steps: dict[str, StepSummary]
 
 
-def parse_line(line: str) -> Optional[Run]:
+def parse_line(line: str) -> Run | None:
     """The run a log line records, or None when it does not read as one."""
     cols = line.rstrip("\r\n").split("\t")
     if len(cols) == 5:
-        cols.append("")      # an empty mode at the end of a line some editor trimmed
+        cols.append("")  # an empty mode at the end of a line some editor trimmed
     if len(cols) != 6:
         return None
     when, runner, step, secs, result, mode = cols
     day = TIME_RE.fullmatch(when)
     if not day or runner not in RUNNERS or not STEP_RE.fullmatch(step) or result not in RESULTS or mode not in MODES:
         return None
-    seconds: Optional[float] = None
+    seconds: float | None = None
     if secs:
         try:
             seconds = float(secs)
@@ -139,21 +142,29 @@ def parse_log(text: str) -> tuple[list[Run], int]:
     return runs, bad
 
 
-def _median(values: list[float]) -> Optional[float]:
+def _median(values: list[float]) -> float | None:
     return round(statistics.median(values), 1) if values else None
 
 
 def step_summary(runs: list[Run]) -> StepSummary:
     """One step's figures from its runs (at least one)."""
+
     def timed(mode: Mode) -> list[float]:
         return [r.seconds for r in runs if r.result == "ok" and r.mode == mode and r.seconds is not None]
+
     skipped = sum(r.result == "skipped" for r in runs)
-    return StepSummary(runner=runs[0].runner, step=runs[0].step, runs=len(runs), warm_s=_median(timed("warm")),
-                       cold_s=_median(timed("cold")), skip_rate=round(skipped / len(runs), 2),
-                       last=max(r.day for r in runs))
+    return StepSummary(
+        runner=runs[0].runner,
+        step=runs[0].step,
+        runs=len(runs),
+        warm_s=_median(timed("warm")),
+        cold_s=_median(timed("cold")),
+        skip_rate=round(skipped / len(runs), 2),
+        last=max(r.day for r in runs),
+    )
 
 
-def summarize(runs: list[Run], known: Optional[set[str]] = None) -> Summary:
+def summarize(runs: list[Run], known: set[str] | None = None) -> Summary:
     """The summary of the runs, leaving out the steps `known` (of "<runner>:<step>" keys) does not hold."""
     by_step: dict[str, list[Run]] = defaultdict(list)
     for run in runs:
@@ -165,9 +176,12 @@ def summarize(runs: list[Run], known: Optional[set[str]] = None) -> Summary:
 
 def seed() -> Summary:
     """The summary from efficiency-plan.md's timed full rebuild, for a log with no runs yet."""
-    steps = {f"panels:{name}": StepSummary(runner="panels", step=name, runs=1, warm_s=None,
-                                           cold_s=round(float(secs), 1), skip_rate=0.0, last=SEED_DAY)
-             for name, secs in sorted(SEED_COLD_S.items())}
+    steps = {
+        f"panels:{name}": StepSummary(
+            runner="panels", step=name, runs=1, warm_s=None, cold_s=round(float(secs), 1), skip_rate=0.0, last=SEED_DAY
+        )
+        for name, secs in sorted(SEED_COLD_S.items())
+    }
     return Summary(updated=SEED_DAY, source=SEED_SOURCE, steps=steps)
 
 
@@ -222,7 +236,7 @@ def unknown_steps(summary: dict, known: set[str]) -> list[str]:
     return problems
 
 
-def default_log() -> Optional[Path]:
+def default_log() -> Path | None:
     """The log the runners append to, or None when HART_STEP_TIMINGS_LOG is set and empty."""
     if "HART_STEP_TIMINGS_LOG" in os.environ:
         value = os.environ["HART_STEP_TIMINGS_LOG"].strip()
@@ -230,14 +244,14 @@ def default_log() -> Optional[Path]:
     return paths.cache_dir(LOG_NAME)
 
 
-def cmd_summarize(log: Optional[Path], out: Path) -> int:
+def cmd_summarize(log: Path | None, out: Path) -> int:
     text = ""
     if log is not None and log.is_file():
         text = log.read_text(encoding="utf-8", errors="replace")
     runs, bad = parse_log(text)
     if bad:
         print(f"timings: left out {bad} line(s) of the log that are not runs", file=sys.stderr)
-    summary: Optional[Summary] = None
+    summary: Summary | None = None
     if runs:
         known = known_steps()
         summary = summarize(runs, known)
@@ -254,8 +268,10 @@ def cmd_summarize(log: Optional[Path], out: Path) -> int:
     if old != text:
         out.parent.mkdir(parents=True, exist_ok=True)
         files.write_atomic(out, text)
-    print(f"timings: {paths.rel(out)} {'written' if old != text else 'current'}, "
-          f"{len(summary['steps'])} step(s) from {summary['source']}")
+    print(
+        f"timings: {paths.rel(out)} {'written' if old != text else 'current'}, "
+        f"{len(summary['steps'])} step(s) from {summary['source']}"
+    )
     return 0
 
 
@@ -275,9 +291,10 @@ def cmd_check(out: Path) -> int:
     return 0
 
 
-def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1],
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__.split("\n\n")[1], formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("command", nargs="?", choices=["summarize"])
     parser.add_argument("--check", action="store_true", help="exit 1 if the summary names a step no manifest has")
     parser.add_argument("--log", type=Path, help="the log to read (default: the shared cache's step-timings.tsv)")

@@ -129,6 +129,7 @@ Naming rules (ADR-005 grammar, LCOS conventions):
 - DCC addresses continue from staging's last (119): 120 up in switch-number order, main level first. Each
   turnout also gets its LCC alias "DCC Switch <n>" (MTT<dcc>, same node comment, as staging has).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -141,7 +142,12 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS and the pinned plugin
 import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402  OVERRIDES_NAME
@@ -151,46 +157,165 @@ import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
 from plan_bands import Bands, band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
 from plan_tracks import Joined, Track  # noqa: E402  the plugin's connector partners; a named track
-from hartlib import block_numbering, devices, head_lamps, layer_files, level_masts, railroad, wiring  # noqa: E402,F401  facts, the master
+from hartlib import (  # noqa: E402,F401  facts, the master
+    block_numbering,
+    devices,
+    head_lamps,
+    layer_files,
+    level_masts,
+    railroad,
+    wiring,
+)
 from hartlib.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
-    CPS, NODES, OS_BLOCK, PINS, SOURCES, STATIONS, UID, WIRING, Places, StagingPin, frozen_wires,
-    helix_pins, loop_placeholder, read_mast_nodes, read_places, read_staging_pins, staging_nodes, wiring_rows)
+    CPS,
+    NODES,
+    OS_BLOCK,
+    PINS,
+    SOURCES,
+    STATIONS,
+    UID,
+    WIRING,
+    Places,
+    StagingPin,
+    frozen_wires,
+    helix_pins,
+    loop_placeholder,
+    read_mast_nodes,
+    read_switch_nodes,
+    read_places,
+    read_staging_pins,
+    staging_nodes,
+    wiring_rows,
+)
 from hartlib.hand_lists import MastNode  # noqa: E402
 from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported: callers read them from this module
-    BEAN_NAME, FIELD_LAYERS, PART_BLOCK_FIRST, STAGING_SHEET, WIRED_LAYERS, alias_note, field_row, helix_ends,
-    level_keys, level_trials, line_cp, new_spare, part_bean_names, part_row, piece_trials, staging_field, staging_layer,
-    staging_cps, staging_keys, staging_part_names, staging_rows, staging_switches, staging_trials, staging_wired_rows,
-    taken_bean_names, wire_block, wire_occupancy)
+    BEAN_NAME,
+    FIELD_LAYERS,
+    PART_BLOCK_FIRST,
+    STAGING_SHEET,
+    WIRED_LAYERS,
+    alias_note,
+    field_row,
+    helix_ends,
+    level_keys,
+    level_trials,
+    line_cp,
+    new_spare,
+    part_bean_names,
+    part_row,
+    piece_trials,
+    staging_field,
+    staging_layer,
+    staging_cps,
+    staging_keys,
+    staging_part_names,
+    staging_rows,
+    staging_switches,
+    staging_trials,
+    staging_wired_rows,
+    taken_bean_names,
+    wire_block,
+    wire_occupancy,
+)
 from device_map_nodes import (  # noqa: E402,F401  the LCOS node allocator; re-exported for callers
-    CAP, MAX_OU, STAGING_LEVEL, NoBoardRoom, Nodes)
+    CAP,
+    MAX_OU,
+    STAGING_LEVEL,
+    NoBoardRoom,
+    Nodes,
+)
 from device_map_rows import (  # noqa: E402,F401  every level's rows
-    Wired, bean_cells, device_row, follow_swaps, owner_over, switch_device_rows)
+    Wired,
+    bean_cells,
+    device_row,
+    follow_swaps,
+    owner_over,
+    switch_device_rows,
+)
 from device_map_schematic import (  # noqa: E402,F401  the drawing's tracks; re-exported: callers read them here
-    block_overrides, check_helix_ends, corner_blocks_of, dx_corners, helix_tracks, home_and_posts,
-    half_blocks, labels_by_level, line_role, loop_halves, main_upper_layer, named_tracks, overrides_keys, read_pins, split_edges,
-    split_tracks, xover_corners)
+    block_overrides,
+    check_helix_ends,
+    corner_blocks_of,
+    dx_corners,
+    helix_tracks,
+    home_and_posts,
+    half_blocks,
+    labels_by_level,
+    line_role,
+    loop_halves,
+    main_upper_layer,
+    named_tracks,
+    overrides_keys,
+    read_pins,
+    split_edges,
+    split_tracks,
+    xover_corners,
+)
 from device_map_records import (  # noqa: E402,F401  build()'s records; re-exported: callers read them here
-    Corners, DeviceMapRow, Drawing, LineMast, MapBuild, MapInputs, MapOutput, MasterCells, PlacedMast, Runs,
-    VirtualNames, VisibleMast)
+    Corners,
+    DeviceMapRow,
+    Drawing,
+    LineMast,
+    MapBuild,
+    MapInputs,
+    MapOutput,
+    MasterCells,
+    PlacedMast,
+    Runs,
+    VirtualNames,
+    VisibleMast,
+)
 from device_map_plant import (  # noqa: E402,F401  main and upper's switch, block and track rows; re-exported
-    CORNER, HAND_THROWN, NO_DETECTOR, NOT_WIRED, PIN_RE, VIRTUAL_TURNOUT, assign_ports, block_sensor, check_frozen_cps,
-    occupancy_user, part_rows, switch_and_os_rows, track_rows)
+    CORNER,
+    HAND_THROWN,
+    NO_DETECTOR,
+    NOT_WIRED,
+    PIN_RE,
+    VIRTUAL_TURNOUT,
+    assign_ports,
+    block_sensor,
+    check_frozen_cps,
+    occupancy_user,
+    part_rows,
+    switch_and_os_rows,
+    track_rows,
+)
 from device_map_level_masts import (  # noqa: E402,F401  main and upper's mast and head rows; re-exported
-    HEAD_NOT_WIRED, TWELVE_NOTE, head_name, head_rows, master_virtual_names, name_masts, owner_mast_names, plan_rows,
-    virtual_mast_rows, virtual_memory)
+    HEAD_NOT_WIRED,
+    TWELVE_NOTE,
+    head_name,
+    head_rows,
+    master_virtual_names,
+    name_masts,
+    owner_mast_names,
+    plan_rows,
+    virtual_mast_rows,
+    virtual_memory,
+)
 from device_map_master import (  # noqa: E402,F401  the rows in the master's form; re-exported
-    WRITER, block_beans, check_switch_ids, check_virtual, master_rows, owned_rows, startup_thrown)
+    WRITER,
+    block_beans,
+    check_switch_ids,
+    check_virtual,
+    master_rows,
+    owned_rows,
+    startup_thrown,
+)
 
-SWITCHES = SOURCES.switches                     # switches.csv: its main and upper rows give the local switches' areas
-OVERRIDES = SOURCES.plan_overrides               # plan_overrides.json, the owner's hand edits (read only)
-GENERATED = layer_files.path(layer_files.GENERATED, OVERRIDES.parent)   # plan_generated.json: this writes its main_upper keys
+SWITCHES = SOURCES.switches  # switches.csv: its main and upper rows give the local switches' areas
+OVERRIDES = SOURCES.plan_overrides  # plan_overrides.json, the owner's hand edits (read only)
+GENERATED = layer_files.path(
+    layer_files.GENERATED, OVERRIDES.parent
+)  # plan_generated.json: this writes its main_upper keys
 SHEET = railroad.PlanOverrides.SHEET
-OUT = SOURCES.devices                             # the device master, whose levels 2 and 3 this script writes
-LEVELS = band_levels(layer_files.read("plan_overrides", SHEET, OVERRIDES.parent))     # {band title: level} of main and upper
+OUT = SOURCES.devices  # the device master, whose levels 2 and 3 this script writes
+LEVELS = band_levels(
+    layer_files.read("plan_overrides", SHEET, OVERRIDES.parent)
+)  # {band title: level} of main and upper
 COLUMNS = list(railroad.DEVICE_COLUMNS)
-DCC_FIRST = 120                       # staging uses 100-119 (MTT100-MTT119); the owner continues from 120
-LAYER_ORDER = {"turnout": 0, "fb": 1, "block": 2, "occupancy": 3, "mast": 4, "head": 5}   # build()'s row order
+DCC_FIRST = 120  # staging uses 100-119 (MTT100-MTT119); the owner continues from 120
+LAYER_ORDER = {"turnout": 0, "fb": 1, "block": 2, "occupancy": 3, "mast": 4, "head": 5}  # build()'s row order
 NAME = Path(__file__).name
 # The switch number of a schematic label ("129A" -> "129", "223*" -> "223") and the natural sort key, defined once in
 # hartlib.railroad; the names stay here because build_layout_le.py and build_cats_panel.py import them from this module.
@@ -205,8 +330,9 @@ def device_files() -> devices.Files:
 
 def sources() -> railroad.Sources:
     """The files main() reads and writes: the module's paths as they are when it runs (a test may patch them)."""
-    return railroad.Sources.under().but(interlockings=CPS, lcos_nodes=NODES, switches=SWITCHES,
-                                        plan_overrides=OVERRIDES, devices=OUT)
+    return railroad.Sources.under().but(
+        interlockings=CPS, lcos_nodes=NODES, switches=SWITCHES, plan_overrides=OVERRIDES, devices=OUT
+    )
 
 
 def band_level(title: str) -> int | None:
@@ -229,6 +355,7 @@ def load_cps(path: Path = CPS) -> list[railroad.Interlocking]:
 class Planned(NamedTuple):
     """plan_masts' result: mast_plan.plan's masts by kind (home, intermediates, virtual), the double crossovers'
     corner blocks, the split tracks' names and the block layer."""
+
     masts: mast_plan.MastPlan
     corner_blocks: dict[str, dict[str, str]]
     split_names: set[str]
@@ -238,6 +365,7 @@ class Planned(NamedTuple):
 class Held(NamedTuple):
     """What wiring.csv holds as build() starts: the node allocator with the owner's pins and frozen devices on it,
     the level of each OS block pinned by its name, and the frozen control points with their devices and blocks."""
+
     nodes: Nodes
     os_pin_level: dict[str, int]
     cps: frozenset[str]
@@ -245,8 +373,9 @@ class Held(NamedTuple):
     blocks: set[str]
 
 
-def plan_masts(bands: Bands, joined: Joined, runs: Runs, found: list[Track], cp_of: Mapping[str, str],
-               corners: Corners | None) -> Planned:
+def plan_masts(
+    bands: Bands, joined: Joined, runs: Runs, found: list[Track], cp_of: Mapping[str, str], corners: Corners | None
+) -> Planned:
     """The one mast process over this level's block layer (main_upper_layer) and the owner's block splits. Each
     home mast gains `facing`, the block of the track it faces (its track's: a part is a JMRI block of its own).
     MapError on a double crossover with no corners given."""
@@ -254,18 +383,39 @@ def plan_masts(bands: Bands, joined: Joined, runs: Runs, found: list[Track], cp_
     split = split_edges(found=found)
     home, posts = home_and_posts(bands, joined, found, LEVELS, cp_of, corner_blocks, set(split.values()))
     lay = main_upper_layer(bands, runs, found, split, corner_blocks, posts)
-    got = mast_plan.plan(bands, joined, found, levels=LEVELS, cp_of=cp_of, layer=lay.bands, cm=lay.cm,
-                         corner_blocks=corner_blocks, split=set(split.values()), home=home)
+    got = mast_plan.plan(
+        bands,
+        joined,
+        found,
+        levels=LEVELS,
+        cp_of=cp_of,
+        layer=lay.bands,
+        cm=lay.cm,
+        corner_blocks=corner_blocks,
+        split=set(split.values()),
+        home=home,
+    )
     for m in got["home"]:
         m["facing"] = m["track"]
     return Planned(got, corner_blocks, set(split.values()), lay)
 
 
-def build(bands: Bands, joined: Joined, runs: Runs, inputs: MapInputs, corners: Corners | None = None, *,
-          helix: Mapping[str, Mapping[str, str]] | None = None, pins: dict[str, tuple[int, int]] | None = None,
-          places: Places | None = None, virtual_names: VirtualNames | None = None,
-          frozen: list[wiring.Wire] | None = None, owner: Mapping[str, str] | None = None,
-          snapshot: Mapping[str, Any] | None = None, masts: Mapping[str, MastNode] | None = None) -> MapOutput:
+def build(
+    bands: Bands,
+    joined: Joined,
+    runs: Runs,
+    inputs: MapInputs,
+    corners: Corners | None = None,
+    *,
+    helix: Mapping[str, Mapping[str, str]] | None = None,
+    pins: dict[str, tuple[int, int]] | None = None,
+    places: Places | None = None,
+    virtual_names: VirtualNames | None = None,
+    frozen: list[wiring.Wire] | None = None,
+    owner: Mapping[str, str] | None = None,
+    snapshot: Mapping[str, Any] | None = None,
+    masts: Mapping[str, MastNode] | None = None,
+) -> MapOutput:
     """MapOutput of the main and upper levels from the drawing (`bands`, `joined`, `runs`) and `inputs`.
     `corners`: dx_corners, needed when a band has a double crossover. `helix`:
     read_helix_tracks (None: plan_overrides.json; {}: no helix tracks); `pins`: read_pins (None: wiring.csv's
@@ -282,18 +432,39 @@ def build(bands: Bands, joined: Joined, runs: Runs, inputs: MapInputs, corners: 
     found = named_tracks(bands, joined, runs, inputs.overrides, helix)
     check_helix_ends(bands, joined, found, helix)
     planned = plan_masts(bands, joined, runs, found, cp_of, corners)
-    if planned.lay.inside:      # the main and upper drawing gives each strand one block: a piece there is a part
-        raise MapError(f"{block_override_rows.OVERRIDES_NAME} keeps {', '.join(sorted(planned.lay.inside))} inside an OS block on "
-                       "main or upper, whose drawing gives each strand one block; leave inside empty (a part)")
+    if planned.lay.inside:  # the main and upper drawing gives each strand one block: a piece there is a part
+        raise MapError(
+            f"{block_override_rows.OVERRIDES_NAME} keeps {', '.join(sorted(planned.lay.inside))} inside an OS block on "
+            "main or upper, whose drawing gives each strand one block; leave inside empty (a part)"
+        )
     trials, track_ids = level_keys(bands, joined, planned.lay)
     held = _held(inputs.node_rows, pins, frozen, found=found, split_names=planned.split_names, track_ids=track_ids)
     held.nodes.use_snapshot(head_lamps.read() if snapshot is None else snapshot)
     held.nodes.use_masts(read_mast_nodes() if masts is None else masts)
+    held.nodes.use_switches({s: n.node for s, n in read_switch_nodes().items()})
     dcc = {s: DCC_FIRST + i for i, s in enumerate(sorted(set(cp_of) | set(loc), key=natural))}
-    st = MapBuild(bands=bands, by_level=by_level, switches=switches, cp_of=cp_of, loc=loc, found=found,
-                  corner_blocks=planned.corner_blocks, split_names=planned.split_names, lay=planned.lay,
-                  trials=trials, track_ids=track_ids, places=places, helix=helix, nodes=held.nodes,
-                  os_pin_level=held.os_pin_level, dcc=dcc, rows=[], block_ids={}, home={}, area_of={})
+    st = MapBuild(
+        bands=bands,
+        by_level=by_level,
+        switches=switches,
+        cp_of=cp_of,
+        loc=loc,
+        found=found,
+        corner_blocks=planned.corner_blocks,
+        split_names=planned.split_names,
+        lay=planned.lay,
+        trials=trials,
+        track_ids=track_ids,
+        places=places,
+        helix=helix,
+        nodes=held.nodes,
+        os_pin_level=held.os_pin_level,
+        dcc=dcc,
+        rows=[],
+        block_ids={},
+        home={},
+        area_of={},
+    )
     parts = _fill_rows(st, inputs.cps, planned.masts, owner, virtual_names)
     _check_rows(st, held)
     assign_ports(st.rows)
@@ -301,8 +472,9 @@ def build(bands: Bands, joined: Joined, runs: Runs, inputs: MapInputs, corners: 
     return MapOutput(cp_keys, st.rows, parts)
 
 
-def _switch_facts(cps: Sequence[railroad.Interlocking], local: Iterable[railroad.LocalSwitch], by_level: Mapping[int, set[str]]
-                  ) -> tuple[dict[str, railroad.MainUpperSwitch], dict[str, str], dict[str, railroad.MainUpperSwitch]]:
+def _switch_facts(
+    cps: Sequence[railroad.Interlocking], local: Iterable[railroad.LocalSwitch], by_level: Mapping[int, set[str]]
+) -> tuple[dict[str, railroad.MainUpperSwitch], dict[str, str], dict[str, railroad.MainUpperSwitch]]:
     """(every main and upper switch, {switch: its control point}, the switches in no control point). MapError on a
     switch the bands draw that is in neither."""
     try:
@@ -314,38 +486,63 @@ def _switch_facts(cps: Sequence[railroad.Interlocking], local: Iterable[railroad
     on_bands = {base(lb) for labels in by_level.values() for lb in labels}
     missing = sorted(on_bands - set(cp_of) - set(loc), key=natural)
     if missing:
-        raise MapError(f"switch {', '.join(missing)} is in no control point and not a local switch (an area) "
-                       f"in {SWITCHES.name}")
+        raise MapError(
+            f"switch {', '.join(missing)} is in no control point and not a local switch (an area) in {SWITCHES.name}"
+        )
     return switches, cp_of, loc
 
 
-def _held(node_rows: Sequence[railroad.LcosNode], pins: dict[str, tuple[int, int]] | None,
-          frozen: list[wiring.Wire] | None, *, found: list[Track], split_names: set[str],
-          track_ids: Mapping[str, str]) -> Held:
+def _held(
+    node_rows: Sequence[railroad.LcosNode],
+    pins: dict[str, tuple[int, int]] | None,
+    frozen: list[wiring.Wire] | None,
+    *,
+    found: list[Track],
+    split_names: set[str],
+    track_ids: Mapping[str, str],
+) -> Held:
     """The node allocator over `node_rows` with the owner's detector pins and frozen devices on it. `pins` and
     `frozen`: build()'s (None: wiring.csv's, the pins resolved against the tracks `found`)."""
     os_pin_level: dict[str, int] = {}
     if pins is None:
         pins = read_pins(found=found, split=split_names, ids={v: k for k, v in track_ids.items()})
-        os_pin_level = {w.device: w.level for w in wiring_rows() if w.kind == "detector" and w.device
-                        and OS_BLOCK.fullmatch(w.device)}
+        os_pin_level = {
+            w.device: w.level
+            for w in wiring_rows()
+            if w.kind == "detector" and w.device and OS_BLOCK.fullmatch(w.device)
+        }
     nodes = Nodes(node_rows)
     nodes.pin(pins)
     wires = frozen_wires() if frozen is None else frozen
     nodes.freeze(wires)
-    return Held(nodes, os_pin_level, frozenset(cp for w in wires if (cp := wiring.frozen_cp(w))),
-                {(w.kind, w.device) for w in wires}, set(pins))
+    return Held(
+        nodes,
+        os_pin_level,
+        frozenset(cp for w in wires if (cp := wiring.frozen_cp(w))),
+        {(w.kind, w.device) for w in wires},
+        set(pins),
+    )
 
 
-def _fill_rows(st: MapBuild, cps: Sequence[railroad.Interlocking], planned: mast_plan.MastPlan,
-               owner: Mapping[str, str] | None, virtual_names: VirtualNames | None) -> list[MasterCells]:
+def _fill_rows(
+    st: MapBuild,
+    cps: Sequence[railroad.Interlocking],
+    planned: mast_plan.MastPlan,
+    owner: Mapping[str, str] | None,
+    virtual_names: VirtualNames | None,
+) -> list[MasterCells]:
     """Every row of the map into st.rows, in the order the nodes' boards fill (turnouts' 12V boards before the
     heads' 5V ones); returns the parts' master rows. `owner` and `virtual_names`: build()'s."""
     switch_and_os_rows(st, cps)
     parts = part_rows(st)
     track_rows(st)
-    plan_rows(st, cps, planned, owner_mast_names(device_files()) if owner is None else owner,
-              master_virtual_names(device_files()) if virtual_names is None else virtual_names)
+    plan_rows(
+        st,
+        cps,
+        planned,
+        owner_mast_names(device_files()) if owner is None else owner,
+        master_virtual_names(device_files()) if virtual_names is None else virtual_names,
+    )
     return parts
 
 
@@ -363,10 +560,17 @@ def _check_rows(st: MapBuild, held: Held) -> None:
 # ---------------------------------------------------------------- the outputs
 
 
-def master_outputs(bands: Bands, joined: Joined, runs: Runs, rows: Iterable[DeviceMapRow],
-                   parts: Iterable[Mapping[str, str]], files: devices.Files | None = None,
-                   warn: Callable[[str], None] | None = None, check: bool = False,
-                   held: list[str] | None = None) -> dict[Path, str]:
+def master_outputs(
+    bands: Bands,
+    joined: Joined,
+    runs: Runs,
+    rows: Iterable[DeviceMapRow],
+    parts: Iterable[Mapping[str, str]],
+    files: devices.Files | None = None,
+    warn: Callable[[str], None] | None = None,
+    check: bool = False,
+    held: list[str] | None = None,
+) -> dict[Path, str]:
     """{path: text} of the device master once this script has written every level's rows: main and upper's
     (build()'s `rows` and `parts`, owned_rows) and staging's (staging_rows, staging_wired_rows, and its masts and
     heads from those rows, device_map_masts.staging_masts), all generated from the plan with the owner's values over
@@ -383,33 +587,41 @@ def master_outputs(bands: Bands, joined: Joined, runs: Runs, rows: Iterable[Devi
     check_switch_ids(staging + wired)
     main, made = owned_rows(rows, parts, f)
     # every block as generated (its drawn name), for follow_renames to see which ones the owner renamed
-    generated = [*made, *(dict(r, user_name=drawn[r["id"]]) if r["layer"] == "block" and r["id"] in drawn else r
-                          for r in staging)]
+    generated = [
+        *made,
+        *(dict(r, user_name=drawn[r["id"]]) if r["layer"] == "block" and r["id"] in drawn else r for r in staging),
+    ]
     every: list[Mapping[str, str]] = [dict(r) for r in devices.follow_renames([*main, *staging, *wired], generated)]
     # staging's masts and heads, from the block rows above (device_map_masts: one writer of every level's mast and
     # head rows)
     try:
-        every += [devices.master_row(o, WRITER) for o in
-                  device_map_masts.staging_masts(bands, joined, runs, every, f)["rows"]]
+        every += [
+            devices.master_row(o, WRITER) for o in device_map_masts.staging_masts(bands, joined, runs, every, f)["rows"]
+        ]
     except device_map_masts.MissingLengths as exc:
         # a new staging block has no plan length yet: write the rows (plan_lengths.py needs them) with staging's
         # last mast and head rows, and stop after the write (main)
         every += last_staging_masts(f)
         held.append(str(exc))
     # what a main or upper bean takes from its row: its start and bean comment
-    return devices.outputs_after(WRITER, [], f, master_rows=bean_cells(every, startup_thrown(bands)), warn=warn,
-                                 check=check)
+    return devices.outputs_after(
+        WRITER, [], f, master_rows=bean_cells(every, startup_thrown(bands)), warn=warn, check=check
+    )
 
 
 def last_staging_masts(files: devices.Files) -> list[MasterCells]:
     """Staging's mast and head rows as this script last wrote them into the master of `files`."""
-    return [r.cells() for r in devices.load(files) if r.level == STAGING_LEVEL
-            and r.layer in device_map_masts.LAYERS and r.written_by == WRITER]
+    return [
+        r.cells()
+        for r in devices.load(files)
+        if r.level == STAGING_LEVEL and r.layer in device_map_masts.LAYERS and r.written_by == WRITER
+    ]
 
 
 def staging_map_error() -> type[Exception]:
     """staging_device_map's StagingMapError, imported at call time (that module imports this one)."""
     import staging_device_map as sdm
+
     error: type[Exception] = sdm.StagingMapError
     return error
 
@@ -430,9 +642,11 @@ def generated_text(cp_keys: Mapping[str, Mapping[str, object]]) -> str:
     over: dict[str, object] = {}
     over["control_points"] = cp_keys
     over["stations"] = {name: {"switches": cp["switches"], "tracks": []} for name, cp in cp_keys.items()}
-    over["_control_points"] = ("Placeholder control points 'CP <lowest switch>', written by "
-                               "tools/schematic/build_device_map.py from interlockings.csv; edit that "
-                               "file, not this key.")
+    over["_control_points"] = (
+        "Placeholder control points 'CP <lowest switch>', written by "
+        "tools/schematic/build_device_map.py from interlockings.csv; edit that "
+        "file, not this key."
+    )
     return layer_files.generated_texts({SHEET: over}, OVERRIDES.parent)[GENERATED]
 
 
@@ -440,6 +654,7 @@ def solve() -> Drawing:
     """The Drawing from the solved sheet (publish_draft.solved_sheet) and the plugin's le module. build_layout_le's
     BuildError when the plugin or the drawing stops."""
     import build_layout_le as bl
+
     sheet, le_mod, _core = bl.plugin()
     built = pd.solved_sheet(sheet)
     return Drawing(built.bands, le_mod.partners(built.bands), bl.runs, dx_corners(built.bands, le_mod, built.opts))
@@ -450,6 +665,7 @@ def solve() -> Drawing:
 
 class Wanted(NamedTuple):
     """What a run would write: each output's text, the layers' row counts, and why staging's masts were held."""
+
     texts: dict[Path, str]
     counts: Counter[str]
     held: list[str]
@@ -462,8 +678,10 @@ def wanted(drawing: Drawing, inputs: MapInputs, check: bool = False) -> Wanted:
     bands, joined, runs, corners = drawing
     out = build(bands, joined, runs, inputs, corners)
     held: list[str] = []
-    texts = {GENERATED: generated_text(out.control_points),
-             **master_outputs(bands, joined, runs, out.rows, out.parts, check=check, held=held)}
+    texts = {
+        GENERATED: generated_text(out.control_points),
+        **master_outputs(bands, joined, runs, out.rows, out.parts, check=check, held=held),
+    }
     return Wanted(texts, Counter(r["layer"] for r in out.rows), held)
 
 
@@ -507,6 +725,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except FactsError as exc:
         return _stopped(exc)
     import build_layout_le as bl
+
     try:
         drawing = solve()
     except bl.BuildError as exc:

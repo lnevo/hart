@@ -10,6 +10,7 @@ Jython and import jmri, so each tuple is read from the script's source text.
 One sibling module, sml_lcos.py (LCOS_RULE), imports nothing but re: lcos_rule loads it in CPython, so the Layout
 Editor build tests names with the same code signal_coordinator.py enrols LCOS heads by.
 """
+
 from __future__ import annotations
 
 import ast
@@ -102,7 +103,8 @@ class LcosRule(NamedTuple):
     """signal_coordinator.py's LCOS head rule: is_head(system name) is its _is_lcos_ih_sys, the test a head name
     passes to be enrolled; in_mast is its _HEAD_IN_MAST, the pattern that finds "(IH<digits>)" heads in a mast's
     system name."""
-    is_head: Callable[[str | None], bool]   # None is no head
+
+    is_head: Callable[[str | None], bool]  # None is no head
     in_mast: re.Pattern[str]
 
 
@@ -125,15 +127,17 @@ def lcos_rule(path: Path = LCOS_RULE) -> LcosRule:
             sys.modules.pop(_LCOS_MODULE, None)
         else:
             sys.modules[_LCOS_MODULE] = previous
+
     try:
         spec.loader.exec_module(module)
-    except Exception as exc:    # running a module's top level can raise any error; each becomes this one
+    except Exception as exc:  # running a module's top level can raise any error; each becomes this one
         restore()
         raise CoordinatorError(f"{_rel(path)}: does not import: {exc}") from exc
     is_head = getattr(module, "_is_lcos_ih_sys", None)
     in_mast = getattr(module, "_HEAD_IN_MAST", None)
     if not callable(is_head) or not isinstance(in_mast, re.Pattern):
         restore()
-        raise CoordinatorError(f"{_rel(path)}: no longer defines _is_lcos_ih_sys (a function) and _HEAD_IN_MAST "
-                               "(a compiled pattern)")
+        raise CoordinatorError(
+            f"{_rel(path)}: no longer defines _is_lcos_ih_sys (a function) and _HEAD_IN_MAST (a compiled pattern)"
+        )
     return LcosRule(is_head, in_mast)

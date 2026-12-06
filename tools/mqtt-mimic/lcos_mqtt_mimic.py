@@ -33,15 +33,17 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import devices, level_devices, occupancy_bindings, paths, places, railroad, tables  # noqa: E402
 from hartlib.errors import FactsError  # noqa: E402
 from hartlib.levels import STAGING as STAGING_LEVEL  # noqa: E402
 from hartlib.hosts import default as host_default, mqtt_broker, mqtt_port  # noqa: E402
 
 # the mimic's parts beside it: the page's records, the MQTT clients, the web server
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("tools/mqtt-mimic")
 from mimic_bus import Bus, BusError, head_leaf, probe  # noqa: E402
 from mimic_http import make_handler  # noqa: E402
 from mimic_records import Block, Head, Layout, Turnout  # noqa: E402
@@ -114,8 +116,7 @@ def pick_mqtt_host(explicit: str | None, port: int) -> str:
         if probe(h, port):
             return h
     raise MimicError(
-        f"No MQTT broker on port {port}. Tried: " + ", ".join(hosts)
-        + "\nPass --mqtt-host or set HART_MQTT_BROKER."
+        f"No MQTT broker on port {port}. Tried: " + ", ".join(hosts) + "\nPass --mqtt-host or set HART_MQTT_BROKER."
     )
 
 
@@ -132,6 +133,7 @@ def _addr(sysname: str, prefix: str) -> str | None:
 
 class StagingSensor(NamedTuple):
     """An M2S sensor in tables.xml."""
+
     addr: str
     user_name: str
     comment: str
@@ -183,8 +185,9 @@ def _occupancy_names() -> dict[str, list[str]]:
     return occ_names
 
 
-def _staging_blocks(sensors: Mapping[str, StagingSensor], index: devices.Index,
-                    cps: Mapping[str, Mapping[str, str]]) -> list[Block]:
+def _staging_blocks(
+    sensors: Mapping[str, StagingSensor], index: devices.Index, cps: Mapping[str, Mapping[str, str]]
+) -> list[Block]:
     """The staging occupancy detectors, by plant then user name; a sensor with no device-master row is left out."""
     detectors = set(index.names("occupancy", roles=set(devices.ROLES) - {"spare"}))
     occ_names = _occupancy_names()
@@ -193,28 +196,34 @@ def _staging_blocks(sensors: Mapping[str, StagingSensor], index: devices.Index,
         un = rec.user_name
         if not any(index.has(layer, un) for layer in ("occupancy", "fb", "sensor")):
             # a Store not split yet can hold it: say so, and leave it out (hartlib.devices is the one source of kinds)
-            print(f"lcos_mqtt_mimic: sensor {rec.system_name} ({un or 'no user name'}) in {paths.rel(TABLES)} has "
-                  f"no row in {paths.rel(DEVICES)}; left out", file=sys.stderr)
+            print(
+                f"lcos_mqtt_mimic: sensor {rec.system_name} ({un or 'no user name'}) in {paths.rel(TABLES)} has "
+                f"no row in {paths.rel(DEVICES)}; left out",
+                file=sys.stderr,
+            )
             continue
         if un not in detectors:
             continue
         names = occ_names.get(un, [])
         label = " / ".join(names) if names else un
-        blocks.append({
-            "addr": addr,
-            "label": label,
-            "userName": un,
-            "comment": rec.comment,
-            "plant": _plant_for_block(label, rec.comment, un, cps),
-            "level": STAGING,
-            "name": rec.system_name,
-        })
+        blocks.append(
+            {
+                "addr": addr,
+                "label": label,
+                "userName": un,
+                "comment": rec.comment,
+                "plant": _plant_for_block(label, rec.comment, un, cps),
+                "level": STAGING,
+                "name": rec.system_name,
+            }
+        )
     blocks.sort(key=lambda b: (plant_rank(b["plant"]), b["userName"]))
     return blocks
 
 
-def _staging_turnouts(root: ET.Element, index: devices.Index, by_user: Mapping[str, str],
-                      cps: Mapping[str, Mapping[str, str]]) -> list[Turnout]:
+def _staging_turnouts(
+    root: ET.Element, index: devices.Index, by_user: Mapping[str, str], cps: Mapping[str, Mapping[str, str]]
+) -> list[Turnout]:
     """The staging switches (M2T), by plant then number; one with no device-master row is left out."""
     switches = set(index.names("turnout", roles=("turnout",)))
     turnout_cp = cps.get("turnout") or {}
@@ -226,8 +235,11 @@ def _staging_turnouts(root: ET.Element, index: devices.Index, by_user: Mapping[s
             continue
         un = _txt(el, "userName")
         if not index.has("turnout", un):
-            print(f"lcos_mqtt_mimic: turnout {sn} ({un or 'no user name'}) in {paths.rel(TABLES)} has no row in "
-                  f"{paths.rel(DEVICES)}; left out", file=sys.stderr)
+            print(
+                f"lcos_mqtt_mimic: turnout {sn} ({un or 'no user name'}) in {paths.rel(TABLES)} has no row in "
+                f"{paths.rel(DEVICES)}; left out",
+                file=sys.stderr,
+            )
             continue
         if un not in switches:
             continue
@@ -235,18 +247,20 @@ def _staging_turnouts(root: ET.Element, index: devices.Index, by_user: Mapping[s
             num = int(un.split()[-1])
         except ValueError:
             continue
-        turnouts.append({
-            "addr": addr,
-            "label": un,
-            "num": num,
-            "plant": turnout_cp.get(un) or infer_plant(un),
-            "feedback": (el.get("feedback") or "").upper(),
-            "n_addr": by_user.get(el.get("sensor2") or ""),
-            "r_addr": by_user.get(el.get("sensor1") or ""),
-            "tip": SWITCH_TIPS.get(num, ""),
-            "level": STAGING,
-            "name": sn,
-        })
+        turnouts.append(
+            {
+                "addr": addr,
+                "label": un,
+                "num": num,
+                "plant": turnout_cp.get(un) or infer_plant(un),
+                "feedback": (el.get("feedback") or "").upper(),
+                "n_addr": by_user.get(el.get("sensor2") or ""),
+                "r_addr": by_user.get(el.get("sensor1") or ""),
+                "tip": SWITCH_TIPS.get(num, ""),
+                "level": STAGING,
+                "name": sn,
+            }
+        )
     turnouts.sort(key=lambda t: (plant_rank(t["plant"]), t["num"]))
     return turnouts
 
@@ -261,8 +275,7 @@ def _staging_heads(cps: Mapping[str, Mapping[str, str]]) -> list[Head]:
                 mast = (row.get("mast_user_name") or "").strip()
                 plant = mast_cp.get(mast) or infer_plant(mast)
                 for h in (row.get("head_system_names") or "").split():
-                    heads.append({"id": head_leaf(h), "systemName": h, "mast": mast, "plant": plant,
-                                  "level": STAGING})
+                    heads.append({"id": head_leaf(h), "systemName": h, "mast": mast, "plant": plant, "level": STAGING})
     heads.sort(key=lambda h: (plant_rank(h["plant"]), h["mast"], h["id"]))
     return heads
 
@@ -276,11 +289,7 @@ def load_levels(root: ET.Element, rr: railroad.Railroad | None = None) -> Layout
     """
     rr = rr or railroad.Railroad()
     dm = rr.device_map
-    in_tables = {
-        _txt(el, "systemName")
-        for tag in ("turnout", "sensor", "signalhead")
-        for el in root.iter(tag)
-    }
+    in_tables = {_txt(el, "systemName") for tag in ("turnout", "sensor", "signalhead") for el in root.iter(tag)}
     blocks_of: dict[str, list[str]] = {}
     for el in root.iter("block"):
         occ = _txt(el, "occupancysensor")
@@ -292,18 +301,20 @@ def load_levels(root: ET.Element, rr: railroad.Railroad | None = None) -> Layout
 
     def virtual(r: railroad.DeviceRow, prefix: str) -> str:
         if not r.jmri_name.startswith(prefix):
-            raise MimicError(f"{dm.path} line {r.line}: {r.user_name} is {r.jmri_name!r}, not a virtual "
-                             f"{prefix}* device; the mimic sets only those directly")
+            raise MimicError(
+                f"{dm.path} line {r.line}: {r.user_name} is {r.jmri_name!r}, not a virtual "
+                f"{prefix}* device; the mimic sets only those directly"
+            )
         return r.jmri_name
 
     def group(r: railroad.DeviceRow) -> str:
         if r.cp:
             return first_place(r.cp)
         for num in re.findall(r"\d+[a-z]?", r.user_name):
-            for key in (num, num.rstrip("ab")):     # a crossover half's block, BS Switch 243a, is its switch's
+            for key in (num, num.rstrip("ab")):  # a crossover half's block, BS Switch 243a, is its switch's
                 if region.get(key):
                     return region[key]
-        sw = re.search(r"\| Switch (\d+)", r.comment or "")     # a spur exit dwarf at a local switch (ADR-024)
+        sw = re.search(r"\| Switch (\d+)", r.comment or "")  # a spur exit dwarf at a local switch (ADR-024)
         if sw and region.get(sw.group(1)):
             return region[sw.group(1)]
         raise MimicError(f"{dm.path} line {r.line}: {r.user_name} has no cp and names no switch with a region")
@@ -318,30 +329,51 @@ def load_levels(root: ET.Element, rr: railroad.Railroad | None = None) -> Layout
         if r.jmri_name not in in_tables:
             continue
         name = virtual(r, level_devices.TURNOUT_PREFIX)
-        turnouts.append({
-            "addr": name, "name": name, "label": r.user_name,
-            "plant": group(r), "feedback": "DIRECT", "n_addr": None, "r_addr": None, "tip": "",
-            "level": LEVELS[r.level], "virtual": True,
-        })
+        turnouts.append(
+            {
+                "addr": name,
+                "name": name,
+                "label": r.user_name,
+                "plant": group(r),
+                "feedback": "DIRECT",
+                "n_addr": None,
+                "r_addr": None,
+                "tip": "",
+                "level": LEVELS[r.level],
+                "virtual": True,
+            }
+        )
     for r in sorted(dm.of("occupancy"), key=order):
         if r.jmri_name not in in_tables:
             continue
         names = blocks_of.get(r.user_name, [])
         name = virtual(r, level_devices.SENSOR_PREFIX)
-        blocks.append({
-            "addr": name, "name": name, "label": " / ".join(names) or r.user_name,
-            "userName": r.user_name, "comment": "", "plant": group(r),
-            "level": LEVELS[r.level], "virtual": True,
-        })
+        blocks.append(
+            {
+                "addr": name,
+                "name": name,
+                "label": " / ".join(names) or r.user_name,
+                "userName": r.user_name,
+                "comment": "",
+                "plant": group(r),
+                "level": LEVELS[r.level],
+                "virtual": True,
+            }
+        )
     # a hidden virtual mast (a destination at a buffer stop) has no heads and no control point: nothing to show
     for r in sorted((m for m in dm.of("mast") if level_devices.HEAD.findall(m.jmri_name)), key=order):
         for h in level_devices.HEAD.findall(r.jmri_name):
             if h not in in_tables:
                 continue
-            heads.append({
-                "id": head_leaf(h), "systemName": h, "mast": r.user_name, "plant": group(r),
-                "level": LEVELS[r.level],
-            })
+            heads.append(
+                {
+                    "id": head_leaf(h),
+                    "systemName": h,
+                    "mast": r.user_name,
+                    "plant": group(r),
+                    "level": LEVELS[r.level],
+                }
+            )
     return {"blocks": blocks, "turnouts": turnouts, "heads": heads}
 
 
@@ -370,8 +402,14 @@ def infer_plant(name: str, cp: str = "") -> str:
         return "East End"
     if "south yard" in blob or blob.startswith("os s-") or blob.startswith("track s-") or blob.startswith("bs s-"):
         return "South Yard"
-    if (blob.startswith("os w-") or blob.startswith("track w-") or blob.startswith("bs w-") or "brick" in blob
-            or "plane" in blob or "scale" in blob):
+    if (
+        blob.startswith("os w-")
+        or blob.startswith("track w-")
+        or blob.startswith("bs w-")
+        or "brick" in blob
+        or "plane" in blob
+        or "scale" in blob
+    ):
         return "Brick Plane"
     return "Other"
 
@@ -386,7 +424,7 @@ def load_cps() -> dict[str, dict[str, str]]:
     if not DEVICES.is_file():
         return {"turnout": turnout, "occupancy": occupancy, "block": block, "mast": mast}
     for row in devices.load(DEVICES):
-        if row.level != STAGING_LEVEL:      # a Store's level-less row (level None) is not staging's either
+        if row.level != STAGING_LEVEL:  # a Store's level-less row (level None) is not staging's either
             continue
         layer, name = row.layer, row.user_name
         plant = infer_plant(name, "" if row.role == "lcc_alias" else devices.place(row))
@@ -438,17 +476,23 @@ def main() -> int:
         # This server talks only MQTT, so it cannot set the main and upper levels' virtual JMRI devices.
         layout = load_layout(levels=False)
         bus = Bus(host, port)
-    except devices.DevicesError as exc:      # a bad row anywhere in the master stops the load, naming file, line and row
+    except devices.DevicesError as exc:  # a bad row anywhere in the master stops the load, naming file, line and row
         raise SystemExit(f"lcos_mqtt_mimic.py: the device master cannot be used: {exc}") from exc
     except (MimicError, BusError) as exc:
         raise SystemExit(str(exc)) from exc
     bus.start()
     html = HTML.read_bytes()
     httpd = ThreadingHTTPServer((args.bind, args.http_port), make_handler(layout, bus, html, SHARED_WEB, SHARED_FILES))
-    url = f"http://127.0.0.1:{args.http_port}/" if args.bind in ("127.0.0.1", "0.0.0.0") else f"http://{args.bind}:{args.http_port}/"
+    url = (
+        f"http://127.0.0.1:{args.http_port}/"
+        if args.bind in ("127.0.0.1", "0.0.0.0")
+        else f"http://{args.bind}:{args.http_port}/"
+    )
     print(f"LCOS mimic UI  {url}", flush=True)
     print(f"MQTT broker    {host}:{port}", flush=True)
-    print(f"Turnouts {len(layout['turnouts'])}  blocks {len(layout['blocks'])}  heads {len(layout['heads'])}", flush=True)
+    print(
+        f"Turnouts {len(layout['turnouts'])}  blocks {len(layout['blocks'])}  heads {len(layout['heads'])}", flush=True
+    )
     print("Publishes track/sensor + track/turnout only (no track/cmd). Ctrl-C to stop.", flush=True)
     try:
         httpd.serve_forever()

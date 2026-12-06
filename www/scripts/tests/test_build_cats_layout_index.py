@@ -1,5 +1,6 @@
 """build_cats_layout_index.py joins desk masts and switch cells to the layout index by name or OS block, and stops
 with CatsIndexError when one has no device there instead of guessing a name."""
+
 from __future__ import annotations
 
 import sys
@@ -7,7 +8,12 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts")
 
 import build_cats_layout_index as cats_index  # noqa: E402
 import build_layout_index as le_index  # noqa: E402
@@ -35,8 +41,9 @@ class JoinKeysTest(unittest.TestCase):
 
     def test_a_layout_index_item_without_every_field_stops_the_build(self) -> None:
         with self.assertRaisesRegex(cats_index.CatsIndexError, "lacks block, comment"):
-            cats_index.le_items({"items": [{k: v for k, v in device("signal", "Mast 1").items()
-                                            if k not in ("block", "comment")}]})
+            cats_index.le_items(
+                {"items": [{k: v for k, v in device("signal", "Mast 1").items() if k not in ("block", "comment")}]}
+            )
         with self.assertRaisesRegex(cats_index.CatsIndexError, "not an object"):
             cats_index.le_items({"items": ["Mast 1"]})
 
@@ -60,8 +67,10 @@ class PlantTest(unittest.TestCase):
 
     def test_a_points_cell_takes_its_turnouts_fields(self) -> None:
         it = cats_index.plant_item((1, 2), (60.0, 90.0), {"OS Switch 9"}, {}, self.by)
-        self.assertEqual((it["publicName"], it["block"], it["cp"], it["x"], it["y"]),
-                         ("Switch 9", "OS Switch 9", "Brick", 90.0, 120.0))
+        self.assertEqual(
+            (it["publicName"], it["block"], it["cp"], it["x"], it["y"]),
+            ("Switch 9", "OS Switch 9", "Brick", 90.0, 120.0),
+        )
         self.assertEqual(it["comment"], "Digicon plant @ 1,2; OS OS Switch 9")
 
     def test_the_turnouts_own_comment_wins(self) -> None:
@@ -135,8 +144,10 @@ class DeskTest(unittest.TestCase):
         self.assertEqual(cats_index.cell_of(ET.fromstring('<SECTION X="-12" Y="4" />')), (-12, 4))
 
     def test_sections_that_share_a_cell_pool_their_blocks(self) -> None:
-        sections = [ET.fromstring(f'<SECTION X="1" Y="2"><SEC_EDGE><BLOCK NAME="{n}" /></SEC_EDGE></SECTION>')
-                    for n in ("OS Switch 1", "OS Switch 2")]
+        sections = [
+            ET.fromstring(f'<SECTION X="1" Y="2"><SEC_EDGE><BLOCK NAME="{n}" /></SEC_EDGE></SECTION>')
+            for n in ("OS Switch 1", "OS Switch 2")
+        ]
         sections.append(ET.fromstring('<SECTION X="3" Y="2"><SEC_EDGE /></SECTION>'))
         self.assertEqual({(1, 2): ["OS Switch 1", "OS Switch 2"]}, cats_index.blocks_by_cell(sections))
 

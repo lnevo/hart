@@ -36,13 +36,19 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-PORTAL = HERE.parent
-ROOT = PORTAL.parent
+ROOT = hartlib.root.REPO_ROOT
+PORTAL = ROOT / "www"
 OUT_INV = PORTAL / "data" / "wiring-inventory.json"
 OUT_REL = OUT_INV.relative_to(PORTAL).as_posix()  # its path in the site (site_views.VIEWS)
-sys.path[:0] = [str(HERE), str(ROOT / "tools" / "wiring")]
+hartlib.root.use("www/scripts", "tools/wiring")
 import write_inventory  # noqa: E402  (the wiring model's inventory sheets; it puts hartlib on the path)
+
 # the sheets' reader; the names the tests and site_views.py take from this module are re-exported
 from wiring_inventory import NEEDED_SHEETS, Built, BuildLog, Inventory, ViewerData  # noqa: E402
 from wiring_inventory import WiringDataError as WiringDataError  # noqa: E402
@@ -137,6 +143,7 @@ def prune(x: object) -> object:
 
 # —— Main ——————————————————————————————————————————————————————————
 
+
 def shown(path: Path) -> str:
     """path relative to the repo when it lies inside it, for messages."""
     try:
@@ -210,8 +217,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out-dir", type=Path, default=PORTAL / "data", help="where the JSON goes")
     ap.add_argument("-q", "--quiet", action="store_true", help="don't list data warnings")
-    ap.add_argument("--check", action="store_true",
-                    help="write nothing; build the JSON in memory and exit 1 when it cannot be built or fails a check")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="write nothing; build the JSON in memory and exit 1 when it cannot be built or fails a check",
+    )
     args = ap.parse_args()
     try:
         inv, log = build()
@@ -232,8 +242,10 @@ def main() -> int:
         print(f"wrote {shown(p)} ({p.stat().st_size // 1024} KB)")
 
     n_pins = sum(len(b["pins"]) for n in inv["nodes"] for b in n["outputs"] + n["inputs"])
-    print(f"{inv['source']['file']}: {len(inv['nodes'])} nodes, {n_pins} pins, {len(inv['signals'])} heads, "
-          f"{len(inv['turnouts'])} turnouts, {len(inv['blocks'])} block sensors")
+    print(
+        f"{inv['source']['file']}: {len(inv['nodes'])} nodes, {n_pins} pins, {len(inv['signals'])} heads, "
+        f"{len(inv['turnouts'])} turnouts, {len(inv['blocks'])} block sensors"
+    )
     if log.scrubbed:
         print(f"scrubbed {len(log.scrubbed)} cell(s) that looked like network details or secrets")
     if log.warnings:

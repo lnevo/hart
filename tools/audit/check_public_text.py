@@ -14,6 +14,7 @@ The repo is public. Three checks:
 PDF text and metadata need ``pypdf`` (in ``ops/hart-ops/.venv`` and CI). Without it the
 PDF check is skipped with a note, except in CI, where that fails.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,13 +28,15 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib import paths  # noqa: E402
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-sys.path.insert(0, str(ROOT / "ops/hart-ops/card_pipeline"))
+hartlib.root.use("ops/hart-ops/card_pipeline", root=ROOT)
 
 from private_name import contains_private_name  # noqa: E402
 
@@ -41,11 +44,24 @@ OFFICE = (".docx", ".pptx", ".xlsx", ".dotx", ".potx", ".xltx")
 AUTHOR_TAGS = ("dc:creator", "cp:lastModifiedBy")
 TOOL_AUTHORS = {"", "python-docx", "python-pptx", "openpyxl"}
 MAX_TEXT = 30_000_000
-MAIL_PROVIDERS = ("icloud.com", "me.com", "mac.com", "gmail.com", "googlemail.com", "yahoo.com",
-                  "outlook.com", "hotmail.com", "live.com", "msn.com", "aol.com", "proton.me",
-                  "protonmail.com", "comcast.net", "verizon.net")
-PERSONAL_EMAIL = re.compile(
-    r"\b[A-Za-z0-9._%+-]+@(?:" + "|".join(re.escape(d) for d in MAIL_PROVIDERS) + r")\b", re.I)
+MAIL_PROVIDERS = (
+    "icloud.com",
+    "me.com",
+    "mac.com",
+    "gmail.com",
+    "googlemail.com",
+    "yahoo.com",
+    "outlook.com",
+    "hotmail.com",
+    "live.com",
+    "msn.com",
+    "aol.com",
+    "proton.me",
+    "protonmail.com",
+    "comcast.net",
+    "verizon.net",
+)
+PERSONAL_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@(?:" + "|".join(re.escape(d) for d in MAIL_PROVIDERS) + r")\b", re.I)
 
 
 def personal_email(text: str) -> bool:
@@ -124,7 +140,11 @@ def problems(files: list[str], fix: bool = False) -> list[str]:
         if path.suffix.lower() in OFFICE:
             try:
                 with zipfile.ZipFile(path) as z:
-                    core = z.read("docProps/core.xml").decode("utf-8", "ignore") if "docProps/core.xml" in z.namelist() else ""
+                    core = (
+                        z.read("docProps/core.xml").decode("utf-8", "ignore")
+                        if "docProps/core.xml" in z.namelist()
+                        else ""
+                    )
                 text = office_text(path)
             except zipfile.BadZipFile as exc:  # a damaged file should not hide the others
                 out.append(f"cannot read {rel}: {exc}")

@@ -1,4 +1,5 @@
 """tools/audit/test_classes.py: the classes check.sh runs as separate jobs for a BY_CLASS file."""
+
 from __future__ import annotations
 
 import re
@@ -8,7 +9,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 SCRIPT = ROOT / "tools/audit/test_classes.py"
 CHECK = ROOT / "tools/check.sh"
 
@@ -24,16 +30,19 @@ def classes(source: str, *args: str) -> subprocess.CompletedProcess:
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "test_sample.py"
         path.write_text(source, encoding="utf-8")
-        return subprocess.run([sys.executable, str(SCRIPT), str(path), *args], capture_output=True, text=True,
-                              timeout=30)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), str(path), *args], capture_output=True, text=True, timeout=30
+        )
 
 
 class TestClasses(unittest.TestCase):
     def test_only_classes_that_hold_tests_in_file_order(self) -> None:
-        done = classes("import unittest\n"
-                       "class Base(unittest.TestCase):\n    def setUp(self): pass\n"
-                       "class B(Base):\n    def test_one(self): pass\n"
-                       "class A(unittest.TestCase):\n    def test_two(self): pass\n    def test_three(self): pass\n")
+        done = classes(
+            "import unittest\n"
+            "class Base(unittest.TestCase):\n    def setUp(self): pass\n"
+            "class B(Base):\n    def test_one(self): pass\n"
+            "class A(unittest.TestCase):\n    def test_two(self): pass\n    def test_three(self): pass\n"
+        )
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual(["test_sample.A", "test_sample.B"], sorted(done.stdout.split()))
 
@@ -42,13 +51,23 @@ class TestClasses(unittest.TestCase):
         self.assertEqual(1, classes("import unittest\nclass A(unittest.TestCase):\n    pass\n").returncode)
 
     def test_methods_of_one_class_are_printed_as_test_ids(self) -> None:
-        done = classes("import unittest\n"
-                       "class A(unittest.TestCase):\n    def test_two(self): pass\n    def test_three(self): pass\n"
-                       "class B(unittest.TestCase):\n    def test_one(self): pass\n", "--methods", "test_sample.A")
+        done = classes(
+            "import unittest\n"
+            "class A(unittest.TestCase):\n    def test_two(self): pass\n    def test_three(self): pass\n"
+            "class B(unittest.TestCase):\n    def test_one(self): pass\n",
+            "--methods",
+            "test_sample.A",
+        )
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual(["test_sample.A.test_three", "test_sample.A.test_two"], sorted(done.stdout.split()))
-        self.assertEqual(1, classes("import unittest\nclass A(unittest.TestCase):\n    def test_x(self): pass\n",
-                                    "--methods", "test_sample.Nope").returncode)
+        self.assertEqual(
+            1,
+            classes(
+                "import unittest\nclass A(unittest.TestCase):\n    def test_x(self): pass\n",
+                "--methods",
+                "test_sample.Nope",
+            ).returncode,
+        )
 
     def test_check_sh_selects_each_class_by_its_printed_name(self) -> None:
         self.assertIn('-p "$f" -k "$c."', CHECK.read_text(encoding="utf-8"))
@@ -79,21 +98,27 @@ class TestClasses(unittest.TestCase):
             picked = []
             for c in printed:
                 loader = unittest.TestLoader()
-                loader.testNamePatterns = [f"*{c}.*"]          # what unittest -k makes of a pattern with no *
+                loader.testNamePatterns = [f"*{c}.*"]  # what unittest -k makes of a pattern with no *
                 picked += _ids(loader.discover(str(path.parent), pattern=name))
             self.assertEqual(sorted(everything), sorted(picked))
 
     def test_the_deploy_files_split_everywhere_but_unsharded_ci(self) -> None:
         # check.sh's own BY_CLASS lines, run in bash: a sharded CI run splits the deploy files so shards.py can place
         # their classes on different runners; unsharded CI keeps one job per file
-        lines = [x for x in CHECK.read_text(encoding="utf-8").splitlines()
-                 if re.match(r"(\[\[.*\]\] \|\| )?BY_CLASS\+?=", x)]
+        lines = [
+            x for x in CHECK.read_text(encoding="utf-8").splitlines() if re.match(r"(\[\[.*\]\] \|\| )?BY_CLASS\+?=", x)
+        ]
         deploy = {"test_deploy_gates.py", "test_deploy_preflight.py"}
         for ci, shard, split in (("", "", True), ("true", "2/3", True), ("true", "", False)):
             with self.subTest(CI=ci, SHARD=shard):
                 env = {"PATH": "/usr/bin:/bin", "SHARD": shard, **({"CI": ci} if ci else {})}
-                done = subprocess.run(["bash", "-c", "\n".join([*lines, 'echo "$BY_CLASS"'])], capture_output=True,
-                                      text=True, env=env, timeout=30)
+                done = subprocess.run(
+                    ["bash", "-c", "\n".join([*lines, 'echo "$BY_CLASS"'])],
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                    timeout=30,
+                )
                 self.assertEqual(0, done.returncode, done.stderr)
                 got = set(done.stdout.split())
                 self.assertIn("test_worktrees.py", got)

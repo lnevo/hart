@@ -3,7 +3,7 @@
 
 A page named in share-cards.json gets its own picture in the Open Graph tags the build adds;
 every other page keeps the site card (assets/icons/share-card.jpg). Pages in Operations,
-Behind the Scenes and The Diverging Route are expected to have one, about the page's own
+Backstage and The Diverging Route are expected to have one, about the page's own
 subject rather than its section. Paperwork pages and hubs without a subject picture share the
 Operations card ("shared": true), by the owner's choice.
 
@@ -26,7 +26,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-PORTAL = Path(__file__).resolve().parents[1]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+PORTAL = REPO_ROOT / "www"
 CARDS = PORTAL / "scripts" / "share-cards.json"
 SIZE = (1200, 630)
 DEFAULT = {"image": "assets/icons/share-card.jpg", "alt": "Neville Island from above"}
@@ -82,7 +87,12 @@ def expected_pages(pages: list[Path], portal: Path = PORTAL) -> list[Path]:
     site = json.loads((portal / "data" / "site.json").read_text(encoding="utf-8"))
     out = []
     for rel in pages:
-        if rel.suffix != ".html" or "files" in rel.parts or rel.parts[:2] == ("docs", "html") or rel.as_posix() in NO_CARD_PAGES:
+        if (
+            rel.suffix != ".html"
+            or "files" in rel.parts
+            or rel.parts[:2] == ("docs", "html")
+            or rel.as_posix() in NO_CARD_PAGES
+        ):
             continue
         text = (portal / rel).read_text(encoding="utf-8", errors="replace")
         if not _is_stub(text) and section_of(rel, text, site) in SECTIONS:
@@ -211,7 +221,9 @@ def review(pages: list[Path], cards: dict[str, dict], portal: Path = PORTAL) -> 
         elif (size := _image_size(path)) not in (None, SIZE):
             faults.append(f"{page}: {image} is {size[0]} x {size[1]}, not {SIZE[0]} x {SIZE[1]}")
         for seen, value, what in ((seen_image, image, "image"), (seen_from, card.get("from", ""), "source picture")):
-            if value and value in seen and not card.get("shared"):  # "shared": the owner chose one picture for several pages
+            if (
+                value and value in seen and not card.get("shared")
+            ):  # "shared": the owner chose one picture for several pages
                 faults.append(f"{page}: same {what} as {seen[value]} ({value})")
             seen.setdefault(value, page)
     return missing, faults

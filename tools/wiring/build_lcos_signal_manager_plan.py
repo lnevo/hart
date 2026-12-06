@@ -9,6 +9,7 @@ Every sheet is generated, so nothing depends on an earlier workbook:
   Legend         how to read the rest
 Stops if a signal, block or switch named in the notes is not in the live data.
 """
+
 from __future__ import annotations
 
 import csv
@@ -23,14 +24,16 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
-sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
-                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices, paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 LCOS = ROOT / "docs/wiring/lcos"
 PLAN = LCOS / "lcos_signal_manager_config_plan.xlsx"
 from hartlib import wiring  # noqa: E402  the wired heads (wiring.csv)
+
 LOGIC = LCOS / "lcos_signal_logic.csv"
 NOTES = LCOS / "lcos_signal_plan_notes.csv"
 TABLES = paths.TABLES_XML
@@ -39,11 +42,29 @@ BLOCK_RE = re.compile(r"Node: (\d+) Block: (\d+)")
 TURNOUT_RE = re.compile(r"Node: (\d+) Turnout: (\d+)")
 
 SIGNAL_HEADERS = [
-    "Node", "MQTT node", "Location", "Mast", "Head", "LCOS Signal", "UID", "Packed / IH",
-    "Port STOP (R)", "Port STOP OU", "Port APPROACH (Y)", "Port APPROACH OU",
-    "Port CLEAR (G)", "Port CLEAR OU", "Plant", "Signal role", "Turnout polarity",
-    "OR aspect", "Turnouts (name + Node:id)", "Blocks throat A,B (before)",
-    "Blocks main C,D (normal)", "Blocks diverge E,F", "Boundary note",
+    "Node",
+    "MQTT node",
+    "Location",
+    "Mast",
+    "Head",
+    "LCOS Signal",
+    "UID",
+    "Packed / IH",
+    "Port STOP (R)",
+    "Port STOP OU",
+    "Port APPROACH (Y)",
+    "Port APPROACH OU",
+    "Port CLEAR (G)",
+    "Port CLEAR OU",
+    "Plant",
+    "Signal role",
+    "Turnout polarity",
+    "OR aspect",
+    "Turnouts (name + Node:id)",
+    "Blocks throat A,B (before)",
+    "Blocks main C,D (normal)",
+    "Blocks diverge E,F",
+    "Boundary note",
 ]
 
 LEGEND = [
@@ -67,8 +88,7 @@ LEGEND = [
     "block sets STOP or APPROACH. 2-head top = Main/Stop; bottom = "
     "Diverged/Stop (unused disc stays red). Diverge dwarfs = Diverged/Stop. "
     "Balloon 2035/2036 = — / Approach.",
-    "  C13: motors on OU2; 8LA/8LB Digicon on OU3. Switch 7/11/13 are TWOSENSOR. "
-    "Switch 7/9/11 are on Node 13 OU2.",
+    "  C13: motors on OU2; 8LA/8LB Digicon on OU3. Switch 7/11/13 are TWOSENSOR. Switch 7/9/11 are on Node 13 OU2.",
     "",
     "Turnouts / Blocks Node:id match JMRI comments:",
     "  Node: N Turnout: T   (T is 0-based LCOS turnout index on that client)",
@@ -125,8 +145,10 @@ def mast_names(masters: Iterable[devices.MasterRow] | None = None) -> dict[str, 
         if r.layer != "mast" or not r.id:
             continue
         if r.id in out:
-            raise SignalPlanError(f"mast ID {r.id} names {out[r.id]} and {r.user_name} on two levels of the device "
-                                  "master; the LCOS hand files cannot tell them apart")
+            raise SignalPlanError(
+                f"mast ID {r.id} names {out[r.id]} and {r.user_name} on two levels of the device "
+                "master; the LCOS hand files cannot tell them apart"
+            )
         out[r.id] = r.user_name
     return out
 
@@ -140,8 +162,9 @@ def load_keyed(path: Path, names: Mapping[str, str]) -> dict[tuple[str, str], di
         reader = csv.DictReader(f)
         for row in reader:
             if row["mast"] not in names:
-                raise SignalPlanError(f"{paths.rel(path)}:{reader.line_num}: {row['mast']!r} is no mast ID of the "
-                                      "device master")
+                raise SignalPlanError(
+                    f"{paths.rel(path)}:{reader.line_num}: {row['mast']!r} is no mast ID of the device master"
+                )
             out[(names[row["mast"]], row["head"])] = row
     return out
 
@@ -159,9 +182,11 @@ def load_live_ids() -> tuple[dict[str, tuple[int, int]], dict[str, tuple[int, in
         m = BLOCK_RE.search(sensor.findtext("comment") or "")
         if m and not index.has("occupancy", name):
             # a Store not split yet can hold it: say so, and leave it out
-            print(f"build_lcos_signal_manager_plan: sensor {sensor.findtext('systemName')} ({name or 'no user name'}) "
-                  f"has a block comment in {paths.rel(TABLES)} but no occupancy row in the device master; left out",
-                  file=sys.stderr)
+            print(
+                f"build_lcos_signal_manager_plan: sensor {sensor.findtext('systemName')} ({name or 'no user name'}) "
+                f"has a block comment in {paths.rel(TABLES)} but no occupancy row in the device master; left out",
+                file=sys.stderr,
+            )
         if name in detectors and m:
             blocks[name] = (int(m.group(1)), int(m.group(2)))
     turnouts: dict[str, tuple[int, int]] = {}
@@ -169,9 +194,11 @@ def load_live_ids() -> tuple[dict[str, tuple[int, int]], dict[str, tuple[int, in
         name = (turnout.findtext("userName") or "").strip()
         m = TURNOUT_RE.search(turnout.findtext("comment") or "")
         if m and not index.has("turnout", name):
-            print(f"build_lcos_signal_manager_plan: turnout {turnout.findtext('systemName')} "
-                  f"({name or 'no user name'}) in {paths.rel(TABLES)} has no turnout row in the device master; left out",
-                  file=sys.stderr)
+            print(
+                f"build_lcos_signal_manager_plan: turnout {turnout.findtext('systemName')} "
+                f"({name or 'no user name'}) in {paths.rel(TABLES)} has no turnout row in the device master; left out",
+                file=sys.stderr,
+            )
         if name in switches and m:
             turnouts[name] = (int(m.group(1)), int(m.group(2)))
     return blocks, turnouts
@@ -208,18 +235,33 @@ def signal_rows(blocks, turnouts) -> tuple[list[list], set[str]]:
     for key, head in heads.items():
         ports = head["lamps"]
         note, rule = notes[key], logic[key]
-        rows.append([
-            head["parent_node_id"], int(head["mqtt_node"]), head["board_location"], key[0], key[1],
-            int(head["signal_index"]), int(head["uid"]), head["packed"],
-            port_index(ports["R"]), ports["R"], port_index(ports["Y"]), ports["Y"],
-            port_index(ports["G"]), ports["G"], note["plant"], note["signal_role"],
-            rule["turnout_polarity"], rule["or_aspect"],
-            describe(note["turnouts"], turnouts, "Turnout", unknown),
-            describe(note["blocks_throat"], blocks, "Block", unknown),
-            describe(note["blocks_main"], blocks, "Block", unknown),
-            describe(note["blocks_diverge"], blocks, "Block", unknown),
-            note["boundary_note"],
-        ])
+        rows.append(
+            [
+                head["parent_node_id"],
+                int(head["mqtt_node"]),
+                head["board_location"],
+                key[0],
+                key[1],
+                int(head["signal_index"]),
+                int(head["uid"]),
+                head["packed"],
+                port_index(ports["R"]),
+                ports["R"],
+                port_index(ports["Y"]),
+                ports["Y"],
+                port_index(ports["G"]),
+                ports["G"],
+                note["plant"],
+                note["signal_role"],
+                rule["turnout_polarity"],
+                rule["or_aspect"],
+                describe(note["turnouts"], turnouts, "Turnout", unknown),
+                describe(note["blocks_throat"], blocks, "Block", unknown),
+                describe(note["blocks_main"], blocks, "Block", unknown),
+                describe(note["blocks_diverge"], blocks, "Block", unknown),
+                note["boundary_note"],
+            ]
+        )
     rows.sort(key=lambda r: (int(r[0][1:]), r[5], r[3], r[4]))
     return rows, unknown
 

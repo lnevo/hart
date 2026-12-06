@@ -30,6 +30,7 @@ tracks by block ID; `merged(data, "preferences")` gives that view with each trac
 names (prefs_named: hartlib.track_names.pref_section), and stops on a hand section that names a track
 (track_names.pref_problems). `view` puts both merged files in the plugin's folder.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -47,9 +48,9 @@ SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 KINDS = ("plan_overrides", "preferences", "signals")
 GENERATED = "plan_generated"  # the generated half of plan_overrides: same sections, written by three builders
 PREFS_GENERATED = "preferences_generated"  # the generated half of preferences: written by build_staging_sets.py
-GENERATED_OF = {"plan_overrides": GENERATED, "preferences": PREFS_GENERATED}   # hand kind -> its generated kind
-NAME_MAIN = track_names.NAME_MAIN   # staging's generated key: the runs of its main lines (build_main_route.py)
-SECTIONS = "_sections"        # the key a combined file holds, true (the plugin's layers.SECTIONS)
+GENERATED_OF = {"plan_overrides": GENERATED, "preferences": PREFS_GENERATED}  # hand kind -> its generated kind
+NAME_MAIN = track_names.NAME_MAIN  # staging's generated key: the runs of its main lines (build_main_route.py)
+SECTIONS = "_sections"  # the key a combined file holds, true (the plugin's layers.SECTIONS)
 
 
 class LayerFileError(HartlibError, ValueError):
@@ -87,11 +88,15 @@ def read_file(kind: str, data: Path = SCHEMATIC) -> dict:
     p = path(kind, data)
     stale = sorted(f.name for f in Path(data).glob(f"*.{kind}.json") if f.name != "sheet.preferences.json")
     if (Path(data) / "sheet.preferences.json").exists() and kind == "preferences":
-        raise LayerFileError(f"sheet.preferences.json beside {p.name}: the page's preferences are the main_upper "
-                             f"section of {p.name}; move its keys there and delete it")
+        raise LayerFileError(
+            f"sheet.preferences.json beside {p.name}: the page's preferences are the main_upper "
+            f"section of {p.name}; move its keys there and delete it"
+        )
     if stale:
-        raise LayerFileError(f"{', '.join(stale)} beside {p.name}: move each into its section of {p.name} and "
-                             "delete it (the plugin stops on an input with both)")
+        raise LayerFileError(
+            f"{', '.join(stale)} beside {p.name}: move each into its section of {p.name} and "
+            "delete it (the plugin stops on an input with both)"
+        )
     try:
         text = p.read_text(encoding="utf-8")
     except OSError as exc:
@@ -127,8 +132,9 @@ def texts(updates: Mapping[tuple[str, str], dict], data: Path = SCHEMATIC) -> di
     by_kind: dict[str, dict[str, dict]] = {}
     for (kind, sheet), section in updates.items():
         if not isinstance(section, dict):
-            raise LayerFileError(f"{path(kind, data).name} section {sheet!r}: must be an object, "
-                                 f"not {type(section).__name__}")
+            raise LayerFileError(
+                f"{path(kind, data).name} section {sheet!r}: must be an object, not {type(section).__name__}"
+            )
         by_kind.setdefault(kind, {})[sheet] = section
     out = {}
     for kind, new in by_kind.items():
@@ -209,8 +215,9 @@ def merged(data: Path = SCHEMATIC, kind: str = "plan_overrides", main: bool = Tr
     if gen_kind != GENERATED:
         flagged = sorted(k for k, v in gen.items() if not k.startswith("_") and NAME_MAIN in v)
         if flagged:
-            raise LayerFileError(f"{path(gen_kind, data).name}[{', '.join(flagged)}]: {NAME_MAIN} belongs in "
-                                 f"{PLAN_GENERATED_FILE}")
+            raise LayerFileError(
+                f"{path(gen_kind, data).name}[{', '.join(flagged)}]: {NAME_MAIN} belongs in {PLAN_GENERATED_FILE}"
+            )
     whole = merge(hand, gen) if gen else hand
     return named(whole, gen, data, main) if kind == "plan_overrides" else prefs_named(whole, hand, data)
 
@@ -306,8 +313,11 @@ def view(data: Path = SCHEMATIC) -> Path:
     data = Path(data).resolve()
     # plan_overrides.json is merged whenever the name store adds to it (its track names), generated file or not, and
     # preferences.json whenever it names a track by ID (_names_tracks)
-    whole_texts = {f"{kind}.json": dumps(merged(data, kind)) for kind, gen in GENERATED_OF.items()
-                   if path(gen, data).exists() or _names_tracks(kind, data)}
+    whole_texts = {
+        f"{kind}.json": dumps(merged(data, kind))
+        for kind, gen in GENERATED_OF.items()
+        if path(gen, data).exists() or _names_tracks(kind, data)
+    }
     if not whole_texts:
         return data
     root = paths.cache_dir("plan-merged") / hashlib.sha256(str(data).encode()).hexdigest()[:12]
@@ -321,14 +331,14 @@ def view(data: Path = SCHEMATIC) -> Path:
         link = root / entry.name
         if link.is_symlink() and Path(os.readlink(link)) == entry:
             continue
-        tmp_link = root / f".{entry.name}.{os.getpid()}.link"      # swapped in whole: another process may be reading
+        tmp_link = root / f".{entry.name}.{os.getpid()}.link"  # swapped in whole: another process may be reading
         tmp_link.unlink(missing_ok=True)
         tmp_link.symlink_to(entry)
         os.replace(tmp_link, link)
     for name, text in whole_texts.items():
-        target = root / name                 # a link left by an older view (preferences.json was one) is replaced
+        target = root / name  # a link left by an older view (preferences.json was one) is replaced
         if target.is_symlink() or not target.exists() or target.read_text(encoding="utf-8") != text:
-            tmp = root / f".{name}.{os.getpid()}.tmp"                  # one name per process, replaced whole
+            tmp = root / f".{name}.{os.getpid()}.tmp"  # one name per process, replaced whole
             tmp.write_text(text, encoding="utf-8")
             os.replace(tmp, target)
     for stale in root.iterdir():
@@ -340,6 +350,7 @@ def view(data: Path = SCHEMATIC) -> Path:
 @dataclass(frozen=True)
 class Section:
     """One sheet's section of one layer file, as a value a caller can hand on (the page's preferences, say)."""
+
     kind: str
     sheet: str
     data: Path = SCHEMATIC

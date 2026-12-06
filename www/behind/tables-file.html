@@ -6,11 +6,12 @@
   <title>The tables file: one file that is the railroad — HART</title>
   <meta name="description" content="How the JMRI tables file that holds every switch, sensor, block, signal and route is laid out, with every object in it to browse.">
   <link rel="stylesheet" href="../css/ops.css">
+  <script src="../js/theme.js"></script>
   <style>
     /* One figure: shapes use the site tokens. */
     .jm-svg { display: block; width: 100%; max-width: 38rem; height: auto; margin: 0 auto; font-family: var(--font-body); }
     .jm-svg .box { fill: var(--card); stroke: var(--rule); stroke-width: 1.5; }
-    .jm-svg .own { fill: var(--brand); stroke: var(--brand); }
+    .jm-svg .own { fill: var(--brand-bg); stroke: var(--brand-bg); }
     .jm-svg .band { fill: var(--paper-2); stroke: none; }
     .jm-svg .pill { fill: var(--card); stroke: var(--accent); stroke-width: 1.5; }
     .jm-svg .line { fill: none; stroke: var(--ink-soft); stroke-width: 2; }
@@ -19,18 +20,18 @@
     .jm-svg .head-soft { fill: var(--muted); }
     .jm-svg text { fill: var(--ink); font-size: 14px; }
     .jm-svg .t-b { font-weight: 700; }
-    .jm-svg .t-w { fill: #fff; }
+    .jm-svg .t-w { fill: var(--on-brand); }
     .jm-svg .t-s { fill: var(--muted); font-size: 13px; }
     .jm-lamps td:first-child { font-weight: 700; white-space: nowrap; }
     /* Order-of-the-file bar and its table. */
     .jm-svg .acc { fill: var(--accent); stroke: var(--accent); }
-    .jm-svg .t-d { fill: #1a1406; }
+    .jm-svg .t-d { fill: var(--on-accent); }
     .tf-pair { margin: .5rem 0 1rem; }
     .tf-order td.num { text-align: right; white-space: nowrap; }
     /* Tables browser. */
     .tb-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .75rem; }
     .tb-tabs button { font: inherit; font-size: .9rem; padding: .35rem .7rem; border: 1px solid var(--rule); background: var(--card); color: var(--ink); cursor: pointer; }
-    .tb-tabs button[aria-selected="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .tb-tabs button[aria-selected="true"] { background: var(--brand-bg); border-color: var(--brand-bg); color: var(--on-brand); }
     .tb-pick { display: none; width: 100%; font: inherit; padding: .5rem .65rem; border: 1px solid var(--rule); background: var(--card); color: var(--ink); }
     .tb-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .6rem; }
     .tb-bar input { flex: 1 1 14rem; min-width: 0; font: inherit; padding: .45rem .65rem; border: 1px solid var(--rule); background: var(--card); }

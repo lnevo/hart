@@ -16,6 +16,7 @@ A change to a main or upper bean that a PR means to make (a listed tables.xml di
     python3 tools/schematic/tests/test_bean_goldens.py --write
 and the PR shows the fixture's diff. What JMRI or discovery derives (block paths, Signal Mast Logic, the
 intermediateSignal property) is left out: those change on a rediscovery, not in the bean process."""
+
 from __future__ import annotations
 
 import copy
@@ -27,20 +28,38 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/schematic")
 import le_tables as lt  # noqa: E402
-from hartlib import block_lengths, devices, level_devices, paths, railroad, startup_logixng, tables, tables_sections  # noqa: E402
+from hartlib import (  # noqa: E402
+    block_lengths,
+    devices,
+    level_devices,
+    paths,
+    railroad,
+    startup_logixng,
+    tables,
+    tables_sections,
+)
 from hartlib import tables_build as tb  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "main_upper_beans.txt"
 WRITE = "python3 tools/schematic/tests/test_bean_goldens.py --write"
-DERIVED = ("path", "properties")      # block paths (PanelPro) and mast properties (discovery): not a bean process's
+DERIVED = ("path", "properties")  # block paths (PanelPro) and mast properties (discovery): not a bean process's
 LOGIXNG = ("LogixNG", "ConditionalNG", "DigitalMany", "ActionSensor", "ActionTurnout")
 LEVELS = level_devices.LEVELS
-HELIX = ("Track Helix Inner", "Track Helix Outer")     # staging blocks with a row on every level they climb through
+HELIX = ("Track Helix Inner", "Track Helix Outer")  # staging blocks with a row on every level they climb through
 # The sections a bean of the master lands in: the master's own and the template's that take master beans too
-BEAN_SECTIONS = tables_sections.MASTER_SECTIONS + (tables_sections.INTERNAL_SENSORS, tables_sections.LOGIXNGS,
-                                      tables_sections.CONDITIONALNGS, tables_sections.DIGITAL_ACTIONS)
+BEAN_SECTIONS = tables_sections.MASTER_SECTIONS + (
+    tables_sections.INTERNAL_SENSORS,
+    tables_sections.LOGIXNGS,
+    tables_sections.CONDITIONALNGS,
+    tables_sections.DIGITAL_ACTIONS,
+)
 
 
 def committed() -> ET.Element:
@@ -66,8 +85,12 @@ def golden_lines(root: ET.Element, names: set[str] | None = None) -> list[str]:
     layout block whose occupancy sensor is a main and upper one (a helix block), as "detector\\t<tag> <system
     name>\\t<sensor>"."""
     names = lt.level_bean_names() if names is None else names
-    out = [f"{section_of(sec)}\t{bean_text(el)}" for sec in tables.elements(root) for el in tables.elements(sec)
-           if lt.is_level_bean(el, names)]
+    out = [
+        f"{section_of(sec)}\t{bean_text(el)}"
+        for sec in tables.elements(root)
+        for el in tables.elements(sec)
+        if lt.is_level_bean(el, names)
+    ]
     level = {tables.user_name(s) for s in tables.sensors(root) if lt.is_level_bean(s, names)}
     for b in tables.blocks(root):
         if not lt.is_level_bean(b, names) and (b.findtext("occupancysensor") or "").strip() in level:
@@ -93,7 +116,7 @@ class EveryLevelBeans(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.base = tb.base().root
-        tables_sections.jmri_sort(cls.base)              # the order build_tables.py writes
+        tables_sections.jmri_sort(cls.base)  # the order build_tables.py writes
 
     def test_the_template_and_master_beans_are_the_committed_bean_sections(self) -> None:
         built = {section_of(s): s for s in tables.elements(self.base)}
@@ -114,10 +137,19 @@ class EveryLevelBeans(unittest.TestCase):
         """No level is left to another process (GENERATED_LEVELS went in step 11): every main and upper row's names
         are among master_beans' beans."""
         rows = [r.cells() for r in devices.load()]
-        made = {n for els in tb.master_beans(rows, block_lengths.operating_lengths(tb.BLOCK_LENGTHS)).values()
-                for el in els for n in (tables.system_name(el), tables.user_name(el))}
-        level = {n for r in rows if r["level"] in LEVELS and r["assignment"] != "none" and r["role"] != "lcc_alias"
-                 for n in (r["user_name"], tb.bean_name(r)) if n}
+        made = {
+            n
+            for els in tb.master_beans(rows, block_lengths.operating_lengths(tb.BLOCK_LENGTHS)).values()
+            for el in els
+            for n in (tables.system_name(el), tables.user_name(el))
+        }
+        level = {
+            n
+            for r in rows
+            if r["level"] in LEVELS and r["assignment"] != "none" and r["role"] != "lcc_alias"
+            for n in (r["user_name"], tb.bean_name(r))
+            if n
+        }
         self.assertTrue(level)
         self.assertEqual(set(), level - made)
 
@@ -133,14 +165,24 @@ class MainUpperBeans(unittest.TestCase):
 
     def test_the_committed_tables_hold_the_fixtures_beans(self) -> None:
         got = golden_lines(self.root, self.names)
-        self.assertEqual(self.golden, got, f"main and upper beans changed; if the PR means it, run {WRITE}\n"
-                         + diff(self.golden, got))
+        self.assertEqual(
+            self.golden,
+            got,
+            f"main and upper beans changed; if the PR means it, run {WRITE}\n" + diff(self.golden, got),
+        )
 
     def test_the_fixture_holds_every_kind(self) -> None:
         kinds = Counter(line.split("\t", 1)[0] for line in self.golden)
-        for kind in ("turnouts InternalTurnoutManagerXml", "sensors InternalSensorManagerXml", "blocks BlockManagerXml",
-                     "layoutblocks LayoutBlockManagerXml", "signalheads AbstractSignalHeadManagerXml",
-                     "signalmasts DefaultSignalMastManagerXml", "LogixNGs DefaultLogixNGManagerXml", "detector"):
+        for kind in (
+            "turnouts InternalTurnoutManagerXml",
+            "sensors InternalSensorManagerXml",
+            "blocks BlockManagerXml",
+            "layoutblocks LayoutBlockManagerXml",
+            "signalheads AbstractSignalHeadManagerXml",
+            "signalmasts DefaultSignalMastManagerXml",
+            "LogixNGs DefaultLogixNGManagerXml",
+            "detector",
+        ):
             self.assertIn(kind, kinds)
 
     def test_every_main_and_upper_row_has_its_beans_and_every_bean_its_row(self) -> None:
@@ -173,8 +215,11 @@ class MainUpperBeans(unittest.TestCase):
 
     def test_every_turnout_and_detector_starts_clear_or_set(self) -> None:
         """The startup LogixNG: one ActionTurnout per main and upper turnout and one ActionSensor per block sensor."""
-        kinds = Counter(ET.fromstring(line.split("\t", 1)[1]).tag for line in self.golden
-                        if line.startswith("LogixNGDigitalActions"))
+        kinds = Counter(
+            ET.fromstring(line.split("\t", 1)[1]).tag
+            for line in self.golden
+            if line.startswith("LogixNGDigitalActions")
+        )
         beans = Counter(line.split("\t", 1)[0] for line in self.golden)
         self.assertEqual(kinds["ActionTurnout"], beans["turnouts InternalTurnoutManagerXml"])
         self.assertEqual(kinds["ActionSensor"], beans["sensors InternalSensorManagerXml"])
@@ -182,8 +227,12 @@ class MainUpperBeans(unittest.TestCase):
     def test_a_main_or_upper_bean_is_found_by_its_row_not_its_name(self) -> None:
         """is_level_bean reads the rows: a turnout row bound to a physical name (a swap, ADR-028) is still a main or
         upper bean, and a staging bean is not one."""
-        rows = [dataclasses.replace(r, jmri_name="M2T3308", assignment="field", start="")
-                if r.id == "switch:107" and r.level == 2 else r for r in devices.load()]
+        rows = [
+            dataclasses.replace(r, jmri_name="M2T3308", assignment="field", start="")
+            if r.id == "switch:107" and r.level == 2
+            else r
+            for r in devices.load()
+        ]
         names = lt.level_bean_names(rows=rows)
         turnout = ET.fromstring("<turnout><systemName>M2T3308</systemName><userName>Switch 107</userName></turnout>")
         self.assertTrue(lt.is_level_bean(turnout, names))
@@ -199,21 +248,30 @@ class RowCellsAreTheGoldenBeans(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.rows = [r.cells() for r in devices.load() if r.level_cell in LEVELS]
-        cls.beans = [(line.split("\t", 1)[0], ET.fromstring(line.split("\t", 1)[1])) for line in read_fixture()
-                     if not line.startswith("detector")]
+        cls.beans = [
+            (line.split("\t", 1)[0], ET.fromstring(line.split("\t", 1)[1]))
+            for line in read_fixture()
+            if not line.startswith("detector")
+        ]
 
     def test_every_beans_comment_is_its_rows_bean_comment(self) -> None:
-        layer = {"turnout": "turnout", "sensor": "occupancy", "block": "block", "signalhead": "head",
-                 "signalmast": "mast", "virtualsignalmast": "mast"}
+        layer = {
+            "turnout": "turnout",
+            "sensor": "occupancy",
+            "block": "block",
+            "signalhead": "head",
+            "signalmast": "mast",
+            "virtualsignalmast": "mast",
+        }
         cells = {(r["layer"], r["user_name"]): r["bean_comment"] for r in self.rows if r["bean_comment"]}
         got, seen = {}, set()
         for _sec, el in self.beans:
             if el.tag not in layer or el.find("comment") is None:
-                continue                # a names-only block pass and a layout block carry no comment
+                continue  # a names-only block pass and a layout block carry no comment
             key = (layer[el.tag], tables.user_name(el))
             seen.add(key)
             got[key] = el.findtext("comment")
-        self.assertEqual(len(got), 39 + 126 + 103 + 76 + 68)   # blocks and sensors: six crossover halves (b) added
+        self.assertEqual(len(got), 39 + 126 + 103 + 76 + 68)  # blocks and sensors: six crossover halves (b) added
         bad = [f"{k}: tables.xml {got[k]!r}, row {cells.get(k)!r}" for k in sorted(got) if cells.get(k) != got[k]]
         self.assertEqual([], bad[:10], f"{len(bad)} beans")
         self.assertEqual(sorted(set(cells) - seen), [], "rows with a bean_comment and no bean")
@@ -230,8 +288,10 @@ class RowCellsAreTheGoldenBeans(unittest.TestCase):
                 self.assertNotIn(".py", c)
                 self.assertNotIn("device map", c)
                 if r["layer"] in ("turnout", "occupancy", "head"):
-                    self.assertIn(f"| {level_devices.VIRTUAL_NOTE}" if r["layer"] != "occupancy"
-                                  else level_devices.VIRTUAL_NOTE, c)
+                    self.assertIn(
+                        f"| {level_devices.VIRTUAL_NOTE}" if r["layer"] != "occupancy" else level_devices.VIRTUAL_NOTE,
+                        c,
+                    )
                 if r["layer"] == "block":
                     self.assertRegex(c, r"^BS .+ / IS:HART:C3:B:")
 
@@ -247,11 +307,14 @@ class RowCellsAreTheGoldenBeans(unittest.TestCase):
         """device_map_rows.bean_cells, given the committed rows with the two cells emptied and the committed thrown
         switches, writes back the committed cells (no plugin needed)."""
         import device_map_rows
+
         thrown = frozenset(r["id"].removeprefix("switch:") for r in self.rows if r["start"] == "thrown")
         blank = [r.cells() | {"start": "", "bean_comment": ""} for r in devices.load()]
         got = device_map_rows.bean_cells(blank, thrown)
         want = [r.cells() for r in devices.load()]
-        self.assertEqual([(r["start"], r["bean_comment"]) for r in want], [(r["start"], r["bean_comment"]) for r in got])
+        self.assertEqual(
+            [(r["start"], r["bean_comment"]) for r in want], [(r["start"], r["bean_comment"]) for r in got]
+        )
         self.assertFalse(any(r["start"] or r["bean_comment"] for r in got if r["level"] not in LEVELS))
 
 
@@ -279,12 +342,14 @@ class StagingAlone(unittest.TestCase):
 
     def test_the_startup_actions_come_in_the_frames_socket_order(self) -> None:
         """start_logixng numbers the DigitalMany's sockets A1, A2, ... in master_beans' order."""
-        fixture = [ET.fromstring(line.split("\t", 1)[1]) for line in read_fixture()
-                   if line.startswith("LogixNGDigitalActions")]
+        fixture = [
+            ET.fromstring(line.split("\t", 1)[1]) for line in read_fixture() if line.startswith("LogixNGDigitalActions")
+        ]
         many = next(e for e in fixture if e.tag == "DigitalMany")
         sockets = [s.findtext("systemName") for s in many.find("Actions")]
-        actions = tb.master_beans([r.cells() for r in devices.load()],
-                                  block_lengths.operating_lengths(tb.BLOCK_LENGTHS))[startup_logixng.START_ACTIONS]
+        actions = tb.master_beans(
+            [r.cells() for r in devices.load()], block_lengths.operating_lengths(tb.BLOCK_LENGTHS)
+        )[startup_logixng.START_ACTIONS]
         self.assertEqual(sockets, [a.findtext("systemName") for a in actions])
 
 

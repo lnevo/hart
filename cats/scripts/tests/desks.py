@@ -1,18 +1,23 @@
 """Shared by the CATS tests: the live desks (generated from the schematic since the CATS cut-over) and their bound
 plants by OS block.
 """
+
 from __future__ import annotations
 
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "cats/scripts"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
+root.use("cats/scripts")
 
 import digicon_trace as trace  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
 from hartlib import devices, tables_build  # noqa: E402
 
 CTC = ROOT / "cats/panels/HART_CTC.xml"
@@ -28,8 +33,9 @@ def cells(path: Path) -> dict[tuple[int, int], ET.Element]:
 def plants(path: Path) -> tuple[dict[tuple[int, int], ET.Element], dict[str, tuple[int, int]]]:
     """(cells, OS block -> plant cell) for every bound plant of a desk (the dark main and upper plants bind nothing)."""
     c = cells(path)
-    return c, trace.desk_plants(c, bound=True, level_turnouts=tables_build.level_turnouts(
-        [r.cells() for r in devices.load()]))
+    return c, trace.desk_plants(
+        c, bound=True, level_turnouts=tables_build.level_turnouts([r.cells() for r in devices.load()])
+    )
 
 
 def routes(path: Path, os_block: str) -> dict[str, tuple[str | None, bool]]:

@@ -6,9 +6,9 @@
 "use strict";
 const X=window.ExtraEast;
 const {fmt,$,esc,reduced,randSetup,rnd,STATIONS,LAST,state,addTime,renderMap,renderStatus,leg,drawRoad,
-  finish,push,front,next,log,scene,ask,info}=X.take("run-modern.js",["fmt","$","esc","reduced","randSetup","rnd",
+  finish,push,front,next,log,scene,ask,info,others}=X.take("run-modern.js",["fmt","$","esc","reduced","randSetup","rnd",
   "STATIONS","LAST","state","addTime","renderMap","renderStatus","leg","drawRoad","finish","push","front",
-  "next","log","scene","ask","info"]);
+  "next","log","scene","ask","info","others"]);
 /* ---------- modern: track warrant control ---------- */
 /* The choices in the form's blanks: stations, tracks, warrant numbers, trains, times, speeds and the "other specific
    instructions". time grows by the Box 5 time when the crew calls (setBox5). */
@@ -121,7 +121,7 @@ function ashby({setBox5,w1}){
       why:"GCOR 14.9: the conductor and the engineer each have a copy, every crew member must read and "+
         "understand it, and the copy shows the date."}),
     ask({sec:"twc",src:"GC · 14.0 form",ref:"w101",title:"Box 5",
-      get body(){return `Warrant 101 has its OK time, and Box 5 reads “Not in effect until ${fmt(state.box5)}.” It is ${fmt(state.clock)}. May you leave now?`},
+      get body(){return `Warrant 101 has its OK time, and Box 5 reads “Not in effect until ${fmt(state.box5)}.” It is ${fmt(state.clock)}, earlier than that. May you leave now?`},
       get right(){return `No; wait until ${fmt(state.box5)}, when the warrant takes effect`},
       get wrong(){return [["Yes; the OK time puts it in effect",
         {end:true,
@@ -208,6 +208,7 @@ function dunmore({w2,wait}){
       next();
     },
     warrantCopy(w2),
+    others([{label:"2211",at:STATIONS.findIndex(st=>st.n==="Dunmore"),side:1}]), // 2211 West, a mile out
     ask({sec:"twc",src:"GC · 14.0 form",ref:"w102",where:"Dunmore",title:"Box 7",
       body:"Warrant 102 has its OK time. A headlight is coming: 2211 West is a mile out of Dunmore. May you "+
         "pull out of the siding?",right:"No. The warrant is not in effect until 2211 West has arrived at Dunmore",
@@ -230,7 +231,7 @@ function dunmore({w2,wait}){
           why:"In the guide's worked example, 844 West's warrant is not in effect until after arrival of 2211 "+
             "East at Olga Yard. When 2211 East arrives, its warrant 701 is reported clear and voided. Here 2211 "+
             "West does the same at Dunmore. Unless a Box 6 time ends it sooner, a warrant stays in effect until "+
-            "the crew releases it."}));
+            "the crew releases it."}),others(null));
       next()},
     ()=>{
       state.inSiding=false;
@@ -308,7 +309,7 @@ function ironton(){
           "warrant, except under yard limits, restricted limits, track permits, signal protection by lining a "+
           "switch in ABS, or DTC. Approach block and interlocking signals prepared to stop unless they show proceed."}),
         ask({sec:"def",src:"GC · Glossary",where:"Hollis to Ironton",title:"Current of traffic",
-          body:"What is the current of traffic on this double track?",
+          body:"Between Hollis and Ironton, eastward trains use Main 1 and westward trains use Main 2. What is the current of traffic on this double track?",
           right:"The direction trains move on each main as the rules specify: eastward on Main 1, westward on Main 2",
           wrong:[["Whichever way the last train went"],["The direction the dispatcher sets for each warrant"],
             ["The direction of the steepest grade"]],
