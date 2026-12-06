@@ -25,7 +25,8 @@ LINE = "Reviewed: high review in the lane workflow, 2 finding(s), 1 fixed after 
 
 class FakeGh:
     def __init__(self, body: str, *, keep: bool = True) -> None:
-        self.body, self.keep, self.calls = body, keep, []
+        self.body, self.keep = body, keep
+        self.calls: list[list[str]] = []
 
     def __call__(self, args: list[str]) -> str:
         self.calls.append(args)
