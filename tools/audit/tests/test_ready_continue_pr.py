@@ -85,6 +85,28 @@ class ContinuePr(ReadyCase):
             self.continue_pr()
         self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
 
+    def test_a_branch_holding_another_prs_commit_is_refused_before_any_commit(self) -> None:
+        (self.wt / "c.txt").write_text("other lane\n")
+        sh("git", "add", "c.txt", cwd=self.wt)
+        sh("git", "commit", "-q", "-m", "other lane: c", cwd=self.wt)
+        self.merge_lane()
+        self.change()
+        head, tip = (sh("git", "rev-parse", ref, cwd=self.wt) for ref in ("HEAD", f"origin/{LANE}"))
+        with self.assertRaisesRegex(
+            R.ReadyError, r"holds 1 commit\(s\) on neither main nor PR #7 \(\w+ other lane: c\)"
+        ):
+            self.continue_pr()
+        self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
+        self.assertIn(tip, sh("git", "ls-remote", "--heads", "origin", LANE, cwd=self.wt))
+
+    def test_a_fix_commit_after_the_sync_ships(self) -> None:
+        self.merge_lane()
+        (self.wt / "c.txt").write_text("first fix\n")
+        sh("git", "add", "c.txt", cwd=self.wt)
+        sh("git", "commit", "-q", "-m", "fix: first round", cwd=self.wt)
+        self.change()
+        self.assertEqual(7, self.continue_pr().pr)
+
     def test_a_closed_pr_is_refused(self) -> None:
         self.merge_lane()
         self.change()

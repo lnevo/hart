@@ -357,7 +357,8 @@ class SyncPr(SyncCase):
         )
 
     def test_after_a_conflict_continue_points_back_to_the_pr(self) -> None:
-        self.commit(self.wt, "b.txt", "bee fix\n")
+        self.main_commit("b.txt", "bee main\n")
+        self.assertEqual(self.sync(), 0, self.text())
         self.assertEqual(self.sync("--pr", "12"), 1, self.text())
         self.assertIn("make ready PR=12", self.text())
         (self.wt / "b.txt").write_text("bee both\n")
@@ -365,6 +366,36 @@ class SyncPr(SyncCase):
         self.assertEqual(self.sync("--continue"), 0, self.text())
         self.assertIn("make ready PR=12", self.text())
         self.assertFalse(S.pr_path(self.wt).exists())
+
+    def test_a_branch_holding_another_prs_commit_is_refused_naming_the_folder_with_the_pr_branch(self) -> None:
+        self.commit(self.wt, "a.txt", "other lane\n")
+        before = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        home = self.main / ".claude/worktrees/lane"
+        sh("git", "worktree", "add", "-q", str(home), self.HEAD, cwd=self.main)
+        self.assertEqual(self.sync("--pr", "12"), 2, self.text())
+        self.assertIn("worktree-agent-abc holds 1 commit(s) on neither main nor PR #12", self.text())
+        self.assertIn("topic: a.txt", self.text())
+        self.assertIn(f"{self.HEAD} is checked out in {home.resolve()}", self.text())
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), before)
+        self.assertFalse(self.merging())
+
+    def test_the_pr_branch_itself_with_an_unpushed_commit_syncs(self) -> None:
+        home = self.main / ".claude/worktrees/lane"
+        sh("git", "worktree", "add", "-q", str(home), self.HEAD, cwd=self.main)
+        self.configure(home)
+        self.commit(home, "a.txt", "one\ntwo\nthree lane\n")
+        self.assertEqual(self.sync("--pr", "12", repo=home), 0, self.text())
+
+    def test_a_second_sync_after_the_fix_commit_passes(self) -> None:
+        self.assertEqual(self.sync("--pr", "12"), 0, self.text())
+        self.commit(self.wt, "a.txt", "one\ntwo fixed\nthree\n")
+        sh("git", "checkout", "-q", self.HEAD, cwd=self.main)
+        self.commit(self.main, "b.txt", "bee lane again\n")
+        sh("git", "push", "-q", "origin", self.HEAD, cwd=self.main)
+        sh("git", "checkout", "-q", "main", cwd=self.main)
+        self.out.clear()
+        self.assertEqual(self.sync("--pr", "12"), 0, self.text())
+        self.assertEqual((self.wt / "a.txt").read_text(), "one\ntwo fixed\nthree\n")
 
     def test_pr_does_not_go_with_continue_or_abort(self) -> None:
         for step in ("--continue", "--abort"):

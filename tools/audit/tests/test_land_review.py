@@ -1,10 +1,11 @@
-"""make land's Reviewed: rule, lane P-L16 of wiki/projects/process-reset.md; GitHub is test_land.py's fake."""
+"""make land's Reviewed: warning (P-L16, P-L35) and mixing rule (P-L35, process-reset.md); test_land.py's fake GitHub."""
 
 from __future__ import annotations
 
 import contextlib
 import importlib.util
 import io
+import json
 import re
 import sys
 import tempfile
@@ -86,6 +87,17 @@ class FailingFiles:
         return self.gh.merge_call()  # type: ignore[no-any-return]
 
 
+class Hooked:
+    def __init__(self, gh: Any, answer: Any) -> None:
+        self.gh, self.calls, self.answer = gh, gh.calls, answer
+
+    def __call__(self, args: list[str]) -> str:
+        return str(self.answer(args))
+
+    def merge_call(self) -> list[str] | None:
+        return self.gh.merge_call()  # type: ignore[no-any-return]
+
+
 class Refused(unittest.TestCase):
     def assert_refused(self, gh: Any, *words: str) -> str:
         code, out = land(gh)
@@ -98,13 +110,96 @@ class Refused(unittest.TestCase):
         self.assertEqual(main_reads, [], "refused before main is read")
         return out
 
-    def test_risky_paths_without_a_review_line_are_refused_and_named(self) -> None:
+    def test_a_failed_file_list_is_refused(self) -> None:
+        gh = FailingFiles(fake(["www/index.html"]))
+        self.assert_refused(gh, "the review rule cannot be checked on PR #12", "HTTP 502")
+
+    def test_an_empty_file_list_is_refused(self) -> None:
+        self.assert_refused(fake([]), "gh listed no changed file for PR #12")
+
+    def test_a_commit_also_on_another_open_pr_is_refused_naming_that_pr(self) -> None:
+        gh = fake(["www/index.html"])
+        shared = {"oid": "e" * 40, "messageHeadline": "P-L21: other lane's work"}
+        gh.pr["commits"] = [shared, {"oid": "f" * 40, "messageHeadline": "fix: this lane"}]
+        gh.others = [{"number": 9, "author": {"login": "lnevo"}, "commits": [shared]}]
+        self.assert_refused(gh, "PR #12 carries 1 commit(s) of another open PR", "eeeeeeeeeeee P-L21", "PR #9")
+
+    def test_an_unreadable_pr_list_is_refused(self) -> None:
+        for listing in ("not json", "[]", '[{"number": 12, "commits": ["oid"]}]'):
+            with self.subTest(listing=listing):
+                gh = fake(["www/index.html"])
+
+                def answer(args: list[str], gh: Any = gh, listing: str = listing) -> str:
+                    return listing if args[:2] == ["pr", "list"] else str(gh(args))
+
+                self.assert_refused(Hooked(gh, answer), "the mixing rule cannot be checked on PR #12")
+
+
+class Mixing(unittest.TestCase):
+    def test_merges_from_main_dependabot_and_the_prs_own_commits_are_not_mixing(self) -> None:
+        main_merge = {"oid": "1" * 40, "messageHeadline": "Merge remote-tracking branch 'origin/main' into x"}
+        bump = {"oid": "2" * 40, "messageHeadline": "Bump x from 1 to 2"}
+        gh = fake(["www/index.html"])
+        gh.pr["commits"] = [main_merge, bump, {"oid": "3" * 40, "messageHeadline": "own"}]
+        gh.others = [
+            {"number": 9, "author": {"login": "lnevo"}, "commits": [main_merge]},
+            {"number": 10, "author": {"login": "app/dependabot"}, "commits": [bump]},
+        ]
+        code, out = land(gh)
+        self.assertEqual(code, 0, out)
+
+    def test_a_commit_moved_onto_the_pr_after_arming_is_refused(self) -> None:
+        shared = {"oid": "e" * 40, "messageHeadline": "other"}
+        gh = fake(["www/index.html"], body=REVIEWED)
+        gh.others = [{"number": 9, "author": {"login": "lnevo"}, "commits": [shared]}]
+        moved = BASE.new_head(BASE.NEW_HEAD)
+        gh.polls = [moved, CLEAN, MERGED]
+
+        def later(args: list[str]) -> str:
+            if args[:2] == ["pr", "view"] and gh.armed:
+                gh.pr["commits"] = [shared]
+            return str(gh(args))
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = BASE.lander(Hooked(gh, later)).land(12, watch_main=False)
+        self.assertEqual(code, 1, buf.getvalue())
+        self.assertIn("of another open PR", buf.getvalue())
+        self.assertIn("auto-merge turned off", buf.getvalue())
+
+
+class Warned(unittest.TestCase):
+    def assert_warned(self, gh: Any, *words: str) -> str:
+        code, out = land(gh)
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARNING: PR #12 changes", out)
+        for w in words:
+            self.assertIn(w, out)
+        self.assertIsNotNone(gh.merge_call(), "a missing review line never stops the land")
+        return out
+
+    def test_risky_paths_without_a_review_line_land_with_a_warning_naming_them(self) -> None:
         gh = fake(["tools/agent/land.py", "www/index.html", "Makefile", ".claude/hooks/guard.py"], body="Lane x")
-        out = self.assert_refused(gh, "PR #12 changes .claude/hooks/guard.py, Makefile, tools/agent/land.py and")
-        self.assertIn(f"add a line such as '{LAND.REVIEWED_EXAMPLE}'", out)
+        out = self.assert_warned(gh, "PR #12 changes .claude/hooks/guard.py, Makefile, tools/agent/land.py and")
+        self.assertIn(f"'{LAND.REVIEWED_EXAMPLE}'", out)
         self.assertNotIn("www/index.html", out.split("changes", 1)[1].split("and its")[0])
 
-    def test_each_risky_prefix_is_refused(self) -> None:
+    def test_the_warning_is_a_note_event_for_the_portal(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = fake(["tools/agent/land.py"], body="Lane x")
+            with contextlib.redirect_stdout(io.StringIO()):
+                BASE.lander(gh, events=True, events_folder=Path(tmp)).land(12, watch_main=False)
+            notes = [
+                json.loads(line)
+                for f in Path(tmp).glob("*.jsonl")
+                for line in f.read_text(encoding="utf-8").splitlines()
+                if '"note"' in line
+            ]
+        self.assertEqual(len(notes), 1, notes)
+        self.assertEqual(notes[0]["pr"], 12)
+        self.assertIn("changes tools/agent/land.py and its description has no review line", notes[0]["text"])
+
+    def test_each_risky_prefix_warns(self) -> None:
         for path in (
             ".claude/agents/tool-fixer.md",
             ".claude/settings.json",
@@ -120,61 +215,43 @@ class Refused(unittest.TestCase):
             "cats/panels/hart.xml",
         ):
             with self.subTest(path=path):
-                self.assert_refused(fake([path]), f"changes {path} and")
+                self.assert_warned(fake([path]), f"changes {path} and")
 
-    def test_a_reviewed_line_without_a_count_of_findings_is_refused(self) -> None:
+    def test_a_reviewed_line_without_a_count_of_findings_warns(self) -> None:
         for line in ("Reviewed: yes", "Reviewed: none", "Reviewed: no findings", "Reviewed: findings fixed"):
             with self.subTest(line=line):
-                self.assert_refused(fake(["tools/agent/land.py"], body=f"Lane x\n{line}"), "no review line")
+                self.assert_warned(fake(["tools/agent/land.py"], body=f"Lane x\n{line}"), "no review line")
 
     def test_the_example_line_land_prints_does_not_count(self) -> None:
-        self.assert_refused(fake(["tools/agent/land.py"], body=f"Lane x\n{LAND.REVIEWED_EXAMPLE}\n"), "no review line")
+        self.assert_warned(fake(["tools/agent/land.py"], body=f"Lane x\n{LAND.REVIEWED_EXAMPLE}\n"), "no review line")
 
     def test_reviewed_mid_line_does_not_count(self) -> None:
-        self.assert_refused(fake(["tools/ci/x.py"], body="Not Reviewed: 0 findings"), "no review line")
+        self.assert_warned(fake(["tools/ci/x.py"], body="Not Reviewed: 0 findings"), "no review line")
 
     def test_a_file_past_the_first_hundred_is_read(self) -> None:
         paths = [f"www/p{i}.html" for i in range(150)] + ["tools/ci/late.py"]
-        self.assert_refused(fake(paths), "changes tools/ci/late.py and")
+        self.assert_warned(fake(paths), "changes tools/ci/late.py and")
 
     def test_a_rename_out_of_a_risky_folder_counts_its_old_path(self) -> None:
         gh = fake([{"path": "www/moved.py", "previous_filename": "tools/agent/moved.py"}])
-        self.assert_refused(gh, "changes tools/agent/moved.py and")
+        self.assert_warned(gh, "changes tools/agent/moved.py and")
 
-    def test_a_failed_file_list_is_refused(self) -> None:
-        gh = FailingFiles(fake(["www/index.html"]))
-        self.assert_refused(gh, "the review rule cannot be checked on PR #12", "HTTP 502")
-
-    def test_an_empty_file_list_is_refused(self) -> None:
-        self.assert_refused(fake([]), "gh listed no changed file for PR #12")
-
-    def test_dependabot_under_github_needs_a_review(self) -> None:
+    def test_dependabot_under_github_warns(self) -> None:
         for login in LAND.DEPENDABOT:
             with self.subTest(login=login):
-                self.assert_refused(fake([".github/workflows/check.yml"], login=login), "changes .github/")
+                self.assert_warned(fake([".github/workflows/check.yml"], login=login), "changes .github/")
 
 
 class AfterArming(unittest.TestCase):
-    def test_a_push_of_a_risky_path_after_arming_is_refused_and_auto_merge_turned_off(self) -> None:
+    def test_a_push_of_a_risky_path_after_arming_warns_once_and_lands(self) -> None:
         moved = {**BASE.new_head(BASE.NEW_HEAD), "files": [{"path": "tools/agent/land.py"}]}
         gh = fake(["www/index.html"], body="Lane x")
         gh.polls = [moved, CLEAN, MERGED]
         code, out = land(gh)
-        self.assertEqual(code, 1, out)
-        self.assertIn("changes tools/agent/land.py and its description has no review line", out)
-        self.assertIn("auto-merge turned off", out)
-        self.assertIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
-        self.assertNotIn("Merged #12", out)
-
-    def test_a_review_line_removed_before_the_direct_merge_is_refused(self) -> None:
-        gh = fake(["tools/agent/land.py"], body=REVIEWED)
-        gh.polls = [{**CLEAN, "body": "Lane x"}]
-        code, out = land(gh)
-        self.assertEqual(code, 1, out)
-        self.assertIn("no review line", out)
-        self.assertNotIn("merging it directly", out)
-        direct = [c for c in gh.calls if c[:2] == ["pr", "merge"] and not {"--auto", "--disable-auto"} & set(c)]
-        self.assertEqual(direct, [])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.count("WARNING: PR #12 changes tools/agent/land.py"), 1, out)
+        self.assertNotIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
+        self.assertIn("Merged #12", out)
 
     def test_a_reviewed_push_after_arming_lands(self) -> None:
         moved = {**BASE.new_head(BASE.NEW_HEAD), "files": [{"path": "tools/agent/land.py"}]}
@@ -182,6 +259,7 @@ class AfterArming(unittest.TestCase):
         gh.polls = [moved, MERGED]
         code, out = land(gh)
         self.assertEqual(code, 0, out)
+        self.assertNotIn("WARNING: PR", out)
         self.assertEqual(sum(c[:2] == ["api", "--paginate"] for c in gh.calls), 2, "read again when the head moved")
 
     def test_a_network_error_on_a_head_move_is_retried_not_refused(self) -> None:
