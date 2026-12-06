@@ -1,7 +1,7 @@
 # Session host: coordinating the people at an operating session
 
-Status: active (2026-12-06): release 1 on GitHub (`lnevo/crew-call`), going on the site at `/sessions/`.
-Goal: Builds Crew Call, an app that coordinates the people at an operating session: sessions, answers by link, roster, contacts in groups and a sign-up page. Release 1 runs on the Mac with demo data; the code review, its GitHub repo and the site come next, on the owner's go.
+Status: done (2026-12-06): release 1 live at `/sessions/`; later releases wait on the owner's use of it.
+Goal: Builds Crew Call, an app that coordinates the people at an operating session: sessions, answers by link, roster, contacts in groups and a sign-up page. Release 1 is live on the site; what comes next is decided from the owner's use of it.
 
 The owner's ask (2026-12-04): the [remote dispatcher invite portal](remote-dispatch.md) is one piece of a wider need. HART wants a site that coordinates the **people** at an operating session, as STS does the trains: make a session with a date and time, send the save-the-date and follow-up mail, keep contacts, and offer a sign-up page. It is built as a white-box app that HART runs, so other layouts can use it. The plan below is the agent's draft after a review by the advisor (Fable, 2026-12-04), which made it smaller and changed its order.
 
@@ -20,6 +20,10 @@ The app is named **Crew Call** (named by the owner on 2026-12-04). Its repo is [
 Built: sessions (number, date, the three times and an end, seats, minimum crew, jobs, story, state), one answer link per session with a calendar file, the roster (counts against the minimum crew, required jobs still open, job assignment, CSV, the invitation text filled in), contacts in groups with a BCC address list, the sign-up page with its open or closed setting (ruling 2), and a "make VPN invite" link to `/remote/admin/` for a remote guest on a job that allows remote. Checked: 41 API tests, PHPStan level 5, and the whole flow in Chrome on the Mac with HART's header, nav and CSS.
 
 On 2026-12-06 the owner approved the look, said go for the repo, the build stage and the server (PHP for `/sessions/api.php`, a private data folder, a daily backup), and ruled decisions 3 and 4. The code review found 10 items; the verified ones are fixed with the first-names rule in [lnevo/crew-call#1](https://github.com/lnevo/crew-call/pull/1), merged on the owner's go (`b4ce22a`), which the submodule follows.
+
+## Closed (2026-12-06)
+
+Release 1 is live at [`/sessions/`](https://www.hartrailroad.com/sessions/) with the app at `b4ce22a`: the review fixes and the first-names rule ([crew-call#1](https://github.com/lnevo/crew-call/pull/1)), PHPStan level 5 and the tests in the app's CI ([crew-call#2](https://github.com/lnevo/crew-call/pull/2)). The owner set the admin password and approved the pages; the password is kept on the Mac, as the private server notes say. A Crew Call card is in the site's take-home tools. The server keeps a daily backup (7 dailies, 4 weeklies). The owner closed the project to learn from using the app what it needs next; the releases below are candidates, not a plan, and the rulings go into an ADR if a second release starts.
 
 ## Lanes
 
