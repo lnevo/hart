@@ -33,6 +33,7 @@ REPO = Path(
 )  # the checkout git runs in; build.py sets it when it runs origin/main's code
 sys.path.insert(0, str(CODE / "tools" / "agent"))
 import events  # noqa: E402
+import lanes  # noqa: E402
 import summary  # noqa: E402
 
 SCHEMA = 1
@@ -44,7 +45,6 @@ EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
 PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
-LANE_LINE = re.compile(r"\ALane ([A-Z][A-Za-z]*-[A-Za-z0-9]+)\b[^\n]*?\bof wiki/projects/([\w-]+)\.md")
 MERGED_NOTE = re.compile(r"merged #\d+", re.I)
 Run = Callable[..., Any]
 
@@ -265,6 +265,9 @@ def build_projects(
                 return projects[pid]
             text = pages.get(pid, "")
             title, status, coord = wiki_status(text)
+            taken = lanes.coordinator(pid, text, evs)
+            if taken is not None and taken.source == "event":
+                coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
             claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
             projects[pid] = Project(
                 pid,
@@ -364,8 +367,7 @@ def build_projects(
 def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
     if pr.get("state") not in ("OPEN", "MERGED"):
         return None
-    m = LANE_LINE.match((pr.get("body") or "").lstrip())
-    return (m.group(2), m.group(1)) if m else None
+    return lanes.pr_lane(pr)
 
 
 def old_head(text: str, head: str) -> bool:

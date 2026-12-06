@@ -1,17 +1,23 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note wt-sweep orient whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover lanes wt-sweep orient whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
 
-wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects page> LANE=<id>]
-	@python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE))
+wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id>]; refuses a PROJECT with no page
+	@$(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE))
 	@$(if $(PROJECT),python3 tools/audit/check_goal_lines.py --form $(PROJECT))
 
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM BLOCKED="waits on ..."]
-	@python3 tools/agent/events.py note "$$TEXT" $${PROJECT:+"project=$$PROJECT"} $${LANE:+"lane=$$LANE"} $${ETA:+"eta=$$ETA"} $${BLOCKED:+"blocker=$$BLOCKED"}  # values reach the shell through the environment, never re-parsed
+	@if [ -n "$$PROJECT" ]; then python3 tools/agent/lanes.py known "$$PROJECT" || exit 2; fi; python3 tools/agent/events.py note "$$TEXT" $${PROJECT:+"project=$$PROJECT"} $${LANE:+"lane=$$LANE"} $${ETA:+"eta=$$ETA"} $${BLOCKED:+"blocker=$$BLOCKED"}  # values reach the shell through the environment, never re-parsed
+
+takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree), logs it for the portal, prints the page's Next list and the lane PRs still open
+	@python3 tools/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
+
+lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM
+	@python3 tools/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
 
 wt-sweep:  ## Remove agent worktrees whose PR is merged
 	python3 tools/agent/worktrees.py sweep
@@ -44,7 +50,7 @@ land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merg
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}
 
-orient:  ## Who works on what: claims, worktrees in progress, operating flag, last deploys, open PRs, what waits to be pulled in
+orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in
 	@python3 tools/ops/orient.py
 
 # whois_quote: $(1) single-quoted for the shell, each ' written as '"'"'.

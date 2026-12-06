@@ -8,8 +8,8 @@ on GitHub is caught at the next session start. The sweep also covers the worktre
 .claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make wt-sweep`, instead of being cut off mid-delete. At session start it
 removes the git config sections of the repo's old merge drivers (OLD_DRIVERS; one line names what it removed), and
-starts tools/ops/orient.py --short (open claims and worktrees in
-progress; local git and files only, no network) beside the sweep, under ORIENT_TIMEOUT. Its lines come first in the
+starts tools/ops/orient.py --short (claims and worktrees in progress, no network) and tools/agent/lanes.py status
+--short (lanes from PR bodies, coordinator and ETA warnings) beside the sweep. Their lines come first in the
 session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. At session
 start tools/agent/progress_prune.py also runs beside the sweep, under PRUNE_TIMEOUT: it archives the progress files of
 lanes that are done. The sweep and the prune reach the session context as one summary line (what was removed, kept
@@ -36,6 +36,8 @@ BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
 ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
 PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it runs beside the sweep
 PRUNE_SCRIPT = "tools/agent/progress_prune.py"
+LANES_TIMEOUT = 25
+LANES_SCRIPT = "tools/agent/lanes.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
 # the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
 OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
@@ -98,8 +100,11 @@ def main() -> int:
     context = old_drivers_line(project) if event == "SessionStart" else []
     orient = start_orient(project, cwd) if event == "SessionStart" else None
     prune = start_prune(project) if event == "SessionStart" else None
+    lanes = start_lanes(project) if event == "SessionStart" else None
     swept = sweep_lines(project, cwd)
     pruned = prune_lines(*prune) if prune is not None else Lines([], [])
+    if lanes is not None:
+        context = lanes_lines(*lanes) + context
     if orient is not None:
         context = orient_lines(*orient) + context
     context += report(swept, pruned, Path(project) / LOG)
@@ -187,6 +192,38 @@ def orient_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
         message = next((l for l in lines if l.startswith("orient:")), lines[-1] if lines else f"exit {proc.returncode}")
         return [f"Orient failed: {message.strip()}; run make orient"]
     return ["Who is working on what (make orient for PRs, deploys and the operating flag):", *out.splitlines()]
+
+
+def start_lanes(project: str) -> tuple[subprocess.Popen | str, float] | None:
+    script = Path(project) / LANES_SCRIPT
+    if not script.exists():
+        return None
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, str(script), "status", "--short"],
+            cwd=project,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+    except OSError as err:
+        return f"Lanes not read ({err}); run make orient", time.monotonic()
+    return proc, time.monotonic()
+
+
+def lanes_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
+    if isinstance(proc, str):
+        return [proc]
+    try:
+        out, err = proc.communicate(timeout=max(0.1, LANES_TIMEOUT - (time.monotonic() - started)))
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        return [f"Lanes took over {LANES_TIMEOUT} s and were stopped; run make orient"]
+    if proc.returncode != 0:
+        errors = [l.strip() for l in err.splitlines() if l.strip()]
+        return [f"Lanes not read: {errors[-1] if errors else f'exit {proc.returncode}'}; run make orient"]
+    return out.splitlines()
 
 
 class Lines(NamedTuple):
