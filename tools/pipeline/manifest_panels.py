@@ -322,7 +322,7 @@ def panel_order_problems(steps) -> list[str]:
     """Why the steps' file order is not one make panels can run, or []. Each writer of a file a step reads comes
     before it, unless the step updates that file itself or names the writer in the input's written_later; two steps
     write one file only when both list it in updates; a written_later name is a step that writes that file later."""
-    out = []
+    out: list[str] = []
     index = {s.name: i for i, s in enumerate(steps)}
     for i, a in enumerate(steps):
         for b in steps[i + 1 :]:
