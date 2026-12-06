@@ -78,11 +78,14 @@ MAIN_RED_RULE = (
 )
 VIEW = (
     "state,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,files,autoMergeRequest,"
-    "mergeCommit,statusCheckRollup,body,author,changedFiles"
+    "mergeCommit,statusCheckRollup,body,author"
 )
-# why: .claude/workflows/lane.js's RISKY holds every prefix here (test_land_review.py checks it) and jmri/, cats/.
+# why: .claude/workflows/lane.js's RISKY holds the same prefixes (test_land_review.py checks it).
 RISKY = "tools/agent/risky_paths.csv"
-REVIEWED = re.compile(r"^[ \t]*Reviewed:[ \t]*\S.*\bfindings?\b", re.I | re.M)
+# why: a count before "finding" ("0 finding(s)", "3 findings"); "Reviewed: none" or "Reviewed: yes" does not count.
+REVIEWED = re.compile(r"^[ \t]*Reviewed:.*?\b\d+[ \t]+findings?\b.*$", re.I | re.M)
+# why: the REST list has no 100-file cap; a rename lists its old path too, so moving a file out of a prefix counts.
+FILES_JQ = ".[] | .filename, (.previous_filename // empty)"
 REVIEWED_EXAMPLE = "Reviewed: /code-review high, 3 findings, 2 fixed after finding-verifier"
 DEPENDABOT = ("app/dependabot", "dependabot[bot]")  # why: gh says app/dependabot, the REST API dependabot[bot]
 
@@ -149,20 +152,24 @@ def risky_paths(root: Path) -> tuple[str, ...]:
     return prefixes
 
 
-def unreviewed(pr: dict[str, Any], risky_prefixes: tuple[str, ...]) -> list[str]:
-    # why: Dependabot's PRs bump pinned package versions; nobody reviews them and GitHub's `check` is their gate.
+def unreviewed(pr: dict[str, Any], files: list[str], risky_prefixes: tuple[str, ...]) -> list[str]:
+    # why: Dependabot's PRs bump pinned package versions and GitHub's `check` is their gate, except under .github/:
+    # why: an action bump changes what runs in CI, so it needs a review like any other PR.
     # why: a Markdown file runs nowhere, so docs need no review and a docs-only PR is exempt, except agent
     # why: definitions (.claude/agents/*.md): agents run by them.
     author: Any = pr.get("author")
-    if isinstance(author, dict) and author.get("login") in DEPENDABOT:
-        return []
-    files = sorted({str(f.get("path", "")) for f in pr.get("files") or [] if isinstance(f, dict)})
-    risky = [
-        f for f in files if f.startswith(risky_prefixes) and (not f.endswith(".md") or f.startswith(".claude/agents/"))
-    ]
-    if len(files) < int(pr.get("changedFiles") or 0):
-        risky.append(f"{int(pr['changedFiles']) - len(files)} file(s) gh did not list")
-    return [] if REVIEWED.search(str(pr.get("body") or "")) else risky
+    bot = isinstance(author, dict) and author.get("login") in DEPENDABOT
+    risky = sorted(
+        {
+            f
+            for f in files
+            if f.startswith(risky_prefixes)
+            and (not f.endswith(".md") or f.startswith(".claude/agents/"))
+            and (not bot or f.startswith(".github/"))
+        }
+    )
+    lines = [m.group(0).strip() for m in REVIEWED.finditer(str(pr.get("body") or ""))]
+    return [] if any(line != REVIEWED_EXAMPLE for line in lines) else risky
 
 
 def check_state(pr: dict[str, Any]) -> tuple[str, str]:
@@ -253,6 +260,24 @@ class Lander:
                 raise Refused(f"GitHub has not said whether PR #{number} merges cleanly after {MERGEABLE_WAIT} s")
             self.sleep(self.poll)
 
+    def check_reviewed(self, number: int, pr: dict[str, Any]) -> None:
+        call = ["api", "--paginate", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--jq", FILES_JQ]
+        try:
+            files = [line for line in self.gh(call).splitlines() if line.strip()]
+            prefixes = risky_paths(self.root)
+        except LandError as e:
+            raise self.refuse(number, f"the review rule cannot be checked on PR #{number}: {e}") from e
+        if not files:
+            raise self.refuse(number, f"gh listed no changed file for PR #{number}: the review rule cannot be checked")
+        if risky := unreviewed(pr, files, prefixes):
+            raise self.refuse(
+                number,
+                f"PR #{number} changes {', '.join(risky)} and its description has no review line: run "
+                "/code-review high (or the lane workflow), check each finding with finding-verifier, then add "
+                f"a line such as '{REVIEWED_EXAMPLE}' (with your review's numbers) to the description and make "
+                "land again",
+            )
+
     def check_main(self) -> None:
         ci = load_tool(self.root / "tools/hosts/deploy/ci_pass.py", "ci_pass")
         if ci is None:
@@ -314,7 +339,7 @@ class Lander:
         self.say(f"{error}; trying again at the next poll")
         return False
 
-    def stuck(self, number: int, head: str, ready: bool) -> None:
+    def stuck(self, number: int, pr: dict[str, Any], head: str, ready: bool) -> None:
         self.clean_since = (self.clock() if self.clean_since is None else self.clean_since) if ready else None
         if self.clean_since is None or self.clock() - self.clean_since <= STUCK_GRACE:
             return
@@ -324,6 +349,7 @@ class Lander:
                 f"GitHub has not merged PR #{number}, clean with `{CHECK}` passed on "
                 f"{head[:12]}, after {MERGE_TRIES} direct merges: not merged; see the PR on GitHub",
             )
+        self.check_reviewed(number, pr)
         self.merges += 1
         self.say(
             f"#{number} clean with `{CHECK}` passed on {head[:12]} but not merged for {STUCK_GRACE} s: merging "
@@ -361,6 +387,7 @@ class Lander:
                 by = "update-branch" if head == updated_from else "pushed by someone else"
                 self.say(f"head moved to {now[:12]} ({by})")
                 head = now
+                self.check_reviewed(number, pr)
             if not self.armed and pr.get("autoMergeRequest"):
                 self.armed = True
                 self.say(f"auto-merge on #{number} is on")
@@ -377,7 +404,7 @@ class Lander:
             if pr.get("mergeStateStatus") == "BEHIND" and now != updated_from and self.update(number):
                 updated_from = now
             passed = status == "COMPLETED" and conclusion in PASSING
-            self.stuck(number, now, pr.get("mergeStateStatus") == "CLEAN" and passed)
+            self.stuck(number, pr, now, pr.get("mergeStateStatus") == "CLEAN" and passed)
             if self.clock() - said >= HEARTBEAT:
                 said = self.clock()
                 self.say(
@@ -445,12 +472,7 @@ class Lander:
         """Steps 1 to 4 and the ships line; the exit code. Raises only what it did not expect."""
         try:
             pr = self.open_pr(number)
-            if risky := unreviewed(pr, risky_paths(self.root)):
-                raise Refused(
-                    f"PR #{number} changes {', '.join(risky)} and its description has no review line: run "
-                    "/code-review high (or the lane workflow), check each finding with finding-verifier, then add "
-                    f"a line such as '{REVIEWED_EXAMPLE}' to the description and make land again"
-                )
+            self.check_reviewed(number, pr)
             self.branch, self.method = str(pr.get("headRefName", "")), "--squash" if squash else "--merge"
             self.check_main()
             self.check_strict()

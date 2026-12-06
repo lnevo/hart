@@ -9,3 +9,8 @@ tools/hosts/,layout host deploy and live paths
 tools/hartlib/,the shared library every tool imports
 tools/schematic/,panel and schematic builders
 www/scripts/deploy,the site deploy scripts
+.claude/settings.json,hook wiring and permissions every session runs with
+.claude/workflows/,the workflows that run and review lanes
+wiki/rulings.toml,the owner's standing rulings and their enforcers
+jmri/,JMRI panels and tables the layout runs
+cats/,CATS panels the dispatcher runs

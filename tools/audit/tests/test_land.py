@@ -62,13 +62,7 @@ def check(status: str, conclusion: str = "") -> list[dict[str, str]]:
 
 
 def push_run(status: str, conclusion: str = "", sha: str = MERGE) -> dict[str, object]:
-    return {
-        "databaseId": 90,
-        "headSha": sha,
-        "status": status,
-        "conclusion": conclusion,
-        "url": "https://example.test/run/90",
-    }
+    return dict(databaseId=90, headSha=sha, status=status, conclusion=conclusion, url="https://example.test/run/90")
 
 
 @dataclass
@@ -85,6 +79,7 @@ class FakeGitHub:
             "mergeCommit": None,
             "statusCheckRollup": check("IN_PROGRESS"),
             "files": [{"path": "www/index.html"}, {"path": "jmri/layouts/hart/output/tables.xml"}],
+            "body": "Reviewed: /code-review high, 1 finding, 1 fixed after finding-verifier",
         }
     )
     before: list[dict[str, Any]] = field(default_factory=list)  # changes for the reads before arming
@@ -140,6 +135,8 @@ class FakeGitHub:
                     )
                 )
             return json.dumps(self.pr)
+        if args[:2] == ["api", "--paginate"]:
+            return "\n".join(p for f in self.pr["files"] for p in (f["path"], f.get("previous_filename")) if p)
         if args[:2] == ["pr", "ready"]:
             self.pr["isDraft"] = False
             return ""

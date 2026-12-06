@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
-import json
 import re
 import sys
 import tempfile
@@ -33,7 +32,8 @@ def load(path: Path, name: str) -> ModuleType:
 
 BASE = load(ROOT / "tools/audit/tests/test_land.py", "hart_land_review_base")
 LAND = BASE.LAND
-REVIEWED = "Reviewed: /code-review high, 3 findings, 2 fixed after finding-verifier"
+REVIEWED = "Reviewed: /code-review high, 4 findings, 3 fixed after finding-verifier"
+CLEAN, MERGED = BASE.CLEAN, BASE.MERGED
 
 
 def setUpModule() -> None:
@@ -44,9 +44,10 @@ def tearDownModule() -> None:
     BASE.tearDownModule()
 
 
-def fake(paths: list[str], body: str = "", login: str = "lnevo-agent", **pr: Any) -> Any:
+def fake(paths: list[Any], body: str = "", login: str = "lnevo-agent", **pr: Any) -> Any:
     gh = BASE.FakeGitHub()
-    gh.pr.update(files=[{"path": p} for p in paths], body=body, author={"login": login}, **pr)
+    files = [p if isinstance(p, dict) else {"path": p} for p in paths]
+    gh.pr.update(files=files, body=body, author={"login": login}, **pr)
     return gh
 
 
@@ -57,6 +58,19 @@ def land(gh: Any) -> tuple[int, str]:
     return code, buf.getvalue()
 
 
+class FailingFiles:
+    def __init__(self, gh: Any) -> None:
+        self.gh, self.calls = gh, gh.calls
+
+    def __call__(self, args: list[str]) -> str:
+        if args[:2] == ["api", "--paginate"]:
+            raise LAND.LandError("gh api failed (exit 1): HTTP 502")
+        return str(self.gh(args))
+
+    def merge_call(self) -> list[str] | None:
+        return self.gh.merge_call()  # type: ignore[no-any-return]
+
+
 class Refused(unittest.TestCase):
     def assert_refused(self, gh: Any, *words: str) -> str:
         code, out = land(gh)
@@ -65,37 +79,95 @@ class Refused(unittest.TestCase):
             self.assertIn(w, out)
         self.assertIn("Nothing was merged", out)
         self.assertIsNone(gh.merge_call(), "auto-merge is never armed")
-        self.assertFalse(any(c[:1] == ["api"] for c in gh.calls), "refused before main is read")
+        main_reads = [c for c in gh.calls if c[:1] == ["api"] and c[1:2] != ["--paginate"]]
+        self.assertEqual(main_reads, [], "refused before main is read")
         return out
 
     def test_risky_paths_without_a_review_line_are_refused_and_named(self) -> None:
         gh = fake(["tools/agent/land.py", "www/index.html", "Makefile", ".claude/hooks/guard.py"], body="Lane x")
         out = self.assert_refused(gh, "PR #12 changes .claude/hooks/guard.py, Makefile, tools/agent/land.py and")
-        self.assertIn(f"add a line such as '{REVIEWED}'", out)
+        self.assertIn(f"add a line such as '{LAND.REVIEWED_EXAMPLE}'", out)
         self.assertNotIn("www/index.html", out.split("changes", 1)[1].split("and its")[0])
 
     def test_each_risky_prefix_is_refused(self) -> None:
         for path in (
             ".claude/agents/tool-fixer.md",
+            ".claude/settings.json",
+            ".claude/workflows/lane.js",
+            "wiki/rulings.toml",
             ".github/workflows/check.yml",
             "tools/ci/changed_kind.py",
             "tools/hosts/sync.sh",
             "tools/hartlib/src/hartlib/root.py",
             "tools/schematic/draw.py",
             "www/scripts/deploy_hartrailroad.sh",
+            "jmri/layouts/hart/output/tables.xml",
+            "cats/panels/hart.xml",
         ):
             with self.subTest(path=path):
                 self.assert_refused(fake([path]), f"changes {path} and")
 
-    def test_a_reviewed_line_without_findings_is_refused(self) -> None:
-        self.assert_refused(fake(["tools/agent/land.py"], body="Lane x\nReviewed: yes"), "no review line")
+    def test_a_reviewed_line_without_a_count_of_findings_is_refused(self) -> None:
+        for line in ("Reviewed: yes", "Reviewed: none", "Reviewed: no findings", "Reviewed: findings fixed"):
+            with self.subTest(line=line):
+                self.assert_refused(fake(["tools/agent/land.py"], body=f"Lane x\n{line}"), "no review line")
+
+    def test_the_example_line_land_prints_does_not_count(self) -> None:
+        self.assert_refused(fake(["tools/agent/land.py"], body=f"Lane x\n{LAND.REVIEWED_EXAMPLE}\n"), "no review line")
 
     def test_reviewed_mid_line_does_not_count(self) -> None:
         self.assert_refused(fake(["tools/ci/x.py"], body="Not Reviewed: 0 findings"), "no review line")
 
-    def test_files_gh_did_not_list_are_refused(self) -> None:
-        gh = fake(["www/index.html"], changedFiles=150)
-        self.assert_refused(gh, "149 file(s) gh did not list")
+    def test_a_file_past_the_first_hundred_is_read(self) -> None:
+        paths = [f"www/p{i}.html" for i in range(150)] + ["tools/ci/late.py"]
+        self.assert_refused(fake(paths), "changes tools/ci/late.py and")
+
+    def test_a_rename_out_of_a_risky_folder_counts_its_old_path(self) -> None:
+        gh = fake([{"path": "www/moved.py", "previous_filename": "tools/agent/moved.py"}])
+        self.assert_refused(gh, "changes tools/agent/moved.py and")
+
+    def test_a_failed_file_list_is_refused(self) -> None:
+        gh = FailingFiles(fake(["www/index.html"]))
+        self.assert_refused(gh, "the review rule cannot be checked on PR #12", "HTTP 502")
+
+    def test_an_empty_file_list_is_refused(self) -> None:
+        self.assert_refused(fake([]), "gh listed no changed file for PR #12")
+
+    def test_dependabot_under_github_needs_a_review(self) -> None:
+        for login in LAND.DEPENDABOT:
+            with self.subTest(login=login):
+                self.assert_refused(fake([".github/workflows/check.yml"], login=login), "changes .github/")
+
+
+class AfterArming(unittest.TestCase):
+    def test_a_push_of_a_risky_path_after_arming_is_refused_and_auto_merge_turned_off(self) -> None:
+        moved = {**BASE.new_head(BASE.NEW_HEAD), "files": [{"path": "tools/agent/land.py"}]}
+        gh = fake(["www/index.html"], body="Lane x")
+        gh.polls = [moved, CLEAN, MERGED]
+        code, out = land(gh)
+        self.assertEqual(code, 1, out)
+        self.assertIn("changes tools/agent/land.py and its description has no review line", out)
+        self.assertIn("auto-merge turned off", out)
+        self.assertIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
+        self.assertNotIn("Merged #12", out)
+
+    def test_a_review_line_removed_before_the_direct_merge_is_refused(self) -> None:
+        gh = fake(["tools/agent/land.py"], body=REVIEWED)
+        gh.polls = [{**CLEAN, "body": "Lane x"}]
+        code, out = land(gh)
+        self.assertEqual(code, 1, out)
+        self.assertIn("no review line", out)
+        self.assertNotIn("merging it directly", out)
+        direct = [c for c in gh.calls if c[:2] == ["pr", "merge"] and not {"--auto", "--disable-auto"} & set(c)]
+        self.assertEqual(direct, [])
+
+    def test_a_reviewed_push_after_arming_lands(self) -> None:
+        moved = {**BASE.new_head(BASE.NEW_HEAD), "files": [{"path": "tools/agent/land.py"}]}
+        gh = fake(["www/index.html"], body=REVIEWED)
+        gh.polls = [moved, MERGED]
+        code, out = land(gh)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(sum(c[:2] == ["api", "--paginate"] for c in gh.calls), 2, "read again when the head moved")
 
 
 class Lands(unittest.TestCase):
@@ -114,25 +186,25 @@ class Lands(unittest.TestCase):
     def test_docs_under_a_risky_folder_need_no_review(self) -> None:
         self.assert_lands(fake(["tools/agent/AGENTS.md", ".github/pull_request_template.md", "wiki/home.md"]))
 
-    def test_dependabot_needs_no_review(self) -> None:
+    def test_dependabot_outside_github_needs_no_review(self) -> None:
         for login in LAND.DEPENDABOT:
             with self.subTest(login=login):
-                self.assert_lands(fake([".github/workflows/check.yml"], login=login))
+                self.assert_lands(fake(["tools/hartlib/requirements.txt", "www/package.json"], login=login))
 
     def test_other_paths_need_no_review(self) -> None:
-        self.assert_lands(fake(["jmri/layouts/hart/output/tables.xml", "www/index.html", "tools/audit/x.py"]))
+        self.assert_lands(fake(["www/index.html", "tools/audit/x.py", "wiki/home.md"]))
 
-    def test_view_asks_for_body_author_and_count(self) -> None:
-        self.assertTrue({"body", "author", "changedFiles"} <= set(LAND.VIEW.split(",")))
+    def test_view_asks_for_body_and_author(self) -> None:
+        self.assertTrue({"body", "author"} <= set(LAND.VIEW.split(",")))
 
 
 class SharedList(unittest.TestCase):
-    def test_lane_workflow_risky_list_holds_every_land_entry(self) -> None:
+    def test_lane_workflow_risky_list_is_the_same_set(self) -> None:
         text = (ROOT / ".claude/workflows/lane.js").read_text(encoding="utf-8")
-        found = re.search(r"const RISKY = (\[.*?\])", text, re.S)
+        found = re.search(r"const RISKY = \[(.*?)\]", text, re.S)
         assert found, "lane.js has no RISKY list"
-        lane = json.loads(found.group(1).replace("'", '"'))
-        self.assertEqual([p for p in LAND.risky_paths(ROOT) if p not in lane], [], "add these to lane.js's RISKY")
+        lane = set(re.findall(r"['\"]([^'\"]+)['\"]", found.group(1)))
+        self.assertEqual(lane, set(LAND.risky_paths(ROOT)), "lane.js's RISKY and risky_paths.csv differ")
 
     def test_a_missing_or_empty_list_refuses_every_pr(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
