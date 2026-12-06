@@ -1,5 +1,3 @@
-"""Text-level checks of .github/dependabot.yml and the auto-merge workflow (no YAML parser in the test env)."""
-
 from __future__ import annotations
 
 import re
