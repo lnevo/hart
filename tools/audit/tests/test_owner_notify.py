@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 from datetime import date, datetime, timedelta
@@ -150,6 +151,12 @@ def pr(lane: str, state: str) -> dict[str, Any]:
 
 class LanesLate(unittest.TestCase):
     running = {"process-reset"}
+
+    def setUp(self) -> None:
+        """ETAs are read on the host's local clock (work.eta_at) and NOW is New York's; CI runs in UTC."""
+        self.addCleanup(time.tzset)
+        self.enterContext(mock.patch.dict(os.environ, {"TZ": "America/New_York"}))
+        time.tzset()
 
     def late(self, evs: list[dict[str, Any]], prs: list[dict[str, Any]] | None = None) -> list[str]:
         return [n.lane for n in N.lanes_late(evs, prs or [], NOW, self.running)]
