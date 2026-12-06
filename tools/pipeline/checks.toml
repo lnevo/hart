@@ -963,7 +963,7 @@ group = "static"
 cmd = ["python3", "tools/audit/check_rulings.py"]
 domain = "extras"
 label = "check_rulings"
-desc = "Fails when a row of wiki/rulings.toml names an enforcer that does not exist, or when the branch adds an owner mark that cites no ruling, removes a row or turns its enforcer to judgment without moving it to [[withdrawn]], or gives a row with a number no check or test."
+desc = "Fails when a row of wiki/rulings.toml names an enforcer that does not exist, or when the branch adds an owner mark (a .md, .py, .toml, .json or data .csv line) that cites no ruling, removes a row or turns its enforcer to judgment without moving it to [[withdrawn]], or gives a row with a number no check or test."
 docs_only = true
 inputs = [
   "wiki/rulings.toml",

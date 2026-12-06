@@ -141,6 +141,14 @@ class OwnerMarks(Repo):
         found = self.problems()
         self.assertEqual(found, [f"docs/page.md:2: {CR.NO_RULING}"])
 
+    def test_a_new_mark_in_a_data_csv_fails(self) -> None:
+        self.write("jmri/layouts/hart/data/wiring.csv", "id,note\n1,plain\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "data")
+        self.base = git(self.root, "rev-parse", "HEAD")
+        self.write("jmri/layouts/hart/data/wiring.csv", f"id,note\n1,plain\n2,moved {MARK}\n")
+        self.assertEqual(self.problems(), [f"jmri/layouts/hart/data/wiring.csv:3: {CR.NO_RULING}"])
+
     def test_the_mark_forms(self) -> None:
         for text in (MARK, CALL, "Owner" + ", 2026-11-16: x", "owner" + " ruling 47", "the owner" + " said so"):
             self.assertTrue(CR.MARK.search(text), text)
