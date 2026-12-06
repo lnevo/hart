@@ -180,12 +180,10 @@ def agents_route() -> Image.Image:
     body = (
         "<div class=t>How agents work on HART</div>"
         "<div class=s>One worktree per lane, one pull request per change, GitHub merges</div>"
-        '<div class=stage><div class=ag-fig id=route><svg id=rs></svg></div></div>'
+        "<div class=stage><div class=ag-fig id=route><svg id=rs></svg></div></div>"
         f"<script>{script}</script>"
     )
     return kit.card(kit.draw("agents-route", body, style, ("css/ops.css",)))
 
 
-agents_route.__doc__ = (
-    "behind-agents: the lane diagram from the agents page (three lanes converging on main), drawn by the page's own script on its panel colours."
-)
+agents_route.__doc__ = "behind-agents: the lane diagram from the agents page (three lanes converging on main), drawn by the page's own script on its panel colours."
