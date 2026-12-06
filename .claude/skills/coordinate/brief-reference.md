@@ -75,12 +75,16 @@ Gates and close: finish with, in your worktree,
   make ready FILES="<files, by name>" MSG="<conventional message>" TITLE="<PR title>"
     BODY_FILE=<scratchpad>/<topic>/body.md BRANCH=agent/claude/<topic>
   It runs the gates, pushes and opens the PR. If it stops, fix what it names and
-  run it again. Never a local full ./tools/check.sh. Do NOT merge.
+  run it again. Nothing goes in front of make ready (no NAME=value, no env): the
+  subagent guard refuses it, and the attribution comes from the file the coordinator
+  wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait (make panels
+  BG=1, then make panels-wait, the same). Never a local full ./tools/check.sh. Do NOT merge.
   Each further PR from this worktree: make ready ... NEW_PR=1 TOPIC=<next topic>
   (a new branch, its PR stacked on the open one); if the first PR lands with SQUASH=1,
   the stacked lane runs make sync-main before its next make ready.
 Review fixes: ship them all in ONE make ready run.
-Shell: write paths out; set variables at a line's start or after `;` (not `&&`, not `$(...)`).
+Shell: write paths out; set variables at a line's start or after `;` (not `&&`, not `$(...)`),
+  never in front of make ready, make sync-main, git or gh.
 Progress (required): append one line per milestone, blocker or failed check to
   <scratchpad>/progress/<topic>.log, format "HH:MM <topic> step done/total ETA note"
   (time from date +%H:%M). Interval: <start and end only | every 3 min | every 5 min>;
