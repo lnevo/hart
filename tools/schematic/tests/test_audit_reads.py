@@ -6,7 +6,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-AUDIT = Path(__file__).resolve().parents[1] / "audit_reads.py"
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import paths  # noqa: E402
+
+AUDIT = paths.REPO_ROOT / "tools/schematic/audit_reads.py"
 
 # why: sys.__stdout__ is None only when the process starts with fd 1 closed; setting it to None stands in for that.
 NO_STDOUT = """
