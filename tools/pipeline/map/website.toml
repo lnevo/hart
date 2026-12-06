@@ -1295,3 +1295,13 @@ kind = "structured"
 status = "live"
 path = "www/scripts/repo_guide_submodules.csv"
 desc = "Repository guide submodules (ADR-039): one row per submodule folder under external/, with what it is and how it connects; repo_guide_page.py reads it and warns when it and .gitmodules differ. Column rules in repo_guide_submodules.columns.csv."
+
+id = "tools/hosts/web/crew_call_backup.sh"
+label = "crew_call_backup.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/web/crew_call_backup.sh"
+desc = "Daily Crew Call backup on the web server (cron, as the site user): a consistent copy of the database (VACUUM INTO) and the password file, tar.gz in daily/ (keeps 7) and, on Sundays, weekly/ (keeps 4). Copied to the server by hand; paths live only in its crontab."
+links = [
+  { to = "host:web-server", label = "installed by hand; daily cron" },
+]
