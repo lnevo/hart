@@ -7,7 +7,7 @@
 (exit 0 means started, not merged). The job writes its exit code to <N>.result; `make land-wait PR=N` (--wait) waits
 for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job still runs is not started again.
 
-1. The PR is open, its base is main, its head has a full SHA and main is not red (ci_pass.py's main_red, gate G0c).
+1. The PR is open, its base is main, its head has a full SHA, a RISKY path has a Reviewed: line, main is not red (G0c).
    GitHub's `mergeable` is read until known (MERGEABLE_WAIT); a conflict stops it: merge origin/main in and push.
 2. Main's strict setting is read (a WARNING when off, ADR-042). A draft is marked ready and the PR read again. `gh pr
    merge N --auto --merge --match-head-commit <head>` arms it on the head read (`--squash` only when asked; never
@@ -28,6 +28,7 @@ and main red, 5 (UNWATCHED_EXIT) auto-merge armed or merged but not watched. Lan
 from __future__ import annotations
 
 import argparse
+import csv
 import importlib
 import json
 import os
@@ -61,7 +62,7 @@ STOPPING = ("FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED")
 PASSING = ("SUCCESS", "SKIPPED", "NEUTRAL")
 GH_NETWORK_ERROR = re.compile(
     r"i/o timeout|connection refused|connection reset|error connecting to|TLS handshake "
-    r"timeout|no such host|network is unreachable|temporary failure in name resolution",
+    r"timeout|no such host|network is unreachable|temporary failure in name resolution|HTTP 50[234]\b",
     re.I,
 )
 HEAD_MOVED = re.compile(
@@ -77,8 +78,16 @@ MAIN_RED_RULE = (
 )
 VIEW = (
     "state,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,files,autoMergeRequest,"
-    "mergeCommit,statusCheckRollup"
+    "mergeCommit,statusCheckRollup,body,author"
 )
+# why: .claude/workflows/lane.js's RISKY holds the same prefixes (test_land_review.py checks it).
+RISKY = "tools/agent/risky_paths.csv"
+# why: a count before "finding" ("0 finding(s)", "3 findings"); "Reviewed: none" or "Reviewed: yes" does not count.
+REVIEWED = re.compile(r"^[ \t]*Reviewed:.*?\b\d+[ \t]+findings?\b.*$", re.I | re.M)
+# why: the REST list has no 100-file cap; a rename lists its old path too, so moving a file out of a prefix counts.
+FILES_JQ = ".[] | .filename, (.previous_filename // empty)"
+REVIEWED_EXAMPLE = "Reviewed: /code-review high, 3 findings, 2 fixed after finding-verifier"
+DEPENDABOT = ("app/dependabot", "dependabot[bot]")  # why: gh says app/dependabot, the REST API dependabot[bot]
 
 
 class LandError(Exception):
@@ -130,6 +139,37 @@ def load_tool(path: Path, name: str) -> ModuleType | None:
     if str(path.parent) not in sys.path:
         sys.path.insert(0, str(path.parent))
     return importlib.import_module(name)
+
+
+def risky_paths(root: Path) -> tuple[str, ...]:
+    try:
+        with (root / RISKY).open(encoding="utf-8", newline="") as f:
+            prefixes = tuple(row["prefix"].strip() for row in csv.DictReader(f) if (row.get("prefix") or "").strip())
+    except (OSError, KeyError, csv.Error) as e:
+        raise Refused(f"{RISKY} cannot be read ({e}): no PR lands until it can") from e
+    if not prefixes:
+        raise Refused(f"{RISKY} names no path: no PR lands until it does")
+    return prefixes
+
+
+def unreviewed(pr: dict[str, Any], files: list[str], risky_prefixes: tuple[str, ...]) -> list[str]:
+    # why: Dependabot's PRs bump pinned package versions and GitHub's `check` is their gate, except under .github/:
+    # why: an action bump changes what runs in CI, so it needs a review like any other PR.
+    # why: a Markdown file runs nowhere, so docs need no review and a docs-only PR is exempt, except agent
+    # why: definitions (.claude/agents/*.md): agents run by them.
+    author: Any = pr.get("author")
+    bot = isinstance(author, dict) and author.get("login") in DEPENDABOT
+    risky = sorted(
+        {
+            f
+            for f in files
+            if f.startswith(risky_prefixes)
+            and (not f.endswith(".md") or f.startswith(".claude/agents/"))
+            and (not bot or f.startswith(".github/"))
+        }
+    )
+    lines = [m.group(0).strip() for m in REVIEWED.finditer(str(pr.get("body") or ""))]
+    return [] if any(line != REVIEWED_EXAMPLE for line in lines) else risky
 
 
 def check_state(pr: dict[str, Any]) -> tuple[str, str]:
@@ -220,6 +260,28 @@ class Lander:
                 raise Refused(f"GitHub has not said whether PR #{number} merges cleanly after {MERGEABLE_WAIT} s")
             self.sleep(self.poll)
 
+    def check_reviewed(self, number: int, pr: dict[str, Any], *, waiting: bool = False) -> bool:
+        call = ["api", "--paginate", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--jq", FILES_JQ]
+        try:
+            files = [line for line in self.gh(call).splitlines() if line.strip()]
+            prefixes = risky_paths(self.root)
+        except LandError as e:
+            if waiting and GH_NETWORK_ERROR.search(str(e)):
+                self.say(f"the file list could not be read ({e}); the review rule is checked again at the next poll")
+                return False
+            raise self.refuse(number, f"the review rule cannot be checked on PR #{number}: {e}") from e
+        if not files:
+            raise self.refuse(number, f"gh listed no changed file for PR #{number}: the review rule cannot be checked")
+        if risky := unreviewed(pr, files, prefixes):
+            raise self.refuse(
+                number,
+                f"PR #{number} changes {', '.join(risky)} and its description has no review line: run "
+                "/code-review high (or the lane workflow), check each finding with finding-verifier, then add "
+                f"a line such as '{REVIEWED_EXAMPLE}' (with your review's numbers) to the description and make "
+                "land again",
+            )
+        return True
+
     def check_main(self) -> None:
         ci = load_tool(self.root / "tools/hosts/deploy/ci_pass.py", "ci_pass")
         if ci is None:
@@ -281,7 +343,7 @@ class Lander:
         self.say(f"{error}; trying again at the next poll")
         return False
 
-    def stuck(self, number: int, head: str, ready: bool) -> None:
+    def stuck(self, number: int, pr: dict[str, Any], head: str, ready: bool) -> None:
         self.clean_since = (self.clock() if self.clean_since is None else self.clean_since) if ready else None
         if self.clean_since is None or self.clock() - self.clean_since <= STUCK_GRACE:
             return
@@ -291,6 +353,7 @@ class Lander:
                 f"GitHub has not merged PR #{number}, clean with `{CHECK}` passed on "
                 f"{head[:12]}, after {MERGE_TRIES} direct merges: not merged; see the PR on GitHub",
             )
+        self.check_reviewed(number, pr)
         self.merges += 1
         self.say(
             f"#{number} clean with `{CHECK}` passed on {head[:12]} but not merged for {STUCK_GRACE} s: merging "
@@ -327,7 +390,8 @@ class Lander:
             if now != head:
                 by = "update-branch" if head == updated_from else "pushed by someone else"
                 self.say(f"head moved to {now[:12]} ({by})")
-                head = now
+                if self.check_reviewed(number, pr, waiting=True):
+                    head = now  # why: a head whose files could not be read is checked again next poll
             if not self.armed and pr.get("autoMergeRequest"):
                 self.armed = True
                 self.say(f"auto-merge on #{number} is on")
@@ -344,7 +408,7 @@ class Lander:
             if pr.get("mergeStateStatus") == "BEHIND" and now != updated_from and self.update(number):
                 updated_from = now
             passed = status == "COMPLETED" and conclusion in PASSING
-            self.stuck(number, now, pr.get("mergeStateStatus") == "CLEAN" and passed)
+            self.stuck(number, pr, now, pr.get("mergeStateStatus") == "CLEAN" and passed)
             if self.clock() - said >= HEARTBEAT:
                 said = self.clock()
                 self.say(
@@ -412,6 +476,7 @@ class Lander:
         """Steps 1 to 4 and the ships line; the exit code. Raises only what it did not expect."""
         try:
             pr = self.open_pr(number)
+            self.check_reviewed(number, pr)
             self.branch, self.method = str(pr.get("headRefName", "")), "--squash" if squash else "--merge"
             self.check_main()
             self.check_strict()

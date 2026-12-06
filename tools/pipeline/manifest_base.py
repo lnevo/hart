@@ -89,7 +89,9 @@ def repo_from(tracked: frozenset[str] | set[str], graph: dict) -> Repo:
 def tracked_files() -> frozenset[str]:
     """This checkout's tracked files (git ls-files) that are on disk; ManifestError when git fails or lists none."""
     try:
-        out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        out = subprocess.run(
+            ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, timeout=60, check=False
+        )
     except (OSError, subprocess.SubprocessError) as err:
         raise ManifestError(f"git ls-files could not run in {ROOT}: {err}") from err
     if out.returncode != 0:

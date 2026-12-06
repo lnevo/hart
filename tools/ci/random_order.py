@@ -19,7 +19,7 @@ from typing import NamedTuple
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
+import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 SUITES = (
@@ -155,6 +155,7 @@ def run_suite(suite: str, seed: int, rc: Path | None, root: Path = ROOT, timeout
             stderr=subprocess.STDOUT,
             text=True,
             timeout=timeout,
+            check=False,  # why: the return code is read and reported per suite
         )
     except subprocess.TimeoutExpired as e:
         return Outcome(suite, 1, time.monotonic() - start, f"{_text(e.output)}\ntimed out after {timeout:.0f}s\n")
