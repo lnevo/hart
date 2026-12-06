@@ -1,11 +1,13 @@
 # Project — Site dark mode
 
-Status: active
-Goal: Moves every website colour onto shared settings so the site has a dark look, turned on with a header button. The work is live; a few drawings that stay white in dark and the close-out remain.
+Status: done (2026-12-05)
+Goal: Moved every website colour onto shared settings so the site has a dark look, turned on with a header button. Done and live since 2026-12-05; light stays the default.
+
+Closed 2026-12-05 by hart-43 (the owner noticed the project still open on the portal; every lane had merged). Left on purpose: image diagrams drawn for white paper (layout drawings, schematic sheets) keep a light paper frame in dark and are not recoloured (#1690). The 703 colour literals left in 14 files cannot grow (`check_colour_literals.py`); moving them to tokens belongs to the data-masters follow-up named on [Process reset](../../../../wiki/projects/process-reset.md) under Next projects.
 
 - **Owner:** lnevo
 - **Status:** Active. All lanes merged and deployed. The owner approved dark on 2026-12-05 after the contrast lift (#1690); `LIVE` is true, so the header button and the Colours row are on. Light stays the default.
-- **Code:** [`www/css/ops.css`](../../www/css/ops.css) (tokens) · [`www/js/theme.js`](../../www/js/theme.js) (stored choice, before paint) · [`www/js/nav.js`](../../www/js/nav.js) (the header button and menu row)
+- **Code:** [`www/css/ops.css`](../../../../www/css/ops.css) (tokens) · [`www/js/theme.js`](../../../../www/js/theme.js) (stored choice, before paint) · [`www/js/nav.js`](../../../../www/js/nav.js) (the header button and menu row)
 
 ## Owner's choices (2026-12-05)
 
@@ -30,14 +32,17 @@ Goal: Moves every website colour onto shared settings so the site has a dark loo
 
 | Lane | What | State |
 |------|------|-------|
-| D0 | Dashboard fix | open |
-| DM1 | Tokens, dark sets, theme.js, toggle, ops.css literals, lcos-sheets | in review |
-| DM2 | Other stylesheets (`css/*.css`, `play/`, `exam/`, `remote/`) onto tokens; contrast fixes from the Website UX card | next |
-| DM3 | Pages with their own `<style>`, style attributes, page generators, the pipeline map page; contrast fixes from the Website UX card | after DM2 starts |
-| UX-A | Tap targets, scrollers, overflow | after DM1 |
-| UX-B | JS-off content, jump lists, glosses | parallel |
-| UX-C | Page weight | parallel |
-| check | `check_colour_literals.py` (per-file count may not rise against the base commit; swapping one literal for another in a different file passes) and `check_token_contrast.py` | in review |
+| DM1 | Tokens, dark sets, theme.js, toggle, ops.css literals, lcos-sheets; colour-literal and token-contrast checks | merged (#1675) |
+| DM2 | Other stylesheets onto tokens, contrast fixes | merged (#1683) |
+| DM3 | Pages with their own styles and the page generators onto tokens | merged (#1682) |
+| DM4 | Last gaps and a full dark sweep | merged (#1685) |
+| Contrast | More contrast for dark cards, borders and lane heads | merged (#1690) |
+| Opt-in | Light is the default; dark only when the visitor picks it | merged (#1688) |
+| Live | Header button and Colours row on (`LIVE` true) | merged (#1697) |
+| UX-A | Tap targets, scrollers, overflow at 375 px | merged (#1684) |
+| UX-B | JS-off content, jump lists, glosses | merged |
+| UX-C | Page weight on the heaviest pages | merged (#1673) |
+| D0 | Dashboard fix | merged |
 
 ## Colour literals left (DM1 end, outside token definitions and print rules)
 

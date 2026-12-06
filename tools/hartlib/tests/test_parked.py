@@ -146,7 +146,10 @@ class Parked(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "tables_parked.xml"
             path.write_bytes(parked.to_bytes(self.doc, "3bd3ac64"))
-            with mock.patch.object(parked.ET, "fromstring", wraps=parked.ET.fromstring) as parse:
+            with (
+                mock.patch.dict(parked._PARSED, clear=True),
+                mock.patch.object(parked.ET, "fromstring", wraps=parked.ET.fromstring) as parse,
+            ):
                 first = parked.read(path)
                 second = parked.read(path)
             self.assertEqual(parse.call_count, 1)  # parsed once

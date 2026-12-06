@@ -37,3 +37,6 @@ ruff==0.17.6
 
 # Type checks: tools/audit/check_mypy.py (settings in mypy.ini, per-file counts against the base commit).
 mypy==2.4.1
+
+# Changed-line coverage in CI's order job (tools/ci/random_order.py --coverage, tools/ci/changed_coverage.py).
+coverage==7.18.0
