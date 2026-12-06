@@ -251,6 +251,14 @@ links = [
 ]
 
 [[node]]
+id = "tools/audit/binary_allow.toml"
+label = "binary_allow.toml"
+kind = "structured"
+status = "live"
+path = "tools/audit/binary_allow.toml"
+desc = "The size limit for binary files a change adds or grows (1 MB) and the folders allowed larger ones, each with its cap and why; check_binary_sizes reads it."
+
+[[node]]
 id = "docs/data/entities.csv"
 label = "entities.csv"
 kind = "structured"
