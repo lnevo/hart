@@ -16,31 +16,31 @@ stays on main for pulls and deploys.
 submodules tools/check.sh needs (CHECK_SUBMODULES) at their pinned commits. A submodule that
 cannot be fetched is reported and the worktree is still made.
 
-`sweep` removes a worktree only when GitHub lists a merged PR for its branch whose head
-is the worktree's commit or a descendant of it (so nothing local is lost), or an ancestor of it whose later commits
-are all on the default branch already (extras_on_base), the merge (or that later commit) is
-at least GRACE old, and the worktree has no uncommitted or untracked changes. Its local
-branch goes with it. git refuses to remove a worktree with a submodule checked out; the
-sweep then forces it only when no submodule holds work that exists nowhere else (see
-submodule_risk). A fresh worktree with no PR yet, one with work after the merge, and the
-ones holding a --keep directory (the caller's) are kept. A detached worktree has no PR to
-judge it by: it is removed when its commit is already on the default branch, it is clean, no
-rebase, bisect or merge is stopped in it, and its index has not changed for DETACHED_IDLE (a
-day; reading files leaves no trace, so another session may still be using it before then; a running session's
-lock keeps it longer). Every kept worktree except plain open work gets a line saying why: "waiting" when a later
-sweep removes it without anyone acting (a live session's lock, the grace period, the detached idle time), "kept"
-when it needs a look (uncommitted changes, commits on no remote branch, a refused removal). The grace
-period lets another session finish in a worktree it just merged. Remote branches are left
-alone. The same rules apply to the worktrees of each checked-out submodule (external/model-railroad-skills keeps
-its own under its .claude/worktrees/), judged by that submodule's own GitHub PRs, with three limits: only branches
-named agent/* are swept (the owner keeps other lines, such as the STS ones, even when merged), only worktrees under
-that submodule's own .claude/worktrees/ are removed (any other merged one is reported "outside, kept"), and vendor
-submodules (SKIP_SUBMODULES) are never entered. A submodule's default branch is fetched, whatever it is called.
-A worktree with nothing beyond the default branch also goes, PR or not, once clean and idle (worktree_rules.py).
-No worktree is removed while a live process runs in it, and a merged, clean
-agent-* worktree goes even while its session's lock is live (worktree_busy.py).
-Runs from the merge hook and at session start (.claude/hooks/worktree_sweep.py), and after each land and hourly
-(tools/agent/housekeeping.py).
+`sweep` removes a worktree only when GitHub lists a merged PR for its branch whose head is the worktree's commit or a
+descendant of it (so nothing local is lost), or an ancestor of it whose later commits are all on the default branch
+already (extras_on_base), the merge (or that later commit) is at least GRACE old, and the worktree has no uncommitted
+or untracked changes. Its local branch goes with it. git refuses to remove a worktree with a submodule checked out;
+the sweep then forces it only when no submodule holds work that exists nowhere else (see submodule_risk). A fresh
+worktree with no PR yet, one with work after the merge, and the ones holding a --keep directory (the caller's) are
+kept. A detached worktree has no PR to judge it by: it is removed when its commit is already on the default branch, it
+is clean, no rebase, bisect or merge is stopped in it, and its index has not changed for DETACHED_IDLE (a day; reading
+files leaves no trace, so another session may still be using it before then; a running session's lock keeps it
+longer). Every kept worktree except plain open work gets a line saying why: "waiting" when a later sweep removes it
+without anyone acting (a live session's lock, the grace period, the detached idle time), "kept" when it needs a look
+(uncommitted changes, commits on no remote branch, a refused removal). The grace period lets another session finish
+in a worktree it just merged. Remote branches are left alone. The same rules apply to the worktrees of each
+checked-out submodule (external/model-railroad-skills keeps its own under its .claude/worktrees/), judged by that
+submodule's own GitHub PRs, with three limits: only branches named agent/* are swept (the owner keeps other lines,
+such as the STS ones, even when merged), only worktrees under that submodule's own .claude/worktrees/ are removed (any
+other merged one is reported "outside, kept"), and vendor submodules (SKIP_SUBMODULES) are never entered. A
+submodule's default branch is fetched, whatever it is called. A worktree with nothing beyond the default branch also
+goes, PR or not, once clean and idle (worktree_rules.py). One whose PR closed unmerged goes once clean, its branch
+gone from origin and its commit on a remote; otherwise it is kept for a look (worktree_closed.judge). That rule needs
+commits beyond the default branch or the closed head under its commit: a new worktree on main that reuses an old
+topic name is left to the idle rule. No worktree is
+removed while a live process runs in it, and a merged, clean agent-* worktree goes even while its session's lock is
+live (worktree_busy.py). Runs from the merge hook and at session start (.claude/hooks/worktree_sweep.py), and after
+each land, after make land-wait and hourly (tools/agent/housekeeping.py).
 """
 
 from __future__ import annotations
@@ -66,7 +66,8 @@ from worktree_rules import (
     nothing_unique_since,
     open_branches,
 )
-from worktree_busy import AGENT_LOCK_AGE, Busy, agent_lock_released
+from worktree_busy import RELEASED, Busy, agent_lock_released
+import worktree_closed
 import progress_keep
 from worktree_events import record_new, record_removed
 
@@ -516,10 +517,12 @@ def sweep_repo(
         pass  # offline: the sweep works from the remote refs as last fetched
     by_branch = merged_by_branch(main)
     base = f"origin/{branch}" if branch else None
-    opened, idle, now = functools.cache(lambda: open_branches(main)), set(), datetime.now(timezone.utc)
+    opened, now = functools.cache(lambda: open_branches(main)), datetime.now(timezone.utc)
+    closed, idle, verdicts = functools.cache(lambda: worktree_closed.closed_by_branch(main)), {}, {}
 
     def merged(t: Worktree) -> datetime | None:  # with no batch (GitHub refused it) merged_at asks per branch
-        when = merged_at(t, main, None if by_branch is None else by_branch.get(t.branch or "", []), base=base)
+        prs = None if by_branch is None else by_branch.get(t.branch or "", [])
+        when = merged_at(t, main, prs, base=base)
         probe = Probe(
             lambda: on_base(t, main, base),
             lambda: in_progress(t.path),
@@ -527,7 +530,11 @@ def sweep_repo(
             lambda: is_dirty(t.path),
         )
         if when is None and (when := nothing_unique_since(t.path, t.branch, probe, opened, now)):
-            idle.add(t.path)
+            idle[t.path] = f"nothing beyond {base}, untouched {idle_words(t.path)}"
+        elif when is None and prs == [] and os.path.isdir(t.path):  # why: a branch with a merged PR is judged above
+            verdicts[t.path] = worktree_closed.judge(main, t.branch, t.head, probe, closed, opened)
+            if when := verdicts[t.path].when:
+                idle[t.path] = verdicts[t.path].why
         return when
 
     def why_open(tree: Worktree) -> str | None:
@@ -547,7 +554,8 @@ def sweep_repo(
             return f"its PR is merged, but {min(counts)} commit(s) after the merged head are not on {base}"
         if any(git_ok("merge-base", "--is-ancestor", pr["headRefOid"], tree.head, cwd=main) for pr in prs):
             return "its PR is merged, but this worktree has commits after the merged head"
-        return None
+        verdict = verdicts.get(tree.path, worktree_closed.NONE)
+        return (Waiting if verdict.wait else str)(verdict.why) if verdict.why else None
 
     def released(t: Worktree, merged_for: timedelta) -> bool:  # merged by its PR long enough ago, on base, clean
         return agent_lock_released(
@@ -608,19 +616,8 @@ def sweep_repo(
             record_removed(tree)
         finally:
             clock.removing += time.monotonic() - began
-        why = (
-            ("PR merged" if tree.branch else f"detached, commit on {base}, untouched {DETACHED_IDLE.days} day(s)")
-            if tree.path not in idle
-            else f"nothing beyond {base}, untouched {idle_words(tree.path)}"
-        )
-        why += (
-            (
-                f"; its live session's agent lock released (merged over {AGENT_LOCK_AGE.total_seconds() / 3600:g} "
-                "hours ago, clean, no process in it)"
-            )
-            if tree.path in live_lock
-            else ""
-        )
+        plain = "PR merged" if tree.branch else f"detached, commit on {base}, untouched {DETACHED_IDLE.days} day(s)"
+        why = idle.get(tree.path, plain) + (RELEASED if tree.path in live_lock else "")
         cleanup += [f"progress file {p.name} kept in the main checkout" for p in kept_progress]
         lines.append(f"removed {tree.path} ({label}, {why})" + "".join(f"; {c}" for c in cleanup))
     lines += [

@@ -30,6 +30,10 @@ LSOF_TIMEOUT = 20
 # review fixes within the first hour or two after the merge; past this, the merged work is on main and the lock
 # protects nothing.
 AGENT_LOCK_AGE = timedelta(hours=2)
+RELEASED = (
+    f"; its live session's agent lock released (merged over {AGENT_LOCK_AGE.total_seconds() / 3600:g} hours ago, "
+    "clean, no process in it)"
+)
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 

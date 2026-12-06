@@ -279,6 +279,7 @@ desc = "make wt: makes an agent worktree per task and sweeps merged ones; no pip
 links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
+  { to = "tools/agent/worktree_closed.py", label = "imports" },
   { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/agent/worktree_events.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
@@ -318,6 +319,14 @@ kind = "generator"
 status = "live"
 path = "tools/agent/worktree_busy.py"
 desc = "The sweep's busy rules: a worktree a live process uses is kept; a merged, clean agent-* worktree goes despite its session's lock."
+
+[[node]]
+id = "tools/agent/worktree_closed.py"
+label = "worktree_closed.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_closed.py"
+desc = "The sweep's rule for a worktree whose PR closed unmerged (one gh call lists those PRs, git ls-remote reads origin): it goes when no merged or open PR has its branch, it is clean with nothing stopped part way, its branch is gone from origin and its commit is on a remote-tracking branch or at or behind refs/pull/<N>/head; otherwise it is kept and listed as needing a look, or waits when GitHub or origin cannot be read."
 
 [[node]]
 id = "tools/ops/orient.py"
@@ -479,7 +488,7 @@ label = "housekeeping.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/housekeeping.py"
-desc = "make housekeeping (hourly launchd agent, make housekeeping-install) and the land job after a merge: worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs owner_notify.py check (--dry-run with DRY=1). main_state gives orient its line about the main checkout."
+desc = "make housekeeping (hourly launchd agent, make housekeeping-install), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs owner_notify.py check (--dry-run with DRY=1). main_state gives orient its line about the main checkout."
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
