@@ -306,7 +306,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # its run of orient.py's short form on the checkout lists wiki/projects/ and reads each page's status, and the
     # dashboard check reads the report cards' master beside them
     "unit-guards test_orient": ("wiki/projects/*.md", "docs/report-cards/scores.json"),
-    "unit-guards test_random_order": ("**/tests/test*.py",),
     # it runs check_data_readers.py over every tracked .py (docs/, ops/ and www/ included)
     "unit-guards test_check_data_readers": ("**/*.py",),
     # the card pipeline's car tools and the host packages' files it compares with the hosts' copies
