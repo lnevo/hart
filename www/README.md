@@ -87,7 +87,14 @@ Page text states what the page covers and the facts, in plain words. An intro is
 
 When cutting filler, keep any fact or rule inside the sentence; rewrite it plainly rather than deleting it. A suggestion is not a fact: do not turn "would do it" into "counts" without a source. Never write a claim about a program's rules (NMRA, OPSIG) that its own pages do not make.
 
-`python3 tools/audit/check_ai_speak.py` (run by `tools/check.sh` and CI) flags the known phrasings on the article pages (AI topics, library, behind, guides, AP, exam). It cannot catch everything above, so read new prose against this table too. The "Worked well / Needed me" labels on the AI topic pages are the series format; keep them, and keep what follows them factual.
+Sentence and heading shapes also read as AI-written:
+
+- A heading names the topic ("Hooks", "Your decisions"). It does not make a claim ("GitHub decides the merge order").
+- Do not stack absolutes (every, only, never, always, all, nothing, nobody) in one paragraph.
+- No ", not X" tail, no colon followed by a short punchline, and no two short clauses joined by a semicolon. Write one plain sentence.
+- Do not end a paragraph on a short line with never, always, only or but ("A file may shrink but never grow.").
+
+`python3 tools/audit/check_ai_speak.py` (run by `tools/check.sh` and CI) flags the known phrasings on the article pages (AI topics, library, behind, guides, AP, exam) and fails on them. It prints the shapes above as `warning:` lines with the file, line, pattern and reason; warnings do not fail the check, because a plain sentence can take the same shape. It cannot catch everything above, so read new prose against this table too. The "Worked well / Needed me" labels on the AI topic pages are the series format; keep them, and keep what follows them factual.
 
 ## Pages that describe the repo
 

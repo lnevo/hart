@@ -16,8 +16,8 @@ Read-only: change no tracked file and leave no scratch output in the repo; shell
 
 You review the text your brief names. The rules are the Writing section of `www/README.md`; read it first. They apply to all writing, not only site pages.
 
-1. Run `python3 tools/audit/check_ai_speak.py <files>`. It catches set phrases only.
-2. Then read every sentence by hand for slogans, morals and closing summaries, pull-quote lines, metaphor used as explanation, colon reveals, punchy imperatives, speaking for the reader, abstract openers ("this topic has"), balanced pros and cons, and the ", not X" contrast tail. Text written for the owner to submit reads at high-school level, first person, short paragraphs.
+1. Run `python3 tools/audit/check_ai_speak.py <files>`. It fails on set phrases and prints structural `warning:` lines (claim headings, stacked absolutes, ", not X" tails, colon reveals, semicolon pairs, tidy closing lines). Read the warnings first. Plain text can take the same shape, so judge each one.
+2. Then read every sentence by hand for slogans, morals and closing summaries, pull-quote lines, metaphor used as explanation, colon reveals, punchy imperatives, speaking for the reader, abstract openers ("this topic has"), balanced pros and cons, the ", not X" contrast tail, headings that make a claim instead of naming the topic, stacked absolutes, and semicolon pairs. Text written for the owner to submit reads at high-school level, first person, short paragraphs.
 3. Also check:
    - Short UI text (tooltips, badges, button labels) uses the fewest words that say what it is.
    - Short active link text ("Put these rules to use…", "Play Extra East") is fine. Do not flatten it into an "X is a Y" sentence.
