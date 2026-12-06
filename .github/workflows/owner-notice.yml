@@ -38,6 +38,7 @@ jobs:
         with:
           sparse-checkout: |
             tools/agent
+            tools/ops
             tools/status
             tools/hartlib
       - name: Main red twice in a row

@@ -166,6 +166,26 @@ class LanesLate(unittest.TestCase):
         second = N.lanes_late([note("P-L1", "20:00"), note("P-L1", "21:00")], [], NOW, self.running)[0].key
         self.assertNotEqual(first, second)
 
+    def test_lane_ids_match_without_case_and_with_a_digit_prefix(self) -> None:
+        self.assertEqual(self.late([note("p-l1", "21:00")], [pr("P-L1", "MERGED")]), [])
+        self.assertEqual(self.late([note("P2-L1", "21:00")], [pr("P2-L1", "MERGED")]), [])
+        found = N.lanes_late([note("P-L1", "21:00"), note("p-l1", "21:00")], [], NOW, self.running)
+        self.assertEqual([n.lane for n in found], ["P-L1"])
+
+    def test_a_branch_only_removal_ends_the_lane_its_worktree_named(self) -> None:
+        start = {**note("P-L1"), "kind": "worktree", "branch": "agent/claude/p-l1", "status": "running"}
+        removed = {"at": NOW.isoformat(), "kind": "worktree", "branch": "agent/claude/p-l1", "status": "done"}
+        self.assertEqual(self.late([start, note("P-L1", "21:00"), removed]), [])
+        other = {**removed, "branch": "agent/claude/other"}
+        self.assertEqual(self.late([start, note("P-L1", "21:00"), other]), ["P-L1"])
+
+    def test_an_eta_note_after_the_lane_ended_does_not_reopen_it(self) -> None:
+        ended = {**note("P-L1"), "kind": "lane", "status": "done"}
+        self.assertEqual(self.late([ended, note("P-L1", "21:00")]), [])
+        self.assertEqual(self.late([note("P-L1", text="merged #12"), note("P-L1", "21:00")]), [])
+        again = {**ended, "status": "running"}
+        self.assertEqual(self.late([ended, again, note("P-L1", "21:00")]), ["P-L1"])
+
     def test_running_projects_come_from_the_status_line(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "a.md").write_text("# A\n\nStatus: active\n", encoding="utf-8")

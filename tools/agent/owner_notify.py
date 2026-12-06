@@ -25,6 +25,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent")
 hartlib.root.use("tools/status")
 import events  # noqa: E402
+import lanes  # noqa: E402
 import work  # noqa: E402
 
 OWNER_LOGIN = "lnevo"
@@ -42,7 +43,6 @@ KEY_UNSAFE = re.compile(r"[\s<>]+")  # why: keys travel space-separated and sit 
 TEXT_CHARS = 300
 DONE = ("done", "merged", "failed")
 FAILED = ("failure", "timed_out", "startup_failure")
-LANE_LINE = re.compile(r"Lane ([A-Z][A-Za-z]*-[A-Za-z0-9]+)\b[^\n]*?\bof (?:wiki/projects/)?([\w-]+)")
 PROJECTS = hartlib.root.REPO_ROOT / "wiki/projects"
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -128,32 +128,45 @@ def guard_repeats(rows: Iterable[Mapping[str, Any]], now: datetime) -> list[Noti
 
 @dataclass
 class LaneState:
+    lane: str = ""
     eta_at: str = ""
     done: bool = False
 
 
 def lane_states(evs: Iterable[Mapping[str, Any]], prs: Iterable[Mapping[str, Any]]) -> dict[tuple[str, str], LaneState]:
-    lanes: dict[tuple[str, str], LaneState] = {}
+    """Keyed by lanes.lane_key, so P-L28 and p-l28 are one lane, as in make lanes."""
+    found: dict[tuple[str, str], LaneState] = {}
+    branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a worktree's removal by branch only
     for ev in evs:
-        if ev.get("kind") not in ("lane", "note") or not ev.get("project") or not ev.get("lane"):
+        kind, branch = ev.get("kind"), str(ev.get("branch") or "")
+        named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
+        if all(named):
+            key = lanes.lane_key(*named)
+            if kind == "worktree" and branch:
+                branches[branch] = key
+            if kind not in ("lane", "note") and not (kind == "worktree" and ev.get("status") in DONE):
+                continue
+        elif kind in ("worktree", "lane") and branch in branches and ev.get("status") in DONE:
+            key = branches[branch]
+        else:
             continue
-        ln = lanes.setdefault((str(ev["project"]), str(ev["lane"])), LaneState())
-        if ev["kind"] == "lane" and ev.get("status"):
+        ln = found.setdefault(key, LaneState(named[1] or key[1]))
+        if kind in ("lane", "worktree") and ev.get("status"):
             ln.done = ev["status"] in DONE
-        if ev["kind"] == "note":
+        if kind == "note":
             if ev.get("eta"):
-                ln.eta_at, ln.done = work.eta_at(str(ev["eta"]), str(ev["at"])), False
+                ln.eta_at = work.eta_at(str(ev["eta"]), str(ev["at"]))  # why: an ETA note never reopens an ended lane
             if work.MERGED_NOTE.match(str(ev.get("text", ""))):
                 ln.done = True
     states: dict[tuple[str, str], set[str]] = {}
     for pr in prs:
-        m = LANE_LINE.match(str(pr.get("body") or "").lstrip())
-        if m:
-            states.setdefault((m.group(2), m.group(1)), set()).add(str(pr.get("state")))
-    for own, seen in states.items():
-        if own in lanes and "MERGED" in seen and "OPEN" not in seen:
-            lanes[own].done = True
-    return lanes
+        named_pr = lanes.pr_lane(dict(pr))
+        if named_pr:
+            states.setdefault(lanes.lane_key(*named_pr), set()).add(str(pr.get("state")))
+    for key, seen in states.items():
+        if key in found and "MERGED" in seen and "OPEN" not in seen:
+            found[key].done = True
+    return found
 
 
 def running_projects(folder: Path = PROJECTS) -> set[str]:
@@ -168,13 +181,13 @@ def lanes_late(
     evs: Iterable[Mapping[str, Any]], prs: Iterable[Mapping[str, Any]], now: datetime, running: set[str]
 ) -> list[Notice]:
     found = []
-    for (project, lane), ln in sorted(lane_states(evs, prs).items()):
+    for (project, key), ln in sorted(lane_states(evs, prs).items()):
         if project not in running or ln.done or not ln.eta_at:
             continue
         eta = datetime.fromisoformat(ln.eta_at)
         if now >= eta + LATE_GRACE:
-            text = f"Lane {lane} of {project} is past its ETA {eta:%H:%M} and not merged: is it stuck?"
-            found.append(Notice("lane-late", f"lane-late:{project}:{lane}:{ln.eta_at}", text, project, lane))
+            text = f"Lane {ln.lane} of {project} is past its ETA {eta:%H:%M} and not merged: is it stuck?"
+            found.append(Notice("lane-late", f"lane-late:{project}:{key}:{ln.eta_at}", text, project, ln.lane))
     return found
 
 
