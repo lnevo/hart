@@ -346,6 +346,18 @@ path = "tools/ops/whois.py"
 desc = "make whois FILE=<path>: for one file or folder, the claims and worktrees on it (orient.py), the open PRs touching it (one gh pr list), the map boxes that write and read it (pipeline_query.py), the nearest AGENTS.md and the named agent whose description names its folder (.claude/agents), and the checks.toml steps that run or read it with the guards among them, so where a new check on it goes; writes nothing."
 
 [[node]]
+id = "tools/agent/bgjob.py"
+label = "bgjob.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/bgjob.py"
+desc = "make ready BG=1 and make panels BG=1: runs the job in a session of its own (log, PID and result in ~/.cache/hart/jobs/<job>-<folder>.*) and returns, for runs past an agent shell's 600 s limit; make ready-wait and make panels-wait print the log's end and exit with the job's code. Only those two jobs and their options; the subagent guard reads its line as make ready's."
+links = [
+  { to = "tools/agent/ready.py", label = "make ready BG=1" },
+  { to = "tools/schematic/build_panels.sh", label = "make panels" },
+]
+
+[[node]]
 id = "tools/agent/land.py"
 label = "land.py"
 kind = "generator"
@@ -464,9 +476,22 @@ label = "events.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/events.py"
-desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note and sample in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note and the status build."
+desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note, sample, ask and answer in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note, make ask, make answer and the status build."
 links = [
   { to = "tools/status/work.py", label = "~/.cache/hart/events" },
+  { to = "tools/agent/decisions.py", label = "ask and answer events" },
+]
+
+[[node]]
+id = "tools/agent/decisions.py"
+label = "decisions.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/decisions.py"
+desc = "Owner decisions waiting (lane P-L27 of process-reset): make ask logs a question with lettered options, recommended first, as an ask event, refused when its text holds the private name, a LAN address or an email address; the status portal lists the unanswered ones as multiple choice and copies an answer block; make answer records the pick in the local ~/.cache/hart/decisions/answers.jsonl (never in the repo) and logs an answer event that names the decision only; orient --short, which the session-start hook shows, lists the answers of the last three days."
+links = [
+  { to = "tools/status/work.py", label = "decisions waiting and ask events (public-text checked again)" },
+  { to = "tools/ops/orient.py", label = "owner answers (local file)" },
 ]
 
 [[node]]

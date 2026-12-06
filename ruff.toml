@@ -33,6 +33,7 @@ target-version = "py313"
 "tools/hartlib/**" = "py39"
 ".claude/hooks/**" = "py39"
 # what the hooks run or load (test_check_ruff.py finds them from the hooks' imports and fails on one missing here)
+"tools/agent/decisions.py" = "py39"
 "tools/agent/events.py" = "py39"
 "tools/agent/housekeeping.py" = "py39"
 "tools/agent/progress_keep.py" = "py39"
