@@ -4,7 +4,7 @@ on the existing back L-girder, the new front girders (1x2 web on the face over a
 junctions, and the build sequence. Needs reportlab and shapely (room outlines from main_level_geometry).
 
 Section geometry is in real inches, elevation 0 = top of the 3/4 ply subroadbed at the 0" grade (the SW peninsula
-and closets); the north and west shelf decks are at -1 (-1.03) under 1 in foam. Staging deck top = -15. The framing plan is in room inches (x east, y south), the same as the cut plan.
+and the closet boxes past the helix); the north and west shelf decks are at -1 (-1.03) under 1 in foam. Staging deck top = -15. The framing plan is in room inches (x east, y south), the same as the cut plan.
 Writes to the current directory unless given a path: run it from docs/benchwork/main_level/ (or pass
 docs/benchwork/main_level/main_level_joist_construction.pdf) so the output stays in docs/.
 """
@@ -26,7 +26,8 @@ PAGES = 7
 # ---- stack (inches) ----
 # North and west shelves (2026-12-06): the joists sit straight on the back L-girder flange and on the front girder's
 # 1x3 flange, with no riser blocks, so their deck top is at -1 (-1.03). 1 in foam on top brings the grade back to 0
-# and leaves room to carve below it. The SW peninsula, F3 and the closets stay at 0, on riser blocks.
+# and leaves room to carve below it. The SW peninsula, F3 and the closet boxes past the helix stay at 0. The SW closet strip
+# drops with the west shelf.
 PLY = 0.72            # 3/4 ply as measured
 FLANGE_TOP = -3.25                          # existing back L-girder (as installed)
 FLANGE_BOT = FLANGE_TOP - 0.75
@@ -533,7 +534,7 @@ def sheet_framing_plan(c):
         f"Rods: nominal at the third points (north x {N_RODS[0]:.0f}, {N_RODS[1]:.0f}; west y {W_RODS[0]:.0f}, "
         f"{W_RODS[1]:.0f}). Move each one over a staging leg; keep every gap under 60 in.",
         "North and west shelves and the SW closet strip: joists straight on the girders, deck at -1, 1 in foam on "
-        "top. SW peninsula, F3 and the closets: deck at 0 on riser blocks. The step runs along the west girder face "
+        "top. SW peninsula, F3 and the closet boxes past the helix: deck at 0 on riser blocks. The step runs along the west girder face "
         "(x 28-1/2) and at the closet face (x 163).",
         "E: north girder at the west wall girder. F: west girder into the north girder. K: west girder at the "
         "peninsula girders, with the short section between them (sheet 4). G: wall stub. H: the step at F3 (sheet 5).",
@@ -653,7 +654,7 @@ def sheet_section(c):
 
     footer_note(c, [
         "The deck top lands at -1.03 (3.25 - 1.50 - 0.72), so 1 in foam finishes 1/32 below the 0 in deck on the "
-        "peninsula and in the closets: within tolerance. The track runs on the foam at 0, or down into it.",
+        "peninsula and in the closet boxes: within tolerance. The track runs on the foam at 0, or down into it.",
         "North wall: the girder is set back to the wall-stub end with its web centred; 1x2 lookouts in line with the "
         "joists carry the deck to the front edge (sheet 3, N). Track = 0.236 cork + 0.160 Atlas code 83.",
         "Scale 1:4 on Letter landscape. Lumber cut in section shows an X; the joist is in side view. Ledge risers "

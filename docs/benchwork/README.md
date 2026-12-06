@@ -2,7 +2,7 @@
 
 Construction records for the layout benchwork: helix, main level, staging level and the 3D-printed station maps.
 
-Build state: the helix is complete; the main level resumes after Thanksgiving.
+Build state: the helix is complete; the main level framing is under construction.
 
 | Folder | What it holds | State |
 |--------|---------------|-------|

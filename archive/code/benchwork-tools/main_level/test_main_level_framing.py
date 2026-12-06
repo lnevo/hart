@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 J = runpy.run_path(str(HERE / "make_joist_construction_pdf.py"), run_name="lib")
 C = runpy.run_path(str(HERE / "make_lumber_cut_list.py"), run_name="lib")
+CH = runpy.run_path(str(HERE / "make_lumber_cut_list_changes.py"), run_name="lib")
 
 
 class Elevations(unittest.TestCase):
@@ -61,6 +62,9 @@ class Girders(unittest.TestCase):
 class CutList(unittest.TestCase):
     def test_every_member_on_one_stick(self):
         C["check"]()   # asserts drawn == planned and every stick fits with the kerf
+
+    def test_amended_sticks_fit(self):
+        CH["check"]()   # asserts every amended stick holds its parts with the kerf
 
     def test_splice_keeps_the_site_chrome(self):
         published = ('<head>H</head><main class="wrap">old</main><footer>F</footer>')

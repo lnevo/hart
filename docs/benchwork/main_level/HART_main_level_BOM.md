@@ -3,7 +3,7 @@
 Bill of materials and shopping list for the main level benchwork (plywood, lumber and hardware), with supplier SKUs and prices.
 
 From the framing drawings (`main_level_joist_construction.pdf`, closet boxes 2026-10-24, B1 joist 2026-10-25, north and west shelves at -1 2026-12-06) and plywood cut plan v28.
-North and west shelves (with the SW closet strip): joists straight on the girders, deck at -1, 1 in foam on top. SW peninsula, F3 and the closets: deck at 0 on riser blocks.
+North and west shelves (with the SW closet strip): joists straight on the girders, deck at -1, 1 in foam on top. SW peninsula, F3 and the closet boxes past the helix: deck at 0 on riser blocks.
 Supplier: Riverhead Building Supply (rbscorp.com). Prices as listed on 2026-10-21, before tax.
 1x3 count uses the 3 x 12 ft and 1 x 9 ft sticks on hand first.
 Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3, as Riverhead SKU 2716), used for two of the four 3/4 deck sheets (cut plan sheets A and B; the Baltic is C and D); 4 x 3/4 + 5 x 1/2 needed.
@@ -21,10 +21,11 @@ Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3,
 | 7 | 3/8-16 zinc threaded rod, 72" (girder rods + B1 rod pair) | in store | 2 | ~$12.99 est. | ~$25.98 |
 | 8 | 3/8-16 zinc hex nut | in store | 24 | ~$0.35 est. | ~$8.40 |
 | 9 | 3/8 x 1-1/2 zinc fender washer, 25/pk | in store | 1 pk | ~$8.50 est. | ~$8.50 |
-| 10 | 1/4" tempered hardboard (Masonite), 4x8 | not listed | 2 sheets | ~$30 est. | ~$60.00 |
-| | **Subtotal** | | | | **~$808.17** |
-| | NY sales tax (~8.625%) | | | | ~$69.70 |
-| | **Total** | | | | **~$877.87** |
+| 10 | 1/4" tempered hardboard (Masonite), 4x8: not needed now (the seat shims went, 2026-12-06) | not listed | 0 | ~$30 est. | $0.00 |
+| 11 | 1" foam board (XPS), 4x8, on the -1 deck | not listed | 3 sheets | ~$35 est. | ~$105.00 |
+| | **Subtotal** | | | | **~$853.17** |
+| | NY sales tax (~8.625%) | | | | ~$73.59 |
+| | **Total** | | | | **~$926.76** |
 
 ## Plywood notes
 
@@ -45,7 +46,7 @@ Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3,
 - Riser blocks are 3 long with a 1 x 1 chamfer (were 5 with a full miter): 2 in of bottom still covers the 1-1/2 flange,
   and the chamfer sits below the joist, so the glue face stays 1-1/2 x 3. Saves about 6-1/2 ft of 1x3.
 - **Confirm 1x3 comes in 16 ft.** If not, buy 2 x 1x3 at 12 ft + 2 at 8 ft (same LF) and splice each flange
-  under a joist with a 12" 1x3 scab, glued and screwed. Better: ask for 14 ft; the flanges are 153-3/4 and 154-7/8.
+  under a joist with a 12" 1x3 scab, glued and screwed. Better: ask for 14 ft; the flanges are 152-3/8 and 153-3/8.
 - Pick the 16 ft pieces by hand: straight, no edge knots in the middle third.
 
 ## Foam
@@ -61,10 +62,9 @@ Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3,
 
 ## Hardboard notes
 
-The seat shims (E) are no longer needed: the front girders now meet the back girders end to end.
-
-
+- Not needed now: the seat shims (E) went when the front girders started meeting the back girders end to end.
 - 1/4" hardboard is not on Riverhead's online list; the ~$30/sheet is an estimate (other yards list 4x8 tempered at about $22-36). Confirm at the counter.
+- The foam price is an estimate too; confirm at the counter.
 
 ## Rod notes
 

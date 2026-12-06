@@ -154,7 +154,6 @@ def page(sticks):
     chg2 = [
         ("RB", "Riser blocks", "39", "14", "Only the 7 peninsula joists at 0 take them, one on each peninsula girder. "
          "The north and west joists sit straight on the girders."),
-        ("FN", "North girder flange", "152-1/2", "152-1/2", "Butts the west wall girder's 1x2 flange (as built)."),
         ("FW", "West girder flange", "154-7/8", "153-3/8", "Butts the north flange and the peninsula's north girder."),
         ("WW3", "West web, south end", "19-1/2", "18-3/4", "Overhangs 3/4 onto the peninsula girder."),
         ("WS-F, WS-W", "Short west section", "-", "27 / 28-1/2", "Between the peninsula girders: 1x3 flange on H, "

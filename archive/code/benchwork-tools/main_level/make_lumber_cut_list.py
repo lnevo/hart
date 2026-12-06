@@ -333,7 +333,7 @@ def page(sticks):
     <p><b>Amended 29 Nov and 6 Dec 2026.</b> On 29 Nov the north box joists, the east box ledger and rail, and the
     north girder flange and web measured different in the room, and some pieces moved to other sticks. On 6 Dec the
     north and west shelves dropped to -1, so the riser blocks there went and the step pieces came in. Sticks E, F, G,
-    H, 1 and 8 are cut as in the <a href="main-level-lumber-cut-list-changes.html">amendments</a>, not as below.</p>
+    H, 1, 5, 6 and 8 are cut as in the <a href="main-level-lumber-cut-list-changes.html">amendments</a>, not as below.</p>
   </aside>
 
   <div class="totals">
