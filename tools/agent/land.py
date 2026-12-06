@@ -192,6 +192,8 @@ class Lander:
     poll: float = POLL
     events: bool = False  # write the status portal event (main sets it; the tests leave it off)
     events_folder: Path | None = None  # None: events.py's own folder
+    eta: str = ""
+    lane: tuple[str, str] | None = None
     housekeeping: Callable[..., list[str]] | None = None
     out: list[str] = field(default_factory=list)
     armed: bool = False
@@ -290,6 +292,21 @@ class Lander:
             self.warned = risky
             self.warn(number, f"PR #{number} changes {', '.join(risky)} and its description has no review line")
         return True
+
+    def check_eta(self, number: int, pr: dict[str, Any]) -> None:
+        if not self.events:
+            return
+        tool = load_tool(self.root / "tools/agent/eta.py", "eta")
+        if tool is None:
+            raise Refused("tools/agent/eta.py is missing: the ETA rule cannot be checked")
+        self.lane = tool.lane_of(str(pr.get("body") or ""))
+        rerun = tool.make_command("land", {"PR": number, "SQUASH": self.method == "--squash"})
+        try:
+            lines = tool.gate(self.lane, self.eta, rerun, folder=self.events_folder)
+        except tool.EtaError as e:
+            raise Refused(str(e)) from e
+        for line in lines:
+            self.say(line)
 
     def warn(self, number: int, text: str) -> None:
         self.say(f"WARNING: {text}; it lands anyway (a review line looks like '{REVIEWED_EXAMPLE}')")
@@ -496,6 +513,7 @@ class Lander:
             pr = self.open_pr(number)
             self.check_reviewed(number, pr)
             self.branch, self.method = str(pr.get("headRefName", "")), "--squash" if squash else "--merge"
+            self.check_eta(number, pr)
             self.check_main()
             self.check_strict()
             if pr.get("isDraft") is True:
@@ -523,7 +541,8 @@ class Lander:
         try:
             events = load_tool(self.root / "tools/agent/events.py", "events") if self.events else None
             if events is not None and self.merged_sha:
-                events.append("merge", reason, pr=number, commit=self.merged_sha, folder=self.events_folder)
+                lane = dict(zip(("project", "lane"), self.lane or ()))  # why: a merged lane needs no ETA (eta.py)
+                events.append("merge", reason, pr=number, commit=self.merged_sha, folder=self.events_folder, **lane)
             elif events is not None:
                 events.append("land", reason, pr=number, exit=code, folder=self.events_folder)
         except (OSError, ValueError, ImportError) as e:
@@ -589,7 +608,7 @@ def detach(a: argparse.Namespace, log_dir: Path = LOG_DIR, spawn: Callable[..., 
     result.unlink(missing_ok=True)
     args = (
         [str(a.pr), "--watch", "--poll", str(a.poll)] + ["--squash"] * a.squash + ["--no-watch-main"] * a.no_watch_main
-    )
+    ) + (["--eta", a.eta] if a.eta else [])
     with log.open("a", encoding="utf-8") as out:
         out.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} make land PR={a.pr}\n")
         out.flush()
@@ -634,18 +653,29 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-watch-main", action="store_true", help="tests only: skip watching main's push run")
     ap.add_argument("--watch", action="store_true", help="run in the foreground to the end")
     ap.add_argument("--wait", action="store_true", help="wait for the background job's exit code (make land-wait)")
+    ap.add_argument("--eta", default="", help="HH:MM or +Nm: the lane's new ETA, posted before the land (ETA=)")
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
         return 0 if e.code == 0 else 2
     if a.wait:
         return wait(a.pr)
+    if a.eta.strip():
+        tool = load_tool(ROOT / "tools/agent/eta.py", "eta")
+        if tool is None:
+            print("make land: tools/agent/eta.py is missing, so ETA= cannot be posted; nothing was started")
+            return 2
+        try:
+            a.eta = tool.lanes.resolve_eta(a.eta)  # why: +Nm counts from make land, not from the job's start
+        except tool.lanes.LaneError as e:
+            print(f"make land: {e}; nothing was started", file=sys.stderr)
+            return 2
     if not a.watch:
         return detach(a)
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(sig, on_signal)
     housekeeping = load_tool(ROOT / "tools/agent/housekeeping.py", "housekeeping")
-    lander = Lander(poll=a.poll, events=True, housekeeping=getattr(housekeeping, "after_land", None))
+    lander = Lander(poll=a.poll, events=True, housekeeping=getattr(housekeeping, "after_land", None), eta=a.eta)
     return run_job(lander, a.pr, squash=a.squash, watch_main=not a.no_watch_main)
 
 

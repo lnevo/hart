@@ -7,7 +7,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 
 1. Refuse the main checkout, a subfolder, `main` and branches not `agent/claude/*`; a `worktree-agent-*` branch is
    renamed to BRANCH=, else agent/claude/<TOPIC or folder name>. Title and body are checked here; BODY_FILE and
-   MSG_FILE are .md or .txt files inside the worktree or the temp folders, never private.
+   MSG_FILE are .md or .txt files inside the worktree or the temp folders, never private. ETA=HH:MM or +Nm is
+   posted for the PR's lane; with none, a passed lane or project ETA stops the run (eta.py, R56).
 2. Stage FILES by name, or with none every changed file by name (CREDENTIAL_LIKE names stop it); never `git add
    -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE) and the
    attribution lines, MSG trailers with their keys dropped. A named file the branch already commits is skipped,
@@ -50,6 +51,7 @@ import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from types import ModuleType
 from typing import NamedTuple
 from pathlib import Path
 
@@ -126,6 +128,7 @@ class Request:
     replace_body: bool = False
     new_pr: bool = False
     pr: int = 0
+    eta: str = ""
 
 
 @dataclass(frozen=True)
@@ -203,6 +206,14 @@ def say_line(text: str) -> None:
     print(text, flush=True)
 
 
+def load(path: str | Path) -> ModuleType:
+    path = Path(__file__).with_name(path) if isinstance(path, str) else path
+    spec = importlib.util.spec_from_file_location(f"hart_{path.stem}_ready", path)
+    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    return module
+
+
 @dataclass
 class Tools:
     """The parts the tests replace: GitHub, the remote run, the check commands and where logs go."""
@@ -217,6 +228,7 @@ class Tools:
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
+    eta_gate: Callable[[Request, str], list[str]] = field(default=lambda *a: load("eta.py").ready_gate(*a, ReadyError))
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
         """gh `pr view`, `pr create` and `pr edit <number of the branch's own PR> --body-file <file>` only."""
@@ -366,15 +378,10 @@ def read_body_file(repo: Path, path: str, what: str = "BODY_FILE") -> str:
 
 def private_name_check(repo: Path) -> Callable[[str], bool]:
     """The repo's fingerprint check (main_guard uses the same file). Raises when it cannot load: fail closed."""
-    spec = importlib.util.spec_from_file_location("hart_private_name_ready", repo / NAME_CHECK)
-    if spec is None or spec.loader is None:
-        raise ReadyError(f"the private-name check could not load ({NAME_CHECK})")
-    module = importlib.util.module_from_spec(spec)
     try:
-        spec.loader.exec_module(module)
-    except OSError as exc:
+        check: Callable[[str], bool] = load(repo / NAME_CHECK).contains_private_name
+    except (OSError, AttributeError) as exc:
         raise ReadyError(f"the private-name check could not load ({NAME_CHECK})") from exc
-    check: Callable[[str], bool] = module.contains_private_name
     return check
 
 
@@ -403,15 +410,9 @@ def with_session(attribution: Attribution, path: Path, env_session: str) -> Attr
     in_file = ", ".join(named) or "no session id"
     if not SESSION_ID.fullmatch(env_session):
         note = f"{SESSION_ENV} holds no session id" if env_session else f"{SESSION_ENV} is not set"
-        return Attribution(
-            attribution.commit,
-            attribution.pr,
-            f"attribution: {in_file} from {path} ({note}; check it is this session's)",
-        )
+        return replace(attribution, source=f"attribution: {in_file} from {path} ({note}; check it is this session's)")
     if named in ([env_session], []):
-        return Attribution(
-            attribution.commit, attribution.pr, f"attribution: {in_file} from {path}, the session {SESSION_ENV} names"
-        )
+        return replace(attribution, source=f"attribution: {in_file} from {path}, the session {SESSION_ENV} names")
 
     def fix(lines: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(SESSION_ID.sub(env_session, line) for line in lines)
@@ -460,11 +461,8 @@ def stage_and_commit(repo: Path, req: Request, attribution: Attribution) -> None
 
 def merge_main_if_needed(repo: Path, say: Callable[[str], None]) -> bool:
     """Merge origin/main when main changed a file this branch touches since the merge base; True when merged."""
-    spec = importlib.util.spec_from_file_location("hart_style_merge", Path(__file__).with_name("style_merge.py"))
-    style = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
-    spec.loader.exec_module(style)  # type: ignore[union-attr]
     return bool(
-        style.merge_if_needed(
+        load("style_merge.py").merge_if_needed(
             repo, "origin/main", say, lambda paths, msg: commit(repo, paths, msg, read_attribution(repo)), ReadyError
         )
     )
@@ -752,11 +750,8 @@ def open_pr(
 
 
 def continued_branch(repo: Path, tools: Tools, number: int) -> str:
-    spec = importlib.util.spec_from_file_location("hart_ready_pr", Path(__file__).with_name("ready_pr.py"))
-    pr = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
-    spec.loader.exec_module(pr)  # type: ignore[union-attr]
     try:
-        return str(pr.continued(repo, tools.gh, number, BRANCH.fullmatch))
+        return str(load("ready_pr.py").continued(repo, tools.gh, number, BRANCH.fullmatch))
     except ValueError as exc:
         raise ReadyError(str(exc)) from exc
 
@@ -780,6 +775,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     say(attribution.source)
     # the PR is opened, or its description updated, at the end: check the text before the long steps
     found = open_pr_of(repo, tools, branch)
+    for line in tools.eta_gate(req, found.body if found else ""):
+        say(line)
     if not found:
         title, body = pr_text(req, "", attribution)
         if name_check(title) or name_check(body):
@@ -855,6 +852,7 @@ def main(argv: list[str] | None = None) -> int:
         "replace_body": (True, "with an open PR, the body replaces its description (REPLACE_BODY=1)"),
         "remote": (True, "run make remote whatever the gate says (REMOTE=1)"),
         "new_pr": (True, "a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)"),
+        "eta": (False, "HH:MM or +Nm: the new ETA of the PR's lane, posted before anything else (ETA=)"),
         "escaped": (True, "the values carry backslash escapes (the Makefile's form: MSG and BODY hold newlines)"),
     }
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
@@ -887,6 +885,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.replace_body,
                 args.new_pr,
                 args.pr or 0,
+                args.eta,
             ),
         )
     except (OSError, ReadyError) as exc:

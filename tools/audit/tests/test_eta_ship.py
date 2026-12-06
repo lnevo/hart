@@ -1,0 +1,142 @@
+"""make ready and make land refuse a passed ETA and take ETA= (wiki/projects/process-reset.md, P-L42; rule R56)."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent", "tools/audit/tests")
+import events  # noqa: E402
+import lanes  # noqa: E402
+import test_land  # noqa: E402
+import test_ready  # noqa: E402
+
+R, LAND = test_ready.R, test_land.LAND
+LANE_BODY = "Lane P-L1 of wiki/projects/process-reset.md\n\nWhat changed.\n"
+
+
+def late_note(folder: Path, lane: str = "P-L1") -> None:
+    now = events.now()
+    eta = f"{now - timedelta(minutes=10):%H:%M}"
+    events.append(
+        "note", "eta", at=now - timedelta(minutes=30), folder=folder, project="process-reset", lane=lane, eta=eta
+    )
+
+
+def logged(folder: Path) -> list[dict[str, Any]]:
+    return list(events.read(date.min, folder))
+
+
+class Ready(test_ready.ReadyCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.folder = self.tmp / "events"
+        env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.folder)})
+        env.start()
+        self.addCleanup(env.stop)
+        late_note(self.folder)
+
+    def ship_with(self, body: str, eta: str = "") -> Any:
+        req = R.Request(("a.txt",), "fix: a", "fix: a", body, topic="topic", notes=("/tmp/b.md", ""), eta=eta)
+        return R.ready(self.wt, req, self.tools())
+
+    def test_a_passed_lane_eta_stops_before_anything_is_committed(self) -> None:
+        self.change()
+        with self.assertRaises(R.ReadyError) as caught:
+            self.ship_with(LANE_BODY)
+        self.assertIn(
+            "make ready TITLE='fix: a' BODY_FILE=/tmp/b.md FILES=a.txt TOPIC=topic ETA=+30m", str(caught.exception)
+        )
+        self.assertEqual(
+            test_ready.sh("git", "rev-parse", "HEAD", cwd=self.wt),
+            test_ready.sh("git", "rev-parse", "origin/main", cwd=self.wt),
+        )
+        self.assertEqual([], self.gh.bodies)
+
+    def test_eta_on_the_same_command_posts_it_and_ships(self) -> None:
+        self.change()
+        before = events.now()
+        self.assertEqual(7, self.ship_with(LANE_BODY, "+35m").pr)
+        posted = logged(self.folder)[-1]
+        self.assertEqual("P-L1", posted["lane"])
+        due = datetime.fromisoformat(lanes.eta_at(posted["eta"], posted["at"]))
+        self.assertLessEqual(before + timedelta(minutes=34), due)
+        self.assertLessEqual(due, events.now() + timedelta(minutes=35))
+        self.assertEqual(1, len(self.gh.bodies))
+
+    def test_an_update_reads_the_lane_from_the_open_prs_description(self) -> None:
+        self.gh.made, self.gh.description = True, LANE_BODY
+        self.change()
+        with self.assertRaises(R.ReadyError):
+            self.ship_with("Fixed the review finding.")
+
+    def test_a_pr_without_a_lane_line_is_not_refused(self) -> None:
+        self.change()
+        self.assertEqual(7, self.ship_with("What changed.").pr)
+
+    def test_make_ready_passes_eta_through(self) -> None:
+        with mock.patch.object(R, "ready", side_effect=R.ReadyError("stop")) as ready:
+            self.assertEqual(1, R.main(["--title", "t", "--body", "b", "--eta", "+35m", "--escaped"]))
+        self.assertEqual("+35m", ready.call_args.args[1].eta)
+
+
+class Land(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        env = mock.patch.dict(os.environ, {"HART_CI_REPO": test_land.SLUG})
+        env.start()
+        self.addCleanup(env.stop)
+        late_note(self.folder)
+        self.gh = test_land.FakeGitHub()
+        self.gh.pr["body"] = LANE_BODY + "\nReviewed: /code-review high, 1 finding, 1 fixed after finding-verifier\n"
+
+    def land(self, **kw: Any) -> tuple[int, str, Any]:
+        lnd = test_land.lander(self.gh, events=True, events_folder=self.folder, **kw)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = LAND.run_job(lnd, 12, watch_main=False, log_dir=self.folder / "land")
+        return code, buf.getvalue(), lnd
+
+    def test_a_passed_lane_eta_refuses_the_land_and_prints_the_command_again(self) -> None:
+        code, out, _ = self.land()
+        self.assertEqual(LAND.REFUSED_EXIT, code, out)
+        self.assertIn("make land PR=12 ETA=+30m", out)
+        self.assertIn("Nothing was merged", out)
+        self.assertIsNone(self.gh.merge_call())
+
+    def test_eta_posts_it_lands_and_the_merge_ends_the_lane(self) -> None:
+        when = f"{events.now() + timedelta(minutes=20):%H:%M}"
+        code, out, _ = self.land(eta=when)
+        self.assertEqual(0, code, out)
+        self.assertIn(f"process-reset P-L1: ETA {when} posted", out)
+        merge = next(e for e in logged(self.folder) if e["kind"] == "merge")
+        self.assertEqual(("process-reset", "P-L1"), (merge["project"], merge["lane"]))
+
+    def test_make_land_resolves_plus_minutes_before_the_job_and_refuses_a_bad_eta(self) -> None:
+        with mock.patch.object(LAND, "detach", return_value=0) as detach:
+            self.assertEqual(0, LAND.main(["12", "--eta", "+5m"]))
+        self.assertRegex(detach.call_args.args[0].eta, r"^(\d{4}-\d\d-\d\d )?\d\d:\d\d$")
+        err = io.StringIO()
+        with mock.patch.object(LAND, "detach") as detach, contextlib.redirect_stderr(err):
+            self.assertEqual(2, LAND.main(["12", "--eta", "soon"]))
+        detach.assert_not_called()
+        self.assertIn("nothing was started", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

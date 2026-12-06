@@ -1,0 +1,267 @@
+"""ETAs that keep themselves current (wiki/projects/process-reset.md, P-L42): reading, refusal, orient line, reminder."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent", "tools/ops", "tools/status")
+import eta  # noqa: E402
+import events  # noqa: E402
+import lanes  # noqa: E402
+import work  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+NOW = datetime(2026, 12, 6, 12, 0).astimezone()
+PAGE = "# Process reset\n\nStatus: active\nCoordinator: hart-43, since 2026-12-06 08:00\n"
+
+
+def ev(kind: str, minutes_ago: int = 10, **fields: Any) -> dict[str, Any]:
+    return {"at": (NOW - timedelta(minutes=minutes_ago)).isoformat(), "kind": kind, **fields}
+
+
+def note(eta_text: str, lane: str = "", minutes_ago: int = 60, project: str = "process-reset") -> dict[str, Any]:
+    return ev(
+        "note", minutes_ago, project=project, eta=eta_text, text=f"ETA {eta_text}", **({"lane": lane} if lane else {})
+    )
+
+
+class Reading(unittest.TestCase):
+    def test_plus_minutes_resolve_to_a_time_and_past_midnight_to_a_date(self) -> None:
+        self.assertEqual(lanes.resolve_eta("+35m", NOW), "12:35")
+        self.assertEqual(lanes.resolve_eta("+30m", NOW.replace(hour=23, minute=50)), "2026-12-07 00:20")
+        self.assertEqual(lanes.resolve_eta("14:00", NOW), "14:00")
+        for bad in ("+m", "+35", "+35h", "-5m", "soon", "25:00"):
+            with self.subTest(bad=bad), self.assertRaises(lanes.LaneError):
+                lanes.resolve_eta(bad, NOW)
+
+    def test_the_portal_reads_etas_through_lanes(self) -> None:
+        at = NOW.isoformat()
+        for text in ("11:30", "13:00", "Thu 14:00", "2026-12-08 09:00", "soon"):
+            self.assertEqual(work.eta_at(text, at), lanes.eta_at(text, at), text)
+
+    def test_the_portal_keeps_a_projects_own_eta_and_shows_it_only_while_ahead(self) -> None:
+        evs = [{**note("11:00"), "at": NOW.isoformat()}, {**note("12:30", "P-L1"), "at": NOW.isoformat()}]
+        (p,) = work.build_projects(evs, [], {}, NOW.date())
+        self.assertEqual(("11:00", lanes.eta_at("11:00", NOW.isoformat())), (p.eta, p.eta_at))
+        if not shutil.which("node"):
+            self.skipTest("node not installed")
+        js = (ROOT / "tools/status/site/work/projects.js").read_text(encoding="utf-8")
+        data = json.dumps(
+            {
+                "timeline": [],
+                "status": "running",
+                "eta_at": p.eta_at,
+                "lanes": [{"status": "running", "eta_at": p.lanes[0].eta_at}],
+            }
+        )
+        script = (
+            "global.window={};global.Portal={esc:String,short:String,hm:String,ms:Date.parse,when:String,REPO:'',out:()=>''};"
+            + js
+            + f";const p={data};"
+            + "console.log(JSON.stringify([window.Work.runSummary(p,p.eta_at).eta,"
+            + f"window.Work.runSummary(p,{json.dumps(NOW.isoformat())}).eta]))"
+        )
+        done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True, timeout=60)
+        self.assertEqual([p.eta_at, p.lanes[0].eta_at], json.loads(done.stdout))
+
+    def test_a_merged_or_ended_lane_has_no_open_eta(self) -> None:
+        evs = [
+            note("11:00", "P-L1"),
+            note("11:00", "P-L2"),
+            note("11:00", "P-L3"),
+            note("11:00", "P-L4"),
+            ev("merge", 5, pr=1, project="process-reset", lane="P-L1"),
+            ev("lane", 5, project="process-reset", lane="p-l2", status="done"),
+            ev("note", 5, project="process-reset", lane="P-L3", text="merged #9"),
+        ]
+        found = lanes.open_etas(evs, NOW)["process-reset"]
+        self.assertEqual(["p-l4"], list(found.lanes))
+        self.assertEqual({}, lanes.open_etas(evs, NOW, merged=[("process-reset", "p-l4")]))
+
+    def test_an_eta_older_than_a_day_is_not_read(self) -> None:
+        self.assertEqual({}, lanes.open_etas([note("11:00", "P-L1", minutes_ago=25 * 60)], NOW))
+
+    def test_the_project_shows_its_own_eta_while_ahead_else_the_latest_lane(self) -> None:
+        found = lanes.open_etas([note("13:00"), note("12:30", "P-L1"), note("11:00", "P-L2")], NOW)["process-reset"]
+        self.assertEqual("13:00", found.shown(NOW).eta)
+        self.assertEqual(["P-L2"], [e.lane for e in found.late(NOW)])
+        found = lanes.open_etas([note("11:00"), note("12:30", "P-L1")], NOW)["process-reset"]
+        self.assertEqual(("P-L1", "12:30"), (found.shown(NOW).lane, found.shown(NOW).eta))
+        self.assertEqual([], found.late(NOW))
+        found = lanes.open_etas([note("11:00"), note("11:30", "P-L1")], NOW)["process-reset"]
+        self.assertEqual([("", "11:30"), ("P-L1", "11:30")], [(e.lane, e.eta) for e in found.late(NOW)])
+
+    def test_the_late_line_names_the_command_that_moves_it_on(self) -> None:
+        def line(*evs: dict[str, Any]) -> str:
+            return lanes.late_line(lanes.open_etas(list(evs), NOW)["process-reset"], NOW)
+
+        self.assertEqual(
+            line(note("11:00")),
+            'process-reset: ETA passed (project 11:00); make note PROJECT=process-reset ETA=+30m TEXT="..."',
+        )
+        self.assertIn('make note PROJECT=process-reset LANE=P-L1 ETA=+30m TEXT="..."', line(note("11:00", "P-L1")))
+        self.assertIn(
+            'make lanes PROJECT=process-reset LANES="P-L1 P-L2" ETA=+30m',
+            line(note("11:00", "P-L1"), note("11:15", "P-L2")),
+        )
+        self.assertEqual("", line(note("13:00", "P-L1")))
+
+
+class Posting(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.folder)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def logged(self) -> list[dict[str, Any]]:
+        return list(events.read(date.min, self.folder))
+
+    def test_make_note_resolves_plus_minutes_and_checks_before_writing(self) -> None:
+        with mock.patch.object(events, "now", return_value=NOW):
+            self.assertEqual(
+                lanes.post_note("eta", "process-reset", "P-L1", "+35m"), ["noted process-reset P-L1: ETA 12:35"]
+            )
+        self.assertEqual(
+            [("process-reset", "P-L1", "12:35")], [(e["project"], e["lane"], e["eta"]) for e in self.logged()]
+        )
+        for args in (("x", "no-such-project", "", "12:00"), ("x", "process-reset", "", "soon")):
+            with self.subTest(args=args), self.assertRaises(lanes.LaneError):
+                lanes.post_note(*args)
+        self.assertEqual(1, len(self.logged()))
+        self.assertEqual([], lanes.post_note("blocked on x", blocker="x"))
+        self.assertEqual("x", self.logged()[-1]["blocker"])
+
+    def test_make_lanes_takes_plus_minutes(self) -> None:
+        with mock.patch.object(events, "now", return_value=NOW):
+            self.assertEqual(["process-reset P-L1: ETA 12:10"], lanes.post_etas("process-reset", ["P-L1"], "+10m"))
+
+
+class Gate(Posting):
+    LANE = ("process-reset", "P-L1")
+    RERUN = "make land PR=12"
+
+    def write(self, *evs: dict[str, Any]) -> None:
+        for e in evs:
+            fields = {k: v for k, v in e.items() if k not in ("at", "kind", "text")}
+            events.append(
+                e["kind"], e.get("text", ""), at=datetime.fromisoformat(e["at"]), folder=self.folder, **fields
+            )
+
+    def test_a_passed_lane_eta_refuses_with_the_command_to_run_again(self) -> None:
+        self.write(note("11:00", "P-L1"))
+        with self.assertRaises(eta.EtaError) as caught:
+            eta.gate(self.LANE, "", self.RERUN, NOW)
+        self.assertIn("process-reset P-L1 ETA 11:00 has passed", str(caught.exception))
+        self.assertIn("\n  make land PR=12 ETA=+30m", str(caught.exception))
+        self.assertEqual(1, len(self.logged()))
+
+    def test_a_passed_project_eta_refuses_every_lane_of_it(self) -> None:
+        self.write(note("11:00"))
+        with self.assertRaises(eta.EtaError) as caught:
+            eta.gate(("process-reset", "P-L7"), "", self.RERUN, NOW)
+        self.assertIn("process-reset's ETA 11:00 has passed", str(caught.exception))
+
+    def test_another_lanes_passed_eta_or_no_eta_at_all_is_not_refused(self) -> None:
+        self.write(note("11:00", "P-L2"), note("13:00", "P-L3"))
+        self.assertEqual([], eta.gate(self.LANE, "", self.RERUN, NOW))
+        self.assertEqual([], eta.gate(("other", "O-L1"), "", self.RERUN, NOW))
+        self.assertEqual([], eta.gate(None, "", self.RERUN, NOW))
+
+    def test_eta_on_the_same_command_posts_it_and_clears_the_refusal(self) -> None:
+        self.write(note("11:00"), note("11:00", "P-L1"))
+        self.assertEqual(["process-reset P-L1: ETA 12:35 posted"], eta.gate(self.LANE, "+35m", self.RERUN, NOW))
+        self.assertEqual([], eta.gate(self.LANE, "", self.RERUN, NOW + timedelta(minutes=1)))
+        self.assertEqual(("P-L1", "12:35"), (self.logged()[-1]["lane"], self.logged()[-1]["eta"]))
+
+    def test_a_bad_eta_stops_and_writes_nothing(self) -> None:
+        with self.assertRaises(eta.EtaError):
+            eta.gate(self.LANE, "soon", self.RERUN, NOW)
+        self.assertEqual([], self.logged())
+        self.assertEqual(["ETA 12:30 not posted: the PR body has no Lane line"], eta.gate(None, "12:30", "", NOW))
+
+    def test_the_ready_command_is_rebuilt_from_its_request(self) -> None:
+        req = mock.Mock(
+            files=(), msg="t", title="t", body="Lane P-L1 of wiki/projects/process-reset.md\n", branch="",
+            topic="p-l1", remote=False, notes=("/tmp/b.md", ""), replace_body=False, new_pr=False, pr=0, eta="",
+        )  # fmt: skip
+        self.assertEqual("make ready TITLE=t BODY_FILE=/tmp/b.md TOPIC=p-l1", eta.ready_rerun(req))
+        self.write(note("11:00", "P-L1"))
+        with mock.patch.object(events, "now", return_value=NOW), self.assertRaises(KeyError) as caught:
+            eta.ready_gate(req, "", KeyError)
+        self.assertIn("make ready TITLE=t BODY_FILE=/tmp/b.md TOPIC=p-l1 ETA=+30m", str(caught.exception))
+
+    def test_orient_gets_one_line_per_late_project(self) -> None:
+        evs = [
+            note("11:00", "P-L1"),
+            note("11:30", "P-L2"),
+            note("10:00", project="slim-down"),
+            note("13:00", "X-L1", project="x"),
+        ]
+        self.assertEqual(
+            [
+                "warning: process-reset: ETA passed (project 11:30, P-L1 11:00, P-L2 11:30); make lanes "
+                'PROJECT=process-reset LANES="P-L1 P-L2" ETA=+30m',
+                'warning: slim-down: ETA passed (project 10:00); make note PROJECT=slim-down ETA=+30m TEXT="..."',
+            ],
+            eta.late_lines(NOW, evs),
+        )
+
+
+class Nudge(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+
+    def nudge(self, name: str, now: datetime = NOW, evs: list[dict[str, Any]] | None = None) -> list[str]:
+        evs = [note("11:00", "P-L1")] if evs is None else evs
+        return eta.nudge_lines(name, {"process-reset": PAGE}, evs, [], now, self.folder)
+
+    def test_only_the_coordinator_is_reminded_and_at_most_every_half_hour(self) -> None:
+        self.assertEqual([], self.nudge("hart-7"))
+        first = self.nudge("hart-43")
+        self.assertIn("ETA reminder", first[0])
+        self.assertIn("make note PROJECT=process-reset LANE=P-L1 ETA=+30m", first[1])
+        self.assertEqual([], self.nudge("hart-43", NOW + timedelta(minutes=29)))
+        self.assertEqual(first, self.nudge("hart-43", NOW + timedelta(minutes=31)))
+
+    def test_an_eta_ahead_or_a_page_not_active_gives_no_reminder(self) -> None:
+        self.assertEqual([], self.nudge("hart-43", evs=[note("13:00", "P-L1")]))
+        self.assertEqual([], self.nudge("hart-43", evs=[note("11:00", "S-L1", project="slim-down")]))
+
+    def test_the_hook_never_blocks_a_prompt(self) -> None:
+        hook = ROOT / ".claude/hooks/eta_nudge.py"
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PID"}
+        for project_dir in (str(ROOT), str(self.folder)):
+            done = subprocess.run(
+                [sys.executable, str(hook)],
+                input='{"prompt": "x"}',
+                capture_output=True,
+                text=True,
+                env={**env, "CLAUDE_PROJECT_DIR": project_dir, "HART_ETA_NUDGE_DIR": str(self.folder)},
+                timeout=60,
+            )
+            self.assertEqual((0, ""), (done.returncode, done.stdout), done.stderr)
+        self.assertIn("eta_nudge: no reminder", done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

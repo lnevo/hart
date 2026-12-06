@@ -790,12 +790,12 @@ class Job(unittest.TestCase):
             spawned.append(argv)
             return SimpleNamespace(pid=job)
 
-        a = SimpleNamespace(pr=12, poll=15.0, squash=False, no_watch_main=False)
+        a = SimpleNamespace(pr=12, poll=15.0, squash=False, no_watch_main=False, eta="12:30")
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(LAND.detach(a, self.dir, spawn), 0)
             self.assertEqual(LAND.detach(a, self.dir, spawn), 0)
         self.assertEqual(len(spawned), 1, "a PR whose job runs is not started again")
-        self.assertIn("--watch", spawned[0])
+        self.assertEqual(["--watch", "--eta", "12:30"], [w for w in spawned[0] if w in ("--watch", "--eta", "12:30")])
         self.assertIn("already has a land job", out.getvalue())
         (self.dir / "12.result").write_text(json.dumps({"code": 4, "at": 1}))
         with contextlib.redirect_stdout(io.StringIO()):
