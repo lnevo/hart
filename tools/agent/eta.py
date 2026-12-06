@@ -109,6 +109,7 @@ def gate(
     rerun: str,
     now: datetime | None = None,
     folder: Path | None = None,
+    prs: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     now = now or events.now()
     if eta.strip():
@@ -125,7 +126,8 @@ def gate(
     if lane is None:
         return []
     slug, lid = lane
-    found = lanes.open_etas(recent_events(now, folder), now).get(events.project_slug(slug))
+    evs = recent_events(now, folder)
+    found = lanes.open_etas(evs, now, merged(evs, prs)).get(events.project_slug(slug))
     late = [e for e in (found.late(now) if found else []) if not e.lane or e.lane.casefold() == lid.casefold()]
     if not late:
         return []
@@ -136,9 +138,17 @@ def gate(
     )
 
 
-def late_lines(now: datetime | None = None, evs: Iterable[dict[str, Any]] | None = None) -> list[str]:
+def merged(evs: list[dict[str, Any]], prs: list[dict[str, Any]] | None = None) -> dict[tuple[str, str], datetime]:
+    # why: no network here (the prompt hook, orient --short): the PR list lanes.py last read plus today's merge events
+    return lanes.merged_lanes(lanes.cached_prs() if prs is None else prs, evs)
+
+
+def late_lines(
+    now: datetime | None = None, evs: Iterable[dict[str, Any]] | None = None, prs: list[dict[str, Any]] | None = None
+) -> list[str]:
     now = now or events.now()
-    found = lanes.open_etas(recent_events(now) if evs is None else evs, now)
+    read = recent_events(now) if evs is None else list(evs)
+    found = lanes.open_etas(read, now, merged(read, prs))
     return [
         f"warning: {line}" for p in sorted(found.values(), key=lambda p: p.project) if (line := lanes.late_line(p, now))
     ]
@@ -151,9 +161,11 @@ def nudge_lines(
     coordinator_evs: list[dict[str, Any]],
     now: datetime,
     folder: Path,
+    prs: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     out = []
-    for slug, p in sorted(lanes.open_etas(evs, now).items()):
+    read = list(evs)
+    for slug, p in sorted(lanes.open_etas(read, now, merged(read, prs)).items()):
         who = lanes.coordinator(slug, pages[slug], coordinator_evs) if slug in pages else None
         line = lanes.late_line(p, now) if who is not None and who.name == name else ""
         stamp = folder / f"{slug}.last"
