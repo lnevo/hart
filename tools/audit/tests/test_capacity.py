@@ -96,7 +96,12 @@ class HeavyLocks(unittest.TestCase):
         self.assertEqual(capacity.heavy_busy(self.dir, 1), 0)
 
     def test_the_child_keeps_the_slot_if_the_wrapper_dies(self) -> None:
-        probe = "import fcntl,sys; f=open(sys.argv[1],'a+'); fcntl.flock(f, fcntl.LOCK_EX|fcntl.LOCK_NB)"
+        # why: a held lock exits 1 with no traceback, so the suite's log shows no BlockingIOError
+        probe = (
+            "import fcntl,sys; f=open(sys.argv[1],'a+')\n"
+            "try: fcntl.flock(f, fcntl.LOCK_EX|fcntl.LOCK_NB)\n"
+            "except BlockingIOError: sys.exit(1)"
+        )
         code = capacity.run_heavy(
             [sys.executable, "-c", probe, str(self.dir / "slot-0.lock")],
             say=lambda _: None,
