@@ -115,6 +115,9 @@ sys.exit({code})
 """
 
 
+HARTLIB = "tools/hartlib/src"  # why: a script finds its checkout through hartlib (tools/AGENTS.md)
+
+
 def scripts_and_their_folders_modules(*rels: str) -> set[str]:
     todo, found = list(rels), set()
     while todo:
@@ -132,18 +135,17 @@ def scripts_and_their_folders_modules(*rels: str) -> set[str]:
                 else []
             )
             for name in names:
-                folders = [Path(rel).parent.as_posix(), *(Path(r).parent.as_posix() for r in rels), "."]
-                hit = [
-                    f"{d}/{name.replace('.', '/')}.py".removeprefix("./")
-                    for d in folders
-                    if (ROOT / d / f"{name.replace('.', '/')}.py").is_file()
-                ]
+                folders = [Path(rel).parent.as_posix(), *(Path(r).parent.as_posix() for r in rels), ".", HARTLIB]
+                parts = name.split(".")
+                hit = [d for d in folders if (ROOT / d / f"{'/'.join(parts)}.py").is_file()]
                 if hit:
-                    todo.append(hit[0])
-                elif name.split(".")[0] not in sys.stdlib_module_names | {"__future__"}:
+                    todo.append(f"{hit[0]}/{'/'.join(parts)}.py".removeprefix("./"))
+                    packages = (f"{hit[0]}/{'/'.join(parts[:i])}/__init__.py" for i in range(1, len(parts)))
+                    todo += [p.removeprefix("./") for p in packages if (ROOT / p).is_file()]
+                elif parts[0] not in sys.stdlib_module_names | {"__future__"}:
                     raise ImportError(
-                        f"{rel} imports {name}: no module of the scripts' folders, the repo root "
-                        "or the standard library"
+                        f"{rel} imports {name}: no module of the scripts' folders, the repo root, "
+                        f"{HARTLIB} or the standard library"
                     )
     return found
 
@@ -223,6 +225,9 @@ class Siblings(unittest.TestCase):
                 "tools/agent/worktree_busy.py",
                 "tools/ops/orient_overlap.py",
                 "tools/ops/orient_pages.py",
+                "tools/agent/eta.py",
+                "tools/hartlib/src/hartlib/__init__.py",
+                "tools/hartlib/src/hartlib/root.py",
             },
             got,
         )

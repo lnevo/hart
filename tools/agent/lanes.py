@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lane status from PR Lane lines, coordinator hand-off and lane ETAs (wiki/projects/process-reset.md, P-L28)."""
+"""Lane status from PR Lane lines, coordinator hand-off and lane ETAs (wiki/projects/process-reset.md, P-L28, P-L42)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -32,6 +32,8 @@ LANE_LINE = re.compile(
 )
 LANE_ID = re.compile(r"^[A-Za-z0-9][\w.-]*$")
 ETA = re.compile(r"^(?:([A-Za-z]{3,9}) |(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):?(\d{2})$")
+RELATIVE = re.compile(r"^\+(\d{1,4})m$")
+MERGED_NOTE = re.compile(r"merged #\d+", re.I)  # why: tools/status/work.py ends a lane on such a note too
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
@@ -436,9 +438,106 @@ def eta_ok(eta: str) -> bool:
         return False
 
 
+def eta_at(eta: str, given: str) -> str:
+    text = str(eta or "").strip()
+    if not eta_ok(text):
+        return ""
+    m = ETA.match(text)
+    if m is None:
+        return ""
+    hour, minute = int(m.group(3)), int(m.group(4))
+    if m.group(2):
+        return datetime.fromisoformat(f"{m.group(2)}T{hour:02d}:{minute:02d}").astimezone().isoformat("T", "seconds")
+    start = datetime.fromisoformat(given).astimezone().replace(tzinfo=None) - timedelta(hours=1)
+    t = start.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if m.group(1):
+        day = next(i for i, name in enumerate(WEEKDAYS) if m.group(1).lower() in (name, name[:3]))
+        t += timedelta(days=(day - t.weekday()) % 7)
+        t += timedelta(days=7) if t < start else timedelta()
+    elif t < start:
+        t += timedelta(days=1)
+    return t.astimezone().isoformat(timespec="seconds")
+
+
+def resolve_eta(eta: str, now: datetime | None = None) -> str:
+    text = eta.strip()
+    if m := RELATIVE.match(text):
+        now = now or events.now()
+        t = now + timedelta(minutes=int(m.group(1)))
+        return f"{t:%H:%M}" if t.date() == now.date() else f"{t:%Y-%m-%d %H:%M}"
+    if not eta_ok(text):
+        raise LaneError(f'ETA {text!r} is not HH:MM, +Nm (minutes from now), "Thu 14:00" or "YYYY-MM-DD HH:MM"')
+    return text
+
+
+class Eta(NamedTuple):
+    lane: str
+    eta: str
+    at: datetime
+
+
+@dataclass
+class ProjectEtas:
+    project: str
+    own: Eta | None = None
+    lanes: dict[str, Eta] = field(default_factory=dict)
+
+    def shown(self, now: datetime) -> Eta | None:
+        if self.own is not None and self.own.at >= now:
+            return self.own
+        return max(self.lanes.values(), key=lambda e: e.at, default=self.own)
+
+    def late(self, now: datetime) -> list[Eta]:
+        shown = self.shown(now)
+        head = [Eta("", shown.eta, shown.at)] if shown is not None and shown.at < now else []
+        return head + sorted((e for e in self.lanes.values() if e.at < now), key=lambda e: e.lane)
+
+
+def open_etas(
+    evs: Iterable[dict[str, Any]], now: datetime | None = None, merged: Iterable[tuple[str, str]] = ()
+) -> dict[str, ProjectEtas]:
+    now = now or events.now()
+    out: dict[str, ProjectEtas] = {}
+    gone = set(merged)
+    timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
+    for _, ev in sorted(timed, key=lambda t: t[0]):
+        slug, lane = str(ev.get("project") or ""), str(ev.get("lane") or "")
+        if not slug:
+            continue
+        p, key = out.setdefault(slug, ProjectEtas(slug)), lane.casefold()
+        if ev.get("kind") == "note" and ev.get("eta") and (when := eta_at(str(ev["eta"]), str(ev["at"]))):
+            noted = Eta(lane, str(ev["eta"]), datetime.fromisoformat(when))
+            if lane:
+                p.lanes[key] = noted
+            else:
+                p.own = noted
+        elif lane and (
+            (ev.get("kind") == "merge" and not ev.get("lane_open"))  # why: land.py names the lane's other open PRs
+            or (ev.get("kind") == "lane" and ev.get("status") in ENDED)
+            or (ev.get("kind") == "note" and MERGED_NOTE.search(str(ev.get("text") or "")))
+        ):
+            p.lanes.pop(key, None)
+    for slug, p in out.items():
+        for key in [k for k in p.lanes if lane_key(slug, k) in gone]:
+            del p.lanes[key]
+    return {slug: p for slug, p in out.items() if p.own is not None or p.lanes}
+
+
+def late_line(p: ProjectEtas, now: datetime) -> str:
+    late = p.late(now)
+    if not late:
+        return ""
+    what = ", ".join(f"{e.lane or 'project'} {e.eta}" for e in late)
+    lanes = [e.lane for e in late if e.lane]
+    if len(lanes) > 1:
+        fix = f'make lanes PROJECT={p.project} LANES="{" ".join(lanes)}" ETA=+30m'
+    else:
+        fix = f"make note PROJECT={p.project}" + (f" LANE={lanes[0]}" if lanes else "") + ' ETA=+30m TEXT="..."'
+    return f"{p.project}: ETA passed ({what}); {fix}"
+
+
 def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
-    if not eta_ok(eta):
-        raise LaneError(f'ETA {eta!r} is not HH:MM, "Thu 14:00" or "YYYY-MM-DD HH:MM"')
+    eta = resolve_eta(eta)
     if not lanes:
         raise LaneError('name the lanes: LANES="P-L1 P-L2"')
     bad = [ln for ln in lanes if not LANE_ID.match(ln)]
@@ -447,6 +546,20 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
     for ln in lanes:
         events.append("note", f"ETA {eta.strip()}", project=slug, lane=ln, eta=eta.strip())
     return [f"{slug} {ln}: ETA {eta.strip()}" for ln in lanes]
+
+
+def post_note(text: str, project: str = "", lane: str = "", eta: str = "", blocker: str = "") -> list[str]:
+    if eta.strip() and not project.strip():
+        raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
+    slug = require_project(project) if project.strip() else ""
+    when = resolve_eta(eta) if eta.strip() else ""
+    try:
+        events.append("note", text, project=slug, lane=lane.strip(), eta=when, blocker=blocker)
+    except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
+        return [f"note not written: {err}"]
+    return (
+        [f"noted{f' {slug}' if slug else ''}{f' {lane.strip()}' if lane.strip() else ''}: ETA {when}"] if when else []
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -460,6 +573,10 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("project")
     e.add_argument("--lanes", required=True, help='lane ids, space separated: "P-L1 P-L2"')
     e.add_argument("--eta", required=True)
+    n = sub.add_parser("note", help="make note: an ETA (HH:MM or +Nm), a blocker or a ruling on the portal")
+    n.add_argument("text")
+    for name in ("project", "lane", "eta", "blocker"):
+        n.add_argument(f"--{name}", default="")
     s = sub.add_parser("status", help="lane states and warnings")
     s.add_argument("--short", action="store_true", help="at most 10 lines (the session-start hook)")
     args = ap.parse_args(argv)
@@ -472,6 +589,8 @@ def main(argv: list[str] | None = None) -> int:
             lines = takeover(slug, args.name.strip() or own_name())
         elif args.cmd == "eta":
             lines = post_etas(require_project(args.project), args.lanes.split(), args.eta)
+        elif args.cmd == "note":
+            lines = post_note(args.text, args.project, args.lane, args.eta, args.blocker)
         else:
             lines = report(args.short)
     except LaneError as err:
