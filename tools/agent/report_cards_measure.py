@@ -145,9 +145,9 @@ def ruff_counts(ruff: Path, texts: Mapping[str, str]) -> dict[str, dict[str, int
             raise MeasureError(f"ruff answered {done.returncode}: {done.stderr.strip()[:400]}")
         for item in json.loads(done.stdout or "[]"):
             code = item.get("code")
-            key = names.get(item.get("filename", ""))
-            if code in RUFF_RULES and key is not None:
-                counts[key][code] = counts[key].get(code, 0) + 1
+            found = names.get(item.get("filename", ""))
+            if code in RUFF_RULES and found is not None:
+                counts[found][code] = counts[found].get(code, 0) + 1
     return counts
 
 
