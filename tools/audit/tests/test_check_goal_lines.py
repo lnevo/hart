@@ -66,7 +66,10 @@ class Scan(unittest.TestCase):
             self.assertEqual(CHECK.findings(d), ["b.md: no Goal line"])
 
     def test_main_exits_zero_with_warnings(self) -> None:
-        with mock.patch.object(CHECK, "findings", return_value=["x.md: no Goal line"]), redirect_stdout(io.StringIO()) as out:
+        with (
+            mock.patch.object(CHECK, "findings", return_value=["x.md: no Goal line"]),
+            redirect_stdout(io.StringIO()) as out,
+        ):
             self.assertEqual(CHECK.main(), 0)
         self.assertIn("warning: x.md", out.getvalue())
 
