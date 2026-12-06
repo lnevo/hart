@@ -237,10 +237,16 @@
 "cat f | node -r ts-node/register x.ts",
 "cat f | perl -ne 'print'",
 "cat f | ruby -ne 'print'",
-"cat f | python3 -mjson.tool"
+"cat f | python3 -mjson.tool",
+"make ready BG=1 TITLE=\"P-L23b: x\" BODY_FILE=/tmp/b.md TOPIC=p-l23b",
+"make ready-wait 2>&1 | tail -20",
+"make panels BG=1 CHECK=1; make panels-wait"
 ],
 "block": [
 "f=a.py; make ready FILES=$f MSG_FILE=/tmp/m; echo ${f%.py}",
+"HART_READY_ATTRIBUTION=/tmp/a.json make ready BG=1 TITLE=t",
+"python3 tools/agent/bgjob.py start ready --title t; git push origin HEAD",
+"GIT_SSH_COMMAND=/tmp/x make ready BG=1 TITLE=t",
 "export PATH=$HOME/x:$PATH; make static",
 "git diff | python3 -",
 "echo 'git pXsh origin HEAD' | bash -s",
