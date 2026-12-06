@@ -176,10 +176,24 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start and after gh pr merge: worktree sweep and progress prune as one summary line; memory folder check."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; memory folder check."
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
+  { to = "tools/agent/lanes.py", label = "runs status --short" },
+]
+
+[[node]]
+id = "tools/agent/lanes.py"
+label = "lanes.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/lanes.py"
+desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the coordinator is the newer of the page's Coordinator line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA. make takeover (Coordinator line in a worktree, coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and the PROJECT check of make wt and make note (a slug with a page in wiki/projects/)."
+links = [
+  { to = "tools/agent/events.py", label = "coordinator and note events" },
+  { to = "tools/ops/orient.py", label = "lane lines" },
+  { to = "tools/status/work.py", label = "pr_lane, coordinator" },
 ]
 
 [[node]]

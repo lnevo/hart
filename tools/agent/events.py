@@ -29,7 +29,20 @@ from pathlib import Path
 from typing import Any
 from collections.abc import Iterator
 
-KINDS = ("project", "lane", "worktree", "merge", "land", "deploy", "remote", "note", "sample", "ask", "answer")
+KINDS = (
+    "project",
+    "lane",
+    "worktree",
+    "merge",
+    "land",
+    "deploy",
+    "remote",
+    "note",
+    "sample",
+    "ask",
+    "answer",
+    "coordinator",
+)
 
 
 def events_dir() -> Path:

@@ -24,6 +24,7 @@ import sys
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 from collections.abc import Callable
 
@@ -45,9 +46,22 @@ EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
 PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
-LANE_LINE = re.compile(r"\ALane ([A-Z][A-Za-z]*-[A-Za-z0-9]+)\b[^\n]*?\bof wiki/projects/([\w-]+)\.md")
 MERGED_NOTE = re.compile(r"merged #\d+", re.I)
 Run = Callable[..., Any]
+_LANES: list[ModuleType | None] = []
+
+
+def lanes_module() -> ModuleType | None:
+    # why: a tree an older build.py extracted lacks tools/ops and hartlib; that is no lane status, not a failed build
+    if not _LANES:
+        try:
+            import lanes
+        except (ImportError, SystemExit) as err:  # why: lanes.py exits when tools/hartlib/src is not above it
+            print(f"work.py: lane status not read, tools/agent/lanes.py did not load: {err}", file=sys.stderr)
+            _LANES.append(None)
+        else:
+            _LANES.append(lanes)
+    return _LANES[0]
 
 
 @dataclass
@@ -266,6 +280,10 @@ def build_projects(
                 return projects[pid]
             text = pages.get(pid, "")
             title, status, coord = wiki_status(text)
+            lanes = lanes_module()
+            taken = lanes.coordinator(pid, text, evs) if lanes is not None else None
+            if taken is not None and taken.source == "event":
+                coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
             claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
             projects[pid] = Project(
                 pid,
@@ -365,8 +383,8 @@ def build_projects(
 def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
     if pr.get("state") not in ("OPEN", "MERGED"):
         return None
-    m = LANE_LINE.match((pr.get("body") or "").lstrip())
-    return (m.group(2), m.group(1)) if m else None
+    lanes = lanes_module()
+    return lanes.pr_lane(pr) if lanes is not None else None
 
 
 def old_head(text: str, head: str) -> bool:
