@@ -1,5 +1,3 @@
-"""check_goal_lines and the Goal form that `make wt PROJECT=` prints (P-L33)."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -12,7 +10,12 @@ from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 
 
 def load(path: Path, name: str) -> ModuleType:
@@ -72,9 +75,13 @@ class Scan(unittest.TestCase):
 class WtNote(unittest.TestCase):
     def test_note_for_page_without_goal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "p.md").write_text(page(""))
-            Path(tmp, "q.md").write_text(page(GOOD))
-            with mock.patch.object(CHECK, "PROJECTS", Path(tmp)):
+            top = Path(tmp)
+            (top / "tools").mkdir()
+            (top / "tools/audit").symlink_to(ROOT / "tools/audit")
+            (top / "wiki/projects").mkdir(parents=True)
+            (top / "wiki/projects/p.md").write_text(page(""))
+            (top / "wiki/projects/q.md").write_text(page(GOOD))
+            with mock.patch.object(WT, "ROOT", top):
                 note = WT.goal_form_note("p")
                 self.assertIn("no Goal line", note)
                 self.assertIn(CHECK.FORM, note)

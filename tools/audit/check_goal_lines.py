@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Warn when an active project page has no Goal line, or one that is not two sentences of about 25 to 50 words.
-
-The status portal shows a page's Goal line as the project's summary. The owner approved the length on 2026-12-05:
-two short sentences, 30 to 45 words. This check allows 25 to 50. It only warns and always exits 0.
-A page whose `Status:` line starts with "done" is finished and skipped. `make wt PROJECT=<page>` uses `problem`.
-"""
+"""Warn-only check of the Goal line on active project pages (P-L33, wiki/projects/process-reset.md)."""
 
 from __future__ import annotations
 
@@ -12,7 +7,12 @@ import re
 import sys
 from pathlib import Path
 
-PROJECTS = Path(__file__).resolve().parents[2] / "wiki" / "projects"
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+PROJECTS = hartlib.root.REPO_ROOT / "wiki" / "projects"
 MIN_WORDS, MAX_WORDS = 25, 50
 FORM = "Goal: <what the project does>. <where it stands now>.  (two short sentences, about 30 to 45 words)"
 GOAL = re.compile(r"^Goal:\s*(.*\S)\s*$", re.M)
@@ -25,7 +25,6 @@ def is_done(text: str) -> bool:
 
 
 def problem(text: str) -> str:
-    """Return what is wrong with the page's Goal line, or an empty string."""
     m = GOAL.search(text)
     if not m:
         return "no Goal line"
