@@ -48,7 +48,12 @@ def changed_lines(diff: str) -> dict[str, set[int]]:
 
 def wanted(path: str) -> bool:
     name = Path(path).name
-    return name.endswith(".py") and not name.startswith("test_") and not path.startswith(SKIP) and "/tests/" not in f"/{path}"
+    return (
+        name.endswith(".py")
+        and not name.startswith("test_")
+        and not path.startswith(SKIP)
+        and "/tests/" not in f"/{path}"
+    )
 
 
 def git_diff(base: str, root: Path = ROOT) -> str:
