@@ -1076,6 +1076,16 @@ reads_all = "it reads every tracked file for the private name and personal email
 quiet_inputs = ["**/*"]
 
 [[step]]
+name = "goal-lines"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_goal_lines.py"]
+domain = "extras"
+label = "check_goal_lines"
+desc = "Warns (exit 0) when an active wiki/projects page has no Goal line, or one that is not two sentences of 25 to 50 words; the status portal shows the Goal line as the project summary."
+quiet_inputs = ["wiki/projects/*.md"]
+
+[[step]]
 name = "ruff"
 runner = "check"
 cmd = ["python3", "tools/audit/check_ruff.py"]
