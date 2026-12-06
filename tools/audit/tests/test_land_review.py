@@ -208,7 +208,8 @@ class Lands(unittest.TestCase):
 
     def test_the_lane_workflow_line_counts(self) -> None:
         line = (
-            "Reviewed: high review in the lane workflow, 0 finding(s), 0 fixed after finding-verifier, 0 left unfixed"
+            "Reviewed: high review in the lane workflow, 0 finding(s), 0 fixed after finding-verifier, "
+            "0 dropped by finding-verifier (wrong or a nit)"
         )
         self.assert_lands(fake(["tools/hosts/x.sh"], body=line))
 

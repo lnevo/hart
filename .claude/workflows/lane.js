@@ -88,11 +88,14 @@ In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch)
 ${real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')}
 Return pr, head, every changed path, a short summary and what is left.`
 
-// A stopped lane gets no line; a ready one has every confirmed finding fixed, and the line still says how many are open.
-const reviewedLine = (s) => `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.findings.length} finding(s), ${(s.real || []).length} fixed after finding-verifier, ${(s.open || []).length} left unfixed`
+// A stopped lane gets no line. A ready one has every finding the verifier kept fixed; the line counts the ones it
+// dropped (WRONG, or a PLAUSIBLE nit) and the nits of the second review, which are not fixed either.
+const reviewedLine = (s) => `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.findings.length} finding(s), ${(s.real || []).length} fixed after finding-verifier, ${s.dropped || 0} dropped by finding-verifier (wrong or a nit)${s.nits === undefined ? '' : `, second review ${s.nits} nit(s) not fixed`}`
 
-// The line holds no single quote, so it goes in one quoted shell word.
-const landCommand = (s) => (s.deep || risky(s.r.files))
+// Only a high review writes the line make land reads: a lane that had a low one (l.risky false on risky paths)
+// gets plain make land, which refuses risky paths with no Reviewed: line. The line holds no single quote, so it
+// goes in one quoted shell word.
+const landCommand = (s) => s.deep
   ? `make reviewed PR=${s.r.pr} TEXT='${reviewedLine(s)}' && make land PR=${s.r.pr}`
   : `make land PR=${s.r.pr}`
 
@@ -128,13 +131,17 @@ const results = await pipeline(
       label: `fix ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: PR_SCHEMA,
     })
     if (!r2 || r2.pr !== s.r.pr) return { ...s, stop: `fix agent did not update PR #${s.r.pr}` }
-    if (!s.deep) return { ...s, r: r2 }
+    // why: a fix that reaches risky paths on a low-review lane gets the high review too, and the lane becomes deep.
+    const deep = s.deep || risky(r2.files)
+    if (!deep) return { ...s, r: r2 }
     const again = await agent(reviewPrompt(s.l, r2, true) + ' This is a second review after fixes; report only important findings.', {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
-    if (!again) return { ...s, r: r2, stop: 'second review returned nothing' }
+    if (!again) return { ...s, deep, r: r2, stop: 'second review returned nothing' }
     const open = (again.findings || []).filter((f) => f.severity === 'important')
-    return open.length ? { ...s, r: r2, stop: `second review: ${open.length} important findings`, open } : { ...s, r: r2 }
+    return open.length
+      ? { ...s, deep, r: r2, stop: `second review: ${open.length} important findings`, open }
+      : { ...s, deep, r: r2, nits: (again.findings || []).length }
   },
   (s) => s.stop
     ? { lane: s.l.id, pr: s.r && s.r.pr, ready: false, stop: s.stop, open: s.open || [], left: (s.r && s.r.left) || '' }

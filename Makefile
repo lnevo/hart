@@ -45,7 +45,7 @@ land:  ## The coordinator arms GitHub's auto-merge on one PR and returns (0 = st
 	@python3 tools/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash)
 
 .PHONY: reviewed
-reviewed:  ## Write PR N's Reviewed: line, the one make land reads: make reviewed PR=N TEXT="Reviewed: <review>, <n> finding(s), ..."; replaces the last Reviewed: line outside a code fence; the coordinator runs it (the lane workflow's land command); refused to subagents
+reviewed:  ## Write PR N's Reviewed: line, the one make land reads: make reviewed PR=N TEXT="Reviewed: <review>, <n> finding(s), ..."; replaces the last Reviewed: line with a count of findings outside a code fence (else appends); the coordinator runs it (the lane workflow's land command); refused to subagents
 	@test -n "$(PR)" || { echo 'make reviewed: set PR=N TEXT="..."' >&2; exit 2; }
 	@python3 tools/agent/pr_review_line.py --escaped -- $(call ready_arg,PR) $(call ready_arg,TEXT)
 

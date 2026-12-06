@@ -81,7 +81,6 @@ BLOCKED_MAKE = (
     "mqtt-clean",
     "land",
     "triage",
-    "reviewed",
 )
 BLOCKED_GIT = {
     "commit",
@@ -464,7 +463,8 @@ def sync_call(program: str, args: list[str]) -> bool | None:
 def blocked_local(program: str, args: list[str]) -> str:
     if blocked_name(program) or (INTERPRETER.fullmatch(program) and runs_blocked_script(program, args)):
         return "host-program"
-    if program == "make" and any(a.startswith(BLOCKED_MAKE) for a in args):
+    # why: reviewed matches whole (make reads ./reviewed as reviewed), so "make check reviewed_notes" passes
+    if program == "make" and any(a.startswith(BLOCKED_MAKE) or os.path.normpath(a) == "reviewed" for a in args):
         return "make-target"
     if program == "gh":
         if args[:1] == ["api"]:

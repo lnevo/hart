@@ -15,6 +15,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/agent")
+import land  # noqa: E402
+
 FLOWS = ROOT / ".claude/workflows"
 
 HARNESS = r"""
@@ -54,7 +57,10 @@ class Lane(unittest.TestCase):
         return json.loads(done.stdout)
 
     LANE = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
-    LINE = "Reviewed: high review in the lane workflow, {n} finding(s), {fixed} fixed after finding-verifier, 0 left unfixed"
+    LINE = (
+        "Reviewed: high review in the lane workflow, {n} finding(s), {fixed} fixed after finding-verifier, "
+        "{dropped} dropped by finding-verifier (wrong or a nit)"
+    )
 
     def built(self, files: list[str]) -> dict:
         return {"pr": 5, "head": "abc", "files": files, "summary": "s", "left": ""}
@@ -103,7 +109,7 @@ class Lane(unittest.TestCase):
         self.assertIn("make ready PR=5", fix)
         self.assertTrue(out["result"][0]["ready"])
         self.assertEqual(1, out["result"][0]["fixed"])
-        line = self.LINE.format(n=1, fixed=1)
+        line = self.LINE.format(n=1, fixed=1, dropped=0) + ", second review 0 nit(s) not fixed"
         self.assertEqual(line, out["result"][0]["reviewed"])
         self.assertEqual(f"make reviewed PR=5 TEXT='{line}' && make land PR=5", out["result"][0]["land"])
         self.assertIn(out["result"][0]["land"], out["logs"][-1])
@@ -180,8 +186,54 @@ class Lane(unittest.TestCase):
         )
         self.assertEqual("high", out["calls"][0]["effort"])
         self.assertTrue(out["result"][0]["ready"])
-        line = self.LINE.format(n=0, fixed=0)
+        line = self.LINE.format(n=0, fixed=0, dropped=0)
         self.assertEqual(f"make reviewed PR=5 TEXT='{line}' && make land PR=5", out["result"][0]["land"])
+
+    def test_a_low_lane_whose_fix_reaches_risky_paths_is_reviewed_high_again(self) -> None:
+        finding = {"file": "wiki/x.md", "severity": "important", "summary": "bad", "scenario": "s"}
+        answers = {
+            "build": self.built(["wiki/x.md"]),
+            "review": {"findings": [finding]},
+            "verify": {"verdict": "CONFIRMED", "evidence": "e"},
+            "fix": self.built(["wiki/x.md", "tools/agent/x.py"]),
+            "re-review": {"findings": []},
+        }
+        out = self.run_flow("lane", answers, {"lanes": [self.LANE]})
+        self.assertEqual("low", out["calls"][1]["effort"])
+        self.assertEqual(("re-review P-L99", "high"), (out["calls"][-1]["label"], out["calls"][-1]["effort"]))
+        self.assertEqual("high", out["result"][0]["review"])
+        self.assertTrue(out["result"][0]["land"].startswith("make reviewed PR=5 TEXT='Reviewed: high review"))
+        out = self.run_flow("lane", {**answers, "fix": self.built(["wiki/x.md"])}, {"lanes": [self.LANE]})
+        self.assertNotIn("re-review P-L99", [c["label"] for c in out["calls"]])
+        self.assertEqual(("low", "make land PR=5"), (out["result"][0]["review"], out["result"][0]["land"]))
+
+    def test_a_low_review_on_risky_paths_gets_no_reviewed_line(self) -> None:
+        out = self.run_flow(
+            "lane",
+            {"build": self.built(["tools/agent/x.py"]), "review": {"findings": []}},
+            {"lanes": [{**self.LANE, "risky": False}]},
+        )
+        self.assertEqual("low", out["calls"][1]["effort"])
+        self.assertEqual("make land PR=5", out["result"][0]["land"])
+
+    def test_the_line_counts_dropped_findings_and_second_review_nits(self) -> None:
+        def finding(severity: str) -> dict:
+            return {"file": "tools/agent/x.py", "severity": severity, "summary": "s", "scenario": "s"}
+
+        out = self.run_flow(
+            "lane",
+            {
+                "build": self.built(["tools/agent/x.py"]),
+                "review": {"findings": [finding("important"), finding("nit"), finding("nit")]},
+                "verify": {"verdict": "PLAUSIBLE", "evidence": "e"},
+                "fix": self.built(["tools/agent/x.py"]),
+                "re-review": {"findings": [finding("nit")]},
+            },
+            {"lanes": [self.LANE]},
+        )
+        line = self.LINE.format(n=3, fixed=1, dropped=2) + ", second review 1 nit(s) not fixed"
+        self.assertEqual(line, out["result"][0]["reviewed"])
+        self.assertTrue(land.REVIEWED.fullmatch(line))
 
     def test_rescore_needs_a_real_date(self) -> None:
         done = subprocess.run(

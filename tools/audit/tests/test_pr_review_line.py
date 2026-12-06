@@ -20,7 +20,10 @@ hartlib.root.use("tools/agent")
 import land  # noqa: E402
 import pr_review_line  # noqa: E402
 
-LINE = "Reviewed: high review in the lane workflow, 2 finding(s), 1 fixed after finding-verifier, 1 left unfixed"
+LINE = (
+    "Reviewed: high review in the lane workflow, 2 finding(s), 1 fixed after finding-verifier, "
+    "1 dropped by finding-verifier (wrong or a nit)"
+)
 
 
 class FakeGh:
@@ -60,6 +63,12 @@ class ReviewedLine(unittest.TestCase):
         gh = FakeGh(old)
         self.assertEqual(0, run(gh, "12", LINE)[0])
         self.assertEqual(f"Lane x\nReviewed: low review, 0 finding(s)\nmiddle\n  {LINE}\nend\n", gh.body)
+
+    def test_a_note_with_no_count_is_kept_and_the_review_line_replaced(self) -> None:
+        note = "Reviewed: by the owner on the bench, see notes"
+        self.assertEqual(f"a\n{note}\n\n{LINE}\n", pr_review_line.with_line(f"a\n{note}\n", LINE))
+        old = f"a\nReviewed: low review, 0 finding(s)\n{note}\n"
+        self.assertEqual(f"a\n{LINE}\n{note}\n", pr_review_line.with_line(old, LINE))
 
     def test_a_fenced_line_is_left_alone_and_line_endings_stay(self) -> None:
         old = "a\r\n```\r\nReviewed: example, 3 findings\r\n```\r\nReviewed: real, 1 findings\r\n"

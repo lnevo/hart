@@ -39,7 +39,9 @@ def review_line(text: str) -> str:
     return text
 
 
-# why: a fenced example line is text, not the review; only the last line outside a fence is replaced, in place.
+# why: a fenced example line is text, not the review; only the last line outside a fence that make land reads
+# (land.REVIEWED, a count of findings) is replaced, in place. A "Reviewed:" line with no count is the author's note
+# and stays; with no such review line, the new one is appended.
 FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 
 
@@ -51,7 +53,7 @@ def with_line(body: str, line: str) -> str:
         mark = FENCE.match(text)
         if mark and (not fence or (mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence))):
             fence = "" if fence else mark.group(1)
-        elif not fence and LINE.fullmatch(text):
+        elif not fence and land.REVIEWED.fullmatch(text):
             last = i
     if last < 0:
         eol = "\r\n" if "\r\n" in body else "\n"
