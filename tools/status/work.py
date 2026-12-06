@@ -108,11 +108,12 @@ def plain(md: str) -> str:
 
 
 def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
-    m = re.match(r".+?[.!?](?=\s|\Z)", text)
+    m = re.match(r".+?(?<!\be\.g)(?<!\bi\.e)[.!?](?=\s|\Z)", text)
     out = (m.group(0) if m else text).strip()
     if len(out) <= limit:
         return out
-    return out[:limit].rsplit(" ", 1)[0].rstrip(",;:-(") + "…"
+    cut = out[:limit] if out[limit] == " " else out[:limit].rsplit(" ", 1)[0]
+    return cut.rstrip(",;:-( ") + "…"
 
 
 def lane_whats(text: str) -> dict[str, str]:
@@ -150,26 +151,30 @@ ARCHIVED = "archive/history/wiki/projects/"
 def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
     """{slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot answer."""
     try:
-        names = run(
-            ["git", "-C", str(REPO), "ls-tree", "--name-only", REF, folder],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=20,
-        ).stdout.split()
-        out = {}
-        for name in names:
-            if name.endswith(".md") and (only is None or Path(name).stem in only):
-                out[Path(name).stem] = run(
-                    ["git", "-C", str(REPO), "show", f"{REF}:{name}"],
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                    timeout=20,
-                ).stdout
-        return out
+        return read_pages(run, folder, only)
     except (OSError, subprocess.SubprocessError):
         return {}
+
+
+def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
+    names = run(
+        ["git", "-C", str(REPO), "ls-tree", "--name-only", REF, folder],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=20,
+    ).stdout.split()
+    out = {}
+    for name in names:
+        if name.endswith(".md") and (only is None or Path(name).stem in only):
+            out[Path(name).stem] = run(
+                ["git", "-C", str(REPO), "show", f"{REF}:{name}"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=20,
+            ).stdout
+    return out
 
 
 # ---- GitHub ----
@@ -364,7 +369,7 @@ def build_projects(
             ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
             if ln.status != "blocked":
                 ln.blocker = ""  # a lane that moves on is no longer waiting
-            if ev["kind"] == "lane":  # why: a worktree event's text only repeats its topic
+            if ev["kind"] == "lane" or not ln.text:  # why: a worktree event's text is only a fallback
                 ln.text = ev.get("text", ln.text)
             ln.branch = ev.get("branch", ln.branch)
         if ev["kind"] == "note":
