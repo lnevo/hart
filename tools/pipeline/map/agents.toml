@@ -479,6 +479,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/land_queue.py"
+label = "land_queue.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/land_queue.py"
+desc = "make land's local queue (lane P-L38): landings started on this Mac take turns, so a merge to main does not make every other armed PR update its branch and rerun `check`. ~/.cache/hart/land/queue/queue.json lists {pr, pid, at} in the order the jobs started, read and written under an flock on queue.lock. Only the PR at the head arms auto-merge and updates its branch; the others wait unarmed (log line 'waiting: 2nd in line behind #N') and go once the one ahead merges or stops. An entry whose PID is gone or no longer runs land.py is dropped on every read; an unreadable queue file stops the land before arming."
+links = [
+  { to = "tools/agent/land.py", label = "whose turn" },
+]
+
+[[node]]
 id = "tools/agent/risky_paths.csv"
 label = "risky_paths.csv"
 kind = "structured"
