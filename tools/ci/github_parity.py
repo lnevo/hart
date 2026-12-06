@@ -26,6 +26,8 @@ HOOK_LOADED = (".claude/hooks/", "tools/agent/", "tools/audit/", "tools/hartlib/
 HOOK_OTHER = ("ruff.toml", "ops/hart-ops/card_pipeline/private_name.py")
 HOOK_TEST = ("tools/audit/tests/test_check_ruff.py", "test_what_the_hooks_run_or_load")
 ZONES = ("", "UTC")  # why: GitHub's runner is on UTC; a test passed on the Mac and failed there (#1737)
+# why: make ready PR=N passes PR=N to every make a test runs through MAKEFLAGS; GitHub runs the tests outside make
+MAKE_VARS = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEFILES", "MAKEOVERRIDES")
 
 
 class Job(NamedTuple):
@@ -55,7 +57,7 @@ def run_job(job: Job, root: Path, main: Path | None) -> tuple[bool, str]:
     rel, name, zone = job
     python, note = data_tests.python_for(rel, root, main)
     argv = [python, "-m", "unittest", "discover", "-b", "-q", "-s", str(Path(rel).parent), "-p", Path(rel).name]
-    env = dict(os.environ, TZ=zone) if zone else None
+    env = {k: v for k, v in os.environ.items() if k not in MAKE_VARS} | ({"TZ": zone} if zone else {})
     try:
         done = subprocess.run(
             argv + (["-k", name] if name else []),

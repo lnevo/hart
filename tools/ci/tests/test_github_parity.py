@@ -77,6 +77,20 @@ class Runs(Scratch):
         ok, _ = GP.run_job(GP.Job(rel, "test_offset", "EST5"), self.root, None)
         self.assertFalse(ok)
 
+    def test_the_run_sees_no_variables_of_the_make_that_started_it(self) -> None:
+        rel = self.write(
+            "t/tests/test_env.py",
+            "import os, unittest\nclass T(unittest.TestCase):\n    def test_env(self):\n"
+            "        self.assertEqual([k for k in os.environ if k.startswith(('MAKE', 'MFLAGS'))], [])\n"
+            "        self.assertEqual(os.environ.get('KEEP_ME'), 'yes')\n",
+        )
+        outer = {"MAKEFLAGS": " -- PR=1770 ETA=+50m", "MFLAGS": "-s", "MAKELEVEL": "1", "KEEP_ME": "yes"}
+        with mock.patch.dict(GP.os.environ, outer):
+            for zone in GP.ZONES:
+                with self.subTest(zone=zone):
+                    ok, out = GP.run_job(GP.Job(rel, "", zone), self.root, None)
+                    self.assertTrue(ok, out)
+
     def test_a_k_name_that_matches_nothing_fails(self) -> None:
         rel = self.write("t/tests/test_zone.py", UTC_ONLY)
         self.assertFalse(GP.run_job(GP.Job(rel, "test_renamed_away", ""), self.root, None)[0])
