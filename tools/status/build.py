@@ -36,11 +36,11 @@ CODE = Path(__file__).resolve().parents[2]
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 sys.path.insert(0, str(CODE / "tools" / "status"))
 sys.path.insert(0, str(CODE / "tools" / "agent"))
-import history  # noqa: E402
-import layout  # noqa: E402
-import report_cards_page  # noqa: E402
-import summary  # noqa: E402
-import work  # noqa: E402
+import history
+import layout
+import report_cards_page
+import summary
+import work
 
 NETDATA = Path(os.environ.get("HART_NETDATA") or Path.home() / "dev" / "net" / "out" / "netdata.json")
 FETCH_EVERY = 10 * 60
@@ -191,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
                 [sys.executable, str(code), str(args.out.resolve()), "--this-code"]
                 + (["--no-sample"] if args.no_sample else []),
                 env=env,
+                check=False,
             ).returncode
             if rc == 0:
                 return 0

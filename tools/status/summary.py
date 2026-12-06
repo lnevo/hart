@@ -182,11 +182,15 @@ def attention(work: dict[str, Any], main: dict[str, Any]) -> list[Attention]:
     out: list[Attention] = []
     if main["state"] == "red":
         out.append(Attention(kind="main", text="main's last check run failed", url=main["url"]))
-    for pr in work.get("open_prs", []):
-        if pr.get("checks") == "fail":
-            out.append(Attention(kind="checks", text=f"#{pr['number']} checks failed: {pr['title']}", url=pr["url"]))
-    for stop in work.get("lands_stopped", []):
-        out.append(Attention(kind="land", text=f"land of #{stop['pr']} stopped: {stop['text']}", url=stop["url"]))
+    out.extend(
+        Attention(kind="checks", text=f"#{pr['number']} checks failed: {pr['title']}", url=pr["url"])
+        for pr in work.get("open_prs", [])
+        if pr.get("checks") == "fail"
+    )
+    out.extend(
+        Attention(kind="land", text=f"land of #{stop['pr']} stopped: {stop['text']}", url=stop["url"])
+        for stop in work.get("lands_stopped", [])
+    )
     return out
 
 
