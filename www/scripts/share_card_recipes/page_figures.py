@@ -184,6 +184,3 @@ def agents_route() -> Image.Image:
         f"<script>{script}</script>"
     )
     return kit.card(kit.draw("agents-route", body, style, ("css/ops.css",)))
-
-
-agents_route.__doc__ = "behind-agents: the lane diagram from the agents page (three lanes converging on main), drawn by the page's own script on its panel colours."
