@@ -100,6 +100,9 @@ class Lane(unittest.TestCase):
         self.assertIn("make wt TOPIC=p-l99-fix (no PROJECT)", fix)
         self.assertIn("make sync-main PR=5", fix)
         self.assertIn("make ready PR=5", fix)
+        for prompt in (fix, out["calls"][0]["prompt"]):
+            self.assertIn("Do not edit wiki/projects/*.md", prompt)
+            self.assertIn("the coordinator updates the lane's row when it lands the PR", prompt)
         self.assertTrue(out["result"][0]["ready"])
         self.assertEqual(1, out["result"][0]["fixed"])
 

@@ -955,6 +955,18 @@ desc = "Runs the unit tests that read the structured data files a change touches
 links = [
   { to = "tools/agent/ready.py", label = "data tests step" },
   { to = "tools/ci/changed_tests.py", label = "tests_for, run_test" },
+  { to = "tools/ci/github_parity.py", label = "python_for, LEFT_OUT" },
+]
+
+[[node]]
+id = "tools/ci/github_parity.py"
+label = "github_parity.py"
+kind = "generator"
+status = "live"
+path = "tools/ci/github_parity.py"
+desc = "make ready's step for what only GitHub caught (lane P-L43): each changed test module (a tests/test_*.py file the branch changes) runs under local time and again under TZ=UTC, GitHub's zone (#1737); when the change touches a .py file under the folders the hooks run or load from, or ruff.toml, test_check_ruff's 'what the hooks run or load targets Python 3.9' test runs (#1762, #1767). Nothing to run: one line, exit 0; a failure names each run, exit 1; git unable to say what changed: exit 2."
+links = [
+  { to = "tools/agent/ready.py", label = "github parity step" },
 ]
 
 [[node]]

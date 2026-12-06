@@ -2,8 +2,8 @@
 """Block Edit/Write in the main checkout: agents edit in their own worktree (AGENTS.md).
 
 The main checkout stays on main for pulls and deploys; another session's half-done edit
-there ends up in someone else's commit. Gitignored files (local settings, mirrors) pass,
-and so does anything outside a repo that uses agent worktrees. Uses main_guard's test.
+there ends up in someone else's commit. Gitignored files (local settings, mirrors) pass, and so does
+anything outside a repo that uses agent worktrees (main_guard's test). Subagents: subagent_edit.py.
 """
 
 import importlib.util
@@ -16,6 +16,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:  # loaded by path from the tests
     sys.path.insert(0, HERE)
+import subagent_edit  # noqa: E402
 from block_log import Rule, refuse  # noqa: E402
 
 VENDOR = re.compile(r"(^|/)external/lcos-bridge/(lcos|reference)(/|$)")
@@ -93,6 +94,9 @@ def decide(data):
     if not isinstance(path, str) or not path:
         return refuse(data, "edit_guard", RULES, "edit-no-path", f"{data.get('tool_name', 'edit')} with no path")
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
+    found = subagent_edit.problem(data) if subagent_edit.is_subagent(data) else None
+    if found:
+        return refuse(data, "edit_guard", subagent_edit.RULES, found[0], f"edit {path}", found[1])
     vendor = VENDOR.search(path.replace(os.sep, "/"))
     if vendor and not os.path.exists(os.path.join(path[: vendor.start()] or os.sep, ALLOW_VENDOR)):
         return refuse(data, "edit_guard", RULES, "edit-vendor", f"edit {path}")
