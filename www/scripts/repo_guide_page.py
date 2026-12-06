@@ -104,7 +104,9 @@ LAYOUT_TREE = {
 # Submodules by folder under external/: what it is, how it connects; repo_guide_submodules.columns.csv describes the file.
 SUBMODULES = {
     row["folder"]: (row["what"], row["how"])
-    for row in csv.DictReader(Path(__file__).with_name("repo_guide_submodules.csv").read_text(encoding="utf-8").splitlines())
+    for row in csv.DictReader(
+        Path(__file__).with_name("repo_guide_submodules.csv").read_text(encoding="utf-8").splitlines()
+    )
 }
 
 # hartlib modules. The four main parts have their own paragraphs on the page; every other module is named in the
