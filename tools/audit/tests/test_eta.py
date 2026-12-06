@@ -275,8 +275,7 @@ def lane_pr(number: int, lane: str, merged_ago: int | None = None, project: str 
 
 
 class MergedLanes(unittest.TestCase):
-    """orient --short at 13:43 on 2026-12-06 listed thirteen lanes; all but P-L40 had merged."""
-
+    # why: orient --short at 13:43 on 2026-12-06 listed these thirteen lanes; all but P-L40 had merged
     NOTES = {"P-L16": 300, "P-L21": 120, "P-L23b": 600, "P-L25": 300, "P-L27": 600, "P-L28": 600, "P-L29": 90}
     NOTES |= {"P-L35": 100, "P-L38": 50, "P-L39": 50, "P-L40": 50, "P-L42": 40, "P-L5b": 300}
 

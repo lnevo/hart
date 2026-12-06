@@ -328,9 +328,7 @@ def cached_prs() -> list[dict[str, Any]]:
 
 
 def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -> dict[tuple[str, str], datetime]:
-    """Each lane whose Lane-line PRs are all merged, with its last merge time. A PR the cache holds as open counts as
-    merged at its merge event; a lane with a PR still open, or a merged PR with no time, is left out."""
-    landed: dict[int, datetime] = {}
+    landed: dict[int, datetime] = {}  # why: a PR the saved list holds as open may have merged since
     for ev in evs:
         if ev.get("kind") == "merge" and isinstance(ev.get("pr"), int) and (at := _at(ev)) is not None:
             landed[ev["pr"]] = max(at, landed.get(ev["pr"], at))
@@ -564,7 +562,6 @@ class ProjectEtas:
 def open_etas(
     evs: Iterable[dict[str, Any]], now: datetime | None = None, merged: Mapping[tuple[str, str], datetime] | None = None
 ) -> dict[str, ProjectEtas]:
-    """merged (merged_lanes) ends a lane's ETA noted before the lane's last merge; a later note keeps it open."""
     now = now or events.now()
     out: dict[str, ProjectEtas] = {}
     gone = merged or {}
@@ -589,6 +586,7 @@ def open_etas(
         ):
             p.lanes.pop(key, None)
     for slug, p in out.items():
+        # why: a note after the lane's last merge (a follow-up half) keeps its ETA
         for key in [k for k in p.lanes if (lk := lane_key(slug, k)) in gone and noted_at[lk] <= gone[lk]]:
             del p.lanes[key]
     return {slug: p for slug, p in out.items() if p.own is not None or p.lanes}
