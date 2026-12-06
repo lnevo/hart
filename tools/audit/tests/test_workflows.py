@@ -96,10 +96,22 @@ class Lane(unittest.TestCase):
         editing = {c["label"]: c["isolation"] for c in out["calls"] if c["label"].startswith(("build", "fix"))}
         self.assertEqual({"build P-L99": "worktree", "fix P-L99": "worktree"}, editing)
         fix = out["calls"][3]["prompt"]
+        self.assertIn(".claude/worktrees/p-l99-fix/", fix)
+        self.assertIn("make wt TOPIC=p-l99-fix (no PROJECT)", fix)
         self.assertIn("make sync-main PR=5", fix)
         self.assertIn("make ready PR=5", fix)
         self.assertTrue(out["result"][0]["ready"])
         self.assertEqual(1, out["result"][0]["fixed"])
+
+    def test_a_build_names_its_worktree_and_makes_it_when_missing(self) -> None:
+        out = self.run_flow("lane", {}, {"lanes": [self.LANE]})
+        build = out["calls"][0]["prompt"]
+        self.assertIn(".claude/worktrees/p-l99/", build)
+        self.assertIn("make wt TOPIC=p-l99 (no PROJECT)", build)
+        self.assertIn("cd <main checkout>/.claude/worktrees/p-l99 &&", build)
+        self.assertIn("TOPIC=p-l99. Never merge.", build)
+        self.assertIn("Put nothing in front of make ready", build)
+        self.assertNotIn("Do not run make wt", build)
 
     def test_a_fix_on_another_pr_or_a_build_without_one_stops_the_lane(self) -> None:
         finding = {"file": "Makefile", "severity": "important", "summary": "bad", "scenario": "s"}
