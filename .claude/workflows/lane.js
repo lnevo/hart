@@ -101,13 +101,42 @@ In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch)
 ${real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')}
 Return pr, head, every changed path, a short summary and what is left.`
 
+// An editing agent can finish its work and still return no result (lane P-L36: P-L16, P-L28 and others). A short
+// read-only agent then reads the PR from GitHub, so the lane goes on instead of stopping.
+const shipped = (r) => !!(r && r.pr && r.head)
+const READ_ONLY = 'Read only: run gh pr list and gh pr view, change nothing.'
+const findPrPrompt = (l) => `Lane ${l.id}'s build agent ended without returning its result. Find the lane's open PR. ${READ_ONLY}
+Try gh pr list --state open --search '"Lane ${l.id} of" in:body' --json number,headRefName,headRefOid,body, then gh pr list --state open --head agent/claude/${l.id.toLowerCase()} --json number,headRefOid,body.
+Take a PR only if its body's first line starts "Lane ${l.id} of" (a longer id such as ${l.id}0 is another lane) or its branch is agent/claude/${l.id.toLowerCase()}.
+Return pr, head (the full headRefOid), every changed path (gh pr diff <pr> --name-only), the summary from its body and left. No such PR: return pr 0 and head "".`
+const headPrompt = (l, pr) => `Lane ${l.id}'s fix agent on PR #${pr} ended without returning its result. ${READ_ONLY}
+Run gh pr view ${pr} --json number,headRefOid,state,body and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), every changed path, a short summary of the last Update in its body, and left.`
+const readPr = (prompt, label) => agent(prompt, { label, phase: 'Build', schema: PR_SCHEMA })
+
+const build = async (l) => {
+  const r = await agent(l.brief + STANDING(l), { label: `build ${l.id}`, phase: 'Build', agentType: l.agentType, isolation: 'worktree', schema: PR_SCHEMA })
+  if (shipped(r)) return r
+  const found = await readPr(findPrPrompt(l), `find PR ${l.id}`)
+  return shipped(found) ? { ...found, left: `build agent returned no result; PR read from GitHub. ${found.left || ''}`.trim() } : null
+}
+
+// The fix agent's PR: its own result, or the head read from GitHub when it returned nothing. A head that did not move
+// means no fix reached the PR.
+const fixed = async (s, r2) => {
+  if (shipped(r2)) return r2.pr === s.r.pr ? { r: r2 } : { stop: `fix agent did not update PR #${s.r.pr}` }
+  const got = await readPr(headPrompt(s.l, s.r.pr), `read PR ${s.l.id}`)
+  if (!shipped(got) || got.pr !== s.r.pr) return { stop: `fix agent returned nothing and PR #${s.r.pr} could not be read` }
+  if (!s.r.head || got.head === s.r.head) return { stop: `fix agent returned nothing and PR #${s.r.pr}'s head did not move` }
+  return { r: { ...got, left: `fix agent returned no result; head read from GitHub. ${got.left || ''}`.trim() } }
+}
+
 const results = await pipeline(
   args.lanes,
   (l) => l.pr
     ? { pr: l.pr, head: l.head || '', files: l.files || [], summary: 'built before this run', left: l.left || '' }
-    : agent(l.brief + STANDING(l), { label: `build ${l.id}`, phase: 'Build', agentType: l.agentType, isolation: 'worktree', schema: PR_SCHEMA }),
+    : build(l),
   async (r, l) => {
-    if (!r || !r.pr) return { l, r, stop: 'build returned no PR' }
+    if (!r || !r.pr) return { l, r, stop: `build returned no result and no PR found for lane ${l.id}` }
     const deep = l.risky === undefined ? risky(r.files) : !!l.risky
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low',
@@ -129,10 +158,11 @@ const results = await pipeline(
   },
   async (s) => {
     if (s.stop || !s.real.length) return s
-    const r2 = await agent(fixPrompt(s.l, s.r, s.real, s.deep), {
+    const out = await fixed(s, await agent(fixPrompt(s.l, s.r, s.real, s.deep), {
       label: `fix ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: PR_SCHEMA,
-    })
-    if (!r2 || r2.pr !== s.r.pr) return { ...s, stop: `fix agent did not update PR #${s.r.pr}` }
+    }))
+    if (out.stop) return { ...s, stop: out.stop }
+    const r2 = out.r
     if (!s.deep) return { ...s, r: r2 }
     const again = await agent(reviewPrompt(s.l, r2, true) + ' This is a second review after fixes; report only important findings.', {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
