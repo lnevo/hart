@@ -109,6 +109,27 @@ class _PageText(HTMLParser):
             self._buf.append(data)
 
 
+_BODY_PAGE = re.compile(r'<body[^>]*\sdata-page=["\x27]([\w-]+)')
+_CALL_PAGE = re.compile(r'(?:mountChrome|HARTLineage\.mount|HARTAchievements\.mount)\(\s*["\x27]([\w-]+)["\x27]')
+_SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script>", re.S | re.I)
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_SCRIPT_TYPE = re.compile(r'\btype=["\x27]?([^"\x27\s>]+)', re.I)
+
+
+def _page_id(text: str) -> str | None:
+    # why: quoted calls in <code>, comments or data scripts mount nothing; body data-page wins over any call
+    text = _COMMENT.sub("", text)
+    if m := _BODY_PAGE.search(text):
+        return m.group(1)
+    for attrs, code in _SCRIPT.findall(text):
+        kind = _SCRIPT_TYPE.search(attrs)
+        if kind and kind.group(1).lower() not in ("module", "text/javascript", "application/javascript"):
+            continue  # why: JSON data and templates are not run, so a call inside them mounts nothing
+        if m := _CALL_PAGE.search(code):
+            return m.group(1)
+    return None
+
+
 def _clip(text: str, limit: int) -> str:
     text = re.sub(r"<[^<>]{0,60}>", " ", text)  # tags quoted as page text (code samples) are noise
     text = re.sub(r"\s+", " ", text).strip()
@@ -141,13 +162,16 @@ def _index_record(rel: Path, text: str) -> dict | None:
         heads = [h for h in page.h1[:1] + page.h2 if h.lower() != title.lower()]
         rest = [p for p in page.paras + page.other if p != intro and not _BOILERPLATE.search(p)]
         body = heads + rest
-    return {
+    rec = {
         "title": title,
         "url": name,
         "kind": "page",
         "snippet": _clip(intro or title, SNIPPET_MAX),
         "text": _clip(" ".join(b for b in body if b), TEXT_MAX),
     }
+    if page_id := _page_id(text):
+        rec["page"] = page_id
+    return rec
 
 
 def _check_index(index: dict) -> list[str]:

@@ -97,7 +97,7 @@ class RunSuite(unittest.TestCase):
         outcomes = [
             random_order.Outcome("a/tests", 0, 1.0, "ok\n"),
             random_order.Outcome("b/tests", 1, 2.0, "FAIL: x\n"),
-            random_order.Outcome("c/tests", -1, 0.0, "skipped: no venv\n"),
+            random_order.Outcome("c/tests", None, 0.0, "skipped: no venv\n"),
         ]
         out = io.StringIO()
         with redirect_stdout(out):
@@ -107,9 +107,49 @@ class RunSuite(unittest.TestCase):
         self.assertIn("replay: python3 tools/ci/random_order.py --seed 42 b/tests", text)
         self.assertIn("::warning title=random order::b/tests failed", text)
         self.assertIn("::group::a/tests", text)
-        self.assertIn("2 of 3 suites passed", text)
+        self.assertIn("1 of 3 suites passed, 1 failed, 1 skipped", text)
         with redirect_stdout(io.StringIO()):
             self.assertEqual(random_order.report(outcomes[:1], 42, github=False), 0)
+
+    def test_a_suite_killed_by_a_signal_fails_with_its_replay_line(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = random_order.report([random_order.Outcome("k/tests", -9, 1.0, "")], 42, github=True)
+        self.assertEqual(code, 1)
+        self.assertIn("FAILED (killed by SIGKILL)", out.getvalue())
+        self.assertIn("::warning title=random order::k/tests failed", out.getvalue())
+        self.assertIn("0 of 1 suites passed, 1 failed", out.getvalue())
+
+    def test_a_skipped_suite_warns_and_fails_on_github_only(self) -> None:
+        skipped = [random_order.Outcome("c/tests", None, 0.0, "skipped: no venv\n")]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(random_order.report(skipped, 42, github=True), 1)
+        self.assertIn("::warning title=random order::c/tests skipped: no venv", out.getvalue())
+        self.assertIn("0 of 1 suites passed, 0 failed, 1 skipped", out.getvalue())
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(random_order.report(skipped, 42, github=False), 0)
+
+    def test_a_suite_that_cannot_start_fails_without_stopping_the_others(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            outcome = random_order.run_suite("x/tests", 1, None, Path(tmp) / "missing")
+        self.assertEqual(outcome.code, 1)
+        self.assertIn("could not start:", outcome.output)
+
+    def test_a_hung_suite_times_out_and_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tests = root / "tests"
+            tests.mkdir()
+            (tests / "test_hang.py").write_text(
+                "import time, unittest\n\nclass H(unittest.TestCase):\n"
+                "    def test_hang(self):\n        time.sleep(60)\n",
+                encoding="utf-8",
+            )
+            outcome = random_order.run_suite(str(tests), 1, None, root, timeout=3)
+        self.assertEqual(outcome.code, 1)
+        self.assertIn("timed out after 3s", outcome.output)
+        self.assertLess(outcome.seconds, 30)
 
     def test_the_seed_comes_from_head(self) -> None:
         sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout

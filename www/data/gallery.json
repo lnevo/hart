@@ -25,7 +25,7 @@
     {
       "id": "progress",
       "label": "The build, month by month",
-      "count": 56
+      "count": 61
     }
   ],
   "items": [
@@ -779,6 +779,51 @@
       "title": "After operating session 4",
       "caption": "The room after Operating Session 4, with main-level framing under way.",
       "date": "2026-11-09",
+      "credit": "HART layout photos"
+    },
+    {
+      "id": "progress-main-level-over-the-desk",
+      "album": "progress",
+      "src": "../media/photos-layout/IMG_1070.jpg",
+      "title": "Main level: over the desk",
+      "caption": "Main-level framing clamped in place above the desk corner, with track on the level below.",
+      "date": "2026-11-30",
+      "credit": "HART layout photos"
+    },
+    {
+      "id": "progress-main-level-along-the-skyline",
+      "album": "progress",
+      "src": "../media/photos-layout/IMG_1084.jpg",
+      "title": "Main level: along the skyline",
+      "caption": "Main-level framing running the length of the skyline wall, with the helix at the left.",
+      "date": "2026-12-05",
+      "credit": "HART layout photos"
+    },
+    {
+      "id": "progress-main-level-joists-over-the-tracks",
+      "album": "progress",
+      "src": "../media/photos-layout/IMG_1086.jpg",
+      "title": "Main level: joists over the tracks",
+      "caption": "Main-level joists and cross pieces over the tracks below, with the clamps still on.",
+      "date": "2026-12-05",
+      "credit": "HART layout photos"
+    },
+    {
+      "id": "progress-main-level-the-desk-bay",
+      "album": "progress",
+      "src": "../media/photos-layout/IMG_1085.jpg",
+      "title": "Main level: the desk bay",
+      "caption": "Main-level framing all the way around the desk bay, with the track plan on the monitor below.",
+      "date": "2026-12-05",
+      "credit": "HART layout photos"
+    },
+    {
+      "id": "progress-main-level-from-the-helix",
+      "album": "progress",
+      "src": "../media/photos-layout/IMG_1088.jpg",
+      "title": "Main level: from the helix",
+      "caption": "Main-level framing along the back wall, seen from beside the helix, over the yard below.",
+      "date": "2026-12-05",
       "credit": "HART layout photos"
     }
   ]

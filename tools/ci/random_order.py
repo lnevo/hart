@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import signal
 import subprocess
 import sys
 import time
@@ -18,7 +19,7 @@ from typing import NamedTuple
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
+import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 SUITES = (
@@ -43,11 +44,13 @@ NOT_RUN = {
 # why: check.sh runs this suite on ops/hart-ops/.venv's Python, which has numpy, scipy and docx
 HART_OPS = "ops/hart-ops/tests"
 HART_OPS_IMPORTS = "import numpy, scipy, docx, pytesseract"
+# why: a hung suite fails with its replay line instead of holding the runner
+SUITE_TIMEOUT = 1200.0
 
 
 class Outcome(NamedTuple):
     suite: str
-    code: int
+    code: int | None  # why: None is skipped; below 0 is the signal that killed it
     seconds: float
     output: str
 
@@ -132,26 +135,55 @@ def command(suite: str, seed: int, py: str, rc: Path | None) -> list[str]:
     return [*head, "--seed", str(seed), "--one", suite]
 
 
-def run_suite(suite: str, seed: int, rc: Path | None, root: Path = ROOT) -> Outcome:
+def _text(out: str | bytes | None) -> str:
+    return out.decode(errors="replace") if isinstance(out, bytes) else out or ""
+
+
+def run_suite(suite: str, seed: int, rc: Path | None, root: Path = ROOT, timeout: float = SUITE_TIMEOUT) -> Outcome:
     py = interpreter(suite, root)
     if py is None:
-        return Outcome(suite, -1, 0.0, f"skipped: no Python here has {HART_OPS_IMPORTS[7:]} (ops/hart-ops/.venv)\n")
+        return Outcome(suite, None, 0.0, f"skipped: no Python here has {HART_OPS_IMPORTS[7:]} (ops/hart-ops/.venv)\n")
     env = {k: v for k, v in os.environ.items() if k != "HART_TABLES"}
     env["JMRI_LAYOUT"] = "hart"
     start = time.monotonic()
-    done = subprocess.run(
-        command(suite, seed, py, rc), cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-    )
+    try:
+        done = subprocess.run(
+            command(suite, seed, py, rc),
+            cwd=root,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=timeout,
+            check=False,  # why: the return code is read and reported per suite
+        )
+    except subprocess.TimeoutExpired as e:
+        return Outcome(suite, 1, time.monotonic() - start, f"{_text(e.output)}\ntimed out after {timeout:.0f}s\n")
+    except OSError as e:
+        return Outcome(suite, 1, time.monotonic() - start, f"could not start: {e}\n")
     return Outcome(suite, done.returncode, time.monotonic() - start, done.stdout)
 
 
+def state(code: int | None) -> str:
+    if code is None:
+        return "skipped"
+    if code == 0:
+        return "passed"
+    if code > 0:
+        return f"FAILED (exit {code})"
+    try:
+        return f"FAILED (killed by {signal.Signals(-code).name})"
+    except ValueError:
+        return f"FAILED (killed by signal {-code})"
+
+
 def report(outcomes: Sequence[Outcome], seed: int, github: bool) -> int:
-    failed = [o for o in outcomes if o.code > 0]
+    failed = [o for o in outcomes if o.code is not None and o.code != 0]
+    skipped = [o for o in outcomes if o.code is None]
     for o in outcomes:
-        state = "skipped" if o.code < 0 else "passed" if o.code == 0 else f"FAILED (exit {o.code})"
         if github:
-            print(f"::group::{o.suite} ({o.seconds:.0f}s, {state})")
-        print(f"--- {o.suite} ({o.seconds:.0f}s) {state}")
+            print(f"::group::{o.suite} ({o.seconds:.0f}s, {state(o.code)})")
+        print(f"--- {o.suite} ({o.seconds:.0f}s) {state(o.code)}")
         print(o.output, end="" if o.output.endswith("\n") else "\n")
         if github:
             print("::endgroup::")
@@ -160,8 +192,17 @@ def report(outcomes: Sequence[Outcome], seed: int, github: bool) -> int:
         print(f"{o.suite} failed in random order; replay: {replay}")
         if github:
             print(f"::warning title=random order::{o.suite} failed in the order of seed {seed}; replay: {replay}")
-    print(f"{len(outcomes) - len(failed)} of {len(outcomes)} suites passed in the order of seed {seed}")
-    return 1 if failed else 0
+    for o in skipped:
+        print(f"{o.suite} {o.output.strip()}")
+        if github:
+            print(f"::warning title=random order::{o.suite} {o.output.strip()}")
+    passed = len(outcomes) - len(failed) - len(skipped)
+    print(
+        f"{passed} of {len(outcomes)} suites passed, {len(failed)} failed, {len(skipped)} skipped"
+        f" in the order of seed {seed}"
+    )
+    # why: the GitHub job installs every suite's packages, so a skip there is a broken install
+    return 1 if failed or (github and skipped) else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
