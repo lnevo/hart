@@ -590,9 +590,14 @@ scope = "all"
 enforcer = [
   "tool:tools/ops/orient_overlap.py",
   "test:tools/audit/tests/test_orient_overlap.py::OrientWiringTest::test_short_report_ends_with_the_overlap_line_and_runs_no_network",
+  "hook:.claude/hooks/inflight_warn.py:warning",
+  "test:tools/audit/tests/test_guards_inflight.py::Warns",
+  "tool:tools/agent/inflight.py",
+  "test:tools/audit/tests/test_inflight.py::MakeTargets::test_wt_with_paths_prints_the_live_work_first_and_without_none",
+  "test:tools/audit/tests/test_inflight.py::Briefs::test_build_and_fix_briefs_carry_the_in_flight_line",
 ]
 motive = "owner"
-gap = "today only the session-start hook and make orient list overlaps; the edit-time warning, the make wt overlap and the briefs' in-flight list are lane P-L41, and keeping agents in their own worktree is P-L35"
+gap = "the edit guard warns and does not block, and its list is as new as the last refresh (session start, make orient, make inflight, make wt PATHS=, or the guard's background refresh after 15 minutes); a hand-written brief carries the in-flight line only when its coordinator follows the coordinate skill; keeping agents in their own worktree is P-L35"
 
 [[ruling]]
 id = "R55"

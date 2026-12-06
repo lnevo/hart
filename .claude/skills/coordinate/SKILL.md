@@ -38,6 +38,7 @@ The status portal (www.hartrailroad.com/status/work/) builds itself from logs (A
 - Some files are shared by every lane (`tools/pipeline/checks.toml`, `tools/check.sh`, `tools/ci/unit_decls.py`); the coordinator names the session that owns them. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
 - A large diff to a file many branches touch (`checks.toml`, a lane file of `tools/pipeline/map/`) goes after the other open PRs that touch it, never between them.
 - Put each lane's exclusions in its brief, with the reason.
+- Every hand-written brief carries the in-flight line (R54): "Before the first edit run `make inflight`: it lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in your report." The `lane` workflow adds the same line itself, and the edit guard warns once per file when an agent edits one.
 
 ## Merging
 
