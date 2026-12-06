@@ -25,6 +25,7 @@ def load(path: Path, name: str) -> Any:
 
 T = load(Path(__file__).with_name("test_ready.py"), "hart_test_ready_base_continue")
 R, sh = T.R, T.sh
+P = load(T.ROOT / "tools/agent/ready_pr.py", "hart_test_ready_pr_binding")
 ReadyCase: Any = T.ReadyCase
 LANE = "agent/claude/lane"
 
@@ -84,6 +85,60 @@ class ContinuePr(ReadyCase):
         with self.assertRaisesRegex(R.ReadyError, "make sync-main PR=7"):
             self.continue_pr()
         self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
+
+    def test_a_branch_holding_another_prs_commit_is_refused_before_any_commit(self) -> None:
+        (self.wt / "c.txt").write_text("other lane\n")
+        sh("git", "add", "c.txt", cwd=self.wt)
+        sh("git", "commit", "-q", "-m", "other lane: c", cwd=self.wt)
+        self.merge_lane()
+        self.change()
+        head, tip = (sh("git", "rev-parse", ref, cwd=self.wt) for ref in ("HEAD", f"origin/{LANE}"))
+        with self.assertRaisesRegex(
+            R.ReadyError, r"holds 1 commit\(s\) on neither main nor PR #7 \(\w+ other lane: c\)"
+        ):
+            self.continue_pr()
+        self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
+        self.assertIn(tip, sh("git", "ls-remote", "--heads", "origin", LANE, cwd=self.wt))
+
+    def bind_lane(self) -> None:
+        self.merge_lane()
+        P.bind(self.wt, 7, f"origin/{LANE}")
+
+    def test_a_second_task_after_the_sync_cannot_open_its_own_pr(self) -> None:
+        self.bind_lane()
+        (self.wt / "c.txt").write_text("other task\n")
+        sh("git", "add", "c.txt", cwd=self.wt)
+        sh("git", "commit", "-q", "-m", "other task: c", cwd=self.wt)
+        self.change()
+        head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        with self.assertRaisesRegex(R.ReadyError, r"this folder continues PR #7 .* so a new PR would carry them"):
+            self.ship()
+        self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
+        self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
+
+    def test_once_the_pr_is_on_main_the_folder_ships_new_work(self) -> None:
+        self.bind_lane()
+        sh("git", "push", "-q", "origin", f"origin/{LANE}:refs/heads/main", cwd=self.wt)
+        self.gh = T.FakeGitHub()
+        self.change()
+        self.assertEqual(7, self.ship().pr)
+
+    def test_a_binding_that_cannot_be_read_refuses(self) -> None:
+        self.bind_lane()
+        P.binding_path(self.wt).write_text("not json")
+        self.change()
+        with self.assertRaisesRegex(R.ReadyError, r"names no PR and tip"):
+            self.ship()
+        with self.assertRaisesRegex(R.ReadyError, r"names no PR and tip"):
+            self.continue_pr()
+
+    def test_a_fix_commit_after_the_sync_ships(self) -> None:
+        self.bind_lane()
+        (self.wt / "c.txt").write_text("first fix\n")
+        sh("git", "add", "c.txt", cwd=self.wt)
+        sh("git", "commit", "-q", "-m", "fix: first round", cwd=self.wt)
+        self.change()
+        self.assertEqual(7, self.continue_pr().pr)
 
     def test_a_closed_pr_is_refused(self) -> None:
         self.merge_lane()

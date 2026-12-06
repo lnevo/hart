@@ -145,9 +145,12 @@ function execSummary(X){
   if(X.next_eta) parts.push(`next ETA ${esc(when(X.next_eta.slice(0,16)))}`);
   rows.push(['In progress',`<span class="mono">${parts.join(' · ')}</span>`]);
   rows.push(['Active projects',X.projects.length?'<ul>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a><span class="mute">:</span>&nbsp; <span class="mono">${p.running} running · ${p.review} in review${p.blocked?` · <span class="bad">${p.blocked} blocked</span>`:''} · ${p.merged_today.length} merged today</span></li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
-  if(X.decisions?.length) rows.push(['Decisions waiting',decisionsList(X.decisions)]);
+  // Needs attention lists only the decisions waiting for the owner's answer (owner, 2026-12-06); problems agents
+  // work on (red main, failed checks, stopped lands) are the muted "Agents are handling" row.
+  rows.push(['Needs attention',X.decisions?.length?decisionsList(X.decisions):'<span class="ok">Nothing waits for you.</span>']);
   if(X.waiting.length) rows.push(['Waiting on the owner','<ul>'+X.waiting.map(q=>`<li><span class="mute">${esc(q.title)}:</span> ${esc(q.text)}</li>`).join('')+'</ul>']);
-  rows.push(['Needs attention',X.attention.length?'<ul>'+X.attention.map(a=>`<li class="bad">${a.url?`<a href="${esc(a.url)}"${Portal.out(a.url)}>${esc(a.text)}</a>`:esc(a.text)}</li>`).join('')+'</ul>':'<span class="ok">nothing</span>']);
+  const H=X.handling||[];
+  if(H.length) rows.push(['Agents are handling','<ul class="mute">'+H.map(a=>`<li>${a.url?`<a class="mute" href="${esc(a.url)}"${Portal.out(a.url)}>${esc(a.text)}</a>`:esc(a.text)}</li>`).join('')+'</ul>']);
   $('#execrows').innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
   $('#exec-note').textContent=X.github?'Generated from the event log, GitHub, wiki/projects and the report card scores.':'GitHub was not read this time: PR and check states may be behind.';
 }
@@ -161,7 +164,7 @@ const cliLink=b=>`claude-cli://open?repo=${REPO.replace('https://github.com/',''
 function decisionsList(list){
   return '<ul class="decide">'+list.map(d=>{
     const L=PICKED[d.id], b=L&&d.options[LETTERS.indexOf(L)]!=null?answerBlock(d,L):'';
-    return `<li data-id="${esc(d.id)}"><span class="mute">${esc(d.title)}${d.lane?' '+esc(d.lane):''} · ${esc(when(d.at.slice(0,16)))}${d.session?' · '+esc(d.session):''}:</span> ${esc(d.text)}`
+    return `<li data-id="${esc(d.id)}" id="decision-${esc(d.id)}"><span class="mute">${esc(d.title)}${d.lane?' '+esc(d.lane):''} · ${esc(when(d.at.slice(0,16)))}${d.session?' · '+esc(d.session):''}:</span> ${esc(d.text)}`
       +`<span class="opts">${d.options.map((o,i)=>`<button type="button" data-pick="${LETTERS[i]}" aria-pressed="${L===LETTERS[i]}">${LETTERS[i]}. ${esc(o)}${i===0?' <small>(recommended)</small>':''}</button>`).join('')}</span>`
       +(b?`<pre class="block">${esc(b)}</pre><span class="note" role="status">Copied. Paste it into any Claude session, or <a href="${esc(cliLink(b))}">open Claude Code on this Mac</a> with it typed in.</span>`:'')+'</li>';
   }).join('')+'</ul>';
@@ -283,7 +286,7 @@ function load(D){
 function prs(D){
   $('#prnote').innerHTML=`${D.open_prs.length} open · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
   const rows=[...D.open_prs.map(p=>({...p,state:'open'})),...D.merged.slice(0,MERGED_SHOWN).map(p=>({...p,state:'merged'}))];
-  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
+  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.checks==='fail'?' <span class="mute" title="an agent is on it; not a decision for the owner">(check failed)</span>':''}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
 }
 function deploys(D){
   $('#deptable').innerHTML=D.deploys.length?'<tbody>'+D.deploys.slice(0,FEED_SHOWN).map(d=>
