@@ -20,7 +20,7 @@ the shell splits. Without it the words hold plain `$` and backticks.
 
 import itertools
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 MAX_DEPTH = 8  # nested substitutions, shells and wrappers
@@ -612,6 +612,7 @@ def _expand(
         raise TooDeep("nested substitutions or shells")
     text = text.translate(UNMARK)  # a shell reads this text again: its quotes count, not the outer ones
     scanner = _Scanner(text)
+    subs: Sequence[tuple[_Part | None, str]]
     if rough:
         parts = [_Part(words=p.split()) for p in re.split(r"[;&|()\n]", text)]
         subs = [(None, m.group(1) or m.group(2) or "") for m in re.finditer(r"\$\(([^()]*)\)|`([^`]*)`", text)]
