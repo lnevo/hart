@@ -54,6 +54,7 @@ class Lane(unittest.TestCase):
         return json.loads(done.stdout)
 
     LANE = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
+    LINE = "Reviewed: high review in the lane workflow, {n} finding(s), {fixed} fixed after finding-verifier, 0 left unfixed"
 
     def built(self, files: list[str]) -> dict:
         return {"pr": 5, "head": "abc", "files": files, "summary": "s", "left": ""}
@@ -69,7 +70,7 @@ class Lane(unittest.TestCase):
         )
         review = next(c for c in out["calls"] if c["label"].startswith("review"))
         self.assertEqual("low", review["effort"])
-        self.assertFalse(any(c["label"].startswith(("verify", "fix")) for c in out["calls"]))
+        self.assertFalse(any(c["label"].startswith(("verify", "fix", "stamp")) for c in out["calls"]))
         self.assertEqual(
             [{"lane": "P-L99", "pr": 5, "ready": True}],
             [{k: r[k] for k in ("lane", "pr", "ready")} for r in out["result"]],
@@ -86,11 +87,14 @@ class Lane(unittest.TestCase):
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
                 "fix": self.built(["tools/agent/x.py"]),
                 "re-review": {"findings": []},
+                "stamp": {"pr": 5, "line": self.LINE.format(n=1, fixed=1)},
             },
             {"lanes": [self.LANE]},
         )
         labels = [c["label"] for c in out["calls"]]
-        self.assertEqual(["build P-L99", "review P-L99", "verify P-L99", "fix P-L99", "re-review P-L99"], labels)
+        self.assertEqual(
+            ["build P-L99", "review P-L99", "verify P-L99", "fix P-L99", "re-review P-L99", "stamp P-L99"], labels
+        )
         self.assertEqual("high", out["calls"][1]["effort"])
         self.assertEqual("finding-verifier", out["calls"][2]["agentType"])
         editing = {c["label"]: c["isolation"] for c in out["calls"] if c["label"].startswith(("build", "fix"))}
@@ -102,6 +106,35 @@ class Lane(unittest.TestCase):
         self.assertIn("make ready PR=5", fix)
         self.assertTrue(out["result"][0]["ready"])
         self.assertEqual(1, out["result"][0]["fixed"])
+        stamp = out["calls"][5]
+        self.assertEqual("tool-fixer", stamp["agentType"])
+        self.assertIn(f"make reviewed PR=5 TEXT='{self.LINE.format(n=1, fixed=1)}'", stamp["prompt"])
+        self.assertLess(stamp["prompt"].index("p-l99-fix"), stamp["prompt"].index(".claude/worktrees/p-l99,"))
+        self.assertEqual(self.LINE.format(n=1, fixed=1), out["result"][0]["reviewed"])
+        self.assertTrue(out["result"][0]["stamped"])
+
+    def test_a_stamp_that_did_not_write_the_line_stops_the_lane(self) -> None:
+        for stamp in (None, {"pr": 5, "line": "make reviewed: refused: x"}, {"pr": 6, "line": self.LINE.format(n=0, fixed=0)}):
+            answers = {"build": self.built(["tools/agent/x.py"]), "review": {"findings": []}}
+            out = self.run_flow("lane", {**answers, **({"stamp": stamp} if stamp else {})}, {"lanes": [self.LANE]})
+            self.assertFalse(out["result"][0]["ready"])
+            self.assertEqual("Reviewed: line not written on PR #5", out["result"][0]["stop"])
+
+    def test_a_stopped_lane_gets_no_stamp(self) -> None:
+        finding = {"file": "tools/agent/x.py", "severity": "important", "summary": "bad", "scenario": "s"}
+        out = self.run_flow(
+            "lane",
+            {
+                "build": self.built(["tools/agent/x.py"]),
+                "review": {"findings": [finding]},
+                "verify": {"verdict": "CONFIRMED", "evidence": "e"},
+                "fix": self.built(["tools/agent/x.py"]),
+                "re-review": {"findings": [finding]},
+            },
+            {"lanes": [{**self.LANE, "checkout": "/x/wt"}]},
+        )
+        self.assertFalse(out["result"][0]["ready"])
+        self.assertFalse(any(c["label"].startswith("stamp") for c in out["calls"]))
 
     def test_a_build_names_its_worktree_and_makes_it_when_missing(self) -> None:
         out = self.run_flow("lane", {}, {"lanes": [self.LANE]})
@@ -142,9 +175,17 @@ class Lane(unittest.TestCase):
         self.assertIn("not verified", out["result"][0]["stop"])
 
     def test_a_prebuilt_pr_without_files_gets_the_deep_review(self) -> None:
-        out = self.run_flow("lane", {"review": {"findings": []}}, {"lanes": [{**self.LANE, "pr": 5}]})
+        out = self.run_flow(
+            "lane",
+            {"review": {"findings": []}, "stamp": {"pr": 5, "line": self.LINE.format(n=0, fixed=0)}},
+            {"lanes": [{**self.LANE, "pr": 5, "checkout": "/x/wt"}]},
+        )
         self.assertEqual("high", out["calls"][0]["effort"])
         self.assertTrue(out["result"][0]["ready"])
+        stamp = out["calls"][1]["prompt"]
+        self.assertIn("Makefile has a reviewed: target", stamp)
+        self.assertLess(stamp.index("/x/wt"), stamp.index(".claude/worktrees/p-l99"))
+        self.assertNotIn("p-l99-fix", stamp)
 
     def test_rescore_needs_a_real_date(self) -> None:
         done = subprocess.run(

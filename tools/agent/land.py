@@ -276,9 +276,9 @@ class Lander:
             raise self.refuse(
                 number,
                 f"PR #{number} changes {', '.join(risky)} and its description has no review line: run "
-                "/code-review high (or the lane workflow), check each finding with finding-verifier, then add "
-                f"a line such as '{REVIEWED_EXAMPLE}' (with your review's numbers) to the description and make "
-                "land again",
+                "the lane workflow (it writes the line), or /code-review high and finding-verifier on each finding, "
+                f"then make reviewed PR={number} TEXT=\"<a line such as '{REVIEWED_EXAMPLE}', your review's "
+                'numbers>" and make land again',
             )
         return True
 
