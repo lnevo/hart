@@ -225,7 +225,6 @@ class Main(unittest.TestCase):
         self.assertIn("passes its checks", out)
 
     def write_and_expect(self) -> tuple[Any, Any]:
-        """What main() writes and the checked view, both dated by one clock read, so a run across midnight matches."""
         day = BW.today()
         with mock.patch.object(BW, "today", return_value=day), tempfile.TemporaryDirectory() as d:
             expected = json.loads(BW.data_text(BW.build().data))

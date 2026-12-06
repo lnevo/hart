@@ -202,7 +202,6 @@ def data_text(inv: ViewerData) -> str:
 
 
 def today() -> str:
-    """The build date, read from the clock (tests pin it here)."""
     return dt.date.today().isoformat()
 
 
