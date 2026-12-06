@@ -58,7 +58,7 @@
     {
       "id": "behind",
       "href": "behind/index.html",
-      "label": "Behind the Scenes",
+      "label": "Backstage",
       "pages": [
         "behind",
         "behind-signals",
@@ -95,8 +95,7 @@
     {
       "id": "ai",
       "href": "ai/index.html",
-      "label": "The Diverging Route",
-      "crumb": "AI",
+      "label": "Rerouted",
       "pages": [
         "behind-ai",
         "behind-ai-research",
