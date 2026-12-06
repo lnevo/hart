@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       kind: ${{ steps.kind.outputs.kind }}
+      shards: ${{ steps.labels.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +52,16 @@ jobs:
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
+      # Each shard's label for its job name (tools/ci/shards.py labels: the groups of jobs it runs, from the measured
+      # seconds). The label only names the job: without one (a failed step) the shards keep the plain names.
+      - name: Shard labels
+        id: labels
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          shards="$(python3 tools/ci/shards.py labels 3)"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "shard labels: $shards"
       # The signal twin's note (tools/signal_twin/twin_warning.py): one line, a notice and a job summary line when the
       # change touches what `make twin` validates, on every pull request (light and docs ones too); it never fails the job
       - name: Signal twin note
@@ -89,7 +100,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" || echo "::warning::the run could not be cancelled; it goes on, and check fails on the guards"
   shard:
-    name: check shard ${{ matrix.shard }}/3     # tools/hosts/deploy/ci_pass.py reads these names
+    # "check shard <i>/3", then ": <label>" when plan gave one; tools/hosts/deploy/ci_pass.py matches the prefix
+    name: "${{ matrix.label && format('check shard {0}/3: {1}', matrix.shard, matrix.label) || format('check shard {0}/3', matrix.shard) }}"
     needs: plan
     if: needs.plan.outputs.kind == 'full'
     runs-on: ubuntu-latest
@@ -97,6 +109,8 @@ jobs:
       fail-fast: false        # each shard reports all its jobs; `check` fails unless all three passed
       matrix:
         shard: [1, 2, 3]
+        # {shard, label} entries add a label to their shard; an empty list (no labels) leaves the three shards plain
+        include: ${{ fromJSON(needs.plan.outputs.shards || '[]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
