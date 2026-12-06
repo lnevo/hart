@@ -16,6 +16,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:  # loaded by path from the tests
     sys.path.insert(0, HERE)
+import inflight_warn  # noqa: E402
 import subagent_edit  # noqa: E402
 from block_log import Rule, refuse  # noqa: E402
 
@@ -82,9 +83,31 @@ def main():
     try:
         loaded = json.load(sys.stdin)
         data = loaded if isinstance(loaded, dict) else {}
-        return decide(data)
+        code = decide(data)
     except Exception as exc:  # noqa: BLE001 - a broken guard must block, not wave the edit through
         return refuse(data, "edit_guard", RULES, "guard-error", "", f"The edit guard failed ({exc!r}).")
+    if code == 0:
+        warn(data)
+    return code
+
+
+def warn(data):
+    try:
+        tool_input = data.get("tool_input") or {}
+        path = tool_input.get("file_path") or tool_input.get("notebook_path")
+        path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
+        text = inflight_warn.warning(data, path, lexical_top(path))
+    except Exception as exc:  # noqa: BLE001 - why: R54's warning never blocks; an edit the rules passed goes on
+        text = f"In-flight check not run on this edit ({exc!r}); make inflight lists what other work changes."
+    if text:
+        print(
+            json.dumps(
+                {
+                    "systemMessage": text,
+                    "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text},
+                }
+            )
+        )
 
 
 def decide(data):

@@ -39,6 +39,7 @@ PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it 
 PRUNE_SCRIPT = "tools/agent/progress_prune.py"
 LANES_TIMEOUT = 25
 LANES_SCRIPT = "tools/agent/lanes.py"
+INFLIGHT_SCRIPT = "tools/agent/inflight.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
 # the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
 OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
@@ -102,6 +103,7 @@ def main() -> int:
     orient = start_orient(project, cwd) if event == "SessionStart" else None
     prune = start_prune(project) if event == "SessionStart" else None
     lanes = start_lanes(project) if event == "SessionStart" else None
+    context += start_inflight(project) if event == "SessionStart" else []
     swept = sweep_lines(project, cwd)
     pruned = prune_lines(*prune) if prune is not None else Lines([], [])
     if lanes is not None:
@@ -193,6 +195,24 @@ def orient_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
         message = next((l for l in lines if l.startswith("orient:")), lines[-1] if lines else f"exit {proc.returncode}")
         return [f"Orient failed: {message.strip()}; run make orient"]
     return ["Who is working on what (make orient for PRs, deploys and the operating flag):", *out.splitlines()]
+
+
+def start_inflight(project: str) -> list[str]:
+    script = Path(project) / INFLIGHT_SCRIPT
+    if not script.exists():
+        return []
+    try:
+        subprocess.Popen(
+            [sys.executable, str(script), "refresh", "--quiet"],
+            cwd=project,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,  # why: the hook does not wait; the edit guard reads the list once it is written
+        )
+    except OSError as err:
+        return [f"In-flight list not refreshed ({err}); run make inflight"]
+    return []
 
 
 def start_lanes(project: str) -> tuple[subprocess.Popen | str, float] | None:
