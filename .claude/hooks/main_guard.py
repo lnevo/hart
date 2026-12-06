@@ -24,8 +24,8 @@ variable) counts as a layout host. A line shell_parse.py cannot split that names
 blocked. HART_GUARD_OPERATING=1 or 0 overrides the flag file, for tests.
 
 In the main checkout of a repo that uses agent worktrees (it holds tools/agent/worktrees.py)
-it blocks any commit and any switch to a branch other than main: agents work in their own
-worktree under .claude/worktrees/, so no session switches the branch under another.
+it blocks any commit and any checkout, switch or gh pr checkout that moves HEAD off main (file
+restores pass): agents work in their own worktree, so no session moves HEAD under another.
 
 This is a guardrail against mistakes, not a security boundary: it reads the command text,
 so a script that publishes is not seen.
@@ -104,8 +104,9 @@ NAME_CHECK = os.path.join(HERE, "..", "..", "ops", "hart-ops", "card_pipeline", 
 AGENT_PUSH = "git push -u origin HEAD:agent/claude/<topic>"
 RULES = {
     "main-checkout": Rule(
-        "The main checkout stays on main; agents commit and switch branches in their own worktree.",
-        "make wt TOPIC=<topic>, then work in .claude/worktrees/<topic>/",
+        "The main checkout stays on main; agents commit, switch branches and check out PRs in their own worktree.",
+        "review a PR with gh pr diff N, or make wt TOPIC=review-N and gh pr checkout N there; "
+        "other work: make wt TOPIC=<topic>, then work in .claude/worktrees/<topic>/",
     ),
     "force-push": Rule(
         "A force-push rewrites history others may have fetched.",
@@ -470,19 +471,81 @@ def main_checkout(target: str) -> bool:
 def switch_problem(target: str, sub: str, args: Sequence[str]) -> str | None:
     """A git switch/checkout that would move the main checkout off main, or None.
 
-    Allowed: main itself, and restoring files (after `--`, or names that are all existing
-    paths). Anything else is a branch, commit or revision expression and is blocked.
+    Allowed: main itself, and restoring files (paths after `--`, `<tree-ish> <path>...`, or one
+    name that is an existing path and no commit). Anything else is a branch, commit or revision.
     """
+    args = list(args)
     if "--" in args:
-        return None
-    if any(a in ("-b", "-B", "-c", "-C", "--create", "--force-create", "--orphan", "--detach") for a in args):
+        # why: `<ref> --` with no path after it moves HEAD like `<ref>` alone; with paths it restores them.
+        if sub == "checkout" and args[args.index("--") + 1 :]:
+            return None
+        args = args[: args.index("--")]
+    clusters = "".join(a[1:] for a in args if re.fullmatch(r"-[A-Za-z]+", a))
+    if {"--create", "--force-create", "--orphan"} & set(args) or set(clusters) & set(
+        "bB" if sub == "checkout" else "cC"
+    ):
         return "a new branch"
+    if "--detach" in args or (sub == "switch" and "d" in clusters):
+        return "a detached HEAD"
+    if sub == "checkout" and any(a.startswith("--pathspec-from-file") for a in args):
+        return None
     names = [a for a in args if a == "-" or not a.startswith("-")]
     if not names or names == ["main"]:
         return None
-    if sub == "checkout" and names[0] != "-" and all(os.path.exists(os.path.join(target, n)) for n in names):
-        return None  # a path
+    if sub == "checkout" and names[0] != "-":
+        if len(names) > 1:
+            return None
+        commit = git(target, "rev-parse", "--verify", "--quiet", names[0] + "^{commit}")
+        if os.path.exists(os.path.join(target, names[0])) and not commit:
+            return None
     return f"a {sub} to {names[0]}"
+
+
+# why: shell_parse leaves redirections in a command's words; `2>&1` is no branch name. `>` alone takes the next word.
+REDIRECT = re.compile(r"(?:\d+|&)?(?:>>|>&|>\||<<<|<<|<&|<>|>|<)(.*)", re.S)
+
+
+def without_redirects(words: Sequence[str]) -> list[str]:
+    kept: list[str] = []
+    skip = False
+    for w in words:
+        if skip:
+            skip = False
+        elif m := REDIRECT.fullmatch(w):
+            skip = not m.group(1)
+        else:
+            kept.append(w)
+    return kept
+
+
+def gh_pr_checkout(words: Sequence[str]) -> bool:
+    plain = [w for w in words[1:] if not w.startswith("-")]
+    return any(plain[i : i + 2] == ["pr", "checkout"] for i in range(len(plain)))
+
+
+Found = tuple[str, str]
+
+
+# why: shell_parse's commands cover `&&`, `;`, pipes, subshells, `bash -c` and `$(...)`; a `cd` moves where later ones run.
+def checkout_problem(commands: Sequence[SimpleCommand], cwd: str) -> Found | None:
+    for cmd in commands:
+        words = without_redirects(cmd.words)
+        head = shell_parse.base(words[0]) if words else ""
+        if head == "cd":
+            dest = words[1] if len(words) > 1 else "~"
+            if dest != "-" and not UNSHOWN.search(dest):
+                cwd = os.path.join(cwd, os.path.expanduser(dest))
+            continue
+        what = None
+        if head == "git" and (call := git_call(shlex.join(words))) and call[1] in ("switch", "checkout"):
+            target = os.path.join(cwd, call[0]) if call[0] else cwd
+            if target and main_checkout(target):
+                what = switch_problem(target, call[1], call[2])
+        elif head == "gh" and gh_pr_checkout(words) and cwd and main_checkout(cwd):
+            what = "a gh pr checkout"
+        if what:
+            return "main-checkout", f"{what[0].upper()}{what[1:]} in the main checkout, which stays on main."
+    return None
 
 
 def in_project(target: str, project: str) -> bool:
@@ -511,18 +574,13 @@ def push_problem(target: str, args: Sequence[str], branched: bool) -> str | None
     return None
 
 
-Found = tuple[str, str]
-
-
 def git_problem(part: str, cwd: str, project: str, branched: bool) -> Found | None:
-    """(rule id, why) for a commit or switch in the main checkout, or a commit or push on main, or None."""
+    """(rule id, why) for a commit in the main checkout, or a commit or push on main, or None."""
     call = git_call(part)
-    if call and call[1] in ("commit", "switch", "checkout"):
+    if call and call[1] == "commit":
         target = os.path.join(cwd, call[0]) if call[0] else cwd
         if main_checkout(target):
-            what = "a commit" if call[1] == "commit" else switch_problem(target, call[1], call[2])
-            if what:
-                return "main-checkout", f"{what.capitalize()} in the main checkout, which stays on main."
+            return "main-checkout", "A commit in the main checkout, which stays on main."
     if call and call[1] in ("push", "commit"):
         target = os.path.join(cwd, call[0]) if call[0] else cwd
         if in_project(target, project):
@@ -612,7 +670,8 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
     except shell_parse.TooDeep:
         return "nested-shells", ""
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
-    return next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
+    found = next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
+    return found or (checkout_problem(commands, cwd) if cwd else None)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:

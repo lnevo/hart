@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from guards_case import ROOT, run
+
+HOOK = ROOT / ".claude/hooks/main_guard.py"
+
+
+def sh(*args: str, cwd: str) -> str:
+    return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class MainCheckoutHead(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = os.path.realpath(tmp.name)
+        self.main = base + "/repo"
+        os.makedirs(self.main + "/tools/agent")
+        sh("git", "init", "-q", "-b", "main", self.main, cwd=base)
+        sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
+        sh("git", "config", "user.name", "t", cwd=self.main)
+        Path(self.main, "tools/agent/worktrees.py").write_text("# marker\n")
+        Path(self.main, "f.txt").write_text("one\n")
+        sh("git", "add", "tools", "f.txt", cwd=self.main)
+        sh("git", "commit", "-q", "-m", "init", cwd=self.main)
+        sh("git", "branch", "other", cwd=self.main)
+        sh("git", "branch", "f.txt", cwd=self.main)  # why: a branch named like a path is a switch, not a restore
+        self.wt = base + "/wt"
+        sh("git", "worktree", "add", "-q", "-b", "agent/claude/x", self.wt, cwd=self.main)
+        self.enterContext(
+            mock.patch.dict(os.environ, {"HART_BLOCK_LOG": base + "/blocks.jsonl", "HART_EVENTS_DIR": "off"})
+        )
+
+    def code(self, command: str, cwd: str) -> int:
+        return run(HOOK, command, cwd).returncode
+
+    def test_moves_off_main_are_refused_in_every_form(self) -> None:
+        for cmd in (
+            "git checkout FETCH_HEAD",
+            "git fetch -q origin pull/1780/head && git checkout FETCH_HEAD",
+            "git fetch -q origin; git checkout -q FETCH_HEAD 2>&1 | tail -1",
+            "git checkout FETCH_HEAD --",
+            "git checkout other",
+            "git checkout f.txt",
+            "git checkout --detach",
+            "git checkout -q --detach origin/main",
+            "git checkout -qb new",
+            "git switch other",
+            "git switch --detach other",
+            "git switch -d other",
+            "git switch -",
+            "gh pr checkout 1780",
+            "gh pr checkout 1780 --detach",
+            "(git checkout other)",
+            "bash -c 'git checkout other'",
+            "echo $(git checkout other)",
+            "true && git checkout other || true",
+        ):
+            self.assertEqual(self.code(cmd, self.main), 2, cmd)
+
+    def test_a_cd_or_git_c_into_the_main_checkout_is_judged_there(self) -> None:
+        for cmd in (
+            f"cd {self.main} && git checkout other",
+            f"cd {self.main}; gh pr checkout 5",
+            f"(cd {self.main} && git switch other)",
+            f"git -C {self.main} checkout --detach",
+        ):
+            self.assertEqual(self.code(cmd, self.wt), 2, cmd)
+
+    def test_staying_on_main_and_restoring_files_pass(self) -> None:
+        for cmd in (
+            "git checkout main",
+            "git switch main",
+            "git checkout main 2>&1 | tail -1",
+            "git checkout -q main >/dev/null",
+            "git checkout -- f.txt",
+            "git checkout HEAD -- f.txt",
+            "git checkout other -- f.txt",
+            "git checkout HEAD f.txt",
+            "git checkout tools",
+            "git restore f.txt",
+            "git restore --source=other f.txt",
+            "gh pr diff 1780",
+            "gh pr view 1780",
+        ):
+            self.assertEqual(self.code(cmd, self.main), 0, cmd)
+
+    def test_a_worktree_may_check_out_anything(self) -> None:
+        for cmd in (
+            "git checkout other",
+            "git switch --detach other",
+            "gh pr checkout 5",
+            f"cd {self.wt} && git checkout other",
+        ):
+            self.assertEqual(self.code(cmd, self.wt), 0, cmd)
+        self.assertEqual(self.code(f"cd {self.wt} && git checkout other", self.main), 0)
+
+    def test_the_message_says_how_to_review_a_pr(self) -> None:
+        done = run(HOOK, "git fetch origin pull/7/head && git checkout FETCH_HEAD", self.main)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("A checkout to FETCH_HEAD in the main checkout", done.stderr)
+        self.assertIn("gh pr diff N", done.stderr)
+        self.assertIn("make wt TOPIC=review-N", done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
