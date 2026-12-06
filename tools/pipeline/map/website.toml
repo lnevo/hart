@@ -1276,3 +1276,14 @@ links = [
   { to = "www/remote/api.php", label = "job check" },
   { to = "www/remote/index.html", label = "job label and sections" },
 ]
+
+[[node]]
+id = "www/scripts/portal_sessions.py"
+label = "portal_sessions.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_sessions.py"
+desc = "Site build part: Crew Call at /sessions/. Copies external/crew-call's public folder, lays ops/crew-call/ (config, theme) over it and puts the app's PHP code in sessions/_app/, which nginx refuses to serve. A deploy build (--require-mirrors) stops when the submodule is missing, so /sessions/ cannot vanish."
+links = [
+  { to = "www/scripts/prepare_github_pages.py", label = "sessions stage (import)" },
+]

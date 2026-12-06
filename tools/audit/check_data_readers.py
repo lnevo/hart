@@ -130,6 +130,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "www/scripts/archive_catalogue.py": {"archive_catalogue.csv": OWN},
     "www/scripts/build_layout_docs.py": {"layout_docs_labels.csv": OWN},
     "www/scripts/build_layout_index.py": {"stations.csv": THROUGH, "switches.csv": THROUGH},
+    "www/scripts/repo_guide_page.py": {"repo_guide_submodules.csv": OWN},
     "www/scripts/tables_page.py": {"switches.csv": THROUGH},
 }
 
