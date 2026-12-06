@@ -134,8 +134,7 @@ class LaneState:
 
 
 def lane_states(evs: Iterable[Mapping[str, Any]], prs: Iterable[Mapping[str, Any]]) -> dict[tuple[str, str], LaneState]:
-    """Keyed by lanes.lane_key, so P-L28 and p-l28 are one lane, as in make lanes."""
-    found: dict[tuple[str, str], LaneState] = {}
+    found: dict[tuple[str, str], LaneState] = {}  # why: keyed by lanes.lane_key, as make lanes keys a lane
     branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a worktree's removal by branch only
     for ev in evs:
         kind, branch = ev.get("kind"), str(ev.get("branch") or "")
