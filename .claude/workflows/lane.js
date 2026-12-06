@@ -67,10 +67,15 @@ const etaNote = (l, minutes, text) => `make note PROJECT=${slug} LANE=${l.id} ET
 // A PR whose paths are not known (a pre-built lane without files) gets the deep review.
 const risky = (files) => !(files && files.length) || files.some((f) => RISKY.some((p) => f === p || f.startsWith(p)))
 
+// In flight elsewhere (rule R54, lane P-L41): a workflow script cannot run commands, so the brief names the one that
+// prints the list (tools/agent/inflight.py, from the same cache the edit guard reads).
+const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight in your worktree. It lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in "left". The edit guard also warns once per file.`
+
 // A workflow agent can start in the main checkout even with isolation: 'worktree', so each prompt names its worktree.
 const WORKTREE = (topic) => `- Your worktree is .claude/worktrees/${topic}/ in the main checkout (branch agent/claude/${topic}). You may start in the main checkout, which is read-only: if that folder is missing, run make wt TOPIC=${topic} (no PROJECT) from the main checkout. Then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
 - Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. The attribution comes from the file the coordinator wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.
-- Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the coordinator updates the lane's row when it lands the PR.`
+- Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the coordinator updates the lane's row when it lands the PR.
+${INFLIGHT}`
 
 const STANDING = (l) => `
 

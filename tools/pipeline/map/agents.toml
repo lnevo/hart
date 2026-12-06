@@ -123,6 +123,30 @@ links = [
 ]
 
 [[node]]
+id = ".claude/hooks/inflight_warn.py"
+label = "inflight_warn.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/inflight_warn.py"
+desc = "Rule R54 (lane P-L41): the edit guard's in-flight warning. Reads the in-flight list (hart-inflight.json in the repo's git common dir) with file reads only, leaves out the agent's own worktree and branch, and names the other open PRs and live worktrees that change the edited file (PR title, or the worktree's topic). Once per file per session and per subagent (hart-inflight-seen/); never blocks. A list older than 15 minutes starts one background refresh, at most every 15 minutes."
+links = [
+  { to = ".claude/hooks/edit_guard.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/agent/inflight.py"
+label = "inflight.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/inflight.py"
+desc = "Rule R54 (lane P-L41): writes the in-flight list the edit guard reads (refresh: live worktrees under .claude/worktrees or locked, with orient_overlap's changed paths, and open PRs from one gh call; a PR on a local worktree's branch counts once, as that worktree, with the PR's title). show prints what other work changes (make inflight, which every lane brief runs); paths prints the live work on files or folders (make wt PATHS=). Refreshed at session start, by make orient and by the guard."
+links = [
+  { to = ".claude/hooks/inflight_warn.py", label = "in-flight list" },
+  { to = "tools/ops/orient_overlap.py", label = "tree_changes, parse_prs" },
+  { to = "tools/ops/orient.py", label = "open_prs" },
+]
+
+[[node]]
 id = ".claude/hooks/progress_stop.py"
 label = "progress_stop.py"
 kind = "generator"
@@ -193,6 +217,7 @@ links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
   { to = "tools/agent/lanes.py", label = "runs status --short" },
+  { to = "tools/agent/inflight.py", label = "starts refresh in the background" },
 ]
 
 [[node]]

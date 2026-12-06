@@ -1,12 +1,13 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover lanes ask answer wt-sweep orient whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover lanes ask answer wt-sweep orient inflight whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
 
-wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id>]; refuses a PROJECT with no page
+wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id>] [PATHS="a b"]; refuses a PROJECT with no page; PATHS= first prints the live work on those paths and who owns it
+	@$(if $(PATHS),python3 tools/agent/inflight.py paths "$$PATHS";)
 	@$(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE))
 	@$(if $(PROJECT),python3 tools/audit/check_goal_lines.py --form $(PROJECT))
 	@$(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py $(PROJECT) $(LANE))
@@ -61,8 +62,12 @@ land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merg
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}
 
-orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in
+orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
 	@python3 tools/ops/orient.py
+	@python3 tools/agent/inflight.py refresh --quiet
+
+inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
+	@python3 tools/agent/inflight.py show $(if $(OFFLINE),--offline)
 
 # whois_quote: $(1) single-quoted for the shell, each ' written as '"'"'.
 whois_quote = '$(subst ','"'"',$(1))'
