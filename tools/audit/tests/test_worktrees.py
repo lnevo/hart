@@ -65,9 +65,11 @@ class Repo(unittest.TestCase):
         sh("git", "add", "f.txt", cwd=self.wt)
         sh("git", "commit", "-q", "-m", "work", cwd=self.wt)
         self.head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))  # why: never the real event log
 
 
 LONG_AGO = datetime(2026, 1, 1, tzinfo=UTC)
+IDENT = ("-c", "user.email=t@example.invalid", "-c", "user.name=t")
 
 
 class GitErrors(unittest.TestCase):
@@ -350,19 +352,7 @@ class Sweep(Repo):
         """Give the worktree a checked-out submodule cloned from a local 'remote' repo; return its path."""
         src = os.path.dirname(self.main) + "/subsrc"
         sh("git", "init", "-q", "-b", "main", src, cwd=os.path.dirname(self.main))
-        sh(
-            "git",
-            "-c",
-            "user.email=t@example.invalid",
-            "-c",
-            "user.name=t",
-            "commit",
-            "-q",
-            "--allow-empty",
-            "-m",
-            "s",
-            cwd=src,
-        )
+        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", "s", cwd=src)
         sh("git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", src, "ext/sub", cwd=self.wt)
         sh("git", "commit", "-q", "-m", "submodule", cwd=self.wt)
         return self.wt + "/ext/sub"
@@ -374,19 +364,7 @@ class Sweep(Repo):
         self.assertFalse(os.path.exists(self.wt))
 
     def subcommit(self, sub: str, msg: str) -> None:
-        sh(
-            "git",
-            "-c",
-            "user.email=t@example.invalid",
-            "-c",
-            "user.name=t",
-            "commit",
-            "-q",
-            "--allow-empty",
-            "-m",
-            msg,
-            cwd=sub,
-        )
+        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", msg, cwd=sub)
 
     def assert_kept(self, reason: str) -> None:
         lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
@@ -481,19 +459,7 @@ class New(Repo):
         submodule; return the new worktree and what new() wrote to stderr."""
         src = os.path.dirname(self.main) + "/subsrc"
         sh("git", "init", "-q", "-b", "main", src, cwd=os.path.dirname(self.main))
-        sh(
-            "git",
-            "-c",
-            "user.email=t@example.invalid",
-            "-c",
-            "user.name=t",
-            "commit",
-            "-q",
-            "--allow-empty",
-            "-m",
-            "s",
-            cwd=src,
-        )
+        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", "s", cwd=src)
         sh("git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", src, "ext/sub", cwd=self.main)
         sh("git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "sub", cwd=self.main)
         origin = self.main + "-origin.git"

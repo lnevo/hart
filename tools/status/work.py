@@ -24,6 +24,7 @@ import sys
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 from collections.abc import Callable
 
@@ -45,9 +46,22 @@ EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
 PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
-LANE_LINE = re.compile(r"\ALane ([A-Z][A-Za-z]*-[A-Za-z0-9]+)\b[^\n]*?\bof wiki/projects/([\w-]+)\.md")
 MERGED_NOTE = re.compile(r"merged #\d+", re.I)
 Run = Callable[..., Any]
+_LANES: list[ModuleType | None] = []
+
+
+def lanes_module() -> ModuleType | None:
+    # why: a tree an older build.py extracted lacks tools/ops and hartlib; that is no lane status, not a failed build
+    if not _LANES:
+        try:
+            import lanes
+        except (ImportError, SystemExit) as err:  # why: lanes.py exits when tools/hartlib/src is not above it
+            print(f"work.py: lane status not read, tools/agent/lanes.py did not load: {err}", file=sys.stderr)
+            _LANES.append(None)
+        else:
+            _LANES.append(lanes)
+    return _LANES[0]
 
 
 @dataclass
@@ -293,6 +307,7 @@ def build_projects(
     pages: dict[str, str],
     since: date,
     archived: dict[str, str] | None = None,
+    coordinators: list[dict[str, Any]] | None = None,
 ) -> list[Project]:
     """Every project with an event since `since`, plus every page whose Status is active; an archived page is done."""
     archived = archived or {}
@@ -319,6 +334,10 @@ def build_projects(
                 return projects[pid]
             text = pages.get(pid, "")
             title, status, coord = wiki_status(text)
+            lanes = lanes_module()
+            taken = lanes.coordinator(pid, text, [*evs, *(coordinators or [])]) if lanes is not None else None
+            if taken is not None and taken.source == "event":
+                coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
             claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
             projects[pid] = Project(
                 pid,
@@ -422,8 +441,8 @@ def build_projects(
 def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
     if pr.get("state") not in ("OPEN", "MERGED"):
         return None
-    m = LANE_LINE.match((pr.get("body") or "").lstrip())
-    return (m.group(2), m.group(1)) if m else None
+    lanes = lanes_module()
+    return lanes.pr_lane(pr) if lanes is not None else None
 
 
 def old_head(text: str, head: str) -> bool:
@@ -598,6 +617,7 @@ def build(
     archived: dict[str, str] | None = None,
     name_check: decisions.NameCheck | None = None,
     asked: list[dict[str, Any]] | None = None,
+    coordinators: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     since = (now - timedelta(days=DAYS)).date()
     check = name_check or decisions.name_check()
@@ -612,7 +632,7 @@ def build(
     prs = prs or []
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
-    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since, archived)
+    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since, archived, coordinators)
     for p in projects:
         p.samples = project_samples(p, samples, now)
     today = now.date().isoformat()
@@ -681,6 +701,7 @@ def main(argv: list[str] | None = None) -> int:
     data = build(
         evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), now, main_ci(now=now), archived,
         asked=asked,
+        coordinators=list(events.read(date.min, kinds=("coordinator",))),  # why: a takeover holds at any age
     )  # fmt: skip
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:

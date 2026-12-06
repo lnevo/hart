@@ -6,6 +6,7 @@ Temporary repos stand in for hart, origin/main is a local ref, and GitHub is a d
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -67,6 +68,8 @@ class Extras(unittest.TestCase):
         self.pr_head = git("rev-parse", "HEAD", cwd=self.wt)
         git("merge", "-q", "--no-ff", "agent/claude/x", "-m", "merge PR", cwd=self.main)
         self.sync()
+        self.events = Path(base, "events")
+        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.events)}))
 
     def commit(self, cwd: str, name: str) -> str:
         Path(cwd, name).write_text(f"{name}\n", encoding="utf-8")
@@ -101,6 +104,20 @@ class Extras(unittest.TestCase):
         lines = self.sweep_lines(dry_run=False)
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
         self.assertFalse(os.path.exists(self.wt))
+
+    def test_a_removal_logs_a_done_event_for_its_branch(self) -> None:
+        lines = self.sweep_lines(dry_run=False)
+        self.assertTrue(lines and lines[0].startswith("removed"), lines)
+        logged = [json.loads(line) for f in self.events.glob("*.jsonl") for line in f.read_text().splitlines()]
+        self.assertEqual(
+            [(e["kind"], e["branch"], e["status"], e["text"]) for e in logged],
+            [("worktree", "agent/claude/x", "done", "removed wt")],
+        )
+
+    def test_a_kept_worktree_logs_nothing(self) -> None:
+        self.commit(self.wt, "b.txt")
+        self.sweep_lines(dry_run=False)
+        self.assertFalse(self.events.exists())
 
     def test_a_later_commit_not_on_main_keeps_it_and_says_how_many(self) -> None:
         self.commit(self.wt, "b.txt")

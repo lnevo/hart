@@ -68,6 +68,7 @@ from worktree_rules import (
 )
 from worktree_busy import AGENT_LOCK_AGE, Busy, agent_lock_released
 import progress_keep
+from worktree_events import record_new, record_removed
 
 ROOT = Path(__file__).resolve().parents[2]
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
@@ -604,6 +605,7 @@ def sweep_repo(
                 lines.append(f"kept {tree.path}: {refused}")
                 continue
             cleanup = after_removal(tree, main)
+            record_removed(tree)
         finally:
             clock.removing += time.monotonic() - began
         why = (
@@ -747,17 +749,6 @@ def new(topic: str, agent: str) -> Path:
             dst.symlink_to(src)
     init_check_submodules(path, main)
     return path
-
-
-def record_new(topic: str, branch: str, project: str, lane: str) -> None:
-    """A `worktree` event for the status portal (ADR-040 amendment of 2026-11-30): it maps the branch, and so its PRs, to a project and lane."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    try:
-        import events
-
-        events.append("worktree", f"worktree {topic}", branch=branch, topic=topic, project=project, lane=lane)
-    except (ImportError, OSError) as err:
-        print(f"warning: status event not written: {err}", file=sys.stderr)
 
 
 def init_check_submodules(path: Path, main: Path) -> bool:

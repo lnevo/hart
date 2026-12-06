@@ -11,9 +11,9 @@
 
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
 origin/main is fetched at most every FETCH_EVERY; a failed fetch builds from the last one.
-The data code runs from origin/main too, like the pages: tools/status and tools/agent at origin/main's commit are
-extracted to CODE_CACHE/<sha> and this script runs again from there (HART_REPO names this checkout for git), so the
-pages and the data that feeds them are never from two commits; cron's main checkout is not pulled (2026-12-02).
+The data code runs from origin/main too, like the pages: CODE_PATHS at origin/main's commit are extracted to
+CODE_CACHE/<sha> (again when one is missing there) and this script runs again from there (HART_REPO names this
+checkout for git), so the pages and the data are never from two commits; cron's main checkout is not pulled (2026-12-02).
 
 Usage: python3 tools/status/build.py OUT [--from-checkout] [--no-sample]
 """
@@ -47,7 +47,12 @@ FETCH_EVERY = 10 * 60
 SITE = "tools/status/site"
 SHELF = "tools/status/shelf.json"
 SCORES = "docs/report-cards/scores.json"
-CODE_PATHS = ("tools/status", "tools/agent")
+CODE_PATHS = (
+    "tools/status",
+    "tools/agent",
+    "tools/ops",
+    "tools/hartlib/src",
+)  # why: work.py imports lanes, which needs hartlib and orient_pages
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
 REF = (
@@ -147,11 +152,19 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     return warnings
 
 
+def complete(tree: Path) -> bool:
+    return tree.is_dir() and all((tree / p).is_dir() for p in CODE_PATHS)
+
+
 def main_code() -> Path | None:
     """origin/main's build.py, extracted once per commit into CODE_CACHE (the last CODE_KEPT kept); None when git fails."""
     try:
         sha = git("rev-parse", REF).strip()
         dest = CODE_CACHE / sha
+        if dest.is_dir() and not complete(dest):
+            stale = CODE_CACHE / f".{sha}.stale.{os.getpid()}"
+            os.rename(dest, stale)  # why: a build running from it keeps its open files; the next one extracts again
+            shutil.rmtree(stale, ignore_errors=True)
         if not dest.is_dir():
             tar = git("archive", "--format=tar", sha, *CODE_PATHS, binary=True)
             tmp = CODE_CACHE / f".{sha}.{os.getpid()}"
