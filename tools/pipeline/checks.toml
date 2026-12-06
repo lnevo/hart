@@ -1078,6 +1078,7 @@ quiet_inputs = ["**/*"]
 [[step]]
 name = "goal-lines"
 runner = "check"
+group = "static"
 cmd = ["python3", "tools/audit/check_goal_lines.py"]
 domain = "extras"
 label = "check_goal_lines"
