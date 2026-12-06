@@ -12,7 +12,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-CODE = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+CODE = hartlib.root.REPO_ROOT
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 PREVIEW_REF = "refs/hart/status-preview"
 BUILD = CODE / "tools" / "status" / "build.py"

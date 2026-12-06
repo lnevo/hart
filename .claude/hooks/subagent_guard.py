@@ -164,7 +164,7 @@ READY_OPTIONS = {
 SYNC_SCRIPT = "tools/agent/sync_main.py"
 SYNC_VARS = {"CONTINUE=1", "ABORT=1"}
 SYNC_OPTIONS = {"--continue", "--abort", "-h", "--help"}
-SYNC_PR = re.compile(r"PR=[1-9][0-9]{0,6}")  # make sync-main PR=N merges open PR N's branch (fix agents)
+SYNC_PR = re.compile(r"PR=[1-9][0-9]{0,6}")  # why: a fix agent continues PR N (lane workflow)
 GIT_SAFE_KEY = re.compile(
     r"user\.[a-z]+|color\..+|advice\..+|core\.(quotepath|autocrlf)|init\.defaultbranch"
     r"|safe\.directory|commit\.gpgsign",

@@ -1,4 +1,4 @@
-"""make ready PR=N: a fix agent in its own isolation worktree pushes to open PR N's branch (lane workflow fixes)."""
+"""make ready PR=N (wiki/projects/process-reset.md, P-L31)."""
 
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ LANE = "agent/claude/lane"
 
 
 class LaneGitHub(T.FakeGitHub):  # type: ignore[misc,name-defined]
-    """PR 7 is open on LANE; `pr view 7` and `pr view LANE` both answer it."""
 
     def __init__(self) -> None:
         super().__init__(open_pr=True)

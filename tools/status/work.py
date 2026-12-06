@@ -36,7 +36,7 @@ import events  # noqa: E402
 import summary  # noqa: E402
 
 SCHEMA = 1
-REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # the commit the wiki pages are read from
+REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # why: make status-preview reads a merge of branches
 DAYS = 14  # how far back the page looks
 SAMPLE_HOURS = 24  # host load chart
 BLOCKS_SHOWN = 30

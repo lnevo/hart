@@ -4,8 +4,6 @@
     make sync-main                  fetch origin and merge origin/main; a clean merge commits
     make sync-main CONTINUE=1       stage the resolved files by name and commit the merge (--continue)
     make sync-main ABORT=1          give up the merge in progress (--abort)
-    make sync-main PR=N             merge open PR N's branch instead (--pr N): a fix agent in its own worktree
-                                    continues that PR, then ships with make ready PR=N
 
 Run in an agent worktree (under the main checkout's .claude/worktrees/), on any branch but main. The main checkout,
 main itself and a detached HEAD are refused. A plain run also needs no merge in progress. Uncommitted edits stay in
@@ -200,13 +198,11 @@ def report_conflicts(top: Path, say: Callable[[str], None]) -> int:
 
 
 def gh_pr_view(top: Path, number: int) -> subprocess.CompletedProcess[str]:
-    """The script's one gh call: read PR `number`'s state and head."""
     argv = ["gh", "pr", "view", str(number), "--json", "state,headRefName,isCrossRepository"]
     return subprocess.run(argv, cwd=top, capture_output=True, text=True)
 
 
 def pr_head(top: Path, number: int) -> str:
-    """Open PR `number`'s head branch, an agent/claude/* branch on origin."""
     view = gh_pr_view(top, number)
     if view.returncode != 0:
         raise SyncError(f"gh pr view {number} failed: {(view.stdout + view.stderr).strip()}")

@@ -321,7 +321,6 @@ class SyncMain(SyncCase):
 
 
 class SyncPr(SyncCase):
-    """make sync-main PR=N: a fix agent's own worktree merges open PR N's branch, not origin/main."""
 
     HEAD = "agent/claude/lane"
 

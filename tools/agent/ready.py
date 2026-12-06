@@ -3,9 +3,6 @@
 
     make ready TITLE="fix(x): what changed" BODY_FILE=path  [FILES= MSG= MSG_FILE= BODY= BRANCH= TOPIC= REMOTE=1 PR=N]
 
-PR=N continues open PR N from another worktree (a fix agent in its own isolation worktree): after `make sync-main
-PR=N` merged that PR's branch into HEAD, the worktree's branch keeps its name and HEAD is pushed to the PR's branch.
-
 Run at the top of an agent worktree (under .claude/worktrees/); each step stops the run with a message on failure:
 
 1. Refuse the main checkout, a subfolder, `main` and branches not `agent/claude/*`; a `worktree-agent-*` branch is
@@ -128,7 +125,7 @@ class Request:
     notes: tuple[str, ...] = ()
     replace_body: bool = False
     new_pr: bool = False
-    pr: int = 0  # PR=N: push to open PR N's branch from this worktree (after make sync-main PR=N)
+    pr: int = 0
 
 
 @dataclass(frozen=True)
@@ -262,7 +259,6 @@ def main_checkout(repo: Path) -> Path:
 
 
 def check_worktree(repo: Path) -> Path:
-    """The worktree top, once `repo` is the top of an agent worktree (not the main checkout, not a subfolder)."""
     git_dir = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-dir"))
     common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     if git_dir == common:
@@ -760,7 +756,6 @@ def open_pr(
 
 
 def continued_branch(repo: Path, tools: Tools, number: int) -> str:
-    """PR=N: open PR N's head branch, once this worktree's HEAD holds a commit of that PR (make sync-main PR=N)."""
     view = tools.gh(repo, ["pr", "view", str(number), "--json", "number,url,state,headRefName,isDraft,body"])
     if view.returncode != 0:
         raise ReadyError(f"gh pr view {number} failed: {(view.stdout + view.stderr).strip()}")

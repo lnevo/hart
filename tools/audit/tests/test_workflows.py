@@ -1,17 +1,22 @@
-"""The saved workflows in .claude/workflows/ (lane P-L31), run under node with stub agents."""
+"""Saved workflows, run under node with stub agents (wiki/projects/process-reset.md, P-L31)."""
 
 from __future__ import annotations
 
 import json
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 FLOWS = ROOT / ".claude/workflows"
 
-# The script body runs inside an async function with the workflow globals; agent() answers from the label.
 HARNESS = r"""
 const fs = require('fs')
 const [file, answersJson, argsJson] = process.argv.slice(1)
