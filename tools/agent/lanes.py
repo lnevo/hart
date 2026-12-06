@@ -289,8 +289,8 @@ def lane_states(
         if ev.get("kind") not in ("worktree", "lane"):
             continue
         status = str(ev.get("status") or "running")
-        ln = lanes.get(key)
-        if ln is not None and ln.prs:
+        known = lanes.get(key)
+        if known is not None and known.prs:
             continue
         if status in ENDED:
             lanes.pop(key, None)
