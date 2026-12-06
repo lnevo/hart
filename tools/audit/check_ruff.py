@@ -40,6 +40,9 @@ VERSION = re.compile(r"ruff (\S+)")
 TIMEOUT = 120  # a whole-repo run takes about a second
 FIX_RULES = ("B", "SIM", "UP", "PERF", "RUF", "PLW", "C4", "RET", "PIE", "F401")
 KEPT = ("B010", "SIM905")
+# why: run() adds these families for these folders only; a per-file ignore in ruff.toml would turn them off for --fix
+CLEARED = ("tools/ci", "tools/pipeline", "tools/status")
+CLEARED_RULES = ("B", "SIM", "UP", "PERF", "RUF", "PLW", "C4")
 UNFORMATTED = ": unformatted: File would be reformatted"
 
 
@@ -146,20 +149,42 @@ def run(root: Path, files: list[str] | None = None) -> tuple[int, str]:
         if not targets:
             return 0, "every file named is ignored by git"
     ruff = find_ruff(pinned_version(root), candidates(root))
-    argv = [str(ruff), "check", "--config", str(config), "--no-cache", "--output-format", "concise", *targets]
+    argv = [str(ruff), "check", "--config", str(config), "--no-cache", "--output-format", "concise"]
+    count, out, found = check_once(ruff, root, [*argv, *targets])
+    cleared = cleared_targets(root, None if files is None else targets)
+    if not cleared:
+        return count, out
+    more, more_out, more_found = check_once(ruff, root, [*argv, "--extend-select", ",".join(CLEARED_RULES), *cleared])
+    if not more:
+        return count, out
+    merged = list(dict.fromkeys(found + more_found))  # why: both runs report the F findings in CLEARED
+    return len(merged), "\n".join(merged)
+
+
+def cleared_targets(root: Path, targets: list[str] | None) -> list[str]:
+    folders = [str(root / d) for d in CLEARED if (root / d).is_dir()]
+    if targets is None:
+        return folders
+    inside = [t for t in targets if any(os.path.commonpath([d, t]) == d for d in folders)]
+    # why: a target that holds a cleared folder (tools, the repo root) is checked through that folder
+    below = [d for d in folders if any(os.path.commonpath([d, t]) == t for t in targets)]
+    return list(dict.fromkeys(inside + below))
+
+
+def check_once(ruff: Path, root: Path, argv: list[str]) -> tuple[int, str, list[str]]:
     try:
-        done = subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=TIMEOUT)
+        done = subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=TIMEOUT, check=False)
     except (OSError, subprocess.SubprocessError) as err:
         raise RuffSetupError(f"{ruff} could not run: {err}") from err
     out = (done.stdout + done.stderr).strip()
     if done.returncode == 0:
-        return 0, out
+        return 0, out, []
     if done.returncode != 1:
         raise RuffError(f"ruff stopped with exit {done.returncode}:\n{out}")
-    count = sum(1 for line in done.stdout.splitlines() if re.match(r".+:\d+:\d+: ", line))
-    if count == 0:  # exit 1 says it found something: output we cannot read is not a pass
+    found = [line for line in done.stdout.splitlines() if re.match(r".+:\d+:\d+: ", line)]
+    if not found:  # exit 1 says it found something: output we cannot read is not a pass
         raise RuffError(f"ruff exited 1 but printed no finding this check can read:\n{out}")
-    return count, out
+    return len(found), out, found
 
 
 def ruff_argv(root: Path, *args: str, config: Path | None = None) -> tuple[Path, list[str]]:
