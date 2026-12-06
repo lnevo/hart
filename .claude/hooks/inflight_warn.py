@@ -39,12 +39,20 @@ def git_dirs(top: str) -> tuple[str, str] | None:
 
 
 def branch_of(own_git_dir: str) -> str | None:
-    try:
-        with open(os.path.join(own_git_dir, "HEAD"), encoding="utf-8") as fh:
-            head = fh.readline().strip()
-    except OSError:
-        return None
-    return head[len("ref: refs/heads/") :] if head.startswith("ref: refs/heads/") else None
+    for name in (
+        "HEAD",  # why: a rebase detaches HEAD; head-name keeps the branch being rebased
+        os.path.join("rebase-merge", "head-name"),
+        os.path.join("rebase-apply", "head-name"),
+    ):
+        try:
+            with open(os.path.join(own_git_dir, name), encoding="utf-8") as fh:
+                head = fh.readline().strip()
+        except OSError:
+            continue
+        head = head[len("ref: ") :] if head.startswith("ref: ") else head
+        if head.startswith("refs/heads/"):
+            return head[len("refs/heads/") :]
+    return None
 
 
 def load(common: str) -> dict | None:
@@ -128,14 +136,18 @@ def refresh_if_old(top: str, common: str, data: dict | None, now: float | None =
         return False
     with open(stamp, "w", encoding="utf-8"):
         pass
-    subprocess.Popen(
-        [sys.executable, script, "refresh", "--quiet"],
-        cwd=top,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,  # why: the edit goes on; the refresh outlives the hook
-    )
+    try:
+        subprocess.Popen(
+            [sys.executable, script, "refresh", "--quiet"],
+            cwd=top,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,  # why: the edit goes on; the refresh outlives the hook
+        )
+    except OSError:
+        os.remove(stamp)  # why: a refresh that never started leaves no stamp, so the next edit tries again
+        raise
     return True
 
 
@@ -147,7 +159,10 @@ def warning(payload: dict, path: str, top: str | None) -> str | None:
         return None
     own, common = dirs
     data = load(common)
-    refresh_if_old(top, common, data)
+    try:
+        refresh_if_old(top, common, data)
+    except OSError:
+        pass  # why: a refresh that cannot start leaves the list as it is; the warning below still reads it
     if data is None:
         return None
     rel = os.path.relpath(path, top).replace(os.sep, "/")

@@ -62,6 +62,17 @@ class Places(unittest.TestCase):
             found, notes = inflight.places([tree("/w/a", "a")], [], None)
         self.assertEqual(([], ["worktree /w/a not read: git status failed"]), (found, notes))
 
+    def test_a_detached_worktree_holding_a_prs_files_is_that_pr_not_two_places(self) -> None:
+        with mock.patch.object(inflight.orient_overlap, "tree_changes", return_value={"old.py"}):
+            found, _ = inflight.places([tree("/w/a", None)], PRS, None)
+        self.assertEqual(
+            [
+                inflight.Place("agent/claude/a", 3, "Mine on GitHub", "/w/a", ["old.py"]),
+                inflight.Place("agent/claude/b", 4, "Elsewhere", None, ["tools/x/y.py"]),
+            ],
+            found,
+        )
+
 
 class Lines(unittest.TestCase):
     DATA = {
@@ -82,11 +93,28 @@ class Lines(unittest.TestCase):
         self.assertEqual("  NOTE: open PRs not read: offline", out[2])
 
     def test_paths_match_a_file_or_a_folder_and_name_the_owner(self) -> None:
-        out = inflight.path_lines(self.DATA, ["tools/x/", "tools/x/z.py", "docs"], None, None)
+        out = inflight.path_lines(self.DATA, ["tools/x/", "tools/x/z.py", "docs"], None, None, cwd=str(ROOT))
         self.assertIn("tools/x/: PR #4 (agent/claude/b): Elsewhere changes tools/x/y.py", out)
         self.assertIn("tools/x/z.py: worktree agent/claude/me (topic me) changes tools/x/z.py", out)
         self.assertIn("docs: no live work changes it", out)
         self.assertFalse(inflight.under("tools/xy/a.py", "tools/x"))
+
+    def test_paths_given_as_dot_absolute_or_from_a_subfolder_match_the_same_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            top = os.path.realpath(tmp)
+            wanted = ["./tools/x", os.path.join(top, "tools", "x"), "tools/q/../x", "."]
+            out = inflight.path_lines(self.DATA, wanted, top, None, cwd=top)
+            sub = inflight.path_lines(self.DATA, ["y.py", "../../docs"], top, None, cwd=os.path.join(top, "tools/x"))
+        for w in wanted:
+            self.assertIn(f"{w}: PR #4 (agent/claude/b): Elsewhere changes tools/x/y.py", out)
+        self.assertIn("y.py: PR #4 (agent/claude/b): Elsewhere changes tools/x/y.py", sub)
+        self.assertIn("../../docs: no live work changes it", sub)
+
+    def test_a_path_outside_the_checkout_is_said_not_understood(self) -> None:
+        with tempfile.TemporaryDirectory() as top, tempfile.TemporaryDirectory() as away:
+            out = inflight.path_lines(self.DATA, [away, "../.."], top, None, cwd=top)
+        self.assertIn(f"{away}: not a path in this repo; give it from the repo root", out)
+        self.assertIn("../..: not a path in this repo; give it from the repo root", out)
 
 
 class Refresh(unittest.TestCase):
@@ -146,7 +174,16 @@ class MakeTargets(unittest.TestCase):
         self.assertNotIn("inflight", self.dry("wt", "TOPIC=x"))
 
     def test_orient_refreshes_the_list_and_inflight_prints_it(self) -> None:
-        self.assertIn("python3 tools/agent/inflight.py refresh --quiet", self.dry("orient"))
+        self.assertIn("python3 tools/agent/inflight.py refresh --quiet || true", self.dry("orient"))
+
+    def test_orient_succeeds_when_the_in_flight_refresh_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp, "python3")
+            fake.write_text('#!/bin/sh\ncase "$1" in *inflight.py) exit 1;; esac\nexit 0\n', encoding="utf-8")
+            fake.chmod(0o755)
+            env = dict(os.environ, PATH=f"{tmp}{os.pathsep}{os.environ['PATH']}")
+            done = subprocess.run(["make", "-s", "-C", str(ROOT), "orient"], capture_output=True, text=True, env=env)
+        self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("inflight.py show --offline", self.dry("inflight", "OFFLINE=1"))
 
 

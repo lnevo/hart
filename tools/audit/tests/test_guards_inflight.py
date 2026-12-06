@@ -98,6 +98,16 @@ class Warns(Repo):
         done = self.edit("a.py")
         self.assertEqual((0, ""), (done.returncode, done.stdout))
 
+    def test_the_agents_own_pr_is_left_out_while_a_rebase_detaches_head(self) -> None:
+        git(self.tree, "checkout", "-q", "--detach")
+        own_git = os.path.join(self.common, "worktrees", "mine")
+        Path(own_git, "rebase-merge").mkdir()
+        Path(own_git, "rebase-merge", "head-name").write_text("refs/heads/agent/claude/mine\n", encoding="utf-8")
+        self.write_list([{**self.OTHER_PR, "branch": "agent/claude/mine"}])
+        self.assertEqual("agent/claude/mine", WARN.branch_of(own_git))
+        done = self.edit("a.py")
+        self.assertEqual((0, ""), (done.returncode, done.stdout), done.stderr)
+
     def test_a_file_nobody_else_changes_is_quiet(self) -> None:
         self.write_list([self.OTHER_PR])
         self.assertEqual("", self.edit("b.py").stdout)
@@ -153,6 +163,16 @@ class Refresh(Repo):
     def test_a_new_list_starts_none(self) -> None:
         self.write_list([])
         self.assertFalse(self.started({"places": []}, time.time()))
+
+    def test_a_refresh_that_cannot_start_keeps_the_warning_and_leaves_no_stamp(self) -> None:
+        self.write_list([self.OTHER_PR])
+        old = time.time() - WARN.REFRESH_AFTER - 60
+        os.utime(Path(self.common, WARN.CACHE), (old, old))
+        payload = {"session_id": "s1"}
+        with mock.patch.object(WARN.subprocess, "Popen", side_effect=OSError("no python")):
+            text = WARN.warning(payload, os.path.join(self.tree, "a.py"), self.tree)
+        self.assertIn("a.py is also changed by PR #7", text or "")
+        self.assertFalse(Path(self.common, WARN.REFRESH_STAMP).exists())
 
     def test_a_checkout_without_the_script_starts_none(self) -> None:
         os.remove(os.path.join(self.tree, WARN.SCRIPT))

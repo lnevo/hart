@@ -69,7 +69,9 @@ def places(trees: Sequence, prs: Sequence[dict], line: set[str] | None) -> tuple
 
     with ThreadPoolExecutor(max_workers=orient_overlap.WORKERS) as pool:
         results = list(pool.map(read, trees))
-    out, local = [], set()
+    out: list[Place] = []
+    local: set[str] = set()
+    detached: dict[frozenset[str], int] = {}
     for tree, got in zip(trees, results):
         if isinstance(got, str):
             notes.append(f"worktree {tree.path} not read: {got}")
@@ -77,13 +79,20 @@ def places(trees: Sequence, prs: Sequence[dict], line: set[str] | None) -> tuple
         if not got:
             continue
         pr = by_branch.get(tree.branch or "")
-        local.add(tree.branch)
+        if tree.branch:
+            local.add(tree.branch)
+        else:
+            detached[frozenset(got)] = len(out)
         what = str(pr.get("title", "")) if pr else os.path.basename(tree.path)
         out.append(Place(tree.branch, pr["number"] if pr else None, what, tree.path, sorted(got)))
     for pr in orient_overlap.parse_prs(list(prs)):
         if pr.branch in local or not pr.files:
             continue
         title = str(by_branch.get(pr.branch, {}).get("title", ""))
+        mine = detached.pop(frozenset(pr.files), None)
+        if mine is not None:  # why: a detached worktree (a rebase) whose changes are this PR's files holds the PR
+            out[mine] = Place(pr.branch, pr.number, title, out[mine].worktree, out[mine].files)
+            continue
         out.append(Place(pr.branch, pr.number, title, None, sorted(set(pr.files))))
     return out, notes
 
@@ -156,7 +165,16 @@ def own(cwd: str) -> tuple[str | None, str | None, str | None]:
 
 def under(path: str, wanted: str) -> bool:
     wanted = wanted.strip("/")
-    return path == wanted or path.startswith(wanted + "/")
+    return not wanted or path == wanted or path.startswith(wanted + "/")
+
+
+def repo_path(token: str, cwd: str, tops: Iterable[str]) -> str | None:
+    full = os.path.realpath(os.path.join(cwd, token))
+    for top in tops:
+        rel = os.path.relpath(full, os.path.realpath(top))
+        if rel != os.pardir and not rel.startswith(os.pardir + os.sep):
+            return "" if rel == os.curdir else rel.replace(os.sep, "/")
+    return None
 
 
 def show_lines(data: dict, top: str | None, branch: str | None) -> list[str]:
@@ -173,11 +191,18 @@ def show_lines(data: dict, top: str | None, branch: str | None) -> list[str]:
     return out
 
 
-def path_lines(data: dict, wanted: Iterable[str], top: str | None, branch: str | None) -> list[str]:
+def path_lines(
+    data: dict, wanted: Iterable[str], top: str | None, branch: str | None, cwd: str | None = None
+) -> list[str]:
     rest = WARN.others(data, top, branch)
+    tops = [t for t in (top, str(ROOT)) if t]
     out = []
     for w in wanted:
-        hits = [(p, [f for f in p["files"] if under(f, w)]) for p in rest]
+        rel = repo_path(w, cwd or os.getcwd(), tops)
+        if rel is None:
+            out.append(f"{w}: not a path in this repo; give it from the repo root")
+            continue
+        hits = [(p, [f for f in p["files"] if under(f, rel)]) for p in rest]
         hits = [(p, fs) for p, fs in hits if fs]
         if not hits:
             out.append(f"{w}: no live work changes it")

@@ -64,7 +64,7 @@ skill-usage:  ## How often each repo skill was loaded in the last 30 days, from 
 
 orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
 	@python3 tools/ops/orient.py
-	@python3 tools/agent/inflight.py refresh --quiet
+	@python3 tools/agent/inflight.py refresh --quiet || true
 
 inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
 	@python3 tools/agent/inflight.py show $(if $(OFFLINE),--offline)
