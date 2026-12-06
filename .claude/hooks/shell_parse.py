@@ -18,11 +18,13 @@ value is not split into words), and ANSI_C for the `$` of a `$'...'` word; a bar
 the shell splits. Without it the words hold plain `$` and backticks.
 """
 
+import itertools
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 MAX_DEPTH = 8  # nested substitutions, shells and wrappers
+_IDS = itertools.count(1)
 ROUGH_SPLIT = re.compile(r"&&|\|\||[;|\n]")
 SEPARATORS = ";&|()\n"
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.S)
@@ -163,6 +165,8 @@ class SimpleCommand:
     from_input: bool = False
     input_unseen: bool = False
     loop_name: str = ""
+    # why: main_guard follows a cd only in its group: `(N` subshell, `$N` substitution, `-N` text read again (eval).
+    scope: tuple[str, ...] = ()
 
 
 def base(word: str) -> str:
@@ -314,7 +318,7 @@ class _Scanner:
     def __init__(self, text: str) -> None:
         self.text = text
         self.parts: list[_Part] = [_Part()]
-        self.subs: list[str] = []
+        self.subs: list[tuple[_Part, str]] = []
         self.word: list[str] | None = None
         self.pending: list[_Heredoc] = []
         self.seps = ""
@@ -340,7 +344,7 @@ class _Scanner:
     def substitution(self, i: int, opener: int) -> int:
         """Record the substitution whose `(` is at `opener`; the word keeps its text. Returns the index after it."""
         end = _match_paren(self.text, opener)
-        self.subs.append(self.text[opener + 1 : end])
+        self.subs.append((self.parts[-1], self.text[opener + 1 : end]))
         self.add(self.text[i : end + 1])
         return end + 1
 
@@ -362,7 +366,7 @@ class _Scanner:
                 j = self.substitution(j, j + 1)
             elif c == "`":
                 end = _skip_backtick(self.text, j)
-                self.subs.append(_unescape_backtick(self.text[j + 1 : end - 1]))
+                self.subs.append((self.parts[-1], _unescape_backtick(self.text[j + 1 : end - 1])))
                 chars.append(self.text[j:end])
                 j = end
             else:
@@ -376,12 +380,11 @@ class _Scanner:
             body, j = _heredoc_body(self.text, j, doc.delimiter, doc.strip_tabs)
             doc.part.stdin.append(body)
             if doc.expands:
-                found = _substitutions(body)
-                self.subs.extend(found)
+                self.subs.extend((doc.part, found) for found in _substitutions(body))
         self.pending = []
         return j
 
-    def scan(self) -> tuple[list[_Part], list[str]]:
+    def scan(self) -> tuple[list[_Part], list[tuple[_Part, str]]]:
         text, i = self.text, 0
         while i < len(text):
             c = text[i]
@@ -397,7 +400,7 @@ class _Scanner:
                 i = self.double_quoted(i)
             elif c == "`":
                 end = _skip_backtick(text, i)
-                self.subs.append(_unescape_backtick(text[i + 1 : end - 1]))
+                self.subs.append((self.parts[-1], _unescape_backtick(text[i + 1 : end - 1])))
                 self.add(text[i:end])
                 i = end
             elif text.startswith("$'", i):
@@ -597,7 +600,8 @@ def _flock(
 
 def _again(text: str, depth: int, rough: bool, from_input: bool, assigned: Mapping[str, str]) -> list[SimpleCommand]:
     """The commands of text a shell reads again, one level deeper."""
-    return _expand(text, depth + 1, rough, from_input, assigned)
+    mark = f"-{next(_IDS)}"
+    return [replace(c, scope=(mark, *c.scope)) for c in _expand(text, depth + 1, rough, from_input, assigned)]
 
 
 def _expand(
@@ -608,18 +612,33 @@ def _expand(
         raise TooDeep("nested substitutions or shells")
     text = text.translate(UNMARK)  # a shell reads this text again: its quotes count, not the outer ones
     scanner = _Scanner(text)
+    subs: Sequence[tuple[_Part | None, str]]
     if rough:
         parts = [_Part(words=p.split()) for p in re.split(r"[;&|()\n]", text)]
-        subs = [m.group(1) or m.group(2) or "" for m in re.finditer(r"\$\(([^()]*)\)|`([^`]*)`", text)]
+        subs = [(None, m.group(1) or m.group(2) or "") for m in re.finditer(r"\$\(([^()]*)\)|`([^`]*)`", text)]
     else:
         parts, subs = scanner.scan()
-    found: list[SimpleCommand] = []
-    for sub in subs:
-        found += _expand(sub, depth + 1, rough)
+
+    def inner(held: list[str], scope: tuple[str, ...]) -> list[SimpleCommand]:
+        found = []
+        for sub in held:
+            mark = f"${next(_IDS)}"
+            found += [replace(c, scope=(*scope, mark, *c.scope)) for c in _expand(sub, depth + 1, rough)]
+        return found
+
+    found = inner([sub for p, sub in subs if not any(p is q for q in parts)], ())
+    groups: list[str] = []
     for part in parts:
+        for c in part.before:
+            if c == "(":
+                groups.append(f"({next(_IDS)}")
+            elif c == ")" and groups:
+                groups.pop()
+        scope = tuple(groups)
+        found += inner([sub for p, sub in subs if p is part], scope)
         cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), depth, rough)
         piped = rough or "|" in part.before.replace("||", "")
-        found += [replace(c, input_unseen=c.input_unseen or piped) for c in cmds]
+        found += [replace(c, input_unseen=c.input_unseen or piped, scope=(*scope, *c.scope)) for c in cmds]
     return found
 
 

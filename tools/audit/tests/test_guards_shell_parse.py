@@ -34,6 +34,19 @@ class SimpleCommands(unittest.TestCase):
         self.assertEqual(programs("(a; b) && { c; }"), [("a",), ("b",), ("c",)])
         self.assertEqual(programs("ls 2>&1 | head"), [("ls", "2>&1"), ("head",)])
 
+    def test_scope_names_the_group_a_command_runs_in(self) -> None:
+        def kinds(text: str) -> list[tuple[str, str]]:
+            return [(c.words[0], "/".join(s[0] for s in c.scope)) for c in shell_parse.simple_commands(text)]
+
+        self.assertEqual(kinds("(cd a && b); c"), [("cd", "("), ("b", "("), ("c", "")])
+        self.assertEqual(kinds("(a; (b)); c"), [("a", "("), ("b", "(/("), ("c", "")])
+        self.assertEqual(kinds("bash -c 'cd a'; eval b"), [("cd", "-"), ("b", "-")])
+        self.assertEqual(kinds("(x $(a))"), [("a", "(/$"), ("x", "(")])
+        # why: a substitution runs after the cd before it; the guard reads them in that order.
+        self.assertEqual(kinds("cd a && echo $(b); c"), [("cd", ""), ("b", "$"), ("echo", ""), ("c", "")])
+        both = shell_parse.simple_commands("(a); (b)")
+        self.assertNotEqual(both[0].scope, both[1].scope)
+
     def test_quotes_keep_words_whole(self) -> None:
         self.assertEqual(programs("echo 'a; b' \"c | d\" e\\ f"), [("echo", "a; b", "c | d", "e f")])
         self.assertEqual(programs("echo a#; b"), [("echo", "a#"), ("b",)])  # '#' never hides text
