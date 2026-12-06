@@ -28,6 +28,7 @@ MIN_PICK = 2
 MIN_MISS = 2
 NONE = "none"
 BATCH = 20
+TIMEOUT = 300
 
 
 @dataclass(frozen=True)
@@ -152,9 +153,12 @@ def ask_text(described: dict[str, str], prompts: list[str]) -> str:
 
 
 def answers(raw: str, count: int) -> list[str]:
-    text = json.loads(raw)["result"]
-    found = re.search(r"\[.*\]", text, re.S)
-    picks = json.loads(found.group(0)) if found else None
+    try:
+        text = json.loads(raw)["result"]
+        found = re.search(r"\[.*\]", text, re.S)
+        picks = json.loads(found.group(0)) if found else None
+    except (ValueError, KeyError, TypeError) as err:
+        raise TriggersError(f"claude -p output is not a result with a JSON array ({err}): {raw[:200]}") from err
     if not isinstance(picks, list) or len(picks) != count:
         raise TriggersError(f"expected a JSON array of {count} ids, got: {text[:200]}")
     return [str(p).strip() for p in picks]
@@ -170,7 +174,12 @@ def passed(want: str, got: str) -> bool:
 
 
 def live(entries: list[Entry], described: dict[str, str], only: set[str], model: str | None, dry: bool) -> int:
+    unknown = sorted(only - {e.id for e in entries})
+    if unknown:
+        raise TriggersError(f"--only names ids with no entry in {TRIGGERS}: {', '.join(unknown)}")
     todo = cases(entries, only)
+    if not todo:
+        raise TriggersError("no prompts to ask")
     failed = 0
     for start in range(0, len(todo), BATCH):
         chunk = todo[start : start + BATCH]
@@ -178,7 +187,12 @@ def live(entries: list[Entry], described: dict[str, str], only: set[str], model:
         if dry:
             print(shlex.join(claude_argv(model)) + " <<EOF\n" + text + "EOF")
             continue
-        run = subprocess.run(claude_argv(model), input=text, capture_output=True, text=True, check=False)
+        try:
+            run = subprocess.run(
+                claude_argv(model), input=text, capture_output=True, text=True, check=False, timeout=TIMEOUT
+            )
+        except subprocess.TimeoutExpired as err:
+            raise TriggersError(f"claude -p gave no answer in {TIMEOUT} s") from err
         if run.returncode != 0:
             raise TriggersError(f"claude -p exited {run.returncode}: {run.stderr.strip()[:300]}")
         for (prompt, ident, want), got in zip(chunk, answers(run.stdout, len(chunk))):

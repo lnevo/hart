@@ -172,6 +172,41 @@ class Live(unittest.TestCase):
         self.assertIn("'Deploy it.' picked agent:tool-fixer; should not pick agent:tool-fixer", text)
         self.assertIn("2 of 4 prompts picked as the file says", text)
 
+    def test_an_unknown_only_id_is_refused_before_any_call(self) -> None:
+        with mock.patch.object(T.subprocess, "run") as run:
+            for dry in (False, True):
+                with self.assertRaisesRegex(T.TriggersError, "skill:deplyo"):
+                    T.live(self.entries(), DESCRIBED, {"skill:deplyo"}, None, dry=dry)
+        run.assert_not_called()
+
+    def test_no_prompts_to_ask_is_refused(self) -> None:
+        with self.assertRaisesRegex(T.TriggersError, "no prompts"):
+            T.live([], DESCRIBED, set(), None, dry=False)
+
+    def test_an_unknown_only_id_exits_2(self) -> None:
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = T.main(["--live", "--dry-run", "--only", "skill:deplyo"])
+        self.assertEqual(code, 2)
+        self.assertIn("skill:deplyo", err.getvalue())
+
+    def test_malformed_claude_output_is_a_triggers_error(self) -> None:
+        for raw in (
+            "not json",
+            json.dumps({"subtype": "error_max_turns"}),
+            json.dumps({"result": 'see [below]: ["a"]'}),
+            json.dumps({"result": None}),
+        ):
+            with self.subTest(raw=raw), self.assertRaises(T.TriggersError):
+                T.answers(raw, 1)
+
+    def test_a_stalled_claude_is_a_triggers_error(self) -> None:
+        stalled = subprocess.TimeoutExpired(["claude"], T.TIMEOUT)
+        with mock.patch.object(T.subprocess, "run", side_effect=stalled) as run:
+            with self.assertRaisesRegex(T.TriggersError, "no answer"):
+                T.live(self.entries(), DESCRIBED, {"agent:tool-fixer"}, None, dry=False)
+        self.assertEqual(run.call_args.kwargs["timeout"], T.TIMEOUT)
+
     def test_a_dry_run_calls_nothing(self) -> None:
         out = io.StringIO()
         with mock.patch.object(T.subprocess, "run") as run, contextlib.redirect_stdout(out):
