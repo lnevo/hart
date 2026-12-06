@@ -107,9 +107,7 @@ def parse(data: dict, shown: str, where: Repo) -> tuple[Step, ...]:
 
 
 def _step_problems(entry: dict, where: Repo) -> list[str]:
-    out = []
-    for key in sorted(set(entry) - set(FIELDS)):
-        out.append(f"{key}: not a field (fields: {', '.join(FIELDS)})")
+    out = [f"{key}: not a field (fields: {', '.join(FIELDS)})" for key in sorted(set(entry) - set(FIELDS))]
     for key, (kind, required) in FIELDS.items():
         if key not in entry:
             if required:
@@ -167,10 +165,11 @@ def _scan_problems(quiet: list[str], reads_all: str | None, where: Repo) -> list
     """Why a step's quiet_inputs globs are not a scan list the audit may trust: each glob must match a tracked file
     (a folder alone is not enough: the audit covers files), and a glob of the whole repo (WHOLE_REPO) only with the
     step's reads_all saying why the script reads every file, which then needs that glob."""
-    out = []
-    for p in quiet:  # one that matches nothing at all is _path_list_problems' to name
-        if is_glob(p) and path_problem(p) is None and where.matches(p) and not where.matches_file(p):
-            out.append(f"{p} matches tracked folders only, no file; a scan glob names the files the script reads")
+    out = [  # one that matches nothing at all is _path_list_problems' to name
+        f"{p} matches tracked folders only, no file; a scan glob names the files the script reads"
+        for p in quiet
+        if is_glob(p) and path_problem(p) is None and where.matches(p) and not where.matches_file(p)
+    ]
     whole = [
         p
         for p in quiet
@@ -194,9 +193,11 @@ def _edge_problems(items: list, keys: tuple[str, ...], where: Repo) -> list[str]
             extra = sorted(set(item) - set(keys))
             if extra:
                 out.append(f"{item!r}: {', '.join(extra)} not allowed here (keys: {', '.join(keys)})")
-            for key in ("label", "side"):
-                if key in item and (not isinstance(item[key], str) or not item[key].strip()):
-                    out.append(f"{item!r}: {key} must be text")
+            out.extend(
+                f"{item!r}: {key} must be text"
+                for key in ("label", "side")
+                if key in item and (not isinstance(item[key], str) or not item[key].strip())
+            )
             if isinstance(item.get("side"), str) and item["side"] not in where.sides:
                 out.append(f"{item!r}: side {item['side']!r} is not a map edge side ({', '.join(sorted(where.sides))})")
             if "path" not in item:
@@ -257,13 +258,13 @@ def _cmd_problems(cmd: list, grouped: bool, where: Repo, after_edit: bool = Fals
         elif pp not in where.folders:
             out.append(f"PYTHONPATH: {pp} is not a tracked folder")
     if not rest:
-        return out + [f"{prog} runs nothing (no script or -m module)"]
+        return [*out, f"{prog} runs nothing (no script or -m module)"]
     if prog != "bash" and rest[0] == "-m":
         mod = rest[1] if len(rest) > 1 else ""
         if not MODULE_RE.fullmatch(mod):
-            return out + [f"-m {mod!r} is not a module name"]
+            return [*out, f"-m {mod!r} is not a module name"]
         if pp is None:
-            return out + [f"-m {mod} needs env PYTHONPATH=dir to say where the module is"]
+            return [*out, f"-m {mod} needs env PYTHONPATH=dir to say where the module is"]
         if not out and f"{pp}/{mod.replace('.', '/')}.py" not in where.files:
             out.append(f"-m {mod}: {pp}/{mod.replace('.', '/')}.py is not a tracked file")
     else:

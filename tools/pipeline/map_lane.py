@@ -39,7 +39,7 @@ import importlib.util
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, NamedTuple, Required, TypedDict, TypeVar, get_args
+from typing import TYPE_CHECKING, Literal, NamedTuple, Required, TypedDict, get_args
 
 if TYPE_CHECKING:
     from tools.pipeline.manifest_checks import Step
@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
+import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 if "pipeline_manifest" not in sys.modules:  # once per process: changed_kind.py and the tests load it by this name
@@ -283,10 +283,7 @@ def panels_lane(steps: Sequence["PanelStep"], path_ids: dict[str, str], runner_i
     return Lane(nodes, list(edges.values()), order, owner)
 
 
-Entry = TypeVar("Entry", Node, Edge)
-
-
-def _place(
+def _place[Entry: (Node, Edge)](
     old: list[Entry],
     fresh: dict,
     owned: Callable[[Entry], bool],
