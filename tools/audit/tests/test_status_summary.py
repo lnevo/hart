@@ -130,7 +130,9 @@ class ChecksStateTest(unittest.TestCase):
         self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check("SKIPPED")]), "pass")
         self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check(None, "IN_PROGRESS")]), "pending")
         self.assertEqual(summary.checks_state([run_check("FAILURE"), run_check(None, "QUEUED")]), "fail")
-        self.assertEqual(summary.checks_state([{"__typename": "StatusContext", "context": "check", "state": "ERROR"}]), "fail")
+        self.assertEqual(
+            summary.checks_state([{"__typename": "StatusContext", "context": "check", "state": "ERROR"}]), "fail"
+        )
 
 
 class CardGradesTest(unittest.TestCase):
