@@ -283,7 +283,7 @@ function load(D){
 function prs(D){
   $('#prnote').innerHTML=`${D.open_prs.length} open · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
   const rows=[...D.open_prs.map(p=>({...p,state:'open'})),...D.merged.slice(0,MERGED_SHOWN).map(p=>({...p,state:'merged'}))];
-  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
+  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
 }
 function deploys(D){
   $('#deptable').innerHTML=D.deploys.length?'<tbody>'+D.deploys.slice(0,FEED_SHOWN).map(d=>
