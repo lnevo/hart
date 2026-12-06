@@ -19,6 +19,8 @@ NOT_PROSE = re.compile(r"(#|-|\||\*|>|Status:|Coordinator:|Claimed:|ETA:|Goal:)"
 BULLET = re.compile(r"^(?:-|\d+\.)\s+")
 CHECK_FAILED = {"FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}
 CHECK_PASSED = {"SUCCESS", "NEUTRAL", "SKIPPED"}
+# why: check.yml's job "check" is the required status check; its other jobs (random order and coverage) only warn
+REQUIRED_CHECK = "check"
 Trend = Literal["up", "down", "flat", "first"]
 
 
@@ -84,20 +86,35 @@ def owner_questions(text: str) -> list[str]:
     return out
 
 
+def check_word(c: dict[str, Any]) -> str:
+    if c.get("__typename") == "StatusContext":
+        return str(c.get("state") or "PENDING").upper()
+    if str(c.get("status") or "").upper() != "COMPLETED":
+        return "PENDING"
+    return str(c.get("conclusion") or "").upper()
+
+
+def check_name(c: dict[str, Any]) -> str:
+    return str(c.get("name") or c.get("context") or "")
+
+
 def checks_state(rollup: list[dict[str, Any]] | None) -> Literal["fail", "pending", "pass", ""]:
     if not rollup:
         return ""
-    words = set()
-    for c in rollup:
-        if c.get("__typename") == "StatusContext":
-            words.add(str(c.get("state") or "PENDING").upper())
-        elif str(c.get("status") or "").upper() != "COMPLETED":
-            words.add("PENDING")
-        else:
-            words.add(str(c.get("conclusion") or "").upper())
+    words = {check_word(c) for c in rollup if check_name(c) == REQUIRED_CHECK}
     if words & CHECK_FAILED:
         return "fail"
-    return "pending" if words - CHECK_PASSED else "pass"
+    return "pending" if not words or words - CHECK_PASSED else "pass"
+
+
+def checks_warned(rollup: list[dict[str, Any]] | None) -> list[str]:
+    return sorted(
+        {
+            check_name(c) or "unnamed"
+            for c in rollup or []
+            if check_name(c) != REQUIRED_CHECK and check_word(c) in CHECK_FAILED
+        }
+    )
 
 
 def main_state(main: dict[str, Any] | None) -> dict[str, Any]:
@@ -183,7 +200,7 @@ def attention(work: dict[str, Any], main: dict[str, Any]) -> list[Attention]:
     if main["state"] == "red":
         out.append(Attention(kind="main", text="main's last check run failed", url=main["url"]))
     out.extend(
-        Attention(kind="checks", text=f"#{pr['number']} checks failed: {pr['title']}", url=pr["url"])
+        Attention(kind="checks", text=f"#{pr['number']} check failed:{pr['title']}", url=pr["url"])
         for pr in work.get("open_prs", [])
         if pr.get("checks") == "fail"
     )

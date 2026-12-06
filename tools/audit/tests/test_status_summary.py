@@ -1,9 +1,13 @@
+import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
 import unittest
+import unittest.mock
+from contextlib import redirect_stderr
 from datetime import date, datetime, timedelta, timezone, UTC
 from pathlib import Path
 
@@ -13,6 +17,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/status", "tools/agent")
+import lane_row  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
 
@@ -59,8 +64,11 @@ def pr(number, branch, state, body="", merged=None, checks=None, created="2026-1
     }
 
 
-def run_check(conclusion, status="COMPLETED"):
-    return {"__typename": "CheckRun", "status": status, "conclusion": conclusion}
+def run_check(conclusion, status="COMPLETED", name="check"):
+    return {"__typename": "CheckRun", "status": status, "conclusion": conclusion, "name": name}
+
+
+ORDER = "random order and changed-line coverage"
 
 
 def lane_body(lane: str, page: str = "process-reset") -> str:
@@ -127,7 +135,9 @@ class ChecksStateTest(unittest.TestCase):
         self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check("SKIPPED")]), "pass")
         self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check(None, "IN_PROGRESS")]), "pending")
         self.assertEqual(summary.checks_state([run_check("FAILURE"), run_check(None, "QUEUED")]), "fail")
-        self.assertEqual(summary.checks_state([{"__typename": "StatusContext", "state": "ERROR"}]), "fail")
+        self.assertEqual(
+            summary.checks_state([{"__typename": "StatusContext", "context": "check", "state": "ERROR"}]), "fail"
+        )
 
 
 class CardGradesTest(unittest.TestCase):
@@ -277,6 +287,22 @@ class AttentionChecksTest(NewYorkClock):
         w = work.build([], prs, {}, [], NOW, None, {})
         self.assertEqual([a["text"][:2] for a in summary.build(w, None, NOW)["attention"]], ["#1"])
 
+    def test_a_failed_warn_only_job_is_a_row_note_not_an_attention_item(self):
+        prs = [
+            pr(5, "dependabot/pip/x", "OPEN", checks=[run_check("SUCCESS"), run_check("FAILURE", name=ORDER)]),
+            pr(6, "b6", "OPEN", checks=[run_check("FAILURE"), run_check("FAILURE", name=ORDER)]),
+        ]
+        w = work.build([], prs, {}, [], NOW, None, {})
+        rows = {p["number"]: (p["checks"], p["warned"]) for p in w["open_prs"]}
+        self.assertEqual(rows, {5: ("pass", [ORDER]), 6: ("fail", [ORDER])})
+        self.assertEqual([a["url"][-2:] for a in summary.build(w, None, NOW)["attention"]], ["/6"])
+
+    def test_only_the_required_check_sets_the_state(self):
+        self.assertEqual(summary.checks_state([run_check("FAILURE", name=ORDER)]), "pending")
+        self.assertEqual(summary.checks_state([run_check("SUCCESS"), run_check(None, "QUEUED", ORDER)]), "pass")
+        self.assertEqual(summary.checks_state([run_check("CANCELLED"), run_check("SUCCESS", name="guards")]), "fail")
+        self.assertEqual(summary.checks_warned([run_check("FAILURE"), run_check("SUCCESS", name=ORDER)]), [])
+
 
 class LaneNotesTest(NewYorkClock):
     def lane_status(self, notes):
@@ -338,6 +364,124 @@ class SummaryTest(NewYorkClock):
         got = summary.build(data, None, NOW)
         self.assertEqual((got["attention"], got["main"]["state"], got["cards"]), ([], "green", []))
         self.assertEqual(got["totals"], {"running": 0, "review": 0, "blocked": 0, "merged_today": 0})
+
+
+LANES_PAGE = (
+    "# Process reset\n\nStatus: active\n\n## Lanes\n\n| Lane | What | Who |\n|------|------|-----|\n"
+    "| P-L5 | One quality bar in CI. Lint, types and tests. | tool-fixer |\n"
+    "| P-L5b | Bug-candidate rules ([ruff](https://x.invalid/r)) on `tools/` | tool-fixer |\n"
+    "| **P-L16** | Review where risk is: " + "word " * 40 + "| tool-fixer |\n"
+    "| P-L23 | Pipes \\| kept | x |\n"
+    "\nA paragraph.\n\n| Name | What |\n|---|---|\n| P-L9 | not a lane row |\n"
+)
+
+
+def worktree_ev(hhmm: str, lane: str, branch: str) -> dict[str, str]:
+    return {
+        "at": at(hhmm),
+        "kind": "worktree",
+        "text": f"worktree {lane.lower()}",
+        "branch": branch,
+        "project": "process-reset",
+        "lane": lane,
+    }
+
+
+class LaneWhatTest(NewYorkClock):
+    def test_the_lanes_table_gives_each_lane_its_first_sentence_plain_and_cut_at_a_word(self):
+        got = work.lane_whats(LANES_PAGE)
+        self.assertEqual(set(got), {"P-L5", "P-L5b", "P-L16", "P-L23"})
+        self.assertEqual(got["P-L5"], "One quality bar in CI.")
+        self.assertEqual(got["P-L5b"], "Bug-candidate rules (ruff) on tools/")
+        self.assertEqual(got["P-L23"], "Pipes | kept")
+        self.assertTrue(got["P-L16"].startswith("Review where risk is: word") and got["P-L16"].endswith("word…"))
+        self.assertLessEqual(len(got["P-L16"]), work.WHAT_CHARS + 1)
+        self.assertEqual(work.lane_whats("# No table\n\n| Lane | Who |\n|--|--|\n| P-L1 | x |\n"), {})
+
+    def test_a_lane_part_takes_its_parents_row_unless_it_has_its_own(self):
+        whats = work.lane_whats(LANES_PAGE)
+        self.assertEqual(work.lane_what(whats, "P-L23b"), "Pipes | kept")
+        self.assertEqual(work.lane_what(whats, "P-L23b-docs"), "Pipes | kept")
+        self.assertEqual(work.lane_what(whats, "P-L5b"), "Bug-candidate rules (ruff) on tools/")
+        self.assertEqual((work.lane_what(whats, "P-L99"), work.lane_what(whats, "P-L99b")), ("", ""))
+
+    def test_a_worktree_event_names_the_branch_and_gives_text_only_until_a_lane_event_and_the_page_gives_what(self):
+        evs = [
+            worktree_ev("12:00", "P-L16", "b16"),
+            worktree_ev("12:00", "P-L23b", "b23"),
+            {
+                "at": at("12:05"),
+                "kind": "lane",
+                "text": "remote run green",
+                "project": "process-reset",
+                "lane": "P-L23b",
+                "status": "review",
+            },
+            worktree_ev("12:06", "P-L23b", "b23"),
+            worktree_ev("12:10", "X-1", "bx"),
+        ]
+        (p,) = work.build_projects(evs, [], {"process-reset": LANES_PAGE}, date(2026, 11, 20))
+        got = {ln.id: (ln.what, ln.text, ln.branch) for ln in p.lanes}
+        self.assertEqual(got["P-L16"][1:], ("worktree p-l16", "b16"))
+        self.assertTrue(got["P-L16"][0].startswith("Review where risk is"))
+        self.assertEqual(got["P-L23b"], ("Pipes | kept", "remote run green", "b23"))
+        self.assertEqual(got["X-1"], ("", "worktree x-1", "bx"))  # why: no Lanes row, so the What cell is not empty
+
+    def test_the_first_sentence_keeps_a_whole_last_word_and_runs_past_e_g_and_i_e(self):
+        self.assertEqual(
+            work.first_sentence("Use e.g. the foo, i.e. a bar. Then more."), "Use e.g. the foo, i.e. a bar."
+        )
+        self.assertEqual(work.first_sentence("aaaa bbbb cccc", limit=9), "aaaa bbbb…")
+        self.assertEqual(work.first_sentence("aaaa bbbb cccc", limit=8), "aaaa…")
+        self.assertEqual(work.first_sentence("aaaa bbbb", limit=9), "aaaa bbbb")
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_the_page_shows_what_then_a_different_note_muted(self):
+        js = (hartlib.root.REPO_ROOT / "tools/status/site/work/projects.js").read_text()
+        lanes = [
+            {"what": "Fix it.", "text": "remote green"},
+            {"what": "Fix it.", "text": "Fix it."},
+            {"what": "Fix it.", "text": "worktree p-l16"},
+            {"what": "", "text": "<b>note</b>"},
+            {"what": "", "text": "worktree x-1"},
+        ]
+        script = (
+            "global.window={};global.Portal={esc:s=>String(s).replace(/</g,'&lt;'),short:String,hm:String,"
+            "ms:Date.parse,when:String,REPO:'',out:()=>''};"
+            + js
+            + f";console.log(JSON.stringify({json.dumps(lanes)}.map(window.Work.laneWhat)))"
+        )
+        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(
+            got,
+            [
+                'Fix it.<br><span class="mute">remote green</span>',
+                "Fix it.",
+                "Fix it.",
+                "&lt;b>note&lt;/b>",
+                "worktree x-1",
+            ],
+        )
+
+    def test_make_wt_warns_when_the_lanes_table_has_no_row_for_the_lane(self):
+        pages = {"process-reset": LANES_PAGE}
+        self.assertEqual(lane_row.warning("process-reset", "P-L16", pages), "")
+        self.assertEqual(lane_row.warning("process-reset", "P-L23b", pages), "")
+        self.assertIn("has no row for P-L99", lane_row.warning("process-reset", "P-L99", pages))
+        self.assertIn("is not on origin/main", lane_row.warning("gone", "G-1", pages))
+        self.assertEqual(lane_row.warning("process-reset", "", pages), "")
+        err = io.StringIO()
+        with unittest.mock.patch.object(work, "read_pages", return_value=pages), redirect_stderr(err):
+            self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 0)
+        self.assertIn("warning: wiki/projects/process-reset.md has no row for P-L99", err.getvalue())
+
+    def test_make_wt_says_git_could_not_read_the_page_not_that_it_is_missing(self):
+        err = io.StringIO()
+        broken = subprocess.CalledProcessError(128, ["git", "ls-tree"])
+        with unittest.mock.patch.object(work, "read_pages", side_effect=broken), redirect_stderr(err):
+            self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 0)
+        self.assertIn("git could not read wiki/projects/process-reset.md", err.getvalue())
+        self.assertNotIn("is not on origin/main", err.getvalue())
 
 
 if __name__ == "__main__":

@@ -93,6 +93,11 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L32 | Status portal (`/status/work/`, `tools/status/site/`): an executive summary on top (main green, card grades with trend, active projects with lanes running, in review and merged today, decisions waiting, items needing the owner) and one line per project in progress; numbers generated, the narrative written by the `rescore` workflow. Lanes started in Agent-tool worktrees carry no lane tag today and are missing from the portal; P-L28 takes lane status from the PRs' "Lane P-Lx" line instead | tool-fixer (opus) |
 | P-L33 | Every project page carries a `Goal:` line in the length the owner approved on 2026-12-05: two short sentences, about 30 to 45 words, saying what the project does and where it stands (the portal shows it as the project's summary). `make wt PROJECT=` on a page without one prints the form; a check in `tools/audit/` warns on a missing or over-long Goal line instead of failing the build. Done 2026-12-05. | tool-fixer (sonnet) |
 | P-L34 | Dependabot without a pile-up: group updates weekly per ecosystem; minor and patch updates merge themselves once `check` passes; major updates wait for one reviewed PR each; close the duplicates and stale ones already open (16 on 2026-12-05). | Done 2026-12-05 (#1712) |
+| P-L35 | Agents stay in their own worktree: `make sync-main PR=N` and `make ready PR=N` refuse unless the folder's branch belongs to that PR, and a guard keeps a subagent's `make` and git writes inside the worktree it was given. On 2026-12-05 workflow agents started in the main checkout and three times worked in another session's worktree (#1723 took P-L21's unreviewed version to main; #1630 and #1731 were mixed; #1741 carried #1740) | process-engineer |
+| P-L36 | A lane agent that returns no result no longer stops the lane: the lane workflow finds the lane's branch and PR and goes on to review (P-L16, P-L28 and one batch B build agent finished their work but returned nothing, 2026-12-05) | process-engineer |
+| P-L37 | The `Reviewed:` line is written by the tools: `make ready PR=N REVIEWED="..."` adds it to the PR description, and the lane workflow passes its review result; the coordinator added it by hand about ten times on 2026-12-05, and a missing one blocked five Dependabot PRs | process-engineer |
+| P-L38 | Merge churn under load: `make land` waits its turn locally, so only the next PR in line updates its branch and reruns `check` (#1735 waited over an hour on 2026-12-05). The random-order job moves from every PR to a nightly run on main, since it held a runner up to 13 minutes per PR (owner agreed 2026-12-06) | process-engineer |
+| P-L39 | `test_wiring_json_check` fails when a run crosses midnight: it reads today's date twice; pin it once | tool-fixer |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -158,7 +163,7 @@ Landed 2026-12-05: #1678 P-L5a, #1674 P-L15, #1686 P-L20, #1689 P-L26, #1687 P-L
 
 1. Done 2026-12-05: P-L31 (#1711), P-L34 (#1712; superseded Dependabot PRs #1666, #1668, #1670 and #1698 closed; the five major Actions bumps #1691 to #1695 wait for one review each), P-L33 (#1713). Lanes can now run as the saved `lane` workflow, once the owner asks for workflows; the coordinator lands what it returns.
 2. Coordinator: hart-43.
-3. Wave 4 left: P-L5b, P-L16, P-L21, P-L23 (rest), P-L25, P-L27, P-L28, P-L29. Then wave 5: P-L30, then P-L17, P-L18, P-L19, P-L22, P-L24.
+3. Wave 4 left: P-L5b, P-L16, P-L21, P-L23 (rest), P-L25, P-L27, P-L28, P-L29. Then wave 5: P-L35 first (agents in other worktrees put unreviewed code on main), P-L36, P-L37, P-L38, P-L39, then P-L30, P-L17, P-L18, P-L19, P-L22, P-L24.
 4. Not verified: whether the PreToolUse payload carries `agent_id`. The restore allowance fails closed without it; check the block log the first time an isolated agent runs `git restore`.
 5. Owner's report still owed: before/after numbers, what was skipped (the signal twin runs by hand only), the "Owner allows" convention, and today's lessons; then the retro in Done when.
 

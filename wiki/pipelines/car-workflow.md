@@ -8,7 +8,7 @@ For a batch of new photos (cars and locomotives) use the staged flow in [intake-
 
 ## Add cars
 
-1. **With a photo:** put the photos in `ops/car-cards/incoming/`, then run `bin/cars intake`. It crops the photo, reads what it can with OCR, and asks about the rest. Press Enter to keep a value. Check the cropped image it names.
+1. **With a photo:** put the photos in `ops/car-cards/incoming/`, then run `bin/cars intake`. It copies each photo into `ops/car-cards/Images/` and moves the original to `incoming/added/` (nothing reads it, so it can be emptied), crops the photo, reads what it can with OCR, and asks about the rest. Press Enter to keep a value. Check the cropped image it names.
 2. **Without a photo:** run `bin/cars add` and answer the questions. When a photo arrives later, `intake` attaches it to the same car and queues a new card.
 
 `bin/cars status` shows the queue at any time.
