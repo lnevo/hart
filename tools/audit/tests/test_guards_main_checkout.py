@@ -102,6 +102,60 @@ class MainCheckoutHead(unittest.TestCase):
             self.assertEqual(self.code(cmd, self.wt), 0, cmd)
         self.assertEqual(self.code(f"cd {self.wt} && git checkout other", self.main), 0)
 
+    def test_switch_takes_the_name_after_its_double_dash(self) -> None:
+        for cmd in ("git switch -- other", "git switch -q -- other", "git switch --detach -- other"):
+            self.assertEqual(self.code(cmd, self.main), 2, cmd)
+        self.assertEqual(self.code("git switch -- main", self.main), 0)
+
+    def test_a_trailing_comment_is_no_path(self) -> None:
+        for cmd in (
+            "git checkout FETCH_HEAD  # review PR",
+            "git checkout other # back to f.txt later",
+            "git switch other #note",
+            "git checkout '#x'",
+        ):
+            self.assertEqual(self.code(cmd, self.main), 2, cmd)
+        for cmd in ("git checkout main # back", "git checkout tools # restore it", "git checkout HEAD f.txt # undo"):
+            self.assertEqual(self.code(cmd, self.main), 0, cmd)
+
+    def test_a_cd_that_cannot_be_followed_counts_as_the_main_checkout(self) -> None:
+        home = os.path.dirname(self.main)
+        for cmd in (
+            f"(cd {self.wt} && true); git checkout other",
+            f"echo $(cd {self.wt}); git checkout other",
+            f"bash -c 'cd {self.wt}'; git checkout other",
+            f"cd -P {self.wt} {self.main}; git checkout other",
+            f"cd {self.wt} && cd - && git checkout other",
+            'cd "$WT" && git checkout other',
+            f"cd {self.wt} && pushd {self.main} && git checkout other",
+            f"cd {self.wt} && popd && git checkout other",
+            "git -C $HOME checkout other",
+        ):
+            self.assertEqual(self.code(cmd, self.main), 2, cmd)
+        for cmd in (
+            f"cd -P {self.main} && git checkout other",
+            f"cd -- {self.main} && git switch other",
+            f"pushd {self.main} && git checkout other",
+            f"cd {self.main} # go\ngit checkout other",
+        ):
+            self.assertEqual(self.code(cmd, self.wt), 2, cmd)
+        with mock.patch.dict(os.environ, {"HOME": home}):
+            self.assertEqual(self.code("git -C ~/repo checkout other", self.wt), 2)
+            self.assertEqual(self.code("cd ~/repo && git checkout other", self.wt), 2)
+            self.assertEqual(self.code("git -C ~/wt checkout other", self.main), 0)
+
+    def test_a_cd_inside_its_own_group_still_counts_there(self) -> None:
+        for cmd in (
+            f"(cd {self.wt} && git checkout other)",
+            f"cd {self.main}; (cd {self.wt} && git switch other)",
+            f"echo $(cd {self.wt} && git checkout other)",
+            f"bash -c 'cd {self.wt} && git checkout other'",
+            f"cd -P {self.wt} && git checkout other",
+            f"pushd {self.wt} && git checkout other",
+            f"cd {self.wt} && echo $(git checkout other)",
+        ):
+            self.assertEqual(self.code(cmd, self.main), 0, cmd)
+
     def test_the_message_says_how_to_review_a_pr(self) -> None:
         done = run(HOOK, "git fetch origin pull/7/head && git checkout FETCH_HEAD", self.main)
         self.assertEqual(done.returncode, 2)

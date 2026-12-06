@@ -440,7 +440,7 @@ def git_call(part: str) -> tuple[str | None, str, list[str]] | None:
     i, where = 1, None
     while i < len(words) and words[i].startswith("-"):
         if words[i] == "-C" and i + 1 < len(words):
-            where = words[i + 1]
+            where = os.path.join(where or "", os.path.expanduser(words[i + 1]))
             i += 2
         elif words[i] == "-c":
             i += 2
@@ -474,12 +474,14 @@ def switch_problem(target: str, sub: str, args: Sequence[str]) -> str | None:
     Allowed: main itself, and restoring files (paths after `--`, `<tree-ish> <path>...`, or one
     name that is an existing path and no commit). Anything else is a branch, commit or revision.
     """
-    args = list(args)
+    kept = uncommented(args)
+    args, comment = kept, args[len(kept) :]
+    after: list[str] = []
     if "--" in args:
         # why: `<ref> --` with no path after it moves HEAD like `<ref>` alone; with paths it restores them.
         if sub == "checkout" and args[args.index("--") + 1 :]:
             return None
-        args = args[: args.index("--")]
+        args, after = args[: args.index("--")], args[args.index("--") + 1 :]
     clusters = "".join(a[1:] for a in args if re.fullmatch(r"-[A-Za-z]+", a))
     if {"--create", "--force-create", "--orphan"} & set(args) or set(clusters) & set(
         "bB" if sub == "checkout" else "cC"
@@ -489,7 +491,11 @@ def switch_problem(target: str, sub: str, args: Sequence[str]) -> str | None:
         return "a detached HEAD"
     if sub == "checkout" and any(a.startswith("--pathspec-from-file") for a in args):
         return None
-    names = [a for a in args if a == "-" or not a.startswith("-")]
+    # why: git switch has no paths; what follows its `--` is the branch.
+    names = [a for a in args if a == "-" or not a.startswith("-")] + after
+    # why: a quoted `#name` reads as a comment here, and git takes it as a name.
+    if not names and comment:
+        return f"a {sub} to {comment[0]}"
     if not names or names == ["main"]:
         return None
     if sub == "checkout" and names[0] != "-":
@@ -526,25 +532,78 @@ def gh_pr_checkout(words: Sequence[str]) -> bool:
 Found = tuple[str, str]
 
 
+# why: the shell drops a comment, shell_parse keeps it as words.
+def uncommented(words: Sequence[str]) -> list[str]:
+    return list(words[: next((i for i, w in enumerate(words) if w.startswith("#")), len(words))])
+
+
+CD_OPTION = re.compile(r"-[LPe@]+")
+
+
+# why: None is a directory the text does not show (`cd -`, a variable, the pushd stack); it may be the main checkout.
+def cd_dest(words: Sequence[str]) -> str | None:
+    head, args = shell_parse.base(words[0]), uncommented(words[1:])
+    while args and CD_OPTION.fullmatch(args[0]):
+        args.pop(0)
+    args = args[1:] if args[:1] == ["--"] else args
+    if head == "popd" or len(args) > 1 or (head == "pushd" and not args):
+        return None
+    dest = args[0] if args else "~"
+    return None if dest.startswith(("-", "+")) or UNSHOWN.search(dest) else os.path.expanduser(dest)
+
+
+Place = str | None
+
+
+# why: a cd in a subshell or substitution that ended does not move later commands; one in text read again may (eval).
+def places(start: str, cds: Sequence[tuple[tuple[str, ...], Place]], scope: tuple[str, ...]) -> set[Place]:
+    found: set[Place] = {start}
+    for at, dest in cds:
+        same = next((i for i, (a, b) in enumerate(zip(at, scope)) if a != b), min(len(at), len(scope)))
+        if same < len(at) and not at[same].startswith("-"):
+            continue
+        moved = {
+            None if dest is None or (p is None and not os.path.isabs(dest)) else os.path.join(p or "", dest)
+            for p in found
+        }
+        found = moved if same == len(at) else found | moved
+    return found
+
+
+def main_of(cwd: str) -> str:
+    project = os.environ.get("CLAUDE_PROJECT_DIR", "")
+    common = common_dir(cwd) or (common_dir(project) if project else "")
+    return os.path.dirname(common) if common else ""
+
+
+def place_problem(where: str, head: str, words: Sequence[str]) -> str | None:
+    if head == "gh":
+        return "a gh pr checkout" if gh_pr_checkout(words) and main_checkout(where) else None
+    call = git_call(shlex.join(words))
+    if not call or call[1] not in ("switch", "checkout"):
+        return None
+    target = os.path.join(where, call[0]) if call[0] else where
+    if call[0] and UNSHOWN.search(call[0]):
+        target = main_of(where)
+    return switch_problem(target, call[1], call[2]) if target and main_checkout(target) else None
+
+
 # why: shell_parse's commands cover `&&`, `;`, pipes, subshells, `bash -c` and `$(...)`; a `cd` moves where later ones run.
 def checkout_problem(commands: Sequence[SimpleCommand], cwd: str) -> Found | None:
+    cds: list[tuple[tuple[str, ...], Place]] = []
     for cmd in commands:
         words = without_redirects(cmd.words)
         head = shell_parse.base(words[0]) if words else ""
-        if head == "cd":
-            dest = words[1] if len(words) > 1 else "~"
-            if dest != "-" and not UNSHOWN.search(dest):
-                cwd = os.path.join(cwd, os.path.expanduser(dest))
+        if head in ("cd", "pushd", "popd"):
+            cds.append((cmd.scope, cd_dest(words)))
             continue
-        what = None
-        if head == "git" and (call := git_call(shlex.join(words))) and call[1] in ("switch", "checkout"):
-            target = os.path.join(cwd, call[0]) if call[0] else cwd
-            if target and main_checkout(target):
-                what = switch_problem(target, call[1], call[2])
-        elif head == "gh" and gh_pr_checkout(words) and cwd and main_checkout(cwd):
-            what = "a gh pr checkout"
-        if what:
-            return "main-checkout", f"{what[0].upper()}{what[1:]} in the main checkout, which stays on main."
+        if head not in ("git", "gh"):
+            continue
+        for where in places(cwd, cds, cmd.scope):
+            # why: a directory the text does not show may be the main checkout.
+            what = place_problem(where if where is not None else main_of(cwd), head, words)
+            if what:
+                return "main-checkout", f"{what[0].upper()}{what[1:]} in the main checkout, which stays on main."
     return None
 
 
