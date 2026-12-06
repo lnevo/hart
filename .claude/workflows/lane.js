@@ -58,12 +58,16 @@ const project = (args && args.project) || 'the project page'
 // A PR whose paths are not known (a pre-built lane without files) gets the deep review.
 const risky = (files) => !(files && files.length) || files.some((f) => RISKY.some((p) => f === p || f.startsWith(p)))
 
+// A workflow agent can start in the main checkout even with isolation: 'worktree', so each prompt names its worktree.
+const WORKTREE = (topic) => `- Your worktree is .claude/worktrees/${topic}/ in the main checkout (branch agent/claude/${topic}). You may start in the main checkout, which is read-only: if that folder is missing, run make wt TOPIC=${topic} (no PROJECT) from the main checkout. Then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
+- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. The attribution comes from the file the coordinator wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.`
+
 const STANDING = (l) => `
 
 Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
-- Work only in the worktree you start in: never cd into another worktree or the main checkout (a workflow agent's own worktree is the only safe place; 2026-12-05 a fix agent merged a PR branch into another session's worktree).
-- Do not run make wt or make note: you are already in your own worktree, and the PR body's Lane line ties the PR to its lane on the status portal; the coordinator posts lane ETAs.
+${WORKTREE(l.id.toLowerCase())}
+- Do not run make note: the PR body's Lane line ties the PR to its lane on the status portal; the coordinator posts lane ETAs.
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - A change to an untested script adds a test for what it changed.
@@ -75,7 +79,9 @@ const reviewPrompt = (l, r, deep) => `Review PR #${r.pr} (gh pr diff ${r.pr}) fo
 
 const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr} (gh pr diff ${r.pr}; gh pr view ${r.pr}). Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${f.scenario}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence.`
 
-const fixPrompt = (l, r, real) => `You continue lane ${l.id} on PR #${r.pr}. In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then fix these verified findings, each with a test, and ship with make ready PR=${r.pr} TITLE="${l.title}" BODY_FILE=<file> (the body goes under an Update heading). Never merge.
+const fixPrompt = (l, r, real) => `You continue lane ${l.id} on PR #${r.pr}.
+${WORKTREE(`${l.id.toLowerCase()}-fix`)}
+In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then fix these verified findings, each with a test, and ship with make ready PR=${r.pr} TITLE="${l.title}" BODY_FILE=<file> (the body goes under an Update heading). Never merge.
 ${real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')}
 Return pr, head, every changed path, a short summary and what is left.`
 

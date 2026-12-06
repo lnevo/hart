@@ -143,6 +143,7 @@ READY_VARS = {
     "REPLACE_BODY",
     "NEW_PR",
     "PR",
+    "BG",
 }
 MAKE_EXPANSION = re.compile(r"\$[({]")
 READY_OPTIONS = {
@@ -161,6 +162,9 @@ READY_OPTIONS = {
     "-h",
     "--help",
 }
+BGJOB_SCRIPT = "tools/agent/bgjob.py"  # why: make ready BG=1 runs ready.py through it, so its line is read as ready's
+PANELS = {"--check", "--full"}
+BG_FORMS = {("wait", "ready"): set(), ("wait", "panels"): set(), ("start", "panels"): PANELS, ("run", "panels"): PANELS}
 SYNC_SCRIPT = "tools/agent/sync_main.py"
 SYNC_VARS = {"CONTINUE=1", "ABORT=1"}
 SYNC_OPTIONS = {"--continue", "--abort", "-h", "--help"}
@@ -417,15 +421,17 @@ def ready_call(program: str, args: list[str]) -> bool | None:
                 for a in rest
             )
         )
-    if (
-        INTERPRETER.fullmatch(program)
-        and program not in SHELLS
-        and words[:1]
-        and os.path.normpath(words[0]) == READY_SCRIPT
-    ):
+    script = (
+        os.path.normpath(words[0]) if words[:1] and INTERPRETER.fullmatch(program) and program not in SHELLS else ""
+    )
+    if script == READY_SCRIPT or (script == BGJOB_SCRIPT and words[1:3] == ["start", "ready"]):
+        opts = words[1:] if script == READY_SCRIPT else words[3:]
         return ready_redirects_safe(args) and all(
-            a.split("=", 1)[0] in READY_OPTIONS for a in words[1:] if a.startswith("-")
+            a.split("=", 1)[0] in READY_OPTIONS for a in opts if a.startswith("-")
         )
+    if script == BGJOB_SCRIPT:
+        form = BG_FORMS.get(tuple(words[1:3]))
+        return ready_redirects_safe(args) and form is not None and set(words[3:]) <= form
     return None
 
 

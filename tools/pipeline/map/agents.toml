@@ -346,6 +346,18 @@ path = "tools/ops/whois.py"
 desc = "make whois FILE=<path>: for one file or folder, the claims and worktrees on it (orient.py), the open PRs touching it (one gh pr list), the map boxes that write and read it (pipeline_query.py), the nearest AGENTS.md and the named agent whose description names its folder (.claude/agents), and the checks.toml steps that run or read it with the guards among them, so where a new check on it goes; writes nothing."
 
 [[node]]
+id = "tools/agent/bgjob.py"
+label = "bgjob.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/bgjob.py"
+desc = "make ready BG=1 and make panels BG=1: runs the job in a session of its own (log, PID and result in ~/.cache/hart/jobs/<job>-<folder>.*) and returns, for runs past an agent shell's 600 s limit; make ready-wait and make panels-wait print the log's end and exit with the job's code. Only those two jobs and their options; the subagent guard reads its line as make ready's."
+links = [
+  { to = "tools/agent/ready.py", label = "make ready BG=1" },
+  { to = "tools/schematic/build_panels.sh", label = "make panels" },
+]
+
+[[node]]
 id = "tools/agent/land.py"
 label = "land.py"
 kind = "generator"
