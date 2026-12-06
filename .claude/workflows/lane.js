@@ -61,6 +61,12 @@ const VERDICT = {
 const REVIEW_ROUND_MIN = 35
 const CHECK_MIN = 15
 
+// Model per task (lane P-L19): the low review of a low-risk PR runs on sonnet; the high review, the second review and
+// every build and fix inherit the session's model. finding-verifier is sonnet in its agent file; on a risky PR its
+// verdict decides whether a bug on a guard or layout path is fixed or dropped, so there it runs on opus.
+const SMALL = 'sonnet'
+const LARGE = 'opus'
+
 const project = (args && args.project) || 'the project page'
 const slug = String(project).replace(/^.*\//, '').replace(/\.md$/, '')
 const etaNote = (l, minutes, text) => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"`
@@ -110,7 +116,7 @@ const results = await pipeline(
     if (!r || !r.pr) return { l, r, stop: 'build returned no PR' }
     const deep = l.risky === undefined ? risky(r.files) : !!l.risky
     const rev = await agent(reviewPrompt(l, r, deep), {
-      label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low',
+      label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low', ...(deep ? {} : { model: SMALL }),
     })
     if (!rev) return { l, r, stop: 'review agent returned nothing' }
     const found = (rev.findings || []).filter((f) => deep || f.severity === 'important')
@@ -119,7 +125,8 @@ const results = await pipeline(
   async (s) => {
     if (s.stop) return s
     const judged = await parallel(s.findings.map((f) => () =>
-      agent(verifyPrompt(s.r, f), { label: `verify ${s.l.id}`, phase: 'Verify', agentType: 'finding-verifier', schema: VERDICT })
+      agent(verifyPrompt(s.r, f), { label: `verify ${s.l.id}`, phase: 'Verify', agentType: 'finding-verifier', schema: VERDICT,
+        ...(s.deep ? { model: LARGE } : {}) })
         .then((v) => ({ f, v }))))
     const lost = judged.filter((x) => !x || !x.v).length
     if (lost) return { ...s, stop: `${lost} finding(s) not verified (verifier returned nothing)`, open: s.findings }
