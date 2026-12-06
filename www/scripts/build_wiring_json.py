@@ -201,10 +201,15 @@ def data_text(inv: ViewerData) -> str:
     return render(inv)
 
 
+def today() -> str:
+    """The build date, read from the clock (tests pin it here)."""
+    return dt.date.today().isoformat()
+
+
 def build(wb: Workbook | None = None) -> Built:
     """The viewer data from the wiring model, dated today (its build date)."""
     built = build_inventory(wb)
-    built.data["source"]["built"] = dt.date.today().isoformat()
+    built.data["source"]["built"] = today()
     return built
 
 
