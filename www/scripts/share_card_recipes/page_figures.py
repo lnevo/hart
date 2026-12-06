@@ -91,8 +91,7 @@ def pipeline_map() -> Image.Image:
 
 
 def _fill_band(im: Image.Image) -> Image.Image:
-    """The pipeline map's one lane band, centred on a card filled with the band's own colour: the drawing is wider
-    than a card, so Fit leaves page background above and below it."""
+    """The pipeline map's one lane band, centred on a card in the band's colour (the drawing is wider than a card)."""
     from PIL import Image
 
     bg = (250, 250, 250)  # the page background, #fafafa (forced by the hide style above)
@@ -163,3 +162,25 @@ def coraopolis_record() -> Image.Image:
 
     im = Image.open(PORTAL / "assets/history/coraopolis-record_bring-back-the-trolleys.jpg").convert("RGB")
     return kit.card(im.crop((0, 0, im.width, round(im.width * H / W))))
+
+
+def agents_route() -> Image.Image:
+    """behind-agents: the page's route diagram, three lanes joining main at the land step."""
+    page = "behind/agents.html"
+    text = (PORTAL / page).read_text(encoding="utf-8")
+    script = re.findall(r"<script>(.*?)</script>", text, re.S)[-1]
+    style = (
+        _page_style(page)
+        + "body{background:#163128;font-family:var(--font-body);color:#fff}"
+        + ".t{position:absolute;left:60px;top:58px;font:700 74px/1 var(--font-display);letter-spacing:.02em}"
+        + ".s{position:absolute;left:62px;top:150px;font-size:27px;color:#a9bdb2}"
+        + ".stage{position:absolute;left:30px;top:235px;width:950px;transform:scale(1.2);transform-origin:0 0}"
+        + ".stage .ag-fig{margin:0}"
+    )
+    body = (
+        "<div class=t>How agents work on HART</div>"
+        "<div class=s>One worktree per lane, one pull request per change, GitHub merges</div>"
+        "<div class=stage><div class=ag-fig id=route><svg id=rs></svg></div></div>"
+        f"<script>{script}</script>"
+    )
+    return kit.card(kit.draw("agents-route", body, style, ("css/ops.css",)))
