@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make ready BG=1 and make panels BG=1, with their -wait commands: the map box tools/agent/bgjob.py."""
+"""make ready BG=1, make panels BG=1 and their -wait commands (wiki/projects/process-reset.md, P-L23b)."""
 
 from __future__ import annotations
 

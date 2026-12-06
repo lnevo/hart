@@ -1,4 +1,4 @@
-"""make ready BG=1, make panels BG=1 and their -wait commands (tools/agent/bgjob.py; process-reset P-L23b)."""
+"""tools/agent/bgjob.py, the background make ready and make panels (wiki/projects/process-reset.md, P-L23b)."""
 
 from __future__ import annotations
 
