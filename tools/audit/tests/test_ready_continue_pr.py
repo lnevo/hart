@@ -1,0 +1,108 @@
+"""make ready PR=N: a fix agent in its own isolation worktree pushes to open PR N's branch (lane workflow fixes)."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+import unittest
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+
+def load(path: Path, name: str) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+T = load(Path(__file__).with_name("test_ready.py"), "hart_test_ready_base_continue")
+R, sh = T.R, T.sh
+ReadyCase: Any = T.ReadyCase
+LANE = "agent/claude/lane"
+
+
+class LaneGitHub(T.FakeGitHub):  # type: ignore[misc,name-defined]
+    """PR 7 is open on LANE; `pr view 7` and `pr view LANE` both answer it."""
+
+    def __init__(self) -> None:
+        super().__init__(open_pr=True)
+        self.head = LANE
+        self.state = "OPEN"
+
+    def __call__(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        args = list(args)
+        if args[:2] == ["pr", "view"] and args[2] not in ("7", LANE):
+            self.calls.append(args)
+            return subprocess.CompletedProcess(args, 1, "", "no pull requests found")
+        done = super().__call__(repo, args)
+        if args[:2] == ["pr", "view"] and done.returncode == 0:
+            data = json.loads(done.stdout)
+            data["state"] = self.state
+            return subprocess.CompletedProcess(args, 0, json.dumps(data), "")
+        return done
+
+
+class ContinuePr(ReadyCase):
+    def setUp(self) -> None:
+        super().setUp()
+        sh("git", "checkout", "-q", "-b", LANE, "origin/main", cwd=self.main)
+        (self.main / "b.txt").write_text("lane\n")
+        sh("git", "commit", "-q", "-am", "lane: b", cwd=self.main)
+        sh("git", "push", "-q", "origin", LANE, cwd=self.main)
+        sh("git", "checkout", "-q", "main", cwd=self.main)
+        sh("git", "branch", "-m", "worktree-agent-fix1", cwd=self.wt)
+        self.gh = LaneGitHub()
+
+    def continue_pr(self, **over: Any) -> Any:
+        req = R.Request(("a.txt",), "fix: review finding", "", "Fixed the finding.", pr=7, **over)
+        return R.ready(self.wt, req, self.tools())
+
+    def merge_lane(self) -> None:
+        sh("git", "fetch", "-q", "origin", f"+refs/heads/{LANE}:refs/remotes/origin/{LANE}", cwd=self.wt)
+        sh("git", "merge", "-q", "--no-edit", f"origin/{LANE}", cwd=self.wt)
+
+    def test_head_goes_to_the_pr_branch_and_the_worktree_branch_keeps_its_name(self) -> None:
+        self.merge_lane()
+        self.change()
+        shipped = self.continue_pr()
+        self.assertEqual(7, shipped.pr)
+        self.assertEqual(shipped.head, sh("git", "rev-parse", f"origin/{LANE}", cwd=self.wt))
+        self.assertEqual("worktree-agent-fix1", sh("git", "branch", "--show-current", cwd=self.wt))
+        self.assertEqual("", sh("git", "ls-remote", "--heads", "origin", "worktree-agent-fix1", cwd=self.wt))
+        self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
+        self.assertIn("Fixed the finding.", self.gh.edits[-1])
+
+    def test_a_head_without_the_pr_commits_is_refused_before_any_commit(self) -> None:
+        self.change()
+        head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        with self.assertRaisesRegex(R.ReadyError, "make sync-main PR=7"):
+            self.continue_pr()
+        self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
+
+    def test_a_closed_pr_is_refused(self) -> None:
+        self.merge_lane()
+        self.change()
+        self.gh.state = "MERGED"
+        with self.assertRaisesRegex(R.ReadyError, "merged; PR= continues an open PR only"):
+            self.continue_pr()
+
+    def test_pr_takes_no_branch_topic_or_new_pr(self) -> None:
+        for over in ({"branch": "agent/claude/x"}, {"topic": "x"}, {"new_pr": True}):
+            with self.subTest(over=over), self.assertRaisesRegex(R.ReadyError, "takes no NEW_PR, BRANCH or TOPIC"):
+                self.continue_pr(**over)
+
+    def test_the_make_target_passes_pr(self) -> None:
+        out = subprocess.run(
+            ["make", "-n", "ready", "TITLE=t", "BODY=b", "PR=7"], cwd=T.ROOT, capture_output=True, text=True
+        )
+        self.assertIn("--pr '7'", out.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -36,6 +36,7 @@ import events  # noqa: E402
 import summary  # noqa: E402
 
 SCHEMA = 1
+REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # the commit the wiki pages are read from
 DAYS = 14  # how far back the page looks
 SAMPLE_HOURS = 24  # host load chart
 BLOCKS_SHOWN = 30
@@ -102,7 +103,7 @@ def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
     """{slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot answer."""
     try:
         names = run(
-            ["git", "-C", str(REPO), "ls-tree", "--name-only", "origin/main", folder],
+            ["git", "-C", str(REPO), "ls-tree", "--name-only", REF, folder],
             capture_output=True,
             text=True,
             check=True,
@@ -112,7 +113,7 @@ def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
         for name in names:
             if name.endswith(".md") and (only is None or Path(name).stem in only):
                 out[Path(name).stem] = run(
-                    ["git", "-C", str(REPO), "show", f"origin/main:{name}"],
+                    ["git", "-C", str(REPO), "show", f"{REF}:{name}"],
                     capture_output=True,
                     text=True,
                     check=True,

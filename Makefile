@@ -1,7 +1,7 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help capacity mqtt-clean mqtt-watch wt note wt-sweep orient whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note wt-sweep orient whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -63,12 +63,13 @@ pr-kind:  ## Does this branch need make remote? Prints docs, light (make static 
 	@python3 tools/ci/changed_kind.py --git
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
-ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1] [REPLACE_BODY=1] [NEW_PR=1 TOPIC=<topic> (another PR from this worktree, stacked on its open one)]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR; with the PR open, BODY or BODY_FILE goes under an Update heading in its description (REPLACE_BODY=1: replaces it) (never merges)
+ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1] [REPLACE_BODY=1] [NEW_PR=1 TOPIC=<topic> (another PR from this worktree, stacked on its open one)] [PR=N (push to open PR N's branch, after make sync-main PR=N)]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR; with the PR open, BODY or BODY_FILE goes under an Update heading in its description (REPLACE_BODY=1: replaces it) (never merges)
 	@python3 tools/agent/ready.py --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) \
 	  --msg-file $(call ready_arg,MSG_FILE) --title $(call ready_arg,TITLE) \
 	  --body $(call ready_arg,BODY) --body-file $(call ready_arg,BODY_FILE) \
 	  --branch $(call ready_arg,BRANCH) --topic $(call ready_arg,TOPIC) $(if $(filter 1 yes true,$(REMOTE)),--remote) \
-	  $(if $(filter 1 yes true,$(REPLACE_BODY)),--replace-body) $(if $(filter 1 yes true,$(NEW_PR)),--new-pr)
+	  $(if $(filter 1 yes true,$(REPLACE_BODY)),--replace-body) $(if $(filter 1 yes true,$(NEW_PR)),--new-pr) \
+	  $(if $(PR),--pr $(call ready_arg,PR))
 
 # ready_arg: one ready.py argument from the variable named $(1), single-quoted. A newline would end the recipe line,
 # so each backslash becomes \\ and each newline \n; ready.py --escaped reads them back.
@@ -78,8 +79,12 @@ define ready_nl
 endef
 ready_arg = '$(subst ','"'"',$(subst $(ready_nl),\n,$(subst \,\\,$(value $(1)))))'
 
-sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
-	@python3 tools/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort) $(foreach k,$(KEEP),--keep '$(subst ','\'',$(k))')
+sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; PR=N merges open PR N's branch instead, so a fix agent in its own worktree continues that PR; a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
+	@python3 tools/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort) $(foreach k,$(KEEP),--keep '$(subst ','\'',$(k))') $(if $(PR),--pr $(call ready_arg,PR))
+
+status-preview:  ## The status portal as it will look once branches merge: make status-preview BRANCHES="topic-or-branch-or-PR ..." [OUT=dir]; origin/main with each merged, built to a temp folder (printed); nothing pushed
+	@test -n "$(BRANCHES)" || { echo 'make status-preview: set BRANCHES="a b"' >&2; exit 2; }
+	@python3 tools/status/preview.py $(foreach b,$(BRANCHES),'$(subst ','\'',$(b))') $(if $(OUT),--out '$(subst ','\'',$(OUT))')
 
 capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold)
 	@python3 tools/agent/capacity.py $(if $(CAN),--can $(CAN))

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Ship a lane's work from its worktree: commit, merge main when the rule says so, check, push, remote run, PR.
 
-    make ready TITLE="fix(x): what changed" BODY_FILE=path  [FILES= MSG= MSG_FILE= BODY= BRANCH= TOPIC= REMOTE=1]
+    make ready TITLE="fix(x): what changed" BODY_FILE=path  [FILES= MSG= MSG_FILE= BODY= BRANCH= TOPIC= REMOTE=1 PR=N]
+
+PR=N continues open PR N from another worktree (a fix agent in its own isolation worktree): after `make sync-main
+PR=N` merged that PR's branch into HEAD, the worktree's branch keeps its name and HEAD is pushed to the PR's branch.
 
 Run at the top of an agent worktree (under .claude/worktrees/); each step stops the run with a message on failure:
 
@@ -125,6 +128,7 @@ class Request:
     notes: tuple[str, ...] = ()
     replace_body: bool = False
     new_pr: bool = False
+    pr: int = 0  # PR=N: push to open PR N's branch from this worktree (after make sync-main PR=N)
 
 
 @dataclass(frozen=True)
@@ -257,9 +261,8 @@ def main_checkout(repo: Path) -> Path:
     return Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
 
-def check_place(repo: Path, rename_to: str = "", topic: str = "") -> str:
-    """The branch name, once `repo` is the top of an agent worktree on an agent/claude/* branch. An isolation
-    worktree's worktree-agent-* branch is renamed to `rename_to`, else agent/claude/<topic or folder name>."""
+def check_worktree(repo: Path) -> Path:
+    """The worktree top, once `repo` is the top of an agent worktree (not the main checkout, not a subfolder)."""
     git_dir = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-dir"))
     common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     if git_dir == common:
@@ -269,6 +272,13 @@ def check_place(repo: Path, rename_to: str = "", topic: str = "") -> str:
         raise ReadyError(f"run make ready at the top of the worktree ({top}), not in a subfolder")
     if top.parent != (common.parent / WORKTREES).resolve():
         raise ReadyError(f"{top} is not an agent worktree under {common.parent / WORKTREES}")
+    return top
+
+
+def check_place(repo: Path, rename_to: str = "", topic: str = "") -> str:
+    """The branch name, once `repo` is the top of an agent worktree on an agent/claude/* branch. An isolation
+    worktree's worktree-agent-* branch is renamed to `rename_to`, else agent/claude/<topic or folder name>."""
+    top = check_worktree(repo)
     current = git(repo, "branch", "--show-current")
     if not rename_to and ISOLATION_BRANCH.fullmatch(current):
         rename_to = f"agent/claude/{topic or top.name}"
@@ -749,14 +759,43 @@ def open_pr(
     return created.number, created.url, False
 
 
+def continued_branch(repo: Path, tools: Tools, number: int) -> str:
+    """PR=N: open PR N's head branch, once this worktree's HEAD holds a commit of that PR (make sync-main PR=N)."""
+    view = tools.gh(repo, ["pr", "view", str(number), "--json", "number,url,state,headRefName,isDraft,body"])
+    if view.returncode != 0:
+        raise ReadyError(f"gh pr view {number} failed: {(view.stdout + view.stderr).strip()}")
+    try:
+        data = json.loads(view.stdout)
+        state, head = str(data["state"]), str(data["headRefName"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ReadyError(f"gh pr view {number} gave no state and head: {view.stdout.strip()}") from exc
+    if state != "OPEN":
+        raise ReadyError(f"PR #{number} is {state.lower()}; PR= continues an open PR only")
+    check_branch(head)
+    if not lines(git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{head}")):
+        raise ReadyError(f"PR #{number}'s branch {head} is not on origin")
+    git(repo, "fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/origin/{head}")
+    base = git(repo, "merge-base", "HEAD", f"origin/{head}")
+    if is_ancestor(repo, base, "origin/main"):
+        raise ReadyError(f"HEAD holds no commit of PR #{number}: run make sync-main PR={number} before editing")
+    return head
+
+
 def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools = tools or Tools()
     say = tools.say
+    if req.pr and (req.new_pr or req.branch or req.topic):
+        raise ReadyError("PR=N ships to that PR's branch; it takes no NEW_PR, BRANCH or TOPIC")
     if req.new_pr and not (req.branch or req.topic):
         raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
-    stacking = req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current"))
-    branch = check_place(repo, "" if stacking else req.branch, "" if stacking else req.topic)
-    branch = shipping_branch(repo, tools, req, branch)
+    if req.pr:
+        check_worktree(repo)
+        branch = continued_branch(repo, tools, req.pr)
+        say(f"PR={req.pr}: HEAD goes to {branch}")
+    else:
+        stacking = req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current"))
+        branch = check_place(repo, "" if stacking else req.branch, "" if stacking else req.topic)
+        branch = shipping_branch(repo, tools, req, branch)
     if not req.msg.strip() and req.title.strip():
         req = replace(req, msg=req.title)
     name_check = private_name_check(repo)
@@ -867,6 +906,13 @@ def main(argv: list[str] | None = None) -> int:
         help="a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)",
     )
     parser.add_argument(
+        "--pr",
+        type=int,
+        default=0,
+        metavar="N",
+        help="push to open PR N's branch from this worktree, after make sync-main PR=N (PR=N)",
+    )
+    parser.add_argument(
         "--escaped",
         action="store_true",
         help="the text values carry backslash escapes (the Makefile's form, so that MSG and BODY may hold newlines)",
@@ -893,6 +939,7 @@ def main(argv: list[str] | None = None) -> int:
                 (args.body_file, args.msg_file),
                 args.replace_body,
                 args.new_pr,
+                args.pr,
             ),
         )
     except (OSError, ReadyError) as exc:

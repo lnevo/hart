@@ -4,6 +4,8 @@
     make sync-main                  fetch origin and merge origin/main; a clean merge commits
     make sync-main CONTINUE=1       stage the resolved files by name and commit the merge (--continue)
     make sync-main ABORT=1          give up the merge in progress (--abort)
+    make sync-main PR=N             merge open PR N's branch instead (--pr N): a fix agent in its own worktree
+                                    continues that PR, then ships with make ready PR=N
 
 Run in an agent worktree (under the main checkout's .claude/worktrees/), on any branch but main. The main checkout,
 main itself and a detached HEAD are refused. A plain run also needs no merge in progress. Uncommitted edits stay in
@@ -46,7 +48,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
-from ready import WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
+from ready import BRANCH, WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
 
 UPSTREAM = "origin/main"
 START = re.compile(r"<{7}(?: |$)")
@@ -197,23 +199,52 @@ def report_conflicts(top: Path, say: Callable[[str], None]) -> int:
     return 1
 
 
-def sync(top: Path, branch: str, say: Callable[[str], None]) -> int:
+def gh_pr_view(top: Path, number: int) -> subprocess.CompletedProcess[str]:
+    """The script's one gh call: read PR `number`'s state and head."""
+    argv = ["gh", "pr", "view", str(number), "--json", "state,headRefName,isCrossRepository"]
+    return subprocess.run(argv, cwd=top, capture_output=True, text=True)
+
+
+def pr_head(top: Path, number: int) -> str:
+    """Open PR `number`'s head branch, an agent/claude/* branch on origin."""
+    view = gh_pr_view(top, number)
+    if view.returncode != 0:
+        raise SyncError(f"gh pr view {number} failed: {(view.stdout + view.stderr).strip()}")
+    try:
+        data = json.loads(view.stdout)
+        state, head, fork = str(data["state"]), str(data["headRefName"]), bool(data.get("isCrossRepository"))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise SyncError(f"gh pr view {number} gave no state and head: {view.stdout.strip()}") from exc
+    if state != "OPEN" or fork or not BRANCH.fullmatch(head):
+        raise SyncError(f"PR #{number} is {state.lower()}, head {head}: only an open agent/claude/* PR here")
+    return head
+
+
+def sync(top: Path, branch: str, say: Callable[[str], None], pr: int = 0) -> int:
     if merging(top):
         raise SyncError("a merge is in progress; run make sync-main CONTINUE=1 or ABORT=1")
-    git(top, "fetch", "-q", "origin")
+    if pr:
+        head = pr_head(top, pr)
+        git(top, "fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/origin/{head}")
+        upstream = f"origin/{head}"
+    else:
+        git(top, "fetch", "-q", "origin")
+        upstream = UPSTREAM
     record_path(top).unlink(missing_ok=True)  # one left by a merge aborted outside this script
-    done = subprocess.run(["git", "merge", "--no-edit", UPSTREAM], cwd=top, capture_output=True, text=True)
+    done = subprocess.run(["git", "merge", "--no-edit", upstream], cwd=top, capture_output=True, text=True)
     if done.returncode == 0:
         if "Already up to date" in done.stdout:
-            say(f"{branch} already has {UPSTREAM}; nothing to merge")
+            say(f"{branch} already has {upstream}; nothing to merge")
         else:
-            say(f"merged {UPSTREAM} into {branch}: {git(top, 'rev-parse', 'HEAD')}")
+            say(f"merged {upstream} into {branch}: {git(top, 'rev-parse', 'HEAD')}")
+        if pr:
+            say(f"edit, then ship with make ready PR={pr} (it pushes to {head})")
         return 0
     if merging(top) and conflicts(top):
         return report_conflicts(top, say)
     if merging(top):
         subprocess.run(["git", "merge", "--abort"], cwd=top, capture_output=True)
-    raise SyncError(f"git merge {UPSTREAM} failed:\n{(done.stdout + done.stderr).strip()}")
+    raise SyncError(f"git merge {upstream} failed:\n{(done.stdout + done.stderr).strip()}")
 
 
 def resume(top: Path, branch: str, say: Callable[[str], None], keep: tuple[str, ...] = ()) -> int:
@@ -237,7 +268,7 @@ def resume(top: Path, branch: str, say: Callable[[str], None], keep: tuple[str, 
         say(f"staged {conflict.path}")
     git(top, "commit", "--no-edit", "-q")
     record_path(top).unlink(missing_ok=True)
-    say(f"merged {UPSTREAM} into {branch}: {git(top, 'rev-parse', 'HEAD')}")
+    say(f"merge committed on {branch}: {git(top, 'rev-parse', 'HEAD')}")
     unstaged = lines(git(top, "status", "--porcelain", "--untracked-files=no"))
     if unstaged:
         say("left unstaged (not part of the conflict): " + ", ".join(e[3:] for e in unstaged))
@@ -265,14 +296,19 @@ def main(argv: list[str] | None = None, repo: Path | None = None, say: Callable[
         metavar="PATH",
         help="with --continue: a conflicted file without markers that is right as the merge left it",
     )
+    parser.add_argument("--pr", type=int, default=0, metavar="N", help="merge open PR N's branch, not origin/main")
     args = parser.parse_args(argv)
     if args.keep and not args.resume:
         parser.error("--keep goes with --continue")
+    if args.pr and (args.resume or args.abort):
+        parser.error("--pr starts a merge; --continue and --abort need no PR")
     try:
         top, branch = check_place(repo or Path.cwd())
         if args.resume:
             return resume(top, branch, say, tuple(args.keep))
-        return (abort if args.abort else sync)(top, branch, say)
+        if args.abort:
+            return abort(top, branch, say)
+        return sync(top, branch, say, args.pr)
     except ReadyError as exc:
         print(f"make sync-main: {exc}", file=sys.stderr)
         return 2

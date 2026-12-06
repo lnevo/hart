@@ -21,6 +21,7 @@ On "go" for a hand-off, run its independent items as parallel agents without bei
 - Size each brief to one PR's work within the agent's run budget ([`brief-reference.md`](brief-reference.md#run-budget)); split larger work into two lanes.
 - Copy the [brief template](brief-reference.md#brief-template) and fill it in; keep every line. Write the attribution file first (`handoff-notes.md`, Ship), or `make ready` stops.
 - Every editing agent ships with `make ready`, its only checkpoint; the coordinator lands every PR, after the lane's report. Say which agent and model got each item. A coordinator that leaves follows "Hand-over" in `handoff-notes.md`.
+- When the owner has asked for workflows, run lanes with the saved `lane` workflow (`.claude/workflows/lane.js`; args: project page and lanes with brief and agent). It builds, reviews by the paths touched, sends each finding to `finding-verifier`, and has the fix agent continue the same PR (`make sync-main PR=N`, then `make ready PR=N`). It returns the PRs to land; subagents may not run `make land`. Report cards: the `rescore` workflow. Preview a portal change before it lands: `make status-preview BRANCHES=`.
 
 ## While they run
 
