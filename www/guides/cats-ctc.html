@@ -34,15 +34,15 @@
 
 <p>At CATS start, LogixNG hides <strong>WiThrottle</strong> (IQC:AUTO:0001). IQC:AUTO:0004 then hides <strong>HART Railroad</strong> only — CATS is detected from the running app (<code>cats.apps.Crandic</code> or Windows <code>CatsConfig.xml</code>), not merely from <code>cats.jar</code> on the classpath. PanelPro leaves <strong>HART Railroad</strong> visible so the geographic desk still works.</p>
 
-<p>The CTC desk covers all three levels. Staging, main and upper are all CTC: CATS holds their signals. A route set up the helix from staging stops at the first signal on the level (signal 136RA on main, 136RB on upper) until the dispatcher clears it. The ABS desk (<a href="https://github.com/lnevo/hart/blob/main/cats/panels/HART_ABS.xml"><code>HART_ABS.xml</code></a>) is all ABS.</p>
+<p>The CTC desk covers all three levels. Staging, main and upper are all CTC, with CATS holding their signals. A route set up the helix from staging stops at the first signal on the level (signal 136RA on main, 136RB on upper) until the dispatcher clears it. The ABS desk (<a href="https://github.com/lnevo/hart/blob/main/cats/panels/HART_ABS.xml"><code>HART_ABS.xml</code></a>) is all ABS.</p>
 
-<p><strong>Help</strong> and <strong>Quit</strong> on <strong>CTC Panel</strong> sit on the bottom button strip (with Restart RPi / Shutdown RPi). The Digicon <strong>Dispatcher Panel</strong> is schematic-only — no Help/Quit bar. Do not add a second File -&gt; Quit; CATS already has File -&gt; Exit. Quit on the strip uses JMRI <code>Apps.handleQuit()</code> (store prompt, clean shutdown).</p>
+<p><strong>Help</strong> and <strong>Quit</strong> on <strong>CTC Panel</strong> sit on the bottom button strip (with Restart RPi / Shutdown RPi). The Digicon <strong>Dispatcher Panel</strong> is schematic-only — no Help/Quit bar. CATS already has File -&gt; Exit, so do not add a second File -&gt; Quit. Quit on the strip uses JMRI <code>Apps.handleQuit()</code> (store prompt, clean shutdown).</p>
 
 <hr>
 
 <h2>1. Reading the Digicon panel</h2>
 
-<p>The schematic runs <strong>west → east</strong> (left → right): Brick → Plane → OS Barn → East End → Princess, with South Yard on the ladder and OS K-1 / OS K-2 at the east end. It is an <strong>interlocking diagram</strong>, not a scale map.</p>
+<p>The schematic runs <strong>west → east</strong> (left → right): Brick → Plane → OS Barn → East End → Princess, with South Yard on the ladder and OS K-1 / OS K-2 at the east end. It is an <strong>interlocking diagram</strong> and is not drawn to scale.</p>
 
 <div class="table-wrap"><table class="data-table"><thead><tr><th>What you see</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>Track color</strong></td><td>Occupancy (from JMRI/MQTT detectors)</td></tr><tr><td><strong>Green arrows</strong></td><td>Active route through that block, direction of travel</td></tr><tr><td><strong>Signal icon color</strong></td><td>Rough mirror of field aspect: idle (white/grey), yellow (approach), green (clear path), red (stop / blocked)</td></tr><tr><td><strong>White vs grey signal</strong></td><td>White = engineer sees a mast at that CP (control point); grey = panel-only CP</td></tr><tr><td><strong>Switch alignment</strong></td><td>Normal vs reverse on the schematic (field feedback)</td></tr></tbody></table></div>
 
@@ -107,8 +107,8 @@
 
 <ul>
 <li>Do not stack contradictory paths through the same plant.</li>
-<li>Stacked routes still respect occupancy — they run when clear, not on a timer.</li>
-<li>On large loops, extended-route search can get confused; keep stacks to sensible CP pairs.</li>
+<li>Stacked routes still respect occupancy — they run when the route is clear.</li>
+<li>Extended-route search can get confused on large loops, so keep stacks to sensible CP pairs.</li>
 </ul>
 <hr>
 
@@ -161,7 +161,7 @@
 <h2>8. Rules of thumb (HART)</h2>
 
 <ol>
-<li><strong>One dispatcher, one CTC authority</strong> — CATS CTC <em>or</em> JMRI USS, not both.</li>
+<li><strong>One CTC system at a time</strong>: CATS CTC <em>or</em> JMRI USS.</li>
 <li><strong>Signals govern</strong> — if the mast is Stop, the train stops. If CATS rejects a route, find occupancy, points, or an opposing reservation before overriding.</li>
 <li><strong>Line switches before you expect diverging clears</strong> — quick routes do not throw turnouts; N/X does.</li>
 <li><strong>Do not move points under a train</strong> — CATS waits on turnout safety delay; still check the schematic.</li>

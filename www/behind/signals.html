@@ -89,10 +89,10 @@
       <h2>Discovering the routes</h2>
       <p>
         Signal Mast Logic is the list of routes from each mast to the next one it can reach, with the
-        switches each route needs and the blocks it crosses. Nobody writes these. JMRI's Layout Editor has
-        a Discover function that walks the drawn track from every mast to every mast it can reach in the
+        switches each route needs and the blocks it crosses. They are not written by hand. JMRI's Layout Editor has
+        a Discover function that walks the drawn track from each mast to the masts it can reach in the
         direction it faces, and writes the logic itself. The masts are drawn at block boundaries on the
-        Layout Editor panel, so the panel drawing is all Discover needs.
+        Layout Editor panel, so Discover needs only the panel drawing.
       </p>
       <p>
         Discover runs on a copy of the JMRI setup, never on a host the layout uses, and its result goes

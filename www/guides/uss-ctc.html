@@ -22,7 +22,7 @@
 
 <p><strong>Publication:</strong> DS-DISP · Rev A · Eff 2026-08-19<br><strong>Railroad:</strong> HART Railroad · Pittsburgh &amp; Chartiers Valley Division · Neville Island Operations<br><strong>Scope:</strong> JMRI (Java Model Railroad Interface) USS CTC machine (<strong>USS CTC</strong>), basic dispatching rules</p>
 
-<p>This machine is a model of a US&amp;S Centralized Traffic Control panel: you line switches and signals from here, and the interlocking logic — not you — decides whether a signal can actually clear. Field signal aspects are computed by JMRI signal logic (ABS rules behind your CTC authority). You grant permission; the plant protects the railroad.</p>
+<p>This machine is a model of a US&amp;S Centralized Traffic Control panel: you line switches and signals from here, and the interlocking logic — not you — decides whether a signal can actually clear. Field signal aspects are computed by JMRI signal logic (ABS rules behind your CTC authority). You grant permission, and the interlocking keeps the moves safe.</p>
 
 <p>To <strong>run a train automatically</strong> between stations, use Dispatcher System, not this machine: <a href="https://github.com/lnevo/hart/blob/main/jmri/layouts/hart/dispatcher/DISPATCHER_GUIDE.md"><code>jmri/layouts/hart/dispatcher/DISPATCHER_GUIDE.md</code></a> (DS-AUTO).</p>
 
@@ -53,7 +53,7 @@
 <li>Check the OS lamp is <strong>dark</strong> (plant unoccupied).</li>
 <li>Set the <strong>switch lever</strong> for the route you want (N or R) and <strong>press code</strong>. Wait for the N or R indicator to light — that is field correspondence, the points actually moved. An unlit pair means the switch is still in motion or failed.</li>
 <li>Move the <strong>signal lever</strong>: <strong>R</strong> for an <strong>eastward</strong> (rightward) move through the plant, <strong>L</strong> for a <strong>westward</strong> (leftward) move.</li>
-<li><strong>Press code.</strong> The machine checks traffic locking. If the route is valid, the signal indicator lights and the field mast is released — the signal system then shows the best aspect the track conditions allow (Clear, Approach, Medium Clear on a diverging route, Restricting from a dwarf). If the request conflicts with an opposing route or the points, the machine <strong>rejects it</strong> and the signal stays at Stop. That is the machine doing its job, not a fault.</li>
+<li><strong>Press code.</strong> The machine checks traffic locking. If the route is valid, the signal indicator lights and the field mast is released — the signal system then shows the best aspect the track conditions allow (Clear, Approach, Medium Clear on a diverging route, Restricting from a dwarf). If the request conflicts with an opposing route or the points, the machine <strong>rejects it</strong> and the signal stays at Stop. That is normal.</li>
 </ol>
 
 <h3>Take a signal away</h3>
@@ -76,14 +76,14 @@
 <li><strong>Signals govern.</strong> A Stop signal means stop — you cannot talk a train past one. If a signal will not clear, find out why (occupancy, points, opposing route) before doing anything else.</li>
 <li><strong>One dispatcher, one machine.</strong> Never run this machine and the CATS CTC panel at the same time — both drive Hold on the same signals and will fight. (The CATS ABS panel is a view-only mimic and is fine.)</li>
 <li><strong>Never move points under a train.</strong> If the OS lamp is red, hands off that column&#x27;s levers until it clears.</li>
-<li><strong>Line switches first, signals second; code after every change.</strong> Nothing happens until you press the code button — and wait for the indicator before you trust the field.</li>
+<li><strong>Line the switches first, then the signals, and code after each change.</strong> Nothing happens until you press the code button — and wait for the indicator before you trust the field.</li>
 <li><strong>Expect rejections.</strong> Traffic locking refuses conflicting or improperly lined routes. Correct the points or wait for the opposing move; do not hammer the code button.</li>
 <li><strong>Respect time locking.</strong> After you take a signal away, wait out the release delay. Plan far enough ahead that you rarely need to snatch a signal back from an approaching train.</li>
 <li><strong>Keep mainline columns Locked.</strong> Switches <strong>116, 103, and 110</strong> boot <strong>Local</strong> so the yard crew can throw the ladder without a code. Re-lock a column only if you need to take it back from the desk. Other columns stay Locked unless you hand them to a crew — plant unoccupied, signals at Stop — and re-lock the moment they report clear. You have no route protection through an unlocked switch.</li>
 <li><strong>Yard ladder is unsignaled.</strong> Switches 116 and 103 have <strong>no signal levers</strong>. The westbound home into OS Barn from the yard lead is <strong>Mast 8LB</strong> on the 117 column. Switch 17 and the rest of the South Yard ladder are occupancy-only. The OS McKees Rocks / OS McKeesport stubs and yard tracks are restricted-speed territory beyond the dwarf.</li>
 <li><strong>During an automated dispatch, hands off the throttle.</strong> A phone throttle press on a dispatched locomotive flips its direction bit and the auto train will run the wrong way. Release the locomotive from WiThrottle before dispatching; if an auto train stalls, terminate the dispatch and re-dispatch — never nudge it.</li>
 <li><strong>Log your railroad.</strong> Note trains, routes granted, and anything abnormal (failed correspondence, unexpected occupancy). The next dispatcher inherits your plant exactly as you leave it.</li>
-<li><strong>When in doubt, leave everything at Stop.</strong> A red railroad is a safe railroad; sort the situation out before granting new authority.</li>
+<li><strong>When in doubt, leave everything at Stop</strong> and sort out the situation before granting new authority.</li>
 </ol>
 
 <hr>
