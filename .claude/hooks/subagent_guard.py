@@ -421,16 +421,15 @@ def ready_call(program: str, args: list[str]) -> bool | None:
                 for a in rest
             )
         )
-    script = (
-        os.path.normpath(words[0]) if words[:1] and INTERPRETER.fullmatch(program) and program not in SHELLS else ""
-    )
-    if script == READY_SCRIPT or (script == BGJOB_SCRIPT and words[1:3] == ["start", "ready"]):
+    interpreted = words[:1] and INTERPRETER.fullmatch(program) and program not in SHELLS
+    script, action, job = os.path.normpath(words[0]) if interpreted else "", *(words[1:3] + ["", ""])[:2]
+    if script == READY_SCRIPT or (script == BGJOB_SCRIPT and (action, job) == ("start", "ready")):
         opts = words[1:] if script == READY_SCRIPT else words[3:]
         return ready_redirects_safe(args) and all(
             a.split("=", 1)[0] in READY_OPTIONS for a in opts if a.startswith("-")
         )
     if script == BGJOB_SCRIPT:
-        form = BG_FORMS.get(tuple(words[1:3]))
+        form = BG_FORMS.get((action, job)) if len(words) >= 3 else None
         return ready_redirects_safe(args) and form is not None and set(words[3:]) <= form
     return None
 
