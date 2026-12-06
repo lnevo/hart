@@ -449,8 +449,8 @@ class MsgFile(ReadyCase):
         self.assertIn("remote log: /cache/remote-logs/b-1.log (failed: unit-a, panels-x)", text)
         self.assertIn(f"log: {self.tmp / 'logs'}", text)
 
-    def test_data_tests_run_before_the_push(self) -> None:
-        self.assertEqual([R.DATA_TESTS], list(R.Tools().data_tests))
+    def test_data_tests_then_the_github_parity_runs_go_before_the_push(self) -> None:
+        self.assertEqual([s.name for s in R.Tools().data_tests], ["data tests", "github parity"])
 
     def test_a_failed_check_stops_before_the_push(self) -> None:
         self.change()

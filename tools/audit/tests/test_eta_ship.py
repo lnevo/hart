@@ -159,6 +159,17 @@ class Land(unittest.TestCase):
         self.assertEqual(("process-reset", "P-L1"), (merge["project"], merge["lane"]))
         self.assertNotIn("lane_open", merge)
         self.assertNotIn("process-reset", lanes.open_etas(logged(self.folder)))
+        self.assertIn("Lane P-L1 merged: update its row in wiki/projects/process-reset.md\n", out)
+
+    def test_a_refused_land_prints_no_lane_row_reminder(self) -> None:
+        _, out, _ = self.land()
+        self.assertNotIn("update its row", out)
+
+    def test_a_merge_with_no_lane_line_prints_no_lane_row_reminder(self) -> None:
+        self.gh.pr["body"] = "no lane here\nReviewed: /code-review high, 0 findings\n"
+        code, out, _ = self.land()
+        self.assertEqual(0, code, out)
+        self.assertNotIn("update its row", out)
 
     def test_a_merge_that_leaves_the_lane_another_open_pr_keeps_its_eta(self) -> None:
         self.gh.others = [{"number": 13, "body": LANE_BODY}, {"number": 14, "body": "x"}]
