@@ -463,17 +463,6 @@ enforcer = [
 motive = "owner: corrections were becoming rules (process reset)"
 
 [[ruling]]
-id = "R43"
-date = "2026-11-29"
-kind = "owner"
-text = "Sessions on the Mac are held to a fixed cap that low load does not raise."
-scope = "all"
-enforcer = ["judgment"]
-why = "kept for the record of what R23 replaced"
-motive = "owner"
-superseded_by = "R23"
-
-[[ruling]]
 id = "R47"
 date = "2026-12-04"
 kind = "owner"
@@ -557,6 +546,13 @@ date = "2026-11-28"
 withdrawn = "2026-12-04"
 text = "Word and line caps on the root AGENTS.md and on every skill and agent file, with a growth ratchet."
 why = "caps traded words instead of placing rules; R42 and the rulings check replace them"
+
+[[withdrawn]]
+id = "R43"
+date = "2026-11-29"
+withdrawn = "2026-12-06"
+text = "Sessions on the Mac are held to a fixed cap that low load does not raise."
+why = "R23 stands (owner, 2026-12-06): the number of sessions follows measured load"
 
 [[ruling]]
 id = "R46"
