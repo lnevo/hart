@@ -117,7 +117,7 @@ _SCRIPT_TYPE = re.compile(r'\btype=["\x27]?([^"\x27\s>]+)', re.I)
 
 
 def _page_id(text: str) -> str | None:
-    """The page id: body data-page first, else a mount call inside an executable script (not quoted text)."""
+    # why: quoted calls in <code>, comments or data scripts mount nothing; body data-page wins over any call
     text = _COMMENT.sub("", text)
     if m := _BODY_PAGE.search(text):
         return m.group(1)
