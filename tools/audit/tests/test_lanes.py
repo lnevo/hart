@@ -421,7 +421,9 @@ class Takeover(Repo):
         (self.tree / "wiki/projects/slim-down.md").write_text("# Slim\n\nStatus: done\n", encoding="utf-8")
         with self.assertRaises(lanes.LaneError):
             lanes.takeover("slim-down", "hart-a7", self.tree, NOW, [])
-        self.assertEqual((self.tree / "wiki/projects/slim-down.md").read_text(encoding="utf-8"), "# Slim\n\nStatus: done\n")
+        self.assertEqual(
+            (self.tree / "wiki/projects/slim-down.md").read_text(encoding="utf-8"), "# Slim\n\nStatus: done\n"
+        )
         self.assertFalse(self.events.exists())
 
     def test_an_event_that_cannot_be_logged_leaves_the_page(self) -> None:
