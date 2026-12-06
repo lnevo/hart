@@ -2,7 +2,8 @@
 
 Bill of materials and shopping list for the main level benchwork (plywood, lumber and hardware), with supplier SKUs and prices.
 
-From the framing drawings (`main_level_joist_construction.pdf`, closet boxes 2026-10-24, B1 joist 2026-10-25) and plywood cut plan v28.
+From the framing drawings (`main_level_joist_construction.pdf`, closet boxes 2026-10-24, B1 joist 2026-10-25, north and west shelves at -1 2026-12-06) and plywood cut plan v28.
+North and west shelves (with the SW closet strip): joists straight on the girders, deck at -1, 1 in foam on top. SW peninsula, F3 and the closets: deck at 0 on riser blocks.
 Supplier: Riverhead Building Supply (rbscorp.com). Prices as listed on 2026-10-21, before tax.
 1x3 count uses the 3 x 12 ft and 1 x 9 ft sticks on hand first.
 Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3, as Riverhead SKU 2716), used for two of the four 3/4 deck sheets (cut plan sheets A and B; the Baltic is C and D); 4 x 3/4 + 5 x 1/2 needed.
@@ -38,16 +39,32 @@ Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3,
 - South closet box, as built: 15-1/2 joists (box 17 deep, front rail at y 114-1/2), so the east box rail and ledger are 49-1/2.
   One rail and three joists split or were miscut and are cut again; that is in the count. The 38 and 42 offcuts of the
   on-hand sticks go to the east box cross pieces and the SW strip; cut riser blocks from the clean parts of the split pieces.
+- Riser blocks (2026-12-06): only the 14 under the peninsula joists at 0. The 25 on the north and west shelves are
+  gone, which frees about 6-1/2 ft of 1x3 (stick H) for the short west girder section, the step rim and block and
+  the splice plate.
 - Riser blocks are 3 long with a 1 x 1 chamfer (were 5 with a full miter): 2 in of bottom still covers the 1-1/2 flange,
   and the chamfer sits below the joist, so the glue face stays 1-1/2 x 3. Saves about 6-1/2 ft of 1x3.
 - **Confirm 1x3 comes in 16 ft.** If not, buy 2 x 1x3 at 12 ft + 2 at 8 ft (same LF) and splice each flange
   under a joist with a 12" 1x3 scab, glued and screwed. Better: ask for 14 ft; the flanges are 153-3/4 and 154-7/8.
 - Pick the 16 ft pieces by hand: straight, no edge knots in the middle third.
 
+## Foam
+
+1 in foam board (XPS) on the -1 deck: the north shelf, the west shelf and the SW closet strip, about 60.6 sq ft
+(1.9 sheets of 4x8 by area).
+
+- **Buy 3 sheets of 4x8.** Rip each into two 24 x 96 strips. North: 96 + 58. West: 96 + 96 + 3-1/2. Closet strip
+  14 x 36 from the end of the 58 strip. That is just over 2 sheets, so the third covers the 3-1/2 end, the NW fillet
+  and a mistake. Two 4x8s plus a 2x8 panel also works.
+- The +4.25 ledge risers stand on the foam, or go 1 in taller if they stand on the ply.
+- The foam finishes 1/32 below the 0 in deck on F3, the peninsula and the closet floor: within tolerance.
+
 ## Hardboard notes
 
+The seat shims (E) are no longer needed: the front girders now meet the back girders end to end.
+
+
 - 1/4" hardboard is not on Riverhead's online list; the ~$30/sheet is an estimate (other yards list 4x8 tempered at about $22-36). Confirm at the counter.
-- The seat shims (E) come out of these sheets.
 
 ## Rod notes
 
@@ -59,24 +76,26 @@ Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3,
 | Item | Qty | Use |
 |------|-----|-----|
 | #6 x 1-1/4 wood screws | ~1 lb | flange to web, flange to joist/lookout, block to joist, ply to joists |
-| #6 x 1-1/2 wood screws | ~50 | back flange up into riser blocks |
+| #6 x 1-1/2 wood screws | ~50 | back flange up into the shelf joists, peninsula flanges into riser blocks |
 | #6 x 2 wood screws | ~30 | rim, blocking, west web ends, west web into north web |
 | #8 x 2-1/2 wood screws | 2 | seat block (G) into the end stud |
 | Wood glue (Titebond, on hand) | as needed | all glued joints |
-| #8 x 3 wood screws | 5 | seats (E), seat block (G) |
-| 1/4" hardboard offcut | 2 @ 2-1/2 sq | seat shims (E) |
-| 1/2" ply scrap | 7-1/2" triangle | NW gusset (F) - from the 1/2" offcuts |
+| #8 x 3 wood screws | 1 | seat block (G) |
+| Pocket screws, 1-1/4 | 8 | flange butts at the NW corner and both peninsula girders (F, K) |
 
 ## Cut list summary
 
 | Part | Stock | Count | Length |
 |------|-------|-------|--------|
 | North girder web | 1x2 | 1 | 153-3/4 |
-| North girder flange | 1x3 | 1 | 153-3/4 |
-| West girder web | 1x2 | 3 pieces | 6-3/8, 128-3/8, 19-1/2 (cut at the NW joist and rim) |
-| West girder flange | 1x3 | 1 | 154-7/8 |
-| Joists | 1x2 | 30 | per sheet 1 stations |
+| North girder flange | 1x3 | 1 | 152-3/8 (152-1/2 as measured), butts the west wall girder's flange |
+| West girder web | 1x2 | 3 pieces | 6-3/8, 128-3/8, 18-3/4 (cut at the NW joist and rim) |
+| West girder flange | 1x3 | 1 | 153-3/8 |
+| West girder short section | 1x3 + 1x2 | 1 + 1 | flange 27, web 28-1/2, between the peninsula girders |
+| Joists | 1x2 | 30 | per sheet 1 stations; west joists 22 as cut |
+| Step rim, step block | 1x3 | 1 + 1 | 18, 14-3/16, on edge at F3 |
+| Splice plate | 1x3 | 1 | 2-1/2, under the NW girder joint |
 | Lookouts (north) | 1x2 | 11 | to the front edge, up to 7 |
-| Riser blocks | 1x3 | 39 | 3, 1 x 1 chamfer on the bottom front corner (pattern sheet 6) |
+| Riser blocks | 1x3 | 14 | 3, 1 x 1 chamfer on the bottom front corner (pattern sheet 6), peninsula only |
 | Seat block (G) | 1x3 | 1 | 4 |
-| Rods | 3/8-16 | 4 + 2 | ~15, staging deck to girder; 2 under B1 |
+| Rods | 3/8-16 | 4 + 2 | ~14, staging deck to girder; 2 under B1 |
