@@ -1,0 +1,11 @@
+prefix,why
+.claude/hooks/,hooks and guards that stop unsafe commands
+.claude/agents/,agent definitions agents run by
+.github/,CI workflows and the merge gate
+Makefile,the make targets every session runs
+tools/agent/,make ready and make land
+tools/ci/,the checks CI runs
+tools/hosts/,layout host deploy and live paths
+tools/hartlib/,the shared library every tool imports
+tools/schematic/,panel and schematic builders
+www/scripts/deploy,the site deploy scripts
