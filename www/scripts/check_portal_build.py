@@ -246,10 +246,10 @@ def index_problems(root: Path) -> list[str]:
         fields = ("title", "url", "kind", "snippet", "text")
         if (
             not isinstance(rec, dict)
-            or not set(fields) <= set(rec) <= {*fields, "thumb"}
+            or not set(fields) <= set(rec) <= {*fields, "thumb", "page"}
             or not all(isinstance(v, str) for v in rec.values())
         ):
-            bad.append(f"{where}: needs exactly the string fields {', '.join(fields)}, and optionally thumb")
+            bad.append(f"{where}: needs exactly the string fields {', '.join(fields)}, and optionally thumb and page")
             continue
         if "thumb" in rec:
             thumb = _target(rec["thumb"], root, root)

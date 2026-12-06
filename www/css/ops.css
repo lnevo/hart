@@ -535,6 +535,13 @@ a:hover {
   font-size: 0.95rem;
 }
 
+/* site.json "rule": a divider line above a menu entry. */
+.nav-panel .nav-rule {
+  margin: 0.3rem 0.4rem;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
 .nav-panel .eng-link {
   margin-top: 0.3rem;
   border: 0;
