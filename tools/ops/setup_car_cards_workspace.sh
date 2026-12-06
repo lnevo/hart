@@ -10,7 +10,15 @@ CAR="$HART_CAR_CARDS_ROOT"
 HOPS="$HART_OPS_ROOT"
 FINAL="$HART_CAR_IMAGES_FINAL"
 
-mkdir -p "$CAR/incoming" "$CAR/CarImages" "$CAR/OcrZoom"
+# Images holds the copies the pipeline works from; incoming/ is only the drop box (bin/cars review and intake
+# copy each new photo into Images and move the original to incoming/added/, which nothing reads).
+if [[ -L "$CAR/Images" ]]; then
+  rm "$CAR/Images"
+  mkdir -p "$CAR/Images"
+  find "$CAR/incoming" -maxdepth 1 -type f ! -name '.*' -exec cp -p {} "$CAR/Images/" \;
+  echo "Images is now a folder with copies of incoming/; the next review or intake moves the originals to incoming/added/"
+fi
+mkdir -p "$CAR/incoming" "$CAR/Images" "$CAR/CarImages" "$CAR/OcrZoom"
 mkdir -p "$FINAL"
 
 link() {
@@ -25,7 +33,6 @@ link() {
   echo "link $linkpath -> $target"
 }
 
-link "incoming" "$CAR/Images"
 link "car-images/CarImagesFinal" "$CAR/CarImagesFinal"
 link "../../ops/hart-ops/data" "$CAR/data"
 
