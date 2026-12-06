@@ -267,6 +267,14 @@ path = "wiki/rulings.toml"
 desc = "The registry of owner rulings and safety rules, one row each with what enforces it (a hook, check, test, tool or judgment); a row leaves only through [[withdrawn]]."
 
 [[node]]
+id = "tools/audit/skill_triggers.toml"
+label = "skill_triggers.toml"
+kind = "structured"
+status = "live"
+path = "tools/audit/skill_triggers.toml"
+desc = "Sample prompts for each skill and named agent: prompts that should pick it, with their key words, and near-misses that should not (Lane P-L17)."
+
+[[node]]
 id = "archive/code/benchwork-tools/helix"
 label = "helix fixture scripts"
 kind = "generator"
