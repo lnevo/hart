@@ -56,7 +56,9 @@ class CrewCallBackup(unittest.TestCase):
         for d in range(1, 43):
             self.run_on(f"2026-{11 + (d > 30)}-{(d - 1) % 30 + 1:02d}")
         self.assertEqual(self.names("daily"), [f"2026-12-{d:02d}.tar.gz" for d in range(6, 13)])
-        self.assertEqual(self.names("weekly"), [f"{d}.tar.gz" for d in ("2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06")])
+        self.assertEqual(
+            self.names("weekly"), [f"{d}.tar.gz" for d in ("2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06")]
+        )
 
 
 if __name__ == "__main__":
