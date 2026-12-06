@@ -27,7 +27,7 @@ from typing import Any
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
+import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 SOURCES = ROOT / "tools" / "pipeline" / "map"
