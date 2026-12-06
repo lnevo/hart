@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 sys.path[:0] = [
@@ -27,6 +28,12 @@ import panel_stamps as ps  # noqa: E402
 REPO = ps.ROOT
 # (mode, name, cmd) of each step build_panels.sh runs, from the panels manifest (tools/pipeline/panels.toml)
 LINES = [(s.mode, s.name, list(s.cmd)) for s in ps._load_manifest().panel_steps()]
+# why: coverage.py's subprocess measurement (random_order.py --coverage) lists the whole repo at a child's exit
+COVERAGE_ENV = ("COVERAGE_PROCESS_CONFIG", "COVERAGE_PROCESS_START")
+
+
+def child_env(env: Mapping[str, str], drop: Callable[[str], bool] = lambda k: False) -> dict[str, str]:
+    return {k: v for k, v in env.items() if k not in COVERAGE_ENV and not drop(k)}
 
 
 class DeclarationTest(unittest.TestCase):
@@ -115,7 +122,7 @@ class StampTest(unittest.TestCase):
         log = self.tmp / "trace.log"
         log.write_text("0\tb\n" * roots)
         (self.root / "build.py").write_text(code or self.STEP)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("HART_TRACE")}
+        env = child_env(os.environ, lambda k: k.startswith("HART_TRACE"))
         env.update(HART_TRACE_LOG=str(log), HART_TRACE_ROOT=str(self.root), PYTHONPATH=ps.traced.HOOK_DIR)
         subprocess.run([sys.executable, "build.py"], cwd=self.root, env=env, check=True, capture_output=True)
         return log
@@ -325,7 +332,7 @@ class ShellTest(unittest.TestCase):
             "GIT_COMMITTER_NAME": "t",
             "GIT_COMMITTER_EMAIL": "t@e.invalid",
         }
-        self.env = {k: v for k, v in env.items() if k not in ("HART_TABLES", "SCHEMATIC_PLUGIN")}
+        self.env = child_env(env, lambda k: k in ("HART_TABLES", "SCHEMATIC_PLUGIN"))
         plugin = self.root / "external/model-railroad-skills"
         plugin.mkdir(parents=True)
         (plugin / "a.py").write_text("x\n")
@@ -464,6 +471,24 @@ class AuditTest(unittest.TestCase):
     repo file the audit sees read or found absent and every folder it sees listed must be in the trace's read set, so
     the stamp misses nothing the step's own process touches; the trace also covers its Python children."""
 
+    def test_the_list_is_out_before_the_exit_handlers_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "step.py"
+            script.write_text(
+                "import atexit, os\n"
+                f"open({str(REPO / 'tools/schematic/audit_reads.py')!r}).read()\n"
+                "atexit.register(os._exit, 0)\n"
+            )
+            r = subprocess.run(
+                [sys.executable, str(REPO / "tools/schematic/audit_reads.py"), str(script)],
+                cwd=REPO,
+                capture_output=True,
+                text=True,
+                env=child_env(os.environ),
+            )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("R tools/schematic/audit_reads.py", r.stdout.splitlines())
+
     def test_the_trace_holds_every_read_the_audit_sees(self) -> None:
         try:
             import build_layout_le as ble
@@ -480,7 +505,7 @@ class AuditTest(unittest.TestCase):
             with self.subTest(step=name), tempfile.TemporaryDirectory() as tmp:
                 log = Path(tmp) / "trace.log"
                 log.write_text("0\tb\n")
-                env = {k: v for k, v in os.environ.items() if not k.startswith("HART_TRACE")}
+                env = child_env(os.environ, lambda k: k.startswith("HART_TRACE"))
                 env.update(
                     PYTHONPYCACHEPREFIX=str(Path(tmp) / "pyc"),
                     HART_TRACE_LOG=str(log),
