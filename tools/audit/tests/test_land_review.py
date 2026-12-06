@@ -58,6 +58,23 @@ def land(gh: Any) -> tuple[int, str]:
     return code, buf.getvalue()
 
 
+class FlakyFiles:
+    """The file list fails with HTTP 502 on its `fail_on`-th read only."""
+
+    def __init__(self, gh: Any, fail_on: int) -> None:
+        self.gh, self.calls, self.fail_on, self.reads = gh, gh.calls, fail_on, 0
+
+    def __call__(self, args: list[str]) -> str:
+        if args[:2] == ["api", "--paginate"]:
+            self.reads += 1
+            if self.reads == self.fail_on:
+                raise LAND.LandError("gh api failed (exit 1): HTTP 502")
+        return str(self.gh(args))
+
+    def merge_call(self) -> list[str] | None:
+        return self.gh.merge_call()  # type: ignore[no-any-return]
+
+
 class FailingFiles:
     def __init__(self, gh: Any) -> None:
         self.gh, self.calls = gh, gh.calls
@@ -168,6 +185,18 @@ class AfterArming(unittest.TestCase):
         code, out = land(gh)
         self.assertEqual(code, 0, out)
         self.assertEqual(sum(c[:2] == ["api", "--paginate"] for c in gh.calls), 2, "read again when the head moved")
+
+    def test_a_network_error_on_a_head_move_is_retried_not_refused(self) -> None:
+        moved = {**BASE.new_head(BASE.NEW_HEAD), "files": [{"path": "www/index.html"}]}
+        gh = fake(["www/index.html"])
+        gh.polls = [moved, moved, MERGED]
+        flaky = FlakyFiles(gh, fail_on=2)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = BASE.lander(flaky).land(12, watch_main=False)
+        self.assertEqual(code, 0, buf.getvalue())
+        self.assertIn("checked again at the next poll", buf.getvalue())
+        self.assertEqual(sum(c[:2] == ["api", "--paginate"] for c in gh.calls), 2, "the failed read is retried")
 
 
 class Lands(unittest.TestCase):

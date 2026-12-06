@@ -62,7 +62,7 @@ STOPPING = ("FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED")
 PASSING = ("SUCCESS", "SKIPPED", "NEUTRAL")
 GH_NETWORK_ERROR = re.compile(
     r"i/o timeout|connection refused|connection reset|error connecting to|TLS handshake "
-    r"timeout|no such host|network is unreachable|temporary failure in name resolution",
+    r"timeout|no such host|network is unreachable|temporary failure in name resolution|HTTP 50[234]\b",
     re.I,
 )
 HEAD_MOVED = re.compile(
@@ -260,12 +260,15 @@ class Lander:
                 raise Refused(f"GitHub has not said whether PR #{number} merges cleanly after {MERGEABLE_WAIT} s")
             self.sleep(self.poll)
 
-    def check_reviewed(self, number: int, pr: dict[str, Any]) -> None:
+    def check_reviewed(self, number: int, pr: dict[str, Any], *, waiting: bool = False) -> bool:
         call = ["api", "--paginate", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--jq", FILES_JQ]
         try:
             files = [line for line in self.gh(call).splitlines() if line.strip()]
             prefixes = risky_paths(self.root)
         except LandError as e:
+            if waiting and GH_NETWORK_ERROR.search(str(e)):
+                self.say(f"the file list could not be read ({e}); the review rule is checked again at the next poll")
+                return False
             raise self.refuse(number, f"the review rule cannot be checked on PR #{number}: {e}") from e
         if not files:
             raise self.refuse(number, f"gh listed no changed file for PR #{number}: the review rule cannot be checked")
@@ -277,6 +280,7 @@ class Lander:
                 f"a line such as '{REVIEWED_EXAMPLE}' (with your review's numbers) to the description and make "
                 "land again",
             )
+        return True
 
     def check_main(self) -> None:
         ci = load_tool(self.root / "tools/hosts/deploy/ci_pass.py", "ci_pass")
@@ -386,8 +390,8 @@ class Lander:
             if now != head:
                 by = "update-branch" if head == updated_from else "pushed by someone else"
                 self.say(f"head moved to {now[:12]} ({by})")
-                head = now
-                self.check_reviewed(number, pr)
+                if self.check_reviewed(number, pr, waiting=True):
+                    head = now  # why: a head whose files could not be read is checked again next poll
             if not self.armed and pr.get("autoMergeRequest"):
                 self.armed = True
                 self.say(f"auto-merge on #{number} is on")
