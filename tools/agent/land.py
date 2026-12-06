@@ -394,9 +394,11 @@ class Lander:
         said, shown = self.clock(), list[int]()
         while True:
             try:
-                ahead = self.queue.ahead(number)
+                ahead, rejoined = self.queue.turn(number, self.pid)
             except land_queue.QueueError as e:
                 raise Refused(str(e)) from e
+            if rejoined:
+                self.say(f"#{number}'s place in the land queue was gone: it joins again at the back")
             for gone in self.queue.dropped:
                 self.say(f"#{gone.pr}'s land job (PID {gone.pid}) is gone: it leaves the queue")
             self.queue.dropped.clear()

@@ -90,13 +90,28 @@ class Queue:
         except OSError as e:
             raise QueueError(f"{path} cannot be written: {e}") from e
 
+    def claim(self, entries: list[Entry], pr: int, pid: int) -> bool:
+        # why: a PID that runs this job is no dead job's, so its older entry for another PR is stale
+        stale = [e for e in entries if e.pid == pid and e.pr != pr]
+        self.dropped += stale
+        entries[:] = [e for e in entries if e not in stale]
+        for i, e in enumerate(entries):
+            if e.pr == pr:  # why: a PR already in line keeps its place under the new PID
+                entries[i] = Entry(pr, pid, e.at)
+                return False
+        entries.append(Entry(pr, pid, self.clock()))
+        return True
+
     def join(self, pr: int, pid: int) -> None:
         with self.locked() as entries:
-            for i, e in enumerate(entries):
-                if e.pr == pr:  # why: a PR already in line keeps its place under the new PID
-                    entries[i] = Entry(pr, pid, e.at)
-                    return
-            entries.append(Entry(pr, pid, self.clock()))
+            self.claim(entries, pr, pid)
+
+    def turn(self, pr: int, pid: int) -> tuple[list[int], bool]:
+        # why: a waiting job whose entry vanished (another job's leave, a deleted file) must not go at once
+        with self.locked() as entries:
+            rejoined = self.claim(entries, pr, pid)
+            prs = [e.pr for e in entries]
+        return prs[: prs.index(pr)], rejoined
 
     def leave(self, pr: int, pid: int) -> None:
         with self.locked() as entries:

@@ -74,6 +74,25 @@ class QueueFile(unittest.TestCase):
         self.assertEqual([(e.pr, e.pid) for e in q.dropped], [(10, 1)])
         self.assertNotIn('"pr": 10', (self.dir / "queue.json").read_text())
 
+    def test_a_waiting_job_whose_entry_vanished_joins_again_at_the_back(self) -> None:
+        q = LQ.Queue(self.dir, alive=Lane(1, 2, 5))
+        q.join(10, 1)
+        q.join(11, 2)
+        q.join(11, 5)  # why: a second job for #11 takes the entry, then its leave removes #11 from the line
+        q.leave(11, 5)
+        self.assertEqual(q.turn(11, 2), ([10], True))
+        self.assertEqual(q.turn(11, 2), ([10], False))
+        (self.dir / "queue.json").unlink()
+        self.assertEqual(q.turn(11, 2), ([], True))
+
+    def test_a_reused_pid_that_joins_for_another_pr_drops_the_dead_jobs_entry(self) -> None:
+        q = LQ.Queue(self.dir, alive=Lane(5000))
+        q.join(10, 5000)  # why: #10's job died and PID 5000 now runs land.py for #11
+        q.join(11, 5000)
+        self.assertEqual(q.ahead(11), [])
+        self.assertEqual([(e.pr, e.pid) for e in q.dropped], [(10, 5000)])
+        self.assertEqual([(e.pr, e.pid) for e in q.read()], [(11, 5000)])
+
     def test_an_unreadable_queue_file_is_an_error(self) -> None:
         (self.dir / "queue.json").write_text("{not json")
         with self.assertRaisesRegex(LQ.QueueError, "cannot be read"):
@@ -153,6 +172,26 @@ class Turns(unittest.TestCase):
         views = [i for i, c in enumerate(gh.calls) if c[:2] == ["pr", "view"]]
         arm = gh.calls.index(gh.merge_call())
         self.assertGreaterEqual(sum(i < arm for i in views), 2, "the PR is read again after its turn")
+
+    def test_a_lost_place_waits_behind_the_line_again(self) -> None:
+        self.queue.join(7, 1)
+        gh = T.FakeGitHub()
+        seen: list[int] = []
+
+        def on_sleep(lander: Any) -> None:
+            seen.append(len(seen))
+            if len(seen) == 1:
+                self.queue.leave(12, ME)  # why: as a second job for #12 would on its way out
+            if len(seen) == 3:
+                self.queue.leave(7, 1)
+            if len(seen) < 3:
+                self.assertIsNone(gh.merge_call(), "it does not go ahead of #7")
+
+        code, out, _ = self.land(gh, on_sleep)
+        self.assertEqual(code, 0, out)
+        self.assertIn("#12's place in the land queue was gone: it joins again at the back", out)
+        self.assertIn("#12's turn", out)
+        self.assertIsNotNone(gh.merge_call())
 
     def test_a_stop_gives_up_the_place(self) -> None:
         gh = T.FakeGitHub()
