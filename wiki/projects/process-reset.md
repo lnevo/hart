@@ -1,6 +1,7 @@
 # Process reset (2026-12-04)
 
 Status: active
+Coordinator: hart-43, since 2026-12-05 19:20
 
 Goal: Cuts the agent rules to a few that checks and hooks enforce, with code quality measured and only allowed to improve. Lanes ship through workflows, and the dashboard shows the owner the work and the decisions waiting.
 
@@ -125,6 +126,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 - When reviews keep finding edge cases in one piece of code, change the design rather than patch it: `land.py`'s update loop drew 3 then 9 findings, and the fix was to let GitHub's strict rule do the waiting.
 - A guard fails closed: the Cursor adapter's review found four ways a guard error became an allow, and that `edit_guard.py` allowed an edit when it crashed under Claude Code.
 - Hooks run from the main checkout, not the worktree. A guard fix takes effect only once the main checkout has it (lane P-L10).
+- A project on the portal is its page's slug. A lane brief that named the page by path (`wiki/projects/process-reset.md`) made a second, empty project on the portal when its agent ran `make wt PROJECT=`; events now store and read the slug, and lane agents run neither `make wt` nor `make note` (hart-43, 2026-12-05). Taking over as coordinator also means the page's `Coordinator:` line and an ETA per running lane (`make note PROJECT=<slug> LANE= ETA=`).
 - A workflow cannot end in `make land`: its agents are subagents, and the guard refuses them merges. The `lane` workflow returns the ready PRs and the coordinator lands them (hart-43, 2026-12-05).
 
 ## Feedback from the sessions (2026-12-05)
