@@ -118,8 +118,7 @@ def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
 def lane_whats(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
     inside = False
-    for line in text.splitlines():
-        line = line.strip()
+    for line in (raw.strip() for raw in text.splitlines()):
         if LANES_HEAD.match(line):
             inside = True
             continue
