@@ -45,6 +45,7 @@ SCANS = {
     "name-copies": lambda: load("check_name_copies", "tools/audit/check_name_copies.py").SCAN_GLOBS,
     "ai-speak": lambda: load("check_ai_speak", "tools/audit/check_ai_speak.py").DEFAULT_GLOBS,
     "agent-docs": lambda: load("check_agent_docs", "tools/audit/check_agent_docs.py").SCAN_GLOBS,
+    "skill-triggers": lambda: load("check_skill_triggers", "tools/audit/check_skill_triggers.py").SCAN_GLOBS,
     "habits": lambda: load("check_habits", "tools/audit/check_habits.py").SCAN_GLOBS,
     "devices-one-path": lambda: load("check_devices_one_path", "tools/audit/check_devices_one_path.py").SCAN_GLOBS,
     "data-readers": lambda: load("check_data_readers", "tools/audit/check_data_readers.py").SCAN_GLOBS,
