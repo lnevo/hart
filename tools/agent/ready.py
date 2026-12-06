@@ -219,8 +219,7 @@ class Tools:
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
-        """gh, for `pr view`, `pr create` and `pr edit <number> --body-file <file>` only: this script never merges,
-        closes, retitles or comments on a PR. update_body passes only the number of the branch's own PR."""
+        """gh `pr view`, `pr create` and `pr edit <number of the branch's own PR> --body-file <file>` only."""
         if tuple(args[:2]) not in GH_ALLOWED:
             raise ReadyError(f"make ready does not run gh {shlex.join(args[:2])}")
         if tuple(args[:2]) == ("pr", "edit") and not (
@@ -258,7 +257,9 @@ def main_checkout(repo: Path) -> Path:
     return Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
 
-def check_worktree(repo: Path) -> Path:
+def check_place(repo: Path, rename_to: str = "", topic: str = "", keep: bool = False) -> str:
+    """The branch name, once `repo` is the top of an agent worktree on an agent/claude/* branch. An isolation
+    worktree's worktree-agent-* branch is renamed to `rename_to`, else agent/claude/<topic or folder name>."""
     git_dir = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-dir"))
     common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     if git_dir == common:
@@ -268,14 +269,9 @@ def check_worktree(repo: Path) -> Path:
         raise ReadyError(f"run make ready at the top of the worktree ({top}), not in a subfolder")
     if top.parent != (common.parent / WORKTREES).resolve():
         raise ReadyError(f"{top} is not an agent worktree under {common.parent / WORKTREES}")
-    return top
-
-
-def check_place(repo: Path, rename_to: str = "", topic: str = "") -> str:
-    """The branch name, once `repo` is the top of an agent worktree on an agent/claude/* branch. An isolation
-    worktree's worktree-agent-* branch is renamed to `rename_to`, else agent/claude/<topic or folder name>."""
-    top = check_worktree(repo)
     current = git(repo, "branch", "--show-current")
+    if keep:
+        return current
     if not rename_to and ISOLATION_BRANCH.fullmatch(current):
         rename_to = f"agent/claude/{topic or top.name}"
     if rename_to and rename_to != current:
@@ -756,24 +752,13 @@ def open_pr(
 
 
 def continued_branch(repo: Path, tools: Tools, number: int) -> str:
-    view = tools.gh(repo, ["pr", "view", str(number), "--json", "number,url,state,headRefName,isDraft,body"])
-    if view.returncode != 0:
-        raise ReadyError(f"gh pr view {number} failed: {(view.stdout + view.stderr).strip()}")
+    spec = importlib.util.spec_from_file_location("hart_ready_pr", Path(__file__).with_name("ready_pr.py"))
+    pr = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(pr)  # type: ignore[union-attr]
     try:
-        data = json.loads(view.stdout)
-        state, head = str(data["state"]), str(data["headRefName"])
-    except (ValueError, KeyError, TypeError) as exc:
-        raise ReadyError(f"gh pr view {number} gave no state and head: {view.stdout.strip()}") from exc
-    if state != "OPEN":
-        raise ReadyError(f"PR #{number} is {state.lower()}; PR= continues an open PR only")
-    check_branch(head)
-    if not lines(git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{head}")):
-        raise ReadyError(f"PR #{number}'s branch {head} is not on origin")
-    git(repo, "fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/origin/{head}")
-    base = git(repo, "merge-base", "HEAD", f"origin/{head}")
-    if is_ancestor(repo, base, "origin/main"):
-        raise ReadyError(f"HEAD holds no commit of PR #{number}: run make sync-main PR={number} before editing")
-    return head
+        return str(pr.continued(repo, tools.gh, number, BRANCH.fullmatch))
+    except ValueError as exc:
+        raise ReadyError(str(exc)) from exc
 
 
 def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
@@ -783,14 +768,9 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("PR=N ships to that PR's branch; it takes no NEW_PR, BRANCH or TOPIC")
     if req.new_pr and not (req.branch or req.topic):
         raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
-    if req.pr:
-        check_worktree(repo)
-        branch = continued_branch(repo, tools, req.pr)
-        say(f"PR={req.pr}: HEAD goes to {branch}")
-    else:
-        stacking = req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current"))
-        branch = check_place(repo, "" if stacking else req.branch, "" if stacking else req.topic)
-        branch = shipping_branch(repo, tools, req, branch)
+    own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
+    branch = check_place(repo, "" if own else req.branch, "" if own else req.topic, keep=bool(req.pr))
+    branch = continued_branch(repo, tools, req.pr) if req.pr else shipping_branch(repo, tools, req, branch)
     if not req.msg.strip() and req.title.strip():
         req = replace(req, msg=req.title)
     name_check = private_name_check(repo)
@@ -866,55 +846,31 @@ def unescape(text: str) -> str:
     return re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", text)
 
 
+OPTIONS = {
+    "files": (False, "the files to stage, separated by spaces"),
+    "msg": (False, "the commit message"),
+    "msg_file": (False, "a .md or .txt file holding the commit message (in place of --msg, for more than one line)"),
+    "title": (False, "the PR title (default: the first line of --msg)"),
+    "body": (False, "the PR body"),
+    "body_file": (False, "a .md or .txt file holding the PR body (with an open PR: added under an Update heading)"),
+    "branch": (False, "agent/claude/<topic>: rename an isolation worktree's branch"),
+    "topic": (False, "<topic>: rename an isolation worktree's branch to agent/claude/<topic> (without --branch)"),
+    "replace_body": (True, "with an open PR, the body replaces its description (REPLACE_BODY=1)"),
+    "remote": (True, "run make remote whatever the gate says (REMOTE=1)"),
+    "new_pr": (True, "a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)"),
+    "escaped": (True, "the text values carry backslash escapes (the Makefile's form, so MSG and BODY hold newlines)"),
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("--files", default="", help="the files to stage, separated by spaces")
-    parser.add_argument("--msg", default="", help="the commit message")
-    parser.add_argument(
-        "--msg-file",
-        default="",
-        help="a .md or .txt file holding the commit message (in place of --msg, for a message of more than one line)",
-    )
-    parser.add_argument("--title", default="", help="the PR title (default: the first line of --msg)")
-    parser.add_argument("--body", default="", help="the PR body")
-    parser.add_argument(
-        "--body-file",
-        default="",
-        help="a .md or .txt file holding the PR body (with an open PR: "
-        "added to its description under an Update heading)",
-    )
-    parser.add_argument(
-        "--replace-body",
-        action="store_true",
-        help="with an open PR, the body replaces its description (REPLACE_BODY=1)",
-    )
-    parser.add_argument("--branch", default="", help="agent/claude/<topic>: rename an isolation worktree's branch")
-    parser.add_argument(
-        "--topic",
-        default="",
-        help="<topic>: rename an isolation worktree's branch to agent/claude/<topic> (when --branch is not given)",
-    )
-    parser.add_argument("--remote", action="store_true", help="run make remote whatever the gate says (REMOTE=1)")
-    parser.add_argument(
-        "--new-pr",
-        action="store_true",
-        help="a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)",
-    )
-    parser.add_argument(
-        "--pr",
-        type=int,
-        default=0,
-        metavar="N",
-        help="push to open PR N's branch from this worktree, after make sync-main PR=N (PR=N)",
-    )
-    parser.add_argument(
-        "--escaped",
-        action="store_true",
-        help="the text values carry backslash escapes (the Makefile's form, so that MSG and BODY may hold newlines)",
-    )
+    for name, (flag, text) in OPTIONS.items():
+        kind = {"action": "store_true"} if flag else {"default": ""}
+        parser.add_argument("--" + name.replace("_", "-"), help=text, **kind)  # type: ignore[arg-type]
+    parser.add_argument("--pr", type=int, default=0, help="push to open PR N's branch, after make sync-main PR=N")
     args = parser.parse_args(argv)
     if args.escaped:
-        for name in ("files", "msg", "msg_file", "title", "body", "body_file", "branch", "topic"):
+        for name in (n for n, (flag, _) in OPTIONS.items() if not flag):
             setattr(args, name, unescape(getattr(args, name)))
     try:
         if args.msg and args.msg_file:

@@ -36,7 +36,7 @@ import re
 import shlex
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -46,6 +46,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
+import ready_pr  # noqa: E402
 from ready import BRANCH, WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
 
 UPSTREAM = "origin/main"
@@ -197,32 +198,23 @@ def report_conflicts(top: Path, say: Callable[[str], None]) -> int:
     return 1
 
 
-def gh_pr_view(top: Path, number: int) -> subprocess.CompletedProcess[str]:
-    argv = ["gh", "pr", "view", str(number), "--json", "state,headRefName,isCrossRepository"]
-    return subprocess.run(argv, cwd=top, capture_output=True, text=True)
+def gh_run(top: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["gh", *args], cwd=top, capture_output=True, text=True)
 
 
 def pr_head(top: Path, number: int) -> str:
-    view = gh_pr_view(top, number)
-    if view.returncode != 0:
-        raise SyncError(f"gh pr view {number} failed: {(view.stdout + view.stderr).strip()}")
     try:
-        data = json.loads(view.stdout)
-        state, head, fork = str(data["state"]), str(data["headRefName"]), bool(data.get("isCrossRepository"))
-    except (ValueError, KeyError, TypeError) as exc:
-        raise SyncError(f"gh pr view {number} gave no state and head: {view.stdout.strip()}") from exc
-    if state != "OPEN" or fork or not BRANCH.fullmatch(head):
-        raise SyncError(f"PR #{number} is {state.lower()}, head {head}: only an open agent/claude/* PR here")
-    return head
+        return f"origin/{ready_pr.open_head(top, gh_run, number, BRANCH.fullmatch)}"
+    except ValueError as exc:
+        raise SyncError(str(exc)) from exc
 
 
 def sync(top: Path, branch: str, say: Callable[[str], None], pr: int = 0) -> int:
     if merging(top):
         raise SyncError("a merge is in progress; run make sync-main CONTINUE=1 or ABORT=1")
     if pr:
-        head = pr_head(top, pr)
-        git(top, "fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/origin/{head}")
-        upstream = f"origin/{head}"
+        upstream = pr_head(top, pr)
+        git(top, "fetch", "-q", "origin", f"+refs/heads/{upstream[7:]}:refs/remotes/{upstream}")
     else:
         git(top, "fetch", "-q", "origin")
         upstream = UPSTREAM
@@ -234,7 +226,7 @@ def sync(top: Path, branch: str, say: Callable[[str], None], pr: int = 0) -> int
         else:
             say(f"merged {upstream} into {branch}: {git(top, 'rev-parse', 'HEAD')}")
         if pr:
-            say(f"edit, then ship with make ready PR={pr} (it pushes to {head})")
+            say(f"edit, then ship with make ready PR={pr} (it pushes to {upstream[7:]})")
         return 0
     if merging(top) and conflicts(top):
         return report_conflicts(top, say)

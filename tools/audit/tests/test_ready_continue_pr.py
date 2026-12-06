@@ -28,7 +28,6 @@ LANE = "agent/claude/lane"
 
 
 class LaneGitHub(T.FakeGitHub):  # type: ignore[misc,name-defined]
-
     def __init__(self) -> None:
         super().__init__(open_pr=True)
         self.head = LANE
@@ -88,7 +87,7 @@ class ContinuePr(ReadyCase):
         self.merge_lane()
         self.change()
         self.gh.state = "MERGED"
-        with self.assertRaisesRegex(R.ReadyError, "merged; PR= continues an open PR only"):
+        with self.assertRaisesRegex(R.ReadyError, "is merged, head agent/claude/lane: only an open"):
             self.continue_pr()
 
     def test_pr_takes_no_branch_topic_or_new_pr(self) -> None:

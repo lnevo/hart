@@ -70,9 +70,10 @@ class Lane(unittest.TestCase):
         review = next(c for c in out["calls"] if c["label"].startswith("review"))
         self.assertEqual("low", review["effort"])
         self.assertFalse(any(c["label"].startswith(("verify", "fix")) for c in out["calls"]))
-        self.assertEqual([{"lane": "P-L99", "pr": 5, "ready": True}], [
-            {k: r[k] for k in ("lane", "pr", "ready")} for r in out["result"]
-        ])
+        self.assertEqual(
+            [{"lane": "P-L99", "pr": 5, "ready": True}],
+            [{k: r[k] for k in ("lane", "pr", "ready")} for r in out["result"]],
+        )
         self.assertIn("make land PR=5", out["logs"][-1])
 
     def test_a_risky_lane_fixes_on_the_same_pr_and_is_reviewed_again(self) -> None:

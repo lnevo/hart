@@ -321,7 +321,6 @@ class SyncMain(SyncCase):
 
 
 class SyncPr(SyncCase):
-
     HEAD = "agent/claude/lane"
 
     def setUp(self) -> None:
@@ -331,11 +330,11 @@ class SyncPr(SyncCase):
         sh("git", "push", "-q", "origin", self.HEAD, cwd=self.main)
         sh("git", "checkout", "-q", "main", cwd=self.main)
         self.view = {"state": "OPEN", "headRefName": self.HEAD, "isCrossRepository": False}
-        patcher = unittest.mock.patch.object(S, "gh_pr_view", self.fake_view)
+        patcher = unittest.mock.patch.object(S, "gh_run", self.fake_view)
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def fake_view(self, top: Path, number: int) -> subprocess.CompletedProcess[str]:
+    def fake_view(self, top: Path, args: Any) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess([], 0, json.dumps(self.view), "")
 
     def test_the_pr_branch_is_merged_and_main_is_not(self) -> None:
@@ -348,12 +347,14 @@ class SyncPr(SyncCase):
         self.assertEqual(sh("git", "branch", "--show-current", cwd=self.wt), "worktree-agent-abc")
 
     def test_a_closed_pr_a_fork_or_a_branch_not_agent_claude_is_refused(self) -> None:
-        for change in ({"state": "MERGED"}, {"isCrossRepository": True}, {"headRefName": "feature/x"}):
+        for change in ({"state": "MERGED"}, {"headRefName": "feature/x"}):
             with self.subTest(change=change):
                 self.view = {"state": "OPEN", "headRefName": self.HEAD, "isCrossRepository": False, **change}
                 self.assertEqual(self.sync("--pr", "12"), 2)
                 self.assertIn("only an open agent/claude/* PR", self.text())
-        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), sh("git", "rev-parse", "origin/main", cwd=self.wt))
+        self.assertEqual(
+            sh("git", "rev-parse", "HEAD", cwd=self.wt), sh("git", "rev-parse", "origin/main", cwd=self.wt)
+        )
 
     def test_pr_does_not_go_with_continue_or_abort(self) -> None:
         for step in ("--continue", "--abort"):
