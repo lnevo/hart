@@ -770,7 +770,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
     own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
     branch = check_place(repo, "" if own else req.branch, "" if own else req.topic, keep=bool(req.pr))
-    branch = continued_branch(repo, tools, req.pr) if req.pr else shipping_branch(repo, tools, req, branch)
+    branch = continued_branch(repo, tools, req.pr) or shipping_branch(repo, tools, req, branch)
     if not req.msg.strip() and req.title.strip():
         req = replace(req, msg=req.title)
     name_check = private_name_check(repo)

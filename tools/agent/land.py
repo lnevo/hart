@@ -7,8 +7,8 @@
 (exit 0 means started, not merged). The job writes its exit code to <N>.result; `make land-wait PR=N` (--wait) waits
 for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job still runs is not started again.
 
-1. The PR is open, its base is main, its head has a full SHA, a RISKY path has a Reviewed: line, main is not red (G0c).
-   GitHub's `mergeable` is read until known (MERGEABLE_WAIT); a conflict stops it: merge origin/main in and push.
+1. The PR is open, its base is main, its head has a full SHA, no commit is on another open PR (pr_mix.py), main is not
+   red (G0c); a RISKY path without a Reviewed: line is a WARNING and a note event. `mergeable` is read until known.
 2. Main's strict setting is read (a WARNING when off, ADR-042). A draft is marked ready and the PR read again. `gh pr
    merge N --auto --merge --match-head-commit <head>` arms it on the head read (`--squash` only when asked; never
    --admin); a branch that moved first stops it. GitHub merges once the head holds main and `check` passed on it.
@@ -47,6 +47,9 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent")
+import pr_mix  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 LOG_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
@@ -199,6 +202,7 @@ class Lander:
     fails: int = 0
     slug: str = ""
     clean_since: float | None = None
+    warned: list[str] = field(default_factory=list)
 
     def conflict(self, number: int) -> str:
         return (
@@ -265,22 +269,36 @@ class Lander:
         try:
             files = [line for line in self.gh(call).splitlines() if line.strip()]
             prefixes = risky_paths(self.root)
+            shared = pr_mix.mixed(number, self.gh(pr_mix.LIST), DEPENDABOT)
         except LandError as e:
             if waiting and GH_NETWORK_ERROR.search(str(e)):
                 self.say(f"the file list could not be read ({e}); the review rule is checked again at the next poll")
                 return False
             raise self.refuse(number, f"the review rule cannot be checked on PR #{number}: {e}") from e
+        except ValueError as e:
+            raise self.refuse(number, f"the mixing rule cannot be checked on PR #{number}: {e}") from e
         if not files:
             raise self.refuse(number, f"gh listed no changed file for PR #{number}: the review rule cannot be checked")
-        if risky := unreviewed(pr, files, prefixes):
+        if shared:
             raise self.refuse(
                 number,
-                f"PR #{number} changes {', '.join(risky)} and its description has no review line: run "
-                "/code-review high (or the lane workflow), check each finding with finding-verifier, then add "
-                f"a line such as '{REVIEWED_EXAMPLE}' (with your review's numbers) to the description and make "
-                "land again",
+                f"PR #{number} carries {len(shared)} commit(s) of another open PR: {'; '.join(shared)}. One PR's "
+                "work would ride the other's to main: take the commits off one branch (or close that PR), then "
+                "make land again",
             )
+        if (risky := unreviewed(pr, files, prefixes)) and risky != self.warned:
+            self.warned = risky
+            self.warn(number, f"PR #{number} changes {', '.join(risky)} and its description has no review line")
         return True
+
+    def warn(self, number: int, text: str) -> None:
+        self.say(f"WARNING: {text}; it lands anyway (a review line looks like '{REVIEWED_EXAMPLE}')")
+        try:
+            events = load_tool(self.root / "tools/agent/events.py", "events") if self.events else None
+            if events is not None:
+                events.append("note", f"make land: {text}", pr=number, folder=self.events_folder)
+        except (OSError, ValueError, ImportError) as e:
+            self.say(f"status event not written: {e}")
 
     def check_main(self) -> None:
         ci = load_tool(self.root / "tools/hosts/deploy/ci_pass.py", "ci_pass")

@@ -412,9 +412,20 @@ label = "risky_paths.csv"
 kind = "structured"
 status = "live"
 path = "tools/agent/risky_paths.csv"
-desc = "Path prefixes where a bug costs most: make land refuses a PR changing one without a Reviewed: line in its description."
+desc = "Path prefixes where a bug costs most: make land warns, and logs a note event, when a PR changing one has no Reviewed: line in its description."
 links = [
-  { to = "tools/agent/land.py", label = "review rule" },
+  { to = "tools/agent/land.py", label = "review warning" },
+]
+
+[[node]]
+id = "tools/agent/pr_mix.py"
+label = "pr_mix.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/pr_mix.py"
+desc = "make land's mixing rule: the PR's commits against every other open PR's, from gh pr list; a shared commit (not a merge from main, not Dependabot's) stops the land."
+links = [
+  { to = "tools/agent/land.py", label = "mixing rule" },
 ]
 
 [[node]]

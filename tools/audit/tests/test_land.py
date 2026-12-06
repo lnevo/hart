@@ -1,8 +1,5 @@
-"""make land (tools/agent/land.py): refusals, auto-merge, the wait for the merge, main's push run, the result line.
-
-GitHub is a fake: an injected callable answers each gh call from a FakeGitHub, and one test puts a fake gh script on
-PATH. Nothing here reaches the network or merges a real PR.
-"""
+"""make land (tools/agent/land.py) against a fake GitHub (FakeGitHub; one test puts a fake gh on PATH): refusals,
+auto-merge, the merge wait, main's push run, the result line. Nothing reaches the network or merges a real PR."""
 
 from __future__ import annotations
 
@@ -93,6 +90,7 @@ class FakeGitHub:
     calls: list[list[str]] = field(default_factory=list)
     main_conclusion: str = "success"
     armed: bool = False
+    others: list[dict[str, Any]] = field(default_factory=list)
 
     def __call__(self, args: list[str]) -> str:
         self.calls.append(args)
@@ -135,6 +133,8 @@ class FakeGitHub:
                     )
                 )
             return json.dumps(self.pr)
+        if args[:2] == ["api", "graphql"]:
+            return json.dumps([{"number": 12, "commits": self.pr.get("commits", [])}, *self.others])
         if args[:2] == ["api", "--paginate"]:
             return "\n".join(p for f in self.pr["files"] for p in (f["path"], f.get("previous_filename")) if p)
         if args[:2] == ["pr", "ready"]:
