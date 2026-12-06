@@ -542,10 +542,9 @@ def build(
     name_check: decisions.NameCheck | None = None,
     asked: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """`asked`: the events of the last decisions.LOOKBACK_DAYS, so a decision stays listed while make answer
-    takes it; `evs` stands in when it is None."""
     since = (now - timedelta(days=DAYS)).date()
     check = name_check or decisions.name_check()
+    # why: `asked` covers decisions.LOOKBACK_DAYS, so a decision stays listed as long as make answer takes it
     waiting = decisions.waiting(evs if asked is None else asked, check)
     # why: project timelines and the feed show an ask's text too, so they get the decisions list's public-text check
     evs = [e for e in evs if not (e["kind"] == "ask" and decisions.ask_problem(e, check))]

@@ -299,7 +299,6 @@ def as_answer(rec: dict[str, Any]) -> Answer:
 
 
 def recorded(path: Path | None = None, since: datetime | None = None) -> list[Answer]:
-    """The latest answer per decision; a line that is not JSON, lacks a field or has no time with an offset is skipped."""
     latest: dict[str, tuple[datetime, Answer]] = {}
     try:
         with (path or answers_file()).open(encoding="utf-8") as fh:
