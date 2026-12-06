@@ -207,7 +207,9 @@ class Lands(unittest.TestCase):
         self.assert_lands(fake(["tools/agent/land.py"], body=f"Lane x\n\n## Update\n\n{REVIEWED}\n"))
 
     def test_the_lane_workflow_line_counts(self) -> None:
-        line = "Reviewed: high review in the lane workflow, 0 finding(s), 0 fixed after finding-verifier, 0 left unfixed"
+        line = (
+            "Reviewed: high review in the lane workflow, 0 finding(s), 0 fixed after finding-verifier, 0 left unfixed"
+        )
         self.assert_lands(fake(["tools/hosts/x.sh"], body=line))
 
     def test_docs_under_a_risky_folder_need_no_review(self) -> None:

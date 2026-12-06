@@ -114,7 +114,11 @@ class Lane(unittest.TestCase):
         self.assertTrue(out["result"][0]["stamped"])
 
     def test_a_stamp_that_did_not_write_the_line_stops_the_lane(self) -> None:
-        for stamp in (None, {"pr": 5, "line": "make reviewed: refused: x"}, {"pr": 6, "line": self.LINE.format(n=0, fixed=0)}):
+        for stamp in (
+            None,
+            {"pr": 5, "line": "make reviewed: refused: x"},
+            {"pr": 6, "line": self.LINE.format(n=0, fixed=0)},
+        ):
             answers = {"build": self.built(["tools/agent/x.py"]), "review": {"findings": []}}
             out = self.run_flow("lane", {**answers, **({"stamp": stamp} if stamp else {})}, {"lanes": [self.LANE]})
             self.assertFalse(out["result"][0]["ready"])
