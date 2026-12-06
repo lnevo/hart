@@ -1,5 +1,3 @@
-"""search-index.json page records carry the page's id, which the sitemap page groups by menu section."""
-
 import sys
 import tempfile
 import unittest
