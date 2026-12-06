@@ -204,7 +204,8 @@ class Run(unittest.TestCase):
             "time.sleep(60)\n"
         )
         proc = subprocess.Popen([sys.executable, "-c", code], start_new_session=True)
-        self.addCleanup(lambda: proc.poll() is None and proc.kill())
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
         deadline = time.monotonic() + 20
         while not ready.exists() and time.monotonic() < deadline:
             time.sleep(0.05)
