@@ -153,8 +153,7 @@ class LanesLate(unittest.TestCase):
     running = {"process-reset"}
 
     def setUp(self) -> None:
-        """ETAs are read on the host's local clock (work.eta_at) and NOW is New York's; CI runs in UTC."""
-        self.addCleanup(time.tzset)
+        self.addCleanup(time.tzset)  # why: work.eta_at reads an ETA on the local clock; NOW is New York's, CI runs in UTC
         self.enterContext(mock.patch.dict(os.environ, {"TZ": "America/New_York"}))
         time.tzset()
 
