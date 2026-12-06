@@ -15,6 +15,7 @@ CLAUDE_CODE = (
     ".claude/*",
     ".claude/hooks/**/*",
     ".claude/commands/**/*",
+    ".claude/workflows/**/*",
     ".claude/skills/**/*.sh",
     ".claude/skills/**/*.html",
 )

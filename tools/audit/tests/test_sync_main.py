@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import json
 import shutil
 import subprocess
 import sys
@@ -42,7 +43,7 @@ def sh(*args: str, cwd: Path) -> str:
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
-class SyncMain(unittest.TestCase):
+class SyncCase(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
@@ -91,6 +92,8 @@ class SyncMain(unittest.TestCase):
         self.main_commit("a.txt", "one\nTWO main\nthree\n")
         self.commit(self.wt, "a.txt", "one\ntwo lane\nthree\n")
 
+
+class SyncMain(SyncCase):
     def test_a_clean_merge_commits(self) -> None:
         self.main_commit("b.txt", "bee main\n")
         self.commit(self.wt, "a.txt", "one\ntwo lane\nthree\n")
@@ -313,6 +316,60 @@ class SyncMain(unittest.TestCase):
             ["make", "-n", "sync-main", "CONTINUE=1", "KEEP=it's.txt"], cwd=ROOT, capture_output=True, text=True
         )
         self.assertIn("--keep 'it'\\''s.txt'", out.stdout)
+        out = subprocess.run(["make", "-n", "sync-main", "PR=12"], cwd=ROOT, capture_output=True, text=True)
+        self.assertIn("--pr '12'", out.stdout)
+
+
+class SyncPr(SyncCase):
+    HEAD = "agent/claude/lane"
+
+    def setUp(self) -> None:
+        super().setUp()
+        sh("git", "checkout", "-q", "-b", self.HEAD, "origin/main", cwd=self.main)
+        self.commit(self.main, "b.txt", "bee lane\n")
+        sh("git", "push", "-q", "origin", self.HEAD, cwd=self.main)
+        sh("git", "checkout", "-q", "main", cwd=self.main)
+        self.view = {"state": "OPEN", "headRefName": self.HEAD, "isCrossRepository": False}
+        patcher = unittest.mock.patch.object(S, "gh_run", self.fake_view)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def fake_view(self, top: Path, args: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess([], 0, json.dumps(self.view), "")
+
+    def test_the_pr_branch_is_merged_and_main_is_not(self) -> None:
+        self.main_commit("a.txt", "one main\ntwo\nthree\n")
+        self.assertEqual(self.sync("--pr", "12"), 0, self.text())
+        self.assertEqual((self.wt / "b.txt").read_text(), "bee lane\n")
+        self.assertEqual((self.wt / "a.txt").read_text(), "one\ntwo\nthree\n")
+        self.assertIn(f"merged origin/{self.HEAD}", self.text())
+        self.assertIn("make ready PR=12", self.text())
+        self.assertEqual(sh("git", "branch", "--show-current", cwd=self.wt), "worktree-agent-abc")
+
+    def test_a_closed_pr_a_fork_or_a_branch_not_agent_claude_is_refused(self) -> None:
+        for change in ({"state": "MERGED"}, {"isCrossRepository": True}, {"headRefName": "feature/x"}):
+            with self.subTest(change=change):
+                self.view = {"state": "OPEN", "headRefName": self.HEAD, "isCrossRepository": False, **change}
+                self.assertEqual(self.sync("--pr", "12"), 2)
+                self.assertIn("only an open agent/claude/* PR", self.text())
+        self.assertEqual(
+            sh("git", "rev-parse", "HEAD", cwd=self.wt), sh("git", "rev-parse", "origin/main", cwd=self.wt)
+        )
+
+    def test_after_a_conflict_continue_points_back_to_the_pr(self) -> None:
+        self.commit(self.wt, "b.txt", "bee fix\n")
+        self.assertEqual(self.sync("--pr", "12"), 1, self.text())
+        self.assertIn("make ready PR=12", self.text())
+        (self.wt / "b.txt").write_text("bee both\n")
+        self.out.clear()
+        self.assertEqual(self.sync("--continue"), 0, self.text())
+        self.assertIn("make ready PR=12", self.text())
+        self.assertFalse(S.pr_path(self.wt).exists())
+
+    def test_pr_does_not_go_with_continue_or_abort(self) -> None:
+        for step in ("--continue", "--abort"):
+            with self.subTest(step=step), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                S.main(["--pr", "12", step], repo=self.wt, say=self.out.append)
 
 
 if __name__ == "__main__":
