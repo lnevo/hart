@@ -23,7 +23,7 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 - Command field turnouts or publish to MQTT from an agent, script or test (R2). Act on the layout hosts while the operating flag is set (R3).
 - Deploy before saving what the Pi wrote live (R1). Push to Google Sheets (R20).
 - Spell out what HART stands for anywhere (R4). Put server details or LAN addresses in tracked files (R26).
-- Patch, wrap or decompile JMRI or CATS (R10, R11); store JMRI tables from a CATS session (R12).
+- Patch or wrap JMRI or CATS (R10); store JMRI tables from a CATS session (R12).
 - Edit vendor source (R17); leave the LCOS bridge stopped or start a second one (R16).
 
 ## Working with the owner

@@ -8,7 +8,7 @@ description: Use before asking the owner to approve a panel, CATS desk, schemati
 ## Ask only for a new decision
 
 - Fingerprint unchanged (`python3 tools/schematic/check_approved.py --check`): nothing is needed.
-- Small change with a stated visible effect (a track loses one anchor, a label moves): record it yourself (`check_approved.py --approve <key>`) and send a before/after crop of what changed, for example a pixel diff of `www/assets/layout/HART_le_schematic.png` against main. If the permission system blocks the command, give it to the owner to run.
+- Small change with a stated visible effect (a track loses one anchor, a label moves): record it yourself (`check_approved.py --approve <key>`) and send a before/after crop of what changed, for example a pixel diff of `www/assets/layout/HART_le_schematic.png` against main. Once the owner approves a larger change, record it the same way; the owner never runs the command.
 - A refresh of something already published (a regenerated film, a page with the same look) or a step of a plan already reviewed: build, review, merge and deploy, then report. Stated constraints still hold.
 - Ask for a new look or drawing, layout moves, a design choice, a live write or a deletion.
 
