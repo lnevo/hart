@@ -44,8 +44,7 @@ def load_rubric(path: Path = RUBRIC) -> dict[str, Any]:
 
 
 def interp(x: float, table: Table, flat_start: bool = True) -> float:
-    # why: a penalty is flat before its first point (a file is no better than clean); an area table carries its end
-    # segments on both ways, so a better measure past the hand scores still scores higher (clamped by the caller)
+    # why: a penalty is flat before its first point; an area table goes on past both ends, so better scores higher
     pts = sorted((float(a), float(b)) for a, b in table)
     if len(pts) == 1 or (flat_start and x <= pts[0][0]):
         return pts[0][1]
