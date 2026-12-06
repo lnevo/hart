@@ -23,7 +23,7 @@ const [file, answersJson, argsJson] = process.argv.slice(1)
 const answers = JSON.parse(answersJson)
 const calls = []
 const agent = async (prompt, opts) => {
-  calls.push({ label: opts.label, agentType: opts.agentType || '', effort: opts.effort || '', prompt })
+  calls.push({ label: opts.label, agentType: opts.agentType || '', effort: opts.effort || '', isolation: opts.isolation || '', prompt })
   const key = Object.keys(answers).find((k) => opts.label.startsWith(k))
   return key === undefined ? null : answers[key]
 }
@@ -93,6 +93,8 @@ class Lane(unittest.TestCase):
         self.assertEqual(["build P-L99", "review P-L99", "verify P-L99", "fix P-L99", "re-review P-L99"], labels)
         self.assertEqual("high", out["calls"][1]["effort"])
         self.assertEqual("finding-verifier", out["calls"][2]["agentType"])
+        editing = {c["label"]: c["isolation"] for c in out["calls"] if c["label"].startswith(("build", "fix"))}
+        self.assertEqual({"build P-L99": "worktree", "fix P-L99": "worktree"}, editing)
         fix = out["calls"][3]["prompt"]
         self.assertIn("make sync-main PR=5", fix)
         self.assertIn("make ready PR=5", fix)
@@ -154,6 +156,7 @@ class Lane(unittest.TestCase):
         self.assertEqual("repo-auditor", types["measure ax"])
         self.assertEqual(9, out["result"]["written"]["pr"])
         self.assertEqual(1, sum(c["label"] == "write scores" for c in out["calls"]))
+        self.assertEqual("worktree", next(c["isolation"] for c in out["calls"] if c["label"] == "write scores"))
 
 
 if __name__ == "__main__":
