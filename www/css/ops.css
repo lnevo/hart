@@ -825,6 +825,18 @@ a:hover {
   color: var(--ink);
 }
 
+/* The Home icon at the head of every breadcrumb trail (nav.js homeCrumb). */
+.crumb .crumb-home svg {
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .eng-link {
   font-size: 0.75rem;
   text-decoration: none;
