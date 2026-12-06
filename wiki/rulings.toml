@@ -552,7 +552,7 @@ id = "R43"
 date = "2026-11-29"
 withdrawn = "2026-12-06"
 text = "Sessions on the Mac are held to a fixed cap that low load does not raise."
-why = "R23 stands (owner, 2026-12-06): the number of sessions follows measured load; make capacity counts the free slots"
+why = "R23 stands (owner, 2026-12-06): the number of sessions follows measured load"
 
 [[ruling]]
 id = "R46"
