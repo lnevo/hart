@@ -137,14 +137,15 @@ function lanesTable(p){
 }
 
 /** One project's numbers, built once for every place that shows them: start and end times, duration (min),
-    lanes and lanes done, merges, the blocked lanes, and the project's ETA: the latest ETA among its unfinished lanes
-    ("" when none of them logged one). `built` is the data's build time (a running project ends now). */
+    lanes and lanes done, merges, the blocked lanes, and the project's ETA: its own (`eta_at`, a note with no lane)
+    while that is ahead, else the latest ETA among its unfinished lanes, else its own ("" when none was logged).
+    `built` is the data's build time (a running project ends now). */
 function runSummary(p, built){
   const a=p.timeline[0]?.at||p.started||built, z=p.status==='running'?built:(p.ended||p.timeline[p.timeline.length-1]?.at||a);
   const open=p.lanes.filter(l=>!DONE.includes(l.status)), etas=open.map(l=>l.eta_at).filter(Boolean).sort();
   return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.lanes.length, done:p.lanes.length-open.length,
     merges:p.timeline.filter(e=>e.kind==='merge').length, open:open.length,
-    blocked:open.filter(l=>['blocked','failed'].includes(l.status)).map(l=>l.name||l.id), eta:etas[etas.length-1]||''};
+    blocked:open.filter(l=>['blocked','failed'].includes(l.status)).map(l=>l.name||l.id), eta:p.eta_at&&ms(p.eta_at)>=ms(built)?p.eta_at:(etas[etas.length-1]||p.eta_at||'')};
 }
 
 /** The project in one line: state, lanes done, blockers and ETA. HTML, escaped. */

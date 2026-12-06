@@ -27,6 +27,8 @@ UNMAPPED = {
     ("SubagentStop", "subagent_guard.py"): "it asks a named agent of `.claude/agents/` for its progress file, by "
     "Claude Code's `agent_type` and transcript; Cursor's subagents are not "
     "those agents",
+    ("UserPromptSubmit", "eta_nudge.py"): "it finds the session's name through Claude Code's CLAUDE_PID and "
+    "~/.claude/sessions, and a Coordinator line names a Claude Code session; a Cursor chat has neither",
 }
 
 

@@ -11,13 +11,13 @@ wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wi
 	@$(if $(PROJECT),python3 tools/audit/check_goal_lines.py --form $(PROJECT))
 	@$(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py $(PROJECT) $(LANE))
 
-note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM BLOCKED="waits on ..."]
-	@if [ -n "$$PROJECT" ]; then python3 tools/agent/lanes.py known "$$PROJECT" || exit 2; fi; python3 tools/agent/events.py note "$$TEXT" $${PROJECT:+"project=$$PROJECT"} $${LANE:+"lane=$$LANE"} $${ETA:+"eta=$$ETA"} $${BLOCKED:+"blocker=$$BLOCKED"}  # values reach the shell through the environment, never re-parsed
+note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..."]
+	@python3 tools/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED"  # values reach the shell through the environment, never re-parsed
 
 takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree), logs it for the portal, prints the page's Next list and the lane PRs still open
 	@python3 tools/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
 
-lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM
+lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
 	@python3 tools/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
 
 ask:  ## Put a decision waiting on the owner on the status portal: make ask PROJECT=<slug> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
@@ -40,9 +40,9 @@ housekeeping-uninstall:  ## Unload and remove the hourly housekeeping launchd ag
 	@python3 tools/agent/housekeeping.py uninstall
 
 .PHONY: land
-land:  ## The coordinator arms GitHub's auto-merge on one PR and returns (0 = started; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1]; never deploys
+land:  ## The coordinator arms GitHub's auto-merge on one PR and returns (0 = started; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; never deploys
 	@test -n "$(PR)" || { echo 'make land: set PR=N' >&2; exit 2; }
-	@python3 tools/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash)
+	@python3 tools/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash) $(if $(ETA),--eta $(call ready_arg,ETA))
 
 .PHONY: triage
 triage:  ## The coordinator verifies /code-review findings: make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
@@ -77,13 +77,13 @@ pr-kind:  ## Does this branch need make remote? Prints docs, light (make static 
 	@python3 tools/ci/changed_kind.py --git
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
-ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1] [REPLACE_BODY=1] [NEW_PR=1 TOPIC=<topic> (another PR from this worktree, stacked on its open one)] [PR=N (push to open PR N's branch, after make sync-main PR=N)]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR; with the PR open, BODY or BODY_FILE goes under an Update heading in its description (REPLACE_BODY=1: replaces it); BG=1 runs it in the background (make ready-wait for the result) (never merges)
+ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1] [REPLACE_BODY=1] [NEW_PR=1 TOPIC=<topic> (another PR from this worktree, stacked on its open one)] [PR=N (push to open PR N's branch, after make sync-main PR=N)] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR; with the PR open, BODY or BODY_FILE goes under an Update heading in its description (REPLACE_BODY=1: replaces it); BG=1 runs it in the background (make ready-wait for the result) (never merges)
 	@$(if $(filter 1 yes true,$(BG)),python3 tools/agent/bgjob.py start ready,python3 tools/agent/ready.py) --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) \
 	  --msg-file $(call ready_arg,MSG_FILE) --title $(call ready_arg,TITLE) \
 	  --body $(call ready_arg,BODY) --body-file $(call ready_arg,BODY_FILE) \
 	  --branch $(call ready_arg,BRANCH) --topic $(call ready_arg,TOPIC) $(if $(filter 1 yes true,$(REMOTE)),--remote) \
 	  $(if $(filter 1 yes true,$(REPLACE_BODY)),--replace-body) $(if $(filter 1 yes true,$(NEW_PR)),--new-pr) \
-	  $(if $(PR),--pr $(call ready_arg,PR))
+	  $(if $(PR),--pr $(call ready_arg,PR)) $(if $(ETA),--eta $(call ready_arg,ETA))
 
 # ready_arg: one ready.py argument from the variable named $(1), single-quoted. A newline would end the recipe line,
 # so each backslash becomes \\ and each newline \n; ready.py --escaped reads them back.

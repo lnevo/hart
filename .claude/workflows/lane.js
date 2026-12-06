@@ -55,7 +55,15 @@ const VERDICT = {
   required: ['verdict', 'evidence'],
 }
 
+// Lane ETAs (lane P-L42, rule R56): each agent posts its lane's ETA as minutes from now (make note ETA=+Nm resolves
+// them; a workflow script has no clock). Why these numbers: a build plus one review round took about 35 minutes in
+// the process-reset lanes, and GitHub's `check` about 15 more before make land can merge.
+const REVIEW_ROUND_MIN = 35
+const CHECK_MIN = 15
+
 const project = (args && args.project) || 'the project page'
+const slug = String(project).replace(/^.*\//, '').replace(/\.md$/, '')
+const etaNote = (l, minutes, text) => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"`
 // A PR whose paths are not known (a pre-built lane without files) gets the deep review.
 const risky = (files) => !(files && files.length) || files.some((f) => RISKY.some((p) => f === p || f.startsWith(p)))
 
@@ -68,7 +76,7 @@ const STANDING = (l) => `
 Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
 ${WORKTREE(l.id.toLowerCase())}
-- Do not run make note: the PR body's Lane line ties the PR to its lane on the status portal; the coordinator posts lane ETAs.
+- First command, once your worktree exists: ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started')} (the lane's ETA on the status portal). Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - A change to an untested script adds a test for what it changed.
@@ -76,13 +84,14 @@ ${WORKTREE(l.id.toLowerCase())}
 
 const reviewPrompt = (l, r, deep) => `Review PR #${r.pr} (gh pr diff ${r.pr}) for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${l.title}. ${deep
   ? 'It touches process or layout code: read the changed functions whole and their callers.'
-  : 'Low-risk paths: report only findings you would bet on; an empty list is the usual answer.'} Return each finding with file, line, severity (important or nit), the defect and a concrete failure scenario.`
+  : 'Low-risk paths: report only findings you would bet on; an empty list is the usual answer.'} Return each finding with file, line, severity (important or nit), the defect and a concrete failure scenario.
+Last, move the lane's ETA on: with a finding to fix, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review done, fix round next')}; with none, run ${etaNote(l, CHECK_MIN, 'review done, waits on check')}.`
 
 const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr} (gh pr diff ${r.pr}; gh pr view ${r.pr}). Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${f.scenario}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence.`
 
-const fixPrompt = (l, r, real) => `You continue lane ${l.id} on PR #${r.pr}.
+const fixPrompt = (l, r, real, deep, fixEta = (deep ? REVIEW_ROUND_MIN : 0) + CHECK_MIN) => `You continue lane ${l.id} on PR #${r.pr}.
 ${WORKTREE(`${l.id.toLowerCase()}-fix`)}
-In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then fix these verified findings, each with a test, and ship with make ready PR=${r.pr} TITLE="${l.title}" BODY_FILE=<file> (the body goes under an Update heading). Never merge.
+In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then fix these verified findings, each with a test, and ship with make ready PR=${r.pr} TITLE="${l.title}" BODY_FILE=<file> ETA=+${fixEta}m (the body goes under an Update heading; ETA= moves the lane's ETA on to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
 ${real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')}
 Return pr, head, every changed path, a short summary and what is left.`
 
@@ -114,7 +123,7 @@ const results = await pipeline(
   },
   async (s) => {
     if (s.stop || !s.real.length) return s
-    const r2 = await agent(fixPrompt(s.l, s.r, s.real), {
+    const r2 = await agent(fixPrompt(s.l, s.r, s.real, s.deep), {
       label: `fix ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: PR_SCHEMA,
     })
     if (!r2 || r2.pr !== s.r.pr) return { ...s, stop: `fix agent did not update PR #${s.r.pr}` }
