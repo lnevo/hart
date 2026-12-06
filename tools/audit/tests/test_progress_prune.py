@@ -38,6 +38,7 @@ def _load(name: str, path: Path) -> ModuleType:
 
 PP = _load("hart_progress_prune_test", ROOT / "tools/agent/progress_prune.py")
 OLD = time.time() - 3 * 86400
+HOURS_AGO = time.time() - 2 * 3600  # why: older than TOUCHED, newer than STALE
 
 
 def git(*args: str, cwd: str) -> str:
@@ -86,11 +87,12 @@ class Prune(unittest.TestCase):
     def prune(self, dry_run: bool = False) -> list[str]:
         return PP.prune(dry_run, repo=Path(self.main))
 
-    def file(self, name: str, old: bool = True) -> Path:
+    def file(self, name: str, old: bool = True, when: float | None = None) -> Path:
         path = self.progress / name
         path.write_text("line\n", encoding="utf-8")
-        if old:
-            os.utime(path, (OLD, OLD))
+        if old or when is not None:
+            stamp = OLD if when is None else when
+            os.utime(path, (stamp, stamp))
         return path
 
     def test_only_old_files_no_name_uses_are_archived(self) -> None:
@@ -205,12 +207,13 @@ class Prune(unittest.TestCase):
 
     def test_a_fresh_file_goes_when_its_pr_merged_and_nothing_uses_the_branch(self) -> None:
         self.merged = PP.Merged(frozenset({"p-l9", "live-lane", "pr-lane", "wave-handoff"}), frozenset())
-        gone = self.file("process-engineer-p-l9.md", old=False)
+        gone = self.file("process-engineer-p-l9.md", when=HOURS_AGO)
         kept = [
-            self.file("process-engineer-live-lane.md", old=False),
-            self.file("tool-fixer-pr-lane.md", old=False),
-            self.file("wave-handoff.md", old=False),
-            self.file("process-engineer-p-l10.md", old=False),
+            self.file("process-engineer-live-lane.md", when=HOURS_AGO),
+            self.file("tool-fixer-pr-lane.md", when=HOURS_AGO),
+            self.file("wave-handoff.md", when=HOURS_AGO),
+            self.file("process-engineer-p-l10.md", when=HOURS_AGO),
+            self.file("tool-fixer-p-l9.md", old=False),  # why: a fix agent still writes it after the PR merged
         ]
         self.assertEqual(len(self.prune()), 1)
         self.assertFalse(gone.exists())
@@ -224,10 +227,19 @@ class Prune(unittest.TestCase):
 
     def test_merged_topic(self) -> None:
         heads = frozenset({"p-l9"})
-        self.assertTrue(PP.merged_topic("process-engineer-P-L9", heads, set()))
-        self.assertTrue(PP.merged_topic("p-l9", heads, {"other"}))
-        self.assertFalse(PP.merged_topic("process-engineer-xp-l9", heads, set()))
-        self.assertFalse(PP.merged_topic("process-engineer-p-l9", heads, {"p-l9"}))
+        now = datetime.now(UTC)
+
+        def f(topic: str, age: timedelta = timedelta(hours=2)) -> object:
+            return PP.ProgressFile(Path(f"{topic}.md"), topic, now - age)
+
+        self.assertTrue(PP.merged_topic(f("process-engineer-P-L9"), heads, set(), now))
+        self.assertTrue(PP.merged_topic(f("p-l9"), heads, {"other"}, now))
+        self.assertFalse(PP.merged_topic(f("process-engineer-xp-l9"), heads, set(), now))
+        self.assertFalse(PP.merged_topic(f("process-engineer-p-l9"), heads, {"p-l9"}, now))
+        l32 = frozenset({"p-l32"})
+        self.assertFalse(PP.merged_topic(f("tool-fixer-p-l32", timedelta(minutes=10)), l32, set(), now))
+        self.assertFalse(PP.merged_topic(f("tool-fixer-p-l32"), l32, {"tool-fixer-p-l32"}, now))
+        self.assertFalse(PP.merged_topic(f("tool-fixer-p-l32"), l32, {"tool-fixer-p-l32-2"}, now))
 
     def test_lane_rows(self) -> None:
         text = (

@@ -137,6 +137,17 @@ class WorktreeEventTest(unittest.TestCase):
 PAGE = "# Status portal (2026-11-30)\n\nStatus: active\nClaimed: agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00\nCoordinator: hart-ed, since 2026-11-30 12:00\n"
 
 
+OLD_CODE_PATHS = ("tools/status", "tools/agent")  # why: build.py's CODE_PATHS before tools/ops and hartlib joined
+
+
+def copy_tracked(paths, dest: Path) -> None:
+    listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", *paths], capture_output=True, check=True)
+    for rel in filter(None, listed.stdout.decode().split("\0")):
+        if (ROOT / rel).is_file():
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / rel, dest / rel)
+
+
 def pr(number, branch, state, merged=None):
     return {
         "number": number,
@@ -368,15 +379,9 @@ class WorkTest(unittest.TestCase):
         )  # the page reads weekdays as work.py does
 
     def test_the_extracted_code_paths_hold_everything_the_build_imports(self):
-        listed = subprocess.run(
-            ["git", "-C", str(ROOT), "ls-files", "-z", "--", *build.CODE_PATHS], capture_output=True, check=True
-        ).stdout.decode()
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d).resolve()
-            for rel in filter(None, listed.split("\0")):
-                if (ROOT / rel).is_file():
-                    (copy / rel).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(ROOT / rel, copy / rel)
+            copy_tracked(build.CODE_PATHS, copy)
             env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
             done = subprocess.run(
                 [sys.executable, str(copy / "tools/status/build.py"), "--help"],
@@ -397,6 +402,41 @@ class WorkTest(unittest.TestCase):
                 [str(copy / f) for f in ("tools/agent/lanes.py", "tools/ops/orient_pages.py", "tools/agent/events.py")],
                 done.stderr,
             )
+
+    def test_a_tree_extracted_without_lanes_helpers_gives_no_lane_status(self):
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d).resolve()
+            copy_tracked(OLD_CODE_PATHS, copy)
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
+            probe = (
+                f"import sys; sys.path.insert(0, {str(copy / 'tools/status')!r}); import work; "
+                "pr = {'state': 'OPEN', 'body': 'Lane P-L1 of process-reset'}; "
+                "print(work.lanes_module(), work.pr_lane(pr))"
+            )
+            done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stdout.split(), ["None", "None"])
+            self.assertIn("lane status not read", done.stderr)
+
+    def test_a_cached_tree_missing_a_code_path_is_extracted_again(self):
+        tar = io.BytesIO()
+        with tarfile.open(fileobj=tar, mode="w") as tf:
+            for rel in build.CODE_PATHS:
+                tf.addfile(tarfile.TarInfo(f"{rel}/marker"), io.BytesIO(b""))
+        fake_git = lambda *args, binary=False: {"rev-parse": "abc123\n", "archive": tar.getvalue()}[args[0]]
+        with (
+            tempfile.TemporaryDirectory() as d,
+            unittest.mock.patch.object(build, "CODE_CACHE", Path(d)),
+            unittest.mock.patch.object(build, "git", side_effect=fake_git) as git,
+        ):
+            stale = Path(d) / "abc123"
+            for rel in OLD_CODE_PATHS:
+                (stale / rel).mkdir(parents=True)
+            self.assertEqual(build.main_code(), stale / "tools" / "status" / "build.py")
+            self.assertTrue(build.complete(stale))
+            build.main_code()
+            self.assertEqual([c.args[0] for c in git.call_args_list].count("archive"), 1)
+            self.assertEqual([p.name for p in Path(d).iterdir()], ["abc123"])
 
     def test_the_build_runs_origin_mains_code_and_falls_back_to_its_own(self):
         tar = io.BytesIO()

@@ -36,7 +36,8 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
 GH_TIMEOUT = 30
-PR_LIMIT = 200
+OPEN_LIMIT = 1000  # why: every open PR, so an old open lane does not drop out
+MERGED_LIMIT = 200
 PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
 RECENT = timedelta(days=1)
 NO_ETA = ("open", "running")
@@ -229,6 +230,7 @@ def takeover(
         out.append(f"Open lane PRs: not read ({found})")
     else:
         mine = [ln for ln in lane_states(found, []).get(slug, []) if ln.state in ("open", "in review")]
+        out += limit_notes(found)
         out.append(f"Open lane PRs ({len(mine)})" + (":" if mine else ": none"))
         out += [f"  {ln.id} {ln.state} " + ", ".join(f"#{n}" for n in ln.prs) for ln in mine]
     return out
@@ -239,15 +241,37 @@ def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
     return (m.group(2) or m.group(3), m.group(1)) if m else None
 
 
-GH_LIST = ["gh", "pr", "list", "--state", "all", "--limit", str(PR_LIMIT), "--json", PR_FIELDS]
+def gh_list(state: str, limit: int) -> list[str]:
+    return ["gh", "pr", "list", "--state", state, "--limit", str(limit), "--json", PR_FIELDS]
+
+
+class PRList(list):  # type: ignore[type-arg]
+    notes: list[str]
+
+    def __init__(self, prs: list[dict[str, Any]], notes: list[str]) -> None:
+        super().__init__(prs)
+        self.notes = notes
 
 
 def pull_requests(run: Callable[..., Any] = subprocess.run) -> list[dict[str, Any]] | str:
-    try:
-        done = run(GH_LIST, cwd=ROOT, capture_output=True, text=True, timeout=GH_TIMEOUT)
-    except (OSError, subprocess.SubprocessError) as err:
-        return f"gh did not run: {err}"
-    return read_prs(done.returncode, done.stdout, done.stderr)
+    found: list[dict[str, Any]] = []
+    notes: list[str] = []
+    for state, limit in (("open", OPEN_LIMIT), ("merged", MERGED_LIMIT)):
+        try:
+            done = run(gh_list(state, limit), cwd=ROOT, capture_output=True, text=True, timeout=GH_TIMEOUT)
+        except (OSError, subprocess.SubprocessError) as err:
+            return f"gh did not run: {err}"
+        prs = read_prs(done.returncode, done.stdout, done.stderr)
+        if isinstance(prs, str):
+            return prs
+        if len(prs) >= limit:
+            notes.append(f"Lanes: only the newest {limit} {state} PRs were read; older {state} lanes are not shown")
+        found += prs
+    return PRList(found, notes)
+
+
+def limit_notes(prs: list[dict[str, Any]] | str) -> list[str]:
+    return list(getattr(prs, "notes", []))
 
 
 def read_prs(code: int | None, stdout: str, stderr: str) -> list[dict[str, Any]] | str:
@@ -326,7 +350,7 @@ def status_lines(
 ) -> list[str]:
     now = now or events.now()
     states = lane_states(prs if isinstance(prs, list) else [], evs, now)
-    out = [f"Lanes: PRs not read ({prs}); lanes from events only"] if isinstance(prs, str) else []
+    out = [f"Lanes: PRs not read ({prs}); lanes from events only"] if isinstance(prs, str) else limit_notes(prs)
     warnings: list[str] = []
     for slug, text in sorted(pages.items()):
         lanes = states.get(slug, [])

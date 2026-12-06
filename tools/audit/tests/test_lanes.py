@@ -287,6 +287,40 @@ class Orient(unittest.TestCase):
         self.assertEqual(lanes.read_prs(1, "", "x\noffline"), "gh pr list failed: offline")
 
 
+class PullRequests(unittest.TestCase):
+    def fake(self, by_state: dict[str, list[dict[str, Any]]], code: int = 0) -> Any:
+        self.calls: list[list[str]] = []
+
+        def run(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+            self.calls.append(cmd)
+            state = cmd[cmd.index("--state") + 1]
+            return subprocess.CompletedProcess(cmd, code, json.dumps(by_state[state]), "offline")
+
+        return run
+
+    def test_open_and_merged_are_read_apart(self) -> None:
+        old_open = pr(5, "Lane P-L1 of process-reset")
+        merged = pr(9, "Lane P-L2 of process-reset", "MERGED", merged=NOW.isoformat())
+        found = lanes.pull_requests(self.fake({"open": [old_open], "merged": [merged]}))
+        self.assertEqual(found, [old_open, merged])
+        states = [c[c.index("--state") + 1] for c in self.calls]
+        limits = [c[c.index("--limit") + 1] for c in self.calls]
+        self.assertEqual(states, ["open", "merged"])
+        self.assertEqual(limits, [str(lanes.OPEN_LIMIT), str(lanes.MERGED_LIMIT)])
+        self.assertEqual(lanes.limit_notes(found), [])
+
+    def test_a_full_list_says_so(self) -> None:
+        many = [pr(n, "x", "MERGED") for n in range(lanes.MERGED_LIMIT)]
+        found = lanes.pull_requests(self.fake({"open": [], "merged": many}))
+        note = f"Lanes: only the newest {lanes.MERGED_LIMIT} merged PRs were read; older merged lanes are not shown"
+        self.assertEqual(lanes.limit_notes(found), [note])
+        out = lanes.status_lines({"process-reset": PAGE}, found, [], {}, NOW)
+        self.assertEqual(out[1], note)
+
+    def test_a_failed_call_is_a_message(self) -> None:
+        self.assertEqual(lanes.pull_requests(self.fake({"open": []}, code=1)), "gh pr list failed: offline")
+
+
 class Sessions(unittest.TestCase):
     def test_own_name_and_running_sessions_read_the_registry(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
