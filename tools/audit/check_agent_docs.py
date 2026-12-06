@@ -54,6 +54,9 @@ DESCRIBED = ("**/.claude/skills/*/SKILL.md", ".claude/agents/*.md")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.S)
 DESCRIPTION = re.compile(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", re.M)
 MAX_DESCRIPTION_WORDS = 60
+ROSTER = "wiki/AGENTS_GIT.md"
+ROSTER_HEADING = "## Claude subagents"
+ROSTER_ROW = re.compile(r"^\|\s*`([\w-]+)`\s*\|", re.M)
 LAND_HOME = ".claude/skills/coordinate/merging.md"
 RULINGS = "R28 in wiki/rulings.toml"
 LAND_DOC_SUFFIXES = (".md", ".mdc")
@@ -357,6 +360,26 @@ def long_descriptions(rels: list[str]) -> list[str]:
     return out
 
 
+def roster_gaps(agents: list[str], text: str | None = None) -> list[str]:
+    if text is None:
+        try:
+            text = (ROOT / ROSTER).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as err:
+            raise AgentDocsError(f"{ROSTER}: cannot read: {err}") from err
+    section = text.split(ROSTER_HEADING, 1)[1].split("\n## ", 1)[0] if ROSTER_HEADING in text else ""
+    rows = {m.group(1) for m in ROSTER_ROW.finditer(section)}
+    out = [f"{ROSTER}: no row for agent {a} in the {ROSTER_HEADING[3:]} table" for a in sorted(set(agents) - rows)]
+    out += [
+        f"{ROSTER}: the {ROSTER_HEADING[3:]} table names {r}, which has no .claude/agents/{r}.md"
+        for r in sorted(rows - set(agents))
+    ]
+    return out
+
+
+def roster_agents() -> list[str]:
+    return [PurePosixPath(p).stem for p in _tracked(".claude/agents/*.md") if (ROOT / p).exists()]
+
+
 def land_doc_files() -> list[str]:
     """The files the single-copy rule reads: the Markdown agent docs and the wiki pages the cell rule covers, less
     LAND_HOME and the exempt history, those still in the working tree."""
@@ -416,6 +439,7 @@ def main() -> int:
         problems += [p for rel in cell_files() for p in long_cells(rel)]
         problems += [p for rel in land_doc_files() for p in land_copies(rel)]
         problems += long_descriptions(described_files())
+        problems += roster_gaps(roster_agents())
     except AgentDocsError as err:
         print(f"FAIL {err}")
         return 1
@@ -425,7 +449,7 @@ def main() -> int:
         print(
             "OK: agent instructions point at real paths; no wiki table cell over "
             f"{MAX_CELL_WORDS} words; the make land steps only in {LAND_HOME}; no changed skill or agent "
-            f"description over {MAX_DESCRIPTION_WORDS} words"
+            f"description over {MAX_DESCRIPTION_WORDS} words; every agent has a row in {ROSTER}"
         )
     return 1 if problems else 0
 

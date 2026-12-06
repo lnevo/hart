@@ -25,6 +25,7 @@
       "id": "history",
       "href": "history/index.html",
       "label": "Prototype",
+      "rule": true,
       "pages": [
         "history",
         "articles",
@@ -114,8 +115,17 @@
       "id": "about",
       "href": "about/index.html",
       "label": "About",
+      "rule": true,
       "pages": [
         "about"
+      ]
+    },
+    {
+      "id": "sitemap",
+      "href": "sitemap/index.html",
+      "label": "Sitemap",
+      "pages": [
+        "sitemap"
       ]
     }
   ],
