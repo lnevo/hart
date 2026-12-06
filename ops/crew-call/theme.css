@@ -1,0 +1,19 @@
+/* HART theme for Crew Call: the site's own CSS, with Crew Call's colours mapped to the site's tokens. */
+@import url("/css/ops.css");
+
+.cc {
+  --cc-ink: var(--ink);
+  --cc-muted: var(--muted);
+  --cc-paper: #fff;
+  --cc-card: var(--card);
+  --cc-rule: var(--rule);
+  --cc-brand: var(--brand);
+  --cc-on-brand: #fff;
+  --cc-ok: var(--ok);
+  --cc-bad: var(--signal);
+  --cc-warn: var(--accent-text);
+  --cc-font: var(--font-body);
+  --cc-font-display: var(--font-display);
+  --cc-max: var(--max);
+}
+.cc .cc-kicker { color: var(--accent-text); }
