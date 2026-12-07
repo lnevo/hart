@@ -69,7 +69,13 @@ const LARGE = 'opus'
 
 const project = (args && args.project) || 'the project page'
 const slug = String(project).replace(/^.*\//, '').replace(/\.md$/, '')
-const etaNote = (l, minutes, text) => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"`
+const etaNote = (l, minutes, text, what = '') => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"${what ? ` WHAT="${what}"` : ''}`
+// A lane's one line on the status portal (lane U-L12): the build's first note logs it, ahead of the page's Lanes table
+// row. The title comes first because a brief's first sentence is often what to read ("Read wiki/projects/...").
+// Quotes, backticks, $ and backslashes are dropped: the line goes into a shell command in double quotes.
+const WHAT_CHARS = 140
+const firstSentence = (t) => { const m = String(t || '').match(/^\s*(.+?[.!?])(?=\s|$)/s); return m ? m[1] : String(t || '') }
+const laneWhat = (l) => String(l.what || l.title || firstSentence(l.brief)).replace(/[`"$\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, WHAT_CHARS)
 // A PR whose paths are not known (a pre-built lane without files) gets the deep review.
 const risky = (files) => !(files && files.length) || files.some((f) => RISKY.some((p) => f === p || f.startsWith(p)))
 
@@ -95,7 +101,7 @@ const STANDING = (l) => `
 Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
 ${WORKTREE(l.id.toLowerCase())}
-- First command, once your worktree exists: ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started')} (the lane's ETA on the status portal). Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
+- First command, once your worktree exists: ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started', laneWhat(l))} (the lane's ETA and description on the status portal). Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step. It stays there: make orient lists it under your worktree, and the sweep copies it to the main checkout when it removes the worktree. Do not copy it yourself.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - A change to an untested script adds a test for what it changed.
@@ -105,7 +111,10 @@ ${WORKTREE(l.id.toLowerCase())}
 // main-checkout): a checkout there once left it on a detached HEAD and stopped make land and a deploy.
 const READ_PR = (pr) => `Read the PR with gh pr diff ${pr} and gh pr view ${pr}; for a whole file at the PR's head, gh api "repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>" -H "Accept: application/vnd.github.raw". Never check out or switch in the main checkout (git checkout <ref>, git switch, gh pr checkout): it stays on main. To run the PR's code, make wt TOPIC=review-${pr}, then gh pr checkout ${pr} in that worktree.`
 
-const reviewPrompt = (l, r, deep) => `Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${l.title}. ${deep
+// Each step moves the lane's ETA itself (lane U-L13): review start, each fix round, the CI wait and the land, so a
+// hand note is left for a real blocker.
+const reviewPrompt = (l, r, deep) => `First run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review started')}.
+Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${l.title}. ${deep
   ? 'It touches process or layout code: read the changed functions whole and their callers.'
   : 'Low-risk paths: report only findings you would bet on; an empty list is the usual answer.'} Return each finding with file, line, severity (important or nit), the defect and a concrete failure scenario.
 ${READ_PR(r.pr)}
@@ -114,6 +123,7 @@ Last, move the lane's ETA on: with a finding to fix, run ${etaNote(l, REVIEW_ROU
 const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr}. ${READ_PR(r.pr)} Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${f.scenario}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence.`
 
 const fixPrompt = (l, r, real, deep, fixEta = (deep ? REVIEW_ROUND_MIN : 0) + CHECK_MIN) => `You continue lane ${l.id} on PR #${r.pr}.
+First run ${etaNote(l, REVIEW_ROUND_MIN + fixEta, `fix round: ${real.length} finding(s)`)}.
 ${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
 In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then fix these verified findings, each with a test, and ship with make ready PR=${r.pr} TITLE="${l.title}" BODY_FILE=<file> ETA=+${fixEta}m (the body goes under an Update heading; ETA= moves the lane's ETA on to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
 ${real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')}
@@ -169,8 +179,10 @@ const results = await pipeline(
   args.lanes,
   (l) => l.pr
     ? { pr: l.pr, head: l.head || '', files: l.files || [], summary: 'built before this run', left: l.left || '' }
-    : build(l),
+    : laneWhat(l) ? build(l) : { undescribed: true },
   async (r, l) => {
+    // A lane with no description is not built (lane U-L12), as make wt LANE= stops with no Lanes table row or WHAT=.
+    if (r && r.undescribed) return { l, r: null, stop: `lane ${l.id} has no description: give it a title, what or brief in args.lanes` }
     if (!r || !r.pr) return { l, r, stop: `build returned no result and no PR found for lane ${l.id}` }
     const deep = l.risky === undefined ? risky(r.files) : !!l.risky
     const rev = await agent(reviewPrompt(l, r, deep), {
