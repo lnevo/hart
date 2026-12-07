@@ -1,12 +1,15 @@
-"""ops/hart-ops/requirements.txt pins torch and torchvision as a pair that installs together."""
-
 import re
+import sys
 import unittest
 from pathlib import Path
 
-REQUIREMENTS = Path(__file__).resolve().parents[1] / "requirements.txt"
-# why: each torchvision pins one torch exactly (0.27.1 needs torch==2.12.1, 0.28.0 needs 2.13.0) and CI installs only
-# requirements-test.txt, so a torch bump without torchvision passed check and could not install (Dependabot #1672)
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+REQUIREMENTS = REPO_ROOT / "ops/hart-ops/requirements.txt"
+# why: torchvision 0.N requires torch==2.(N-15).x exactly; CI installs only requirements-test.txt (Dependabot #1672)
 MINOR_OFFSET = 15
 
 
