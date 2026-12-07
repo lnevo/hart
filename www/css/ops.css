@@ -289,11 +289,12 @@ picture > source {
   outline-offset: 2px;
 }
 
-/* Skip link (first thing in the header, drawn by js/nav.js): hidden until focused. */
+/* Skip link (first thing in the header, drawn by js/nav.js): off the left edge until focused (above the top it
+   would sit over the sticky header once the page is scrolled). */
 .skip-link {
   position: absolute;
-  left: 0.75rem;
-  top: -3rem;
+  left: -100vw;
+  top: 0.5rem;
   z-index: 100;
   padding: 0.45rem 0.8rem;
   background: var(--brand-bg);
@@ -303,7 +304,7 @@ picture > source {
 }
 
 .skip-link:focus {
-  top: 0.5rem;
+  left: 0.75rem;
   color: var(--on-brand);
 }
 
@@ -4893,6 +4894,77 @@ html.zoomer-open body {
 /* Tab buttons: 40px tall on a phone. */
 @media (max-width: 640px) {
   .panel-tabs button {
+    min-height: 2.5rem;
+  }
+}
+
+/* Table links on a phone: the padded boxes of neighbouring links ("p.71, p.87, ...") and of rows 30px apart
+   overlap, so each link is its own 40px box and a row with a link is at least 40px tall. */
+@media screen and (max-width: 640px) {
+  td a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0;
+    margin: 0;
+  }
+}
+
+/* Link lists and link lines on a phone: each link is a 40px-tall box, so lines of links, "see also" lines and
+   contents chips no longer sit closer than a finger. Phone only; a desktop page is unchanged. */
+@media screen and (max-width: 640px) {
+  .ai-see a,
+  .feature-more a,
+  .explainer-more a,
+  .about-links a,
+  .xa-top a,
+  .xa-toc a,
+  .video-meta a,
+  .spot-meta a,
+  .ai-pager a,
+  .person p a,
+  .saying a,
+  p.code a,
+  .ap-list .ap-rule,
+  .cc-list li a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+    margin-block: 0;
+  }
+
+  small a,
+  main li > a:only-child {
+    display: inline-block;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    padding-block: 0.5rem;
+  }
+
+  .feature-toc a {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+  }
+
+  /* Door links (home page) wrap into lines 31px apart, so their 40px boxes overlap; the lines move to 40px
+     apart and the short ones ("LCOS") grow sideways into the column gap. */
+  .door-links {
+    row-gap: 1.1rem;
+  }
+
+  .door-links a {
+    padding-inline: 0.5rem;
+    margin-inline: -0.5rem;
+  }
+
+  .btn,
+  .shelf .actions .btn {
     min-height: 2.5rem;
   }
 }

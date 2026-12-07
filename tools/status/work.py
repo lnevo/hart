@@ -26,13 +26,14 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 
 CODE = Path(__file__).resolve().parents[2]
 REPO = Path(
     os.environ.get("HART_REPO") or CODE
 )  # the checkout git runs in; build.py sets it when it runs origin/main's code
 sys.path.insert(0, str(CODE / "tools" / "agent"))
+import close_rules
 import decisions
 import events
 import summary
@@ -47,7 +48,7 @@ SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran lon
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
 PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
 MERGED_NOTE = re.compile(r"merged #\d+", re.I)
-ENDED = ("merged", "done", "failed")
+GITHUB_NOTICE = "portal-github:{date}"  # why: owner_notify raises it once a day; work_check reads whether it was raised
 Run = Callable[..., Any]
 _LANES: list[ModuleType | None] = []
 
@@ -95,6 +96,7 @@ class Project:
     lanes: list[Lane] = field(default_factory=list)
     eta: str = ""  # the project's own ETA (a note with no lane); the page shows it while it is ahead
     eta_at: str = ""
+    waits: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
     samples: list[dict[str, Any]] = field(
         default_factory=list
@@ -114,7 +116,8 @@ def wiki_status(text: str) -> tuple[str, str, str]:
     return title, status, (c.group(1).strip() if c else "")
 
 
-LANES_HEAD = re.compile(r"\|\s*Lane\s*\|\s*What\s*\|")
+LANES_HEAD = re.compile(r"\|\s*Lane\s*\|")
+WHAT_COLUMNS = ("what", "work")  # why: scores-uplift's Lanes table names the column Work
 CELL = re.compile(r"(?<!\\)\|")
 WHAT_CHARS = 140
 LANE_SUFFIX = re.compile(r"\A(.*?\d+)[a-z][\w-]*\Z")  # why: P-L3b-docs, a part with a name, has no row
@@ -134,24 +137,29 @@ def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
     return cut.rstrip(",;:-( ") + "…"
 
 
+def what_column(head: str) -> int:
+    names = [plain(c).lower() for c in CELL.split(head.strip("|"))]
+    return next((names.index(n) for n in WHAT_COLUMNS if n in names), 0)
+
+
 def lane_whats(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
-    inside = False
+    col = 0
     for line in (raw.strip() for raw in text.splitlines()):
         if LANES_HEAD.match(line):
-            inside = True
+            col = what_column(line)
             continue
-        if not inside:
+        if not col:
             continue
         if not line.startswith("|"):
-            inside = False
+            col = 0
             continue
         cells = CELL.split(line.strip("|"))
-        if len(cells) < 2 or set(cells[0].strip()) <= set("-: "):
+        if len(cells) <= col or set(cells[0].strip()) <= set("-: "):
             continue
         lid = plain(cells[0])
-        if lid:
-            out[lid] = first_sentence(plain(cells[1]))
+        if lid and lid not in out:
+            out[lid] = first_sentence(plain(cells[col]))
     return out
 
 
@@ -346,19 +354,26 @@ def build_projects(
     """Every project with an event since `since`, plus every page whose Status is active; an archived page is done."""
     archived = archived or {}
     branch_lane: dict[str, tuple[str, str]] = {}
+    project_work: dict[str, tuple[str, str]] = {}  # why: make wt PROJECT= with no LANE= is project work, no lane row
     for ev in evs:
         if ev["kind"] in ("worktree", "lane") and ev.get("project") and ev.get("branch"):
-            branch_lane[ev["branch"]] = (ev["project"], ev.get("lane") or ev.get("topic") or ev["branch"])
+            if ev.get("lane"):
+                branch_lane[ev["branch"]] = (ev["project"], ev["lane"])
+            else:
+                project_work[ev["branch"]] = (ev["project"], "")
     for pr in prs:
         named = pr_lane(pr)
-        if named and named[0] in pages:
+        if named and named[0] in pages and not close_rules.event_lane(named[1]):
             branch_lane.setdefault(pr.get("headRefName", ""), named)
+    for branch, key in project_work.items():
+        branch_lane.setdefault(branch, key)
     by_branch: dict[str, list[dict[str, Any]]] = {}
     for pr in prs:
         by_branch.setdefault(pr.get("headRefName", ""), []).append(pr)
     pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
 
     projects: dict[str, Project] = {}
+    logged: dict[tuple[str, str], str] = {}
 
     def project(pid: str) -> Project:
         if pid not in projects:
@@ -399,7 +414,8 @@ def build_projects(
         by_branch = branch_lane.get(branch)
         if ev.get("project"):  # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
             branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
-            return ev["project"], ev.get("lane") or branch_lane_id
+            lid = ev.get("lane") or branch_lane_id
+            return ev["project"], "" if close_rules.event_lane(lid) else lid
         return by_branch
 
     for ev in evs:
@@ -421,6 +437,8 @@ def build_projects(
         ln = lane(p, own[1])
         ln.started = ln.started or ev["at"]
         ln.updated = ev["at"]
+        if ev.get("what") and (p.id, ln.id) not in logged:  # why: the first description logged wins over the page row
+            logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
         if ev["kind"] in ("lane", "worktree"):
             ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
             if ln.status != "blocked":
@@ -439,10 +457,13 @@ def build_projects(
             elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
                 ln.status, ln.blocker = "running", ""
 
+    open_pr: dict[str, set[str]] = {}  # why: close_rules.close keeps a lane whose PR is still open
     lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for branch, key in branch_lane.items():
         lane_prs.setdefault(key, []).extend(by_branch.get(branch, []))
     for (pid, lid), found in lane_prs.items():
+        if not lid:
+            continue
         ln = lane(project(pid), lid)
         branch_prs = sorted(found, key=lambda x: x["number"])
         if branch_prs and not ln.started:
@@ -453,6 +474,8 @@ def build_projects(
                 ln.prs.append(pr["number"])
             if pr["state"] == "MERGED":
                 ln.updated = max(ln.updated, local(pr.get("mergedAt")))
+        if any(pr["state"] == "OPEN" for pr in branch_prs):
+            open_pr.setdefault(pid, set()).add(lid)
         if ln.status in ("blocked", "failed", "done"):
             continue
         if any(pr["state"] == "OPEN" for pr in branch_prs):
@@ -464,14 +487,13 @@ def build_projects(
         if wiki_status(text)[1] == "running":
             project(pid)
     for p in projects.values():
-        if p.status == "done":  # why: a done or archived project runs no lane; one left unfinished shows as closed
-            for ln in p.lanes:
-                if ln.status not in ENDED:
-                    ln.status, ln.eta, ln.eta_at, ln.blocker = "closed", "", "", ""
-    for p in projects.values():
+        close_rules.close(p, open_pr.get(p.id, set()))
+        if not p.lanes and p.status != "done":
+            page = pages.get(p.id, "")
+            p.waits = close_rules.waits_on(page, summary.owner_questions(page))
         whats = lane_whats(pages.get(p.id) or archived.get(p.id, ""))
         for ln in p.lanes:
-            ln.what = lane_what(whats, ln.id)
+            ln.what = logged.get((p.id, ln.id)) or lane_what(whats, ln.id)
         p.timeline.sort(key=lambda e: e["at"])
         p.lanes.sort(key=lambda ln: ln.started or "~")
     return sorted(
@@ -614,6 +636,40 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
     return inside[::step]
 
 
+def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime) -> None:
+    b = close_rules.dependabot(prs, now)
+    p = next((x for x in projects if x.id == close_rules.DEPENDABOT_ID), None)
+    if p is None and not b.prs:  # why: with no Dependabot PR open and no batch run logged there is nothing to show
+        return
+    if p is None:
+        p = Project(close_rules.DEPENDABOT_ID, close_rules.DEPENDABOT_TITLE, "running", close_rules.DEPENDABOT_PAGE)
+        projects.append(p)
+    p.title, p.page, p.status, p.goal = (close_rules.DEPENDABOT_TITLE, close_rules.DEPENDABOT_PAGE, "running",
+                                         close_rules.DEPENDABOT_WHAT)  # fmt: skip
+    ln = next((x for x in p.lanes if x.id == close_rules.DEPENDABOT_LANE), None)
+    if ln is None:
+        ln = Lane(close_rules.DEPENDABOT_LANE)
+        p.lanes.append(ln)
+    ln.what = close_rules.DEPENDABOT_WHAT
+    ln.prs = sorted({*ln.prs, *b.prs})
+    if not b.prs and ln.status in ("running", "remote", "review", "ci"):
+        ln.status, ln.eta, ln.eta_at = "done", "", ""  # why: no Dependabot PR left open is a landed batch
+        return
+    if ln.status not in ("running", "remote", "review", "ci", "blocked"):
+        ln.status, ln.eta, ln.eta_at = "queued", b.eta, b.eta_at
+    elif not ln.eta_at:  # why: a batch with no ETA note of its own ends by the next one
+        ln.eta, ln.eta_at = b.eta, b.eta_at
+
+
+def notice_delivered(ev: Mapping[str, Any]) -> bool:
+    return ev.get("kind") == "notice" and (ev.get("github") == "sent" or ev.get("portal") == "shown")
+
+
+def github_notice(evs: Iterable[dict[str, Any]], now: datetime) -> str:
+    key = GITHUB_NOTICE.format(date=now.date().isoformat())
+    return key if any(e.get("key") == key and notice_delivered(e) for e in evs) else ""
+
+
 def build(
     evs: list[dict[str, Any]],
     prs: list[dict[str, Any]] | None,
@@ -640,8 +696,10 @@ def build(
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
     projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since, archived, coordinators)
+    batch_lane(projects, prs, now)
     for p in projects:
         p.samples = project_samples(p, samples, now)
+    owned = {n for p in projects for ln in p.lanes for n in ln.prs}
     today = now.date().isoformat()
     merged = [
         {
@@ -658,6 +716,7 @@ def build(
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
+        "github_notice": github_notice(evs, now),  # why: read from every event since DAYS, not the shown window
         "projects": [asdict(p) for p in projects],
         "open_prs": [
             {
@@ -673,6 +732,7 @@ def build(
             for p in prs
             if p["state"] == "OPEN"
         ],
+        "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
         "merged_today": sum(1 for m in merged if m["at"][:10] == today),
         "deploys": deploys[-30:][::-1],
