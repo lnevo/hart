@@ -147,6 +147,10 @@ const sameHead = (a, b) => {
   return x.startsWith(y) || y.startsWith(x)
 }
 
+// A review counts only with a findings list (lane P-L52): a review agent that returned null, {} or findings that are
+// not a list once read as zero findings and let PR #1802 through as ready. Like a missing verdict, it stops the lane.
+const reviewed = (rev) => !!(rev && Array.isArray(rev.findings) && rev.findings.every((f) => f && typeof f === 'object'))
+
 // The fix agent's PR: its own result, or the head read from GitHub when it returned nothing. A head that did not move
 // means no fix reached the PR. A head that moved may be another pusher or a partial fix, so `fromGithub` sends the PR
 // to a second review that checks each verified finding, on every lane (deep or not).
@@ -172,8 +176,8 @@ const results = await pipeline(
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low', ...(deep ? {} : { model: SMALL }),
     })
-    if (!rev) return { l, r, stop: 'review agent returned nothing' }
-    const found = (rev.findings || []).filter((f) => deep || f.severity === 'important')
+    if (!reviewed(rev)) return { l, r, stop: 'review returned nothing' }
+    const found = rev.findings.filter((f) => deep || f.severity === 'important')
     return { l, r, deep, findings: found }
   },
   async (s) => {
@@ -182,7 +186,7 @@ const results = await pipeline(
       agent(verifyPrompt(s.r, f), { label: `verify ${s.l.id}`, phase: 'Verify', agentType: 'finding-verifier', schema: VERDICT,
         ...(s.deep ? { model: LARGE } : {}) })
         .then((v) => ({ f, v }))))
-    const lost = judged.filter((x) => !x || !x.v).length
+    const lost = judged.filter((x) => !x || !x.v || !VERDICT.properties.verdict.enum.includes(x.v.verdict)).length
     if (lost) return { ...s, stop: `${lost} finding(s) not verified (verifier returned nothing)`, open: s.findings }
     const real = judged.filter((x) => x.v.verdict === 'CONFIRMED' || (x.v.verdict === 'PLAUSIBLE' && x.f.severity === 'important'))
     log(`${s.l.id}: ${s.findings.length} findings, ${real.length} to fix, ${judged.length - real.length} dropped`)
@@ -199,8 +203,8 @@ const results = await pipeline(
     const again = await agent(reviewPrompt(s.l, r2, s.deep) + ' This is a second review after fixes; report only important findings.' + (out.fromGithub ? checkFixed(s.real) : ''), {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
-    if (!again) return { ...s, r: r2, stop: 'second review returned nothing' }
-    const open = (again.findings || []).filter((f) => f.severity === 'important')
+    if (!reviewed(again)) return { ...s, r: r2, stop: 'second review returned nothing' }
+    const open = again.findings.filter((f) => f.severity === 'important')
     return open.length ? { ...s, r: r2, stop: `second review: ${open.length} important findings`, open } : { ...s, r: r2 }
   },
   (s) => s.stop

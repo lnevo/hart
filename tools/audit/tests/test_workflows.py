@@ -311,13 +311,56 @@ class Lane(unittest.TestCase):
     def test_a_failed_review_or_verifier_stops_the_lane(self) -> None:
         out = self.run_flow("lane", {"build": self.built(["wiki/x.md"])}, {"lanes": [self.LANE]})
         self.assertFalse(out["result"][0]["ready"])
-        self.assertIn("review agent returned nothing", out["result"][0]["stop"])
+        self.assertIn("review returned nothing", out["result"][0]["stop"])
         finding = {"file": "a", "severity": "important", "summary": "bad", "scenario": "s"}
         out = self.run_flow(
             "lane", {"build": self.built(["wiki/x.md"]), "review": {"findings": [finding]}}, {"lanes": [self.LANE]}
         )
         self.assertFalse(out["result"][0]["ready"])
         self.assertIn("not verified", out["result"][0]["stop"])
+
+    EMPTY_REVIEWS = (None, {}, {"findings": None}, {"findings": "none"}, {"result": []}, {"findings": [None]})
+
+    def test_a_review_with_no_findings_list_stops_the_lane(self) -> None:
+        for files in (["wiki/x.md"], ["tools/agent/x.py"]):
+            for empty in self.EMPTY_REVIEWS:
+                with self.subTest(files=files, review=empty):
+                    out = self.run_flow("lane", {"build": self.built(files), "review": empty}, {"lanes": [self.LANE]})
+                    lane = out["result"][0]
+                    self.assertFalse(lane["ready"])
+                    self.assertEqual("review returned nothing", lane["stop"])
+                    self.assertNotIn("reviewed", lane)
+                    self.assertFalse(any(c["label"].startswith(("verify", "fix")) for c in out["calls"]))
+                    self.assertEqual([], out["logs"])
+
+    def test_a_second_review_with_no_findings_list_stops_the_lane(self) -> None:
+        finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        for empty in self.EMPTY_REVIEWS:
+            with self.subTest(again=empty):
+                answers = {
+                    "build": self.built(["tools/agent/x.py"]),
+                    "review": {"findings": [finding]},
+                    "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
+                    "fix": {**self.built(["tools/agent/x.py"]), "head": self.NEW},
+                }
+                if empty is not None:
+                    answers["re-review"] = empty
+                out = self.run_flow("lane", answers, {"lanes": [self.LANE]})
+                self.assertIn("re-review P-L99", [c["label"] for c in out["calls"]])
+                self.assertFalse(out["result"][0]["ready"])
+                self.assertEqual("second review returned nothing", out["result"][0]["stop"])
+
+    def test_a_verifier_with_no_verdict_stops_the_lane(self) -> None:
+        finding = {"file": "a", "severity": "important", "summary": "bad", "scenario": "s"}
+        for verdict in ({}, {"verdict": "MAYBE", "evidence": "e"}, {"evidence": "e"}):
+            with self.subTest(verdict=verdict):
+                out = self.run_flow(
+                    "lane",
+                    {"build": self.built(["wiki/x.md"]), "review": {"findings": [finding]}, "verify": verdict},
+                    {"lanes": [self.LANE]},
+                )
+                self.assertFalse(out["result"][0]["ready"])
+                self.assertIn("not verified", out["result"][0]["stop"])
 
     def test_a_prebuilt_pr_without_files_gets_the_deep_review(self) -> None:
         out = self.run_flow("lane", {"review": {"findings": []}}, {"lanes": [{**self.LANE, "pr": 5}]})
@@ -364,6 +407,23 @@ class Lane(unittest.TestCase):
         self.assertEqual(9, out["result"]["written"]["pr"])
         self.assertEqual(1, sum(c["label"] == "write scores" for c in out["calls"]))
         self.assertEqual("worktree", next(c["isolation"] for c in out["calls"] if c["label"] == "write scores"))
+
+    def test_rescore_counts_an_empty_measure_or_write_as_missing(self) -> None:
+        areas = {"commit": "c", "areas": [{"area": "a", "score": 8, "measured": "m"}], "value": 8, "held_back": ""}
+        args = {"categories": ["ux", "ax"], "date": "2026-12-06"}
+        for empty in ({}, {"commit": "c", "areas": [], "value": 8, "held_back": ""}, {**areas, "value": None}):
+            with self.subTest(measure=empty):
+                out = self.run_flow("rescore", {"measure ux": areas, "measure ax": empty}, args)
+                self.assertEqual(["ax"], out["result"]["missing"])
+                self.assertEqual(["ux"], [m["id"] for m in out["result"]["measured"]])
+        out = self.run_flow("rescore", {"measure": {}}, args)
+        self.assertIsNone(out["result"]["written"])
+        self.assertFalse(any(c["label"] == "write scores" for c in out["calls"]))
+        for empty in (None, {}, {"pr": 0, "slips": [], "left": ""}, {"pr": 9, "left": ""}):
+            with self.subTest(write=empty):
+                out = self.run_flow("rescore", {"measure": areas, "write": empty}, args)
+                self.assertIsNone(out["result"]["written"])
+                self.assertIn("write agent returned nothing", out["logs"][-1])
 
 
 if __name__ == "__main__":
