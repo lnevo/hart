@@ -239,7 +239,10 @@ def _heredoc_op(text: str, i: int) -> tuple[str, bool, bool, int]:
     while j < len(text) and not text[j].isspace() and text[j] not in ";&|()<>":
         j = _skip_single(text, j) if text[j] == "'" else _skip_double(text, j) if text[j] == '"' else j + 1
     raw = text[start:j]
-    delimiter = re.sub(r"['\"\\]", "", raw)
+    # why: bash and zsh read `$'EOF'` and `$"EOF"` as EOF; an escape inside `$'...'` is left to the rough parse
+    if re.search(r"\$'[^']*\\", raw):
+        raise ParseError("a $'...' heredoc delimiter with an escape")
+    delimiter = re.sub(r"['\"\\]", "", re.sub(r"\$(?=['\"])", "", raw))
     if not delimiter:
         raise ParseError("a heredoc with no delimiter")
     return delimiter, strip, raw == delimiter, j

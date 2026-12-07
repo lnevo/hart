@@ -285,6 +285,14 @@ class InterpreterCodeIsReadWithItsStrings(unittest.TestCase):
         self.assertEqual(self.rule(f"python3 - <<'EOF' < evil.py\n{plain}\nEOF"), "interpreter-code")
         self.assertEqual(self.rule(f"python3 - < evil.py <<'EOF'\n{plain}\nEOF"), "interpreter-code")
 
+    def test_a_dollar_quoted_heredoc_delimiter_ends_where_the_shell_ends_it(self) -> None:
+        # why: bash and zsh close `<<$'EOF'` at an EOF line, so a line after it runs as a command
+        hidden = "python3 - <<$'EOF'\nx = '''\nEOF\nssh pi reboot\n''' #'\n"
+        self.assertEqual(self.rule(hidden), "ssh-not-read-only")
+        self.assertEqual(self.rule(hidden.replace("$'EOF'", '$"EOF"')), "ssh-not-read-only")
+        self.assertEqual(self.rule("python3 - <<$'EOF'\nprint('git push')\nEOF"), "")
+        self.assertEqual(self.rule("python3 - <<$'E\\x4fF'\nprint('git push')\nEOF"), "stdin-code")
+
     def test_a_substitution_in_an_unquoted_heredoc_is_read_as_its_own_command(self) -> None:
         self.assertEqual(self.rule("python3 - <<EOF\nprint('$(git push origin x)')\nEOF"), "git-write")
 

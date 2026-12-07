@@ -180,6 +180,11 @@ class SimpleCommands(unittest.TestCase):
         self.assertEqual(literal("bash <<'SH'\npy - <<'EOF'\n1\nEOF\nSH"), [False])
         self.assertEqual(literal("echo \"$(py - <<'EOF'\n1\nEOF\n)\""), [False])
         self.assertEqual(literal("cat a | py - <<'EOF'\n1\nEOF"), [True])
+        self.assertEqual(literal("py - <<$'EOF'\n$x\nEOF\nz"), [True])
+        self.assertEqual(literal('py - <<$"EOF"\n$x\nEOF\nz'), [True])
+        self.assertIn(("z",), programs("py - <<$'EOF'\n1\nEOF\nz"))
+        with self.assertRaises(shell_parse.ParseError):
+            shell_parse.simple_commands("py - <<$'E\\x4fF'\n1\nEOF")
 
     def test_unbalanced_lines_raise_and_the_rough_split_still_reads_them(self) -> None:
         for line in ("echo 'a", 'echo "a', "echo $(a", "echo `a", "echo $(a 'b)", "cat <<"):
