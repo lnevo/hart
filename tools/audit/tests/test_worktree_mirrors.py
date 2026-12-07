@@ -93,7 +93,9 @@ class LinkMirrors(Checkout):
     def test_never_replaces_a_path_already_in_the_worktree(self) -> None:
         (self.tree / "media").mkdir()
         (self.tree / "ops").mkdir()
-        os.symlink(self.tree / "gone", self.tree / "ops/car-cards")  # why: a broken link is still a path, never replaced
+        os.symlink(
+            self.tree / "gone", self.tree / "ops/car-cards"
+        )  # why: a broken link is still a path, never replaced
         self.assertEqual(MIR.link_mirrors(self.tree, self.main), [])
         self.assertFalse((self.tree / "media").is_symlink())
         self.assertEqual(os.readlink(self.tree / "ops/car-cards"), str(self.tree / "gone"))
