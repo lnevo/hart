@@ -414,7 +414,6 @@ def run_heavy_or_remote(
 
 
 def duration(text: str) -> float:
-    """Seconds in "90", "90s", "20m" or "1h"."""
     raw = text.strip().lower()
     unit = {"s": 1, "m": 60, "h": 3600}.get(raw[-1:], 0)
     try:
