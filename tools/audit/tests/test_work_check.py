@@ -160,7 +160,7 @@ class CheckTest(unittest.TestCase):
     def test_the_command_exits_1_on_a_gap_0_when_clean_and_2_when_unreadable(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "work.json"
-            cases = (
+            cases: tuple[tuple[object, int], ...] = (
                 ({"projects": [self.project(A={"what": "", "status": "done"})]}, 1),
                 ({"projects": [self.project("done", A={"what": "a", "status": "done"})]}, 0),
                 ([], 2),
