@@ -585,9 +585,20 @@ label = "block_split.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/block_split.py"
-desc = "Lane S-L4, read-only: sorts each line of the guard block log (~/.cache/hart/hooks/blocks.jsonl) real (the guard stopped what a ruling or the subagent rules forbid: a commit, stash, branch change, push, pkill -f, the main checkout) or false (a legitimate command, such as an edit script whose strings name git, a restore of the agent's own file, a value set in the same line) by the command's shape per rule (SHAPES); a line with no command or an unlisted rule is not sorted, and one from a test session (no UUID) counts as a test. A shape is a regex on the logged command, so the split is an estimate; the sample behind it is in the S-L4 PR."
+desc = "Lane S-L4, read-only: sorts each line of the guard block log (~/.cache/hart/hooks/blocks.jsonl) real (the guard stopped what a ruling or the subagent rules forbid: a commit, stash, branch change, push, pkill -f, the main checkout) or false (a legitimate command, such as an edit script whose strings name git, a restore of the agent's own file, a value set in the same line) by the command's shape per rule (block_shapes.csv); a line with no command or an unlisted rule is not sorted, and one from a test session (no UUID) counts as a test. A shape is a regex on the logged command, so the split is an estimate; the sample behind it is in the S-L4 PR."
 links = [
   { to = "tools/agent/agent_outcomes.py", label = "blocks.real and false" },
+]
+
+[[node]]
+id = "tools/agent/block_shapes.csv"
+label = "guard block shapes"
+kind = "structured"
+status = "live"
+path = "tools/agent/block_shapes.csv"
+desc = "Hand-kept shapes for block_split.py: per guard rule, in order, a kind (real or false) and a regex on the logged command; the first that matches decides."
+links = [
+  { to = "tools/agent/block_split.py" },
 ]
 
 [[node]]

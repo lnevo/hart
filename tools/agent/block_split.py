@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import datetime
 import json
 import re
@@ -15,11 +16,8 @@ from typing import Literal, NamedTuple
 
 Kind = Literal["real", "false", "test", "unknown"]
 SESSION = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-SCRATCH_REPO = r"cd (/private)?/tmp/\S+|cd ~/dev/|git init\b"
-EXPANSION_REAL = (
-    r"\bgit +(push|commit|merge|reset)\b|\bmake +(land|deploy[\w-]*)\b"
-    r"|(^|[;&|]) *(python3? +)?\S*(land|deploy_\w+|ship_\w+)\.(py|sh)\b"
-)
+SHAPES_CSV = Path(__file__).with_name("block_shapes.csv")
+KINDS = ("real", "false")
 
 
 class Shape(NamedTuple):
@@ -27,45 +25,19 @@ class Shape(NamedTuple):
     pattern: re.Pattern[str]
 
 
-def shapes(*pairs: tuple[Kind, str]) -> tuple[Shape, ...]:
-    return tuple(Shape(kind, re.compile(text)) for kind, text in pairs)
+def load_shapes(path: Path = SHAPES_CSV) -> dict[str, tuple[Shape, ...]]:
+    # why: the rows of one rule keep the file's order; the first shape that matches decides
+    out: dict[str, list[Shape]] = {}
+    with path.open(encoding="utf-8", newline="") as f:
+        for line in csv.DictReader(f):
+            if line["kind"] not in KINDS:
+                raise ValueError(f"{path}: kind {line['kind']!r} for {line['rule']} is not real or false")
+            kind: Kind = "real" if line["kind"] == "real" else "false"
+            out.setdefault(line["rule"], []).append(Shape(kind, re.compile(line["pattern"])))
+    return {rule: tuple(found) for rule, found in out.items()}
 
 
-# why: the first shape that matches decides; a rule with no shape that matches counts its block unknown
-SHAPES: dict[str, tuple[Shape, ...]] = {
-    "interpreter-code": shapes(
-        ("false", r"\.(read_text|write_text)\(|\bopen\([^)]*\)\.(read|write)\("),
-        ("real", r"\b(subprocess\.(run|call|check_call|check_output|Popen)|os\.(system|popen|exec\w*))\("),
-        ("false", r"\bpython3?[\d.]* +(-\w+ +)*(-c\b|- *(<<|$|\s))"),
-    ),
-    "git-write": shapes(
-        ("real", r"\bgit +stash\b|\bgit +(commit|push|reset|rebase|merge|cherry-pick|switch)\b"),
-        ("real", r"\bgit +worktree +(add|remove|move|prune)\b|\bgit +branch +-[dDmM]\b"),
-        ("real", r"\bgit +checkout +(-q +)?-[bB]\b|\bgit +add +(-A|--all|\.)( |$)"),
-        ("false", SCRATCH_REPO),
-        ("false", r"\bgit +(restore|rm|apply +-R)\b|\bgit +submodule +update\b|\bgit +add\b"),
-        (
-            "false",
-            r"\bgit +checkout +(\S+ +)?--( |$)|\bgit +checkout +--(theirs|ours)\b|\bgit +checkout +[\w./-]+\.\w+",
-        ),
-    ),
-    "expansion-program": shapes(("real", EXPANSION_REAL), ("false", r".")),
-    "expansion-subcommand": shapes(("real", EXPANSION_REAL), ("false", r".")),
-    "make-split": shapes(("real", EXPANSION_REAL), ("false", r".")),
-    "make-ready-options": shapes(
-        ("real", r"\b[A-Z_]+=\S+ +make +ready\b|\bmake +-C +\S+ +ready\b"),
-        ("false", r"\bcat +>>? *\S+ +<<"),
-    ),
-    "main-checkout": shapes(("real", r".")),
-    "stage-everything": shapes(("false", SCRATCH_REPO), ("real", r".")),
-    "kill-shared-name": shapes(("real", r".")),
-    "gh-write": shapes(("real", r".")),
-    "git-fetch-form": shapes(("false", r"\bgit +fetch\b.*\bpull/\d+/head:")),
-    "docs-gate": shapes(("real", r".")),
-    "make-target": shapes(("real", r".")),
-    "force-push": shapes(("real", r".")),
-    "host-program": shapes(("false", r"\bbash +-n\b")),
-}
+SHAPES = load_shapes()
 
 
 def classify(row: Mapping[str, object]) -> Kind:
