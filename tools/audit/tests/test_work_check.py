@@ -141,7 +141,7 @@ class CheckTest(unittest.TestCase):
             ]
         }
         found = work_check.gaps(work_json)
-        none = {c.name: [] for c in work_check.CHECKS}
+        none: dict[str, list[str]] = {c.name: [] for c in work_check.CHECKS}
         self.assertEqual(
             found,
             none
