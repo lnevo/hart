@@ -8,6 +8,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -401,36 +402,150 @@ class Lane(unittest.TestCase):
         self.assertNotEqual(0, done.returncode)
         self.assertIn("args.date", done.stderr)
 
+    AREAS = {
+        "commit": "c",
+        "areas": [{"area": "a", "score": 8, "measured": "m"}],
+        "value": 8,
+        "not_run": [],
+        "held_back": "",
+    }
+    CARDS: dict[str, Any] = {
+        "measures": {"data": ["Run check_data.py."], "ux": []},
+        "ux": {
+            "slices": [
+                {"n": 1, "name": "hubs", "count": 2, "pages": "about, history", "also": []},
+                {"n": 2, "name": "crew", "count": 1, "pages": "crew/ck1", "also": ["the /ai/ pages"]},
+            ],
+            "areas": ["Nav", "Mobile", "Content"],
+            "site_wide": {"Content": "Content: one site-reviewer, site-wide."},
+            "per_slice": ["With JS off: fetch the live HTML."],
+        },
+    }
+
+    def ux_answers(self, nav: tuple[float, float] = (8, 7)) -> dict:
+        def got(scores: dict) -> dict:
+            areas = [{"area": k, "score": v, "measured": f"{k} m"} for k, v in scores.items()]
+            return {**self.AREAS, "areas": areas}
+
+        return {
+            "read cards": self.CARDS,
+            "measure ux slice 1": got({"Nav": nav[0], "Mobile": 6}),
+            "measure ux slice 2": got({"Nav": nav[1], "Mobile": 7}),
+            "measure ux Content": got({"Content": 9}),
+        }
+
     def test_rescore_measures_each_category_then_writes_once(self) -> None:
-        areas = {"commit": "c", "areas": [{"area": "a", "score": 8, "measured": "m"}], "value": 8, "held_back": ""}
         out = self.run_flow(
             "rescore",
-            {"measure": areas, "write": {"pr": 9, "slips": [], "left": ""}},
+            {**self.ux_answers(), "measure ax": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
             {"categories": ["ux", "ax"], "label": "after x", "date": "2026-12-06"},
         )
         types = {c["label"]: c["agentType"] for c in out["calls"]}
-        self.assertEqual("site-reviewer", types["measure ux"])
+        self.assertEqual("site-reviewer", types["measure ux slice 1"])
+        self.assertEqual("site-reviewer", types["measure ux Content"])
         self.assertEqual("repo-auditor", types["measure ax"])
         self.assertEqual(9, out["result"]["written"]["pr"])
+        self.assertEqual([], out["result"]["missing"])
         self.assertEqual(1, sum(c["label"] == "write scores" for c in out["calls"]))
         self.assertEqual("worktree", next(c["isolation"] for c in out["calls"] if c["label"] == "write scores"))
+        self.assertIn("report_card_measures.py --commit origin/main", out["calls"][0]["prompt"])
+
+    def test_rescore_briefs_each_ux_slice_with_its_page_list(self) -> None:
+        out = self.run_flow("rescore", self.ux_answers(), {"categories": ["ux"], "date": "2026-12-06"})
+        prompts = {c["label"]: c["prompt"] for c in out["calls"]}
+        self.assertIn("about, history\n", prompts["measure ux slice 1"])
+        self.assertIn("crew/ck1; and also the /ai/ pages", prompts["measure ux slice 2"])
+        self.assertNotIn("about, history", prompts["measure ux slice 2"])
+        for n in (1, 2):
+            self.assertIn("these pages and no others, the same pages as last time", prompts[f"measure ux slice {n}"])
+            self.assertIn("Nav, Mobile.", prompts[f"measure ux slice {n}"])
+            self.assertIn("- With JS off: fetch the live HTML.", prompts[f"measure ux slice {n}"])
+        self.assertIn("- Content: one site-reviewer, site-wide.", prompts["measure ux Content"])
+        write = json.loads(prompts["write scores"].split("\n", 2)[2].rsplit("\nReturn", 1)[0])
+        self.assertEqual(1, len(write))
+        areas = {a["area"]: a["score"] for a in write[0]["areas"]}
+        # why: Nav 8 and 7 is 7.5 on the half; the card is the mean of Nav 7.5, Mobile 6.5 and Content 9
+        self.assertEqual({"Nav": 7.5, "Mobile": 6.5, "Content": 9}, areas)
+        self.assertEqual(7.7, write[0]["value"])
+        self.assertIn("Slice 1 (8): Nav m Slice 2 (7): Nav m", write[0]["areas"][0]["measured"])
+
+    def test_rescore_never_scores_ux_without_its_slices_or_with_a_slice_missing(self) -> None:
+        args = {"categories": ["ux"], "date": "2026-12-06"}
+        bad_cards = (
+            None,
+            {"measures": {}, "error": "no slices"},
+            {**self.CARDS, "ux": {**self.CARDS["ux"], "slices": []}},
+        )
+        for cards in bad_cards:
+            with self.subTest(cards=cards):
+                out = self.run_flow("rescore", {**self.ux_answers(), "read cards": cards}, args)
+                self.assertEqual(["ux"], out["result"]["missing"])
+                self.assertFalse(any(c["label"].startswith(("measure", "write")) for c in out["calls"]))
+        two = self.ux_answers()
+        for label, answer in (
+            ("measure ux slice 2", None),
+            ("measure ux slice 2", {**two["measure ux slice 2"], "not_run": ["375 px: no Chrome"]}),
+            ("measure ux slice 2", {**two["measure ux slice 2"], "areas": two["measure ux slice 2"]["areas"][:1]}),
+            ("measure ux Content", {**two["measure ux Content"], "commit": "d"}),
+        ):
+            with self.subTest(label=label, answer=answer):
+                out = self.run_flow("rescore", {**two, label: answer}, args)
+                self.assertEqual(["ux"], out["result"]["missing"])
+                self.assertIsNone(out["result"]["written"])
+                self.assertIn("its score stays as it is", out["logs"][0])
 
     def test_rescore_counts_an_empty_measure_or_write_as_missing(self) -> None:
-        areas = {"commit": "c", "areas": [{"area": "a", "score": 8, "measured": "m"}], "value": 8, "held_back": ""}
-        args = {"categories": ["ux", "ax"], "date": "2026-12-06"}
-        for empty in ({}, {"commit": "c", "areas": [], "value": 8, "held_back": ""}, {**areas, "value": None}):
+        areas = self.AREAS
+        args = {"categories": ["data", "ax"], "date": "2026-12-06"}
+        cards = {"read cards": self.CARDS}
+        for empty in (
+            {},
+            {**areas, "areas": []},
+            {**areas, "value": None},
+            {**areas, "not_run": ["check_data.py: no checkout"]},
+            {k: v for k, v in areas.items() if k != "not_run"},
+            {**areas, "areas": [{"area": "a", "score": 8, "measured": " "}]},
+        ):
             with self.subTest(measure=empty):
-                out = self.run_flow("rescore", {"measure ux": areas, "measure ax": empty}, args)
+                out = self.run_flow("rescore", {**cards, "measure data": areas, "measure ax": empty}, args)
                 self.assertEqual(["ax"], out["result"]["missing"])
-                self.assertEqual(["ux"], [m["id"] for m in out["result"]["measured"]])
-        out = self.run_flow("rescore", {"measure": {}}, args)
+                self.assertEqual(["data"], [m["id"] for m in out["result"]["measured"]])
+                write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
+                self.assertIn("Not measured, so not scored: ax (", write)
+                self.assertIn("never add a score for it, guessed or carried forward", write)
+        out = self.run_flow("rescore", {**cards, "measure": {}}, args)
         self.assertIsNone(out["result"]["written"])
         self.assertFalse(any(c["label"] == "write scores" for c in out["calls"]))
         for written in (None, {}, {"pr": 0, "slips": [], "left": ""}, {"pr": 9, "left": ""}):
             with self.subTest(write=written):
-                out = self.run_flow("rescore", {"measure": areas, "write": written}, args)
+                out = self.run_flow("rescore", {**cards, "measure": areas, "write": written}, args)
                 self.assertIsNone(out["result"]["written"])
                 self.assertIn("write agent returned nothing", out["logs"][-1])
+
+    def test_rescore_names_the_measures_and_asks_which_did_not_run(self) -> None:
+        out = self.run_flow("rescore", {"read cards": self.CARDS}, {"categories": ["data"], "date": "2026-12-06"})
+        measure = next(c["prompt"] for c in out["calls"] if c["label"] == "measure data")
+        self.assertIn("- Run check_data.py.", measure)
+        self.assertIn("goes in not_run with why", measure)
+        self.assertIn("never carry a last score forward", measure)
+        self.assertIn("the agent returned nothing", out["result"]["not_measured"]["data"])
+
+    def test_rescore_with_a_broken_ux_section_still_measures_the_others(self) -> None:
+        cards = {"measures": {"data": ["Run check_data.py."]}, "ux_error": "Website UX lists no slices"}
+        out = self.run_flow(
+            "rescore",
+            {"read cards": cards, "measure data": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+            {"categories": ["data", "ux"], "date": "2026-12-06"},
+        )
+        self.assertEqual(["ux"], out["result"]["missing"])
+        self.assertEqual(["data"], [m["id"] for m in out["result"]["measured"]])
+        self.assertIn("Website UX lists no slices", out["result"]["not_measured"]["ux"])
+        self.assertFalse(any(c["label"].startswith("measure ux") for c in out["calls"]))
+
+    def test_rescore_with_the_cards_unread_measures_nothing(self) -> None:
+        out = self.run_flow("rescore", {"measure": self.AREAS}, {"categories": ["data", "ax"], "date": "2026-12-06"})
+        self.assertEqual(["data", "ax"], out["result"]["missing"])
+        self.assertEqual(["read cards"], [c["label"] for c in out["calls"]])
 
 
 if __name__ == "__main__":
