@@ -106,27 +106,15 @@ def default_land(number: int) -> int:
     return subprocess.run([sys.executable, str(ROOT / "tools/agent/land.py"), str(number)], cwd=ROOT).returncode
 
 
-def default_resync(tree: Path, rel: str, rewrite: Callable[[str], str]) -> bool:
-    # why: an earlier takeover that merged while this job ran changed the same line; unmerged, this PR never lands
-    import ready  # why: imported here, so the tests load no git helpers they do not run
-
-    try:
-        ready.git(tree, "fetch", "-q", "origin", "main")
-        base = ready.git(tree, "merge-base", "HEAD", "origin/main")
-        if subprocess.run(["git", "diff", "--quiet", base, "origin/main", "--", rel], cwd=tree).returncode == 0:
-            return False
-        subprocess.run(["git", "merge", "--no-ff", "--no-commit", "origin/main"], cwd=tree, capture_output=True)
-        stuck = set(ready.git_paths(tree, "diff", "--name-only", "--diff-filter=U")) - {rel}
-        if stuck:
-            subprocess.run(["git", "merge", "--abort"], cwd=tree, capture_output=True)
-            raise ShipError(f"merging origin/main conflicts outside the page ({' '.join(sorted(stuck))}); aborted")
-        (tree / rel).write_text(rewrite(ready.run(tree, "git", "show", f"origin/main:{rel}")), encoding="utf-8")
-        msg = f"Merge origin/main: keep this takeover's Coordinator line in {rel}"
-        ready.commit(tree, [rel], msg, ready.read_attribution(tree))
-        ready.push(tree, ready.git(tree, "rev-parse", "--abbrev-ref", "HEAD"))
-    except ready.ReadyError as err:
-        raise ShipError(f"bringing origin/main into {tree} failed: {err}") from err
-    return True
+def default_resync(tree: Path, rel: str, name: str, at: datetime) -> bool:
+    # why: a process of its own, like ready.py, so the py39 code the hooks load never imports ready.py
+    script = Path(__file__).resolve().with_name("takeover_resync.py")
+    cmd = [sys.executable, str(script), str(tree), rel, "--name", name, "--at", at.isoformat()]
+    done = subprocess.run(cmd, cwd=tree, capture_output=True, text=True)
+    out = (done.stdout + done.stderr).strip()
+    if done.returncode != 0 or out.splitlines()[-1:] not in (["merged"], ["unchanged"]):
+        raise ShipError(f"bringing origin/main into {tree} failed (exit {done.returncode}): {out}")
+    return out.splitlines()[-1] == "merged"
 
 
 @dataclass
@@ -135,7 +123,7 @@ class Steps:
     worktree: Callable[[str], Path] = default_worktree
     ready: Callable[[Path, str, Path, str], str] = default_ready
     land: Callable[[int], int] = default_land
-    resync: Callable[[Path, str, Callable[[str], str]], bool] = default_resync
+    resync: Callable[[Path, str, str, datetime], bool] = default_resync
 
 
 STATES: dict[str, Literal["OPEN", "MERGED", "CLOSED"]] = {"OPEN": "OPEN", "MERGED": "MERGED", "CLOSED": "CLOSED"}
@@ -183,11 +171,7 @@ def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
     tree = steps.worktree(topic(slug, at))
     print(f"worktree {tree}", flush=True)
     page = tree / rel
-
-    def line(text: str) -> str:
-        return lanes.set_coordinator_line(text, name, at)
-
-    page.write_text(line(page.read_text(encoding="utf-8")), encoding="utf-8")
+    page.write_text(lanes.set_coordinator_line(page.read_text(encoding="utf-8"), name, at), encoding="utf-8")
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
         f.write(body(slug, name, at, earlier))
     try:
@@ -209,7 +193,7 @@ def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
             print(f"#{n} not closed ({err}); landing #{number} anyway", flush=True)
             continue
         print(f"closed #{n}: an earlier takeover of {slug}, superseded by #{number}", flush=True)
-    if steps.resync(tree, rel, line):
+    if steps.resync(tree, rel, name, at):
         print(f"origin/main changed {rel} since this branch began: merged it, this PR's line kept", flush=True)
         others = {n: p for n, p in takeover_prs(slug, steps).items() if n != number}
         if superseded(number, others, slug, mine_stamp, steps):  # why: the merge must not write over a later one

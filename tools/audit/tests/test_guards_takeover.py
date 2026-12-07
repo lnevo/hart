@@ -30,6 +30,8 @@ class Takeover(unittest.TestCase):
             "bash -c 'python3 tools/agent/lanes.py takeover p'",
             "python3 tools/agent/takeover_ship.py run --project p --name n --at 2026-12-06T22:00:00",
             "nohup python3 tools/agent/takeover_ship.py run --project p --name n --at x &",
+            "python3 tools/agent/takeover_resync.py . wiki/projects/p.md --name n --at 2026-12-06T22:00:00",
+            f"python3 {MAIN}/tools/agent/takeover_resync.py /tmp/t wiki/projects/p.md --name n --at x",
         ):
             with self.subTest(command=command):
                 done = run(SUBAGENT_GUARD, command, str(ROOT))

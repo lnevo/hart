@@ -10,7 +10,6 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
-from collections.abc import Callable
 from typing import Any
 from unittest import mock
 
@@ -67,10 +66,8 @@ class Fake:
         self.landed.append(number)
         return 0
 
-    def resync(self, tree: Path, rel: str, rewrite: Callable[[str], str]) -> bool:
-        if self.main_moved:
-            main_page = PAGE.replace("hart-43, since 2026-12-05 19:20", "hart-b1, since 2026-12-06 22:00")
-            self.resynced.append(rewrite(main_page))
+    def resync(self, tree: Path, rel: str, name: str, at: datetime) -> bool:
+        self.resynced.append(f"{tree.name} {rel} {name} {at:%H:%M:%S}")
         return self.main_moved
 
     def steps(self) -> ts.Steps:
@@ -90,7 +87,9 @@ class Run(unittest.TestCase):
         fake = Fake(self.tmp, [], [pr(50, "20261206-220509", name="hart-a7")])
         self.assertEqual(ts.run("process-reset", "hart-a7", AT, fake.steps()), 0)
         self.assertEqual(fake.trees, ["takeover-process-reset-20261206-220509"])
-        self.assertEqual(fake.resynced, [])
+        self.assertEqual(
+            fake.resynced, ["takeover-process-reset-20261206-220509 wiki/projects/process-reset.md hart-a7 22:05:09"]
+        )
         self.assertIn(["pr", "list", "--state", "all"], [c[:4] for c in fake.calls])
         page = (self.tmp / fake.trees[0] / "wiki/projects/process-reset.md").read_text(encoding="utf-8")
         self.assertIn("Status: active\nCoordinator: hart-a7, since 2026-12-06 22:05\n", page)
@@ -173,8 +172,7 @@ class Run(unittest.TestCase):
         fake.main_moved = True
         self.assertEqual(ts.run("process-reset", "hart-a7", AT, fake.steps()), 0)
         self.assertEqual(len(fake.resynced), 1)
-        self.assertIn("\nCoordinator: hart-a7, since 2026-12-06 22:05\n", fake.resynced[0])
-        self.assertNotIn("hart-b1", fake.resynced[0])
+        self.assertEqual([c[:2] for c in fake.calls].count(["pr", "list"]), 3)
         self.assertEqual((fake.closed(), fake.landed), ([], [50]))
 
     def test_a_later_takeover_seen_after_the_merge_stops_this_one_from_landing(self) -> None:
@@ -262,16 +260,11 @@ class Resync(unittest.TestCase):
         sh("git", "commit", "-q", "-m", msg, cwd=repo)
         sh("git", "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}", cwd=repo)
 
-    def rewrite(self, text: str) -> str:
-        import lanes
-
-        return lanes.set_coordinator_line(text, "hart-a7", AT)
-
     def test_an_earlier_takeover_merged_on_main_is_merged_in_with_this_line_kept_and_pushed(self) -> None:
         moved = PAGE.replace("hart-43, since 2026-12-05 19:20", "hart-b1, since 2026-12-06 22:00")
         self.write(self.main, moved.replace("Goal: x.", "Goal: y."))
         self.commit(self.main, "earlier takeover", "main")
-        self.assertTrue(ts.default_resync(self.tree, self.REL, self.rewrite))
+        self.assertTrue(ts.default_resync(self.tree, self.REL, "hart-a7", AT))
         page = (self.tree / self.REL).read_text(encoding="utf-8")
         self.assertIn("\nCoordinator: hart-a7, since 2026-12-06 22:05\n", page)
         self.assertIn("Goal: y.\n", page)
@@ -279,14 +272,26 @@ class Resync(unittest.TestCase):
         self.assertEqual(len(sh("git", "rev-list", "--parents", "-n1", "HEAD", cwd=self.tree).split()), 3)
         pushed = sh("git", "ls-remote", "origin", "refs/heads/agent/claude/" + self.tree.name, cwd=self.tree)
         self.assertEqual(pushed.split()[0], sh("git", "rev-parse", "HEAD", cwd=self.tree))
-        self.assertFalse(ts.default_resync(self.tree, self.REL, self.rewrite))
+        self.assertFalse(ts.default_resync(self.tree, self.REL, "hart-a7", AT))
 
     def test_main_that_left_the_page_alone_is_not_merged(self) -> None:
         (self.main / "other.txt").write_text("x\n", encoding="utf-8")
         self.commit(self.main, "other", "main")
         head = sh("git", "rev-parse", "HEAD", cwd=self.tree)
-        self.assertFalse(ts.default_resync(self.tree, self.REL, self.rewrite))
+        self.assertFalse(ts.default_resync(self.tree, self.REL, "hart-a7", AT))
         self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.tree), head)
+
+    def test_a_conflict_outside_the_page_aborts_the_merge_and_stops(self) -> None:
+        (self.tree / "other.txt").write_text("branch\n", encoding="utf-8")
+        self.commit(self.tree, "other", "agent/claude/" + self.tree.name)
+        (self.main / "other.txt").write_text("main\n", encoding="utf-8")
+        self.write(self.main, PAGE.replace("hart-43", "hart-b1"))
+        self.commit(self.main, "both", "main")
+        head = sh("git", "rev-parse", "HEAD", cwd=self.tree)
+        with self.assertRaisesRegex(ts.ShipError, "conflicts outside the page \\(other.txt\\)"):
+            ts.default_resync(self.tree, self.REL, "hart-a7", AT)
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.tree), head)
+        self.assertEqual(sh("git", "status", "--porcelain", cwd=self.tree), "")
 
 
 class Start(unittest.TestCase):
