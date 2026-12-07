@@ -4,7 +4,7 @@ export const meta = {
   whenToUse: 'The owner asks for a rescore, or a category is more than a month old (dashboard skill, report-cards.md); args.categories names the card ids',
   phases: [
     { title: 'Read', detail: 'each card\'s measures and the UX slices from wiki/report-cards.md' },
-    { title: 'Measure', detail: 'the category\'s "How to measure again", by the reviewer that fits; one site-reviewer per UX slice' },
+    { title: 'Measure', detail: 'the category\'s "How to measure again", by the reviewer that fits; UX by make ux-measure plus a judged Content area' },
     { title: 'Write', detail: 'scores.json, wiki/report-cards.md, slippage, make ready' },
   ],
 }
@@ -30,9 +30,14 @@ const NOT_RUN = (measures) => ({
   } : { maxItems: 0 }),
   description: 'each listed measure that did not run, by its id, with why; empty when every one ran',
 })
-const areasSchema = (measures) => ({
+// why: the UX script's "errors" names each page it could not measure; the script agent copies it, so an empty not_run
+// with pages unmeasured is caught in code and not on the agent's word; "unreached" is the same for link targets
+const ERRORS = { type: 'object', additionalProperties: { type: 'string' }, description: 'the script\'s "errors" exactly as printed: each page not measured, with why; {} when every page was measured' }
+const UNREACHED = { type: 'array', items: { type: 'string' }, description: 'the script\'s "unreached" exactly as printed: each link target not reached after its retry; [] when every one was reached' }
+const areasSchema = (measures, script = false) => ({
   type: 'object',
   properties: {
+    ...(script ? { errors: ERRORS, unreached: UNREACHED } : {}),
     commit: { type: 'string', description: 'the origin/main commit measured' },
     areas: {
       type: 'array',
@@ -46,7 +51,7 @@ const areasSchema = (measures) => ({
     not_run: NOT_RUN(measures),
     held_back: { type: 'string', description: 'everything else: what was only sampled, a caveat on a measure that ran, a check outside the list, a page that refused a request' },
   },
-  required: ['commit', 'areas', 'value', 'not_run', 'held_back'],
+  required: ['commit', 'areas', 'value', 'not_run', 'held_back', ...(script ? ['errors', 'unreached'] : [])],
 })
 const CARDS = {
   type: 'object',
@@ -123,28 +128,36 @@ const RULES = 'Score each area from what you measured today, never from the last
 const measurePrompt = (id, measures) => `Measure the report card category "${id}" for a rescore. Fetch origin and measure commit ${commit}; report the full SHA from the proposal's "commit" field. Follow the category's "How to measure again" in wiki/report-cards.md, and read its last table in docs/report-cards/scores.json for the areas and the earlier measurements.
 ${howTo(measures)}First run make report-cards COMMIT=${commit} and read the proposal file its last line names ("wrote <path>"): its measurements and proposed area scores come from code by tools/agent/report_cards_rubric.toml, and its judgment notes name the areas left to you. Start from a proposed score, and say why when you move from it. ${RULES}`
 
-const pageList = (s) => s.pages + ((s.also || []).length ? `; and also ${s.also.join('; ')}` : '')
-const slicePrompt = (s, areas, perSlice) => `Measure slice ${s.n} of the report card category "ux" (${s.name}) for a rescore, against the live site, with the UX lens. Fetch origin and report the full SHA of ${commit} as "commit".
-Measure these pages and no others, the same pages as last time (wiki/report-cards.md, Website UX, How to measure again; ${s.count} pages listed, plus any the wiki added since):
-${pageList(s)}
-Score these ${areas.length} areas, each with one measurement on these pages: ${areas.join(', ')}. Return exactly these area names. The value is their mean.
-${perSlice.length ? `The measures, each with its id:\n${idList(perSlice)}\n` : ''}${RULES}`
+// The eight measurable UX areas come from one script with fixed rules (lane U-L0 of wiki/projects/ux-eight.md); the
+// agent that runs it copies its scores and adds held_back notes only. Content and value stays judged, from a fixed
+// checklist of claims and conflicts.
+const UX_SCRIPT = `make ux-measure COMMIT=${commit} JSON=1`
+const UX_CHECKLIST = 'tools/agent/ux_content.toml'
+const scriptPrompt = (areas) => `Measure the report card category "ux" for a rescore by script, against the live site. Fetch origin first.
+Run ${UX_SCRIPT} in the main checkout (headless Chrome; when make capacity CAN=light says hold, run make remote CMD="${UX_SCRIPT}" instead). It scores the slices' pages listed in wiki/report-cards.md (Website UX, How to measure again) by the fixed rules in tools/agent/ux_rubric.toml and prints JSON, then "wrote <path>".
+Return its "commit" as commit, its "errors" as errors, its "unreached" as unreached, and each entry of its "areas" as {area, score, measured}, copied exactly: never change a score or a measurement, and never score an area yourself. These ${areas.length} areas: ${areas.join(', ')}. The value is their mean.
+If the script exits non-zero, its "errors" names any page, or its "unreached" names any link, put m1 in not_run with the message: a page not measured or a link not reached leaves the card not measured.
+held_back takes only what the numbers miss: the script's contrast_incomplete counts (axe could not decide them), anything you saw on the pages that no rule measures, and the path it wrote.
+The measure, with its id:
+${idList([UX_SCRIPT])}
+${RULES}`
 const sitePrompt = (area, how) => `Measure the area "${area}" of the report card category "ux" for a rescore, once for the whole live site. Fetch origin and report the full SHA of ${commit} as "commit".
 From wiki/report-cards.md, Website UX, How to measure again, with its id:
 ${idList([how])}
+Work through the fixed checklist ${UX_CHECKLIST}: answer every conflict and every claim by its id with one of its answers and the source you used, then score the area per audience. A claim or conflict you find that is not on the list goes in held_back, named for the checklist.
 Return one area named exactly "${area}" with its score and measurement; the value is its score. ${RULES}`
 
-// The UX card is the mean of its areas, each the mean over the slices rounded to a half, with the site-wide areas
-// scored once (wiki/report-cards.md, Website UX). Any slice not measured leaves the whole card not measured.
-const half = (x) => Math.round(x * 2) / 2
+// The UX card is the mean of its areas: the script's eight, each already on the half, and the site-wide judged ones
+// (wiki/report-cards.md, Website UX). A score off the half or outside 0 to 10 is not the script's, so the card is not
+// measured; so is a run missing an area.
+const onHalf = (s) => s >= 0 && s <= 10 && Number.isInteger(s * 2)
 const sameNames = (m, names) => m.areas.length === names.length && names.every((n) => m.areas.some((a) => a.area === n))
 async function measureUx() {
   const siteWide = cards.ux.site_wide || {}
-  const sliceAreas = cards.ux.areas.filter((a) => !(a in siteWide))
-  const perSlice = (cards.ux.per_slice || []).filter((x) => typeof x === 'string' && x.trim())
+  const scriptAreas = [...new Set(cards.ux.areas)].filter((a) => !(a in siteWide))
   const jobs = [
-    ...cards.ux.slices.map((s) => ({ key: `slice ${s.n}`, names: sliceAreas, measures: perSlice, run: () => agent(slicePrompt(s, sliceAreas, perSlice),
-      { label: `measure ux slice ${s.n}`, phase: 'Measure', agentType: REVIEWER.ux, schema: areasSchema(perSlice) }) })),
+    { key: 'script', names: scriptAreas, measures: [UX_SCRIPT], run: () => agent(scriptPrompt(scriptAreas),
+      { label: 'measure ux script', phase: 'Measure', agentType: REVIEWER.ux, schema: areasSchema([UX_SCRIPT], true) }) },
     ...Object.entries(siteWide).map(([area, how]) => ({ key: area, names: [area], measures: [how], run: () => agent(sitePrompt(area, how),
       { label: `measure ux ${area}`, phase: 'Measure', agentType: REVIEWER.ux, schema: areasSchema([how]) }) })),
   ]
@@ -153,19 +166,19 @@ async function measureUx() {
     if (!scored(m)) return { why: `${jobs[i].key}: ${why(m, jobs[i].measures)}` }
     if (!sameNames(m, jobs[i].names)) return { why: `${jobs[i].key} returned areas ${m.areas.map((a) => a.area).join(', ')}, not ${jobs[i].names.join(', ')}` }
   }
+  const errs = results[0].errors
+  if (!errs || typeof errs !== 'object' || Array.isArray(errs)) return { why: 'script: the agent did not return the script\'s "errors"' }
+  if (Object.keys(errs).length) return { why: `script: not measured: ${Object.entries(errs).map(([p, e]) => `${p} (${e})`).join('; ')}` }
+  // why: a link target not reached (a timeout or a reset) is not a broken link; a score taken with one is not a measure
+  const gone = results[0].unreached
+  if (!Array.isArray(gone)) return { why: 'script: the agent did not return the script\'s "unreached"' }
+  if (gone.length) return { why: `script: links not reached: ${gone.join(', ')}` }
+  const offHalf = results[0].areas.filter((a) => !onHalf(a.score))
+  if (offHalf.length) return { why: `script: ${offHalf.map((a) => `${a.area} ${a.score}`).join(', ')} is not a score the script gives` }
   const commits = [...new Set(results.map((m) => m.commit))]
-  if (commits.length > 1) return { why: `the slices measured different commits (${commits.join(', ')}); pass args.commit as a SHA` }
-  const slices = results.slice(0, cards.ux.slices.length)
-  const sites = results.slice(cards.ux.slices.length)
-  const areas = cards.ux.areas.map((name) => {
-    if (name in siteWide) return sites.flatMap((m) => m.areas).find((a) => a.area === name)
-    const per = slices.map((m) => m.areas.find((a) => a.area === name))
-    return {
-      area: name,
-      score: half(per.reduce((t, a) => t + a.score, 0) / per.length),
-      measured: per.map((a, i) => `Slice ${cards.ux.slices[i].n} (${a.score}): ${a.measured}`).join(' '),
-    }
-  })
+  if (commits.length > 1) return { why: `the script and the judged areas measured different commits (${commits.join(', ')}); pass args.commit as a SHA` }
+  const all = results.flatMap((m) => m.areas)
+  const areas = [...new Set(cards.ux.areas)].map((name) => all.find((a) => a.area === name))
   const value = Math.round((areas.reduce((t, a) => t + a.score, 0) / areas.length) * 10) / 10
   const held = results.map((m, i) => (m.held_back ? `${jobs[i].key}: ${m.held_back}` : '')).filter(Boolean).join(' ')
   return { m: { commit: commits[0], areas, value, not_run: [], held_back: held } }
