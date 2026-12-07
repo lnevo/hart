@@ -111,7 +111,7 @@ class PagePartsTest(unittest.TestCase):
             ),
         )
         self.assertEqual(
-            MAP.script_text(), MAP.strip_comment_lines(layout + helpers + facets + view + frame + lanes + rail + nav + end)
+            MAP.script_text(), MAP.COMMENT_LINES.sub("", layout + helpers + facets + view + frame + lanes + rail + nav + end)
         )
         self.assertEqual([name for name, _ in MAP.script_parts()], list(NAMES))
         self.assertNotIn("app()", helpers)
@@ -160,7 +160,7 @@ class PagePartsTest(unittest.TestCase):
 
     def test_comment_only_lines_are_not_sent_but_code_lines_are(self) -> None:
         text = "// gone\n  // gone too\nconst a = 1;  // kept\nconst u = 'http://x';\n"
-        self.assertEqual(MAP.strip_comment_lines(text), "const a = 1;  // kept\nconst u = 'http://x';\n")
+        self.assertEqual(MAP.COMMENT_LINES.sub("", text), "const a = 1;  // kept\nconst u = 'http://x';\n")
         self.assertNotRegex(MAP.script_text(), r"(?m)^\s*//")
 
     def test_the_page_names_its_scrollers_and_summarises_itself_without_script(self) -> None:

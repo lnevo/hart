@@ -305,7 +305,7 @@ __SITECSS__</style>
 <script>/* dark before the first paint: on the website the site's choice (js/theme.js), else the saved choice, else the system setting (app() keeps it in step after) */
 try { if (window.HARTTheme) { if (HARTTheme.effective() === "dark") document.documentElement.classList.add("dark"); } else { const d = localStorage.getItem("pipelineMapDark"); if (d === "1" || (d === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); } } catch (e) {}</script>
 </head><body>__SITEHEADER__
-__MAINOPEN____NOSCRIPT__<div id="stage">
+__MAINOPEN__<noscript><p style="margin:0;padding:12px 16px">The pipeline map draws every source, generator and output in the repository as boxes and arrows by lane: __NOSCRIPT__. Drawing and filtering it needs JavaScript. The pipelines are described in <a href="https://github.com/lnevo/hart/blob/HEAD/wiki/pipelines/README.md">the pipelines README</a>.</p></noscript><div id="stage">
 <div id="wrap"></div>
 <div id="rulers" hidden><div id="steps"></div><div id="lanetags"></div></div>
 <label id="spreadctl" hidden title="How many steps show across the screen (drag, or turn the wheel over it); the boxes grow as fewer show, the lanes keep their full height and you pan sideways for the rest. All of them is the whole map">Steps <input type="range" id="spread" min="3" max="50" step="1" value="50"> <span id="spreadn"></span></label>
