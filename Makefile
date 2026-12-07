@@ -6,14 +6,13 @@
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
 
-wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id>] [PATHS="a b"]; refuses a PROJECT with no page; PATHS= first prints the live work on those paths and who owns it
+wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(PATHS),python3 tools/agent/inflight.py paths "$$PATHS";)
-	@$(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE))
+	@$(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE)) $(if $(WHAT),--what="$$WHAT")
 	@$(if $(PROJECT),python3 tools/audit/check_goal_lines.py --form $(PROJECT))
-	@$(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py $(PROJECT) $(LANE))
 
-note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..."]
-	@python3 tools/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED"  # values reach the shell through the environment, never re-parsed
+note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>"]
+	@python3 tools/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT"  # values reach the shell through the environment, never re-parsed
 
 takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree in place; from the main checkout a background job ships it in its own PR and lands it, log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
 	@python3 tools/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}

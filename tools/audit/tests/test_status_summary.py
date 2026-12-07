@@ -440,7 +440,12 @@ class SummaryTest(NewYorkClock):
         self.assertEqual(got["main"]["state"], "red")
         self.assertEqual(
             [(a["kind"], a["url"]) for a in got["handling"]],
-            [("main", "run-url"), ("checks", "https://example.invalid/21"), ("land", "https://example.invalid/21")],
+            [
+                ("main", "run-url"),
+                ("checks", "https://example.invalid/21"),
+                ("land", "https://example.invalid/21"),
+                ("data", ""),  # why: PAGE has no Lanes table, so no lane has a description
+            ],
         )
         self.assertEqual(got["attention"], [])
         self.assertEqual([q["text"] for q in got["waiting"]], summary.owner_questions(PAGE))
@@ -521,6 +526,29 @@ class LaneWhatTest(NewYorkClock):
         self.assertLessEqual(len(got["P-L16"]), work.WHAT_CHARS + 1)
         self.assertEqual(work.lane_whats("# No table\n\n| Lane | Who |\n|--|--|\n| P-L1 | x |\n"), {})
 
+    def test_a_work_column_is_read_and_a_later_table_without_one_adds_nothing(self):
+        page = (
+            "| Lane | Work | Agent |\n|---|---|---|\n| S-L1 | Scripted scoring. More. | x |\n\n"
+            "| Lane | PR | Change |\n|---|---|---|\n| S-L1 | #5 | not it |\n| S-L2 | #6 | not it either |\n\n"
+            "| Lane | Agent | What |\n|---|---|---|\n| S-L3 | x | Third column. |\n| S-L1 | x | Second row. |\n"
+        )
+        self.assertEqual(work.lane_whats(page), {"S-L1": "Scripted scoring.", "S-L3": "Third column."})
+
+    def test_a_logged_what_comes_before_the_page_row_and_the_first_one_stays(self):
+        def note(hhmm: str, lane: str, what: str) -> dict[str, str]:
+            return {"at": at(hhmm), "kind": "note", "text": "x", "project": "process-reset", "lane": lane, "what": what}
+
+        evs = [
+            worktree_ev("12:00", "P-L5", "b5") | {"what": "Logged `first`. Then more."},
+            note("12:01", "P-L5", "later"),
+            note("12:02", "P-L23", "Note what."),
+            worktree_ev("12:03", "P-L16", "b16"),
+        ]
+        (p,) = work.build_projects(evs, [], {"process-reset": LANES_PAGE}, date(2026, 11, 20))
+        got = {ln.id: ln.what for ln in p.lanes}
+        self.assertEqual((got["P-L5"], got["P-L23"]), ("Logged first.", "Note what."))
+        self.assertTrue(got["P-L16"].startswith("Review where risk is"))
+
     def test_a_lane_part_takes_its_parents_row_unless_it_has_its_own(self):
         whats = work.lane_whats(LANES_PAGE)
         self.assertEqual(work.lane_what(whats, "P-L23b"), "Pipes | kept")
@@ -586,23 +614,28 @@ class LaneWhatTest(NewYorkClock):
             ],
         )
 
-    def test_make_wt_warns_when_the_lanes_table_has_no_row_for_the_lane(self):
+    def test_make_wt_stops_when_the_lane_has_no_row_and_no_what(self):
         pages = {"process-reset": LANES_PAGE}
-        self.assertEqual(lane_row.warning("process-reset", "P-L16", pages), "")
-        self.assertEqual(lane_row.warning("process-reset", "P-L23b", pages), "")
-        self.assertIn("has no row for P-L99", lane_row.warning("process-reset", "P-L99", pages))
-        self.assertIn("is not on origin/main", lane_row.warning("gone", "G-1", pages))
-        self.assertEqual(lane_row.warning("process-reset", "", pages), "")
+        self.assertEqual(lane_row.problem("process-reset", "P-L16", pages), "")
+        self.assertEqual(lane_row.problem("process-reset", "P-L23b", pages), "")
+        self.assertIn("has no row for P-L99", lane_row.problem("process-reset", "P-L99", pages))
+        self.assertEqual(lane_row.problem("process-reset", "P-L99", pages, what="Does a thing."), "")
+        self.assertIn("is not on origin/main", lane_row.problem("gone", "G-1", pages))
+        self.assertEqual(lane_row.problem("process-reset", "", pages), "")
         err = io.StringIO()
         with unittest.mock.patch.object(work, "read_pages", return_value=pages), redirect_stderr(err):
-            self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 0)
-        self.assertIn("warning: wiki/projects/process-reset.md has no row for P-L99", err.getvalue())
+            self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 1)
+            self.assertEqual(lane_row.main(["process-reset", "P-L99", "--what=Does a thing."]), 0)
+            self.assertEqual(lane_row.main(["process-reset", "P-L16"]), 0)
+        self.assertIn("stopped, no worktree made: wiki/projects/process-reset.md has no row for P-L99", err.getvalue())
+        self.assertIn('WHAT="<what it does>"', err.getvalue())
 
-    def test_make_wt_says_git_could_not_read_the_page_not_that_it_is_missing(self):
+    def test_make_wt_stops_when_git_could_not_read_the_page_and_says_so(self):
         err = io.StringIO()
         broken = subprocess.CalledProcessError(128, ["git", "ls-tree"])
         with unittest.mock.patch.object(work, "read_pages", side_effect=broken), redirect_stderr(err):
-            self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 0)
+            self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 1)
+            self.assertEqual(lane_row.main(["process-reset", "P-L99", "--what", "Given."]), 0)
         self.assertIn("git could not read wiki/projects/process-reset.md", err.getvalue())
         self.assertNotIn("is not on origin/main", err.getvalue())
 

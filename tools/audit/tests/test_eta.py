@@ -201,6 +201,13 @@ class Posting(unittest.TestCase):
         self.assertEqual([], lanes.post_note("blocked on x", blocker="x"))
         self.assertEqual("x", self.logged()[-1]["blocker"])
 
+    def test_make_note_logs_what_and_leaves_it_out_when_empty(self) -> None:
+        with mock.patch.object(events, "now", return_value=NOW):
+            self.assertEqual(0, lanes.main(["note", "build started", "--project", "process-reset", "--lane", "P-L1",
+                                            "--eta", "+50m", "--what", " Lane descriptions. "]))  # fmt: skip
+            lanes.post_note("later", "process-reset", "P-L1", "+20m")
+        self.assertEqual(["Lane descriptions.", None], [e.get("what") for e in self.logged()])
+
     def test_make_note_refuses_an_eta_with_no_project_and_writes_nothing(self) -> None:
         for lane in ("", "P-L1"):
             with self.subTest(lane=lane), self.assertRaisesRegex(lanes.LaneError, "ETA needs PROJECT="):
