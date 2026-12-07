@@ -26,10 +26,12 @@ import orient_pages  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
+ARCHIVED = Path("archive/history/wiki/projects")
 LANE_LINE = re.compile(
-    r"\ALane ([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\b(?:(?!\bof\b)[^\n])*\bof "
+    r"\ALane:?[ \t]+([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\b(?:(?!\bof\b)[^\n])*\bof "
     r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
 )
+LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\b(?!-)")
 LANE_ID = re.compile(r"^[A-Za-z0-9][\w.-]*$")
 ETA = re.compile(r"^(?:([A-Za-z]{3,9}) |(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):?(\d{2})$")
 RELATIVE = re.compile(r"^\+(\d{1,4})m$")
@@ -257,8 +259,18 @@ def takeover(
 
 
 def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
-    m = LANE_LINE.match(str(pr.get("body") or "").lstrip())
-    return (m.group(2) or m.group(3), m.group(1)) if m else None
+    body = str(pr.get("body") or "").lstrip()
+    if m := LANE_LINE.match(body):
+        return m.group(2) or m.group(3), m.group(1)
+    m = LANE_SLUG_FIRST.match(body)  # why: lane briefs give "Lane: <slug> <id>" as the Lane line
+    return (m.group(1), m.group(2)) if m and project_page(m.group(1)) else None
+
+
+def project_page(name: str, root: Path = ROOT) -> bool:
+    if not (root / PROJECTS).is_dir():
+        return True  # why: the status build's code-only copy has no wiki; its lanes come from the pages it reads
+    slug = events.project_slug(name)
+    return any((root / folder / f"{slug}.md").is_file() for folder in (PROJECTS, ARCHIVED))
 
 
 def gh_list(state: str, limit: int) -> list[str]:
@@ -572,7 +584,9 @@ def open_etas(
         if not slug:
             continue
         p, key = out.setdefault(slug, ProjectEtas(slug)), lane.casefold()
-        if ev.get("kind") == "note" and ev.get("eta") and (when := eta_at(str(ev["eta"]), str(ev["at"]))):
+        if ev.get("kind") == "coordinator":
+            p.own = None  # why: a takeover ends the last coordinator's project ETA; the new one posts its own
+        elif ev.get("kind") == "note" and ev.get("eta") and (when := eta_at(str(ev["eta"]), str(ev["at"]))):
             noted = Eta(lane, str(ev["eta"]), datetime.fromisoformat(when))
             if lane:
                 p.lanes[key] = noted
@@ -593,16 +607,22 @@ def open_etas(
 
 
 def late_line(p: ProjectEtas, now: datetime) -> str:
-    late = p.late(now)
+    shown = p.shown(now)
+    # why: when the project shows a lane's ETA, the head is that lane's, listed and fixed as the lane
+    late = [e for e in p.late(now) if e.lane or (shown is not None and not shown.lane)]
     if not late:
         return ""
     what = ", ".join(f"{e.lane or 'project'} {e.eta}" for e in late)
     lanes = [e.lane for e in late if e.lane]
+    if not lanes:  # why: the coordinator's own ETA; a takeover ends it (open_etas)
+        return f'{p.project}: ETA passed ({what}); make note PROJECT={p.project} ETA=+30m TEXT="..."'
     if len(lanes) > 1:
         fix = f'make lanes PROJECT={p.project} LANES="{" ".join(lanes)}" ETA=+30m'
     else:
-        fix = f"make note PROJECT={p.project}" + (f" LANE={lanes[0]}" if lanes else "") + ' ETA=+30m TEXT="..."'
-    return f"{p.project}: ETA passed ({what}); {fix}"
+        fix = f'make note PROJECT={p.project} LANE={lanes[0]} ETA=+30m TEXT="..."'
+    # why: a merged lane is dropped before this line unless its PR body's first line names no project page
+    merged = f'a lane whose PR merged needs no ETA: start that PR body "Lane <id> of wiki/projects/{p.project}.md"'
+    return f"{p.project}: ETA passed ({what}); {fix}; {merged}"
 
 
 def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:

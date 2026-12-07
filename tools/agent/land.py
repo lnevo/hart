@@ -302,6 +302,8 @@ class Lander:
         tool = load_tool(self.root / "tools/agent/eta.py", "eta")
         if tool is None:
             raise Refused("tools/agent/eta.py is missing: the ETA rule cannot be checked")
+        if problem := tool.lane_line_problem(str(pr.get("body") or "")):
+            raise Refused(f"PR #{number}: {problem}")
         self.lane = tool.lane_of(str(pr.get("body") or ""))
         rerun = tool.make_command("land", {"PR": number, "SQUASH": self.method == "--squash"})
         try:
