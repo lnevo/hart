@@ -44,6 +44,7 @@ import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
 import portal_common  # noqa: E402
 import portal_nojs  # noqa: E402
+import portal_nojs_pages  # noqa: E402
 import portal_sessions  # noqa: E402
 import provenance  # noqa: E402,F401  (re-exported, as below)
 import share_cards  # noqa: E402,F401
@@ -350,6 +351,9 @@ def _search_stage(dest: Path) -> None:
     """Stage 13: the search index over the finished tree."""
     index = build_search_index(dest)
     print(f"Search index: {len(index['records'])} records")
+    # why: the sitemap's no-JS list is drawn from the index, so it is added after the index and stays out of it
+    if portal_nojs_pages.add_sitemap(dest):
+        print("No-JS fallbacks: sitemap")
 
 
 def main() -> int:
