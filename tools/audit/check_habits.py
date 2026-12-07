@@ -13,8 +13,8 @@ Counted per tracked CPython and Jython .py file (not archive/, external/, refere
 - path-edit: a sys.path insert, append, extend or assignment other than exactly the standard hartlib line, or hartlib.root.use.
   Not counted: a file importing jmri, java or javax at top level, or anywhere in a non-test jmri/ file (tools/hartlib/README.md).
 
-The base is tools/audit/ratchet_base.py's. A file's count fails when it is above the base and the habit's total is
-above the base too, so code may move between files. Comments and docstring lines too; a `# why:` comment is free.
+The base is ratchet_base.py's. A file fails when its count is above its own (or its rename source's) at the base,
+so a new file with a habit fails; comments and docstring lines may move if their total holds. `# why:` is free.
 """
 
 from __future__ import annotations
@@ -519,13 +519,15 @@ def base_texts(root: Path, base: str, now: Mapping[str, str]) -> tuple[dict[str,
     return dict(sorted(was.items())), changed
 
 
-def habit_rises(now: Counts, was: Counts) -> list[str]:
+def habit_rises(now: Counts, was: Counts, source: Mapping[str, str] | None = None) -> list[str]:
+    source = source or {}
     out = []
     for habit in HABITS:
-        per_now = {rel: c[habit] for rel, c in now.items() if habit in c}
-        per_was = {rel: c[habit] for rel, c in was.items() if habit in c}
         fix = f" ({FIXES[habit]}, tools/hartlib/README.md)" if habit in FIXES else ""
-        out += [f"{rel}: {habit} {a} -> {b}{fix}" for rel, (a, b) in ratchet_base.rises(per_now, per_was).items()]
+        for rel, c in sorted(now.items()):
+            a, b = was.get(source.get(rel, rel), {}).get(habit, 0), c.get(habit, 0)
+            if b > a:
+                out.append(f"{rel}: {habit} {a} -> {b}{fix}")
     return out
 
 
@@ -535,6 +537,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         base = ratchet_base.resolve(root)
         texts = head_texts(root)
         was_texts, changed = base_texts(root, base, texts)
+        source = ratchet_base.sources(root, base) if changed else {}
     except ratchet_base.BaseError as err:
         print(f"check_habits: {err}", file=sys.stderr)
         return 2
@@ -549,11 +552,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         if rel not in set(changed) and (Path(rel).stem in stems_now) == (Path(rel).stem in stems_was)
     ]
     was = count_texts(was_texts, now, same)
-    rises = habit_rises(now, was)
+    rises = habit_rises(now, was, source)
     for line in rises:
         print(
-            f"FAIL more than at the base ({base[:12]}): {line} (fix the new ones; a count may move between files "
-            f"but its total may not grow)"
+            f"FAIL more than at the base ({base[:12]}): {line} (fix the new ones; each file is held to its own "
+            f"count, so code moved into a new file brings none of it)"
         )
     grown = comment_rises(root, changed, texts, was_texts)
     for line in grown:
