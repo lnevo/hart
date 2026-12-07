@@ -105,15 +105,16 @@ def round_confirmed(text: str, findings: int) -> int | None:
 
 
 def review_counts(line: str) -> tuple[int, int | None]:
-    starts = [m.start() for m in FINDINGS.finditer(line)]
-    if not starts:
+    rounds = list(FINDINGS.finditer(line))
+    if not rounds:
         # why: a verdict count with no findings count ("5 issues, 4 confirmed") has nothing to be a share of
         return (0, 0) if not round_confirmed(line, 0) else (0, None)
     findings = confirmed = 0
+    ends = [m.start() for m in rounds[1:]] + [len(line)]
     # why: a line with rounds ("Round 1, 4 findings, ...; Round 2, 9 findings; ...") is read one round at a time
-    for start, end in zip([0, *starts[1:]], [*starts[1:], len(line)]):
-        text = line[start:end]
-        got = int(FINDINGS.search(text)[1])
+    for i, (found, end) in enumerate(zip(rounds, ends)):
+        text = line[0 if i == 0 else found.start() : end]
+        got = int(found[1])
         ok = round_confirmed(text, got)
         # why: a round with findings and no verdict count, or more confirmed than found, is listed as unparsed
         if (ok is None and got) or (ok or 0) > got:
