@@ -66,6 +66,7 @@ def pr(number: int, lane: str, state: str) -> dict:
 EVENTS = [
     worktree("08:00", "F-L1"),
     worktree("08:10", "F-L2"),
+    {"at": at("08:11"), "kind": "note", "text": "review started", "project": "fix", "lane": "F-L2", "eta": "13:15"},
     worktree("08:20", "F-L3"),
     {"at": at("08:21"), "kind": "note", "text": "build started", "project": "fix", "lane": "F-L3", "eta": "13:00"},
     worktree("08:30", "F-L4", what="Lane with no row, described when it started."),
@@ -97,7 +98,7 @@ class NewYorkClock(unittest.TestCase):
 class FixtureTest(NewYorkClock):
     def test_the_fixture_built_by_work_py_misses_nothing(self) -> None:
         data = fixture()
-        (p,) = data["projects"]
+        p = next(x for x in data["projects"] if x["id"] == "fix")
         self.assertEqual(
             {ln["id"]: (ln["status"], ln["what"]) for ln in p["lanes"]},
             {
@@ -140,16 +141,29 @@ class CheckTest(unittest.TestCase):
             ]
         }
         found = work_check.gaps(work_json)
-        self.assertEqual(found, {"what": ["p/A", "p/D"], "eta": ["p/B", "p/D"], "status": ["p/C"], "all_merged": ["q"]})
-        self.assertEqual(work_check.lanes_missing(found), 4)  # why: D misses two things and counts once
+        none = {c.name: [] for c in work_check.CHECKS}
+        self.assertEqual(
+            found,
+            none
+            | {
+                "what": ["p/A", "p/D"],
+                "eta": ["p/B", "p/D"],
+                "step_eta": ["p/E"],
+                "status": ["p/C"],
+                "all_merged": ["q"],
+                "no_waits": ["s"],
+            },
+        )
+        self.assertEqual(work_check.lanes_missing(found), 5)  # why: D misses two things and counts once
         self.assertEqual(
             work_check.line(found),
-            "lanes missing data: 4 (no description 2, running with no ETA 2, unknown status 1); "
-            "projects running with every lane merged: q",
+            "lanes missing data: 5 (no description 2, running with no ETA 2, in review or CI with no ETA 1, "
+            "unknown status 1); projects running with every lane merged: q; "
+            "projects running with no lanes and no waits line: s",
         )
 
     def test_the_portal_shows_the_line_under_agents_are_handling(self) -> None:
-        work_json = {"projects": [self.project("done", A={"what": "", "status": "done"})]}
+        work_json = {"projects": [self.project("running", A={"what": "", "status": "queued"})]}
         main = summary.main_state(None)
         self.assertEqual(
             summary.handling(work_json, main),

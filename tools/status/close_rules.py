@@ -1,0 +1,114 @@
+"""Lane U-L13 of wiki/projects/ux-eight.md: the portal states that close by rule; the map desc says which."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any, Protocol
+
+ENDED = ("merged", "done", "failed")
+KEEPS = (*ENDED, "review")  # why: a lane with an open PR is not closed until the PR is
+TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
+WAITS = re.compile(r"\b(?:waits?|waiting|blocked)\s+(?:on|for)\b", re.I)
+SENTENCE = re.compile(r"[^.!?]*[.!?](?=\s|\Z)")
+NOT_PROSE = re.compile(r"\s*(?:#|\||-|\*|>|\d+\.|Status:|Coordinator:|Claimed:|ETA:|Goal:)")
+STATUS_REST = re.compile(r"^Status:\s*\w+\s*\((.+)\)\s*$", re.M)
+NEXT_ITEM = re.compile(r"^##\s+Next\s*\n+\s*(?:\d+\.|-)\s+(.+)$", re.M)
+WAITS_CHARS = 200
+
+DEPENDABOT_BRANCH = "dependabot/"
+DEPENDABOT_ID = "dependabot"
+DEPENDABOT_LANE = "weekly"
+DEPENDABOT_TITLE = "Dependabot weekly batch"
+DEPENDABOT_PAGE = ".github/dependabot.yml"
+DEPENDABOT_WHAT = (
+    "Once a week a process-engineer lane takes every open Dependabot PR, runs the checks on the Windows box, "
+    "lands the green ones and reports the rest (make dependabot-batch)."
+)
+BATCH_DAY = 0  # why: datetime.weekday() of Monday, the owner's batch day
+BATCH_HOUR = 9
+
+
+class LaneLike(Protocol):
+    id: str
+    status: str
+    eta: str
+    eta_at: str
+    blocker: str
+
+
+class ProjectLike(Protocol):
+    status: str
+    coordinator: str
+    eta: str
+    eta_at: str
+    lanes: Any
+
+
+def close(p: ProjectLike) -> None:
+    to = {"done": "closed", "paused": "paused"}.get(p.status)
+    if to is None:
+        return
+    if p.status == "done":
+        p.coordinator, p.eta, p.eta_at = "", "", ""
+    for ln in p.lanes:
+        if ln.status not in KEEPS:
+            ln.status, ln.eta, ln.eta_at = to, "", ""
+            if to == "closed":
+                ln.blocker = ""
+
+
+def event_lane(lid: str) -> bool:
+    return bool(TAKEOVER.match(lid))
+
+
+def first_line(text: str, limit: int = WAITS_CHARS) -> str:
+    text = re.sub(r"\s+", " ", text.replace("`", "").replace("**", "")).strip()
+    return text if len(text) <= limit else text[: limit - 1].rsplit(" ", 1)[0] + "…"
+
+
+def waits_on(text: str) -> str:
+    for line in text.splitlines():
+        if not line.strip() or NOT_PROSE.match(line):
+            continue
+        for sentence in SENTENCE.findall(line):
+            if WAITS.search(sentence):
+                return first_line(sentence)
+    for pattern, prefix in ((STATUS_REST, ""), (NEXT_ITEM, "Next: ")):
+        m = pattern.search(text)
+        if m:
+            return prefix + first_line(m.group(1))
+    return ""
+
+
+def next_batch(now: datetime) -> datetime:
+    day = now.replace(hour=BATCH_HOUR, minute=0, second=0, microsecond=0) + timedelta(
+        days=(BATCH_DAY - now.weekday()) % 7
+    )
+    return day if day > now else day + timedelta(days=7)
+
+
+def dependabot_prs(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        pr for pr in prs if pr.get("state") == "OPEN" and str(pr.get("headRefName", "")).startswith(DEPENDABOT_BRANCH)
+    ]
+
+
+@dataclass
+class Batch:
+
+    prs: list[int] = field(default_factory=list)
+    eta: str = ""
+    eta_at: str = ""
+    started: str = ""
+
+
+def dependabot(prs: list[dict[str, Any]], now: datetime) -> Batch:
+    found = sorted(int(pr["number"]) for pr in dependabot_prs(prs))
+    due = next_batch(now)
+    return Batch(found, f"{due:%a %H:%M}", due.isoformat(timespec="seconds"))
+
+
+def unowned(open_prs: list[dict[str, Any]], owned: set[int]) -> list[dict[str, Any]]:
+    return [pr for pr in open_prs if pr.get("number") not in owned]
