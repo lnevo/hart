@@ -20,9 +20,8 @@ ROOT = hartlib.root.REPO_ROOT
 PUBLIC_MDNS = {"rpi-jmri.local"}
 MDNS_NAME = re.compile(r"(?<![\w.$-])([A-Za-z0-9][\w-]*\.local)(?![\w-]|\.\w|\s*\()", re.I)
 CODE_SUFFIXES = {".py", ".js", ".mjs", ".ts"}
-FIXTURES = frozenset({"10.200.0.9", "172.20.1.1", "192.168.1.4", "box-1.local", "box.local", "winbox.local"})
 
-# why: fixtures list their made-up values; None (any value) only for the two files that keep real ones
+# why: fixtures list their made-up values; None (any value) for the two files that keep real ones and this one
 ALLOWED: dict[str, tuple[str, frozenset[str] | None]] = {
     "jmri/layouts/hart/data/sts_jmri_ops_settings.json": (
         "a hand copy the owner pastes into the STS Settings page and copies back; a placeholder would come back",
@@ -50,7 +49,7 @@ ALLOWED: dict[str, tuple[str, frozenset[str] | None]] = {
         "a guest address in the remote dispatcher VPN range",
         frozenset({"10.99.0.17"}),
     ),
-    "tools/audit/tests/test_private_hosts.py": ("this test's own made-up values", FIXTURES | {"10.1.2.4"}),
+    "tools/audit/tests/test_private_hosts.py": ("this list and the test's made-up values", None),
     "tools/hosts/tests/test_patch_windows_mqtt.py": (
         "made-up broker addresses and Windows host for the profile patch",
         frozenset({"10.1.2.3", "192.168.77.2", "winbox.local"}),
