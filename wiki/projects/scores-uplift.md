@@ -1,7 +1,7 @@
 # Scores uplift (2026-12-07)
 
 Status: active
-Coordinator: hart-47, since 2026-12-07 09:32
+Coordinator: hart-24, since 2026-12-07 15:05
 
 Goal: Raises the website UX and agent experience report cards above their 2026-11-28 scores and clears what the process reset left open.
 
