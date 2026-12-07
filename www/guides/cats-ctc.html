@@ -14,9 +14,23 @@
 <div class="page-head">
       <h1>CATS Digicon CTC</h1>
       <p class="muted">How to dispatch from the Digicon panel of CATS (Crandic Automated Traffic System), the on-screen Centralized Traffic Control (CTC) display.</p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#1-reading-the-digicon-panel">1. Reading the Digicon panel</a></li>
+          <li><a href="#2-lining-a-route-the-everyday-move">2. Lining a route</a></li>
+          <li><a href="#3-when-to-use-what">3. When to use what</a></li>
+          <li><a href="#4-route-stacking">4. Route stacking</a></li>
+          <li><a href="#5-fleeting">5. Fleeting</a></li>
+          <li><a href="#6-call-on">6. Call-on</a></li>
+          <li><a href="#7-other-dispatcher-tools-brief">7. Other dispatcher tools (brief)</a></li>
+          <li><a href="#8-rules-of-thumb-hart">8. Rules of thumb (HART)</a></li>
+          <li><a href="#9-quick-reference">9. Quick reference</a></li>
+        </ul>
+      </nav>
     </div>
     <article class="guide-body">
-<h2>HART Railroad — CATS CTC Dispatcher Guide</h2>
+<h2 id="hart-railroad-cats-ctc-dispatcher-guide">HART Railroad — CATS CTC Dispatcher Guide</h2>
 
 <p><strong>Parked.</strong> The USS CTC machine, which this guide names as the alternate desk, and the stock Dispatcher System are parked since the helix-join release (November 2026): not in the active panel; data kept in <a href="https://github.com/lnevo/hart/tree/main/jmri/layouts/hart/parked"><code>jmri/layouts/hart/parked/</code></a>. The CATS desks stay live, so CATS CTC is the only CTC desk in use.</p>
 
@@ -40,7 +54,7 @@
 
 <hr>
 
-<h2>1. Reading the Digicon panel</h2>
+<h2 id="1-reading-the-digicon-panel">1. Reading the Digicon panel</h2>
 
 <p>The schematic runs <strong>west → east</strong> (left → right): Brick → Plane → OS Barn → East End → Princess, with South Yard on the ladder and OS K-1 / OS K-2 at the east end. It is an <strong>interlocking diagram</strong> and is not drawn to scale.</p>
 
@@ -52,7 +66,7 @@
 
 <hr>
 
-<h2>2. Lining a route (the everyday move)</h2>
+<h2 id="2-lining-a-route-the-everyday-move">2. Lining a route (the everyday move)</h2>
 
 <h3>Quick route — one plant, fixed alignment</h3>
 
@@ -82,13 +96,13 @@
 
 <hr>
 
-<h2>3. When to use what</h2>
+<h2 id="3-when-to-use-what">3. When to use what</h2>
 
 <div class="table-wrap"><table class="data-table"><thead><tr><th>Situation</th><th>Use</th></tr></thead><tbody><tr><td>Local move, points already set (e.g. yard lead already aligned)</td><td><strong>Quick route</strong> (left-click entry)</td></tr><tr><td>Mainline move across named plants with turnouts to throw</td><td><strong>N/X route</strong> (right-click Set N/X → left-click exit)</td></tr><tr><td>Same move needed <strong>after</strong> the first train clears, but path is blocked now</td><td><strong>Stack route</strong> (below)</td></tr><tr><td>Second train following the same direction, close behind</td><td><strong>Fleeting</strong> (below) — only after a route is <strong>active</strong></td></tr><tr><td>Engine rejoining cars left on the main, or run-around finish</td><td><strong>Call-on</strong> (below) or track authority on the fouling turnouts</td></tr><tr><td>Conflicting or unknown plant</td><td><strong>Nothing</strong> — leave signals at Stop</td></tr></tbody></table></div>
 
 <hr>
 
-<h2>4. Route stacking</h2>
+<h2 id="4-route-stacking">4. Route stacking</h2>
 
 <p><strong>Stacking</strong> queues an N/X-style move that <strong>cannot run yet</strong> (block occupied, opposing traffic, turnout under a train). When the blocking condition clears, CATS runs the deferred route automatically — you do not have to hover over the panel.</p>
 
@@ -112,7 +126,7 @@
 </ul>
 <hr>
 
-<h2>5. Fleeting</h2>
+<h2 id="5-fleeting">5. Fleeting</h2>
 
 <p><strong>Fleeting</strong> re-creates a route as sectional release drops signals behind a train, so a <strong>parade</strong> of same-direction trains does not need a fresh click at every plant.</p>
 
@@ -128,7 +142,7 @@
 
 <hr>
 
-<h2>6. Call-on</h2>
+<h2 id="6-call-on">6. Call-on</h2>
 
 <p><strong>Call-on</strong> (Return to Train) is a <strong>one-move override</strong>: permission to pass a Stop signal into an <strong>occupied</strong> block ahead — typically to <strong>rejoin cut-off cars</strong> on the main after a run-around or helper tie-on.</p>
 
@@ -152,13 +166,13 @@
 
 <hr>
 
-<h2>7. Other dispatcher tools (brief)</h2>
+<h2 id="7-other-dispatcher-tools-brief">7. Other dispatcher tools (brief)</h2>
 
 <div class="table-wrap"><table class="data-table"><thead><tr><th>Tool</th><th>Mouse</th><th>Use</th></tr></thead><tbody><tr><td><strong>Throw turnout</strong></td><td>Right-click switch → align Normal/Reverse</td><td>Local plant lining when not in a locked route</td></tr><tr><td><strong>Track authority</strong></td><td>Right-click track</td><td>Let crew move within limits without a signaled route</td></tr><tr><td><strong>Out of service</strong></td><td>Right-click track</td><td>Take a block off the board for maintenance</td></tr><tr><td><strong>Train label</strong></td><td>Drag label between blocks</td><td>Track identity when Train Tracker is off or wrong</td></tr><tr><td><strong>Yard ladder lamps</strong></td><td>Click OS S-R…OS S-4 buttons</td><td>Line South Yard ladder tracks (pairs with JMRI auto-routes)</td></tr></tbody></table></div>
 
 <hr>
 
-<h2>8. Rules of thumb (HART)</h2>
+<h2 id="8-rules-of-thumb-hart">8. Rules of thumb (HART)</h2>
 
 <ol>
 <li><strong>One CTC system at a time</strong>: CATS CTC <em>or</em> JMRI USS.</li>
@@ -172,7 +186,7 @@
 
 <hr>
 
-<h2>9. Quick reference</h2>
+<h2 id="9-quick-reference">9. Quick reference</h2>
 
 <div class="table-wrap"><table class="data-table"><thead><tr><th>I want to…</th><th>Do this</th></tr></thead><tbody><tr><td>Clear one plant, points already set</td><td>Left-click entry signal</td></tr><tr><td>Route Brick → Princess with turnouts</td><td>Right-click entry → Set N/X → left-click exit</td></tr><tr><td>Queue a move for when the plant clears</td><td>Right-click entry → Stack Route → left-click exit</td></tr><tr><td>Run several trains same way close together</td><td>Line route → right-click → Turn on Fleeting</td></tr><tr><td>Engine back onto cars on the main</td><td>Line turnouts → right-click → Call-on</td></tr><tr><td>Cancel everything at a CP</td><td>Left-click active signal, or Cancel N/X / Cancel Fleeting</td></tr><tr><td>See what is queued</td><td>View/Change Stacked Routes</td></tr></tbody></table></div>
 
