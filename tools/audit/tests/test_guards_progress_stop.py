@@ -79,6 +79,18 @@ class ProgressStop(unittest.TestCase):
         self.transcript.write_text(turns(5))
         self.assertEqual((0, ""), self.stop())
 
+    def test_a_read_only_agent_goes_and_its_file_is_archived(self) -> None:
+        (self.main / ".claude/agents/advisor.md").write_text("---\nname: advisor\ndisallowedTools: Edit, Write\n---\n")
+        self.assertEqual((0, ""), self.stop(agent_type="advisor"))
+        note = self.main / ".claude/progress/advisor-choice.md"
+        note.parent.mkdir(parents=True)
+        note.write_text("answer\n")
+        written = json.dumps({"type": "assistant", "message": {"id": "w", "content": f"cat > {note}"}})
+        self.transcript.write_text(self.transcript.read_text() + written + "\n")
+        self.assertEqual((0, ""), self.stop(agent_type="advisor"))
+        self.assertFalse(note.exists())
+        self.assertEqual(1, len(list(self.main.glob(".claude/progress/archive/*/advisor-choice.md"))))
+
     def test_any_error_lets_the_agent_stop(self) -> None:
         self.assertEqual((0, ""), self.stop(agent_transcript_path=str(self.tmp / "missing.jsonl")))
         self.transcript.write_text("not json\n")

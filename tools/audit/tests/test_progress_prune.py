@@ -79,12 +79,15 @@ class Prune(unittest.TestCase):
         self.addCleanup(patch.stop)
         self.merged: object = PP.Merged(frozenset(), frozenset())
         self.merged_calls = 0
+        self.states: list[str] = []
+        self.base = base
         merged = mock.patch.object(PP, "merged_prs", self.merged_prs)
         merged.start()
         self.addCleanup(merged.stop)
 
-    def merged_prs(self, main: str, limit: int = PP.MERGED_LIMIT) -> object:
+    def merged_prs(self, main: str, limit: int = PP.MERGED_LIMIT, state: str = "merged") -> object:
         self.merged_calls += 1
+        self.states.append(state)
         return self.merged
 
     def prune(self, dry_run: bool = False) -> list[str]:
@@ -351,12 +354,111 @@ class Prune(unittest.TestCase):
         self.assertFalse(PP.merged_topic(f("x-fix"), fix, set(), now, agents))
         self.assertFalse(PP.merged_topic(f("lanes-quick-fix"), fix, set(), now, agents))
         self.assertTrue(PP.merged_topic(f("tool-fixer-fix"), fix, set(), now, agents))
+        self.assertTrue(PP.merged_topic(f("tool-fixer-fix-2"), fix, set(), now, agents))
+        self.assertFalse(PP.merged_topic(f("tool-fixer-fixes"), fix, set(), now, agents))
+        l4 = frozenset({"s-l4"})
+        self.assertTrue(PP.merged_topic(f("s-l4-fix"), l4, set(), now, agents))
+        self.assertFalse(PP.merged_topic(f("tool-fixer-s-l4-fix"), l4, {"s-l4-fix"}, now, agents))
 
     def test_a_topic_that_only_ends_in_a_short_merged_head_stays(self) -> None:
         self.merged = PP.Merged(frozenset({"fix"}), frozenset())
         kept = self.file("x-fix.md", when=HOURS_AGO)
         self.assertEqual(self.prune(), [])
         self.assertTrue(kept.exists())
+
+    def test_a_fix_lane_file_goes_when_a_closed_pr_head_starts_its_topic(self) -> None:
+        self.merged = PP.Merged(frozenset({"s-l4", "s-l3", "s-l1"}), frozenset())
+        gone = [
+            self.file("process-engineer-s-l4-fix.md", when=HOURS_AGO),
+            self.file("process-engineer-s-l3-fix-wf_de0e10ef-a7e-5.md", when=HOURS_AGO),
+            self.file("s-l4-body.md", when=HOURS_AGO),
+        ]
+        kept = [
+            self.file("process-engineer-s-l16.md", when=HOURS_AGO),  # why: s-l1 followed by "6", not "-"
+            self.file("process-engineer-s-l4-next.md", old=False),
+            self.file("process-engineer-xs-l4-fix.md", when=HOURS_AGO),
+        ]
+        self.assertEqual(len(self.prune()), 3)
+        self.assertEqual(self.states[0], "closed")
+        self.assertFalse(any(p.exists() for p in gone))
+        self.assertTrue(all(p.exists() for p in kept))
+
+    def test_an_open_pr_or_worktree_of_the_fix_lane_keeps_its_file(self) -> None:
+        self.merged = PP.Merged(frozenset({"s-l4", "s-l3"}), frozenset())
+        self.open_prs = {"s-l4-fix"}
+        git("worktree", "add", "-q", "-b", "agent/claude/s-l3-fix", f"{self.base}/s-l3-fix", cwd=self.main)
+        kept = [
+            self.file("process-engineer-s-l4-fix.md", when=HOURS_AGO),
+            self.file("process-engineer-s-l3-fix.md", when=HOURS_AGO),
+        ]
+        self.assertEqual(self.prune(), [])
+        self.assertTrue(all(p.exists() for p in kept))
+
+    def test_a_file_naming_a_removed_workflow_worktree_goes(self) -> None:
+        git(
+            "worktree", "add", "-q", "-b", "worktree-wf_c0ffee12-3ab-2", f"{self.base}/wf_c0ffee12-3ab-2", cwd=self.main
+        )
+        gone = self.file("process-engineer-s-l9-fix-wf_de0e10ef-a7e-5.md", when=HOURS_AGO)
+        kept = [
+            self.file("process-engineer-s-l9-fix-wf_c0ffee12-3ab-2.md", when=HOURS_AGO),
+            self.file("process-engineer-pr-lane-wf_aaaa1111-bbb-1.md", when=HOURS_AGO),
+            self.file("process-engineer-live-lane-wf_aaaa1111-bbb-2.md", when=HOURS_AGO),
+            self.file("process-engineer-s-l9-wf_aaaa1111-bbb-3.md", old=False),
+            self.file("process-engineer-s-l9-wf_aaaa.md", when=HOURS_AGO),
+        ]
+        self.assertEqual(len(self.prune()), 1)
+        self.assertFalse(gone.exists())
+        self.assertTrue(all(p.exists() for p in kept))
+
+    def read_only_agent(self, name: str) -> None:
+        text = f"---\nname: {name}\nmodel: sonnet\ndisallowedTools: Edit, Write, NotebookEdit, Agent\n---\nbody\n"
+        Path(self.main, f".claude/agents/{name}.md").write_text(text, encoding="utf-8")
+
+    def test_a_read_only_agent_file_goes_after_an_hour(self) -> None:
+        self.read_only_agent("finding-verifier")
+        Path(self.main, ".claude/agents/half.md").write_text("---\ndisallowedTools: Edit\n---\n", encoding="utf-8")
+        gone = [
+            self.file("finding-verifier-review-1835.md", when=HOURS_AGO),
+            self.file("Explore-notes.md", when=HOURS_AGO),
+            self.file("finding-verifier-pr-lane.md", when=HOURS_AGO),  # why: its report went to the caller
+        ]
+        kept = [
+            self.file("finding-verifier-running.md", old=False),
+            self.file("tool-fixer-other.md", when=HOURS_AGO),
+            self.file("half-notes.md", when=HOURS_AGO),
+        ]
+        self.assertEqual(len(self.prune()), 3)
+        self.assertFalse(any(p.exists() for p in gone))
+        self.assertTrue(all(p.exists() for p in kept))
+
+    def test_read_only_agents(self) -> None:
+        self.read_only_agent("site-reviewer")
+        Path(self.main, ".claude/agents/bad.md").write_bytes(b"\xff\xfe")
+        found = PP.read_only_agents(Path(self.main))
+        self.assertEqual(found, frozenset({"explore", "plan", "site-reviewer"}))
+
+    def test_finished_run_archives_only_the_files_the_run_wrote(self) -> None:
+        self.read_only_agent("finding-verifier")
+        tree = Path(self.base, "tree")
+        (tree / ".claude/progress").mkdir(parents=True)
+        mine = self.file("finding-verifier-review-1.md", old=False)
+        other = self.file("finding-verifier-review-2.md", old=False)  # why: a parallel verifier's, not named
+        older = self.file("finding-verifier-review-3.md", when=HOURS_AGO)
+        in_tree = tree / ".claude/progress/finding-verifier-tree.md"
+        in_tree.write_text("x\n", encoding="utf-8")
+        transcript = (
+            f'{{"input": {{"command": "cat > {mine}"}}}}\n'
+            f'{{"input": "{older}"}}\n{{"text": "cat {self.progress}/tool-fixer-x.md"}}\n'
+            '{"input": "write .claude/progress/finding-verifier-tree.md"}\n'
+        )
+        since = time.time() - 600
+        lines = PP.finished_run("finding-verifier", transcript, [Path(self.main), tree], since)
+        self.assertEqual(len(lines), 2, lines)
+        self.assertFalse(mine.exists() or in_tree.exists())
+        self.assertTrue(other.exists() and older.exists())
+        day = self.progress / "archive" / datetime.now().strftime("%Y-%m-%d")
+        self.assertTrue((day / mine.name).is_file() and (day / in_tree.name).is_file())
+        self.assertEqual(PP.finished_run("tool-fixer", transcript, [Path(self.main)], since), [])
 
     def test_lane_rows(self) -> None:
         text = (
