@@ -286,7 +286,7 @@ The island industries crews switch are the surviving trade names of this east-en
 
 The island’s industrial railroad ancestor is American Steel & Wire’s **Pittsburgh & Ohio Valley**, interchanging with the **PC&Y** (later Pittsburgh Industrial / Ohio Central / **POHC**).
 
-HART operates in a freelanced 1996–2016 setting. Inside that span every name above can appear: PIR (1996–2000) and then POHC (from December 2000) on the short line, Aristech until Sunoco bought it at the start of 2001, LTV Steel’s Cleveland Works as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
+HART operates in a freelanced December 2000–2016 setting. The Pittsburgh Industrial Railroad (PIR, 1996–2000) ran the short line just before it; the layout opens with the Pittsburgh & Ohio Central (POHC), which took over in December 2000. Inside the span, Aristech can appear only until Sunoco bought it at the start of 2001, LTV Steel’s Cleveland Works as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
 
 Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley_Railroads.md) · [`POHC_Line_Industries_McKees_Rocks_to_Washington.md`](POHC_Line_Industries_McKees_Rocks_to_Washington.md)
 

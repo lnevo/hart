@@ -2,7 +2,7 @@
 
 **Prototype reference for HART** · September 2026
 
-Two railroads used the Chartiers Creek corridor. The **Chartiers Valley / Chartiers Branch** is the Pennsylvania Railroad line from Carnegie (Mansfield) to Washington. The **Pittsburgh, Chartiers & Youghiogheny (PC&Y)** is a shorter industrial railroad from McKees Rocks toward Woodville, with a branch onto Neville Island. Today’s **Pittsburgh & Ohio Central (POHC)** is a short line assembled in 1996 from pieces of both.
+Two railroads used the Chartiers Creek corridor. The **Chartiers Valley / Chartiers Branch** is the Pennsylvania Railroad line from Carnegie (Mansfield) to Washington. The **Pittsburgh, Chartiers & Youghiogheny (PC&Y)** is a shorter industrial railroad from McKees Rocks toward Woodville, with a branch onto Neville Island. Today’s **Pittsburgh & Ohio Central (POHC)** is a short line that began in December 1996 as the Pittsburgh Industrial Railroad (PIR), assembled from pieces of both; Ohio Central bought PIR in December 2000 and renamed it.
 
 Related pages: [`Neville_Island_Coke_Cement_Chemical_History.md`](Neville_Island_Coke_Cement_Chemical_History.md) · [`POHC_Line_Industries_McKees_Rocks_to_Washington.md`](POHC_Line_Industries_McKees_Rocks_to_Washington.md)
 
