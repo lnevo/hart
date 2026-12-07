@@ -449,7 +449,9 @@ def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: d
         if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
             return ""
         icc = im.info.get("icc_profile")
-        out = ImageOps.exif_transpose(im).convert("RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB")
+        out = ImageOps.exif_transpose(im).convert(
+            "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
+        )
     save = {"lossless": True} if is_png else {"quality": 78}
     extra = {"icc_profile": icc} if icc else {}
     wanted = [w for w in sorted({int(n) for n in re.findall(r"\d+", widths.group(1))}) if w < out.width * 0.9]
@@ -462,7 +464,13 @@ def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: d
         small = out.resize((w, round(out.height * w / out.width)), Image.LANCZOS)
         name = jpg.with_name(f"{jpg.stem}-{w}.webp")
         if jpg not in made:
-            small.save(name, "WEBP", method=6, **({"lossless": True} if is_png else {"quality": _WEBP_VARIANT_QUALITY}), **extra)
+            small.save(
+                name,
+                "WEBP",
+                method=6,
+                **({"lossless": True} if is_png else {"quality": _WEBP_VARIANT_QUALITY}),
+                **extra,
+            )
         entries.append(f"{html.escape(Path(ref).with_name(name.name).as_posix())} {w}w")
     entries.append(f"{html.escape(Path(ref).with_suffix('.webp').as_posix())} {out.width}w")
     made[jpg] = max(jpg.stat().st_size - webp.stat().st_size, 0)
