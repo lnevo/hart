@@ -54,9 +54,14 @@ const measurePrompt = (id) => `Measure the report card category "${id}" for a re
   `First run make report-cards COMMIT=${commit} and read the proposal file its last line names ("wrote <path>"): its measurements and proposed area scores come from code by tools/agent/report_cards_rubric.toml, and its judgment notes name the areas left to you. Start from a proposed score, and say why when you move from it. `
 }Score each area from what you measured today, never from the last score. Return the commit, each area's score and measurement, the category value on its scale, and what was held back.`
 
+// A result counts only when it holds what the schema requires (lane P-L52): an agent that returned null or {} is
+// not measured, and a write agent with no PR number wrote nothing.
+const scored = (m) => !!(m && typeof m.commit === 'string' && Array.isArray(m.areas) && m.areas.length && typeof m.value === 'number')
+const wrote = (w) => !!(w && Number.isInteger(w.pr) && w.pr > 0 && Array.isArray(w.slips))
+
 const measured = await pipeline(cats, (id) =>
   agent(measurePrompt(id), { label: `measure ${id}`, phase: 'Measure', agentType: REVIEWER[id] || 'repo-auditor', schema: AREAS })
-    .then((m) => (m ? { id, ...m } : null)))
+    .then((m) => (scored(m) ? { id, ...m } : null)))
 
 const got = measured.filter(Boolean)
 const missing = cats.filter((id) => !got.some((m) => m.id === id))
@@ -68,6 +73,8 @@ const writePrompt = `Write this rescore into the repo and open one PR. Date ${da
 For each category below: append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), replace its table with these areas, and update its section of wiki/report-cards.md (score, date, table, what was held back). Then run python3 tools/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=rescore-${date}. Never merge.
 ${JSON.stringify(got, null, 1)}
 Return the PR number, the SLIP lines and what is left.`
-const written = await agent(writePrompt, { label: 'write scores', phase: 'Write', agentType: 'tool-fixer', isolation: 'worktree', schema: WRITTEN })
+const answer = await agent(writePrompt, { label: 'write scores', phase: 'Write', agentType: 'tool-fixer', isolation: 'worktree', schema: WRITTEN })
+const written = wrote(answer) ? answer : null
 if (written) log(`rescore PR #${written.pr}: make land PR=${written.pr}${written.slips.length ? `; ${written.slips.length} slip(s) to tell the owner` : ''}`)
+else log('write agent returned nothing: look for the rescore PR by hand before running again')
 return { written, measured: got.map((m) => ({ id: m.id, value: m.value, commit: m.commit })), missing }
