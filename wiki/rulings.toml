@@ -294,7 +294,7 @@ motive = "owner"
 id = "R26"
 date = "2026-11-25"
 kind = "safety"
-text = "Web server logins, keys, hosts and paths and the LAN addresses stay out of tracked files, in the gitignored private/web-server/."
+text = "Web server logins, keys, hosts and paths and the LAN addresses stay out of tracked files: server details in the gitignored private/web-server/, host addresses and the Windows login in the gitignored tools/env/hart.env."
 scope = "all"
 enforcer = [
   "test:tools/audit/tests/test_private_hosts.py::PrivateHostsTest::test_no_lan_address_or_private_mdns_host_in_tracked_files",
