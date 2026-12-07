@@ -151,7 +151,7 @@
       function listHtml() {
         return (
           '<div class="fleet-list-wrap"><table class="fleet-list">' +
-          "<thead><tr><th><span class="sr-only">Picture</span></th><th>Road</th><th>Number</th><th>Type</th><th class=\"fl-note\">Notes</th></tr></thead><tbody>" +
+          "<thead><tr><th><span class=\"sr-only\">Picture</span></th><th>Road</th><th>Number</th><th>Type</th><th class=\"fl-note\">Notes</th></tr></thead><tbody>" +
           visible
             .map(function (it, i) {
               return (
