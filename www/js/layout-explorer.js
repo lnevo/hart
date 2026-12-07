@@ -278,7 +278,7 @@
       btn.setAttribute("aria-label", item.publicName || item.systemName || item.kind);
       btn._item = item;
       btn.addEventListener("click", function (ev) {
-        // A dot's 44px tap area can overlap a neighbour's: a pointer tap opens the dot whose centre is nearest.
+        // A dot's 48px tap area can overlap a neighbour's: a pointer tap opens the dot whose centre is nearest.
         var pick = ev.detail > 0 ? nearestDot(ev.clientX, ev.clientY) : item;
         state.activeId = pick.id;
         paint();
