@@ -488,3 +488,18 @@ table.lineage-table .sep { border-left: 2px solid var(--rule); }
     box-shadow: inset 0 0 0 1px var(--lane-ink);
   }
 }
+
+/* —— Tap targets: 40px minimum on a phone (desktop look unchanged) —— */
+@media (max-width: 640px) {
+  .year-pick button,
+  .line-filter button,
+  .lane-head a {
+    min-height: 2.5rem;
+  }
+  .year-pick input[type="range"] { min-height: 2.5rem; }
+  .lane-head a {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 0;
+  }
+}
