@@ -36,9 +36,7 @@ def _url(path: str | None, base: str) -> str:
 def _figure(it: dict, base: str, extra: list) -> str:
     src = _url(it.get("src"), base)
     thumb = _url(it.get("thumb") or it.get("src"), base)
-    img = (
-        f'<img src="{esc(thumb)}" alt="{esc(it.get("title"))}"{_size(it)} loading="lazy" decoding="async">'
-    )
+    img = f'<img src="{esc(thumb)}" alt="{esc(it.get("title"))}"{_size(it)} loading="lazy" decoding="async">'
     if it.get("thumb") and it.get("thumb_webp"):
         # why: the same picture the JS gallery builds, the WebP copy first and the JPG img as the fallback
         img = f'<picture><source type="image/webp" srcset="{esc(_url(it["thumb_webp"], base))}">{img}</picture>'
