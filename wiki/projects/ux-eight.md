@@ -41,6 +41,7 @@ The 2026-12-07 rescore (#1839) published UX at 8.0 with four areas under 8: Mobi
 | U-L10 | Fix-up: whatever the per-merge script runs show dropped | site-builder |
 | U-L11 | Rescore UX with the script; publish only if it beats 8.0 | rescore workflow |
 | U-L12 | Portal lane descriptions and a portal-data check (owner, via hart-0a); starts after U-L7 (#1845) merges, since both touch `tools/status/work.py` and the dashboard skill. [Scope](#u-l12-scope) | process-engineer |
+| U-L13 | Portal states close by rule at build time, not by a coordinator step (owner, via hart-0a); after U-L12, since both touch `tools/status/work.py`. [Scope](#u-l13-scope) | process-engineer |
 
 ## U-L12 scope
 
@@ -51,9 +52,20 @@ Measured on 2026-12-07: 82 of 133 portal lanes have no description; every ux-eig
 - One check over `work.json`: a what on each lane, an ETA on running lanes, a known status, no project running with every lane merged. It runs in CI on a fixture and in the minute portal build, which shows "lanes missing data: N" under Agents are handling; the count is reported before and after.
 - The dashboard skill's lane step matches.
 
+## U-L13 scope
+
+Measured on a build from origin/main at 15:45 on 2026-12-07. Each fix is a rule the portal build runs, and each gap gets a count in U-L12's `work.json` check, reported before and after.
+
+1. A page that says done closes every lane with no open PR, and the project drops its Coordinator and ETA (29 lanes in done or paused projects still show running, queued or ci; process-reset still shows a coordinator and ETA 09:19).
+2. A project with no lanes shows what it waits on, from its page (remote-dispatch reads as a dead row); a paused project pauses its lanes (lcos-standard-build's S-L0 and S-L1 still run).
+3. Coordinator and project events never become lane rows (scores-uplift's two Takeover rows, session-host-done).
+4. A PR that matches no lane goes in a visible "unowned" group. For Dependabot PRs the owner chose a weekly batch lane for this plan: once a week a process-engineer lane takes every open Dependabot PR, runs the checks on the Windows box, lands the green ones and reports the rest.
+5. The lane workflow moves a lane's ETA itself at each step (review start, fix round, CI wait, land), so hand notes are left for real blockers (73 hand notes against 97 worktree events).
+6. The minute build raises one notice to the owner when the build is stale or GitHub is unreachable, through the existing notification path if there is one.
+
 ## Next
 
 1. Wave A, now: U-L0, U-L4 (research first), U-L5, U-L7, U-L8.
-2. U-L12 once #1845 merges.
+2. U-L12 once #1845 merges, then U-L13.
 3. Wave B, once U-L0's rules are frozen and its baseline is in: U-L1, U-L2, U-L3, U-L6, U-L9. U-L2's image work waits for U-L8.
 4. Wave C: one site deploy shown live, the script on the full site, U-L10, then U-L11.
