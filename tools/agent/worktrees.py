@@ -22,19 +22,19 @@ already (extras_on_base), the merge (or that later commit) is at least GRACE old
 or untracked changes. Its local branch goes with it. git refuses to remove a worktree with a submodule checked out;
 the sweep then forces it only when no submodule holds work that exists nowhere else (see submodule_risk). A fresh
 worktree with no PR yet, one with work after the merge, and the ones holding a --keep directory (the caller's) are
-kept. A detached worktree has no PR to judge it by: it is removed when its commit is already on the default branch, it
-is clean, no rebase, bisect or merge is stopped in it, and its index has not changed for DETACHED_IDLE (a day; reading
-files leaves no trace, so another session may still be using it before then; a running session's lock keeps it
-longer). Every kept worktree except plain open work gets a line saying why: "waiting" when a later sweep removes it
-without anyone acting (a live session's lock, the grace period, the detached idle time), "kept" when it needs a look
-(uncommitted changes, commits on no remote branch, a refused removal). The grace period lets another session finish
-in a worktree it just merged. Remote branches are left alone. The same rules apply to the worktrees of each
-checked-out submodule (external/model-railroad-skills keeps its own under its .claude/worktrees/), judged by that
-submodule's own GitHub PRs, with three limits: only branches named agent/* are swept (the owner keeps other lines,
-such as the STS ones, even when merged), only worktrees under that submodule's own .claude/worktrees/ are removed (any
-other merged one is reported "outside, kept"), and vendor submodules (SKIP_SUBMODULES) are never entered. A
-submodule's default branch is fetched, whatever it is called. A worktree with nothing beyond the default branch also
-goes, PR or not, once clean and idle (worktree_rules.py). One whose PR closed unmerged goes once clean, its branch
+kept. A detached worktree, or any worktree with no merged PR of its own (the workflow harness's wf_*, review-<pr>, a
+make wt topic whose PR went out under another branch), goes once its commit is on the default branch or a remote
+branch, it is clean, nothing is stopped part way in it, its branch has no open PR and it sat untouched for
+worktree_rules.idle_limit (an hour for those one-job folders, six hours for others). Every kept worktree except plain
+open work gets a line saying why: "waiting" when a later sweep removes it without anyone acting (a live session's
+lock, the grace period, the idle time), "kept" when it needs a look (uncommitted changes, commits on no remote
+branch, a refused removal). The grace period lets another session finish in a worktree it just merged. Remote
+branches are left alone. The same rules apply to the worktrees of each checked-out submodule
+(external/model-railroad-skills keeps its own under its .claude/worktrees/), judged by that submodule's own GitHub
+PRs, with three limits: only branches named agent/* are swept (the owner keeps other lines, such as the STS ones,
+even when merged), only worktrees under that submodule's own .claude/worktrees/ are removed (any other merged one is
+reported "outside, kept"), and vendor submodules (SKIP_SUBMODULES) are never entered. A submodule's default branch
+is fetched, whatever it is called. One whose PR closed unmerged goes once clean, its branch
 gone from origin and its commit on a remote; otherwise it is kept for a look (worktree_closed.judge). That rule needs
 commits beyond the default branch or the closed head under its commit: a new worktree on main that reuses an old
 topic name is left to the idle rule. No worktree is
@@ -60,6 +60,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when loaded by path (orient.py, the tests)
 from worktree_rules import (
     Probe,
+    idle_limit,
     idle_words,
     merged_by_branch,
     merged_prs,
@@ -70,6 +71,7 @@ from worktree_busy import RELEASED, Busy, agent_lock_released
 import worktree_closed
 import progress_keep
 from worktree_events import record_new, record_removed
+from worktree_submodule import init_submodule
 
 ROOT = Path(__file__).resolve().parents[2]
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
@@ -77,8 +79,6 @@ MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
 CHECK_SUBMODULES = ("external/model-railroad-skills",)
 TOPIC = re.compile(r"[a-z0-9]+([-_][a-z0-9]+)*")
 GRACE = timedelta(minutes=30)
-# A detached worktree has no merge time; it counts as done once untouched this long and its commit is on main.
-DETACHED_IDLE = timedelta(days=1)
 # Files in a worktree's git dir that mean an operation is stopped part way; such a worktree is never removed.
 IN_PROGRESS = ("rebase-merge", "rebase-apply", "BISECT_LOG", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
 
@@ -241,6 +241,22 @@ def on_base(tree: Worktree, main: str, base: str | None) -> bool:
     return _ON_BASE[key]
 
 
+_ON_REMOTE: dict[tuple[str, str], bool] = {}
+
+
+def on_remote(tree: Worktree, main: str) -> bool:
+    # why: every commit on a remote-tracking branch (as last fetched) means removing it loses none; unsure is False
+    key = (main, tree.head)
+    if key not in _ON_REMOTE:
+        done = git_run("rev-list", "-n1", tree.head, "--not", "--remotes", cwd=main)
+        _ON_REMOTE[key] = bool(tree.head) and done.returncode == 0 and not done.stdout.strip()
+    return _ON_REMOTE[key]
+
+
+def pushed(tree: Worktree, main: str, base: str | None) -> bool:
+    return on_base(tree, main, base) or on_remote(tree, main)
+
+
 def in_progress(path: str) -> bool:
     """True when a rebase, bisect, merge, cherry-pick, revert or am is stopped part way in this worktree."""
     try:
@@ -255,13 +271,13 @@ def merged_at(
 ) -> datetime | None:
     """When the worktree's work was merged: the latest merged PR for its branch whose head
     is its commit or a descendant of it. A detached worktree counts as merged at its last use
-    once its commit is on `base` and it has been idle DETACHED_IDLE. None otherwise."""
+    once its commit is on `base` or a remote branch and it has been idle for idle_limit. None otherwise."""
     if not tree.branch:
         # A missing folder is git's to prune; a stopped operation is someone's work in progress.
-        if not os.path.isdir(tree.path) or not on_base(tree, main, base) or in_progress(tree.path):
+        if not os.path.isdir(tree.path) or not pushed(tree, main, base) or in_progress(tree.path):
             return None
         touched = last_touched(tree.path)
-        return touched if (now or datetime.now(timezone.utc)) - touched >= DETACHED_IDLE else None
+        return touched if (now or datetime.now(timezone.utc)) - touched >= idle_limit(tree.path) else None
     if prs is None:
         prs = merged_prs(tree.branch, main) or []
     times = [
@@ -523,14 +539,18 @@ def sweep_repo(
     def merged(t: Worktree) -> datetime | None:  # with no batch (GitHub refused it) merged_at asks per branch
         prs = None if by_branch is None else by_branch.get(t.branch or "", [])
         when = merged_at(t, main, prs, base=base)
+        if when is not None and not t.branch:  # why: no PR merged it, so a live agent lock still binds (released)
+            idle[t.path] = f"detached, commit on origin, untouched {idle_words(t.path)}"
         probe = Probe(
             lambda: on_base(t, main, base),
             lambda: in_progress(t.path),
             lambda: last_touched(t.path),
             lambda: is_dirty(t.path),
+            lambda: on_remote(t, main),
         )
         if when is None and (when := nothing_unique_since(t.path, t.branch, probe, opened, now)):
-            idle[t.path] = f"nothing beyond {base}, untouched {idle_words(t.path)}"
+            held = f"nothing beyond {base}" if on_base(t, main, base) else "every commit on a remote branch"
+            idle[t.path] = f"{held}, untouched {idle_words(t.path)}"
         elif when is None and prs == [] and os.path.isdir(t.path):  # why: a branch with a merged PR is judged above
             verdicts[t.path] = worktree_closed.judge(main, t.branch, t.head, probe, closed, opened)
             if when := verdicts[t.path].when:
@@ -541,11 +561,11 @@ def sweep_repo(
         if not os.path.isdir(tree.path):
             return None
         if not tree.branch:
-            if not on_base(tree, main, base):
-                return f"detached, with commits not on {base or 'the default branch'}"
+            if not pushed(tree, main, base):
+                return f"detached, with commits on no remote branch (not on {base or 'the default branch'})"
             if in_progress(tree.path):
                 return "detached, with a rebase, bisect or merge stopped part way"
-            return Waiting(f"detached, its commit is on {base}; removed once untouched for {DETACHED_IDLE.days} day(s)")
+            return Waiting(f"detached, its commit is on origin; removed once untouched for {idle_words(tree.path)}")
         prs = by_branch.get(tree.branch, []) if by_branch is not None else (merged_prs(tree.branch, main) or [])
         # Commits after the merge: some merged head is an ancestor of this worktree's commit. A new worktree that
         # reuses an old topic name starts from main instead, and is plain open work.
@@ -616,7 +636,7 @@ def sweep_repo(
             record_removed(tree)
         finally:
             clock.removing += time.monotonic() - began
-        plain = "PR merged" if tree.branch else f"detached, commit on {base}, untouched {DETACHED_IDLE.days} day(s)"
+        plain = "PR merged" if tree.branch else f"detached, commit on origin, untouched {idle_words(tree.path)}"
         why = idle.get(tree.path, plain) + (RELEASED if tree.path in live_lock else "")
         cleanup += [f"progress file {p.name} kept in the main checkout" for p in kept_progress]
         lines.append(f"removed {tree.path} ({label}, {why})" + "".join(f"; {c}" for c in cleanup))
@@ -762,49 +782,6 @@ def init_check_submodules(path: Path, main: Path) -> bool:
                 f"warning: {rel} is not checked out ({problem}); run git submodule update --init {rel}", file=sys.stderr
             )
     return ok
-
-
-# One git call in init_submodule may take this long (seconds); kept under the 120 s an agent's shell call allows.
-SUBMODULE_TIMEOUT = 90
-
-
-def init_submodule(path: Path, rel: str, main: Path | None = None) -> str:
-    """Check out the submodule at rel in the worktree at path; return why it failed, or "" when it worked.
-
-    The clone borrows objects from the main checkout's copy of the submodule when there is one, then copies them
-    in and drops the link (what git clone --dissociate does), so only missing commits come over the network and
-    the worktree does not depend on the main checkout afterwards. Git never prompts: no terminal, ssh in batch mode.
-    """
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"}
-    cmd = ["git", "-C", str(path), "submodule", "update", "--init", "-q"]
-    if main is not None and (main / rel / ".git").exists():
-        cmd += ["--reference", str(main / rel)]
-    try:
-        done = subprocess.run([*cmd, "--", rel], capture_output=True, text=True, timeout=SUBMODULE_TIMEOUT, env=env)
-        if done.returncode != 0:
-            lines = done.stderr.strip().splitlines()
-            causes = [ln for ln in lines if ln.lower().startswith(("fatal:", "error:"))]
-            return (causes or lines or ["git failed"])[0]
-        sub = path / rel
-        gitdir = Path(git("rev-parse", "--absolute-git-dir", cwd=sub))
-        alternates = gitdir / "objects/info/alternates"
-        if alternates.exists():
-            done = subprocess.run(
-                ["git", "-C", str(sub), "repack", "-a", "-d", "-q"],
-                capture_output=True,
-                text=True,
-                timeout=SUBMODULE_TIMEOUT,
-            )
-            if done.returncode != 0:
-                return f"checked out, but copying the borrowed objects failed: {done.stderr.strip()[:200]}"
-            alternates.unlink()
-    except subprocess.TimeoutExpired:
-        return f"timed out after {SUBMODULE_TIMEOUT} s"
-    except GitCommandError as err:
-        return str(err)
-    except OSError as e:
-        return f"could not run git: {e}"
-    return ""
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,13 +1,13 @@
 """The GitHub half of the worktree sweep (tools/agent/worktrees.py), and its rule for a worktree with nothing of its own.
 
 merged_prs and merged_by_branch read the merged PRs that judge a branch; open_branches reads the head branches of
-the open PRs. nothing_unique_since is the second way a worktree goes: it holds nothing beyond the default branch
-(its commit is on origin/main, so nothing is lost whether or not a PR ever existed, and also when its PR was closed
-unmerged), no rebase, bisect or merge is stopped in it, it is untouched for idle_limit (IDLE_AGENT for an
-`agent-*` folder, Claude Code's own agent worktrees; IDLE_OTHER for any other), its branch has no open PR, and it
-has no uncommitted or untracked changes. The sweep's plan then still keeps a worktree a live session holds, the
-caller's own and the main checkout. This module imports nothing of the repo; worktrees.py imports it from their
-shared folder and hands it the git reads as a Probe.
+the open PRs. nothing_unique_since is the second way a worktree goes: its commit is on origin/main or a remote branch
+(nothing is lost, PR or not, also when its PR closed unmerged or went out under another branch name), no rebase,
+bisect or merge is stopped in it, it is untouched for idle_limit (IDLE_AGENT for a SHORT_LIVED folder: Claude Code's
+agent-<id>, the workflow harness's wf_<run>-<n> and the lane reviews' review-<pr>; IDLE_OTHER for any other, such
+as make wt), its branch has no open PR, and it has no uncommitted or untracked changes. The sweep's plan then still
+keeps a worktree a live session holds, the caller's own and the main checkout. This module imports nothing of the
+repo; worktrees.py imports it from their shared folder and hands it the git reads as a Probe.
 """
 
 from __future__ import annotations
@@ -19,11 +19,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-IDLE_AGENT = timedelta(hours=1)  # an agent-* worktree: a subagent's; a live session's lock keeps it longer
-IDLE_OTHER = timedelta(
-    days=7
-)  # any other worktree (make wt, an auto-pull): a fresh one may wait days for its first commit
+IDLE_AGENT = timedelta(hours=1)  # a SHORT_LIVED worktree: a subagent's or a workflow's; a live lock keeps it longer
+IDLE_OTHER = timedelta(hours=6)
 AGENT_PREFIX = "agent-"
+SHORT_LIVED = (AGENT_PREFIX, "wf_", "review-")
 GH_TIMEOUT = 30
 PR_LIMIT = 1000
 
@@ -114,7 +113,7 @@ def open_branches(main: str, limit: int = PR_LIMIT) -> frozenset[str] | None:
 
 def idle_limit(path: str) -> timedelta:
     """How long a worktree with nothing of its own must sit untouched before the sweep removes it."""
-    return IDLE_AGENT if os.path.basename(os.path.normpath(path)).startswith(AGENT_PREFIX) else IDLE_OTHER
+    return IDLE_AGENT if os.path.basename(os.path.normpath(path)).startswith(SHORT_LIVED) else IDLE_OTHER
 
 
 def idle_words(path: str) -> str:
@@ -130,15 +129,16 @@ class Probe:
     stopped: Callable[[], bool]  # a rebase, bisect or merge is stopped part way
     touched: Callable[[], datetime]  # when it was last used
     dirty: Callable[[], bool]  # uncommitted or untracked changes (also when git cannot read it)
+    pushed: Callable[[], bool] = lambda: False  # every commit is on some remote-tracking branch
 
 
 def nothing_unique_since(
     path: str, branch: str | None, probe: Probe, opened: Callable[[], frozenset[str] | None], now: datetime
 ) -> datetime | None:
-    """When a worktree that holds nothing beyond the default branch was last used, once it qualifies for removal
-    (see the module docstring); None while it holds anything, is too fresh, or GitHub cannot say whether its
+    """When a worktree that holds nothing of its own (its commit is on the default branch or a remote branch) was
+    last used, once it qualifies for removal (see the module docstring); None while it holds anything, is too fresh, or GitHub cannot say whether its
     branch has an open PR (`opened`, asked only for a branch that got this far)."""
-    if not os.path.isdir(path) or not probe.on_base() or probe.stopped():
+    if not os.path.isdir(path) or not (probe.on_base() or probe.pushed()) or probe.stopped():
         return None
     touched = probe.touched()
     if now - touched < idle_limit(path):

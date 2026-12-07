@@ -339,5 +339,52 @@ class HomeAndLanesTest(Repo):
         )
 
 
+class FewGitCallsTest(HomeAndLanesTest):
+    def counting(self) -> tuple[list[tuple[str, ...]], object]:
+        calls: list[tuple[str, ...]] = []
+        real = subprocess.run
+
+        def run(cmd, *args, **kwargs):
+            if cmd and cmd[0] == "git":
+                calls.append(tuple(cmd))
+            return real(cmd, *args, **kwargs)
+
+        return calls, mock.patch.object(subprocess, "run", side_effect=run)
+
+    def test_ahead_counts_are_one_rev_list_plus_one_count_per_head_off_origin_main(self):
+        more = [self.add(f"idle{i}") for i in range(4)]
+        calls, patch = self.counting()
+        with patch:
+            trees = {t.path: t for t in OR.read_trees(WT)}
+        self.assertEqual(trees[str(self.a)].ahead, 1)
+        self.assertEqual([trees[str(p)].ahead for p in more], [0, 0, 0, 0])
+        self.assertEqual(trees[str(self.d)].ahead, 0)
+        counts = [c for c in calls if "rev-list" in c and "--count" in c]
+        self.assertEqual(len(counts), 1, counts)
+        self.assertEqual(sum("rev-list" in c and "--count" not in c for c in calls), 1)
+
+    def test_the_short_report_reads_each_worktrees_status_once(self):
+        for i in range(3):
+            self.add_at(self.main / f".claude/worktrees/h{i}", f"agent/h{i}")
+        calls, patch = self.counting()
+        with patch:
+            out = OR.report(short=True, here="/")
+        statuses = [c for c in calls if "status" in c and str(self.main) not in c]
+        folders = [c[c.index("-C") + 1] for c in statuses]
+        self.assertEqual(len(folders), len(set(folders)), folders)
+        self.assertTrue(any(line.startswith("Overlap:") for line in out), out)
+        self.assertIsNone(OV.STATUS_CACHE)
+
+    def test_pages_changed_reads_the_cached_status(self):
+        OV.STATUS_CACHE = {}
+        self.addCleanup(setattr, OV, "STATUS_CACHE", None)
+        (self.e / "wiki/projects").mkdir(parents=True)
+        (self.e / "wiki/projects/p.md").write_text("Status: active\n")
+        tree = next(t for t in OR.read_trees(WT) if t.path == str(self.e))
+        self.assertTrue(OR.pages_changed(tree))
+        self.assertTrue(OR.pages_changed(tree, everywhere=True))
+        self.assertFalse(OR.pages_changed(next(t for t in OR.read_trees(WT) if t.path == str(self.a))))
+
+
 if __name__ == "__main__":
     unittest.main()

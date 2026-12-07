@@ -57,8 +57,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING
 
-from orient_overlap import OverlapError, full_lines, overlap_report, parse_prs, short_line
-from orient_overlap import git as quiet_git  # GIT_OPTIONAL_LOCKS=0: never rewrites another worktree's index
+from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs
+from orient_overlap import short_line, statuses_cached, worktree_status
 
 # this folder is on sys.path when the script runs; the tests add it
 from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders
@@ -162,7 +162,7 @@ def read_trees(wt: ModuleType) -> list[Tree]:
             line.split() for line in git("log", "--no-walk=unsorted", "--format=%H %ct", *heads).splitlines()
         )
     }
-    ahead = {sha: int(git("rev-list", "--count", f"{BASE}..{sha}")) for sha in heads} if known else {}
+    ahead = ahead_counts(heads, git, BASE) if known else {}
     for t in trees:
         if t.head and t.head.strip("0") and t.head not in times:
             raise OrientError(f"git log gave no time for {t.head} ({t.path})")
@@ -258,9 +258,8 @@ QUEUE_NOBODY = "Queue: nobody named; ask every session before merging (coordinat
 
 
 def at_home(t: Tree) -> bool:
-    """Whether a worktree counts for the queue and the overlap list: one under the main checkout's WORKTREES, or one
-    elsewhere that a running session holds, has commits not on origin/main (or an unknown count) or has uncommitted
-    changes. Only a clean, idle worktree outside WORKTREES (an old scratchpad copy) is left out."""
+    """Whether a worktree counts for the queue and the overlap list: any under the main checkout's WORKTREES; one
+    elsewhere only with a running session's lock, commits not on origin/main (or an unknown count) or changes."""
     home = os.path.realpath(ROOT_MAIN / WORKTREES)
     if os.path.realpath(t.path).startswith(home + os.sep) or t.lock == "session running":
         return True
@@ -268,19 +267,17 @@ def at_home(t: Tree) -> bool:
 
 
 def pages_changed(t: Tree, everywhere: bool = False) -> bool:
-    """Whether the worktree has uncommitted or untracked changes under wiki/projects/ (anywhere with `everywhere`);
-    unreadable counts as yes."""
+    """Uncommitted or untracked changes under wiki/projects/ (anywhere with `everywhere`); unreadable counts as yes."""
     try:
-        where = [] if everywhere else ["--", str(PROJECTS)]
-        return bool(quiet_git(t.path, "status", "--porcelain", *where).strip())
+        paths = worktree_status(t.path)
     except OverlapError:
         return True
+    return any(everywhere or p.startswith(f"{PROJECTS.as_posix()}/") for p in paths)
 
 
 def queue_trees(trees: list[Tree]) -> list[Tree]:
-    """The copies of wiki/projects/ the queue is read from: the main checkout's, and each live worktree's at_home
-    (a running session's lock, commits not on origin/main or an unknown count, or changes under wiki/projects/). A
-    worktree with none of those holds an older copy of main's pages, so its Coordinator lines say nothing new."""
+    """The copies of wiki/projects/ the queue reads: the main checkout's, and each at_home worktree's with a running
+    session's lock, commits not on origin/main (or an unknown count) or changes under wiki/projects/."""
     rest = [t for t in trees[1:] if os.path.isdir(t.path) and at_home(t)]
     quick = {t.path for t in rest if t.lock == "session running" or t.ahead is None or t.ahead > 0}
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -661,15 +658,18 @@ def unlisted_dashboards(root: Path) -> list[str]:
     return out
 
 
+@statuses_cached  # why: the queue and the overlap list read the same git status of each worktree
 def report(short: bool, here: str) -> list[str]:
     """The report's lines. The local parts come first, so a failure to read the worktrees stops the run before any
     network call starts; the full view then asks gh, the hosts and the flag side by side."""
     global ROOT_MAIN
     wt = load_worktrees_module()
     fetched = None if short else fetch_base()
-    trees = read_trees(wt)
-    ROOT_MAIN = Path(trees[0].path)
-    claims, problems = read_claims(trees, wt)
+    with ThreadPoolExecutor(max_workers=1) as side:  # why: the main checkout's git reads run beside the worktrees'
+        main_job = side.submit(main_state, ROOT)
+        trees = read_trees(wt)
+        ROOT_MAIN = Path(trees[0].path)
+        claims, problems = read_claims(trees, wt)
     busy = in_progress(trees)
     prs: list[dict] | str = []
     deploys: list[str] = []
@@ -689,7 +689,7 @@ def report(short: bool, here: str) -> list[str]:
     out = [] if short else [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {flag}"]
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
-    out += [note] if (note := main_state(ROOT)) else []
+    out += [note] if (note := main_job.result()) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
     out += eta_lines() + queue_lines(queue_trees(trees))
     unlisted = unlisted_dashboards(ROOT)

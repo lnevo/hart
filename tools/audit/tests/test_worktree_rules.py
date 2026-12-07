@@ -138,16 +138,57 @@ class NothingUnique(unittest.TestCase):
         self.sweep()
         self.assertTrue(os.path.isdir(path))
 
-    def test_age_thresholds_one_hour_for_agent_worktrees_seven_days_for_others(self) -> None:
+    def test_age_thresholds_one_hour_for_one_job_worktrees_six_hours_for_others(self) -> None:
         fresh_agent = self.tree("agent-g1", "agent/claude/g1", idle_hours=0.5)
         old_agent = self.tree("agent-g2", "agent/claude/g2", idle_hours=1.1)
-        # a fresh make wt worktree: never pushed, no lock, no commit yet; a day idle is not enough
-        topic = self.tree("my-topic", "agent/claude/my-topic", idle_hours=6.9 * 24)
-        old_topic = self.tree("old-topic", "agent/claude/old-topic", idle_hours=7.1 * 24)
+        # a make wt worktree with no commit yet: five hours idle is not enough
+        topic = self.tree("my-topic", "agent/claude/my-topic", idle_hours=5)
+        old_topic = self.tree("old-topic", "agent/claude/old-topic", idle_hours=6.1)
         self.sweep()
         self.assertEqual(
             [os.path.isdir(p) for p in (fresh_agent, old_agent, topic, old_topic)], [True, False, True, False]
         )
+
+    def test_workflow_and_review_worktrees_with_no_pr_of_their_own_go_after_an_hour(self) -> None:
+        wf = self.tree("wf_41171a05-ec9-3", "worktree-wf_41171a05-ec9-3", idle_hours=1.5)
+        review = self.tree("review-1791", "agent/claude/review-1791", idle_hours=1.5)
+        detached = self.tree("review-1787", None, idle_hours=1.5)
+        fresh_wf = self.tree("wf_41171a05-ec9-4", "worktree-wf_41171a05-ec9-4", idle_hours=0.5)
+        lines = self.sweep()
+        self.assertIn(
+            f"removed {wf} (worktree-wf_41171a05-ec9-3, nothing beyond origin/main, untouched 1 hour(s))", lines
+        )
+        self.assertFalse(os.path.isdir(review), lines)
+        self.assertTrue(
+            any(l.startswith(f"removed {detached} ") and "detached, commit on origin" in l for l in lines), lines
+        )
+        self.assertTrue(os.path.isdir(fresh_wf))
+
+    def test_a_branch_whose_commits_are_on_a_remote_branch_goes_and_one_with_unpushed_commits_stays(self) -> None:
+        pushed = self.tree("wf_aa-1", "worktree-wf_aa-1")
+        sh("git", "commit", "-q", "--allow-empty", "-m", "pushed", cwd=pushed)
+        sh("git", "update-ref", "refs/remotes/origin/agent/claude/p-l99", "HEAD", cwd=pushed)
+        local = self.tree("wf_aa-2", "worktree-wf_aa-2")
+        sh("git", "commit", "-q", "--allow-empty", "-m", "only here", cwd=local)
+        detached = self.tree("review-1", None)
+        sh("git", "commit", "-q", "--allow-empty", "-m", "only here too", cwd=detached)
+        for path in (pushed, local, detached):
+            self.age(path, 2)
+        lines = self.sweep()
+        self.assertIn(
+            f"removed {pushed} (worktree-wf_aa-1, every commit on a remote branch, untouched 1 hour(s))", lines
+        )
+        self.assertTrue(os.path.isdir(local) and os.path.isdir(detached), lines)
+        self.assertTrue(any(l.startswith(f"kept {detached} ") and "no remote branch" in l for l in lines), lines)
+
+    def test_a_pushed_branch_with_an_open_pr_stays(self) -> None:
+        path = self.tree("wf_bb-1", "worktree-wf_bb-1")
+        sh("git", "commit", "-q", "--allow-empty", "-m", "pushed", cwd=path)
+        sh("git", "update-ref", "refs/remotes/origin/worktree-wf_bb-1", "HEAD", cwd=path)
+        self.age(path, 2)
+        self.open = frozenset({"worktree-wf_bb-1"})
+        self.sweep()
+        self.assertTrue(os.path.isdir(path))
 
     def test_a_dead_sessions_agent_worktree_goes_an_hour_after_its_lock_is_gone(self) -> None:
         path = self.tree("agent-k1", "agent/claude/k1", idle_hours=0.5)
@@ -164,7 +205,7 @@ class NothingUnique(unittest.TestCase):
         path = self.tree("agent-h1", None, idle_hours=2)
         lines = self.sweep()
         self.assertFalse(os.path.isdir(path), lines)
-        self.assertTrue(any(l.startswith(f"removed {path}") and "nothing beyond origin/main" in l for l in lines))
+        self.assertTrue(any(l.startswith(f"removed {path}") and "detached, commit on origin" in l for l in lines))
 
     def test_the_main_checkout_is_never_removed(self) -> None:
         self.age(self.main, 48)
@@ -200,12 +241,20 @@ class Rule(unittest.TestCase):
             )
             self.assertEqual(asked, [1])
             self.assertIsNone(RULES.nothing_unique_since(path, "b", self.probe(dirty=True), opened, self.NOW))
+            on_remote = RULES.Probe(
+                lambda: False, lambda: False, lambda: self.NOW - timedelta(hours=2), lambda: False, lambda: True
+            )
+            self.assertEqual(
+                RULES.nothing_unique_since(path, "b", on_remote, opened, self.NOW), self.NOW - timedelta(hours=2)
+            )
 
     def test_idle_limit_and_words(self) -> None:
         self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/agent-abc/"), RULES.IDLE_AGENT)
         self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/ux-lane"), RULES.IDLE_OTHER)
         self.assertEqual(RULES.idle_words("/x/agent-1"), "1 hour(s)")
-        self.assertEqual(RULES.idle_words("/x/topic"), "7 day(s)")
+        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/wf_41171a05-ec9-1"), RULES.IDLE_AGENT)
+        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/review-1803"), RULES.IDLE_AGENT)
+        self.assertEqual(RULES.idle_words("/x/topic"), "6 hour(s)")
 
     def test_non_json_from_gh_is_no_answer(self) -> None:
         for out in ("<html>rate limited</html>", '[{"number": 1}]', '{"a": 1}', "[1]"):

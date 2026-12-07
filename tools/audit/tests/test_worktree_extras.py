@@ -171,8 +171,9 @@ class Extras(unittest.TestCase):
 
 
 class DetachedWait(unittest.TestCase):
-    def test_a_detached_worktree_waits_one_day(self) -> None:
-        self.assertEqual(WT.DETACHED_IDLE, timedelta(days=1))
+    def test_a_detached_worktree_waits_its_folders_idle_limit(self) -> None:
+        self.assertEqual(WT.idle_limit("/r/.claude/worktrees/review-1787"), timedelta(hours=1))
+        self.assertEqual(WT.idle_limit("/tmp/scratch/wt2"), timedelta(hours=6))
         self.assertIsInstance(WT.Waiting("locked"), str)
 
 
