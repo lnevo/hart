@@ -212,9 +212,10 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; memory folder check."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; memory folder check. After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
+  { to = "tools/agent/worktree_mirrors.py", label = "links mirrors" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
   { to = "tools/agent/lanes.py", label = "runs status --short" },
   { to = "tools/agent/inflight.py", label = "starts refresh in the background" },
@@ -358,8 +359,17 @@ links = [
   { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/agent/worktree_events.py", label = "imports" },
   { to = "tools/agent/worktree_submodule.py", label = "imports" },
+  { to = "tools/agent/worktree_mirrors.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
 ]
+
+[[node]]
+id = "tools/agent/worktree_mirrors.py"
+label = "worktree_mirrors.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_mirrors.py"
+desc = "Links the main checkout's gitignored mirrors (media/, ops/car-cards/, ops/hart-ops/.venv) into a worktree under .claude/worktrees/ as symlinks, nothing copied, and lists them in the shared info/exclude so the worktree stays clean. Never replaces a path already there and never links into the main checkout. Run by make wt, worktrees.py submodules (tools/check.sh) and the sweep hook after each Bash call, which covers the workflow harness's worktrees. git worktree remove deletes the links, not the originals."
 
 [[node]]
 id = "tools/agent/worktree_events.py"
