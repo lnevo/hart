@@ -94,7 +94,7 @@ def split(rows: Iterable[Mapping[str, object]], since: str) -> dict[str, dict[st
 
 
 def read_rows(path: Path) -> list[dict[str, object]]:
-    rows = []
+    rows: list[dict[str, object]] = []
     if not path.exists():
         return rows
     with path.open(encoding="utf-8", errors="replace") as f:
