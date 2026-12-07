@@ -23,7 +23,7 @@ def _load():
 
 SAMPLE = """
 <BUTTON PRIMARY="/Users/lnevo/hart/cats/resources/buttons/lamp_left_idle.png" ALTERNATE="/Users/lnevo/hart/cats/resources/buttons/lamp_left_active.png"/>
-<BUTTON PRIMARY="C:/Users/lnevo/hart/cats/resources/buttons/lamp_right_idle.png" ALTERNATE="C:/Users/lnevo/hart/cats/resources/buttons/lamp_right_active.png"/>
+<BUTTON PRIMARY="C:/Users/owner/hart/cats/resources/buttons/lamp_right_idle.png" ALTERNATE="C:/Users/owner/hart/cats/resources/buttons/lamp_right_active.png"/>
 """
 
 
@@ -45,9 +45,9 @@ class RewriteButtonIconPaths(unittest.TestCase):
 
     def test_windows_user_files(self) -> None:
         mod = _load()
-        out = mod.rewrite(SAMPLE, "C:/Users/lnevo/JMRI_UserFiles")
+        out = mod.rewrite(SAMPLE, "C:/Users/owner/JMRI_UserFiles")
         self.assertIn(
-            'PRIMARY="C:/Users/lnevo/JMRI_UserFiles/resources/buttons/lamp_left_idle.png"',
+            'PRIMARY="C:/Users/owner/JMRI_UserFiles/resources/buttons/lamp_left_idle.png"',
             out,
         )
         self.assertNotIn("preference:", out)

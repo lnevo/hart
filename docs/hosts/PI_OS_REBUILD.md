@@ -23,13 +23,13 @@ Bookworm is one release behind. Raspberry Pi OS moved to Debian 13 (trixie) in O
 
 ## How the card differs from Steve's setup
 
-- **Network:** the Pi isn't a hotspot. It joins the house Wi-Fi by DHCP and gets 10.0.0.150. The `RPi-JMRI` hotspot profile is still there but doesn't connect on its own. The Pi runs Mosquitto: its own profile and the LCOS bridge (the Nano on its USB, the `lcos-bridge` service) reach it at `127.0.0.1`, Windows and the Mac at 10.0.0.150. LCOS MASTER stays on Windows (COM7); Windows is not the broker.
+- **Network:** the Pi isn't a hotspot. It joins the house Wi-Fi by DHCP and gets its house address. The `RPi-JMRI` hotspot profile is still there but doesn't connect on its own. The Pi runs Mosquitto: its own profile and the LCOS bridge (the Nano on its USB, the `lcos-bridge` service) reach it at `127.0.0.1`, Windows and the Mac at that house address. LCOS MASTER stays on Windows (COM7); Windows is not the broker.
 - **Throttle Wi-Fi:** a GL.iNet MT300 router broadcasts the `RPi-JMRI` SSID, announces `RPi-JMRI.local` to throttles and forwards JMRI web 12080, WiThrottle 12090 and STS 8980 to the Pi. Do not share the Mac's internet over Ethernet into it.
 - **PanelPro:** it starts with the fixed `TCS_MQTT` profile, launched by the deploy scripts (`pi_start_panelpro.sh`), not at login and not through AutoIdentify.
 - **These exist only on this card, not in the repo:**
   - the Wi-Fi watchdog in `/usr/local/sbin`
   - the display setup (below)
-  - an iptables rule that forwards port 12090 to 10.42.0.222
+  - an iptables rule that forwards port 12090 to a hotspot client
   - the Mosquitto config
 - **Extra services:** the Mosquitto broker, Docker running STS, the speed-match publisher (`hart-speedmatch-live`), and the `lcos-bridge` service with its udev rule. The bridge service is installed but turned off.
 
@@ -68,7 +68,7 @@ There's no QEMU model of the Pi 5, so the image can't be booted on the Mac. What
 1. Hotspot profile: **kept**, never connects on its own.
 2. Storage: **a new SD card**. The old card is the rollback; NVMe can come later.
 3. PanelPro: **started only by deploys** and `pi_start_panelpro.sh`, not at login.
-4. The 12090 forward to 10.42.0.222: **dropped**, with the NAT rules that served it.
+4. The 12090 forward to the hotspot client: **dropped**, with the NAT rules that served it.
 5. Printing (CUPS): **kept**. Two HP printers are set up on the old card.
 6. Desktop login: **pi logs in at boot** (2026-11-23). The first boot of the new card asked for a login, because sdm's `adduser` set no `autologin-user` on trixie; `rootfs/system/etc/lightdm/lightdm.conf.d/hart-autologin.conf` sets it now.
 
@@ -97,7 +97,7 @@ Most of this goes into the repo under `tools/hosts/pi-os/`. Secrets don't: Wi-Fi
 | Bookworm desktop image | Raspberry Pi OS 64-bit trixie desktop; hostname, user, ssh key, Wi-Fi, locale and time zone set by the image build (this replaces his Raspberry Pi Configuration step) |
 | `apt full-upgrade` | Same |
 | `openjdk-17-jre samba cups-bsd labwc` | trixie probably no longer ships Java 17, so `openjdk-21-jre`; check that JMRI 5.16 runs on it. labwc is already the default. Add `mosquitto mosquitto-clients python3-paho-mqtt python3-serial python3-flask git rsync`, plus Docker from docker.com |
-| Hotspot 192.168.6.1/24 | Only if kept (decision 1). The main link is the house Wi-Fi client connection |
+| Hotspot (its own /24) | Only if kept (decision 1). The main link is the house Wi-Fi client connection |
 | Wired DHCP, IPv6 off | Same, on both connections |
 | `RPi-JMRI.local` | avahi does this by default |
 | Samba share | Two shares, as now: `JMRI_UserFiles` and `JMRI_Settings` (`~/.jmri`), plus `smbpasswd -a pi` |
@@ -182,7 +182,7 @@ There is one Pi 5, so this needs a maintenance window. Turn the operating flag o
 
 1. `uname -m` and `dpkg --print-architecture` report `aarch64` and `arm64`.
 2. ssh from the Mac and Windows works with no host-key warning.
-3. Mosquitto answers on 10.0.0.150:1883 and the retained topics are back.
+3. Mosquitto answers on the Pi's address, port 1883, and the retained topics are back.
 4. PanelPro starts with TCS_MQTT; the web server (12080) and WiThrottle (12090) respond.
 5. CATS ABS and CTC open from their icons.
 6. STS on port 8980 shows the restored data.

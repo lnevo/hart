@@ -11,6 +11,7 @@ launch_cats.sh starts CATS, so for those the test reads the one assignment. No n
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -53,6 +54,14 @@ def run(cmd: list[str], cwd: Path = ROOT) -> list[str]:
     return done.stdout.splitlines()
 
 
+def is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
 def one(pattern: str, rel: str) -> str:
     text = (ROOT / rel).read_text(encoding="utf-8")
     found = re.findall(pattern, text, flags=re.MULTILINE)
@@ -64,20 +73,25 @@ def one(pattern: str, rel: str) -> str:
 class HostCopiesTest(unittest.TestCase):
     def setUp(self) -> None:
         self.d = defaults()
-        self.pi_ip = self.d["HART_MQTT_BROKER"]
 
-    def test_windows_broker(self) -> None:
-        got = one(r"^\$Broker = '([^']+)'", "tools/hosts/windows/patch_windows_mqtt.ps1")
-        self.assertEqual(got, self.d["HART_MQTT_BROKER"])
+    def test_windows_broker_is_left_for_the_deploy_to_fill(self) -> None:
+        got = one(r"\[string\]\$Broker = '([^']+)'", "tools/hosts/windows/patch_windows_mqtt.ps1")
+        self.assertEqual(got, "@HART_MQTT_BROKER@")
 
     def test_windows_pi_web_host(self) -> None:
         got = one(r"^\$PiHost = '([^']+)'", "tools/hosts/windows/apply_hart_package_local.ps1")
         self.assertEqual(got, self.d["HART_PI_WEB_HOST"])
 
-    def test_jmri_ops_settings_url(self) -> None:
+    def test_jmri_ops_settings_url_matches_this_machines_setting(self) -> None:
+        setting = os.environ.get("HART_JMRI_JSON") or read_env_file().get("HART_JMRI_JSON")
+        if not setting:
+            self.skipTest("HART_JMRI_JSON is not set here (tools/env/hart.env)")
         settings = json.loads((ROOT / "jmri/layouts/hart/data/sts_jmri_ops_settings.json").read_text(encoding="utf-8"))
-        want = urlsplit(self.d["HART_JMRI_JSON"])
-        self.assertEqual(urlsplit(settings["connection"]["url"]).netloc, want.netloc)
+        tracked, local = urlsplit(settings["connection"]["url"]), urlsplit(setting)
+        self.assertEqual(tracked.port, local.port)
+        if all(is_ip(u.hostname or "") for u in (tracked, local)):
+            # why: a hostname and an address can name the same Pi, so hosts compare only when both are addresses
+            self.assertEqual(tracked.hostname, local.hostname)
 
     def test_card_pipeline_defaults(self) -> None:
         got = run([sys.executable, "-c", "import cars; print(cars.PI_HOST); print(cars.PI_OPS_DIR)"], cwd=CARD_PIPELINE)
@@ -89,8 +103,7 @@ class HostCopiesTest(unittest.TestCase):
         want = run(["bash", "-c", f'source "{LOAD_ENV}" && echo "$HART_PI_PROFILE"'])
         self.assertEqual([got], want)
 
-    def test_host_side_files_name_only_the_pi_address(self) -> None:
-        """Any 10.0.0.x address in the files that ship to the hosts is the Pi's."""
+    def test_host_side_files_name_no_lan_address(self) -> None:
         for folder in ("tools/hosts/windows", "tools/hosts/pi", "ops/packages"):
             for path in sorted((ROOT / folder).rglob("*")):
                 if not path.is_file() or path.suffix in (".png", ".jpg", ".gif", ".zip", ".jar"):
@@ -99,8 +112,8 @@ class HostCopiesTest(unittest.TestCase):
                     text = path.read_text(encoding="utf-8")
                 except UnicodeDecodeError:
                     continue
-                for ip in re.findall(r"\b10\.0\.0\.\d+\b", text):
-                    self.assertEqual(ip, self.pi_ip, f"{path.relative_to(ROOT)}: {ip}")
+                found = re.findall(r"\b(?:10\.\d+|192\.168)\.\d+\.\d+\b", text)
+                self.assertEqual(found, [], str(path.relative_to(ROOT)))
 
 
 if __name__ == "__main__":

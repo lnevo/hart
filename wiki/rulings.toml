@@ -296,9 +296,11 @@ date = "2026-11-25"
 kind = "safety"
 text = "Web server logins, keys, hosts and paths and the LAN addresses stay out of tracked files, in the gitignored private/web-server/."
 scope = "all"
-enforcer = ["judgment"]
-why = "the public-text check finds personal addresses, not server details"
+enforcer = [
+  "test:tools/audit/tests/test_private_hosts.py::PrivateHostsTest::test_no_lan_address_or_private_mdns_host_in_tracked_files",
+]
 motive = "owner"
+gap = "the test finds private IPv4 addresses and .local host names other than RPi-JMRI.local; web server logins, keys and paths stay judgment"
 
 [[ruling]]
 id = "R27"

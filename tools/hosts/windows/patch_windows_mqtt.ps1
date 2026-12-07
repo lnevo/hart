@@ -1,9 +1,13 @@
-# Point Windows My JMRI Railroad MQTT at the Pi broker (10.0.0.150 on the home LAN; no ICS since 2026-11-11).
+# Point Windows My JMRI Railroad MQTT at the Pi broker (its address on the home LAN; no ICS since 2026-11-11).
 # Patches the shared profile\profile.xml and each per-computer profile\<node id>\profile.xml (JMRI reads that first).
 # Only the MQTT <connection> start tag is changed. -Root is for tests; it replaces the usual JMRI settings folders.
-param([string[]]$Root)
+# The deploy's stage step writes HART_MQTT_BROKER over the -Broker default (the repo keeps no LAN address, ruling R26).
+param([string[]]$Root, [string]$Broker = '@HART_MQTT_BROKER@')
 $ErrorActionPreference = 'Continue'
-$Broker = '10.0.0.150'
+if ($Broker -like '@*@') {
+  Write-Host 'patch_windows_mqtt: no broker address; install this script with the deploy, which fills it in'
+  exit 1
+}
 $patched = 0
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 

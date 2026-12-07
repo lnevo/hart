@@ -75,8 +75,15 @@ if "%JMRI_PROFILE%"=="" (
   pause & exit /b 1
 )
 
-REM Ensure MQTT points at the Pi broker 10.0.0.150 (avoids multi-minute hang)
-if exist "%PATCHMQTT%" powershell -NoProfile -ExecutionPolicy Bypass -File "%PATCHMQTT%"
+REM Ensure MQTT points at the Pi broker (avoids multi-minute hang)
+REM A copy whose broker was never filled in (stage.sh fills it) exits 1: stop here, not in a hung CATS
+if exist "%PATCHMQTT%" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%PATCHMQTT%"
+  if errorlevel 1 (
+    echo MQTT patch failed, see above. With no broker address, redeploy from a Mac whose tools/env/hart.env sets it.
+    pause & exit /b 1
+  )
+)
 
 cd /d "%JMRI_HOME%"
 echo JMRI_HOME=%JMRI_HOME%

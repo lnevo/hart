@@ -85,14 +85,14 @@ class Ask(Folders):
     def test_text_the_public_portal_may_not_show_is_refused_and_nothing_is_logged(self) -> None:
         cases = {
             "the private name": ("Rename the secret words page?", private_if_secret),
-            "a LAN address": ("Move the broker to 192.168.8.20?", never_private),
+            "a LAN address": ("Move the broker to 192.168.77.20?", never_private),
             "a LAN address in an option": ("Where?", never_private),
             "an email address": ("Mail someone@example.org?", never_private),
             "a name check that cannot load": ("Plain question?", None),
         }
         for why, (q, check) in cases.items():
             with self.subTest(why=why):
-                options = ("10.0.0.5", "nowhere") if "option" in why else ("Yes", "No")
+                options = ("10.9.8.5", "nowhere") if "option" in why else ("Yes", "No")
                 with mock.patch.object(decisions, "name_check", return_value=None):
                     with self.assertRaises(decisions.DecisionError) as err:
                         decisions.ask("process-reset", q, list(options), at=AT, check=check)
@@ -103,7 +103,7 @@ class Ask(Folders):
         for text in ("JMRI 5.10.2.1 or 5.12?", "Use 8.8.8.8 for DNS?", "Bump 100.2.3.4 build?", "Pin 172.32.0.1?"):
             with self.subTest(text=text):
                 self.assertEqual(decisions.public_problem(text, never_private), "")
-        for text in ("at 10.42.0.150", "172.16.0.1", "169.254.1.1:80", "100.64.1.2"):
+        for text in ("at 10.77.0.9", "172.20.3.4", "169.254.1.1:80", "100.64.1.2"):
             with self.subTest(text=text):
                 self.assertEqual(decisions.public_problem(text, never_private), "it holds a LAN address")
 

@@ -38,6 +38,8 @@ STEPS = (
 WRAPPER = ROOT / "cats/scripts/sync_hart_package.sh"
 PI_SRC = ROOT / "tools/hosts/pi"
 WIN_SRC = ROOT / "tools/hosts/windows"
+FAKE_BROKER = "192.0.2.10"
+FILLED = "patch_windows_mqtt.ps1"
 STAMP_KEYS = (
     "commit",
     "branch",
@@ -166,6 +168,7 @@ def stage_env(tmp: Path) -> dict[str, str]:
         HART_WIN_SSH_PORT="1",
         HART_PI_USERFILES="/srv/fake-pi/JMRI_UserFiles",
         HART_WIN_USERFILES="X:/fake-win/JMRI_UserFiles",
+        HART_MQTT_BROKER=FAKE_BROKER,
         # the gate's own pull of a changed Pi (autopull_pi_changes) runs only in the tests that stub it
         HART_NO_AUTOPULL="1",
         # the owner's own operating flag must not stop a test deploy
@@ -322,7 +325,7 @@ class StageOnly(unittest.TestCase):
                 staged = self.out / host / dest
                 self.assertEqual(tree(staged), tree(src), f"{host}:{dest}")
                 for name in tree(src):
-                    if (src / name).is_file():
+                    if (src / name).is_file() and not (src == WIN_SRC and name == FILLED):
                         self.assertTrue(filecmp.cmp(src / name, staged / name, shallow=False), name)
             for name in (
                 "install_ops_files.sh",
@@ -333,6 +336,13 @@ class StageOnly(unittest.TestCase):
             ):
                 self.assertTrue((self.out / host / "cats/scripts" / name).is_file(), name)
         self.assertTrue(os.access(self.out / "pi/cats/scripts/pi/apply_hart_package_local.sh", os.X_OK))
+
+    def test_the_windows_mqtt_patch_carries_this_machines_broker(self) -> None:
+        src = (WIN_SRC / FILLED).read_bytes()
+        self.assertEqual(src.count(b"@HART_MQTT_BROKER@"), 1)
+        want = src.replace(b"@HART_MQTT_BROKER@", FAKE_BROKER.encode())
+        for host in ("pi", "win"):
+            self.assertEqual((self.out / host / "cats/scripts/windows" / FILLED).read_bytes(), want, host)
 
     def test_the_profile_scripts_run_from_the_package_on_the_hartlib_it_carries(self) -> None:
         """patch_jmri_startup.py and panel_window_sizes.py find hartlib in the package (no checkout there), which
@@ -467,6 +477,8 @@ def private_clone(tmp: Path) -> tuple[Path, dict[str, str]]:
     repo = tmp / "repo"
     subprocess.run(["git", "clone", "-q", "--shared", str(ROOT), str(repo)], check=True, capture_output=True)
     shutil.copytree(ROOT / "tools/hosts", repo / "tools/hosts", dirs_exist_ok=True)
+    for name in ("load_env.sh", "defaults.env"):
+        shutil.copy2(ROOT / "tools/env" / name, repo / "tools/env" / name)
     # the DecoderPro roster master the stage packs (stage.sh), as this checkout has it
     shutil.copytree(ROOT / "jmri/layouts/hart/roster", repo / "jmri/layouts/hart/roster", dirs_exist_ok=True)
     env = stage_env(tmp)
@@ -670,6 +682,38 @@ class StageOnlyRefusals(unittest.TestCase):
             self.assertEqual(1, done.returncode, done.stderr[-2000:])
             self.assertIn(f"STOP: {profile}.hart-run.bak is left from a PanelPro wrapper run", done.stderr)
             self.assertFalse((Path(tmp) / "stage").exists())
+            self.assertFalse((Path(tmp) / "network.log").exists())
+
+    def test_stops_with_no_broker_address_before_writing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = stage_env(Path(tmp))
+            del env["HART_MQTT_BROKER"]
+            done = subprocess.run(
+                ["bash", str(STEPS / "stage.sh"), "--pi", str(Path(tmp) / "stage")],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertEqual(1, done.returncode, done.stderr[-2000:])
+            self.assertIn("HART_MQTT_BROKER not set", done.stderr)
+            self.assertFalse((Path(tmp) / "stage").exists())
+
+    def test_ship_win_alone_stops_with_no_windows_host_before_any_ssh(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**stage_env(Path(tmp)), "HART_WIN_SSH": ""}
+            (Path(tmp) / "win").mkdir()
+            done = subprocess.run(
+                ["bash", str(STEPS / "ship_win.sh"), str(Path(tmp) / "win")],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertEqual(1, done.returncode, done.stderr[-2000:])
+            self.assertIn("HART_WIN_SSH not set", done.stderr)
             self.assertFalse((Path(tmp) / "network.log").exists())
 
     def test_refuses_a_folder_with_files(self) -> None:

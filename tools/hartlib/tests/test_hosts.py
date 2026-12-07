@@ -15,14 +15,17 @@ from hartlib.paths import REPO_ROOT as ROOT  # noqa: E402
 
 NO_FILE: dict = {}
 DEFAULTS = hosts.read_env_file(ROOT / "tools/env/defaults.env")
-PI = DEFAULTS["HART_MQTT_BROKER"]
 
 
 class LookupTest(unittest.TestCase):
-    def test_defaults_to_the_pi(self):
-        self.assertEqual(hosts.mqtt_broker({}, NO_FILE), PI)
+    def test_defaults_name_the_pi_and_no_lan_address(self):
+        self.assertEqual(hosts.mqtt_broker({}, NO_FILE), "RPi-JMRI.local")
         self.assertEqual(hosts.mqtt_port({}, NO_FILE), int(DEFAULTS["HART_MQTT_PORT"]))
-        self.assertEqual(hosts.jmri_json_url({}, NO_FILE), DEFAULTS["HART_JMRI_JSON"])
+        self.assertEqual(hosts.jmri_json_url({}, NO_FILE), "http://RPi-JMRI.local:12080/json")
+        for name in ("HART_WIN_SSH", "HART_WIN_USERFILES"):
+            with self.assertRaises(SystemExit) as ctx:
+                hosts.default(name)
+            self.assertIn("tools/env/hart.env", str(ctx.exception))
 
     def test_defaults_file_is_the_one_read(self):
         self.assertEqual(hosts.DEFAULTS_FILE.resolve(), (ROOT / "tools/env/defaults.env").resolve())
@@ -48,7 +51,8 @@ class LookupTest(unittest.TestCase):
         )
 
     def test_blank_value_is_unset(self):
-        self.assertEqual(hosts.mqtt_broker({"HART_MQTT_BROKER": "  "}, NO_FILE), PI)
+        file_values = {"HART_MQTT_BROKER": "file.example.invalid"}
+        self.assertEqual(hosts.mqtt_broker({"HART_MQTT_BROKER": "  "}, file_values), "file.example.invalid")
 
     def test_environment_beats_env_file(self):
         file_values = {"HART_MQTT_BROKER": "file.example.invalid"}
@@ -85,9 +89,7 @@ class EnvFileTest(unittest.TestCase):
                 "HART_PI_SSH",
                 "HART_PI_USERFILES",
                 "HART_PI_WEB_HOST",
-                "HART_WIN_SSH",
                 "HART_WIN_SSH_PORT",
-                "HART_WIN_USERFILES",
             },
         )
 
@@ -109,7 +111,9 @@ class EnvFileTest(unittest.TestCase):
     def test_path_follows_repo_root(self):
         saved = {k: os.environ.pop(k, None) for k in ("HART_ENV_FILE", "HART_REPO_ROOT")}
         try:
-            self.assertEqual(hosts.env_file_path(), ROOT / "tools/env/hart.env")
+            own, main = ROOT / "tools/env/hart.env", hosts.main_checkout(ROOT)
+            want = own if own.exists() or main is None else main / "tools/env/hart.env"
+            self.assertEqual(hosts.env_file_path(), want)
             os.environ["HART_REPO_ROOT"] = "/x"
             self.assertEqual(hosts.env_file_path(), Path("/x/tools/env/hart.env"))
             os.environ["HART_ENV_FILE"] = "/y/h.env"

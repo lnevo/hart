@@ -21,6 +21,8 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 [[ -d "$STAGE" ]] || { echo "Usage: ship_win.sh [--dry-run] STAGED_WIN_DIR" >&2; exit 1; }
+# Run alone it has not passed gate.sh's check of the settings defaults.env holds no value for (ruling R26).
+hart_need HART_WIN_SSH HART_WIN_USERFILES || exit 1
 deploy_facts
 refuse_before_changing
 # run alone, the gate's origin/main check too (G0b, check_on_main)
