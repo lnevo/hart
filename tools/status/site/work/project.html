@@ -98,7 +98,7 @@ function tiles(p){
   const merges=p.timeline.filter(e=>e.kind==='merge').length, S=p.samples;
   const peak=S.length?Math.max(...S.map(s=>(s.sessions||0)+(s.subagents||0))):null;
   const T=[
-    {k:'Lanes',v:L.length,u:'',sub:`${n(['done','merged'])} done · ${n(['running','review','ci','remote'])} going · ${n(['queued'])} queued`,cls:''},
+    {k:'Lanes',v:L.length,u:'',sub:`${n(['done','merged'])} done · ${n(['running','review','ci','remote'])} going · ${n(['queued'])} queued${n(['closed'])?` · ${n(['closed'])} closed`:''}`,cls:''},
     {k:'Blocked',v:n(['blocked','failed']),u:'',sub:L.filter(l=>['blocked','failed'].includes(l.status)).map(l=>esc(l.name||l.id)).join(', ')||'none',cls:n(['blocked','failed'])?'warn':''},
     {k:'Merges',v:merges,u:'',sub:prs.size?`${prs.size} PRs on lanes`:'no PRs on lanes',cls:''},
     {k:'Peak Claude',v:peak??'—',u:peak==null?'':'at once',sub:S.length?`${S.length} samples`:'no samples logged',cls:''},
