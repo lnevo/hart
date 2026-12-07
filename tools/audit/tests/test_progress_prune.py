@@ -99,16 +99,23 @@ class Prune(unittest.TestCase):
         return path
 
     def test_only_old_files_no_name_uses_are_archived(self) -> None:
-        done = [self.file("finished.md"), self.file("finished.dash.jsonl"), self.file("old-project-L1.log")]
+        done = [
+            self.file("finished.md"),
+            self.file("finished.dash.jsonl"),
+            self.file("old-project-L1.log"),
+            self.file("notes.txt"),
+            self.file("lcos-mockup-2l.json"),
+        ]
         kept = [
             self.file("fresh.md", old=False),
+            self.file("fresh-mockup.json", old=False),
             self.file("live-lane.log"),
+            self.file("live-lane-mockup.json"),
             self.file("pr-lane.md"),
             self.file("big-project-L3.md"),
-            self.file("notes.txt"),
         ]
         lines = self.prune()
-        self.assertEqual(len(lines), 3, lines)
+        self.assertEqual(len(lines), 5, lines)
         day = datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
         for path in done:
             self.assertFalse(path.exists())
@@ -124,15 +131,93 @@ class Prune(unittest.TestCase):
         self.assertTrue(lines[0].startswith(f"would archive {path}"))
         self.assertTrue(path.exists())
 
-    def test_a_taken_archive_name_leaves_the_file(self) -> None:
-        path = self.file("finished.md")
-        day = datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
-        (self.progress / "archive" / day).mkdir(parents=True)
-        (self.progress / "archive" / day / "finished.md").write_text("earlier\n", encoding="utf-8")
+    def test_a_taken_archive_name_gets_the_next_free_one(self) -> None:
+        md, dash = self.file("finished.md"), self.file("board.dash.jsonl")
+        day = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
+        day.mkdir(parents=True)
+        for name in ("finished.md", "finished-2.md", "board.dash.jsonl"):
+            (day / name).write_text("earlier\n", encoding="utf-8")
+        lines = self.prune()
         self.assertEqual(
-            self.prune(), [f"left {path}: {self.progress / 'archive' / day / 'finished.md'} already exists"]
+            sorted(lines),
+            [f"archived {dash} to {day / 'board-2.dash.jsonl'}", f"archived {md} to {day / 'finished-3.md'}"],
         )
+        self.assertFalse(md.exists() or dash.exists())
+        for name in ("finished.md", "finished-2.md", "board.dash.jsonl"):
+            self.assertEqual((day / name).read_text(encoding="utf-8"), "earlier\n")
+        self.assertEqual((day / "finished-3.md").read_text(encoding="utf-8"), "line\n")
+
+    def test_dry_run_names_the_free_archive_name(self) -> None:
+        path = self.file("finished.md")
+        day = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
+        day.mkdir(parents=True)
+        (day / "finished.md").write_text("earlier\n", encoding="utf-8")
+        (line,) = self.prune(dry_run=True)
+        self.assertTrue(line.startswith(f"would archive {path} as {day / 'finished-2.md'} "), line)
         self.assertTrue(path.exists())
+
+    def test_a_name_taken_after_the_check_is_not_replaced(self) -> None:
+        path = self.file("finished.md")
+        day = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
+        day.mkdir(parents=True)
+        real = PP.free_name
+
+        def racing(d: Path, name: str, start: int = 1) -> Path:
+            target = real(d, name, start)
+            if start == 1:
+                target.write_text("another sweep\n", encoding="utf-8")
+            return target
+
+        with mock.patch.object(PP, "free_name", racing):
+            self.assertEqual(self.prune(), [f"archived {path} to {day / 'finished-2.md'}"])
+        self.assertEqual((day / "finished.md").read_text(encoding="utf-8"), "another sweep\n")
+
+    def test_a_file_that_cannot_be_moved_stays(self) -> None:
+        path = self.file("finished.md")
+        with mock.patch.object(PP.os, "link", side_effect=PermissionError("denied")):
+            (line,) = self.prune()
+        self.assertTrue(line.startswith(f"left {path}: "), line)
+        self.assertTrue(path.exists())
+
+    def test_files_of_any_type_are_progress_files(self) -> None:
+        for name in ("lcos-mockup-2l.json", "shot.png", "README", "w.dash.jsonl", ".DS_Store"):
+            self.file(name)
+        (self.progress / "lcos-advisor").mkdir()
+        (self.progress / "link.md").symlink_to(self.progress / "README")
+        got = {(f.path.name, f.topic) for f in PP.progress_files(self.progress)}
+        self.assertEqual(
+            got,
+            {
+                ("lcos-mockup-2l.json", "lcos-mockup-2l"),
+                ("shot.png", "shot"),
+                ("README", "README"),
+                ("w.dash.jsonl", "w"),
+            },
+        )
+
+    def test_a_week_old_file_goes_whatever_uses_its_topic(self) -> None:
+        week = time.time() - 8 * 86400
+        gone = [self.file("live-lane.json", when=week), self.file("big-project-L3.md", when=week)]
+        kept = self.file("pr-lane.json", when=time.time() - 6 * 86400)
+        self.assertEqual(len(self.prune()), 2)
+        self.assertFalse(any(p.exists() for p in gone))
+        self.assertTrue(kept.exists())
+
+    def test_week_old_files_go_when_github_cannot_list_open_prs(self) -> None:
+        week = self.file("old-mockup.json", when=time.time() - 8 * 86400)
+        day = self.file("finished.md")
+        with mock.patch.object(PP, "open_pr_branches", side_effect=PP.PruneError("gh pr list failed: offline")):
+            with self.assertRaises(PP.PruneError) as caught:
+                self.prune()
+        self.assertEqual(len(caught.exception.archived), 1)
+        self.assertFalse(week.exists())
+        self.assertTrue(day.exists())
+
+    def test_only_week_old_files_make_no_github_call(self) -> None:
+        path = self.file("old-mockup.json", when=time.time() - 8 * 86400)
+        with mock.patch.object(PP, "open_pr_branches", side_effect=AssertionError("network call")):
+            self.assertEqual(len(self.prune()), 1)
+        self.assertFalse(path.exists())
 
     def test_a_claim_on_an_active_page_keeps_its_branch_topic(self) -> None:
         Path(self.main, "wiki/projects/big-project.md").write_text(
