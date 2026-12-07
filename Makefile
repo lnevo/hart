@@ -36,6 +36,10 @@ wt-sweep:  ## Remove agent worktrees whose PR is merged
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d); DRY=1 names them only. The launchd agent runs it hourly
 	@python3 tools/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run)
 
+.PHONY: dependabot-batch
+dependabot-batch:  ## The weekly Dependabot batch lane: lists each open Dependabot PR, make land for the green ones, the rest to report; LOG=1 logs it on the status portal
+	@python3 tools/agent/dependabot_batch.py $(if $(filter 1 yes true,$(LOG)),--log)
+
 .PHONY: notify
 notify:  ## Notify the owner only of what they must act on (decision waiting, main red twice, a guard rule blocking twice, a lane past its ETA): a portal line and one GitHub mention; DRY=1 names them only. make housekeeping runs it hourly
 	@python3 tools/agent/owner_notify.py check $(if $(filter 1 yes true,$(DRY)),--dry-run)

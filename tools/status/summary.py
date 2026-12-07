@@ -14,7 +14,7 @@ SCHEMA = 1
 GOAL_CHARS = 220
 GOAL_ENOUGH = 60
 UNFINISHED = ("running", "blocked", "review", "queued")
-LANE_STATES = ("running", "blocked", "review", "queued", "failed", "merged", "done", "closed")
+LANE_STATES = ("running", "blocked", "review", "queued", "failed", "merged", "done", "closed", "paused")
 QUESTION_HEADINGS = re.compile(r"^##+\s+(?:waiting on the owner|questions for the owner|open for the owner)\s*$", re.I)
 NOT_PROSE = re.compile(r"(#|-|\||\*|>|Status:|Coordinator:|Claimed:|ETA:|Goal:)")
 BULLET = re.compile(r"^(?:-|\d+\.)\s+")
@@ -23,6 +23,10 @@ CHECK_PASSED = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 # why: check.yml's job "check" is the required status check; another failed check only warns
 REQUIRED_CHECK = "check"
 Trend = Literal["up", "down", "flat", "first"]
+GITHUB_NOTICE_TEXT = (
+    "The status portal could not read GitHub: PR and check states here are behind. "
+    "Check gh's file login (dashboard skill)."
+)
 
 
 class Card(TypedDict):
@@ -42,7 +46,7 @@ class Question(TypedDict):
 
 
 class Attention(TypedDict):
-    kind: Literal["decision"]
+    kind: Literal["decision", "notice"]
     text: str
     url: str
 
@@ -220,6 +224,13 @@ def attention(decisions: list[dict[str, Any]]) -> list[Attention]:
     ]
 
 
+def notices(work: dict[str, Any]) -> list[Attention]:
+    # why: owner_notify delivers its portal-github notice here, since a notice about GitHub cannot go through GitHub
+    if work.get("github") is False and work.get("github_notice"):
+        return [Attention(kind="notice", text=GITHUB_NOTICE_TEXT, url="")]
+    return []
+
+
 def handling(work: dict[str, Any], main: dict[str, Any]) -> list[Handling]:
     out: list[Handling] = []
     if main["state"] == "red":
@@ -263,7 +274,7 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
         "next_eta": next_eta([p for p in work.get("projects", []) if p["status"] == "running"]),
         "waiting": waiting_on_owner(work.get("projects", [])),
         "decisions": decisions,
-        "attention": attention(decisions),
+        "attention": notices(work) + attention(decisions),
         "handling": handling(work, main),
     }
 

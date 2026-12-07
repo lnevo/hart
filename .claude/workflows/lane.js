@@ -111,7 +111,10 @@ ${WORKTREE(l.id.toLowerCase())}
 // main-checkout): a checkout there once left it on a detached HEAD and stopped make land and a deploy.
 const READ_PR = (pr) => `Read the PR with gh pr diff ${pr} and gh pr view ${pr}; for a whole file at the PR's head, gh api "repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>" -H "Accept: application/vnd.github.raw". Never check out or switch in the main checkout (git checkout <ref>, git switch, gh pr checkout): it stays on main. To run the PR's code, make wt TOPIC=review-${pr}, then gh pr checkout ${pr} in that worktree.`
 
-const reviewPrompt = (l, r, deep) => `Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${l.title}. ${deep
+// Each step moves the lane's ETA itself (lane U-L13): review start, each fix round, the CI wait and the land, so a
+// hand note is left for a real blocker.
+const reviewPrompt = (l, r, deep) => `First run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review started')}.
+Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${l.title}. ${deep
   ? 'It touches process or layout code: read the changed functions whole and their callers.'
   : 'Low-risk paths: report only findings you would bet on; an empty list is the usual answer.'} Return each finding with file, line, severity (important or nit), the defect and a concrete failure scenario.
 ${READ_PR(r.pr)}
@@ -120,6 +123,7 @@ Last, move the lane's ETA on: with a finding to fix, run ${etaNote(l, REVIEW_ROU
 const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr}. ${READ_PR(r.pr)} Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${f.scenario}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence.`
 
 const fixPrompt = (l, r, real, deep, fixEta = (deep ? REVIEW_ROUND_MIN : 0) + CHECK_MIN) => `You continue lane ${l.id} on PR #${r.pr}.
+First run ${etaNote(l, REVIEW_ROUND_MIN + fixEta, `fix round: ${real.length} finding(s)`)}.
 ${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
 In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then fix these verified findings, each with a test, and ship with make ready PR=${r.pr} TITLE="${l.title}" BODY_FILE=<file> ETA=+${fixEta}m (the body goes under an Update heading; ETA= moves the lane's ETA on to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
 ${real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')}

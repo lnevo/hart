@@ -26,6 +26,7 @@ hartlib.root.use("tools/agent")
 hartlib.root.use("tools/status")
 import events  # noqa: E402
 import lanes  # noqa: E402
+import summary  # noqa: E402
 import work  # noqa: E402
 
 OWNER_LOGIN = "lnevo"
@@ -36,6 +37,7 @@ CHECK_WORKFLOW = "check"
 LATE_GRACE = timedelta(minutes=30)
 SEEN_DAYS = 7
 RESEND_AFTER = timedelta(hours=1)  # why: a workflow run can be cancelled or fail after gh accepts it
+RETRY_AFTER = timedelta(minutes=15)  # why: a portal notice whose write failed is tried again, not every minute
 GH_TIMEOUT = 60
 MARK = re.compile(r"<!-- owner-notice key=(\S+) -->")
 UNSAFE = re.compile(r"[@<>`\r\n]+")  # why: the issue is public; text never mentions, marks or quotes
@@ -44,6 +46,12 @@ TEXT_CHARS = 300
 DONE = ("done", "merged", "failed")
 FAILED = ("failure", "timed_out", "startup_failure")
 PROJECTS = hartlib.root.REPO_ROOT / "wiki/projects"
+PORTAL_STAMP = Path.home() / ".cache" / "hart" / "status" / "last-build.json"
+PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp the last hourly check read
+PORTAL_STALE = timedelta(
+    minutes=10
+)  # why: cron builds every minute; ten missed runs is a stopped build, not a slow one
+PORTAL_TRIGGERS = ("portal-stale", "portal-github")
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -213,6 +221,92 @@ def compaction(payload: Any, running: bool, now: datetime) -> list[Notice]:
     ]
 
 
+def read_stamp(path: Path) -> dict[str, Any] | None:
+    try:
+        stamp = json.loads(path.read_text(encoding="utf-8"))
+        datetime.fromisoformat(str(stamp["built"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return stamp if isinstance(stamp, dict) else None
+
+
+def stale(stamp: Mapping[str, Any] | None, now: datetime) -> bool:
+    return stamp is not None and now - datetime.fromisoformat(str(stamp["built"])) > PORTAL_STALE
+
+
+def read_seen(path: Path) -> dict[str, Any] | None:
+    seen = read_stamp(path)
+    try:
+        datetime.fromisoformat(str((seen or {})["at"]))
+    except (ValueError, KeyError, TypeError):
+        return None
+    return seen
+
+
+def portal_stale(stamp: Mapping[str, Any] | None, now: datetime, seen: Mapping[str, Any] | None) -> list[Notice]:
+    # why: one stale reading can be a check after a Mac wake that ran before cron's next minute build
+    if stamp is None or seen is None or not stale(stamp, now) or seen.get("built") != stamp["built"]:
+        return []
+    if now - datetime.fromisoformat(str(seen["at"])) < PORTAL_STALE:
+        return []
+    last = datetime.fromisoformat(str(stamp["built"]))
+    return [Notice("portal-stale", f"portal-stale:{stamp['built']}",
+                   f"The status portal's minute build has not run since {last:%Y-%m-%d %H:%M}: the portal is stale. "
+                   "Check the cron line for deploy_hartrailroad.sh --portal on the Mac.")]  # fmt: skip
+
+
+def stale_reading(now: datetime, path: Path = PORTAL_STAMP, seen_path: Path = PORTAL_SEEN) -> list[Notice]:
+    stamp, seen = read_stamp(path), read_seen(seen_path)
+    found = portal_stale(stamp, now, seen)
+    if stamp is not None and stale(stamp, now) and (seen is None or seen.get("built") != stamp["built"]):
+        tmp = seen_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"built": stamp["built"], "at": now.isoformat(timespec="seconds")}), encoding="utf-8")
+        os.replace(tmp, seen_path)
+    return found
+
+
+def portal_github(github: bool, now: datetime) -> list[Notice]:
+    if github:
+        return []
+    return [Notice("portal-github", work.GITHUB_NOTICE.format(date=now.date().isoformat()), summary.GITHUB_NOTICE_TEXT)]
+
+
+def raised_keys(evs: Iterable[Mapping[str, Any]], now: datetime) -> set[str]:
+    found = set()  # why: a key is held back once delivered, or for RETRY_AFTER after a failed delivery
+    for e in evs:
+        if e.get("kind") != "notice" or e.get("trigger") not in PORTAL_TRIGGERS:
+            continue
+        if work.notice_delivered(e) or not unconfirmed(e, now, RETRY_AFTER):
+            found.add(str(e.get("key")))
+    return found
+
+
+def after_build(github: bool, now: datetime, show: Callable[[Notice], None], path: Path = PORTAL_STAMP) -> list[str]:
+    # why: no portal-stale here; this build's own gap is a Mac sleep, and the hourly check reads the stamp twice
+    found = portal_github(github, now)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"built": now.isoformat(timespec="seconds"), "github": github}), encoding="utf-8")
+    os.replace(tmp, path)
+    if not found:
+        return []
+    raised = raised_keys(recent_events(now), now)
+    lines = []
+    for n in found:
+        if n.key in raised:
+            continue
+        try:
+            show(n)  # why: the notice reports GitHub unread, so its delivery never goes through GitHub
+            shown, why = "shown", ""
+        except Exception as err:  # noqa: BLE001 - a failed write is logged as failed and tried again after RETRY_AFTER
+            shown, why = "failed", str(err) or type(err).__name__
+        events.append("notice", n.text, trigger=n.trigger, key=n.key, project=n.project, lane=n.lane, portal=shown)
+        lines.append(f"notice: {n.trigger}: on the portal's Needs attention" if not why else
+                     f"owner notices: {n.trigger} not written to the portal ({why}); the build tries again after "
+                     f"{RETRY_AFTER.seconds // 60} min")  # fmt: skip
+    return lines
+
+
 def block_rows(path: Path | None = None) -> list[dict[str, Any]]:
     rows = []
     try:
@@ -250,9 +344,9 @@ def check_runs(run: Run = run_cmd) -> list[dict[str, Any]]:
                     "--json", "databaseId,conclusion,status,event"], run)  # fmt: skip
 
 
-def unconfirmed(ev: Mapping[str, Any], now: datetime) -> bool:
+def unconfirmed(ev: Mapping[str, Any], now: datetime, after: timedelta = RESEND_AFTER) -> bool:
     try:
-        return now - datetime.fromisoformat(str(ev.get("at"))) >= RESEND_AFTER
+        return now - datetime.fromisoformat(str(ev.get("at"))) >= after
     except (TypeError, ValueError):
         return True
 
@@ -380,6 +474,10 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd, repo: str = "") -> l
         lines.append("owner notices: no decision list (tools/agent/decisions.py waiting) yet; skipped")
     found += decisions_waiting(decisions)
     found += guard_repeats(block_rows(), now)
+    try:
+        found += stale_reading(now)
+    except OSError as err:
+        lines.append(f"owner notices: portal stamp not checked: {err}")
     try:
         found += lanes_late(evs, lane_prs(run), now, running_projects())
     except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:

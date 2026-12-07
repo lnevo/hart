@@ -642,7 +642,7 @@ label = "owner_notify.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/owner_notify.py"
-desc = "Lane P-L29: notifies the owner only when they must act. Triggers: an owner decision waiting (tools/agent/decisions.py waiting(), lane P-L27; skipped while absent), main's check failed twice in a row (cancelled runs skipped; once per streak), one guard rule blocking twice in one session today (hook block log; once per rule a day), a lane of a running project past its make note ETA by 30 minutes with no merged PR (lanes matched as make lanes does: lanes.pr_lane and lanes.lane_key, so case does not split a lane; a sweep removal logged by branch only ends the lane its worktree named; a later ETA note does not reopen an ended lane), and an automatic compaction of a main session while a lane runs (precompact reads a PreCompact hook payload; hooks see compaction only as it starts). Each notice is a `notice` event (portal feed) and, once per key, a comment by github-actions[bot] mentioning the owner on the Owner notices issue: local triggers start the owner-notice workflow (gh workflow run, one run per check), which posts; main red is posted by that workflow after a failed check run on main. make notify and make housekeeping run check; DRY=1 names the notices only. check reads the issue's key marks: a key on the issue is never given again; a key sent an hour ago or more and not on the issue (the workflow run failed or was cancelled) is sent again, as is one the workflow could not be started for. An ImportError raised inside decisions.py is reported, not read as the module being absent."
+desc = "Lane P-L29: notifies the owner only when they must act. Triggers: an owner decision waiting (tools/agent/decisions.py waiting(), lane P-L27; skipped while absent), main's check failed twice in a row (cancelled runs skipped; once per streak), one guard rule blocking twice in one session today (hook block log; once per rule a day), a lane of a running project past its make note ETA by 30 minutes with no merged PR (lanes matched as make lanes does: lanes.pr_lane and lanes.lane_key, so case does not split a lane; a sweep removal logged by branch only ends the lane its worktree named; a later ETA note does not reopen an ended lane), and an automatic compaction of a main session while a lane runs (precompact reads a PreCompact hook payload; hooks see compaction only as it starts). Each notice is a `notice` event (portal feed) and, once per key, a comment by github-actions[bot] mentioning the owner on the Owner notices issue: local triggers start the owner-notice workflow (gh workflow run, one run per check), which posts; main red is posted by that workflow after a failed check run on main. make notify and make housekeeping run check; DRY=1 names the notices only. check reads the issue's key marks: a key on the issue is never given again; a key sent an hour ago or more and not on the issue (the workflow run failed or was cancelled) is sent again, as is one the workflow could not be started for. An ImportError raised inside decisions.py is reported, not read as the module being absent. Portal triggers (ux-eight lane U-L13): after_build, called by tools/status/build.py's minute build (only when it samples), writes ~/.cache/hart/status/last-build.json and raises portal-github (once a day) when GitHub was not read; each key is raised once, delivered or not, so an outage gives one notice in the portal feed, not one a minute. Only check raises portal-stale, when that stamp is older than 10 minutes: the minute build's own gap is a Mac sleep, since cron does not run while the Mac sleeps."
 links = [
   { to = "tools/agent/events.py", label = "notice events" },
   { to = "tools/agent/lanes.py", label = "lane line and key" },
@@ -900,12 +900,35 @@ links = [
 ]
 
 [[node]]
+id = "tools/status/close_rules.py"
+label = "close_rules.py"
+kind = "generator"
+status = "live"
+path = "tools/status/close_rules.py"
+desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Coordinator and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs form the dependabot project's weekly lane, its ETA the next Monday 09:00; the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
+links = [
+  { to = "tools/status/work.py", label = "imports" },
+  { to = "tools/agent/dependabot_batch.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/agent/dependabot_batch.py"
+label = "dependabot_batch.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/dependabot_batch.py"
+desc = "make dependabot-batch (ux-eight lane U-L13): the weekly Dependabot batch lane. Lists every open Dependabot PR from one gh pr list call: the ones whose required check passed with the make land command, the rest to report. It lands nothing itself; the lane's agent runs the checks and the coordinator lands. LOG=1 logs a lane event for the dependabot project's weekly lane, which the status portal shows."
+links = [
+  { to = "tools/agent/events.py", label = "lane event" },
+]
+
+[[node]]
 id = "tools/status/work_check.py"
 label = "work_check.py"
 kind = "generator"
 status = "live"
 path = "tools/status/work_check.py"
-desc = "The data check over work.json (ux-eight lane U-L12): counts the lanes with no description, running with no ETA or with an unknown status, and the projects running with every lane merged; one Check entry per count. summary.py puts 'lanes missing data: N' under 'Agents are handling' in the minute portal build; tools/audit/tests/test_work_check.py runs it on work.json built from a fixture, so work.py dropping a field fails CI. CLI: python3 tools/status/work_check.py work.json [--list], exit 1 on a gap, 2 when unreadable."
+desc = "The data check over work.json (ux-eight lanes U-L12 and U-L13): counts the lanes with no description (a closed, merged, done or failed lane of a done project needs none), running with no ETA, in review or CI with no ETA, running in a paused project, made from a coordinator or project event, or with an unknown status; the projects done but showing a coordinator, ETA or running lane, running with every lane merged, or running with no lanes and nothing they wait on; open PRs in no lane and not in the unowned group; and GitHub not read with no portal notice raised today (work.json's github_notice, which work.py sets from every event since DAYS and build.py sets again after the notice is raised); one Check entry per count. summary.py puts 'lanes missing data: N' under 'Agents are handling' in the minute portal build; tools/audit/tests/test_work_check.py runs it on work.json built from a fixture, so work.py dropping a field fails CI. CLI: python3 tools/status/work_check.py work.json [--list], exit 1 on a gap, 2 when unreadable."
 links = [
   { to = "tools/status/summary.py", label = "imports" },
 ]
