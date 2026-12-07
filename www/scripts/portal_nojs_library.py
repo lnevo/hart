@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 from portal_nojs_crew import esc
@@ -81,7 +83,7 @@ def _card(h: dict) -> str:
     notes = ""
     if h.get("differences"):
         notes = '<ul class="lcd-notes">' + "".join(f"<li>{esc(d['text'])}</li>" for d in h["differences"]) + "</ul>"
-    lvl = LEVEL.get(h.get("level"), "")
+    lvl = LEVEL.get(h.get("level") or 0, "")
     where = f" · {esc(h['node'])}" if h.get("node") else ""
     return (
         f'<div class="lcd-card"><div class="lcd-hd"><h3><a href="{esc(href)}">{esc(h["id"])}</a></h3>'
@@ -394,7 +396,7 @@ def render_guide(text: str, md: str) -> str | None:
 
 def add_pages(dest: Path) -> list[str]:
     done = []
-    jobs = [
+    jobs: list[tuple[Path, Callable[[str, Any], str | None], str | None]] = [
         (DIFF_REL, render_differences, DATA_REL),
         (SHEETS_REL, render_sheets, DATA_REL),
         (GUIDE_REL, render_guide, None),

@@ -165,7 +165,9 @@ class LayoutAndMaps(unittest.TestCase):
             for archive in (False, True):
                 page = WWW / "crew/maps" / ("archive/" if archive else "") / m["id"] / "index.html"
                 text = page.read_text(encoding="utf-8")
-                lede = re.search(r'id="page-lede">([^<]*)<', text).group(1)
+                found = re.search(r'id="page-lede">([^<]*)<', text)
+                assert found is not None
+                lede = found.group(1)
                 self.assertEqual(lede.replace("&amp;", "&"), portal_nojs_crew.map_lede(m, archive), page.as_posix())
 
     def test_crew_js_and_python_write_the_same_lede(self) -> None:
