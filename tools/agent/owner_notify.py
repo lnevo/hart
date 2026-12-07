@@ -44,6 +44,11 @@ TEXT_CHARS = 300
 DONE = ("done", "merged", "failed")
 FAILED = ("failure", "timed_out", "startup_failure")
 PROJECTS = hartlib.root.REPO_ROOT / "wiki/projects"
+PORTAL_STAMP = Path.home() / ".cache" / "hart" / "status" / "last-build.json"
+PORTAL_STALE = timedelta(
+    minutes=10
+)  # why: cron builds every minute; ten missed runs is a stopped build, not a slow one
+PORTAL_TRIGGERS = ("portal-stale", "portal-github")
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -213,6 +218,50 @@ def compaction(payload: Any, running: bool, now: datetime) -> list[Notice]:
     ]
 
 
+def read_stamp(path: Path) -> dict[str, Any] | None:
+    try:
+        stamp = json.loads(path.read_text(encoding="utf-8"))
+        datetime.fromisoformat(str(stamp["built"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return stamp if isinstance(stamp, dict) else None
+
+
+def portal_stale(stamp: Mapping[str, Any] | None, now: datetime) -> list[Notice]:
+    if stamp is None:
+        return []
+    last = datetime.fromisoformat(str(stamp["built"]))
+    if now - last <= PORTAL_STALE:
+        return []
+    return [Notice("portal-stale", f"portal-stale:{stamp['built']}",
+                   f"The status portal's minute build has not run since {last:%Y-%m-%d %H:%M}: the portal is stale. "
+                   "Check the cron line for deploy_hartrailroad.sh --portal on the Mac.")]  # fmt: skip
+
+
+def portal_github(github: bool, now: datetime) -> list[Notice]:
+    if github:
+        return []
+    return [Notice("portal-github", f"portal-github:{now.date().isoformat()}",
+                   f"The status portal's minute build could not read GitHub at {now:%H:%M}: PR and check states there "
+                   "are behind. Check gh's file login (dashboard skill).")]  # fmt: skip
+
+
+def raised_keys(evs: Iterable[Mapping[str, Any]]) -> set[str]:
+    return {str(e.get("key")) for e in evs if e.get("kind") == "notice" and e.get("trigger") in PORTAL_TRIGGERS}
+
+
+def after_build(github: bool, now: datetime, path: Path = PORTAL_STAMP, run: Run = run_cmd) -> list[str]:
+    found = portal_stale(read_stamp(path), now) + portal_github(github, now)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"built": now.isoformat(timespec="seconds"), "github": github}), encoding="utf-8")
+    os.replace(tmp, path)
+    if not found:
+        return []
+    evs = recent_events(now)
+    return deliver(found, given(evs) | raised_keys(evs), False, run)
+
+
 def block_rows(path: Path | None = None) -> list[dict[str, Any]]:
     rows = []
     try:
@@ -380,6 +429,7 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd, repo: str = "") -> l
         lines.append("owner notices: no decision list (tools/agent/decisions.py waiting) yet; skipped")
     found += decisions_waiting(decisions)
     found += guard_repeats(block_rows(), now)
+    found += portal_stale(read_stamp(PORTAL_STAMP), now)
     try:
         found += lanes_late(evs, lane_prs(run), now, running_projects())
     except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:

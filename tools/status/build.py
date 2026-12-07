@@ -107,6 +107,19 @@ def write(dest: Path, obj: Any) -> None:
     os.replace(tmp, dest)
 
 
+def portal_notice(work_json: Path) -> list[str]:
+    try:
+        github = json.loads(work_json.read_text(encoding="utf-8")).get("github") is True
+        import owner_notify
+
+        return [line for line in owner_notify.after_build(github, work.events.now()) if "none new" not in line]
+    except (
+        Exception,
+        SystemExit,
+    ) as e:  # why: the notice is a side job (another lane's module); the portal still builds
+        return [f"owner notice not checked: {e}"]
+
+
 def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: Path | None = None) -> list[str]:
     """Build the portal into `out`; return the warnings (a part that could not be built; the page shows its error)."""
     warnings: list[str] = []
@@ -118,6 +131,8 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     data.mkdir(exist_ok=True)
     built = work.events.now().isoformat(timespec="seconds")
     work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
+    if sample:  # why: only cron's minute build samples; a scratch or preview build raises no owner notice
+        warnings += portal_notice(data / "work.json")
     scores = None
     try:
         scores_text = read(SCORES, from_checkout)

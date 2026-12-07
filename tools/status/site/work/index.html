@@ -284,9 +284,12 @@ function load(D){
     series:[{key:k,color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r[k]}${u==='count'?'':'%'}</b>`}));
 }
 function prs(D){
-  $('#prnote').innerHTML=`${D.open_prs.length} open · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
-  const rows=[...D.open_prs.map(p=>({...p,state:'open'})),...D.merged.slice(0,MERGED_SHOWN).map(p=>({...p,state:'merged'}))];
-  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.checks==='fail'?' <span class="mute" title="an agent is on it; not a decision for the owner">(check failed)</span>':''}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
+  // Open PRs no lane lists (work.json unowned, lane U-L13) are a group of their own, after the others.
+  const U=new Set(D.unowned||[]), mine=D.open_prs.filter(p=>!U.has(p.number)), loose=D.open_prs.filter(p=>U.has(p.number));
+  $('#prnote').innerHTML=`${D.open_prs.length} open${loose.length?` · ${loose.length} unowned`:''} · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
+  const rows=[...mine.map(p=>({...p,state:'open'})),...loose.map(p=>({...p,state:'open',unowned:true})),...D.merged.slice(0,MERGED_SHOWN).map(p=>({...p,state:'merged'}))];
+  const head=p=>p.unowned&&p===rows.find(r=>r.unowned)?'<tr><th colspan="4">Unowned: no lane takes these</th></tr>':'';
+  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`${head(p)}<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.checks==='fail'?' <span class="mute" title="an agent is on it; not a decision for the owner">(check failed)</span>':''}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
 }
 function deploys(D){
   $('#deptable').innerHTML=D.deploys.length?'<tbody>'+D.deploys.slice(0,FEED_SHOWN).map(d=>

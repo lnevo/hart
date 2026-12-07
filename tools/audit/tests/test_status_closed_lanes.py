@@ -68,7 +68,7 @@ class ClosedLanes(unittest.TestCase):
         (p,) = work.build_projects(EVS, PRS, pages, SINCE, archived)
         return {ln.id: ln.status for ln in p.lanes}
 
-    def test_a_done_page_closes_every_lane_not_merged_done_or_failed(self) -> None:
+    def test_a_done_page_closes_every_lane_not_merged_done_failed_or_with_an_open_pr(self) -> None:
         self.assertEqual(
             self.states({"p": DONE}),
             {
@@ -78,7 +78,7 @@ class ClosedLanes(unittest.TestCase):
                 "L4": "failed",
                 "L5": "done",
                 "L6": "merged",
-                "L7": "closed",
+                "L7": "review",
             },
         )
 
