@@ -111,7 +111,8 @@ class PagePartsTest(unittest.TestCase):
             ),
         )
         self.assertEqual(
-            MAP.script_text(), MAP.COMMENT_LINES.sub("", layout + helpers + facets + view + frame + lanes + rail + nav + end)
+            MAP.script_text(),
+            MAP.COMMENT_LINES.sub("", layout + helpers + facets + view + frame + lanes + rail + nav + end),
         )
         self.assertEqual([name for name, _ in MAP.script_parts()], list(NAMES))
         self.assertNotIn("app()", helpers)
