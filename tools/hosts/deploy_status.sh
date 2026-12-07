@@ -90,6 +90,11 @@ compare() {
 rc=0
 for t in "${TARGETS[@]}"; do
   echo "== $t"
+  if [[ "$t" == win ]] && ! hart_need HART_WIN_SSH HART_WIN_USERFILES; then
+    echo "  Windows host not set on this machine; not read."
+    rc=1
+    continue
+  fi
   if ! out="$(read_stamp "$t" 2>/dev/null)" || [[ -z "$out" ]]; then
     echo "  No deploy stamp (host unreachable, or no deploy since stamps began)."
     rc=1

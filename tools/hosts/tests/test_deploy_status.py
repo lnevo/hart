@@ -125,6 +125,21 @@ class DeployStatus(unittest.TestCase):
         self.assertIn("-p 2299 me@win.example.invalid", call)
         self.assertIn("X:\\w\\JMRI_UserFiles\\cats\\deploy_stamp.txt", call)
 
+    def test_windows_unset_is_named_and_never_sshes(self) -> None:
+        self.fake_ssh(self.stamp(head(), target="win"))
+        env = {k: v for k, v in os.environ.items() if not k.startswith("HART_") and k != "PI_HOST"}
+        env.update(
+            PATH=f"{self.tmp / 'bin'}{os.pathsep}{env['PATH']}",
+            HART_ENV_FILE=str(self.tmp / "none.env"),
+            HOME=str(self.tmp),
+            HART_EVENTS_DIR="off",
+        )
+        done = subprocess.run(["bash", str(STATUS), "--win"], env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("HART_WIN_SSH HART_WIN_USERFILES not set on this machine", done.stderr)
+        self.assertIn("Windows host not set on this machine", done.stdout)
+        self.assertFalse(self.calls.exists(), "an unset Windows host must not ssh")
+
     def test_mac_reads_local_file(self) -> None:
         self.fake_ssh(None)
         cats = self.tmp / "JMRI_UserFiles/cats"

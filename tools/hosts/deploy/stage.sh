@@ -25,6 +25,9 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$STAGE_DIR" ]] || { echo "Usage: stage.sh [--pi] [--win] DIR" >&2; exit 1; }
 [[ "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ]] || { DO_PI=1; DO_WIN=1; }
+# Settings defaults.env holds no real value for (hart_need in load_env.sh, ruling R26); fill_broker writes the broker.
+hart_need HART_MQTT_BROKER || exit 1
+[[ "$DO_WIN" -eq 0 ]] || hart_need HART_WIN_USERFILES || exit 1
 
 load_parked
 deploy_facts
@@ -87,12 +90,25 @@ stage_speedmatch() {
     "$stage/cats/speedmatch-live/data/"
 }
 
+# fill_broker FILE: FILE's one @HART_MQTT_BROKER@ replaced by this machine's HART_MQTT_BROKER, bytes otherwise kept.
+fill_broker() {
+  python3 - "$1" "$HART_MQTT_BROKER" <<'PY' || exit 1
+import pathlib, sys
+path, broker = pathlib.Path(sys.argv[1]), sys.argv[2].encode()
+data = path.read_bytes()
+if data.count(b"@HART_MQTT_BROKER@") != 1:
+    sys.exit(f"stage.sh: {path} must hold @HART_MQTT_BROKER@ once")
+path.write_bytes(data.replace(b"@HART_MQTT_BROKER@", broker))
+PY
+}
+
 # stage_host_scripts STAGE: the host scripts, the hartlib modules they import and JMRI's MQTT race overlay.
 stage_host_scripts() {
   local stage="$1"
   # Host scripts live in tools/hosts/ but land where the hosts and their shortcuts expect them (ADR-007).
   rsync -a "${LITTER_EXCLUDES[@]}" "$ROOT/tools/hosts/pi/" "$stage/cats/scripts/pi/"
   rsync -a "${LITTER_EXCLUDES[@]}" "$ROOT/tools/hosts/windows/" "$stage/cats/scripts/windows/"
+  fill_broker "$stage/cats/scripts/windows/patch_windows_mqtt.ps1"
   cp -f "$ROOT/cats/scripts/install_jmri_web_override.sh" \
     "$ROOT/cats/scripts/rewrite_button_icon_paths.py" \
     "$ROOT/cats/scripts/patch_jmri_startup.py" \

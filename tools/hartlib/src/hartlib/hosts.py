@@ -40,7 +40,23 @@ def env_file_path() -> Path:
     # Not hartlib.paths: hosts must import even where there is no full checkout around it.
     up = Path(__file__).resolve().parents  # src/hartlib/hosts.py -> repo is up[4]
     base = Path(root).expanduser() if root else up[min(4, len(up) - 1)]
-    return base / "tools" / "env" / "hart.env"
+    path = base / "tools" / "env" / "hart.env"
+    if path.exists():
+        return path
+    main = main_checkout(base)
+    return main / "tools" / "env" / "hart.env" if main else path
+
+
+def main_checkout(base: Path) -> Path | None:
+    try:
+        line = (base / ".git").read_text(encoding="utf-8").strip()
+        gitdir = Path(line.removeprefix("gitdir: ").strip())
+        gitdir = gitdir if gitdir.is_absolute() else base / gitdir
+        common = Path((gitdir / "commondir").read_text(encoding="utf-8").strip())
+    except OSError:
+        return None
+    common = common if common.is_absolute() else gitdir / common
+    return common.resolve().parent
 
 
 def _value(raw: str, known: Mapping[str, str]) -> str:
@@ -92,7 +108,10 @@ def default(name: str) -> str:
     """The defaults.env value for NAME; stops with a clear message when it has none."""
     value = _defaults().get(name, "")
     if not value:
-        raise SystemExit(f"hartlib.hosts: {name} has no default in {DEFAULTS_FILE}")
+        raise SystemExit(
+            f"hartlib.hosts: {name} is not set and has no default in {DEFAULTS_FILE}; "
+            "put it in tools/env/hart.env (hart.env.example lists it) or the environment"
+        )
     return value
 
 

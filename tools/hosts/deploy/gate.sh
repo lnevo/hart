@@ -57,6 +57,11 @@ trap on_exit EXIT
 
 # ---- G0: before anything (no ssh) ----
 refuse_before_changing
+# Settings defaults.env holds no real value for (hart_need in load_env.sh, ruling R26): both packages carry the broker.
+if [[ "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ]]; then
+  hart_need HART_MQTT_BROKER || exit 1
+  [[ "$DO_WIN" -eq 0 ]] || hart_need HART_WIN_SSH HART_WIN_USERFILES || exit 1
+fi
 load_parked
 # The shipped paths are listed in tools/hosts/live_paths.txt (deploy_status.sh counts commits that touch them).
 # A run that stages or deploys stops if the list names a path that is gone, so the list cannot drift from the

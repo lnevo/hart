@@ -12,12 +12,14 @@
 # replaced copies are tightened the same way; their contents are never printed.
 # $HART_BACKUP_DIR/win-last-ok holds the time of the last run in which every folder copied.
 #
-#   BACKUP_WIN_HOST  ssh target (default $HART_WIN_SSH); empty copies to a local folder (tests)
+#   BACKUP_WIN_HOST  ssh target (default $HART_WIN_SSH, which must then be set); empty copies to a local folder (tests)
 #   BACKUP_WIN_DIR   target folder (default ~/backups/mac inside WSL)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/../env/load_env.sh"
+# Local-folder mode only when BACKUP_WIN_HOST is set, even empty; with no HART_WIN_SSH (no hart.env) the run stops.
+[[ -n "${BACKUP_WIN_HOST+x}" ]] || hart_need HART_WIN_SSH || exit 2
 HOST="${BACKUP_WIN_HOST-$HART_WIN_SSH}"
 PORT="${HART_WIN_SSH_PORT:-2222}"
 DISTRO="${HART_WIN_WSL_DISTRO:-Ubuntu-24.04}"

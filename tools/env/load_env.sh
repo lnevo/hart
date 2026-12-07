@@ -21,6 +21,17 @@ for _n in $_hart_host_names; do
 done
 
 _env_file="${HART_ENV_FILE:-${_env_dir}/hart.env}"
+# A git worktree with no hart.env of its own reads the main checkout's (hartlib/hosts.py does the same).
+if [[ -z "${HART_ENV_FILE:-}" && ! -f "$_env_file" && -f "${_env_dir}/../../.git" ]]; then
+  _hart_gitdir="$(sed -n 's/^gitdir: //p' "${_env_dir}/../../.git")"
+  [[ "$_hart_gitdir" == /* ]] || _hart_gitdir="${_env_dir}/../../${_hart_gitdir}"
+  if [[ -f "$_hart_gitdir/commondir" ]]; then
+    _hart_common="$(<"$_hart_gitdir/commondir")"
+    [[ "$_hart_common" == /* ]] || _hart_common="$_hart_gitdir/$_hart_common"
+    _env_file="$_hart_common/../tools/env/hart.env"
+  fi
+  unset _hart_gitdir _hart_common
+fi
 if [[ -f "$_env_file" ]]; then
   # Callers run under set -u; a hart.env line may name a variable that is only set below
   # (STS_BACKUPS_DIR=$STS_DATA_ROOT/backups), so read the file with nounset off.
@@ -67,9 +78,10 @@ while IFS= read -r _line || [[ -n "$_line" ]]; do
   _hart_def_keys="$_hart_def_keys $_key"
 done < "$_hart_defaults"
 unset _line _key _val
-# Every exported host name needs a default; refuse rather than export an empty value.
+# Each of these needs a default; refuse rather than export an empty value. HART_WIN_SSH and HART_WIN_USERFILES have
+# none (ruling R26): they come from the environment or hart.env, and are exported empty when neither sets them.
 for _n in HART_MQTT_BROKER HART_MQTT_PORT HART_JMRI_JSON HART_PI_SSH HART_PI_USERFILES HART_PI_WEB_HOST \
-          HART_WIN_SSH HART_WIN_SSH_PORT HART_WIN_USERFILES; do
+          HART_WIN_SSH_PORT; do
   eval "_v=\"\${_hart_def_${_n}:-}\""
   if [[ -z "$_v" ]]; then
     echo "load_env.sh: $_n has no default in $_hart_defaults" >&2
@@ -80,20 +92,32 @@ for _n in HART_MQTT_BROKER HART_MQTT_PORT HART_JMRI_JSON HART_PI_SSH HART_PI_USE
 done
 unset _v
 _hart_default() {
-  eval "printf '%s' \"\${_hart_def_$1}\""
+  eval "printf '%s' \"\${_hart_def_$1:-}\""
 }
 
 # Older names follow the new one: MQTT_HOST and HART_MQTT_HOST for the broker, JMRI_JSON.
 # PI_HOST is not read: only the STS and Docker helpers honoured it, and they put it first themselves.
-export HART_MQTT_BROKER="$(_hart_pick "$(_hart_default HART_MQTT_BROKER)" HART_MQTT_BROKER MQTT_HOST HART_MQTT_HOST)"
-export HART_MQTT_PORT="$(_hart_pick "$(_hart_default HART_MQTT_PORT)" HART_MQTT_PORT)"
-export HART_JMRI_JSON="$(_hart_pick "$(_hart_default HART_JMRI_JSON)" HART_JMRI_JSON JMRI_JSON)"
-export HART_PI_SSH="$(_hart_pick "$(_hart_default HART_PI_SSH)" HART_PI_SSH)"
-export HART_PI_USERFILES="$(_hart_pick "$(_hart_default HART_PI_USERFILES)" HART_PI_USERFILES)"
-export HART_PI_WEB_HOST="$(_hart_pick "$(_hart_default HART_PI_WEB_HOST)" HART_PI_WEB_HOST)"
-export HART_WIN_SSH="$(_hart_pick "$(_hart_default HART_WIN_SSH)" HART_WIN_SSH)"
-export HART_WIN_SSH_PORT="$(_hart_pick "$(_hart_default HART_WIN_SSH_PORT)" HART_WIN_SSH_PORT)"
-export HART_WIN_USERFILES="$(_hart_pick "$(_hart_default HART_WIN_USERFILES)" HART_WIN_USERFILES)"
+# Each name the environment and hart.env leave unset takes its default. A name whose value is its default (taken
+# here, or exported by a parent script that took it) is listed in HART_DEFAULTED, which hart_need below reads.
+HART_DEFAULTED=""
+_hart_export() {
+  local name="$1" v d
+  v="$(_hart_pick "" "$@")"
+  d="$(_hart_default "$name")"
+  [[ -n "$v" ]] || v="$d"
+  [[ -z "$d" || "$v" != "$d" ]] || HART_DEFAULTED="$HART_DEFAULTED $name"
+  export "$name=$v"
+}
+_hart_export HART_MQTT_BROKER MQTT_HOST HART_MQTT_HOST
+_hart_export HART_MQTT_PORT
+_hart_export HART_JMRI_JSON JMRI_JSON
+_hart_export HART_PI_SSH
+_hart_export HART_PI_USERFILES
+_hart_export HART_PI_WEB_HOST
+_hart_export HART_WIN_SSH
+_hart_export HART_WIN_SSH_PORT
+_hart_export HART_WIN_USERFILES
+unset -f _hart_export
 for _k in $_hart_def_keys; do
   unset "_hart_def_${_k}"
 done
@@ -106,6 +130,20 @@ done
 # Kept (not exported) so tools/hosts/redeploy_commit.sh passes exactly these to an old commit.
 HART_HOST_NAMES="$_hart_host_names"
 unset _n _hart_host_names
+
+# hart_need NAME...: return 1, naming each one, unless the environment or hart.env set every NAME. A defaults.env
+# value does not count: it names no LAN address (ruling R26), and what reaches a host needs the real one.
+hart_need() {
+  local n v missing=()
+  for n in "$@"; do
+    eval "v=\"\${${n}:-}\""
+    [[ -n "$v" && " $HART_DEFAULTED " != *" $n "* ]] || missing+=("$n")
+  done
+  [[ ${#missing[@]} -eq 0 ]] && return 0
+  echo "${missing[*]} not set on this machine: set it in tools/env/hart.env (hart.env.example lists it) or the" \
+    "environment, to a value other than the one in tools/env/defaults.env" >&2
+  return 1
+}
 
 # The JMRI profile PanelPro and CATS run on the Pi ("<name>.<id>"; its folder is ~/.jmri/<name>.jmri). The Pi's
 # own launch_cats.sh runs without this repo and keeps a copy (tools/hosts/tests/test_host_copies.py).
