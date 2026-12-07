@@ -82,8 +82,17 @@ const uxCard = (c) => !!(c && c.ux && Array.isArray(c.ux.slices) && c.ux.slices.
   && c.ux.slices.every((s) => s && Number.isInteger(s.n) && typeof s.pages === 'string' && s.pages.trim()))
 if (!cards || typeof cards.measures !== 'object' || cards.error) {
   for (const id of cats) notMeasured[id] = `wiki/report-cards.md was not read${cards && cards.error ? `: ${cards.error}` : ''}`
-} else if (cats.includes('ux') && !uxCard(cards)) {
-  notMeasured.ux = `wiki/report-cards.md gave no UX slice page lists${cards.ux_error ? `: ${cards.ux_error}` : ''}`
+} else {
+  if (cats.includes('ux') && !uxCard(cards)) {
+    notMeasured.ux = `wiki/report-cards.md gave no UX slice page lists${cards.ux_error ? `: ${cards.ux_error}` : ''}`
+  }
+  // why: with no measures listed, not_run has nothing to name, so an empty not_run would pass on the agent's word alone
+  for (const id of cats.filter((c) => c !== 'ux')) {
+    const ms = cards.measures[id]
+    if (!Array.isArray(ms) || !ms.some((x) => typeof x === 'string' && x.trim())) {
+      notMeasured[id] = `wiki/report-cards.md gave no "How to measure again" measures for ${id}`
+    }
+  }
 }
 
 const howTo = (id) => {

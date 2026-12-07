@@ -410,7 +410,7 @@ class Lane(unittest.TestCase):
         "held_back": "",
     }
     CARDS: dict[str, Any] = {
-        "measures": {"data": ["Run check_data.py."], "ux": []},
+        "measures": {"data": ["Run check_data.py."], "ax": ["Run the agent audit."], "ux": []},
         "ux": {
             "slices": [
                 {"n": 1, "name": "hubs", "count": 2, "pages": "about, history", "also": []},
@@ -541,6 +541,28 @@ class Lane(unittest.TestCase):
         self.assertEqual(["data"], [m["id"] for m in out["result"]["measured"]])
         self.assertIn("Website UX lists no slices", out["result"]["not_measured"]["ux"])
         self.assertFalse(any(c["label"].startswith("measure ux") for c in out["calls"]))
+
+    def test_rescore_never_measures_a_category_with_no_measures_listed(self) -> None:
+        args = {"categories": ["data", "ax", "code"], "date": "2026-12-06"}
+        for measures in (
+            {"data": ["Run check_data.py."], "code": []},
+            {"data": ["Run check_data.py."], "ax": [" "], "code": []},
+        ):
+            with self.subTest(measures=measures):
+                out = self.run_flow(
+                    "rescore",
+                    {"read cards": {"measures": measures}, "measure": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+                    args,
+                )
+                self.assertEqual(["ax", "code"], out["result"]["missing"])
+                self.assertEqual(["data"], [m["id"] for m in out["result"]["measured"]])
+                self.assertIn('no "How to measure again" measures for code', out["result"]["not_measured"]["code"])
+                labels = [c["label"] for c in out["calls"]]
+                self.assertNotIn("measure ax", labels)
+                self.assertNotIn("measure code", labels)
+        out = self.run_flow("rescore", {"read cards": {"measures": {}}, "measure": self.AREAS}, args)
+        self.assertEqual(["data", "ax", "code"], out["result"]["missing"])
+        self.assertIsNone(out["result"]["written"])
 
     def test_rescore_with_the_cards_unread_measures_nothing(self) -> None:
         out = self.run_flow("rescore", {"measure": self.AREAS}, {"categories": ["data", "ax"], "date": "2026-12-06"})
