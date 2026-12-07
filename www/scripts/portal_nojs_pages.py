@@ -73,9 +73,13 @@ def _set_text(text: str, el_id: str, value: str) -> str:
 # —— About ——
 
 
+def _about_id(heading: object) -> str:
+    return "about-" + re.sub(r"[^a-z0-9]+", "-", str(heading or "").lower()).strip("-")
+
+
 def about_section(s: dict, base: str) -> str:
     """about/index.html's section(s)."""
-    out = f'<section class="panel"><h2>{esc(s.get("heading"))}</h2><div class="prose">'
+    out = f'<section class="panel"><h2 id="{_about_id(s.get("heading"))}">{esc(s.get("heading"))}</h2><div class="prose">'
     out += "".join(f"<p>{esc(p)}</p>" for p in s.get("paragraphs") or [])
     img = s.get("image")
     if img:
@@ -108,8 +112,19 @@ def render_about(text: str, data: dict, base: str = "../") -> str | None:
         f'<a class="card" href="{esc(base + m["href"])}"><h3>{esc(m.get("label"))}</h3><p>{esc(m.get("blurb"))}</p></a>'
         for m in data.get("more") or []
     )
-    return new.replace(
+    new = new.replace(
         '<div class="card-grid" id="more-grid"></div>', f'<div class="card-grid" id="more-grid">{more}</div>', 1
+    )
+    heads = [(_about_id(s.get("heading")), s.get("heading")) for s in data.get("sections") or []]
+    if data.get("more_title"):
+        heads.append(("more-title", data["more_title"]))
+    if not heads:
+        return new
+    links = "".join(f'<li><a href="#{i}">{esc(h)}</a></li>' for i, h in heads)
+    return new.replace(
+        '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
+        f'<nav class="jump" id="page-jump" aria-label="On this page"><p class="jump-label">On this page</p><ul>{links}</ul></nav>',
+        1,
     )
 
 
