@@ -28,6 +28,7 @@ import work  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 NOW = datetime(2026, 12, 6, 12, 0).astimezone()
 PAGE = "# Process reset\n\nStatus: active\nCoordinator: hart-43, since 2026-12-06 08:00\n"
+MERGED_HINT = 'a lane whose PR merged needs no ETA: start that PR body "Lane <id> of wiki/projects/process-reset.md"'
 NO_CACHE = mock.patch.dict(os.environ, {"HART_LANE_PRS": str(Path(tempfile.gettempdir()) / "hart-no-lane-prs.json")})
 
 
@@ -135,6 +136,42 @@ class Reading(unittest.TestCase):
             line(note("11:00", "P-L1"), note("11:15", "P-L2")),
         )
         self.assertEqual("", line(note("13:00", "P-L1")))
+
+    def test_the_late_line_lists_a_lane_once_and_never_the_project_for_a_lanes_eta(self) -> None:
+        found = lanes.open_etas([note("11:00"), note("11:30", "P-L1")], NOW)["process-reset"]
+        self.assertEqual(
+            'process-reset: ETA passed (P-L1 11:30); make note PROJECT=process-reset LANE=P-L1 ETA=+30m TEXT="..."; '
+            + MERGED_HINT,
+            lanes.late_line(found, NOW),
+        )
+        alone = lanes.late_line(lanes.open_etas([note("11:00")], NOW)["process-reset"], NOW)
+        self.assertNotIn("LANE", alone)
+        self.assertNotIn("merged", alone)
+
+    def test_a_takeover_ends_the_last_coordinators_project_eta(self) -> None:
+        handed = [note("11:00", minutes_ago=200), ev("coordinator", 100, project="process-reset", name="hart-26")]
+        self.assertEqual({}, lanes.open_etas(handed, NOW))
+        self.assertEqual([], eta.late_lines(NOW, handed))
+        found = lanes.open_etas([*handed, note("11:45", minutes_ago=20)], NOW)["process-reset"]
+        self.assertEqual("11:45", found.own.eta if found.own else "")
+        kept = lanes.open_etas([note("11:00", "P-L1"), *handed], NOW)["process-reset"]
+        self.assertEqual(["p-l1"], list(kept.lanes))
+        other = [note("11:00"), ev("coordinator", 5, project="slim-down", name="hart-26")]
+        self.assertIn("process-reset", lanes.open_etas(other, NOW))
+
+    def test_p_l44_a_merged_pr_with_the_brief_lane_line_ends_the_lane(self) -> None:
+        # why: 2026-12-06, #1781 merged 16:49 and P-L44's 17:01 ETA stood until a hand-written note
+        evs = [
+            ev("note", 230, project="process-reset", lane="P-L44", eta="11:01", text="#1781 reviewed, landing"),
+            ev("merge", 210, pr=1781, text="merged b0d4792, main green"),
+            ev("note", 208, project="process-reset", lane="P-L44", text="merged"),
+        ]
+        body = "Lane: process-reset P-L44\n\n## Why\n"
+        pr = {"number": 1781, "state": "MERGED", "body": body, "mergedAt": "2026-12-06T21:45:00Z"}
+        self.assertEqual([], eta.late_lines(NOW, evs, lanes.lane_prs([pr])))
+        unnamed = {**pr, "body": "Lane: P-L44\n\n## Why\n"}
+        (line,) = eta.late_lines(NOW, evs, lanes.lane_prs([unnamed]))
+        self.assertIn(MERGED_HINT, line)
 
 
 class Posting(unittest.TestCase):
@@ -247,6 +284,27 @@ class Gate(Posting):
             eta.ready_gate(req, None, print, KeyError)
         self.assertIn("make ready TITLE=t BODY_FILE=/tmp/b.md TOPIC=p-l1 ETA=+30m", str(caught.exception))
 
+    def test_ready_refuses_a_lane_line_with_no_project_and_writes_nothing(self) -> None:
+        for body in ("Lane: P-L44\n\n## Why\n", "Lane P-L1 of the process reset\n"):
+            req = mock.Mock(
+                files=(), msg="t", title="t", body=body, branch="", topic="p-l1", remote=False,
+                notes=("/tmp/b.md", ""), replace_body=False, new_pr=False, pr=0, eta="+30m",
+            )  # fmt: skip
+            with self.subTest(body=body), self.assertRaisesRegex(KeyError, "names no project page"):
+                eta.ready_gate(req, None, print, KeyError)
+        self.assertEqual([], self.logged())
+
+    def test_a_lane_line_problem_is_only_an_unread_lane_line(self) -> None:
+        for body in (
+            "Lane P-L1 of wiki/projects/process-reset.md\n",
+            "Lane: process-reset P-L47\n",
+            "Lanes for the portal\n",
+            "Fixes a bug.\n\nLane: P-L1\n",
+            "",
+        ):
+            self.assertEqual("", eta.lane_line_problem(body), body)
+        self.assertIn("'Lane: P-L44'", eta.lane_line_problem("  Lane: P-L44\n\nbody"))
+
     def test_orient_gets_one_line_per_late_project(self) -> None:
         evs = [
             note("11:00", "P-L1"),
@@ -256,8 +314,8 @@ class Gate(Posting):
         ]
         self.assertEqual(
             [
-                "warning: process-reset: ETA passed (project 11:30, P-L1 11:00, P-L2 11:30); make lanes "
-                'PROJECT=process-reset LANES="P-L1 P-L2" ETA=+30m',
+                "warning: process-reset: ETA passed (P-L1 11:00, P-L2 11:30); make lanes "
+                f'PROJECT=process-reset LANES="P-L1 P-L2" ETA=+30m; {MERGED_HINT}',
                 'warning: slim-down: ETA passed (project 10:00); make note PROJECT=slim-down ETA=+30m TEXT="..."',
             ],
             eta.late_lines(NOW, evs),
@@ -293,8 +351,8 @@ class MergedLanes(unittest.TestCase):
     def test_only_the_lane_with_an_open_pr_is_late(self) -> None:
         self.assertEqual(
             [
-                "warning: process-reset: ETA passed (project 11:00, P-L40 11:00); make note PROJECT=process-reset "
-                'LANE=P-L40 ETA=+30m TEXT="..."'
+                "warning: process-reset: ETA passed (P-L40 11:00); make note PROJECT=process-reset "
+                f'LANE=P-L40 ETA=+30m TEXT="..."; {MERGED_HINT}'
             ],
             eta.late_lines(NOW, self.evs, lanes.lane_prs(self.prs)),
         )

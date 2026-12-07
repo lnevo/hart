@@ -133,6 +133,16 @@ class LaneLine(unittest.TestCase):
         ):
             self.assertEqual(lanes.pr_lane(pr(1, body)), ("process-reset", lane), body)
 
+    def test_the_brief_lane_line_with_a_colon(self) -> None:
+        for body, want in (
+            ("Lane: process-reset P-L47\n\nBody", ("process-reset", "P-L47")),
+            ("Lane: session-host SH-L3", ("session-host", "SH-L3")),
+            ("Lane: P-L44 of wiki/projects/process-reset.md", ("process-reset", "P-L44")),
+        ):
+            self.assertEqual(lanes.pr_lane(pr(1, body)), want, body)
+        for body in ("Lane: P-L44\n\n## Why", "Lane: the P-L1-x", "Lane: process-reset\n"):
+            self.assertIsNone(lanes.pr_lane(pr(1, body)), body)
+
     def test_prose_is_no_lane_line(self) -> None:
         self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset (draft of 2: x)")))
         self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset")))
