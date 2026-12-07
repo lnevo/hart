@@ -587,6 +587,11 @@ def render(data: Graph, back: str = "", site: bool = False) -> str:
         "timed": extras["timed"],
     }
     counts = f"{len(data['nodes'])} boxes, {len(data['edges'])} links"
+    summary = (
+        "<noscript><p style=\"margin:0;padding:12px 16px\">The pipeline map draws every source, generator and output in the "
+        f"repository as boxes and arrows by lane: {counts}. Drawing and filtering it needs JavaScript. "
+        f'The pipelines are described in <a href="{REPO_URL}/blob/HEAD/wiki/pipelines/README.md">the pipelines README</a>.</p></noscript>'
+    )
     back_link = f'<a id="back" href="{esc(back)}" title="Back to Inside the repository">←</a>' if back else ""
     return (
         page_template()
@@ -601,6 +606,7 @@ def render(data: Graph, back: str = "", site: bool = False) -> str:
         .replace("__LEGEND__", legend)
         .replace("__DATE__", esc(data.get("updated", "")))
         .replace("__COUNTS__", counts)
+        .replace("__NOSCRIPT__", summary)
         .replace("__DATA__", json.dumps(page_data, separators=(",", ":")).replace("<", "\\u003c"))
         .replace("__SCRIPT__", script_text())
     )
@@ -618,10 +624,15 @@ def _part(path: Path, what: str) -> str:
     return text
 
 
+def strip_comment_lines(text: str) -> str:
+    return "".join(line for line in text.splitlines(keepends=True) if not line.lstrip().startswith("//"))
+
+
 @functools.cache
 def script_parts() -> tuple[tuple[str, str], ...]:
-    """Each viewer script the page inlines (SCRIPTS), as (file name, text), in order."""
-    return tuple((path.name, _part(path, "viewer script")) for path in SCRIPTS)
+    """Each viewer script the page inlines (SCRIPTS), as (file name, text), in order. Lines that hold only a // comment are
+    left out: the page is sent as it is built, and they were about 3 KB of its transfer."""
+    return tuple((path.name, strip_comment_lines(_part(path, "viewer script"))) for path in SCRIPTS)
 
 
 @functools.cache
@@ -650,6 +661,7 @@ PLACEHOLDERS = (
     "__LEGEND__",
     "__DATE__",
     "__COUNTS__",
+    "__NOSCRIPT__",
     "__DATA__",
     "__SCRIPT__",
 )

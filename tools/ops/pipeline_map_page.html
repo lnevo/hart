@@ -281,11 +281,31 @@ html.dark .effb .tt{stroke:var(--pm-slate-900);fill:var(--pm-slate-200)}
  #rail{left:0;right:0;bottom:0;top:auto!important;width:auto;max-height:60vh;z-index:11;border-radius:8px 8px 0 0}
  body.railon #wrap,body.railon #rulers{left:0} body.railon #legend{left:10px}
  #nav svg{max-width:150px;height:auto} #legend{max-width:calc(100% - 200px)}}
+/* Phone: every control is 40 px each way (the tap size the site holds to). The toolbar's controls grow by padding; the
+   bar grows with them (a negative margin to hold its old height pulled its wrapped rows over each other). The lists below
+   (filters, tree, menus) are spaced to 40 px. */
+@media (max-width:600px){
+ #bar button,#bar summary,#bar input:not([type=checkbox]),#strip2 button,#crumbs .crumb,#chips .chip,#tour button,#info .close,#info button{
+  box-sizing:border-box;min-width:40px;min-height:40px;padding-block:9px}
+ #bar input:not([type=checkbox]){padding-block:7px}
+ #rail .rh button,#drawer .dh button,#drawer th button{min-width:40px;min-height:40px}
+ #rail .fv,#viewlist label,#rail .hr{min-height:40px;box-sizing:border-box;display:flex;align-items:center;gap:6px;margin:0}
+ #rail .fv label,#viewlist label,#rail .hr{display:flex;align-items:center}
+ #legend>summary{display:flex;align-items:center;min-height:40px}
+ #rail .only{min-width:40px;min-height:40px;padding:0 8px}
+ #bar #tree summary{display:flex;align-items:center;min-height:40px;padding-block:0;margin-block:0}
+ #tree a{min-height:40px;display:flex;align-items:center}
+ #drawer td{padding-block:9px}
+ #presets button{min-height:40px}
+ input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-box;width:40px;height:40px;margin:0 -12px;border:0;
+  background:linear-gradient(var(--pm-white),var(--pm-white)) center/14px 14px no-repeat,linear-gradient(var(--pm-slate-500),var(--pm-slate-500)) center/16px 16px no-repeat;cursor:pointer}
+ input[type=checkbox]:checked{background:linear-gradient(var(--pm-blue-500),var(--pm-blue-500)) center/14px 14px no-repeat,linear-gradient(var(--pm-blue-700),var(--pm-blue-700)) center/16px 16px no-repeat}
+ html.dark input[type=checkbox]:not(:checked){background:linear-gradient(var(--pm-slate-900),var(--pm-slate-900)) center/14px 14px no-repeat,linear-gradient(var(--pm-slate-400),var(--pm-slate-400)) center/16px 16px no-repeat}}
 __SITECSS__</style>
 <script>/* dark before the first paint: on the website the site's choice (js/theme.js), else the saved choice, else the system setting (app() keeps it in step after) */
 try { if (window.HARTTheme) { if (HARTTheme.effective() === "dark") document.documentElement.classList.add("dark"); } else { const d = localStorage.getItem("pipelineMapDark"); if (d === "1" || (d === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); } } catch (e) {}</script>
 </head><body>__SITEHEADER__
-__MAINOPEN__<div id="stage">
+__MAINOPEN____NOSCRIPT__<div id="stage">
 <div id="wrap"></div>
 <div id="rulers" hidden><div id="steps"></div><div id="lanetags"></div></div>
 <label id="spreadctl" hidden title="How many steps show across the screen (drag, or turn the wheel over it); the boxes grow as fewer show, the lanes keep their full height and you pan sideways for the rest. All of them is the whole map">Steps <input type="range" id="spread" min="3" max="50" step="1" value="50"> <span id="spreadn"></span></label>
@@ -296,8 +316,8 @@ __MAINOPEN__<div id="stage">
 <span id="qwrap"><label><span class="lbl">Find </span><input type="search" id="q" placeholder="Find a box… (/)" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qlist" aria-autocomplete="list" title="List the boxes whose name, path or description holds this text, best match first; arrows and Enter draw one's chain (/ jumps here)"></label>
 <ul id="qlist" class="panel" role="listbox" aria-label="Boxes that match" hidden></ul></span>
 <span id="hits"></span>
-<details id="startmenu" class="menu"><summary title="Open a common chain">Start ▾</summary><div id="presets" class="pop panel"></div></details>
-<details id="viewmenu" class="menu"><summary title="How boxes, links and hover are drawn">View ▾</summary><div id="viewlist" class="pop panel">
+<details id="startmenu" class="menu"><summary title="Open a common chain">Start ▾</summary><div id="presets" class="pop panel" role="region" aria-label="Common chains" tabindex="0"></div></details>
+<details id="viewmenu" class="menu"><summary title="How boxes, links and hover are drawn">View ▾</summary><div id="viewlist" class="pop panel" role="region" aria-label="How boxes, links and hover are drawn" tabindex="0">
 <b>Boxes and links</b>
 <label title="Draw each box as its name only; click it for the path and description"><input type="checkbox" id="compact" checked> Compact boxes</label>
 <label title="Draw the whole map as one box per folder; double-click a folder to open it"><input type="checkbox" id="group"> Group by folder</label>
@@ -319,7 +339,7 @@ __MAINOPEN__<div id="stage">
 <button id="startover" hidden title="Back to the lane overview with no filters, search or overlay">Start over</button>
 <button id="share" title="Copy a link to this view: the file, filters, selected box, zoom and position">Share</button>
 <button id="tourbtn" title="Run the tour of the controls again" aria-label="Tour">?</button></span>
-<details id="more" class="menu"><summary title="The rest of the controls">More ▾</summary><div id="morebody" class="panel"></div></details>
+<details id="more" class="menu"><summary title="The rest of the controls">More ▾</summary><div id="morebody" class="panel" role="region" aria-label="More controls" tabindex="0"></div></details>
 </div>
 <div id="strip2"><div id="crumbs" role="navigation" aria-label="Where the view is"></div><span class="sep">│</span><span id="view" role="status"></span>
 <span id="depth" hidden title="How many links to show either side of the file"><span class="sep">│</span>

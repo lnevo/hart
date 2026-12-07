@@ -110,7 +110,9 @@ class PagePartsTest(unittest.TestCase):
                 MAP.VIEW_INPUT_JS,
             ),
         )
-        self.assertEqual(MAP.script_text(), layout + helpers + facets + view + frame + lanes + rail + nav + end)
+        self.assertEqual(
+            MAP.script_text(), MAP.strip_comment_lines(layout + helpers + facets + view + frame + lanes + rail + nav + end)
+        )
         self.assertEqual([name for name, _ in MAP.script_parts()], list(NAMES))
         self.assertNotIn("app()", helpers)
         self.assertNotIn("app()", facets)
@@ -155,6 +157,27 @@ class PagePartsTest(unittest.TestCase):
         for index in (NAMES.index("pipeline_map_view.js"), len(parts) - 1):
             with self.subTest(left_out=parts[index][0]):
                 self.assertFalse(parses("".join(text for i, (_, text) in enumerate(parts) if i != index)))
+
+    def test_comment_only_lines_are_not_sent_but_code_lines_are(self) -> None:
+        """Whole-line // comments leave the inlined script (the page's transfer stays at or under what it was); a line
+        that has code before its comment, or a URL, is kept."""
+        text = "// gone\n  // gone too\nconst a = 1;  // kept\nconst u = 'http://x';\n"
+        self.assertEqual(MAP.strip_comment_lines(text), "const a = 1;  // kept\nconst u = 'http://x';\n")
+        self.assertNotRegex(MAP.script_text(), r"(?m)^\s*//")
+
+    def test_the_page_names_its_scrollers_and_summarises_itself_without_script(self) -> None:
+        """The three menus that scroll are keyboard regions; a noscript summary gives the counts and the pipelines README;
+        the phone block sets every control to 40 px."""
+        data = MAP.load(MAP.GRAPH)
+        page = MAP.build(data, True, MAP.SITE_BACK)
+        for ident in ("presets", "viewlist", "morebody"):
+            with self.subTest(scroller=ident):
+                self.assertRegex(page, rf'<div id="{ident}"[^>]*role="region"[^>]*aria-label="[^"]+"[^>]*tabindex="0"')
+        noscript = re.search(r"<noscript>(.*?)</noscript>", page, re.S)
+        self.assertIsNotNone(noscript)
+        self.assertIn(f"{len(data['nodes'])} boxes, {len(data['edges'])} links", noscript.group(1))
+        self.assertIn("/wiki/pipelines/README.md", noscript.group(1))
+        self.assertRegex(page, r"@media \(max-width:600px\)\{[^@]*min-height:40px")
 
 
 if __name__ == "__main__":
