@@ -167,6 +167,20 @@ class SimpleCommands(unittest.TestCase):
             [c.words[:3] for c in shell_parse.simple_commands("git commit -m \"$(cat <<'EOF'\nit's done\nEOF\n)\"")],
         )
 
+    def test_stdin_is_literal_only_for_quoted_heredocs_in_the_line_itself(self) -> None:
+        def literal(line: str) -> list[bool]:
+            return [c.stdin_literal for c in shell_parse.simple_commands(line, marked=True) if c.words[:1] == ("py",)]
+
+        self.assertEqual(literal("py - <<'EOF'\n$x\nEOF"), [True])
+        self.assertEqual(literal('py - <<"EOF"\n$x\nEOF'), [True])
+        self.assertEqual(literal("py - <<EOF\n$x\nEOF"), [False])
+        self.assertEqual(literal("py - <<'A' <<B\n1\nA\n2\nB"), [False])
+        self.assertEqual(literal("py - <<'A' <<'B'\n1\nA\n2\nB"), [False])
+        self.assertEqual(literal("py -c 1"), [False])
+        self.assertEqual(literal("bash <<'SH'\npy - <<'EOF'\n1\nEOF\nSH"), [False])
+        self.assertEqual(literal("echo \"$(py - <<'EOF'\n1\nEOF\n)\""), [False])
+        self.assertEqual(literal("cat a | py - <<'EOF'\n1\nEOF"), [True])
+
     def test_unbalanced_lines_raise_and_the_rough_split_still_reads_them(self) -> None:
         for line in ("echo 'a", 'echo "a', "echo $(a", "echo `a", "echo $(a 'b)", "cat <<"):
             with self.subTest(line=line), self.assertRaises(shell_parse.ParseError):

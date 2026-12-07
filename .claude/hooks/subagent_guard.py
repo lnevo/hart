@@ -22,7 +22,7 @@ as `make sync-main` with CONTINUE=1 or ABORT=1 at most, or the script with `--co
 in front. sync_main.py refuses main and the main checkout; its git calls are fetch, merge origin/main, add or rm --cached
 of the conflicted paths, commit and merge --abort; it never pushes. An edit payload goes to subagent_edit.py.
 
-An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the heredoc bodies it reads on stdin.
+An interpreter's code (arguments, heredoc bodies on stdin) is read for INLINE_ACTS; subagent_interp.py: what passes.
 
 Variables are not resolved. An expansion (`$NAME`, `${...}`, `$(...)`, a backtick, `$'...'` with an escape) blocks
 only where it decides what runs: the program word (an interpreter's or `source`'s script counts), git's subcommand
@@ -48,6 +48,7 @@ import subagent_allow  # noqa: E402
 import subagent_edit  # noqa: E402
 from block_log import Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
+from subagent_interp import inline_code, plain_python, reads_stdin, script_index  # noqa: E402
 
 BLOCKED_PROGRAMS = {
     "deploy_hartrailroad.sh",
@@ -188,6 +189,8 @@ GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--e
 GH_VALUE_OPTIONS = {"-R", "--repo"}
 SHELLS = shell_parse.SHELLS
 INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|python[\d.]*|node|perl|ruby")
+PYTHON_ENV = re.compile(r"PYTHON\w*")
+ENDPOINT_START = re.compile(r"[A-Za-z0-9/]")
 HARMLESS_REDIRECT = re.compile(r"(?<=\s)\d?>&\d(?=\s|$|[;|&])|(?<=\s)\d?>\s*/dev/null(?=\s|$|[;|&])")
 FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
 EXPANDS = re.compile("[$" + shell_parse.QUOTED_DOLLAR + r"][A-Za-z_{(0-9@*#?!$=~^+-]|`")
@@ -270,15 +273,6 @@ INLINE_ACTS = re.compile(
     + "|".join(map(re.escape, sorted(BLOCKED_PROGRAMS)))
     + ")"
 )
-INTERPRETER_VALUES = {
-    "python": frozenset({"-W", "-X"}),
-    "node": frozenset({"-r", "--require", "--import"}),
-    "perl": frozenset({"-I"}),
-    "ruby": frozenset({"-I", "-r", "-E", "-C"}),
-}
-INTERPRETER_ATTACHED = {"python": "WX", "node": "r", "perl": "IMmilx0CdD", "ruby": "IrECxi0TWKF"}
-INTERPRETER_CODE_LETTERS = {"python": "cmVh", "node": "ceph", "perl": "eEVh", "ruby": "eh"}
-INTERPRETER_CODE = {"--eval", "--print", "--version", "--help", "--test", "--check"}
 READY = 'make ready FILES="<files>" MSG="<message>"'
 TO_MAIN = "report it to the main session, which runs it"
 RULES = {
@@ -581,55 +575,19 @@ def read_only_problem(remote: str) -> str:
     return ""
 
 
-def gives_code(word: str, letters: str, attached: str) -> bool:
-    """True when the short-option cluster `word` holds a code letter before any letter whose value follows it."""
-    for letter in word[1:]:
-        if letter in letters:
-            return True
-        if letter in attached:
-            return False
-    return False
-
-
-def script_index(program: str, args: list[str]) -> int | None:
-    name = program.rstrip("0123456789.")
-    values = INTERPRETER_VALUES.get(name, frozenset())
-    letters, attached = INTERPRETER_CODE_LETTERS.get(name, ""), INTERPRETER_ATTACHED.get(name, "")
-    i = 0
-    while i < len(args):
-        word = args[i]
-        if word in shell_parse.STDIN_PATHS:
-            return None
-        if not word.startswith("-"):
-            return i
-        if word in INTERPRETER_CODE or (not word.startswith("--") and gives_code(word, letters, attached)):
-            return -1
-        i += 2 if word in values else 1
-    return None
-
-
-def reads_stdin(program: str, args: list[str]) -> bool:
-    """For an interpreter other than a shell: True when its arguments name no script, no module and no code, so
-    it runs what it reads on stdin (`python3 -u -`, `python3 -W ignore`, `perl -I lib`)."""
-    return script_index(program, shell_parse.operands(args)[0]) is None
-
-
-def inline_code(args: list[str], stdin: str) -> str:
-    code = [stdin, *shell_parse.operands(args)[1]]
-    for i, word in enumerate(args):
-        if word in INTERPRETER_CODE or re.fullmatch(r"-[A-Za-z]*[ceE]", word):
-            code += args[i + 1 : i + 2]
-        elif re.fullmatch(r"-[ceE].+", word):
-            code.append(word[2:])
-    return " ".join(code)
-
-
 def expands(word: str) -> bool:
     return bool(EXPANDS.search(word)) or (shell_parse.ANSI_C in word and "\\" in word)
 
 
 def plain(word: str) -> str:
     return word.replace(shell_parse.ANSI_C, "").translate(shell_parse.UNMARK)
+
+
+def quoted_endpoint(args: list[str], i: int) -> bool:
+    # why: gh api's endpoint in double quotes that starts with a letter, digit or / stays one word that is no option
+    plain_args = [plain(w) for w in args]
+    at = plain_args.index("api") + 1 if "api" in plain_args else -1
+    return i == at and not SPLITS.search(args[i]) and bool(ENDPOINT_START.match(args[i]))
 
 
 def expansion_problem(marked: list[str], program: str) -> Found | None:
@@ -642,7 +600,9 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
         if (args[at : at + 1] and expands(args[at])) or (sub in GIT_WRITING and any(map(expands, args[at:]))):
             return "expansion-subcommand", ""
     if program == "gh" and (
-        any(expands(w) for w in gh_words(args)) or (gh_words(plain_args, 1) == ["api"] and any(map(expands, args)))
+        any(expands(w) and not quoted_endpoint(args, i) for i, w in enumerate(args))
+        if gh_words(plain_args, 1) == ["api"]
+        else any(expands(w) for w in gh_words(args))
     ):
         return "expansion-subcommand", ""
     if program == "ssh" and any(expands(w) for w in args[: ssh_target_index(plain_args) + 1]):
@@ -660,7 +620,7 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
     return None
 
 
-def check_command(marked_cmd: SimpleCommand) -> Found | None:
+def check_command(marked_cmd: SimpleCommand, python_env: bool = False) -> Found | None:
     if not marked_cmd.words:
         return None
     program = base(plain(marked_cmd.words[0]))
@@ -676,7 +636,12 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if allowed is not None:
         return None if allowed and not marked_cmd.assigned else ("make-sync-main-options", "")
     stdin = marked_cmd.stdin.translate(shell_parse.UNMARK)
-    if INTERPRETER.fullmatch(program) and program not in SHELLS and INLINE_ACTS.search(inline_code(args, stdin)):
+    if (
+        INTERPRETER.fullmatch(program)
+        and program not in SHELLS
+        and INLINE_ACTS.search(inline_code(args, stdin))
+        and not plain_python(program, marked_cmd, python_env)
+    ):
         return "interpreter-code", ""
     if program == "ssh":
         remote, wrong = remote_command(args)
@@ -727,18 +692,21 @@ def git_env_names(cmd: SimpleCommand) -> list[str]:
 
 def find(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> Found | None:
     command = strip_harmless_redirects(command)
+    rough = False
     try:
         try:
             parsed = shell_parse.simple_commands(command, marked=True)
         except shell_parse.TooDeep:
             raise
         except shell_parse.ParseError:
-            parsed = shell_parse.rough_commands(command)
+            parsed, rough = shell_parse.rough_commands(command), True
     except shell_parse.TooDeep:
         return "nested-shells", ""
+    # why: PYTHONPATH or PYTHONSTARTUP set anywhere in the line, or a rough parse, leaves the code Python runs unseen
+    python_env = rough or any(PYTHON_ENV.fullmatch(n) for c in parsed for n in git_env_names(c))
     runs_git, git_env = "", ""
     for cmd in parsed:
-        found = check_command(cmd)
+        found = check_command(cmd, python_env)
         program = base(plain(cmd.words[0])) if cmd.words else ""
         args = [plain(w) for w in cmd.words[1:]]
         own = (

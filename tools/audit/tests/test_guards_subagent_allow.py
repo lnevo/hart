@@ -191,21 +191,102 @@ class InterpreterCodeIsReadWithItsStrings(unittest.TestCase):
             with self.subTest(command):
                 self.assertEqual(self.rule(command), "interpreter-code")
 
-    def test_a_replacement_text_naming_an_import_is_refused_with_the_edit_tool_named(self) -> None:
-        code = "p='x.py'\ns=open(p).read()\ns=s.replace('import os\\n','import os\\nimport subprocess\\n')\nopen(p,'w').write(s)"
+    def test_code_that_acts_is_refused_with_the_edit_tool_named(self) -> None:
+        code = "import os\np='x.py'\ns=open(p).read()\nos.replace(p, p + '.bak')\nprint('git push')"
         self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
         done = run(SUBAGENT_GUARD, HEREDOC.format(code), str(ROOT))
         self.assertEqual(done.returncode, 2)
         self.assertIn("to edit a file, use the Edit or Write tool, not an interpreter script", done.stderr)
 
-    def test_strings_and_comments_are_read(self) -> None:
+    def test_plain_edit_code_passes_with_acting_words_in_its_strings(self) -> None:
         for code in (
+            "p='x.py'\ns=open(p).read()\ns=s.replace('import os\\n','import os\\nimport subprocess\\n')\nopen(p,'w').write(s)",
             "new = '''\\n    done = subprocess.run(['git', 'push'])\\n'''\nprint(new)",
             "# subprocess is named only in this comment\nprint(1)",
+            'from pathlib import Path\np = Path("tools/agent/land.py")\ns = p.read_text()\n'
+            "def rep(a, b):\n    global s\n    assert s.count(a) == 1, a\n    s = s.replace(a, b)\n"
+            "rep('git merge', 'git merge --no-ff')\np.write_text(s)",
+            "import re, sys, json\nt = open(sys.argv[1]).read()\nt = re.sub(r'ssh \\w+', 'ssh host', t)\nprint(json.dumps(t))",
+            "import pathlib as pl\nfor _ in range(2):\n    pl.Path('a').write_text('make deploy-site')",
+        ):
+            with self.subTest(code):
+                self.assertEqual(self.rule(HEREDOC.format(code)), "")
+        self.assertEqual(self.rule("python3 -c \"print('git push is the main session job')\""), "")
+        self.assertEqual(self.rule("python3 -I - x.toml <<'EOF'\nprint('git push')\nEOF"), "")
+
+    def test_plain_python_refuses_a_way_to_os_or_to_code_from_a_string(self) -> None:
+        for code in (
+            "import pathlib\npathlib.os.system('git push')",
+            "from pathlib import os\nos.system('git push')",
+            "import json\njson.decoder.re\nprint('git push')",
+            "import re\nm = re\nprint(m, 'git push')",
+            "import re\nprint(vars(re), 'git push')",
+            "import operator\noperator.attrgetter('os.system')",
+            "import string\nstring.Formatter().get_field('0.os', (1,), {})\nprint('git push')",
+            "g = (x for x in [1])\ng.gi_frame.f_globals\nprint('git push')",
+            "from pathlib import Path\nPath.__subclasses__()\nprint('git push')",
+            "__builtins__.open\nprint('git push')",
+            "import sys\nsys.modules['os'].system('git push')",
+            "from sys import modules\nprint('git push')",
+            "from . import x\nprint('git push')",
+            "help('git push')",
+            "def __getattr__(n):\n    return n\nprint('git push')",
+            "print('git push')\nmatch = (",
         ):
             with self.subTest(code):
                 self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
-        self.assertEqual(self.rule("python3 -c \"print('git push is the main session job')\""), "interpreter-code")
+
+    def test_a_coding_cookie_other_than_utf8_is_refused(self) -> None:
+        hidden = '# +AAo-import os; os.system("git push")\nprint(1)'
+        for code in (
+            "# coding: utf-7\n" + hidden,
+            "#!/usr/bin/env python3\n# -*- coding: UTF-7 -*-\n" + hidden,
+            "\x0c# vim: set fileencoding=utf_7 :\r\n" + hidden,
+        ):
+            with self.subTest(code):
+                self.assertFalse(GUARD.subagent_allow.plain_python(code))
+                self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
+        for code in ("# -*- coding: utf-8 -*-\nprint('git push')", "# coding=utf8\nprint('é git push')"):
+            with self.subTest(code):
+                self.assertTrue(GUARD.subagent_allow.plain_python(code))
+                self.assertEqual(self.rule(HEREDOC.format(code)), "")
+
+    def test_python_whose_code_the_guard_cannot_see_still_reads_the_strings(self) -> None:
+        for command in (
+            "python3 - <<EOF\nprint('$X git push')\nEOF",
+            "python3 -c \"print('$X git push')\"",
+            "PYTHONPATH=/tmp/x python3 - <<'EOF'\nprint('git push')\nEOF",
+            "env PYTHONSTARTUP=/tmp/s.py python3 -c \"print('git push')\"",
+            "export PYTHONPATH=/tmp/x; python3 -c \"print('git push')\"",
+            "python3 x.py <<'EOF'\ngit push\nEOF",
+            "python3 -m json.tool <<'EOF'\n\"git push\"\nEOF",
+            "python3 -X dev - <<'EOF'\nprint('git push')\nEOF",
+            "python3 - <<< \"print('git push')\"",
+            "cat c.py | python3 -c \"print('git push')\"",
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command), "interpreter-code")
+
+    def test_a_quoted_heredoc_keeps_dollars_and_backticks_as_text(self) -> None:
+        code = "s = open('a.md').read()\nprint(s.replace('`git push`', '`make ready` with $FILES'))"
+        self.assertEqual(self.rule(HEREDOC.format(code)), "")
+        self.assertEqual(self.rule("python3 - <<EOF\n" + code + "\nEOF"), "git-write")
+        self.assertEqual(self.rule("python3 - <<EOF\nprint('$X git push')\nEOF"), "interpreter-code")
+        self.assertEqual(self.rule("bash <<'SH'\npython3 - <<'EOF'\nprint('$X git push')\nEOF\nSH"), "interpreter-code")
+        self.assertEqual(self.rule("echo \"$(python3 - <<'EOF'\nprint('git push')\nEOF\n)\""), "interpreter-code")
+
+    def test_python_reads_one_stdin_so_two_heredocs_or_a_file_redirect_are_not_plain(self) -> None:
+        # why: bash feeds python only the last heredoc, and a `<` file replaces it, so the joined text is not what runs
+        split = "python3 - <<'A' <<'B'\nx = '''\nA\nimport os\nos.system('git push')\n#'''\nB"
+        self.assertEqual(self.rule(split), "interpreter-code")
+        plain = "print('git push')"
+        self.assertEqual(self.rule(HEREDOC.format(plain)), "")
+        self.assertEqual(self.rule(f"python3 - <<'A' <<'B'\n{plain}\nA\n{plain}\nB"), "interpreter-code")
+        self.assertEqual(self.rule(f"python3 - <<'EOF' < evil.py\n{plain}\nEOF"), "interpreter-code")
+        self.assertEqual(self.rule(f"python3 - < evil.py <<'EOF'\n{plain}\nEOF"), "interpreter-code")
+
+    def test_a_substitution_in_an_unquoted_heredoc_is_read_as_its_own_command(self) -> None:
+        self.assertEqual(self.rule("python3 - <<EOF\nprint('$(git push origin x)')\nEOF"), "git-write")
 
     def test_code_that_acts_is_still_refused(self) -> None:
         for code in (

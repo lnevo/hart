@@ -208,6 +208,32 @@ class SubagentReviewForms(unittest.TestCase):
                 self.assertNotEqual(self.guard.problem(command), "")
         self.assertEqual(self.guard.problem("ssh pi uptime"), "")
 
+    def test_gh_api_passes_an_expansion_inside_its_double_quoted_endpoint(self) -> None:
+        for command in (
+            'gh api "repos/{owner}/{repo}/contents/a.py?ref=$H" -H "Accept: application/vnd.github.raw"',
+            'gh api "repos/o/r/actions/jobs/${J}/logs"',
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "gh api repos/o/r/actions/jobs/$J/logs",
+            'gh api "$E"',
+            'gh api "-X$M" repos/o/r',
+            'gh api "{-XDELETE,repos/o/r}$x"',
+            'gh api "repos/o/r" -H "$H"',
+            'gh api "repos/o/r?ref=`id`"',
+            'gh api "repos/o/r" --jq "$Q"',
+            'gh api "repos/o/r/contents/a.py?ref=$(gh pr view 5 --json headRefOid -q .headRefOid)"',
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-subcommand]"))
+        for command in (
+            'gh api "repos/o/r?ref=$(git push origin x)"',
+            'gh api -X DELETE "repos/o/r/git/refs/heads/$B"',
+        ):
+            with self.subTest(command=command):
+                self.assertNotEqual(self.guard.problem(command), "")
+
     def test_git_environment_names_come_from_for_headers_only(self) -> None:
         for command in ('make ready FILES=a MSG="fix: wait for PATH to settle"', "echo for HOME; git log -1"):
             with self.subTest(command=command):
