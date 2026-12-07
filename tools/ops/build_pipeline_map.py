@@ -21,8 +21,7 @@ in memory and nothing is written back.
 The website build (www/scripts/prepare_github_pages.py) calls site_page() and writes the website copy into its output.
 Every page is checked after it is drawn (check_page: no template placeholder left, the graph's every box and link in
 it, the viewer script inlined) and read back after it is written. The website copy renames the gitignored mirrors
-(PUBLIC_NAMES), whose real paths the site build treats as leaks, passes the site's leak check, and can carry a link
-back to the page that links to it.
+(PUBLIC_NAMES), whose real paths the site build treats as leaks, passes the site's leak check, and can link back.
 
 Two lanes are generated from the files (GENERATED): the agent-doc lane (domain "agents": boxes and links marked
 "gen": "agent-docs") by tools/ops/agent_docs_map.py, and the manifest lane (each check.sh step's script box and its
@@ -31,23 +30,21 @@ else is declared by hand in tools/pipeline/map/<lane>.toml. The derived graph li
 declarations' order, then each generated lane's (map_sources.order): the layout breaks cycles in node order, so a
 sorted list draws a much wider map.
 
-The graph holds domains (the horizontal lanes), presets, nodes and edges. A node's `path` should exist in the
-checkout unless the node says `"local": true` (a gitignored mirror or a file made on a host); --check warns on one
-that does not. A node marked `"runner": true`
-only runs other steps (tools/check.sh, build_panels.sh). An edge may carry `"side"`, one of SIDES, for a link that
-carries no content on to the next step: "check" (a check or comparison reads it), "pointer" (a doc names another),
-"pull" (a Store pull back into the sources), "mirror" (a folder holds a copy), "capture" (a page screenshot),
-"history" (git history of a file). A hovered line's chain on the page stops at runners and does not walk side links;
-both are still drawn, and a click still traces the full reach. This script checks the graph and
-writes one self-contained page from tools/ops/pipeline_map_page.html; the layout (tools/ops/pipeline_map_layout.js,
-tools/ops/pipeline_map_helpers.js and tools/ops/pipeline_map_facets.js, the filters and search) and
-the viewer (tools/ops/pipeline_map_view.js, pipeline_map_view_frame.js, pipeline_map_view_lanes.js,
+The graph holds domains (the horizontal lanes), presets, nodes and edges. A node's `path` should exist in the checkout
+unless the node says `"local": true` (a gitignored mirror or a file made on a host); --check warns on one that does
+not. A node marked `"runner": true` only runs other steps (tools/check.sh, build_panels.sh). An edge may carry
+`"side"`, one of SIDES, for a link that carries no content on to the next step: "check" (a check or comparison reads
+it), "pointer" (a doc names another), "pull" (a Store pull back into the sources), "mirror" (a folder holds a copy),
+"capture" (a page screenshot), "history" (git history of a file). A hovered line's chain on the page stops at runners
+and does not walk side links; both are still drawn, and a click still traces the full reach. This script checks the
+graph and writes one self-contained page from tools/ops/pipeline_map_page.html; the layout
+(tools/ops/pipeline_map_layout.js, tools/ops/pipeline_map_helpers.js and tools/ops/pipeline_map_facets.js, the filters
+and search) and the viewer (tools/ops/pipeline_map_view.js, pipeline_map_view_frame.js, pipeline_map_view_lanes.js,
 pipeline_map_view_rail.js, pipeline_map_view_nav.js and pipeline_map_view_input.js: one function, app(), cut into six
-files that only work joined in that order) are inlined
-into it as one script, so the page can redraw any subset (some lanes, or the chain around one file) without build
-tools. The page opens on a lane overview drawn from summaries worked out here (tools/ops/pipeline_map_eff.py: how each
-step runs, writers per output, the links between lanes, step times from docs/pipeline-map/timings.json when it
-exists), so it needs no layout of the whole map to open.
+files that only work joined in that order) are inlined into it as one script, so the page can redraw any subset (some
+lanes, or the chain around one file) without build tools. The page opens on a lane overview drawn from summaries
+worked out here (tools/ops/pipeline_map_eff.py: how each step runs, writers per output, the links between lanes, step
+times from docs/pipeline-map/timings.json when it exists), so it needs no layout of the whole map to open.
 """
 
 from __future__ import annotations
@@ -521,6 +518,7 @@ def check_public_page(page: str) -> None:
 
 
 REPO_URL = "https://github.com/lnevo/hart"
+COMMENT_LINES = re.compile(r"^[ \t]*//.*\n?", re.M)  # why: whole-line comments were about 3 KB of the page's transfer
 
 
 def code_links() -> dict:
@@ -601,6 +599,7 @@ def render(data: Graph, back: str = "", site: bool = False) -> str:
         .replace("__LEGEND__", legend)
         .replace("__DATE__", esc(data.get("updated", "")))
         .replace("__COUNTS__", counts)
+        .replace("__NOSCRIPT__", counts)
         .replace("__DATA__", json.dumps(page_data, separators=(",", ":")).replace("<", "\\u003c"))
         .replace("__SCRIPT__", script_text())
     )
@@ -621,7 +620,7 @@ def _part(path: Path, what: str) -> str:
 @functools.cache
 def script_parts() -> tuple[tuple[str, str], ...]:
     """Each viewer script the page inlines (SCRIPTS), as (file name, text), in order."""
-    return tuple((path.name, _part(path, "viewer script")) for path in SCRIPTS)
+    return tuple((path.name, COMMENT_LINES.sub("", _part(path, "viewer script"))) for path in SCRIPTS)
 
 
 @functools.cache
@@ -650,6 +649,7 @@ PLACEHOLDERS = (
     "__LEGEND__",
     "__DATE__",
     "__COUNTS__",
+    "__NOSCRIPT__",
     "__DATA__",
     "__SCRIPT__",
 )
