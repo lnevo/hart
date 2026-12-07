@@ -83,6 +83,7 @@ class Lane(unittest.TestCase):
             [{k: r[k] for k in ("lane", "pr", "ready")} for r in out["result"]],
         )
         self.assertIn("make land PR=5", out["logs"][-1])
+        self.assertIn("make close-project PROJECT=x in a worktree", out["logs"][-1])
 
     def test_a_risky_lane_fixes_on_the_same_pr_and_is_reviewed_again(self) -> None:
         finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}

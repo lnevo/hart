@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""make close-project: a done project drops its Coordinator line and ETAs (wiki/projects/scores-uplift.md, S-L17)."""
+"""make close-project: a done project drops its Coordinator line, ETAs and home link (wiki/projects/ux-eight.md, U-L7)."""
 
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -39,6 +40,29 @@ def closed_text(text: str, day: date) -> str:
     return "".join(keep + lines[under:])
 
 
+HOME = Path("wiki/home.md")
+ACTIVE = "**Active projects:**"
+SEP = " · "
+
+
+def home_text(text: str, slug: str) -> str:
+    link = re.compile(rf"\[[^\]]*\]\(projects/{re.escape(slug)}\.md\)")
+    lines = text.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        if not line.startswith(ACTIVE):
+            continue
+        body = line[len(ACTIVE) :].rstrip("\r\n")
+        tail = body[len(body.rstrip()) :]  # why: two trailing spaces are a Markdown line break; keep them
+        items = [item.strip() for item in body.split(SEP.strip()) if item.strip()]
+        kept = [item for item in items if not link.fullmatch(item)]
+        if len(kept) == len(items):
+            return text
+        end = line[len(line.rstrip("\r\n")) :]
+        lines[i] = f"{ACTIVE} {SEP.join(kept) or 'none'}{tail}{end}"
+        return "".join(lines)
+    return text
+
+
 def close(slug: str, root: Path = lanes.ROOT, now: datetime | None = None) -> list[str]:
     if lanes.main_checkout(root):
         raise lanes.LaneError(
@@ -54,6 +78,11 @@ def close(slug: str, root: Path = lanes.ROOT, now: datetime | None = None) -> li
         raise lanes.LaneError(f"the project event was not logged, so nothing changed: {err}") from err
     if new != text:
         path.write_text(new, encoding="utf-8")
+    home = root / HOME
+    home_old = home.read_text(encoding="utf-8") if home.is_file() else ""
+    home_new = home_text(home_old, slug)
+    if home_new != home_old:
+        home.write_text(home_new, encoding="utf-8")
     return [
         f"{slug}: done; its ETAs ended",
         f"  {lanes.PROJECTS}/{slug}.md: "
@@ -62,6 +91,8 @@ def close(slug: str, root: Path = lanes.ROOT, now: datetime | None = None) -> li
             if new != text
             else "already done with no Coordinator line"
         ),
+        f"  {HOME}: "
+        + ("link removed from Active projects" if home_new != home_old else "no Active projects link to remove"),
     ]
 
 
