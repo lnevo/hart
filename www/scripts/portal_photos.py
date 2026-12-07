@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 import portal_common
+import portal_thumb_webp
 import share_cards
 from portal_common import MIRROR_PREFIXES, PORTAL, PortalBuildError, _manifest, _source
 
@@ -227,52 +228,9 @@ def _render_jpeg(src: Path, out: Path, max_px: int) -> None:
 _RENDER_SOURCE = inspect.getsource(_render_jpeg)  # read once, as written: part of every cache key
 
 
-THUMB_WEBP_QUALITY = 74
-THUMB_WEBP_MIN_GAIN = 0.15
-
-
-def _render_thumb_webp(jpg: Path, out: Path) -> None:
-    from PIL import Image, ImageOps
-
-    with Image.open(jpg) as im:
-        icc = im.info.get("icc_profile")
-        ImageOps.exif_transpose(im).convert("RGB").save(
-            out, "WEBP", quality=THUMB_WEBP_QUALITY, method=6, **({"icc_profile": icc} if icc else {})
-        )
-
-
-_THUMB_WEBP_SOURCE = inspect.getsource(_render_thumb_webp)
-
-
-def _thumb_webp(jpg: Path) -> bool:
-    _require_pillow(f"WebP thumbnail for {jpg.name}")
-    webp = jpg.with_suffix(".webp")
-    cache = _jpeg_cache()
-    if cache is None:
-        _render_thumb_webp(jpg, webp)
-    else:
-        h = hashlib.sha256(f"{_THUMB_WEBP_SOURCE}|{THUMB_WEBP_QUALITY}|{_render_key().decode()}|".encode())
-        h.update(jpg.read_bytes())
-        kept = cache / f"{h.hexdigest()}.webp"
-        try:
-            shutil.copyfile(kept, webp)
-            os.utime(kept)
-        except FileNotFoundError:
-            tmp = kept.with_name(f"{kept.stem}.{os.getpid()}.tmp")
-            try:
-                _render_thumb_webp(jpg, tmp)
-                os.replace(tmp, kept)
-            finally:
-                tmp.unlink(missing_ok=True)
-            shutil.copyfile(kept, webp)
-    if webp.stat().st_size > jpg.stat().st_size * (1 - THUMB_WEBP_MIN_GAIN):
-        webp.unlink()
-        return False
-    return True
-
-
 def _record_thumb_webp(item: dict, dest_root: Path, thumb: Path) -> None:
-    if _thumb_webp(dest_root / thumb):
+    _require_pillow(f"WebP thumbnail for {thumb.name}")
+    if portal_thumb_webp.make(dest_root / thumb, _jpeg_cache(), _render_key()):
         item["thumb_webp"] = thumb.with_suffix(".webp").as_posix()
     else:
         item.pop("thumb_webp", None)
@@ -643,7 +601,12 @@ _PHOTO_JSON = ("data/industries.json", "data/gallery.json", "data/fleet-gallery.
 # The code the photo group runs, whole files: this one (every stage and helper of the group), portal_common.py (the
 # manifest lookups and mirror prefixes it resolves sources with) and share_cards.py (the card thumbs). An edit to any
 # of them misses the stamp, helpers included, so a saved run is never reused under changed code.
-PHOTO_CODE_FILES = (Path(__file__), Path(portal_common.__file__), Path(share_cards.__file__))
+PHOTO_CODE_FILES = (
+    Path(__file__),
+    Path(portal_common.__file__),
+    Path(share_cards.__file__),
+    Path(portal_thumb_webp.__file__),
+)
 
 
 @functools.cache
