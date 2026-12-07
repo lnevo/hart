@@ -319,7 +319,14 @@ class Lane(unittest.TestCase):
         self.assertFalse(out["result"][0]["ready"])
         self.assertIn("not verified", out["result"][0]["stop"])
 
-    EMPTY_REVIEWS = (None, {}, {"findings": None}, {"findings": "none"}, {"result": []}, {"findings": [None]})
+    EMPTY_REVIEWS: tuple[object, ...] = (
+        None,
+        {},
+        {"findings": None},
+        {"findings": "none"},
+        {"result": []},
+        {"findings": [None]},
+    )
 
     def test_a_review_with_no_findings_list_stops_the_lane(self) -> None:
         for files in (["wiki/x.md"], ["tools/agent/x.py"]):
@@ -337,7 +344,7 @@ class Lane(unittest.TestCase):
         finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         for empty in self.EMPTY_REVIEWS:
             with self.subTest(again=empty):
-                answers = {
+                answers: dict[str, object] = {
                     "build": self.built(["tools/agent/x.py"]),
                     "review": {"findings": [finding]},
                     "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
@@ -419,9 +426,9 @@ class Lane(unittest.TestCase):
         out = self.run_flow("rescore", {"measure": {}}, args)
         self.assertIsNone(out["result"]["written"])
         self.assertFalse(any(c["label"] == "write scores" for c in out["calls"]))
-        for empty in (None, {}, {"pr": 0, "slips": [], "left": ""}, {"pr": 9, "left": ""}):
-            with self.subTest(write=empty):
-                out = self.run_flow("rescore", {"measure": areas, "write": empty}, args)
+        for written in (None, {}, {"pr": 0, "slips": [], "left": ""}, {"pr": 9, "left": ""}):
+            with self.subTest(write=written):
+                out = self.run_flow("rescore", {"measure": areas, "write": written}, args)
                 self.assertIsNone(out["result"]["written"])
                 self.assertIn("write agent returned nothing", out["logs"][-1])
 
