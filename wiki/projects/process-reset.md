@@ -82,7 +82,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L21 | Tests: each suite also runs in one process in random order in CI; changed-line coverage reported on the PR (information, not a gate) | tool-fixer (opus) |
 | P-L22 | Repo weight. Built 2026-12-06 (#1779): a check refuses new binaries over the limit outside the allowed folders; no LFS move or history rewrite | tool-fixer (opus) |
 | P-L23 | Agent friction: `make wt` checks out submodules; guard false positives seen on 2026-12-04 (`git restore`, a heredoc naming `import subprocess`, `git submodule update`); the comment ratchet allows a comment that says why | tool-fixer (opus) |
-| P-L24 | Debt that only stops growing: fix on touch for the files over their size limit, import-exit and exec-parts; the 56 dated owner notes in code move out in one pass; a per-worktree venv with hartlib installed from the worktree retires the bootstrap line. Built 2026-12-06 (#1791): fix on touch and the owner notes; the venv was skipped (it conflicts with the no-editable-install rule in tools/AGENTS.md) | tool-fixer (opus) |
+| P-L24 | Debt that only stops growing: fix on touch for the files over their size limit, import-exit and exec-parts; the 56 dated owner notes in code move out in one pass; a per-worktree venv with hartlib installed from the worktree retires the bootstrap line. Built 2026-12-06 (#1791): fix on touch and the owner notes; the venv was dropped (owner, decision 2026-12-07: it conflicts with the no-editable-install rule in tools/AGENTS.md) | tool-fixer (opus) |
 | P-L25 | Two named agents where `general-purpose` did the work (547 of 1,741 chosen launches, 2026-11-05 to 2026-12-05): `process-engineer` (tools/agent, tools/ci, hooks, .github, Makefile; guard changes take a test and a high review) and `docs-keeper` (wiki, docs, ADRs, project pages, archiving); `schematic-builder` names the plugin; low-use agents (`data-lane` 16, `archive-researcher` 11, `voice-reviewer` 7) reviewed against P-L18's numbers | tool-fixer (opus) |
 | P-L26 | `make whois <path>`: the lane or session that claims it, open PRs touching it, the check steps that read it, and where a new check on it goes; answers what sessions asked each other for on 2026-12-05 | tool-fixer (opus) |
 | P-L27 | Owner decisions waiting, from every session, on the status dashboard as multiple choice; the owner picks and copies one answer block, pastes it into any session, and that session records it in one local file and tells each owning session. Question text passes the public-text checks; answers stay local. A link that opens a session with the answers filled in, only if claude.ai supports it | tool-fixer (opus) |
@@ -108,6 +108,8 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L47 | A merged lane drops its ETA: P-L44 merged (#1781) but stayed "ETA passed", and the warning's fix posted a new ETA instead; a lane whose PR merged is ended without a note, and the warning never suggests a new ETA for a merged lane. Built 2026-12-06 (#1794) | process-engineer |
 | P-L48 | `make capacity WAIT=1` (or a timeout) waits for a free slot and prints it; on 2026-12-06 P-L24 waited about 20 minutes on a hand-written polling loop. Built 2026-12-06 (#1792) | process-engineer |
 | P-L49 | Workflow agents and `make wt`: a lane agent sits in the workflow's own worktree, so `make wt TOPIC=` is refused, branch and folder names differ, its progress note cannot reach the main checkout, the isolation guard stops it reading another worktree that changes the same file, and `make ready` warns of a stale `.claude/ready-attribution.json`; make the tools treat the workflow worktree as the lane's. Built 2026-12-06 (#1793) | process-engineer |
+| P-L50 | The debt checks are strict per file (owner, decision 2026-12-07, on P-L24): each file keeps its own baseline, and a file new to the list fails, including one a split creates | process-engineer |
+| P-L51 | Dependabot PR #1672 (torch 2.13) failed GitHub's random-order and coverage job for two days, past P-L34's automatic merge; find the cause and fix it or close the PR (owner, decision 2026-12-07) | tool-fixer (opus) |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -167,14 +169,42 @@ When the owner offers a resource for a task ("add a node if you need one"), the 
 
 - Data-masters follow-ups (ADR-039), after this project: hand-coding that should come from data or a generator (the site's colour literals, the counted hand tables) and leftovers of one-off requests (scripts, pages, flags and notes nothing reads or runs). Start from a ranked list (P-L30's counts, the pipeline map and git history), not a full read.
 
-## Next (hand-off, 2026-12-06 17:00)
+## Next (hand-off, 2026-12-07 00:30)
 
-Landed 2026-12-06: all of wave 4 (P-L29 #1737 last) and wave 5 except P-L18 and P-L24: P-L35 #1755 (the review line is a warning; work cannot mix between PRs; replaced P-L37), P-L42 #1762 and #1769 (ETAs keep themselves current, ruling R56), P-L43 #1770, P-L40 #1767, P-L39 #1763, P-L38 #1765 and #1773, P-L41 #1774 (ruling R54), P-L36 #1776, P-L22 #1779, P-L19 #1777, P-L17 #1780, P-L30 #1782, P-L44 #1781; also #1750 (shard names), #1757 (Needs attention holds only owner decisions), #1768 (test-order leak).
+Coordinator: hart-26 since 2026-12-06 20:38. Every lane up to P-L49 has merged (P-L46 #1796 last). Left: P-L50 and P-L51, both building; the project is done when they land.
 
-1. Coordinator: hart-26 since 2026-12-06 20:38. P-L45 #1788 and P-L18 #1787 landed 2026-12-06.
-2. Landed 2026-12-06 evening: P-L18 #1787, P-L45 #1788, P-L24 #1791, P-L48 #1792, P-L49 #1793, P-L47 #1794, P-L46 #1796. No lane is left; the owner's report and the retro remain.
-3. Not verified: whether the PreToolUse payload carries `agent_id` (the restore allowance fails closed without it); whether a workflow agent's `opts.model` overrides its agent file's `model:` (P-L19); the first nightly random-order run (P-L38).
-4. Owner's report still owed: before/after numbers, what was skipped, and the lessons of 2026-12-05 and 2026-12-06; then the retro in Done when.
+Not verified: whether the PreToolUse payload carries `agent_id` (the restore allowance fails closed without it); whether a workflow agent's `opts.model` overrides its agent file's `model:` (P-L19); the first nightly random-order run (P-L38); the real-or-false split of guard blocks (P-L18 counts them, cannot tell them apart). Not fixed: two takeovers racing on the Coordinator line (P-L46).
+
+## Retro (2026-12-07)
+
+Before is the audit of 2026-12-04 (Evidence); after is main on 2026-12-06 and the P-L18 outcomes for the 7 days to 2026-12-06.
+
+| Measure | Before | After |
+|---|---|---|
+| Main red | 1 of 146 pushes | 0 of 55 |
+| GitHub check failures on PRs | about 10% | 7.6% (11 of 145) |
+| Median PR open to merge | 5.4 min | 16.6 min |
+| Files with their own repo root | 298 | 79 |
+| `sys.path` edits | 614 | 103 |
+| Root `AGENTS.md` | word budget | 500 words, no budget |
+| Rulings with an enforcer | none | 56 rows |
+| Process budget check | stopped `make ready` 5 times | removed |
+
+Agent outcomes: 18 of 18 lane PRs merged (89% first time), 51 of 59 review findings confirmed, 461 guard blocks (interpreter code 75, git writes 66, unresolved expansion 47), 18 turn-limit stops.
+
+What worked:
+
+- Lanes through the `lane` workflow with review by risk and a verifier per finding: the evening's seven lanes had no rework round.
+- GitHub's up-to-date rule and auto-merge kept main green; the price is the slower merge.
+- Rules moved into hooks, checks and `wiki/rulings.toml`; `AGENTS.md` is an index.
+
+What to fix, each a lane:
+
+- Rework cost more than building: shared page rows merged again and again. One page PR per wave, sent by the coordinator, avoided it on the evening of 2026-12-06.
+- Small friction was lived with until counted (the stale ETA warning, capacity polling, the takeover line, `BG=1 ETA=`): P-L45 to P-L49.
+- Owner decisions waited on the end of a report instead of being asked when found. The owner asked on 2026-12-07: "if there are decisions ask me, why are we waiting to prompt?" The coordinator asks each decision as multiple choice the moment it appears.
+- 461 guard blocks in a week, a third from three subagent_guard rules: the next process lane measures which are false, from P-L18's counts.
+- Dependabot's automatic merge stalls on a failing check with no one told: P-L51 and P-L29's notify.
 
 Learned 2026-12-06: most delay was rework (re-merging the shared page rows and re-running GitHub's check), not building; GitHub runs in UTC and its make prints its folder with -C; land PRs that wait on another as soon as it merges.
 
