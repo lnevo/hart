@@ -303,25 +303,15 @@ class Runs(unittest.TestCase):
             self.assertEqual([("before", 11), ("before", 10), ("after", 11)], calls)
             self.assertEqual(["broken link http://site/b/"], hit["pages"]["/a/"]["faults"]["links"])
 
-    def test_a_404_or_500_target_is_read_as_no_ids_and_a_network_error_as_none(self) -> None:
-        for err, want in (
-            (urllib.error.HTTPError("http://site/gone.html", 404, "Not Found", None, None), set()),  # type: ignore[arg-type]
-            (urllib.error.HTTPError("http://site/x.html", 503, "Busy", None, None), set()),  # type: ignore[arg-type]
-            (urllib.error.URLError("refused"), None),
-            (TimeoutError("timed out"), None),
-        ):
-            with self.subTest(err=err), mock.patch.object(ux_measure.urllib.request, "urlopen", side_effect=err):
-                self.assertEqual(want, ux_measure.page_ids("http://site/gone.html"))
-
-    def test_a_404_link_with_a_fragment_scores_as_broken_and_is_reached(self) -> None:
+    def test_a_404_link_with_a_fragment_scores_as_broken_is_reached_and_not_loaded(self) -> None:
         links = [{"url": "http://site/gone.html", "fragment": "sec", "same": True}]
         pages = {"/a/": Rules().page_data(links={"links": links, "ids": []})}
-        gone = urllib.error.HTTPError("http://site/gone.html", 404, "Not Found", None, None)  # type: ignore[arg-type]
         with (
             mock.patch.object(ux_measure, "head", return_value=404),
-            mock.patch.object(ux_measure.urllib.request, "urlopen", side_effect=gone),
+            mock.patch.object(ux_measure, "render", return_value={}) as r,
         ):
-            linked = ux_measure.check_links(pages, "http://site", 2)
+            linked = ux_measure.check_links(pages, "http://site", 2, RUBRIC["run"])
+        self.assertEqual([[], []], [c.args[0] for c in r.call_args_list])
         self.assertEqual([], ux_measure.unreached(linked))
         got = ux_measure.faults("/a/", pages["/a/"], linked, RUBRIC)
         self.assertEqual(["broken link http://site/gone.html"], got["links"])
@@ -365,20 +355,26 @@ class Runs(unittest.TestCase):
                 with mock.patch("sys.stdout"), mock.patch("sys.stderr"):
                     self.assertEqual(code, ux_measure.main(["--pages", "/a/"]))
 
-    def check(self, heads: list[int], ids: list[Any]) -> dict[str, Any]:
+    def check(self, heads: list[int], made_up: Any) -> dict[str, Any]:
         links = [{"url": "http://site/b/", "fragment": "s", "same": False}]
         pages = {"/a/": {"links": {"links": links, "ids": []}}}
+        loaded: list[list[tuple[str, str]]] = []
+
+        def render(pairs: list[tuple[str, str]], run_cfg: Any, workers: int) -> dict[tuple[str, str], Any]:
+            loaded.append(pairs)
+            return {p: made_up for p in pairs}
+
         with (
             mock.patch.object(ux_measure, "head", side_effect=heads) as h,
-            mock.patch.object(ux_measure, "page_ids", side_effect=ids) as i,
+            mock.patch.object(ux_measure, "render", side_effect=render),
         ):
-            got = ux_measure.check_links(pages, "http://site", 2)
-        got["calls"] = (h.call_count, i.call_count)
+            got = ux_measure.check_links(pages, "http://site", 2, RUBRIC["run"])
+        got["calls"] = (h.call_count, [len(p) for p in loaded])
         return got
 
     def test_a_target_that_fails_is_retried_once_and_recovers(self) -> None:
-        got = self.check([0, 200], [None, {"s"}])
-        self.assertEqual((2, 2), got["calls"])
+        got = self.check([0, 200], {"ids": ["s"]})
+        self.assertEqual((2, [1, 0]), got["calls"])
         self.assertEqual({"http://site/b/": 200}, got["status"])
         self.assertEqual([], ux_measure.unreached(got))
         self.assertEqual(
@@ -392,14 +388,30 @@ class Runs(unittest.TestCase):
             ),
         )
 
-    def test_a_target_that_fails_twice_is_unreached_and_not_retried_again(self) -> None:
-        got = self.check([0, 0], [None, None])
-        self.assertEqual((2, 2), got["calls"])
+    def test_a_target_that_fails_twice_is_unreached_and_not_loaded(self) -> None:
+        got = self.check([0, 0], {"ids": ["s"]})
+        self.assertEqual((2, [0, 0]), got["calls"])
         self.assertEqual(["http://site/b/"], ux_measure.unreached(got))
 
     def test_a_target_reached_first_time_is_not_retried(self) -> None:
-        got = self.check([200], [{"s"}])
-        self.assertEqual((1, 1), got["calls"])
+        self.assertEqual((1, [1, 0]), self.check([200], {"ids": ["s"]})["calls"])
+
+    def test_a_target_chrome_could_not_load_is_unreached(self) -> None:
+        got = self.check([200], None)
+        self.assertIsNone(got["ids"]["http://site/b/"])
+        self.assertEqual(["http://site/b/"], ux_measure.unreached(got))
+
+    def test_a_render_load_that_fails_is_tried_once_more(self) -> None:
+        tab = mock.MagicMock()
+        tab.goto.side_effect = [ux_cdp.CdpError("no load event"), None, ux_cdp.CdpError("x"), ux_cdp.CdpError("y")]
+        tab.eval.side_effect = lambda expr, **_: {"ids": []} if expr.startswith("__ux.reaction") else True
+        with mock.patch.object(ux_measure.ux_cdp, "Browser") as browser:
+            browser.return_value.__enter__.return_value.tab.return_value = tab
+            fast = {**RUBRIC["run"], "settle_s": 0}
+            self.assertEqual({("u", "f"): {"ids": []}}, ux_measure.render([("u", "f")], fast, 1))
+            self.assertEqual({("u", "g"): None}, ux_measure.render([("u", "g")], fast, 1))
+        self.assertEqual(4, tab.goto.call_count)
+        self.assertEqual(4, tab.close.call_count)
 
     def test_a_link_is_tried_twice_before_it_counts_as_not_reached(self) -> None:
         with mock.patch.object(ux_measure, "head_once", side_effect=[0, 200]) as once:
