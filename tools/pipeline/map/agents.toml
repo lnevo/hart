@@ -518,6 +518,20 @@ kind = "generator"
 status = "live"
 path = "tools/agent/friction.py"
 desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill."
+links = [
+  { to = "tools/agent/agent_outcomes.py", label = "block log and turn-limit readers" },
+]
+
+[[node]]
+id = "tools/agent/agent_outcomes.py"
+label = "agent_outcomes.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/agent_outcomes.py"
+desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log (the log holds no override or later run, so real against false is not measured); review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
+links = [
+  { to = "tools/agent/report_cards.py", label = "cards.ax.outcomes" },
+]
 
 [[node]]
 id = "tools/agent/skill_usage.py"
@@ -612,7 +626,7 @@ label = "report_cards.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/report_cards.py"
-desc = "make report-cards (process-reset lane P-L30): measures a commit's tree (default HEAD; the rescore workflow passes origin/main) without a checkout and proposes the code card's line-weighted grade point and the 10-point areas that code can measure (project: Knowledge and decisions, AI instructions, Verification, Organization; ax: Instructions, Skills and agents), by the rubric. Judgment areas keep their last hand score beside the proposal. Writes ~/.cache/hart/report-cards/proposed-<commit>.json (atomically, one per commit) for the rescore workflow; never writes scores.json. `calibrate` prints hand against computed at the rubric's calibration commits; `check` holds the rubric monotone, so a better measured state scores higher."
+desc = "make report-cards (process-reset lane P-L30): measures a commit's tree (default HEAD; the rescore workflow passes origin/main) without a checkout and proposes the code card's line-weighted grade point and the 10-point areas that code can measure (project: Knowledge and decisions, AI instructions, Verification, Organization; ax: Instructions, Skills and agents), by the rubric. Judgment areas keep their last hand score beside the proposal; the ax card also carries agent_outcomes.py's last 7 days (cards.ax.outcomes). Writes ~/.cache/hart/report-cards/proposed-<commit>.json (atomically, one per commit) for the rescore workflow; never writes scores.json. `calibrate` prints hand against computed at the rubric's calibration commits; `check` holds the rubric monotone, so a better measured state scores higher."
 links = [
   { to = "docs/report-cards/scores.json", label = "reads the last hand tables" },
   { to = "tools/agent/report_cards_page.py", label = "letter" },

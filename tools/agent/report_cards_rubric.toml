@@ -62,7 +62,7 @@ points = [[2012, 6.5], [1198, 9.0]]
 
 [judgment]
 project = "Workflow (commits, merges, CI runs) and Subagents (launch counts) come from gh and the session logs; the rescore workflow measures them."
-ax = "Memory, Session start, Shipping and merging and Housekeeping read the session logs, the hooks' block log and the machine's worktrees; the rescore workflow measures them."
+ax = "Memory, Session start, Shipping and merging and Housekeeping read the session logs, the hooks' block log and the machine's worktrees; the rescore workflow measures them. cards.ax.outcomes holds the last 7 days' agent outcomes (tools/agent/agent_outcomes.py: land success, guard blocks by rule, review findings confirmed by finding-verifier, turn-limit stops); copy its row into the ax table unscored and weigh it in Shipping and merging."
 data = "Each of the seven priorities is a state judged against ADR-039; measurements (entity_kinds, column_sidecars) are given, the score stays with the rescore workflow."
 ux = "Judged by site-reviewer slices on the built site; nothing here measures it."
 

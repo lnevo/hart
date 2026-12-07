@@ -11,7 +11,7 @@ import tempfile
 import time
 import tomllib
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +22,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent", "tools/audit")
 
+import agent_outcomes  # noqa: E402
 import check_habits  # noqa: E402
 import check_py_sizes  # noqa: E402
 import report_cards_measure as rm  # noqa: E402
@@ -31,6 +32,7 @@ ROOT = hartlib.root.REPO_ROOT
 RUBRIC = ROOT / "tools/agent/report_cards_rubric.toml"
 SCORES = ROOT / "docs/report-cards/scores.json"
 Table = Sequence[Sequence[float]]
+Outcomes = Callable[[], dict[str, Any]]
 
 
 class CardError(Exception):
@@ -265,6 +267,7 @@ def measure(
     use_ruff: bool = True,
     cache: Path = rm.CACHE,
     scores_file: Path = SCORES,
+    outcomes: Outcomes | None = None,
 ) -> dict[str, Any]:
     started = time.monotonic()
     commit = rm.resolve(root, ref)
@@ -284,6 +287,9 @@ def measure(
     cards: dict[str, Any] = {"code": code, **area_cards(measures, rubric, scores)}
     for cat, why in rubric["judgment"].items():
         cards.setdefault(cat, {})["judgment"] = why
+    if outcomes is not None:
+        # why: outcomes count the last days of work, not the commit, so calibrate and the tests leave them out
+        cards.setdefault("ax", {})["outcomes"] = outcomes()
     return {
         "commit": commit,
         "rubric": str(RUBRIC.relative_to(ROOT)),
@@ -346,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
                 where = r["category"] + (f" / {r['area']}" if "area" in r else "")
                 print(f"{r['commit'][:9]}  {where:40} hand {r['hand']:<6} computed {r['computed']:<6} ({r['label']})")
             return 0
-        got = measure(ROOT, args.commit, rubric)
+        got = measure(ROOT, args.commit, rubric, outcomes=agent_outcomes.collect)
     except (CardError, rm.MeasureError) as err:
         print(f"report_cards: {err}", file=sys.stderr)
         return 2
@@ -357,6 +363,8 @@ def main(argv: list[str] | None = None) -> int:
     for cat, card in got["cards"].items():
         for a in card.get("areas", []):
             print(f"  {cat} / {a['area']}: {a['score']} ({a['measured']})")
+    if row := got["cards"].get("ax", {}).get("outcomes", {}).get("row"):
+        print(f"  ax / {row[0]}: {row[2]}")
     print(f"wrote {out}; docs/report-cards/scores.json is not changed")
     return 0
 
