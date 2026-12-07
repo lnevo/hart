@@ -3,9 +3,9 @@
 A worktree is busy while a live process other than the sweep has its current folder in it (one `lsof -d cwd` scan, or
 /proc/<pid>/cwd); with no scan every worktree is busy. `Busy.judge` names each holder of a merged one with its kind
 (one `ps -A`): PROTECTED kinds (Claude, JMRI, PanelPro, the LCOS bridge, ssh, MQTT, Java) are never ended; an
-http.server, idle shell or watcher (SAFE_KINDS) whose parent is gone is stale, and its line gives `kill <pid>`. Past
-HOLDER_AGE after the merge, with every holder stale, the sweep copies the progress files, ends them (`Busy.end`, which
-refuses a changed process) and removes the worktree; git refuses uncommitted work and worktrees.plan keeps it first.
+http.server, idle shell (no child, no script) or watcher (SAFE_KINDS) whose parent is gone is stale; its line gives
+`kill <pid>`. Past HOLDER_AGE after the merge, with every holder stale, the sweep copies the progress files, ends them
+(`Busy.end`: SIGTERM, then SIGKILL; a changed process or a failed `ps` refuses) and removes the worktree.
 
 `agent_lock_released`: a live session's lock does not keep a Claude Code agent worktree (folder `agent-*`, lock text
 "claude agent") whose branch's PR merged over AGENT_LOCK_AGE ago, whose commit is on the default branch, with no
@@ -45,6 +45,7 @@ OWN_PATHS = re.compile(r"\S*/\.claude/(?:worktrees|progress)/\S*")  # why: a wor
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "fish"})
 WATCHERS = frozenset({"fswatch", "entr", "watchexec", "inotifywait"})
 SAFE_KINDS = ("http.server", "idle shell", "watcher")
+SHELL_FLAGS = re.compile(r"-[il]+|--login")  # why: a shell with any other argument runs a script or command
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 Procs = dict[int, tuple[int, str]]
@@ -120,7 +121,7 @@ def kind_of(command: str, has_children: bool) -> str:
     name = os.path.basename(words[0]).lstrip("-").lower() if words else ""
     if name.startswith("python") and words[1:3] == ["-m", "http.server"]:
         return "http.server"
-    if name in SHELLS and not has_children:
+    if name in SHELLS and not has_children and all(SHELL_FLAGS.fullmatch(w) for w in words[1:]):
         return "idle shell"
     if name in WATCHERS or (name == "tail" and {"-f", "-F"} & set(words[1:])):
         return "watcher"
@@ -236,24 +237,42 @@ class Busy:
     def end(self, path: str, wait: float = END_WAIT) -> str | None:
         notes = self.ended.setdefault(path, [])
         for h in self.to_end.get(path, []):
-            now = (self.procs() or {}).get(h.pid)
+            table = self.procs()
+            if table is None:
+                return f"ps failed; process {h.pid} not ended"
+            now = table.get(h.pid)
             if now is None:
                 continue
             if now != (h.ppid, h.command):
                 return f"process {h.pid} changed since the scan ({now[1][:60]}); not ended"
-            try:
-                self.kill(h.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                continue
-            except OSError as err:
-                return f"ending process {h.pid} failed: {err}"
-            deadline = time.monotonic() + wait
-            while h.pid in (self.procs() or {}) and time.monotonic() < deadline:
-                time.sleep(0.1)
-            if h.pid in (self.procs() or {}):
-                return f"process {h.pid} ({h.kind}) did not exit within {wait:g}s of SIGTERM"
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    self.kill(h.pid, sig)
+                except ProcessLookupError:
+                    break
+                except OSError as err:
+                    return f"ending process {h.pid} failed: {err}"
+                gone = self.gone(h, wait)
+                if gone is None:
+                    return f"ps failed after {sig.name}; process {h.pid} not known to have exited"
+                if gone:
+                    break
+            else:
+                return f"process {h.pid} ({h.kind}) did not exit within {wait:g}s of SIGTERM or of SIGKILL"
             notes.append(f"ended {h.words()}")
         return None
+
+    def gone(self, h: Holder, wait: float) -> bool | None:
+        deadline = time.monotonic() + wait
+        while True:
+            table = self.procs()
+            if table is None:
+                return None
+            if table.get(h.pid) != (h.ppid, h.command):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.1)
 
 
 def is_agent_lock(path: str, reason: str) -> bool:

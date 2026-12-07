@@ -86,6 +86,23 @@ class Kinds(unittest.TestCase):
     def test_a_shell_with_a_child_is_not_idle(self) -> None:
         self.assertEqual(WB.kind_of("/bin/zsh", True), "other")
 
+    def test_a_shell_running_a_script_or_command_is_not_idle(self) -> None:
+        for command in (
+            "bash tools/ops/job.sh",
+            "/bin/bash /Users/x/hart/.claude/worktrees/t/tools/job.sh",
+            'bash -c "while true; do sleep 1; done"',
+            "zsh -lc 'make check'",
+            "sh -s",
+        ):
+            self.assertEqual(WB.kind_of(command, False), "other", command)
+        for command in ("/bin/zsh -l", "bash -i", "bash --login", "zsh -il"):
+            self.assertEqual(WB.kind_of(command, False), "idle shell", command)
+
+    def test_an_orphaned_script_is_never_planned_for_ending(self) -> None:
+        busy = WB.Busy([(77, "/w/t")], me=5, procs=lambda: {77: (1, "bash tools/ops/job.sh")}, kill=lambda p, s: None)
+        self.assertIsNotNone(busy.judge("/w/t", DAY * 5))
+        self.assertEqual(busy.to_end, {})
+
     def test_ps_lines_give_parent_and_command(self) -> None:
         self.assertEqual(
             WB.parse_ps("  7     1 python3 -m http.server 1\n 8 7 -zsh\nbad\n"),
@@ -157,6 +174,36 @@ class Holders(unittest.TestCase):
         busy.kill = lambda pid, sig: None
         busy.judge("/w/t", DAY * 2)
         self.assertIn("did not exit", busy.end("/w/t", wait=0.2))
+
+    def test_one_that_ignores_sigterm_gets_sigkill(self) -> None:
+        busy = self.busy({62032: (1, "-bash")})
+        busy.judge("/w/t", DAY * 2)
+
+        def ignores_term(pid: int, sig: int) -> None:
+            self.killed.append((pid, sig))
+            if sig == WB.signal.SIGKILL:
+                self.table.pop(pid)
+
+        busy.kill = ignores_term
+        self.assertIsNone(busy.end("/w/t", wait=0.2))
+        self.assertEqual(self.killed, [(62032, WB.signal.SIGTERM), (62032, WB.signal.SIGKILL)])
+        self.assertIn("ended process 62032 (idle shell", busy.ended["/w/t"][0])
+
+    def test_ps_failing_at_the_end_refuses_and_sends_nothing(self) -> None:
+        busy = self.busy({62032: (1, SERVER)})
+        busy.judge("/w/t", DAY * 2)
+        busy.procs = lambda: None
+        self.assertIn("ps failed; process 62032 not ended", busy.end("/w/t"))
+        self.assertEqual(self.killed, [])
+
+    def test_ps_failing_after_sigterm_refuses_without_claiming_an_end(self) -> None:
+        busy = self.busy({62032: (1, SERVER)})
+        busy.judge("/w/t", DAY * 2)
+        tables = iter([dict(self.table)])
+        busy.procs = lambda: next(tables, None)
+        busy.kill = lambda pid, sig: self.killed.append((pid, sig))
+        self.assertIn("ps failed after SIGTERM", busy.end("/w/t", wait=0.2))
+        self.assertEqual((self.killed, busy.ended["/w/t"]), ([(62032, WB.signal.SIGTERM)], []))
 
     def test_no_ps_table_ends_nothing(self) -> None:
         busy = WB.Busy([(62032, "/w/t")], me=5, procs=lambda: None, kill=lambda p, s: self.fail("no kill expected"))
@@ -290,6 +337,25 @@ class Sweep(unittest.TestCase):
         self.assertEqual(self.killed, [62032])
         self.assertIn("ended process 62032 (http.server", lines[0])
         self.assertTrue(Path(self.main, ".claude/progress/note.md").is_file(), "progress files are copied first")
+
+    def test_a_refusal_after_one_holder_ended_names_the_one_ended(self) -> None:
+        path = self.tree("agent-c6", lock_pid=None, merged_ago=DAY * 3)
+        table = {62032: (1, SERVER), 62033: (1, "-zsh")}
+        busy = self.held(path, table)
+
+        def kill(pid: int, sig: int) -> None:
+            self.killed.append(pid)
+            table.pop(pid, None)
+            table[62033] = (1, "zsh -c 'make check'")
+
+        busy.kill = kill
+        lines = self.sweep(busy)
+        self.assertTrue(os.path.exists(path), lines)
+        self.assertEqual(self.killed, [62032])
+        kept = [line for line in lines if line.startswith(f"kept {path}")]
+        self.assertEqual(len(kept), 1, lines)
+        self.assertIn("process 62033 changed since the scan", kept[0])
+        self.assertIn("; ended process 62032 (http.server", kept[0])
 
     def test_within_the_day_it_waits_with_the_pid_and_kill_command(self) -> None:
         path = self.tree("agent-c2", lock_pid=None, merged_ago=DAY - timedelta(hours=1))

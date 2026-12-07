@@ -628,7 +628,8 @@ def sweep_repo(
             if refused:
                 if tree.locked:  # put the lock back as it was, so the refusal changes nothing
                     git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
-                lines.append(f"kept {tree.path}: {refused}")
+                ended = "".join(f"; {note}" for note in busy.ended.get(tree.path, []))
+                lines.append(f"kept {tree.path}: {refused}{ended}")
                 continue
             cleanup = busy.ended.get(tree.path, []) + after_removal(tree, main)
             record_removed(tree)
