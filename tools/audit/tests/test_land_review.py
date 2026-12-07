@@ -328,5 +328,36 @@ class SharedList(unittest.TestCase):
                     self.assertIsNone(gh.merge_call())
 
 
+class LaneLine(unittest.TestCase):
+    # why: P-L47; #1781's body began "Lane: P-L44", so its merge event named no lane and the ETA stood
+    def run_job(self, gh: Any) -> tuple[int, str, list[dict[str, Any]]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            lnd = BASE.lander(gh, events=True, events_folder=Path(tmp) / "events", housekeeping=lambda root, **kw: [])
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = LAND.run_job(lnd, 12, log_dir=Path(tmp) / "land")
+            evs = [json.loads(x) for f in (Path(tmp) / "events").glob("*.jsonl") for x in f.read_text().splitlines()]
+        return code, buf.getvalue(), evs
+
+    def test_a_lane_line_with_no_project_refuses_and_merges_nothing(self) -> None:
+        gh = fake(["www/index.html"], body=f"Lane: P-L44\n\n{REVIEWED}")
+        code, out, evs = self.run_job(gh)
+        self.assertEqual(code, 1, out)
+        self.assertIn("PR #12: the PR body starts 'Lane: P-L44'", out)
+        self.assertIsNone(gh.merge_call())
+        self.assertEqual([e["kind"] for e in evs], ["land"])
+
+    def test_the_brief_lane_line_goes_on_the_merge_event(self) -> None:
+        gh = fake(["www/index.html"], body=f"Lane: process-reset P-L44\n\n{REVIEWED}")
+
+        def with_open_list(args: list[str]) -> str:
+            return "[]" if args[:4] == ["pr", "list", "--state", "open"] else str(gh(args))
+
+        code, out, evs = self.run_job(with_open_list)
+        self.assertEqual(code, 0, out)
+        merge = next(e for e in evs if e["kind"] == "merge")
+        self.assertEqual(("process-reset", "P-L44", ""), (merge["project"], merge["lane"], merge.get("lane_open", "")))
+
+
 if __name__ == "__main__":
     unittest.main()
