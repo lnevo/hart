@@ -239,6 +239,17 @@ class WinPush(Base):
         self.assertEqual(r.returncode, 2)
         self.assertIn("absolute", r.stderr)
 
+    def test_no_windows_host_and_no_backup_host_stops_before_the_local_folder_mode(self) -> None:
+        full = dict(os.environ, HART_BACKUP_DIR=str(self.backups), HART_ENV_FILE=str(self.tmp / "none.env"))
+        for name in ("_hart_env_loaded", "BACKUP_WIN_HOST", "HART_WIN_SSH"):
+            full.pop(name, None)
+        full.update(BACKUP_WIN_DIR=str(self.target), BACKUP_WIN_FOLDERS=f"media|{self.a}")
+        r = subprocess.run(["bash", str(PUSH)], cwd=ROOT, env=full, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("HART_WIN_SSH not set on this machine", r.stderr)
+        self.assertFalse(self.target.exists())
+        self.assertFalse((self.backups / "win-last-ok").exists())
+
 
 AGENTS = ROOT / "tools/hosts/backup_launchagents.sh"
 

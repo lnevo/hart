@@ -700,6 +700,22 @@ class StageOnlyRefusals(unittest.TestCase):
             self.assertIn("HART_MQTT_BROKER not set", done.stderr)
             self.assertFalse((Path(tmp) / "stage").exists())
 
+    def test_ship_win_alone_stops_with_no_windows_host_before_any_ssh(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**stage_env(Path(tmp)), "HART_WIN_SSH": ""}
+            (Path(tmp) / "win").mkdir()
+            done = subprocess.run(
+                ["bash", str(STEPS / "ship_win.sh"), str(Path(tmp) / "win")],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertEqual(1, done.returncode, done.stderr[-2000:])
+            self.assertIn("HART_WIN_SSH not set", done.stderr)
+            self.assertFalse((Path(tmp) / "network.log").exists())
+
     def test_refuses_a_folder_with_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             keep = Path(tmp) / "keep.txt"

@@ -99,6 +99,7 @@ REMOTE_TOUCH = re.compile(
 )  # Windows runs LCOS MASTER and takes the deploys
 UNSHOWN = re.compile(r"[$`{}*?\[]")  # an ssh target the text does not spell out
 HOST_KEYS = ("HART_PI_SSH", "HART_WIN_SSH", "HART_PI_WEB_HOST", "HART_MQTT_BROKER")
+NOT_IN_DEFAULTS_ENV = ("HART_WIN_SSH", "HART_MQTT_BROKER")
 ENV_FILES = [os.path.join(HERE, "..", "..", "tools", "env", n) for n in ("defaults.env", "hart.env")]
 
 
@@ -202,6 +203,7 @@ class LayoutEnv:
 
     hosts: frozenset[str]
     values: Mapping[str, str]
+    private: bool = True
 
 
 def git(cwd: str, *args: str) -> str:
@@ -234,6 +236,7 @@ def layout_env() -> LayoutEnv:
     then hart.env, then defaults.env). Read once per hook call."""
     values: dict[str, str] = {}
     main_env = main_checkout_env_file(os.path.join(HERE, "..", ".."))
+    private = all(os.environ.get(k) for k in NOT_IN_DEFAULTS_ENV)
     for path in [ENV_FILES[0], *([main_env] if main_env else []), ENV_FILES[1]]:
         try:
             with open(path, encoding="utf-8") as f:
@@ -243,9 +246,10 @@ def layout_env() -> LayoutEnv:
                         values[m.group(1)] = m.group(2).strip().strip("\"'")
         except OSError:
             continue
+        private = private or path != ENV_FILES[0]
     values.update({k: v for k, v in os.environ.items() if k.startswith("HART_")})
     names = {values.get(k, "") for k in HOST_KEYS}
-    return LayoutEnv(frozenset(n.split("@")[-1].lower() for n in names if n), values)
+    return LayoutEnv(frozenset(n.split("@")[-1].lower() for n in names if n), values, private)
 
 
 def names_host(text: str, hosts: frozenset[str]) -> bool:
@@ -317,8 +321,8 @@ def ssh_problem(
     cmd: SimpleCommand, args: list[str], values: Mapping[str, str], env: LayoutEnv, line: str
 ) -> str | None:
     """An ssh command to a layout host that touches the layout software or opens a shell there, or None.
-    A target the text does not show counts as a layout host; xargs may add remote words from its input,
-    so then the whole line counts as the remote command."""
+    A target the text does not show counts as a layout host, as does any target with no hart.env; xargs may
+    add remote words from its input, so then the whole line counts as the remote command."""
     i, target = 0, ""
     while i < len(args):
         if args[i] in SSH_VALUE_OPTS:
@@ -330,14 +334,15 @@ def ssh_problem(
             break
     host = re.sub(r"^ssh://|:\d+$", "", expand_vars(target, values)).split("@")[-1].lower()
     unshown = (cmd.from_input and (not target or "{}" in target)) or bool(UNSHOWN.search(host))
-    if not (unshown or host in env.hosts):
+    if (guessed := not (unshown or host in env.hosts)) and env.private:
         return None
     where = target or "a host from xargs' input"
+    why = "\ntools/env/hart.env is missing, so the guard counts any ssh target as a layout host." if guessed else ""
     remote = " ".join(args[i + 1 :]) if target else ""
     if not remote and not cmd.from_input:
-        return f"an ssh shell on {where}, which runs whatever it reads"
+        return f"an ssh shell on {where}, which runs whatever it reads{why}"
     if REMOTE_TOUCH.search("\n".join((remote, cmd.stdin, line if cmd.from_input else ""))):
-        return f"an ssh command to {where} that touches the layout software"
+        return f"an ssh command to {where} that touches the layout software{why}"
     return None
 
 
@@ -750,7 +755,8 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
 def operating_message(what: str, flag: OperatingFlag) -> str:
     since = f", since {flag.since}" if flag.since else ""
     reason = f": {flag.reason}" if flag.reason else ""
-    return f"While the operating flag is set (by {flag.by}{since}{reason}), {what} must wait."
+    what, _, more = what.partition("\n")
+    return f"While the operating flag is set (by {flag.by}{since}{reason}), {what} must wait.\n{more}".rstrip()
 
 
 def main() -> int:

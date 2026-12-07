@@ -140,8 +140,8 @@ hart_need() {
     [[ -n "$v" && " $HART_DEFAULTED " != *" $n "* ]] || missing+=("$n")
   done
   [[ ${#missing[@]} -eq 0 ]] && return 0
-  echo "${missing[*]} not set on this machine: put it in tools/env/hart.env (hart.env.example lists it)" \
-    "or the environment" >&2
+  echo "${missing[*]} not set on this machine: set it in tools/env/hart.env (hart.env.example lists it) or the" \
+    "environment, to a value other than the one in tools/env/defaults.env" >&2
   return 1
 }
 

@@ -101,8 +101,9 @@ class Defaults(unittest.TestCase):
         done = self.need({"HART_WIN_SSH": "me@win.example.invalid"}, "HART_WIN_SSH HART_MQTT_BROKER HART_WIN_USERFILES")
         self.assertEqual(done.stdout.strip(), "rc=1")
         self.assertIn(
-            "HART_MQTT_BROKER HART_WIN_USERFILES not set on this machine: put it in tools/env/hart.env", done.stderr
+            "HART_MQTT_BROKER HART_WIN_USERFILES not set on this machine: set it in tools/env/hart.env", done.stderr
         )
+        self.assertIn("other than the one in tools/env/defaults.env", done.stderr)
         self.assertNotIn("HART_WIN_SSH", done.stderr)
 
     def test_hart_need_takes_the_environment_or_hart_env(self) -> None:
@@ -112,6 +113,11 @@ class Defaults(unittest.TestCase):
     def test_hart_need_refuses_a_default_a_parent_script_exported(self) -> None:
         done = self.need({"HART_MQTT_BROKER": DEFAULTS["HART_MQTT_BROKER"]}, "HART_MQTT_BROKER")
         self.assertEqual(done.stdout.strip(), "rc=1")
+
+    def test_example_documents_every_host_setting(self) -> None:
+        text = EXAMPLE.read_text(encoding="utf-8")
+        for name in NAMES:
+            self.assertIn(name, text)
 
 
 class WorktreeWithoutHartEnvReadsTheMainCheckouts(unittest.TestCase):
@@ -148,11 +154,6 @@ class WorktreeWithoutHartEnvReadsTheMainCheckouts(unittest.TestCase):
                 timeout=30,
             )
             self.assertEqual(done.stdout.strip(), "192.0.2.45", "the worktree's own file wins")
-
-    def test_example_documents_every_host_setting(self) -> None:
-        text = EXAMPLE.read_text(encoding="utf-8")
-        for name in NAMES:
-            self.assertIn(name, text)
 
 
 class Order(unittest.TestCase):
