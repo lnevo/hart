@@ -11,8 +11,6 @@ import shell_parse
 AGENT = re.compile(r"[A-Za-z0-9_-]+")
 ISOLATED = re.compile(r"^isolation:\s*[\"']?worktree[\"']?\s*$", re.M)
 MOVES = re.compile(r"(^|[\s;&|(`])(cd|chdir|pushd|popd)(\s|$|[;&|)])|(^|\s)(-C|--chdir)(\s|=|$)|(^|\s)-C\S")
-# why: a word starting with - or + is an option or the dir stack, and a bare name goes through CDPATH
-LEAD_CD = re.compile(r"cd +(?P<dir>(?:/|\.\.?/)[\w./@+,%=-]*|\.\.?) *(&&|;) *")
 MOVERS = {"cd", "chdir", "pushd", "popd"}  # why: chdir is zsh's other name for cd
 CHECKOUT_FLAGS = {"-q", "--quiet", "--ours", "--theirs"}
 REV = re.compile(r"[\w][\w./~^@{}-]*")
@@ -171,22 +169,9 @@ def moves(text: str, cwd: str) -> bool:
     return False
 
 
-def lead_cd(line: str, cwd: str) -> tuple[str, str] | None:
-    found = LEAD_CD.match(line)
-    if not found:
-        return None if moves(line, cwd) else (line, cwd)
-    rest, folder = line[found.end() :], found.group("dir")
-    top, target = checkouts(cwd)[0], os.path.realpath(os.path.join(cwd, found.group("dir")))
-    if not top or not inside(top, cwd, folder) or moves(rest, cwd) or moves(rest, target):
-        return None
-    return rest, target
-
-
 def own_worktree_git(line: str, args: list[str], cwd: str, agent: str = "", agent_id: str = "") -> bool:
-    moved = lead_cd(line, cwd)
-    if moved is None:
+    if moves(line, cwd):  # why: a path is judged from the hook's cwd, so a line that moves the shell is refused
         return False
-    cwd = moved[1]
     if args[:1] == ["restore"]:
         paths = restore_paths(args[1:])
     elif args[:1] == ["checkout"]:

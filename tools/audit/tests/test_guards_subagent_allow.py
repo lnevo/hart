@@ -147,7 +147,7 @@ class GitRestore(Worktrees):
         self.assertEqual(self.rule("git checkout -- a.txt", self.main), "git-write")
         self.assertEqual(self.rule("git checkout -- a.txt", self.other), "git-write")
 
-    def test_a_leading_cd_into_the_own_worktree_passes(self) -> None:
+    def test_a_leading_cd_even_into_the_own_worktree_is_refused(self) -> None:
         sub = os.path.join(self.wt, "sub")
         for command in (
             f"cd {self.wt} && git restore a.txt",
@@ -157,7 +157,15 @@ class GitRestore(Worktrees):
             "cd . && git restore a.txt",
         ):
             with self.subTest(command):
-                self.assertEqual(self.rule(command, self.wt), "")
+                self.assertEqual(self.rule(command, self.wt), "git-write")
+
+    def test_a_cd_through_a_symlink_and_dot_dot_is_refused(self) -> None:
+        # why: the shell's cd is logical, so ./l/.. is the worktree and ../x leaves it; realpath would give sub
+        os.makedirs(os.path.join(self.wt, "sub", "deep"))
+        os.symlink(os.path.join(self.wt, "sub", "deep"), os.path.join(self.wt, "l"))
+        for command in ("cd ./l/.. && git restore ../x", "cd l/.. && git checkout -- ../x"):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command, self.wt), "git-write")
 
     def test_a_cd_anywhere_else_is_refused(self) -> None:
         for command in (
