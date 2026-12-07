@@ -175,6 +175,7 @@ class Browser:
         self.ws = WebSocket("127.0.0.1", int(port), path)
         self.next_id = 0
         self.replies: dict[int, dict[str, Any]] = {}
+        self.abandoned: set[int] = set()
         self.events: dict[str, list[dict[str, Any]]] = {}
         self.cond = threading.Condition()
         self.dead: str | None = None
@@ -187,7 +188,10 @@ class Browser:
                 msg = json.loads(self.ws.recv())
                 with self.cond:
                     if "id" in msg:
-                        self.replies[msg["id"]] = msg
+                        if msg["id"] in self.abandoned:
+                            self.abandoned.discard(msg["id"])
+                        else:
+                            self.replies[msg["id"]] = msg
                     else:
                         self.events.setdefault(msg.get("sessionId", ""), []).append(msg)
                     self.cond.notify_all()
@@ -211,6 +215,8 @@ class Browser:
                     raise CdpError(f"{method}: {self.dead}")
                 left = end - time.monotonic()
                 if left <= 0:
+                    # why: a reply that comes after the timeout is dropped by the reader, not kept for the whole run
+                    self.abandoned.add(mid)
                     raise CdpError(f"{method}: no answer in {timeout:g} s")
                 self.cond.wait(left)
             reply = self.replies.pop(mid)
@@ -304,8 +310,12 @@ class Tab:
     def close(self) -> None:
         try:
             self.b.send("Target.closeTarget", {"targetId": self.target}, timeout=10)
-        except CdpError:
+        except (CdpError, OSError):
             pass
+        finally:
+            # why: the browser lives for the whole run; a closed tab's events are read by nothing after this
+            with self.b.cond:
+                self.b.events.pop(self.session, None)
 
 
 def transferred(events: list[dict[str, Any]]) -> int:

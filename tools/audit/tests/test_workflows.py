@@ -435,7 +435,7 @@ class Lane(unittest.TestCase):
 
         return {
             "read cards": self.CARDS,
-            "measure ux script": got({"Nav": nav, "Mobile": 6.5}),
+            "measure ux script": {**got({"Nav": nav, "Mobile": 6.5}), "errors": {}},
             "measure ux Content": got({"Content": 9}),
         }
 
@@ -500,6 +500,9 @@ class Lane(unittest.TestCase):
             ("measure ux script", {**script, "areas": script["areas"][:1]}),
             ("measure ux script", self.ux_answers(nav=7.3)["measure ux script"]),
             ("measure ux script", self.ux_answers(nav=11)["measure ux script"]),
+            # why: the script's errors are checked in code, so an empty not_run cannot pass unmeasured pages
+            ("measure ux script", {**script, "errors": {"/crew/": "no load event"}}),
+            ("measure ux script", {k: v for k, v in script.items() if k != "errors"}),
             ("measure ux Content", {**two["measure ux Content"], "commit": "d"}),
         ):
             with self.subTest(label=label, answer=answer):
@@ -558,6 +561,10 @@ class Lane(unittest.TestCase):
         self.assertEqual(["m1", "m2"], enum(schemas["measure data"]))
         self.assertEqual(["m1"], enum(schemas["measure ux script"]))
         self.assertEqual(["m1"], enum(schemas["measure ux Content"]))
+        script = next(c["schema"] for c in out["calls"] if c["label"] == "measure ux script")
+        self.assertIn("errors", script["required"])
+        content = next(c["schema"] for c in out["calls"] if c["label"] == "measure ux Content")
+        self.assertNotIn("errors", content["properties"])
         self.assertEqual(["measure", "why"], schemas["measure data"]["items"]["required"])
 
     def test_rescore_names_a_measure_that_did_not_run_by_its_text(self) -> None:

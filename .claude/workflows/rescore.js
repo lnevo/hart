@@ -30,9 +30,13 @@ const NOT_RUN = (measures) => ({
   } : { maxItems: 0 }),
   description: 'each listed measure that did not run, by its id, with why; empty when every one ran',
 })
-const areasSchema = (measures) => ({
+// why: the UX script's "errors" names each page it could not measure; the script agent copies it, so an empty not_run
+// with pages unmeasured is caught in code and not on the agent's word
+const ERRORS = { type: 'object', additionalProperties: { type: 'string' }, description: 'the script\'s "errors" exactly as printed: each page not measured, with why; {} when every page was measured' }
+const areasSchema = (measures, script = false) => ({
   type: 'object',
   properties: {
+    ...(script ? { errors: ERRORS } : {}),
     commit: { type: 'string', description: 'the origin/main commit measured' },
     areas: {
       type: 'array',
@@ -46,7 +50,7 @@ const areasSchema = (measures) => ({
     not_run: NOT_RUN(measures),
     held_back: { type: 'string', description: 'everything else: what was only sampled, a caveat on a measure that ran, a check outside the list, a page that refused a request' },
   },
-  required: ['commit', 'areas', 'value', 'not_run', 'held_back'],
+  required: ['commit', 'areas', 'value', 'not_run', 'held_back', ...(script ? ['errors'] : [])],
 })
 const CARDS = {
   type: 'object',
@@ -130,7 +134,7 @@ const UX_SCRIPT = `make ux-measure COMMIT=${commit} JSON=1`
 const UX_CHECKLIST = 'tools/agent/ux_content.toml'
 const scriptPrompt = (areas) => `Measure the report card category "ux" for a rescore by script, against the live site. Fetch origin first.
 Run ${UX_SCRIPT} in the main checkout (headless Chrome; when make capacity CAN=light says hold, run make remote CMD="${UX_SCRIPT}" instead). It scores the slices' pages listed in wiki/report-cards.md (Website UX, How to measure again) by the fixed rules in tools/agent/ux_rubric.toml and prints JSON, then "wrote <path>".
-Return its "commit" as commit and each entry of its "areas" as {area, score, measured}, copied exactly: never change a score or a measurement, and never score an area yourself. These ${areas.length} areas: ${areas.join(', ')}. The value is their mean.
+Return its "commit" as commit, its "errors" as errors, and each entry of its "areas" as {area, score, measured}, copied exactly: never change a score or a measurement, and never score an area yourself. These ${areas.length} areas: ${areas.join(', ')}. The value is their mean.
 If the script exits non-zero, or its "errors" names any page, put m1 in not_run with the message: a page not measured leaves the card not measured.
 held_back takes only what the numbers miss: the script's contrast_incomplete counts (axe could not decide them), anything you saw on the pages that no rule measures, and the path it wrote.
 The measure, with its id:
@@ -152,7 +156,7 @@ async function measureUx() {
   const scriptAreas = [...new Set(cards.ux.areas)].filter((a) => !(a in siteWide))
   const jobs = [
     { key: 'script', names: scriptAreas, measures: [UX_SCRIPT], run: () => agent(scriptPrompt(scriptAreas),
-      { label: 'measure ux script', phase: 'Measure', agentType: REVIEWER.ux, schema: areasSchema([UX_SCRIPT]) }) },
+      { label: 'measure ux script', phase: 'Measure', agentType: REVIEWER.ux, schema: areasSchema([UX_SCRIPT], true) }) },
     ...Object.entries(siteWide).map(([area, how]) => ({ key: area, names: [area], measures: [how], run: () => agent(sitePrompt(area, how),
       { label: `measure ux ${area}`, phase: 'Measure', agentType: REVIEWER.ux, schema: areasSchema([how]) }) })),
   ]
@@ -161,6 +165,9 @@ async function measureUx() {
     if (!scored(m)) return { why: `${jobs[i].key}: ${why(m, jobs[i].measures)}` }
     if (!sameNames(m, jobs[i].names)) return { why: `${jobs[i].key} returned areas ${m.areas.map((a) => a.area).join(', ')}, not ${jobs[i].names.join(', ')}` }
   }
+  const errs = results[0].errors
+  if (!errs || typeof errs !== 'object' || Array.isArray(errs)) return { why: 'script: the agent did not return the script\'s "errors"' }
+  if (Object.keys(errs).length) return { why: `script: not measured: ${Object.entries(errs).map(([p, e]) => `${p} (${e})`).join('; ')}` }
   const offHalf = results[0].areas.filter((a) => !onHalf(a.score))
   if (offHalf.length) return { why: `script: ${offHalf.map((a) => `${a.area} ${a.score}`).join(', ')} is not a score the script gives` }
   const commits = [...new Set(results.map((m) => m.commit))]

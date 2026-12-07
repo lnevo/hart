@@ -219,6 +219,104 @@ class Rules(unittest.TestCase):
         self.assertIn("4 of 200 tap targets fail on 1 of 2 pages", got["mobile"]["measured"])
 
 
+class Runs(unittest.TestCase):
+    """A run with a page not measured or a link not reached is not cached and exits 2 (review of PR #1847)."""
+
+    def args(self, fresh: bool = False) -> Any:
+        return ux_measure.argparse.Namespace(commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=fresh)
+
+    def run_with(self, pages: dict, status: dict[str, int]) -> tuple[Any, dict, list[Path]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(ux_measure, "CACHE", Path(tmp)),
+                mock.patch.object(ux_measure, "measure", return_value=pages),
+                mock.patch.object(ux_measure, "check_links", return_value={"status": status, "ids": {}}),
+            ):
+                path, result = ux_measure.run(self.args(), lambda m: None)
+            return path, result, sorted(Path(tmp).iterdir())
+
+    def test_a_page_not_measured_is_not_cached(self) -> None:
+        path, result, files = self.run_with({"/a/": {"error": "no load event"}}, {})
+        self.assertIsNone(path)
+        self.assertEqual({"/a/": "no load event"}, result["errors"])
+        self.assertEqual([], files)
+
+    def test_a_link_not_reached_is_not_cached(self) -> None:
+        path, result, files = self.run_with({"/a/": Rules().page_data()}, {"http://site/b/": 0})
+        self.assertIsNone(path)
+        self.assertEqual(["http://site/b/"], result["unreached"])
+        self.assertEqual([], files)
+
+    def test_a_full_run_is_cached(self) -> None:
+        path, result, files = self.run_with({"/a/": Rules().page_data()}, {"http://site/b/": 200})
+        self.assertIsNotNone(path)
+        self.assertEqual([path], files)
+        self.assertEqual({}, result["errors"])
+
+    def test_a_page_not_measured_exits_2(self) -> None:
+        for errors, code in (({"/a/": "no load event"}, 2), ({}, 0)):
+            result = {
+                "areas": [],
+                "mean_of_eight": 0,
+                "contrast_incomplete": {},
+                "errors": errors,
+                "unreached": [],
+            }
+            with self.subTest(errors=errors), mock.patch.object(ux_measure, "run", return_value=(None, result)):
+                with mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+                    self.assertEqual(code, ux_measure.main(["--pages", "/a/"]))
+
+    def test_a_link_is_tried_twice_before_it_counts_as_not_reached(self) -> None:
+        with mock.patch.object(ux_measure, "head_once", side_effect=[0, 200]) as once:
+            self.assertEqual(200, ux_measure.head("http://site/b/"))
+        self.assertEqual(2, once.call_count)
+        with mock.patch.object(ux_measure, "head_once", return_value=0) as once:
+            self.assertEqual(0, ux_measure.head("http://site/b/"))
+        self.assertEqual(2, once.call_count)
+
+    def test_a_chrome_that_dies_leaves_that_page_not_measured(self) -> None:
+        browser = mock.MagicMock()
+        browser.__enter__.return_value = browser
+        with (
+            mock.patch.object(ux_measure.ux_cdp, "Browser", return_value=browser),
+            mock.patch.object(ux_measure, "axe_source", return_value=""),
+            mock.patch.object(ux_measure, "measure_page", side_effect=BrokenPipeError(32, "Broken pipe")),
+        ):
+            got = ux_measure.measure(["/a/", "/b/"], "http://site", RUBRIC, 2, lambda m: None)
+        self.assertEqual({"/a/", "/b/"}, set(got))
+        self.assertTrue(all("Broken pipe" in d["error"] for d in got.values()))
+
+
+class CdpMemory(unittest.TestCase):
+    """A closed tab's events and a reply after a timeout are freed (review of PR #1847)."""
+
+    def browser(self, ws: Any) -> Any:
+        b = object.__new__(ux_cdp.Browser)
+        b.ws, b.next_id, b.replies, b.events, b.abandoned = ws, 0, {}, {}, set()
+        b.cond, b.dead = threading.Condition(), None
+        return b
+
+    def test_a_closed_tab_drops_its_events_even_when_chrome_is_gone(self) -> None:
+        ws = mock.MagicMock()
+        ws.send.side_effect = BrokenPipeError(32, "Broken pipe")
+        b = self.browser(ws)
+        b.events = {"s1": [{"method": "Network.dataReceived"}], "s2": [{"method": "Page.loadEventFired"}]}
+        tab = object.__new__(ux_cdp.Tab)
+        tab.b, tab.target, tab.session = b, "t1", "s1"
+        tab.close()
+        self.assertEqual({"s2"}, set(b.events))
+
+    def test_a_reply_after_the_timeout_is_not_kept(self) -> None:
+        ws = mock.MagicMock()
+        b = self.browser(ws)
+        with self.assertRaises(ux_cdp.CdpError):
+            b.send("Page.navigate", timeout=0.01)
+        ws.recv.side_effect = ['{"id": 1, "result": {}}', ux_cdp.CdpError("closed")]
+        b._read()
+        self.assertEqual({}, b.replies)
+        self.assertEqual(set(), b.abandoned)
+
+
 class Pages(unittest.TestCase):
     WIKI_SLICE = {
         "n": 3,

@@ -147,7 +147,16 @@ def measure_page(browser: ux_cdp.Browser, url: str, probe: str, axe: str, rubric
     return out
 
 
-def head(url: str) -> int:
+def head(url: str, tries: int = 2) -> int:
+    """The status of url; 0 when it was not reached in tries attempts (a timeout or a dropped connection)."""
+    for _ in range(tries):
+        got = head_once(url)
+        if got:
+            return got
+    return 0
+
+
+def head_once(url: str) -> int:
     for method in ("HEAD", "GET"):
         req = urllib.request.Request(url, method=method, headers={"User-Agent": AGENT})
         try:
@@ -308,8 +317,9 @@ def measure(
         def one(path: str) -> tuple[str, dict[str, Any]]:
             try:
                 got = measure_page(browser, base.rstrip("/") + path, probe, axe, rubric)
-            except ux_cdp.CdpError as err:
-                got = {"error": str(err)}
+            except (ux_cdp.CdpError, OSError) as err:
+                # why: a Chrome that exits mid-run breaks the socket with an OSError; that page is not measured
+                got = {"error": str(err) or type(err).__name__}
             log(f"{path}: {'error ' + got['error'] if 'error' in got else 'done'}")
             return path, got
 
@@ -318,7 +328,7 @@ def measure(
     return out
 
 
-def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path, dict[str, Any]]:
+def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | None, dict[str, Any]]:
     rubric = load_rubric()
     commit = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "--verify", f"{args.commit}^{{commit}}"],
@@ -348,8 +358,12 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path, dic
         "contrast_incomplete": contrast_note(pages),
         "link_targets": len(linked["status"]),
         "errors": {p: d["error"] for p, d in pages.items() if "error" in d},
+        "unreached": sorted(u for u, s in linked["status"].items() if s == 0),
         "pages": {p: {**d, "faults": scored["faults"][p]} for p, d in pages.items()},
     }
+    # why: a page not measured or a link not reached may pass on the next run; a cached copy would repeat it
+    if result["errors"] or result["unreached"]:
+        return None, result
     CACHE.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, indent=1, sort_keys=True), encoding="utf-8")
@@ -372,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ux_measure: {err}", file=sys.stderr)
         return 1
     if a.json:
-        keep = ("commit", "base", "axe", "areas", "mean_of_eight", "contrast_incomplete", "errors")
+        keep = ("commit", "base", "axe", "areas", "mean_of_eight", "contrast_incomplete", "errors", "unreached")
         print(json.dumps({k: result[k] for k in keep}, indent=1))
     else:
         for area in result["areas"]:
@@ -382,8 +396,14 @@ def main(argv: list[str] | None = None) -> int:
         )
         for p, e in result["errors"].items():
             print(f"not measured: {p}: {e}")
-    print(f"wrote {path}")
-    return 0
+    for u in result.get("unreached", []):
+        print(f"not reached: {u}")
+    if path is None:
+        print("not cached: a page was not measured or a link not reached; the next run measures again")
+    else:
+        print(f"wrote {path}")
+    # why: exit 2 so a caller (rescore.js, make) cannot take a run with unmeasured pages as a full score
+    return 2 if result["errors"] else 0
 
 
 if __name__ == "__main__":
