@@ -44,8 +44,7 @@ def check(
     return add
 
 
-def waits_on_pr(p: Item, ln: Item) -> bool:
-    """A lane with an open PR keeps its state on a done or paused project, as close_rules.close keeps it."""
+def waits_on_pr(p: Item, ln: Item) -> bool:  # why: close_rules.close keeps a lane whose PR is open
     return bool(set(ln.get("prs") or []) & set(p.get(OPEN) or ()))
 
 
