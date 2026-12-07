@@ -356,7 +356,7 @@ class Clock:
 
 class Wait(unittest.TestCase):
     def test_it_checks_every_30_s_until_the_class_fits(self) -> None:
-        clock, lines = Clock(), []
+        clock, lines = Clock(), list[str]()
         loads = iter([8.0, 8.0, 8.0, 2.0])
         go, line = capacity.wait_for(
             "edit", 1800, snap=lambda: snap(load1=next(loads)), sleep=clock.sleep, now=clock.now, say=lines.append
@@ -367,7 +367,7 @@ class Wait(unittest.TestCase):
         self.assertEqual(len(lines), 1, lines)
 
     def test_a_timeout_returns_the_last_hold_line(self) -> None:
-        clock, seen = Clock(), []
+        clock, seen = Clock(), list[float]()
 
         def busy() -> capacity.Snapshot:
             seen.append(clock.t)
