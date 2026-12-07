@@ -48,14 +48,13 @@ class ProjectLike(Protocol):
 
 
 def close(p: ProjectLike, open_pr: Collection[str] = ()) -> None:
-    """open_pr: the ids of lanes with an open PR; such a lane (review, or blocked) keeps its state until the PR ends."""
     to = {"done": "closed", "paused": "paused"}.get(p.status)
     if to is None:
         return
     if p.status == "done":
         p.coordinator, p.eta, p.eta_at = "", "", ""
     for ln in p.lanes:
-        if ln.status not in KEEPS and ln.id not in open_pr:
+        if ln.status not in KEEPS and ln.id not in open_pr:  # why: a blocked lane with an open PR waits for it too
             ln.status, ln.eta, ln.eta_at = to, "", ""
             if to == "closed":
                 ln.blocker = ""

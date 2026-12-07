@@ -244,10 +244,7 @@ def read_seen(path: Path) -> dict[str, Any] | None:
 
 
 def portal_stale(stamp: Mapping[str, Any] | None, now: datetime, seen: Mapping[str, Any] | None) -> list[Notice]:
-    """A stopped build: two hourly checks, PORTAL_STALE or more apart, read the same stale stamp.
-
-    One stale reading is not enough: after a Mac sleep the check can run before cron's next minute build.
-    """
+    # why: one stale reading can be a check after a Mac wake that ran before cron's next minute build
     if stamp is None or seen is None or not stale(stamp, now) or seen.get("built") != stamp["built"]:
         return []
     if now - datetime.fromisoformat(str(seen["at"])) < PORTAL_STALE:
