@@ -8,16 +8,22 @@ Every card shows its score as a letter with + or -, the number beside it (owner,
 
 ## Project overall
 
-The scores are a reviewer's judgment, and each one rests on the measurements in the table. Overall: C, 7.5 (2026-10-31, first pass), B-, 8 (2026-10-31, after the gates), B, 8.5 (2026-11-22), A-, 9 (2026-11-27, after the six code-quality waves).
+The scores are a reviewer's judgment, and each one rests on the measurements in the table. Overall: C, 7.5 (2026-10-31, first pass), B-, 8 (2026-10-31, after the gates), B, 8.5 (2026-11-22), A-, 9 (2026-11-27, after the six code-quality waves), A-, 9.2 (2026-12-07 at `05b351e0`, after the process reset, P-L0 to P-L51; the mean of the six areas, 9.17).
 
-| Area | 10-31 | 11-22 | 11-27 | Measured on 2026-11-27 |
-|---|---|---|---|---|
-| Knowledge and decisions | 9 | 9 | 9.5 | 40 ADRs (31 on 11-22) and 20 pipeline pages. Status is one file per entry (ADR-038). Wiki cells are capped at 80 words. The 11-27 audit found 2 broken links. |
-| AI instructions | 9 | 9 | 9.5 | `AGENTS.md` is 65 lines and 980 words (109 lines on 11-22), held by the 70-line, 1,000-word check. There are 11 skills and 10 named agents. |
-| Workflow | 8 | 9 | 9 | 1,815 commits, 856 merges and 1 revert since 11-22. There is one cross-session merge queue (`coordinate` skill). The median green CI run is about 6 minutes (about 2.5 on 11-22). |
-| Verification | 7 | 8.5 | 9 | About 7,000 test functions in 416 test files (about 3,950 on 11-22). The habits and mypy counts are ratcheted. The last 100 CI runs were 84 passed, 1 failed and 14 cancelled (81, 7 and 11 on 11-22). |
-| Organization | 8 | 8 | 8.5 | Scripts over 1,000 lines fell from 11 to 3, and one of them is parked. `signal_coordinator.py` is 648 lines and `build_device_map.py` 520. The code report card is B+ (3.30), up from B- (2.86). `railroad_facts.py` (1,286) and `devices.py` (1,154) are still large, across 841 Python files. |
-| Subagents | 6.5 | 7.5 | 8.5 | `general-purpose` was 140 of 527 chosen launches (27%) for 2026-11-22 to 11-27, down from 68%. It was 54% of every launch. The leaders were `finding-verifier` (185), `tool-fixer` (58) and `schematic-builder` (39). |
+| Area | 10-31 | 11-22 | 11-27 | 12-07 | Measured on 2026-12-07 at `05b351e0` |
+|---|---|---|---|---|---|
+| Knowledge and decisions | 9 | 9 | 9.5 | 9.4 | 39 ADRs (40 on 11-27, so one fewer). The computed proposal is kept. |
+| AI instructions | 9 | 9 | 9.5 | 9.7 | Root `AGENTS.md` 43 lines and 500 words (65 and 980 on 11-27); 13 skills (8,479 words, the largest 1,329) and 13 named agents. The computed proposal is kept. |
+| Workflow | 8 | 9 | 9 | 9.2 | Judged. 2,274 commits, 1,046 merges and 1 revert since 11-27. Median green CI run about 3.9 minutes (6 on 11-27). The last 100 runs: 46 passed, 0 failed, 3 cancelled, 49 skipped, 2 blank. The merge queue is unchanged. 4 of 21 lane PRs were re-landed. Up for faster CI and no failures. |
+| Verification | 7 | 8.5 | 9 | 9.3 | 8,897 test functions in 529 test files (about 7,000 in 416 on 11-27); code card 3.479 (B+); 0 failed CI runs in the last 100. The computed proposal is kept. |
+| Organization | 8 | 8 | 8.5 | 8.4 | 4 Python files over 1,000 lines (3 on 11-27): `railroad_facts.py` 1,508, `devices.py` 1,305 and a vendored `qrcode.js` at 2,297. 32 C and D files of 656 graded in the code card. The computed proposal is kept. |
+| Subagents | 6.5 | 7.5 | 8.5 | 9 | Judged. `general-purpose` was 180 of 1,087 chosen launches for 11-27 to 12-07 (16.6%, 27% before, target under 50%), and 433 of 1,340 with skill forks (32.3%). Leaders: `finding-verifier` 573, `general-purpose` 180, `tool-fixer` 126. 18 turn-limit stops last week held it at 9. |
+
+Held back on 2026-12-07:
+- Knowledge and decisions, AI instructions, Verification and Organization are scored from the computed proposal (`make report-cards`); Workflow and Subagents are judged from git, `gh` and `agent_launch_count.py`.
+- The CI median rests on the 46 green runs of the last 100; 49 were skipped.
+- Session logs were read only for the launch count. Why 4 PRs were re-landed and the 18 turn-limit stops were not looked into.
+- The Python file count, the two largest-file claims and the 11-27 baselines were not re-checked against the old tables.
 
 Held back on 2026-11-27:
 - **Verification:** the local `./tools/check.sh` failure in a fresh worktree on the Mac (unit-cats `No module named 'PIL'` under Homebrew Python, and `test_check_stamps`, whose nested audit run runs unit-cats) was one cause: the stamp-audit hook hid Homebrew's sitecustomize. LE-L12 (#1351, [wave-loose-ends](../archive/history/wiki/projects/wave-loose-ends.md)) fixed it; both jobs pass in a fresh subagent worktree under Homebrew Python 3.13. The group D split of `signal_coordinator.py` was accepted without a live test.
@@ -45,28 +51,49 @@ Line-weighted average over the graded source files, parked code left out. Owner,
 
 The final card covers 534 source files and 123,997 lines; the margin over B+ is 117 grade-point-lines. A cleanup must not lower the card: check fix PRs against the grade habits in `AGENTS.md` before merge (copied helpers, dates in comments, `from None`, `sys.exit` in library code), or have the files graded before merge. On 2026-11-27 the loose-ends round took the average from 3.301 to 3.298, and the fixes after it (#1361 pipefail, #1362 deploy gate) ended at 3.297, because each added copied shell blocks, dated text and long history comments and the regrade ran only after the merge. The owner stopped it: "we're backtracking now." The leftovers round regraded at 3.298, a B, 0.002 under B+. Do not open a fix-the-fix round just to recover grade points without asking the owner first.
 
+Rescored on 2026-12-07: B+, about 3.44, an estimate on this hand-graded series (the owner chose this on 2026-12-07 over a new series or a regrade). No file was graded by hand. `make report-cards` grades with `tools/agent/report_cards_rubric.toml`; on the 534 files graded by hand on 11-27, taken at both commits, it gives 3.493, and 0.051 is taken off for its bias at `75d10992a`, the last hand-graded commit, which leaves 3.44.
+
+| Area | 11-27 (hand) | 12-07 | Measured on 2026-12-07 |
+|---|---|---|---|
+| Line-weighted grade over the 534 hand-graded files | 3.298 | 3.44 (estimate) | Automatic grader 3.493 on the same 534 files, less its +0.051 bias at `75d10992a`. Not a hand grade. |
+| All graded files, automatic grader (not comparable) | | 3.479 | 656 graded files and 167,218 lines at `05b351e0` (657 files, still 3.479, at `793dd77b5`); 460 A-range files, 32 C and D files; 5 parked files listed, not graded. Lowest: `speedmatch/analyze.py` 1.27, `tools/agent/worktrees.py` 1.34, `tools/status/work.py` 1.46, `speedmatch/pom_guard.py` 1.48, `tools/schematic/panel_stamps.py` 1.70. |
+
+Why 3.479 and its 32 C and D files are not set beside 3.298:
+- A different set: 656 files against the 534 graded by hand.
+- A wider scale: the automatic grader uses more of the low end than the hand grades did, so its 32 C and D files do not compare with the hand count.
+- Calibration: against the hand grades its mean absolute error is 0.029, with a +0.051 bias at the last hand-graded commit.
+
+Held back on 2026-12-07:
+- The 3.44 is an estimate, not a hand grade; no file was read by hand.
+- The bias was measured at one commit (`75d10992a`) and is assumed to hold at today's.
+
 ## Data
 
-The data review of 2026-11-25 set seven priorities for a long-term data plan; [ADR-039](decisions/ADR-039-data-masters-in-git.md) took them on, and the [data-masters](projects/data-masters.md) lanes did phase 1. Rescored on 2026-11-27 at `c948929a`: about 8 of 10 (B-), against roughly 4 (F) before ADR-039 (the first review gave no number).
+The data review of 2026-11-25 set seven priorities for a long-term data plan; [ADR-039](decisions/ADR-039-data-masters-in-git.md) took them on, and the [data-masters](projects/data-masters.md) lanes did phase 1. Rescored on 2026-11-27 at `c948929a`: about 8 of 10 (B-), against roughly 4 (F) before ADR-039 (the first review gave no number). Rescored on 2026-12-07 at `05b351e0`, after the process reset (P-L0 to P-L51): B, 8.5, with each area scored for the first time. The mean of the seven areas is 7.4; the card is moved up to 8.5 because the two phase 2 areas are parked on purpose and every phase 1 gap named on 11-27 is closed.
 
-| # | Recommendation (2026-11-25) | State on 2026-11-27 |
-|---|---|---|
-| 1 | A catalogue by kind of record: key, master, copies, outside tools | Done. `docs/data/entities.csv` has 43 kinds, each with which side wins during a session. |
-| 2 | Column sidecars for every master, validated in `check.sh` | Mostly done. 29 sidecars; 20 check references into other files (35 in all). The `data-schemas` step in `checks.toml` runs `check_data.py`: 29 of 29 pass in 0.15 s. Hand-kept JSON masters have schema checks (L11). |
-| 3 | Stable keys, assigned once, not tied to row order or public names | Done. `industry_id` and spots, train symbols, station and control point ids, block `id`; locos keyed on `roster_id`; `occupancy_bindings.csv` retired (L12); turnout control points come from `hartlib.places` (L15). |
-| 4 | Drift reports: repo masters against STS, Operations Pro and JMRI | Phase 2, not started (owner, 2026-11-25). `make orient` shows what waits on a host to be ingested. |
-| 5 | No spreadsheet as an input | Done. v86 is output only; the signal split, v85 and the industry routing matrix are archived. `tools/wiring/node_grid_svg.py` still draws the site's node grid from the owner's grid workbook (outside git, mapped as an unstructured input): a drawing, not records. |
-| 6 | A read-only SQLite built from the masters | Phase 2, not started. |
-| 7 | A database as master only when several people edit at once | Not done, as intended. `serve_portal.py`'s edit API for `archive.json` and `gallery.json` is the case to watch. |
+| # | Recommendation (2026-11-25) | 12-07 | Measured on 2026-12-07 at `05b351e0` |
+|---|---|---|---|
+| 1 | A catalogue by kind of record: key, master, copies, outside tools | 9.5 | `docs/data/entities.csv` has 47 kinds (43 on 11-27); each row has key, master, copies, outside tools and which side wins. |
+| 2 | Column sidecars for every master, validated in `check.sh` | 9 | 44 `*.columns.csv` (29); `check_data.py` passes 40 of 40. The car master, `wiring.csv`, `lcos_nodes.csv` and `sheets.csv` now have sidecars. Still none for the generated `schematic/masts.csv` and the hand-kept `HART_CC_Waybill_Inventory.csv`. `devices_field.csv` and `devices_generated.csv` share `devices.columns.csv`. Hand-kept JSON masters have schema checks. |
+| 3 | Stable keys, assigned once, not tied to row order or public names | 9.5 | Unchanged from 11-27: `industry_id` and spots, train symbols, station and control point ids, block `id`, `roster_id`. Not re-audited in depth; `entities.csv` lists a key for every kind. |
+| 4 | Drift reports: repo masters against STS, Operations Pro and JMRI | 4 | Not started; phase 2 is parked ([data-masters](projects/data-masters.md)). The only compare tools are `card_pipeline/car_compare.py` (cars) and the speedmatch compare scripts. |
+| 5 | No spreadsheet as an input | 8.5 | Two readers outside archive and tests: `tools/wiring/node_grid_svg.py` reads the owner's grid workbook (a drawing input, not records); `write_inventory.py` reads back only its own output for `--check`, which does not count. |
+| 6 | A read-only SQLite built from the masters | 3 | Not started; no builder in the tree. Phase 2. |
+| 7 | A database as master only when several people edit at once | 9 | Not done, as intended. `serve_portal.py`'s edit API for `archive.json` and `gallery.json` was not re-checked. |
 
 Beyond the seven: the DecoderPro roster became a repo master (N8, #1220), and the places and devices follow-ups merged (N1, #1216).
 
-Held back on 2026-11-27:
+Held back on 2026-12-07:
+- `check_data.py` ran in a checkout 3 commits behind `05b351e0`; `git diff` showed no change to the checker, `docs/data` or the sidecars.
+- Key stability (3) and the `serve_portal.py` edit API (7) were not re-audited; the JSON masters were not re-verified. Drift or SQLite work outside the tree was not looked for.
+- The 8.5 is a judgment above the 7.4 mean of the areas.
+
+Held back on 2026-11-27 (the four sidecars are done since):
 - Masters with no sidecar, so a bad row fails no check: the car master `ops/hart-ops/data/image_metadata.csv`, `wiring.csv`, `schematic/lcos_nodes.csv` and `schematic/sheets.csv`.
 - Phase 2 has not started. The checks prove the masters agree with each other, not with what STS, Operations Pro and JMRI hold, which is where a session's data goes wrong.
 
 If the data card is revisited, in this order:
-1. Sidecars for the car master, `wiring.csv`, `lcos_nodes.csv` and `sheets.csv`.
+1. Sidecars for `schematic/masts.csv` and `HART_CC_Waybill_Inventory.csv`.
 2. Phase 2 drift reports per kind of record, starting with cars (`bin/cars compare` exists) and locos, then the direction each field flows.
 3. The read-only SQLite from the masters, for questions across files and the site build (built, not committed: ADR-036).
 
@@ -78,19 +105,29 @@ How to measure again:
 
 ## Website UX
 
-Scores: D+, 6.8 (2026-11-28, first formal pass at `8515ccc7`), C, 7.3 (2026-11-28, after the [UX round](../archive/history/wiki/projects/ux-round.md), live at `5c392d9f`), C, 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas), C+, 7.8 (2026-11-28, after the [follow-ups](../archive/history/wiki/projects/followups-handoff.md), live at `50a8b5ea`, colour contrast measured for the first time; each higher same-day score adds a point on the chart). Three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scores eight areas. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
+Scores: D+, 6.8 (2026-11-28, first formal pass at `8515ccc7`), C, 7.3 (2026-11-28, after the [UX round](../archive/history/wiki/projects/ux-round.md), live at `5c392d9f`), C, 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas), C+, 7.8 (2026-11-28, after the [follow-ups](../archive/history/wiki/projects/followups-handoff.md), live at `50a8b5ea`, colour contrast measured for the first time; each higher same-day score adds a point on the chart), C+, 7.7 measured (2026-12-07 on the live site, after the process reset, P-L0 to P-L53: three slices and a content pass; not published, the card stays 7.8). Three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scores eight areas. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
 
-| Area | After part 2 | After the follow-ups | Measured after the follow-ups (2026-11-28, live at `50a8b5ea`) |
+| Area | 11-28 | 12-07 | Measured on 2026-12-07 on the live site (98 pages, GET and HEAD only) |
 |---|---|---|---|
-| Navigation and wayfinding | 7.5 | 8 | Slices 8.5, 7.5, 7.5 (the third provisional). Menu button at every width opens on Enter, Esc returns focus; search works; jump lists on plants, railroads, helix, history and 5 of 7 hubs; layout, photos, articles and roster have none. |
-| Layout and readability | 7.5 | 8 | 2 of 92 pages scroll sideways at 375 px (library/chartiers-valley-railroads 817 px, library/repository-guide 459 px, a long URL and a code path); one h1 on every page. |
-| Mobile | 7.5 | 7 | Slices 7, 6.5, 8. Footer links 42 px tall (19 before), 34 to 37 px wide; crew-sheet block targets under 32 px 22 (45); 755 non-inline targets under 40 px site-wide; the layout map's 146 dots are 12 px. |
-| Accessibility | 8 | 8 | Skip link and main#main on 92 of 92; 0 images without alt; 8 visible tablists pass arrows, Home and End, wiring and tables-file with tabpanels. Contrast measured for the first time (axe-core): fails on 12 pages, 27 nodes (white on #f00 chips 4.0:1 on 10 pages, plants 4.38:1, railroads 3.99:1, pipeline map 3.27:1); 17 pages have unfocusable scrollers (a wider count than the 3 before). |
-| Clarity for a first-time reader | 6.5 | 7 | Slices 7.5, 7, 7. 26 pages gloss codes on first use; crew sheets say Crew Instructions and Revision; about, articles, plants and railroads read with JS off. Still bare: crew/index (CK1, NVL, DS, YM), railroads (B&O, P&WV, PRR); photos and roster show nothing with JS off. |
-| Consistency across pages | 6.5 | 8 | Header, footer, title, description, h1 and lang on 92 of 92 (89 of 94 before); cut plans, Publication Standards and the pipeline map now on the template; sentence case on h1 and title; one name, Plants. |
-| Weight and speed | 8 | 7.5 | Median page with images 51 KB; 6 pages over 1 MB (layout-docs 3.5 MB, clinic 2.2 MB, schematic-maps 1.7 MB); logos 60 to 85% lighter as WebP. First full count of image bytes per page, so not a regression. |
-| Links and errors | 9 | 9 | 0 dead internal links in about 4,000 targets on 92 pages; one dead external (a news.google.com newspapers link on two library pages). |
-| Content and value | 8 | 8 | Visitor 7, crew member 8.5, model railroader 8, historian 8.5. 7 small conflicts, among them 1900 in the lede against 1899 a paragraph later, and two miles of rail against about 11 miles built. |
+| Navigation and wayfinding | 8 | 7.5 | Slices 8, 8 and 7. Slice 3, measured for the first time (held at 7.5 on 11-28), has 11 pages with 4 or more h2s and no jump list: behind/bridge, layout-docs, panel-evolution and signals; crew/, maps/east-end and maps/south-yard; the three guides; operators/cards. |
+| Layout and readability | 8 | 8 | 2 of 98 pages overflow at 375 px (headless Chrome, device emulation): `/crew/ck1/` 741 px and `library/lcos-sheets.html` 478 px. The two pages that overflowed on 11-28 are fixed. |
+| Mobile | 7 | 6.5 | Tap targets under 32 px: plants 149 of 167 and the layout map 149 of 166. Counted more strictly than on 11-28 (every link, button and tab outside running text). |
+| Accessibility | 8 | 8 | axe-core 4.14.1 on all 98 pages: 17 pages, 124 nodes, 7 rules, none critical. Unfocusable scrollers on 0 pages (17 on 11-28); colour contrast on 4 pages, 67 nodes, mostly `library/lcos-differences` and `lcos-sheets` (12 pages). |
+| Clarity for a first-time reader | 7 | 7 | With JS off, photos and roster now show text. Still thin: briefing 55 characters, sitemap 115, behind/wiring 228, layout 696. crew/ now glosses its codes in the lede. |
+| Consistency across pages | 8 | 8.5 | Description, viewport, lang and one h1 on every page; the 9 files with no description are redirect or noindex stubs. |
+| Weight and speed | 7.5 | 7 | 4 pages over 1 MB (6 on 11-28): photos 7.3 MB, layout-docs 2.6 MB, clinic 1.1 MB, schematic-maps-article 1.1 MB. |
+| Links and errors | 9 | 9 | About 2,786 internal targets on the 98 pages, 0 non-200. External links not checked. |
+| Content and value | 8 | 8 | Per audience: first-time visitor 7.5, crew 8.5, model railroader 8, local historian 8. 5 conflicts between pages (7 on 11-28); of 9 claims checked against sources, 6 confirmed, 1 partly, 2 not found. |
+
+The mean of the nine is 7.72, so 7.7. SLIP: 7.8 to 7.7. Not published on the card: on 2026-12-07 the owner chose to publish only scores that improved, so the portal keeps 7.8 until the drops are fixed. Mobile fell on a stricter tap-target count and Navigation on slice 3's first real measurement, so most of the drop is a stricter look; Weight fell because 4 pages are still over 1 MB under a full per-page sum.
+
+Held back on 2026-12-07:
+- Nothing was checked on a real phone or with a screen reader.
+- Contrast in dark mode and on hover or focus was not measured.
+- External links were not checked.
+- 35 of the 98 pages are in no slice (the ai/ pages, ap, exam, play, briefing, docs, build/files and ten library articles); only the site-wide measures (axe-core, 375 px, weight, links, descriptions) covered them.
+
+The 11-28 table (after part 2 and after the follow-ups, live at `50a8b5ea`) is in git history before this rescore.
 
 The 7.3 pass summed live image weight per page and the first did not, so Weight and speed fell without a page getting heavier. Over the eight areas alone, part 2 scores 7.56.
 
@@ -109,7 +146,11 @@ If the UX card is revisited, in this order:
 6. Overflow at 375 px on two library pages (a long URL and a code path).
 
 How to measure again:
-- Brief three `site-reviewer` agents with the UX lens on the same three slices against the live site, asking each for the eight areas scored with one measurement apiece.
+- Brief three `site-reviewer` agents with the UX lens on the same three slices against the live site, asking each for the eight areas scored with one measurement apiece. The slices of 2026-12-07 (63 distinct pages: slice 1 shares seven hubs with slice 2 and the crew, behind, guides and operators hubs with slice 3):
+  - Slice 1, navigation and hubs (15 pages): `/`, about, history, operators, behind, ai, build, crew, guides, layout, photos, articles, roster, helix, sitemap.
+  - Slice 2, railroad content (21 pages): plants, railroads, helix, history, layout, photos, roster, articles, build, build/roadbed, build/track-plan, and the library pages chartiers-valley-railroads, kirwan-heights-industrial-district, neville-island-coke-cement-chemical-history, pittsburgh-ohio-valley-railway, pohc-line-industries, coke-making-in-beehive-ovens, pcc-pig-iron-1951, coraopolis-record-opinion, voices-of-the-pov, repository-guide.
+  - Slice 3, crew and behind the scenes (38 pages): every page under /crew/ (the hub, ck1, colors, d749, dispatcher, industries, nvl, scale, tt23, yardmaster, maps/ and its barn, east-end, shenango, south-yard and west-yard pages, maps/archive/ and the same five under it), /behind/ (the hub, agents, bridge, jmri-additions, layout-docs, panel-evolution, signals, tables-file, wiring), /guides/ (the hub, auto-dispatcher, cats-ctc, uss-ctc) and /operators/ (the hub, cards, glossary).
+  - Added on 2026-12-07 so every sitemap page is in a slice (the 35 the first pass left out). Slice 2 also takes the other library pages (car-cards-article, how-it-was-built-article, lcos-differences, lcos-sheets, operations-pro-article, opspro-showcase-guide, pipeline-map, schematic-maps-article, stl-studio-article, sts-operations-article) and /docs/ with the publication standards. Slice 3 also takes the ten /ai/ pages (clinic, construction, control, electronics, locomotives, mmr, operations, research, speed-runs, workshop), /ap/ (hub, log, opsig), /briefing/, the four build/files cut sheets, /exam/ (hub, run, answers) and /play/ (hub, answers).
 - Content and value: one `site-reviewer` with the first-time reader and historian lens, site-wide, scored per audience (first-time visitor, crew member, model railroader, local historian), with claims checked against sources and conflicts between pages counted (owner, 2026-11-28).
 - Pages without a description: `git grep -L 'name="description"' -- 'www/*.html'`, leaving out `scripts/` and `docs/html/`.
 - With JS off: fetch the live HTML and read what shows.
@@ -117,7 +158,7 @@ How to measure again:
 
 ## Agent experience
 
-How sessions and subagents work in the repo. B, 8.5 on 2026-11-27 (a review before the [cleanup](../archive/history/wiki/projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](../archive/history/wiki/projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), then 8.8 (B+) at 14:35 on `64f76a2d` after the process-budget round (#1428, #1432, #1435), from a `repo-auditor` (owner, 2026-11-28: the chart keeps one 11-28 point, 8.8; the 00:49 to 13:00 scores are on this page only) (the 7.5 point of the same day was removed in #1390; the owner took the 11:45 8.3 off the chart as an exception for this card, 2026-11-28, so 11-28 shows one point, 8.5).
+How sessions and subagents work in the repo. Measured B, 8.65 on 2026-12-07 (not published; the card stays B+, 8.8) at `793dd77b5`, after the process reset (P-L0 to P-L53) and its sweep, down from B+, 8.8; see the 12-07 table below. It replaces 8.25, measured that morning at `05b351e0` before the sweep and never published. Earlier: B, 8.5 on 2026-11-27 (a review before the [cleanup](../archive/history/wiki/projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](../archive/history/wiki/projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), then 8.8 (B+) at 14:35 on `64f76a2d` after the process-budget round (#1428, #1432, #1435), from a `repo-auditor` (owner, 2026-11-28: the chart keeps one 11-28 point, 8.8; the 00:49 to 13:00 scores are on this page only) (the 7.5 point of the same day was removed in #1390; the owner took the 11:45 8.3 off the chart as an exception for this card, 2026-11-28, so 11-28 shows one point, 8.5).
 
 Inferred on 2026-11-28 by a `repo-auditor` reading the commits just before and just after the round of 2026-11-25 (#1104 to #1107, #1109), on the same six areas: D-, 6.1 before at `21ed847c0`, and C-, 7.0 after at `a7273fd81`. Both are on the chart for 11-25: the 7.0 is higher, so it adds a point. Memory words and session-start times could not be measured for the past.
 
@@ -129,6 +170,26 @@ Inferred on 2026-11-28 by a `repo-auditor` reading the commits just before and j
 | Session start | 5.5 | 7.5 | Only the worktree sweep, then the sweep plus `orient.py --short` (10 s limit) with claims and worktrees. |
 | Shipping and merging | 6.5 | 7 | main_guard blocks main, force and --admin; no land, queue or ready; 101 then 146 guard, worktree and orient tests. |
 | Housekeeping | 6 | 6.5 | The sweep removes merged worktrees (60, 61 tests); Claimed lines added; no progress-file pruning. |
+
+| Area | 11-28 14:35 | 12-07 `05b351e0` | 12-07 `793dd77b5` | Measured on 2026-12-07 at `793dd77b5`, after the sweep |
+|---|---|---|---|---|
+| Instructions | 8.5 | 9.3 | 9.3 | Root `AGENTS.md` 500 words and 43 lines (916 and 64 on 11-28); the five folder `AGENTS.md` 1,581 words (1,361); `check_agent_docs` OK. The computed proposal is kept. |
+| Skills and agents | 9 | 8.6 | 8.6 | 13 skills and 8,479 words; the largest, coordinate, 1,329 words, over the 1,300 the last card held; then dashboard 1,177 and deploy 1,125. 13 named agents (10). The computed proposal is kept. |
+| Memory | 9.5 | 9 | 9 | 24 files and 4,549 words (21 and 4,044); each index entry a one-line pointer. Unchanged since the morning. |
+| Session start | 8.5 | 7.8 | 8.5 | `orient --short` 0.70, 0.61 and 0.63 s on three runs (3.3 to 5.2 s that morning, 0.68 s on 11-28), 10 lines, one warning (a Coordinator line out of place in the main checkout) and one overlap line. Sweep dry run 6.6 s with no removal due (5.2 s on 11-28). |
+| Shipping and merging | 8.3 | 8.3 | 8.5 | 807 tests in the 42 land, queue, triage, guard, housekeeping, worktree, sync-main, ready, friction and orient modules of `tools/audit/tests` pass under `python3 -m unittest` (no pytest needed). `friction.py`: 12-06 68 lands and 12-07 8 lands, 0 refused, 0 main red, 0 turn-limit stops. Over the 7 days, 18 stops and 4 re-lands. |
+| Housekeeping | 9 | 6.5 | 8 | 10 worktrees (51 that morning, 13 on 11-28), 9 agent-a: 4 in use or locked, 2 merged or closed with uncommitted work, two lcos lanes 2 and 31 commits ahead from 12-02 and 12-03. `.claude/progress` 67 files (49); 15 are older than the card's `find -mtime +1`, the same 15 as that morning: 14 lcos mockup JSON files from 12-02 and 12-03 and one hand-off note. |
+| Outcomes (7 days to 12-07) | | | | 22 lane PRs closed: 22 merged (4 re-landed: 1761, 1790, 1797, 1802), 0 closed unmerged; first-time share 0.82; 469 guard blocks (interpreter-code 79, git-write 67, unresolved expansion 45), real or false not measured; 51 of 59 review findings confirmed by `finding-verifier` (0.86); 18 turn-limit stops; PRs 1716 and 1755 not parsed. |
+
+The mean of the six is 8.65. SLIP: 8.8 to 8.65. Not published on the card: on 2026-12-07 the owner chose to publish only scores that improved, so the portal keeps 8.8 until the drops are fixed. Housekeeping fell 9 to 8: worktrees are back near the 11-28 count, but the progress folder went from one note to 67 files, and its 15 oldest files are lcos mockup JSON that the sweep does not prune. Skills and agents fell 9 to 8.6 for the 1,329-word skill. Session start is back to 8.5 and Instructions rose 8.5 to 9.3. The morning's 8.25 was mostly the 51 worktrees and the slow `orient`, both gone after the sweep.
+
+Held back on 2026-12-07:
+- The coordinator's count of 1 progress file over a day old (15 before) counts notes only; by the card's command the count is still 15. Files over 24 hours (`-mtime +0`): 18, 4 of them notes.
+- Whether the 1,329-word skill reads well to a fresh session was judged from its word count only.
+- The worktree, progress and memory counts come from this machine; `origin/main` does not hold them.
+- The 807 tests are a different selection from the 455 of 11-28 (all 42 modules whose names match), so the counts do not compare.
+
+Next, in this order: 1. clear the 14 lcos mockup JSON files and the old hand-off note from `.claude/progress`, or have the housekeeping prune take files other than notes; 2. bring the 1,329-word skill under 1,300.
 
 | Area | 11-28 02:25 | 11-28 04:20 | 11-28 11:45 | 11-28 13:00 | 11-28 14:35 | Measured on 2026-11-28 at 14:35 |
 |---|---|---|---|---|---|---|
@@ -164,7 +225,7 @@ If the card is revisited, in this order:
 How to measure again:
 - Brief one `repo-auditor` with the six areas above and the last measurements, reading `origin/main`.
 - `git worktree list | wc -l` and `| grep -c agent-a`; `ls .claude/progress | wc -l` and `find .claude/progress -maxdepth 1 -type f -mtime +1 | wc -l`.
-- `wc -w` on each `SKILL.md`, `AGENTS.md` and memory file; `python3 tools/ops/orient.py --short` timed; the land, queue, triage, guard and housekeeping tests in `tools/audit/tests`.
+- `wc -w` on each `SKILL.md`, `AGENTS.md` and memory file; `python3 tools/ops/orient.py --short` timed; the land, queue, triage, guard, housekeeping, worktree, sync-main, ready, friction and orient tests in `tools/audit/tests`, run from that folder with `PYTHONPATH=. python3 -m unittest -b -q` on the modules whose names match (the repo runs its tests with unittest; pytest is not needed); `python3 tools/agent/worktrees.py sweep --dry-run` timed.
 - Friction per day: `python3 tools/agent/friction.py --since <date> --json` counts hook blocks by rule, land jobs that ended refused, main red or unwatched, and agents stopped at their turn limit; hand-resolved merge conflicts are not logged, so it does not count them.
 - Its sources: the hooks' block log (`~/.cache/hart/hooks/blocks.jsonl`, written since 2026-11-28), the land results in `~/.cache/hart/land/` and the task notifications in the session transcripts; a day before a source existed reads 0.
 - Outcomes over the last 7 days, weekly: `make report-cards` puts them under `cards.ax.outcomes` in its proposal, with the row for this table (`python3 tools/agent/agent_outcomes.py --json` alone). Land success is lane PRs (a `Lane:` line) merged, closed unmerged and re-landed; guard blocks are counted per rule, and the split into real and false is not measured because the block log records no override or later run; review findings and the share finding-verifier confirmed come from the merged PRs' `Reviewed:` lines; turn-limit stops come from the transcripts. The row goes into the table unscored and weighs on Shipping and merging.

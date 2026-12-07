@@ -12,19 +12,24 @@
         {"date": "2026-10-31", "value": 7.5, "label": "first pass"},
         {"date": "2026-10-31", "value": 8, "label": "after the gates"},
         {"date": "2026-11-22", "value": 8.5, "label": "rescore"},
-        {"date": "2026-11-27", "value": 9, "label": "after the six code-quality waves"}
+        {"date": "2026-11-27", "value": 9, "label": "after the six code-quality waves"},
+        {"date": "2026-12-07", "value": 9.2, "label": "after the process reset (P-L0 to P-L51)"}
       ],
       "table": {
-        "columns": ["Area", "31 Oct", "22 Nov", "27 Nov", "Measured on 27 Nov"],
+        "columns": ["Area", "27 Nov", "7 Dec", "Measured on 7 Dec at 05b351e0"],
         "rows": [
-          ["Knowledge and decisions", 9, 9, 9.5, "40 ADRs (31 on 11-22), 20 pipeline pages, 2 broken links."],
-          ["AI instructions", 9, 9, 9.5, "AGENTS.md 65 lines and 980 words (109 lines on 11-22); 11 skills, 10 named agents."],
-          ["Workflow", 8, 9, 9, "1,815 commits and 856 merges since 11-22; median green CI run about 6 minutes."],
-          ["Verification", 7, 8.5, 9, "About 7,000 test functions in 416 files (about 3,950 on 11-22); last 100 CI runs 84 passed."],
-          ["Organization", 8, 8, 8.5, "Scripts over 1,000 lines fell from 11 to 3; code card B+ (3.30)."],
-          ["Subagents", 6.5, 7.5, 8.5, "general-purpose was 27% of chosen launches, down from 68%."]
+          ["Knowledge and decisions", 9.5, 9.4, "39 ADRs (40 on 11-27)."],
+          ["AI instructions", 9.5, 9.7, "Root AGENTS.md 43 lines and 500 words; 13 skills (8,479 words, largest 1,329) and 13 named agents."],
+          ["Workflow", 9, 9.2, "2,274 commits, 1,046 merges and 1 revert since 11-27; median green CI run about 3.9 min (6 on 11-27); last 100 runs 46 passed, 0 failed, 3 cancelled, 49 skipped; 4 of 21 lane PRs re-landed."],
+          ["Verification", 9, 9.3, "8,897 test functions in 529 test files (about 7,000 in 416 on 11-27); code card 3.479; 0 failed CI runs in the last 100."],
+          ["Organization", 8.5, 8.4, "4 Python files over 1,000 lines (3 on 11-27), the largest railroad_facts.py at 1,508; 32 C and D files of 656 in the code card."],
+          ["Subagents", 8.5, 9, "general-purpose 180 of 1,087 chosen launches (16.6%, 27% on 11-27); leaders finding-verifier 573, general-purpose 180, tool-fixer 126; 18 turn-limit stops last week."]
         ]
-      }
+      },
+      "notes": [
+        "9.2 (A-) on 2026-12-07 at 05b351e0, the mean of the six areas (9.17). Workflow and Subagents are judged from git, gh and agent_launch_count.py; the other four are the computed proposal.",
+        "The CI median rests on the 46 green runs of the last 100 (49 were skipped). The 4 re-landed PRs and the 18 turn-limit stops were not looked into."
+      ]
     },
     {
       "id": "code",
@@ -43,19 +48,19 @@
         {"date": "2026-11-27", "value": 3.26, "label": "after wave 5"},
         {"date": "2026-11-27", "value": 3.301, "label": "after wave 6 (B+)"},
         {"date": "2026-11-27", "value": 3.297, "label": "after the loose ends"},
-        {"date": "2026-11-27", "value": 3.298, "label": "after the leftovers"}
+        {"date": "2026-11-27", "value": 3.298, "label": "after the leftovers"},
+        {"date": "2026-12-07", "value": 3.44, "label": "estimate: automatic grader 3.493 on the 534 files at both commits, less its +0.051 bias at 75d10992a; not a hand grade"}
       ],
       "table": {
-        "columns": ["", "Start", "W1", "W2", "W3", "W4", "W5", "W6", "Loose ends"],
+        "columns": ["Area", "Score", "Measured on 7 Dec"],
         "rows": [
-          ["C and D files", 63, 32, 15, 1, 1, 2, 2, 0],
-          ["A-range files", 8, 18, 133, 157, 167, 189, 200, ""],
-          ["Files read", 70, 110, 469, 488, 493, 515, 526, ""]
+          ["Line-weighted grade over graded source files (estimate)", 3.44, "Automatic grader 3.493 on the 534 files graded by hand on 11-27, less its +0.051 bias at 75d10992a, the last hand-graded commit. Not a hand grade."],
+          ["All graded files, automatic grader (not comparable)", 3.479, "656 graded files and 167,218 lines at 05b351e0 (657 and 3.479 at 793dd77b5); 460 A-range, 32 C and D; 5 parked files listed, not graded. Lowest: speedmatch/analyze.py 1.27, tools/agent/worktrees.py 1.34, tools/status/work.py 1.46, speedmatch/pom_guard.py 1.48, tools/schematic/panel_stamps.py 1.70."]
         ]
       },
       "notes": [
-        "The final card covers 534 source files and 123,997 lines.",
-        "The loose ends regrade fell to 3.297 because six deploy and host scripts were read more closely."
+        "3.44 (B+) on 2026-12-07 is an estimate on the hand-graded series (the owner chose this on 2026-12-07 over a new series or a regrade): the automatic grader gives 3.493 on the 534 files graded by hand on 11-27, and 0.051 is taken off for its bias at 75d10992a, the last hand-graded commit. No file was graded by hand.",
+        "The automatic grader's 3.479 on all 656 files and its 32 C and D files are not comparable to the hand 3.298: a different set of files (122 more), a wider scale that uses more of the low end, and a calibration with mean absolute error 0.029 and a +0.051 bias at the last hand-graded commit."
       ]
     },
     {
@@ -66,20 +71,25 @@
       "wiki": "wiki/report-cards.md#data",
       "scores": [
         {"date": "2026-11-25", "value": 4, "label": "estimate before ADR-039, given on 11-27"},
-        {"date": "2026-11-27", "value": 8, "label": "rescored at c948929a"}
+        {"date": "2026-11-27", "value": 8, "label": "rescored at c948929a"},
+        {"date": "2026-12-07", "value": 8.5, "label": "after the process reset (P-L0 to P-L51)"}
       ],
       "table": {
-        "columns": ["Recommendation (25 Nov)", "State (27 Nov)", "Detail"],
+        "columns": ["Recommendation (25 Nov)", "Score", "Measured on 7 Dec at 05b351e0"],
         "rows": [
-          ["A catalogue by kind of record", "Done", "docs/data/entities.csv has 43 kinds."],
-          ["Column sidecars for every master", "Mostly done", "29 sidecars pass; the car master, wiring.csv, lcos_nodes.csv and sheets.csv have none."],
-          ["Stable keys, assigned once", "Done", "industry_id, train symbols, station and control point ids, block id, roster_id."],
-          ["Drift reports against STS, Operations Pro and JMRI", "Not started", "Phase 2."],
-          ["No spreadsheet as an input", "Done", "v86 is output only."],
-          ["A read-only SQLite built from the masters", "Not started", "Phase 2."],
-          ["A database as master only when several people edit at once", "Not done, as intended", ""]
+          ["A catalogue by kind of record", 9.5, "docs/data/entities.csv has 47 kinds (43 on 11-27), each with key, master, copies, outside tools and which side wins."],
+          ["Column sidecars for every master", 9, "44 sidecars (29); check_data.py 40 of 40 pass. The car master, wiring.csv, lcos_nodes.csv and sheets.csv now have one; schematic/masts.csv and HART_CC_Waybill_Inventory.csv still have none."],
+          ["Stable keys, assigned once", 9.5, "Unchanged from 11-27; entities.csv lists a key for every kind. Not re-audited in depth."],
+          ["Drift reports against STS, Operations Pro and JMRI", 4, "Phase 2, parked. Only car_compare.py (cars) and the speedmatch compare scripts."],
+          ["No spreadsheet as an input", 8.5, "Two readers: node_grid_svg.py (the owner's grid workbook, a drawing input) and write_inventory.py --check (its own output, does not count)."],
+          ["A read-only SQLite built from the masters", 3, "Phase 2, not started; no builder in the tree."],
+          ["A database as master only when several people edit at once", 9, "Not done, as intended. serve_portal.py's edit API not re-checked."]
         ]
-      }
+      },
+      "notes": [
+        "8.5 (B) on 2026-12-07 is a judgment: the mean of the seven areas is 7.4, moved up because the two phase 2 areas are parked on purpose and every phase 1 gap named on 11-27 is closed.",
+        "check_data.py ran in a checkout 3 commits behind 05b351e0 with no change to the checker, docs/data or the sidecars. Keys, the serve_portal edit API and the JSON masters were not re-audited."
+      ]
     },
     {
       "id": "ux",
