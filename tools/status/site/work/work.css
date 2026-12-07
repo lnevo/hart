@@ -18,6 +18,7 @@ main{display:grid;gap:22px;margin-top:22px}
 .pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--f-mono);font-size:.72rem;padding:1px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap;color:var(--mute)}
 .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .pill.good{color:var(--good);border-color:var(--good)} .pill.warn{color:var(--warn);border-color:var(--warn)} .pill.bad{color:var(--bad);border-color:var(--bad)} .pill.run{color:var(--blue);border-color:var(--blue)}
+.pill.closed{border-style:dashed} .pill.closed::before{background:transparent;border:1px solid currentColor}  /* a done project's unfinished lane (work.py) */
 
 .project{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:14px}
 .project:first-of-type{border-top:0;padding-top:0}
@@ -31,7 +32,7 @@ a.tlink{display:block;text-decoration:none;border-radius:4px} a.tlink:hover{outl
 .tl .grid{stroke:var(--line);stroke-width:1}
 .tl .bar{stroke:var(--panel);stroke-width:2}
 .tl .bar.running{fill:var(--blue)} .tl .bar.review,.tl .bar.ci,.tl .bar.remote{fill:var(--blue);opacity:.7}
-.tl .bar.merged,.tl .bar.done{fill:var(--good)} .tl .bar.blocked{fill:var(--warn)} .tl .bar.failed{fill:var(--bad)} .tl .bar.queued{fill:var(--mute)}
+.tl .bar.merged,.tl .bar.done{fill:var(--good)} .tl .bar.blocked{fill:var(--warn)} .tl .bar.failed{fill:var(--bad)} .tl .bar.queued,.tl .bar.closed{fill:var(--mute)}
 .tl .mk{stroke:var(--panel);stroke-width:2}
 .tl .mk.merge{fill:var(--good)} .tl .mk.deploy{fill:var(--accent)} .tl .mk.note,.tl .mk.project,.tl .mk.claim{fill:var(--mute)} .tl .mk.bad{fill:var(--bad)}
 .tl g.hit:hover .bar,.tl g.hit:hover .mk{stroke:var(--fg)}

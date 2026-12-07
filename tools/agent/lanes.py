@@ -11,7 +11,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
@@ -46,6 +46,8 @@ PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
 RECENT = timedelta(days=1)
 NO_ETA = ("open", "running")
 ENDED = ("done", "merged", "failed")
+CLOSE_IDLE = timedelta(hours=6)  # why: an active page whose lanes all merged this long ago is a project left open
+LANE_KINDS = ("lane", "worktree", "note")
 
 
 class LaneError(Exception):
@@ -499,6 +501,11 @@ def status_lines(
             warnings.append(f"  warning: {slug} has {len(live)} open lane(s) and no Coordinator line; {fix}")
         elif live and coord is not None and running is not None and coord.name not in running:
             warnings.append(f"  warning: {slug}'s coordinator {coord.name} is no longer running; {fix}")
+        if lanes and not live and now - last_activity(slug, lanes, evs) >= CLOSE_IDLE:
+            warnings.append(
+                f"  warning: {slug}'s {len(lanes)} lane(s) all merged, no PR open and no lane event for "
+                f"{CLOSE_IDLE // timedelta(hours=1)} h; make close-project PROJECT={slug}"
+            )
         for ln in lanes:
             if ln.state in NO_ETA and not ln.eta:
                 warnings.append(
@@ -512,6 +519,16 @@ def status_lines(
         out = [*kept, f"  and {total - len(kept) - len(warnings)} more: make orient"]
     body = out + warnings
     return ["Lanes (from the PRs' Lane lines):", *body] if body else []
+
+
+def last_activity(slug: str, lanes: list[Lane], evs: list[dict[str, Any]]) -> datetime:
+    times = [at for ev in evs if ev.get("project") == slug and ev.get("kind") in LANE_KINDS and (at := _at(ev))]
+    for ln in lanes:
+        try:
+            times.append(datetime.fromisoformat(ln.merged_at.replace("Z", "+00:00")))
+        except ValueError:
+            continue
+    return max(times, default=datetime.min.replace(tzinfo=timezone.utc))
 
 
 def _recent(iso: str, now: datetime) -> bool:

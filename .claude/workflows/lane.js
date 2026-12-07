@@ -216,5 +216,5 @@ const results = await pipeline(
     },
 )
 const ready = results.filter((x) => x && x.ready)
-if (ready.length) log(`land: ${ready.map((x) => `make land PR=${x.pr}`).join('; ')}`)
+if (ready.length) log(`land: ${ready.map((x) => `make land PR=${x.pr}`).join('; ')}; once the project's last lane lands and its page lists nothing left: make close-project PROJECT=${slug} in a worktree, shipped with make ready`)
 return results

@@ -47,6 +47,7 @@ SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran lon
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
 PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
 MERGED_NOTE = re.compile(r"merged #\d+", re.I)
+ENDED = ("merged", "done", "failed")
 Run = Callable[..., Any]
 _LANES: list[ModuleType | None] = []
 
@@ -462,6 +463,11 @@ def build_projects(
     for pid, text in pages.items():
         if wiki_status(text)[1] == "running":
             project(pid)
+    for p in projects.values():
+        if p.status == "done":  # why: a done or archived project runs no lane; one left unfinished shows as closed
+            for ln in p.lanes:
+                if ln.status not in ENDED:
+                    ln.status, ln.eta, ln.eta_at, ln.blocker = "closed", "", "", ""
     for p in projects.values():
         whats = lane_whats(pages.get(p.id) or archived.get(p.id, ""))
         for ln in p.lanes:

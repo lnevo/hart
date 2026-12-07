@@ -281,6 +281,26 @@ class Warnings(unittest.TestCase):
         self.assertEqual(out[1], "  process-reset: P-L2 open #2 (ETA 21:00); P-L3 in review #3")
         self.assertFalse([l for l in out if "warning" in l])
 
+    def test_an_active_page_whose_lanes_all_merged_long_ago_is_told_to_close(self) -> None:
+        old = (NOW - timedelta(hours=7)).isoformat()
+        prs = [
+            pr(1, "Lane P-L1 of process-reset", "MERGED", merged=old),
+            pr(2, "Lane P-L2 of process-reset", "MERGED", merged=old),
+        ]
+        want = (
+            "  warning: process-reset's 2 lane(s) all merged, no PR open and no lane event for 6 h; "
+            "make close-project PROJECT=process-reset"
+        )
+        self.assertIn(want, self.lines(PAGE, prs, [], {"hart-43": 1}))
+
+        def told(prs: list[dict[str, Any]], evs: list[dict[str, Any]]) -> list[str]:
+            return [l for l in self.lines(PAGE, prs, evs, {"hart-43": 1}) if "close-project" in l]
+
+        self.assertEqual([], told(prs, [ev("note", 60, project="process-reset", lane="P-L3", text="started")]))
+        just = [pr(3, "Lane P-L3 of process-reset", "MERGED", merged=(NOW - timedelta(hours=1)).isoformat())]
+        self.assertEqual([], told(prs + just, []), "a merge in the last 6 h")
+        self.assertEqual([], told(prs + [pr(4, "Lane P-L4 of process-reset")], []), "a PR still open")
+
     def test_no_lanes_says_nothing_and_a_gh_failure_says_so(self) -> None:
         self.assertEqual(self.lines(PAGE, [], [], {}), [])
         self.assertEqual(
