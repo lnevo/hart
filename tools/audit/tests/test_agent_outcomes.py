@@ -1,0 +1,215 @@
+"""Agent outcomes on the agent-experience report card: wiki/report-cards.md."""
+
+from __future__ import annotations
+
+import datetime
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent")
+
+import agent_outcomes as ao  # noqa: E402
+import report_cards as rc  # noqa: E402
+
+TODAY = datetime.date(2026, 12, 6)
+SINCE = "2026-11-30"
+
+
+def pr(
+    number: int, body: str, merged: str | None = "2026-12-03T15:00:00Z", closed: str | None = None
+) -> dict[str, Any]:
+    return {"number": number, "body": body, "mergedAt": merged, "closedAt": closed or merged, "state": "MERGED"}
+
+
+def turn_line(task: str, agent: str, at: str) -> str:
+    content = f'<task-id>{task}</task-id><summary>Agent "{agent}" stopped at its 80-turn limit (partial result)'
+    return json.dumps({"type": "queue-operation", "operation": "enqueue", "timestamp": at, "content": content})
+
+
+class Land(unittest.TestCase):
+    def test_merged_unmerged_and_relanded_lane_prs(self) -> None:
+        prs = [
+            pr(1, "Lane: process-reset P-L18\nbody", merged="2026-12-02T10:00:00Z"),
+            pr(2, "Lane: P-L18", merged="2026-12-04T10:00:00Z"),
+            pr(3, "Lane: P-L19", merged=None, closed="2026-12-05T10:00:00Z"),
+            pr(4, "no lane line"),
+            pr(5, "Lane: P-L20", merged="2026-11-20T10:00:00Z"),
+        ]
+        got = ao.land_outcomes(prs, SINCE)
+        self.assertEqual(
+            got,
+            {
+                "lane_prs_closed": 3,
+                "merged": 2,
+                "closed_unmerged": 1,
+                "relanded": 1,
+                "relanded_prs": [2],
+                "first_time_share": 0.33,
+            },
+        )
+
+    def test_no_lane_prs_has_no_share(self) -> None:
+        self.assertIsNone(ao.land_outcomes([pr(1, "")], SINCE)["first_time_share"])
+
+
+class Reviews(unittest.TestCase):
+    def test_each_line_form_seen_on_main(self) -> None:
+        cases = {
+            "Reviewed: high review in the lane workflow, 3 finding(s), 2 fixed after finding-verifier": (3, 2),
+            "Reviewed: /code-review high, 6 findings (4 confirmed, 2 plausible by finding-verifier), all 6 fixed": (
+                6,
+                6,
+            ),
+            "Reviewed: /code-review high, 4 findings, all confirmed by finding-verifier and fixed": (4, 4),
+            "Reviewed: /code-review high, 2 findings; finding-verifier called 1 wrong and confirmed 1": (2, 1),
+            "Reviewed: coordinator read of the workflow and the config (no findings)": (0, 0),
+            "Reviewed: /code-review high, 5 findings, fixed": (5, None),
+        }
+        for line, want in cases.items():
+            with self.subTest(line=line):
+                self.assertEqual(ao.review_counts(line), want)
+
+    def test_one_count_written_twice_is_counted_once(self) -> None:
+        line = "Reviewed: 2 findings (2 confirmed); 2 fixed after finding-verifier"
+        self.assertEqual(ao.review_counts(line), (2, 2))
+
+    def test_rounds_are_read_one_at_a_time(self) -> None:
+        line = (
+            "Reviewed: /code-review high twice. Round 1, 4 findings, all confirmed or plausible by finding-verifier;"
+            " 2 fixed (why, date). Round 2, 9 findings; finding-verifier confirmed 4, called 1 plausible and 4 wrong"
+        )
+        self.assertEqual(ao.review_counts(line), (13, 9))
+        self.assertEqual(ao.review_counts("Reviewed: round 1, 3 findings, 2 confirmed; round 2, 2 findings"), (5, None))
+
+    def test_a_count_with_nothing_to_be_a_share_of_is_unparsed(self) -> None:
+        cases = {
+            "Reviewed: 5 issues, 4 confirmed": (0, None),
+            "Reviewed: 3 findings, 5 confirmed by finding-verifier": (3, None),
+            "Reviewed: coordinator; the cause was confirmed from git": (0, 0),
+        }
+        for line, want in cases.items():
+            with self.subTest(line=line):
+                self.assertEqual(ao.review_counts(line), want)
+
+    def test_window_share_and_unparsed(self) -> None:
+        prs = [
+            pr(1, "x\nReviewed: high review in the lane workflow, 4 finding(s), 3 fixed after finding-verifier"),
+            pr(2, "Reviewed: /code-review high, 5 findings, fixed"),
+            pr(3, "Reviewed: 9 findings, 9 fixed after finding-verifier", merged="2026-11-01T10:00:00Z"),
+            pr(4, "Reviewed: 2 findings, 2 fixed after finding-verifier", merged=None, closed="2026-12-04T10:00:00Z"),
+        ]
+        got = ao.review_outcomes(prs, SINCE)
+        self.assertEqual(
+            got, {"reviewed_lines": 2, "findings": 4, "confirmed": 3, "confirmed_share": 0.75, "unparsed_prs": [2]}
+        )
+
+
+class GhPrs(unittest.TestCase):
+    def run_gh(self, rows: int, limit: int) -> tuple[list[str], list[dict[str, Any]] | str]:
+        answer = subprocess.CompletedProcess([], 0, json.dumps([{"number": n} for n in range(rows)]), "")
+        with mock.patch.object(ao.subprocess, "run", return_value=answer) as run:
+            try:
+                got: list[dict[str, Any]] | str = ao.gh_prs(SINCE, limit)
+            except ao.OutcomeError as err:
+                got = str(err)
+        return run.call_args[0][0], got
+
+    def test_asks_one_more_than_the_limit_from_the_day_before(self) -> None:
+        argv, got = self.run_gh(3, 3)
+        self.assertEqual(argv[argv.index("--limit") + 1], "4")
+        self.assertEqual(argv[argv.index("--search") + 1], "closed:>=2026-11-29")
+        self.assertEqual(len(got), 3)
+
+    def test_more_rows_than_the_limit_is_not_measured(self) -> None:
+        _argv, got = self.run_gh(4, 3)
+        self.assertEqual(got, "gh pr list: more than 3 PRs closed since 2026-11-29; count fewer days")
+
+
+class Collect(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.blocks = self.root / "blocks.jsonl"
+        rows = [
+            {"at": "2026-12-05T10:00:00-05:00", "hook": "subagent_guard", "rule": "git-write"},
+            {"at": "2026-12-05T11:00:00-05:00", "hook": "subagent_guard", "rule": "git-write"},
+            {"at": "2026-12-01T11:00:00-05:00", "hook": "main_guard", "rule": "main-checkout"},
+            {"at": "2026-11-20T11:00:00-05:00", "hook": "main_guard", "rule": "main-checkout"},
+        ]
+        self.blocks.write_text("".join(json.dumps(r) + "\n" for r in rows) + "not json\n", encoding="utf-8")
+        self.folder = self.root / "transcripts"
+        self.folder.mkdir()
+        line = turn_line("t1", "P-L18 build", "2026-12-05T15:00:00Z")
+        (self.folder / "a.jsonl").write_text(line + "\n" + line + "\n", encoding="utf-8")
+        (self.folder / "b.jsonl").write_text(line + "\n", encoding="utf-8")
+
+    def collect(self, fetch: ao.Fetch) -> dict[str, Any]:
+        return ao.collect(TODAY, fetch=fetch, blocks_path=self.blocks, folders=[self.folder])
+
+    def test_every_measure_and_the_row(self) -> None:
+        asked = []
+
+        def fetch(since: str) -> list[dict[str, Any]]:
+            asked.append(since)
+            return [pr(1, "Lane: P-L1\nReviewed: 2 finding(s), 1 fixed after finding-verifier")]
+
+        got = self.collect(fetch)
+        self.assertEqual(asked, [SINCE])
+        self.assertEqual((got["since"], got["until"], got["days"]), (SINCE, "2026-12-06", 7))
+        self.assertEqual(got["blocks"]["by_rule"], {"subagent_guard: git-write": 2, "main_guard: main-checkout": 1})
+        self.assertEqual((got["blocks"]["total"], got["blocks"]["real"], got["blocks"]["false"]), (3, None, None))
+        self.assertEqual(got["unreadable"], {"blocks": 1, "turn_limits": 0})
+        self.assertEqual(got["turn_limits"], {"total": 1, "by_agent": {"P-L18 build (80 turns)": 1}})
+        self.assertEqual(list(got["not_measured"]), ["blocks real or false"])
+        self.assertEqual(got["row"][:2], ["Outcomes (7 days to 06 Dec)", ""])
+        self.assertEqual(
+            got["row"][2],
+            "1 lane PRs closed: 1 merged (0 re-landed), 0 closed unmerged; first-time share 1.0; "
+            "3 guard blocks (subagent_guard: git-write 2, main_guard: main-checkout 1), real or false not measured; "
+            "2 review findings, 1 confirmed by finding-verifier (share 0.5); 1 turn-limit stops.",
+        )
+
+    def test_a_source_that_fails_is_named_not_counted(self) -> None:
+        def fetch(since: str) -> list[dict[str, Any]]:
+            raise ao.OutcomeError("gh pr list: not logged in")
+
+        got = ao.collect(TODAY, fetch=fetch, blocks_path=self.blocks, folders=[self.root / "gone"])
+        self.assertNotIn("land", got)
+        self.assertNotIn("turn_limits", got)
+        self.assertEqual(got["not_measured"]["land"], "gh pr list: not logged in")
+        self.assertIn("no transcript folder", got["not_measured"]["turn_limits"])
+        self.assertTrue(got["row"][2].endswith("land not measured; reviews not measured; turn_limits not measured."))
+
+    def test_report_cards_puts_outcomes_under_the_ax_card(self) -> None:
+        root = self.root / "repo"
+        files = {"tools/a/lib.py": "x = 1\n", "AGENTS.md": "one two\n", ".claude/skills/s/SKILL.md": "a b\n"}
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        for args in (["init", "-q"], ["add", "."], [*who, "commit", "-qm", "one"]):
+            subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+        got = {"row": ["Outcomes (7 days to 06 Dec)", "", "x."]}
+
+        def cards(outcomes: rc.Outcomes | None = None) -> dict[str, Any]:
+            cache, none = self.root / "cache", self.root / "none"
+            return rc.measure(root, "HEAD", rc.load_rubric(), False, cache, none, outcomes)["cards"]
+
+        self.assertIs(cards(lambda: got)["ax"]["outcomes"], got)
+        self.assertNotIn("outcomes", cards()["ax"])
+
+
+if __name__ == "__main__":
+    unittest.main()
