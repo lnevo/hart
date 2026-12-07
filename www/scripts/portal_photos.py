@@ -228,7 +228,7 @@ _RENDER_SOURCE = inspect.getsource(_render_jpeg)  # read once, as written: part 
 
 
 THUMB_WEBP_QUALITY = 74
-THUMB_WEBP_MIN_GAIN = 0.15  # a WebP thumbnail is kept only when it is at least this much smaller than the JPEG
+THUMB_WEBP_MIN_GAIN = 0.15
 
 
 def _render_thumb_webp(jpg: Path, out: Path) -> None:
@@ -245,9 +245,6 @@ _THUMB_WEBP_SOURCE = inspect.getsource(_render_thumb_webp)
 
 
 def _thumb_webp(jpg: Path) -> bool:
-    """Write <jpg>.webp (same size) beside a grid thumbnail JPEG when it is at least 15% smaller; True if kept.
-    A WebP made before from the same JPEG bytes and drawing code comes from the cache (the JPEG itself is cached by
-    _web_jpeg); a stale companion is removed. Thumbnails are always RGB JPEGs, so no PNG or animation case arises."""
     _require_pillow(f"WebP thumbnail for {jpg.name}")
     webp = jpg.with_suffix(".webp")
     cache = _jpeg_cache()
@@ -258,7 +255,7 @@ def _thumb_webp(jpg: Path) -> bool:
         h.update(jpg.read_bytes())
         kept = cache / f"{h.hexdigest()}.webp"
         try:
-            shutil.copyfile(kept, webp)  # a fresh time stamp, as _web_jpeg does
+            shutil.copyfile(kept, webp)
             os.utime(kept)
         except FileNotFoundError:
             tmp = kept.with_name(f"{kept.stem}.{os.getpid()}.tmp")
@@ -275,7 +272,6 @@ def _thumb_webp(jpg: Path) -> bool:
 
 
 def _record_thumb_webp(item: dict, dest_root: Path, thumb: Path) -> None:
-    """Make the thumbnail's WebP and set item["thumb_webp"] (dropped when it does not pay)."""
     if _thumb_webp(dest_root / thumb):
         item["thumb_webp"] = thumb.with_suffix(".webp").as_posix()
     else:
