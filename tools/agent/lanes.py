@@ -26,6 +26,7 @@ import orient_pages  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
+ARCHIVED = Path("archive/history/wiki/projects")
 LANE_LINE = re.compile(
     r"\ALane:?[ \t]+([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\b(?:(?!\bof\b)[^\n])*\bof "
     r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
@@ -262,7 +263,15 @@ def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
     if m := LANE_LINE.match(body):
         return m.group(2) or m.group(3), m.group(1)
     m = LANE_SLUG_FIRST.match(body)  # why: lane briefs give "Lane: <slug> <id>" as the Lane line
-    return (m.group(1), m.group(2)) if m else None
+    return (m.group(1), m.group(2)) if m and project_page(m.group(1)) else None
+
+
+def project_page(name: str, root: Path = ROOT) -> bool:
+    """True when the slug has a project page, live or archived; "Lane: see P-L1" names none."""
+    if not (root / PROJECTS).is_dir():
+        return True  # why: the status build's code-only copy has no wiki; its lanes come from the pages it reads
+    slug = events.project_slug(name)
+    return any((root / folder / f"{slug}.md").is_file() for folder in (PROJECTS, ARCHIVED))
 
 
 def gh_list(state: str, limit: int) -> list[str]:

@@ -140,8 +140,24 @@ class LaneLine(unittest.TestCase):
             ("Lane: P-L44 of wiki/projects/process-reset.md", ("process-reset", "P-L44")),
         ):
             self.assertEqual(lanes.pr_lane(pr(1, body)), want, body)
-        for body in ("Lane: P-L44\n\n## Why", "Lane: the P-L1-x", "Lane: process-reset\n"):
+        for body in (
+            "Lane: P-L44\n\n## Why",
+            "Lane: the P-L1-x",
+            "Lane: process-reset\n",
+            "Lane: see P-L1 for details",
+            "Lane: fix P-L1",
+        ):
             self.assertIsNone(lanes.pr_lane(pr(1, body)), body)
+        archived = next((ROOT / lanes.ARCHIVED).glob("*.md")).stem
+        self.assertEqual(lanes.pr_lane(pr(1, f"Lane: {archived} X-L1")), (archived, "X-L1"))
+
+    def test_a_tree_with_no_wiki_takes_the_slug_as_given(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            self.assertTrue(lanes.project_page("see", Path(d)))
+            (Path(d) / lanes.PROJECTS).mkdir(parents=True)
+            self.assertFalse(lanes.project_page("see", Path(d)))
+            (Path(d) / lanes.PROJECTS / "see.md").write_text("# See\n", encoding="utf-8")
+            self.assertTrue(lanes.project_page("wiki/projects/see.md", Path(d)))
 
     def test_prose_is_no_lane_line(self) -> None:
         self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset (draft of 2: x)")))

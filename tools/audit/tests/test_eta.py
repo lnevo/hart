@@ -301,9 +301,31 @@ class Gate(Posting):
             "Lanes for the portal\n",
             "Fixes a bug.\n\nLane: P-L1\n",
             "",
+            "Lane briefs now give each lane its own scratch folder\n",  # why: the first line of merged #1424
+            "Lane-based routing fix\n",
         ):
             self.assertEqual("", eta.lane_line_problem(body), body)
         self.assertIn("'Lane: P-L44'", eta.lane_line_problem("  Lane: P-L44\n\nbody"))
+        self.assertIn("names no project page", eta.lane_line_problem("Lane: see P-L1 for details\n"))
+
+    def test_ready_checks_the_first_line_the_pr_will_have(self) -> None:
+        good, bad = "Lane P-L44 of wiki/projects/process-reset.md\n\nWhy", "Lane: P-L44 tests fixed\n"
+        view = mock.Mock(state="OPEN", body=good)
+
+        def req(body: str, replace_body: bool) -> mock.Mock:
+            return mock.Mock(
+                files=(), msg="t", title="t", body=body, branch="", topic="p-l44", remote=False,
+                notes=("/tmp/b.md", ""), replace_body=replace_body, new_pr=False, pr=0, eta="",
+            )  # fmt: skip
+
+        with mock.patch.object(events, "now", return_value=NOW):
+            eta.ready_gate(req(bad, False), view, print, KeyError)  # why: BODY goes under an Update heading
+            with self.assertRaisesRegex(KeyError, "names no project page"):
+                eta.ready_gate(req(bad, True), view, print, KeyError)
+            with self.assertRaisesRegex(KeyError, "names no project page"):
+                eta.ready_gate(req(good, False), mock.Mock(state="OPEN", body=bad), print, KeyError)
+            eta.ready_gate(req(good, True), mock.Mock(state="OPEN", body=bad), print, KeyError)
+            eta.ready_gate(req(bad.replace("Lane: ", "Fixes "), False), None, print, KeyError)
 
     def test_orient_gets_one_line_per_late_project(self) -> None:
         evs = [

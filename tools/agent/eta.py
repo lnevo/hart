@@ -26,7 +26,7 @@ SUGGEST = "+30m"
 NUDGE_EVERY = timedelta(minutes=30)  # why: the owner's limit for the coordinator's reminder, per project
 RULE = "the dashboard's ETAs are always current (R56)"
 SAME_DAY = timedelta(hours=12)  # why: a bare HH:MM further off than this is a passed time read as tomorrow
-LANE_START = re.compile(r"Lane\b")
+LANE_START = re.compile(r"Lane(?::|[ \t]+[A-Z][A-Za-z0-9]*-[A-Za-z0-9])")  # why: "Lane-based" or "Lane briefs" is prose
 SOURCE = "eta-gate"  # why: tools/status/work.py keeps a lane's blocker through a note a tool posted
 
 
@@ -89,7 +89,8 @@ def ready_rerun(req: Any) -> str:
 
 def ready_gate(req: Any, view: Any, say: Callable[[str], None], error: type[Exception]) -> None:
     open_body = str(view.body) if view is not None and view.state == "OPEN" else ""
-    if problem := lane_line_problem(req.body or open_body):
+    # why: with the PR open, BODY goes under an Update heading and the open body keeps its first line (ready.py)
+    if problem := lane_line_problem(req.body if not open_body or req.replace_body else open_body):
         raise error(problem)
     try:
         lines = gate(lane_of(req.body, open_body), req.eta, ready_rerun(req))
