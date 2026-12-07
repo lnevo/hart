@@ -769,10 +769,9 @@ def main(argv: list[str] | None = None) -> int:
     p_new = sub.add_parser("new", help="create a worktree for a task")
     p_new.add_argument("topic")
     p_new.add_argument("--agent", default="claude")
-    p_new.add_argument(
-        "--project", default="", help="the wiki/projects page (no .md) the work belongs to, for the status portal"
-    )
+    p_new.add_argument("--project", default="", help="the wiki/projects page (no .md) of the work, for the portal")
     p_new.add_argument("--lane", default="", help="the lane id on that project, as in 3-L7")
+    p_new.add_argument("--what", default="", help="the lane's one-line description, for the status portal")
     p_subs = sub.add_parser("submodules", help="check out the submodules the checks need, if missing")
     p_subs.add_argument("path", nargs="?", default=".", help="the checkout (default: the current folder)")
     p_sweep = sub.add_parser("sweep", help="remove worktrees whose PR is merged")
@@ -791,7 +790,7 @@ def main(argv: list[str] | None = None) -> int:
 def run(args: argparse.Namespace) -> int:
     if args.cmd == "new":
         path = new(args.topic, args.agent)
-        record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane)
+        record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane, args.what)
         print(path)
     elif args.cmd == "submodules":
         try:

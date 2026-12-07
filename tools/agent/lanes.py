@@ -697,13 +697,15 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
     return [f"{slug} {ln}: ETA {eta.strip()}" for ln in lanes]
 
 
-def post_note(text: str, project: str = "", lane: str = "", eta: str = "", blocker: str = "") -> list[str]:
+def post_note(
+    text: str, project: str = "", lane: str = "", eta: str = "", blocker: str = "", what: str = ""
+) -> list[str]:
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
     slug = require_project(project) if project.strip() else ""
     when = resolve_eta(eta) if eta.strip() else ""
     try:
-        events.append("note", text, project=slug, lane=lane.strip(), eta=when, blocker=blocker)
+        events.append("note", text, project=slug, lane=lane.strip(), eta=when, blocker=blocker, what=what.strip())
     except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
         return [f"note not written: {err}"]
     return (
@@ -724,7 +726,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--eta", required=True)
     n = sub.add_parser("note", help="make note: an ETA (HH:MM or +Nm), a blocker or a ruling on the portal")
     n.add_argument("text")
-    for name in ("project", "lane", "eta", "blocker"):
+    for name in ("project", "lane", "eta", "blocker", "what"):
         n.add_argument(f"--{name}", default="")
     s = sub.add_parser("status", help="lane states and warnings")
     s.add_argument("--short", action="store_true", help="at most 10 lines (the session-start hook)")
@@ -739,7 +741,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "eta":
             lines = post_etas(require_project(args.project), args.lanes.split(), args.eta)
         elif args.cmd == "note":
-            lines = post_note(args.text, args.project, args.lane, args.eta, args.blocker)
+            lines = post_note(args.text, args.project, args.lane, args.eta, args.blocker, args.what)
         else:
             lines = report(args.short)
     except LaneError as err:

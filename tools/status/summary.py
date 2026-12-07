@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any, Literal, TypedDict
 
 import report_cards_page
+import work_check
 
 SCHEMA = 1
 GOAL_CHARS = 220
@@ -47,7 +48,7 @@ class Attention(TypedDict):
 
 
 class Handling(TypedDict):
-    kind: Literal["main", "checks", "land"]
+    kind: Literal["main", "checks", "land", "data"]
     text: str
     url: str
 
@@ -234,6 +235,9 @@ def handling(work: dict[str, Any], main: dict[str, Any]) -> list[Handling]:
         Handling(kind="land", text=f"land of #{stop['pr']} stopped: {stop['text']}", url=stop["url"])
         for stop in work.get("lands_stopped", [])
     )
+    gaps = work_check.line(work_check.gaps(work))
+    if gaps:
+        out.append(Handling(kind="data", text=gaps, url=""))
     return out
 
 
