@@ -36,11 +36,16 @@ def _url(path: str | None, base: str) -> str:
 def _figure(it: dict, base: str, extra: list) -> str:
     src = _url(it.get("src"), base)
     thumb = _url(it.get("thumb") or it.get("src"), base)
+    img = (
+        f'<img src="{esc(thumb)}" alt="{esc(it.get("title"))}"{_size(it)} loading="lazy" decoding="async">'
+    )
+    if it.get("thumb") and it.get("thumb_webp"):
+        # Same picture the JS gallery builds: the WebP copy first, the JPG img as the fallback.
+        img = f'<picture><source type="image/webp" srcset="{esc(_url(it["thumb_webp"], base))}">{img}</picture>'
     spans = "<br>".join(f"<span>{esc(s)}</span>" for s in extra if s)
     spans = f"<br>{spans}" if spans else ""
     return (
-        f'<figure class="g-item"><a href="{esc(src)}"><img src="{esc(thumb)}" alt="{esc(it.get("title"))}"'
-        f'{_size(it)} loading="lazy" decoding="async"></a><figcaption><strong>{esc(it.get("title"))}</strong>'
+        f'<figure class="g-item"><a href="{esc(src)}">{img}</a><figcaption><strong>{esc(it.get("title"))}</strong>'
         f"{spans}</figcaption></figure>"
     )
 

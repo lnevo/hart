@@ -668,6 +668,12 @@ class PhotosAndRoster(unittest.TestCase):
         fig = portal_nojs_photos._figure({"title": "T", "src": "https://example.org/a.jpg"}, "../", [])
         self.assertIn('<a href="https://example.org/a.jpg"><img src="https://example.org/a.jpg"', fig)
 
+    def test_thumb_with_a_webp_copy_is_a_picture_like_the_js_gallery(self) -> None:
+        it = {"title": "T", "src": "p/a.jpg", "thumb": "p/t/a.jpg", "thumb_webp": "p/t/a.webp"}
+        fig = portal_nojs_photos._figure(it, "../", [])
+        self.assertIn('<picture><source type="image/webp" srcset="../p/t/a.webp"><img src="../p/t/a.jpg"', fig)
+        self.assertNotIn("<picture>", portal_nojs_photos._figure({"title": "T", "src": "p/a.jpg"}, "../", []))
+
     def test_photos_jump_list_targets_the_sections(self) -> None:
         out = self.photos()
         for cat in portal_nojs_photos.SECTIONS:
