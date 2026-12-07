@@ -147,7 +147,10 @@ function execSummary(X){
   rows.push(['Active projects',X.projects.length?'<ul>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a><span class="mute">:</span>&nbsp; <span class="mono">${p.running} running · ${p.review} in review${p.blocked?` · <span class="bad">${p.blocked} blocked</span>`:''} · ${p.merged_today.length} merged today</span></li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
   // Needs attention lists only the decisions waiting for the owner's answer (owner, 2026-12-06); problems agents
   // work on (red main, failed checks, stopped lands) are the muted "Agents are handling" row.
-  rows.push(['Needs attention',X.decisions?.length?decisionsList(X.decisions):'<span class="ok">Nothing waits for you.</span>']);
+  // The one exception: an owner notice the build raised without GitHub (summary.notices), above the decisions.
+  const N=(X.attention||[]).filter(a=>a.kind==='notice');
+  const notes=N.length?'<ul>'+N.map(a=>`<li class="bad">${esc(a.text)}</li>`).join('')+'</ul>':'';
+  rows.push(['Needs attention',notes+(X.decisions?.length?decisionsList(X.decisions):notes?'':'<span class="ok">Nothing waits for you.</span>')]);
   if(X.waiting.length) rows.push(['Waiting on the owner','<ul>'+X.waiting.map(q=>`<li><span class="mute">${esc(q.title)}:</span> ${esc(q.text)}</li>`).join('')+'</ul>']);
   const H=X.handling||[];
   if(H.length) rows.push(['Agents are handling','<ul class="mute">'+H.map(a=>`<li>${a.url?`<a class="mute" href="${esc(a.url)}"${Portal.out(a.url)}>${esc(a.text)}</a>`:esc(a.text)}</li>`).join('')+'</ul>']);

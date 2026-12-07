@@ -24,6 +24,7 @@ import build  # noqa: E402
 import close_rules  # noqa: E402
 import dependabot_batch  # noqa: E402
 import owner_notify  # noqa: E402
+import summary  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
 from test_workflows import HARNESS  # noqa: E402
@@ -92,6 +93,12 @@ class ItemTwoWaitsAndPaused(unittest.TestCase):
         )
         self.assertEqual(close_rules.waits_on("| a waits on b. |\n"), "")
 
+    def test_a_waiting_on_the_owner_list_is_what_a_project_waits_on(self) -> None:
+        text = page("active", rest="\nThe owner asked for it.\n\n## Waiting on the owner\n\n- Pick A or B\n")
+        (p,) = work.build_projects([], [], {"p": text}, SINCE)
+        self.assertEqual(p.waits, "Waits on the owner: Pick A or B")
+        self.assertEqual(close_rules.waits_on("x waits on y.\n", ["Pick"]), "x waits on y.", "a sentence comes first")
+
     def test_a_project_with_no_lanes_carries_what_it_waits_on(self) -> None:
         text = page("active", rest="\nStage 1 waits on the radio hardware.\n")
         (p,) = work.build_projects([], [], {"p": text}, SINCE)
@@ -149,6 +156,11 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         self.assertEqual(work_check.gaps(data)["unowned"], [])
         self.assertEqual(work_check.gaps(data | {"unowned": []})["unowned"], ["#2"])
 
+    def test_no_dependabot_pr_and_no_batch_run_shows_no_batch_project(self) -> None:
+        data = work.build([], [pr(2, "someone/else")], {}, [], NOW, name_check=lambda _t: None)
+        self.assertEqual([p["id"] for p in data["projects"]], [])
+        self.assertEqual(data["unowned"], [2])
+
     def test_a_running_batch_with_no_eta_note_ends_by_the_next_batch(self) -> None:
         evs = [{"at": at("08:00"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "running"}]
         data = work.build(evs, [pr(1, "dependabot/pip/x")], {}, [], NOW, name_check=lambda _t: None)
@@ -196,33 +208,65 @@ class ItemFiveLaneEtaSteps(unittest.TestCase):
 
 
 class ItemSixPortalNotice(unittest.TestCase):
+    KEY = "portal-github:2026-12-07"
+
     def setUp(self) -> None:
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.dir)
         self.stamp = self.dir / "last-build.json"
-        self.sent: list[list[str]] = []
+        self.shown: list[str] = []
+        self.fail_show = False
 
-    def run_gh(self, args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
-        self.sent.append(args)
-        return subprocess.CompletedProcess(args, 0, "", "")
+    def show(self, n: owner_notify.Notice) -> None:
+        if self.fail_show:
+            raise OSError("disk full")
+        self.shown.append(n.key)
 
     def after(self, github: bool, now: datetime, evs: list[dict[str, Any]]) -> list[str]:
+        gh_broken = unittest.mock.Mock(side_effect=AssertionError("the portal notice never calls gh"))
         with (
             unittest.mock.patch.object(owner_notify, "recent_events", return_value=evs),
+            unittest.mock.patch.object(owner_notify, "run_cmd", gh_broken),
             unittest.mock.patch.object(owner_notify.events, "append") as append,
         ):
-            lines = owner_notify.after_build(github, now, self.stamp, self.run_gh)
-        evs += [{"kind": "notice", **c.kwargs} for c in append.call_args_list]
+            lines = owner_notify.after_build(github, now, self.show, self.stamp)
+        evs += [{"kind": "notice", "at": now.isoformat(), **c.kwargs} for c in append.call_args_list]
         return lines
 
-    def test_github_unreachable_raises_one_notice_a_day_even_when_it_was_not_delivered(self) -> None:
+    def test_github_unreachable_is_shown_on_the_portal_without_gh_once_a_day(self) -> None:
         evs: list[dict[str, Any]] = []
-        self.after(False, NOW, evs)
-        self.assertEqual([e["key"] for e in evs], ["portal-github:2026-12-07"])
-        evs[0]["github"] = "failed"
+        lines = self.after(False, NOW, evs)
+        self.assertEqual([(e["key"], e["portal"]) for e in evs], [(self.KEY, "shown")])
+        self.assertEqual(self.shown, [self.KEY])
+        self.assertEqual(lines, ["notice: portal-github: on the portal's Needs attention"])
         self.after(False, NOW + timedelta(minutes=1), evs)
-        self.assertEqual(len(evs), 1, "one notice per outage day, never one a minute")
-        self.assertEqual(len(self.sent), 1)
+        self.after(False, NOW + timedelta(hours=3), evs)
+        self.assertEqual((len(evs), self.shown), (1, [self.KEY]), "one delivered notice per outage day")
+        self.assertEqual(work.github_notice(evs, NOW), self.KEY)
+
+    def test_a_failed_delivery_is_not_raised_and_is_retried_after_fifteen_minutes(self) -> None:
+        evs: list[dict[str, Any]] = []
+        self.fail_show = True
+        lines = self.after(False, NOW, evs)
+        self.assertEqual([e["portal"] for e in evs], ["failed"])
+        self.assertIn("disk full", lines[0])
+        self.assertEqual(work.github_notice(evs, NOW), "", "a failed notice counts as not raised")
+        self.after(False, NOW + timedelta(minutes=5), evs)
+        self.assertEqual(len(evs), 1, "no retry inside RETRY_AFTER")
+        self.fail_show = False
+        self.after(False, NOW + timedelta(minutes=15), evs)
+        self.assertEqual([e["portal"] for e in evs], ["failed", "shown"])
+        self.after(False, NOW + timedelta(minutes=40), evs)
+        self.assertEqual(len(evs), 2, "delivered: no more tries that day")
+        self.assertEqual(work.github_notice(evs, NOW), self.KEY)
+
+    def test_a_notice_logged_as_failed_on_github_is_tried_again_on_the_portal(self) -> None:
+        evs: list[dict[str, Any]] = [
+            {"kind": "notice", "at": NOW.isoformat(), "trigger": "portal-github", "key": self.KEY, "github": "failed"}
+        ]
+        self.assertEqual(work.github_notice(evs, NOW), "")
+        self.after(False, NOW + timedelta(minutes=20), evs)
+        self.assertEqual(self.shown, [self.KEY])
 
     def test_the_first_build_after_a_mac_sleep_raises_no_stale_notice(self) -> None:
         evs: list[dict[str, Any]] = []
@@ -231,7 +275,7 @@ class ItemSixPortalNotice(unittest.TestCase):
         self.after(True, NOW + timedelta(minutes=30), evs)
         self.after(True, NOW + timedelta(hours=9), evs)
         self.assertEqual(evs, [], "a gap the build itself ends is a sleep; only the hourly check raises portal-stale")
-        self.assertEqual(self.sent, [])
+        self.assertEqual(self.shown, [])
         self.assertEqual(json.loads(self.stamp.read_text())["built"], (NOW + timedelta(hours=9)).isoformat())
 
     def test_the_hourly_check_sees_a_build_that_stopped(self) -> None:
@@ -250,36 +294,49 @@ class ItemSixPortalNotice(unittest.TestCase):
             self.assertEqual(build.portal_notice(work_json), ["notice: x"])
         self.assertIs(after.call_args.args[0], False)
 
-    def test_the_build_marks_work_json_once_its_notice_is_raised(self) -> None:
+    def test_the_build_writes_the_notice_into_work_json_and_the_summary_shows_it(self) -> None:
         work_json = self.dir / "work.json"
-        work_json.write_text(json.dumps({"github": False, "github_notice": "", "events": []}))
-        raised = [{"kind": "notice", "trigger": "portal-github", "key": "portal-github:2026-12-07"}]
+        work_json.write_text(json.dumps({"github": False, "github_notice": "", "projects": []}))
+        before = json.loads(work_json.read_text())
+        self.assertEqual(work_check.gaps(before)["github_notice"], ["work.json"])
+        self.assertEqual(summary.notices(before), [])
         with (
-            unittest.mock.patch.object(owner_notify, "after_build", return_value=["notice: x"]),
+            unittest.mock.patch.object(owner_notify, "PORTAL_STAMP", self.stamp),
+            unittest.mock.patch.object(owner_notify, "recent_events", return_value=[]),
+            unittest.mock.patch.object(owner_notify.events, "append") as append,
             unittest.mock.patch.object(work.events, "now", return_value=NOW),
-            unittest.mock.patch.object(work.events, "read", return_value=iter(raised)) as read,
         ):
-            build.portal_notice(work_json)
-        self.assertEqual(read.call_args.args[0], NOW.date())
+            lines = build.portal_notice(work_json)
+        self.assertEqual(lines, ["notice: portal-github: on the portal's Needs attention"])
+        self.assertEqual(append.call_args.kwargs["portal"], "shown")
         data = json.loads(work_json.read_text())
-        self.assertEqual(data["github_notice"], "portal-github:2026-12-07")
+        self.assertEqual(data["github_notice"], self.KEY)
         self.assertEqual(work_check.gaps(data)["github_notice"], [], "the same build's summary sees the notice")
+        (note,) = summary.notices(data)
+        self.assertEqual((note["kind"], note["text"]), ("notice", summary.GITHUB_NOTICE_TEXT))
 
     def test_the_count_reads_every_event_not_the_shown_window(self) -> None:
-        notice = {"kind": "notice", "at": at("08:00"), "trigger": "portal-github", "key": "portal-github:2026-12-07"}
+        notice = {"kind": "notice", "at": at("08:00"), "trigger": "portal-github", "key": self.KEY, "portal": "shown"}
         later = [{"kind": "note", "at": at("09:00"), "text": f"n{i}"} for i in range(work.EVENTS_SHOWN + 50)]
         data = work.build([notice, *later], None, {}, [], NOW, name_check=lambda _t: None)
         self.assertNotIn("notice", [e["kind"] for e in data["events"]], "the morning notice left the shown window")
-        self.assertEqual(data["github_notice"], "portal-github:2026-12-07")
+        self.assertEqual(data["github_notice"], self.KEY)
         self.assertEqual(work_check.gaps(data)["github_notice"], [])
         yesterday = dict(notice, key="portal-github:2026-12-06")
         self.assertEqual(work.build([yesterday], None, {}, [], NOW, name_check=lambda _t: None)["github_notice"], "")
 
+    def test_the_count_reads_only_a_delivered_notice(self) -> None:
+        base = {"kind": "notice", "at": at("08:00"), "trigger": "portal-github", "key": self.KEY}
+        for field, value, want in (("github", "failed", ""), ("portal", "failed", ""), ("github", "sent", self.KEY),
+                                   ("portal", "shown", self.KEY)):  # fmt: skip
+            data = work.build([base | {field: value}], None, {}, [], NOW, name_check=lambda _t: None)
+            self.assertEqual(data["github_notice"], want, f"{field}={value}")
+            self.assertEqual(work_check.gaps(data)["github_notice"], [] if want else ["work.json"])
+        self.assertEqual(work.build([base], None, {}, [], NOW, name_check=lambda _t: None)["github_notice"], "")
+
     def test_the_count_flags_github_down_with_no_notice(self) -> None:
         self.assertEqual(work_check.gaps({"github": False, "github_notice": ""})["github_notice"], ["work.json"])
-        self.assertEqual(
-            work_check.gaps({"github": False, "github_notice": "portal-github:2026-12-07"})["github_notice"], []
-        )
+        self.assertEqual(work_check.gaps({"github": False, "github_notice": self.KEY})["github_notice"], [])
         self.assertEqual(work_check.gaps({"github": True})["github_notice"], [])
 
 

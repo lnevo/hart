@@ -26,6 +26,7 @@ hartlib.root.use("tools/agent")
 hartlib.root.use("tools/status")
 import events  # noqa: E402
 import lanes  # noqa: E402
+import summary  # noqa: E402
 import work  # noqa: E402
 
 OWNER_LOGIN = "lnevo"
@@ -36,6 +37,7 @@ CHECK_WORKFLOW = "check"
 LATE_GRACE = timedelta(minutes=30)
 SEEN_DAYS = 7
 RESEND_AFTER = timedelta(hours=1)  # why: a workflow run can be cancelled or fail after gh accepts it
+RETRY_AFTER = timedelta(minutes=15)  # why: a portal notice whose write failed is tried again, not every minute
 GH_TIMEOUT = 60
 MARK = re.compile(r"<!-- owner-notice key=(\S+) -->")
 UNSAFE = re.compile(r"[@<>`\r\n]+")  # why: the issue is public; text never mentions, marks or quotes
@@ -241,16 +243,20 @@ def portal_stale(stamp: Mapping[str, Any] | None, now: datetime) -> list[Notice]
 def portal_github(github: bool, now: datetime) -> list[Notice]:
     if github:
         return []
-    return [Notice("portal-github", work.GITHUB_NOTICE.format(date=now.date().isoformat()),
-                   f"The status portal's minute build could not read GitHub at {now:%H:%M}: PR and check states there "
-                   "are behind. Check gh's file login (dashboard skill).")]  # fmt: skip
+    return [Notice("portal-github", work.GITHUB_NOTICE.format(date=now.date().isoformat()), summary.GITHUB_NOTICE_TEXT)]
 
 
-def raised_keys(evs: Iterable[Mapping[str, Any]]) -> set[str]:
-    return {str(e.get("key")) for e in evs if e.get("kind") == "notice" and e.get("trigger") in PORTAL_TRIGGERS}
+def raised_keys(evs: Iterable[Mapping[str, Any]], now: datetime) -> set[str]:
+    found = set()  # why: a key is held back once delivered, or for RETRY_AFTER after a failed delivery
+    for e in evs:
+        if e.get("kind") != "notice" or e.get("trigger") not in PORTAL_TRIGGERS:
+            continue
+        if work.notice_delivered(e) or not unconfirmed(e, now, RETRY_AFTER):
+            found.add(str(e.get("key")))
+    return found
 
 
-def after_build(github: bool, now: datetime, path: Path = PORTAL_STAMP, run: Run = run_cmd) -> list[str]:
+def after_build(github: bool, now: datetime, show: Callable[[Notice], None], path: Path = PORTAL_STAMP) -> list[str]:
     # why: no portal-stale here; this build's own gap is a Mac sleep, and the hourly check reads the stamp it keeps
     found = portal_github(github, now)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -259,8 +265,21 @@ def after_build(github: bool, now: datetime, path: Path = PORTAL_STAMP, run: Run
     os.replace(tmp, path)
     if not found:
         return []
-    evs = recent_events(now)
-    return deliver(found, given(evs) | raised_keys(evs), False, run)
+    raised = raised_keys(recent_events(now), now)
+    lines = []
+    for n in found:
+        if n.key in raised:
+            continue
+        try:
+            show(n)  # why: the notice reports GitHub unread, so its delivery never goes through GitHub
+            shown, why = "shown", ""
+        except Exception as err:  # noqa: BLE001 - a failed write is logged as failed and tried again after RETRY_AFTER
+            shown, why = "failed", str(err) or type(err).__name__
+        events.append("notice", n.text, trigger=n.trigger, key=n.key, project=n.project, lane=n.lane, portal=shown)
+        lines.append(f"notice: {n.trigger}: on the portal's Needs attention" if not why else
+                     f"owner notices: {n.trigger} not written to the portal ({why}); the build tries again after "
+                     f"{RETRY_AFTER.seconds // 60} min")  # fmt: skip
+    return lines
 
 
 def block_rows(path: Path | None = None) -> list[dict[str, Any]]:
@@ -300,9 +319,9 @@ def check_runs(run: Run = run_cmd) -> list[dict[str, Any]]:
                     "--json", "databaseId,conclusion,status,event"], run)  # fmt: skip
 
 
-def unconfirmed(ev: Mapping[str, Any], now: datetime) -> bool:
+def unconfirmed(ev: Mapping[str, Any], now: datetime, after: timedelta = RESEND_AFTER) -> bool:
     try:
-        return now - datetime.fromisoformat(str(ev.get("at"))) >= RESEND_AFTER
+        return now - datetime.fromisoformat(str(ev.get("at"))) >= after
     except (TypeError, ValueError):
         return True
 

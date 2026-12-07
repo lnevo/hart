@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Protocol
@@ -68,13 +69,15 @@ def first_line(text: str, limit: int = WAITS_CHARS) -> str:
     return text if len(text) <= limit else text[: limit - 1].rsplit(" ", 1)[0] + "…"
 
 
-def waits_on(text: str) -> str:
+def waits_on(text: str, questions: Sequence[str] = ()) -> str:
     for line in text.splitlines():
         if not line.strip() or NOT_PROSE.match(line):
             continue
         for sentence in SENTENCE.findall(line):
             if WAITS.search(sentence):
                 return first_line(sentence)
+    if questions:  # why: the page's "Waiting on the owner" list, as summary.owner_questions reads it
+        return first_line("Waits on the owner: " + questions[0])
     for pattern, prefix in ((STATUS_REST, ""), (NEXT_ITEM, "Next: ")):
         m = pattern.search(text)
         if m:

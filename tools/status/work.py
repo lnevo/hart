@@ -26,7 +26,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 
 CODE = Path(__file__).resolve().parents[2]
 REPO = Path(
@@ -486,7 +486,8 @@ def build_projects(
     for p in projects.values():
         close_rules.close(p)
         if not p.lanes and p.status != "done":
-            p.waits = close_rules.waits_on(pages.get(p.id, ""))
+            page = pages.get(p.id, "")
+            p.waits = close_rules.waits_on(page, summary.owner_questions(page))
         whats = lane_whats(pages.get(p.id) or archived.get(p.id, ""))
         for ln in p.lanes:
             ln.what = logged.get((p.id, ln.id)) or lane_what(whats, ln.id)
@@ -635,6 +636,8 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
 def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime) -> None:
     b = close_rules.dependabot(prs, now)
     p = next((x for x in projects if x.id == close_rules.DEPENDABOT_ID), None)
+    if p is None and not b.prs:  # why: with no Dependabot PR open and no batch run logged there is nothing to show
+        return
     if p is None:
         p = Project(close_rules.DEPENDABOT_ID, close_rules.DEPENDABOT_TITLE, "running", close_rules.DEPENDABOT_PAGE)
         projects.append(p)
@@ -652,9 +655,13 @@ def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime
         ln.eta, ln.eta_at = b.eta, b.eta_at
 
 
+def notice_delivered(ev: Mapping[str, Any]) -> bool:
+    return ev.get("kind") == "notice" and (ev.get("github") == "sent" or ev.get("portal") == "shown")
+
+
 def github_notice(evs: Iterable[dict[str, Any]], now: datetime) -> str:
     key = GITHUB_NOTICE.format(date=now.date().isoformat())
-    return key if any(e.get("kind") == "notice" and e.get("key") == key for e in evs) else ""
+    return key if any(e.get("key") == key and notice_delivered(e) for e in evs) else ""
 
 
 def build(

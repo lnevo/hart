@@ -107,7 +107,7 @@ def unowned_pr(work: Item, pr: Item) -> bool:
 
 @check("github_notice", "GitHub not read and no portal notice raised", "work")
 def github_unnoticed(work: Item, _: Item) -> bool:
-    # why: github_notice is set from the whole event log and again after the build raises the notice
+    # why: github_notice names only a delivered notice (work.notice_delivered, or the build's own write of it)
     return work.get("github") is False and not work.get("github_notice")
 
 

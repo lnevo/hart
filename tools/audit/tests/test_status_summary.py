@@ -470,9 +470,18 @@ class SummaryTest(NewYorkClock):
         }
         data = {
             "projects": [
-                {"id": "process-reset", "title": "Process reset", "page": "p", "status": "running", "lanes": []}
+                # why: work.build gives a project with no lanes its waits line and lists an open PR in no lane as unowned
+                {
+                    "id": "process-reset",
+                    "title": "Process reset",
+                    "page": "p",
+                    "status": "running",
+                    "lanes": [],
+                    "waits": "Waits on the owner: Keep the old desk?",
+                }  # fmt: skip
             ],
             "open_prs": [{"number": 7, "title": "t", "url": "u7", "checks": "fail"}],
+            "unowned": [7],
             "lands_stopped": [{"pr": 8, "text": "no review line", "url": "u8"}],
             "decisions": [waiting, waiting | {"id": "D1206-cd34", "project": "gone", "lane": ""}],
         }
