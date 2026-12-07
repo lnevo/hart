@@ -83,17 +83,25 @@ def slices(lines: list[str]) -> list[dict[str, Any]]:
 def parse(wiki: str, cards: list[dict[str, Any]]) -> dict[str, Any]:
     secs = sections(wiki)
     out: dict[str, Any] = {"measures": {}}
+    # why: a UX section fault goes in ux_error, so the other categories are still read and measured
     for card in cards:
         if not str(card.get("wiki", "")).startswith(WIKI):
             continue
         lines = secs.get(card["title"])
-        if lines is None:
-            raise CardError(f'{WIKI} has no "## {card["title"]}" section for card {card["id"]}')
-        out["measures"][card["id"]] = bullets(measure_lines(lines))
+        missing = f'{WIKI} has no "## {card["title"]}" section for card {card["id"]}'
         if card["id"] == UX:
-            out[UX] = ux(card["title"], lines)
-    if UX not in out:
-        raise CardError(f"{SCORES} has no {UX} card linked to {WIKI}")
+            try:
+                if lines is None:
+                    raise CardError(missing)
+                out[UX] = ux(card["title"], lines)
+            except CardError as e:
+                out[f"{UX}_error"] = str(e)
+                continue
+        elif lines is None:
+            raise CardError(missing)
+        out["measures"][card["id"]] = bullets(measure_lines(lines))
+    if UX not in out and f"{UX}_error" not in out:
+        out[f"{UX}_error"] = f"{SCORES} has no {UX} card linked to {WIKI}"
     return out
 
 

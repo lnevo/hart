@@ -38,6 +38,7 @@ const CARDS = {
   properties: {
     measures: { type: 'object', description: 'card id to its "How to measure again" bullets, as the script printed them' },
     ux: { type: 'object', description: 'slices, areas, site_wide and per_slice, as the script printed them' },
+    ux_error: { type: 'string', description: 'why the UX section could not be read, as the script printed it' },
     error: { type: 'string', description: 'the script\'s message when it exited non-zero' },
   },
   required: ['measures'],
@@ -74,7 +75,7 @@ const wrote = (w) => !!(w && Number.isInteger(w.pr) && w.pr > 0 && Array.isArray
 const list = (items) => items.map((s) => `- ${s}`).join('\n')
 
 phase('Read')
-const cards = await agent(`Read only; change nothing. Run git fetch origin, then python3 tools/agent/report_card_measures.py --commit ${commit} and return its JSON as it printed it (measures and ux). If it exits non-zero, return measures {} and error with its message.`,
+const cards = await agent(`Read only; change nothing. Run git fetch origin, then python3 tools/agent/report_card_measures.py --commit ${commit} and return its JSON as it printed it (measures, and ux or ux_error). If it exits non-zero, return measures {} and error with its message.`,
   { label: 'read cards', phase: 'Read', schema: CARDS })
 const notMeasured = {}
 const uxCard = (c) => !!(c && c.ux && Array.isArray(c.ux.slices) && c.ux.slices.length && Array.isArray(c.ux.areas) && c.ux.areas.length
@@ -82,7 +83,7 @@ const uxCard = (c) => !!(c && c.ux && Array.isArray(c.ux.slices) && c.ux.slices.
 if (!cards || typeof cards.measures !== 'object' || cards.error) {
   for (const id of cats) notMeasured[id] = `wiki/report-cards.md was not read${cards && cards.error ? `: ${cards.error}` : ''}`
 } else if (cats.includes('ux') && !uxCard(cards)) {
-  notMeasured.ux = 'wiki/report-cards.md gave no UX slice page lists'
+  notMeasured.ux = `wiki/report-cards.md gave no UX slice page lists${cards.ux_error ? `: ${cards.ux_error}` : ''}`
 }
 
 const howTo = (id) => {

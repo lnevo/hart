@@ -530,6 +530,18 @@ class Lane(unittest.TestCase):
         self.assertIn("never carry a last score forward", measure)
         self.assertIn("the agent returned nothing", out["result"]["not_measured"]["data"])
 
+    def test_rescore_with_a_broken_ux_section_still_measures_the_others(self) -> None:
+        cards = {"measures": {"data": ["Run check_data.py."]}, "ux_error": "Website UX lists no slices"}
+        out = self.run_flow(
+            "rescore",
+            {"read cards": cards, "measure data": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+            {"categories": ["data", "ux"], "date": "2026-12-06"},
+        )
+        self.assertEqual(["ux"], out["result"]["missing"])
+        self.assertEqual(["data"], [m["id"] for m in out["result"]["measured"]])
+        self.assertIn("Website UX lists no slices", out["result"]["not_measured"]["ux"])
+        self.assertFalse(any(c["label"].startswith("measure ux") for c in out["calls"]))
+
     def test_rescore_with_the_cards_unread_measures_nothing(self) -> None:
         out = self.run_flow("rescore", {"measure": self.AREAS}, {"categories": ["data", "ax"], "date": "2026-12-06"})
         self.assertEqual(["data", "ax"], out["result"]["missing"])

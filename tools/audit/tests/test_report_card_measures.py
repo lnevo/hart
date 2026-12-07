@@ -84,7 +84,7 @@ class Parse(unittest.TestCase):
         self.assertEqual(["data", "ux"], sorted(measures))
         self.assertEqual(["`python3 tools/ops/check_data.py`.", "Rows in `entities.csv`."], measures["data"])
 
-    def test_a_ux_card_without_slices_or_areas_or_a_section_fails(self) -> None:
+    def test_a_ux_card_without_slices_or_areas_or_a_section_reads_the_others(self) -> None:
         for broken, said in (
             (WIKI.replace("Slice", "Part"), "lists no"),
             (
@@ -96,11 +96,34 @@ class Parse(unittest.TestCase):
             (WIKI.replace("## Website UX", "## Site"), 'no "## Website UX" section'),
             (WIKI.replace("Slice 2 also", "Slice 4 also"), "slice 4, which it does not list"),
         ):
-            with self.subTest(said=said), self.assertRaises(rcm.CardError) as e:
-                rcm.parse(broken, CARDS)
-            self.assertIn(said, str(e.exception))
-        with self.assertRaises(rcm.CardError):
-            rcm.parse(WIKI, [c for c in CARDS if c["id"] != "ux"])
+            with self.subTest(said=said):
+                out = rcm.parse(broken, CARDS)
+                self.assertNotIn("ux", out)
+                self.assertIn(said, out["ux_error"])
+                self.assertEqual(["data"], sorted(out["measures"]))
+                self.assertEqual(2, len(out["measures"]["data"]))
+        out = rcm.parse(WIKI, [c for c in CARDS if c["id"] != "ux"])
+        self.assertIn("has no ux card", out["ux_error"])
+        self.assertEqual(["data"], sorted(out["measures"]))
+
+    def test_main_prints_the_other_measures_when_the_ux_section_is_broken(self) -> None:
+        files = {rcm.SCORES: json.dumps({"categories": CARDS}), rcm.WIKI: WIKI.replace("Slice", "Part")}
+        real = rcm.read
+        rcm.read = lambda _commit, path: files[path]
+        out = io.StringIO()
+        try:
+            with redirect_stdout(out):
+                self.assertEqual(0, rcm.main([]))
+        finally:
+            rcm.read = real
+        got = json.loads(out.getvalue())
+        self.assertIn("lists no", got["ux_error"])
+        self.assertIn("data", got["measures"])
+
+    def test_a_missing_section_for_another_card_still_fails(self) -> None:
+        with self.assertRaises(rcm.CardError) as e:
+            rcm.parse(WIKI.replace("## Data", "## Facts"), CARDS)
+        self.assertIn('no "## Data" section', str(e.exception))
 
     def test_the_wiki_on_this_commit_parses_with_every_slice_listed(self) -> None:
         out = io.StringIO()
