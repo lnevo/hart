@@ -85,7 +85,8 @@ class ProgressStop(unittest.TestCase):
         note = self.main / ".claude/progress/advisor-choice.md"
         note.parent.mkdir(parents=True)
         note.write_text("answer\n")
-        written = json.dumps({"type": "assistant", "message": {"id": "w", "content": f"cat > {note}"}})
+        call = {"type": "tool_use", "name": "Bash", "input": {"command": f"cat > {note}"}}
+        written = json.dumps({"type": "assistant", "message": {"id": "w", "content": [call]}})
         self.transcript.write_text(self.transcript.read_text() + written + "\n")
         self.assertEqual((0, ""), self.stop(agent_type="advisor"))
         self.assertFalse(note.exists())

@@ -6,6 +6,7 @@ A temporary repo stands in for hart and gh is replaced by a canned list of open 
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -43,6 +44,12 @@ HOURS_AGO = time.time() - 2 * 3600  # why: older than TOUCHED, newer than STALE
 
 def git(*args: str, cwd: str) -> str:
     return subprocess.run(["git", "-C", cwd, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def tool_call(name: str, **given: str) -> str:
+    return json.dumps(
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": given}]}}
+    )
 
 
 class Matches(unittest.TestCase):
@@ -437,28 +444,49 @@ class Prune(unittest.TestCase):
         found = PP.read_only_agents(Path(self.main))
         self.assertEqual(found, frozenset({"explore", "plan", "site-reviewer"}))
 
+    def test_a_lane_topic_that_starts_like_a_read_only_agent_stays_while_in_use(self) -> None:
+        git("worktree", "add", "-q", "-b", "agent/claude/plan-e-progress", f"{self.base}/plan-e", cwd=self.main)
+        self.open_prs = {"pr-lane", "explore-map"}
+        kept = [self.file("plan-e-progress.md", when=HOURS_AGO), self.file("explore-map.md", when=HOURS_AGO)]
+        gone = self.file("plan-notes.md", when=HOURS_AGO)
+        self.assertEqual(len(self.prune()), 1)
+        self.assertFalse(gone.exists())
+        self.assertTrue(all(p.exists() for p in kept))
+
     def test_finished_run_archives_only_the_files_the_run_wrote(self) -> None:
         self.read_only_agent("finding-verifier")
         tree = Path(self.base, "tree")
         (tree / ".claude/progress").mkdir(parents=True)
         mine = self.file("finding-verifier-review-1.md", old=False)
-        other = self.file("finding-verifier-review-2.md", old=False)  # why: a parallel verifier's, not named
+        other = self.file("finding-verifier-review-2.md", old=False)  # why: a parallel verifier's, only read
+        quoted = self.file("finding-verifier-review-4.md", old=False)  # why: in the heredoc body, not a target
         older = self.file("finding-verifier-review-3.md", when=HOURS_AGO)
         in_tree = tree / ".claude/progress/finding-verifier-tree.md"
         in_tree.write_text("x\n", encoding="utf-8")
-        transcript = (
-            f'{{"input": {{"command": "cat > {mine}"}}}}\n'
-            f'{{"input": "{older}"}}\n{{"text": "cat {self.progress}/tool-fixer-x.md"}}\n'
-            '{"input": "write .claude/progress/finding-verifier-tree.md"}\n'
-        )
+        rows = [
+            json.dumps({"type": "user", "message": {"content": f"Siblings write {other}; yours is {mine.name}."}}),
+            tool_call("Bash", command=f"cat <<'EOF' > {mine}\nsee > {quoted}\nEOF"),
+            tool_call("Bash", command=f"ls {self.progress}; cat {other}"),
+            json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "content": str(other)}]}}),
+            tool_call("Bash", command=f"echo done >> {older}"),
+            tool_call("Write", file_path=str(in_tree), content="x"),
+            json.dumps({"type": "assistant", "message": {"content": f"I will write {other}"}}),
+            "not json",
+        ]
+        transcript = "\n".join(rows) + "\n"
         since = time.time() - 600
         lines = PP.finished_run("finding-verifier", transcript, [Path(self.main), tree], since)
         self.assertEqual(len(lines), 2, lines)
         self.assertFalse(mine.exists() or in_tree.exists())
-        self.assertTrue(other.exists() and older.exists())
+        self.assertTrue(other.exists() and older.exists() and quoted.exists())
         day = self.progress / "archive" / datetime.now().strftime("%Y-%m-%d")
         self.assertTrue((day / mine.name).is_file() and (day / in_tree.name).is_file())
         self.assertEqual(PP.finished_run("tool-fixer", transcript, [Path(self.main)], since), [])
+
+    def test_written_paths_reads_redirects_and_tee(self) -> None:
+        commands = ["date >> a.md 2>&1", "printf x | tee -a 'b.md'", "cat c.md > /dev/null"]
+        text = "\n".join(tool_call("Bash", command=c) for c in commands)
+        self.assertEqual(PP.written_paths(text), {"a.md", "b.md", "/dev/null"})
 
     def test_lane_rows(self) -> None:
         text = (

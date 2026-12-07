@@ -401,14 +401,44 @@ def finished_early(
         return False
     topic = f.topic.lower()
     if any(topic.startswith(a + "-") for a in read_only):
-        return True
+        # why: a lane topic such as plan-e-progress starts like a read-only agent, so a name in use that starts
+        # the topic keeps it; finding-verifier-pr-lane still goes while the pr-lane it reviewed is open
+        return not any(matches(n, topic) for n in names if n)
     return merged_topic(f, heads, names, now, agents) or gone_workflow(topic, names)
+
+
+WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+REDIRECT = re.compile(r"(?:>>?|\btee(?:\s+-a)?)\s*['\"]?([^\s'\";|&<>]+)")
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?([^\n]*)\n.*?^\s*\1\s*$", re.M | re.S)
+
+
+def written_paths(transcript: str) -> set[str]:
+    """Paths the run's own tool calls write: Write/Edit file_path, or a Bash redirect or tee target. The brief,
+    user turns and tool results name other runs' files too, so they are not read."""
+    found: set[str] = set()
+    for line in transcript.splitlines():
+        try:
+            entry = json.loads(line)
+            content = entry["message"]["content"] if entry.get("type") == "assistant" else []
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue  # why: a row that cannot be read names no write, so it archives nothing
+        for item in content if isinstance(content, list) else []:
+            if not isinstance(item, dict) or item.get("type") != "tool_use" or not isinstance(item.get("input"), dict):
+                continue
+            given = item["input"]
+            if item.get("name") in WRITE_TOOLS and isinstance(given.get("file_path"), str):
+                found.add(given["file_path"])
+            elif item.get("name") == "Bash" and isinstance(given.get("command"), str):
+                # why: a heredoc body is text the run writes, not a target; a quoted "> path" in it is not a write
+                found.update(REDIRECT.findall(HEREDOC.sub(r" \2", given["command"])))
+    return found
 
 
 def finished_run(agent: str, transcript: str, folders: list[Path], since: float | None) -> list[str]:
     if not folders or agent.lower() not in read_only_agents(folders[0]):
         return []
-    named = {m.lower() for m in re.findall(rf"\.claude/progress/({re.escape(agent)}-[\w-]+\.md)", transcript, re.I)}
+    mine = re.compile(rf"(?:^|/)\.claude/progress/({re.escape(agent)}-[\w-]+\.md)$", re.I)
+    named = {m.group(1).lower() for p in written_paths(transcript) if (m := mine.search(p))}
     files = [
         f
         for folder in dict.fromkeys(folders)

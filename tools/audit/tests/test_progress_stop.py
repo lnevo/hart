@@ -87,7 +87,9 @@ class Reason(unittest.TestCase):
         self.assertNotEqual(self.reason(), "")
 
     def read_only_stop(self, agent: str, written: Path, stop_hook_active: bool = False) -> str:
-        rows = self.transcript.read_text() + json.dumps({"type": "assistant", "input": f"cat > {written}"}) + "\n"
+        call = {"type": "tool_use", "name": "Bash", "input": {"command": f"cat > {written}"}}
+        row = {"type": "assistant", "message": {"id": "w", "content": [call]}}
+        rows = self.transcript.read_text() + json.dumps(row) + "\n"
         self.transcript.write_text(rows)
         payload = {"agent_type": agent, "cwd": str(self.main), "agent_transcript_path": str(self.transcript)}
         return STOP.reason({**payload, "stop_hook_active": stop_hook_active})
@@ -99,6 +101,8 @@ class Reason(unittest.TestCase):
         mine, other = progress / "finding-verifier-review-9.md", progress / "finding-verifier-review-8.md"
         mine.write_text("verdict\n")
         other.write_text("a parallel run\n")
+        brief = {"type": "user", "message": {"content": f"a sibling writes {other}"}}
+        self.transcript.write_text(self.transcript.read_text() + json.dumps(brief) + "\n")
         self.assertEqual(self.read_only_stop("finding-verifier", mine), "")
         self.assertFalse(mine.exists())
         self.assertTrue(other.exists())
