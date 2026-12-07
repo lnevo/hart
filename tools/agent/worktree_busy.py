@@ -1,25 +1,29 @@
 """Which worktrees are in use right now, for the worktree sweep (tools/agent/worktrees.py) and housekeeping.
 
-A worktree is busy, and no sweep removes it, while:
-- a live process has its current folder at or under the worktree (one `lsof -d cwd` call for every process; on a
-  system without lsof, /proc/<pid>/cwd). The sweep's own process does not count. When no scan can be made, every
-  worktree counts as busy, so a sweep that cannot look removes nothing.
+A worktree is busy while a live process other than the sweep has its current folder in it (one `lsof -d cwd` scan, or
+/proc/<pid>/cwd); with no scan every worktree is busy. `Busy.judge` names each holder of a merged one with its kind
+(one `ps -A`): PROTECTED kinds (Claude, JMRI, PanelPro, the LCOS bridge, ssh, MQTT, Java) are never ended; an
+http.server, idle shell or watcher (SAFE_KINDS) whose parent is gone is stale, and its line gives `kill <pid>`. Past
+HOLDER_AGE after the merge, with every holder stale, the sweep copies the progress files, ends them (`Busy.end`, which
+refuses a changed process) and removes the worktree; git refuses uncommitted work and worktrees.plan keeps it first.
 
-`agent_lock_released` is the one case where a live session's lock does not keep a worktree: a Claude Code agent
-worktree (folder `agent-*`, lock text "claude agent") whose branch's PR merged over AGENT_LOCK_AGE ago, whose commit
-is on the default branch, with no rebase, bisect or merge stopped in it and no uncommitted or untracked changes. A
-session locks its agents' worktrees until the session ends, which can be many hours after the agent's work merged.
-A dead session's lock is lifted by worktrees.lock_held, after the sweep's 30-minute grace as for any worktree. The
-busy check above still applies first. Any other locked worktree, and any worktree outside the agent-* names, keeps
-the lock rule of worktrees.lock_held.
+`agent_lock_released`: a live session's lock does not keep a Claude Code agent worktree (folder `agent-*`, lock text
+"claude agent") whose branch's PR merged over AGENT_LOCK_AGE ago, whose commit is on the default branch, with no
+rebase, bisect or merge stopped in it and no uncommitted or untracked changes. A session locks its agents' worktrees
+until it ends, often hours after the work merged. A dead session's lock is lifted by worktrees.lock_held after the
+30-minute grace. The busy check still applies first; any other locked worktree keeps worktrees.lock_held's rule.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
+import signal
 import subprocess
+import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
@@ -34,8 +38,20 @@ RELEASED = (
     f"; its live session's agent lock released (merged over {AGENT_LOCK_AGE.total_seconds() / 3600:g} hours ago, "
     "clean, no process in it)"
 )
+HOLDER_AGE = timedelta(days=1)
+END_WAIT = 5.0
+PROTECTED = re.compile(r"claude|jmri|panelpro|decoderpro|lcos|mosquitto|mqtt|java|ssh", re.I)
+OWN_PATHS = re.compile(r"\S*/\.claude/(?:worktrees|progress)/\S*")  # why: a worktree path holds ".claude"
+SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "fish"})
+WATCHERS = frozenset({"fswatch", "entr", "watchexec", "inotifywait"})
+SAFE_KINDS = ("http.server", "idle shell", "watcher")
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
+Procs = dict[int, tuple[int, str]]
+
+
+class Waiting(str):
+    __slots__ = ()
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -80,6 +96,73 @@ def at_or_under(folder: str, tree: str) -> bool:
     return folder == tree or folder.startswith(tree + os.sep)
 
 
+@dataclass(frozen=True)
+class Holder:
+    pid: int
+    ppid: int
+    command: str
+    kind: str
+
+    @property
+    def stale(self) -> bool:
+        return self.kind in SAFE_KINDS and self.ppid == 1
+
+    def words(self) -> str:
+        parent = "parent gone" if self.ppid == 1 else f"parent {self.ppid}"
+        program, _, rest = self.command.partition(" ")
+        return f"process {self.pid} ({self.kind}, {parent}: {(os.path.basename(program) + ' ' + rest).strip()[:80]})"
+
+
+def kind_of(command: str, has_children: bool) -> str:
+    if PROTECTED.search(OWN_PATHS.sub("", command)):
+        return "protected"
+    words = command.split()
+    name = os.path.basename(words[0]).lstrip("-").lower() if words else ""
+    if name.startswith("python") and words[1:3] == ["-m", "http.server"]:
+        return "http.server"
+    if name in SHELLS and not has_children:
+        return "idle shell"
+    if name in WATCHERS or (name == "tail" and {"-f", "-F"} & set(words[1:])):
+        return "watcher"
+    return "other"
+
+
+def parse_ps(text: str) -> Procs:
+    found = {}
+    for line in text.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+            found[int(parts[0])] = (int(parts[1]), parts[2] if len(parts) == 3 else "")
+    return found
+
+
+def list_processes(run: Run = _run) -> Procs | None:
+    try:
+        done = run(["ps", "-A", "-o", "pid=,ppid=,command="])
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return parse_ps(done.stdout) if done.returncode == 0 and done.stdout.strip() else None
+
+
+def ancestors(pid: int, procs: Procs) -> set[int]:
+    seen: set[int] = set()
+    while pid in procs and pid not in seen and pid > 1:
+        seen.add(pid)
+        pid = procs[pid][0]
+    return seen
+
+
+def holders_of(pids: list[int], procs: Procs | None) -> list[Holder]:
+    if procs is None:
+        return [Holder(p, 0, "", "unknown, ps failed") for p in pids]
+    parents = {ppid for ppid, _ in procs.values()}
+    held = []
+    for pid in pids:
+        ppid, command = procs.get(pid, (0, ""))
+        held.append(Holder(pid, ppid, command, kind_of(command, pid in parents) if command else "unknown, gone"))
+    return held
+
+
 Scan = Callable[[], "list[tuple[int, str]] | None"]
 
 
@@ -87,28 +170,89 @@ class Busy:
     """One scan of the processes; `why(path)` says what holds a worktree, or None. With `load`,
     the scan is made at the first `why` call, so a sweep with nothing to remove makes none (`scans` counts them)."""
 
-    def __init__(self, cwds: list[tuple[int, str]] | None, me: int | None = None, load: Scan | None = None):
+    def __init__(
+        self,
+        cwds: list[tuple[int, str]] | None,
+        me: int | None = None,
+        load: Scan | None = None,
+        procs: Callable[[], Procs | None] = list_processes,
+        kill: Callable[[int, int], None] = os.kill,
+    ):
         self.cwds = cwds
         self.me = os.getpid() if me is None else me
         self.load = load
         self.scans = 0
+        self.procs, self.kill = procs, kill
+        self.table: Procs | None = None
+        self.listed = False
+        self.to_end: dict[str, list[Holder]] = {}
+        self.ended: dict[str, list[str]] = {}
 
     @classmethod
     def scan(cls) -> Busy:
         """A Busy that scans the processes when first asked."""
         return cls(None, load=lambda: process_cwds())
 
-    def why(self, path: str) -> str | None:
+    def pids(self, path: str) -> list[int] | None:
         if self.load is not None:
             self.cwds = self.load()
             self.load = None
             self.scans += 1
         if self.cwds is None:
+            return None
+        return sorted({pid for pid, folder in self.cwds if pid != self.me and at_or_under(folder, path)})
+
+    def why(self, path: str) -> str | None:
+        pids = self.pids(path)
+        if pids is None:
             return "in use for all the sweep knows: no process scan could be made (lsof or /proc)"
-        pids = sorted({pid for pid, folder in self.cwds if pid != self.me and at_or_under(folder, path)})
         if pids:
             shown = ", ".join(str(p) for p in pids[:3]) + (f" and {len(pids) - 3} more" if len(pids) > 3 else "")
             return f"in use: process {shown} runs in it"
+        return None
+
+    def judge(self, path: str, merged_for: timedelta) -> str | None:
+        pids = self.pids(path)
+        if not pids:
+            return None if pids == [] else Waiting(self.why(path) or "")
+        if not self.listed:
+            self.table, self.listed = self.procs(), True
+        held = holders_of(pids, self.table)
+        mine = ancestors(self.me, self.table or {})
+        names = "; ".join(h.words() for h in held[:3]) + (f"; and {len(held) - 3} more" if len(held) > 3 else "")
+        kill = "kill " + " ".join(str(h.pid) for h in held)
+        if all(h.stale and h.pid not in mine for h in held):
+            if merged_for > HOLDER_AGE:
+                self.to_end[path] = held
+                return None
+            return Waiting(
+                f"in use by a stale holder: {names}; `{kill}` ends it, and the sweep ends it once the PR has been "
+                f"merged {HOLDER_AGE.total_seconds() / 3600:g} hours"
+            )
+        if all(h.kind in SAFE_KINDS for h in held):
+            return f"in use: {names}; `{kill}` ends it when nobody uses it"
+        return Waiting(f"in use: {names}")
+
+    def end(self, path: str, wait: float = END_WAIT) -> str | None:
+        notes = self.ended.setdefault(path, [])
+        for h in self.to_end.get(path, []):
+            now = (self.procs() or {}).get(h.pid)
+            if now is None:
+                continue
+            if now != (h.ppid, h.command):
+                return f"process {h.pid} changed since the scan ({now[1][:60]}); not ended"
+            try:
+                self.kill(h.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                continue
+            except OSError as err:
+                return f"ending process {h.pid} failed: {err}"
+            deadline = time.monotonic() + wait
+            while h.pid in (self.procs() or {}) and time.monotonic() < deadline:
+                time.sleep(0.1)
+            if h.pid in (self.procs() or {}):
+                return f"process {h.pid} ({h.kind}) did not exit within {wait:g}s of SIGTERM"
+            notes.append(f"ended {h.words()}")
         return None
 
 
