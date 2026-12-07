@@ -49,17 +49,18 @@
         {"date": "2026-11-27", "value": 3.301, "label": "after wave 6 (B+)"},
         {"date": "2026-11-27", "value": 3.297, "label": "after the loose ends"},
         {"date": "2026-11-27", "value": 3.298, "label": "after the leftovers"},
-        {"date": "2026-12-07", "value": 3.479, "label": "after the process reset (P-L0 to P-L51)"}
+        {"date": "2026-12-07", "value": 3.44, "label": "estimate: automatic grader 3.493 on the 534 files at both commits, less its +0.051 bias at 75d10992a; not a hand grade"}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 7 Dec at 05b351e0"],
+        "columns": ["Area", "Score", "Measured on 7 Dec"],
         "rows": [
-          ["Line-weighted grade over graded source files", 3.479, "656 graded files, 167,218 lines; 460 A-range, 32 C and D; 5 parked files listed, not graded. Lowest: speedmatch/analyze.py 1.27, tools/agent/worktrees.py 1.34, tools/status/work.py 1.46, speedmatch/pom_guard.py 1.48, tools/schematic/panel_stamps.py 1.70."]
+          ["Line-weighted grade over graded source files (estimate)", 3.44, "Automatic grader 3.493 on the 534 files graded by hand on 11-27, less its +0.051 bias at 75d10992a, the last hand-graded commit. Not a hand grade."],
+          ["All graded files, automatic grader (not comparable)", 3.479, "656 graded files and 167,218 lines at 05b351e0 (657 and 3.479 at 793dd77b5); 460 A-range, 32 C and D; 5 parked files listed, not graded. Lowest: speedmatch/analyze.py 1.27, tools/agent/worktrees.py 1.34, tools/status/work.py 1.46, speedmatch/pom_guard.py 1.48, tools/schematic/panel_stamps.py 1.70."]
         ]
       },
       "notes": [
-        "3.479 (B+) on 2026-12-07 is computed by report_cards_rubric.toml, not hand-graded. The last hand grade was 3.298 over 534 files and 123,997 lines, so the rise mixes real change with the move to computed grades.",
-        "C and D files went from 0 to 32, which suggests the computed C/D line differs from the hand one. Every result came from the cache (none re-measured) and the calibration was not run."
+        "3.44 (B+) on 2026-12-07 is an estimate on the hand-graded series (owner's choice over a new series or a regrade): the automatic grader gives 3.493 on the 534 files graded by hand on 11-27, and 0.051 is taken off for its bias at 75d10992a, the last hand-graded commit. No file was graded by hand.",
+        "The automatic grader's 3.479 on all 656 files and its 32 C and D files are not comparable to the hand 3.298: a different set of files (122 more), a wider scale that uses more of the low end, and a calibration with mean absolute error 0.029 and a +0.051 bias at the last hand-graded commit."
       ]
     },
     {
@@ -101,25 +102,25 @@
         {"date": "2026-11-28", "value": 7.3, "label": "after the UX round (#1380 to #1387)"},
         {"date": "2026-11-28", "value": 7.6, "label": "after part 2 (#1394, #1395, #1398); nine areas"},
         {"date": "2026-11-28", "value": 7.8, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea"},
-        {"date": "2026-12-07", "value": 7.9, "label": "after the process reset (P-L0 to P-L51)"}
+        {"date": "2026-12-07", "value": 7.7, "label": "after the process reset (P-L0 to P-L53), three slices and a content pass on the live site"}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 7 Dec at 05b351e0"],
+        "columns": ["Area", "Score", "Measured on 7 Dec on the live site (98 pages)"],
         "rows": [
-          ["Navigation and wayfinding", 8, "Nine live pages return 200, each with a skip link, main#main and one h1. Menu button, search and jump lists not re-tested; held at 8."],
-          ["Layout and readability", 8, "106 tracked pages each have a description and one h1 (the Google verification stub left out). The 375 px overflow check was not run; held at 8."],
-          ["Mobile", 7, "A viewport meta tag on every page. Tap targets and the layout map's 146 dots not re-measured; held at 7."],
-          ["Accessibility", 8, "0 images without alt; skip link and main#main live. CSS has no #f00 or #ff0000, so the 4.0:1 chips look fixed, but axe-core was not re-run; 9 files carry tabindex=0. Held at 8."],
-          ["Clarity for a first-time reader", 7, "With JS off the live photos page serves 3 img tags and roster 2 table rows. Glosses on crew/index and railroads not re-read; held at 7."],
-          ["Consistency across pages", 8.5, "106 tracked pages (92 on 11-28) all have a description, one h1, lang and viewport; 404.html has no canonical by design."],
-          ["Weight and speed", 7.5, "Live HTML: home 10 KB, about 13 KB, layout-docs 47 KB, clinic 42 KB, photos 153 KB, roster 118 KB. Image bytes per page not summed; held at 7.5."],
-          ["Links and errors", 8.5, "No link check ran (a guard blocked the script). Deploy runs check_portal_build.py --dist, which fails on any unresolved internal link; external links not checked."],
-          ["Content and value", 8, "No content or historian pass; the 7 known conflicts not re-checked. Held at 8."]
+          ["Navigation and wayfinding", 7.5, "Slices 8, 8 and 7. Slice 3 has 11 pages with 4 or more h2s and no jump list."],
+          ["Layout and readability", 8, "2 of 98 pages overflow at 375 px: /crew/ck1/ 741 px and library/lcos-sheets.html 478 px. The two from 11-28 are fixed."],
+          ["Mobile", 6.5, "Tap targets under 32 px: plants 149 of 167, the layout map 149 of 166. Counted more strictly than on 11-28."],
+          ["Accessibility", 8, "axe-core 4.14.1 on all 98 pages: 17 pages, 124 nodes, 7 rules, none critical. Unfocusable scrollers on 0 pages (17); colour contrast on 4 pages, 67 nodes, mostly lcos-differences and lcos-sheets (12 pages)."],
+          ["Clarity for a first-time reader", 7, "With JS off, photos and roster now show text. Still thin: briefing 55 characters, sitemap 115, behind/wiring 228, layout 696."],
+          ["Consistency across pages", 8.5, "Description, viewport, lang and one h1 on every page; the 9 files with no description are redirect or noindex stubs."],
+          ["Weight and speed", 7, "4 pages over 1 MB (6 on 11-28): photos 7.3 MB, layout-docs 2.6 MB, clinic 1.1 MB, schematic-maps-article 1.1 MB."],
+          ["Links and errors", 9, "About 2,786 internal targets on 98 pages, 0 non-200. External links not checked."],
+          ["Content and value", 8, "First-time visitor 7.5, crew 8.5, model railroader 8, local historian 8. 5 conflicts between pages (7); of 9 claims checked, 6 confirmed, 1 partly, 2 not found."]
         ]
       },
       "notes": [
-        "7.9 (C+) on 2026-12-07 is provisional: no site-reviewer slices, content pass, 375 px check, axe-core, keyboard test, image-byte sum or link check ran. Only Consistency (8 to 8.5) was re-measured; Links fell 9 to 8.5 because no link check ran. Rerun the slices before relying on it.",
-        "Nothing was checked on a real phone or with a screen reader. Mobile, Accessibility and Weight are the least certain."
+        "7.7 (C+) on 2026-12-07, the mean of the nine areas (7.72), each rounded to a half; it replaces the unmeasured 7.9 first proposed for this date. Down from 7.8 on 11-28: Mobile and Navigation fell on stricter or first-time counts (tap targets, slice 3's jump lists), Weight on the 4 pages still over 1 MB.",
+        "Held back: nothing was checked on a real phone or with a screen reader; dark mode and hover or focus contrast were not measured; external links were not checked."
       ]
     },
     {
@@ -133,24 +134,25 @@
         {"date": "2026-11-25", "value": 7.0, "label": "after the AX round (#1104 to #1107, #1109), inferred on 11-28 at a7273fd81"},
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
         {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"},
-        {"date": "2026-12-07", "value": 8.25, "label": "after the process reset (P-L0 to P-L51)"}
+        {"date": "2026-12-07", "value": 8.65, "label": "after the process reset (P-L0 to P-L53) and its sweep, at 793dd77b5"}
       ],
       "table": {
-        "columns": ["Area (7 Dec at 05b351e0)", "Score", "Measured"],
+        "columns": ["Area (7 Dec at 793dd77b5)", "Score", "Measured"],
         "rows": [
-          ["Instructions", 9.3, "Root AGENTS.md 500 words, 43 lines (916 and 64 on 11-28). check_agent_docs and the folder AGENTS.md sums not re-run."],
-          ["Skills and agents", 8.6, "Largest skill 1,329 words, over the 1,300 the last card held. Skills and agents not recounted."],
-          ["Memory", 9, "24 files, 4,549 words (21 and 4,044); each index entry a one-line pointer. Down from 9.5 for the growth."],
-          ["Session start", 7.8, "orient --short 5.2, 3.6 and 3.3 s on three runs (0.68 s on 11-28), 13 lines, an overlap warning for two lcos lanes. Sweep dry run not timed."],
-          ["Shipping and merging", 8.3, "Over 7 days: 21 lane PRs merged, 4 re-landed (first-time share 0.81, 0.91 before); 18 turn-limit stops. friction.py: 12-04 had 8 refused lands and 11 stops; 12-06 and 12-07 had none on 68 and 4 lands. Tests not run (no pytest for system python3)."],
-          ["Housekeeping", 6.5, "51 worktrees (13), 9 agent-a, several detached under /tmp, two stale lcos lanes; .claude/progress 49 files, 15 over a day old (one note before)."],
-          ["Outcomes (7 days to 07 Dec)", "", "21 lane PRs merged (4 re-landed), 0 closed unmerged; first-time share 0.81; 460 guard blocks (subagent_guard: interpreter-code 76, git-write 67, unresolved expansion 45), real or false not measured; 59 review findings, 51 confirmed by finding-verifier (0.86); 18 turn-limit stops; PRs 1716 and 1755 not parsed."]
+          ["Instructions", 9.3, "Root AGENTS.md 500 words, 43 lines (916 and 64 on 11-28); five folder AGENTS.md 1,581 words (1,361); check_agent_docs OK."],
+          ["Skills and agents", 8.6, "13 skills, 8,479 words; the largest, coordinate, 1,329 words, over the 1,300 the last card held; the next dashboard 1,177 and deploy 1,125. 13 named agents (10)."],
+          ["Memory", 9, "24 files, 4,549 words (21 and 4,044 on 11-28); each index entry a one-line pointer. Unchanged since 05b351e0."],
+          ["Session start", 8.5, "orient --short 0.70, 0.61 and 0.63 s (3.3 to 5.2 s at 05b351e0, 0.68 s on 11-28), 10 lines, one warning and one overlap line. Sweep dry run 6.6 s, no removal due (5.2 s on 11-28)."],
+          ["Shipping and merging", 8.5, "807 tests in the 42 land, queue, triage, guard, housekeeping, worktree, sync-main, ready, friction and orient modules pass under unittest. friction.py: 12-06 68 lands and 12-07 8 lands, 0 refused, 0 main red, 0 turn-limit stops. 18 stops and 4 re-lands over the 7 days."],
+          ["Housekeeping", 8, "10 worktrees (51), 9 agent-a: 4 in use or locked, 2 merged or closed with uncommitted work, 2 lcos lanes 2 and 31 ahead from 12-02 and 12-03. .claude/progress 67 files (49); 15 older than the card's find -mtime +1, the same 15 as at 05b351e0: 14 lcos mockup JSON files from 12-02 and 12-03 and one hand-off note."],
+          ["Outcomes (7 days to 07 Dec)", "", "22 lane PRs closed: 22 merged (4 re-landed), 0 closed unmerged; first-time share 0.82; 469 guard blocks (subagent_guard: interpreter-code 79, git-write 67, unresolved expansion 45), real or false not measured; 59 review findings, 51 confirmed by finding-verifier (0.86); 18 turn-limit stops; PRs 1716 and 1755 not parsed."]
         ]
       },
       "notes": [
-        "8.25 (B-) on 2026-12-07 at 05b351e0, down from 8.8 (B+) on 11-28. Mostly a real regression in Housekeeping (worktrees 13 to 51, 15 stale progress files) and Session start (orient 0.68 s to 3.3 to 5.2 s); Memory fell half a point for growth. Instructions rose 8.5 to 9.3 with AGENTS.md at 500 words.",
-        "Not run: the land, queue, guard and other process tests (no pytest for system python3), the sweep timing, check_agent_docs and the skill and agent counts. Worktree, progress and memory counts are from this machine, not origin/main.",
-        "Next: prune merged and stale worktrees and progress files; find what slowed orient --short; bring the 1,329-word skill under 1,300."
+        "8.65 (B) on 2026-12-07 at 793dd77b5, after lane P-L53 (#1806) and its sweep; the mean of the six areas. It replaces the 8.25 measured at 05b351e0 that morning: that point was never published, so it is set to today's measurement, not added beside it.",
+        "Down from 8.8 (B+) on 11-28: Housekeeping 9 to 8 (the progress folder grew from 1 note to 67 files, 15 of them over two days old) and Skills and agents 9 to 8.6 (the 1,329-word skill). Session start is back to 8.5 with orient at 0.6 to 0.7 s; Instructions rose 8.5 to 9.3.",
+        "The coordinator's count of 1 progress file over a day old (15 before) counts notes only; the card's command counts all files and finds the same 15 as at 05b351e0, which the sweep does not prune. Worktree, progress and memory counts are from this machine, not origin/main.",
+        "Next: clear the 14 lcos mockup JSON files and the old hand-off from .claude/progress; bring the 1,329-word skill under 1,300."
       ]
     }
   ],
