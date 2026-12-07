@@ -226,12 +226,26 @@ label = "lanes.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/lanes.py"
-desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the coordinator is the newer of the page's Coordinator line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA. make takeover (Coordinator line in a worktree, coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it, a 'merged #N' note, or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
+desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the coordinator is the newer of the page's Coordinator line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA. make takeover (Coordinator line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it, a 'merged #N' note, or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
 links = [
   { to = "tools/agent/events.py", label = "coordinator and note events" },
   { to = "tools/ops/orient.py", label = "lane lines" },
   { to = "tools/status/work.py", label = "pr_lane, coordinator, eta_at" },
+  { to = "tools/agent/takeover_ship.py", label = "starts from the main checkout" },
   { to = "tools/agent/eta.py", label = "open_etas" },
+]
+
+[[node]]
+id = "tools/agent/takeover_ship.py"
+label = "takeover_ship.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/takeover_ship.py"
+desc = "make takeover from the main checkout (lane P-L46): after lanes.py logs the coordinator event, a background job (log ~/.cache/hart/jobs/takeover-<slug>-<stamp>.log, its path printed) makes the worktree takeover-<slug>-<YYYYMMDD-HHMMSS> from origin/main (worktrees.new), writes the page's Coordinator line there, ships that one file with ready.py (body 'Lane Takeover-<stamp> of wiki/projects/<slug>.md'), then reads the open takeover PRs of the project: the later stamp wins, so it closes each earlier one with a comment naming its PR, or closes its own PR when a later one is open. Then land.py <N> arms auto-merge as make land does. The subagent guard refuses make takeover, lanes.py takeover and this script to subagents."
+links = [
+  { to = "tools/agent/worktrees.py", label = "new worktree" },
+  { to = "tools/agent/ready.py", label = "ships the page line" },
+  { to = "tools/agent/land.py", label = "arms auto-merge" },
 ]
 
 [[node]]

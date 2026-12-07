@@ -15,7 +15,7 @@ wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wi
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..."]
 	@python3 tools/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED"  # values reach the shell through the environment, never re-parsed
 
-takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree), logs it for the portal, prints the page's Next list and the lane PRs still open
+takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree in place; from the main checkout a background job ships it in its own PR and lands it, log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
 	@python3 tools/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
 
 lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
