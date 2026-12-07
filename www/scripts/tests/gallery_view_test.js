@@ -63,6 +63,27 @@ async function main() {
   assert.doesNotMatch(pub.els.grid.innerHTML, /g-curate/);
   assert.match(pub.els.views.innerHTML, /data-view="grid" aria-pressed="true"/);
 
+  // Show more: 24 photos first, the button draws 24 more and focuses the first new one; a deep link past the page widens it.
+  const many = { albums: DATA.albums, items: Array.from({ length: 50 }, (_, i) => ({ id: "m" + i, album: "layout", src: "assets/m" + i + ".jpg", title: "M" + i, caption: "c" })) };
+  const big = await page({ grid: "#grid", viewBar: "#views", albums: ["layout"] }, { json: { "data/gallery.json": many } });
+  assert.strictEqual((big.els.grid.innerHTML.match(/class="g-item"/g) || []).length, 24);
+  const more = big.els.grid.nextElementSibling;
+  assert.strictEqual(more.hidden, false);
+  assert.strictEqual(more.querySelector("button").textContent, "Show 24 more");
+  assert.strictEqual(more.querySelector("p").textContent, "Showing 24 of 50 photos");
+  let focused = null;
+  const pick = big.els.grid.querySelector('button[data-idx="24"], tr[data-idx="24"]');
+  pick.focus = () => { focused = "data-idx 24"; };
+  more.querySelector("button").listeners.click[0]();
+  assert.strictEqual((big.els.grid.innerHTML.match(/class="g-item"/g) || []).length, 48);
+  assert.strictEqual(focused, "data-idx 24");
+  more.querySelector("button").listeners.click[0]();
+  assert.strictEqual((big.els.grid.innerHTML.match(/class="g-item"/g) || []).length, 50);
+  assert.strictEqual(more.querySelector("button").hidden, true);
+  assert.strictEqual(more.querySelector("p").textContent, "All 50 photos shown");
+  assert.strictEqual(big.ctx.HARTGallery.openers["#grid"]("m40"), true);
+  assert.strictEqual((big.els.grid.innerHTML.match(/class="g-item"/g) || []).length, 50);
+
   // The stored view opens the page; an unknown one, or storage that throws, falls back to Grid.
   const list = await page(PHOTOS, { stored: { "hart.gallery.view": "list" } });
   assert.match(list.els.grid.innerHTML, /^<div class="fleet-list-wrap">/);

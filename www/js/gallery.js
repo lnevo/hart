@@ -301,9 +301,17 @@
       pg.grid.classList.toggle("build-timeline", v === "grid" && month);
       pg.grid.classList.toggle("gallery-masonry", v === "grid" && !month);
     }
-    if (v === "list") pg.grid.innerHTML = listHtml(pg.visible, pg.data.albums);
+    var shown = pg.visible.slice(0, HARTViewer.pageLimit(pg, pg.album + "|" + v));
+    if (v === "list") pg.grid.innerHTML = listHtml(shown, pg.data.albums);
     else if (v === "gallery") pg.grid.innerHTML = stageHtml(pg.visible, pg.stageIndex);
-    else pg.grid.innerHTML = gridHtml(pg.visible, { byMonth: month, canEdit: pg.canEdit, albums: pg.data.albums });
+    else pg.grid.innerHTML = gridHtml(shown, { byMonth: month, canEdit: pg.canEdit, albums: pg.data.albums });
+    var paged = v !== "gallery";
+    HARTViewer.pageMore(pg.grid, paged ? shown.length : 0, paged ? pg.visible.length : 0, function () {
+      var first = shown.length;
+      pg.limit += HARTViewer.PAGE;
+      renderGrid(pg);
+      HARTViewer.focusItem(pg.grid, first);
+    });
     if (v === "gallery") {
       HARTViewer.bindStage(
         pg.grid,
@@ -349,8 +357,13 @@
     pg.stageIndex = 0;
     renderAlbums(pg);
     renderGrid(pg);
+    var at = pg.visible.indexOf(item);
+    if (at >= pg.limit && !(pg.viewBar && pg.view === "gallery")) {
+      pg.limit = HARTViewer.limitFor(at);
+      renderGrid(pg);
+    }
     return HARTOps.revealItem({
-      index: pg.visible.indexOf(item),
+      index: at,
       galleryView: !!pg.viewBar && pg.view === "gallery",
       setStage: function (i) { setStage(pg, i); },
       grid: pg.grid,
