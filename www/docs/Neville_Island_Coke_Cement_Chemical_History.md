@@ -336,7 +336,7 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 15. Lone Star Industries, Form 10-K for fiscal 1994, SEC EDGAR accession 0000060195-95-000001 (Kosmos, 75% Southdown and 25% Lone Star, operates the Pittsburgh plant; Southdown manages it; plants in Kentucky and Pittsburgh).  
     https://www.sec.gov/Archives/edgar/data/0000060195/000006019595000001/0000060195-95-000001.txt
 
-15a. Eagle Materials Form 8-K/A, exhibit 99.1: Kosmos partnership formed 7 March 1988.  
+15a. Eagle Materials Form 8-K/A, exhibit 99.1, gives 7 March 1988 as the formation date of the Kosmos partnership.  
     https://www.sec.gov/Archives/edgar/data/918646/000119312520140702/d886119dex991.htm
 
 16. Eagle Materials / Kosmos acquisition exhibits (Pittsburgh terminal at 200 Neville Road); Kosmos locations page.  
