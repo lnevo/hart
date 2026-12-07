@@ -39,6 +39,8 @@ MERGED_NOTE = re.compile(r"merged #\d+", re.I)  # why: tools/status/work.py ends
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
+LANES_HEADING = re.compile(r"^## Lanes\b")
+LANE_ROW = re.compile(r"^\|\s*([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\s*\|", re.I)
 GH_TIMEOUT = 30
 OPEN_LIMIT = 1000  # why: every open PR, so an old open lane does not drop out
 MERGED_LIMIT = 200
@@ -122,6 +124,17 @@ def next_items(text: str) -> list[str]:
             inside = bool(NEXT_HEADING.match(line))
         if inside and line.strip():
             out.append(line)
+    return out
+
+
+def page_lane_ids(text: str) -> set[str]:
+    out: set[str] = set()  # why: casefolded like lane_key, so a page row matches its PR's Lane line
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = bool(LANES_HEADING.match(line))
+        elif inside and (m := LANE_ROW.match(line)):
+            out.add(m.group(1).casefold())
     return out
 
 
@@ -501,7 +514,8 @@ def status_lines(
             warnings.append(f"  warning: {slug} has {len(live)} open lane(s) and no Coordinator line; {fix}")
         elif live and coord is not None and running is not None and coord.name not in running:
             warnings.append(f"  warning: {slug}'s coordinator {coord.name} is no longer running; {fix}")
-        if lanes and not live and now - last_activity(slug, lanes, evs) >= CLOSE_IDLE:
+        unstarted = page_lane_ids(text) - {lane_key(slug, ln.id)[1] for ln in lanes}
+        if lanes and not live and not unstarted and now - last_activity(slug, lanes, evs) >= CLOSE_IDLE:
             warnings.append(
                 f"  warning: {slug}'s {len(lanes)} lane(s) all merged, no PR open and no lane event for "
                 f"{CLOSE_IDLE // timedelta(hours=1)} h; make close-project PROJECT={slug}"

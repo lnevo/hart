@@ -301,6 +301,17 @@ class Warnings(unittest.TestCase):
         self.assertEqual([], told(prs + just, []), "a merge in the last 6 h")
         self.assertEqual([], told(prs + [pr(4, "Lane P-L4 of process-reset")], []), "a PR still open")
 
+    def test_an_active_page_with_lanes_not_started_is_not_told_to_close(self) -> None:
+        old = (NOW - timedelta(hours=7)).isoformat()
+        prs = [pr(n, f"Lane P-L{n} of process-reset", "MERGED", merged=old) for n in (1, 2)]
+        table = "## Lanes\n\n| Lane | Work |\n|---|---|\n| P-L1 | a |\n| p-l2 | b |\n"
+        page = PAGE.replace("## Next (", table + "\n## Next (")
+        told = [l for l in self.lines(page, prs, [], {"hart-43": 1}) if "close-project" in l]
+        self.assertEqual(len(told), 1, "every lane in the table merged")
+        later = page.replace("| p-l2 | b |\n", "| p-l2 | b |\n| P-L3 | not started |\n")
+        self.assertEqual([], [l for l in self.lines(later, prs, [], {"hart-43": 1}) if "close-project" in l])
+        self.assertEqual(lanes.page_lane_ids(later), {"p-l1", "p-l2", "p-l3"})
+
     def test_no_lanes_says_nothing_and_a_gh_failure_says_so(self) -> None:
         self.assertEqual(self.lines(PAGE, [], [], {}), [])
         self.assertEqual(
