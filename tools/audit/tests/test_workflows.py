@@ -8,6 +8,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -401,8 +402,14 @@ class Lane(unittest.TestCase):
         self.assertNotEqual(0, done.returncode)
         self.assertIn("args.date", done.stderr)
 
-    AREAS = {"commit": "c", "areas": [{"area": "a", "score": 8, "measured": "m"}], "value": 8, "not_run": [], "held_back": ""}
-    CARDS = {
+    AREAS = {
+        "commit": "c",
+        "areas": [{"area": "a", "score": 8, "measured": "m"}],
+        "value": 8,
+        "not_run": [],
+        "held_back": "",
+    }
+    CARDS: dict[str, Any] = {
         "measures": {"data": ["Run check_data.py."], "ux": []},
         "ux": {
             "slices": [
@@ -464,7 +471,11 @@ class Lane(unittest.TestCase):
 
     def test_rescore_never_scores_ux_without_its_slices_or_with_a_slice_missing(self) -> None:
         args = {"categories": ["ux"], "date": "2026-12-06"}
-        bad_cards = (None, {"measures": {}, "error": "no slices"}, {**self.CARDS, "ux": {**self.CARDS["ux"], "slices": []}})
+        bad_cards = (
+            None,
+            {"measures": {}, "error": "no slices"},
+            {**self.CARDS, "ux": {**self.CARDS["ux"], "slices": []}},
+        )
         for cards in bad_cards:
             with self.subTest(cards=cards):
                 out = self.run_flow("rescore", {**self.ux_answers(), "read cards": cards}, args)
