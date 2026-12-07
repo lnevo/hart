@@ -34,7 +34,9 @@ class Check:
 CHECKS: list[Check] = []
 
 
-def check(name: str, label: str, scope: Literal["lane", "project", "pr", "work"]) -> Callable[[Callable[[Item, Item], bool]], Any]:
+def check(
+    name: str, label: str, scope: Literal["lane", "project", "pr", "work"]
+) -> Callable[[Callable[[Item, Item], bool]], Any]:
     def add(gap: Callable[[Item, Item], bool]) -> Callable[[Item, Item], bool]:
         CHECKS.append(Check(name, label, scope, gap))
         return gap

@@ -97,7 +97,6 @@ def dependabot_prs(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 @dataclass
 class Batch:
-
     prs: list[int] = field(default_factory=list)
     eta: str = ""
     eta_at: str = ""
