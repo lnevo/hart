@@ -277,7 +277,9 @@ class ItemSixPortalNotice(unittest.TestCase):
 
     def test_the_count_flags_github_down_with_no_notice(self) -> None:
         self.assertEqual(work_check.gaps({"github": False, "github_notice": ""})["github_notice"], ["work.json"])
-        self.assertEqual(work_check.gaps({"github": False, "github_notice": "portal-github:2026-12-07"})["github_notice"], [])
+        self.assertEqual(
+            work_check.gaps({"github": False, "github_notice": "portal-github:2026-12-07"})["github_notice"], []
+        )
         self.assertEqual(work_check.gaps({"github": True})["github_notice"], [])
 
 
