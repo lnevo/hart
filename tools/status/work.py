@@ -301,12 +301,16 @@ def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str,
     }
 
 
+# why: nightly.yml has 8 slots a day and cancels 7; 40 runs reach back about 5 days to a run with a verdict
+NIGHTLY_LIMIT = 40
+
+
 def nightly_ci(run: Run = subprocess.run) -> dict[str, Any] | None:
     try:
         out = run(
             [
                 *("gh", "run", "list", "--repo", "lnevo/hart", "--workflow", "nightly.yml", "--branch", "main"),
-                *("--status", "completed", "--limit", "5", "--json", "conclusion,createdAt,url"),
+                *("--status", "completed", "--limit", str(NIGHTLY_LIMIT), "--json", "conclusion,createdAt,url"),
             ],
             capture_output=True,
             text=True,
