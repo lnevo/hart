@@ -12,7 +12,7 @@ Sessions on this Mac share `main`, its capacity and the layout hosts. One sessio
 1. `ListAgents` and `make orient`: who runs, what is claimed, which worktrees have unmerged commits.
 2. Find the coordinator: the session that took the queue writes `Coordinator: <session name>, since YYYY-MM-DD HH:MM` under the `Status:` line of its active project page, removes it when it hands over, and `make orient` prints it (`Queue: ...`). If no page names one, ask every listed session "who holds the merge queue?" before you merge. Alone, you hold the queue.
 3. Tell the coordinator your plan in one message (lanes, expected PRs, the files each changes) and ask which open work touches those files and where your PRs go in the queue. Start no lane agent until it answers.
-4. Before launching agents, `make capacity CAN=light` (or `edit`); launch only on go. To start the next lane when a slot frees, `make capacity CAN=edit WAIT=1` checks every 30 s and exits 0 on go, or 1 with the last hold line after `TIMEOUT` (default 30m).
+4. Before launching agents, `make capacity CAN=light` (or `edit`); launch only on go. To start the next lane when a slot frees, `make capacity CAN=edit WAIT=1` checks every 30 s and exits 0 on go, or 1 with the last hold line after `TIMEOUT` (default 30m). The Bash tool stops a foreground command after 2 minutes (10 at most), so run the wait with `run_in_background`, or give `TIMEOUT=9m` and a 600 s tool timeout.
 
 ## Hand-off
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import fcntl
 import json
+import math
 import os
 import shlex
 import socket
@@ -23,6 +24,7 @@ EDIT = 1.0
 POLL = 15.0
 WAIT_POLL = 30.0
 WAIT_TIMEOUT = 1800.0
+WAIT_SAY = 300.0
 USAGE = (
     "Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load. "
     "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the "
@@ -420,8 +422,8 @@ def duration(text: str) -> float:
         value = float(raw[:-1] if unit else raw) * (unit or 1)
     except ValueError:
         raise argparse.ArgumentTypeError(f"not a duration: {text!r} (use 90s, 20m or 1h)") from None
-    if value < 0:
-        raise argparse.ArgumentTypeError(f"negative duration: {text!r}")
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError(f"not a finite, non-negative duration: {text!r}")
     return value
 
 
@@ -433,14 +435,15 @@ def wait_for(
     now: Callable[[], float] = time.monotonic,
     say: Callable[[str], None] = lambda line: print(line, file=sys.stderr, flush=True),
 ) -> tuple[bool, str]:
-    start = now()
+    start, next_say = now(), 0.0
     while True:
         go, line = snap().can(kind)
         waited = now() - start
         if go or waited + WAIT_POLL > timeout:
             return go, line
-        if waited % 300 < WAIT_POLL:
+        if waited >= next_say:
             say(f"capacity: waiting for a {kind} slot ({waited:.0f} of {timeout:.0f} s); {line}")
+            next_say = (waited // WAIT_SAY + 1) * WAIT_SAY
         sleep(WAIT_POLL)
 
 

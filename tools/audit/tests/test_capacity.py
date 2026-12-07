@@ -411,6 +411,45 @@ class Wait(unittest.TestCase):
                 capacity.main(bad, io.StringIO())
             self.assertEqual(raised.exception.code, capacity.EXIT_USAGE, bad)
 
+    def test_non_finite_timeouts_are_refused(self) -> None:
+        for text in ("nan", "inf", "-inf", "1e999", "nanm", "infh"):
+            with self.assertRaises(capacity.argparse.ArgumentTypeError, msg=text):
+                capacity.duration(text)
+            with self.assertRaises(SystemExit) as raised, mock.patch("sys.stderr", io.StringIO()):
+                capacity.main(["--can", "edit", "--wait", "--timeout", text], io.StringIO())
+            self.assertEqual(raised.exception.code, capacity.EXIT_USAGE, text)
+
+    def test_the_progress_line_comes_every_5_minutes_when_sleeps_overshoot(self) -> None:
+        clock, said = Clock(), list[float]()
+
+        def late(seconds: float) -> None:
+            clock.sleep(seconds + 0.5)
+
+        capacity.wait_for(
+            "edit",
+            3600,
+            snap=lambda: snap(load1=8.0),
+            sleep=late,
+            now=clock.now,
+            say=lambda _: said.append(clock.t - 1000.0),
+        )
+        self.assertEqual(len(said), 12, said)
+        for k, at in enumerate(said):
+            self.assertGreaterEqual(at, k * 300)
+            self.assertLess(at, k * 300 + 31)
+
+    def test_the_make_target_quotes_timeout_and_reads_wait_as_a_flag(self) -> None:
+        def dry(*assigns: str) -> str:
+            out = subprocess.run(
+                ["make", "-n", "capacity", *assigns], cwd=hartlib.root.REPO_ROOT, capture_output=True, text=True
+            )
+            return out.stdout.strip()
+
+        self.assertTrue(dry("CAN=edit", "WAIT=0").endswith("capacity.py --can edit"), dry("CAN=edit", "WAIT=0"))
+        self.assertIn("--can edit --wait --timeout '9m'", dry("CAN=edit", "WAIT=1", "TIMEOUT=9m"))
+        self.assertIn("--timeout '5m; echo hi'", dry("CAN=edit", "WAIT=yes", "TIMEOUT=5m; echo hi"))
+        self.assertIn("--timeout 'it'\\''s'", dry("CAN=edit", "WAIT=true", "TIMEOUT=it's"))
+
 
 if __name__ == "__main__":
     unittest.main()
