@@ -340,7 +340,7 @@ label = "lane_row.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/lane_row.py"
-desc = "make wt PROJECT= LANE=: warns when the project page on origin/main has no Lanes table row for the lane; the status portal reads a lane's description from that row."
+desc = "make wt PROJECT= LANE=: stops before the worktree is made when the project page on origin/main has no Lanes table row for the lane and no WHAT= is given; the status portal reads a lane's description from that row or the logged WHAT."
 links = [
   { to = "tools/status/work.py", label = "imports" },
 ]
@@ -861,7 +861,7 @@ label = "status work.py"
 kind = "generator"
 status = "live"
 path = "tools/status/work.py"
-desc = "Status portal work data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks from the event log, gh, wiki/projects and the hook block log; writes data/work.json in the portal build."
+desc = "Status portal work data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks from the event log, gh, wiki/projects and the hook block log; writes data/work.json in the portal build. A lane's description is the first `what` a lane, worktree or note event logged (the lane workflow's first make note WHAT=, make wt WHAT=), else the first sentence of its What or Work cell in any page table whose first column is Lane."
 links = [
   { to = "tools/status/build.py", label = "data/work.json" },
 ]
@@ -894,9 +894,20 @@ label = "status summary.py"
 kind = "generator"
 status = "live"
 path = "tools/status/summary.py"
-desc = "The work page's executive summary and in-progress lines (process-reset lane P-L32), from work.json and the scores master: main's last completed check run, card letters with their trend (report_cards_page.letter), per active project its goal, ETA and lanes by state (lanes also from PRs whose body opens 'Lane <id> of wiki/projects/<page>.md'), questions waiting on the owner (waiting_on_owner, today the pages' 'Waiting on the owner' sections; P-L27 replaces its source), what needs attention (the decisions waiting for the owner's answer, from decisions.waiting) and what agents are handling (red main, open PRs whose checks failed, lands that stopped). work.py calls its page and check parsers; build.py writes data/summary.json."
+desc = "The work page's executive summary and in-progress lines (process-reset lane P-L32), from work.json and the scores master: main's last completed check run, card letters with their trend (report_cards_page.letter), per active project its goal, ETA and lanes by state (lanes also from PRs whose body opens 'Lane <id> of wiki/projects/<page>.md'), questions waiting on the owner (waiting_on_owner, today the pages' 'Waiting on the owner' sections; P-L27 replaces its source), what needs attention (the decisions waiting for the owner's answer, from decisions.waiting) and what agents are handling (red main, open PRs whose checks failed, lands that stopped, the lanes missing data from work_check.py). work.py calls its page and check parsers; build.py writes data/summary.json."
 links = [
   { to = "tools/status/build.py", label = "data/summary.json" },
+]
+
+[[node]]
+id = "tools/status/work_check.py"
+label = "work_check.py"
+kind = "generator"
+status = "live"
+path = "tools/status/work_check.py"
+desc = "The data check over work.json (ux-eight lane U-L12): counts the lanes with no description, running with no ETA or with an unknown status, and the projects running with every lane merged; one Check entry per count. summary.py puts 'lanes missing data: N' under 'Agents are handling' in the minute portal build; tools/audit/tests/test_work_check.py runs it on work.json built from a fixture, so work.py dropping a field fails CI. CLI: python3 tools/status/work_check.py work.json [--list], exit 1 on a gap, 2 when unreadable."
+links = [
+  { to = "tools/status/summary.py", label = "imports" },
 ]
 
 [[node]]

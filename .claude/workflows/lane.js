@@ -69,7 +69,13 @@ const LARGE = 'opus'
 
 const project = (args && args.project) || 'the project page'
 const slug = String(project).replace(/^.*\//, '').replace(/\.md$/, '')
-const etaNote = (l, minutes, text) => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"`
+const etaNote = (l, minutes, text, what = '') => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"${what ? ` WHAT="${what}"` : ''}`
+// A lane's one line on the status portal (lane U-L12): the build's first note logs it, ahead of the page's Lanes table
+// row. The title comes first because a brief's first sentence is often what to read ("Read wiki/projects/...").
+// Quotes, backticks, $ and backslashes are dropped: the line goes into a shell command in double quotes.
+const WHAT_CHARS = 140
+const firstSentence = (t) => { const m = String(t || '').match(/^\s*(.+?[.!?])(?=\s|$)/s); return m ? m[1] : String(t || '') }
+const laneWhat = (l) => String(l.what || l.title || firstSentence(l.brief)).replace(/[`"$\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, WHAT_CHARS)
 // A PR whose paths are not known (a pre-built lane without files) gets the deep review.
 const risky = (files) => !(files && files.length) || files.some((f) => RISKY.some((p) => f === p || f.startsWith(p)))
 
@@ -95,7 +101,7 @@ const STANDING = (l) => `
 Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
 ${WORKTREE(l.id.toLowerCase())}
-- First command, once your worktree exists: ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started')} (the lane's ETA on the status portal). Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
+- First command, once your worktree exists: ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started', laneWhat(l))} (the lane's ETA and description on the status portal). Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step. It stays there: make orient lists it under your worktree, and the sweep copies it to the main checkout when it removes the worktree. Do not copy it yourself.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - A change to an untested script adds a test for what it changed.
@@ -169,8 +175,10 @@ const results = await pipeline(
   args.lanes,
   (l) => l.pr
     ? { pr: l.pr, head: l.head || '', files: l.files || [], summary: 'built before this run', left: l.left || '' }
-    : build(l),
+    : laneWhat(l) ? build(l) : { undescribed: true },
   async (r, l) => {
+    // A lane with no description is not built (lane U-L12), as make wt LANE= stops with no Lanes table row or WHAT=.
+    if (r && r.undescribed) return { l, r: null, stop: `lane ${l.id} has no description: give it a title, what or brief in args.lanes` }
     if (!r || !r.pr) return { l, r, stop: `build returned no result and no PR found for lane ${l.id}` }
     const deep = l.risky === undefined ? risky(r.files) : !!l.risky
     const rev = await agent(reviewPrompt(l, r, deep), {

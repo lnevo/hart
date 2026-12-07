@@ -132,6 +132,25 @@ class Lane(unittest.TestCase):
         self.assertIn("Put nothing in front of make ready", build)
         self.assertIn("make ready takes the session from your environment", build)
 
+    def test_the_first_note_logs_the_lane_description_safe_in_double_quotes(self) -> None:
+        cases = (
+            ({**self.LANE, "title": 'Portal "lane" `data` $HOME \\ check'}, 'WHAT="Portal lane data HOME check"'),
+            ({**self.LANE, "title": "", "brief": "Fix the  thing.\nThen more."}, 'WHAT="Fix the thing."'),
+            ({**self.LANE, "what": "Given line.", "title": "t"}, 'WHAT="Given line."'),
+        )
+        for lane, what in cases:
+            with self.subTest(what=what):
+                build = self.run_flow("lane", {}, {"project": "wiki/projects/x.md", "lanes": [lane]})["calls"][0]
+                self.assertIn(f'TEXT="build started" {what} (the lane', build["prompt"])
+
+    def test_a_lane_with_no_description_is_not_built(self) -> None:
+        lane = {**self.LANE, "title": "", "brief": "  "}
+        out = self.run_flow("lane", {"build": self.built(["x"])}, {"project": "wiki/projects/x.md", "lanes": [lane]})
+        self.assertEqual([], out["calls"])
+        (got,) = out["result"]
+        self.assertEqual((got["ready"], got["pr"]), (False, None))
+        self.assertIn("P-L99 has no description", got["stop"])
+
     def test_the_progress_note_stays_in_the_worktree(self) -> None:
         build = self.run_flow("lane", {}, {"lanes": [self.LANE]})["calls"][0]["prompt"]
         self.assertIn("make orient lists it under your worktree", build)
