@@ -63,8 +63,8 @@ def lane_of(body: object) -> str | None:
 
 
 def land_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any]:
-    lane_prs = [(lane_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since)]
-    lane_prs = [(lane, p) for lane, p in lane_prs if lane]
+    closed_prs = [(lane_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since)]
+    lane_prs = [(lane, p) for lane, p in closed_prs if lane is not None]
     merged = sorted(((p["mergedAt"], lane, p["number"]) for lane, p in lane_prs if p.get("mergedAt")))
     seen: set[str] = set()
     relanded = []
