@@ -40,7 +40,7 @@ def _figure(it: dict, base: str, extra: list) -> str:
         f'<img src="{esc(thumb)}" alt="{esc(it.get("title"))}"{_size(it)} loading="lazy" decoding="async">'
     )
     if it.get("thumb") and it.get("thumb_webp"):
-        # Same picture the JS gallery builds: the WebP copy first, the JPG img as the fallback.
+        # why: the same picture the JS gallery builds, the WebP copy first and the JPG img as the fallback
         img = f'<picture><source type="image/webp" srcset="{esc(_url(it["thumb_webp"], base))}">{img}</picture>'
     spans = "<br>".join(f"<span>{esc(s)}</span>" for s in extra if s)
     spans = f"<br>{spans}" if spans else ""
