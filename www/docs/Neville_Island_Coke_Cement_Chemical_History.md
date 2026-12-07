@@ -30,7 +30,7 @@ During the 1960s PC&C broke apart:
 | --- | --- | --- |
 | Coke & iron | PC&C → Shenango (1962) → DTE Energy (2008) → last coke 6 January 2016 | Shenango Coke Works |
 | Ingot molds | Shenango-Penn Mold (1939) at 3100 Grand Avenue, middle of the island → foundry closed in 1990. Hot metal came from the east-end furnaces. This is not the 1962 coke-and-iron purchase. | — |
-| Cement | Green Bag → Marquette (1961) → Lone Star (1982) → Kosmos (by 1996) → Eagle Materials (2020); now a terminal | Kosmos Cement |
+| Cement | Green Bag → Marquette (1961) → Lone Star (1982) → Kosmos (from 1988) → Eagle Materials (2020); now a terminal | Kosmos Cement |
 | Activated carbon | PC&C Activated Carbon → Pittsburgh Activated Carbon → Calgon (1965) | Calgon Carbon |
 | Industrial chemicals | PC&C chemicals → U.S. Steel / USS Chemicals (1966) → Aristech (1986) → Mitsubishi-backed buyout (1990) → Sunoco (1 Jan 2001) → plasticizer business to BASF (2004); plant to Ashland (2007) | Aristech Chemical |
 
@@ -75,7 +75,7 @@ During the 1960s PC&C broke apart:
 | Early Oct 1990 | Shenango Group, owned by the Aloe family, announces it will close the furnace and foundry, about 500 jobs, citing the cost of modernizing (up to $10 million to reline the furnace), a shrinking ingot-mold market, and Brazilian imports. |
 | 5–6 Dec 1990 | Last blast furnace expected to run dry when the ore runs out, leaving USX's Edgar Thomson as the only ironmaking left in the Pittsburgh area. |
 | 1990–mid 1991 | East-end **blast furnaces taken off**. The iron-department general foreman dates the iron-department close and the sale of the pig-casting machine to this window: he left Neville Island in March 1991 and was plant manager of Maryland Pig Services at Sparrows Point from July 1991, running the machine that had been at Shenango. The *Post-Gazette* article of 5 December 1990 describes the final heat. |
-| By 1994–1996 | Kosmos Cement (Southdown 75% / Lone Star 25%) operates a Pittsburgh cement plant. Allegheny County (1996) names Kosmos owner/operator of Portland cement production at **200 Neville Road**. |
+| From 1988 | Kosmos Cement (Southdown 75% / Lone Star 25%) operates a Pittsburgh cement plant. Allegheny County (1996) names Kosmos owner/operator of Portland cement production at **200 Neville Road**. |
 | Apr 1995 | Aristech sells unsaturated polyester resin and maleic-anhydride units on Neville Island to Ashland; keeps the plasticizer plant. |
 | 16 Nov 2000 | Cemex completes its merger with Southdown, the 75% partner in Kosmos. |
 | 1 Jan 2001 | **Sunoco buys Aristech from Mitsubishi** for $695 million. The five plants in the deal include **Neville Island, PA**, plus Neal, WV; Haverhill, OH; Pasadena and LaPorte, TX; and a Pittsburgh research center. Plasticizer capacity was part of the acquired business. |
@@ -256,7 +256,7 @@ Pittsburgh Coke & Chemical
         │
         ├── Cement (slag portland / Green Bag)
         │       ──► Marquette (1961) ──► Lone Star (1982)
-        │       ──► Kosmos production (by 1996)
+        │       ──► Kosmos production (from 1988)
         │       ──► Eagle Materials terminal (2020)
         │
         ├── Activated carbon ──► Pittsburgh Activated Carbon
@@ -333,7 +333,11 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 14. Allegheny County / EPA, Kosmos Cement enforcement order, 1996 (200 Neville Road production).  
     https://www.epa.gov/sites/default/files/2017-08/documents/kosmos_cement.pdf
 
-15. Lone Star Industries 1994 10-K (Kosmos partnership: Southdown 75%, Lone Star 25%; plants in Kentucky and Pittsburgh).
+15. Lone Star Industries, Form 10-K for fiscal 1994, SEC EDGAR accession 0000060195-95-000001 (Kosmos, 75% Southdown and 25% Lone Star, operates the Pittsburgh plant; Southdown manages it; plants in Kentucky and Pittsburgh).  
+    https://www.sec.gov/Archives/edgar/data/0000060195/000006019595000001/0000060195-95-000001.txt
+
+15a. Eagle Materials Form 8-K/A, exhibit 99.1: Kosmos partnership formed 7 March 1988.  
+    https://www.sec.gov/Archives/edgar/data/918646/000119312520140702/d886119dex991.htm
 
 16. Eagle Materials / Kosmos acquisition exhibits (Pittsburgh terminal at 200 Neville Road); Kosmos locations page.  
     https://www.kosmoscement.com/locations/
