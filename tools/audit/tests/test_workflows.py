@@ -24,7 +24,7 @@ const [file, answersJson, argsJson] = process.argv.slice(1)
 const answers = JSON.parse(answersJson)
 const calls = []
 const agent = async (prompt, opts) => {
-  calls.push({ label: opts.label, agentType: opts.agentType || '', effort: opts.effort || '', model: opts.model || '', isolation: opts.isolation || '', prompt })
+  calls.push({ label: opts.label, agentType: opts.agentType || '', effort: opts.effort || '', model: opts.model || '', isolation: opts.isolation || '', schema: opts.schema || null, prompt })
   const key = Object.keys(answers).find((k) => opts.label.startsWith(k))
   return key === undefined ? null : answers[key]
 }
@@ -459,8 +459,8 @@ class Lane(unittest.TestCase):
         for n in (1, 2):
             self.assertIn("these pages and no others, the same pages as last time", prompts[f"measure ux slice {n}"])
             self.assertIn("Nav, Mobile.", prompts[f"measure ux slice {n}"])
-            self.assertIn("- With JS off: fetch the live HTML.", prompts[f"measure ux slice {n}"])
-        self.assertIn("- Content: one site-reviewer, site-wide.", prompts["measure ux Content"])
+            self.assertIn("- m1: With JS off: fetch the live HTML.", prompts[f"measure ux slice {n}"])
+        self.assertIn("- m1: Content: one site-reviewer, site-wide.", prompts["measure ux Content"])
         write = json.loads(prompts["write scores"].split("\n", 2)[2].rsplit("\nReturn", 1)[0])
         self.assertEqual(1, len(write))
         areas = {a["area"]: a["score"] for a in write[0]["areas"]}
@@ -484,7 +484,7 @@ class Lane(unittest.TestCase):
         two = self.ux_answers()
         for label, answer in (
             ("measure ux slice 2", None),
-            ("measure ux slice 2", {**two["measure ux slice 2"], "not_run": ["375 px: no Chrome"]}),
+            ("measure ux slice 2", {**two["measure ux slice 2"], "not_run": [{"measure": "m1", "why": "no Chrome"}]}),
             ("measure ux slice 2", {**two["measure ux slice 2"], "areas": two["measure ux slice 2"]["areas"][:1]}),
             ("measure ux Content", {**two["measure ux Content"], "commit": "d"}),
         ):
@@ -502,6 +502,7 @@ class Lane(unittest.TestCase):
             {},
             {**areas, "areas": []},
             {**areas, "value": None},
+            {**areas, "not_run": [{"measure": "m1", "why": "no checkout"}]},
             {**areas, "not_run": ["check_data.py: no checkout"]},
             {k: v for k, v in areas.items() if k != "not_run"},
             {**areas, "areas": [{"area": "a", "score": 8, "measured": " "}]},
@@ -525,10 +526,41 @@ class Lane(unittest.TestCase):
     def test_rescore_names_the_measures_and_asks_which_did_not_run(self) -> None:
         out = self.run_flow("rescore", {"read cards": self.CARDS}, {"categories": ["data"], "date": "2026-12-06"})
         measure = next(c["prompt"] for c in out["calls"] if c["label"] == "measure data")
-        self.assertIn("- Run check_data.py.", measure)
-        self.assertIn("goes in not_run with why", measure)
+        self.assertIn("- m1: Run check_data.py.", measure)
+        self.assertIn("goes in not_run as {measure: its id, why}", measure)
+        self.assertIn("a check outside the list, a site that refused a request", measure)
         self.assertIn("never carry a last score forward", measure)
         self.assertIn("the agent returned nothing", out["result"]["not_measured"]["data"])
+
+    def test_rescore_not_run_takes_only_the_listed_measure_ids(self) -> None:
+        cards = {**self.CARDS, "measures": {**self.CARDS["measures"], "data": ["Run check_data.py.", "Count rows."]}}
+        out = self.run_flow("rescore", {**self.ux_answers(), "read cards": cards}, {"categories": ["ux", "data"], "date": "2026-12-06"})
+        schemas = {c["label"]: c["schema"]["properties"]["not_run"] for c in out["calls"] if c["label"].startswith("measure")}
+        enum = lambda s: s["items"]["properties"]["measure"]["enum"]  # noqa: E731
+        self.assertEqual(["m1", "m2"], enum(schemas["measure data"]))
+        self.assertEqual(["m1"], enum(schemas["measure ux slice 1"]))
+        self.assertEqual(["m1"], enum(schemas["measure ux Content"]))
+        self.assertEqual(["measure", "why"], schemas["measure data"]["items"]["required"])
+        no_per_slice = {**self.CARDS, "ux": {**self.CARDS["ux"], "per_slice": []}}
+        out = self.run_flow("rescore", {**self.ux_answers(), "read cards": no_per_slice}, {"categories": ["ux"], "date": "2026-12-06"})
+        slice_schema = next(c["schema"] for c in out["calls"] if c["label"] == "measure ux slice 1")
+        self.assertEqual(0, slice_schema["properties"]["not_run"]["maxItems"])
+
+    def test_rescore_names_a_measure_that_did_not_run_by_its_text(self) -> None:
+        missed = {**self.AREAS, "not_run": [{"measure": "m1", "why": "no checkout"}]}
+        out = self.run_flow("rescore", {"read cards": self.CARDS, "measure data": missed}, {"categories": ["data"], "date": "2026-12-06"})
+        self.assertEqual("did not run: m1 (Run check_data.py.): no checkout", out["result"]["not_measured"]["data"])
+        self.assertIsNone(out["result"]["written"])
+
+    def test_rescore_ships_on_a_branch_of_its_own(self) -> None:
+        out = self.run_flow(
+            "rescore",
+            {**self.ux_answers(), "measure ax": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+            {"categories": ["ux", "ax"], "date": "2026-12-06"},
+        )
+        write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
+        self.assertRegex(write, r"TOPIC=rescore-2026-12-06-ux-ax-\d{4}\. Never merge\.")
+        self.assertNotIn("TOPIC=rescore-2026-12-06.", write)
 
     def test_rescore_with_a_broken_ux_section_still_measures_the_others(self) -> None:
         cards = {"measures": {"data": ["Run check_data.py."]}, "ux_error": "Website UX lists no slices"}

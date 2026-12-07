@@ -100,6 +100,18 @@ def active(root: Path = ROOT) -> dict[str, str]:
     return out
 
 
+def done_slugs(root: Path = ROOT) -> set[str]:
+    out = set()
+    for slug in slugs(root):
+        try:
+            text = page_text(slug, root)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if orient_pages.parse_page(f"{slug}.md", text).status == "done":
+            out.add(slug)
+    return out
+
+
 def next_items(text: str) -> list[str]:
     out: list[str] = []
     inside = False
@@ -600,6 +612,9 @@ def open_etas(
         p, key = out.setdefault(slug, ProjectEtas(slug)), lane.casefold()
         if ev.get("kind") == "coordinator":
             p.own = None  # why: a takeover ends the last coordinator's project ETA; the new one posts its own
+        elif ev.get("kind") == "project" and ev.get("status") == "done":
+            p.own = None  # why: make close-project ends every ETA of the project, its lanes' too (lane S-L17)
+            p.lanes.clear()
         elif ev.get("kind") == "note" and ev.get("eta") and (when := eta_at(str(ev["eta"]), str(ev["at"]))):
             noted = Eta(lane, str(ev["eta"]), datetime.fromisoformat(when))
             if lane:
