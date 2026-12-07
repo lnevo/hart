@@ -105,7 +105,10 @@
       if (heads[i].compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) found = heads[i];
       else break;
     }
-    return textOf(found) || "Scrollable content";
+    var name = textOf(found) || "Scrollable content";
+    // A box inside the section that heading names would repeat the section's own name.
+    if (found && found.id && box.closest('[aria-labelledby="' + found.id + '"]')) name += box.tagName === "PRE" ? ", code" : ", scrolling content";
+    return name;
   }
 
   // Controls and links are interactive already; a box that scrolls but is one of these gets nothing.

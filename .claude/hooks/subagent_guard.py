@@ -68,6 +68,7 @@ BLOCKED_PROGRAMS = {
     "triage.py",  # tools/agent/triage.py starts Claude processes: the coordinator's too
 }
 BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
+BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
 BLOCKED_MAKE = (
     "deploy-layout",

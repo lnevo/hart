@@ -205,6 +205,8 @@
 
         if (d.trunk && d.trunk.length) {
           $("trunk").innerHTML = d.trunk.map(step).join("");
+          // The trunk cards come before the lane headings, straight after the page's h1.
+          Array.prototype.forEach.call($("trunk").querySelectorAll("h3"), function (h) { h.setAttribute("aria-level", "2"); });
           $("split-label").textContent = d.split || "";
         } else {
           page.classList.add("no-trunk");

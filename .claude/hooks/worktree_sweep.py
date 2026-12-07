@@ -335,7 +335,7 @@ def summary(swept: list[str], pruned: list[str]) -> str:
     if pruned:
         text += f"; progress files archived {count(pruned, 'archived')}"
         if count(pruned, "left"):
-            text += f", {count(pruned, 'left')} left (archive name taken)"
+            text += f", {count(pruned, 'left')} left (could not move)"
     return text
 
 

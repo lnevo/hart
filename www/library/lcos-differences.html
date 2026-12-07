@@ -11,10 +11,10 @@
     /* LCOS lamps that differ: the cases from data/lcos-sheets.json where the LCOS lamp is not JMRI's, one card per
        head, JMRI's lamp beside LCOS's; less restrictive rows on an orange ground. Shares the mast sheets page's
        lamp colours; the colours follow the site's light or dark setting (js/theme.js). */
-    .lcd { --lamp-r: #e0322b; --lamp-y: #f2b705; --lamp-g: #1fa34a; --or: #e2591b; --orsoft: color-mix(in srgb, #ff6a1f 14%, transparent);
+    .lcd { --lamp-r: #e0322b; --lamp-y: #f2b705; --lamp-g: #1fa34a; --or: #e2591b; --or-ink: #a24012; --orsoft: color-mix(in srgb, #ff6a1f 14%, transparent);
            max-width: 1320px; margin: 0 auto; padding: 1.5rem max(16px, 4vw) 3rem; }
-    html[data-theme="dark"] .lcd { --or: #ff7a3d; }
-    @media (prefers-color-scheme: dark) { html[data-theme="device"] .lcd { --or: #ff7a3d; } }
+    html[data-theme="dark"] .lcd { --or: #ff7a3d; --or-ink: #ff8c57; }
+    @media (prefers-color-scheme: dark) { html[data-theme="device"] .lcd { --or: #ff7a3d; --or-ink: #ff8c57; } }
     .lcd h1 { margin: 0 0 0.4rem; }
     .lcd .lede { margin: 0; max-width: 80ch; color: var(--muted); }
     .lcd-figs { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; margin: 1.2rem 0 0.4rem; }
@@ -40,7 +40,7 @@
     .lamp.Stop { background: var(--lamp-r); } .lamp.Approach { background: var(--lamp-y); } .lamp.Clear { background: var(--lamp-g); }
     .lcd tr.p td { background: var(--orsoft); }
     .lcd td.f { font-size: 0.78rem; white-space: nowrap; }
-    .lcd tr.p td.f { color: var(--or); font-weight: 600; }
+    .lcd tr.p td.f { color: var(--or-ink); font-weight: 600; }
     .lcd tr.c td.f { color: var(--muted); }
     .lcd .sit b { display: block; font-weight: 600; }
     .lcd .sit span { font-size: 0.82rem; color: var(--muted); }
@@ -102,7 +102,7 @@
         var c = h.compare;
         return '<div class="lcd-card"><div class="lcd-hd"><h3><a href="' + esc(sheetHref(h)) + '">' + esc(h.id) + "</a></h3><span>"
           + esc(LEVEL[h.level] || "") + (h.node ? " · " + esc(h.node) : "") + " · " + c.match + " of " + c.cases + " match</span></div>"
-          + '<div class="lcd-scroll"><table><thead><tr><th>Route and situation</th><th class="l">JMRI</th><th class="l">LCOS</th><th></th></tr></thead><tbody>'
+          + '<div class="lcd-scroll"><table><thead><tr><th>Route and situation</th><th class="l">JMRI</th><th class="l">LCOS</th><th><span class="sr-only">Restriction</span></th></tr></thead><tbody>'
           + h.rows.map(function (r) {
               return '<tr class="' + r.f + '">' + situation(r) + lamp(r.j, r.jasp) + lamp(r.l, r.l)
                 + '<td class="f">' + (r.f === "p" ? "less restrictive" : "more cautious") + "</td></tr>";

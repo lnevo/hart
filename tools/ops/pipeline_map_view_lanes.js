@@ -66,7 +66,7 @@
     });
     for (const c of o.cards) {
       const l = laneOf[c.id], d = DATA.domains.find(x => x.id === c.id), wide = c.w - x0 - 12, kinds = Object.entries(l.kinds);
-      p.push(`<g class="lanecard" data-lane="${esc(c.id)}" tabindex="0" role="button" aria-label="${esc(`${d.label}: ${l.n} boxes. Open this lane`)}" transform="translate(${c.x},${c.y})">`,
+      p.push(`<g class="lanecard" data-lane="${esc(c.id)}" tabindex="0" role="button" transform="translate(${c.x},${c.y})">`,
         `<title>${esc(`${d.label}. Click to open this lane.`)}</title>`,
         `<rect class="cb" width="${c.w}" height="${c.h}" rx="8"/><rect width="7" height="${c.h}" rx="3" fill="${esc(d.color)}"/>`,
         `<text class="ct" x="${x0}" y="24" fill="${esc(tagInk(d.color))}">${esc(d.label)}</text>`);
