@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -187,6 +188,13 @@ class Rules(unittest.TestCase):
         self.assertEqual([], got["navigation"])
         self.assertEqual([], got["links"])
 
+    def test_a_broken_target_with_a_fragment_is_one_broken_link_not_a_missing_id(self) -> None:
+        url = "https://x/gone.html"
+        d = self.page_data(links={"links": [{"url": url, "fragment": "sec", "same": True}], "ids": []})
+        got = self.faults(d, {url: 404}, {url: set()})
+        self.assertEqual([f"broken link {url}"], got["navigation"])
+        self.assertEqual([f"broken link {url}"], got["links"])
+
     def test_four_h2s_need_a_jump_list(self) -> None:
         self.assertEqual(["4 h2s and no jump list"], self.faults(self.page_data(nav={"h2": 4}))["navigation"])
         self.assertEqual([], self.faults(self.page_data(nav={"h2": 4, "jump": True}))["navigation"])
@@ -233,10 +241,11 @@ class Runs(unittest.TestCase):
     def args(self, fresh: bool = False) -> Any:
         return ux_measure.argparse.Namespace(commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=fresh)
 
-    def run_with(self, pages: dict, status: dict[str, int]) -> tuple[Any, dict, list[Path]]:
+    def run_with(self, pages: dict, status: dict[str, int], site: str | None = "s1") -> tuple[Any, dict, list[Path]]:
         with tempfile.TemporaryDirectory() as tmp:
             with (
                 mock.patch.object(ux_measure, "CACHE", Path(tmp)),
+                mock.patch.object(ux_measure, "site_digest", return_value=site),
                 mock.patch.object(ux_measure, "measure", return_value=pages),
                 mock.patch.object(ux_measure, "check_links", return_value={"status": status, "ids": {}}),
             ):
@@ -264,6 +273,77 @@ class Runs(unittest.TestCase):
         self.assertIsNotNone(path)
         self.assertEqual([path], files)
         self.assertEqual({}, result["errors"])
+
+    def test_a_site_whose_pages_were_not_read_is_not_cached(self) -> None:
+        path, _, files = self.run_with({"/a/": Rules().page_data()}, {"http://site/b/": 200}, site=None)
+        self.assertIsNone(path)
+        self.assertEqual([], files)
+
+    def test_a_deploy_measures_again_and_a_cache_hit_checks_links_again(self) -> None:
+        good = Rules().page_data(links={"links": [{"url": "http://site/b/", "fragment": "", "same": True}], "ids": []})
+        with tempfile.TemporaryDirectory() as tmp:
+            calls: list[tuple[str, int]] = []
+
+            def go(site: str, status: int) -> dict[str, Any]:
+                with (
+                    mock.patch.object(ux_measure, "CACHE", Path(tmp)),
+                    mock.patch.object(ux_measure, "site_digest", return_value=site),
+                    mock.patch.object(ux_measure, "measure", return_value={"/a/": good}) as m,
+                    mock.patch.object(
+                        ux_measure, "check_links", return_value={"status": {"http://site/b/": status}, "ids": {}}
+                    ) as c,
+                ):
+                    _, result = ux_measure.run(self.args(), lambda m: None)
+                calls.append((site, m.call_count + 10 * c.call_count))
+                return result
+
+            go("before", 200)
+            hit = go("before", 404)
+            go("after", 200)
+            self.assertEqual([("before", 11), ("before", 10), ("after", 11)], calls)
+            self.assertEqual(["broken link http://site/b/"], hit["pages"]["/a/"]["faults"]["links"])
+
+    def test_a_404_or_500_target_is_read_as_no_ids_and_a_network_error_as_none(self) -> None:
+        for err, want in (
+            (urllib.error.HTTPError("http://site/gone.html", 404, "Not Found", None, None), set()),  # type: ignore[arg-type]
+            (urllib.error.HTTPError("http://site/x.html", 503, "Busy", None, None), set()),  # type: ignore[arg-type]
+            (urllib.error.URLError("refused"), None),
+            (TimeoutError("timed out"), None),
+        ):
+            with self.subTest(err=err), mock.patch.object(ux_measure.urllib.request, "urlopen", side_effect=err):
+                self.assertEqual(want, ux_measure.page_ids("http://site/gone.html"))
+
+    def test_a_404_link_with_a_fragment_scores_as_broken_and_is_reached(self) -> None:
+        links = [{"url": "http://site/gone.html", "fragment": "sec", "same": True}]
+        pages = {"/a/": Rules().page_data(links={"links": links, "ids": []})}
+        gone = urllib.error.HTTPError("http://site/gone.html", 404, "Not Found", None, None)  # type: ignore[arg-type]
+        with (
+            mock.patch.object(ux_measure, "head", return_value=404),
+            mock.patch.object(ux_measure.urllib.request, "urlopen", side_effect=gone),
+        ):
+            linked = ux_measure.check_links(pages, "http://site", 2)
+        self.assertEqual([], ux_measure.unreached(linked))
+        got = ux_measure.faults("/a/", pages["/a/"], linked, RUBRIC)
+        self.assertEqual(["broken link http://site/gone.html"], got["links"])
+        self.assertEqual(["broken link http://site/gone.html"], got["navigation"])
+
+    def test_the_site_digest_follows_the_served_pages(self) -> None:
+        bodies = {"/a/": b"one", "/b/": b"two"}
+
+        def serve(req: Any, timeout: float) -> Any:
+            path = req.full_url.removeprefix("http://site")
+            if path not in bodies:
+                raise ConnectionRefusedError("refused")
+            r = mock.MagicMock()
+            r.__enter__.return_value.read.return_value = bodies[path]
+            return r
+
+        with mock.patch.object(ux_measure.urllib.request, "urlopen", side_effect=serve):
+            first = ux_measure.site_digest("http://site", ["/b/", "/a/"], 2)
+            self.assertEqual(first, ux_measure.site_digest("http://site", ["/a/", "/b/"], 2))
+            bodies["/b/"] = b"deployed"
+            self.assertNotEqual(first, ux_measure.site_digest("http://site", ["/a/", "/b/"], 2))
+            self.assertIsNone(ux_measure.site_digest("http://site", ["/a/", "/c/"], 2))
 
     def test_a_page_not_measured_exits_2(self) -> None:
         for errors, code in (({"/a/": "no load event"}, 2), ({}, 0)):

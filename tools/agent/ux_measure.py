@@ -179,8 +179,33 @@ def page_ids(url: str) -> set[str] | None:
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return set(ID_ATTR.findall(r.read().decode("utf-8", errors="replace")))
+    except urllib.error.HTTPError:
+        # why: a 404 or 5xx answered; head() scores it as a broken link, so it is not "not reached"
+        return set()
     except (OSError, urllib.error.URLError):
         return None
+
+
+def site_digest(base: str, paths: Iterable[str], workers: int) -> str | None:
+    """Hash of the measured pages as the site serves them now; None when one cannot be read."""
+
+    def body(path: str) -> bytes | None:
+        req = urllib.request.Request(base.rstrip("/") + path, headers={"User-Agent": AGENT})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read()
+        except (OSError, urllib.error.URLError):
+            return None
+
+    todo = sorted(set(paths))
+    with ThreadPoolExecutor(workers) as pool:
+        got = list(pool.map(body, todo))
+    if any(b is None for b in got):
+        return None
+    digest = hashlib.sha1()
+    for path, b in zip(todo, got, strict=True):
+        digest.update(path.encode() + b"\0" + hashlib.sha1(b).digest())
+    return digest.hexdigest()[:12]
 
 
 def fetch_all(fn: Callable[[str], Any], urls: list[str], workers: int, missed: Callable[[Any], bool]) -> dict[str, Any]:
@@ -223,11 +248,13 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
     # why: a target not reached (status 0, ids None) is in "unreached" and exits 2, never a broken link or no id
     status = {ln["url"]: linked["status"].get(ln["url"], 0) for ln in links}
     broken = sorted({u for u, s in status.items() if s and not 200 <= s < 400})
+    # why: a broken target is one fault, "broken link"; its fragment is not also a missing id
     missing = sorted(
         {
             f"{ln['url']}#{ln['fragment']}"
             for ln in links
             if not kept(ln["fragment"])
+            and ln["url"] not in broken
             and (got := linked["ids"].get(ln["url"], set())) is not None
             and ln["fragment"] not in got
         }
@@ -360,16 +387,23 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         raise UxError(f"unknown commit {args.commit}")
     slices = {0: sorted(args.pages)} if args.pages else slice_pages(commit, args.base, rubric)
     every = sorted({p for ps in slices.values() for p in ps})
-    key = hashlib.sha1(json.dumps([code_version(), args.base, every]).encode()).hexdigest()[:10]
+    # why: a deploy changes the site, not the commit; the key holds the served pages so a cached run is of this site
+    site = site_digest(args.base, every, args.workers)
+    key = hashlib.sha1(json.dumps([code_version(), args.base, every, site]).encode()).hexdigest()[:10]
     out_path = CACHE / f"ux-{commit[:12]}-{key}.json"
-    if out_path.is_file() and not args.fresh:
-        return out_path, json.loads(out_path.read_text(encoding="utf-8"))
-    pages = measure(every, args.base, rubric, args.workers, log)
+    if site and out_path.is_file() and not args.fresh:
+        cached = json.loads(out_path.read_text(encoding="utf-8"))
+        # why: link targets are not in the key, so they are checked again and the areas scored again
+        pages = {p: {k: v for k, v in d.items() if k != "faults"} for p, d in cached["pages"].items()}
+        log("pages from the cache; links checked again")
+    else:
+        pages = measure(every, args.base, rubric, args.workers, log)
     linked = check_links({p: d for p, d in pages.items() if "error" not in d}, args.base, args.workers)
     scored = score(pages, linked, rubric)
     result = {
         "commit": commit,
         "base": args.base,
+        "site": site,
         "code": code_version(),
         "axe": rubric["axe"]["version"],
         "slices": {str(n): ps for n, ps in slices.items()},
@@ -381,8 +415,8 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         "unreached": unreached(linked),
         "pages": {p: {**d, "faults": scored["faults"][p]} for p, d in pages.items()},
     }
-    # why: a page not measured or a link not reached may pass on the next run; a cached copy would repeat it
-    if result["errors"] or result["unreached"]:
+    # why: a page not measured or read, or a link not reached, may pass on the next run; a cached copy would repeat it
+    if result["errors"] or result["unreached"] or site is None:
         return None, result
     CACHE.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".tmp")
@@ -419,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     for u in result.get("unreached", []):
         print(f"not reached: {u}")
     if path is None:
-        print("not cached: a page was not measured or a link not reached; the next run measures again")
+        print("not cached: a page was not measured or read, or a link not reached; the next run measures again")
     else:
         print(f"wrote {path}")
     # why: exit 2 so a caller cannot take a run with an unmeasured page or an unreached link as a full score
