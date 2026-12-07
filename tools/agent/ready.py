@@ -839,27 +839,34 @@ def unescape(text: str) -> str:
     return re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", text)
 
 
-def main(argv: list[str] | None = None) -> int:
-    OPTIONS = {
-        "files": (False, "the files to stage, separated by spaces"),
-        "msg": (False, "the commit message"),
-        "msg_file": (False, "a .md or .txt file holding the commit message (in place of --msg, for long ones)"),
-        "title": (False, "the PR title (default: the first line of --msg)"),
-        "body": (False, "the PR body"),
-        "body_file": (False, "a .md or .txt file holding the PR body (with an open PR: added under an Update heading)"),
-        "branch": (False, "agent/claude/<topic>: rename an isolation worktree's branch"),
-        "topic": (False, "<topic>: rename an isolation worktree's branch to agent/claude/<topic> (without --branch)"),
-        "replace_body": (True, "with an open PR, the body replaces its description (REPLACE_BODY=1)"),
-        "remote": (True, "run make remote whatever the gate says (REMOTE=1)"),
-        "new_pr": (True, "a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)"),
-        "eta": (False, "HH:MM or +Nm: the new ETA of the PR's lane, posted before anything else (ETA=)"),
-        "escaped": (True, "the values carry backslash escapes (the Makefile's form: MSG and BODY hold newlines)"),
-    }
+OPTIONS: dict[str, tuple[bool, str]] = {
+    "files": (False, "the files to stage, separated by spaces"),
+    "msg": (False, "the commit message"),
+    "msg_file": (False, "a .md or .txt file holding the commit message (in place of --msg, for long ones)"),
+    "title": (False, "the PR title (default: the first line of --msg)"),
+    "body": (False, "the PR body"),
+    "body_file": (False, "a .md or .txt file holding the PR body (with an open PR: added under an Update heading)"),
+    "branch": (False, "agent/claude/<topic>: rename an isolation worktree's branch"),
+    "topic": (False, "<topic>: rename an isolation worktree's branch to agent/claude/<topic> (without --branch)"),
+    "replace_body": (True, "with an open PR, the body replaces its description (REPLACE_BODY=1)"),
+    "remote": (True, "run make remote whatever the gate says (REMOTE=1)"),
+    "new_pr": (True, "a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)"),
+    "eta": (False, "HH:MM or +Nm: the new ETA of the PR's lane, posted before anything else (ETA=)"),
+    "escaped": (True, "the values carry backslash escapes (the Makefile's form: MSG and BODY hold newlines)"),
+}
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     for name, (flag, text) in OPTIONS.items():
         kind = {"action": "store_true"} if flag else {"default": ""}
         parser.add_argument("--" + name.replace("_", "-"), help=text, **kind)  # type: ignore[arg-type]
     parser.add_argument("--pr", type=int, default=None, help="push to open PR N's branch, after make sync-main PR=N")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
     if args.pr is not None and args.pr < 1:
         parser.error("--pr takes an open PR's number (1 or more)")
@@ -871,23 +878,10 @@ def main(argv: list[str] | None = None) -> int:
             raise ReadyError("give MSG or MSG_FILE, not both")
         msg = read_body_file(Path.cwd(), args.msg_file, "MSG_FILE") if args.msg_file else args.msg
         body = read_body_file(Path.cwd(), args.body_file) if args.body_file else args.body
-        shipped = ready(
-            Path.cwd(),
-            Request(
-                tuple(args.files.split()),
-                msg,
-                args.title,
-                body,
-                args.branch,
-                args.remote,
-                args.topic,
-                (args.body_file, args.msg_file),
-                args.replace_body,
-                args.new_pr,
-                args.pr or 0,
-                args.eta,
-            ),
-        )
+        same = {k: getattr(args, k) for k in ("title", "branch", "remote", "topic", "replace_body", "new_pr", "eta")}
+        notes = (args.body_file, args.msg_file)
+        req = Request(tuple(args.files.split()), msg, body=body, notes=notes, pr=args.pr or 0, **same)
+        shipped = ready(Path.cwd(), req)
     except (OSError, ReadyError) as exc:
         print(f"make ready: {exc}", file=sys.stderr)
         return 1
