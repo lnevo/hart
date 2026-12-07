@@ -109,6 +109,27 @@
     return { links: out, ids: [...new Set([...ids, ...names])] }
   }
 
+  // How the page took a fragment, for ux_measure.FRAGMENT_RULE: the scroll, whether location.hash still holds it,
+  // the chosen elements in document order, and whether a chosen tab names the fragment (NAMES).
+  const CHOSEN = ':target, [aria-selected="true"], [aria-pressed="true"], [aria-expanded="true"], '
+    + '[aria-current]:not([aria-current="false"]), details[open], dialog[open]'
+  // why: only a role="tab" element's own name for its panel; aria-* values ("page", "true", a panel id), class,
+  // style and role name a state or a look, so a fragment equal to one says nothing about the link
+  const NAMES = (a) => !/^(aria-|class$|style$|role$)/.test(a.name)
+  const reaction = (fragment) => {
+    let hash = location.hash.slice(1)
+    try { hash = decodeURIComponent(hash) } catch (e) { /* a malformed escape: compare it as written */ }
+    const chosen = [...document.querySelectorAll(CHOSEN)]
+    return {
+      ids: links().ids,
+      scroll: Math.round(scrollY),
+      kept: hash === fragment,
+      chosen: chosen.map((el) => [el.tagName.toLowerCase(), ...[...el.attributes].map((a) => `${a.name}=${a.value}`)].join(' ')),
+      named: chosen.some((el) => el.getAttribute('role') === 'tab'
+        && [...el.attributes].some((a) => NAMES(a) && a.value === fragment)),
+    }
+  }
+
   const consistency = () => {
     const meta = (n) => squash((document.querySelector(`meta[name="${n}"]`) || {}).content)
     return {
@@ -161,6 +182,6 @@
     return document.documentElement.scrollHeight
   }
 
-  window.__ux = { taps, layout, nav, links, consistency, keyboard, clarity, scrollThrough }
+  window.__ux = { taps, layout, nav, links, reaction, consistency, keyboard, clarity, scrollThrough }
   return true
 })()
