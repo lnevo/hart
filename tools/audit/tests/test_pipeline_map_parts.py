@@ -174,7 +174,7 @@ class PagePartsTest(unittest.TestCase):
             with self.subTest(scroller=ident):
                 self.assertRegex(page, rf'<div id="{ident}"[^>]*role="region"[^>]*aria-label="[^"]+"[^>]*tabindex="0"')
         noscript = re.search(r"<noscript>(.*?)</noscript>", page, re.S)
-        self.assertIsNotNone(noscript)
+        assert noscript is not None
         self.assertIn(f"{len(data['nodes'])} boxes, {len(data['edges'])} links", noscript.group(1))
         self.assertIn("/wiki/pipelines/README.md", noscript.group(1))
         self.assertRegex(page, r"@media \(max-width:600px\)\{[^@]*min-height:40px")
