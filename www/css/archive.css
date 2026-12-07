@@ -425,6 +425,17 @@
     display: inline-block;
   }
 
+  /* Tap targets: 40px minimum on a phone (the look on a desktop is unchanged). */
+  .photo-tabs [role="tab"],
+  .photo-cat .album-bar button,
+  .photo-cat .fleet-filter-toggle,
+  .archive-tab,
+  .archive-filter-row select,
+  .archive-filter-row input,
+  .archive-open {
+    min-height: 2.5rem;
+  }
+
   .photo-cat .fleet-controls:not(.is-open) .fleet-filters {
     display: none;
   }

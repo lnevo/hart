@@ -2060,27 +2060,41 @@ main:not(.full-bleed) .btn-ghost:hover {
   border-color: var(--rule);
 }
 
+/* A dot is a transparent 48px button (41px on screen at the smallest a dot is drawn) so a thumb can hit it;
+   the 14px dot itself is drawn by ::after. */
 .hotspot {
   position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
-  border: 2px solid var(--hotspot-edge);
-  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border: 0;
+  background: transparent;
   padding: 0;
   cursor: pointer;
-  box-shadow: 0 0 0 1px var(--hotspot-shade);
   z-index: 2;
   /* --hotspot-scale (set on #map-stage by layout-explorer.js) undoes the map's zoom-out, so a dot stays
      a clickable size on screen at Fit. */
   transform: scale(var(--hotspot-scale, 1));
 }
 
-.hotspot.turnout {
+.hotspot::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 17px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--hotspot-edge);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--hotspot-shade);
+}
+
+.hotspot.turnout::after {
   background: var(--ok);
 }
 
-.hotspot.signal {
+.hotspot.signal::after {
   background: var(--signal);
   border-radius: 2px;
 }
@@ -2091,9 +2105,13 @@ main:not(.full-bleed) .btn-ghost:hover {
 
 .hotspot.active,
 .hotspot:hover {
-  transform: scale(calc(var(--hotspot-scale, 1) * 1.35));
-  outline: 2px solid var(--marker-hover);
   z-index: 3;
+}
+
+.hotspot.active::after,
+.hotspot:hover::after {
+  transform: scale(1.35);
+  outline: 2px solid var(--marker-hover);
 }
 
 .detail-panel {
@@ -4710,8 +4728,8 @@ html.zoomer-open body {
 
   .btn:hover,
   .card:hover,
-  .hotspot.active,
-  .hotspot:hover {
+  .hotspot.active::after,
+  .hotspot:hover::after {
     transform: none;
   }
 }
@@ -4820,13 +4838,6 @@ html.zoomer-open body {
     margin: -0.8rem -0.5rem;
   }
 
-  /* The layout map dots keep their drawn size; a transparent square around each (44px at the smallest the dot is drawn) takes the click. */
-  .hotspot::before {
-    content: "";
-    position: absolute;
-    inset: -21px;
-  }
-
   /* Long URLs and file paths wrap instead of widening a phone page. */
   .wrap-anywhere {
     overflow-wrap: anywhere;
@@ -4840,5 +4851,12 @@ html.zoomer-open body {
     aspect-ratio: auto !important;
     height: 70vh;
     max-height: none;
+  }
+}
+
+/* Tab buttons: 40px tall on a phone. */
+@media (max-width: 640px) {
+  .panel-tabs button {
+    min-height: 2.5rem;
   }
 }

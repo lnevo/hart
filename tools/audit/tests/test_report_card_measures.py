@@ -134,6 +134,18 @@ class Parse(unittest.TestCase):
         self.assertTrue(all(s["pages"] for s in ux["slices"]))
         self.assertIn("Content and value", ux["site_wide"])
 
+    def test_every_card_on_this_commit_has_measures(self) -> None:
+        # why: the rescore workflow refuses a card with no measure list (lane S-L8: ax linked to the archive, code had no list)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(0, rcm.main([]))
+        measures = json.loads(out.getvalue())["measures"]
+        ids = [c["id"] for c in json.loads(rcm.read(None, rcm.SCORES))["categories"]]
+        self.assertEqual(sorted(ids), sorted(measures))
+        for cid in ids:
+            with self.subTest(card=cid):
+                self.assertTrue(measures[cid])
+
     def test_an_unknown_commit_exits_1(self) -> None:
         err = io.StringIO()
         with redirect_stderr(err):
