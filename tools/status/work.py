@@ -644,8 +644,9 @@ def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime
     if p is None:
         p = Project(close_rules.DEPENDABOT_ID, close_rules.DEPENDABOT_TITLE, "running", close_rules.DEPENDABOT_PAGE)
         projects.append(p)
-    p.title, p.page, p.status, p.goal = (close_rules.DEPENDABOT_TITLE, close_rules.DEPENDABOT_PAGE, "running",
-                                         close_rules.DEPENDABOT_WHAT)  # fmt: skip
+    p.title, p.page, p.goal = close_rules.DEPENDABOT_TITLE, close_rules.DEPENDABOT_PAGE, close_rules.DEPENDABOT_WHAT
+    if b.prs:  # why: an open Dependabot PR runs the batch; with none the project keeps the status its events gave
+        p.status = "running"
     ln = next((x for x in p.lanes if x.id == close_rules.DEPENDABOT_LANE), None)
     if ln is None:
         ln = Lane(close_rules.DEPENDABOT_LANE)
@@ -654,11 +655,13 @@ def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime
     ln.prs = sorted({*ln.prs, *b.prs})
     if not b.prs and ln.status in ("running", "remote", "review", "ci"):
         ln.status, ln.eta, ln.eta_at = "done", "", ""  # why: no Dependabot PR left open is a landed batch
-        return
-    if ln.status not in ("running", "remote", "review", "ci", "blocked"):
+    elif ln.status not in ("running", "remote", "review", "ci", "blocked"):
         ln.status, ln.eta, ln.eta_at = "queued", b.eta, b.eta_at
     elif not ln.eta_at:  # why: a batch with no ETA note of its own ends by the next one
         ln.eta, ln.eta_at = b.eta, b.eta_at
+    if not b.prs and all(x.status in ("merged", "done") for x in p.lanes):  # why: work_check.FINISHED
+        p.status = "done"
+    close_rules.close(p)  # why: build_projects closed the projects before this lane was set
 
 
 def notice_delivered(ev: Mapping[str, Any]) -> bool:

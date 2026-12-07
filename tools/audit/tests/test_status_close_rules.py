@@ -86,6 +86,21 @@ class ItemOneDone(unittest.TestCase):
             self.assertEqual(got["L1"], ("blocked", "waits on CI"), status)
             self.assertEqual(got["L2"][0], to, "a blocked lane with no open PR closes by the page")
 
+    def test_work_check_skips_a_lane_its_open_pr_keeps_as_close_does(self) -> None:
+        evs = [
+            lane_ev("08:00", "L1", "running", branch="b1"),
+            {"at": at("08:01"), "kind": "note", "project": "p", "lane": "L1", "text": "x", "blocker": "waits on CI"},
+            lane_ev("08:02", "L2", "running"),
+            {"at": at("08:03"), "kind": "note", "project": "p", "lane": "L2", "text": "x", "blocker": "waits on owner"},
+        ]
+        for status in ("done (2026-12-07)", "paused (2026-12-07)"):
+            data = work.build(evs, [pr(1, "b1")], {"p": page(status)}, [], NOW, name_check=lambda _t: None)
+            data = json.loads(json.dumps(data))
+            found = work_check.gaps(data)
+            self.assertEqual((found["done_shows"], found["paused_runs"]), ([], []), status)
+            gone = work_check.gaps(data | {"open_prs": []})  # why: with no open PR the kept lane is a gap again
+            self.assertEqual(gone["done_shows"] + gone["paused_runs"], ["p"] if status[0] == "d" else ["p/L1"])
+
     def test_the_count_falls_to_zero_once_closed(self) -> None:
         before = {"id": "p", "status": "done", "coordinator": "hart-1", "lanes": [{"id": "A", "status": "running"}]}
         self.assertEqual(work_check.gaps({"projects": [before]})["done_shows"], ["p"])
@@ -185,6 +200,23 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         data = work.build(evs, [pr(1, "dependabot/pip/x", "MERGED")], {}, [], NOW, name_check=lambda _t: None)
         (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
         self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("done", ""))
+        self.assertEqual(dep["status"], "done", "every lane finished with no PR open closes the batch project")
+        found = work_check.gaps(data)
+        self.assertEqual((found["all_merged"], found["done_shows"]), ([], []))
+
+    def test_with_no_dependabot_pr_the_batch_keeps_its_own_status(self) -> None:
+        evs = [{"at": at("08:00"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "blocked"}]
+        data = work.build(evs, [], {}, [], NOW, name_check=lambda _t: None)
+        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
+        self.assertEqual((dep["status"], dep["lanes"][0]["status"]), ("running", "blocked"))
+        evs.append({"at": at("08:01"), "kind": "project", "project": "dependabot", "status": "done"})
+        data = work.build(evs, [], {}, [], NOW, name_check=lambda _t: None)
+        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
+        self.assertEqual((dep["status"], dep["lanes"][0]["status"]), ("done", "closed"))
+        self.assertEqual(work_check.gaps(data)["done_shows"], [])
+        data = work.build(evs, [pr(4, "dependabot/pip/z")], {}, [], NOW, name_check=lambda _t: None)
+        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
+        self.assertEqual((dep["status"], dep["lanes"][0]["status"]), ("running", "queued"), "a new PR opens the next batch")
 
     def test_next_batch_is_this_monday_when_still_ahead(self) -> None:
         self.assertEqual(close_rules.next_batch(NOW.replace(hour=8)), NOW.replace(hour=9))
