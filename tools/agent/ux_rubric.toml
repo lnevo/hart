@@ -1,0 +1,103 @@
+# How tools/agent/ux_measure.py turns what Chrome measures into the website UX card's area scores (lane U-L0 of
+# wiki/projects/ux-eight.md). The thresholds were set before any site lane of that wave merged and stay frozen for it;
+# a change here is a new rubric and is named in the rescore that uses it. Each `why` is the reason for the number.
+
+# A ladder maps a share in percent to a score: the first step whose limit the share is at or under gives the score.
+[ladders]
+why = """Pages: the card's slices hold about 98 pages, so 2 percent is two pages. A clean area is 10; one or two
+page at fault costs half a point, two or three a point; a fault on one page in ten is 8, the card's B line, which is what the agents gave
+an area with a gap on several pages (12-07: Navigation 8 with about 12 pages missing a jump list). Targets: a page
+has about 30 tap targets, so the ladder is finer. Slice 3 counted 8 percent of targets under 40 px and scored
+Mobile 7 (12-07), so 8 percent is 7 here too."""
+pages = [[0, 10], [2, 9.5], [4, 9], [7, 8.5], [10, 8], [15, 7.5], [20, 7], [30, 6], [45, 5], [60, 4], [80, 3], [100, 2]]
+targets = [[0, 10], [0.5, 9.5], [1, 9], [2, 8.5], [3, 8], [5, 7.5], [8, 7], [12, 6.5], [17, 6], [25, 5], [40, 4], [100, 3]]
+
+[run]
+mobile_width = 375
+desktop_width = 1280
+settle_s = 5
+after_scroll_settle_s = 2
+desktop_settle_s = 2
+why = """375 px is the phone the card has measured since 11-28 (device emulation, isMobile, DPR 2). Weight on arrival
+is read 5 s after the load event with no scroll; the after-scroll figure 2 s after a scroll to the bottom of the page
+as it opens (no tab clicked), which loads what lazy loading holds back."""
+
+[aliases]
+"the publication standards" = ["/docs/html/HART_Railroad_Publication_Standards_v1.0.html"]
+
+[axe]
+version = "4.14.1"
+tarball_sha512 = "sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ=="
+js_sha256 = "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c"
+tags = ["wcag2a", "wcag2aa"]
+contrast = """Colour contrast: an axe violation counts like any other. Nodes axe returns incomplete (the body gradient makes
+it bgGradient or bgOverlap on most pages) are counted by reason and reported beside the score, never scored: axe
+cannot decide them, and the one try at flattening the gradient (12-07, slice 2) gave false failures."""
+
+[areas.navigation]
+name = "Navigation and wayfinding"
+ladder = "pages"
+jump_h2 = 4
+why = """A page fails when its main holds 4 or more visible h2s and no visible jump list (a nav with an aria-label, or a
+.jump element, holding 2 or more in-page links), when one of its links names a #fragment the target page has no id
+or a-name for, or when one of its internal links is broken (see links). #top and a bare # are kept: HTML scrolls to
+the top for them (www/css/ops.css relies on it)."""
+
+[areas.layout]
+name = "Layout and readability"
+ladder = "pages"
+why = "A page fails when documentElement.scrollWidth is over 375 at 375 px after the scroll-through."
+
+[areas.mobile]
+name = "Mobile"
+ladder = "targets"
+min_px = 40
+why = """Share of tap targets that fail, over all pages. A target is a visible a[href], button, summary, input,
+select, [role=tab] or [role=button]; a link is left out when its block parent holds 30 or more characters of text that
+is not link text (running text). It passes when its box is 40 px or more both ways, elementFromPoint at its centre
+returns it or a descendant, and its box does not overlap another target's by more than 0.5 px both ways (an ancestor or
+descendant target does not count). A box of 1 px or less (sr-only) or wholly above or left of the page (a skip link
+until focused) is not a target. 40 px is the owner's rule of 12-07 (ux-eight.md)."""
+
+[areas.accessibility]
+name = "Accessibility"
+ladder = "pages"
+why = """A page fails on any axe-core violation (the pinned version, wcag2a and wcag2aa) at 375 or 1280 px, or a
+visible scroller or tablist the keyboard cannot reach at either width. A scroller (overflow auto or scroll with more
+content than box) is reachable when it or a visible descendant has tabIndex 0 or more; a tablist when one of its
+visible tabs has. Contrast as in [axe]."""
+
+[areas.clarity]
+name = "Clarity for a first-time reader"
+ladder = "pages"
+min_chars = 400
+placeholder_min_chars = 1000
+why = """Rendered with Emulation.setScriptExecutionDisabled (noscript shows). Lines of main under 120 characters that
+name loading or JavaScript are placeholders. A page fails when the rest of its main is under 400 characters, or under
+1000 when it shows a placeholder. 400 characters is about three sentences, too little to tell a first-time reader
+what the page is. A page that shows a placeholder is a script page whose content is missing: the 12-07 slices called
+pages of 571 to 815 characters with a loading line empty (a title, a lede and the loading line), so with a placeholder
+the page must carry at least 1000 characters of its own."""
+
+[areas.consistency]
+name = "Consistency across pages"
+ladder = "pages"
+why = """A page fails when it lacks a meta description, a meta viewport, html lang or a canonical link, or does not
+have exactly one h1 both with script and without (a noscript copy must not add a second)."""
+
+[areas.weight]
+name = "Weight and speed"
+ladder = "pages"
+budget_kb = 500
+heavy_kb = 2000
+why = """Bytes on the wire (CDP encodedDataLength summed over every request, cache off, 375 px) after the scroll-through,
+the on-arrival figure beside it. A page over 500 KB counts once, over 2000 KB twice, and the share is of all pages
+(capped at 100). 500 KB is about three times the 12-07 median (160 KB) and what a phone on a weak signal loads in a few
+seconds; the card has named pages over 1 MB since 11-28, so a page past 2 MB counts double."""
+
+[areas.links]
+name = "Links and errors"
+ladder = "pages"
+why = """HEAD (redirects followed, GET when HEAD is refused) on every internal link target of every page. A page fails
+when it does not return 200, a request it makes returns 400 or more, or one of its internal link targets does.
+External links are not checked."""

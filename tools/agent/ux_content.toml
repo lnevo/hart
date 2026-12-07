@@ -1,0 +1,73 @@
+# The fixed checklist for the website UX card's Content and value area (lane U-L0 of wiki/projects/ux-eight.md), the
+# one area an agent still judges. The rescore workflow hands it to the content reviewer: every claim is checked
+# against a source and every conflict looked up again, each answered confirmed, partly, contradicted, not found or
+# fixed, so two rescores check the same things. A new claim or conflict is added here, never only in a report.
+# Taken from the 2026-12-07 rescore (wiki/report-cards.md, Website UX, Content and value).
+
+audiences = ["first-time visitor", "crew member", "model railroader", "local historian"]
+answers = ["confirmed", "partly", "contradicted", "not found", "fixed"]
+
+[[conflict]]
+id = "pohc-1996"
+what = "POHC 'assembled in 1996' against POHC from December 2000 (PIR ran the line 1996 to 2000)"
+pages = ["/library/chartiers-valley-railroads.html", "/library/neville-island-coke-cement-chemical-history.html"]
+
+[[conflict]]
+id = "era"
+what = "The layout's era against the POHC dates: the setting must start no earlier than POHC (December 2000)"
+pages = ["/", "/briefing/", "/library/neville-island-coke-cement-chemical-history.html"]
+
+[[conflict]]
+id = "csx-ple"
+what = "CSX bought the P&LE in '1991-92' against 1992 or 1993"
+pages = ["/library/chartiers-valley-railroads.html", "/railroads/"]
+
+[[conflict]]
+id = "pcy-years"
+what = "The PC&Y step labelled 1881-1892 while its end year is 1891"
+pages = ["/railroads/"]
+
+[[claim]]
+id = "bo-1934"
+claim = "The B&O gained trackage rights in 1934"
+source = "a published history or the ICC record"
+
+[[claim]]
+id = "bo-route"
+claim = "The B&O ran over the line (which line: McKeesport to New Castle, or the McKees Rocks Ohio River main)"
+source = "a published history or the B&O's own maps"
+
+[[claim]]
+id = "pir-1996"
+claim = "PIR took over the line in 1996"
+source = "the STB notice the site cites"
+
+[[claim]]
+id = "pohc-2000"
+claim = "POHC began in December 2000"
+source = "the STB notice the site cites"
+
+[[claim]]
+id = "csx-ple-date"
+claim = "CSX bought the P&LE (the year)"
+source = "the STB or ICC record"
+
+[[claim]]
+id = "masts-98"
+claim = "98 signal masts, the same on behind/signals, behind/jmri-additions and ai/control"
+source = "the repo's tables file (jmri/layouts/hart/output/tables.xml)"
+
+[[claim]]
+id = "sessions"
+claim = "Hosted sessions and hours agree on ap/log, ap/opsig and ap/index"
+source = "the pages themselves"
+
+[[claim]]
+id = "shenango-dates"
+claim = "Shenango bought the Neville Island plant in 1962 and closed coke-making in January 2016"
+source = "a newspaper or company record"
+
+[[claim]]
+id = "pov-island"
+claim = "The P&OV ran 2.04 miles in 1923 and was one of only two island railroads"
+source = "an ICC valuation report or a published history, not the blog alone"
