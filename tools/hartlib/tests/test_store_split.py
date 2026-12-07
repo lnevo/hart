@@ -279,7 +279,7 @@ def unplaced(store: ET.Element, *names: str) -> dict:
 
 class AddedDevices(unittest.TestCase):
     """A device the owner adds in PanelPro becomes a level-less devices.csv row on merge, its beans kept exactly in
-    jmri_bean (owner, 2026-11-20): a test turnout or a DCC accessory is no layout element."""
+    jmri_bean: a test turnout or a DCC accessory is no layout element."""
 
     def test_a_new_turnout_is_a_row_to_add_with_the_stores_bean(self) -> None:
         store = doc(turnouts=TURNOUTS_NOW + TEST_TURNOUT)

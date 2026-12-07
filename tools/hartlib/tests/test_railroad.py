@@ -830,7 +830,7 @@ class Invariants(Copy):
         )
 
     def test_name_clash(self) -> None:
-        """The staging switches' DCC addresses are aliases "DCC <n>" (owner, 2026-11-17), not "Switch <n>": an alias
+        """The staging switches' DCC addresses are aliases "DCC <n>" (R40), not "Switch <n>": an alias
         named like a main level turnout would rename it in a rename pass."""
         self.assertEqual(self.problems("name-clash", upto="device_map"), [])
         # a staging row named like a main turnout is the clash

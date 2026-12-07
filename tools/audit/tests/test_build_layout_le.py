@@ -434,7 +434,7 @@ class Built(unittest.TestCase):
             if lb.get("text") is not None
         }
         self.assertLessEqual({(lb["text"], lb["size"]) for lb in self.P.labels}, drawn)
-        # station names at the page's station_size (14, owner 2026-11-21), the rest at the drawing's own sizes
+        # station names at the page's station_size (14), the rest at the drawing's own sizes
         station = B.schematic()[1]["le_labels"]["station_size"]
         number = B.schematic()[1]["le_labels"]["switch_size"]  # switch numbers at the page's size (C1: 12)
         unscaled = {

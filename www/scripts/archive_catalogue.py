@@ -4,7 +4,7 @@
 ``www/scripts/archive_catalogue.csv`` is the master for what a historical item is and where it came from:
 its id, the file, its title and caption, the credit, the source link, how sure the credit is, the rights and
 where the copy was found. It is also the one place for logo credits: every file under
-``ops/hart-ops/operator_logos/`` and the site's own logos has a row of collection ``logo`` (owner, 2026-11-25). Its columns are described in ``archive_catalogue.columns.csv``. It sits in ``www/scripts/`` because
+``ops/hart-ops/operator_logos/`` and the site's own logos has a row of collection ``logo``. Its columns are described in ``archive_catalogue.columns.csv``. It sits in ``www/scripts/`` because
 the build never publishes that folder: its paths name the gitignored ``media/`` mirrors.
 
 Two files copy it, and this check holds them to it:

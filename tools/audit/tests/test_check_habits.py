@@ -271,6 +271,46 @@ class Ratchet(unittest.TestCase):
         self.assertIn("tools/b.py: root-climb 0 -> 1 (take the root from hartlib.root", out)
         self.assertIn("tools/b.py: path-edit 0 -> 1 (use the standard hartlib line and hartlib.root.use", out)
 
+    def test_untouched_debt_passes_while_other_files_change(self) -> None:
+        self.put("tools/parts.py", "exec('x')\nglobals().update({})\n")
+        self.put("tools/lib.py", "import sys\nif not sys.argv:\n    sys.exit(1)\n")
+        self.put("tools/user.py", "import lib\n")
+        self.base()
+        self.put("tools/user.py", "import lib\nimport parts\nx = 1\n")
+        self.put("tools/other.py", "y = 2\n")
+        code, out, _ = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertIn("import-exit 1, exec-parts 2", out)
+
+    def test_a_touched_file_with_debt_passes_while_its_count_stays(self) -> None:
+        self.put("tools/lib.py", "import sys\nif not sys.argv:\n    sys.exit(1)\nexec('x')\n")
+        self.put("tools/user.py", "import lib\n")
+        self.base()
+        self.put("tools/lib.py", "import sys\nX = 1\nif not sys.argv:\n    sys.exit(1)\nexec('x')\n")
+        self.assertEqual(self.run_main()[0], 0)
+
+    def test_a_touched_file_with_debt_may_not_grow(self) -> None:
+        self.put("tools/lib.py", "import sys\nif not sys.argv:\n    sys.exit(1)\nexec('x')\n")
+        self.put("tools/user.py", "import lib\n")
+        self.base()
+        self.put(
+            "tools/lib.py",
+            "import sys\nif not sys.argv:\n    sys.exit(1)\n    raise SystemExit(2)\nexec('x')\nexec('y')\n",
+        )
+        code, out, _ = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("tools/lib.py: import-exit 1 -> 2", out)
+        self.assertIn("tools/lib.py: exec-parts 1 -> 2", out)
+
+    def test_a_new_imported_file_that_exits_fails(self) -> None:
+        self.put("tools/user.py", "x = 1\n")
+        self.base()
+        self.put("tools/lib.py", "import sys\nsys.exit(1)\n")
+        self.put("tools/user.py", "import lib\n")
+        code, out, _ = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("tools/lib.py: import-exit 0 -> 1", out)
+
     def test_a_count_moved_between_files_passes(self) -> None:
         self.put("tools/a.py", "exec('x')\nexec('y')\n")
         self.put("tools/b.py", "x = 1\n")

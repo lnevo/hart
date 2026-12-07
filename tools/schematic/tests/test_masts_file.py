@@ -292,7 +292,7 @@ class Stops(unittest.TestCase):
         )
 
     def test_one_anchor_rule_on_every_level(self):
-        """One anchor rule on every level (owner, 2026-11-23): a main or upper home mast at no
+        """One anchor rule on every level: a main or upper home mast at no
         switch is an anchor mast as a staging one is, and must protect an OS block of its level; an intermediate (its
         role) protects a track block."""
         for level in (2, 3):

@@ -1,7 +1,7 @@
 # JMRI Jython: hide the band panels (Staging Level, Main Level, Upper Level) once PanelPro or CATS has opened them.
 #
 # LogixNG IQ:AUTO:0001 ("Hide windows on start") runs this at init as IQC:AUTO:0005. The band panels are reference
-# copies of HART Railroad, one per level (tools/schematic/band_panels.py, owner 2026-11-22). A LogixNG Window
+# copies of HART Railroad, one per level (tools/schematic/band_panels.py). A LogixNG Window
 # Management Hide fires before the Layout Editor load makes the windows visible, so this script retries: every
 # half second it hides each band window it finds, and stops once all three have been there and hidden for
 # STABLE passes in a row (a window shown again in that time is hidden again). It gives up after MAX_TRIES passes

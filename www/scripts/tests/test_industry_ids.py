@@ -1,7 +1,7 @@
 """The copies of ops/hart-ops/data/industries.csv agree with it (ADR-039).
 
 check_data.py checks each industry_id exists. This checks what a single-column ref cannot: that a row's name
-is its id's name (the accurate name, which STS prints; owner, 2026-11-29), that a waybill's spots are spots of its industry, and that the site's industries.json
+is its id's name (the accurate name, which STS prints; R34), that a waybill's spots are spots of its industry, and that the site's industries.json
 carries each industry once, under its public name, slug and blurb, with the waybill count and commodities the waybill
 list gives.
 """

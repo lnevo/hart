@@ -314,7 +314,7 @@ class Digicon(unittest.TestCase):
 
 
 class Spans(unittest.TestCase):
-    """A head is on one node, but its three pins may span two OU boards (owner, 2026-11-21)."""
+    """A head is on one node, but its three pins may span two OU boards."""
 
     def read(self, text):
         d = Path(tempfile.mkdtemp())
