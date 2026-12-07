@@ -20,15 +20,17 @@ loads tools/agent/worktrees.py through orient.py to list the worktrees.
 
 from __future__ import annotations
 
+import functools
 import os
 import subprocess
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, TypeVar
 
 BASE = "origin/main"
+T = TypeVar("T")
 GIT_TIMEOUT = 20
 WORKERS = 8  # worktrees read side by side
 SHORT_PATHS = 3  # paths named on the --short line, then "and N more"
@@ -98,6 +100,42 @@ def base_line(root: str | Path) -> set[str] | None:
     return set(git(root, "rev-list", "--first-parent", BASE).split())
 
 
+STATUS_CACHE: dict[str, set[str]] | None = None  # why: set while orient.report runs, one status per worktree
+
+
+def statuses_cached(fn: Callable[..., T]) -> Callable[..., T]:
+    @functools.wraps(fn)
+    def run(*args: object, **kwargs: object) -> T:
+        global STATUS_CACHE
+        STATUS_CACHE = {}
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            STATUS_CACHE = None
+
+    return run
+
+
+def ahead_counts(heads: list[str], git_out: Callable[..., str], base: str = BASE) -> dict[str, int]:
+    # why: one rev-list for every head, then a count only for those off base; a count per head took a second
+    off = set(git_out("rev-list", *heads, f"^{base}").split()) if heads else set()
+    counted = [h for h in heads if h in off]
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        counts = list(pool.map(lambda h: int(git_out("rev-list", "--count", f"{base}..{h}")), counted))
+    return {h: 0 for h in heads} | dict(zip(counted, counts))
+
+
+def worktree_status(path: str) -> set[str]:
+    if STATUS_CACHE is not None and path in STATUS_CACHE:
+        return STATUS_CACHE[path]
+    found = status_paths(
+        git(path, "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--ignore-submodules=dirty")
+    )
+    if STATUS_CACHE is not None:
+        STATUS_CACHE[path] = found
+    return found
+
+
 def status_paths(out: str) -> set[str]:
     """Paths of `git status --porcelain -z --no-renames` output: staged, unstaged and untracked, not ignored."""
     paths = set()
@@ -111,23 +149,12 @@ def tree_changes(tree: TreeLike, line: set[str] | None) -> set[str] | None:
     """The paths a worktree changes, or None when its branch is merged."""
     paths = set()
     head = tree.head if tree.head and tree.head.strip("0") else ""
-    if head and line is not None:
+    if head and line is not None and head not in line:  # why: a head on the first-parent line is its own merge base
         base = git(tree.path, "merge-base", BASE, head).strip()
-        if base == head and head not in line:
+        if base == head:
             return None
-        if base != head:
-            paths |= set(git(tree.path, "diff", "--name-only", "--no-renames", f"{base}..{head}").split("\n"))
-    paths |= status_paths(
-        git(
-            tree.path,
-            "status",
-            "--porcelain",
-            "-z",
-            "--untracked-files=all",
-            "--no-renames",
-            "--ignore-submodules=dirty",
-        )
-    )
+        paths |= set(git(tree.path, "diff", "--name-only", "--no-renames", f"{base}..{head}").split("\n"))
+    paths |= worktree_status(tree.path)
     paths.discard("")
     return paths
 

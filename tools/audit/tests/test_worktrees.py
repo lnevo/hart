@@ -255,7 +255,7 @@ class Detached(Repo):
         return next(t for t in WT.worktrees(self.main) if t.path == self.det)
 
     def test_idle_detached_on_main_counts_as_merged(self) -> None:
-        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(minutes=1)
+        later = datetime.now(UTC) + WT.idle_limit(self.det) + timedelta(minutes=1)
         self.assertIsNotNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
 
     def test_recent_detached_waits(self) -> None:
@@ -263,7 +263,7 @@ class Detached(Repo):
 
     def test_detached_with_its_own_commit_is_never_merged(self) -> None:
         sh("git", "commit", "-q", "--allow-empty", "-m", "local", cwd=self.det)
-        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(days=30)
+        later = datetime.now(UTC) + WT.idle_limit(self.det) + timedelta(days=30)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base=None, now=later))
 
@@ -285,13 +285,13 @@ class Detached(Repo):
 
     def test_missing_folder_is_skipped_not_fatal(self) -> None:
         shutil.rmtree(self.det)
-        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(minutes=1)
+        later = datetime.now(UTC) + WT.idle_limit(self.det) + timedelta(minutes=1)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
 
     def test_stopped_operation_keeps_it(self) -> None:
         gitdir = sh("git", "rev-parse", "--path-format=absolute", "--git-dir", cwd=self.det)
         Path(gitdir, "BISECT_LOG").write_text("bisect\n")
-        later = datetime.now(UTC) + WT.DETACHED_IDLE + timedelta(minutes=1)
+        later = datetime.now(UTC) + WT.idle_limit(self.det) + timedelta(minutes=1)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
 
 

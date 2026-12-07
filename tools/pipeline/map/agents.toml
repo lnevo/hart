@@ -333,6 +333,7 @@ links = [
   { to = "tools/agent/worktree_closed.py", label = "imports" },
   { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/agent/worktree_events.py", label = "imports" },
+  { to = "tools/agent/worktree_submodule.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
 ]
 
@@ -348,6 +349,14 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/worktree_submodule.py"
+label = "worktree_submodule.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_submodule.py"
+desc = "Checks out one submodule in a new worktree for make wt and worktrees.py submodules: borrows objects from the main checkout's copy, then copies them in and drops the link, with git never prompting; returns why it failed."
+
+[[node]]
 id = "tools/agent/progress_keep.py"
 label = "progress_keep.py"
 kind = "generator"
@@ -361,7 +370,7 @@ label = "worktree_rules.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/worktree_rules.py"
-desc = "The sweep's GitHub reads (merged and open PRs) and its rule for a clean, idle worktree with nothing beyond origin/main."
+desc = "The sweep's GitHub reads (merged and open PRs) and its rule for a clean, idle worktree whose commit is on origin/main or a remote branch (an hour for agent-*, wf_* and review-* folders, six hours for others)."
 
 [[node]]
 id = "tools/agent/worktree_busy.py"
