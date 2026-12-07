@@ -78,7 +78,9 @@
 
   // The build's thumbnail (item.thumb) for the grid and lists; the lightbox opens the full src.
   function thumbImg(it, alt) {
-    return '<img src="' + esc(resolveSrc(it.thumb || it.src)) + '" alt="' + esc(alt) + '"' + sizeAttrs(it) + ' loading="lazy" decoding="async">';
+    var img = '<img src="' + esc(resolveSrc(it.thumb || it.src)) + '" alt="' + esc(alt) + '"' + sizeAttrs(it) + ' loading="lazy" decoding="async">';
+    // thumb_webp: the build's WebP copy of the thumbnail; the img stays the fallback and the lightbox's trigger.
+    return it.thumb && it.thumb_webp ? '<picture><source type="image/webp" srcset="' + esc(resolveSrc(it.thumb_webp)) + '">' + img + "</picture>" : img;
   }
 
   function curateControls(it, albums) {
