@@ -24,7 +24,8 @@ import friction  # noqa: E402
 
 DAYS = 7
 LIMIT = 500
-PR_FIELDS = "number,state,mergedAt,closedAt,body"
+PR_FIELDS = "number,state,mergedAt,closedAt,body,files"
+PAGES = "wiki/projects/"
 LANE = re.compile(r"(?m)^Lane:\s*(.+?)\s*$")
 REVIEWED = re.compile(r"(?m)^Reviewed:.*$")
 FINDINGS = re.compile(r"(\d+) findings?\b")
@@ -69,8 +70,16 @@ def lane_of(body: object) -> str | None:
     return found[1].split()[-1] if found else None
 
 
+def page_record(pr: Mapping[str, Any]) -> bool:
+    # why: a PR that changes only project pages is the coordinator's record of a lane, not a lane PR landed again
+    paths = [f.get("path") for f in pr.get("files") or [] if isinstance(f, dict)]
+    return bool(paths) and all(isinstance(p, str) and p.startswith(PAGES) for p in paths)
+
+
 def land_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any]:
-    closed_prs = [(lane_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since)]
+    closed_prs = [
+        (lane_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since) and not page_record(p)
+    ]
     lane_prs = [(lane, p) for lane, p in closed_prs if lane is not None]
     merged = sorted(((p["mergedAt"], lane, p["number"]) for lane, p in lane_prs if p.get("mergedAt")))
     seen: set[str] = set()
