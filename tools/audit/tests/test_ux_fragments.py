@@ -35,6 +35,13 @@ FIXTURES = {
     ),
     # why: like /photos/: the tab is chosen from location.hash, and an unknown hash opens the first tab
     "tabs.html": base.page(TABS),
+    # why: the state values on chosen elements that are not tabs, and the class and aria-* values of a chosen tab
+    "states.html": base.page(
+        '<nav><a href="/" aria-current="page" class="page">Home</a></nav><main><div role="tablist">'
+        '<button role="tab" aria-selected="true" class="step" aria-controls="panel" data-cat="one">One</button></div>'
+        '<div role="listbox"><span role="option" aria-selected="true" data-cat="location">Here</span></div>'
+        '<div id="panel" role="tabpanel">Panel</div></main>'
+    ),
     # why: like a crew sheet's #print: the page reads the hash, acts and takes it out of the address
     "consume.html": base.page(
         "<main><p>Sheet</p><script>if (location.hash === '#print') history.replaceState(null, '', location.pathname)"
@@ -86,6 +93,13 @@ class Fragments(unittest.TestCase):
         got, linked = self.navigation(["tabs.html#two", "tabs.html#kept", "tabs.html#three"], {"/tabs.html": ["kept"]})
         self.assertEqual([f"no id for {self.base}/tabs.html#three"], got)
         self.assertEqual({"two": True, "three": False}, linked["handled"][f"{self.base}/tabs.html"])
+
+    def test_a_state_value_on_a_chosen_element_is_not_a_tab_name(self) -> None:
+        got, _ = self.navigation(
+            ["states.html#" + f for f in ("page", "true", "step", "location", "tab", "one", "panel")]
+        )
+        dead = sorted(("page", "true", "step", "location", "tab"))
+        self.assertEqual([f"no id for {self.base}/states.html#{f}" for f in dead], got)
 
     def test_a_hash_the_page_consumes_counts_and_one_it_leaves_does_not(self) -> None:
         got, _ = self.navigation(["consume.html#print", "consume.html#other"])

@@ -50,8 +50,9 @@ FRAGMENT_RULE = """A link's fragment resolves on its target page, as a phone bro
    the fragment differs, or the list of chosen elements differs (:target, aria-selected, aria-pressed or
    aria-expanded "true", aria-current, details or dialog open): the page's script read the hash and did something
    it does not do for a fragment it does not know (a tab opened, a sheet picked, the hash consumed);
-3. or the target loaded with the fragment has a chosen element with an attribute whose value is the fragment: a
-   link to the tab a page opens anyway (/photos/#historical).
+3. or the target loaded with the fragment has a chosen element with role "tab" and an attribute other than class,
+   style, role or aria-* whose value is the fragment: a link to the tab a page opens anyway (/photos/#historical,
+   data-cat). A state value such as aria-current "page" or aria-selected "true" does not count.
 Otherwise it is "no id for"."""
 
 
