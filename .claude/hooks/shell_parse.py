@@ -167,7 +167,7 @@ class SimpleCommand:
     loop_name: str = ""
     # why: main_guard follows a cd only in its group: `(N` subshell, `$N` substitution, `-N` text read again (eval).
     scope: tuple[str, ...] = ()
-    # why: True only when the line itself (no substitution, no shell's stdin) gives every heredoc a quoted delimiter
+    # why: True only when the line itself (no substitution, no shell's stdin) gives its one heredoc a quoted delimiter
     stdin_literal: bool = False
 
 
@@ -643,7 +643,8 @@ def _expand(
         stdin = "\n".join(part.stdin)
         cmds = _unwrap(part.words, dict(assigned or {}), from_input, stdin, depth, rough)
         piped = rough or "|" in part.before.replace("||", "")
-        literal = depth == 0 and not rough and bool(stdin) and not part.stdin_expands
+        # why: with two heredocs bash feeds the program only the last body, not the joined text
+        literal = depth == 0 and not rough and len(part.stdin) == 1 and bool(stdin) and not part.stdin_expands
         found += [
             replace(
                 c,

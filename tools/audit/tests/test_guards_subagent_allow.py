@@ -275,6 +275,16 @@ class InterpreterCodeIsReadWithItsStrings(unittest.TestCase):
         self.assertEqual(self.rule("bash <<'SH'\npython3 - <<'EOF'\nprint('$X git push')\nEOF\nSH"), "interpreter-code")
         self.assertEqual(self.rule("echo \"$(python3 - <<'EOF'\nprint('git push')\nEOF\n)\""), "interpreter-code")
 
+    def test_python_reads_one_stdin_so_two_heredocs_or_a_file_redirect_are_not_plain(self) -> None:
+        # why: bash feeds python only the last heredoc, and a `<` file replaces it, so the joined text is not what runs
+        split = "python3 - <<'A' <<'B'\nx = '''\nA\nimport os\nos.system('git push')\n#'''\nB"
+        self.assertEqual(self.rule(split), "interpreter-code")
+        plain = "print('git push')"
+        self.assertEqual(self.rule(HEREDOC.format(plain)), "")
+        self.assertEqual(self.rule(f"python3 - <<'A' <<'B'\n{plain}\nA\n{plain}\nB"), "interpreter-code")
+        self.assertEqual(self.rule(f"python3 - <<'EOF' < evil.py\n{plain}\nEOF"), "interpreter-code")
+        self.assertEqual(self.rule(f"python3 - < evil.py <<'EOF'\n{plain}\nEOF"), "interpreter-code")
+
     def test_a_substitution_in_an_unquoted_heredoc_is_read_as_its_own_command(self) -> None:
         self.assertEqual(self.rule("python3 - <<EOF\nprint('$(git push origin x)')\nEOF"), "git-write")
 

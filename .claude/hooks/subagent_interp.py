@@ -64,11 +64,14 @@ def inline_code(args: list[str], stdin: str) -> str:
 def plain_python(program: str, cmd: SimpleCommand, python_env: bool = False) -> bool:
     if python_env or cmd.assigned or cmd.from_input or cmd.input_unseen or not PYTHON.fullmatch(program):
         return False
-    ops, here, _ = shell_parse.operands(list(cmd.words[1:]))
+    ops, here, redirected = shell_parse.operands(list(cmd.words[1:]))
     found = subagent_allow.python_code(ops, cmd.stdin, here)
     if found is None:
         return False
     code, from_stdin = found
+    # why: a `<` file after the heredoc replaces it as stdin, so the code Python runs is unseen
+    if from_stdin and redirected:
+        return False
     # why: the shell expands $ and backticks in a -c word or an unquoted heredoc, so the code Python runs is unseen
     seen = cmd.stdin_literal if from_stdin else not UNSEEN_CODE.search(code)
     return seen and subagent_allow.plain_python(code.translate(shell_parse.UNMARK))

@@ -175,6 +175,7 @@ class SimpleCommands(unittest.TestCase):
         self.assertEqual(literal('py - <<"EOF"\n$x\nEOF'), [True])
         self.assertEqual(literal("py - <<EOF\n$x\nEOF"), [False])
         self.assertEqual(literal("py - <<'A' <<B\n1\nA\n2\nB"), [False])
+        self.assertEqual(literal("py - <<'A' <<'B'\n1\nA\n2\nB"), [False])
         self.assertEqual(literal("py -c 1"), [False])
         self.assertEqual(literal("bash <<'SH'\npy - <<'EOF'\n1\nEOF\nSH"), [False])
         self.assertEqual(literal("echo \"$(py - <<'EOF'\n1\nEOF\n)\""), [False])
