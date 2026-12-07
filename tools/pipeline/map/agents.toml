@@ -241,11 +241,23 @@ label = "takeover_ship.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/takeover_ship.py"
-desc = "make takeover from the main checkout (lane P-L46): after lanes.py logs the coordinator event, a background job (log ~/.cache/hart/jobs/takeover-<slug>-<stamp>.log, its path printed) makes the worktree takeover-<slug>-<YYYYMMDD-HHMMSS> from origin/main (worktrees.new), writes the page's Coordinator line there, ships that one file with ready.py (body 'Lane Takeover-<stamp> of wiki/projects/<slug>.md'), then reads the open takeover PRs of the project: the later stamp wins, so it closes each earlier one with a comment naming its PR, or closes its own PR when a later one is open. Then land.py <N> arms auto-merge as make land does. The subagent guard refuses make takeover, lanes.py takeover and this script to subagents."
+desc = "make takeover from the main checkout (lane P-L46): after lanes.py logs the coordinator event, a background job (log ~/.cache/hart/jobs/takeover-<slug>-<stamp>.log, its path printed) makes the worktree takeover-<slug>-<YYYYMMDD-HHMMSS> from origin/main (worktrees.new), writes the page's Coordinator line there, ships that one file with ready.py (body 'Lane Takeover-<stamp> of wiki/projects/<slug>.md'), then reads the project's takeover PRs in every state (lane S-L2): the later stamp wins, so it closes its own PR when a later one is open or merged, else closes each earlier open one; each close comment names the winning PR and its session (from the PR title). Then takeover_resync.py merges origin/main when an earlier takeover merged mid-job, the PRs are read once more, and land.py <N> arms auto-merge as make land does. The subagent guard refuses make takeover, lanes.py takeover and this script to subagents."
 links = [
   { to = "tools/agent/worktrees.py", label = "new worktree" },
   { to = "tools/agent/ready.py", label = "ships the page line" },
+  { to = "tools/agent/takeover_resync.py", label = "merges main, keeps the line" },
   { to = "tools/agent/land.py", label = "arms auto-merge" },
+]
+
+[[node]]
+id = "tools/agent/takeover_resync.py"
+label = "takeover_resync.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/takeover_resync.py"
+desc = "takeover_ship.py runs it in its own process once the takeover PR is open (lane S-L2). When origin/main changed the project page since the branch began (an earlier takeover that merged while the job ran changed the same Coordinator line, so the PR would conflict and never land), it merges origin/main, writes main's page with this takeover's Coordinator line, commits with make ready's attribution lines and pushes the branch. A conflict in any other file aborts the merge and exits 1. Prints merged or unchanged. A process of its own so the py39 code the hooks load never imports ready.py."
+links = [
+  { to = "tools/agent/ready.py", label = "git, commit and push helpers" },
 ]
 
 [[node]]
