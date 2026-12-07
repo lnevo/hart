@@ -267,7 +267,6 @@ def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
 
 
 def project_page(name: str, root: Path = ROOT) -> bool:
-    """True when the slug has a project page, live or archived; "Lane: see P-L1" names none."""
     if not (root / PROJECTS).is_dir():
         return True  # why: the status build's code-only copy has no wiki; its lanes come from the pages it reads
     slug = events.project_slug(name)
