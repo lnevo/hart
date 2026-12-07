@@ -159,13 +159,11 @@ class PagePartsTest(unittest.TestCase):
                 self.assertFalse(parses("".join(text for i, (_, text) in enumerate(parts) if i != index)))
 
     def test_comment_only_lines_are_not_sent_but_code_lines_are(self) -> None:
-        """The inlined script drops whole-line // comments and keeps code lines."""
         text = "// gone\n  // gone too\nconst a = 1;  // kept\nconst u = 'http://x';\n"
         self.assertEqual(MAP.strip_comment_lines(text), "const a = 1;  // kept\nconst u = 'http://x';\n")
         self.assertNotRegex(MAP.script_text(), r"(?m)^\s*//")
 
     def test_the_page_names_its_scrollers_and_summarises_itself_without_script(self) -> None:
-        """The scrolling menus are regions, the noscript text has the counts and README link, the phone block is 40 px."""
         data = MAP.load(MAP.GRAPH)
         page = MAP.build(data, True, MAP.SITE_BACK)
         for ident in ("presets", "viewlist", "morebody"):
