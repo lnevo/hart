@@ -48,7 +48,6 @@ def encode_uri(s: str) -> str:
 
 
 def map_lede(m: dict, archive: bool = False) -> str:
-    """The lede under a map's title (js/crew.js mapLede() writes the same text, and the ten map pages carry it)."""
     if archive:
         return f"{m['what']} This is the earlier drawing, kept for reference; at the layout use the current {m['title']} map."
     nums = sorted((str(s["n"]) for s in m.get("switches") or []), key=int)
