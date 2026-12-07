@@ -625,6 +625,17 @@ class Lane(unittest.TestCase):
         self.assertIn("TOPIC=rescore-2026-12-06-data-1a2b3c4. Never merge.", write)
         self.assertEqual(9, out["result"]["written"]["pr"])
 
+    def test_rescore_counts_up_when_its_branch_already_exists(self) -> None:
+        out = self.run_flow(
+            "rescore",
+            {**self.ux_answers(), "measure ax": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+            {"categories": ["ux", "ax"], "date": "2026-12-06"},
+        )
+        write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
+        self.assertIn("branch agent/claude/rescore-2026-12-06-ux-ax-c already exists", write)
+        self.assertIn("TOPIC=rescore-2026-12-06-ux-ax-c-2, then -3", write)
+        self.assertIn("never shorten TOPIC or name the branch by hand", write)
+
     def test_rescore_with_a_broken_ux_section_still_measures_the_others(self) -> None:
         cards = {"measures": {"data": ["Run check_data.py."]}, "ux_error": "Website UX lists no slices"}
         out = self.run_flow(
