@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-import os
 import re
-import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:  # why: loaded by path from the tests
-    sys.path.insert(0, HERE)
-import shell_parse  # noqa: E402
-import subagent_allow  # noqa: E402
-from shell_parse import SimpleCommand  # noqa: E402
+import shell_parse
+import subagent_allow
+from shell_parse import SimpleCommand
 
 INTERPRETER_VALUES = {
     "python": frozenset({"-W", "-X"}),
