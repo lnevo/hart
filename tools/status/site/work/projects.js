@@ -7,7 +7,7 @@ const REPO=Portal.REPO;
 /** A PR link; only a positive integer renders (event fields are data from anywhere), and it is escaped anyway. */
 const prLink=n=>{const k=Number(n); if(!Number.isInteger(k)||k<=0) return '';
   return REPO?`<a href="${esc(REPO)}/pull/${esc(k)}"${Portal.out(REPO)}>#${esc(k)}</a>`:`#${esc(k)}`;};
-const STATUS={running:'run',review:'run',ci:'run',remote:'run',merged:'good',done:'good',blocked:'warn',failed:'bad',queued:''};
+const STATUS={running:'run',review:'run',ci:'run',remote:'run',merged:'good',done:'good',blocked:'warn',failed:'bad',queued:'',closed:'closed'};
 const pill=s=>`<span class="pill ${STATUS[s]??''}">${esc(s)}</span>`;
 const dur=m=>m<60?`${Math.round(m)} min`:m<48*60?`${(m/60).toFixed(1)} h`:`${Math.round(m/1440)} days`;
 const exitCls=e=>e==null?'':(+e===0?'good':'bad');
@@ -142,8 +142,8 @@ function lanesTable(p){
     `built` is the data's build time (a running project ends now). */
 function runSummary(p, built){
   const a=p.timeline[0]?.at||p.started||built, z=p.status==='running'?built:(p.ended||p.timeline[p.timeline.length-1]?.at||a);
-  const open=p.lanes.filter(l=>!DONE.includes(l.status)), etas=open.map(l=>l.eta_at).filter(Boolean).sort();
-  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.lanes.length, done:p.lanes.length-open.length,
+  const open=p.lanes.filter(l=>!DONE.includes(l.status)&&l.status!=='closed'), etas=open.map(l=>l.eta_at).filter(Boolean).sort();
+  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.lanes.length, done:p.lanes.filter(l=>DONE.includes(l.status)).length,
     merges:p.timeline.filter(e=>e.kind==='merge').length, open:open.length,
     blocked:open.filter(l=>['blocked','failed'].includes(l.status)).map(l=>l.name||l.id), eta:p.eta_at&&ms(p.eta_at)>=ms(built)?p.eta_at:(etas[etas.length-1]||p.eta_at||'')};
 }

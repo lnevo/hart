@@ -11,6 +11,11 @@
     .sitemap-list { columns: 16rem; column-gap: 2rem; margin: 0.4rem 0 0; padding-left: 1.1rem; }
     .sitemap-list li { break-inside: avoid; margin: 0 0 0.35rem; }
     .sitemap-list li.is-hub { font-weight: 600; }
+    /* Phone width: rows 40px apart so each link is a 40px tap target that touches no other. */
+    @media (max-width: 640px) {
+      .sitemap-list li { margin: 0; }
+      .sitemap-list a { display: flex; align-items: center; min-height: 2.5rem; }
+    }
   </style>
 </head>
 <body>
