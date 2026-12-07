@@ -25,17 +25,36 @@ class Check:
     gap: Callable[[Item, Item], bool]
 
 
+CHECKS: list[Check] = []
+
+
+def check(name: str, label: str, scope: Literal["lane", "project"]) -> Callable[[Callable[[Item, Item], bool]], Any]:
+    def add(gap: Callable[[Item, Item], bool]) -> Callable[[Item, Item], bool]:
+        CHECKS.append(Check(name, label, scope, gap))
+        return gap
+
+    return add
+
+
+@check("what", "no description", "lane")
+def no_what(p: Item, ln: Item) -> bool:
+    return not str(ln.get("what") or "").strip()
+
+
+@check("eta", "running with no ETA", "lane")
+def no_eta(p: Item, ln: Item) -> bool:
+    return ln.get("status") in NEEDS_ETA and not ln.get("eta_at")
+
+
+@check("status", "unknown status", "lane")
+def unknown_status(p: Item, ln: Item) -> bool:
+    return ln.get("status") not in LANE_STATES
+
+
+@check("all_merged", "running with every lane merged", "project")
 def all_finished(p: Item, _: Item) -> bool:
     lanes = p.get("lanes") or []
     return p.get("status") == "running" and bool(lanes) and all(ln.get("status") in FINISHED for ln in lanes)
-
-
-CHECKS = (
-    Check("what", "no description", "lane", lambda p, ln: not str(ln.get("what") or "").strip()),
-    Check("eta", "running with no ETA", "lane", lambda p, ln: ln.get("status") in NEEDS_ETA and not ln.get("eta_at")),
-    Check("status", "unknown status", "lane", lambda p, ln: ln.get("status") not in LANE_STATES),
-    Check("all_merged", "running with every lane merged", "project", all_finished),
-)
 
 
 def gaps(work: dict[str, Any]) -> dict[str, list[str]]:
