@@ -401,8 +401,7 @@ def finished_early(
         return False
     topic = f.topic.lower()
     if any(topic.startswith(a + "-") for a in read_only):
-        # why: a lane topic such as plan-e-progress starts like a read-only agent, so a name in use that starts
-        # the topic keeps it; finding-verifier-pr-lane still goes while the pr-lane it reviewed is open
+        # why: a lane topic such as plan-e-progress starts like a read-only agent; a name in use that starts it keeps it
         return not any(matches(n, topic) for n in names if n)
     return merged_topic(f, heads, names, now, agents) or gone_workflow(topic, names)
 
@@ -413,8 +412,7 @@ HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?([^\n]*)\n.*?^\s*\1\s*$", re.M | 
 
 
 def written_paths(transcript: str) -> set[str]:
-    """Paths the run's own tool calls write: Write/Edit file_path, or a Bash redirect or tee target. The brief,
-    user turns and tool results name other runs' files too, so they are not read."""
+    # why: only the run's own tool calls; the brief, user turns and tool results name parallel runs' files too
     found: set[str] = set()
     for line in transcript.splitlines():
         try:
