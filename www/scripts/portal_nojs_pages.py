@@ -23,6 +23,7 @@ from portal_nojs_crew import _NAV_SRC, esc
 ABOUT_REL = Path("about/index.html")
 ARTICLES_REL = Path("articles/index.html")
 LAYOUT_REL = Path("layout/index.html")
+SITEMAP_REL = Path("sitemap/index.html")
 # Lineage pages: page, then its data file (the HARTLineage.mount call names it; this is checked by the tests).
 LINEAGE = {
     Path("plants/index.html"): "data/plants-lineage.json",
@@ -33,6 +34,9 @@ _ABOUT_ROOT = re.compile(r'<div id="about-sections"><p class="muted">Loading…<
 _ART_ROOT = re.compile(r'<div class="catalog-grid" id="art-grid"><p class="muted">Loading…</p></div>')
 _ART_NOTE = re.compile(r"\s*<noscript><style>#art-grid > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
 _LIN_NOTE = re.compile(r"\s*<noscript><p class=\"small\">The chart needs JavaScript\..*?</noscript>", re.S)
+_SITEMAP_ROOT = re.compile(
+    r'<div id="sitemap-sections"><p class="muted">Loading…</p></div>\s*<noscript>.*?</noscript>', re.S
+)
 _LAYOUT_NOTE = re.compile(r"<noscript><style>#layout-meta \{ display: none; \}</style>.*?</noscript>", re.S)
 _LAYOUT_META = re.compile(r'<p class="muted" id="layout-meta">Loading layout map…</p>')
 
@@ -360,6 +364,67 @@ def render_layout(text: str, data: dict, base: str = "../") -> str | None:
             1,
         )
     return _LAYOUT_NOTE.sub(lambda _m: LAYOUT_NOSCRIPT, new, count=1)
+
+
+def sitemap_groups(site: dict, index: dict) -> list[dict]:
+    skip = SITEMAP_REL.as_posix()
+    pages = [r for r in index.get("records", []) if r.get("kind") in ("page", "article") and r["url"] != skip]
+    nav = site.get("nav") or []
+    groups = [{"label": n["label"], "hub": n["href"], "items": []} for n in nav]
+    groups.append({"label": "More pages", "hub": "", "items": []})
+    by_url: dict[str, int] = {}
+    for r in pages:
+        if not r.get("page"):
+            continue
+        for i, n in enumerate(nav):
+            if r["page"] in (n.get("pages") or [n.get("id")]):
+                by_url[r["url"]] = i
+                break
+    for r in pages:
+        at = by_url.get(r["url"])
+        parts = r["url"].split("/")[:-1]
+        while at is None and parts:
+            at = by_url.get("/".join(parts) + "/index.html")
+            parts.pop()
+        groups[len(nav) if at is None else at]["items"].append(r)
+    for g in groups:
+        g["items"].sort(key=lambda r: (r["url"] != g["hub"], r["title"].lower()))
+    return [g for g in groups if g["items"]]
+
+
+def render_sitemap(text: str, site: dict, index: dict, base: str = "../") -> str | None:
+    if not _SITEMAP_ROOT.search(text):
+        return None
+    sections = []
+    for g in sitemap_groups(site, index):
+        items = "".join(
+            ('<li class="is-hub">' if r["url"] == g["hub"] else "<li>")
+            + f'<a href="{esc(base + r["url"])}">{esc(r["title"])}</a></li>'
+            for r in g["items"]
+        )
+        sections.append(
+            f'<section class="panel"><h2>{esc(g["label"])}</h2><ul class="sitemap-list">{items}</ul></section>'
+        )
+    block = (
+        '<div id="sitemap-sections"><noscript><style>#sitemap-sections > p.muted { display: none; }</style>'
+        + "".join(sections)
+        + '</noscript><p class="muted">Loading…</p></div>'
+    )
+    return _SITEMAP_ROOT.sub(lambda _m: block, text, count=1)
+
+
+def add_sitemap(dest: Path) -> bool:
+    page = dest / SITEMAP_REL
+    site, index = _read(dest, "data/site.json"), _read(dest, "search-index.json")
+    if not page.is_file() or site is None or index is None:
+        return False
+    text = page.read_text(encoding="utf-8")
+    new = render_sitemap(text, site, index, _base(text))
+    if new is None:
+        print("WARNING: no static content for sitemap/index.html: its Loading line has moved")
+        return False
+    page.write_text(new, encoding="utf-8")
+    return True
 
 
 def _base(text: str) -> str:
