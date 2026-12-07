@@ -518,7 +518,7 @@ def check_public_page(page: str) -> None:
 
 
 REPO_URL = "https://github.com/lnevo/hart"
-COMMENT_LINES = re.compile(r"^[ \t]*//.*\n?", re.M)  # whole-line comments: about 3 KB of the page's transfer
+COMMENT_LINES = re.compile(r"^[ \t]*//.*\n?", re.M)  # why: whole-line comments were about 3 KB of the page's transfer
 
 
 def code_links() -> dict:
