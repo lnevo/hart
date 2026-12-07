@@ -75,6 +75,14 @@ class OperatingWithoutHartEnv(unittest.TestCase):
                 self.assertEqual(code, 2, out)
                 self.assertNotIn("hart.env is missing", out)
 
+    def test_flag_set_and_a_hart_env_without_the_windows_host_blocks_an_ssh_to_a_host_it_does_not_know(self) -> None:
+        broker_only = "HART_MQTT_BROKER=192.0.2.1\n"
+        for own, main in ((broker_only, None), (None, broker_only), (broker_only, "HART_WIN_SSH=\n")):
+            with self.subTest(own=own, main=main):
+                code, out = self.guard("ssh owner@fakewin.local taskkill /IM java.exe", True, own, main)
+                self.assertEqual(code, 2, out)
+                self.assertIn("tools/env/hart.env is missing or incomplete", out)
+
     def test_flag_clear_and_no_hart_env_allows_any_ssh(self) -> None:
         for command in ("ssh user@unknown.test taskkill /IM java.exe", "ssh unknown.test", "ssh pi reboot"):
             with self.subTest(command=command):

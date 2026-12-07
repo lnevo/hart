@@ -236,7 +236,6 @@ def layout_env() -> LayoutEnv:
     then hart.env, then defaults.env). Read once per hook call."""
     values: dict[str, str] = {}
     main_env = main_checkout_env_file(os.path.join(HERE, "..", ".."))
-    private = all(os.environ.get(k) for k in NOT_IN_DEFAULTS_ENV)
     for path in [ENV_FILES[0], *([main_env] if main_env else []), ENV_FILES[1]]:
         try:
             with open(path, encoding="utf-8") as f:
@@ -246,8 +245,8 @@ def layout_env() -> LayoutEnv:
                         values[m.group(1)] = m.group(2).strip().strip("\"'")
         except OSError:
             continue
-        private = private or path != ENV_FILES[0]
     values.update({k: v for k, v in os.environ.items() if k.startswith("HART_")})
+    private = all(values.get(k) for k in NOT_IN_DEFAULTS_ENV)
     names = {values.get(k, "") for k in HOST_KEYS}
     return LayoutEnv(frozenset(n.split("@")[-1].lower() for n in names if n), values, private)
 
@@ -337,7 +336,7 @@ def ssh_problem(
     if (guessed := not (unshown or host in env.hosts)) and env.private:
         return None
     where = target or "a host from xargs' input"
-    why = "\ntools/env/hart.env is missing, so the guard counts any ssh target as a layout host." if guessed else ""
+    why = "\ntools/env/hart.env is missing or incomplete, so any ssh target counts as a layout host." if guessed else ""
     remote = " ".join(args[i + 1 :]) if target else ""
     if not remote and not cmd.from_input:
         return f"an ssh shell on {where}, which runs whatever it reads{why}"
