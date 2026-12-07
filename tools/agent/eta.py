@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shlex
 import sys
 from collections.abc import Callable, Iterable, Mapping
@@ -25,6 +26,7 @@ SUGGEST = "+30m"
 NUDGE_EVERY = timedelta(minutes=30)  # why: the owner's limit for the coordinator's reminder, per project
 RULE = "the dashboard's ETAs are always current (R56)"
 SAME_DAY = timedelta(hours=12)  # why: a bare HH:MM further off than this is a passed time read as tomorrow
+LANE_START = re.compile(r"Lane(?::|[ \t]+[A-Z][A-Za-z0-9]*-[A-Za-z0-9])")  # why: "Lane-based" or "Lane briefs" is prose
 SOURCE = "eta-gate"  # why: tools/status/work.py keeps a lane's blocker through a note a tool posted
 
 
@@ -37,7 +39,7 @@ def nudge_dir() -> Path:
 
 
 def recent_events(now: datetime, folder: Path | None = None) -> list[dict[str, Any]]:
-    return list(events.read((now - lanes.RECENT).date(), folder, kinds=("note", "lane", "merge")))
+    return list(events.read((now - lanes.RECENT).date(), folder, kinds=("note", "lane", "merge", "coordinator")))
 
 
 def lane_of(*bodies: str) -> tuple[str, str] | None:
@@ -45,6 +47,16 @@ def lane_of(*bodies: str) -> tuple[str, str] | None:
         if found := lanes.pr_lane({"body": body}):
             return found
     return None
+
+
+def lane_line_problem(body: str) -> str:
+    first = body.lstrip().split("\n", 1)[0]
+    if not LANE_START.match(first) or lane_of(body):
+        return ""
+    return (
+        f"the PR body starts {first[:60]!r}, a Lane line that names no project page, so its merge would not end the "
+        "lane's ETA. Nothing was done: start the body 'Lane <id> of wiki/projects/<slug>.md', then run it again"
+    )
 
 
 def make_command(target: str, values: Mapping[str, Any]) -> str:
@@ -77,6 +89,9 @@ def ready_rerun(req: Any) -> str:
 
 def ready_gate(req: Any, view: Any, say: Callable[[str], None], error: type[Exception]) -> None:
     open_body = str(view.body) if view is not None and view.state == "OPEN" else ""
+    # why: with the PR open, BODY goes under an Update heading and the open body keeps its first line (ready.py)
+    if problem := lane_line_problem(req.body if not open_body or req.replace_body else open_body):
+        raise error(problem)
     try:
         lines = gate(lane_of(req.body, open_body), req.eta, ready_rerun(req))
     except EtaError as err:

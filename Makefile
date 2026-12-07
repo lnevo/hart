@@ -119,8 +119,8 @@ status-preview:  ## The status portal as it will look once branches merge: make 
 	@test -n "$(BRANCHES)" || { echo 'make status-preview: set BRANCHES="a b"' >&2; exit 2; }
 	@python3 tools/status/preview.py $(foreach b,$(BRANCHES),'$(subst ','\'',$(b))') $(if $(OUT),--out '$(subst ','\'',$(OUT))')
 
-capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold)
-	@python3 tools/agent/capacity.py $(if $(CAN),--can $(CAN))
+capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold; WAIT=1 [TIMEOUT=20m] checks every 30 s until go, default 30m)
+	@python3 tools/agent/capacity.py $(if $(CAN),--can $(CAN)) $(if $(filter 1 yes true,$(WAIT)),--wait $(if $(TIMEOUT),--timeout '$(subst ','\'',$(TIMEOUT))'))
 
 remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote CMD="./tools/check.sh"
 	@test -n "$(CMD)" || { echo 'make remote: set CMD="..."' >&2; exit 2; }
