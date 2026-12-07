@@ -186,6 +186,12 @@ def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
     others = {n: p for n, p in takeover_prs(slug, steps).items() if n != number}
     if superseded(number, others, slug, mine_stamp, steps):
         return 0
+    # why: resync runs before any close, so a failed resync leaves the earlier takeover PRs open
+    if steps.resync(tree, rel, name, at):
+        print(f"origin/main changed {rel} since this branch began: merged it, this PR's line kept", flush=True)
+        others = {n: p for n, p in takeover_prs(slug, steps).items() if n != number}
+        if superseded(number, others, slug, mine_stamp, steps):  # why: the merge must not write over a later one
+            return 0
     for n in sorted(n for n, p in others.items() if p.state == "OPEN" and p.stamp <= mine_stamp):
         try:
             close(n, number, name, slug, steps)
@@ -193,11 +199,6 @@ def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
             print(f"#{n} not closed ({err}); landing #{number} anyway", flush=True)
             continue
         print(f"closed #{n}: an earlier takeover of {slug}, superseded by #{number}", flush=True)
-    if steps.resync(tree, rel, name, at):
-        print(f"origin/main changed {rel} since this branch began: merged it, this PR's line kept", flush=True)
-        others = {n: p for n, p in takeover_prs(slug, steps).items() if n != number}
-        if superseded(number, others, slug, mine_stamp, steps):  # why: the merge must not write over a later one
-            return 0
     code = steps.land(number)
     print(f"land.py {number} exit {code}" + ("; make land-wait PR=" + str(number) + " waits" if code == 0 else ""))
     return code

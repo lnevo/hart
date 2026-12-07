@@ -183,6 +183,20 @@ class Run(unittest.TestCase):
         self.assertEqual(ts.run("process-reset", "hart-a7", AT, fake.steps()), 0)
         self.assertEqual((fake.closed(), fake.landed), (["50"], []))
 
+    def test_a_failed_resync_leaves_the_earlier_takeover_open_and_lands_nothing(self) -> None:
+        old = pr(40, "20261206-210000", name="hart-b1")
+        mine = pr(50, "20261206-220509")
+        fake = Fake(self.tmp, [old], [old, mine])
+        steps = fake.steps()
+
+        def resync(tree: Path, rel: str, name: str, at: datetime) -> bool:
+            raise ts.ShipError("bringing origin/main into the tree failed (exit 1)")
+
+        steps.resync = resync
+        with self.assertRaisesRegex(ts.ShipError, "bringing origin/main"):
+            ts.run("process-reset", "hart-a7", AT, steps)
+        self.assertEqual((fake.closed(), fake.landed), ([], []))
+
     def test_the_session_name_comes_from_the_title_and_an_odd_title_gives_none(self) -> None:
         listed = [pr(60, "20261206-230000", name="hart-c2"), {**pr(61, "20261206-230001"), "title": "x", "state": "?"}]
         fake = Fake(self.tmp, listed)
@@ -292,6 +306,29 @@ class Resync(unittest.TestCase):
             ts.default_resync(self.tree, self.REL, "hart-a7", AT)
         self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.tree), head)
         self.assertEqual(sh("git", "status", "--porcelain", cwd=self.tree), "")
+
+    def test_a_merge_git_refuses_stops_with_no_commit_and_no_push(self) -> None:
+        self.write(self.main, PAGE.replace("hart-43", "hart-b1"))
+        (self.main / "in-the-way.txt").write_text("main\n", encoding="utf-8")
+        self.commit(self.main, "page and a new file", "main")
+        (self.tree / "in-the-way.txt").write_text("untracked\n", encoding="utf-8")
+        head = sh("git", "rev-parse", "HEAD", cwd=self.tree)
+        with self.assertRaisesRegex(ts.ShipError, "git merge origin/main did not start"):
+            ts.default_resync(self.tree, self.REL, "hart-a7", AT)
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.tree), head)
+        pushed = sh("git", "ls-remote", "origin", "refs/heads/agent/claude/" + self.tree.name, cwd=self.tree)
+        self.assertEqual(pushed.split()[0], head)
+
+    def test_a_page_the_line_cannot_go_in_aborts_the_started_merge(self) -> None:
+        self.write(self.main, "# P\n\nGoal: no status line.\n")
+        self.commit(self.main, "page without a Status line", "main")
+        head = sh("git", "rev-parse", "HEAD", cwd=self.tree)
+        with self.assertRaisesRegex(ts.ShipError, "no Status line"):
+            ts.default_resync(self.tree, self.REL, "hart-a7", AT)
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.tree), head)
+        self.assertEqual(sh("git", "status", "--porcelain", cwd=self.tree), "")
+        merging = subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=self.tree)
+        self.assertNotEqual(merging.returncode, 0)
 
 
 class Start(unittest.TestCase):
