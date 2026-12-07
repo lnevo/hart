@@ -441,7 +441,7 @@ class Pages(unittest.TestCase):
         data = {"title": "T", "lede": "L", "items": [{"kind": "K", "title": "A & B", "blurb": "Bl", "href": "a.html"}]}
         out = portal_nojs_pages.render_articles(self.real(portal_nojs_pages.ARTICLES_REL), data) or ""
         self.assertIn(
-            '<article class="catalog-card" id="kind-k"><p class="kind">K</p><h2>A &amp; B</h2><p>Bl</p>'
+            '<article class="catalog-card" id="kind-k"><p class="kind">K</p><h2 id="art-a-b">A &amp; B</h2><p>Bl</p>'
             '<div class="actions"><a class="btn" href="../a.html">Read</a></div></article>',
             out,
         )
@@ -488,7 +488,7 @@ class Pages(unittest.TestCase):
         self.assertIn(
             '<article class="lin-card" data-from="1" data-to="9999" data-maybe="3-4"><div class="lin-logo">'
             '<img src="../assets/logos/l.png" alt="N logo" loading="lazy"></div><div class="lin-body">'
-            '<p class="under">Under PC&amp;C</p><h3>N</h3>',
+            '<p class="under">Under PC&amp;C</p><h3 aria-level="2">N</h3>',
             out,
         )
         self.assertIn('<li class="handoff"><span>H</span></li>', out)

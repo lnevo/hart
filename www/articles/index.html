@@ -29,7 +29,7 @@
         var data = await HARTOps.loadJson("data/articles.json");
         document.getElementById("art-title").textContent = data.title || "Articles";
         document.getElementById("art-lede").textContent = data.lede || "";
-        // Each kind's first card takes an id (kind-<slug>) and the jump list links to it.
+        // Each kind's first card takes an id (kind-<slug>) and the jump list links to it; each title takes art-<slug>.
         var seen = {};
         var jump = [];
         document.getElementById("art-grid").innerHTML = (data.items || [])
@@ -44,7 +44,7 @@
             return (
               '<article class="catalog-card"' + (id ? ' id="' + id + '"' : "") + '><p class="kind">' +
               esc(a.kind) +
-              "</p><h2>" +
+              '</p><h2 id="art-' + String(a.title || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + '">' +
               esc(a.title) +
               "</h2><p>" +
               esc(a.blurb) +

@@ -38,7 +38,7 @@
       <div class="archive-tabs" role="tablist" aria-label="Archive buckets" id="archive-tabs"></div>
       <p class="archive-tab-note muted" id="archive-tab-note"></p>
       <div class="archive-filters">
-        <div class="album-bar" id="archive-kinds" aria-label="Filter by kind"></div>
+        <div class="album-bar" id="archive-kinds" role="group" aria-label="Filter by kind"></div>
         <div class="archive-filter-row">
           <label>Tag
             <select id="archive-tag"><option value="">All tags</option></select>
@@ -46,7 +46,7 @@
           <label>Search
             <input type="search" id="archive-search" placeholder="Title, caption, credit">
           </label>
-          <div class="album-bar fleet-viewbar archive-viewbar" id="archive-view-bar" aria-label="View"></div>
+          <div class="album-bar fleet-viewbar archive-viewbar" id="archive-view-bar" role="group" aria-label="View"></div>
         </div>
       </div>
       <p class="archive-editbar" id="archive-editbar" hidden>
@@ -70,8 +70,8 @@
       </p>
       <p class="small muted" id="layout-missing" role="status" hidden>That photo is not on the site any more.</p>
       <div class="layout-controls">
-        <div class="album-bar" id="layout-albums" aria-label="Filter by album"></div>
-        <div class="album-bar fleet-viewbar" id="layout-view-bar" aria-label="View"></div>
+        <div class="album-bar" id="layout-albums" role="group" aria-label="Filter by album"></div>
+        <div class="album-bar fleet-viewbar" id="layout-view-bar" role="group" aria-label="View"></div>
       </div>
       <div class="gallery-masonry" id="layout-grid"><p class="muted">Loading…</p></div>
       <div class="archive-toast" id="gallery-toast" role="status" aria-live="polite"></div>
@@ -81,7 +81,7 @@
     <section class="photo-cat" id="cat-rolling-stock" role="tabpanel" aria-labelledby="tab-rolling-stock" hidden>
       <p class="muted">Every car and locomotive on the HART roster, photographed side-on. Filter by road, car type, or number.</p>
       <p class="small muted" id="fleet-missing" role="status" hidden>That car is not on the site any more.</p>
-      <div class="album-bar" id="album-bar" aria-label="Filter by album"></div>
+      <div class="album-bar" id="album-bar" role="group" aria-label="Filter by album"></div>
       <div class="fleet-controls" id="fleet-controls">
         <button type="button" class="btn btn-ghost fleet-filter-toggle" id="fleet-filter-toggle" aria-expanded="false" aria-controls="fleet-filters">Filter</button>
         <div class="fleet-filters" id="fleet-filters" role="search">
@@ -91,7 +91,7 @@
           <button type="button" class="btn btn-ghost" id="filter-clear" hidden>Clear</button>
           <span class="muted fleet-count" id="filter-count"></span>
         </div>
-        <div class="album-bar fleet-viewbar" id="view-bar" aria-label="View"></div>
+        <div class="album-bar fleet-viewbar" id="view-bar" role="group" aria-label="View"></div>
       </div>
       <div class="fleet-view" id="fleet-view"><p class="muted">Loading…</p></div>
     </section>

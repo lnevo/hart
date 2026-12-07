@@ -14,10 +14,22 @@
     <div class="page-head">
       <h1>How the signals work</h1>
       <p class="section-note">HART's signals have two controllers: the LCOS (Layout Control Operating System) radio nodes under the layout and JMRI (Java Model Railroad Interface) on the computer. This page covers how the masts are placed by prototype rules, how JMRI works out the routes between them, and how control passes between the two.</p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#two-signal-systems">Two signal systems</a></li>
+          <li><a href="#lcos-signals-on-the-nodes">LCOS signals on the nodes</a></li>
+          <li><a href="#jmri-signals">JMRI signals</a></li>
+          <li><a href="#placed-by-prototype-rules">Placed by prototype rules</a></li>
+          <li><a href="#discovering-the-routes">Discovering the routes</a></li>
+          <li><a href="#the-hand-off-between-lcos-and-jmri">The hand-off between LCOS and JMRI</a></li>
+          <li><a href="#dispatching-on-top">Dispatching on top</a></li>
+        </ul>
+      </nav>
     </div>
 
     <article class="explainer prose">
-      <h2>Two signal systems</h2>
+      <h2 id="two-signal-systems">Two signal systems</h2>
       <p>
         Each signal head is a searchlight with a red, yellow and green LED, wired to three outputs on the
         nearest LCOS radio node (<a href="bridge.html">LCOS and the Arduino bridge</a>). The node can run
@@ -32,7 +44,7 @@
         rest are wired control point by control point.
       </p>
 
-      <h2>LCOS signals on the nodes</h2>
+      <h2 id="lcos-signals-on-the-nodes">LCOS signals on the nodes</h2>
       <p>
         LCOS has a Signal Manager on each node. Each head is one object with a Stop, Approach and Clear
         output, set up with one rule: Clear when the switch it governs is lined for its route (Main for a
@@ -45,7 +57,7 @@
         head, and releasing it hands the head back.
       </p>
 
-      <h2>JMRI signals</h2>
+      <h2 id="jmri-signals">JMRI signals</h2>
       <p>
         In JMRI every signal is a stock signal mast on the Basic signal system. A home signal with two
         heads (two searchlights, one above the other) shows Clear (green over red), Approach (yellow over
@@ -60,7 +72,7 @@
         have somewhere to end it.
       </p>
 
-      <h2>Placed by prototype rules</h2>
+      <h2 id="placed-by-prototype-rules">Placed by prototype rules</h2>
       <p>
         No mast is placed by hand. A script reads the track plan and places each one by the rules a
         prototype signal engineer would use, and the same rules apply on every level:
@@ -86,7 +98,7 @@
         is Mast 67 and 68; the main level has A83 and A84 on 107 Loop, and the upper level B92 and B93.
       </p>
 
-      <h2>Discovering the routes</h2>
+      <h2 id="discovering-the-routes">Discovering the routes</h2>
       <p>
         Signal Mast Logic is the list of routes from each mast to the next one it can reach, with the
         switches each route needs and the blocks it crosses. They are not written by hand. JMRI's Layout Editor has
@@ -102,7 +114,7 @@
         answer as it is and does not set it by hand.
       </p>
 
-      <h2>The hand-off between LCOS and JMRI</h2>
+      <h2 id="the-hand-off-between-lcos-and-jmri">The hand-off between LCOS and JMRI</h2>
       <p>
         A button in JMRI's main window, <em>SML Enabled</em> or <em>SML Disabled</em>, says who has the
         signals. JMRI takes them when it starts, unless another JMRI host already has them.
@@ -124,7 +136,7 @@
         wins and the other steps back, so the layout never has two JMRI hosts driving the same heads.
       </p>
 
-      <h2>Dispatching on top</h2>
+      <h2 id="dispatching-on-top">Dispatching on top</h2>
       <p>
         The dispatcher works from a CATS (Crandic Automated Traffic System) panel on screen, which sits on top of JMRI and uses its masts as
         they are. On the CTC desk every home signal is held at Stop until the dispatcher lines a route.

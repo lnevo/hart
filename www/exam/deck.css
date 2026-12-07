@@ -106,6 +106,7 @@
 .ce .learn-step .ce-btn{max-width:48%;text-align:left}
 .ce .learn-step .nx{margin-left:auto;text-align:right}
 .ce .learn-step small{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.ce .learn-step .primary small{color:inherit}
 .ce .learn-table{overflow-x:auto;margin:8px 0}
 .ce .learn-table table{border-collapse:collapse;font-size:14px;min-width:420px}
 .ce .learn-table th,.ce .learn-table td{border-bottom:1px solid var(--rule);padding:6px 10px 6px 0;text-align:left;vertical-align:top}
