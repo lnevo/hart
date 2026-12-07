@@ -72,9 +72,64 @@ class Command(unittest.TestCase):
         self.assertEqual(bgjob.command("ready", args)[2:], args)
 
     def test_an_option_in_value_position_is_still_refused(self) -> None:
-        for args in (["--title", "--force"], ["--body", "-x"], ["--title"], ["--body", "--remote"]):
+        for args in (["--title", "--force"], ["--body", "-x"], ["--title"], ["--body", "--eta"]):
             with self.subTest(args=args), self.assertRaises(bgjob.JobError):
                 bgjob.command("ready", args)
+
+
+READY = ROOT / "tools/agent/ready.py"
+
+
+class ReadyOptions(unittest.TestCase):
+    def test_background_ready_takes_every_ready_py_option(self) -> None:
+        parser = bgjob.script_parser(READY)
+        flags, valued = bgjob.parser_options(READY)
+        for action in parser._actions:
+            for name in (o for o in action.option_strings if o.startswith("--") and o != "--help"):
+                with self.subTest(option=name):
+                    args = [name] if action.nargs == 0 else [name, "1"]
+                    self.assertEqual(bgjob.command("ready", args)[2:], args)
+        self.assertIn("--eta", valued)
+        self.assertIn("--escaped", flags)
+
+    def test_eta_starts_and_reaches_ready_py(self) -> None:
+        args = ["--escaped", "--title", "t", "--body", "b", "--topic", "p-l45", "--eta", "+30m"]
+        spawned: list[list[str]] = []
+        ran: list[list[str]] = []
+
+        def spawn(argv: list[str], **_kw: Any) -> SimpleNamespace:
+            spawned.append(argv)
+            return SimpleNamespace(pid=1)
+
+        def run(argv: list[str], **_kw: Any) -> SimpleNamespace:
+            ran.append(argv)
+            return SimpleNamespace(returncode=0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "p-l45"
+            root.mkdir()
+            code, _ = quiet(bgjob.start, "ready", args, Path(tmp) / "jobs", root, spawn)
+        self.assertEqual(code, 0)
+        self.assertEqual(spawned[0][2:4], ["run", "ready"])
+        with mock.patch.dict(os.environ, {bgjob.KEY_ENV: ""}), mock.patch.object(bgjob.subprocess, "run", run):
+            self.assertEqual(bgjob.main(spawned[0][2:]), 0)
+        self.assertEqual(ran[0][1], "tools/agent/ready.py")
+        bgjob.script_parser(READY)
+        ready_py = sys.modules["hart_bgjob_ready"]
+        seen: list[Any] = []
+
+        def fake_ready(_repo: Path, request: Any) -> Any:
+            seen.append(request)
+            raise ready_py.ReadyError("stop here")
+
+        with mock.patch.object(ready_py, "ready", fake_ready):
+            self.assertEqual(quiet(ready_py.main, ran[0][2:])[0], 1)
+        self.assertEqual((seen[0].eta, seen[0].topic, seen[0].title, seen[0].body), ("+30m", "p-l45", "t", "b"))
+
+    def test_options_that_cannot_be_read_refuse_the_job(self) -> None:
+        broken = bgjob.Job(["tools/agent/no_such_ready.py"], set(), set(), "tools/agent/no_such_ready.py")
+        with mock.patch.dict(bgjob.JOBS, {"ready": broken}), self.assertRaises(bgjob.JobError):
+            bgjob.command("ready", ["--title", "t"])
 
 
 class StartAndWait(unittest.TestCase):
