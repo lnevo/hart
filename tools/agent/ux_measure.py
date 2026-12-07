@@ -200,10 +200,11 @@ def site_digest(base: str, paths: Iterable[str], workers: int) -> str | None:
     todo = sorted(set(paths))
     with ThreadPoolExecutor(workers) as pool:
         got = list(pool.map(body, todo))
-    if any(b is None for b in got):
+    read = [b for b in got if b is not None]
+    if len(read) != len(todo):
         return None
     digest = hashlib.sha1()
-    for path, b in zip(todo, got, strict=True):
+    for path, b in zip(todo, read, strict=True):
         digest.update(path.encode() + b"\0" + hashlib.sha1(b).digest())
     return digest.hexdigest()[:12]
 
