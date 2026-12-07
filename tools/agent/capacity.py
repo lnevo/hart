@@ -21,8 +21,12 @@ Kind = Literal["light", "edit", "heavy"]
 LIGHT = 0.5
 EDIT = 1.0
 POLL = 15.0
+WAIT_POLL = 30.0
+WAIT_TIMEOUT = 1800.0
 USAGE = (
     "Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load. "
+    "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the "
+    "timeout passes (default 30m; exit 1 with the last hold line). "
     "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
     "locks (default 1); with --remote-ok, when the Mac has no heavy room and a Windows slot is free, it runs "
     "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on the pushed commit instead. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, "
@@ -409,6 +413,38 @@ def run_heavy_or_remote(
     return code
 
 
+def duration(text: str) -> float:
+    """Seconds in "90", "90s", "20m" or "1h"."""
+    raw = text.strip().lower()
+    unit = {"s": 1, "m": 60, "h": 3600}.get(raw[-1:], 0)
+    try:
+        value = float(raw[:-1] if unit else raw) * (unit or 1)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a duration: {text!r} (use 90s, 20m or 1h)") from None
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"negative duration: {text!r}")
+    return value
+
+
+def wait_for(
+    kind: Kind,
+    timeout: float,
+    snap: Callable[[], Snapshot] = snapshot,
+    sleep: Callable[[float], None] = time.sleep,
+    now: Callable[[], float] = time.monotonic,
+    say: Callable[[str], None] = lambda line: print(line, file=sys.stderr, flush=True),
+) -> tuple[bool, str]:
+    start = now()
+    while True:
+        go, line = snap().can(kind)
+        waited = now() - start
+        if go or waited + WAIT_POLL > timeout:
+            return go, line
+        if waited % 300 < WAIT_POLL:
+            say(f"capacity: waiting for a {kind} slot ({waited:.0f} of {timeout:.0f} s); {line}")
+        sleep(WAIT_POLL)
+
+
 def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] == ["heavy"]:
@@ -428,14 +464,23 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--remote", action="store_true", help="with --json: probe the Windows box too")
     parser.add_argument("--can", choices=("light", "edit", "heavy"))
+    parser.add_argument("--wait", action="store_true", help="with --can: check every 30 s until it fits")
+    parser.add_argument("--timeout", type=duration, help="with --wait: give up after this long (default 30m)")
     opts = parser.parse_args(args)
-    snap = snapshot()
+    if (opts.wait or opts.timeout is not None) and not opts.can:
+        parser.error("--wait and --timeout need --can")
+    if opts.timeout is not None and not opts.wait:
+        parser.error("--timeout needs --wait")
     if opts.can:
-        go, line = snap.can(opts.can)
+        if opts.wait:
+            go, line = wait_for(opts.can, WAIT_TIMEOUT if opts.timeout is None else opts.timeout)
+        else:
+            go, line = snapshot().can(opts.can)
         print(line, file=out)
         if opts.can == "heavy":
             print(remote_snapshot().line(), file=out)
         return EXIT_GO if go else EXIT_HOLD
+    snap = snapshot()
     if opts.json:
         data = asdict(snap) | {
             "headroom": round(snap.headroom, 2),

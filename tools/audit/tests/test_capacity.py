@@ -341,5 +341,76 @@ class Cli(unittest.TestCase):
         self.assertEqual(capacity.main(["heavy", "--"]), capacity.EXIT_USAGE)
 
 
+class Clock:
+    def __init__(self) -> None:
+        self.t = 1000.0
+        self.slept: list[float] = []
+
+    def now(self) -> float:
+        return self.t
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.t += seconds
+
+
+class Wait(unittest.TestCase):
+    def test_it_checks_every_30_s_until_the_class_fits(self) -> None:
+        clock, lines = Clock(), []
+        loads = iter([8.0, 8.0, 8.0, 2.0])
+        go, line = capacity.wait_for(
+            "edit", 1800, snap=lambda: snap(load1=next(loads)), sleep=clock.sleep, now=clock.now, say=lines.append
+        )
+        self.assertTrue(go)
+        self.assertTrue(line.startswith("go: 6 edit slot(s) free"), line)
+        self.assertEqual(clock.slept, [30.0, 30.0, 30.0])
+        self.assertEqual(len(lines), 1, lines)
+
+    def test_a_timeout_returns_the_last_hold_line(self) -> None:
+        clock, seen = Clock(), []
+
+        def busy() -> capacity.Snapshot:
+            seen.append(clock.t)
+            return snap(load1=8.0 + len(seen) / 10)
+
+        go, line = capacity.wait_for("edit", 1200, snap=busy, sleep=clock.sleep, now=clock.now, say=lambda _: None)
+        self.assertFalse(go)
+        self.assertEqual(len(seen), 41)
+        self.assertLessEqual(seen[-1] - seen[0], 1200)
+        self.assertTrue(line.startswith("hold: load leaves"), line)
+        self.assertIn(f"load {8.0 + 41 / 10:.1f}", line)
+
+    def test_the_cli_waits_with_the_default_or_given_timeout(self) -> None:
+        with (
+            mock.patch.object(capacity, "snapshot", return_value=snap(load1=8.0)),
+            mock.patch.object(capacity, "wait_for", return_value=(False, "hold: x")) as wait,
+        ):
+            out = io.StringIO()
+            self.assertEqual(capacity.main(["--can", "edit", "--wait"], out), capacity.EXIT_HOLD)
+            self.assertEqual(out.getvalue(), "hold: x\n")
+            self.assertEqual(wait.call_args.args, ("edit", 1800.0))
+            capacity.main(["--can", "light", "--wait", "--timeout", "20m"], io.StringIO())
+            self.assertEqual(wait.call_args.args, ("light", 1200.0))
+            wait.return_value = (True, "go: y")
+            out = io.StringIO()
+            self.assertEqual(capacity.main(["--can", "edit", "--wait", "--timeout", "90s"], out), capacity.EXIT_GO)
+            self.assertEqual((out.getvalue(), wait.call_args.args[1]), ("go: y\n", 90.0))
+
+    def test_without_wait_one_check_and_no_sleep(self) -> None:
+        with (
+            mock.patch.object(capacity, "snapshot", return_value=snap(load1=8.0)) as sampled,
+            mock.patch.object(capacity, "wait_for") as wait,
+        ):
+            self.assertEqual(capacity.main(["--can", "edit"], io.StringIO()), capacity.EXIT_HOLD)
+            self.assertEqual((sampled.call_count, wait.call_count), (1, 0))
+
+    def test_durations_and_misuse(self) -> None:
+        self.assertEqual([capacity.duration(t) for t in ("45", "90s", "20m", "1h")], [45, 90, 1200, 3600])
+        for bad in (["--wait"], ["--can", "edit", "--timeout", "5m"], ["--can", "edit", "--wait", "--timeout", "soon"]):
+            with self.assertRaises(SystemExit) as raised, mock.patch("sys.stderr", io.StringIO()):
+                capacity.main(bad, io.StringIO())
+            self.assertEqual(raised.exception.code, capacity.EXIT_USAGE, bad)
+
+
 if __name__ == "__main__":
     unittest.main()
