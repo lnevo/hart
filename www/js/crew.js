@@ -21,6 +21,14 @@
   const colorById = (id) => (data.colors || []).find((c) => c.id === id);
   const mapById = (id) => (data.maps || []).find((m) => m.id === id);
 
+  // A map's lede (portal_nojs_crew.py map_lede() writes the same text into the ten map pages).
+  function mapLede(m, archive) {
+    if (archive) return `${m.what} This is the earlier drawing, kept for reference; at the layout use the current ${m.title} map.`;
+    const n = (m.switches || []).map((s) => String(s.n)).sort((a, b) => a - b);
+    const sw = n.length < 2 ? n.join("") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
+    return (m.now || m.what) + (sw ? ` A crew lines a route by the switch numbers on it (${sw}) and the track names.` : "");
+  }
+
   function pubLine(o) {
     const bits = [];
     if (o.pub) bits.push(`Publication ${o.pub}`);
@@ -502,7 +510,7 @@
     // a crew.json without the schematic's fields (a stale copy) keeps the line the page was published with
     if (archive || (sc.revision && sc.effective))
       document.getElementById("page-pub").textContent = pubLine(archive ? m : { pub: m.pub, revision: sc.revision, effective: sc.effective });
-    document.getElementById("page-lede").textContent = archive ? m.what : m.now || m.what;
+    document.getElementById("page-lede").textContent = mapLede(m, archive);
 
     const toggle = !m.rotated ? "" :
       '<div class="seg no-print" role="group" aria-label="Map orientation">' +

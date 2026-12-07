@@ -28,7 +28,9 @@
     .lcd-card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem; }
     .lcd-hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.8rem; margin-bottom: 0.5rem; }
     .lcd-hd h3 { margin: 0; font-size: 1.15rem; }
-    .lcd-hd h3 a { color: inherit; }
+    /* Links get a 40px tap box by padding and an equal negative margin; the lines keep their height. */
+    .lcd-hd h3 a { color: inherit; display: inline-block; padding-block: 0.65rem; margin-block: -0.65rem; }
+    .lcd .lede a { padding-block: 0.65rem; margin-block: -0.65rem; }
     .lcd-hd span { font-size: 0.85rem; color: var(--muted); }
     .lcd-scroll { overflow-x: auto; }
     .lcd table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }

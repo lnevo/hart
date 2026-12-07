@@ -55,8 +55,28 @@ LAYOUT_NOSCRIPT = (
     " #map-zoom-wrap, #map-stage { display: block; width: 100%; } #map-stage #schematic { width: 100%; }</style>"
     '<p class="small">Without JavaScript the map does not zoom, and its switches and masts do not open. The'
     ' <a href="../crew/maps/schematic/system-schematic.pdf">system schematic (SM-01, PDF)</a> shows the whole layout'
-    " with its switch numbers and masts.</p></noscript>"
+    " with its switch numbers and masts.</p>"
 )
+
+
+def layout_summary(items: list, base: str) -> str:
+    by: dict[str, dict[str, list[str]]] = {}
+    for i in items:
+        kind = "switch" if i.get("kind") == "turnout" else "mast"
+        names = by.setdefault(i.get("cp") or "", {"switch": [], "mast": []})[kind]
+        if i.get("publicName") not in names:
+            names.append(i.get("publicName"))
+    rows = "".join(
+        f'<tr><th scope="row">{esc(cp or "No control point")}</th><td>{len(v["switch"])}</td><td>{len(v["mast"])}</td></tr>'
+        for cp, v in by.items()
+    )
+    return (
+        '<h2>The map by control point</h2><div class="table-wrap"><table class="data-table"><thead><tr>'
+        '<th scope="col">Control point</th><th scope="col">Switches</th><th scope="col">Masts</th></tr></thead>'
+        f"<tbody>{rows}</tbody></table></div>"
+        f'<p class="small">The <a href="{esc(base)}crew/maps/schematic/system-schematic.svg">system schematic (SM-01)</a>'
+        f' and the <a href="{esc(base)}roster/index.html">Device viewer</a> list each switch and mast by number.</p>'
+    )
 
 
 def _read(dest: Path, rel: str):
@@ -73,9 +93,15 @@ def _set_text(text: str, el_id: str, value: str) -> str:
 # —— About ——
 
 
+def _about_id(heading: object) -> str:
+    return "about-" + re.sub(r"[^a-z0-9]+", "-", str(heading or "").lower()).strip("-")
+
+
 def about_section(s: dict, base: str) -> str:
     """about/index.html's section(s)."""
-    out = f'<section class="panel"><h2>{esc(s.get("heading"))}</h2><div class="prose">'
+    out = (
+        f'<section class="panel"><h2 id="{_about_id(s.get("heading"))}">{esc(s.get("heading"))}</h2><div class="prose">'
+    )
     out += "".join(f"<p>{esc(p)}</p>" for p in s.get("paragraphs") or [])
     img = s.get("image")
     if img:
@@ -108,8 +134,19 @@ def render_about(text: str, data: dict, base: str = "../") -> str | None:
         f'<a class="card" href="{esc(base + m["href"])}"><h3>{esc(m.get("label"))}</h3><p>{esc(m.get("blurb"))}</p></a>'
         for m in data.get("more") or []
     )
-    return new.replace(
+    new = new.replace(
         '<div class="card-grid" id="more-grid"></div>', f'<div class="card-grid" id="more-grid">{more}</div>', 1
+    )
+    heads = [(_about_id(s.get("heading")), s.get("heading")) for s in data.get("sections") or []]
+    if data.get("more_title"):
+        heads.append(("more-title", data["more_title"]))
+    if not heads:
+        return new
+    links = "".join(f'<li><a href="#{i}">{esc(h)}</a></li>' for i, h in heads)
+    return new.replace(
+        '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
+        f'<nav class="jump" id="page-jump" aria-label="On this page"><p class="jump-label">On this page</p><ul>{links}</ul></nav>',
+        1,
     )
 
 
@@ -367,7 +404,8 @@ def render_layout(text: str, data: dict, base: str = "../") -> str | None:
             f'{image["width"]} / {image["height"]}">',
             1,
         )
-    return _LAYOUT_NOTE.sub(lambda _m: LAYOUT_NOSCRIPT, new, count=1)
+    note = LAYOUT_NOSCRIPT + layout_summary(data.get("items") or [], base) + "</noscript>"
+    return _LAYOUT_NOTE.sub(lambda _m: note, new, count=1)
 
 
 def sitemap_groups(site: dict, index: dict) -> list[dict]:
