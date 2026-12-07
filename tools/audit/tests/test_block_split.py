@@ -13,8 +13,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("tools/agent", "tools/audit/tests")
 import block_split as bs  # noqa: E402
+from guards_case import ROOT, load  # noqa: E402
 
 UUID = "0d1001cf-1c28-4e41-9492-576a7e2a6703"
 
@@ -76,6 +77,26 @@ class Classify(unittest.TestCase):
         self.assertEqual(self.kind("git-write", None), "unknown")
         self.assertEqual(self.kind("unresolved expansion", "$f x"), "unknown")
         self.assertEqual(bs.classify(row("project-page", "edit /tmp/x/wiki/projects/x.md", session="s1")), "test")
+
+
+class Cut(unittest.TestCase):
+    def kind(self, rule: str, command: str) -> str:
+        return bs.classify(row(rule, command))
+
+    def test_the_cut_is_the_block_logs(self) -> None:
+        block_log = load(ROOT / ".claude/hooks/block_log.py", "hart_block_log_split_test")
+        self.assertEqual(bs.CUT, block_log.COMMAND_CHARS)
+
+    def test_a_cut_command_that_only_looks_false_is_unknown(self) -> None:
+        cut = ("python3 - <<'EOF'\np='a.py'\ns=open(p).read()\n" + "x = 1\n" * 60)[: bs.CUT]
+        self.assertEqual(self.kind("interpreter-code", cut), "unknown")
+        self.assertEqual(self.kind("interpreter-code", cut[: bs.CUT - 1]), "false")
+        self.assertEqual(self.kind("expansion-program", ("R=/x/ruff; $R check " + "a.py " * 80)[: bs.CUT]), "unknown")
+
+    def test_a_cut_command_with_a_real_shape_in_the_kept_text_is_real(self) -> None:
+        run = "python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['git', 'push'])\n" + "x = 1\n" * 60
+        self.assertEqual(self.kind("interpreter-code", run[: bs.CUT]), "real")
+        self.assertEqual(self.kind("main-checkout", "y" * bs.CUT), "real")
 
 
 class Split(unittest.TestCase):
