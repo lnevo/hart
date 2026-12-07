@@ -181,6 +181,9 @@ class WinPush(Base):
         self.assertEqual((self.target / "secrets-env/.env.local").read_text(), "KEY=1")
         self.assertNotIn("KEY=1", r.stdout + r.stderr)  # a secret's contents are never printed
 
+    def test_default_list_keeps_the_host_settings(self) -> None:
+        self.assertIn('"secrets-hart-env|$MAIN/tools/env/hart.env"', PUSH.read_text())
+
     def test_secrets_are_owner_only_and_so_are_their_replaced_copies(self) -> None:
         keys = self.tmp / "mac/pi-os"
         write(keys / "wifi.txt", "psk")

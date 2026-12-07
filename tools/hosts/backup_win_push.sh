@@ -45,6 +45,7 @@ FOLDERS=(
   "secrets-pi-os|$HOME/.config/hart/pi-os"
   "secrets-net|$HOME/dev/net"
   "secrets-env|$MAIN/.env.local"
+  "secrets-hart-env|$MAIN/tools/env/hart.env"  # the LAN addresses and Windows login (R26)
 )
 if [[ -n "${BACKUP_WIN_FOLDERS:-}" ]]; then  # tests: newline-separated name|folder lines
   FOLDERS=()
