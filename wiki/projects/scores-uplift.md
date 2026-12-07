@@ -5,7 +5,7 @@ Coordinator: none yet; the next session runs `make takeover PROJECT=scores-uplif
 
 Goal: Raises the website UX and agent experience report cards above their 2026-11-28 scores and clears what the process reset left open. Nothing is built yet; the lanes below wait for a coordinator.
 
-The owner, 2026-12-07: start a new wave for the leftovers of [process reset](process-reset.md) and for the AX and UX scores. The 2026-12-07 rescore measured UX at 7.7 (published 7.8) and agent experience at 8.65 (published 8.8); only scores that improved are published, so these two stay where they are until they beat the old ones. Every measurement below is from [`report-cards.md`](../report-cards.md) at `793dd77b5` and the live site on 2026-12-07.
+On 2026-12-07 the owner asked for a new wave for the leftovers of [process reset](process-reset.md) and for the AX and UX scores. The 2026-12-07 rescore measured UX at 7.7 (published 7.8) and agent experience at 8.65 (published 8.8); only scores that improved are published, so these two stay where they are until they beat the old ones. Every measurement below is from [`report-cards.md`](../report-cards.md) at `793dd77b5` and the live site on 2026-12-07.
 
 ## How this wave works
 
