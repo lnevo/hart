@@ -36,7 +36,7 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -278,7 +278,7 @@ def archive(files: list[ProgressFile], folder: Path, dry_run: bool) -> list[str]
     return lines
 
 
-def free_name(day: Path, name: str, start: int = 1, taken: set[Path] = frozenset()) -> Path:
+def free_name(day: Path, name: str, start: int = 1, taken: AbstractSet[Path] = frozenset()) -> Path:
     topic, suffix = split_name(name)
     for n in range(start, start + 1000):
         target = day / (name if n == 1 else f"{topic}-{n}{suffix}")
