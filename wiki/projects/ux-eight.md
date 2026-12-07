@@ -26,7 +26,7 @@ The 2026-12-07 rescore (#1839) published UX at 8.0 with four areas under 8: Mobi
 
 ## Lanes
 
-| Lane | Work | Agent |
+| Lane | What | Agent |
 |---|---|---|
 | U-L0 | Scripted UX scoring: `tools/agent/ux_measure.py` (headless Chrome over the slice pages, the rules above, JSON cached by commit) and `tools/agent/ux_rubric.toml` (thresholds per area); `rescore.js` runs it for the eight measurable areas and gives Content a fixed claim and conflict list; tests on fixture pages, the plants page included (its count could not be reproduced); then a baseline run on the live site | process-engineer |
 | U-L1 | Mobile: tap targets on the shared page parts (Home logo, footer, Back and Back-to-top links, crew-sheet print boxes, screen only), then helix; /sitemap/ rows spaced at phone width; owns `www/css/ops.css`, `www/js/nav.js` and `www/sitemap/index.html` | site-builder |
@@ -40,9 +40,20 @@ The 2026-12-07 rescore (#1839) published UX at 8.0 with four areas under 8: Mobi
 | U-L9 | Scores uplift follow-ups 3 to 5: rescore branch names that still collide; a merged lane's ETA warning that does not clear; the guard false blocks, keeping `test_the_bypasses_found_in_lane_s_l4_stay_refused` passing | process-engineer |
 | U-L10 | Fix-up: whatever the per-merge script runs show dropped | site-builder |
 | U-L11 | Rescore UX with the script; publish only if it beats 8.0 | rescore workflow |
+| U-L12 | Portal lane descriptions and a portal-data check (owner, via hart-0a); starts after U-L7 (#1845) merges, since both touch `tools/status/work.py` and the dashboard skill. [Scope](#u-l12-scope) | process-engineer |
+
+## U-L12 scope
+
+Measured on 2026-12-07: 82 of 133 portal lanes have no description; every ux-eight and scores-uplift lane is empty. `work.py` reads only a `| Lane | What |` table, the missing-row warning runs only from `make wt`, which workflow lanes skip, and it is a warning nobody sees.
+
+- The portal reads a lane's description from a What or Work column, and the lane workflow logs the first sentence of each brief as the lane's `what`, the page row as the fallback.
+- The lane workflow and `make wt LANE=` stop when a lane has no description, as `make ready` stops on a stale ETA.
+- One check over `work.json`: a what on each lane, an ETA on running lanes, a known status, no project running with every lane merged. It runs in CI on a fixture and in the minute portal build, which shows "lanes missing data: N" under Agents are handling; the count is reported before and after.
+- The dashboard skill's lane step matches.
 
 ## Next
 
 1. Wave A, now: U-L0, U-L4 (research first), U-L5, U-L7, U-L8.
-2. Wave B, once U-L0's rules are frozen and its baseline is in: U-L1, U-L2, U-L3, U-L6, U-L9. U-L2's image work waits for U-L8.
-3. Wave C: one site deploy shown live, the script on the full site, U-L10, then U-L11.
+2. U-L12 once #1845 merges.
+3. Wave B, once U-L0's rules are frozen and its baseline is in: U-L1, U-L2, U-L3, U-L6, U-L9. U-L2's image work waits for U-L8.
+4. Wave C: one site deploy shown live, the script on the full site, U-L10, then U-L11.
