@@ -160,6 +160,7 @@ How to measure again:
 - Pages without a description: `git grep -L 'name="description"' -- 'www/*.html'`, leaving out `scripts/` and `docs/html/`.
 - With JS off: fetch the live HTML and read what shows.
 - Overflow at 375 px with headless Chrome (a 375 px iframe or device emulation; say which); live weight and status with GET and HEAD only, summing image bytes per page. Keyboard: CDP key events on every `role="tablist"` and table scroller.
+- axe-core (WCAG 2 A and AA rules, colour contrast included) on every live page of the slice, counting violations by rule and node; tap targets under 40 px at 375 px (every link, button and tab outside running text), per page.
 
 ## Agent experience
 
