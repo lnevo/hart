@@ -23,11 +23,14 @@ hartlib.root.use("tools/agent")
 import friction  # noqa: E402
 
 DAYS = 7
+LIMIT = 500
 PR_FIELDS = "number,state,mergedAt,closedAt,body"
 LANE = re.compile(r"(?m)^Lane:\s*(.+?)\s*$")
 REVIEWED = re.compile(r"(?m)^Reviewed:.*$")
 FINDINGS = re.compile(r"(\d+) findings?\b")
-CONFIRMED = re.compile(r"(\d+) fixed after finding-verifier|confirmed (\d+)|(\d+) confirmed")
+FIXED_AFTER = re.compile(r"(\d+) fixed after finding-verifier")
+CONFIRMED = re.compile(r"confirmed (\d+)|(\d+) confirmed")
+PLAUSIBLE = re.compile(r"(\d+) plausible")
 ALL_CONFIRMED = re.compile(r"\ball (?:\w+ )?confirmed\b")
 FALSE_SPLIT = "the block log records neither an override nor a later run of the same command"
 Fetch = Callable[[str], list[dict[str, Any]]]
@@ -37,8 +40,10 @@ class OutcomeError(Exception):
     pass
 
 
-def gh_prs(since: str) -> list[dict[str, Any]]:
-    argv = ["gh", "pr", "list", "--state", "closed", "--limit", "500", "--search", f"closed:>={since}"]
+def gh_prs(since: str, limit: int = LIMIT) -> list[dict[str, Any]]:
+    # why: the search date is a UTC day and the window local, so search a day early; in_window drops the extra
+    day_before = datetime.date.fromisoformat(since) - datetime.timedelta(days=1)
+    argv = ["gh", "pr", "list", "--state", "closed", "--limit", str(limit + 1), "--search", f"closed:>={day_before}"]
     try:
         done = subprocess.run([*argv, "--json", PR_FIELDS], capture_output=True, text=True, check=False, timeout=120)
     except (OSError, subprocess.TimeoutExpired) as err:
@@ -49,6 +54,8 @@ def gh_prs(since: str) -> list[dict[str, Any]]:
         rows = json.loads(done.stdout or "[]")
     except ValueError as err:
         raise OutcomeError(f"gh pr list answered no JSON: {err}") from err
+    if len(rows) > limit:
+        raise OutcomeError(f"gh pr list: more than {limit} PRs closed since {day_before}; count fewer days")
     return [r for r in rows if isinstance(r, dict)]
 
 
@@ -83,18 +90,36 @@ def land_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any
     }
 
 
-def _sum(pattern: re.Pattern[str], text: str) -> int:
-    return sum(int(next(g for g in m.groups() if g)) for m in pattern.finditer(text))
+def _most(pattern: re.Pattern[str], text: str) -> int | None:
+    # why: one count written twice ("2 confirmed; 2 fixed after finding-verifier") is 2: the largest, not the sum
+    found = [int(next(g for g in m.groups() if g)) for m in pattern.finditer(text)]
+    return max(found) if found else None
+
+
+def round_confirmed(text: str, findings: int) -> int | None:
+    fixed, confirmed, plausible = (_most(p, text) for p in (FIXED_AFTER, CONFIRMED, PLAUSIBLE))
+    if fixed is None and confirmed is None and plausible is None:
+        return findings if ALL_CONFIRMED.search(text) else None
+    # why: "N fixed after finding-verifier" counts CONFIRMED plus PLAUSIBLE, so a split count is added up
+    return max(fixed or 0, (confirmed or 0) + (plausible or 0))
 
 
 def review_counts(line: str) -> tuple[int, int | None]:
-    findings = _sum(FINDINGS, line)
-    if CONFIRMED.search(line):
-        return findings, _sum(CONFIRMED, line)
-    if ALL_CONFIRMED.search(line):
-        return findings, findings
-    # why: a line with findings and no verdict count is listed as unparsed, never counted as 0 confirmed
-    return findings, (0 if findings == 0 else None)
+    starts = [m.start() for m in FINDINGS.finditer(line)]
+    if not starts:
+        # why: a verdict count with no findings count ("5 issues, 4 confirmed") has nothing to be a share of
+        return (0, 0) if not round_confirmed(line, 0) else (0, None)
+    findings = confirmed = 0
+    # why: a line with rounds ("Round 1, 4 findings, ...; Round 2, 9 findings; ...") is read one round at a time
+    for start, end in zip([0, *starts[1:]], [*starts[1:], len(line)]):
+        text = line[start:end]
+        got = int(FINDINGS.search(text)[1])
+        ok = round_confirmed(text, got)
+        # why: a round with findings and no verdict count, or more confirmed than found, is listed as unparsed
+        if (ok is None and got) or (ok or 0) > got:
+            return findings + got, None
+        findings, confirmed = findings + got, confirmed + (ok or 0)
+    return findings, confirmed
 
 
 def review_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any]:

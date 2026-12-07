@@ -133,7 +133,7 @@
           ["Session start", 8.5, "orient --short 0.68 s on three runs, 8 lines, 1 warning (an old page copy in a merged lane's worktree); sweep dry run 5.2 s."],
           ["Shipping and merging", 8.3, "455 land, queue, guard, triage, housekeeping, worktree, sync-main, ready, friction and process-budget tests pass (361). friction.py for 11-28: 54 lands, 6 refused, 1 main red, 12 turn-limit stops; the run budget gets credit once they fall."],
           ["Housekeeping", 9, "13 worktrees (21), 4 agent-a: 3 live or locked lanes and 1 in its grace period; .claude/progress holds the archive and one hand-off note."],
-          ["Outcomes (7 days to 06 Dec)", "", "11 lane PRs closed: 11 merged (1 re-landed), 0 closed unmerged; first-time share 0.91; 429 guard blocks (subagent_guard: interpreter-code 68, subagent_guard: git-write 59, subagent_guard: unresolved expansion 47), real or false not measured; 59 review findings, 44 confirmed by finding-verifier (share 0.75), 2 lines with no count; 18 turn-limit stops."]
+          ["Outcomes (7 days to 06 Dec)", "", "11 lane PRs closed: 11 merged (1 re-landed), 0 closed unmerged; first-time share 0.91; 433 guard blocks (subagent_guard: interpreter-code 69, subagent_guard: git-write 59, subagent_guard: unresolved expansion 47), real or false not measured; 59 review findings, 51 confirmed by finding-verifier (share 0.86), 2 lines with no count; 18 turn-limit stops."]
         ]
       },
       "notes": [

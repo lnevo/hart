@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -68,12 +69,34 @@ class Reviews(unittest.TestCase):
             "Reviewed: high review in the lane workflow, 3 finding(s), 2 fixed after finding-verifier": (3, 2),
             "Reviewed: /code-review high, 6 findings (4 confirmed, 2 plausible by finding-verifier), all 6 fixed": (
                 6,
-                4,
+                6,
             ),
             "Reviewed: /code-review high, 4 findings, all confirmed by finding-verifier and fixed": (4, 4),
             "Reviewed: /code-review high, 2 findings; finding-verifier called 1 wrong and confirmed 1": (2, 1),
             "Reviewed: coordinator read of the workflow and the config (no findings)": (0, 0),
             "Reviewed: /code-review high, 5 findings, fixed": (5, None),
+        }
+        for line, want in cases.items():
+            with self.subTest(line=line):
+                self.assertEqual(ao.review_counts(line), want)
+
+    def test_one_count_written_twice_is_counted_once(self) -> None:
+        line = "Reviewed: 2 findings (2 confirmed); 2 fixed after finding-verifier"
+        self.assertEqual(ao.review_counts(line), (2, 2))
+
+    def test_rounds_are_read_one_at_a_time(self) -> None:
+        line = (
+            "Reviewed: /code-review high twice. Round 1, 4 findings, all confirmed or plausible by finding-verifier;"
+            " 2 fixed (why, date). Round 2, 9 findings; finding-verifier confirmed 4, called 1 plausible and 4 wrong"
+        )
+        self.assertEqual(ao.review_counts(line), (13, 9))
+        self.assertEqual(ao.review_counts("Reviewed: round 1, 3 findings, 2 confirmed; round 2, 2 findings"), (5, None))
+
+    def test_a_count_with_nothing_to_be_a_share_of_is_unparsed(self) -> None:
+        cases = {
+            "Reviewed: 5 issues, 4 confirmed": (0, None),
+            "Reviewed: 3 findings, 5 confirmed by finding-verifier": (3, None),
+            "Reviewed: coordinator; the cause was confirmed from git": (0, 0),
         }
         for line, want in cases.items():
             with self.subTest(line=line):
@@ -90,6 +113,27 @@ class Reviews(unittest.TestCase):
         self.assertEqual(
             got, {"reviewed_lines": 2, "findings": 4, "confirmed": 3, "confirmed_share": 0.75, "unparsed_prs": [2]}
         )
+
+
+class GhPrs(unittest.TestCase):
+    def run_gh(self, rows: int, limit: int) -> tuple[list[str], list[dict[str, Any]] | str]:
+        answer = subprocess.CompletedProcess([], 0, json.dumps([{"number": n} for n in range(rows)]), "")
+        with mock.patch.object(ao.subprocess, "run", return_value=answer) as run:
+            try:
+                got: list[dict[str, Any]] | str = ao.gh_prs(SINCE, limit)
+            except ao.OutcomeError as err:
+                got = str(err)
+        return run.call_args[0][0], got
+
+    def test_asks_one_more_than_the_limit_from_the_day_before(self) -> None:
+        argv, got = self.run_gh(3, 3)
+        self.assertEqual(argv[argv.index("--limit") + 1], "4")
+        self.assertEqual(argv[argv.index("--search") + 1], "closed:>=2026-11-29")
+        self.assertEqual(len(got), 3)
+
+    def test_more_rows_than_the_limit_is_not_measured(self) -> None:
+        _argv, got = self.run_gh(4, 3)
+        self.assertEqual(got, "gh pr list: more than 3 PRs closed since 2026-11-29; count fewer days")
 
 
 class Collect(unittest.TestCase):
