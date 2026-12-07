@@ -211,8 +211,19 @@ def main_checkout(top: Path) -> bool:
     return Path(common).resolve().parent == top.resolve()
 
 
+def ship_from_main(slug: str, name: str, when: datetime) -> str:
+    import takeover_ship  # why: only the main checkout's takeover starts its job; it imports this module
+
+    return takeover_ship.start(slug, name, when)
+
+
 def takeover(
-    slug: str, name: str, root: Path = ROOT, now: datetime | None = None, prs: list[dict[str, Any]] | str | None = None
+    slug: str,
+    name: str,
+    root: Path = ROOT,
+    now: datetime | None = None,
+    prs: list[dict[str, Any]] | str | None = None,
+    ship: Callable[[str, str, datetime], str] = ship_from_main,
 ) -> list[str]:
     if not name.strip() or BAD_NAME.search(name):
         raise LaneError(f"session name {name!r} is empty or holds a comma or a control character")
@@ -237,7 +248,10 @@ def takeover(
     except OSError as err:
         raise LaneError(f"the coordinator event was not logged, so nothing changed: {err}") from err
     if on_main:
-        out.append(f"  page line not written: {root} is the main checkout; the event holds it until a worktree's PR")
+        try:
+            out.append(ship(slug, name, now))
+        except OSError as err:
+            raise LaneError(f"the event is logged but the job that ships the page line did not start: {err}") from err
     else:
         try:
             (root / PROJECTS / f"{slug}.md").write_text(new_text, encoding="utf-8")

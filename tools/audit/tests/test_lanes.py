@@ -426,17 +426,34 @@ class Takeover(Repo):
             [("coordinator", "process-reset", "hart-a7", "hart-43")],
         )
 
-    def test_the_main_checkout_keeps_its_page_and_logs_the_event(self) -> None:
+    def test_the_main_checkout_keeps_its_page_logs_the_event_and_starts_the_job_that_ships_the_line(self) -> None:
         self.git_worktree()
-        out = lanes.takeover("process-reset", "hart-a7", self.root, NOW, "gh pr list failed: offline")
+        shipped: list[tuple[str, str, datetime]] = []
+
+        def ship(slug: str, name: str, when: datetime) -> str:
+            self.assertEqual(len(self.logged()), 1)
+            shipped.append((slug, name, when))
+            return "  page line: log /x.log"
+
+        out = lanes.takeover("process-reset", "hart-a7", self.root, NOW, "gh pr list failed: offline", ship)
         self.assertEqual((self.root / "wiki/projects/process-reset.md").read_text(encoding="utf-8"), PAGE)
-        self.assertIn("page line not written", out[1])
+        self.assertEqual(shipped, [("process-reset", "hart-a7", NOW)])
+        self.assertEqual(out[1], "  page line: log /x.log")
         self.assertEqual(out[-1], "Open lane PRs: not read (gh pr list failed: offline)")
+
+    def test_in_a_worktree_no_job_starts(self) -> None:
+        self.git_worktree()
+        lanes.takeover("process-reset", "hart-a7", self.tree, NOW, [], ship=mock.Mock(side_effect=AssertionError))
+
+    def test_a_job_that_cannot_start_is_an_error_after_the_event(self) -> None:
+        self.git_worktree()
+        with self.assertRaisesRegex(lanes.LaneError, "did not start"):
+            lanes.takeover("process-reset", "hart-a7", self.root, NOW, [], ship=mock.Mock(side_effect=OSError("x")))
         self.assertEqual(len(self.logged()), 1)
 
     def test_a_takeover_from_the_main_checkout_holds_past_two_weeks(self) -> None:
         self.git_worktree()
-        lanes.takeover("process-reset", "hart-a7", self.root, NOW, [])
+        lanes.takeover("process-reset", "hart-a7", self.root, NOW, [], ship=lambda *_: "")
         later = NOW + timedelta(days=20)
         self.assertEqual(lanes.coordinator("process-reset", PAGE, lanes.coordinator_events()).name, "hart-a7")
         out = lanes.takeover("process-reset", "hart-b2", self.tree, later, [])
