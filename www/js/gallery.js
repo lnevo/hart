@@ -141,7 +141,7 @@
   function listHtml(visible, albums) {
     return (
       '<div class="fleet-list-wrap"><table class="fleet-list">' +
-      '<thead><tr><th></th><th>Photo</th><th>Album</th><th>Date</th><th class="fl-note">Caption</th></tr></thead><tbody>' +
+      '<thead><tr><th><span class="sr-only">Picture</span></th><th>Photo</th><th>Album</th><th>Date</th><th class="fl-note">Caption</th></tr></thead><tbody>' +
       visible
         .map(function (it, i) {
           return (

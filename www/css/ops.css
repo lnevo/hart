@@ -763,7 +763,9 @@ a:hover {
   background: var(--paper-2);
 }
 
-.search-status {
+/* Text for screen readers only (a table header over a column with no visible title). */
+.search-status,
+.sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
