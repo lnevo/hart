@@ -59,7 +59,7 @@
         ]
       },
       "notes": [
-        "3.44 (B+) on 2026-12-07 is an estimate on the hand-graded series (owner's choice over a new series or a regrade): the automatic grader gives 3.493 on the 534 files graded by hand on 11-27, and 0.051 is taken off for its bias at 75d10992a, the last hand-graded commit. No file was graded by hand.",
+        "3.44 (B+) on 2026-12-07 is an estimate on the hand-graded series (the owner chose this on 2026-12-07 over a new series or a regrade): the automatic grader gives 3.493 on the 534 files graded by hand on 11-27, and 0.051 is taken off for its bias at 75d10992a, the last hand-graded commit. No file was graded by hand.",
         "The automatic grader's 3.479 on all 656 files and its 32 C and D files are not comparable to the hand 3.298: a different set of files (122 more), a wider scale that uses more of the low end, and a calibration with mean absolute error 0.029 and a +0.051 bias at the last hand-graded commit."
       ]
     },
