@@ -9,13 +9,13 @@ import hashlib
 import io
 import json
 import os
-import re
 import subprocess
 import sys
 import tarfile
 import time
 import tomllib
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -40,7 +40,19 @@ CACHE = Path(os.environ.get("HART_UX_CACHE") or Path.home() / ".cache" / "hart" 
 BASE = "https://www.hartrailroad.com"
 AGENT = "hart-ux-measure"
 AREAS = ("navigation", "layout", "mobile", "accessibility", "clarity", "consistency", "weight", "links")
-ID_ATTR = re.compile(r"""\b(?:id|name)\s*=\s*["']([^"']+)["']""")
+MADE_UP = "ux-measure-made-up-fragment"
+FRAGMENT_SAFE = "!$&'()*+,;=:@/?|-._~"
+FRAGMENT_RULE = """A link's fragment resolves on its target page, as a phone browser shows it, when:
+1. the target, loaded at 375 px with scripts and read settle_s after its load event, has an element with that id or
+   an a with that name (a measured page: read after its scroll-through; any other: read from the made-up load in 2);
+2. or, with no such element, the target loaded with the fragment reacts unlike the target loaded with a made-up
+   fragment (MADE_UP), both read settle_s after load: window.scrollY differs, or whether location.hash still holds
+   the fragment differs, or the list of chosen elements differs (:target, aria-selected, aria-pressed or
+   aria-expanded "true", aria-current, details or dialog open): the page's script read the hash and did something
+   it does not do for a fragment it does not know (a tab opened, a sheet picked, the hash consumed);
+3. or the target loaded with the fragment has a chosen element with an attribute whose value is the fragment: a
+   link to the tab a page opens anyway (/photos/#historical).
+Otherwise it is "no id for"."""
 
 
 class UxError(Exception):
@@ -174,16 +186,41 @@ def head_once(url: str) -> int:
     return 0
 
 
-def page_ids(url: str) -> set[str] | None:
-    req = urllib.request.Request(url, headers={"User-Agent": AGENT})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return set(ID_ATTR.findall(r.read().decode("utf-8", errors="replace")))
-    except urllib.error.HTTPError:
-        # why: a 404 or 5xx answered; head() scores it as a broken link, so it is not "not reached"
-        return set()
-    except (OSError, urllib.error.URLError):
-        return None
+def address(url: str, fragment: str) -> str:
+    return f"{url}#{urllib.parse.quote(fragment, safe=FRAGMENT_SAFE)}"
+
+
+def render(pairs: list[tuple[str, str]], run_cfg: Mapping[str, Any], workers: int) -> dict[tuple[str, str], Any]:
+    # why: a load that fails twice is None, so the link is "not reached" rather than a missing id
+    if not pairs:
+        return {}
+    probe = PROBE.read_text(encoding="utf-8")
+    with ux_cdp.Browser() as browser:
+
+        def one(pair: tuple[str, str]) -> dict[str, Any] | None:
+            try:
+                tab = browser.tab(run_cfg["mobile_width"], True)
+            except (ux_cdp.CdpError, OSError):
+                return None
+            try:
+                tab.goto(address(*pair))
+                time.sleep(run_cfg["settle_s"])
+                tab.eval(probe)
+                return tab.eval(f"__ux.reaction({json.dumps(pair[1])})")
+            except (ux_cdp.CdpError, OSError):
+                return None
+            finally:
+                try:
+                    tab.close()
+                except (ux_cdp.CdpError, OSError):
+                    pass
+
+        return fetch_all(one, pairs, workers, lambda r: r is None)
+
+
+def handled(got: Mapping[str, Any], made_up: Mapping[str, Any]) -> bool:
+    # why: rules 2 and 3 of FRAGMENT_RULE
+    return bool(got["named"]) or any(got[k] != made_up[k] for k in ("scroll", "kept", "chosen"))
 
 
 def site_digest(base: str, paths: Iterable[str], workers: int) -> str | None:
@@ -207,7 +244,7 @@ def site_digest(base: str, paths: Iterable[str], workers: int) -> str | None:
     return digest.hexdigest()[:12]
 
 
-def fetch_all(fn: Callable[[str], Any], urls: list[str], workers: int, missed: Callable[[Any], bool]) -> dict[str, Any]:
+def fetch_all(fn: Callable[[Any], Any], urls: list[Any], workers: int, missed: Callable[[Any], bool]) -> dict[Any, Any]:
     with ThreadPoolExecutor(workers) as pool:
         got = dict(zip(urls, pool.map(fn, urls), strict=True))
         again = [u for u in urls if missed(got[u])]
@@ -215,26 +252,37 @@ def fetch_all(fn: Callable[[str], Any], urls: list[str], workers: int, missed: C
     return got
 
 
-def check_links(pages: Mapping[str, dict[str, Any]], base: str, workers: int) -> dict[str, Any]:
-    targets = sorted({ln["url"] for d in pages.values() for ln in d.get("links", {}).get("links", [])})
-    status = fetch_all(head, targets, workers, lambda s: s == 0)
+def check_links(
+    pages: Mapping[str, dict[str, Any]], base: str, workers: int, run_cfg: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    run_cfg = run_cfg or load_rubric()["run"]
+    links = [ln for d in pages.values() for ln in d.get("links", {}).get("links", [])]
+    status = fetch_all(head, sorted({ln["url"] for ln in links}), workers, lambda s: s == 0)
+    # why: a measured page's ids are read from its rendered page after the scroll-through, never from its source
     ids: dict[str, set[str] | None] = {
         base.rstrip("/") + p: set(d.get("links", {}).get("ids", [])) for p, d in pages.items()
     }
-    wanted = sorted(
-        {
-            ln["url"]
-            for d in pages.values()
-            for ln in d.get("links", {}).get("links", [])
-            if not kept(ln["fragment"]) and ln["url"] not in ids
-        }
-    )
-    ids.update(fetch_all(page_ids, wanted, workers, lambda i: i is None))
-    return {"status": status, "ids": ids}
+    # why: a broken or unreached target is scored by its status, so its fragments are not loaded
+    wanted = {(ln["url"], ln["fragment"]) for ln in links if not kept(ln["fragment"])}
+    wanted = {(u, f) for u, f in wanted if 200 <= status.get(u, 0) < 400}
+    loose = sorted({u for u, f in wanted if f not in (ids.get(u) or set())})
+    made_up = render([(u, MADE_UP) for u in loose], run_cfg, workers)
+    for u in loose:
+        if u not in ids:
+            got = made_up[(u, MADE_UP)]
+            ids[u] = None if got is None else set(got["ids"])
+    todo = sorted((u, f) for u, f in wanted if u in loose and (got := ids[u]) is not None and f not in got)
+    reacted = render([p for p in todo if made_up[(p[0], MADE_UP)] is not None], run_cfg, workers)
+    found: dict[str, dict[str, bool | None]] = {}
+    for u, f in todo:
+        before, got = made_up[(u, MADE_UP)], reacted.get((u, f))
+        found.setdefault(u, {})[f] = None if before is None or got is None else handled(got, before)
+    return {"status": status, "ids": ids, "handled": found}
 
 
 def unreached(linked: Mapping[str, Any]) -> list[str]:
     gone = {u for u, s in linked["status"].items() if s == 0} | {u for u, i in linked["ids"].items() if i is None}
+    gone |= {address(u, f) for u, fs in linked.get("handled", {}).items() for f, h in fs.items() if h is None}
     return sorted(gone)
 
 
@@ -244,7 +292,7 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
     if "error" in d:
         return {k: [f"not measured: {d['error']}"] for k in AREAS}
     links = d["links"]["links"]
-    # why: a target not reached (status 0, ids None) is in "unreached" and exits 2, never a broken link or no id
+    # why: a target not reached (status 0, ids None, a fragment load None) is in "unreached" and exits 2, never a broken link or no id
     status = {ln["url"]: linked["status"].get(ln["url"], 0) for ln in links}
     broken = sorted({u for u, s in status.items() if s and not 200 <= s < 400})
     # why: a broken target is one fault, "broken link"; its fragment is not also a missing id
@@ -256,6 +304,7 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
             and ln["url"] not in broken
             and (got := linked["ids"].get(ln["url"], set())) is not None
             and ln["fragment"] not in got
+            and linked.get("handled", {}).get(ln["url"], {}).get(ln["fragment"], False) is False
         }
     )
     if d["nav"]["h2"] >= a["navigation"]["jump_h2"] and not d["nav"]["jump"]:
@@ -397,7 +446,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         log("pages from the cache; links checked again")
     else:
         pages = measure(every, args.base, rubric, args.workers, log)
-    linked = check_links({p: d for p, d in pages.items() if "error" not in d}, args.base, args.workers)
+    linked = check_links({p: d for p, d in pages.items() if "error" not in d}, args.base, args.workers, rubric["run"])
     scored = score(pages, linked, rubric)
     result = {
         "commit": commit,
