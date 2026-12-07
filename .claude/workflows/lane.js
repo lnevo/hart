@@ -77,9 +77,11 @@ const risky = (files) => !(files && files.length) || files.some((f) => RISKY.som
 // prints the list (tools/agent/inflight.py, from the same cache the edit guard reads).
 const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight in your worktree. It lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in "left". The edit guard also warns once per file.`
 
-// A workflow agent can start in the main checkout even with isolation: 'worktree', so each prompt names its worktree.
-const WORKTREE = (topic) => `- Your worktree is .claude/worktrees/${topic}/ in the main checkout (branch agent/claude/${topic}). You may start in the main checkout, which is read-only: if that folder is missing, run make wt TOPIC=${topic} (no PROJECT) from the main checkout. Then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
-- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. The attribution comes from the file the coordinator wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.
+// isolation: 'worktree' gives the agent a harness worktree (.claude/worktrees/wf_<run>-<n>, branch worktree-wf_<run>-<n>)
+// whose isolation guard refuses commands in any other folder, and make wt there takes the agent/claude/<topic> branch
+// make ready renames to (lane P-L49). An agent can still start in the main checkout, so the prompt names both cases.
+const WORKTREE = (topic) => `- Your worktree is the folder you start in when it is under .claude/worktrees/ (the harness makes one such as .claude/worktrees/wf_<run>-<n> on branch worktree-wf_<run>-<n>): work in place there and do not run make wt (the harness refuses commands in any other folder, and a second worktree takes the agent/claude/${topic} branch). make ready renames the worktree-wf_ branch to agent/claude/${topic}. Only when you start in the main checkout, which is read-only, run make wt TOPIC=${topic} (no PROJECT) there, then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
+- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. make ready takes the session from your environment and the other attribution lines from the file the coordinator wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.
 - Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the coordinator updates the lane's row when it lands the PR.
 ${INFLIGHT}`
 
@@ -89,7 +91,7 @@ Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
 ${WORKTREE(l.id.toLowerCase())}
 - First command, once your worktree exists: ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started')} (the lane's ETA on the status portal). Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
-- Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step.
+- Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step. It stays there: make orient lists it under your worktree, and the sweep copies it to the main checkout when it removes the worktree. Do not copy it yourself.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - A change to an untested script adds a test for what it changed.
 - Return pr, head (the full 40-character headRefOid), every changed path (gh pr diff <pr> --name-only), a short summary, and what is left or not checked.`

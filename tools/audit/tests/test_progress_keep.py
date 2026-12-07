@@ -100,6 +100,31 @@ class Save(unittest.TestCase):
         self.assertEqual(KEEP.save(self.tree / "gone", self.main), [])
 
 
+class OrientLine(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tree = Path(os.path.realpath(tmp.name)) / ".claude/worktrees/wf_abc-3"
+        hartlib.root.use("tools/ops")
+        self.orient = load(ROOT / "tools/ops/orient.py", "hart_orient_progress_test")
+
+    def line(self) -> str:
+        tree = self.orient.Tree(str(self.tree), "worktree-wf_abc-3", "a" * 40, "", 2)
+        return self.orient.tree_line(tree, {}, "/")
+
+    def test_a_worktree_line_names_each_progress_note_in_that_worktree(self) -> None:
+        write(self.tree / ".claude/progress/process-engineer-p-l49.md", "21:45 start\n")
+        write(self.tree / ".claude/progress/lane.log", "x\n")
+        line = self.line()
+        self.assertIn("worktree-wf_abc-3, 2 ahead, no commit, progress note process-engineer-p-l49.md,", line)
+        self.assertNotIn("lane.log", line)
+        self.assertEqual(KEEP.notes(self.tree), [self.tree / ".claude/progress/process-engineer-p-l49.md"])
+
+    def test_a_worktree_without_notes_gets_no_progress_part(self) -> None:
+        self.tree.mkdir(parents=True)
+        self.assertNotIn("progress note", self.line())
+
+
 class Sweep(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()

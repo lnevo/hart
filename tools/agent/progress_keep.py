@@ -21,13 +21,15 @@ def target(src: Path, dest_dir: Path, worktree: str) -> Path | None:
     return None if same(src, suffixed) else suffixed
 
 
-def save(worktree: str | Path, main: str | Path) -> list[Path]:
+def notes(worktree: str | Path) -> list[Path]:
     src_dir = Path(worktree) / PROGRESS
-    if not src_dir.is_dir():
-        return []
+    return sorted(p for p in src_dir.glob("*.md") if p.is_file()) if src_dir.is_dir() else []
+
+
+def save(worktree: str | Path, main: str | Path) -> list[Path]:
     dest_dir = Path(main) / PROGRESS
     written = []
-    for src in sorted(p for p in src_dir.glob("*.md") if p.is_file()):
+    for src in notes(worktree):
         dest = target(src, dest_dir, Path(worktree).name)
         if dest is None:
             continue

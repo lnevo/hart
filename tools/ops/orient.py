@@ -67,6 +67,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
 from decisions import orient_lines as answer_lines
 from housekeeping import main_state
 from eta import late_lines as eta_lines
+from progress_keep import notes as progress_notes
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = Path("wiki/projects")
@@ -612,11 +613,9 @@ def last_sts_pull() -> str:
 
 
 def tree_line(t: Tree, prs: dict[str, int], here: str) -> str:
-    bits = [
-        t.branch or "(detached)",
-        "commits ahead unknown" if t.ahead is None else f"{t.ahead} ahead",
-        f"last commit {t.last:%Y-%m-%d %H:%M}" if t.last else "no commit",
-    ]
+    bits = [t.branch or "(detached)", "commits ahead unknown" if t.ahead is None else f"{t.ahead} ahead"]
+    bits.append(f"last commit {t.last:%Y-%m-%d %H:%M}" if t.last else "no commit")
+    bits += [f"progress note {note.name}" for note in progress_notes(t.path)]
     if t.lock:
         bits.append(t.lock if t.lock.startswith("locked") else f"locked, {t.lock}")
     if t.branch in prs:

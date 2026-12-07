@@ -101,8 +101,8 @@ class Lane(unittest.TestCase):
         editing = {c["label"]: c["isolation"] for c in out["calls"] if c["label"].startswith(("build", "fix"))}
         self.assertEqual({"build P-L99": "worktree", "fix P-L99": "worktree"}, editing)
         fix = out["calls"][3]["prompt"]
-        self.assertIn(".claude/worktrees/p-l99-fix/", fix)
         self.assertIn("make wt TOPIC=p-l99-fix (no PROJECT)", fix)
+        self.assertIn("cd <main checkout>/.claude/worktrees/p-l99-fix &&", fix)
         self.assertIn("make sync-main PR=5", fix)
         self.assertIn("make ready PR=5", fix)
         for prompt in (fix, out["calls"][0]["prompt"]):
@@ -111,15 +111,21 @@ class Lane(unittest.TestCase):
         self.assertTrue(out["result"][0]["ready"])
         self.assertEqual(1, out["result"][0]["fixed"])
 
-    def test_a_build_names_its_worktree_and_makes_it_when_missing(self) -> None:
+    def test_a_build_works_in_the_harness_worktree_and_makes_one_only_from_the_main_checkout(self) -> None:
         out = self.run_flow("lane", {}, {"lanes": [self.LANE]})
         build = out["calls"][0]["prompt"]
-        self.assertIn(".claude/worktrees/p-l99/", build)
-        self.assertIn("make wt TOPIC=p-l99 (no PROJECT)", build)
+        self.assertIn("work in place there and do not run make wt", build)
+        self.assertIn("make ready renames the worktree-wf_ branch to agent/claude/p-l99", build)
+        self.assertIn("Only when you start in the main checkout, which is read-only, run make wt TOPIC=p-l99", build)
         self.assertIn("cd <main checkout>/.claude/worktrees/p-l99 &&", build)
         self.assertIn("TOPIC=p-l99. Never merge.", build)
         self.assertIn("Put nothing in front of make ready", build)
-        self.assertNotIn("Do not run make wt", build)
+        self.assertIn("make ready takes the session from your environment", build)
+
+    def test_the_progress_note_stays_in_the_worktree(self) -> None:
+        build = self.run_flow("lane", {}, {"lanes": [self.LANE]})["calls"][0]["prompt"]
+        self.assertIn("make orient lists it under your worktree", build)
+        self.assertIn("Do not copy it yourself.", build)
 
     def test_each_round_posts_the_lane_eta_as_minutes_from_now(self) -> None:
         finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}

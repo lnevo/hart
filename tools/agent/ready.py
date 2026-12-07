@@ -31,8 +31,8 @@ It never merges a PR, deploys or touches a layout host: gh is called only for `p
 <number of this branch's PR> --body-file` (GH_ALLOWED), and git pushes only HEAD to the branch's own name. The
 attribution lines come from the JSON file named by HART_READY_ATTRIBUTION, else .claude/ready-attribution.json in the
 main checkout (gitignored; the coordinator writes it): {"commit": [lines], "pr": [lines]}. When Claude Code's
-CLAUDE_CODE_BRIDGE_SESSION_ID is set (a subagent inherits it), it replaces every session_<id> in those lines; the run
-prints the session it uses and where it came from. The subagent guard sees only the `make ready` command line, so
+CLAUDE_CODE_BRIDGE_SESSION_ID is set (a subagent inherits it), it replaces every session_<id> in those lines, so a file
+written in an earlier session needs no rewrite; the run prints the session it uses and where it came from. The subagent guard sees only the `make ready` command line, so
 this script holds the rules its git and gh calls need: place and branch, files, push, the gh allowlist and the
 private-name check on MSG, TITLE and the body.
 """
@@ -404,24 +404,19 @@ def read_attribution(repo: Path) -> Attribution:
 
 
 def with_session(attribution: Attribution, path: Path, env_session: str) -> Attribution:
-    """The lines with every session_<id> set to `env_session` (CLAUDE_CODE_BRIDGE_SESSION_ID) when that is a session
-    id; `source` says which session the lines name and where it came from, so a stale file shows in the run."""
-    named = sorted(set(SESSION_ID.findall("\n".join(attribution.commit + attribution.pr))))
-    in_file = ", ".join(named) or "no session id"
+    """Every session_<id> set to `env_session` (CLAUDE_CODE_BRIDGE_SESSION_ID) when it is one, whatever the file names;
+    else the file's, and `source` asks to check it. `source` says which session the lines name and where from."""
     if not SESSION_ID.fullmatch(env_session):
+        in_file = ", ".join(sorted(set(SESSION_ID.findall("\n".join(attribution.commit + attribution.pr)))))
         note = f"{SESSION_ENV} holds no session id" if env_session else f"{SESSION_ENV} is not set"
-        return replace(attribution, source=f"attribution: {in_file} from {path} ({note}; check it is this session's)")
-    if named in ([env_session], []):
-        return replace(attribution, source=f"attribution: {in_file} from {path}, the session {SESSION_ENV} names")
+        source = f"attribution: {in_file or 'no session id'} from {path} ({note}; check it is this session's)"
+        return replace(attribution, source=source)
 
     def fix(lines: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(SESSION_ID.sub(env_session, line) for line in lines)
 
-    return Attribution(
-        fix(attribution.commit),
-        fix(attribution.pr),
-        f"attribution: {env_session} from {SESSION_ENV}; {path} names {in_file}, which is stale",
-    )
+    source = f"attribution: {env_session} from {SESSION_ENV}, the other lines from {path}"
+    return Attribution(fix(attribution.commit), fix(attribution.pr), source)
 
 
 def commit(repo: Path, paths: Sequence[str], message: str, attribution: Attribution) -> None:
