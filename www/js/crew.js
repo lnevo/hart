@@ -449,7 +449,7 @@
     const [title, what] = info;
     const src = esc(sheetSrc(id));
     return (
-      `<figure class="map-figure">${withTitle ? `<h2 class="sub-h">${esc(title)}</h2>` : ""}` +
+      `<figure class="map-figure">${withTitle ? `<h2 class="sub-h" id="sheet-${esc(id)}">${esc(title)}</h2>` : ""}` +
       `<button type="button" class="map-open" data-zoom aria-label="Open ${esc(title)} map full screen">` +
       `<img src="${src}" alt="${esc(`${title} station map, ${what.charAt(0).toLowerCase()}${what.slice(1)}`)}" width="1056" height="816"></button>` +
       `<figcaption class="no-print">${esc(`${title}: ${what}`)}. Tap the map to zoom. <a href="${src}">Open the drawing full size</a>. ${ROTATE_HINT}</figcaption></figure>`
@@ -459,7 +459,7 @@
   // —— Station map page ——
   function mapTracks(m) {
     return (
-      '<section class="sheet-sec no-print"><h2>Tracks</h2>' +
+      '<section class="sheet-sec no-print"><h2 id="tracks-h">Tracks</h2>' +
       dataTable("data-table", ["Track", "What is there", "Color"], m.tracks, (t) => {
         let purpose = esc(t.purpose);
         if (t.spots) {
@@ -485,6 +485,14 @@
     );
   }
 
+  // The jump row on a current map with two drawings: one link per drawing, then Tracks and Connects to.
+  function mapJump(m) {
+    if (archive || !m.sheets || m.sheets.length < 2) return "";
+    const links = m.sheets.map((id) => [`sheet-${id}`, data.sheets[id][0]]).concat([["tracks-h", "Tracks"], ["connects-h", "Connects to"]]);
+    return '<nav class="jump no-print" aria-label="On this page"><ul>' +
+      join(links, (l) => `<li><a href="#${esc(l[0])}">${esc(l[1])}</a></li>`) + "</ul></nav>";
+  }
+
   function renderMap(m) {
     const root = document.getElementById("crew-root");
     document.title = `${archive ? "Archive: " : ""}${m.title} station map — HART`;
@@ -501,7 +509,7 @@
       `<button type="button" aria-pressed="true" data-src="${esc(u(m.img))}">Standard</button>` +
       `<button type="button" aria-pressed="false" data-src="${esc(u(m.rotated))}">Rotated (desk view)</button></div>`;
     const connects =
-      `<section class="sheet-sec no-print"><h2>Connects to</h2><div class="map-cards">${join(m.connects, (id) => mapCard(mapById(id)))}</div></section>`;
+      `<section class="sheet-sec no-print"><h2 id="connects-h">Connects to</h2><div class="map-cards">${join(m.connects, (id) => mapCard(mapById(id)))}</div></section>`;
     const figures = archive
       ? `<figure class="map-figure"><button type="button" class="map-open" data-zoom aria-label="Open ${esc(m.title)}` +
         ` map full screen"><img src="${esc(u(m.img))}" alt="${esc(m.alt)}" width="1600" height="1000"></button>` +
@@ -511,7 +519,7 @@
       `<p class="muted small no-print">Earlier hand-drawn map with the old switch numbers. <a href="${u(`crew/maps/${m.id}/index.html`)}">Current ${esc(m.title)} map</a></p>`;
 
     root.innerHTML =
-      note + toggle + figures + mapTracks(m) + (archive ? mapSwitches(m) : "") + connects +
+      mapJump(m) + note + toggle + figures + mapTracks(m) + (archive ? mapSwitches(m) : "") + connects +
       actions((archive ? printButton("Print map (8×5)") + sourceButton(m.source) : "") +
         ghostLink(archive ? "crew/maps/archive/index.html" : "crew/maps/index.html", "All maps") +
         ghostLink("crew/index.html", "Crew sheets"));

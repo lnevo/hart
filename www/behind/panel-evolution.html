@@ -19,6 +19,15 @@
     <div class="page-head">
       <h1>How the dispatcher panels grew</h1>
       <p class="section-note">The JMRI (Java Model Railroad Interface) Layout Editor panel, the two Centralized Traffic Control (CTC) panels built over it, CATS (Crandic Automated Traffic System) and the JMRI lever machine, and the generated system schematic, each shown a step at a time.</p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#the-layout-editor-panel">The Layout Editor panel</a></li>
+          <li><a href="#the-cats-digicon-panel">The CATS Digicon panel</a></li>
+          <li><a href="#the-jmri-lever-machine">The JMRI lever machine</a></li>
+          <li><a href="#the-system-schematic">The system schematic</a></li>
+        </ul>
+      </nav>
     </div>
 
     <article class="explainer prose">
@@ -30,7 +39,7 @@
         schematic, closes the page. All four loop, with no sound.
       </p>
 
-      <h2>The Layout Editor panel</h2>
+      <h2 id="the-layout-editor-panel">The Layout Editor panel</h2>
       <p>
         The Layout Editor panel is JMRI's own drawing of the track: every block, turnout and
         signal mast the software knows about sits on it, and the dispatcher panels are built on top of it. It began
@@ -57,7 +66,7 @@
         <li>16 November: generated from the system schematic, with the staging, main and upper levels</li>
       </ol>
 
-      <h2>The CATS Digicon panel</h2>
+      <h2 id="the-cats-digicon-panel">The CATS Digicon panel</h2>
       <p>
         The CATS panel is the mouse-driven one. Until November it was drawn in CATS Designer, so the pictures show a
         diagram being redrawn: station names first, then the track grows, then the route labels. The set below
@@ -90,7 +99,7 @@
         <li>16 November: generated from the system schematic, with the staging, main and upper levels (ABS desk)</li>
       </ol>
 
-      <h2>The JMRI lever machine</h2>
+      <h2 id="the-jmri-lever-machine">The JMRI lever machine</h2>
       <p>
         This is the stock JMRI CTC machine, a Union Switch &amp; Signal style panel of levers and code buttons over a gold
         track board. It was built by scripts rather than by hand: Python code running inside JMRI creates the fifteen
@@ -125,7 +134,7 @@
         <li>Public names: Track S-1, Track EH-1, Track K-1</li>
       </ol>
 
-      <h2>The system schematic</h2>
+      <h2 id="the-system-schematic">The system schematic</h2>
       <p>
         The system schematic is the newest panel. It draws staging, the main level and the upper level on one
         Letter-landscape sheet, one band per level. Lettered connectors join the levels and the helix. The main line

@@ -324,7 +324,7 @@ class Crew:
         src = esc(self.sheet_src(sid))
         alt = esc(f"{title} station map, {what[:1].lower()}{what[1:]}")
         return (
-            f'<figure class="map-figure">{f'<h2 class="sub-h">{esc(title)}</h2>' if with_title else ""}'
+            f'<figure class="map-figure">{f'<h2 class="sub-h" id="sheet-{esc(sid)}">{esc(title)}</h2>' if with_title else ""}'
             f'<a class="map-open" href="{src}"><img src="{src}" alt="{alt}" width="1056" height="816"></a>'
             f'<figcaption class="no-print">{esc(f"{title}: {what}")}. <a href="{src}">Open the drawing full size</a>. '
             f"{ROTATE_HINT}</figcaption></figure>"
@@ -352,7 +352,7 @@ class Crew:
             return f'<tr><th scope="row">{esc(t.get("track"))}</th><td>{purpose}</td><td>{self.chips(t.get("colors"), small=True)}</td></tr>'
 
         return (
-            '<section class="sheet-sec no-print"><h2>Tracks</h2>'
+            '<section class="sheet-sec no-print"><h2 id="tracks-h">Tracks</h2>'
             + self.table("data-table", ["Track", "What is there", "Color"], m.get("tracks"), row)
             + "</section>"
         )
@@ -371,6 +371,20 @@ class Crew:
             + "</section>"
         )
 
+    def map_jump(self, m: dict) -> str:
+        sheets = m.get("sheets") or []
+        if self.archive or len(sheets) < 2:
+            return ""
+        links = [(f"sheet-{i}", self.d["sheets"][i][0]) for i in sheets] + [
+            ("tracks-h", "Tracks"),
+            ("connects-h", "Connects to"),
+        ]
+        return (
+            '<nav class="jump no-print" aria-label="On this page"><ul>'
+            + join(links, lambda l: f'<li><a href="#{esc(l[0])}">{esc(l[1])}</a></li>')
+            + "</ul></nav>"
+        )
+
     def map_page(self, m: dict) -> str:
         if self.archive:
             src = esc(self.u(m["img"]))
@@ -387,11 +401,12 @@ class Crew:
             figures = join(sheets, lambda i: self.sheet_figure(i, len(sheets) > 1))
             note = ""
         connects = (
-            f'<section class="sheet-sec no-print"><h2>Connects to</h2><div class="map-cards">'
+            f'<section class="sheet-sec no-print"><h2 id="connects-h">Connects to</h2><div class="map-cards">'
             f"{join(m.get('connects'), lambda i: self.map_card(self.map_by(i)))}</div></section>"
         )
         return (
-            note
+            self.map_jump(m)
+            + note
             + figures
             + self.map_tracks(m)
             + (self.map_switches(m) if self.archive else "")

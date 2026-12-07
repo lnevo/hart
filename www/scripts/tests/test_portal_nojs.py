@@ -441,7 +441,7 @@ class Pages(unittest.TestCase):
         data = {"title": "T", "lede": "L", "items": [{"kind": "K", "title": "A & B", "blurb": "Bl", "href": "a.html"}]}
         out = portal_nojs_pages.render_articles(self.real(portal_nojs_pages.ARTICLES_REL), data) or ""
         self.assertIn(
-            '<article class="catalog-card" id="kind-k"><p class="kind">K</p><h2>A &amp; B</h2><p>Bl</p>'
+            '<article class="catalog-card" id="kind-k"><p class="kind">K</p><h2 id="art-a-b">A &amp; B</h2><p>Bl</p>'
             '<div class="actions"><a class="btn" href="../a.html">Read</a></div></article>',
             out,
         )
