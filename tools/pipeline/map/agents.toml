@@ -677,6 +677,17 @@ links = [
   { to = "tools/agent/report_cards.py" },
 ]
 
+[[node]]
+id = "tools/agent/report_card_measures.py"
+label = "report_card_measures.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/report_card_measures.py"
+desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas, the areas scored once site-wide and the measures each slice runs. .claude/workflows/rescore.js briefs one site-reviewer per slice with these lists; exits 1 when the UX card has no slices or area table, so the workflow reports UX as not measured."
+links = [
+  { to = "docs/report-cards/scores.json", label = "reads the card titles" },
+]
+
 [[link]]
 from = ".cursor"
 to = ".claude/hooks/cursor_adapter.py"
