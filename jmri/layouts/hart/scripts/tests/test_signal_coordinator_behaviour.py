@@ -808,7 +808,7 @@ class TwoHosts(unittest.TestCase):
         self.sc["Thread"] = BrokerThread
         jf.Thread.started.clear()
         self.pi = self.host("rpi-jmri")
-        self.win = self.host("minipc-e5h6x")
+        self.win = self.host("desk-pc1")
 
     def host(self, name, skew_ms=0):
         c = self.sc["DigiconMqttSml"]()
@@ -918,7 +918,7 @@ class TwoHosts(unittest.TestCase):
     def test_host_token(self) -> None:
         tok = self.sc["_host_token"]
         self.assertEqual(tok("RPi-JMRI.local"), "rpi-jmri")
-        self.assertEqual(tok("MINIPC E5H6X"), "minipc-e5h6x")
+        self.assertEqual(tok("DESK PC1"), "desk-pc1")
         self.assertEqual(tok(""), "unknown")
         self.assertEqual(tok(None), "unknown")
 
@@ -926,7 +926,7 @@ class TwoHosts(unittest.TestCase):
 
     def test_simultaneous_boot_tie_goes_to_the_first_host_name(self) -> None:
         self.claims_at_once(self.pi, self.win)
-        self.assert_one_owner(self.win)  # same millisecond: "minipc-e5h6x" < "rpi-jmri"
+        self.assert_one_owner(self.win)  # same millisecond: "desk-pc1" < "rpi-jmri"
 
     def test_simultaneous_boot_earlier_stamp_wins(self) -> None:
         self.pi._skew_ms = -3  # the Pi's clock reads 3 ms earlier
@@ -989,7 +989,7 @@ class TwoHosts(unittest.TestCase):
         self.win._enter_enabled(force=False, from_boot=False)
         self.settle()
         self.assert_one_owner(self.win)
-        self.assertIn("enabling minipc-e5h6x %d force" % self.win._claim[0], self.broker.log)
+        self.assertIn("enabling desk-pc1 %d force" % self.win._claim[0], self.broker.log)
         self.assertIn("aborted", self.broker.log)
 
     # one host late ---------------------------------------------------------------------------------
@@ -1068,7 +1068,7 @@ class TwoHosts(unittest.TestCase):
         self.assert_one_owner(self.pi)
 
     def test_other_hosts_stale_enabled_keeps_boot_disabled(self) -> None:
-        self.stale(self.pi, "enabled minipc-e5h6x %d" % (T0 - 60000))
+        self.stale(self.pi, "enabled desk-pc1 %d" % (T0 - 60000))
         self.boot(self.pi)
         self.settle()
         self.assertEqual(self.owners(), [])
@@ -1079,7 +1079,7 @@ class TwoHosts(unittest.TestCase):
         c = self.pi
         c.logic.enabled["Mast 8RA"] = True
         c._stamp_claim(force=True)  # start() stamps before subscribe
-        self.stale(c, "enabling minipc-e5h6x %d" % (T0 - 1000))  # stale, not forced
+        self.stale(c, "enabling desk-pc1 %d" % (T0 - 1000))  # stale, not forced
         self.assertIsNotNone(c._claim)
         c._announce_enabling("stored dests", force=True)
         c._schedule_enabled_after_enabling()
@@ -1141,7 +1141,7 @@ class TwoHosts(unittest.TestCase):
         self.broker.hold = False
         disable.runnable.run()  # the Pi's Disable hears the claim during its Hold
         self.settle()
-        self.assertEqual([c._host for c in self.owners()], ["minipc-e5h6x"])
+        self.assertEqual([c._host for c in self.owners()], ["desk-pc1"])
         self.assertNotEqual(self.broker.retained[SML], "disabled")
 
     # a bulk set that fails ---------------------------------------------------------------------
@@ -1178,7 +1178,7 @@ class TwoHosts(unittest.TestCase):
             if on and calls.count(True) == 1:
                 # Windows force-claims while the Pi puts its pairs back on.
                 pi.notifyMqttMessage(SML, "enabling")
-                pi.notifyMqttMessage(CLAIM, "enabling minipc-e5h6x %d force" % T0)
+                pi.notifyMqttMessage(CLAIM, "enabling desk-pc1 %d force" % T0)
             return result
 
         pi._set_all_digicon_sml_destinations = bulk

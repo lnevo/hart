@@ -34,6 +34,7 @@ NAMES = (
     "HART_WIN_USERFILES",
 )
 DEFAULTS_ENV = ROOT / "tools/env/defaults.env"
+NO_DEFAULT = ("HART_WIN_SSH", "HART_WIN_USERFILES")
 
 
 def read_defaults() -> dict[str, str]:
@@ -69,15 +70,84 @@ def resolve(env: dict[str, str], file_text: str | None) -> dict[str, str]:
         return values
 
 
+def python_or_empty(lookup, env: dict[str, str], file_values: dict[str, str]) -> str:
+    try:
+        return lookup(env, file_values)
+    except SystemExit:
+        return ""
+
+
 DEFAULTS = read_defaults()
+UNSET = {**DEFAULTS, **dict.fromkeys(NO_DEFAULT, "")}
 
 
 class Defaults(unittest.TestCase):
-    def test_no_settings_gives_todays_values(self) -> None:
-        self.assertEqual(resolve({}, None), DEFAULTS)
+    def test_no_settings_gives_the_defaults_and_leaves_the_private_names_empty(self) -> None:
+        self.assertEqual(resolve({}, None), UNSET)
 
     def test_example_file_changes_nothing(self) -> None:
-        self.assertEqual(resolve({}, EXAMPLE.read_text(encoding="utf-8")), DEFAULTS)
+        self.assertEqual(resolve({}, EXAMPLE.read_text(encoding="utf-8")), UNSET)
+
+    def need(self, env: dict[str, str], names: str, file_text: str = "") -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / "hart.env"
+            env_file.write_text(file_text, encoding="utf-8")
+            base = {k: v for k, v in os.environ.items() if k not in CLEAR}
+            base.update(env, HART_ENV_FILE=str(env_file))
+            script = f'source "{LOAD_ENV}"; hart_need {names}; echo "rc=$?"'
+            return subprocess.run(["bash", "-c", script], env=base, capture_output=True, text=True, timeout=30)
+
+    def test_hart_need_names_an_unset_or_defaulted_setting(self) -> None:
+        done = self.need({"HART_WIN_SSH": "me@win.example.invalid"}, "HART_WIN_SSH HART_MQTT_BROKER HART_WIN_USERFILES")
+        self.assertEqual(done.stdout.strip(), "rc=1")
+        self.assertIn(
+            "HART_MQTT_BROKER HART_WIN_USERFILES not set on this machine: put it in tools/env/hart.env", done.stderr
+        )
+        self.assertNotIn("HART_WIN_SSH", done.stderr)
+
+    def test_hart_need_takes_the_environment_or_hart_env(self) -> None:
+        self.assertEqual(self.need({"HART_MQTT_BROKER": "192.0.2.1"}, "HART_MQTT_BROKER").stdout.strip(), "rc=0")
+        self.assertEqual(self.need({}, "HART_MQTT_BROKER", "HART_MQTT_BROKER=192.0.2.2\n").stdout.strip(), "rc=0")
+
+    def test_hart_need_refuses_a_default_a_parent_script_exported(self) -> None:
+        done = self.need({"HART_MQTT_BROKER": DEFAULTS["HART_MQTT_BROKER"]}, "HART_MQTT_BROKER")
+        self.assertEqual(done.stdout.strip(), "rc=1")
+
+
+class WorktreeWithoutHartEnvReadsTheMainCheckouts(unittest.TestCase):
+    def test_shell_and_hartlib(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            main, wt = Path(tmp) / "main", Path(tmp) / "wt"
+            gitdir = main / ".git/worktrees/wt"
+            gitdir.mkdir(parents=True)
+            (gitdir / "commondir").write_text("../..\n", encoding="utf-8")
+            (wt / "tools/env").mkdir(parents=True)
+            (wt / ".git").write_text(f"gitdir: {gitdir}\n", encoding="utf-8")
+            for name in ("load_env.sh", "defaults.env"):
+                (wt / "tools/env" / name).write_text((ROOT / "tools/env" / name).read_text(encoding="utf-8"))
+            (main / "tools/env").mkdir(parents=True)
+            (main / "tools/env/hart.env").write_text("HART_MQTT_BROKER=192.0.2.44\n", encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k not in CLEAR}
+            done = subprocess.run(
+                ["bash", "-c", f'source "{wt}/tools/env/load_env.sh"; echo "$HART_MQTT_BROKER"'],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(done.stdout.strip(), "192.0.2.44", done.stderr)
+            hosts = load_hartlib_hosts()
+            self.assertEqual(hosts.main_checkout(wt), main.resolve())
+            self.assertIsNone(hosts.main_checkout(main))
+            (wt / "tools/env/hart.env").write_text("HART_MQTT_BROKER=192.0.2.45\n", encoding="utf-8")
+            done = subprocess.run(
+                ["bash", "-c", f'source "{wt}/tools/env/load_env.sh"; echo "$HART_MQTT_BROKER"'],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(done.stdout.strip(), "192.0.2.45", "the worktree's own file wins")
 
     def test_example_documents_every_host_setting(self) -> None:
         text = EXAMPLE.read_text(encoding="utf-8")
@@ -148,9 +218,9 @@ class Order(unittest.TestCase):
                         path.write_text(text, encoding="utf-8")
                         file_values = hosts.read_env_file(path)
                     want = {
-                        "HART_MQTT_BROKER": hosts.mqtt_broker(env, file_values),
+                        "HART_MQTT_BROKER": python_or_empty(hosts.mqtt_broker, env, file_values),
                         "HART_MQTT_PORT": str(hosts.mqtt_port(env, file_values)),
-                        "HART_JMRI_JSON": hosts.jmri_json_url(env, file_values),
+                        "HART_JMRI_JSON": python_or_empty(hosts.jmri_json_url, env, file_values),
                     }
                 got = resolve(env, text)
                 self.assertEqual({k: got[k] for k in want}, want)
@@ -160,7 +230,7 @@ class DefaultsFile(unittest.TestCase):
     """defaults.env holds every host setting load_env.sh exports, and nothing else."""
 
     def test_names_match(self) -> None:
-        self.assertEqual(set(DEFAULTS), set(NAMES))
+        self.assertEqual(set(DEFAULTS), set(NAMES) - set(NO_DEFAULT))
 
     def test_plain_values_only(self) -> None:
         """No quotes, comments, $VAR or blanks in a value, so shell and Python read the same text."""
@@ -178,18 +248,18 @@ class DefaultsFile(unittest.TestCase):
             (env_dir / "load_env.sh").write_text(LOAD_ENV.read_text(encoding="utf-8"), encoding="utf-8")
             text = DEFAULTS_ENV.read_text(encoding="utf-8")
             (env_dir / "defaults.env").write_text(
-                "\n".join(l for l in text.splitlines() if not l.startswith("HART_WIN_SSH=")) + "\n", encoding="utf-8"
+                "\n".join(l for l in text.splitlines() if not l.startswith("HART_PI_SSH=")) + "\n", encoding="utf-8"
             )
             env = {k: v for k, v in os.environ.items() if k not in CLEAR}
             done = subprocess.run(
-                ["bash", "-c", f'set -e; source "{env_dir}/load_env.sh"; echo "after:${{HART_WIN_SSH-unset}}"'],
+                ["bash", "-c", f'set -e; source "{env_dir}/load_env.sh"; echo "after:${{HART_PI_SSH-unset}}"'],
                 capture_output=True,
                 text=True,
                 timeout=30,
                 env=env,
             )
         self.assertNotIn("after:", done.stdout)
-        self.assertIn("HART_WIN_SSH has no default", done.stderr)
+        self.assertIn("HART_PI_SSH has no default", done.stderr)
 
     def test_no_default_literal_in_load_env(self) -> None:
         text = LOAD_ENV.read_text(encoding="utf-8")
@@ -214,7 +284,15 @@ class NoHardCodedHosts(unittest.TestCase):
     """Mac-side shell scripts take hosts from load_env.sh, not their own literals."""
 
     MAC_SIDE = sorted(ROOT.glob("tools/hosts/*.sh")) + [ROOT / "tools/ops/pull_ops.sh"]
-    LITERALS = ("minipc-e5h6x", "10.0.0.150", "10.0.0.28", "/home/pi", "C:/Users/lnevo")
+    LITERALS = ("/home/pi",)
+
+    @staticmethod
+    def private_literals() -> list[str]:
+        found = load_hartlib_hosts().read_env_file()
+        values = {n: os.environ.get(n) or found.get(n, "") for n in ("HART_MQTT_BROKER", *NO_DEFAULT)}
+        win_host = values["HART_WIN_SSH"].rpartition("@")[2].split(".")[0]
+        win_home = values["HART_WIN_USERFILES"].rpartition("/")[0]
+        return [v for v in (values["HART_MQTT_BROKER"], win_host, win_home) if len(v) > 4]
 
     def test_scripts_source_load_env(self) -> None:
         for path in self.MAC_SIDE:
@@ -235,6 +313,15 @@ class NoHardCodedHosts(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             for literal in self.LITERALS:
                 self.assertNotIn(literal, text, f"{path.name}: {literal}")
+
+    def test_no_private_host_values(self) -> None:
+        literals = self.private_literals()
+        if not literals:
+            self.skipTest("no private host settings here (tools/env/hart.env)")
+        for path in self.MAC_SIDE:
+            text = path.read_text(encoding="utf-8")
+            for literal in literals:
+                self.assertNotIn(literal, text, path.name)
 
     def test_pi_scripts_use_home(self) -> None:
         for path in sorted((ROOT / "tools/hosts/pi").glob("*.sh")) + [ROOT / "tools/hosts/pi/JMRI_CATS"]:

@@ -41,7 +41,7 @@ ssh pi@rpi-jmri.local '~/lcos-bridge/bridge status'   # the bridge runs on the P
 
 Run this by hand after a bridge or firmware change.
 
-1. Subscribe to `track/signalmast/#` on broker `10.0.0.150` (the Pi).
+1. Subscribe to `track/signalmast/#` on broker `HART_MQTT_BROKER` (the Pi).
 2. After the bridge connects, confirm non-empty retained mast topics for live heads.
 3. A SET on `track/signalhead/<packed>` must be gated when the mast topic is absent.
 

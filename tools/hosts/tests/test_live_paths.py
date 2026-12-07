@@ -235,6 +235,11 @@ class RealList(unittest.TestCase):
         args = [flag] + ([str(tmp / "stage")] if flag == "--stage-only" else [])
         env = {k: v for k, v in os.environ.items() if not k.startswith("HART_") and k != "PI_HOST"}
         env["HART_ENV_FILE"] = str(tmp / "none.env")
+        env.update(
+            HART_MQTT_BROKER="192.0.2.10",
+            HART_WIN_SSH="nobody@win.example.invalid",
+            HART_WIN_USERFILES="X:/fake-win/JMRI_UserFiles",
+        )
         return subprocess.run(
             ["bash", str(hosts / "sync_hart_package.sh"), *args],
             env=env,

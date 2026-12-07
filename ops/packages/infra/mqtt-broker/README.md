@@ -20,7 +20,7 @@ STS            (no MQTT — separate HTTP stack)
 
 
 ```bash
-HART_MQTT_BROKER=10.0.0.150   # Mosquitto on the Pi; the Pi itself uses 127.0.0.1
+HART_MQTT_BROKER=<the Pi's address>   # in tools/env/hart.env; the Pi itself uses 127.0.0.1
 HART_MQTT_PORT=1883
 ```
 

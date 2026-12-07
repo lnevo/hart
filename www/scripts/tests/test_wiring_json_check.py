@@ -81,10 +81,10 @@ class FromTheModel(unittest.TestCase):
 
     def test_a_network_detail_is_scrubbed_and_noted(self):
         wb = BW.write_inventory.workbook()
-        wb["Nodes"].cell(2, 4, "10.0.0.150")
+        wb["Nodes"].cell(2, 4, "10.1.2.3")
         built = BW.build_inventory(wb)
         self.assertEqual(built.data["nodes"][0]["location"], "")
-        self.assertIn("10.0.0.150", built.log.scrubbed)
+        self.assertIn("10.1.2.3", built.log.scrubbed)
 
 
 class TheChecks(unittest.TestCase):
@@ -99,7 +99,7 @@ class TheChecks(unittest.TestCase):
                 self.assertIn(f"{key!r} has no entries", self.broken(lambda inv: inv.update({key: []})))
 
     def test_a_leaked_network_detail_fails(self):
-        bad = self.broken(lambda inv: inv["nodes"][0].update(location="10.0.0.150"))
+        bad = self.broken(lambda inv: inv["nodes"][0].update(location="10.1.2.3"))
         self.assertTrue(any("network details or secrets" in b for b in bad), bad)
 
     def test_a_node_listed_twice_or_unnamed_fails(self):

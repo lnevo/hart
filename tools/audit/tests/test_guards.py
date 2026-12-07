@@ -790,8 +790,8 @@ class OperatingFlag(unittest.TestCase):
     HOSTS = {
         "HART_PI_SSH": "pi",
         "HART_PI_WEB_HOST": "RPi-JMRI.local",
-        "HART_MQTT_BROKER": "10.0.0.150",
-        "HART_WIN_SSH": "lnevo@minipc-e5h6x.local",
+        "HART_MQTT_BROKER": "10.1.2.3",
+        "HART_WIN_SSH": "owner@winbox.local",
     }
     FAKE_HOSTS = {
         "HART_PI_SSH": "fakepi.test",
@@ -844,7 +844,7 @@ class OperatingFlag(unittest.TestCase):
             "ssh pi 'pkill -f PanelPro'",
             "ssh pi pkill java",
             "ssh -o BatchMode=yes pi 'sudo reboot'",
-            "ssh -p 2222 lnevo@minipc-e5h6x.local taskkill /IM python.exe",
+            "ssh -p 2222 owner@winbox.local taskkill /IM python.exe",
             "bash -c 'tools/hosts/pi_quit_panelpro.sh --for-deploy'",
             'zsh -c "ssh pi pkill -f PanelPro"',
             "env HART_PI_RESTART=0 timeout 60 tools/hosts/pi_quit_panelpro.sh",
@@ -877,7 +877,7 @@ class OperatingFlag(unittest.TestCase):
             "./tools/hosts/sync_hart_package.sh --stage-only /tmp/x",
             "ssh pi uptime",
             "ssh other-host pkill java",
-            "ssh -p 2222 lnevo@minipc-e5h6x.local hostname",
+            "ssh -p 2222 owner@winbox.local hostname",
             "cat tools/hosts/pi_quit_panelpro.sh",
             "tools/hosts/operating.sh off --owner",
             "tools/hosts/operating.sh status",

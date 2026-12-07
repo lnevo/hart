@@ -78,9 +78,9 @@ class Source(unittest.TestCase):
 class Behaviour(unittest.TestCase):
     def test_on_the_pi_links_follow_the_page_host(self):
         self.assertEqual(
-            _links(HOME, "10.0.0.150"),
+            _links(HOME, "10.1.2.3"),
             {
-                "sts-link": "http://10.0.0.150:8980/sts/",
+                "sts-link": "http://10.1.2.3:8980/sts/",
                 "mimic-link": "/web/mimic/",
                 "speedmatch-link": "/web/speedmatch/",
             },
@@ -88,7 +88,7 @@ class Behaviour(unittest.TestCase):
 
     def test_off_the_pi_links_name_the_pi(self):
         self.assertEqual(
-            _links(_filled("RPi-JMRI.local"), "10.0.0.28"),
+            _links(_filled("RPi-JMRI.local"), "10.1.2.8"),
             {
                 "sts-link": "http://RPi-JMRI.local:8980/sts/",
                 "mimic-link": "http://RPi-JMRI.local:12080/web/mimic/",
@@ -98,7 +98,7 @@ class Behaviour(unittest.TestCase):
 
     def test_windows_host_is_a_working_value(self):
         host = re.search(r"\$PiHost = '([^']+)'", WIN).group(1)
-        links = _links(_filled(host), "10.0.0.28")
+        links = _links(_filled(host), "10.1.2.8")
         self.assertEqual(links["sts-link"], "http://%s:8980/sts/" % host)
         self.assertEqual(links["speedmatch-link"], "http://%s:12080/web/speedmatch/" % host)
 
@@ -131,7 +131,7 @@ class Install(unittest.TestCase):
 
     @unittest.skipUnless(NODE, "node not installed")
     def test_pi_install_links_speedmatch_locally(self):
-        self.assertEqual(_links(self._run(None), "10.0.0.150")["speedmatch-link"], "/web/speedmatch/")
+        self.assertEqual(_links(self._run(None), "10.1.2.3")["speedmatch-link"], "/web/speedmatch/")
 
     def test_rejects_a_pi_host_that_is_not_a_name(self):
         with self.assertRaises(subprocess.CalledProcessError):
@@ -150,7 +150,7 @@ class Install(unittest.TestCase):
     def test_mac_install_links_to_the_mac(self):
         installed = self._run(None, "8765", "RPi-JMRI.local")
         self.assertIn(MARKER, installed)
-        for host in ("localhost", "10.0.0.53"):
+        for host in ("localhost", "10.1.2.5"):
             self.assertEqual(
                 _links(installed, host),
                 {

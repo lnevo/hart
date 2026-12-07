@@ -59,7 +59,7 @@ make desks
          ▼                                                     ▼
 ┌─────────────────┐                                  ┌──────────────────┐
 │ JMRI Turnouts / │◄── live MQTT reports ───────────│ MQTT broker       │
-│ Sensors / Blocks│                                  │ Pi (10.0.0.150)   │
+│ Sensors / Blocks│                                  │ Pi (RPi-JMRI)     │
 └────────┬────────┘                                  └────────┬─────────┘
          │                                                    │
          │  track/turnout/#  track/sensor/#                   │
