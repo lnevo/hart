@@ -104,6 +104,10 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L43 | Fewer re-merges and GitHub-only failures (2026-12-06's delay was mostly re-merging and re-running `check`). Lanes stop editing project pages: the edit guard refuses a subagent's edit of `wiki/projects/*.md`, the lane briefs say so, and `make land` prints the page and lane row to update after a merge. `make ready` runs the hooks' Python 3.9 test (#1762, #1767) and the changed test modules under `TZ=UTC` (#1737) (`github_parity.py`). The last lane to edit this page | process-engineer |
 | P-L44 | The main checkout stays on main. Built 2026-12-06 (#1781): the main guard refuses any checkout or switch off main there, including `gh pr checkout` and nested forms; review prompts read PRs with `gh pr diff` (review agents left it detached twice that day) | process-engineer |
 | P-L45 | `make ready BG=1 ETA=...` failed ("bgjob.py: ready does not take --eta"); three lane agents hit it on 2026-12-06. Built 2026-12-06 (#1788): BG=1 takes the flags ready.py takes | process-engineer |
+| P-L46 | Takeover records itself: `make takeover` run in the main checkout cannot write the Coordinator line, so the page named the old coordinator until a hand-made PR (#1790); takeover opens that page PR itself | process-engineer |
+| P-L47 | A merged lane drops its ETA: P-L44 merged (#1781) but stayed "ETA passed", and the warning's fix posted a new ETA instead; a lane whose PR merged is ended without a note, and the warning never suggests a new ETA for a merged lane | process-engineer |
+| P-L48 | `make capacity WAIT=1` (or a timeout) waits for a free slot and prints it; on 2026-12-06 P-L24 waited about 20 minutes on a hand-written polling loop | process-engineer |
+| P-L49 | Workflow agents and `make wt`: a lane agent sits in the workflow's own worktree, so `make wt TOPIC=` is refused, branch and folder names differ, its progress note cannot reach the main checkout, the isolation guard stops it reading another worktree that changes the same file, and `make ready` warns of a stale `.claude/ready-attribution.json`; make the tools treat the workflow worktree as the lane's | process-engineer |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -168,7 +172,7 @@ When the owner offers a resource for a task ("add a node if you need one"), the 
 Landed 2026-12-06: all of wave 4 (P-L29 #1737 last) and wave 5 except P-L18 and P-L24: P-L35 #1755 (the review line is a warning; work cannot mix between PRs; replaced P-L37), P-L42 #1762 and #1769 (ETAs keep themselves current, ruling R56), P-L43 #1770, P-L40 #1767, P-L39 #1763, P-L38 #1765 and #1773, P-L41 #1774 (ruling R54), P-L36 #1776, P-L22 #1779, P-L19 #1777, P-L17 #1780, P-L30 #1782, P-L44 #1781; also #1750 (shard names), #1757 (Needs attention holds only owner decisions), #1768 (test-order leak).
 
 1. Coordinator: hart-26 since 2026-12-06 20:38. P-L45 #1788 and P-L18 #1787 landed 2026-12-06.
-2. Left: P-L24 (debt cleanup; touches many files, so run it alone). Run each with the `lane` workflow; the coordinator updates the lane's row when it lands it (P-L43).
+2. Left: P-L24 (debt cleanup; touches many files, so run it alone; started 2026-12-06 21:20), then P-L46 to P-L49 (friction seen 2026-12-06 evening). Run each with the `lane` workflow; the coordinator updates the lane's row when it lands it (P-L43).
 3. Not verified: whether the PreToolUse payload carries `agent_id` (the restore allowance fails closed without it); whether a workflow agent's `opts.model` overrides its agent file's `model:` (P-L19); the first nightly random-order run (P-L38).
 4. Owner's report still owed: before/after numbers, what was skipped, and the lessons of 2026-12-05 and 2026-12-06; then the retro in Done when.
 
