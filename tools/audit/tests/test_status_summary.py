@@ -217,6 +217,18 @@ class MainStateTest(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--workflow") + 1], "nightly.yml")
         self.assertEqual(cmd[cmd.index("--branch") + 1], "main")
 
+    def test_nightly_ci_sees_a_red_run_behind_a_day_of_cancelled_slots(self):
+        runs = [{"conclusion": "cancelled", "createdAt": utc("06:41"), "url": f"c{i}"} for i in range(15)]
+        runs.append({"conclusion": "failure", "createdAt": utc("06:41", "2026-12-04"), "url": "red"})
+
+        def run(cmd, **kw):
+            limit = int(cmd[cmd.index("--limit") + 1])
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(runs[:limit]), "")
+
+        got = work.nightly_ci(run)
+        assert got is not None
+        self.assertEqual((got["conclusion"], got["url"]), ("failure", "red"))
+
     def test_nightly_ci_is_none_with_no_run_or_no_github(self):
         def empty(cmd, **kw):
             return subprocess.CompletedProcess(cmd, 0, "[]", "")

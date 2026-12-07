@@ -58,8 +58,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise ValueError("not a list of runs")
         verdict = decide(runs, args.run_id, args.event, datetime.now(UTC))
     except (ValueError, KeyError, TypeError) as exc:
-        print(f"nightly_due: cannot read the run list ({exc})", file=sys.stderr)
-        return 2
+        # why: a red due job counts as a verdict and holds off every slot for WINDOW; an extra run costs less
+        print(f"nightly_due: cannot read the run list ({exc}); the run goes on", file=sys.stderr)
+        verdict = Verdict(True, "the run list could not be read")
     print(f"due={'true' if verdict.due else 'false'}")
     print(f"{'due' if verdict.due else 'not due'}: {verdict.reason}", file=sys.stderr)
     return 0
