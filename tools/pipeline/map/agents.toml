@@ -236,6 +236,18 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/project_close.py"
+label = "project_close.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/project_close.py"
+desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Coordinator line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done."
+links = [
+  { to = "tools/agent/events.py", label = "project done event" },
+  { to = "tools/agent/lanes.py", label = "open_etas ends the ETAs" },
+]
+
+[[node]]
 id = "tools/agent/takeover_ship.py"
 label = "takeover_ship.py"
 kind = "generator"

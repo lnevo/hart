@@ -1,7 +1,7 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover lanes ask answer wt-sweep orient inflight whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover close-project lanes ask answer wt-sweep orient inflight whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -17,6 +17,9 @@ note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..
 
 takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree in place; from the main checkout a background job ships it in its own PR and lands it, log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
 	@python3 tools/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
+
+close-project:  ## Close a finished project, in a worktree: make close-project PROJECT=<slug>; sets the page's Status to done, removes its Coordinator line (ships with the worktree's PR) and ends its ETAs on the portal and in orient
+	@python3 tools/agent/project_close.py "$$PROJECT"
 
 lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
 	@python3 tools/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"

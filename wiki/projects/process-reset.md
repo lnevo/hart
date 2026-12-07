@@ -1,7 +1,6 @@
 # Process reset (2026-12-04)
 
 Status: done (2026-12-07)
-Coordinator: hart-26, since 2026-12-06 20:38
 
 Goal: Cuts the agent rules to a few that checks and hooks enforce, with code quality measured and only allowed to improve. Lanes ship through workflows, and the dashboard shows the owner the work and the decisions waiting.
 
