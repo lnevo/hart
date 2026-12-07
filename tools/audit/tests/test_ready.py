@@ -368,7 +368,7 @@ class Session(ReadyCase):
             )
         )
 
-    def test_a_stale_file_takes_the_session_from_the_environment_and_says_so(self) -> None:
+    def test_a_stale_file_takes_the_session_from_the_environment_without_a_warning(self) -> None:
         self.write("session_OLD1")
         said: list[str] = []
         self.change()
@@ -379,17 +379,17 @@ class Session(ReadyCase):
         self.assertNotIn("session_OLD1", log)
         self.assertIn("https://claude.ai/code/session_NEW2", self.gh.bodies[0])
         self.assertNotIn("session_OLD1", self.gh.bodies[0])
-        self.assertIn(
-            f"attribution: session_NEW2 from {R.SESSION_ENV}; {self.attribution} names session_OLD1, which is stale",
-            said,
-        )
+        self.assertIn(f"attribution: session_NEW2 from {R.SESSION_ENV}, the other lines from {self.attribution}", said)
+        self.assertFalse([line for line in said if "stale" in line or "session_OLD1" in line], said)
 
     def test_a_matching_file_is_used_as_written(self) -> None:
         self.write("session_SAME")
         with mock.patch.dict(os.environ, {R.SESSION_ENV: "session_SAME"}):
             got = R.read_attribution(self.wt)
         self.assertIn("Claude-Session: https://claude.ai/code/session_SAME", got.commit)
-        self.assertTrue(got.source.startswith("attribution: session_SAME from"), got.source)
+        self.assertEqual(
+            f"attribution: session_SAME from {R.SESSION_ENV}, the other lines from {self.attribution}", got.source
+        )
 
     def test_no_session_in_the_environment_prints_the_files_session(self) -> None:
         self.write("session_FILE")
