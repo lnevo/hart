@@ -18,7 +18,6 @@ FINISHED = ("merged", "done")
 SHOWN_DONE = ("closed", "merged", "done", "failed", "review")
 PAUSED_RUNS = ("queued", "running", "remote", "ci", "blocked")
 TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
-PORTAL_TRIGGERS = ("portal-stale", "portal-github")
 
 Item = dict[str, Any]
 
@@ -108,8 +107,8 @@ def unowned_pr(work: Item, pr: Item) -> bool:
 
 @check("github_notice", "GitHub not read and no portal notice raised", "work")
 def github_unnoticed(work: Item, _: Item) -> bool:
-    raised = any(e.get("kind") == "notice" and e.get("trigger") in PORTAL_TRIGGERS for e in work.get("events") or [])
-    return work.get("github") is False and not raised
+    # why: github_notice is set from the whole event log and again after the build raises the notice
+    return work.get("github") is False and not work.get("github_notice")
 
 
 def gaps(work: dict[str, Any]) -> dict[str, list[str]]:

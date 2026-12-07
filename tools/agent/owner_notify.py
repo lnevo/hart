@@ -241,7 +241,7 @@ def portal_stale(stamp: Mapping[str, Any] | None, now: datetime) -> list[Notice]
 def portal_github(github: bool, now: datetime) -> list[Notice]:
     if github:
         return []
-    return [Notice("portal-github", f"portal-github:{now.date().isoformat()}",
+    return [Notice("portal-github", work.GITHUB_NOTICE.format(date=now.date().isoformat()),
                    f"The status portal's minute build could not read GitHub at {now:%H:%M}: PR and check states there "
                    "are behind. Check gh's file login (dashboard skill).")]  # fmt: skip
 
@@ -251,7 +251,8 @@ def raised_keys(evs: Iterable[Mapping[str, Any]]) -> set[str]:
 
 
 def after_build(github: bool, now: datetime, path: Path = PORTAL_STAMP, run: Run = run_cmd) -> list[str]:
-    found = portal_stale(read_stamp(path), now) + portal_github(github, now)
+    # why: no portal-stale here; this build's own gap is a Mac sleep, and the hourly check reads the stamp it keeps
+    found = portal_github(github, now)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps({"built": now.isoformat(timespec="seconds"), "github": github}), encoding="utf-8")

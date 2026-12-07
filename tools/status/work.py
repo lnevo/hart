@@ -26,7 +26,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 CODE = Path(__file__).resolve().parents[2]
 REPO = Path(
@@ -48,6 +48,7 @@ SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran lon
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
 PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
 MERGED_NOTE = re.compile(r"merged #\d+", re.I)
+GITHUB_NOTICE = "portal-github:{date}"  # why: owner_notify raises it once a day; work_check reads whether it was raised
 Run = Callable[..., Any]
 _LANES: list[ModuleType | None] = []
 
@@ -651,6 +652,12 @@ def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime
         ln.eta, ln.eta_at = b.eta, b.eta_at
 
 
+def github_notice(evs: Iterable[dict[str, Any]], now: datetime) -> str:
+    """The key of today's GitHub-not-read portal notice when one was raised (sent or not), else ""."""
+    key = GITHUB_NOTICE.format(date=now.date().isoformat())
+    return key if any(e.get("kind") == "notice" and e.get("key") == key for e in evs) else ""
+
+
 def build(
     evs: list[dict[str, Any]],
     prs: list[dict[str, Any]] | None,
@@ -697,6 +704,7 @@ def build(
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
+        "github_notice": github_notice(evs, now),  # why: read from every event since DAYS, not the shown window
         "projects": [asdict(p) for p in projects],
         "open_prs": [
             {

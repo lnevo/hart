@@ -109,10 +109,15 @@ def write(dest: Path, obj: Any) -> None:
 
 def portal_notice(work_json: Path) -> list[str]:
     try:
-        github = json.loads(work_json.read_text(encoding="utf-8")).get("github") is True
+        data = json.loads(work_json.read_text(encoding="utf-8"))
+        now = work.events.now()
         import owner_notify
 
-        return [line for line in owner_notify.after_build(github, work.events.now()) if "none new" not in line]
+        lines = [line for line in owner_notify.after_build(data.get("github") is True, now) if "none new" not in line]
+        # why: work.json was written before this notice existed; summary.json's github_notice count reads it next
+        data["github_notice"] = work.github_notice(work.events.read(now.date()), now)
+        write(work_json, data)
+        return lines
     except (
         Exception,
         SystemExit,

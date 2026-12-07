@@ -224,14 +224,15 @@ class ItemSixPortalNotice(unittest.TestCase):
         self.assertEqual(len(evs), 1, "one notice per outage day, never one a minute")
         self.assertEqual(len(self.sent), 1)
 
-    def test_a_gap_since_the_last_build_raises_one_stale_notice(self) -> None:
+    def test_the_first_build_after_a_mac_sleep_raises_no_stale_notice(self) -> None:
         evs: list[dict[str, Any]] = []
         self.after(True, NOW, evs)
         self.after(True, NOW + timedelta(minutes=1), evs)
-        self.assertEqual(evs, [])
         self.after(True, NOW + timedelta(minutes=30), evs)
-        self.assertEqual([e["trigger"] for e in evs], ["portal-stale"])
-        self.assertEqual(json.loads(self.stamp.read_text())["built"], (NOW + timedelta(minutes=30)).isoformat())
+        self.after(True, NOW + timedelta(hours=9), evs)
+        self.assertEqual(evs, [], "a gap the build itself ends is a sleep; only the hourly check raises portal-stale")
+        self.assertEqual(self.sent, [])
+        self.assertEqual(json.loads(self.stamp.read_text())["built"], (NOW + timedelta(hours=9)).isoformat())
 
     def test_the_hourly_check_sees_a_build_that_stopped(self) -> None:
         stamp = {"built": NOW.isoformat()}
@@ -249,10 +250,35 @@ class ItemSixPortalNotice(unittest.TestCase):
             self.assertEqual(build.portal_notice(work_json), ["notice: x"])
         self.assertIs(after.call_args.args[0], False)
 
+    def test_the_build_marks_work_json_once_its_notice_is_raised(self) -> None:
+        work_json = self.dir / "work.json"
+        work_json.write_text(json.dumps({"github": False, "github_notice": "", "events": []}))
+        raised = [{"kind": "notice", "trigger": "portal-github", "key": "portal-github:2026-12-07"}]
+        with (
+            unittest.mock.patch.object(owner_notify, "after_build", return_value=["notice: x"]),
+            unittest.mock.patch.object(work.events, "now", return_value=NOW),
+            unittest.mock.patch.object(work.events, "read", return_value=iter(raised)) as read,
+        ):
+            build.portal_notice(work_json)
+        self.assertEqual(read.call_args.args[0], NOW.date())
+        data = json.loads(work_json.read_text())
+        self.assertEqual(data["github_notice"], "portal-github:2026-12-07")
+        self.assertEqual(work_check.gaps(data)["github_notice"], [], "the same build's summary sees the notice")
+
+    def test_the_count_reads_every_event_not_the_shown_window(self) -> None:
+        notice = {"kind": "notice", "at": at("08:00"), "trigger": "portal-github", "key": "portal-github:2026-12-07"}
+        later = [{"kind": "note", "at": at("09:00"), "text": f"n{i}"} for i in range(work.EVENTS_SHOWN + 50)]
+        data = work.build([notice, *later], None, {}, [], NOW, name_check=lambda _t: None)
+        self.assertNotIn("notice", [e["kind"] for e in data["events"]], "the morning notice left the shown window")
+        self.assertEqual(data["github_notice"], "portal-github:2026-12-07")
+        self.assertEqual(work_check.gaps(data)["github_notice"], [])
+        yesterday = dict(notice, key="portal-github:2026-12-06")
+        self.assertEqual(work.build([yesterday], None, {}, [], NOW, name_check=lambda _t: None)["github_notice"], "")
+
     def test_the_count_flags_github_down_with_no_notice(self) -> None:
-        self.assertEqual(work_check.gaps({"github": False, "events": []})["github_notice"], ["work.json"])
-        raised = [{"kind": "notice", "trigger": "portal-github"}]
-        self.assertEqual(work_check.gaps({"github": False, "events": raised})["github_notice"], [])
+        self.assertEqual(work_check.gaps({"github": False, "github_notice": ""})["github_notice"], ["work.json"])
+        self.assertEqual(work_check.gaps({"github": False, "github_notice": "portal-github:2026-12-07"})["github_notice"], [])
+        self.assertEqual(work_check.gaps({"github": True})["github_notice"], [])
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
