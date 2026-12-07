@@ -475,6 +475,7 @@ class PhotoStages(_Repo):
                     "bucket": "curated",
                     "src": "assets/archive/h1.jpg",
                     "thumb": "assets/archive/thumbs/h1.jpg",
+                    "thumb_webp": "assets/archive/thumbs/h1.webp",
                     "width": 300,
                     "height": 200,
                 }
@@ -671,8 +672,10 @@ class FullBuild(_Repo):
         "about/index.html",
         "assets/archive/h1.jpg",
         "assets/archive/thumbs/h1.jpg",
+        "assets/archive/thumbs/h1.webp",
         "assets/gallery/night/p1.jpg",
         "assets/gallery/thumbs/night/p1.jpg",
+        "assets/gallery/thumbs/night/p1.webp",
         "assets/logos/a.png",
         "assets/search/assets-archive-thumbs-h1.jpg",
         "data/archive.json",

@@ -125,7 +125,7 @@ def _vendor_fleet_images(path: Path, dest_root: Path, max_px: int = 1600, subdir
 # _render_jpeg, so a change to how photos are drawn never reuses copies drawn the old way.
 JPEG_CACHE_ENV = "HART_WEB_JPEG_CACHE"
 JPEG_CACHE_KEEP_DAYS = 60
-_CACHED_NAME = re.compile(r"^[0-9a-f]{64}(\.jpg|\.\d+\.tmp)$")  # only these are the cache's own files
+_CACHED_NAME = re.compile(r"^[0-9a-f]{64}(\.jpg|\.webp|\.\d+\.tmp)$")  # only these are the cache's own files
 
 
 def _jpeg_cache() -> Path | None:
@@ -227,6 +227,61 @@ def _render_jpeg(src: Path, out: Path, max_px: int) -> None:
 _RENDER_SOURCE = inspect.getsource(_render_jpeg)  # read once, as written: part of every cache key
 
 
+THUMB_WEBP_QUALITY = 74
+THUMB_WEBP_MIN_GAIN = 0.15  # a WebP thumbnail is kept only when it is at least this much smaller than the JPEG
+
+
+def _render_thumb_webp(jpg: Path, out: Path) -> None:
+    from PIL import Image, ImageOps
+
+    with Image.open(jpg) as im:
+        icc = im.info.get("icc_profile")
+        ImageOps.exif_transpose(im).convert("RGB").save(
+            out, "WEBP", quality=THUMB_WEBP_QUALITY, method=6, **({"icc_profile": icc} if icc else {})
+        )
+
+
+_THUMB_WEBP_SOURCE = inspect.getsource(_render_thumb_webp)
+
+
+def _thumb_webp(jpg: Path) -> bool:
+    """Write <jpg>.webp (same size) beside a grid thumbnail JPEG when it is at least 15% smaller; True if kept.
+    A WebP made before from the same JPEG bytes and drawing code comes from the cache (the JPEG itself is cached by
+    _web_jpeg); a stale companion is removed. Thumbnails are always RGB JPEGs, so no PNG or animation case arises."""
+    _require_pillow(f"WebP thumbnail for {jpg.name}")
+    webp = jpg.with_suffix(".webp")
+    cache = _jpeg_cache()
+    if cache is None:
+        _render_thumb_webp(jpg, webp)
+    else:
+        h = hashlib.sha256(f"{_THUMB_WEBP_SOURCE}|{THUMB_WEBP_QUALITY}|{_render_key().decode()}|".encode())
+        h.update(jpg.read_bytes())
+        kept = cache / f"{h.hexdigest()}.webp"
+        try:
+            shutil.copyfile(kept, webp)  # a fresh time stamp, as _web_jpeg does
+            os.utime(kept)
+        except FileNotFoundError:
+            tmp = kept.with_name(f"{kept.stem}.{os.getpid()}.tmp")
+            try:
+                _render_thumb_webp(jpg, tmp)
+                os.replace(tmp, kept)
+            finally:
+                tmp.unlink(missing_ok=True)
+            shutil.copyfile(kept, webp)
+    if webp.stat().st_size > jpg.stat().st_size * (1 - THUMB_WEBP_MIN_GAIN):
+        webp.unlink()
+        return False
+    return True
+
+
+def _record_thumb_webp(item: dict, dest_root: Path, thumb: Path) -> None:
+    """Make the thumbnail's WebP and set item["thumb_webp"] (dropped when it does not pay)."""
+    if _thumb_webp(dest_root / thumb):
+        item["thumb_webp"] = thumb.with_suffix(".webp").as_posix()
+    else:
+        item.pop("thumb_webp", None)
+
+
 def _gallery_thumbs(path: Path, dest_root: Path, subdir: str, thumb_px: int = 640) -> None:
     """Give every local gallery image a grid thumbnail (assets/<subdir>/thumbs/) and its full size.
 
@@ -253,6 +308,7 @@ def _gallery_thumbs(path: Path, dest_root: Path, subdir: str, thumb_px: int = 64
             continue
         _web_jpeg(src, dest_root / thumb, thumb_px)
         item["thumb"] = thumb.as_posix()
+        _record_thumb_webp(item, dest_root, thumb)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -317,6 +373,7 @@ def _vendor_archive_images(
             thumb = Path("assets") / "archive" / "thumbs" / f"{slug}.jpg"
             _web_jpeg(src, dest_root / thumb, thumb_px)
             item["thumb"] = thumb.as_posix()
+            _record_thumb_webp(item, dest_root, thumb)
             from PIL import Image  # _web_jpeg above has required Pillow
 
             try:  # the original's size, for the grid to reserve the thumbnail's space before it loads

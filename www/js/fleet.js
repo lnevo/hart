@@ -11,11 +11,14 @@
   // Grid, list, and strip show the build's thumbnail (item.thumb, with the full image's width/height
   // to reserve space); the stage and lightbox open the full src.
   function thumbImg(it, alt) {
-    return (
+    var img =
       '<img src="' + esc(resolveSrc(it.thumb || it.src)) + '" alt="' + esc(alt) + '"' +
       (it.width && it.height ? ' width="' + Number(it.width) + '" height="' + Number(it.height) + '"' : "") +
-      ' loading="lazy" decoding="async">'
-    );
+      ' loading="lazy" decoding="async">';
+    // thumb_webp: the build's WebP copy of the thumbnail; the img stays the fallback and the lightbox's trigger.
+    return it.thumb && it.thumb_webp
+      ? '<picture><source type="image/webp" srcset="' + esc(resolveSrc(it.thumb_webp)) + '">' + img + "</picture>"
+      : img;
   }
 
   function resolveSrc(src) {
