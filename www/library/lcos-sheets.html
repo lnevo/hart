@@ -79,14 +79,14 @@
     .lcs-set { font-size: 0.75rem; font-weight: 700; padding: 1px 7px; border-radius: 99px; white-space: nowrap; display: inline-block; }
     .lcs-set.Stop { background: color-mix(in srgb, var(--lamp-r) 18%, transparent); color: var(--lamp-r); }
     /* Pill text is the lamp colour darkened (light themes) or lightened (dark themes) to 4.5:1 on its tinted ground. */
-    .lcs-set.Stop { color: #9d231e; }
-    .lcs-set.Clear, .lcs-set.Main, .lcs-set.Divergent { color: #13622c; }
+    .lcs-set.Stop { color: #9d231e; } /* colour-ok: lamp text shade */
+    .lcs-set.Clear, .lcs-set.Main, .lcs-set.Divergent { color: #13622c; } /* colour-ok: lamp text shade */
     /* Dark themes. */
-    html[data-theme="dark"] .lcs-set.Stop { color: #ec8480; }
-    html[data-theme="dark"] .lcs-set.Clear, html[data-theme="dark"] .lcs-set.Main, html[data-theme="dark"] .lcs-set.Divergent { color: #6cc388; }
+    html[data-theme="dark"] .lcs-set.Stop { color: #ec8480; } /* colour-ok: lamp text shade */
+    html[data-theme="dark"] .lcs-set.Clear, html[data-theme="dark"] .lcs-set.Main, html[data-theme="dark"] .lcs-set.Divergent { color: #6cc388; } /* colour-ok: lamp text shade */
     @media (prefers-color-scheme: dark) {
-      html[data-theme="device"] .lcs-set.Stop { color: #ec8480; }
-      html[data-theme="device"] .lcs-set.Clear, html[data-theme="device"] .lcs-set.Main, html[data-theme="device"] .lcs-set.Divergent { color: #6cc388; }
+      html[data-theme="device"] .lcs-set.Stop { color: #ec8480; } /* colour-ok: lamp text shade */
+      html[data-theme="device"] .lcs-set.Clear, html[data-theme="device"] .lcs-set.Main, html[data-theme="device"] .lcs-set.Divergent { color: #6cc388; } /* colour-ok: lamp text shade */
     }
     .lcs-set.Approach { background: color-mix(in srgb, var(--lamp-y) 25%, transparent); color: var(--accent-text); }
     .lcs-foot { font-size: 0.8rem; color: var(--muted); margin: 0.5rem 0 0; }
