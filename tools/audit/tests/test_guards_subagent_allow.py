@@ -115,6 +115,126 @@ class GitRestore(Worktrees):
             with self.subTest(command):
                 self.assertNotEqual(self.rule(command, self.wt), "")
 
+    def test_checkout_of_paths_after_a_separator_passes_like_restore(self) -> None:
+        for command in (
+            "git checkout -- a.txt",
+            "git checkout -q -- a.txt b.txt",
+            "git checkout HEAD -- a.txt",
+            "git checkout origin/main -- a.txt",
+            "git checkout --theirs -- a.txt",
+            "git checkout -- . && git status --short",
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command, self.wt), "")
+        self.assertEqual(run(SUBAGENT_GUARD, "git checkout -- a.txt", self.wt, "builder", "a1b2").returncode, 0)
+
+    def test_checkout_that_could_switch_or_reach_out_is_refused(self) -> None:
+        for command in (
+            "git checkout a.txt",
+            "git checkout main",
+            "git checkout --theirs a.txt",
+            "git checkout -b x -- a.txt",
+            "git checkout -B x --",
+            "git checkout -f HEAD -- a.txt",
+            "git checkout HEAD main -- a.txt",
+            "git checkout -- ../../../a.txt",
+            f"git checkout -- {self.main}/a.txt",
+            "git checkout --",
+            "git checkout $R -- a.txt",
+        ):
+            with self.subTest(command):
+                self.assertNotEqual(self.rule(command, self.wt), "")
+        self.assertEqual(self.rule("git checkout -- a.txt", self.main), "git-write")
+        self.assertEqual(self.rule("git checkout -- a.txt", self.other), "git-write")
+
+    def test_a_leading_cd_into_the_own_worktree_passes(self) -> None:
+        sub = os.path.join(self.wt, "sub")
+        for command in (
+            f"cd {self.wt} && git restore a.txt",
+            f"cd {self.wt}; git checkout -- a.txt",
+            f"cd {sub} && git restore ../a.txt",
+            "cd ./sub && git restore ../a.txt",
+            "cd . && git restore a.txt",
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command, self.wt), "")
+
+    def test_a_cd_anywhere_else_is_refused(self) -> None:
+        for command in (
+            f"cd {self.main} && git restore a.txt",
+            f"cd {self.other} && git checkout -- a.txt",
+            f"cd {self.wt} && cd {self.main} && git restore a.txt",
+            f"cd {self.wt} && git -C {self.main} restore a.txt",
+            f"cd {self.wt} && (cd {self.main}; git restore a.txt)",
+            "cd .. && git restore a.txt",
+            "cd $HOME && git restore a.txt",
+            f"ls; cd {self.wt} && git restore a.txt",
+            f"cd {self.wt} && git restore ../../../a.txt",
+        ):
+            with self.subTest(command):
+                self.assertNotEqual(self.rule(command, self.wt), "")
+
+    def test_a_quoted_escaped_wrapped_or_nested_cd_after_the_leading_cd_is_refused(self) -> None:
+        w, m, o = self.wt, self.main, self.other
+        for command in (
+            f"cd {w} && \\cd {m} && git restore a.txt",
+            f"cd {w} && 'cd' {m} && git checkout -- a.txt",
+            f'cd {w} && "cd" {m} && git restore a.txt',
+            f"cd {w} && c\\d {m} && git restore a.txt",
+            f"cd {w} && builtin cd {m} && git restore a.txt",
+            f"cd {w} && command cd {o} && git checkout -- a.txt",
+            f"cd {w} && exec cd {m}; git restore a.txt",
+            f"cd {w} && eval cd {m}; git restore a.txt",
+            f"cd {w} && pushd {m} && git restore a.txt",
+            f"cd {w} && pushd {m} && popd && git restore a.txt",
+            f"cd {w} && echo $(cd {m}) && git restore a.txt",
+            f"cd {w} && echo `cd {m}` && git restore a.txt",
+            f"cd {w} && (\\cd {m}; git restore a.txt)",
+            f"cd {w} && {{ 'cd' {m}; git restore a.txt; }}",
+            f"cd {w} && x=cd; $x {m} && git restore a.txt",
+            f"cd {w} && {m} && git restore a.txt",
+            f"cd {w} && echo 'unclosed && git restore a.txt",
+            f"cd {w} && chdir {m} && git restore a.txt",
+            f"cd {w} && 'chdir' {m} && git checkout -- a.txt",
+            f"cd {w} && ~ && git restore a.txt",
+            f"cd {w} && ~/x && git checkout -- a.txt",
+        ):
+            with self.subTest(command):
+                self.assertNotEqual(self.rule(command, self.wt), "")
+
+    def test_a_quoted_or_escaped_cd_without_a_leading_cd_is_refused(self) -> None:
+        for command in (
+            f"\\cd {self.main} && git restore a.txt",
+            f"'cd' {self.main} && git checkout -- a.txt",
+            f'"cd" {self.other} && git restore a.txt',
+            f"builtin cd {self.main} && git restore a.txt",
+            f"command cd {self.main} && git restore a.txt",
+            f"pushd {self.main}; git checkout -- a.txt",
+            f"chdir {self.main} && git restore a.txt",
+            f"builtin chdir {self.main}; git checkout -- a.txt",
+            "~ && git restore a.txt",
+            "~/hart && git restore a.txt",
+            f"echo $(cd {self.main}); git restore a.txt",
+            f"(\\cd {self.main}; git restore a.txt)",
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command, self.wt), "git-write")
+
+    def test_a_cd_word_the_shell_reads_as_an_option_or_through_cdpath_is_refused(self) -> None:
+        for name in ("-P", "-L", "-2", "+1", "sub"):
+            os.makedirs(os.path.join(self.wt, name), exist_ok=True)
+        for command in (
+            "cd -P && git restore a.txt",
+            "cd -L && git restore a.txt",
+            "cd -2 && git checkout -- a.txt",
+            "cd +1 && git restore a.txt",
+            "cd - && git restore a.txt",
+            "cd sub && git restore ../a.txt",
+            "cd sub/ && git restore ../a.txt",
+        ):
+            with self.subTest(command):
+                self.assertNotEqual(self.rule(command, self.wt), "")
+
     def test_the_other_git_writes_stay_refused_in_the_own_worktree(self) -> None:
         for command in ("git checkout a.txt", "git reset --hard", "git clean -fd", "git stash", "git commit -m x"):
             with self.subTest(command):
