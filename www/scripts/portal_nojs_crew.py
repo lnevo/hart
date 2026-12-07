@@ -375,7 +375,10 @@ class Crew:
         sheets = m.get("sheets") or []
         if self.archive or len(sheets) < 2:
             return ""
-        links = [(f"sheet-{i}", self.d["sheets"][i][0]) for i in sheets] + [("tracks-h", "Tracks"), ("connects-h", "Connects to")]
+        links = [(f"sheet-{i}", self.d["sheets"][i][0]) for i in sheets] + [
+            ("tracks-h", "Tracks"),
+            ("connects-h", "Connects to"),
+        ]
         return (
             '<nav class="jump no-print" aria-label="On this page"><ul>'
             + join(links, lambda l: f'<li><a href="#{esc(l[0])}">{esc(l[1])}</a></li>')
