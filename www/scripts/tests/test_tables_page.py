@@ -99,7 +99,7 @@ class Facts(unittest.TestCase):
         self.assertEqual(self.f["top"], len(list(root)))
 
     def test_only_an_os_block_and_its_parts_share_a_detector(self):
-        # the yard throats went; since step 5 part 2 (owner, 2026-11-20) a part on every level is a block of its own on
+        # the yard throats went; since step 5 part 2 a part on every level is a block of its own on
         # the occupancy sensor of the OS block it is part of (devices.csv part_of), so each such OS block's sensor is
         # shared, and no other
         from hartlib import devices

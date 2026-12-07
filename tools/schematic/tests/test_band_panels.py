@@ -155,7 +155,7 @@ class RealBuild(unittest.TestCase):
                 )
 
     def test_each_band_opens_on_its_track_with_a_margin_above_and_below(self) -> None:
-        """Owner, 2026-11-22: every band panel's topmost element MARGIN px from the top, the panel its band plus
+        """Every band panel's topmost element MARGIN px from the top, the panel its band plus
         MARGIN below."""
         moves = {r["name"]: r["translation"] for r in self.report}
         self.assertLess(moves["Main Level"][1], 0)

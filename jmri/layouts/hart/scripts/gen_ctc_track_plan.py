@@ -357,7 +357,7 @@ TURNOUT = """<turnouticon turnout="{name}" x="{x}" y="{y}" level="7" forcecontro
       <iconmaps />
     </turnouticon>"""
 
-# Occupancy jewels are display only (forcecontroloff): a click must never set a block occupied (owner, 2026-11-15).
+# Occupancy jewels are display only (forcecontroloff): a click must never set a block occupied (R48).
 LAMP = """<sensoricon sensor="{sensor}" x="{x}" y="{y}" level="10" forcecontroloff="true" hidden="no" positionable="true" showtooltip="true" editable="true" momentary="false" icon="yes" class="jmri.jmrit.display.configurexml.SensorIconXml">
       <tooltip>{tip}</tooltip>
       <active url="{u}sensor/red-on.gif" scale="1.0">

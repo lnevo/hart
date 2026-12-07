@@ -393,7 +393,7 @@ class MasterBeans(unittest.TestCase):
                 tb.base([r.cells() for r in D.load(p)], lengths=LENGTHS)
 
     def test_the_committed_master_reads_into_a_base(self) -> None:
-        """Every level's blocks (naming-layers step 11): staging's 45 and its 14 parts (owner, 2026-11-20), and main
+        """Every level's blocks (naming-layers step 11): staging's 45 and its 14 parts, and main
         and upper's 126; and the startup LogixNG of the main and upper virtual detectors and turnouts."""
         root = tb.base().root
         self.assertEqual(59 + 126, len(tables.blocks(root)))

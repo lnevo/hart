@@ -27,7 +27,7 @@ def row(name, comment, *, level=apc.levels.STAGING, layer="block", stop="yes"):
 
 class StationComments(unittest.TestCase):
     def test_the_live_master_marks_no_station_while_they_are_parked(self):
-        """The stations are parked with the stations topic (owner, 2026-11-22): the master's `stop` is empty."""
+        """The stations are parked with the stations topic (R13): the master's `stop` is empty."""
         self.assertEqual(apc.station_comments(), {})
 
     def test_the_detector_reads_first_as_the_tables_build_writes_it(self):

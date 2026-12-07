@@ -4,7 +4,7 @@
     python3 tools/wiring/write_inventory.py           # write v86
     python3 tools/wiring/write_inventory.py --check   # exit 1 if v86 differs from what the sources give
 
-The workbook is a view: nobody edits it (owner, 2026-11-20). It is written from scratch from
+The workbook is a view: nobody edits it. It is written from scratch from
   The device master           every level's turnouts, feedback, heads, masts and detectors, with the
                                                ports in their wiring text. Staging's are written from wiring.csv (the
                                                physical wiring source, as JMRI has it wired), main and upper's by
@@ -20,10 +20,10 @@ The workbook is a view: nobody edits it (owner, 2026-11-20). It is written from 
 One row per port, as the inventory always had: turnouts on the OU boards their wiring names, feedback on DNIN8 boards,
 heads on OU boards, detectors on B devices (two blocks each), and wiring.csv's fascia buttons, relays and
 calibration relays (the relay that resets the DCC power so a node's detectors calibrate; every node with detectors
-has one, owner 2026-11-21). Staging's rows are only what is wired, reserved, or a README head marked planned; main and upper's follow the rule's
+has one). Staging's rows are only what is wired, reserved, or a README head marked planned; main and upper's follow the rule's
 boards (12V boards for turnouts first, 5V boards after them, pin 8 of the first 5V board for the calibration relay)
-and are shaded light blue (owner, 2026-11-15). The workbooks before it, the imported
-v84 and the v85 written from it, are history in archive/ (owner, 2026-11-20).
+and are shaded light blue. The workbooks before it, the imported
+v84 and the v85 written from it, are history in archive/.
 
 v86 is an output only (ADR-039): www/scripts/build_wiring_json.py and create_wiring_schematic_ppt.py take the same
 sheets from workbook(), built in memory, and never open the file.
@@ -68,7 +68,7 @@ NODES = SOURCES.lcos_nodes
 
 LEVEL_NAME = {"1": "Staging", "2": "Main", "3": "Upper"}
 DESIGN = ("2", "3")  # main and upper: the rule's draft, shaded
-SHADE = PatternFill("solid", fgColor="DDEBF7")  # light blue: every main and upper level row (owner, 2026-11-15)
+SHADE = PatternFill("solid", fgColor="DDEBF7")  # light blue: every main and upper level row
 PORT = re.compile(r"(OU|IN): (\d+) Ports: ([\d,]+)$")
 GROUPS = re.compile(r"(OU|IN): (\d+) Ports: ([\d,]+)")  # every board's pins of a wiring text (a head may span two)
 NODE_K = re.compile(r"^Node: (\d+) (Turnout|Signal|Sensor|Block): (\d+)")
@@ -319,7 +319,7 @@ CAL_NOTE = "resets the DCC power so the node's block detectors calibrate"
 
 
 def calibration(nodes: dict[int, Node]) -> None:
-    """Every node with block detectors has a calibration relay port (owner, 2026-11-21). Staging's are wiring.csv's
+    """Every node with block detectors has a calibration relay port. Staging's are wiring.csv's
     rows (add_local); a main or upper node without one gets the rule's, pin 8 of its first 5V board. FactsError on a
     staging node with detectors and no calibration row, or a rule pin something else holds."""
     for n in nodes.values():
@@ -606,7 +606,7 @@ def take_role(
 
 def turnout_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
     """One row per turnout, but a staging crossover (Switch 7, 23, 35: one turnout, two OS blocks) has one row per
-    half, each with its own entry and exit slots (owner, 2026-11-21); the turnout, DCC and button facts repeat."""
+    half, each with its own entry and exit slots; the turnout, DCC and button facts repeat."""
     ws = sheet(wb, "TurnoutSummary", TURNOUT_COLUMNS)
     fb = {name: port for n in nodes.values() for name, port in n.feedback}
     button = {

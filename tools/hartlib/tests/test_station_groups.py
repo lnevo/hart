@@ -1,6 +1,6 @@
 """hartlib.railroad_facts: the stations of stations.csv, staging's desk areas built from their desk codes (the stations
 that share a code, a nested station's switches its own), and station_group_rows, the desk areas in the older
-control_points.csv shape (level-unification step 8; owner 2026-11-20)."""
+control_points.csv shape (level-unification step 8)."""
 
 import sys
 import tempfile
@@ -56,7 +56,7 @@ class TheRepo(Files):
         self.assertEqual({a.level for a in areas}, {1})
 
     def test_the_desk_plates_are_the_hand_built_desks_less_plane(self):
-        # owner, 2026-11-21: the control point plates the hand-built CATS desk had, now from stations.csv; Brick and
+        # the control point plates the hand-built CATS desk had, now from stations.csv; Brick and
         # Plane are one, Brick Plane (ADR-024)
         self.assertEqual(
             [s.name for s in rf.read_stations(STATIONS) if s.desk_plate],

@@ -1,5 +1,5 @@
 """hartlib.block_lengths: the plan file and the measured file, the two answers (plan and operating length), and the
-readers on each side (ADR-039 lane L8, owner 2026-11-25).
+readers on each side (ADR-039 lane L8).
 
 A reader of the plan length (the schematic, the Layout Editor drawing, mast and signal placement, the levels and
 layout pages) never calls the operating reader, and a reader of the operating length (the Dispatcher's block lengths

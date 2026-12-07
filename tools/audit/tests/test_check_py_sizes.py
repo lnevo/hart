@@ -85,6 +85,19 @@ class Scratch(ScratchRepo):
         self.assertEqual(rc, 1)
         self.assertIn("a/big.py: grew from 900 to 901 lines", out)
 
+    def test_only_the_file_that_grew_is_named_and_untouched_debt_passes(self) -> None:
+        self.put("a/big.py", 900)
+        self.put("a/old.sh", 600)
+        self.put("a/small.py", 100)
+        self.base()
+        self.put("a/small.py", 120)
+        self.assertEqual(self.run_main()[0], 0)
+        self.put("a/big.py", 901)
+        rc, out, _ = self.run_main()
+        self.assertEqual(rc, 1)
+        self.assertIn("1 problem(s)", out)
+        self.assertNotIn("a/old.sh", out)
+
     def test_a_file_over_its_limit_may_shrink(self) -> None:
         self.put("a/big.py", 900)
         self.base()
