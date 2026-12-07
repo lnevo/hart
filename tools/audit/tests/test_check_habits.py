@@ -311,14 +311,36 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("tools/lib.py: import-exit 0 -> 1", out)
 
-    def test_a_count_moved_between_files_passes(self) -> None:
+    def test_a_count_may_not_move_between_files(self) -> None:
         self.put("tools/a.py", "exec('x')\nexec('y')\n")
         self.put("tools/b.py", "x = 1\n")
         self.base()
         self.put("tools/a.py", "x = 1\n")
         self.put("tools/b.py", "exec('x')\nexec('y')\n")
         code, out, _ = self.run_main()
-        self.assertEqual(code, 0, out)
+        self.assertEqual(code, 1)
+        self.assertIn("tools/b.py: exec-parts 0 -> 2", out)
+        self.assertNotIn("tools/a.py: exec-parts", out)
+
+    def test_a_split_into_a_new_file_fails(self) -> None:
+        self.put("tools/lib.py", "import sys\nif not sys.argv:\n    sys.exit(1)\nexec('x')\nY = 2\n")
+        self.put("tools/user.py", "import lib\nimport part\n")
+        self.base()
+        self.put("tools/lib.py", "Y = 2\n")
+        self.put("tools/part.py", "import sys\nif not sys.argv:\n    sys.exit(1)\nexec('x')\n")
+        code, out, _ = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("tools/part.py: import-exit 0 -> 1", out)
+        self.assertIn("tools/part.py: exec-parts 0 -> 1", out)
+        self.assertIn("each file is held to its own count", out)
+
+    def test_habit_rises_holds_each_file_to_its_rename_source(self) -> None:
+        was = {"tools/old.py": {"exec-parts": 2}, "tools/gone.py": {"import-exit": 1}}
+        now = {"tools/new.py": {"exec-parts": 2}, "tools/other.py": {"import-exit": 1}}
+        self.assertEqual(
+            H.habit_rises(now, was, {"tools/new.py": "tools/old.py"}), ["tools/other.py: import-exit 0 -> 1"]
+        )
+        self.assertEqual(len(H.habit_rises(now, was)), 2)
 
     def test_a_fall_passes_and_a_later_rise_counts_from_the_fall(self) -> None:
         self.put("tools/a.py", "exec('x')\nexec('y')\n")

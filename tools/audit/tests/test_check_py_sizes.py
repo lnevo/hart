@@ -128,6 +128,16 @@ class Scratch(ScratchRepo):
         self.put("a/new.py", 900)
         self.assertEqual(self.run_main()[0], 1)
 
+    def test_a_split_part_over_its_limit_fails_while_the_rest_shrinks(self) -> None:
+        self.put("a/big.py", 1800)
+        self.base()
+        self.put("a/big.py", 900)
+        self.put("a/part.py", 900)
+        rc, out, _ = self.run_main()
+        self.assertEqual(rc, 1)
+        self.assertIn("a/part.py: 900 lines, over its 800-line limit: split it", out)
+        self.assertNotIn("a/big.py", out)
+
     def test_a_renamed_file_is_measured_against_its_source(self) -> None:
         self.put("a/big.py", 1000)
         self.base()
