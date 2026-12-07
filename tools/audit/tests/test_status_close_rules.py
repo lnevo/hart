@@ -216,7 +216,9 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         self.assertEqual(work_check.gaps(data)["done_shows"], [])
         data = work.build(evs, [pr(4, "dependabot/pip/z")], {}, [], NOW, name_check=lambda _t: None)
         (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
-        self.assertEqual((dep["status"], dep["lanes"][0]["status"]), ("running", "queued"), "a new PR opens the next batch")
+        self.assertEqual(
+            (dep["status"], dep["lanes"][0]["status"]), ("running", "queued"), "a new PR opens the next batch"
+        )
 
     def test_next_batch_is_this_monday_when_still_ahead(self) -> None:
         self.assertEqual(close_rules.next_batch(NOW.replace(hour=8)), NOW.replace(hour=9))

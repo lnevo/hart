@@ -125,9 +125,9 @@ def gaps(work: dict[str, Any]) -> dict[str, list[str]]:
         if c.scope == "work" and c.gap(work, {}):
             out[c.name].append("work.json")
     open_nums = {pr.get("number") for pr in work.get("open_prs") or []}
-    for p in work.get("projects") or []:
-        pid = str(p.get("id", "?"))
-        p = p | {OPEN: open_nums}
+    for item in work.get("projects") or []:
+        pid = str(item.get("id", "?"))
+        p = item | {OPEN: open_nums}
         for c in CHECKS:
             if c.scope == "project" and c.gap(p, {}):
                 out[c.name].append(pid)
