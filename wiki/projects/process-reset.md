@@ -202,7 +202,7 @@ What to fix, each a lane:
 
 - Rework cost more than building: shared page rows merged again and again. One page PR per wave, sent by the coordinator, avoided it on the evening of 2026-12-06.
 - Small friction was lived with until counted (the stale ETA warning, capacity polling, the takeover line, `BG=1 ETA=`): P-L45 to P-L49.
-- Owner decisions waited on the end of a report instead of being asked when found (owner, 2026-12-07: "if there are decisions ask me, why are we waiting to prompt?"). The coordinator asks each decision as multiple choice the moment it appears.
+- Owner decisions waited on the end of a report instead of being asked when found. The owner asked on 2026-12-07: "if there are decisions ask me, why are we waiting to prompt?" The coordinator asks each decision as multiple choice the moment it appears.
 - 461 guard blocks in a week, a third from three subagent_guard rules: the next process lane measures which are false, from P-L18's counts.
 - Dependabot's automatic merge stalls on a failing check with no one told: P-L51 and P-L29's notify.
 
