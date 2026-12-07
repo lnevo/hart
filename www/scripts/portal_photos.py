@@ -433,6 +433,49 @@ _WEBP_MIN_BYTES = 20_000  # JPEGs and PNGs over this get a WebP companion (a PNG
 _IMG_TAG = re.compile(r"<img\b[^>]*>")
 _IMG_SRC = re.compile(r"""(?<![\w-])src=(["'])([^"']+?\.(?:jpe?g|png))\1""", re.I)
 _IMG_SKIP = re.compile(r"""(?<![\w-])(?:srcset|sizes|data-src)=""", re.I)
+_IMG_WIDTHS = re.compile(r'\sdata-webp-widths="([\d, ]+)"')
+_IMG_DATA_SIZES = re.compile(r'\sdata-sizes="([^"]*)"')
+_WEBP_VARIANT_QUALITY = 72
+
+
+def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: dict) -> str:
+    from PIL import Image, ImageOps
+
+    sizes = _IMG_DATA_SIZES.search(tag)
+    plain = _IMG_DATA_SIZES.sub("", _IMG_WIDTHS.sub("", tag))
+    webp = jpg.with_suffix(".webp")
+    is_png = jpg.suffix.lower() == ".png"
+    with Image.open(jpg) as im:
+        if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
+            return ""
+        icc = im.info.get("icc_profile")
+        out = ImageOps.exif_transpose(im).convert(
+            "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
+        )
+    save = {"lossless": True} if is_png else {"quality": 78}
+    extra = {"icc_profile": icc} if icc else {}
+    wanted = [w for w in sorted({int(n) for n in re.findall(r"\d+", widths.group(1))}) if w < out.width * 0.9]
+    if not wanted or (webp.exists() and jpg not in made):
+        return ""
+    if jpg not in made:
+        out.save(webp, "WEBP", method=6, **save, **extra)
+    entries = []
+    for w in wanted:
+        small = out.resize((w, round(out.height * w / out.width)), Image.LANCZOS)
+        name = jpg.with_name(f"{jpg.stem}-{w}.webp")
+        if jpg not in made:
+            small.save(
+                name,
+                "WEBP",
+                method=6,
+                **({"lossless": True} if is_png else {"quality": _WEBP_VARIANT_QUALITY}),
+                **extra,
+            )
+        entries.append(f"{html.escape(Path(ref).with_name(name.name).as_posix())} {w}w")
+    entries.append(f"{html.escape(Path(ref).with_suffix('.webp').as_posix())} {out.width}w")
+    made[jpg] = max(jpg.stat().st_size - webp.stat().st_size, 0)
+    attr = f' sizes="{sizes.group(1)}"' if sizes else ""
+    return f'<picture><source type="image/webp" srcset="{", ".join(entries)}"{attr}>{plain}</picture>'
 
 
 def _webp_companions(dest_root: Path) -> int:
@@ -466,6 +509,12 @@ def _webp_companions(dest_root: Path) -> int:
             if dest_root.resolve() not in jpg.parents or not jpg.is_file() or jpg.stat().st_size < _WEBP_MIN_BYTES:
                 return tag
             webp = jpg.with_suffix(".webp")
+            widths = _IMG_WIDTHS.search(tag)
+            if widths:
+                got = _responsive_picture(tag, ref, jpg, widths, made)
+                if got:
+                    return got
+                tag = _IMG_DATA_SIZES.sub("", _IMG_WIDTHS.sub("", tag))
             if jpg not in made:
                 if webp.exists():  # a WebP already in the tree is the author's: never overwrite or delete it
                     made[jpg] = 0

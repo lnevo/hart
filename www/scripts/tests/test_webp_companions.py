@@ -93,6 +93,28 @@ class WebpCompanions(unittest.TestCase):
         self.assertNotIn("<picture>", page.read_text())
         self.assertFalse((self.root / "c.webp").exists())
 
+    def test_listed_widths_become_a_srcset_of_smaller_copies(self):
+        _noisy_jpeg(self.root / "e.jpg", size=(1000, 500))
+        tag = '<img width="1000" height="500" data-webp-widths="360, 640, 1000" data-sizes="50vw" src="e.jpg" alt="">'
+        page = self.page(tag + tag)
+        pgp._webp_companions(self.root)
+        text = page.read_text()
+        want = '<source type="image/webp" srcset="e-360.webp 360w, e-640.webp 640w, e.webp 1000w" sizes="50vw">'
+        self.assertEqual(text.count(want), 2)
+        self.assertNotIn("data-webp-widths", text)
+        self.assertNotIn("data-sizes", text)
+        with Image.open(self.root / "e-640.webp") as w:
+            self.assertEqual(w.size, (640, 320))
+        self.assertFalse((self.root / "e-1000.webp").exists())
+
+    def test_listed_widths_all_near_full_size_fall_back_to_the_plain_step(self):
+        _noisy_jpeg(self.root / "f.jpg", size=(500, 400))
+        page = self.page('<img data-webp-widths="480,640" data-sizes="50vw" src="f.jpg" alt="">')
+        pgp._webp_companions(self.root)
+        text = page.read_text()
+        self.assertIn('<picture><source srcset="f.webp" type="image/webp"><img src="f.jpg"', text)
+        self.assertNotIn("data-", text)
+
 
 if __name__ == "__main__":
     unittest.main()
