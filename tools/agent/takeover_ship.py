@@ -146,7 +146,11 @@ def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
         print(f"PR #{number} closed: #{later[-1]} is a later takeover of {slug}; nothing landed", flush=True)
         return 0
     for n in sorted(n for n, s in others.items() if s <= mine_stamp):
-        close(n, number, steps)
+        try:
+            close(n, number, steps)
+        except ShipError as err:  # why: an earlier PR that merged or closed since the list still lets this PR land
+            print(f"#{n} not closed ({err}); landing #{number} anyway", flush=True)
+            continue
         print(f"closed #{n}: an earlier takeover of {slug}, superseded by #{number}", flush=True)
     code = steps.land(number)
     print(f"land.py {number} exit {code}" + ("; make land-wait PR=" + str(number) + " waits" if code == 0 else ""))

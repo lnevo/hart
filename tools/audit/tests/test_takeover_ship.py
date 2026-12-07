@@ -107,6 +107,24 @@ class Run(unittest.TestCase):
         self.assertIn("Superseded by #50", fake.calls[-1][-1])
         self.assertEqual(fake.landed, [50])
 
+    def test_an_earlier_pr_that_cannot_be_closed_still_lets_this_pr_land(self) -> None:
+        old = {"number": 40, "headRefName": branch("20261206-210000")}
+        older = {"number": 39, "headRefName": branch("20261206-200000")}
+        mine = {"number": 50, "headRefName": branch("20261206-220509")}
+        fake = Fake(self.tmp, [old, older], [older, old, mine])
+        steps = fake.steps()
+
+        def gh(args: list[str]) -> str:
+            out = fake.gh(args)
+            if args[:3] == ["pr", "close", "39"]:
+                raise ts.ShipError("gh pr close failed: Pull request #39 can't be closed because it was already merged")
+            return out
+
+        steps.gh = gh
+        self.assertEqual(ts.run("process-reset", "hart-a7", AT, steps), 0)
+        self.assertEqual(fake.closed(), ["39", "40"])
+        self.assertEqual(fake.landed, [50])
+
     def test_an_earlier_takeover_that_finds_a_later_one_open_closes_itself_and_does_not_land(self) -> None:
         later = {"number": 60, "headRefName": branch("20261206-230000")}
         mine = {"number": 50, "headRefName": branch("20261206-220509")}
