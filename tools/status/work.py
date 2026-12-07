@@ -114,7 +114,8 @@ def wiki_status(text: str) -> tuple[str, str, str]:
     return title, status, (c.group(1).strip() if c else "")
 
 
-LANES_HEAD = re.compile(r"\|\s*Lane\s*\|\s*What\s*\|")
+LANES_HEAD = re.compile(r"\|\s*Lane\s*\|")
+WHAT_COLUMNS = ("what", "work")  # why: scores-uplift's Lanes table names the column Work
 CELL = re.compile(r"(?<!\\)\|")
 WHAT_CHARS = 140
 LANE_SUFFIX = re.compile(r"\A(.*?\d+)[a-z][\w-]*\Z")  # why: P-L3b-docs, a part with a name, has no row
@@ -134,24 +135,29 @@ def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
     return cut.rstrip(",;:-( ") + "…"
 
 
+def what_column(head: str) -> int:
+    names = [plain(c).lower() for c in CELL.split(head.strip("|"))]
+    return next((names.index(n) for n in WHAT_COLUMNS if n in names), 0)
+
+
 def lane_whats(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
-    inside = False
+    col = 0
     for line in (raw.strip() for raw in text.splitlines()):
         if LANES_HEAD.match(line):
-            inside = True
+            col = what_column(line)
             continue
-        if not inside:
+        if not col:
             continue
         if not line.startswith("|"):
-            inside = False
+            col = 0
             continue
         cells = CELL.split(line.strip("|"))
-        if len(cells) < 2 or set(cells[0].strip()) <= set("-: "):
+        if len(cells) <= col or set(cells[0].strip()) <= set("-: "):
             continue
         lid = plain(cells[0])
-        if lid:
-            out[lid] = first_sentence(plain(cells[1]))
+        if lid and lid not in out:
+            out[lid] = first_sentence(plain(cells[col]))
     return out
 
 
@@ -359,6 +365,7 @@ def build_projects(
     pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
 
     projects: dict[str, Project] = {}
+    logged: dict[tuple[str, str], str] = {}
 
     def project(pid: str) -> Project:
         if pid not in projects:
@@ -421,6 +428,8 @@ def build_projects(
         ln = lane(p, own[1])
         ln.started = ln.started or ev["at"]
         ln.updated = ev["at"]
+        if ev.get("what") and (p.id, ln.id) not in logged:  # why: the first description logged wins over the page row
+            logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
         if ev["kind"] in ("lane", "worktree"):
             ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
             if ln.status != "blocked":
@@ -471,7 +480,7 @@ def build_projects(
     for p in projects.values():
         whats = lane_whats(pages.get(p.id) or archived.get(p.id, ""))
         for ln in p.lanes:
-            ln.what = lane_what(whats, ln.id)
+            ln.what = logged.get((p.id, ln.id)) or lane_what(whats, ln.id)
         p.timeline.sort(key=lambda e: e["at"])
         p.lanes.sort(key=lambda ln: ln.started or "~")
     return sorted(

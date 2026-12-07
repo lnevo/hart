@@ -14,8 +14,8 @@ class Removed(Protocol):
     branch: str | None
 
 
-def record_new(topic: str, branch: str, project: str, lane: str) -> None:
-    log(f"worktree {topic}", branch=branch, topic=topic, project=project, lane=lane)
+def record_new(topic: str, branch: str, project: str, lane: str, what: str = "") -> None:
+    log(f"worktree {topic}", branch=branch, topic=topic, project=project, lane=lane, what=what.strip())
 
 
 def record_removed(tree: Removed) -> None:
