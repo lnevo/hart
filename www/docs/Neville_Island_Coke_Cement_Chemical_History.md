@@ -22,7 +22,7 @@ The east end of Neville Island was one industrial machine.
 
 ## Overview
 
-Around 1900, American Steel & Wire bought former farmland on the southern and eastern end of Neville Island, built a blast furnace, and built its own industrial railroad, the Pittsburgh & Ohio Valley. In 1929 Davison Coke & Iron bought that furnace property and built new coke ovens and a cement plant. Davison was reorganized out of bankruptcy in 1936 as **Pittsburgh Coke & Iron Company**. After chemicals were added around 1940, the firm took the name **Pittsburgh Coke & Chemical** (PC&C), commonly dated 1942.
+At the turn of the 20th century, American Steel & Wire bought former farmland on the southern and eastern end of Neville Island, built a blast furnace, and built its own industrial railroad, the Pittsburgh & Ohio Valley. In 1929 Davison Coke & Iron bought that furnace property and built new coke ovens and a cement plant. Davison was reorganized out of bankruptcy in 1936 as **Pittsburgh Coke & Iron Company**. After chemicals were added around 1940, the firm took the name **Pittsburgh Coke & Chemical** (PC&C), commonly dated 1942.
 
 During the 1960s PC&C broke apart:
 
@@ -70,10 +70,9 @@ During the 1960s PC&C broke apart:
 | 1986 | USX transfers USS Chemicals assets, including Neville Island, to newly formed **Aristech Chemical Corporation**. |
 | 1987 | Pennsylvania PUC records cement truck shipments originating at Lone Star Cement, Neville Island. |
 | 13 Jun 1988 | Shenango, Inc. pleads guilty to Clean Water Act discharges. EPA still describes the Neville Island plant as producing **coke and pig iron** with a blast furnace and coke ovens. |
-| Jan 1990 | Plant veterans date the shutdown of Shenango’s mid-island **ingot-mold foundry** (3100 Grand Avenue) to January 1990. That foundry was a 1939 Shenango-Penn Mold plant, fed by hot metal from the east-end furnaces; it is not the coke works. TRI releases from the foundry division collapse in 1990. |
+| 1990 | Shenango’s mid-island **ingot-mold foundry** (3100 Grand Avenue) closes; mold production had already moved to other Shenango plants. That foundry was a 1939 Shenango-Penn Mold plant, fed by hot metal from the east-end furnaces; it is not the coke works. TRI releases from the foundry division collapse in 1990. |
 | Mar 1990 | Mitsubishi-backed management buyout takes Aristech private (about $877 million; tender completed 7 March 1990). |
 | Early Oct 1990 | Shenango Group, owned by the Aloe family, announces it will close the furnace and foundry, about 500 jobs, citing the cost of modernizing (up to $10 million to reline the furnace), a shrinking ingot-mold market, and Brazilian imports. |
-| 30 Nov 1990 | Foundry closes: the *Post-Gazette* of 5 December says it “closed Friday.” Plant veterans remember January 1990 (above); mold production had already moved to other Shenango plants. |
 | 5–6 Dec 1990 | Last blast furnace expected to run dry when the ore runs out, leaving USX's Edgar Thomson as the only ironmaking left in the Pittsburgh area. |
 | 1990–mid 1991 | East-end **blast furnaces taken off**. The iron-department general foreman dates the iron-department close and the sale of the pig-casting machine to this window: he left Neville Island in March 1991 and was plant manager of Maryland Pig Services at Sparrows Point from July 1991, running the machine that had been at Shenango. The *Post-Gazette* article of 5 December 1990 describes the final heat. |
 | By 1994–1996 | Kosmos Cement (Southdown 75% / Lone Star 25%) operates a Pittsburgh cement plant. Allegheny County (1996) names Kosmos owner/operator of Portland cement production at **200 Neville Road**. |
@@ -161,7 +160,7 @@ This is the branch HART cards as Shenango Coke Works.
 
 The ingot-mold foundry is a different company and a different part of the island. **Shenango-Penn Mold** bought it in **1939**, at **3100 Grand Avenue**, in the middle of the island. It was casting molds through the 1940s. In those years the east end was still Pittsburgh Coke & Iron, then Pittsburgh Coke & Chemical. Shenango Furnace did not buy the coke and iron until 1962.
 
-Hot metal for the foundry came from the east-end furnaces. The *Post-Gazette* of 5 December 1990 says the foundry “closed Friday,” which is 30 November, with mold production already moved to other Shenango plants. Plant veterans remember **January 1990**. Toxics Release Inventory reports for the foundry division drop from tens of thousands of pounds in 1989 to 5 pounds in 1990. HART does not switch this plant.
+Hot metal for the foundry came from the east-end furnaces. The *Post-Gazette* of 5 December 1990 says the foundry closed in 1990, with mold production already moved to other Shenango plants. Toxics Release Inventory reports for the foundry division drop from tens of thousands of pounds in 1989 to 5 pounds in 1990. HART does not switch this plant.
 
 Ronald Meiss, who made molds at Sharpsville, recalled Shenango foundries there, in Buffalo, and on Neville Island; in 1990 the *Post-Gazette* listed company plants at Sharpsville, at Penn in Westmoreland County, and at Hamilton, Ontario. Mike Laslo described a newer greensand area at Neville Island that made the stools the molds sat on, and David Finch recalled Bollinger Corp., an Ambridge engineering firm, designing new molds for Shenango. Stanley Quick placed Joe De Franco's 1978 photo of P&OV #4 at this foundry.
 
