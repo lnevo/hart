@@ -38,8 +38,8 @@ shapely==2.1.2
 sympy==1.14.0
 tifffile==2026.6.1
 tinycss2==1.5.1
-torch==2.13.0
-torchvision==0.28.0
+torch==2.15.0
+torchvision==0.29.2
 typing_extensions==4.15.0
 webencodings==0.5.1
 xlsxwriter==3.2.9
