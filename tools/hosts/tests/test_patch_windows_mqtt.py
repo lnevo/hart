@@ -36,22 +36,36 @@ class PatchWindowsMqttTest(unittest.TestCase):
 
     def _run(self) -> str:
         out = subprocess.run(
-            [SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT), "-Root", str(self.tmp)],
+            [SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT), "-Root", str(self.tmp)]
+            + ["-Broker", "10.1.2.3"],
             capture_output=True,
             text=True,
             check=True,
         )
         return out.stdout
 
+    def test_unfilled_copy_stops_and_changes_nothing(self):
+        node = self.profile / "node-a" / "profile.xml"
+        before = _profile(f'<connection address="192.168.77.2" {MQTT}/>')
+        node.write_text(before, encoding="utf-8")
+        done = subprocess.run(
+            [SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT), "-Root", str(self.tmp)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no broker address", done.stdout)
+        self.assertEqual(node.read_text(encoding="utf-8"), before)
+
     def test_patches_shared_and_node_profiles_mqtt_only(self):
         shared = self.profile / "profile.xml"
         node = self.profile / "node-a" / "profile.xml"
         shared.write_text(
-            _profile(f'<connection address="192.168.137.2" {MQTT} reconnectMaxAttempts="99"/>'), encoding="utf-8"
+            _profile(f'<connection address="192.168.77.2" {MQTT} reconnectMaxAttempts="99"/>'), encoding="utf-8"
         )
         node.write_text(
             _profile(
-                f'<connection {MQTT} address="minipc-e5h6x.local" reconnectMaxInterval="60"/>',
+                f'<connection {MQTT} address="winbox.local" reconnectMaxInterval="60"/>',
                 f'<connection {LCC} address="lcc-hub" reconnectMaxAttempts="3" reconnectMaxInterval="30"/>',
             ),
             encoding="utf-8",
@@ -61,9 +75,9 @@ class PatchWindowsMqttTest(unittest.TestCase):
 
         self.assertIn("changes=2", out)
         s, n = shared.read_text(encoding="utf-8"), node.read_text(encoding="utf-8")
-        self.assertIn('address="10.0.0.150"', s)
+        self.assertIn('address="10.1.2.3"', s)
         self.assertIn('reconnectMaxAttempts="10"', s)
-        self.assertIn(f'<connection {MQTT} address="10.0.0.150" reconnectMaxInterval="5"/>', n)
+        self.assertIn(f'<connection {MQTT} address="10.1.2.3" reconnectMaxInterval="5"/>', n)
         # Other connections keep their own address and reconnect settings.
         self.assertIn(f'<connection {LCC} address="lcc-hub" reconnectMaxAttempts="3" reconnectMaxInterval="30"/>', n)
         # UTF-8 text survives, and no BOM is added.
@@ -73,7 +87,7 @@ class PatchWindowsMqttTest(unittest.TestCase):
 
     def test_second_run_changes_nothing(self):
         node = self.profile / "node-a" / "profile.xml"
-        node.write_text(_profile(f'<connection address="192.168.137.2" {MQTT}/>'), encoding="utf-8")
+        node.write_text(_profile(f'<connection address="192.168.77.2" {MQTT}/>'), encoding="utf-8")
         self._run()
         self.assertIn("changes=0", self._run())
 

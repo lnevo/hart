@@ -249,11 +249,11 @@ class LeakCheck(unittest.TestCase):
             root = Path(tmp)
             (root / "remote").mkdir()
             with zipfile.ZipFile(root / "remote/p.zip", "w") as z:
-                z.writestr("p/profile.xml", '<connection address="10.99.0.150"/>\n<connection address="10.0.0.150"/>')
+                z.writestr("p/profile.xml", '<connection address="10.99.0.150"/>\n<connection address="10.1.2.3"/>')
                 z.writestr("p/x.py", "if host == 'localhost':\n    path = '/Users/someone/x'")
-                z.writestr("p/icon.gif", "10.0.0.1 localhost")
+                z.writestr("p/icon.gif", "10.1.2.1 localhost")
             hits = build._check_leaks(root)
-            self.assertEqual(hits, ["remote/p.zip!p/profile.xml:2: 10.0.0.150", "remote/p.zip!p/x.py:2: /Users/"])
+            self.assertEqual(hits, ["remote/p.zip!p/profile.xml:2: 10.1.2.3", "remote/p.zip!p/x.py:2: /Users/"])
 
     def test_a_clean_tree_has_no_hits(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -100,6 +100,19 @@ REMOTE_TOUCH = re.compile(
 UNSHOWN = re.compile(r"[$`{}*?\[]")  # an ssh target the text does not spell out
 HOST_KEYS = ("HART_PI_SSH", "HART_WIN_SSH", "HART_PI_WEB_HOST", "HART_MQTT_BROKER")
 ENV_FILES = [os.path.join(HERE, "..", "..", "tools", "env", n) for n in ("defaults.env", "hart.env")]
+
+
+def main_checkout_env_file(checkout: str) -> str | None:
+    try:
+        with open(os.path.join(checkout, ".git"), encoding="utf-8") as f:
+            gitdir = os.path.join(checkout, f.read().strip().removeprefix("gitdir: "))
+        with open(os.path.join(gitdir, "commondir"), encoding="utf-8") as f:
+            common = os.path.join(gitdir, f.read().strip())
+    except OSError:
+        return None
+    return os.path.join(os.path.dirname(os.path.normpath(common)), "tools", "env", "hart.env")
+
+
 NAME_CHECK = os.path.join(HERE, "..", "..", "ops", "hart-ops", "card_pipeline", "private_name.py")
 AGENT_PUSH = "git push -u origin HEAD:agent/claude/<topic>"
 RULES = {
@@ -220,7 +233,8 @@ def layout_env() -> LayoutEnv:
     """The ssh names of the Pi and Windows, the Pi's web name and the broker address (tools/env: environment,
     then hart.env, then defaults.env). Read once per hook call."""
     values: dict[str, str] = {}
-    for path in ENV_FILES:
+    main_env = main_checkout_env_file(os.path.join(HERE, "..", ".."))
+    for path in [ENV_FILES[0], *([main_env] if main_env else []), ENV_FILES[1]]:
         try:
             with open(path, encoding="utf-8") as f:
                 for line in f:
