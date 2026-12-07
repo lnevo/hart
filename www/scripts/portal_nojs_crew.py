@@ -47,6 +47,15 @@ def encode_uri(s: str) -> str:
     return quote(s, safe=";,/?:@&=+$-_.!~*'()#")
 
 
+def map_lede(m: dict, archive: bool = False) -> str:
+    if archive:
+        return f"{m['what']} This is the earlier drawing, kept for reference; at the layout use the current {m['title']} map."
+    nums = sorted((str(s["n"]) for s in m.get("switches") or []), key=int)
+    sw = nums[0] if len(nums) == 1 else ", ".join(nums[:-1]) + " and " + nums[-1] if nums else ""
+    base = m.get("now") or m["what"]
+    return base + (f" A crew lines a route by the switch numbers on it ({sw}) and the track names." if sw else "")
+
+
 def join(items, fn, sep: str = "") -> str:
     return sep.join(fn(x) for x in items or [])
 

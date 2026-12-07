@@ -22,6 +22,7 @@ import re
 from pathlib import Path
 
 import portal_nojs_crew
+import portal_nojs_library
 import portal_nojs_pages
 import portal_nojs_photos
 
@@ -234,7 +235,7 @@ def nojs_stage(dest: Path) -> None:
     primer = add_primer_text(dest)
     crew = portal_nojs_crew.add_crew_pages(dest)
     shelf = portal_nojs_crew.add_shelf(dest)
-    pages = portal_nojs_pages.add_pages(dest) + portal_nojs_photos.add_pages(dest)
+    pages = portal_nojs_pages.add_pages(dest) + portal_nojs_photos.add_pages(dest) + portal_nojs_library.add_pages(dest)
     print(
         f"No-JS fallbacks: header and footer on {n} pages"
         + (", primer text" if primer else "")
