@@ -167,6 +167,8 @@ class SimpleCommand:
     loop_name: str = ""
     # why: main_guard follows a cd only in its group: `(N` subshell, `$N` substitution, `-N` text read again (eval).
     scope: tuple[str, ...] = ()
+    # why: True only when the line itself (no substitution, no shell's stdin) gives every heredoc a quoted delimiter
+    stdin_literal: bool = False
 
 
 def base(word: str) -> str:
@@ -179,6 +181,7 @@ class _Part:
     words: list[str] = field(default_factory=list)
     stdin: list[str] = field(default_factory=list)
     before: str = ""  # the separators between the last part with words and this one
+    stdin_expands: bool = False
 
 
 @dataclass(frozen=True)
@@ -379,6 +382,7 @@ class _Scanner:
         for doc in self.pending:
             body, j = _heredoc_body(self.text, j, doc.delimiter, doc.strip_tabs)
             doc.part.stdin.append(body)
+            doc.part.stdin_expands = doc.part.stdin_expands or doc.expands
             if doc.expands:
                 self.subs.extend((doc.part, found) for found in _substitutions(body))
         self.pending = []
@@ -636,9 +640,19 @@ def _expand(
                 groups.pop()
         scope = tuple(groups)
         found += inner([sub for p, sub in subs if p is part], scope)
-        cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), depth, rough)
+        stdin = "\n".join(part.stdin)
+        cmds = _unwrap(part.words, dict(assigned or {}), from_input, stdin, depth, rough)
         piped = rough or "|" in part.before.replace("||", "")
-        found += [replace(c, input_unseen=c.input_unseen or piped, scope=(*scope, *c.scope)) for c in cmds]
+        literal = depth == 0 and not rough and bool(stdin) and not part.stdin_expands
+        found += [
+            replace(
+                c,
+                input_unseen=c.input_unseen or piped,
+                scope=(*scope, *c.scope),
+                stdin_literal=literal and c.stdin == stdin,
+            )
+            for c in cmds
+        ]
     return found
 
 

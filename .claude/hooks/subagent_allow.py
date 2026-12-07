@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import os
 import re
 import subprocess
@@ -45,6 +46,58 @@ SUBMODULE_FLAGS = {
 }
 SUBMODULE_VALUES = {"--depth", "--jobs", "-j", "--filter"}
 SUBMODULE_ATTACHED = re.compile(r"--(depth|jobs|filter)=\S+|-j\d+")
+# why: an import or name off this list may reach os or a code runner, so the list is what passes
+PLAIN_MODULES = {
+    "pathlib": {"Path", "PurePath", "PurePosixPath"},
+    "re": {
+        "compile",
+        "escape",
+        "findall",
+        "finditer",
+        "fullmatch",
+        "match",
+        "search",
+        "split",
+        "sub",
+        "subn",
+        "A",
+        "ASCII",
+        "I",
+        "IGNORECASE",
+        "M",
+        "MULTILINE",
+        "S",
+        "DOTALL",
+        "X",
+        "VERBOSE",
+    },
+    "json": {"load", "loads", "dump", "dumps", "JSONDecodeError"},
+    "textwrap": {"dedent", "indent", "wrap", "fill", "shorten"},
+    "tomllib": {"load", "loads", "TOMLDecodeError"},
+    "difflib": {"unified_diff", "context_diff", "ndiff", "SequenceMatcher", "get_close_matches"},
+    "collections": {"Counter", "defaultdict", "OrderedDict", "deque"},
+    "sys": {"argv", "exit", "stdin", "stdout", "stderr"},
+}
+# why: these run code, look a name up from a string, open a pager or wait on input
+RUNS_CODE = {
+    "eval",
+    "exec",
+    "compile",
+    "getattr",
+    "setattr",
+    "delattr",
+    "globals",
+    "locals",
+    "vars",
+    "breakpoint",
+    "help",
+    "input",
+    "license",
+    "credits",
+    "copyright",
+}
+FRAME_ATTR = re.compile(r"(gi|cr|ag|tb|f|co)_\w+")
+SHEBANG_OPTIONS = {"-I", "-B", "-u", "-E", "-s", "-S", "-q"}
 
 
 def checkouts(cwd: str) -> tuple[str, str]:
@@ -142,3 +195,52 @@ def own_worktree_git(line: str, args: list[str], cwd: str, agent: str = "", agen
         return False
     top, main = checkouts(cwd) if paths is not None else ("", "")
     return bool(top) and owns(top, agent_id) and isolated(agent, main) and all(inside(top, cwd, p) for p in paths or [])
+
+
+def python_code(args: list[str], stdin: str, here: list[str]) -> tuple[str, bool] | None:
+    for i, word in enumerate(args):
+        if word == "-c":
+            return (args[i + 1], False) if i + 1 < len(args) else None
+        if word == "-":
+            return None if here else (stdin, True)
+        if word not in SHEBANG_OPTIONS:
+            return None
+    return None if here else (stdin, True)
+
+
+def plain_python(code: str) -> bool:
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+    modules: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name not in PLAIN_MODULES:
+                    return False
+                modules[alias.asname or alias.name] = alias.name
+        elif isinstance(node, ast.ImportFrom):
+            allowed = PLAIN_MODULES.get(node.module or "") if not node.level else None
+            if allowed is None or any(alias.name not in allowed for alias in node.names):
+                return False
+    module_uses: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            if node.attr.startswith("_") or FRAME_ATTR.fullmatch(node.attr):
+                return False
+            value = node.value
+            if isinstance(value, ast.Name) and value.id in modules:
+                if node.attr not in PLAIN_MODULES[modules[value.id]]:
+                    return False
+                module_uses.add(id(value))
+        elif isinstance(node, ast.Name) and (node.id.startswith("__") or node.id in RUNS_CODE):
+            return False
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.alias)):
+            name = node.asname or node.name if isinstance(node, ast.alias) else node.name
+            if name.startswith("__") or name in RUNS_CODE:
+                return False
+        elif isinstance(node, ast.arg) and node.arg.startswith("__"):
+            return False
+    # why: a module passed whole (as an argument or another name) could be searched by name for os
+    return all(id(node) in module_uses for node in ast.walk(tree) if isinstance(node, ast.Name) and node.id in modules)
