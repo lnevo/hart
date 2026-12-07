@@ -17,6 +17,7 @@ STEP_ETA = ("review", "ci", "remote")  # why: the lane workflow posts an ETA at 
 FINISHED = ("merged", "done")
 SHOWN_DONE = ("closed", "merged", "done", "failed", "review")
 PAUSED_RUNS = ("queued", "running", "remote", "ci", "blocked")
+OPEN = "open_pr_numbers"  # why: gaps() adds the open PR numbers to each project it hands a project or lane check
 TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
 
 Item = dict[str, Any]
@@ -43,6 +44,10 @@ def check(
     return add
 
 
+def waits_on_pr(p: Item, ln: Item) -> bool:  # why: close_rules.close keeps a lane whose PR is open
+    return bool(set(ln.get("prs") or []) & set(p.get(OPEN) or ()))
+
+
 def closed(p: Item, ln: Item) -> bool:
     return p.get("status") == "done" and ln.get("status") in SHOWN_DONE and ln.get("status") != "review"
 
@@ -64,7 +69,7 @@ def no_step_eta(p: Item, ln: Item) -> bool:
 
 @check("paused_runs", "running in a paused project", "lane")
 def paused_runs(p: Item, ln: Item) -> bool:
-    return p.get("status") == "paused" and ln.get("status") in PAUSED_RUNS
+    return p.get("status") == "paused" and ln.get("status") in PAUSED_RUNS and not waits_on_pr(p, ln)
 
 
 @check("event_lane", "a coordinator or project event shown as a lane", "lane")
@@ -90,7 +95,8 @@ def all_finished(p: Item, _: Item) -> bool:
 def done_shows(p: Item, _: Item) -> bool:
     lanes = p.get("lanes") or []
     return p.get("status") == "done" and (
-        bool(p.get("coordinator") or p.get("eta_at")) or any(ln.get("status") not in SHOWN_DONE for ln in lanes)
+        bool(p.get("coordinator") or p.get("eta_at"))
+        or any(ln.get("status") not in SHOWN_DONE and not waits_on_pr(p, ln) for ln in lanes)
     )
 
 
@@ -118,8 +124,10 @@ def gaps(work: dict[str, Any]) -> dict[str, list[str]]:
             out[c.name] += [f"#{pr.get('number', '?')}" for pr in work.get("open_prs") or [] if c.gap(work, pr)]
         if c.scope == "work" and c.gap(work, {}):
             out[c.name].append("work.json")
-    for p in work.get("projects") or []:
-        pid = str(p.get("id", "?"))
+    open_nums = {pr.get("number") for pr in work.get("open_prs") or []}
+    for item in work.get("projects") or []:
+        pid = str(item.get("id", "?"))
+        p = item | {OPEN: open_nums}
         for c in CHECKS:
             if c.scope == "project" and c.gap(p, {}):
                 out[c.name].append(pid)
