@@ -255,11 +255,18 @@ def names_in_use(main: str, checkouts: list[Path], branches: list[str], pages: P
 def archive(files: list[ProgressFile], folder: Path, dry_run: bool) -> list[str]:
     """Move each file to folder/ARCHIVE/<date of its last change>/; one line per file."""
     lines = []
+    given: set[Path] = set()  # names the dry run already gave out, so two files never show the same target
     for f in files:
         day = folder / ARCHIVE / f.changed.astimezone().strftime("%Y-%m-%d")
         if dry_run:
             since = f"{f.changed.astimezone():%Y-%m-%d %H:%M}"
-            lines.append(f"would archive {f.path} as {free_name(day, f.path.name)} (untouched since {since})")
+            try:
+                target = free_name(day, f.path.name, taken=given)
+            except OSError as err:
+                lines.append(f"left {f.path}: {err}")
+                continue
+            given.add(target)
+            lines.append(f"would archive {f.path} as {target} (untouched since {since})")
             continue
         try:
             day.mkdir(parents=True, exist_ok=True)
@@ -271,11 +278,11 @@ def archive(files: list[ProgressFile], folder: Path, dry_run: bool) -> list[str]
     return lines
 
 
-def free_name(day: Path, name: str, start: int = 1) -> Path:
+def free_name(day: Path, name: str, start: int = 1, taken: set[Path] = frozenset()) -> Path:
     topic, suffix = split_name(name)
     for n in range(start, start + 1000):
         target = day / (name if n == 1 else f"{topic}-{n}{suffix}")
-        if not os.path.lexists(target):
+        if target not in taken and not os.path.lexists(target):
             return target
     raise FileExistsError(f"no free archive name for {name} in {day}")
 

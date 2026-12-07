@@ -156,6 +156,25 @@ class Prune(unittest.TestCase):
         self.assertTrue(line.startswith(f"would archive {path} as {day / 'finished-2.md'} "), line)
         self.assertTrue(path.exists())
 
+    def test_dry_run_gives_each_file_its_own_archive_name(self) -> None:
+        x, x2 = self.file("x.md"), self.file("x-2.md")
+        day = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
+        day.mkdir(parents=True)
+        (day / "x.md").write_text("earlier\n", encoding="utf-8")
+        shown = sorted(self.prune(dry_run=True))
+        real = sorted(line.split(" (")[0] for line in self.prune())
+        targets = [line.split(" as ")[1].split(" (")[0] for line in shown]
+        self.assertEqual(len(set(targets)), 2, shown)
+        self.assertEqual(sorted(targets), sorted(line.split(" to ")[1] for line in real))
+        self.assertFalse(x.exists() or x2.exists())
+
+    def test_dry_run_with_no_free_archive_name_reports_left(self) -> None:
+        path = self.file("finished.md")
+        with mock.patch.object(PP.os.path, "lexists", return_value=True):
+            (line,) = self.prune(dry_run=True)
+        self.assertTrue(line.startswith(f"left {path}: no free archive name"), line)
+        self.assertTrue(path.exists())
+
     def test_a_name_taken_after_the_check_is_not_replaced(self) -> None:
         path = self.file("finished.md")
         day = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
