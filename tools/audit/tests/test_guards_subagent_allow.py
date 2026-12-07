@@ -174,6 +174,44 @@ class GitRestore(Worktrees):
             with self.subTest(command):
                 self.assertNotEqual(self.rule(command, self.wt), "")
 
+    def test_a_quoted_escaped_wrapped_or_nested_cd_after_the_leading_cd_is_refused(self) -> None:
+        w, m, o = self.wt, self.main, self.other
+        for command in (
+            f"cd {w} && \\cd {m} && git restore a.txt",
+            f"cd {w} && 'cd' {m} && git checkout -- a.txt",
+            f'cd {w} && "cd" {m} && git restore a.txt',
+            f"cd {w} && c\\d {m} && git restore a.txt",
+            f"cd {w} && builtin cd {m} && git restore a.txt",
+            f"cd {w} && command cd {o} && git checkout -- a.txt",
+            f"cd {w} && exec cd {m}; git restore a.txt",
+            f"cd {w} && eval cd {m}; git restore a.txt",
+            f"cd {w} && pushd {m} && git restore a.txt",
+            f"cd {w} && pushd {m} && popd && git restore a.txt",
+            f"cd {w} && echo $(cd {m}) && git restore a.txt",
+            f"cd {w} && echo `cd {m}` && git restore a.txt",
+            f"cd {w} && (\\cd {m}; git restore a.txt)",
+            f"cd {w} && {{ 'cd' {m}; git restore a.txt; }}",
+            f"cd {w} && x=cd; $x {m} && git restore a.txt",
+            f"cd {w} && {m} && git restore a.txt",
+            f"cd {w} && echo 'unclosed && git restore a.txt",
+        ):
+            with self.subTest(command):
+                self.assertNotEqual(self.rule(command, self.wt), "")
+
+    def test_a_quoted_or_escaped_cd_without_a_leading_cd_is_refused(self) -> None:
+        for command in (
+            f"\\cd {self.main} && git restore a.txt",
+            f"'cd' {self.main} && git checkout -- a.txt",
+            f'"cd" {self.other} && git restore a.txt',
+            f"builtin cd {self.main} && git restore a.txt",
+            f"command cd {self.main} && git restore a.txt",
+            f"pushd {self.main}; git checkout -- a.txt",
+            f"echo $(cd {self.main}); git restore a.txt",
+            f"(\\cd {self.main}; git restore a.txt)",
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command, self.wt), "git-write")
+
     def test_a_cd_word_the_shell_reads_as_an_option_or_through_cdpath_is_refused(self) -> None:
         for name in ("-P", "-L", "-2", "+1", "sub"):
             os.makedirs(os.path.join(self.wt, name), exist_ok=True)

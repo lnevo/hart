@@ -6,11 +6,14 @@ import os
 import re
 import subprocess
 
+import shell_parse
+
 AGENT = re.compile(r"[A-Za-z0-9_-]+")
 ISOLATED = re.compile(r"^isolation:\s*[\"']?worktree[\"']?\s*$", re.M)
 MOVES = re.compile(r"(^|[\s;&|(`])(cd|pushd|popd)(\s|$|[;&|)])|(^|\s)(-C|--chdir)(\s|=|$)|(^|\s)-C\S")
 # why: a word starting with - or + is an option or the dir stack, and a bare name goes through CDPATH
 LEAD_CD = re.compile(r"cd +(?P<dir>(?:/|\.\.?/)[\w./@+,%=-]*|\.\.?) *(&&|;) *")
+MOVERS = {"cd", "pushd", "popd"}
 CHECKOUT_FLAGS = {"-q", "--quiet", "--ours", "--theirs"}
 REV = re.compile(r"[\w][\w./~^@{}-]*")
 RESTORE_FLAGS = {
@@ -146,15 +149,32 @@ def checkout_paths(args: list[str]) -> list[str] | None:
     return paths or None
 
 
+def moves(text: str, cwd: str) -> bool:
+    # why: parsed words show a quoted or nested cd; `$x` may be cd; zsh's auto_cd enters a folder word
+    if MOVES.search(text):
+        return True
+    try:
+        commands = shell_parse.simple_commands(text)
+    except shell_parse.ParseError:
+        return True
+    for cmd in commands:
+        word = cmd.words[0] if cmd.words else ""
+        if not word:
+            continue
+        if shell_parse.base(word) in MOVERS or any(c in word for c in "$`") or os.path.isdir(os.path.join(cwd, word)):
+            return True
+    return False
+
+
 def lead_cd(line: str, cwd: str) -> tuple[str, str] | None:
     found = LEAD_CD.match(line)
     if not found:
-        return None if MOVES.search(line) else (line, cwd)
+        return None if moves(line, cwd) else (line, cwd)
     rest, folder = line[found.end() :], found.group("dir")
-    top = checkouts(cwd)[0]
-    if MOVES.search(rest) or not top or not inside(top, cwd, folder):
+    top, target = checkouts(cwd)[0], os.path.realpath(os.path.join(cwd, found.group("dir")))
+    if not top or not inside(top, cwd, folder) or moves(rest, cwd) or moves(rest, target):
         return None
-    return rest, os.path.realpath(os.path.join(cwd, folder))
+    return rest, target
 
 
 def own_worktree_git(line: str, args: list[str], cwd: str, agent: str = "", agent_id: str = "") -> bool:
