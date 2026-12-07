@@ -1,6 +1,6 @@
 rule,kind,pattern
+interpreter-code,real,"\b(subprocess\.(run|call|check_call|check_output|Popen|getoutput|getstatusoutput)|os\.(system|popen|exec\w*|spawn\w*|posix_spawnp?))\(|\bfrom +subprocess +import\b"
 interpreter-code,false,"\.(read_text|write_text)\(|\bopen\([^)]*\)\.(read|write)\("
-interpreter-code,real,"\b(subprocess\.(run|call|check_call|check_output|Popen)|os\.(system|popen|exec\w*))\("
 interpreter-code,false,"\bpython3?[\d.]* +(-\w+ +)*(-c\b|- *(<<|$|\s))"
 git-write,real,"\bgit +stash\b|\bgit +(commit|push|reset|rebase|merge|cherry-pick|switch)\b"
 git-write,real,"\bgit +worktree +(add|remove|move|prune)\b|\bgit +branch +-[dDmM]\b"

@@ -98,6 +98,9 @@ RUNS_CODE = {
 }
 FRAME_ATTR = re.compile(r"(gi|cr|ag|tb|f|co)_\w+")
 SHEBANG_OPTIONS = {"-I", "-B", "-u", "-E", "-s", "-S", "-q"}
+# why: Python decodes a script under a PEP 263 cookie in its first two lines; ast.parse(str) ignores it
+COOKIE = re.compile(r"#.*?coding[:=][ \t]*([-\w.]+)")
+UTF8 = {"utf-8", "utf8", "utf_8"}
 
 
 def checkouts(cwd: str) -> tuple[str, str]:
@@ -209,6 +212,10 @@ def python_code(args: list[str], stdin: str, here: list[str]) -> tuple[str, bool
 
 
 def plain_python(code: str) -> bool:
+    for line in re.split(r"\r\n?|\n", code, maxsplit=2)[:2]:
+        found = COOKIE.search(line)
+        if found and found.group(1).lower() not in UTF8:
+            return False
     try:
         tree = ast.parse(code)
     except (SyntaxError, ValueError, RecursionError, MemoryError):

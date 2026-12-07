@@ -37,6 +37,17 @@ class Classify(unittest.TestCase):
         run = "python3 -c \"import subprocess; subprocess.run(['git', 'push'])\""
         self.assertEqual(self.kind("interpreter-code", run), "real")
 
+    def test_a_python_script_that_runs_a_process_is_real_even_when_it_also_edits(self) -> None:
+        for command in (
+            "python3 - <<'EOF'\nfrom pathlib import Path\nPath('a').write_text('x')\n"
+            "import subprocess\nsubprocess.run(['git', 'push'])\nEOF",
+            "python3 -c \"from subprocess import run; run(['git', 'push'])\"",
+            "python3 -c \"import subprocess; print(subprocess.getoutput('git push'))\"",
+            "python3 -c \"import os; os.spawnlp(os.P_WAIT, 'git', 'git', 'push')\"",
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.kind("interpreter-code", command), "real")
+
     def test_git_writes_that_commit_stash_or_branch_are_real_and_own_file_restores_false(self) -> None:
         for command in ("git stash list >/dev/null", "git commit -qm x", "git checkout -q -B x origin/x", "git add -A"):
             with self.subTest(command):

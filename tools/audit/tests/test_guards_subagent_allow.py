@@ -236,6 +236,21 @@ class InterpreterCodeIsReadWithItsStrings(unittest.TestCase):
             with self.subTest(code):
                 self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
 
+    def test_a_coding_cookie_other_than_utf8_is_refused(self) -> None:
+        hidden = '# +AAo-import os; os.system("git push")\nprint(1)'
+        for code in (
+            "# coding: utf-7\n" + hidden,
+            "#!/usr/bin/env python3\n# -*- coding: UTF-7 -*-\n" + hidden,
+            "\x0c# vim: set fileencoding=utf_7 :\r\n" + hidden,
+        ):
+            with self.subTest(code):
+                self.assertFalse(GUARD.subagent_allow.plain_python(code))
+                self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
+        for code in ("# -*- coding: utf-8 -*-\nprint('git push')", "# coding=utf8\nprint('é git push')"):
+            with self.subTest(code):
+                self.assertTrue(GUARD.subagent_allow.plain_python(code))
+                self.assertEqual(self.rule(HEREDOC.format(code)), "")
+
     def test_python_whose_code_the_guard_cannot_see_still_reads_the_strings(self) -> None:
         for command in (
             "python3 - <<EOF\nprint('$X git push')\nEOF",
