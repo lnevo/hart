@@ -527,6 +527,29 @@ class Pages(unittest.TestCase):
         self.assertIn('style="aspect-ratio: 30 / 20"', out)
         self.assertNotIn("#layout-meta { display: none; }", out)
 
+    def test_sitemap_lists_each_section_without_script(self) -> None:
+        site = {"nav": [{"id": "ops", "label": "Operations", "href": "ops/index.html", "pages": ["ops", "cards"]}]}
+        rec = lambda url, title, page=None, kind="page": {"url": url, "title": title, "page": page, "kind": kind}  # noqa: E731
+        index = {
+            "records": [
+                rec("ops/b.html", "Beta", "cards"),
+                rec("ops/index.html", "Zed", "ops"),
+                rec("ops/sub/c.html", "Gamma"),
+                rec("elsewhere.html", "Loose"),
+                rec("sitemap/index.html", "Sitemap"),
+                rec("ops/x.html", "Skip", None, "photo"),
+            ]
+        }
+        out = portal_nojs_pages.render_sitemap(self.real(portal_nojs_pages.SITEMAP_REL), site, index) or ""
+        self.assertIn(
+            '<h2>Operations</h2><ul class="sitemap-list"><li class="is-hub"><a href="../ops/index.html">Zed', out
+        )
+        self.assertIn('<li><a href="../ops/b.html">Beta</a></li>', out)
+        self.assertIn('<h2>More pages</h2><ul class="sitemap-list"><li><a href="../elsewhere.html">Loose', out)
+        self.assertNotIn("Skip", out)
+        self.assertNotIn("Sitemap</a>", out)
+        self.assertNotIn("needs JavaScript", out)
+
     def test_missing_data_warns_and_leaves_the_page(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp)

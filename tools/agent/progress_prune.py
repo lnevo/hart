@@ -3,13 +3,14 @@
 
   progress_prune.py [--dry-run]   move each done lane's file to .claude/progress/archive/<date>/ (its last change)
 
-A progress file is a .md, .log or .dash.jsonl file directly in .claude/progress/ (the `coordinate` skill's lane lines
-and dashboards). Its topic is its name without that suffix. It is archived when it is untouched for STALE (LONG_STALE
-for a dashboard, .dash.jsonl, or a file whose name holds one of LONG_WORDS, which a later session reads back) and no
-name in use matches its topic. The names in use are each worktree's folder name and branch (last part after /),
-each open PR's head branch (last part), each page in wiki/projects/ whose Status is active (the main checkout's and
-every worktree's copy) and the branch of each Claimed line on one. A name matches a topic when they are equal, or
-one is the other followed by "-" and more (the active page data-masters keeps data-masters-L3.md).
+A progress file is any file (no folder or link) directly in .claude/progress/ whose name does not start with ".";
+its topic is its name without .dash.jsonl, or else without its last extension. One untouched for WEEK is archived
+whatever uses its topic. Another is archived when it is untouched for STALE (LONG_STALE for a dashboard, .dash.jsonl,
+or a name that holds one of LONG_WORDS, which a later session reads back) and no name in use matches its topic. The
+names in use are each worktree's folder name and branch (last part after /), each open PR's head branch (last
+part), each page in wiki/projects/ whose Status is active (the main checkout's and every worktree's copy) and the
+branch of each Claimed line on one. A name matches a topic when they are equal, or one is the other followed by "-"
+and more (the active page data-masters keeps data-masters-L3.md).
 
 An active page keeps a lane's file (its topic is the page's name, "-" and the lane, such as data-masters-L3) only
 until that lane merged: a merged PR's head branch ends in the topic (agent/claude/data-masters-l3, any case), or a
@@ -19,11 +20,10 @@ when GitHub cannot list them the page keeps the file.
 A file whose topic is a head (last part) of the last RECENT_MERGED merged PRs, or <agent>-<head>, is archived once
 untouched for TOUCHED, when no worktree, branch or open PR matches that head or its topic (merged_topic).
 
-Files are moved, not deleted: the move keeps the file's time, and archive/ is never pruned. A file whose archive
-name is taken stays and gets one line. When GitHub cannot list the open PRs nothing is archived, since a lane's PR
-may still be open. Prints one line per file ("archived", "would archive", "left") and nothing when no file is
-done. Runs from the session-start hook (.claude/hooks/worktree_sweep.py) beside the worktree sweep, and after
-each land and hourly from tools/agent/housekeeping.py.
+Files are moved, never deleted or replaced: the move keeps the file's time, a taken archive name gives
+<topic>-2<suffix> (-3 and on), archive/ is never pruned, and a file that cannot be moved stays ("left"). When GitHub
+cannot list the open PRs only the WEEK-old files are archived. Prints one line per file. Runs from the session-start
+hook (.claude/hooks/worktree_sweep.py), and after each land and hourly from tools/agent/housekeeping.py.
 """
 
 from __future__ import annotations
@@ -36,13 +36,13 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import ModuleType
 
-from worktrees import GitCommandError, worktrees  # this folder is on sys.path when the script runs; the tests add it
+from worktrees import GitCommandError, Worktree, worktrees  # on sys.path when the script runs; the tests add it
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -53,8 +53,9 @@ ROOT = hartlib.root.REPO_ROOT
 PAGES = ROOT / "tools/ops/orient_pages.py"  # reads a project page's Status and Claimed lines
 PROGRESS = Path(".claude/progress")
 ARCHIVE = "archive"
-SUFFIXES = (".dash.jsonl", ".md", ".log")  # longest first: x.dash.jsonl is topic x
+DASH = ".dash.jsonl"
 STALE = timedelta(days=1)
+WEEK = timedelta(days=7)
 LONG_STALE = timedelta(days=2)  # dashboards and hand-off, coordinator and steward files
 LONG_WORDS = ("handoff", "coordinator", "steward")
 GH_TIMEOUT = 20
@@ -66,7 +67,9 @@ DONE_PR = re.compile(r"\bDone\b[^#]*?#(\d+)\b")
 
 
 class PruneError(RuntimeError):
-    """The names in use cannot be read (git or gh failed), so no file is archived."""
+    """The names in use cannot be read (git or gh failed), so only the WEEK-old files (`archived`) were archived."""
+
+    archived: list[str] = []
 
 
 @dataclass(frozen=True)
@@ -77,17 +80,21 @@ class ProgressFile:
 
 
 def progress_files(folder: Path) -> list[ProgressFile]:
-    """The progress files directly in `folder`, sorted by name; other files and folders are left alone."""
+    """The progress files directly in `folder`, sorted by name; folders and links are left alone."""
     if not folder.is_dir():
         return []
     found = []
     for path in sorted(folder.iterdir()):
-        suffix = next((s for s in SUFFIXES if path.name.endswith(s)), None)
-        if suffix is None or not path.is_file() or path.name == suffix:
+        if path.name.startswith(".") or path.is_symlink() or not path.is_file():
             continue
         changed = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
-        found.append(ProgressFile(path, path.name[: -len(suffix)], changed))
+        found.append(ProgressFile(path, split_name(path.name)[0], changed))
     return found
+
+
+def split_name(name: str) -> tuple[str, str]:
+    suffix = DASH if name.endswith(DASH) and name != DASH else Path(name).suffix
+    return name[: len(name) - len(suffix)], suffix
 
 
 def matches(name: str, topic: str) -> bool:
@@ -248,17 +255,50 @@ def names_in_use(main: str, checkouts: list[Path], branches: list[str], pages: P
 def archive(files: list[ProgressFile], folder: Path, dry_run: bool) -> list[str]:
     """Move each file to folder/ARCHIVE/<date of its last change>/; one line per file."""
     lines = []
+    given: set[Path] = set()  # names the dry run already gave out, so two files never show the same target
     for f in files:
-        target = folder / ARCHIVE / f.changed.astimezone().strftime("%Y-%m-%d") / f.path.name
-        if target.exists():
-            lines.append(f"left {f.path}: {target} already exists")
-        elif dry_run:
-            lines.append(f"would archive {f.path} (untouched since {f.changed.astimezone():%Y-%m-%d %H:%M})")
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(f.path, target)
-            lines.append(f"archived {f.path} to {target.parent}")
+        day = folder / ARCHIVE / f.changed.astimezone().strftime("%Y-%m-%d")
+        if dry_run:
+            since = f"{f.changed.astimezone():%Y-%m-%d %H:%M}"
+            try:
+                target = free_name(day, f.path.name, taken=given)
+            except OSError as err:
+                lines.append(f"left {f.path}: {err}")
+                continue
+            given.add(target)
+            lines.append(f"would archive {f.path} as {target} (untouched since {since})")
+            continue
+        try:
+            day.mkdir(parents=True, exist_ok=True)
+            target = move(f.path, day)
+        except OSError as err:
+            lines.append(f"left {f.path}: {err}")
+            continue
+        lines.append(f"archived {f.path} to {target}")
     return lines
+
+
+def free_name(day: Path, name: str, start: int = 1, taken: AbstractSet[Path] = frozenset()) -> Path:
+    topic, suffix = split_name(name)
+    for n in range(start, start + 1000):
+        target = day / (name if n == 1 else f"{topic}-{n}{suffix}")
+        if target not in taken and not os.path.lexists(target):
+            return target
+    raise FileExistsError(f"no free archive name for {name} in {day}")
+
+
+def move(path: Path, day: Path) -> Path:
+    # why: link then unlink, since a link fails rather than replace a file another sweep wrote since free_name
+    n = 1
+    while True:
+        target = free_name(day, path.name, n)
+        try:
+            os.link(path, target)
+        except FileExistsError:
+            n += 1
+            continue
+        os.unlink(path)
+        return target
 
 
 def prune(dry_run: bool = False, now: datetime | None = None, repo: Path = ROOT) -> list[str]:
@@ -268,10 +308,19 @@ def prune(dry_run: bool = False, now: datetime | None = None, repo: Path = ROOT)
         trees = worktrees(repo)
     except GitCommandError as err:
         raise PruneError(str(err)) from err
+    now = now or datetime.now(timezone.utc)
+    files = progress_files(Path(trees[0].path) / PROGRESS)
+    aged = archive([f for f in files if now - f.changed >= WEEK], Path(trees[0].path) / PROGRESS, dry_run)
+    try:
+        return aged + prune_recent([f for f in files if now - f.changed < WEEK], trees, now, dry_run)
+    except PruneError as err:
+        err.archived = aged
+        raise
+
+
+def prune_recent(files: list[ProgressFile], trees: list[Worktree], now: datetime, dry_run: bool) -> list[str]:
     main = trees[0].path
     folder = Path(main) / PROGRESS
-    now = now or datetime.now(timezone.utc)
-    files = progress_files(folder)
     stale = done(files, set(), now)
     fresh = [f for f in files if f not in stale and stale_after(f) == STALE]
     recent = merged_prs(main, limit=RECENT_MERGED) if fresh else None
@@ -316,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         lines = prune(args.dry_run)
     except PruneError as err:
+        print(*err.archived, sep="\n", end="\n" if err.archived else "")
         print(f"error: progress files not pruned: {err}", file=sys.stderr)
         return 1
     for line in lines:

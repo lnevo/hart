@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -29,6 +29,7 @@ LOG_DIR = Path(os.environ.get("HART_JOB_LOGS") or Path.home() / ".cache/hart/job
 BRANCH_PREFIX = "agent/claude/takeover-"
 STAMP = "%Y%m%d-%H%M%S"
 PR_LINE = re.compile(r"^PR #(\d+) ", re.M)
+TITLE = re.compile(r"^\S+: (.+) takes over as coordinator$")
 GH_TIMEOUT = 60
 
 
@@ -45,6 +46,17 @@ def stamp_of(branch: str, slug: str) -> str:
     return m.group(1) if m else ""
 
 
+@dataclass(frozen=True)
+class TakeoverPr:
+    stamp: str
+    state: Literal["OPEN", "MERGED", "CLOSED"]
+    name: str
+
+
+def title(slug: str, name: str) -> str:
+    return f"{slug}: {name} takes over as coordinator"
+
+
 def body(slug: str, name: str, at: datetime, earlier: list[int]) -> str:
     lines = [
         f"Lane Takeover-{at:%Y%m%d%H%M%S} of wiki/projects/{slug}.md: {name} takes over as coordinator.",
@@ -53,7 +65,8 @@ def body(slug: str, name: str, at: datetime, earlier: list[int]) -> str:
         f"(tools/agent/takeover_ship.py) wrote the page's `Coordinator:` line here and arms auto-merge with land.py.",
         "",
         "Two takeovers that race: the later one wins. This job closes every open takeover PR of the project with an "
-        "earlier stamp once this PR is open; a later one still open closes this PR instead.",
+        "earlier stamp once this PR is open; a later one, open or merged, closes this PR instead. An earlier one that "
+        "merged first is merged into this branch with this PR's line kept.",
     ]
     if earlier:
         lines += ["", "Supersedes " + ", ".join(f"#{n}" for n in earlier) + ": closed once this PR is open."]
@@ -93,37 +106,68 @@ def default_land(number: int) -> int:
     return subprocess.run([sys.executable, str(ROOT / "tools/agent/land.py"), str(number)], cwd=ROOT).returncode
 
 
+def default_resync(tree: Path, rel: str, name: str, at: datetime) -> bool:
+    # why: a process of its own, like ready.py, so the py39 code the hooks load never imports ready.py
+    script = Path(__file__).resolve().with_name("takeover_resync.py")
+    cmd = [sys.executable, str(script), str(tree), rel, "--name", name, "--at", at.isoformat()]
+    done = subprocess.run(cmd, cwd=tree, capture_output=True, text=True)
+    out = (done.stdout + done.stderr).strip()
+    if done.returncode != 0 or out.splitlines()[-1:] not in (["merged"], ["unchanged"]):
+        raise ShipError(f"bringing origin/main into {tree} failed (exit {done.returncode}): {out}")
+    return out.splitlines()[-1] == "merged"
+
+
 @dataclass
 class Steps:
     gh: Callable[[list[str]], str] = default_gh
     worktree: Callable[[str], Path] = default_worktree
     ready: Callable[[Path, str, Path, str], str] = default_ready
     land: Callable[[int], int] = default_land
+    resync: Callable[[Path, str, str, datetime], bool] = default_resync
 
 
-def takeover_prs(slug: str, steps: Steps) -> dict[int, str]:
+STATES: dict[str, Literal["OPEN", "MERGED", "CLOSED"]] = {"OPEN": "OPEN", "MERGED": "MERGED", "CLOSED": "CLOSED"}
+
+
+def takeover_prs(slug: str, steps: Steps) -> dict[int, TakeoverPr]:
     try:
         found = json.loads(
-            steps.gh(["pr", "list", "--state", "open", "--limit", "200", "--json", "number,headRefName"])
+            steps.gh(["pr", "list", "--state", "all", "--limit", "200", "--json", "number,headRefName,state,title"])
         )
     except ValueError as err:
         raise ShipError(f"gh pr list gave no JSON: {err}") from err
-    return {
-        int(p["number"]): s
-        for p in found
-        if isinstance(p, dict) and (s := stamp_of(str(p.get("headRefName") or ""), slug))
-    }
+    if not isinstance(found, list):
+        raise ShipError("gh pr list gave JSON that is not a list")
+    out: dict[int, TakeoverPr] = {}
+    for p in found:
+        if isinstance(p, dict) and (s := stamp_of(str(p.get("headRefName") or ""), slug)):
+            m = TITLE.match(str(p.get("title") or ""))
+            state = STATES.get(str(p.get("state") or "").upper(), "CLOSED")
+            out[int(p["number"])] = TakeoverPr(s, state, m.group(1) if m else "")
+    return out
 
 
-def close(number: int, winner: int, steps: Steps) -> None:
-    steps.gh(["pr", "close", str(number), "--comment", f"Superseded by #{winner}: a later takeover of the project."])
+def close(number: int, winner: int, winner_name: str, slug: str, steps: Steps) -> None:
+    who = winner_name or "a later session"
+    text = f"Superseded by #{winner}: {who} took over {slug} later (make takeover); the later takeover wins."
+    steps.gh(["pr", "close", str(number), "--comment", text])
+
+
+def superseded(number: int, others: dict[int, TakeoverPr], slug: str, mine_stamp: str, steps: Steps) -> bool:
+    later = sorted((p.stamp, n) for n, p in others.items() if p.stamp > mine_stamp and p.state in ("OPEN", "MERGED"))
+    if not later:
+        return False
+    winner = later[-1][1]
+    close(number, winner, others[winner].name, slug, steps)
+    print(f"PR #{number} closed: #{winner} is a later takeover of {slug}; nothing landed", flush=True)
+    return True
 
 
 def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
     steps = steps or Steps()
     mine_stamp = f"{at:{STAMP}}"
     rel = f"{lanes.PROJECTS}/{slug}.md"
-    earlier = sorted(n for n, s in takeover_prs(slug, steps).items() if s < mine_stamp)
+    earlier = sorted(n for n, p in takeover_prs(slug, steps).items() if p.state == "OPEN" and p.stamp < mine_stamp)
     tree = steps.worktree(topic(slug, at))
     print(f"worktree {tree}", flush=True)
     page = tree / rel
@@ -131,7 +175,7 @@ def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
         f.write(body(slug, name, at, earlier))
     try:
-        out = steps.ready(tree, f"{slug}: {name} takes over as coordinator", Path(f.name), rel)
+        out = steps.ready(tree, title(slug, name), Path(f.name), rel)
     finally:
         Path(f.name).unlink(missing_ok=True)
     m = PR_LINE.search(out)
@@ -139,15 +183,18 @@ def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
         raise ShipError("make ready printed no PR number; see the lines above")
     number = int(m.group(1))
     print(f"takeover PR #{number}", flush=True)
-    others = {n: s for n, s in takeover_prs(slug, steps).items() if n != number}
-    later = sorted(n for n, s in others.items() if s > mine_stamp)
-    if later:
-        close(number, later[-1], steps)
-        print(f"PR #{number} closed: #{later[-1]} is a later takeover of {slug}; nothing landed", flush=True)
+    others = {n: p for n, p in takeover_prs(slug, steps).items() if n != number}
+    if superseded(number, others, slug, mine_stamp, steps):
         return 0
-    for n in sorted(n for n, s in others.items() if s <= mine_stamp):
+    # why: resync runs before any close, so a failed resync leaves the earlier takeover PRs open
+    if steps.resync(tree, rel, name, at):
+        print(f"origin/main changed {rel} since this branch began: merged it, this PR's line kept", flush=True)
+        others = {n: p for n, p in takeover_prs(slug, steps).items() if n != number}
+        if superseded(number, others, slug, mine_stamp, steps):  # why: the merge must not write over a later one
+            return 0
+    for n in sorted(n for n, p in others.items() if p.state == "OPEN" and p.stamp <= mine_stamp):
         try:
-            close(n, number, steps)
+            close(n, number, name, slug, steps)
         except ShipError as err:  # why: an earlier PR that merged or closed since the list still lets this PR land
             print(f"#{n} not closed ({err}); landing #{number} anyway", flush=True)
             continue
