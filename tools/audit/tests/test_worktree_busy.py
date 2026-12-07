@@ -11,10 +11,12 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -56,6 +58,159 @@ class Parse(unittest.TestCase):
         self.assertIsNone(WB.Busy([(6, "/w/xy")], me=5).why("/w/x"), "a sibling folder is not inside")
 
 
+SERVER = "/opt/homebrew/bin/python3 -m http.server 8793"
+DAY = WB.HOLDER_AGE
+
+
+class Kinds(unittest.TestCase):
+    def test_each_kind(self) -> None:
+        cases = {
+            SERVER: "http.server",
+            "/usr/bin/python3.13 -m http.server 0 --bind 127.0.0.1": "http.server",
+            "-zsh": "idle shell",
+            "/bin/bash": "idle shell",
+            "fswatch /Users/x/hart/.claude/worktrees/t/www": "watcher",
+            "tail -f /tmp/log": "watcher",
+            "tail /tmp/log": "other",
+            "/usr/local/bin/claude --resume": "protected",
+            "node /Users/x/.local/share/claude/versions/2.1/cli.js": "protected",
+            "/Applications/JMRI/PanelPro.app/Contents/MacOS/JavaApplicationStub": "protected",
+            "python3 lcos_bridge.py": "protected",
+            "ssh pi": "protected",
+            "python3 -m http.server --directory /x jmri": "protected",
+            "python3 serve.py": "other",
+        }
+        for command, kind in cases.items():
+            self.assertEqual(WB.kind_of(command, False), kind, command)
+
+    def test_a_shell_with_a_child_is_not_idle(self) -> None:
+        self.assertEqual(WB.kind_of("/bin/zsh", True), "other")
+
+    def test_a_shell_running_a_script_or_command_is_not_idle(self) -> None:
+        for command in (
+            "bash tools/ops/job.sh",
+            "/bin/bash /Users/x/hart/.claude/worktrees/t/tools/job.sh",
+            'bash -c "while true; do sleep 1; done"',
+            "zsh -lc 'make check'",
+            "sh -s",
+        ):
+            self.assertEqual(WB.kind_of(command, False), "other", command)
+        for command in ("/bin/zsh -l", "bash -i", "bash --login", "zsh -il"):
+            self.assertEqual(WB.kind_of(command, False), "idle shell", command)
+
+    def test_an_orphaned_script_is_never_planned_for_ending(self) -> None:
+        busy = WB.Busy([(77, "/w/t")], me=5, procs=lambda: {77: (1, "bash tools/ops/job.sh")}, kill=lambda p, s: None)
+        self.assertIsNotNone(busy.judge("/w/t", DAY * 5))
+        self.assertEqual(busy.to_end, {})
+
+    def test_ps_lines_give_parent_and_command(self) -> None:
+        self.assertEqual(
+            WB.parse_ps("  7     1 python3 -m http.server 1\n 8 7 -zsh\nbad\n"),
+            {
+                7: (1, "python3 -m http.server 1"),
+                8: (7, "-zsh"),
+            },
+        )
+
+
+class Holders(unittest.TestCase):
+    def busy(self, table: dict, me: int = 5, inside: tuple[int, ...] = ()) -> Any:
+        self.table = table
+        self.killed: list[tuple[int, int]] = []
+
+        def kill(pid: int, sig: int) -> None:
+            self.killed.append((pid, sig))
+            self.table.pop(pid, None)
+
+        held = inside or tuple(pid for pid in table if pid != me)
+        return WB.Busy([(pid, "/w/t/www") for pid in held], me=me, procs=lambda: dict(self.table), kill=kill)
+
+    def test_a_stale_server_is_named_with_its_kill_command_within_a_day(self) -> None:
+        busy = self.busy({62032: (1, SERVER)})
+        why = busy.judge("/w/t", DAY - timedelta(hours=1))
+        self.assertIsInstance(why, WB.Waiting)
+        self.assertIn("process 62032 (http.server, parent gone", why)
+        self.assertIn("`kill 62032`", why)
+        self.assertEqual(busy.to_end, {})
+
+    def test_past_a_day_it_is_planned_for_ending_and_end_signals_it(self) -> None:
+        busy = self.busy({62032: (1, SERVER)})
+        self.assertIsNone(busy.judge("/w/t", DAY + timedelta(hours=1)))
+        self.assertIsNone(busy.end("/w/t", wait=0.5))
+        self.assertEqual(self.killed, [(62032, WB.signal.SIGTERM)])
+        self.assertIn("ended process 62032 (http.server", busy.ended["/w/t"][0])
+
+    def test_a_claude_session_is_never_ended(self) -> None:
+        busy = self.busy({700: (1, "/usr/local/bin/claude"), 62032: (1, SERVER)})
+        why = busy.judge("/w/t", DAY * 5)
+        self.assertIsInstance(why, WB.Waiting)
+        self.assertIn("process 700 (protected", why)
+        self.assertNotIn("kill", why)
+        self.assertEqual((busy.to_end, busy.end("/w/t"), self.killed), ({}, None, []))
+
+    def test_a_shell_whose_parent_runs_needs_a_look_and_is_not_ended(self) -> None:
+        busy = self.busy(
+            {800: (300, "-zsh"), 300: (1, "/Applications/Terminal.app/Contents/MacOS/Terminal")}, inside=(800,)
+        )
+        why = busy.judge("/w/t", DAY * 5)
+        self.assertNotIsInstance(why, WB.Waiting)
+        self.assertIn("`kill 800` ends it when nobody uses it", why)
+        self.assertEqual(busy.to_end, {})
+
+    def test_an_ancestor_of_the_sweep_is_never_ended(self) -> None:
+        busy = self.busy({900: (1, "/bin/sh"), 5: (900, "python3 worktrees.py sweep")})
+        self.assertIsNotNone(busy.judge("/w/t", DAY * 5))
+        self.assertEqual(busy.to_end, {})
+
+    def test_a_process_that_changed_since_the_scan_is_not_signalled(self) -> None:
+        busy = self.busy({62032: (1, SERVER)})
+        busy.judge("/w/t", DAY * 2)
+        self.table[62032] = (1, "python3 something-else")
+        self.assertIn("changed since the scan", busy.end("/w/t"))
+        self.assertEqual(self.killed, [])
+
+    def test_one_that_does_not_exit_keeps_the_worktree(self) -> None:
+        busy = self.busy({62032: (1, SERVER)})
+        busy.kill = lambda pid, sig: None
+        busy.judge("/w/t", DAY * 2)
+        self.assertIn("did not exit", busy.end("/w/t", wait=0.2))
+
+    def test_one_that_ignores_sigterm_gets_sigkill(self) -> None:
+        busy = self.busy({62032: (1, "-bash")})
+        busy.judge("/w/t", DAY * 2)
+
+        def ignores_term(pid: int, sig: int) -> None:
+            self.killed.append((pid, sig))
+            if sig == WB.signal.SIGKILL:
+                self.table.pop(pid)
+
+        busy.kill = ignores_term
+        self.assertIsNone(busy.end("/w/t", wait=0.2))
+        self.assertEqual(self.killed, [(62032, WB.signal.SIGTERM), (62032, WB.signal.SIGKILL)])
+        self.assertIn("ended process 62032 (idle shell", busy.ended["/w/t"][0])
+
+    def test_ps_failing_at_the_end_refuses_and_sends_nothing(self) -> None:
+        busy = self.busy({62032: (1, SERVER)})
+        busy.judge("/w/t", DAY * 2)
+        busy.procs = lambda: None
+        self.assertIn("ps failed; process 62032 not ended", busy.end("/w/t"))
+        self.assertEqual(self.killed, [])
+
+    def test_ps_failing_after_sigterm_refuses_without_claiming_an_end(self) -> None:
+        busy = self.busy({62032: (1, SERVER)})
+        busy.judge("/w/t", DAY * 2)
+        tables = iter([dict(self.table)])
+        busy.procs = lambda: next(tables, None)
+        busy.kill = lambda pid, sig: self.killed.append((pid, sig))
+        self.assertIn("ps failed after SIGTERM", busy.end("/w/t", wait=0.2))
+        self.assertEqual((self.killed, busy.ended["/w/t"]), ([(62032, WB.signal.SIGTERM)], []))
+
+    def test_no_ps_table_ends_nothing(self) -> None:
+        busy = WB.Busy([(62032, "/w/t")], me=5, procs=lambda: None, kill=lambda p, s: self.fail("no kill expected"))
+        self.assertIn("unknown, ps failed", busy.judge("/w/t", DAY * 5))
+        self.assertEqual(busy.to_end, {})
+
+
 class Sweep(unittest.TestCase):
     """A main checkout with origin/main, and a worktree whose branch has a merged PR and whose commit is on
     origin/main."""
@@ -72,6 +227,7 @@ class Sweep(unittest.TestCase):
         Path(self.main, "a.txt").write_text("a\n")
         sh("git", "add", ".", cwd=self.main)
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)
+        Path(self.main, ".git/info/exclude").write_text("/.claude/progress/\n")
 
     def tree(self, name: str, lock_pid: int | None = os.getpid(), merged_ago: timedelta | None = None) -> str:
         """A worktree at .claude/worktrees/<name> on agent/claude/<name>, merged into origin/main by a PR, locked
@@ -162,6 +318,90 @@ class Sweep(unittest.TestCase):
         lines = self.sweep(WB.Busy.scan())
         self.assertTrue(os.path.exists(path), lines)
         self.assertTrue(any(f"process {proc.pid}" in line for line in lines), lines)
+
+    def held(self, path: str, table: dict) -> Any:
+        self.killed: list[int] = []
+
+        def kill(pid: int, sig: int) -> None:
+            self.killed.append(pid)
+            table.pop(pid, None)
+
+        return WT.Busy([(pid, path + "/www") for pid in table], me=1, procs=lambda: dict(table), kill=kill)
+
+    def test_a_stale_server_a_day_after_the_merge_is_ended_and_the_worktree_removed(self) -> None:
+        path = self.tree("agent-c1", lock_pid=None, merged_ago=DAY + timedelta(hours=1))
+        Path(path, ".claude/progress").mkdir(parents=True)
+        Path(path, ".claude/progress/note.md").write_text("kept\n")
+        lines = self.sweep(self.held(path, {62032: (1, SERVER)}))
+        self.assertFalse(os.path.exists(path), lines)
+        self.assertEqual(self.killed, [62032])
+        self.assertIn("ended process 62032 (http.server", lines[0])
+        self.assertTrue(Path(self.main, ".claude/progress/note.md").is_file(), "progress files are copied first")
+
+    def test_a_refusal_after_one_holder_ended_names_the_one_ended(self) -> None:
+        path = self.tree("agent-c6", lock_pid=None, merged_ago=DAY * 3)
+        table = {62032: (1, SERVER), 62033: (1, "-zsh")}
+        busy = self.held(path, table)
+
+        def kill(pid: int, sig: int) -> None:
+            self.killed.append(pid)
+            table.pop(pid, None)
+            table[62033] = (1, "zsh -c 'make check'")
+
+        busy.kill = kill
+        lines = self.sweep(busy)
+        self.assertTrue(os.path.exists(path), lines)
+        self.assertEqual(self.killed, [62032])
+        kept = [line for line in lines if line.startswith(f"kept {path}")]
+        self.assertEqual(len(kept), 1, lines)
+        self.assertIn("process 62033 changed since the scan", kept[0])
+        self.assertIn("; ended process 62032 (http.server", kept[0])
+
+    def test_within_the_day_it_waits_with_the_pid_and_kill_command(self) -> None:
+        path = self.tree("agent-c2", lock_pid=None, merged_ago=DAY - timedelta(hours=1))
+        lines = self.sweep(self.held(path, {62032: (1, SERVER)}))
+        self.assertTrue(os.path.exists(path), lines)
+        self.assertEqual(self.killed, [])
+        self.assertTrue(any(line.startswith("waiting") and "`kill 62032`" in line for line in lines), lines)
+
+    def test_uncommitted_work_keeps_it_and_nothing_is_ended(self) -> None:
+        path = self.tree("agent-c3", lock_pid=None, merged_ago=DAY * 3)
+        Path(path, "draft.txt").write_text("not committed\n")
+        lines = self.sweep(self.held(path, {62032: (1, SERVER)}))
+        self.assertTrue(Path(path, "draft.txt").is_file(), lines)
+        self.assertEqual(self.killed, [])
+
+    def test_a_dry_run_ends_nothing(self) -> None:
+        path = self.tree("agent-c4", lock_pid=None, merged_ago=DAY * 3)
+        busy = self.held(path, {62032: (1, SERVER)})
+        with mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: self.prs):
+            lines = WT.sweep_repo(
+                self.main, WT.worktrees(self.main), True, [], None, WT.Clock(), "main", None, None, busy
+            )
+        self.assertTrue(os.path.exists(path), lines)
+        self.assertEqual(self.killed, [])
+        self.assertIn("; would end process 62032 (http.server", lines[0])
+
+    def test_a_real_orphaned_http_server_is_ended(self) -> None:
+        path = self.tree("agent-c5", lock_pid=None, merged_ago=DAY * 3)
+        os.makedirs(path + "/www")
+        started = subprocess.run(
+            ["sh", "-c", f"{sys.executable} -m http.server 0 --bind 127.0.0.1 >/dev/null 2>&1 & echo $!"],
+            cwd=path + "/www",
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        pid = int(started.stdout.strip())
+        self.addCleanup(lambda: subprocess.run(["kill", str(pid)], capture_output=True))
+        deadline = time.monotonic() + 5
+        while (WB.list_processes() or {}).get(pid, (0, ""))[0] != 1 and time.monotonic() < deadline:
+            time.sleep(0.1)
+        if (WB.list_processes() or {}).get(pid, (0, ""))[0] != 1:
+            self.skipTest("the orphan went to a subreaper, not pid 1")
+        lines = self.sweep(WB.Busy.scan())
+        self.assertFalse(os.path.exists(path), lines)
+        self.assertNotIn(pid, WB.list_processes() or {})
 
 
 if __name__ == "__main__":
