@@ -9,7 +9,8 @@ import subprocess
 AGENT = re.compile(r"[A-Za-z0-9_-]+")
 ISOLATED = re.compile(r"^isolation:\s*[\"']?worktree[\"']?\s*$", re.M)
 MOVES = re.compile(r"(^|[\s;&|(`])(cd|pushd|popd)(\s|$|[;&|)])|(^|\s)(-C|--chdir)(\s|=|$)|(^|\s)-C\S")
-LEAD_CD = re.compile(r"cd +(?P<dir>[\w./@+,%=-]+) *(&&|;) *")
+# why: a word starting with - or + is an option or the dir stack, and a bare name goes through CDPATH
+LEAD_CD = re.compile(r"cd +(?P<dir>(?:/|\.\.?/)[\w./@+,%=-]*|\.\.?) *(&&|;) *")
 CHECKOUT_FLAGS = {"-q", "--quiet", "--ours", "--theirs"}
 REV = re.compile(r"[\w][\w./~^@{}-]*")
 RESTORE_FLAGS = {

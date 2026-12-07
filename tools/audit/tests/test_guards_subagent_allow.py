@@ -153,7 +153,8 @@ class GitRestore(Worktrees):
             f"cd {self.wt} && git restore a.txt",
             f"cd {self.wt}; git checkout -- a.txt",
             f"cd {sub} && git restore ../a.txt",
-            "cd sub && git restore ../a.txt",
+            "cd ./sub && git restore ../a.txt",
+            "cd . && git restore a.txt",
         ):
             with self.subTest(command):
                 self.assertEqual(self.rule(command, self.wt), "")
@@ -169,6 +170,21 @@ class GitRestore(Worktrees):
             "cd $HOME && git restore a.txt",
             f"ls; cd {self.wt} && git restore a.txt",
             f"cd {self.wt} && git restore ../../../a.txt",
+        ):
+            with self.subTest(command):
+                self.assertNotEqual(self.rule(command, self.wt), "")
+
+    def test_a_cd_word_the_shell_reads_as_an_option_or_through_cdpath_is_refused(self) -> None:
+        for name in ("-P", "-L", "-2", "+1", "sub"):
+            os.makedirs(os.path.join(self.wt, name), exist_ok=True)
+        for command in (
+            "cd -P && git restore a.txt",
+            "cd -L && git restore a.txt",
+            "cd -2 && git checkout -- a.txt",
+            "cd +1 && git restore a.txt",
+            "cd - && git restore a.txt",
+            "cd sub && git restore ../a.txt",
+            "cd sub/ && git restore ../a.txt",
         ):
             with self.subTest(command):
                 self.assertNotEqual(self.rule(command, self.wt), "")
