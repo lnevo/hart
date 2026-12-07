@@ -534,21 +534,31 @@ class Lane(unittest.TestCase):
 
     def test_rescore_not_run_takes_only_the_listed_measure_ids(self) -> None:
         cards = {**self.CARDS, "measures": {**self.CARDS["measures"], "data": ["Run check_data.py.", "Count rows."]}}
-        out = self.run_flow("rescore", {**self.ux_answers(), "read cards": cards}, {"categories": ["ux", "data"], "date": "2026-12-06"})
-        schemas = {c["label"]: c["schema"]["properties"]["not_run"] for c in out["calls"] if c["label"].startswith("measure")}
+        out = self.run_flow(
+            "rescore", {**self.ux_answers(), "read cards": cards}, {"categories": ["ux", "data"], "date": "2026-12-06"}
+        )
+        schemas = {
+            c["label"]: c["schema"]["properties"]["not_run"] for c in out["calls"] if c["label"].startswith("measure")
+        }
         enum = lambda s: s["items"]["properties"]["measure"]["enum"]  # noqa: E731
         self.assertEqual(["m1", "m2"], enum(schemas["measure data"]))
         self.assertEqual(["m1"], enum(schemas["measure ux slice 1"]))
         self.assertEqual(["m1"], enum(schemas["measure ux Content"]))
         self.assertEqual(["measure", "why"], schemas["measure data"]["items"]["required"])
         no_per_slice = {**self.CARDS, "ux": {**self.CARDS["ux"], "per_slice": []}}
-        out = self.run_flow("rescore", {**self.ux_answers(), "read cards": no_per_slice}, {"categories": ["ux"], "date": "2026-12-06"})
+        out = self.run_flow(
+            "rescore", {**self.ux_answers(), "read cards": no_per_slice}, {"categories": ["ux"], "date": "2026-12-06"}
+        )
         slice_schema = next(c["schema"] for c in out["calls"] if c["label"] == "measure ux slice 1")
         self.assertEqual(0, slice_schema["properties"]["not_run"]["maxItems"])
 
     def test_rescore_names_a_measure_that_did_not_run_by_its_text(self) -> None:
         missed = {**self.AREAS, "not_run": [{"measure": "m1", "why": "no checkout"}]}
-        out = self.run_flow("rescore", {"read cards": self.CARDS, "measure data": missed}, {"categories": ["data"], "date": "2026-12-06"})
+        out = self.run_flow(
+            "rescore",
+            {"read cards": self.CARDS, "measure data": missed},
+            {"categories": ["data"], "date": "2026-12-06"},
+        )
         self.assertEqual("did not run: m1 (Run check_data.py.): no checkout", out["result"]["not_measured"]["data"])
         self.assertIsNone(out["result"]["written"])
 

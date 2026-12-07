@@ -29,9 +29,13 @@ def closed_text(text: str, day: date) -> str:
         lines[page.status_line - 1] = f"Status: done ({day:%Y-%m-%d}){end}"
     # why: a done page's Coordinator line is no queue (orient_pages); the lines directly under Status hold it
     under = page.status_line
-    while under < len(lines) and (orient_pages.CLAIM_LIKE.match(lines[under]) or orient_pages.COORDINATOR_LIKE.match(lines[under])):
+    while under < len(lines) and (
+        orient_pages.CLAIM_LIKE.match(lines[under]) or orient_pages.COORDINATOR_LIKE.match(lines[under])
+    ):
         under += 1
-    keep = lines[: page.status_line] + [ln for ln in lines[page.status_line : under] if not orient_pages.COORDINATOR_LIKE.match(ln)]
+    keep = lines[: page.status_line] + [
+        ln for ln in lines[page.status_line : under] if not orient_pages.COORDINATOR_LIKE.match(ln)
+    ]
     return "".join(keep + lines[under:])
 
 
