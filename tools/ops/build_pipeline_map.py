@@ -630,8 +630,8 @@ def strip_comment_lines(text: str) -> str:
 
 @functools.cache
 def script_parts() -> tuple[tuple[str, str], ...]:
-    """Each viewer script the page inlines (SCRIPTS), as (file name, text), in order. Lines that hold only a // comment are
-    left out: the page is sent as it is built, and they were about 3 KB of its transfer."""
+    """Each viewer script the page inlines (SCRIPTS), as (file name, text), in order."""
+    # why: the page is sent as built; whole-line // comments were about 3 KB of its transfer (U-L6 holds it under its old size)
     return tuple((path.name, strip_comment_lines(_part(path, "viewer script"))) for path in SCRIPTS)
 
 
