@@ -461,7 +461,10 @@ class Lane(unittest.TestCase):
             "rescore", {**self.ux_answers(), "read cards": cards}, {"categories": ["ux"], "date": "2026-12-06"}
         )
         prompts = {c["label"]: c["prompt"] for c in out["calls"]}
-        self.assertEqual(["read cards", "measure ux script", "measure ux Content", "write scores"], [c["label"] for c in out["calls"]])
+        self.assertEqual(
+            ["read cards", "measure ux script", "measure ux Content", "write scores"],
+            [c["label"] for c in out["calls"]],
+        )
         script = prompts["measure ux script"]
         self.assertIn("- m1: make ux-measure COMMIT=origin/main JSON=1", script)
         self.assertIn("never change a score or a measurement, and never score an area yourself", script)

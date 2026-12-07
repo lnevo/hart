@@ -48,8 +48,6 @@ class UxError(Exception):
     pass
 
 
-
-
 def load_rubric(path: Path = RUBRIC) -> dict[str, Any]:
     try:
         return tomllib.loads(path.read_text(encoding="utf-8"))
