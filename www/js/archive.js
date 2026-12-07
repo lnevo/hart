@@ -410,11 +410,21 @@
     pg.els.empty.hidden = pg.visible.length > 0;
     if (!pg.visible.length) {
       pg.els.grid.innerHTML = "";
+      HARTViewer.pageMore(pg.els.grid, 0, 0, null);
       return;
     }
     if (pg.stageIndex >= pg.visible.length) pg.stageIndex = 0;
     pg.els.grid.className = "archive-view view-" + pg.view;
-    pg.els.grid.innerHTML = viewHtml(pg.view, pg.visible, pg.stageIndex, pg.look);
+    var paged = pg.view !== "gallery";
+    var key = [pg.state.bucket, pg.state.kind, pg.state.tag, pg.state.q, pg.view].join("|");
+    var shown = paged ? pg.visible.slice(0, HARTViewer.pageLimit(pg, key)) : pg.visible;
+    pg.els.grid.innerHTML = viewHtml(pg.view, shown, pg.stageIndex, pg.look);
+    HARTViewer.pageMore(pg.els.grid, paged ? shown.length : 0, paged ? pg.visible.length : 0, function () {
+      var first = shown.length;
+      pg.limit += HARTViewer.PAGE;
+      renderGrid(pg);
+      HARTViewer.focusItem(pg.els.grid, first);
+    });
     bindGrid(pg);
   }
 
@@ -545,8 +555,13 @@
     pg.state.tag = pg.state.q = "";
     pg.els.search.value = "";
     renderAll(pg);
+    var at = pg.visible.indexOf(item);
+    if (at >= pg.limit && pg.view !== "gallery") {
+      pg.limit = HARTViewer.limitFor(at);
+      renderGrid(pg);
+    }
     return HARTOps.revealItem({
-      index: pg.visible.indexOf(item),
+      index: at,
       galleryView: pg.view === "gallery",
       setStage: function (i) { setStage(pg, i); },
       grid: pg.els.grid,
