@@ -9,7 +9,6 @@ import sys
 import tempfile
 import threading
 import unittest
-import urllib.error
 from pathlib import Path
 from typing import Any
 from unittest import mock
