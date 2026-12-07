@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
+import importlib.util
 import json
 import os
 import signal
@@ -26,18 +28,18 @@ KEY_ENV = "HART_JOB_KEY"  # why: only the background job writes a result file
 LOG_TAIL = 200
 STOP_GRACE_SECONDS = 30
 EXIT_ALREADY_RUNS = 3
-READY_FLAGS = {"--remote", "--replace-body", "--new-pr", "--escaped"}
-READY_VALUES = {"--files", "--msg", "--msg-file", "--title", "--body", "--body-file", "--branch", "--topic", "--pr"}
+READY = "tools/agent/ready.py"
 
 
 class Job(NamedTuple):
     script: list[str]
     flags: set[str]
     takes_value: set[str]
+    parser: str = ""  # why: its build_parser() names the options, so no second hand-kept list drifts from it
 
 
 JOBS: dict[str, Job] = {
-    "ready": Job(["tools/agent/ready.py"], READY_FLAGS, READY_VALUES),
+    "ready": Job([READY], set(), set(), READY),  # why: BG=1 takes what ready.py takes, --eta included (P-L45)
     "panels": Job(
         ["tools/agent/capacity.py", "heavy", "--", "./tools/schematic/build_panels.sh"], {"--check", "--full"}, set()
     ),
@@ -53,10 +55,38 @@ def key(job: str, root: Path = ROOT) -> str:
     return f"{job}-{root.name}"
 
 
+def script_parser(script: Path) -> argparse.ArgumentParser:
+    try:
+        spec = importlib.util.spec_from_file_location(f"hart_bgjob_{script.stem}", script)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"no loader for {script}")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod  # why: dataclasses look their module up by name while the class is made
+        spec.loader.exec_module(mod)
+        parser = mod.build_parser()
+    except Exception as e:  # why: fails closed: options that cannot be read refuse the job
+        raise JobError(f"the options of {script.name} were not read: {e}") from e
+    if not isinstance(parser, argparse.ArgumentParser):
+        raise JobError(f"{script.name}: build_parser() gave {type(parser).__name__}, not an ArgumentParser")
+    return parser
+
+
+def parser_options(script: Path) -> tuple[set[str], set[str]]:
+    flags: set[str] = set()
+    valued: set[str] = set()
+    for action in script_parser(script)._actions:  # why: argparse lists its options only here
+        names = {o for o in action.option_strings if o.startswith("--")}
+        if names and not isinstance(action, argparse._HelpAction):
+            (flags if action.nargs == 0 else valued).update(names)
+    return flags, valued
+
+
 def command(job: str, args: list[str]) -> list[str]:
     if job not in JOBS:
         raise JobError(f"unknown job {job!r}: one of {', '.join(sorted(JOBS))}")
-    script, flags, valued = JOBS[job]
+    script, flags, valued, parser = JOBS[job]
+    if parser:
+        flags, valued = parser_options(ROOT / parser)
     rest = iter(args)
     for arg in rest:
         name = arg.split("=", 1)[0]
