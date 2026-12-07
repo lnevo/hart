@@ -41,6 +41,7 @@ class Repo(unittest.TestCase):
         self.tree = os.path.join(self.main, ".claude", "worktrees", "mine")
         git(self.main, "worktree", "add", "-q", "-b", "agent/claude/mine", self.tree)
         self.common = os.path.join(self.main, ".git")
+        self.block_log = os.path.join(self.main, "blocks.jsonl")
 
     def write_list(self, places: list[dict], written: str = "2026-12-06T14:00:00") -> None:
         data = {"version": WARN.VERSION, "written": written, "places": places, "notes": []}
@@ -60,7 +61,7 @@ class Repo(unittest.TestCase):
             input=json.dumps(payload),
             capture_output=True,
             text=True,
-            env=dict(os.environ, PATH=GIT_ONLY_PATH),
+            env=dict(os.environ, PATH=GIT_ONLY_PATH, HART_BLOCK_LOG=self.block_log),
         )
 
     OTHER_PR = {"branch": "agent/claude/other", "pr": 7, "what": "Other work", "worktree": None, "files": ["a.py"]}
@@ -137,6 +138,12 @@ class NeverBlocks(Repo):
         done = self.edit("wiki/projects/x.md", agent_id="sub1")
         self.assertEqual(2, done.returncode)
         self.assertEqual("", done.stdout)
+
+    def test_a_blocked_edit_is_logged_to_the_tests_own_block_log(self) -> None:
+        done = self.edit("wiki/projects/x.md", agent_id="sub1")
+        self.assertEqual(2, done.returncode)
+        rows = [json.loads(line) for line in Path(self.block_log).read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([("edit_guard", "s1")], [(r["hook"], r["session"]) for r in rows])
 
 
 class Refresh(Repo):

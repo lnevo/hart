@@ -100,12 +100,23 @@ path = ".claude/hooks/subagent_guard.py"
 desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad, by program name; resolves no variables (an expansion blocks only in the program word or the git, gh or make subcommand). Read-only gh run and git fetch pass. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
 
 [[node]]
+id = ".claude/hooks/subagent_interp.py"
+label = "subagent_interp.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_interp.py"
+desc = "The code an interpreter runs, for subagent_guard.py: script_index finds the script word (or -1 for code given by an option, None for stdin), gives_code reads a short-option cluster for a code letter before a letter that takes a value, inline_code joins the -c/-e text, herestrings and heredoc bodies the INLINE_ACTS search reads, and plain_python passes Python from -c or a quoted heredoc that subagent_allow.plain_python accepts."
+links = [
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/subagent_allow.py"
 label = "subagent_allow.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_allow.py"
-desc = "What subagent_guard.py lets through that its plain rules refuse. `git restore <paths>` and `git submodule update` (no --remote, --merge, --rebase, --force or --reference) pass in the subagent's own linked worktree when every path lies inside it and nothing in the line changes directory (cd, pushd, -C); in the main checkout both stay refused."
+desc = "What subagent_guard.py lets through that its plain rules refuse. `git restore <paths>` and `git submodule update` (no --remote, --merge, --rebase, --force or --reference) pass in the subagent's own linked worktree when every path lies inside it and nothing in the line changes directory (cd, pushd, -C); in the main checkout both stay refused. plain_python passes Python edit code whose strings name git, ssh or subprocess (the interpreter-code rule): code from -c or a quoted heredoc in the line itself, no PYTHON* variable set in the line, imports and the names taken from them only from PLAIN_MODULES, no builtin from RUNS_CODE, no name starting __, no attribute starting _ or a frame or code attribute, and a module used only as module.<listed name>; anything else, or code that does not parse, goes back to the INLINE_ACTS search."
 links = [
   { to = ".claude/hooks/subagent_guard.py", label = "imports" },
 ]
@@ -563,9 +574,20 @@ label = "agent_outcomes.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/agent_outcomes.py"
-desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log (the log holds no override or later run, so real against false is not measured); review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
+desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log, each sorted real, false, not sorted or from a test by block_split.py; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
 links = [
   { to = "tools/agent/report_cards.py", label = "cards.ax.outcomes" },
+]
+
+[[node]]
+id = "tools/agent/block_split.py"
+label = "block_split.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/block_split.py"
+desc = "Lane S-L4, read-only: sorts each line of the guard block log (~/.cache/hart/hooks/blocks.jsonl) real (the guard stopped what a ruling or the subagent rules forbid: a commit, stash, branch change, push, pkill -f, the main checkout) or false (a legitimate command, such as an edit script whose strings name git, a restore of the agent's own file, a value set in the same line) by the command's shape per rule (SHAPES); a line with no command or an unlisted rule is not sorted, and one from a test session (no UUID) counts as a test. A shape is a regex on the logged command, so the split is an estimate; the sample behind it is in the S-L4 PR."
+links = [
+  { to = "tools/agent/agent_outcomes.py", label = "blocks.real and false" },
 ]
 
 [[node]]
