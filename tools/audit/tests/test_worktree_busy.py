@@ -16,6 +16,7 @@ import unittest
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -96,8 +97,9 @@ class Kinds(unittest.TestCase):
 
 
 class Holders(unittest.TestCase):
-    def busy(self, table: dict, me: int = 5, inside: tuple[int, ...] = ()) -> WB.Busy:
-        self.table, self.killed = table, []
+    def busy(self, table: dict, me: int = 5, inside: tuple[int, ...] = ()) -> Any:
+        self.table = table
+        self.killed: list[tuple[int, int]] = []
 
         def kill(pid: int, sig: int) -> None:
             self.killed.append((pid, sig))
@@ -270,8 +272,8 @@ class Sweep(unittest.TestCase):
         self.assertTrue(os.path.exists(path), lines)
         self.assertTrue(any(f"process {proc.pid}" in line for line in lines), lines)
 
-    def held(self, path: str, table: dict) -> WB.Busy:
-        self.killed = []
+    def held(self, path: str, table: dict) -> Any:
+        self.killed: list[int] = []
 
         def kill(pid: int, sig: int) -> None:
             self.killed.append(pid)
