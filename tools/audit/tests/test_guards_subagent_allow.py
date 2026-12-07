@@ -194,6 +194,10 @@ class GitRestore(Worktrees):
             f"cd {w} && x=cd; $x {m} && git restore a.txt",
             f"cd {w} && {m} && git restore a.txt",
             f"cd {w} && echo 'unclosed && git restore a.txt",
+            f"cd {w} && chdir {m} && git restore a.txt",
+            f"cd {w} && 'chdir' {m} && git checkout -- a.txt",
+            f"cd {w} && ~ && git restore a.txt",
+            f"cd {w} && ~/x && git checkout -- a.txt",
         ):
             with self.subTest(command):
                 self.assertNotEqual(self.rule(command, self.wt), "")
@@ -206,6 +210,10 @@ class GitRestore(Worktrees):
             f"builtin cd {self.main} && git restore a.txt",
             f"command cd {self.main} && git restore a.txt",
             f"pushd {self.main}; git checkout -- a.txt",
+            f"chdir {self.main} && git restore a.txt",
+            f"builtin chdir {self.main}; git checkout -- a.txt",
+            "~ && git restore a.txt",
+            "~/hart && git restore a.txt",
             f"echo $(cd {self.main}); git restore a.txt",
             f"(\\cd {self.main}; git restore a.txt)",
         ):

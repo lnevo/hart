@@ -10,10 +10,10 @@ import shell_parse
 
 AGENT = re.compile(r"[A-Za-z0-9_-]+")
 ISOLATED = re.compile(r"^isolation:\s*[\"']?worktree[\"']?\s*$", re.M)
-MOVES = re.compile(r"(^|[\s;&|(`])(cd|pushd|popd)(\s|$|[;&|)])|(^|\s)(-C|--chdir)(\s|=|$)|(^|\s)-C\S")
+MOVES = re.compile(r"(^|[\s;&|(`])(cd|chdir|pushd|popd)(\s|$|[;&|)])|(^|\s)(-C|--chdir)(\s|=|$)|(^|\s)-C\S")
 # why: a word starting with - or + is an option or the dir stack, and a bare name goes through CDPATH
 LEAD_CD = re.compile(r"cd +(?P<dir>(?:/|\.\.?/)[\w./@+,%=-]*|\.\.?) *(&&|;) *")
-MOVERS = {"cd", "pushd", "popd"}
+MOVERS = {"cd", "chdir", "pushd", "popd"}  # why: chdir is zsh's other name for cd
 CHECKOUT_FLAGS = {"-q", "--quiet", "--ours", "--theirs"}
 REV = re.compile(r"[\w][\w./~^@{}-]*")
 RESTORE_FLAGS = {
@@ -150,7 +150,7 @@ def checkout_paths(args: list[str]) -> list[str] | None:
 
 
 def moves(text: str, cwd: str) -> bool:
-    # why: parsed words show a quoted or nested cd; `$x` may be cd; zsh's auto_cd enters a folder word
+    # why: parsed words show a quoted or nested cd; `$x` may be cd; zsh's auto_cd enters a folder word, `~dir` too
     if MOVES.search(text):
         return True
     try:
@@ -161,7 +161,12 @@ def moves(text: str, cwd: str) -> bool:
         word = cmd.words[0] if cmd.words else ""
         if not word:
             continue
-        if shell_parse.base(word) in MOVERS or any(c in word for c in "$`") or os.path.isdir(os.path.join(cwd, word)):
+        if (
+            shell_parse.base(word) in MOVERS
+            or any(c in word for c in "$`")
+            or word.startswith("~")
+            or os.path.isdir(os.path.join(cwd, word))
+        ):
             return True
     return False
 
