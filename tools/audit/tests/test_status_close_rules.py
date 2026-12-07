@@ -73,6 +73,19 @@ class ItemOneDone(unittest.TestCase):
         self.assertEqual((p.coordinator, p.eta, p.eta_at), ("", "", ""))
         self.assertEqual({ln.id: ln.status for ln in p.lanes}, {"L1": "closed", "L2": "review"})
 
+    def test_a_blocked_lane_with_an_open_pr_keeps_its_state_on_a_done_or_paused_page(self) -> None:
+        evs = [
+            lane_ev("08:00", "L1", "running", branch="b1"),
+            {"at": at("08:01"), "kind": "note", "project": "p", "lane": "L1", "text": "x", "blocker": "waits on CI"},
+            lane_ev("08:02", "L2", "running"),
+            {"at": at("08:03"), "kind": "note", "project": "p", "lane": "L2", "text": "x", "blocker": "waits on owner"},
+        ]
+        for status, to in (("done (2026-12-07)", "closed"), ("paused (2026-12-07)", "paused")):
+            (p,) = work.build_projects(evs, [pr(1, "b1")], {"p": page(status)}, SINCE)
+            got = {ln.id: (ln.status, ln.blocker) for ln in p.lanes}
+            self.assertEqual(got["L1"], ("blocked", "waits on CI"), status)
+            self.assertEqual(got["L2"][0], to, "a blocked lane with no open PR closes by the page")
+
     def test_the_count_falls_to_zero_once_closed(self) -> None:
         before = {"id": "p", "status": "done", "coordinator": "hart-1", "lanes": [{"id": "A", "status": "running"}]}
         self.assertEqual(work_check.gaps({"projects": [before]})["done_shows"], ["p"])
@@ -166,6 +179,12 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         data = work.build(evs, [pr(1, "dependabot/pip/x")], {}, [], NOW, name_check=lambda _t: None)
         (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
         self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("running", "Mon 09:00"))
+
+    def test_a_running_batch_ends_once_no_dependabot_pr_is_open(self) -> None:
+        evs = [{"at": at("08:00"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "running"}]
+        data = work.build(evs, [pr(1, "dependabot/pip/x", "MERGED")], {}, [], NOW, name_check=lambda _t: None)
+        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
+        self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("done", ""))
 
     def test_next_batch_is_this_monday_when_still_ahead(self) -> None:
         self.assertEqual(close_rules.next_batch(NOW.replace(hour=8)), NOW.replace(hour=9))
@@ -278,12 +297,25 @@ class ItemSixPortalNotice(unittest.TestCase):
         self.assertEqual(self.shown, [])
         self.assertEqual(json.loads(self.stamp.read_text())["built"], (NOW + timedelta(hours=9)).isoformat())
 
-    def test_the_hourly_check_sees_a_build_that_stopped(self) -> None:
-        stamp = {"built": NOW.isoformat()}
-        self.assertEqual(owner_notify.portal_stale(stamp, NOW + timedelta(minutes=5)), [])
-        (n,) = owner_notify.portal_stale(stamp, NOW + timedelta(hours=1))
-        self.assertEqual(n.key, f"portal-stale:{NOW.isoformat()}")
+    def check_stale(self, now: datetime) -> list[str]:
+        return [n.key for n in owner_notify.stale_reading(now, self.stamp, self.dir / "seen.json")]
+
+    def test_the_hourly_check_sees_a_build_that_stopped_on_its_second_reading(self) -> None:
+        self.stamp.write_text(json.dumps({"built": NOW.isoformat()}))
+        self.assertEqual(self.check_stale(NOW + timedelta(minutes=5)), [])
+        self.assertEqual(self.check_stale(NOW + timedelta(hours=1)), [], "one stale reading can be a wake before cron")
+        self.assertEqual(self.check_stale(NOW + timedelta(hours=1, minutes=5)), [], "a second reading inside ten min")
+        self.assertEqual(self.check_stale(NOW + timedelta(hours=2)), [f"portal-stale:{NOW.isoformat()}"])
         self.assertIsNone(owner_notify.read_stamp(self.dir / "missing.json"))
+
+    def test_a_check_after_a_wake_that_cron_then_answers_raises_nothing(self) -> None:
+        self.stamp.write_text(json.dumps({"built": NOW.isoformat()}))
+        self.assertEqual(self.check_stale(NOW + timedelta(hours=9)), [], "launchd ran before cron's first build")
+        self.stamp.write_text(json.dumps({"built": (NOW + timedelta(hours=9, minutes=1)).isoformat()}))
+        self.assertEqual(self.check_stale(NOW + timedelta(hours=10)), [])
+        self.assertEqual(self.check_stale(NOW + timedelta(hours=10, minutes=1)), [])
+        (self.dir / "seen.json").write_text("not json")
+        self.assertEqual(self.check_stale(NOW + timedelta(days=2)), [], "an unreadable record counts as no reading")
 
     def test_the_build_raises_it_only_when_it_samples_and_never_fails_on_it(self) -> None:
         work_json = self.dir / "work.json"

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 ENDED = ("merged", "done", "failed")
-KEEPS = (*ENDED, "review")  # why: a lane with an open PR is not closed until the PR is
+KEEPS = (*ENDED, "review")
 TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
 WAITS = re.compile(r"\b(?:waits?|waiting|blocked)\s+(?:on|for)\b", re.I)
 SENTENCE = re.compile(r"[^.!?]*[.!?](?=\s|\Z)")
@@ -47,14 +47,15 @@ class ProjectLike(Protocol):
     lanes: Any
 
 
-def close(p: ProjectLike) -> None:
+def close(p: ProjectLike, open_pr: Collection[str] = ()) -> None:
+    """open_pr: the ids of lanes with an open PR; such a lane (review, or blocked) keeps its state until the PR ends."""
     to = {"done": "closed", "paused": "paused"}.get(p.status)
     if to is None:
         return
     if p.status == "done":
         p.coordinator, p.eta, p.eta_at = "", "", ""
     for ln in p.lanes:
-        if ln.status not in KEEPS:
+        if ln.status not in KEEPS and ln.id not in open_pr:
             ln.status, ln.eta, ln.eta_at = to, "", ""
             if to == "closed":
                 ln.blocker = ""

@@ -47,6 +47,7 @@ DONE = ("done", "merged", "failed")
 FAILED = ("failure", "timed_out", "startup_failure")
 PROJECTS = hartlib.root.REPO_ROOT / "wiki/projects"
 PORTAL_STAMP = Path.home() / ".cache" / "hart" / "status" / "last-build.json"
+PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp the last hourly check read
 PORTAL_STALE = timedelta(
     minutes=10
 )  # why: cron builds every minute; ten missed runs is a stopped build, not a slow one
@@ -229,15 +230,42 @@ def read_stamp(path: Path) -> dict[str, Any] | None:
     return stamp if isinstance(stamp, dict) else None
 
 
-def portal_stale(stamp: Mapping[str, Any] | None, now: datetime) -> list[Notice]:
-    if stamp is None:
+def stale(stamp: Mapping[str, Any] | None, now: datetime) -> bool:
+    return stamp is not None and now - datetime.fromisoformat(str(stamp["built"])) > PORTAL_STALE
+
+
+def read_seen(path: Path) -> dict[str, Any] | None:
+    seen = read_stamp(path)
+    try:
+        datetime.fromisoformat(str((seen or {})["at"]))
+    except (ValueError, KeyError, TypeError):
+        return None
+    return seen
+
+
+def portal_stale(stamp: Mapping[str, Any] | None, now: datetime, seen: Mapping[str, Any] | None) -> list[Notice]:
+    """A stopped build: two hourly checks, PORTAL_STALE or more apart, read the same stale stamp.
+
+    One stale reading is not enough: after a Mac sleep the check can run before cron's next minute build.
+    """
+    if stamp is None or seen is None or not stale(stamp, now) or seen.get("built") != stamp["built"]:
+        return []
+    if now - datetime.fromisoformat(str(seen["at"])) < PORTAL_STALE:
         return []
     last = datetime.fromisoformat(str(stamp["built"]))
-    if now - last <= PORTAL_STALE:
-        return []
     return [Notice("portal-stale", f"portal-stale:{stamp['built']}",
                    f"The status portal's minute build has not run since {last:%Y-%m-%d %H:%M}: the portal is stale. "
                    "Check the cron line for deploy_hartrailroad.sh --portal on the Mac.")]  # fmt: skip
+
+
+def stale_reading(now: datetime, path: Path = PORTAL_STAMP, seen_path: Path = PORTAL_SEEN) -> list[Notice]:
+    stamp, seen = read_stamp(path), read_seen(seen_path)
+    found = portal_stale(stamp, now, seen)
+    if stamp is not None and stale(stamp, now) and (seen is None or seen.get("built") != stamp["built"]):
+        tmp = seen_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"built": stamp["built"], "at": now.isoformat(timespec="seconds")}), encoding="utf-8")
+        os.replace(tmp, seen_path)
+    return found
 
 
 def portal_github(github: bool, now: datetime) -> list[Notice]:
@@ -257,7 +285,7 @@ def raised_keys(evs: Iterable[Mapping[str, Any]], now: datetime) -> set[str]:
 
 
 def after_build(github: bool, now: datetime, show: Callable[[Notice], None], path: Path = PORTAL_STAMP) -> list[str]:
-    # why: no portal-stale here; this build's own gap is a Mac sleep, and the hourly check reads the stamp it keeps
+    # why: no portal-stale here; this build's own gap is a Mac sleep, and the hourly check reads the stamp twice
     found = portal_github(github, now)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
@@ -449,7 +477,10 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd, repo: str = "") -> l
         lines.append("owner notices: no decision list (tools/agent/decisions.py waiting) yet; skipped")
     found += decisions_waiting(decisions)
     found += guard_repeats(block_rows(), now)
-    found += portal_stale(read_stamp(PORTAL_STAMP), now)
+    try:
+        found += stale_reading(now)
+    except OSError as err:
+        lines.append(f"owner notices: portal stamp not checked: {err}")
     try:
         found += lanes_late(evs, lane_prs(run), now, running_projects())
     except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:

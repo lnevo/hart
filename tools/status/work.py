@@ -457,6 +457,7 @@ def build_projects(
             elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
                 ln.status, ln.blocker = "running", ""
 
+    open_pr: dict[str, set[str]] = {}  # why: close_rules.close keeps a lane whose PR is still open
     lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for branch, key in branch_lane.items():
         lane_prs.setdefault(key, []).extend(by_branch.get(branch, []))
@@ -473,6 +474,8 @@ def build_projects(
                 ln.prs.append(pr["number"])
             if pr["state"] == "MERGED":
                 ln.updated = max(ln.updated, local(pr.get("mergedAt")))
+        if any(pr["state"] == "OPEN" for pr in branch_prs):
+            open_pr.setdefault(pid, set()).add(lid)
         if ln.status in ("blocked", "failed", "done"):
             continue
         if any(pr["state"] == "OPEN" for pr in branch_prs):
@@ -484,7 +487,7 @@ def build_projects(
         if wiki_status(text)[1] == "running":
             project(pid)
     for p in projects.values():
-        close_rules.close(p)
+        close_rules.close(p, open_pr.get(p.id, set()))
         if not p.lanes and p.status != "done":
             page = pages.get(p.id, "")
             p.waits = close_rules.waits_on(page, summary.owner_questions(page))
@@ -649,6 +652,9 @@ def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime
         p.lanes.append(ln)
     ln.what = close_rules.DEPENDABOT_WHAT
     ln.prs = sorted({*ln.prs, *b.prs})
+    if not b.prs and ln.status in ("running", "remote", "review", "ci"):
+        ln.status, ln.eta, ln.eta_at = "done", "", ""  # why: no Dependabot PR left open is a landed batch
+        return
     if ln.status not in ("running", "remote", "review", "ci", "blocked"):
         ln.status, ln.eta, ln.eta_at = "queued", b.eta, b.eta_at
     elif not ln.eta_at:  # why: a batch with no ETA note of its own ends by the next one
