@@ -36,8 +36,14 @@ const pipeline = (items, ...stages) => Promise.all(items.map(async (item, i) => 
 const parallel = (thunks) => Promise.all(thunks.map((t) => t().catch(() => null)))
 const logs = []
 const src = fs.readFileSync(file, 'utf8').replace('export const meta', 'const meta')
-const run = new Function('agent', 'pipeline', 'parallel', 'log', 'phase', 'args', 'return (async () => {' + src + '})()')
-run(agent, pipeline, parallel, (m) => logs.push(m), () => {}, JSON.parse(argsJson))
+// the workflow runtime throws on argless new Date(), Date.now() and Math.random() (they break resume); so does this harness
+class RunDate extends Date {
+  constructor(...a) { if (!a.length) throw new Error('argless new Date() throws in a workflow'); super(...a) }
+  static now() { throw new Error('Date.now() throws in a workflow') }
+}
+const RunMath = Object.assign(Object.create(Math), { random: () => { throw new Error('Math.random() throws in a workflow') } })
+const run = new Function('agent', 'pipeline', 'parallel', 'log', 'phase', 'args', 'Date', 'Math', 'return (async () => {' + src + '})()')
+run(agent, pipeline, parallel, (m) => logs.push(m), () => {}, JSON.parse(argsJson), RunDate, RunMath)
   .then((result) => console.log(JSON.stringify({ result, calls, logs })))
 """
 
@@ -569,8 +575,23 @@ class Lane(unittest.TestCase):
             {"categories": ["ux", "ax"], "date": "2026-12-06"},
         )
         write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
-        self.assertRegex(write, r"TOPIC=rescore-2026-12-06-ux-ax-\d{4}\. Never merge\.")
+        self.assertIn("TOPIC=rescore-2026-12-06-ux-ax-c. Never merge.", write)
         self.assertNotIn("TOPIC=rescore-2026-12-06.", write)
+
+    def test_rescore_branch_ends_with_the_measured_commit_not_the_clock(self) -> None:
+        sha = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b"
+        out = self.run_flow(
+            "rescore",
+            {
+                "read cards": self.CARDS,
+                "measure data": {**self.AREAS, "commit": sha},
+                "write": {"pr": 9, "slips": [], "left": ""},
+            },
+            {"categories": ["data"], "date": "2026-12-06"},
+        )
+        write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
+        self.assertIn("TOPIC=rescore-2026-12-06-data-1a2b3c4. Never merge.", write)
+        self.assertEqual(9, out["result"]["written"]["pr"])
 
     def test_rescore_with_a_broken_ux_section_still_measures_the_others(self) -> None:
         cards = {"measures": {"data": ["Run check_data.py."]}, "ux_error": "Website UX lists no slices"}

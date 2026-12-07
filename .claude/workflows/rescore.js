@@ -193,9 +193,10 @@ if (!got.length) return { written: null, missing, not_measured: notMeasured }
 
 phase('Write')
 // why: TOPIC=rescore-<date> alone reused a merged PR's branch on a second rescore that day (#1804, #1836), and the
-// worktree sweep then read the old merge; the measured ids and the time make each run's branch its own
-const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`
-const topic = `rescore-${date}-${got.map((m) => m.id).join('-')}-${hhmm(new Date())}`.replace(/[^\w-]/g, '-').toLowerCase()
+// worktree sweep then read the old merge; the measured ids and commit make each run's branch its own, since a merged
+// rescore PR moves origin/main. Argless new Date() throws in a workflow (it breaks resume), so no clock time here.
+const shortSha = String(got[0].commit).replace(/[^0-9a-zA-Z]/g, '').slice(0, 7)
+const topic = `rescore-${date}-${got.map((m) => m.id).join('-')}-${shortSha}`.replace(/[^\w-]/g, '-').toLowerCase()
 const skipped = missing.length ? `
 Not measured, so not scored: ${missing.map((id) => `${id} (${notMeasured[id]})`).join('; ')}. Leave each one's scores, table and section in docs/report-cards/scores.json and wiki/report-cards.md as they are; never add a score for it, guessed or carried forward. Name each in the PR body as not measured, with the reason.` : ''
 const writePrompt = `Write this rescore into the repo and open one PR. Date ${date}, label "${label}".
