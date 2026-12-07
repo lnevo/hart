@@ -105,6 +105,8 @@ class Lane(unittest.TestCase):
         self.assertIn("cd <main checkout>/.claude/worktrees/p-l99-fix &&", fix)
         self.assertIn("make sync-main PR=5", fix)
         self.assertIn("make ready PR=5", fix)
+        self.assertIn("make ready PR=5 keeps your branch as it is and pushes to PR #5's head branch", fix)
+        self.assertNotIn("renames", fix)
         for prompt in (fix, out["calls"][0]["prompt"]):
             self.assertIn("Do not edit wiki/projects/*.md", prompt)
             self.assertIn("the coordinator updates the lane's row when it lands the PR", prompt)

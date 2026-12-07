@@ -80,7 +80,12 @@ const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight
 // isolation: 'worktree' gives the agent a harness worktree (.claude/worktrees/wf_<run>-<n>, branch worktree-wf_<run>-<n>)
 // whose isolation guard refuses commands in any other folder, and make wt there takes the agent/claude/<topic> branch
 // make ready renames to (lane P-L49). An agent can still start in the main checkout, so the prompt names both cases.
-const WORKTREE = (topic) => `- Your worktree is the folder you start in when it is under .claude/worktrees/ (the harness makes one such as .claude/worktrees/wf_<run>-<n> on branch worktree-wf_<run>-<n>): work in place there and do not run make wt (the harness refuses commands in any other folder, and a second worktree takes the agent/claude/${topic} branch). make ready renames the worktree-wf_ branch to agent/claude/${topic}. Only when you start in the main checkout, which is read-only, run make wt TOPIC=${topic} (no PROJECT) there, then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
+// A fix agent ships with make ready PR=N, which keeps the branch and pushes to the PR's head (ready.py check_place
+// keep=), so its prompt passes the PR and says that instead of the rename.
+const SHIP_BRANCH = (topic, pr) => pr
+  ? `make ready PR=${pr} keeps your branch as it is and pushes to PR #${pr}'s head branch; add no TOPIC= or BRANCH=.`
+  : `make ready renames the worktree-wf_ branch to agent/claude/${topic}.`
+const WORKTREE = (topic, pr) => `- Your worktree is the folder you start in when it is under .claude/worktrees/ (the harness makes one such as .claude/worktrees/wf_<run>-<n> on branch worktree-wf_<run>-<n>): work in place there and do not run make wt (the harness refuses commands in any other folder, and a second worktree takes the agent/claude/${topic} branch). ${SHIP_BRANCH(topic, pr)} Only when you start in the main checkout, which is read-only, run make wt TOPIC=${topic} (no PROJECT) there, then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
 - Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. make ready takes the session from your environment and the other attribution lines from the file the coordinator wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.
 - Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the coordinator updates the lane's row when it lands the PR.
 ${INFLIGHT}`
@@ -109,7 +114,7 @@ Last, move the lane's ETA on: with a finding to fix, run ${etaNote(l, REVIEW_ROU
 const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr}. ${READ_PR(r.pr)} Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${f.scenario}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence.`
 
 const fixPrompt = (l, r, real, deep, fixEta = (deep ? REVIEW_ROUND_MIN : 0) + CHECK_MIN) => `You continue lane ${l.id} on PR #${r.pr}.
-${WORKTREE(`${l.id.toLowerCase()}-fix`)}
+${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
 In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then fix these verified findings, each with a test, and ship with make ready PR=${r.pr} TITLE="${l.title}" BODY_FILE=<file> ETA=+${fixEta}m (the body goes under an Update heading; ETA= moves the lane's ETA on to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
 ${real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')}
 Return pr, head (the full 40-character headRefOid), every changed path, a short summary and what is left.`
