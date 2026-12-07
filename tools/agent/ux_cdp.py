@@ -1,0 +1,330 @@
+"""Headless Chrome over the DevTools protocol for tools/agent/ux_measure.py: wiki/projects/ux-eight.md (U-L0)."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+CHROME_PATHS = (
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/opt/google/chrome/chrome",
+)
+CHROME_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome")
+MOBILE_HEIGHT = 812
+DESKTOP_HEIGHT = 900
+
+
+class CdpError(Exception):
+    pass
+
+
+def find_chrome() -> str:
+    named = os.environ.get("HART_CHROME")
+    if named:
+        if not Path(named).is_file():
+            raise CdpError(f"HART_CHROME={named} is not a file")
+        return named
+    for path in CHROME_PATHS:
+        if Path(path).is_file():
+            return path
+    for name in CHROME_NAMES:
+        found = shutil.which(name)
+        if found:
+            return found
+    raise CdpError("no Chrome found: install Google Chrome or Chromium, or set HART_CHROME to its binary")
+
+
+class WebSocket:
+    def __init__(self, host: str, port: int, path: str, timeout: float = 30) -> None:
+        self.sock = socket.create_connection((host, port), timeout)
+        key = base64.b64encode(os.urandom(16)).decode()
+        head = (
+            f"GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+        )
+        self.sock.sendall(head.encode())
+        reply = b""
+        while b"\r\n\r\n" not in reply:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise CdpError("Chrome closed the connection during the WebSocket handshake")
+            reply += chunk
+        if b" 101 " not in reply.split(b"\r\n", 1)[0]:
+            status = reply.split(b"\r\n", 1)[0].decode(errors="replace")
+            raise CdpError(f"WebSocket handshake refused: {status}")
+        self.rest = reply.split(b"\r\n\r\n", 1)[1]
+        self.sock.settimeout(None)
+        self.lock = threading.Lock()
+
+    def send(self, text: str) -> None:
+        data = text.encode()
+        n = len(data)
+        if n < 126:
+            head = bytes([0x81, 0x80 | n])
+        elif n < 1 << 16:
+            head = bytes([0x81, 0x80 | 126]) + n.to_bytes(2, "big")
+        else:
+            head = bytes([0x81, 0x80 | 127]) + n.to_bytes(8, "big")
+        mask = os.urandom(4)
+        pad = (mask * (n // 4 + 1))[:n]
+        body = (int.from_bytes(data, "big") ^ int.from_bytes(pad, "big")).to_bytes(n, "big") if n else b""
+        with self.lock:
+            self.sock.sendall(head + mask + body)
+
+    def _exact(self, n: int) -> bytes:
+        out = self.rest[:n]
+        self.rest = self.rest[n:]
+        while len(out) < n:
+            chunk = self.sock.recv(max(65536, n - len(out)))
+            if not chunk:
+                raise CdpError("Chrome closed the DevTools connection")
+            out += chunk
+        if len(out) > n:
+            self.rest = out[n:] + self.rest
+            out = out[:n]
+        return out
+
+    def recv(self) -> str:
+        parts: list[bytes] = []
+        while True:
+            b0, b1 = self._exact(2)
+            n = b1 & 0x7F
+            if n == 126:
+                n = int.from_bytes(self._exact(2), "big")
+            elif n == 127:
+                n = int.from_bytes(self._exact(8), "big")
+            mask = self._exact(4) if b1 & 0x80 else b""
+            data = self._exact(n)
+            if mask:
+                pad = (mask * (n // 4 + 1))[:n]
+                data = (int.from_bytes(data, "big") ^ int.from_bytes(pad, "big")).to_bytes(n, "big")
+            op = b0 & 0x0F
+            if op == 8:
+                raise CdpError("Chrome closed the DevTools connection")
+            if op == 9:
+                self._control(0xA, data)
+                continue
+            if op in (0, 1, 2):
+                parts.append(data)
+                if b0 & 0x80:
+                    return b"".join(parts).decode("utf-8", errors="replace")
+
+    def _control(self, op: int, data: bytes) -> None:
+        mask = os.urandom(4)
+        body = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+        with self.lock:
+            self.sock.sendall(bytes([0x80 | op, 0x80 | len(data)]) + mask + body)
+
+    def close(self) -> None:
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+class Browser:
+    def __init__(self, chrome: str | None = None, timeout: float = 30) -> None:
+        self.chrome = chrome or find_chrome()
+        self.profile = tempfile.mkdtemp(prefix="ux-chrome-")
+        argv = [
+            self.chrome,
+            "--headless=new",
+            "--remote-debugging-port=0",
+            f"--user-data-dir={self.profile}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-gpu",
+            "--disable-extensions",
+            "--disable-background-networking",
+            "--disable-sync",
+            "--hide-scrollbars",
+            "--mute-audio",
+            # why: pages are measured in several tabs at once; a background tab's timers are otherwise throttled
+            "--disable-background-timer-throttling",
+            "--disable-renderer-backgrounding",
+            "--disable-backgrounding-occluded-windows",
+            "about:blank",
+        ]
+        if sys.platform.startswith("linux"):
+            # why: Ubuntu 24.04 (CI, WSL) refuses Chrome's user-namespace sandbox; only the site under test loads
+            argv.insert(1, "--no-sandbox")
+        self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        port_file = Path(self.profile) / "DevToolsActivePort"
+        end = time.monotonic() + timeout
+        while not port_file.is_file() or len(port_file.read_text().splitlines()) < 2:
+            if self.proc.poll() is not None or time.monotonic() > end:
+                self.close()
+                raise CdpError(f"{self.chrome} did not open its DevTools port")
+            time.sleep(0.1)
+        port, path = port_file.read_text().splitlines()[:2]
+        self.ws = WebSocket("127.0.0.1", int(port), path)
+        self.next_id = 0
+        self.replies: dict[int, dict[str, Any]] = {}
+        self.events: dict[str, list[dict[str, Any]]] = {}
+        self.cond = threading.Condition()
+        self.dead: str | None = None
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self) -> None:
+        try:
+            while True:
+                msg = json.loads(self.ws.recv())
+                with self.cond:
+                    if "id" in msg:
+                        self.replies[msg["id"]] = msg
+                    else:
+                        self.events.setdefault(msg.get("sessionId", ""), []).append(msg)
+                    self.cond.notify_all()
+        except (CdpError, OSError, ValueError) as err:
+            with self.cond:
+                self.dead = str(err) or type(err).__name__
+                self.cond.notify_all()
+
+    def send(self, method: str, params: dict[str, Any] | None = None, session: str = "", timeout: float = 60) -> Any:
+        with self.cond:
+            self.next_id += 1
+            mid = self.next_id
+        msg: dict[str, Any] = {"id": mid, "method": method, "params": params or {}}
+        if session:
+            msg["sessionId"] = session
+        self.ws.send(json.dumps(msg))
+        end = time.monotonic() + timeout
+        with self.cond:
+            while mid not in self.replies:
+                if self.dead:
+                    raise CdpError(f"{method}: {self.dead}")
+                left = end - time.monotonic()
+                if left <= 0:
+                    raise CdpError(f"{method}: no answer in {timeout:g} s")
+                self.cond.wait(left)
+            reply = self.replies.pop(mid)
+        if "error" in reply:
+            raise CdpError(f"{method}: {reply['error'].get('message', reply['error'])}")
+        return reply.get("result", {})
+
+    def mark(self, session: str) -> int:
+        with self.cond:
+            return len(self.events.get(session, []))
+
+    def since(self, session: str, start: int = 0) -> list[dict[str, Any]]:
+        with self.cond:
+            return list(self.events.get(session, [])[start:])
+
+    def wait_event(self, session: str, method: str, start: int, timeout: float) -> dict[str, Any] | None:
+        end = time.monotonic() + timeout
+        with self.cond:
+            while True:
+                for ev in self.events.get(session, [])[start:]:
+                    if ev.get("method") == method:
+                        return ev
+                left = end - time.monotonic()
+                if left <= 0 or self.dead:
+                    return None
+                self.cond.wait(left)
+
+    def tab(self, width: int, mobile: bool, scripts: bool = True) -> Tab:
+        return Tab(self, width, mobile, scripts)
+
+    def close(self) -> None:
+        if getattr(self, "ws", None) is not None:
+            self.ws.close()
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        shutil.rmtree(self.profile, ignore_errors=True)
+
+    def __enter__(self) -> Browser:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+
+class Tab:
+    def __init__(self, browser: Browser, width: int, mobile: bool, scripts: bool) -> None:
+        self.b = browser
+        self.target = browser.send("Target.createTarget", {"url": "about:blank"})["targetId"]
+        self.session = browser.send("Target.attachToTarget", {"targetId": self.target, "flatten": True})["sessionId"]
+        for domain in ("Page", "Network", "Runtime"):
+            self.send(f"{domain}.enable")
+        self.send("Network.setCacheDisabled", {"cacheDisabled": True})
+        self.send("Network.setBypassServiceWorker", {"bypass": True})
+        height = MOBILE_HEIGHT if mobile else DESKTOP_HEIGHT
+        metrics = {"width": width, "height": height, "deviceScaleFactor": 2 if mobile else 1, "mobile": mobile}
+        self.send("Emulation.setDeviceMetricsOverride", metrics)
+        self.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
+        if mobile:
+            self.send("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
+        if not scripts:
+            self.send("Emulation.setScriptExecutionDisabled", {"value": True})
+        self.start = 0
+
+    def send(self, method: str, params: dict[str, Any] | None = None, timeout: float = 60) -> Any:
+        return self.b.send(method, params, self.session, timeout)
+
+    def goto(self, url: str, timeout: float = 45) -> None:
+        self.start = self.b.mark(self.session)
+        done = self.send("Page.navigate", {"url": url}, timeout)
+        if done.get("errorText"):
+            raise CdpError(f"{url}: {done['errorText']}")
+        if self.b.wait_event(self.session, "Page.loadEventFired", self.start, timeout) is None:
+            raise CdpError(f"{url}: no load event in {timeout:g} s")
+
+    def eval(self, expr: str, wait: bool = False, timeout: float = 120) -> Any:
+        params = {"expression": expr, "returnByValue": True, "awaitPromise": wait}
+        done = self.send("Runtime.evaluate", params, timeout)
+        if "exceptionDetails" in done:
+            det = done["exceptionDetails"]
+            text = (det.get("exception") or {}).get("description") or det.get("text")
+            raise CdpError(f"page script failed: {text}")
+        return done.get("result", {}).get("value")
+
+    def network(self) -> list[dict[str, Any]]:
+        return [ev for ev in self.b.since(self.session, self.start) if ev.get("method", "").startswith("Network.")]
+
+    def close(self) -> None:
+        try:
+            self.b.send("Target.closeTarget", {"targetId": self.target}, timeout=10)
+        except CdpError:
+            pass
+
+
+def transferred(events: list[dict[str, Any]]) -> int:
+    done: dict[str, int] = {}
+    partial: dict[str, int] = {}
+    for ev in events:
+        p = ev.get("params", {})
+        rid = p.get("requestId", "")
+        if ev.get("method") == "Network.loadingFinished":
+            done[rid] = int(p.get("encodedDataLength", 0))
+        elif ev.get("method") == "Network.dataReceived":
+            partial[rid] = partial.get(rid, 0) + int(p.get("encodedDataLength", 0))
+    return sum(done.get(rid, partial.get(rid, 0)) for rid in done.keys() | partial.keys())
+
+
+def responses(events: list[dict[str, Any]]) -> list[tuple[str, int, str]]:
+    out = []
+    for ev in events:
+        if ev.get("method") == "Network.responseReceived":
+            p = ev["params"]
+            out.append((p["response"].get("url", ""), int(p["response"].get("status", 0)), p.get("type", "")))
+    return out

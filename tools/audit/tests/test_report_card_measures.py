@@ -79,6 +79,11 @@ class Parse(unittest.TestCase):
         self.assertEqual({"Content and value": "Content and value: one `site-reviewer`, site-wide."}, ux["site_wide"])
         self.assertEqual(["With JS off: fetch the live HTML."], ux["per_slice"])
 
+    def test_the_areas_come_from_the_first_table_only(self) -> None:
+        older = "\n| Area | 11-28 | Measured |\n|---|---|---|\n| Navigation | 8 | y |\n| Old area | 7 | y |\n"
+        wiki = WIKI.replace("\nHow to measure again:\n- Brief", older + "\nHow to measure again:\n- Brief")
+        self.assertEqual(["Navigation", "Mobile", "Content and value"], rcm.parse(wiki, CARDS)["ux"]["areas"])
+
     def test_measures_come_only_from_cards_in_the_wiki(self) -> None:
         measures = rcm.parse(WIKI, CARDS)["measures"]
         self.assertEqual(["data", "ux"], sorted(measures))
