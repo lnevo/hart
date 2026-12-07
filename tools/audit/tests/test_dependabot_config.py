@@ -25,6 +25,16 @@ class DependabotConfig(unittest.TestCase):
             self.assertRegex(group, r"update-types:\s*\n\s*- minor\s*\n\s*- patch")
             self.assertNotIn("major", group)
 
+    def test_torch_family_one_group_first(self):
+        pip = next(b for b in blocks() if b.lstrip().startswith("pip"))
+        groups = pip.split("groups:")[1]
+        names = re.findall(r"(?m)^      ([\w-]+):$", groups)
+        self.assertEqual(names[0], "torch")
+        torch = groups.split("pip-minor-patch:")[0]
+        for name in ("torch", "torchvision", "torchaudio"):
+            self.assertRegex(torch, rf"(?m)^          - {name}$")
+        self.assertNotIn("update-types", torch)
+
     def test_directories_kept(self):
         self.assertIn("- /ops/hart-ops", CONFIG)
         self.assertRegex(CONFIG, r"(?m)^      - /$")
