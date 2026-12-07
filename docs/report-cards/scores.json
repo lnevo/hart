@@ -132,24 +132,24 @@
         {"date": "2026-11-25", "value": 6.1, "label": "before the AX round, inferred on 11-28 at 21ed847c0"},
         {"date": "2026-11-25", "value": 7.0, "label": "after the AX round (#1104 to #1107, #1109), inferred on 11-28 at a7273fd81"},
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
-        {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"}
+        {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"},
+        {"date": "2026-12-07", "value": 8.7, "label": "after the scores uplift (S-L1 to S-L14)"}
       ],
       "table": {
-        "columns": ["Area (28 Nov, 14:35)", "Score", "Measured"],
+        "columns": ["Area (7 Dec, 2b6cc539e)", "Score", "Measured"],
         "rows": [
-          ["Instructions", 8.5, "Root AGENTS.md 916 words, 64 lines; five folder AGENTS.md 1,361 words (summed now); check_agent_docs OK."],
-          ["Skills and agents", 9, "10 skills (12): coordinate 1,105 and dashboard 1,198 after the merges (#1435), all under 1,300; 11,703 skill words; 10 agents; the process budget (#1428) holds, one in, one out even."],
-          ["Memory", 9.5, "21 files, 4,044 words; unchanged."],
-          ["Session start", 8.5, "orient --short 0.68 s on three runs, 8 lines, 1 warning (an old page copy in a merged lane's worktree); sweep dry run 5.2 s."],
-          ["Shipping and merging", 8.3, "455 land, queue, guard, triage, housekeeping, worktree, sync-main, ready, friction and process-budget tests pass (361). friction.py for 11-28: 54 lands, 6 refused, 1 main red, 12 turn-limit stops; the run budget gets credit once they fall."],
-          ["Housekeeping", 9, "13 worktrees (21), 4 agent-a: 3 live or locked lanes and 1 in its grace period; .claude/progress holds the archive and one hand-off note."],
-          ["Outcomes (7 days to 06 Dec)", "", "11 lane PRs closed: 11 merged (1 re-landed), 0 closed unmerged; first-time share 0.91; 433 guard blocks (subagent_guard: interpreter-code 69, subagent_guard: git-write 59, subagent_guard: unresolved expansion 47), real or false not measured; 59 review findings, 51 confirmed by finding-verifier (share 0.86), 2 lines with no count; 18 turn-limit stops."]
+          ["Instructions", 9.3, "Proposed score kept. Root AGENTS.md 500 words, 43 lines; the five folder AGENTS.md total 1,581 words (2,081 with root); check_agent_docs part of the proposal (root_agents_words 500)."],
+          ["Skills and agents", 8.8, "Proposed score kept. 13 skills, 8,398 words; the largest, coordinate, is 1,248 words, so under 1,300 (1,329 at 793dd77b5); then dashboard 1,177 and deploy 1,125. 13 agent files in .claude/agents."],
+          ["Memory", 9, "24 files, 4,549 words, same as the 12-07 morning measure; MEMORY.md entries are one-line pointers. Judged from counts, not a read-through of the files."],
+          ["Session start", 8.3, "orient --short took 1.96, 0.96 and 0.91 s on three runs (0.6 s last card), about 10 lines. Two warnings: process-reset ETA passed, and a stale Coordinator hart-26 line on a done page. One overlap line covering 14 files, 3 worktrees in progress. Sweep dry run 7.3 s, 1 removal due and 2 waiting (one held by a stale http.server process). Down from 8.5 on the warnings and the slower first run."],
+          ["Shipping and merging", 8.6, "830 tests pass in the 42 land, queue, triage, guard, housekeeping, worktree, sync-main, ready, friction and orient modules of tools/audit/tests (unittest, 316 s). friction.py: 12-06 68 lands and 12-07 29 lands, 0 refused, 0 main red, 0 unwatched, 0 turn-limit stops. Last 7 days (outcomes row, unscored): 20 lane PRs merged, 0 closed unmerged, 2 re-landed (1761, 1804), first-time share 0.90; 530 guard blocks (interpreter-code 95, git-write 75, unresolved expansion 45): 89 real, 60 false, 357 not sorted, 24 from tests; 51 of 59 review findings confirmed (0.86); 18 turn-limit stops in the week. Up from 8.5 on the better first-time share (0.90 against 0.82) and the clean land days, held back by 18 turn-limit stops and 357 unsorted blocks."],
+          ["Housekeeping", 8.3, "10 worktrees (10 on the last card), 1 named agent-a (a0857abc), the rest wf_ lanes, photos-weight and a detached review-1830; one is a stale holder (s-l10, http.server pid) and wf_c62e5062 is due for removal. .claude/progress holds 81 entries (79 md, 1 archive folder, 1 lcos-advisor), up from 67; 0 are older than find -mtime +1 (15 on the last card) and 0 over 24 hours with -mtime +0. tools/agent/worktrees.py is 833 lines. Up from 8 on the old mockup JSON being gone, held back by the progress count growing and the stale holder."]
         ]
       },
       "notes": [
-        "Rescored at 14:35 on 64f76a2d by a repo-auditor after the process-budget round: 8.8, B+ (8.5, B at 13:00). Housekeeping 7.5 to 9, Session start 8 to 8.5, Shipping 8.5 to 8.3 on 12 turn-limit stops.",
-        "The brief run budget is a day old and gets credit once turn-limit stops fall; the merged skills were judged from headings and word counts.",
-        "Next: turn-limit stops with the run budget in use; keep the main checkout current; split worktrees.py at net zero."
+        "Rescored on 2026-12-07 at 2b6cc539e after the scores uplift (S-L1 to S-L14): 8.7, the mean of the six areas. Skills and agents 8.6 to 8.8 (coordinate 1,248 words, under 1,300), Shipping and merging 8.5 to 8.6, Housekeeping 8 to 8.3; Session start 8.5 to 8.3 on two warnings and a slower first orient run.",
+        "SLIP Agent experience: B+ (8.7) on 2026-12-07, B+ (8.8) on 2026-11-28 (-0.1). Reason: against 11-28, Housekeeping 9 to 8.3 (progress folder 1 note to 81 entries), Memory 9.5 to 9, Skills and agents 9 to 8.8 and Session start 8.5 to 8.3; Instructions rose 8.5 to 9.3 and Shipping and merging 8.3 to 8.6. Against the unpublished 12-07 morning measure (8.65 at 793dd77b5) it rose 0.05.",
+        "Held back: no separate repo-auditor; skills, agents and memory counted, not read; worktree, progress and memory counts from this machine; 357 guard blocks not split into real and false; PRs 1716 and 1755 not parsed for review lines."
       ]
     }
   ],
