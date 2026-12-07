@@ -65,6 +65,9 @@ Run budget: about <N> tool calls of this agent's <maxTurns>-turn limit (split th
   if N passes 70% of it). make ready after each stage; at about 90% of the limit, stop
   at a clean point and report what is left.
 Scope: <paths you may change>. Do not touch: <paths other agents own; not files your own builders regenerate>.
+In flight (R54): before the first edit run make inflight: it lists the files other open PRs
+  and live worktrees change, with their owners. Leave those files alone unless this brief
+  names them; if you change one, name its owner and say why in your report.
 Checks this lane's make ready needs that it may not run itself: <steps, or none>
   (<who runs them, and when>).
 Scratch: put your files (PR body, logs, scripts) only in <scratchpad>/<topic>/;
