@@ -433,17 +433,12 @@ _WEBP_MIN_BYTES = 20_000  # JPEGs and PNGs over this get a WebP companion (a PNG
 _IMG_TAG = re.compile(r"<img\b[^>]*>")
 _IMG_SRC = re.compile(r"""(?<![\w-])src=(["'])([^"']+?\.(?:jpe?g|png))\1""", re.I)
 _IMG_SKIP = re.compile(r"""(?<![\w-])(?:srcset|sizes|data-src)=""", re.I)
-# An <img> that names smaller copies: data-webp-widths="360,640" data-sizes="..." becomes a <picture> whose WebP source lists
-# <name>-360.webp, <name>-640.webp and the full-size <name>.webp with their widths, so a small or 1x screen fetches less.
 _IMG_WIDTHS = re.compile(r'\sdata-webp-widths="([\d, ]+)"')
 _IMG_DATA_SIZES = re.compile(r'\sdata-sizes="([^"]*)"')
 _WEBP_VARIANT_QUALITY = 72
 
 
 def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: dict) -> str:
-    """Write <name>-<w>.webp for each listed width under the image's own and the full-size <name>.webp, and wrap the tag in a
-    <picture> whose WebP source lists them with the tag's data-sizes. The data attributes are dropped; the tag keeps the original as src.
-    Returns "" when there is no smaller width to offer (the caller then does the plain WebP step)."""
     from PIL import Image, ImageOps
 
     sizes = _IMG_DATA_SIZES.search(tag)
@@ -458,9 +453,9 @@ def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: d
     save = {"lossless": True} if is_png else {"quality": 78}
     extra = {"icc_profile": icc} if icc else {}
     wanted = [w for w in sorted({int(n) for n in re.findall(r"\d+", widths.group(1))}) if w < out.width * 0.9]
-    if not wanted or (webp.exists() and jpg not in made):  # nothing smaller to offer, or a WebP the author made
+    if not wanted or (webp.exists() and jpg not in made):
         return ""
-    if jpg not in made:  # a second tag for the same image reuses the files the first wrote
+    if jpg not in made:
         out.save(webp, "WEBP", method=6, **save, **extra)
     entries = []
     for w in wanted:
@@ -511,7 +506,7 @@ def _webp_companions(dest_root: Path) -> int:
                 got = _responsive_picture(tag, ref, jpg, widths, made)
                 if got:
                     return got
-                tag = _IMG_DATA_SIZES.sub("", _IMG_WIDTHS.sub("", tag))  # no smaller copy to offer: the plain WebP step below
+                tag = _IMG_DATA_SIZES.sub("", _IMG_WIDTHS.sub("", tag))
             if jpg not in made:
                 if webp.exists():  # a WebP already in the tree is the author's: never overwrite or delete it
                     made[jpg] = 0

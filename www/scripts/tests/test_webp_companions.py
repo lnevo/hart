@@ -96,7 +96,7 @@ class WebpCompanions(unittest.TestCase):
     def test_listed_widths_become_a_srcset_of_smaller_copies(self):
         _noisy_jpeg(self.root / "e.jpg", size=(1000, 500))
         tag = '<img width="1000" height="500" data-webp-widths="360, 640, 1000" data-sizes="50vw" src="e.jpg" alt="">'
-        page = self.page(tag + tag)  # a second tag for the same image reuses the files
+        page = self.page(tag + tag)
         pgp._webp_companions(self.root)
         text = page.read_text()
         want = '<source type="image/webp" srcset="e-360.webp 360w, e-640.webp 640w, e.webp 1000w" sizes="50vw">'
