@@ -49,7 +49,7 @@
     .lcs-form { border: 1px solid var(--rule); border-radius: 10px; margin: 0.6rem 0 1rem; background: color-mix(in srgb, var(--soft) 60%, transparent); }
     .lcs-form > summary { cursor: pointer; padding: 0.55rem 0.8rem; font-weight: 700; }
     .lcs-form > summary small { font-weight: 400; color: var(--muted); margin-left: 0.4rem; }
-    .lcs-form .fbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; padding: 0 0.8rem 0.8rem; }
+    .lcs-form .fbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; padding: 0 0.8rem 0.8rem; overflow-x: auto; }
     .lcs-form h5 { margin: 0.9rem 0 0.3rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
     .lcs-form table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
     .lcs-form th, .lcs-form td { white-space: nowrap !important; }
@@ -102,7 +102,7 @@
     .lcs-diff ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
     .lcs-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; font-size: 0.82rem; color: var(--muted); margin-top: 1rem; }
     .lcs-empty { padding: 2rem 0; text-align: center; color: var(--muted); }
-    @media (max-width: 1000px) { .lcs-head { grid-template-columns: 130px minmax(0, 1fr); } .lcs-mx { grid-template-columns: 1fr; } }
+    @media (max-width: 1000px) { .lcs-head { grid-template-columns: 130px minmax(0, 1fr); } .lcs-mx { grid-template-columns: minmax(0, 1fr); } }
     .lcs-tree { margin-top: 1.5rem; }
     .lcs-tree h3 { font-size: 1.2rem; margin: 0 0 0.1rem; }
     .lcs-tree .note { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.5rem; }
