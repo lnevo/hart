@@ -1,7 +1,7 @@
 # Scores uplift (2026-12-07)
 
 Status: active
-Coordinator: none yet; the next session runs `make takeover PROJECT=scores-uplift`
+Coordinator: hart-47, since 2026-12-07 09:32
 
 Goal: Raises the website UX and agent experience report cards above their 2026-11-28 scores and clears what the process reset left open. Nothing is built yet; the lanes below wait for a coordinator.
 
