@@ -739,9 +739,76 @@ label = "report_card_measures.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/report_card_measures.py"
-desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas, the areas scored once site-wide and the measures each slice runs. .claude/workflows/rescore.js briefs one site-reviewer per slice with these lists; exits 1 when the UX card has no slices or area table, so the workflow reports UX as not measured."
+desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas, the areas scored once site-wide and the measures each slice runs. ux_measure.py measures the slices' pages (.claude/workflows/rescore.js runs it); exits 1 when the UX card has no slices or area table, so the workflow reports UX as not measured."
 links = [
   { to = "docs/report-cards/scores.json", label = "reads the card titles" },
+  { to = "tools/agent/ux_measure.py", label = "UX slice pages" },
+]
+
+[[node]]
+id = "tools/agent/ux_measure.py"
+label = "ux_measure.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_measure.py"
+desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, cached by commit; the rescore workflow copies its scores."
+links = [
+  { to = "docs/report-cards/scores.json", label = "UX area scores, through the rescore workflow" },
+]
+
+[[node]]
+id = "tools/agent/ux_cdp.py"
+label = "ux_cdp.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_cdp.py"
+desc = "ux_measure.py's DevTools client, standard library only: starts headless Chrome on a free port, one WebSocket for every tab's session, device metrics, cache off, script execution off for the JS-off render, and the bytes each tab transferred."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_pages.py"
+label = "ux_pages.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_pages.py"
+desc = "ux_measure.py's page lists: turns each UX slice's prose (names, folders, 'every page under', grouped names) into sitemap paths, and reports a name on no page or on two."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_probe.js"
+label = "ux_probe.js"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_probe.js"
+desc = "The page side of ux_measure.py, run in Chrome: tap targets, overflow, jump lists, links and ids, metadata, keyboard reach of scrollers and tablists, text in main, the scroll-through."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_rubric.toml"
+label = "UX rubric"
+kind = "structured"
+status = "live"
+path = "tools/agent/ux_rubric.toml"
+desc = "Hand-kept rules for make ux-measure: the ladders from share failing to an area score, each area's thresholds with the reason for each, the pinned axe-core with its hashes, the colour-contrast treatment and the run timings. Frozen for the ux-eight wave."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_content.toml"
+label = "UX content checklist"
+kind = "structured"
+status = "live"
+path = "tools/agent/ux_content.toml"
+desc = "The fixed list of claims and known conflicts between pages that the rescore's Content and value reviewer answers one by one, with the audiences scored."
+links = [
+  { to = "docs/report-cards/scores.json", label = "Content and value, through the rescore workflow" },
 ]
 
 [[link]]
