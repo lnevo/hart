@@ -165,7 +165,7 @@ class Rules(unittest.TestCase):
 
     def test_top_and_a_bare_hash_are_kept_and_a_missing_id_fails_navigation(self) -> None:
         url = "https://x/a/"
-        links = [{"url": url, "fragment": f, "same": True} for f in ("top", "", "here", "gone")]
+        links = [{"url": url, "fragment": f, "same": True} for f in ("top", "TOP", "Top", "", "here", "gone")]
         d = self.page_data(links={"links": links, "ids": []})
         got = self.faults(d, {url: 200}, {url: {"here"}})
         self.assertEqual(["no id for https://x/a/#gone"], got["navigation"])
@@ -176,6 +176,16 @@ class Rules(unittest.TestCase):
         got = self.faults(d, {"https://x/b/": 404})
         self.assertEqual(["broken link https://x/b/"], got["navigation"])
         self.assertEqual(["broken link https://x/b/"], got["links"])
+
+    def test_a_target_not_reached_is_neither_broken_nor_missing_an_id(self) -> None:
+        links = [
+            {"url": "https://x/b/", "fragment": "", "same": False},
+            {"url": "https://x/c/", "fragment": "s", "same": False},
+        ]
+        d = self.page_data(links={"links": links, "ids": []})
+        got = self.faults(d, {"https://x/b/": 0, "https://x/c/": 200}, {"https://x/c/": None})
+        self.assertEqual([], got["navigation"])
+        self.assertEqual([], got["links"])
 
     def test_four_h2s_need_a_jump_list(self) -> None:
         self.assertEqual(["4 h2s and no jump list"], self.faults(self.page_data(nav={"h2": 4}))["navigation"])
@@ -245,6 +255,10 @@ class Runs(unittest.TestCase):
         self.assertEqual(["http://site/b/"], result["unreached"])
         self.assertEqual([], files)
 
+    def test_a_target_whose_ids_were_not_read_is_unreached(self) -> None:
+        linked = {"status": {"http://site/b/": 200}, "ids": {"http://site/b/": None, "http://site/a/": set()}}
+        self.assertEqual(["http://site/b/"], ux_measure.unreached(linked))
+
     def test_a_full_run_is_cached(self) -> None:
         path, result, files = self.run_with({"/a/": Rules().page_data()}, {"http://site/b/": 200})
         self.assertIsNotNone(path)
@@ -263,6 +277,49 @@ class Runs(unittest.TestCase):
             with self.subTest(errors=errors), mock.patch.object(ux_measure, "run", return_value=(None, result)):
                 with mock.patch("sys.stdout"), mock.patch("sys.stderr"):
                     self.assertEqual(code, ux_measure.main(["--pages", "/a/"]))
+
+    def test_a_link_not_reached_exits_2(self) -> None:
+        for gone, code in ((["http://site/b/"], 2), ([], 0)):
+            result = {"areas": [], "mean_of_eight": 0, "contrast_incomplete": {}, "errors": {}, "unreached": gone}
+            with self.subTest(gone=gone), mock.patch.object(ux_measure, "run", return_value=(None, result)):
+                with mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+                    self.assertEqual(code, ux_measure.main(["--pages", "/a/"]))
+
+    def check(self, heads: list[int], ids: list[Any]) -> dict[str, Any]:
+        links = [{"url": "http://site/b/", "fragment": "s", "same": False}]
+        pages = {"/a/": {"links": {"links": links, "ids": []}}}
+        with (
+            mock.patch.object(ux_measure, "head", side_effect=heads) as h,
+            mock.patch.object(ux_measure, "page_ids", side_effect=ids) as i,
+        ):
+            got = ux_measure.check_links(pages, "http://site", 2)
+        got["calls"] = (h.call_count, i.call_count)
+        return got
+
+    def test_a_target_that_fails_is_retried_once_and_recovers(self) -> None:
+        got = self.check([0, 200], [None, {"s"}])
+        self.assertEqual((2, 2), got["calls"])
+        self.assertEqual({"http://site/b/": 200}, got["status"])
+        self.assertEqual([], ux_measure.unreached(got))
+        self.assertEqual(
+            {k: [] for k in ux_measure.AREAS},
+            Rules().faults(
+                Rules().page_data(
+                    links={"links": [{"url": "http://site/b/", "fragment": "s", "same": False}], "ids": []}
+                ),
+                got["status"],
+                got["ids"],
+            ),
+        )
+
+    def test_a_target_that_fails_twice_is_unreached_and_not_retried_again(self) -> None:
+        got = self.check([0, 0], [None, None])
+        self.assertEqual((2, 2), got["calls"])
+        self.assertEqual(["http://site/b/"], ux_measure.unreached(got))
+
+    def test_a_target_reached_first_time_is_not_retried(self) -> None:
+        got = self.check([200], [{"s"}])
+        self.assertEqual((1, 1), got["calls"])
 
     def test_a_link_is_tried_twice_before_it_counts_as_not_reached(self) -> None:
         with mock.patch.object(ux_measure, "head_once", side_effect=[0, 200]) as once:

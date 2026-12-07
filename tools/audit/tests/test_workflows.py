@@ -435,7 +435,7 @@ class Lane(unittest.TestCase):
 
         return {
             "read cards": self.CARDS,
-            "measure ux script": {**got({"Nav": nav, "Mobile": 6.5}), "errors": {}},
+            "measure ux script": {**got({"Nav": nav, "Mobile": 6.5}), "errors": {}, "unreached": []},
             "measure ux Content": got({"Content": 9}),
         }
 
@@ -469,7 +469,7 @@ class Lane(unittest.TestCase):
         self.assertIn("- m1: make ux-measure COMMIT=origin/main JSON=1", script)
         self.assertIn("never change a score or a measurement, and never score an area yourself", script)
         self.assertIn("These 2 areas: Nav, Mobile.", script)
-        self.assertIn('its "errors" names any page, put m1 in not_run', script)
+        self.assertIn('its "errors" names any page, or its "unreached" names any link, put m1 in not_run', script)
         content = prompts["measure ux Content"]
         self.assertIn("- m1: Content: one site-reviewer, site-wide.", content)
         self.assertIn("the fixed checklist tools/agent/ux_content.toml", content)
@@ -503,6 +503,9 @@ class Lane(unittest.TestCase):
             # why: the script's errors are checked in code, so an empty not_run cannot pass unmeasured pages
             ("measure ux script", {**script, "errors": {"/crew/": "no load event"}}),
             ("measure ux script", {k: v for k, v in script.items() if k != "errors"}),
+            # why: a link not reached is a network failure, not a broken link; the card is not measured
+            ("measure ux script", {**script, "unreached": ["https://www.hartrailroad.com/crew/"]}),
+            ("measure ux script", {k: v for k, v in script.items() if k != "unreached"}),
             ("measure ux Content", {**two["measure ux Content"], "commit": "d"}),
         ):
             with self.subTest(label=label, answer=answer):

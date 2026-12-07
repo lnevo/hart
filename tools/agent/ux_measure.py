@@ -40,12 +40,16 @@ CACHE = Path(os.environ.get("HART_UX_CACHE") or Path.home() / ".cache" / "hart" 
 BASE = "https://www.hartrailroad.com"
 AGENT = "hart-ux-measure"
 AREAS = ("navigation", "layout", "mobile", "accessibility", "clarity", "consistency", "weight", "links")
-KEPT_FRAGMENTS = {"", "top"}
 ID_ATTR = re.compile(r"""\b(?:id|name)\s*=\s*["']([^"']+)["']""")
 
 
 class UxError(Exception):
     pass
+
+
+def kept(fragment: str) -> bool:
+    # why: an empty fragment or "top" in any case scrolls to the top with no target (HTML spec, "the indicated part")
+    return fragment.lower() in ("", "top")
 
 
 def load_rubric(path: Path = RUBRIC) -> dict[str, Any]:
@@ -170,31 +174,44 @@ def head_once(url: str) -> int:
     return 0
 
 
-def page_ids(url: str) -> set[str]:
+def page_ids(url: str) -> set[str] | None:
     req = urllib.request.Request(url, headers={"User-Agent": AGENT})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return set(ID_ATTR.findall(r.read().decode("utf-8", errors="replace")))
     except (OSError, urllib.error.URLError):
-        return set()
+        return None
+
+
+def fetch_all(fn: Callable[[str], Any], urls: list[str], workers: int, missed: Callable[[Any], bool]) -> dict[str, Any]:
+    with ThreadPoolExecutor(workers) as pool:
+        got = dict(zip(urls, pool.map(fn, urls), strict=True))
+        again = [u for u in urls if missed(got[u])]
+        got.update(zip(again, pool.map(fn, again), strict=True))
+    return got
 
 
 def check_links(pages: Mapping[str, dict[str, Any]], base: str, workers: int) -> dict[str, Any]:
     targets = sorted({ln["url"] for d in pages.values() for ln in d.get("links", {}).get("links", [])})
-    with ThreadPoolExecutor(workers) as pool:
-        status = dict(zip(targets, pool.map(head, targets), strict=True))
-    ids = {base.rstrip("/") + p: set(d.get("links", {}).get("ids", [])) for p, d in pages.items()}
+    status = fetch_all(head, targets, workers, lambda s: s == 0)
+    ids: dict[str, set[str] | None] = {
+        base.rstrip("/") + p: set(d.get("links", {}).get("ids", [])) for p, d in pages.items()
+    }
     wanted = sorted(
         {
             ln["url"]
             for d in pages.values()
             for ln in d.get("links", {}).get("links", [])
-            if ln["fragment"] not in KEPT_FRAGMENTS and ln["url"] not in ids
+            if not kept(ln["fragment"]) and ln["url"] not in ids
         }
     )
-    with ThreadPoolExecutor(workers) as pool:
-        ids.update(dict(zip(wanted, pool.map(page_ids, wanted), strict=True)))
+    ids.update(fetch_all(page_ids, wanted, workers, lambda i: i is None))
     return {"status": status, "ids": ids}
+
+
+def unreached(linked: Mapping[str, Any]) -> list[str]:
+    gone = {u for u, s in linked["status"].items() if s == 0} | {u for u, i in linked["ids"].items() if i is None}
+    return sorted(gone)
 
 
 def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapping[str, Any]) -> dict[str, list[str]]:
@@ -203,12 +220,16 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
     if "error" in d:
         return {k: [f"not measured: {d['error']}"] for k in AREAS}
     links = d["links"]["links"]
-    broken = sorted({ln["url"] for ln in links if not 200 <= linked["status"].get(ln["url"], 0) < 400})
+    # why: a target not reached (status 0, ids None) is in "unreached" and exits 2, never a broken link or no id
+    status = {ln["url"]: linked["status"].get(ln["url"], 0) for ln in links}
+    broken = sorted({u for u, s in status.items() if s and not 200 <= s < 400})
     missing = sorted(
         {
             f"{ln['url']}#{ln['fragment']}"
             for ln in links
-            if ln["fragment"] not in KEPT_FRAGMENTS and ln["fragment"] not in linked["ids"].get(ln["url"], set())
+            if not kept(ln["fragment"])
+            and (got := linked["ids"].get(ln["url"], set())) is not None
+            and ln["fragment"] not in got
         }
     )
     if d["nav"]["h2"] >= a["navigation"]["jump_h2"] and not d["nav"]["jump"]:
@@ -357,7 +378,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         "contrast_incomplete": contrast_note(pages),
         "link_targets": len(linked["status"]),
         "errors": {p: d["error"] for p, d in pages.items() if "error" in d},
-        "unreached": sorted(u for u, s in linked["status"].items() if s == 0),
+        "unreached": unreached(linked),
         "pages": {p: {**d, "faults": scored["faults"][p]} for p, d in pages.items()},
     }
     # why: a page not measured or a link not reached may pass on the next run; a cached copy would repeat it
@@ -401,8 +422,8 @@ def main(argv: list[str] | None = None) -> int:
         print("not cached: a page was not measured or a link not reached; the next run measures again")
     else:
         print(f"wrote {path}")
-    # why: exit 2 so a caller (rescore.js, make) cannot take a run with unmeasured pages as a full score
-    return 2 if result["errors"] else 0
+    # why: exit 2 so a caller cannot take a run with an unmeasured page or an unreached link as a full score
+    return 2 if result["errors"] or result.get("unreached") else 0
 
 
 if __name__ == "__main__":
