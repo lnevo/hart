@@ -551,7 +551,11 @@ class Lane(unittest.TestCase):
             with self.subTest(measures=measures):
                 out = self.run_flow(
                     "rescore",
-                    {"read cards": {"measures": measures}, "measure": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+                    {
+                        "read cards": {"measures": measures},
+                        "measure": self.AREAS,
+                        "write": {"pr": 9, "slips": [], "left": ""},
+                    },
                     args,
                 )
                 self.assertEqual(["ax", "code"], out["result"]["missing"])
