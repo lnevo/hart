@@ -14,9 +14,23 @@
 <div class="page-head">
       <h1>Auto Dispatcher</h1>
       <p class="muted">Running trains automatically with the JMRI (Java Model Railroad Interface) Dispatcher System.</p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#1-what-you-click">1. What you click</a></li>
+          <li><a href="#2-session-start-once">2. Session start (once)</a></li>
+          <li><a href="#3-register-the-train-once-per-session-or-after-y">3. Register the train</a></li>
+          <li><a href="#4-send-it-to-one-station-no-saved-route">4. Send it to one station</a></li>
+          <li><a href="#5-named-routes">5. Named routes</a></li>
+          <li><a href="#6-when-it-will-not-start">6. When it will not start</a></li>
+          <li><a href="#7-buttons-you-can-ignore-for-this-desk">7. Buttons you can ignore</a></li>
+          <li><a href="#8-quick-recap">8. Quick recap</a></li>
+          <li><a href="#9-nx-on-hart-railroad-separate-desk">9. NX (separate desk)</a></li>
+        </ul>
+      </nav>
     </div>
     <article class="guide-body">
-<h2>HART Railroad — Auto Dispatcher Guide</h2>
+<h2 id="hart-railroad-auto-dispatcher-guide">HART Railroad — Auto Dispatcher Guide</h2>
 
 <p><strong>Parked.</strong> The JMRI Dispatcher System (Stage 1, sections, transits, traininfo) and Entry/Exit (NX) are parked since the helix-join release (November 2026): not in the active panel; data kept in <a href="https://github.com/lnevo/hart/tree/main/jmri/layouts/hart/parked"><code>jmri/layouts/hart/parked/</code></a>. This guide describes how they work once unparked.</p>
 
@@ -30,7 +44,7 @@
 
 <hr>
 
-<h2>1. What you click</h2>
+<h2 id="1-what-you-click">1. What you click</h2>
 
 <p>There were two windows:</p>
 
@@ -44,7 +58,7 @@
 
 <hr>
 
-<h2>2. Session start (once)</h2>
+<h2 id="2-session-start-once">2. Session start (once)</h2>
 
 <ol>
 <li>Open <strong>PanelPro</strong> (not CATS). Load the HART tables.</li>
@@ -57,7 +71,7 @@
 
 <hr>
 
-<h2>3. Register the train (once per session, or after you move it by hand)</h2>
+<h2 id="3-register-the-train-once-per-session-or-after-y">3. Register the train (once per session, or after you move it by hand)</h2>
 
 <ol>
 <li>Click <strong>Setup Train in Section</strong>.</li>
@@ -71,7 +85,7 @@
 
 <hr>
 
-<h2>4. Send it to one station (no saved route)</h2>
+<h2 id="4-send-it-to-one-station-no-saved-route">4. Send it to one station (no saved route)</h2>
 
 <p>Use this for a plain “go to OS Main East.”</p>
 
@@ -87,7 +101,7 @@
 
 <hr>
 
-<h2>5. Named routes</h2>
+<h2 id="5-named-routes">5. Named routes</h2>
 
 <p>Use this when you want a specific itinerary: stop here, then here, then there.</p>
 
@@ -126,7 +140,7 @@
 
 <hr>
 
-<h2>6. When it will not start</h2>
+<h2 id="6-when-it-will-not-start">6. When it will not start</h2>
 
 <div class="table-wrap"><table class="data-table"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody><tr><td>Console: <code>waiting for route … to be clear</code></td><td>The wait started with <strong>Dispatch Path must be clear</strong> on, and some block on that transit is occupied — often <strong>this train’s tail</strong> in the next station. Cancel, turn that button <strong>off</strong>, then click the destination again. Turning it off after the wait has started does nothing.</td></tr><tr><td>Train sits, no motion</td><td>Confirm <strong>Run Dispatch</strong> (one-shot) or that <strong>Run Route</strong> actually started a route. Confirm the train is registered in the station it occupies.</td></tr><tr><td>Goes the “wrong” way around the plant</td><td>One-shot dispatch always takes the shortest path. Build a <strong>Setup Route</strong> that includes the stations on the path you want.</td></tr><tr><td>Runs backward</td><td>Facing was wrong, or a WiThrottle still owns the loco. Release the phone, terminate, re-register facing, dispatch again. Do not nudge an auto train with the throttle.</td></tr><tr><td>Stuck after a derail / pickup</td><td><strong>Modify Dispatcher System</strong>: refresh, delete the transit if it is still listed, re-register the train where it now sits. <strong>Change Dir</strong> there if it is pointed the wrong way.</td></tr></tbody></table></div>
 
@@ -134,7 +148,7 @@
 
 <hr>
 
-<h2>7. Buttons you can ignore (for this desk)</h2>
+<h2 id="7-buttons-you-can-ignore-for-this-desk">7. Buttons you can ignore (for this desk)</h2>
 
 <p>Leave these alone until someone is tuning the railroad: <strong>Set Stopping Length</strong>, <strong>Set Stop Sensor</strong>, <strong>Set Station Wait Time</strong>, <strong>Set Station Direction</strong>, <strong>Restrict Transit Operation</strong>, scheduler / timetable / analog clock.</p>
 
@@ -142,13 +156,13 @@
 
 <hr>
 
-<h2>8. Quick recap</h2>
+<h2 id="8-quick-recap">8. Quick recap</h2>
 
 <div class="table-wrap"><table class="data-table"><thead><tr><th>Goal</th><th>Clicks</th></tr></thead><tbody><tr><td>Register a train</td><td><strong>Setup Train in Section</strong> → block → roster loco → facing</td></tr><tr><td>One destination</td><td><strong>Run Dispatch</strong> → click destination label</td></tr><tr><td>Same trip every time</td><td><strong>Setup Route</strong> → click stations in order → <strong>Complete Route</strong>; later <strong>Run Route</strong> → pick that route</td></tr><tr><td>Stop at every station</td><td><strong>Express Train</strong> <strong>off</strong></td></tr><tr><td>Skip intermediates</td><td><strong>Express Train</strong> <strong>on</strong></td></tr><tr><td>Tail hanging out of the station</td><td><strong>Dispatch Path must be clear</strong> <strong>off</strong> before you click</td></tr></tbody></table></div>
 
 <hr>
 
-<h2>9. NX on HART Railroad (separate desk)</h2>
+<h2 id="9-nx-on-hart-railroad-separate-desk">9. NX on HART Railroad (separate desk)</h2>
 
 <p><strong>Parked.</strong> Entry/Exit (NX) is parked since the helix-join release (November 2026): not in the active panel; data kept in <a href="https://github.com/lnevo/hart/tree/main/jmri/layouts/hart/parked"><code>jmri/layouts/hart/parked/</code></a>.</p>
 

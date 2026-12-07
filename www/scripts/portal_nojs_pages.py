@@ -129,7 +129,7 @@ def render_articles(text: str, data: dict, base: str = "../") -> str | None:
             ident = _kind_id(kind)
         attr = f' id="{ident}"' if ident else ""
         cards.append(
-            f'<article class="catalog-card"{attr}><p class="kind">{esc(kind)}</p><h2>{esc(a.get("title"))}'
+            f'<article class="catalog-card"{attr}><p class="kind">{esc(kind)}</p><h2 id="{_art_id(a.get("title"))}">{esc(a.get("title"))}'
             f'</h2><p>{esc(a.get("blurb"))}</p><div class="actions"><a class="btn" href="'
             f'{esc(base + a["href"])}">Read</a></div></article>'
         )
@@ -147,6 +147,10 @@ def render_articles(text: str, data: dict, base: str = "../") -> str | None:
             1,
         )
     return _ART_NOTE.sub("", new, count=1)
+
+
+def _art_id(title: object) -> str:
+    return "art-" + re.sub(r"[^a-z0-9]+", "-", str(title or "").lower()).strip("-")
 
 
 def _kind_id(kind: str) -> str:

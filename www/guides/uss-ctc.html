@@ -14,9 +14,19 @@
 <div class="page-head">
       <h1>USS CTC dispatcher</h1>
       <p class="muted">How to dispatch from the USS Centralized Traffic Control (CTC) lever machine.</p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#1-reading-the-machine">1. Reading the machine</a></li>
+          <li><a href="#2-operating-the-machine">2. Operating the machine</a></li>
+          <li><a href="#3-basic-dispatcher-rules">3. Basic dispatcher rules</a></li>
+          <li><a href="#4-quick-reference">4. Quick reference</a></li>
+          <li><a href="#related-cats-digicon">Related: CATS Digicon panel</a></li>
+        </ul>
+      </nav>
     </div>
     <article class="guide-body">
-<h2>HART Railroad — CTC Machine Dispatcher Guide</h2>
+<h2 id="hart-railroad-ctc-machine-dispatcher-guide">HART Railroad — CTC Machine Dispatcher Guide</h2>
 
 <p><strong>Parked.</strong> The USS CTC machine and panel are parked since the helix-join release (November 2026): not in the active panel; data kept in <a href="https://github.com/lnevo/hart/tree/main/jmri/layouts/hart/parked"><code>jmri/layouts/hart/parked/</code></a>. This guide describes the machine as it works once unparked. The desks of CATS (Crandic Automated Traffic System) are not affected.</p>
 
@@ -28,7 +38,7 @@
 
 <hr>
 
-<h2>1. Reading the machine</h2>
+<h2 id="1-reading-the-machine">1. Reading the machine</h2>
 
 <p>The panel is <strong>20 columns, west → east, left → right</strong>, matching the railroad: Brick → Plane → Barn → East End → Princess. Each column is one <strong>OS section</strong> (interlocking plant) with, top to bottom:</p>
 
@@ -45,7 +55,7 @@
 
 <hr>
 
-<h2>2. Operating the machine</h2>
+<h2 id="2-operating-the-machine">2. Operating the machine</h2>
 
 <h3>Line a signal (grant a route)</h3>
 
@@ -70,7 +80,7 @@
 
 <hr>
 
-<h2>3. Basic dispatcher rules</h2>
+<h2 id="3-basic-dispatcher-rules">3. Basic dispatcher rules</h2>
 
 <ol>
 <li><strong>Signals govern.</strong> A Stop signal means stop — you cannot talk a train past one. If a signal will not clear, find out why (occupancy, points, opposing route) before doing anything else.</li>
@@ -88,7 +98,7 @@
 
 <hr>
 
-<h2>4. Quick reference</h2>
+<h2 id="4-quick-reference">4. Quick reference</h2>
 
 <div class="table-wrap"><table class="data-table"><thead><tr><th>I want to…</th><th>Do this</th></tr></thead><tbody><tr><td>Route a train east through a plant</td><td>Switch lever N/R → code → wait for indicator → signal lever <strong>R</strong> → code</td></tr><tr><td>Route a train west</td><td>Same, signal lever <strong>L</strong></td></tr><tr><td>Cancel a signal</td><td>Signal lever <strong>N</strong> → code → wait out time locking</td></tr><tr><td>Throw a switch</td><td>Signal lever must be <strong>N</strong> first; then switch lever → code</td></tr><tr><td>Run several trains the same way</td><td>Line the route, turn <strong>Fleeting</strong> on; off when done</td></tr><tr><td>Signal won&#x27;t clear</td><td>Check OS lamp, points correspondence, opposing route — the machine is protecting something</td></tr></tbody></table></div>
 
@@ -96,7 +106,7 @@
 
 <hr>
 
-<h2>Related — CATS Digicon panel (the on-screen CTC display)</h2>
+<h2 id="related-cats-digicon">Related — CATS Digicon panel (the on-screen CTC display)</h2>
 
 <p>This guide covers the <strong>USS lever machine</strong> only. For the <strong>CATS mouse panel</strong> (quick routes, N/X, stacking, fleeting, call-on), see <a href="https://github.com/lnevo/hart/blob/main/docs/ctc/DISPATCHER_GUIDE_CTC.md"><code>docs/ctc/DISPATCHER_GUIDE_CTC.md</code></a> (DS-CATS-DISP). Do not run both panels as CTC authority at once.</p>
     </article>
