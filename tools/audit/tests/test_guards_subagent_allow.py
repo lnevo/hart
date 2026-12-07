@@ -191,6 +191,19 @@ class InterpreterCodeIsReadWithItsStrings(unittest.TestCase):
             with self.subTest(command):
                 self.assertEqual(self.rule(command), "interpreter-code")
 
+    def test_the_bypasses_found_in_lane_s_l4_stay_refused(self) -> None:
+        for command in (
+            HEREDOC.format(
+                "import pathlib\nmatch pathlib.Path.home:\n    case object(__globals__=gl): pass\n"
+                "gl['__builtins__']['__import__']('os').system('git push')"
+            ),
+            'python3 - <<\'A\' <<\'B\'\nx = """\nA\nprint("git push"); y = \'"""\' #\'\nB',
+            HEREDOC.format("from pathlib import Path\nPath('x').parser.os.system('git push origin main')"),
+            "python3 -c \"from pathlib import Path; Path('.').parser.os.system('git push')\"",
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.rule(command), "interpreter-code")
+
     def test_a_replacement_text_naming_an_import_is_refused_with_the_edit_tool_named(self) -> None:
         code = "p='x.py'\ns=open(p).read()\ns=s.replace('import os\\n','import os\\nimport subprocess\\n')\nopen(p,'w').write(s)"
         self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
