@@ -653,7 +653,6 @@ def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime
 
 
 def github_notice(evs: Iterable[dict[str, Any]], now: datetime) -> str:
-    """The key of today's GitHub-not-read portal notice when one was raised (sent or not), else ""."""
     key = GITHUB_NOTICE.format(date=now.date().isoformat())
     return key if any(e.get("kind") == "notice" and e.get("key") == key for e in evs) else ""
 
