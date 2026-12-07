@@ -965,7 +965,7 @@ group = "static"
 cmd = ["python3", "tools/audit/check_habits.py"]
 domain = "extras"
 label = "check_habits"
-desc = "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part, repo-root climb from __file__, sys.path edit), or its comments, rose against the base commit while that count's total rose too."
+desc = "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part, repo-root climb from __file__, sys.path edit) rose above its own count at the base commit (a renamed file's: its source's; a new file's: 0, so a split's new part with a habit fails), or when its comments rose while the comment total rose too."
 # it reads every tracked .py file (check_habits.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
