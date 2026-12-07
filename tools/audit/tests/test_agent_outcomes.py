@@ -59,6 +59,20 @@ class Land(unittest.TestCase):
             },
         )
 
+    def test_a_pr_that_changes_only_project_pages_is_not_a_lane_pr(self) -> None:
+        page = [{"path": "wiki/projects/process-reset.md"}]
+        prs = [
+            {**pr(1, "Lane: P-L50", merged="2026-12-02T10:00:00Z"), "files": page},
+            {**pr(2, "Lane: P-L50", merged="2026-12-03T10:00:00Z"), "files": [{"path": "tools/a.py"}]},
+            {**pr(3, "Lane: P-L50", merged="2026-12-04T10:00:00Z"), "files": page},
+            {**pr(4, "Lane: P-L51", merged="2026-12-04T10:00:00Z"), "files": [*page, {"path": "tools/b.py"}]},
+            {**pr(5, "Lane: P-L51", merged="2026-12-05T10:00:00Z"), "files": [{"path": "external/x"}, *page]},
+            {**pr(6, "Lane: P-L52", merged="2026-12-05T10:00:00Z"), "files": []},
+        ]
+        got = ao.land_outcomes(prs, SINCE)
+        self.assertEqual((4, [5], 0.75), (got["merged"], got["relanded_prs"], got["first_time_share"]))
+        self.assertIn("files", ao.PR_FIELDS.split(","))
+
     def test_no_lane_prs_has_no_share(self) -> None:
         self.assertIsNone(ao.land_outcomes([pr(1, "")], SINCE)["first_time_share"])
 

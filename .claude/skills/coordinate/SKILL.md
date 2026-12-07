@@ -12,7 +12,7 @@ Sessions on this Mac share `main`, its capacity and the layout hosts. One sessio
 1. `ListAgents` and `make orient`: who runs, what is claimed, which worktrees have unmerged commits.
 2. Find the coordinator: the session that took the queue writes `Coordinator: <session name>, since YYYY-MM-DD HH:MM` under the `Status:` line of its active project page, removes it when it hands over, and `make orient` prints it (`Queue: ...`). If no page names one, ask every listed session "who holds the merge queue?" before you merge. Alone, you hold the queue.
 3. Tell the coordinator your plan in one message (lanes, expected PRs, the files each changes) and ask which open work touches those files and where your PRs go in the queue. Start no lane agent until it answers.
-4. Before launching agents, `make capacity CAN=light` (or `edit`); launch only on go. To start the next lane when a slot frees, `make capacity CAN=edit WAIT=1` checks every 30 s and exits 0 on go, or 1 with the last hold line after `TIMEOUT` (default 30m). The Bash tool stops a foreground command after 2 minutes (10 at most), so run the wait with `run_in_background`, or give `TIMEOUT=9m` and a 600 s tool timeout.
+4. Before launching agents, `make capacity CAN=light` (or `edit`); launch only on go. To wait for a free slot: `make capacity CAN=edit WAIT=1` in the background ([`handoff-notes.md`](handoff-notes.md), "Capacity").
 
 ## Hand-off
 
@@ -38,7 +38,7 @@ The status portal (www.hartrailroad.com/status/work/) builds itself from logs (A
 - Some files are shared by every lane (`tools/pipeline/checks.toml`, `tools/check.sh`, `tools/ci/unit_decls.py`); the coordinator names the session that owns them. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
 - A large diff to a file many branches touch (`checks.toml`, a lane file of `tools/pipeline/map/`) goes after the other open PRs that touch it, never between them.
 - Put each lane's exclusions in its brief, with the reason.
-- Every hand-written brief carries the in-flight line (R54): "Before the first edit run `make inflight`: it lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in your report." The `lane` workflow adds the same line itself, and the edit guard warns once per file when an agent edits one.
+- Every hand-written brief carries the template's "In flight" line (R54, `make inflight` before the first edit). The `lane` workflow adds the same line itself, and the edit guard warns once per file when an agent edits one.
 
 ## Merging
 

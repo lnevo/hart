@@ -127,7 +127,7 @@
       "title": "Agent experience",
       "scale": 10,
       "what": "How sessions and subagents work in the repo: memory, session start, skills, shipping and merging.",
-      "wiki": "archive/history/wiki/projects/ax-cleanup.md",
+      "wiki": "wiki/report-cards.md#agent-experience",
       "scores": [
         {"date": "2026-11-25", "value": 6.1, "label": "before the AX round, inferred on 11-28 at 21ed847c0"},
         {"date": "2026-11-25", "value": 7.0, "label": "after the AX round (#1104 to #1107, #1109), inferred on 11-28 at a7273fd81"},
