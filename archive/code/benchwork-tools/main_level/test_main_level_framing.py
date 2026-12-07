@@ -73,5 +73,49 @@ class CutList(unittest.TestCase):
                               '<footer>F</footer>')
 
 
+
+FOAM = runpy.run_path(str(HERE / "make_foam_cut_sheet.py"), run_name="lib")
+
+
+class FoamCutSheet(unittest.TestCase):
+    def setUp(self):
+        self.lay = FOAM["layout"]()
+        self.parts = self.lay.parts
+
+    def test_every_piece_fits_its_board_without_overlap(self):
+        board = FOAM["box"](0, 0, FOAM["SHEET_L"], FOAM["SHEET_W"]).buffer(1e-6)
+        for n in (1, 2):
+            on = [q for q in self.parts if q.sheet == n and q.kind != "fillet"]
+            for q in on:
+                self.assertTrue(board.contains(q.on_sheet), q.name)
+            for i, a in enumerate(on):
+                for b in on[i + 1:]:
+                    self.assertLess(a.on_sheet.intersection(b.on_sheet).area, 1e-6, (a.name, b.name))
+
+    def test_pieces_match_their_room_shapes(self):
+        for q in self.parts:
+            if q.kind != "fillet":
+                self.assertAlmostEqual(q.on_sheet.area, q.room.area, places=3, msg=q.name)
+
+    def test_fillet_is_the_corner_cut_off_n1(self):
+        f = next(q for q in self.parts if q.name == "F")
+        n1 = next(q for q in self.parts if q.name == "N1")
+        self.assertAlmostEqual(f.on_sheet.area, f.room.area, places=1)
+        self.assertLess(f.on_sheet.intersection(n1.on_sheet).area, 1e-6)
+
+    def test_west_pieces_cover_the_shelf_to_the_peninsula_top(self):
+        west = FOAM["unary_union"]([q.room for q in self.parts if q.kind == "west"])
+        target = FOAM["box"](FOAM["X0"], 71.0, FOAM["W_EDGE"], FOAM["TOP_S"])
+        self.assertAlmostEqual(west.symmetric_difference(target).area, 0.0, places=3)
+
+    def test_north_pieces_cover_the_north_shelf_less_the_backdrop_corner(self):
+        north = FOAM["unary_union"]([q.room for q in self.parts if q.kind == "north"])
+        target = FOAM["NORTH"].difference(FOAM["CORNER"])
+        self.assertAlmostEqual(north.symmetric_difference(target).area, 0.0, places=3)
+
+    def test_two_boards(self):
+        self.assertEqual({q.sheet for q in self.parts}, {1, 2})
+
+
 if __name__ == "__main__":
     unittest.main()
