@@ -220,8 +220,6 @@ class Rules(unittest.TestCase):
 
 
 class Runs(unittest.TestCase):
-    """A run with a page not measured or a link not reached is not cached and exits 2 (review of PR #1847)."""
-
     def args(self, fresh: bool = False) -> Any:
         return ux_measure.argparse.Namespace(commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=fresh)
 
@@ -288,8 +286,6 @@ class Runs(unittest.TestCase):
 
 
 class CdpMemory(unittest.TestCase):
-    """A closed tab's events and a reply after a timeout are freed (review of PR #1847)."""
-
     def browser(self, ws: Any) -> Any:
         b = object.__new__(ux_cdp.Browser)
         b.ws, b.next_id, b.replies, b.events, b.abandoned = ws, 0, {}, {}, set()

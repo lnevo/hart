@@ -148,7 +148,6 @@ def measure_page(browser: ux_cdp.Browser, url: str, probe: str, axe: str, rubric
 
 
 def head(url: str, tries: int = 2) -> int:
-    """The status of url; 0 when it was not reached in tries attempts (a timeout or a dropped connection)."""
     for _ in range(tries):
         got = head_once(url)
         if got:
