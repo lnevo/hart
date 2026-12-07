@@ -26,20 +26,30 @@ jobs:
     permissions:
       contents: read
       actions: write      # reads this workflow's runs; cancels this run when it is not due
+    # This job fails open: a red due job counts as a verdict, holds off every slot for 20 hours and shows on the
+    # portal as a failed nightly. Each step has continue-on-error, and the run is not due only when the decision
+    # step printed due=false and the cancel step did not fail; any other outcome runs the order job.
     outputs:
-      due: ${{ steps.due.outputs.due }}
+      due: ${{ (steps.due.outputs.due == 'false' && steps.cancel.outcome != 'failure') && 'false' || 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
         with:
           sparse-checkout: tools/ci
       - name: One run a day
         id: due
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # This step fails open (due=true): a red due job counts as a verdict and holds off every slot for 20 hours.
-          # gh gets 3 tries; nightly_due.py reads an empty or broken list as due.
+          # gh gets 3 tries; nightly_due.py reads an empty or broken list as due, and a failed checkout (no
+          # tools/ci) is due.
           set -uo pipefail
+          if [ ! -f tools/ci/nightly_due.py ]; then
+            echo "::warning::no tools/ci/nightly_due.py (checkout failed): the run goes on"
+            echo "due=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           runs=""
           for try in 1 2 3; do
             if runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow nightly.yml --branch main --limit 30 \
@@ -54,7 +64,9 @@ jobs:
             | python3 tools/ci/nightly_due.py --run-id "${{ github.run_id }}" --event "${{ github.event_name }}" \
             >> "$GITHUB_OUTPUT" || echo "due=true" >> "$GITHUB_OUTPUT"
       - name: Cancel a run that is not due
-        if: steps.due.outputs.due != 'true'
+        id: cancel
+        if: steps.due.outputs.due == 'false'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel "${{ github.run_id }}" --repo "$GITHUB_REPOSITORY"
