@@ -3,7 +3,7 @@
 Bill of materials and shopping list for the main level benchwork (plywood, lumber and hardware), with supplier SKUs and prices.
 
 From the framing drawings (`main_level_joist_construction.pdf`, closet boxes 2026-10-24, B1 joist 2026-10-25, north and west shelves at -1 2026-12-06) and plywood cut plan v28.
-North and west shelves (with the SW closet strip): joists straight on the girders, deck at -1, 1 in foam on top. SW peninsula, F3 and the closet boxes past the helix: deck at 0 on riser blocks.
+North and west shelves (with the SW closet strip): joists straight on the girders, deck at -1, 1 in foam on top (not on the closet strip). SW peninsula, F3 and the closet boxes past the helix: deck at 0 on riser blocks.
 Supplier: Riverhead Building Supply (rbscorp.com). Prices as listed on 2026-10-21, before tax.
 1x3 count uses the 3 x 12 ft and 1 x 9 ft sticks on hand first.
 Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3, as Riverhead SKU 2716), used for two of the four 3/4 deck sheets (cut plan sheets A and B; the Baltic is C and D); 4 x 3/4 + 5 x 1/2 needed.
@@ -22,10 +22,10 @@ Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3,
 | 8 | 3/8-16 zinc hex nut | in store | 24 | ~$0.35 est. | ~$8.40 |
 | 9 | 3/8 x 1-1/2 zinc fender washer, 25/pk | in store | 1 pk | ~$8.50 est. | ~$8.50 |
 | 10 | 1/4" tempered hardboard (Masonite), 4x8: not needed now (the seat shims went, 2026-12-06) | not listed | 0 | ~$30 est. | $0.00 |
-| 11 | 1" foam board (XPS), 4x8, on the -1 deck | not listed | 3 sheets | ~$35 est. | ~$105.00 |
-| | **Subtotal** | | | | **~$853.17** |
-| | NY sales tax (~8.625%) | | | | ~$73.59 |
-| | **Total** | | | | **~$926.76** |
+| 11 | 1" foam board (XPS), 4x8, on the -1 deck | not listed | 2 sheets | ~$35 est. | ~$70.00 |
+| | **Subtotal** | | | | **~$818.17** |
+| | NY sales tax (~8.625%) | | | | ~$70.57 |
+| | **Total** | | | | **~$888.74** |
 
 ## Plywood notes
 
@@ -51,12 +51,14 @@ Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3,
 
 ## Foam
 
-1 in foam board (XPS) on the -1 deck: the north shelf, the west shelf and the SW closet strip, about 60.6 sq ft
-(1.9 sheets of 4x8 by area).
+1 in foam board (XPS) on the -1 deck: the north shelf, and the west shelf from the north strip to the south edge of
+the SW peninsula top, about 57 sq ft. The closet strip stays bare at -1 for the bridges and the river. Cut sheet:
+`foam_cut_sheet.html` (written by `make_foam_cut_sheet.py`; on the site as the Build page's foam cut sheet).
 
-- **Buy 3 sheets of 4x8.** Rip each into two 24 x 96 strips. North: 96 + 58. West: 96 + 96 + 3-1/2. Closet strip
-  14 x 36 from the end of the 58 strip. That is just over 2 sheets, so the third covers the 3-1/2 end, the NW fillet
-  and a mistake. Two 4x8s plus a 2x8 panel also works.
+- **Buy 2 sheets of 4x8.** Board 1: rip at 23-7/8; W1 (96) and N1 (96, cut to 23-3/8, wall corner rounded to the
+  backdrop at 10 in radius). The rounded-off corner is F, the fillet for the inside corner of the shelf fronts.
+  Board 2: crosscut W3 (23-7/8 x 48) off one end, rip the 72 in left at 23-7/8, then N2 (57-7/8, front corner eased)
+  and W2 (51-1/2). About 14 and 20 in are spare.
 - The +4.25 ledge risers stand on the foam, or go 1 in taller if they stand on the ply.
 - The foam finishes 1/32 below the 0 in deck on F3, the peninsula and the closet floor: within tolerance.
 
