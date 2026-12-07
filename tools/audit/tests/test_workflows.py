@@ -428,15 +428,14 @@ class Lane(unittest.TestCase):
         },
     }
 
-    def ux_answers(self, nav: tuple[float, float] = (8, 7)) -> dict:
+    def ux_answers(self, nav: float = 7.5) -> dict:
         def got(scores: dict) -> dict:
             areas = [{"area": k, "score": v, "measured": f"{k} m"} for k, v in scores.items()]
             return {**self.AREAS, "areas": areas}
 
         return {
             "read cards": self.CARDS,
-            "measure ux slice 1": got({"Nav": nav[0], "Mobile": 6}),
-            "measure ux slice 2": got({"Nav": nav[1], "Mobile": 7}),
+            "measure ux script": got({"Nav": nav, "Mobile": 6.5}),
             "measure ux Content": got({"Content": 9}),
         }
 
@@ -447,7 +446,7 @@ class Lane(unittest.TestCase):
             {"categories": ["ux", "ax"], "label": "after x", "date": "2026-12-06"},
         )
         types = {c["label"]: c["agentType"] for c in out["calls"]}
-        self.assertEqual("site-reviewer", types["measure ux slice 1"])
+        self.assertEqual("site-reviewer", types["measure ux script"])
         self.assertEqual("site-reviewer", types["measure ux Content"])
         self.assertEqual("repo-auditor", types["measure ax"])
         self.assertEqual(9, out["result"]["written"]["pr"])
@@ -456,24 +455,27 @@ class Lane(unittest.TestCase):
         self.assertEqual("worktree", next(c["isolation"] for c in out["calls"] if c["label"] == "write scores"))
         self.assertIn("report_card_measures.py --commit origin/main", out["calls"][0]["prompt"])
 
-    def test_rescore_briefs_each_ux_slice_with_its_page_list(self) -> None:
-        out = self.run_flow("rescore", self.ux_answers(), {"categories": ["ux"], "date": "2026-12-06"})
+    def test_rescore_scores_ux_by_the_script_and_judges_only_content(self) -> None:
+        cards = {**self.CARDS, "ux": {**self.CARDS["ux"], "areas": ["Nav", "Mobile", "Content", "Nav"]}}
+        out = self.run_flow(
+            "rescore", {**self.ux_answers(), "read cards": cards}, {"categories": ["ux"], "date": "2026-12-06"}
+        )
         prompts = {c["label"]: c["prompt"] for c in out["calls"]}
-        self.assertIn("about, history\n", prompts["measure ux slice 1"])
-        self.assertIn("crew/ck1; and also the /ai/ pages", prompts["measure ux slice 2"])
-        self.assertNotIn("about, history", prompts["measure ux slice 2"])
-        for n in (1, 2):
-            self.assertIn("these pages and no others, the same pages as last time", prompts[f"measure ux slice {n}"])
-            self.assertIn("Nav, Mobile.", prompts[f"measure ux slice {n}"])
-            self.assertIn("- m1: With JS off: fetch the live HTML.", prompts[f"measure ux slice {n}"])
-        self.assertIn("- m1: Content: one site-reviewer, site-wide.", prompts["measure ux Content"])
+        self.assertEqual(["read cards", "measure ux script", "measure ux Content", "write scores"], [c["label"] for c in out["calls"]])
+        script = prompts["measure ux script"]
+        self.assertIn("- m1: make ux-measure COMMIT=origin/main JSON=1", script)
+        self.assertIn("never change a score or a measurement, and never score an area yourself", script)
+        self.assertIn("These 2 areas: Nav, Mobile.", script)
+        self.assertIn('its "errors" names any page, put m1 in not_run', script)
+        content = prompts["measure ux Content"]
+        self.assertIn("- m1: Content: one site-reviewer, site-wide.", content)
+        self.assertIn("the fixed checklist tools/agent/ux_content.toml", content)
         write = json.loads(prompts["write scores"].split("\n", 2)[2].rsplit("\nReturn", 1)[0])
         self.assertEqual(1, len(write))
-        areas = {a["area"]: a["score"] for a in write[0]["areas"]}
-        # why: Nav 8 and 7 is 7.5 on the half; the card is the mean of Nav 7.5, Mobile 6.5 and Content 9
-        self.assertEqual({"Nav": 7.5, "Mobile": 6.5, "Content": 9}, areas)
+        self.assertEqual({"Nav": 7.5, "Mobile": 6.5, "Content": 9}, {a["area"]: a["score"] for a in write[0]["areas"]})
+        # why: the card is the mean of the script's Nav 7.5 and Mobile 6.5 and the judged Content 9
         self.assertEqual(7.7, write[0]["value"])
-        self.assertIn("Slice 1 (8): Nav m Slice 2 (7): Nav m", write[0]["areas"][0]["measured"])
+        self.assertEqual("Nav m", write[0]["areas"][0]["measured"])
 
     def test_rescore_never_scores_ux_without_its_slices_or_with_a_slice_missing(self) -> None:
         args = {"categories": ["ux"], "date": "2026-12-06"}
@@ -488,10 +490,13 @@ class Lane(unittest.TestCase):
                 self.assertEqual(["ux"], out["result"]["missing"])
                 self.assertFalse(any(c["label"].startswith(("measure", "write")) for c in out["calls"]))
         two = self.ux_answers()
+        script = two["measure ux script"]
         for label, answer in (
-            ("measure ux slice 2", None),
-            ("measure ux slice 2", {**two["measure ux slice 2"], "not_run": [{"measure": "m1", "why": "no Chrome"}]}),
-            ("measure ux slice 2", {**two["measure ux slice 2"], "areas": two["measure ux slice 2"]["areas"][:1]}),
+            ("measure ux script", None),
+            ("measure ux script", {**script, "not_run": [{"measure": "m1", "why": "no Chrome"}]}),
+            ("measure ux script", {**script, "areas": script["areas"][:1]}),
+            ("measure ux script", self.ux_answers(nav=7.3)["measure ux script"]),
+            ("measure ux script", self.ux_answers(nav=11)["measure ux script"]),
             ("measure ux Content", {**two["measure ux Content"], "commit": "d"}),
         ):
             with self.subTest(label=label, answer=answer):
@@ -548,15 +553,9 @@ class Lane(unittest.TestCase):
         }
         enum = lambda s: s["items"]["properties"]["measure"]["enum"]  # noqa: E731
         self.assertEqual(["m1", "m2"], enum(schemas["measure data"]))
-        self.assertEqual(["m1"], enum(schemas["measure ux slice 1"]))
+        self.assertEqual(["m1"], enum(schemas["measure ux script"]))
         self.assertEqual(["m1"], enum(schemas["measure ux Content"]))
         self.assertEqual(["measure", "why"], schemas["measure data"]["items"]["required"])
-        no_per_slice = {**self.CARDS, "ux": {**self.CARDS["ux"], "per_slice": []}}
-        out = self.run_flow(
-            "rescore", {**self.ux_answers(), "read cards": no_per_slice}, {"categories": ["ux"], "date": "2026-12-06"}
-        )
-        slice_schema = next(c["schema"] for c in out["calls"] if c["label"] == "measure ux slice 1")
-        self.assertEqual(0, slice_schema["properties"]["not_run"]["maxItems"])
 
     def test_rescore_names_a_measure_that_did_not_run_by_its_text(self) -> None:
         missed = {**self.AREAS, "not_run": [{"measure": "m1", "why": "no checkout"}]}
