@@ -21,16 +21,12 @@
   const colorById = (id) => (data.colors || []).find((c) => c.id === id);
   const mapById = (id) => (data.maps || []).find((m) => m.id === id);
 
-  // The lede under a map's title: what the sheet is, then how a crew uses it. scripts/portal_nojs_crew.py map_lede()
-  // writes the same text, and the ten map pages carry it in their markup.
-  function switchList(m) {
-    const n = (m.switches || []).map((s) => String(s.n)).sort((a, b) => a - b);
-    return n.length < 2 ? n.join("") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
-  }
+  // A map's lede (portal_nojs_crew.py map_lede() writes the same text into the ten map pages).
   function mapLede(m, archive) {
     if (archive) return `${m.what} This is the earlier drawing, kept for reference; at the layout use the current ${m.title} map.`;
-    const sw = switchList(m);
-    return `${m.now || m.what}` + (sw ? ` A crew lines a route by the switch numbers on it (${sw}) and the track names.` : "");
+    const n = (m.switches || []).map((s) => String(s.n)).sort((a, b) => a - b);
+    const sw = n.length < 2 ? n.join("") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
+    return (m.now || m.what) + (sw ? ` A crew lines a route by the switch numbers on it (${sw}) and the track names.` : "");
   }
 
   function pubLine(o) {
