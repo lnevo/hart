@@ -187,8 +187,6 @@ def page_ids(url: str) -> set[str] | None:
 
 
 def site_digest(base: str, paths: Iterable[str], workers: int) -> str | None:
-    """Hash of the measured pages as the site serves them now; None when one cannot be read."""
-
     def body(path: str) -> bytes | None:
         req = urllib.request.Request(base.rstrip("/") + path, headers={"User-Agent": AGENT})
         try:
