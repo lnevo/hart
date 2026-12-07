@@ -1,6 +1,6 @@
 # Process reset (2026-12-04)
 
-Status: active
+Status: done (2026-12-07)
 Coordinator: hart-26, since 2026-12-06 20:38
 
 Goal: Cuts the agent rules to a few that checks and hooks enforce, with code quality measured and only allowed to improve. Lanes ship through workflows, and the dashboard shows the owner the work and the decisions waiting.
@@ -108,8 +108,10 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L47 | A merged lane drops its ETA: P-L44 merged (#1781) but stayed "ETA passed", and the warning's fix posted a new ETA instead; a lane whose PR merged is ended without a note, and the warning never suggests a new ETA for a merged lane. Built 2026-12-06 (#1794) | process-engineer |
 | P-L48 | `make capacity WAIT=1` (or a timeout) waits for a free slot and prints it; on 2026-12-06 P-L24 waited about 20 minutes on a hand-written polling loop. Built 2026-12-06 (#1792) | process-engineer |
 | P-L49 | Workflow agents and `make wt`: a lane agent sits in the workflow's own worktree, so `make wt TOPIC=` is refused, branch and folder names differ, its progress note cannot reach the main checkout, the isolation guard stops it reading another worktree that changes the same file, and `make ready` warns of a stale `.claude/ready-attribution.json`; make the tools treat the workflow worktree as the lane's. Built 2026-12-06 (#1793) | process-engineer |
-| P-L50 | The debt checks are strict per file (owner, decision 2026-12-07, on P-L24): each file keeps its own baseline, and a file new to the list fails, including one a split creates | process-engineer |
-| P-L51 | Dependabot PR #1672 (torch 2.13) failed GitHub's random-order and coverage job for two days, past P-L34's automatic merge; find the cause and fix it or close the PR (owner, decision 2026-12-07) | tool-fixer (opus) |
+| P-L50 | The debt checks are strict per file (owner, decision 2026-12-07, on P-L24): each file keeps its own baseline, and a file new to the list fails, including one a split creates. Built 2026-12-07 (#1802) | process-engineer |
+| P-L51 | Dependabot PR #1672 (torch 2.13) failed GitHub's random-order and coverage job for two days, past P-L34's automatic merge; find the cause and fix it or close the PR (owner, decision 2026-12-07). Built 2026-12-07 (#1799): torch 2.13 needs torchvision 0.28; both bumped with a test for the pair, #1672 closed | tool-fixer (opus) |
+| P-L52 | A review agent that returns nothing stops the lane instead of passing it as zero findings (#1802's review did so on 2026-12-07). Built 2026-12-07 (#1803) | process-engineer |
+| P-L53 | Housekeeping and a fast orient, after agent experience slipped in the rescore. Built 2026-12-07 (#1806): worktrees 51 to 10, `orient --short` 0.67 s (was 3.3 to 5.2 s) | process-engineer |
 
 ### Merge and ratchet decisions (advisor; agent's calls on its open questions)
 
@@ -169,11 +171,11 @@ When the owner offers a resource for a task ("add a node if you need one"), the 
 
 - Data-masters follow-ups (ADR-039), after this project: hand-coding that should come from data or a generator (the site's colour literals, the counted hand tables) and leftovers of one-off requests (scripts, pages, flags and notes nothing reads or runs). Start from a ranked list (P-L30's counts, the pipeline map and git history), not a full read.
 
-## Next (hand-off, 2026-12-07 00:30)
+## Closed (2026-12-07)
 
-Coordinator: hart-26 since 2026-12-06 20:38. Every lane up to P-L49 has merged (P-L46 #1796 last). Left: P-L50 and P-L51, both building; the project is done when they land.
+Every lane merged (P-L53 #1806 last). The report cards after it merged in #1804: only the scores that improved were published (the owner chose this on 2026-12-07): project 9.2, data 8.5 and code about 3.44 (an estimate). Website UX measured 7.7 and agent experience 8.65; both stay at their 11-28 scores until the drops are fixed.
 
-Not verified: whether the PreToolUse payload carries `agent_id` (the restore allowance fails closed without it); whether a workflow agent's `opts.model` overrides its agent file's `model:` (P-L19); the first nightly random-order run (P-L38); the real-or-false split of guard blocks (P-L18 counts them, cannot tell them apart). Not fixed: two takeovers racing on the Coordinator line (P-L46).
+Not verified: whether the PreToolUse payload carries `agent_id` (the restore allowance fails closed without it); whether a workflow agent's `opts.model` overrides its agent file's `model:` (P-L19); the first nightly random-order run (P-L38); the real-or-false split of guard blocks (P-L18 counts them, cannot tell them apart). Not fixed: two takeovers racing on the Coordinator line (P-L46); the sweep does not prune JSON files in `.claude/progress/` (14 LCOS mockup files from 2026-12-02 and 03).
 
 ## Retro (2026-12-07)
 
@@ -205,6 +207,8 @@ What to fix, each a lane:
 - Owner decisions waited on the end of a report instead of being asked when found. The owner asked on 2026-12-07: "if there are decisions ask me, why are we waiting to prompt?" The coordinator asks each decision as multiple choice the moment it appears.
 - 461 guard blocks in a week, a third from three subagent_guard rules: the next process lane measures which are false, from P-L18's counts.
 - Dependabot's automatic merge stalls on a failing check with no one told: P-L51 and P-L29's notify.
+- Agent experience went down, not up: 8.8 to 8.65 measured. The project's own workflow runs left 51 worktrees and a slow `orient`, and the coordinator noticed only when the rescore measured it. P-L53 fixed most of it; the progress JSON files remain. A process project rescores agent experience before it closes, not after.
+- A rescore guessed UX and mixed two code scales; the owner held it until each was measured. The rescore workflow should refuse a category whose measures did not run.
 
 Learned 2026-12-06: most delay was rework (re-merging the shared page rows and re-running GitHub's check), not building; GitHub runs in UTC and its make prints its folder with -C; land PRs that wait on another as soon as it merges.
 
