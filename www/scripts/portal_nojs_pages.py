@@ -79,7 +79,9 @@ def _about_id(heading: object) -> str:
 
 def about_section(s: dict, base: str) -> str:
     """about/index.html's section(s)."""
-    out = f'<section class="panel"><h2 id="{_about_id(s.get("heading"))}">{esc(s.get("heading"))}</h2><div class="prose">'
+    out = (
+        f'<section class="panel"><h2 id="{_about_id(s.get("heading"))}">{esc(s.get("heading"))}</h2><div class="prose">'
+    )
     out += "".join(f"<p>{esc(p)}</p>" for p in s.get("paragraphs") or [])
     img = s.get("image")
     if img:
