@@ -6,11 +6,9 @@ in each command the line runs, as shell_parse.py finds them (behind `$(...)`, ba
 -exec and wrappers such as timeout, sudo, env, xargs or if), so searching for these names still works.
 This is a guardrail against mistakes, not a security boundary.
 
-`ssh` is allowed when it only reads. The remote command may hold only plain
-characters (REMOTE_TEXT: no quotes, `=`, `$`, `&`, backslash, redirect or
-grouping), so it reads the same in a POSIX shell, cmd and PowerShell. Each part
-must be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its
-subcommand first. scp and rsync stay blocked.
+`ssh` is allowed when it only reads. The remote command may hold only plain characters (REMOTE_TEXT: no quotes, `=`,
+`$`, `&`, backslash, redirect or grouping), so it reads the same in a POSIX shell, cmd and PowerShell. Each part must
+be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its subcommand first. scp and rsync stay blocked.
 
 `make ready` (tools/agent/ready.py) is how a subagent commits, pushes and opens its PR. It passes only with the
 variables in READY_VARS (or the options in READY_OPTIONS), redirects and no assignments in front. The hook
@@ -69,6 +67,7 @@ BLOCKED_PROGRAMS = {
     "land.py",  # tools/agent/land.py merges a PR: the coordinator's, never a subagent's
     "triage.py",  # tools/agent/triage.py starts Claude processes: the coordinator's too
 }
+BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
 BLOCKED_MAKE = (
     "deploy-layout",
@@ -81,6 +80,7 @@ BLOCKED_MAKE = (
     "mqtt-clean",
     "land",
     "triage",
+    "takeover",
 )
 BLOCKED_GIT = {
     "commit",
@@ -388,9 +388,9 @@ def git_config_runs(args: list[str]) -> str:
     return ""
 
 
-def blocked_name(word: str) -> bool:
-    name = base(word)
-    return name in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
+def blocked_name(word: str, args: list[str]) -> bool:
+    name, first = base(word), next((w for w in shell_parse.operands(args)[0] if not w.startswith("-")), "")
+    return name in BLOCKED_PROGRAMS or f"{name} {first}" in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
 
 
 READY_LOG_TARGET = re.compile(r"/dev/null|&[12]|/(private/)?tmp/[^\s]*")
@@ -463,7 +463,7 @@ def sync_call(program: str, args: list[str]) -> bool | None:
 
 
 def blocked_local(program: str, args: list[str]) -> str:
-    if blocked_name(program) or (INTERPRETER.fullmatch(program) and runs_blocked_script(program, args)):
+    if blocked_name(program, args) or (INTERPRETER.fullmatch(program) and runs_blocked_script(program, args)):
         return "host-program"
     if program == "make" and any(a.startswith(BLOCKED_MAKE) for a in args):
         return "make-target"
@@ -511,7 +511,7 @@ def plain_fetch(args: list[str]) -> bool:
 def runs_blocked_script(program: str, args: list[str]) -> bool:
     ops = shell_parse.operands(args)[0]
     script = script_index(program, ops) if program not in SHELLS else (0 if ops else None)
-    return script is not None and script >= 0 and blocked_name(ops[script])
+    return script is not None and script >= 0 and blocked_name(ops[script], ops[script + 1 :])
 
 
 def gh_words(args: list[str], count: int = 2) -> list[str]:
