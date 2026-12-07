@@ -171,7 +171,7 @@
         {
           "color": "RED",
           "hex": "#FF0000",
-          "text": "#fff",
+          "text": "#000",
           "dest": "Ferrellgas",
           "train": "NVL"
         },

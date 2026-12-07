@@ -488,7 +488,7 @@ class Pages(unittest.TestCase):
         self.assertIn(
             '<article class="lin-card" data-from="1" data-to="9999" data-maybe="3-4"><div class="lin-logo">'
             '<img src="../assets/logos/l.png" alt="N logo" loading="lazy"></div><div class="lin-body">'
-            '<p class="under">Under PC&amp;C</p><h3>N</h3>',
+            '<p class="under">Under PC&amp;C</p><h3 aria-level="2">N</h3>',
             out,
         )
         self.assertIn('<li class="handoff"><span>H</span></li>', out)

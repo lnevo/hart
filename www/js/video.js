@@ -21,7 +21,7 @@
     var id = v.id;
     var meta = [monthYear(v.date), v.duration].filter(Boolean).join(" · ");
     el.innerHTML =
-      '<a class="video-frame" href="' + esc(watchUrl(id)) + '" aria-label="Play video: ' + esc(v.title) + '">' +
+      '<a class="video-frame" href="' + esc(watchUrl(id)) + '" aria-label="Play video: ' + esc(v.title) + (v.duration ? ", " + esc(v.duration) : "") + '">' +
       '<img src="https://i.ytimg.com/vi/' + esc(id) + '/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">' +
       '<span class="video-play" aria-hidden="true"></span>' +
       (v.duration ? '<span class="video-len" aria-hidden="true">' + esc(v.duration) + "</span>" : "") +

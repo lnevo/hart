@@ -310,7 +310,7 @@ def render_lineage(text: str, data: dict, base: str = "../") -> str | None:
     if has_trunk:
         new = re.sub(
             r'(<ol class="trunk" id="trunk"[^>]*>)(</ol>)',
-            lambda m: m.group(1) + lin.steps(data["trunk"]) + m.group(2),
+            lambda m: m.group(1) + lin.steps(data["trunk"]).replace("<h3>", '<h3 aria-level="2">') + m.group(2),
             new,
             count=1,
         )

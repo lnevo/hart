@@ -168,7 +168,7 @@ const line=document.getElementById("learnLine"),cap=document.getElementById("lea
 let frame=-1;
 const fill=document.getElementById("learnFill");
 line.parentNode.style.setProperty("--n",frames.length);
-line.innerHTML=frames.map((a,i)=>`<li><button type="button" data-i="${i}" aria-label="${i?"Section "+i+": ":""}${esc(a.querySelector("h3").textContent.replace(/^\d+\.\s*/,""))}"><span class="dot">${i||"&#9679;"}</span><span class="name">${esc(a.dataset.short)}</span></button></li>`).join("");
+line.innerHTML=frames.map((a,i)=>`<li><button type="button" data-i="${i}" aria-label="${i?i+" ":""}${esc(a.dataset.short)}: ${esc(a.querySelector("h3").textContent.replace(/^\d+\.\s*/,""))}"><span class="dot">${i||"&#9679;"}</span> <span class="name">${esc(a.dataset.short)}</span></button></li>`).join("");
 line.querySelectorAll("button").forEach(b=>b.onclick=()=>goFrame(+b.dataset.i));
 frames.forEach((a,i)=>{
   const nav=document.createElement("div");nav.className="learn-step";

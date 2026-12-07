@@ -187,7 +187,7 @@
   function listHtml(visible, look) {
     return (
       '<div class="fleet-list-wrap"><table class="fleet-list archive-list">' +
-      "<thead><tr><th></th><th>Title</th><th>Date</th><th>Kind</th><th class=\"fl-note\">Credit</th></tr></thead><tbody>" +
+      "<thead><tr><th><span class=\"sr-only\">Picture</span></th><th>Title</th><th>Date</th><th>Kind</th><th class=\"fl-note\">Credit</th></tr></thead><tbody>" +
       visible
         .map(function (it, i) {
           return (
