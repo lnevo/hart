@@ -62,7 +62,12 @@ def operating_reason() -> str | None:
 
 def pi_settings() -> tuple[str, str]:
     script = 'source tools/env/load_env.sh && printf "%s\\n%s\\n" "$HART_PI_SSH" "$HART_PI_USERFILES"'
-    out = subprocess.run(["bash", "-c", script], cwd=HART_ROOT, capture_output=True, text=True, timeout=30, check=False)
+    try:
+        out = subprocess.run(
+            ["bash", "-c", script], cwd=HART_ROOT, capture_output=True, text=True, timeout=30, check=False
+        )
+    except (OSError, subprocess.SubprocessError) as err:
+        raise LiveError(f"cannot run tools/env/load_env.sh: {err}") from err
     lines = out.stdout.splitlines()
     if out.returncode != 0 or len(lines) < 2 or not lines[0].strip() or not lines[1].strip():
         raise LiveError(
@@ -188,7 +193,7 @@ def collect(
     sides_of: Callable[[], list[Side]] = registry.collect,
 ) -> tuple[list[Side], list[Source]]:
     reason = operating()
-    if reason:
+    if reason is not None:
         raise LiveError(f"the operating flag is set ({reason}); no host is read")
     with temporary_folder(parent) as tmp:
         pi = fetch_pi(tmp / "pi", settings, fetch, now)

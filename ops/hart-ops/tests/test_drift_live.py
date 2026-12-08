@@ -105,6 +105,18 @@ class OperatingFlagTests(unittest.TestCase):
         with mock.patch.object(live.sts_snapshot, "operating_reason", broken):
             self.assertEqual(live.operating_reason(), "cannot read the operating flag")
 
+    def test_a_flag_set_with_an_empty_reason_refuses(self) -> None:
+        with self.assertRaisesRegex(live.LiveError, "operating flag is set"):
+            live.collect(operating=lambda: "", settings=refuse_host, fetch=refuse_host, pull=refuse_host)
+
+    def test_a_flag_set_with_no_reason_text_reads_as_set(self) -> None:
+        done = subprocess.CompletedProcess([], 0, "operating: by=owner since=x reason=\n", "")
+        with mock.patch.object(live.sts_snapshot.car_live_sts().subprocess, "run", return_value=done):
+            self.assertEqual(live.operating_reason(), "set, no reason given")
+        with self.assertRaisesRegex(live.LiveError, "operating flag is set \\(set, no reason given\\)"):
+            with mock.patch.object(live.sts_snapshot.car_live_sts().subprocess, "run", return_value=done):
+                live.collect(settings=refuse_host, fetch=refuse_host, pull=refuse_host)
+
     def test_make_drift_live_exits_2_with_the_reason(self) -> None:
         refused = functools.partial(
             live.collect, operating=lambda: "owner session", settings=refuse_host, fetch=refuse_host, pull=refuse_host
@@ -232,6 +244,19 @@ class ShellTests(unittest.TestCase):
         env = os.environ | {"HART_PI_SSH": HOST, "HART_PI_USERFILES": USERFILES + "/"}
         with mock.patch.dict(os.environ, env):
             self.assertEqual(live.pi_settings(), (HOST, USERFILES))
+
+    def test_a_load_env_that_hangs_exits_2_with_the_reason(self) -> None:
+        hang = subprocess.TimeoutExpired(["bash"], 30)
+        refused = functools.partial(live.collect, operating=lambda: None, settings=live.pi_settings)
+        err, out = StringIO(), StringIO()
+        with (
+            mock.patch.object(live.subprocess, "run", side_effect=hang),
+            mock.patch.object(live, "collect", refused),
+            redirect_stderr(err),
+            redirect_stdout(out),
+        ):
+            self.assertEqual(drift.main(["--live"]), 2)
+        self.assertIn("cannot run tools/env/load_env.sh", err.getvalue())
 
     def test_scp_only_copies_from_the_host_with_batch_mode(self) -> None:
         done = subprocess.CompletedProcess([], 1, "", "ssh: connect to host fakepi.invalid: timed out")
