@@ -12,6 +12,22 @@ The minute portal build counts the lanes missing data (`tools/status/work_check.
 
 An `ETA` is placed from the note that gives it: `HH:MM` is the first such time from an hour before the note on, so `ETA=00:15` noted at 22:44 is tonight and `ETA=23:50` noted at 00:05 is 15 minutes late, not tomorrow; `ETA="Thu 14:00"` is the first such Thursday by the same rule; `ETA="2026-12-05 08:15"` is that day, for anything further off; `ETA=+35m` is 35 minutes from the note.
 
+## Clean merges
+
+How easily the work merges, not how much. Home's first Railroad gauge and a Work tile show the clean-merge rate: the share of today's merged PRs that no process break touched, with the 7-day rate and the daily rates as a line; the Activity tab lists the breaks. `tools/status/merge_flow.py` builds it into work.json's `friction`.
+
+A break is the process failing so that someone had to do unexpected work; routine is not one (a guard that redirects once, a lint fix, a missing review line, a passed ETA). Kinds:
+
+- **main broken:** main's `check` failed on a push, or a revert merged.
+- **collision:** another agent's merge got in the way: a land stopped on a conflict with main, or the head moved under `make land`.
+- **repeated check:** a long check ran again: a PR's CI `check` failed (one failure per commit, whether CI or `make land` saw it), a run was re-run, or `make remote` failed.
+- **tooling:** the tools broke: a GitHub error, a `check` that never registered, a land killed by a signal.
+- **stuck on guard:** one session hit the same guard rule 3 or more times in a row, 30 minutes or less apart.
+
+A merge is clean when no break names its PR, or its branch before it merged. Stuck and tooling breaks with no PR count in the day's breaks but mark no merge. Merges and check runs come from GitHub one day per call (its search returns at most 1000) through `~/.cache/hart/status/github-cache.json`: the first build reads 14 days, later builds today and yesterday. The merge counts (Merged today, in 14 days) come from the same reads, so they are no longer capped at the newest 100 PRs.
+
+`tools/agent/friction.py` is the older command-line report of guard blocks, land results and subagent turn limits; it counts every block, where the gauge counts only breaks.
+
 ## How it is built and deployed
 
 - `tools/agent/events.py`: the log, `~/.cache/hart/events/YYYY-MM-DD.jsonl`, one JSON line per event, the time stamped by the helper. Shell: `python3 tools/agent/events.py KIND "TEXT" key=value ...`.

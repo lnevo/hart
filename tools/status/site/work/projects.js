@@ -162,7 +162,19 @@ function statusLine(p, built){
   return parts.join(' · ');
 }
 
+/** Clean merges (work.json friction, tools/status/friction.py): today's and the week's rate, breaks by kind, the daily rates. */
+const BREAK_KINDS={main:'main broken',collision:'collision',repeat:'repeated check',tooling:'tooling',stuck:'stuck on guard'};
+function flow(D){
+  const F=D.friction; if(!F) return null;
+  const t=F.days[F.days.length-1], r=F.rate_today, ref=r??F.rate_week;
+  const kinds=Object.entries(t.breaks).filter(([,n])=>n).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${BREAK_KINDS[k]||k} ${n}`);
+  return {rate:r, week:F.rate_week, cls:ref==null?'':ref>=85?'good':ref>=70?'warn':'bad',
+    rates:F.days.map(d=>d.merges?Math.round(100*d.clean/d.merges):null),
+    short:`${t.clean} of ${t.merges} today · 7-day ${F.rate_week??'—'}%`,
+    sub:`${t.clean} of ${t.merges} merges today · 7-day ${F.rate_week??'—'}%${kinds.length?' · '+kinds.join(' · '):' · no breaks'}`};
+}
+
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
-window.Work={axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat};
+window.Work={flow,BREAK_KINDS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat};
 })();

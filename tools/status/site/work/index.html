@@ -95,6 +95,10 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
           <div id="blockwrap" hidden><h3 style="margin-top:14px">Hook blocks, last 24 hours</h3><ul class="feed" id="blocklist"></ul></div>
         </section>
       </div>
+      <section class="panel" id="breakwrap" hidden>
+        <div class="head"><h2>Process breaks</h2><span class="note">What made a merge harder than routine, last 14 days; newest first. Single guard redirects are not breaks.</span></div>
+        <ul class="feed" id="breaklist"></ul>
+      </section>
       <section class="panel">
         <div class="head"><h2>Milestones</h2><span class="note">Runs ended, merges per run and day, report card scores; newest first.</span></div>
         <div class="mlog" id="mlog"></div>
@@ -183,11 +187,12 @@ document.addEventListener('click',async e=>{
 // ---- Runs tab ----
 function tiles(D){
   const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
-  const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0];
+  const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0], fl=Work.flow(D);
   const T=[
     {k:'Running',v:run.length,u:'projects',sub:`${lanes.length} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':''},
     {k:'Open PRs',v:D.open_prs.length,u:'',sub:D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:''},
-    {k:'Merged today',v:D.merged_today,u:'PRs',sub:`${D.merged.length} in 14 days`,cls:''},
+    fl?{k:'Clean merges',v:fl.rate??'—',u:'%',sub:`${esc(fl.sub)} · ${D.merged.length} merges in 14 days`,cls:fl.cls}
+      :{k:'Merged today',v:D.merged_today,u:'PRs',sub:`${D.merged.length} in 14 days`,cls:''},
     {k:'Last deploy',v:last?ago((ms(D.built)-ms(last.at))/60000):'—',u:last?'ago':'',sub:last?`${esc(last.host)} · ${+last.exit===0?'ok':'exit '+esc(last.exit)}`:'No deploys logged yet',cls:last?(+last.exit===0?'good':'bad'):''},
     {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}`,cls:''},
   ];
@@ -301,6 +306,10 @@ function deploys(D){
   $('#blockwrap').hidden=!D.blocks.length;
   $('#blocklist').innerHTML=D.blocks.slice(0,FEED_SHOWN).map(b=>`<li><span class="t">${esc(hm(b.at))}</span><span class="k">${esc(b.hook)}</span><span>${esc(b.rule)}</span></li>`).join('');
 }
+function breaks(D){
+  const B=D.friction?.breaks||[]; $('#breakwrap').hidden=!B.length;
+  $('#breaklist').innerHTML=B.slice(0,FEED_SHOWN).map(b=>`<li><span class="t">${esc(short(b.at.slice(0,10)))} ${esc(hm(b.at))}</span><span class="k">${esc(Work.BREAK_KINDS[b.kind]||b.kind)}</span><span>${b.pr?prLink(b.pr)+' ':''}${b.url?`<a href="${esc(b.url)}"${Portal.out(REPO)}>${esc(b.text)}</a>`:esc(b.text)}</span></li>`).join('');
+}
 let feedAll=false;
 function feed(D){
   const E=D.events.filter(e=>e.kind!=='merge'), shown=feedAll?E:E.slice(0,FEED_SHOWN);
@@ -314,7 +323,7 @@ const run=(what,f)=>{try{f()}catch(e){console.error(what,e)}};
 function drawWork(){const D=S.work; if(!D) return;
   Portal.freshness($('#fresh'),D.built,'Built');
   if(!D.github) $('#fresh').insertAdjacentHTML('beforeend',' <b>GitHub was not read this time</b>: PR states may be behind.');
-  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('load',()=>load(D));
+  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('breaks',()=>breaks(D)); run('load',()=>load(D));
 }
 function drawRuns(){run('runs',gantt); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');
