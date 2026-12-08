@@ -45,7 +45,7 @@ FOLDERS=(
   "NMRA-AP|$HOME/Documents/NMRA AP"
   # secrets (owner, 2026-11-25): the Pi image's keys and passwords, the router notes, the
   # Sheets credentials. ~/.ssh is not here: agents cannot read it; the owner adds it by hand.
-  "secrets-pi-os|$HOME/.config/hart/pi-os"
+  "secrets-config-hart|$HOME/.config/hart"  # the credentials home (owner, 2026-12-08): pi-os/ and the rest; links are kept as links
   "secrets-net|$HOME/dev/net"
   "secrets-env|$MAIN/.env.local"
   "secrets-hart-env|$MAIN/tools/env/hart.env"  # the LAN addresses and Windows login (R26)
