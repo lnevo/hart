@@ -312,7 +312,7 @@ def validate(data: Graph) -> Graph:
     return data
 
 
-def node_problems(nodes: list[dict], domains: list[str]) -> tuple[list[str], set[str]]:
+def node_problems(nodes: list[Node], domains: list[str]) -> tuple[list[str], set[str]]:
     problems: list[str] = []
     ids: set[str] = set()
     paths: dict[str, str] = {}
@@ -347,7 +347,7 @@ def node_path_problems(nid: str, p: str, paths: dict[str, str]) -> list[str]:
     return problems
 
 
-def edge_problems(edges: list[dict], ids: set[str]) -> tuple[list[str], set[tuple[str, str]], set[str]]:
+def edge_problems(edges: list[Edge], ids: set[str]) -> tuple[list[str], set[tuple[str, str]], set[str]]:
     problems = []
     seen_edges = set()
     linked: set[str] = set()

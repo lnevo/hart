@@ -17,7 +17,7 @@ import work_load  # noqa: E402
 
 
 class Runner:
-    def __init__(self, ssh_out: str = "1.5 8 2\n", env_out: str = "user@box 2222\n") -> None:
+    def __init__(self, ssh_out: str | None = "1.5 8 2\n", env_out: str = "user@box 2222\n") -> None:
         self.calls: list[list[str]] = []
         self.ssh_out, self.env_out = ssh_out, env_out
 

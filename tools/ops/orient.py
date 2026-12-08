@@ -413,7 +413,8 @@ def deploy_summary() -> list[str]:
     code, out, err = run([str(ROOT / "tools/hosts/deploy_status.sh"), "--pi", "--win"], NET_TIMEOUT)
     if code is None:
         return [f"deploy status unavailable ({err})"]
-    return summarize_deploy(out, code, err)
+    lines: list[str] = summarize_deploy(out, code, err)
+    return lines
 
 
 def site_deploy_lines() -> list[str]:
