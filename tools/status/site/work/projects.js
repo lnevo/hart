@@ -164,6 +164,8 @@ function statusLine(p, built){
 
 /** Clean merges (work.json friction, tools/status/friction.py): today's and the week's rate, breaks by kind, the daily rates. */
 const BREAK_KINDS={main:'main broken',collision:'collision',repeat:'repeated check',tooling:'tooling',stuck:'stuck on guard'};
+/** Each kind's chart colour, fixed whatever the counts (portal.css --s1 to --s5). */
+const BREAK_COLORS={repeat:'var(--s1)',stuck:'var(--s2)',tooling:'var(--s3)',collision:'var(--s4)',main:'var(--s5)'};
 function flow(D){
   const F=D.friction; if(!F) return null;
   const t=F.days[F.days.length-1], r=F.rate_today, ref=r??F.rate_week;
@@ -176,5 +178,5 @@ function flow(D){
 
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
-window.Work={flow,BREAK_KINDS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat};
+window.Work={flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat};
 })();

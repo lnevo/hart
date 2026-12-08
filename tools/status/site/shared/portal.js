@@ -95,9 +95,10 @@
 
   /**
    * One time-series chart, drawn at the element's real pixel width (so labels stay legible on a phone) and redrawn
-   * on resize. opts: {rows, x0, x1, height, unit, series:[{key, color, label}], kind:'line'|'bars', loss, tip, empty}
+   * on resize. opts: {rows, x0, x1, height, unit, series:[{key, color, label}], kind:'line'|'bars', step, top, loss, tip, empty}
    *  - line: one series as an area + line, the y scale capped near the 98th percentile; capped hours get a ▲ mark.
-   *  - bars: series stacked per hour (first at the bottom).
+   *  - bars: series stacked per step (first at the bottom); step is the ms one bar covers, an hour by default.
+   *  - top: a fixed top for the y scale (100 for a percentage).
    *  - loss: row key whose value > 0 marks the hour with a red tick on the axis (100 % = solid).
    *  - tip(row): HTML for the hover box.
    */
@@ -112,7 +113,7 @@
       const vals = rows.map(r => (opts.kind === 'bars' ? tot(r) : r[keys[0]])).filter(v => v != null);
       if (!vals.length) { el.innerHTML = `<p class="note">${esc(opts.empty || 'No data yet.')}</p>`; return; }
       const max = Math.max(...vals), p98 = pct(vals, 0.98);
-      const top = niceTop(opts.kind === 'line' && max > 1.6 * p98 ? p98 * 1.15 : max), Y = v => pad.t + (1 - Math.min(v, top) / top) * (H - pad.t - pad.b);
+      const top = opts.top || niceTop(opts.kind === 'line' && max > 1.6 * p98 ? p98 * 1.15 : max), Y = v => pad.t + (1 - Math.min(v, top) / top) * (H - pad.t - pad.b);
       let g = '';
       [0, top / 2, top].forEach(v => {
         g += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${pad.l - 5}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
@@ -135,7 +136,7 @@
           if (i++ % dayStep === 0) g += `<text x="${xAt(t)}" y="${H - 6}" text-anchor="middle">${MON[d.getMonth()]} ${d.getDate()}</text>`;
         }
       }
-      const slot = (W - pad.l - pad.r) / (span / 3600e3), bw = Math.max(1.5, slot - 1);
+      const step = opts.step || 3600e3, slot = (W - pad.l - pad.r) / (span / step), bw = Math.max(1.5, slot - (step > 3600e3 ? 4 : 1));
       if (opts.kind === 'bars') {
         rows.forEach(r => {
           let base = 0;
@@ -163,8 +164,8 @@
       const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), cross = svg.querySelector('.cross');
       svg.addEventListener('pointermove', e => {
         const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, t = opts.x0 + (x - pad.l) / (W - pad.l - pad.r) * span;
-        let best = null, bd = 1e18; rows.forEach(row => { const d = Math.abs(ms(row.t) + (opts.kind === 'bars' ? 1800e3 : 0) - t); if (d < bd) { bd = d; best = row; } });
-        if (!best || bd > 3600e3) { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); return; }
+        let best = null, bd = 1e18; rows.forEach(row => { const d = Math.abs(ms(row.t) + (opts.kind === 'bars' ? step / 2 : 0) - t); if (d < bd) { bd = d; best = row; } });
+        if (!best || bd > Math.max(3600e3, step / 2)) { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); return; }
         const px = X(best.t) + (opts.kind === 'bars' ? bw / 2 : 0);
         cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
         tip.hidden = false; tip.innerHTML = opts.tip(best);
