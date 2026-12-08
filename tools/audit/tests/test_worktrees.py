@@ -37,7 +37,7 @@ def load(path: Path, name: str):
 
 
 WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_test")
-WT.PrSearch = mock.Mock(return_value=mock.Mock(result=mock.Mock(return_value=None)))  # why: GitHub is the mocked lists
+mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 
 
 def sh(*args: str, cwd: str) -> str:

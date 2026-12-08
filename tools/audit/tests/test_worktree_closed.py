@@ -33,7 +33,7 @@ def _load(name: str, path: Path) -> ModuleType:
 
 
 WT = _load("hart_worktrees_closed_test", ROOT / "tools/agent/worktrees.py")
-WT.PrSearch = mock.Mock(return_value=mock.Mock(result=mock.Mock(return_value=None)))  # why: GitHub is the mocked lists
+mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 HOOK = _load("hart_worktree_sweep_closed_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 

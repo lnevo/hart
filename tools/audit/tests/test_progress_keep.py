@@ -29,7 +29,7 @@ def load(path: Path, name: str):
 
 KEEP = load(ROOT / "tools/agent/progress_keep.py", "hart_progress_keep_test")
 WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_progress_test")
-WT.PrSearch = mock.Mock(return_value=mock.Mock(result=mock.Mock(return_value=None)))  # why: GitHub is the mocked lists
+mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 
 
 def write(path: Path, text: str, age: float = 0) -> Path:

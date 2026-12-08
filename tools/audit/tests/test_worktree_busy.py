@@ -37,7 +37,7 @@ def load(path: Path, name: str) -> ModuleType:
 
 
 WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_busy_test")
-WT.PrSearch = mock.Mock(return_value=mock.Mock(result=mock.Mock(return_value=None)))  # why: GitHub is the mocked lists
+mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 WB = load(ROOT / "tools/agent/worktree_busy.py", "hart_worktree_busy_test")
 MERGED_AT = "2026-01-01T00:00:00Z"
 

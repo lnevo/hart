@@ -41,7 +41,8 @@ def sh(*args: str, cwd: str) -> str:
 
 class FakeGh:
     def __init__(self, out: object = (), code: int = 0, hang: bool = False) -> None:
-        self.out, self.code, self.hang, self.calls, self.killed = out, code, hang, [], 0
+        self.out, self.code, self.hang, self.killed = out, code, hang, 0
+        self.calls: list[list[str]] = []
 
     def __call__(self, cmd, **kw):
         self.calls.append(cmd)
