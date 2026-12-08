@@ -406,5 +406,29 @@ class NoPlugin(unittest.TestCase):
         self.assertEqual(self.run_main([], False), (2, "plan_lengths.py: schematic-maps plugin not found\n"))
 
 
+class SwitchNodes(unittest.TestCase):
+    def test_only_the_switches_and_double_crossovers_of_main_and_upper_bands(self):
+        nodes = {"a": {"kind": "switch"}, "b": {"kind": "end"}, "c": {"kind": "dx"}}
+        bands = [("Main", {"nodes": nodes}, {}), ("Staging", {"nodes": {"s": {"kind": "switch"}}}, {})]
+        with mock.patch("build_device_map.band_level", side_effect={"Main": 2}.get):
+            got = list(PL.switch_nodes(bands))
+        self.assertEqual(got, [(2, "a", nodes["a"]), (2, "c", nodes["c"])])
+
+
+class OsRowsOnly(unittest.TestCase):
+    def test_a_stale_or_missing_os_row_fails_naming_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lengths = Path(tmp) / "block_lengths.csv"
+            with (
+                mock.patch.object(PL, "LENGTHS", lengths),
+                mock.patch.object(PL.block_lengths, "plan_lengths", return_value={"OS Switch 1": 5.0}),
+            ):
+                err = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    got = PL.check_os_rows({"OS Switch 1": 5.04, "OS Switch 2": 3.0})
+        self.assertEqual(got, 1)
+        self.assertEqual(err.getvalue(), "block_lengths.csv: OS Switch 2: plan_in missing, the part gives 3.0\n")
+
+
 if __name__ == "__main__":
     unittest.main()

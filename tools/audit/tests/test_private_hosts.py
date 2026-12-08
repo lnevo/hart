@@ -21,16 +21,8 @@ PUBLIC_MDNS = {"rpi-jmri.local"}
 MDNS_NAME = re.compile(r"(?<![\w.$-])([A-Za-z0-9][\w-]*\.local)(?![\w-]|\.\w|\s*\()", re.I)
 CODE_SUFFIXES = {".py", ".js", ".mjs", ".ts"}
 
-# why: fixtures list their made-up values; None (any value) for the two files that keep real ones and this one
+# why: fixtures list their made-up values; None (any value) only for this file
 ALLOWED: dict[str, tuple[str, frozenset[str] | None]] = {
-    "jmri/layouts/hart/data/sts_jmri_ops_settings.json": (
-        "a hand copy the owner pastes into the STS Settings page and copies back; a placeholder would come back",
-        None,
-    ),
-    "tools/hosts/pi-os/rootfs/system/usr/local/sbin/wifi-watchdog": (
-        "copied verbatim onto the Pi image by the sdm build, which renders nothing; it names the router",
-        None,
-    ),
     "cats/scripts/tests/test_home_apps_host.py": (
         "made-up addresses for the home page's link rewrite",
         frozenset({"10.1.2.3", "10.1.2.5", "10.1.2.8"}),
@@ -50,6 +42,18 @@ ALLOWED: dict[str, tuple[str, frozenset[str] | None]] = {
         frozenset({"10.99.0.17"}),
     ),
     "tools/audit/tests/test_private_hosts.py": ("this list and the test's made-up values", None),
+    "tools/hosts/tests/test_pi_os_watchdog_settings.py": (
+        "made-up router and alternate hosts for the Pi's watchdog settings",
+        frozenset({"10.1.2.1", "10.1.2.5", "10.1.2.8"}),
+    ),
+    "tools/hosts/tests/test_sts_jmri_ops_settings.py": (
+        "a made-up Pi address for the restore",
+        frozenset({"10.1.2.3"}),
+    ),
+    "tools/hosts/tests/test_wifi_watchdog.py": (
+        "made-up router and alternate hosts for the watchdog",
+        frozenset({"10.1.2.1", "10.1.2.5", "10.1.2.8"}),
+    ),
     "tools/hosts/tests/test_patch_windows_mqtt.py": (
         "made-up broker addresses and Windows host for the profile patch",
         frozenset({"10.1.2.3", "192.168.77.2", "winbox.local"}),
@@ -119,6 +123,7 @@ class PrivateHostsTest(unittest.TestCase):
             "c.py": b'x = self.local\ny = threading.local()\nh = "user@winbox.local"  # ssh to box.local\n',
             "tools/audit/tests/test_guards.py": b'HOST = "10.1.2.3"\nOTHER = "10.1.2.4"\n',
             "jmri/layouts/hart/data/sts_jmri_ops_settings.json": b'{"url": "http://10.200.0.9:12080"}\n',
+            "tools/hosts/pi-os/rootfs/system/usr/local/sbin/wifi-watchdog": b"GW=10.200.0.1\nALT=(10.200.0.36)\n",
             "e.bin": b"\0 10.200.0.9",
         }
         self.assertEqual(
@@ -131,6 +136,9 @@ class PrivateHostsTest(unittest.TestCase):
                 "c.py:3: winbox.local",
                 "c.py:3: box.local",
                 "tools/audit/tests/test_guards.py:2: 10.1.2.4",
+                "jmri/layouts/hart/data/sts_jmri_ops_settings.json:1: 10.200.0.9",
+                "tools/hosts/pi-os/rootfs/system/usr/local/sbin/wifi-watchdog:1: 10.200.0.1",
+                "tools/hosts/pi-os/rootfs/system/usr/local/sbin/wifi-watchdog:2: 10.200.0.36",
             ],
         )
 

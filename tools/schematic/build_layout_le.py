@@ -434,7 +434,7 @@ def _add_panel(root: ET.Element, P: Any, items: Any, base_ix: set[int], d: _Draw
     """The panel element, with the panel's own items by rule (panel_items.json) tied to the staging track (by the
     staging band's own track: a helix block runs on up a level), so they stand where the staging drawing has them on
     three levels too, and the generated-panel marker, placed after the template's last section. Sets P.items."""
-    le_mod, fit = d.le_mod, d.fit
+    le_mod, fit, window = d.le_mod, d.fit, panel_items.Window(d.fit, d.le_mod.CHROME)
     try:
         attrs, options = panel_items.panel_attributes(items)
     except panel_items.ItemsError as exc:
@@ -442,7 +442,7 @@ def _add_panel(root: ET.Element, P: Any, items: Any, base_ix: set[int], d: _Draw
     panel_el = le_mod.to_xml(P, TEMPLATE_PANEL, attrs, options)
     frame = {P.name(o["ident"]) for o in P.segments + P.turnouts if o["band"] in base_ix}
     try:
-        P.items = panel_items.place(panel_el, items, le_mod, slots_module(), fit, le_mod.CHROME, frame_idents=frame)
+        P.items = panel_items.place(panel_el, items, panel_items.Readers(le_mod, slots_module()), window, frame)
     except panel_items.ItemsError as exc:
         raise BuildError(f"panel items: {exc}") from exc
     if P.items["bottom"] is None:

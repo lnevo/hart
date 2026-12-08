@@ -577,15 +577,9 @@ class RowMakers(unittest.TestCase):
         import device_map_rows as rm
 
         got = rm.switch_device_rows(
-            1,
-            "Brick",
-            "7",
-            ["7", "7"],
+            rm.SwitchSpec(1, "Brick", "7", ["7", "7"], "117", "M2T1308", alias_notes="LCC alias"),
             rm.Wired("M2T1308", 13, "Node: 13 Turnout: 0"),
             {"N": rm.Wired("M2S1367", 13, "Node: 13 Sensor: 0"), "R": rm.Wired("M2S1368", 13, "Node: 13 Sensor: 1")},
-            "117",
-            jmri="M2T1308",
-            alias_notes="LCC alias",
         )
         self.assertEqual(
             [(r["id"], r["user_name"], r["jmri_name"], r["role"]) for r in got],
@@ -598,15 +592,9 @@ class RowMakers(unittest.TestCase):
         )
         self.assertEqual(got[0]["trial_name"], "Switch 7")  # the two halves' labels, once
         bare = rm.switch_device_rows(
-            1,
-            "",
-            "9",
-            ["9"],
+            rm.SwitchSpec(1, "", "9", ["9"], "", ""),
             rm.Wired("M2T1310", 13, ""),
             {"N": rm.Wired("M2S1", 13, ""), "R": rm.Wired("M2S2", 13, "")},
-            "",
-            jmri="",
-            alias_notes="",
             alias=False,
         )
         self.assertEqual([r["id"] for r in bare], ["switch:9", "fb:9:N", "fb:9:R"])
@@ -620,15 +608,9 @@ class RowMakers(unittest.TestCase):
         self.assertEqual(rm.switch_shape("M2T3308", "123"), ("MTT123", True))
         self.assertEqual(rm.switch_shape("IT:HART:C3:107", "123"), ("IT:HART:C3:107", False))
         main = rm.switch_device_rows(
-            2,
-            "CP 107",
-            "107",
-            ["107"],
+            rm.SwitchSpec(2, "CP 107", "107", ["107"], 123, "M2T3308"),
             rm.Wired("M2T3308", 33, "Node: 33 Turnout: 0"),
             {"N": rm.Wired("M2S3367", 33, ""), "R": rm.Wired("M2S3368", 33, "")},
-            123,
-            jmri="M2T3308",
-            alias_notes="",
         )
         self.assertEqual([r["jmri_name"] for r in main], ["M2T3308", "MTT123", "M2S3367", "M2S3368"])
 

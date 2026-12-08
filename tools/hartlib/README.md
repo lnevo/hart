@@ -623,6 +623,10 @@ CATS desk conventions both desk builders use: `station_plate(block)` (`OS Switch
 The broker and JMRI JSON settings:
 `mqtt_broker()`, `mqtt_port()`, `jmri_json_url()`, `read_env_file()`, `env_file_path()`,
 `PI_HOST`. The lookup order is in the module docstring.
+It also reads and writes the STS jmri_ops settings copy, `jmri/layouts/hart/data/sts_jmri_ops_settings.json`:
+`read_sts_settings()`, `write_sts_settings()`, `sts_restore(text, sts_live_url())` (the copy with `HART_JMRI_JSON`
+filled in) and `sts_save(pasted, sts_tracked_url())` (the copy with `RPi-JMRI.local` again).
+`tools/hosts/sts_jmri_ops_settings.py` runs them.
 
 ## Old paths
 
