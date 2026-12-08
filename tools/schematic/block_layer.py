@@ -537,7 +537,7 @@ def layer(bands: Bands, runs: Runs, found: Sequence[Track], levels: Levels, give
         b.out.rows[bi] = on.rows
     unused = sorted(line for key, (block, line) in exceptions.halves.items() if key not in b.used)
     unused += sorted(
-        line for key, given in exceptions.tracks.items() if key not in b.used for _b, line, _cm in given.values()
+        line for key, gifts in exceptions.tracks.items() if key not in b.used for _b, line, _cm in gifts.values()
     )
     if unused:
         b.bad.append(f"{overrides_file} line(s) {', '.join(map(str, sorted(unused)))} match nothing drawn")
