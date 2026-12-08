@@ -95,6 +95,15 @@ class Plan(unittest.TestCase):
             DB.log_text(p, lines), "batch: landing #1; not started: #2: land not started (PR #2 has a commit on #9)"
         )
 
+    def test_land_through_the_real_run_cmd_passes_its_own_timeout(self) -> None:
+        # why: run_cmd's 60 s default and land's LAND_TIMEOUT once both reached subprocess.run (TypeError, 2026-12-07)
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(DB.subprocess, "run", return_value=done) as sp:
+            lines = DB.land(DB.plan([pr(1)]), Path("/repo"))
+            DB.run_cmd(["gh"])
+        self.assertEqual(lines, ["#1: land started"])
+        self.assertEqual([c.kwargs["timeout"] for c in sp.call_args_list], [DB.LAND_TIMEOUT, 60])
+
     def test_status_and_log_text(self) -> None:
         p = DB.plan([pr(1), pr(2, checks="FAILURE")])
         self.assertEqual(DB.status(p, ["#1: land started"]), "review")
