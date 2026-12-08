@@ -233,7 +233,16 @@ def switch_rows(st: MapBuild, group: Group, s: str, node: int | None, note: str 
 
 def switch_spec(st: MapBuild, group: Group, s: str, note: str) -> SwitchSpec:
     alias_notes = "LCC alias of the MQTT turnout (ADR-005)"
-    return SwitchSpec(group.level, group.cp, s, switch_labels(st, s), st.dcc[s], VIRTUAL_TURNOUT + s, note, alias_notes)
+    return SwitchSpec(
+        level=group.level,
+        cp=group.cp,
+        number=s,
+        labels=switch_labels(st, s),
+        dcc=st.dcc[s],
+        jmri=VIRTUAL_TURNOUT + s,
+        notes=note,
+        alias_notes=alias_notes,
+    )
 
 
 def switch_labels(st: MapBuild, s: str) -> list[str]:

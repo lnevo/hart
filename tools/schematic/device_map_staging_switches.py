@@ -182,7 +182,14 @@ def _switch_rows(w: _WiredInputs, s: str, labels: list[str]) -> list[MasterRow] 
         )
         return None
     made = switch_device_rows(
-        SwitchSpec(STAGING_LEVEL, w.cp_of.get(s, ""), s, labels, dcc, turnout_wire.address),
+        SwitchSpec(
+            level=STAGING_LEVEL,
+            cp=w.cp_of.get(s, ""),
+            number=s,
+            labels=labels,
+            dcc=dcc,
+            jmri=turnout_wire.address,
+        ),
         _wired(turnout_wire),
         {nr: _wired(wires[("fb", fb_ids[nr])]) for nr in "NR"},
         alias=bool(dcc) or f_alias is not None,
