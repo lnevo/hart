@@ -299,7 +299,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
         "ops/hart-ops/data/loco_queue.csv",
     ),
     "unit-guards test_check_roster": ("ops/hart-ops/data/locos.csv",),
-    # check_json.py on the checkout: every file in its SCHEMAS (the three schematic JSON files are under CODE's jmri/)
     "unit-guards test_check_json": (
         "ops/hart-ops/operator_logos/party_logo_map.json",
         "www/data/gallery.json",
