@@ -134,6 +134,12 @@ class PassThrough(Base):
         self.assertEqual(r.returncode, 0)
         self.assertIn("drop_job.sh JOBFILE", r.stdout)
 
+    def test_ledger_dir_without_the_pi_user_files_stops_with_one_line(self):
+        self.env["HART_PI_USERFILES"] = "not/absolute"
+        r = self.cli("ledger-dir")
+        self.assertEqual((r.returncode, r.stdout), (1, ""))
+        self.assertRegex(r.stderr, r"\Aspeedmatch pom: HART_PI_USERFILES not found through \S+load_env\.sh: .*\n\Z")
+
 
 class PomBuild(Base):
     def test_apply_needs_consists_broken_and_a_bad_proposal_is_refused(self):

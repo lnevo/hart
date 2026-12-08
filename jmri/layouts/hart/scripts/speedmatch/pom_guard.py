@@ -85,6 +85,7 @@ import os
 import re
 import sys
 import time
+from collections import namedtuple
 
 # The address, roster and consist checks live in pom_guard_roster.py, next to this file (split for size,
 # 2026-11-26). Drop any copy an earlier load left in sys.modules: JMRI's Jython keeps modules between scripts, and
@@ -393,9 +394,13 @@ def plan_rows(ctx, reads=None, ledger=None):
     return plan
 
 
-def build_plan(proposal, roster, consist_state, absent_ok=(), reads=None, ledger=None):
+OldValues = namedtuple("OldValues", "reads ledger")
+NO_OLD_VALUES = OldValues(None, None)
+
+
+def build_plan(proposal, roster, consist_state, absent_ok=(), old=NO_OLD_VALUES):
     """Validate everything and return the plan dict, or raise GuardRefusal."""
-    return plan_rows(prepare(proposal, roster, consist_state, absent_ok), reads, ledger)
+    return plan_rows(prepare(proposal, roster, consist_state, absent_ok), old.reads, old.ledger)
 
 
 def recheck_row(plan, row):
@@ -436,9 +441,14 @@ def rollback_doc(plan, rows=None):
     }
 
 
-def execute(plan, write_cv, apply=False, consists_broken=False, roster_old_ok=False,
-            rollback_path=None, ledger=None, ledger_file=None, log=None):
-    """Dry run unless apply is True. write_cv(cv, value) -> (state, text); state "ok" or
+Switches = namedtuple("Switches", "apply consists_broken roster_old_ok")
+DRY_RUN = Switches(False, False, False)
+RunFiles = namedtuple("RunFiles", "rollback_path ledger ledger_file")
+NO_FILES = RunFiles(None, None, None)
+
+
+def execute(plan, write_cv, switches=DRY_RUN, files=NO_FILES, log=None):
+    """Dry run unless switches.apply is True. write_cv(cv, value) -> (state, text); state "ok" or
     anything else ("failed", "timeout", "exception").
 
     Dry run: prints the plan; with a rollback_path it saves the would-be rollback as
@@ -454,36 +464,12 @@ def execute(plan, write_cv, apply=False, consists_broken=False, roster_old_ok=Fa
         log(line)
     result = {"applied": False, "written": [], "failed": None, "timed_out": False, "partial": None}
     roster_rows = [r["cv"] for r in plan["rows"] if r["old_source"] == ROSTER_TAG]
-    if apply is not True:
-        if rollback_path:
-            _write_json(rollback_path + ".dryrun", rollback_doc(plan))
-            log("DRY RUN would-be rollback saved %s.dryrun" % rollback_path)
-        if roster_rows:
-            log("NOTE old values for CV %s come from the roster and may be defaults; apply needs "
-                "ROSTER_OLD_OK = True, or seed the ledger from a programming-track read first"
-                % ", ".join(str(c) for c in roster_rows))
-        log("DRY RUN: nothing written (set APPLY = True to write)")
+    if switches.apply is not True:
+        _dry_run(plan, roster_rows, files.rollback_path, log)
         return result
-    if consists_broken is not True:
-        raise GuardRefusal("apply needs CONSISTS_BROKEN = True: confirm every consist involving "
-                           "%r is broken (cs105_consist.py detach), including leads not in the roster"
-                           % plan["roster_id"])
-    log("CONSISTS_BROKEN confirmed by the operator")
-    if roster_rows:
-        if roster_old_ok is not True:
-            raise GuardRefusal("old values for CV %s would come from the roster, which may hold "
-                               "defaults: seed the ledger from a programming-track read "
-                               "(seed-ledger), or set ROSTER_OLD_OK = True" %
-                               ", ".join(str(c) for c in roster_rows))
-        log("ROSTER_OLD_OK confirmed by the operator for CV %s" % ", ".join(str(c) for c in roster_rows))
-    if not rollback_path:
-        raise GuardRefusal("apply needs a rollback file path")
-    if ledger is None or not ledger_file:
-        raise GuardRefusal("apply needs the loco's ledger file")
-    if os.path.exists(rollback_path):
-        raise GuardRefusal("rollback file %s already exists; keep it and pick a new name" % rollback_path)
-    _write_json(rollback_path, rollback_doc(plan))
-    log("ROLLBACK written %s" % rollback_path)
+    _check_apply(plan, roster_rows, switches, files, log)
+    _write_json(files.rollback_path, rollback_doc(plan))
+    log("ROLLBACK written %s" % files.rollback_path)
     result["applied"] = True
     done = []
     for r in plan["rows"]:
@@ -492,29 +478,66 @@ def execute(plan, write_cv, apply=False, consists_broken=False, roster_old_ok=Fa
             log("SKIP CV%d read %d this run" % (r["cv"], r["new"]))
             continue
         state, text = write_cv(r["cv"], r["new"])
-        if state == "ok":
-            ledger_mark(ledger, r["cv"], r["new"], "sent")
-            _write_json(ledger_file, ledger)
-            log("WRITE CV%d=%d OK %s" % (r["cv"], r["new"], text))
-            result["written"].append(r["cv"])
-            done.append(r)
-            continue
-        ledger_mark(ledger, r["cv"], None, "unknown", note="%s: %s" % (state, text))
-        _write_json(ledger_file, ledger)
-        partial = rollback_path + ".partial.json"
-        _write_json(partial, rollback_doc(plan, done + [r]))
-        result.update(failed=r["cv"], timed_out=(state == "timeout"), partial=partial)
-        log("WRITE CV%d=%d %s %s%s" % (r["cv"], r["new"], state.upper(), text,
-                                      "" if state == "failed" else ": the CV may have been written"))
-        log("STOPPED at CV%d (%s): it may hold %d (new) or %d (old) and is marked unknown in the "
-            "ledger. Writes before it stand. To roll back: 1) python3 pom_guard.py clear-ledger "
-            "\"%s\" CV%d --ledger-dir %s  2) apply %s as the proposal (APPLY = True, a new ROLLBACK "
-            "name; it holds only the CVs this run touched)" % (
-                r["cv"], state, r["new"], r["old"], plan["roster_id"], r["cv"],
-                os.path.dirname(ledger_file), partial))
-        return result
+        if state != "ok":
+            partial = _stop_at_bad_write(plan, done + [r], (state, text), files, log)
+            result.update(failed=r["cv"], timed_out=(state == "timeout"), partial=partial)
+            return result
+        ledger_mark(files.ledger, r["cv"], r["new"], "sent")
+        _write_json(files.ledger_file, files.ledger)
+        log("WRITE CV%d=%d OK %s" % (r["cv"], r["new"], text))
+        result["written"].append(r["cv"])
+        done.append(r)
     log("DONE %d write(s)" % len(result["written"]))
     return result
+
+
+def _dry_run(plan, roster_rows, rollback_path, log):
+    if rollback_path:
+        _write_json(rollback_path + ".dryrun", rollback_doc(plan))
+        log("DRY RUN would-be rollback saved %s.dryrun" % rollback_path)
+    if roster_rows:
+        log("NOTE old values for CV %s come from the roster and may be defaults; apply needs "
+            "ROSTER_OLD_OK = True, or seed the ledger from a programming-track read first"
+            % ", ".join(str(c) for c in roster_rows))
+    log("DRY RUN: nothing written (set APPLY = True to write)")
+
+
+def _check_apply(plan, roster_rows, switches, files, log):
+    if switches.consists_broken is not True:
+        raise GuardRefusal("apply needs CONSISTS_BROKEN = True: confirm every consist involving "
+                           "%r is broken (cs105_consist.py detach), including leads not in the roster"
+                           % plan["roster_id"])
+    log("CONSISTS_BROKEN confirmed by the operator")
+    if roster_rows:
+        if switches.roster_old_ok is not True:
+            raise GuardRefusal("old values for CV %s would come from the roster, which may hold "
+                               "defaults: seed the ledger from a programming-track read "
+                               "(seed-ledger), or set ROSTER_OLD_OK = True" %
+                               ", ".join(str(c) for c in roster_rows))
+        log("ROSTER_OLD_OK confirmed by the operator for CV %s" % ", ".join(str(c) for c in roster_rows))
+    if not files.rollback_path:
+        raise GuardRefusal("apply needs a rollback file path")
+    if files.ledger is None or not files.ledger_file:
+        raise GuardRefusal("apply needs the loco's ledger file")
+    if os.path.exists(files.rollback_path):
+        raise GuardRefusal("rollback file %s already exists; keep it and pick a new name" % files.rollback_path)
+
+
+def _stop_at_bad_write(plan, touched, outcome, files, log):
+    r, (state, text) = touched[-1], outcome
+    ledger_mark(files.ledger, r["cv"], None, "unknown", note="%s: %s" % (state, text))
+    _write_json(files.ledger_file, files.ledger)
+    partial = files.rollback_path + ".partial.json"
+    _write_json(partial, rollback_doc(plan, touched))
+    log("WRITE CV%d=%d %s %s%s" % (r["cv"], r["new"], state.upper(), text,
+                                  "" if state == "failed" else ": the CV may have been written"))
+    log("STOPPED at CV%d (%s): it may hold %d (new) or %d (old) and is marked unknown in the "
+        "ledger. Writes before it stand. To roll back: 1) python3 pom_guard.py clear-ledger "
+        "\"%s\" CV%d --ledger-dir %s  2) apply %s as the proposal (APPLY = True, a new ROLLBACK "
+        "name; it holds only the CVs this run touched)" % (
+            r["cv"], state, r["new"], r["old"], plan["roster_id"], r["cv"],
+            os.path.dirname(files.ledger_file), partial))
+    return partial
 
 
 # ---------------------------------------------------------------- CLI (pom_guard_cli.py)

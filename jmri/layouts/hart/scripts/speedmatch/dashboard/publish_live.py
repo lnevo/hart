@@ -103,9 +103,8 @@ class Publisher:
             if run.t_last is None and run.t0 is None:
                 continue  # nothing readable yet
             lines = self.read(rid) if run.kind == "stoptest" else []
-            snap, entry = ex.run_view(
-                self.store, rid, lines, self.reference, None, now=None if run.t_end else time.time(), mode="live"
-            )
+            moment = ex.Moment(None if run.t_end else time.time(), "live")
+            snap, entry = ex.run_view(self.store, ex.RunLog(rid, lines), self.reference, None, moment)
             write_atomic(self.out / entry["file"], json.dumps(snap, separators=(",", ":"), sort_keys=True) + "\n")
             files.add(Path(entry["file"]).name)
             index.append(entry)

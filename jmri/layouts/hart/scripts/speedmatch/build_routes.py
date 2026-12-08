@@ -36,6 +36,10 @@ ANALYZE = HERE / "analyze.py"
 OUT = HERE / "routes.json"
 
 
+class BuildError(ValueError):
+    pass
+
+
 def route_order(source: Path = ANALYZE) -> tuple[dict[str, list[str]], dict[str, str]]:
     """(ROUTE_BLOCKS, ROUTE_MID_BLOCK) as analyze.py types them."""
     found = {}
@@ -45,7 +49,7 @@ def route_order(source: Path = ANALYZE) -> tuple[dict[str, list[str]], dict[str,
                 found[node.targets[0].id] = ast.literal_eval(node.value)
     missing = {"ROUTE_BLOCKS", "ROUTE_MID_BLOCK"} - set(found)
     if missing:
-        raise SystemExit(f"{paths.rel(source)} has no {', '.join(sorted(missing))}")
+        raise BuildError(f"{paths.rel(source)} has no {', '.join(sorted(missing))}")
     return found["ROUTE_BLOCKS"], found["ROUTE_MID_BLOCK"]
 
 
@@ -70,18 +74,18 @@ def build(root, order: dict[str, list[str]], mid: dict[str, str], names=None) ->
     names = devices.user_names() if names is None else names
     gone = sorted({b for blocks in order.values() for b in blocks} - {i for lv, i in names if lv == LEVEL})
     if gone:
-        raise SystemExit(
+        raise BuildError(
             "speed-match route block ID(s) the device master does not have on staging: %s (a new "
             "export dropped them: give each block's new ID in analyze.py ROUTE_BLOCKS)" % ", ".join(gone)
         )
     for route, block in mid.items():
         if block not in order.get(route, []):
-            raise SystemExit(f"ROUTE_MID_BLOCK[{route!r}] = {block!r} is not on that route")
+            raise BuildError(f"ROUTE_MID_BLOCK[{route!r}] = {block!r} is not on that route")
     name = {b: names[(LEVEL, b)] for blocks in order.values() for b in blocks}
     sensors = block_sensors(root)
     missing = sorted({name[b] for blocks in order.values() for b in blocks} - set(sensors))
     if missing:
-        raise SystemExit(
+        raise BuildError(
             "speed-match route block(s) with no occupancy sensor in %s: %s"
             % (paths.rel(paths.TABLES_XML), ", ".join(missing))
         )
@@ -115,7 +119,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--check", action="store_true", help="exit 1 if routes.json is stale; write nothing")
     args = ap.parse_args(argv)
-    text = render(build(tables.read(paths.TABLES_XML), *route_order()))
+    try:
+        text = render(build(tables.read(paths.TABLES_XML), *route_order()))
+    except BuildError as e:
+        raise SystemExit(str(e)) from e
     current = OUT.read_text(encoding="utf-8") if OUT.is_file() else None
     if not args.check:
         paths.exit_if_overridden(Path(__file__).name)

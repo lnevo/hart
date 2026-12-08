@@ -109,6 +109,14 @@ def proposal(writes, rid="CSX 2738"):
     return {"roster_id": rid, "writes": [{"cv": c, "value": v} for c, v in writes]}
 
 
+def run_guard(plan, write_cv, log=None, **named):
+    switches = g.Switches(*(named.pop(name, False) for name in g.Switches._fields))
+    files = g.RunFiles(*(named.pop(name, None) for name in g.RunFiles._fields))
+    if named:
+        raise TypeError("not a switch or a file of the guard: %s" % sorted(named))
+    return g.execute(plan, write_cv, switches, files, log)
+
+
 class GuardCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -126,7 +134,7 @@ class GuardCase(unittest.TestCase):
         if log == "auto":
             log = qlog(dict((n, []) for _, n in g.query_nodes(roster, rid)))
         state = g.parse_consist_log(log) if log is not None else None
-        return g.build_plan(proposal(writes, rid), roster, state, absent_ok=absent_ok, reads=reads, ledger=ledger)
+        return g.build_plan(proposal(writes, rid), roster, state, absent_ok=absent_ok, old=g.OldValues(reads, ledger))
 
     def refused(self, fragment, fn, *a, **k):
         with self.assertRaises(g.GuardRefusal) as cm:
@@ -412,17 +420,7 @@ class Ledger(GuardCase):
         return os.path.join(self.dir, "ledger", "CSX_2738.json")
 
     def apply(self, plan, prog, rb, led, lf, **k):
-        return g.execute(
-            plan,
-            prog.write,
-            apply=True,
-            consists_broken=True,
-            roster_old_ok=True,
-            rollback_path=rb,
-            ledger=led,
-            ledger_file=lf,
-            **k,
-        )
+        return g.execute(plan, prog.write, g.Switches(True, True, True), g.RunFiles(rb, led, lf), **k)
 
     def test_precedence_read_then_ledger_then_roster(self):
         led = g.load_ledger(None, "CSX 2738")
@@ -534,21 +532,21 @@ class Ledger(GuardCase):
             rollback,
             self.roster(),
             g.parse_consist_log(CLEAR),
-            ledger=g.load_ledger(lf, "CSX 2738"),
+            old=g.OldValues(None, g.load_ledger(lf, "CSX 2738")),
         )
         rc, out = cli(["clear-ledger", "CSX 2738", "CV68", "--ledger-dir", ldir])
         self.assertEqual(rc, 0, out)
         self.assertIn("cleared CV 68", out)
         self.assertFalse(os.path.exists(g.lock_path(ldir, "CSX 2738")))
         led = g.load_ledger(lf, "CSX 2738")
-        plan = g.build_plan(rollback, self.roster(), g.parse_consist_log(CLEAR), ledger=led)
+        plan = g.build_plan(rollback, self.roster(), g.parse_consist_log(CLEAR), old=g.OldValues(None, led))
         self.assertEqual(
             [(r["cv"], r["old_source"], r["new"]) for r in plan["rows"]], [(67, "ledger", 12), (68, g.ROSTER_TAG, 27)]
         )
         prog = FakeProgrammer()
         self.refused(
             "ROSTER_OLD_OK",
-            g.execute,
+            run_guard,
             plan,
             prog.write,
             apply=True,
@@ -693,7 +691,7 @@ class DryRunAndApply(GuardCase):
         plan = self.plan([(67, 14), (25, 16), (3, 26)])
         lines, prog = [], FakeProgrammer()
         rb = os.path.join(self.dir, "rb.json")
-        res = g.execute(plan, prog.write, rollback_path=rb, log=lines.append)
+        res = run_guard(plan, prog.write, rollback_path=rb, log=lines.append)
         self.assertFalse(res["applied"])
         self.assertEqual(prog.calls, [])
         self.assertEqual(lines[0], "PLAN CSX 2738 address 2738L (long) train node %s" % N2738)
@@ -710,7 +708,7 @@ class DryRunAndApply(GuardCase):
         prog = FakeProgrammer()
         rb = os.path.join(self.dir, "rb.json")
         for flag in (False, None, "yes", 1, "True"):
-            self.assertFalse(g.execute(plan, prog.write, apply=flag, rollback_path=rb, **self.ok())["applied"])
+            self.assertFalse(run_guard(plan, prog.write, apply=flag, rollback_path=rb, **self.ok())["applied"])
         self.assertEqual(prog.calls, [])
         self.assertFalse(os.path.exists(rb))
 
@@ -720,7 +718,7 @@ class DryRunAndApply(GuardCase):
             k["consists_broken"] = flag
             self.refused(
                 "CONSISTS_BROKEN",
-                g.execute,
+                run_guard,
                 self.plan([(67, 14)]),
                 FakeProgrammer().write,
                 apply=True,
@@ -734,7 +732,7 @@ class DryRunAndApply(GuardCase):
         k["roster_old_ok"] = False
         self.refused(
             "CV 68 would come from the roster",
-            g.execute,
+            run_guard,
             plan,
             FakeProgrammer().write,
             apply=True,
@@ -742,20 +740,20 @@ class DryRunAndApply(GuardCase):
             **k,
         )
         lines = []
-        g.execute(plan, None, log=lines.append)
+        run_guard(plan, None, log=lines.append)
         self.assertTrue(any(l.startswith("NOTE old values for CV 68 come from the roster") for l in lines))
         plan = self.plan([(67, 14)], reads={67: 12})
         k["roster_old_ok"] = False
-        res = g.execute(plan, FakeProgrammer().write, apply=True, rollback_path=os.path.join(self.dir, "rb2.json"), **k)
+        res = run_guard(plan, FakeProgrammer().write, apply=True, rollback_path=os.path.join(self.dir, "rb2.json"), **k)
         self.assertEqual(res["written"], [67])  # all old values read: no confirmation needed
 
     def test_apply_needs_a_rollback_path_and_a_ledger(self):
         self.refused(
-            "rollback file path", g.execute, self.plan([(67, 14)]), FakeProgrammer().write, apply=True, **self.ok()
+            "rollback file path", run_guard, self.plan([(67, 14)]), FakeProgrammer().write, apply=True, **self.ok()
         )
         self.refused(
             "ledger",
-            g.execute,
+            run_guard,
             self.plan([(67, 14)]),
             FakeProgrammer().write,
             apply=True,
@@ -774,7 +772,7 @@ class DryRunAndApply(GuardCase):
             seen.append(os.path.exists(rb))
             return prog.write(cv, value)
 
-        res = g.execute(plan, write, apply=True, rollback_path=rb, **self.ok())
+        res = run_guard(plan, write, apply=True, rollback_path=rb, **self.ok())
         self.assertTrue(all(seen))
         self.assertEqual(prog.calls, [(67, 14), (68, 27), (3, 20)])  # only 25 was read equal
         self.assertEqual(res["written"], [67, 68, 3])
@@ -793,7 +791,7 @@ class DryRunAndApply(GuardCase):
         Path(rb).write_text("{}")
         prog = FakeProgrammer()
         self.refused(
-            "already exists", g.execute, self.plan([(67, 14)]), prog.write, apply=True, rollback_path=rb, **self.ok()
+            "already exists", run_guard, self.plan([(67, 14)]), prog.write, apply=True, rollback_path=rb, **self.ok()
         )
         self.assertEqual(prog.calls, [])
 
@@ -802,7 +800,7 @@ class DryRunAndApply(GuardCase):
         plan["rows"][1]["cv"] = 17
         prog = FakeProgrammer()
         self.refused(
-            "CV17", g.execute, plan, prog.write, apply=True, rollback_path=os.path.join(self.dir, "r.json"), **self.ok()
+            "CV17", run_guard, plan, prog.write, apply=True, rollback_path=os.path.join(self.dir, "r.json"), **self.ok()
         )
         self.assertEqual(prog.calls, [(67, 14)])
 
@@ -811,7 +809,7 @@ class DryRunAndApply(GuardCase):
         plan["rows"][0]["skip"] = True
         self.refused(
             "skip without a read",
-            g.execute,
+            run_guard,
             plan,
             FakeProgrammer().write,
             apply=True,
