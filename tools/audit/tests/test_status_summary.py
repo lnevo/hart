@@ -146,7 +146,7 @@ class CardGradesTest(unittest.TestCase):
         self.assertEqual(
             got,
             {
-                "code": ("B+", "up", "B"),
+                "code": ("B-", "up", "C"),
                 "ux": ("C-", "down", "B-"),
                 "ax": ("B+", "flat", "B+"),
                 "data": ("A", "first", ""),
