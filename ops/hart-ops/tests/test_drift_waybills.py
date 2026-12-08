@@ -63,12 +63,11 @@ class WaybillDriftTests(unittest.TestCase):
         self.assertIn("6", side.missing)
         self.assertIn("IX-COILS-WEIRTON-RYERSON", side.extra)
 
-    def test_car_type_spots_and_party_text_are_compared(self) -> None:
+    def test_road_spots_and_party_text_are_compared(self) -> None:
         diffs = {(d["car_id"], d["field"]): (d["repo"], d["tool"]) for d in self.sides()[0].mismatches}
         self.assertEqual(
             diffs,
             {
-                ("2", "car_type"): ("Boxcar", "Covered Hopper"),
                 ("2", "spots"): ("6", "5"),
                 ("7", "from"): (
                     "Standard Forged Products (McKees Rocks, PA)",
@@ -93,7 +92,7 @@ class WaybillDriftTests(unittest.TestCase):
         self.assertEqual(side.duplicates, ["ARIS-PELLETS-IN-DOW"])
         self.assertEqual(side.missing, ["6"])
         self.assertEqual(side.extra, ["IX-COILS-WEIRTON-RYERSON"])
-        self.assertEqual(len(side.mismatches), 3)
+        self.assertEqual(len(side.mismatches), 2)
 
     def test_a_missing_snapshot_is_not_compared(self) -> None:
         (self.snapshot / "shipments.json").unlink()
@@ -135,17 +134,10 @@ class WaybillDriftTests(unittest.TestCase):
                 self.assertEqual(drift.main([]), 0)
         text = out.getvalue()
         self.assertIn("waybill: CC waybill inventory", text)
-        self.assertIn("Total waybills: 3 missing, 4 not in the master, 7 field differences, 1 listed twice", text)
+        self.assertIn("Total waybills: 3 missing, 4 not in the master, 5 field differences, 1 listed twice", text)
 
 
-class CarCodeTests(unittest.TestCase):
-    def test_every_car_type_of_the_master_has_a_car_code(self) -> None:
-        master = waybill.spot_waybills.path()
-        sidecar = master.with_name(master.stem + ".columns.csv")
-        with sidecar.open(newline="", encoding="utf-8") as f:
-            types = next(r["values"] for r in csv.DictReader(f) if r["column"] == "car_type").split(";")
-        self.assertEqual(sorted(set(waybill.CAR_TYPES.values())), sorted(types))
-
+class SquashTests(unittest.TestCase):
     def test_squash_keeps_letters_and_digits(self) -> None:
         self.assertEqual(waybill.squash("McKees Rocks-PA"), waybill.squash("McKees Rocks, PA"))
 

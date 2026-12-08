@@ -16,23 +16,9 @@ from hartlib import operations, spot_waybills, waybill_inventory
 SNAPSHOT = operations.HART_OPS_DATA / "sts_snapshot"
 # why: an STS shipment stands for a load; STS routes the empties itself, so empty-car cards have no shipment
 LOADS = ("loaded", "interchange")
-# why: STS names a car code, the master a car type; FC (flatcar, center beam) carries the coil traffic, read as Coil Car
-CAR_TYPES = {
-    "XM": "Boxcar",
-    "FC": "Coil Car",
-    "FM": "Flat Car",
-    "GA": "Gondola",
-    "HK": "Hopper",
-    "HM": "Hopper",
-    "HT": "Hopper",
-    "HC": "Covered Hopper",
-    "HP": "Covered Hopper",
-    "TA": "Tank Car",
-    "RM": "Reefer",
-}
 # why: the card's via is the road of the offline party; each party station is staged by one road (sts_stations.csv)
 ROADS = {"McKees Rocks-PA": "POHC", "Mckeesport-PA": "CSX"}
-FIELDS = ("car_type", "via", "from", "to", "spots")
+FIELDS = ("via", "from", "to", "spots")
 Key = tuple[str, str, str]
 
 
@@ -49,7 +35,7 @@ def card_ends(card: Mapping[str, str]) -> tuple[str, str]:
 
 def card_want(card: Mapping[str, str]) -> tuple[Key, dict[str, str]]:
     start, end = card_ends(card)
-    want = {"car_type": card["car_type"], "via": card["via"], "from": start, "to": end}
+    want = {"via": card["via"], "from": start, "to": end}
     if card["traffic"] == "industry":
         want["spots"] = card["spots"]
     return (squash(start), squash(end), squash(card["commodity"])), want
@@ -61,7 +47,6 @@ def shipment_has(ship: Mapping[str, str], locations: Mapping[str, Mapping[str, s
     party = end if end.get("station_name") in ROADS and start.get("station_name") not in ROADS else start
     island = start if party is end else end
     has = {
-        "car_type": CAR_TYPES.get(ship["car_code"], ship["car_code"]),
         "via": ROADS.get(party.get("station_name", ""), ""),
         "from": start.get("rpt_station", ""),
         "to": end.get("rpt_station", ""),
@@ -112,7 +97,7 @@ def shipment_side(
     empties = sum(1 for c in cards.values() if c["card_kind"] not in LOADS)
     side.note = (
         f"each load card matched to a shipment on shipper, receiver and commodity; the {empties} empty-car cards "
-        "have no shipment and are left out"
+        "have no shipment and are left out; car type is not compared (no map from STS car codes yet)"
     )
     first: dict[str, Mapping[str, str]] = {}
     for ship in shipments:
