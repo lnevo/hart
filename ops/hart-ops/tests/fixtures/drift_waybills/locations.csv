@@ -1,0 +1,15 @@
+code,station_name,track,spot,rpt_station,color,remarks
+DOWCHEM-PHOA,Mckeesport-PA,Staging,IN,"Dow Chemical (Midland, MI)",mediumblue,Dow Chemical
+BASF-PLST,Mckeesport-PA,Staging,IN,"BASF (Wyandotte, MI)",mediumblue,BASF
+BASF-PLST-MR,McKees Rocks-PA,Staging,IN,"BASF (Wyandotte, MI)",orange,BASF
+OWENSTOL-PLST,Mckeesport-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",mediumblue,Owens-Illinois
+OWENS-PLST-MR,McKees Rocks-PA,Staging,OUT,"Owens-Illinois (Toledo, OH)",orange,Owens-Illinois
+BEMIS-PRES,McKees Rocks-PA,Staging,OUT,"Bemis Company (Flemington, NJ)",orange,Bemis Company
+WEIRTON-COIL,Mckeesport-PA,Staging,IN,"Weirton Steel (Weirton, WV)",mediumblue,Weirton Steel
+RYERSON-STG-MR,McKees Rocks-PA,Staging,OUT,Ryerson Steel Service,orange,Ryerson Steel Service
+STDFO-FORG-MR,McKees Rocks-PA,Staging,IN,Standard Forged Products (McKees Rocks-PA),orange,Standard Forged Products
+CATERPIL-FORG,Mckeesport-PA,Staging,OUT,"Caterpillar (Peoria, IL)",mediumblue,Caterpillar
+SHEN-COKE-SHIPPING,Shenango Coke Works,OUTBOUND,OUT,Shenango Inc.,black,Shenango Inc.
+USSTEELE-COKE,Mckeesport-PA,Staging,OUT,"U.S. Steel Edgar Thomson Works (Braddock, PA)",mediumblue,U.S. Steel Edgar Thomson Works
+ARIS-PELLETS,Neville Island,INBOUND,1-3,"Aristech Chemical Corp., Pellet Unload",yellow,Aristech Chemical Corp.
+ARIS-SHIPPING,Neville Island,OUTBOUND,5,"Aristech Chemical Corp., Shipping Door",yellow,Aristech Chemical Corp.
