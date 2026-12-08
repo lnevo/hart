@@ -254,7 +254,9 @@ def attach(breaks: list[Break], merged: list[dict[str, Any]]) -> list[Break]:
     out = []
     for b in breaks:
         after = sorted((p for p in by_branch.get(b.branch, []) if p["at"] >= b.at), key=lambda p: p["at"])
-        out.append(Break(b.at, b.kind, b.text, after[0]["number"], b.branch, b.url, b.key) if b.pr is None and after else b)
+        out.append(
+            Break(b.at, b.kind, b.text, after[0]["number"], b.branch, b.url, b.key) if b.pr is None and after else b
+        )
     return out
 
 

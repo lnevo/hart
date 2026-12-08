@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -26,7 +26,7 @@ def at(hhmm: str, day: str = "2026-12-08") -> str:
 
 
 def utc(hhmm: str, day: str = "2026-12-08") -> str:
-    return datetime.fromisoformat(at(hhmm, day)).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.fromisoformat(at(hhmm, day)).astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def pr(n: int, branch: str, merged: str, title: str = "work", commit: str = "") -> dict:
