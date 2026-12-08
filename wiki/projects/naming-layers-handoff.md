@@ -280,7 +280,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
 - **Still stops:** a staging device with no `wiring.csv` row (staging's nodes are as built; the builder proposes
   none), a field or wiring row whose id the plan has not, a staging turnout bound by its old user name (Q13).
 - **`FIELD_LEVEL` is gone** from `hartlib.devices` and `device_map_inputs`; the readers that filtered staging's
-  rows by it use `railroad.STAGING_LEVEL` (`wiring._Names`, the mimic, `check_name_copies.py`,
+  rows by it use `railroad.STAGING_LEVEL` (`wiring_rows.Names`, the mimic, `check_name_copies.py`,
   `build_layout_index.py`, `audit_panel_contracts.py`, `refresh_bean_comments.py`). `wired_name` and `WIRED_ID` went.
 - **Tests:** `tools/schematic/tests/test_one_row_path.py`: the committed files come back byte-identical; Switch 9's
   and Track Barn's field rows taken out are generated instead of stopping; a field row naming main's Track 103 Spur
@@ -536,7 +536,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
   (`device_map_masts`) and its drawing keys with no plan "*" (`drawing_keys`); staging's LCOS nodes as built
   (`build_device_map.Nodes`, the device-map invariant; wiring.csv's frozen rows already make main wiring data per
   device); interlocking areas (staging's are `stations.csv` desk codes); `wiring.csv`'s main and upper detectors keyed
-  by plan key and its staging names read before the generated file exists (`wiring._Names`); bean comments
+  by plan key and its staging names read before the generated file exists (`wiring_rows.Names`); bean comments
   (`device_map_rows.BEAN_LEVELS`: staging's come from its wiring columns, a different words path); the head rules that
   keep main and upper heads off MQTT until a head is swapped (`level_masts.WIRED_LEVELS`, `wiring.digicon_rows`: the
   next swap, a head, needs them to read the head row's assignment); the main and upper device-map view and mast name
