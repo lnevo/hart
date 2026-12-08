@@ -180,7 +180,10 @@ class PagePartsTest(unittest.TestCase):
         data = MAP.load(MAP.GRAPH)
         page = MAP.build(data, True, MAP.SITE_BACK)
         self.assertIn(".site-header .brand{padding-block:4px;margin-block:-4px}", page)
-        self.assertIn(".site-header .nav-toggle,.site-header .theme-toggle,.site-header .search-toggle{width:40px;height:40px}", page)
+        self.assertIn(
+            ".site-header .nav-toggle,.site-header .theme-toggle,.site-header .search-toggle{width:40px;height:40px}",
+            page,
+        )
         self.assertRegex(page, r"#back\{[^}]*padding:9px 12px;margin:-9px -12px\}")
         self.assertIn("#stage:has(#wrap.ov) #legend{display:none}", page)
         self.assertIn("!location.hash && innerWidth > 600", page)
