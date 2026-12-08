@@ -22,6 +22,8 @@ use("ops/hart-ops/card_pipeline")
 
 import car_compare  # noqa: E402
 import drift  # noqa: E402
+from drift_kinds import registry  # noqa: E402
+from drift_kinds.core import Kind  # noqa: E402
 from car_records import CarRow  # noqa: E402
 from hartlib import operations  # noqa: E402
 
@@ -213,9 +215,7 @@ class ReportTests(unittest.TestCase):
 
     def test_json_dash_prints_only_the_summary(self) -> None:
         with (
-            mock.patch.object(drift, "read_rows", return_value=([], [])),
-            mock.patch.object(drift, "loco_sides", return_value=self.sides()),
-            mock.patch.object(drift, "car_sides", return_value=[]),
+            mock.patch.object(drift, "collect", return_value=self.sides()),
             redirect_stdout(StringIO()) as out,
         ):
             self.assertEqual(drift.main(["--json", "-"]), 0)
@@ -223,9 +223,7 @@ class ReportTests(unittest.TestCase):
 
     def test_an_unwritable_json_file_exits_2(self) -> None:
         with (
-            mock.patch.object(drift, "read_rows", return_value=([], [])),
-            mock.patch.object(drift, "loco_sides", return_value=self.sides()),
-            mock.patch.object(drift, "car_sides", return_value=[]),
+            mock.patch.object(drift, "collect", return_value=self.sides()),
             redirect_stdout(StringIO()) as out,
             redirect_stderr(StringIO()),
         ):
@@ -234,6 +232,25 @@ class ReportTests(unittest.TestCase):
 
     def test_id_drift_leaves_locos_out_of_missing(self) -> None:
         self.assertEqual(car_compare.id_drift({"A", "L"}, {"L"}, {"B"}), (["A"], ["B"]))
+
+
+class RegistryTests(unittest.TestCase):
+    def test_the_registry_lists_loco_then_car(self) -> None:
+        self.assertEqual(registry.names(), ("loco", "car"))
+
+    def test_a_stub_kind_plugs_in_with_one_registry_line(self) -> None:
+        stub = Kind("stub", lambda: [drift.Side("stub", "Stub copy", "stub.xml", count=1, missing=["S1"])])
+        with mock.patch.object(registry, "KINDS", (stub,)), mock.patch.object(registry, "sts_sides", return_value=[]):
+            with redirect_stdout(StringIO()) as out:
+                self.assertEqual(drift.main(["--json", "-"]), 0)
+            summary = json.loads(out.getvalue())
+            with redirect_stdout(StringIO()) as out:
+                self.assertEqual(drift.main([]), 0)
+            text = out.getvalue()
+        self.assertEqual(list(summary), ["stub", "sides"])
+        self.assertEqual(summary["stub"]["missing"], 1)
+        self.assertIn("stub: Stub copy (stub.xml)", text)
+        self.assertIn("Total stubs: 1 missing", text)
 
 
 class MakeTargetTests(unittest.TestCase):
