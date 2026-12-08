@@ -361,7 +361,7 @@ def band_panel(split: Split, band: BandPlace, chrome: tuple[int, int]) -> ET.Ele
     """The band panel of `band` (module text)."""
     full, of, joins, names = split
     bi, name, dy, height = band
-    edges = {}
+    edges: dict[int, tuple] = {}
     for ident, (a, b) in joins.items():
         for mine, theirs in ((a, b), (b, a)):
             if of[id(mine)] == bi:
