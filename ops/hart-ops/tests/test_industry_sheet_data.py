@@ -20,6 +20,8 @@ REPO = REPO_ROOT
 from hartlib import operations  # noqa: E402
 
 SPOTS = operations.HART_OPS_DATA / "spot_assignments.csv"
+# why: industries.columns.csv's waybill_order: Shenango Coke Works has no waybills; its spots are its tracks K-1 and K-2
+NO_WAYBILLS = {"shenango"}
 
 
 def spot_rows() -> list[dict[str, str]]:
@@ -43,7 +45,8 @@ class SheetMatchesSpots(unittest.TestCase):
                 f"{row['industry_id']}: industries.csv's name is {r.name!r}, the spots' "
                 f"{row['Industry']!r}; the sheet and the waybills key spots by this name",
             )
-            self.assertIsNotNone(r.waybill_order, f"{row['industry_id']} has spots but no waybill_order")
+            if row["industry_id"] not in NO_WAYBILLS:
+                self.assertIsNotNone(r.waybill_order, f"{row['industry_id']} has spots but no waybill_order")
 
     def test_every_spot_usage_has_a_label(self):
         labels = operations.read_spot_usages()

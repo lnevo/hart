@@ -65,8 +65,9 @@ class Spot(NamedTuple):
     idle: str  # "" for a working spot, else the usage of IDLE_USAGES (off spot, storage)
 
 
-def _read(path: Path) -> list[dict[str, str]]:
-    with Path(path).open(newline="", encoding="utf-8") as fh:
+# why: make drift (card_pipeline/drift_kinds/industry.py) reads the spots through here, so the file keeps one reader
+def assignments(path: Path | None = None) -> list[dict[str, str]]:
+    with Path(path or SPOTS).open(newline="", encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
 
 
@@ -76,7 +77,7 @@ def _tables() -> tuple:
         operations.read_industry_sheet(INDUSTRIES),
         [dataclasses.asdict(r) for r in operations.read_sts_locations(LOCATIONS).values()],
         [dataclasses.asdict(r) for r in operations.read_sts_shipments(SHIPMENTS).values()],
-        _read(SPOTS),
+        assignments(),
         operations.read_spot_usages(USAGES),
         operations.read_industry_history(HISTORY, INDUSTRIES),
         json.loads(COMMODITIES.read_text(encoding="utf-8")),
@@ -163,7 +164,7 @@ def spots(industry_id: str) -> list[Spot]:
     """The industry's spot table, by first spot number. A FactsError names a location whose spot disagrees with
     spot_assignments.csv, a usage either file gives that the other has no spot for, two locations of one usage, or a
     blank or non-numeric spot cell in either file. An industry with no row in spot_assignments.csv has no numbered
-    spots and no spot table (Shenango loads at Shipping 1 and 2); its FactsError names the industry and its locations."""
+    spots and no spot table; its FactsError names the industry and its locations."""
     assigned: dict[str, list[dict[str, str]]] = {}
     for row in _tables()[3]:
         if row["industry_id"] == industry_id:
