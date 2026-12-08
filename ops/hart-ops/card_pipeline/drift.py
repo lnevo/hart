@@ -77,5 +77,6 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdout.write(data if args.json == "-" else "\n".join([*head, *report(sides, args.all)]) + "\n")
     return 0
 
+
 if __name__ == "__main__":
     sys.exit(main())
