@@ -17,19 +17,19 @@ UX eight closed with Website UX at 9.4 (#1867), every area at 8 or more by `make
 
 | Lane | What | Agent |
 |---|---|---|
-| F-L1 | Verify the seven nits below, one `finding-verifier` each, and record each verdict here | finding-verifier |
-| F-L2 | Fix the confirmed nits in one PR with a test each; `tools/agent/` and `tools/status/` take the high review | process-engineer |
-| F-L3 | JS-off copies of behind/wiring (a table of the zones and their devices) and library/pipeline-map (the seven lanes with their box counts and main outputs), written at build time; Clarity from 9 to 10 | site-builder |
+| F-L1 (done) | Verify the seven nits below, one `finding-verifier` each, and record each verdict here | finding-verifier |
+| F-L2 (done, #1872) | Fix the confirmed nits in one PR with a test each; `tools/agent/` and `tools/status/` take the high review | process-engineer |
+| F-L3 (done, #1873, deployed) | JS-off copies of behind/wiring (a table of the zones and their devices) and library/pipeline-map (the seven lanes with their box counts and main outputs), written at build time; Clarity from 9 to 10 | site-builder |
 
 ## The seven nits
 
-1. `tools/agent/owner_notify.py` (~258, `stale_reading`): `make notify DRY=1` writes the stale reading, so a later real check can count it as the second reading and notify the owner.
-2. `tools/status/build.py` (~1362): `portal_notice` success lines go into the build's warnings list, so a healthy build reports a warning.
-3. `tools/status/close_rules.py` (~87, `next_batch`): adds days to a fixed-offset time, so the Dependabot batch ETA is an hour off across a clock change.
-4. `tools/agent/land.py` (~610, `log_merge`): now runs before `watch_main` and catches only OSError, ValueError and ImportError; any other error ends the land after the merge and main's run is never read.
-5. `tools/agent/dependabot_batch.py` (~72): the `--log` append sits outside the try, so an unwritable events folder gives a traceback and exit 1, not 2.
-6. `tools/status/close_rules.py` (~14, `waits_on`): takes the first sentence on the page that says waits on, waiting for or blocked on, even about something else, and satisfies `no_waits`.
-7. `tools/status/close_rules.py` (~81): a paused page's dated Status note (`Status: paused (2026-12-05)`) becomes its waits line.
+1. `tools/agent/owner_notify.py` (~258, `stale_reading`): `make notify DRY=1` writes the stale reading, so a later real check can count it as the second reading and notify the owner. **CONFIRMED**: `check` did not pass dry-run to `stale_reading`; fixed in #1872.
+2. `tools/status/build.py` (~1362): `portal_notice` success lines go into the build's warnings list, so a healthy build reports a warning. **WRONG**: `after_build` returns nothing on a healthy build; a line appears only when the once-a-day notice fires. Not fixed.
+3. `tools/status/close_rules.py` (~87, `next_batch`): adds days to a fixed-offset time, so the Dependabot batch ETA is an hour off across a clock change. **CONFIRMED**: shown time only, for a week each spring and autumn; fixed in #1872.
+4. `tools/agent/land.py` (~610, `log_merge`): now runs before `watch_main` and catches only OSError, ValueError and ImportError; any other error ends the land after the merge and main's run is never read. **PLAUSIBLE**: no input found that raises another error; `log_merge` now catches any error (#1872).
+5. `tools/agent/dependabot_batch.py` (~72): the `--log` append sits outside the try, so an unwritable events folder gives a traceback and exit 1, not 2. **CONFIRMED** (at ~147); fixed in #1872.
+6. `tools/status/close_rules.py` (~14, `waits_on`): takes the first sentence on the page that says waits on, waiting for or blocked on, even about something else, and satisfies `no_waits`. **PLAUSIBLE**: no current page shows it; the search is now limited to the prose above the first heading (#1872).
+7. `tools/status/close_rules.py` (~81): a paused page's dated Status note (`Status: paused (2026-12-05)`) becomes its waits line. **WRONG**: the Status note is the intended last fallback, pinned by a test. Not fixed.
 
 ## Next
 
