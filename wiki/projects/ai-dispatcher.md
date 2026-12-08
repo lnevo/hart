@@ -30,6 +30,16 @@ A full run by radio: NVL Scale → Barn → reverse → East Ext → reverse →
 | 5 | Throwing switches: needs the owner's change to R2 in `wiki/rulings.toml` | owner | a ruling and a guard for what it may send |
 | 6 | Main and upper levels: their switches are not on MQTT yet | open | |
 
+## Next build
+
+Agreed after the first live run, before the next practice session:
+
+- **Desk journal:** one plain line per event (call-in, grant, read-back, clear, hold) replaces the saved snapshot. A restart replays it; a new session archives the old journal and starts empty.
+- **Route helper:** a script works out every legal route between every pair of places from the panel and writes a route file the owner can read and mark (wrong, avoid). The dispatcher only looks routes up; a test fails when the file and the panel disagree.
+- **Two layers:** hearing fills a fixed form (crew, kind, place, direction, destination), possibly with a model; deciding is fixed rules only, a per-crew state machine (requested, granted, read back, clear) with a test per rule. Other trains, superiority and more operators are added there.
+- **Spoken names:** every track has a spoken form ("East Extension", never "E X T"). Spelled out letter by letter: crew codes (N V L), letter-number tracks (K two, S one) and OS. Nothing else.
+- **First check each session:** a test phrase out the cable, since the transmit side has stopped keying twice.
+
 ## Open
 
 - The cable's transmit side stopped keying twice in the session; a soft reset (`coreaudiod`, radio restart, radio-end replug) did not clear it, a different USB port did. A cable with a separate keying line would remove the static bed and this failure.
