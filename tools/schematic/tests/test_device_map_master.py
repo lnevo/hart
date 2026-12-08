@@ -17,6 +17,7 @@ hartlib.root.use("tools/schematic")
 import device_map_master as master  # noqa: E402
 import device_map_plant as plant  # noqa: E402
 import device_map_records as rec  # noqa: E402
+from device_map_rows import Device, Wired  # noqa: E402
 from hartlib import block_numbering, devices  # noqa: E402
 from map_error import MapError  # noqa: E402
 
@@ -25,21 +26,10 @@ def device_rows() -> list[rec.DeviceMapRow]:
     """A virtual mast's and a helix block's device-map rows, as the row makers give them."""
     blank = rec.MapBuild(*[None] * len(rec.MapBuild._fields))
     st = blank._replace(rows=[], block_ids={})
-    plant.add(
-        st,
-        2,
-        "",
-        "mast",
-        "Mast 2001",
-        role="hidden",
-        ident="mast:v",
-        system="IF$vsm:basic:one-low($2001)",
-        jmri="IF$vsm:basic:one-low($2001)",
-        comment="Yard | buffer stop",
-        facing="Track 201 Spur",
-        dir="east",
-    )
-    plant.add(st, 3, "", "block", "Track Helix Outer", role="helix", ident="block:h", trial="e1", notes="900 cm")
+    vsm = "IF$vsm:basic:one-low($2001)"
+    mast = Device(2, "", "mast", "Mast 2001", "hidden", "mast:v", vsm)
+    plant.add(st, mast, Wired(vsm, "", "Yard | buffer stop"), facing="Track 201 Spur", dir="east")
+    plant.add(st, Device(3, "", "block", "Track Helix Outer", "helix", "block:h", trial="e1"), notes="900 cm")
     return st.rows
 
 

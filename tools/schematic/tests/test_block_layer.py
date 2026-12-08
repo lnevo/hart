@@ -207,11 +207,11 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         ends = {"125": "OS Switch 125", "129": "OS Switch 129"}
         t = {"name": "Track 125-129"}
         bad = []
-        self.assertEqual(BL.masted_block(t, ends, {}, 2, "x.csv", bad)[0], "OS Switch 125")
-        block, why = BL.masted_block(t, ends, {"125": "126RB"}, 2, "x.csv", bad)
+        self.assertEqual(BL.masted_block(t, ends, {}, BL.Problems(2, "x.csv", bad))[0], "OS Switch 125")
+        block, why = BL.masted_block(t, ends, {"125": "126RB"}, BL.Problems(2, "x.csv", bad))
         self.assertEqual(block, "OS Switch 129")
         self.assertIn("Mast 126RB", why)
-        self.assertEqual(BL.masted_block(t, ends, {"129": "130L"}, 2, "x.csv", bad)[0], "OS Switch 125")
+        self.assertEqual(BL.masted_block(t, ends, {"129": "130L"}, BL.Problems(2, "x.csv", bad))[0], "OS Switch 125")
         self.assertEqual(bad, [])
 
     def test_a_link_with_a_mast_facing_it_at_both_ends_stops(self):
@@ -220,9 +220,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
             {"name": "Track 125-129"},
             {"125": "OS Switch 125", "129": "OS Switch 129"},
             {"125": "126RB", "129": "130L"},
-            2,
-            "x.csv",
-            bad,
+            BL.Problems(2, "x.csv", bad),
         )
         self.assertEqual(got, (None, None))
         self.assertEqual(len(bad), 1)

@@ -282,18 +282,8 @@ def home_masts(drawn: Drawn, rules: HomeRules, running: set[str]) -> list[mr.Hom
     bands, joined, found, levels = drawn
     cp_of, corner_blocks, split, no_train = rules
     spurs = mr.signalled_spurs(found, cp_of)
-    home = mr.masts(
-        bands,
-        found,
-        cp_of,
-        corner_blocks or {},
-        levels=levels,
-        running_extra=running,
-        spurs=spurs,
-        split=split,
-        joined=joined,
-        no_train=no_train,
-    )
+    rule = mr.MastInputs(cp_of, corner_blocks or {}, running, spurs, split, no_train)
+    home = mr.masts(bands, found, rule, joined=joined, levels=levels)
     for m in home:
         if m["heads"] == 1 and mast_routes.facing_on_route(bands[m["band"]][1], m["node"], m["leg"], cp_of):
             m["heads"] = 2
@@ -419,7 +409,7 @@ def _buffer_stop_needs(
         posts[m["band"]].add((m["node"], m["leg"]))
     need: defaultdict[tuple[int, str], set[str]] = defaultdict(set)
     for m in home:
-        _signal, bumpers = mast_routes.route_ends(bands, m["band"], m["node"], m["leg"], posts, joined)
+        _signal, bumpers = mast_routes.route_ends(bands, (m["band"], m["node"], m["leg"]), posts, joined)
         for e in bumpers:
             need[e].add(m["name"])
     return need
