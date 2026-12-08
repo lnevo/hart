@@ -57,13 +57,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-# why: land.py loads this file from another checkout, so the root is this file's checkout, not hartlib's REPO_ROOT
-ROOT = hartlib.root.find_root(__file__)
+ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ".github/workflows/check.yml"
 JOB = "check"
 # check.yml's check.sh shards: "check shard <i>/<n>", with ": <label>" when its plan job gave one (the matrix job's name)
