@@ -11,7 +11,7 @@ for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job s
    red (G0c); a RISKY path without a Reviewed: line is a WARNING and a note event. `mergeable` is read until known.
 2. Main's strict setting is read (a WARNING when off, ADR-042). It waits its turn (land_queue.py). A draft is marked
    ready, the PR read again. `gh pr merge N --auto --merge --match-head-commit <head>` arms it on the head read
-   (`--squash` only when asked; never --admin); a moved branch stops it. GitHub merges once it holds main and `check` passed.
+   (`--squash` only when asked; never --admin); a moved branch is read again. GitHub merges once it holds main and `check` passed.
 3. The job polls, a line every HEARTBEAT seconds. A PR behind main gets `gh pr update-branch N`. `check` ending in
    STOPPING, a conflict, a closed PR or auto-merge off on two reads stops it with exit 1 (auto-merge off first).
    READ_FAILS failed gh calls in a row or STALL s with no change stop it with exit 5, auto-merge left as is. A PR clean
@@ -66,7 +66,9 @@ STOPPING = ("FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED")
 PASSING = ("SUCCESS", "SKIPPED", "NEUTRAL")
 GH_NETWORK_ERROR = re.compile(
     r"i/o timeout|connection refused|connection reset|error connecting to|TLS handshake "
-    r"timeout|no such host|network is unreachable|temporary failure in name resolution|HTTP 50[234]\b",
+    r"timeout|no such host|network is unreachable|temporary failure in name resolution|HTTP 50[234]\b"
+    # why: GitHub's passing GraphQL error, and gh's last stderr line when it cannot connect (#1577, #1790, #1845)
+    r"|something went wrong while executing your query|check your internet connection",
     re.I,
 )
 HEAD_MOVED = re.compile(
@@ -205,6 +207,7 @@ class Lander:
     branch: str = ""
     method: str = "--merge"
     merges: int = 0
+    moves: int = 0
     fails: int = 0
     slug: str = ""
     clean_since: float | None = None
@@ -254,7 +257,12 @@ class Lander:
     def open_pr(self, number: int) -> dict[str, Any]:
         start = self.clock()
         while True:
-            pr = self.view(number) or {}
+            pr = self.view(number, waiting=True)
+            if pr is None:  # why: a network or GitHub-side error at the start is read again, not a refusal
+                if self.clock() - start > MERGEABLE_WAIT:
+                    raise Refused(f"PR #{number} could not be read for {MERGEABLE_WAIT} s")
+                self.sleep(self.poll)
+                continue
             if pr.get("state") != "OPEN":
                 raise Refused(f"PR #{number} is {pr.get('state') or 'in no known state'}, not open")
             if pr.get("baseRefName") != "main":
@@ -426,9 +434,12 @@ class Lander:
             self.armed = True
             self.say(f"auto-merge armed on #{number} at {head[:12]}; GitHub merges once `{CHECK}` passes")
         elif HEAD_MOVED.search(str(error)):
-            raise Refused(
-                f"the branch moved from {head[:12]} before auto-merge was armed: make land PR={number} again"
-            ) from error
+            # why: wait_merged reads the new head and checks its review and mixing rules before it arms it (#1635)
+            self.moves += 1
+            moved = f"the branch moved from {head[:12]} before auto-merge was armed"
+            if self.moves > MERGE_TRIES:
+                raise Refused(f"{moved}, {self.moves} times: make land PR={number} once it stops moving") from error
+            self.say(f"{moved}: arming its new head")
         elif GH_NETWORK_ERROR.search(str(error)):
             self.fails += 1
             self.say(f"{error}; reading at the next poll whether auto-merge is on")
@@ -500,7 +511,7 @@ class Lander:
                 self.armed = True
                 self.say(f"auto-merge on #{number} is on")
             elif not self.armed:
-                self.arm(number, target)
+                self.arm(number, head)
                 self.sleep(self.poll)
                 continue
             unarmed = 0 if pr.get("autoMergeRequest") else unarmed + 1
