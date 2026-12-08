@@ -67,6 +67,10 @@ RUNNER_MARK = "# drop_job.sh refuses this while /tmp/speedrun.active or /tmp/spe
 ROLLBACK_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.json$")
 
 
+class PiEnvError(Exception):
+    pass
+
+
 def run_script(interpreter, script, args):
     return subprocess.call([interpreter, str(script)] + list(args))
 
@@ -80,7 +84,7 @@ def pi_userfiles():
     )
     value = done.stdout.strip()
     if done.returncode != 0 or not value.startswith("/"):
-        sys.exit("speedmatch pom: HART_PI_USERFILES not found through %s: %s" % (LOAD_ENV, done.stderr.strip()))
+        raise PiEnvError("speedmatch pom: HART_PI_USERFILES not found through %s: %s" % (LOAD_ENV, done.stderr.strip()))
     return value
 
 
@@ -240,11 +244,14 @@ def main(argv=None):
             print("speedmatch.py compare preflight|stoptest ARGS...", file=sys.stderr)
             return 2
         return run_script(*COMPARE[rest[0]], rest[1:])
-    if cmd == "ledger-dir":
-        print(ledger_dir())
-        return 0
-    if cmd == "pom":
-        return pom(rest)
+    try:
+        if cmd == "ledger-dir":
+            print(ledger_dir())
+            return 0
+        if cmd == "pom":
+            return pom(rest)
+    except PiEnvError as e:
+        sys.exit(str(e))
     print("speedmatch.py: no subcommand %r (speedmatch.py --help lists them)" % cmd, file=sys.stderr)
     return 2
 

@@ -36,6 +36,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import shutil
+import time
 from collections.abc import Mapping
 from typing import Any
 from dataclasses import dataclass
@@ -322,6 +325,7 @@ def view(data: Path = SCHEMATIC) -> Path:
         return data
     root = paths.cache_dir("plan-merged") / hashlib.sha256(str(data).encode()).hexdigest()[:12]
     root.mkdir(parents=True, exist_ok=True)
+    os.utime(root)  # why: a view's folder mtime is its last use, which _prune_views keeps by
     keep = set(whole_texts)
     skip = keep | {f"{gen}.json" for gen in GENERATED_OF.values()}
     for entry in data.iterdir():
@@ -344,7 +348,28 @@ def view(data: Path = SCHEMATIC) -> Path:
     for stale in root.iterdir():
         if stale.name not in keep and not stale.name.startswith("."):
             stale.unlink()
+    _prune_views(root)
     return root
+
+
+VIEWS_KEPT = 20
+VIEW_GRACE_S = 600  # why: a view another process made or used in the last 10 minutes may still be read
+_VIEW_NAME = re.compile(r"[0-9a-f]{12}")
+
+
+def _prune_views(current: Path) -> None:
+    views = []
+    for entry in current.parent.iterdir():
+        if entry == current or entry.is_symlink() or not _VIEW_NAME.fullmatch(entry.name):
+            continue
+        try:
+            views.append((entry.stat().st_mtime, entry))
+        except OSError:
+            continue
+    now = time.time()
+    for mtime, old in sorted(views, reverse=True)[VIEWS_KEPT - 1 :]:
+        if now - mtime >= VIEW_GRACE_S and old.is_dir():
+            shutil.rmtree(old, ignore_errors=True)
 
 
 @dataclass(frozen=True)

@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+from typing import NamedTuple
 
 from .errors import FactsError
 from .levels import ALL_LEVELS, Level, parse_level
@@ -44,10 +45,19 @@ class _LegNames:
         return self.names
 
 
-def _check_together(
-    n: int, level: Level, line: int, later: bool, first_of: Mapping[int, tuple[int, int]], path: Path, where: str
-) -> None:
+class _Row(NamedTuple):
+    cells: Mapping[str, str]
+    n: int
+    level: Level
+    line: int
+    later: bool
+    by_os: bool
+    where: str
+
+
+def _check_together(row: _Row, first_of: Mapping[int, tuple[int, int]], path: Path) -> None:
     """A switch number is on one level, and its rows go together."""
+    n, level, line, later, where = row.n, row.level, row.line, row.later, row.where
     if n not in first_of:
         return
     lv, ln = first_of[n]
@@ -60,14 +70,13 @@ def _check_together(
         raise FactsError(f"{where}: Switch {n} is also on line {ln}; a switch's rows go together")
 
 
-def _leg_labels(
-    r: Mapping[str, str], n: int, level: Level, by_os: bool, names: _LegNames, where: str
-) -> dict[str, str]:
+def _leg_labels(row: _Row, names: _LegNames) -> dict[str, str]:
     """An OS-keyed row's os_block, closed_leg and thrown_leg: the name store's names of its device IDs (the name is
     the owner's, a rename in devices_field.csv is allowed: only the ID carries the number). A half-keyed row has no
     OS block or legs, and no leg IDs."""
+    r, n, level, where = row.cells, row.n, row.level, row.where
     labels = dict.fromkeys(LEG_IDS, "")
-    if not by_os:
+    if not row.by_os:
         if any(r[c] for c in LEG_IDS.values()):
             raise FactsError(
                 f"{where}: closed_id and thrown_id go with an os_id (a row keyed by its OS block); a "
@@ -92,10 +101,11 @@ def _leg_labels(
     return labels
 
 
-def _check_key_cells(r: Mapping[str, str], n: int, by_os: bool, where: str) -> None:
+def _check_key_cells(row: _Row) -> None:
     """An OS-keyed row has no half and an owner's hand; a half-keyed row's half is its number (or with A or B) and
     it leaves the live bindings (STAGING_ONLY) blank."""
-    if by_os:
+    r, n, where = row.cells, row.n, row.where
+    if row.by_os:
         if r["wired"]:
             raise FactsError(f"{where}: wired is for main and upper switches; every staging switch is wired")
         if r["half"]:
@@ -124,9 +134,10 @@ def _check_key_cells(r: Mapping[str, str], n: int, by_os: bool, where: str) -> N
         )
 
 
-def _check_hand(r: Mapping[str, str], by_os: bool, later: bool, first_line: int, where: str) -> None:
+def _check_hand(row: _Row, first_line: int) -> None:
     """hand is L, R or blank with its hand_source (a plan row may wait for build_hands.py to fill its hand; an owner
     row gives one); a whole-switch column, and an OS-keyed switch's hand (Switch.hand), only on its first row."""
+    r, by_os, later, where = row.cells, row.by_os, row.later, row.where
     if r["hand"] not in HANDS:
         raise FactsError(f"{where}: hand is L, R or blank, got {r['hand']!r}")
     if (
@@ -178,9 +189,10 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
         where = f"{_where(path, line)} (Switch {n})"
         level = parse_level(r["level"], where)
         later = bool(out) and out[-1].switch == n
-        _check_together(n, level, line, later, first_of, path, where)
-        first_of.setdefault(n, (level, line))
         by_os = bool(r["os_id"])  # the row's key, not its level, gives its shape
+        at = _Row(r, n, level, line, later, by_os, where)
+        _check_together(at, first_of, path)
+        first_of.setdefault(n, (level, line))
         if by_os != (level == 1):
             # only staging's switches are bound to the live panels (staging_switches, switch_turnouts) so far: a main
             # or upper row is keyed by its half until its switches are bound
@@ -189,9 +201,9 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
                 f"os:{n}, or os:{n}:<half>) and of its legs (closed_id, thrown_id); a main or upper row "
                 f"is keyed by its half until its switches are bound; not os_id {r['os_id']!r}"
             )
-        labels = _leg_labels(r, n, level, by_os, leg_names, where)
-        _check_key_cells(r, n, by_os, where)
-        _check_hand(r, by_os, later, first_of[n][1], where)
+        labels = _leg_labels(at, leg_names)
+        _check_key_cells(at)
+        _check_hand(at, first_of[n][1])
         row = SwitchRow(line, level, n, **labels, **{c: r[c] for c in SWITCH_COLUMNS[2:] + SWITCH_OPTIONAL})
         if row.key in keys:
             raise FactsError(f"{path.name} lines {keys[row.key]} and {line}: both are {row.key}")

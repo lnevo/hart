@@ -33,7 +33,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from collections.abc import Container, Iterable, Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from . import level_devices, paths
 from .railroad_facts import FactsError, MasterRow, device_list, read_rows
@@ -132,21 +132,24 @@ def read_measured(path: Path | None = None, plan: Path = PLAN) -> dict[str, Meas
     given twice or is no row of the plan file, a measured length that is not a number above zero, no run, or a date
     that is not YYYY-MM-DD."""
     path = measured_path(plan) if path is None else Path(path)
-    ids = read_plan(plan)
+    held_to = _PlanIds(Path(plan).name, read_plan(plan))
     out: dict[str, Measured] = {}
     for line, r in read_rows(path, MEASURED_COLUMNS):
-        m = _measured_row(r, _where(path, line), line, ids, out, Path(plan).name)
+        m = _measured_row(r, _where(path, line), line, held_to, out)
         out[m.id] = m
     return out
 
 
-def _measured_row(
-    r: Mapping[str, str], where: str, line: int, ids: Container[str], seen: Container[str], plan_name: str
-) -> Measured:
+class _PlanIds(NamedTuple):
+    name: str
+    ids: Container[str]
+
+
+def _measured_row(r: Mapping[str, str], where: str, line: int, plan: _PlanIds, seen: Container[str]) -> Measured:
     """A measured row (text cells) checked: its id a row of the plan file and not in `seen`, its length above
     zero, a run and a YYYY-MM-DD date. read_measured and write_measured hold rows to the same rules."""
-    if r["id"] not in ids or r["id"] in seen:
-        raise FactsError(f"{where}: id {r['id']!r} is no row of {plan_name}, or is given twice")
+    if r["id"] not in plan.ids or r["id"] in seen:
+        raise FactsError(f"{where}: id {r['id']!r} is no row of {plan.name}, or is given twice")
     if not r["run"] or not DATE.match(r["date"]):
         raise FactsError(
             f"{where}: run {r['run']!r} and date {r['date']!r}: the run it came from and its date (YYYY-MM-DD)"
@@ -307,11 +310,11 @@ def write_measured(rows: Iterable[Measured], plan: Path = PLAN) -> Path:
     """Write the measured file beside `plan` (speed matching's one writer: infer_block_lengths.py --apply). Each row
     is held to read_measured's rules first; FactsError on the first that breaks one, and nothing is written."""
     rows = list(rows)
-    ids = read_plan(plan)
+    held_to = _PlanIds(Path(plan).name, read_plan(plan))
     out = measured_path(plan)
     seen: dict[str, Measured] = {}
     for n, m in enumerate(rows, 2):  # the line each row will have
         cells = {"id": m.id, "measured_in": f"{m.measured_in:.1f}", "run": m.run, "date": m.date, "note": m.note}
-        seen[m.id] = _measured_row(cells, _where(out, n), n, ids, seen, Path(plan).name)
+        seen[m.id] = _measured_row(cells, _where(out, n), n, held_to, seen)
     out.write_text(measured_text(rows), encoding="utf-8")
     return out

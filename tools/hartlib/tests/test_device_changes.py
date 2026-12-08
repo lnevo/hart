@@ -4,6 +4,8 @@ copies of the old name (decision 5) and a mast rename warns (decision 6)."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import shutil
 import sys
 import tempfile
@@ -180,8 +182,14 @@ class ThroughTheWriter(unittest.TestCase):
 
     def test_a_check_run_marks_its_lines_check_only(self):
         said = []
-        D.outputs_after_rows(OTHER, [mast(), self.NEW()], self.files, said.append, check=True)
+        D.outputs_after_rows(OTHER, [mast(), self.NEW()], self.files, C.check_only(said.append))
         self.assertEqual(said, [C.CHECK_ONLY + f"{OTHER}: 1 new ID(s) on level 1, mast: mast:new"])
+
+    def test_a_check_run_with_no_sink_marks_its_lines_on_stderr(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            C.check_only()("1 new ID(s)")
+        self.assertEqual(err.getvalue(), C.CHECK_ONLY + "1 new ID(s)\n")
 
     def test_a_write_that_does_not_merge_says_nothing(self):
         """Code review (2026-11-25): the changes are said once the write has merged back, never before a stop."""

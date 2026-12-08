@@ -11,7 +11,7 @@ import sys
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -176,15 +176,15 @@ def late_lines(
     ]
 
 
-def nudge_lines(
-    name: str,
-    pages: Mapping[str, str],
-    evs: Iterable[dict[str, Any]],
-    coordinator_evs: list[dict[str, Any]],
-    now: datetime,
-    folder: Path,
-    prs: list[dict[str, Any]] | None = None,
-) -> list[str]:
+class Coordination(NamedTuple):
+    pages: Mapping[str, str]
+    evs: Iterable[dict[str, Any]]
+    coordinator_evs: list[dict[str, Any]]
+    prs: list[dict[str, Any]] | None = None
+
+
+def nudge_lines(name: str, seen: Coordination, now: datetime, folder: Path) -> list[str]:
+    pages, evs, coordinator_evs, prs = seen
     out = []
     read = list(evs)
     for slug, p in sorted(lanes.open_etas(read, now, merged(read, prs)).items()):
@@ -211,7 +211,8 @@ def nudge() -> int:
     except lanes.LaneError:
         return 0  # why: a session with no name in the registry coordinates nothing
     now = events.now()
-    lines = nudge_lines(name, lanes.active(), recent_events(now), lanes.coordinator_events(), now, nudge_dir())
+    seen = Coordination(lanes.active(), recent_events(now), lanes.coordinator_events())
+    lines = nudge_lines(name, seen, now, nudge_dir())
     print("\n".join(lines), end="\n" if lines else "")
     return 0
 

@@ -37,7 +37,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Literal, NotRequired, TypedDict
+from typing import Any, Literal, NamedTuple, NotRequired, TypedDict
 
 import device_map_level_masts as dmlm
 import le_names as ln
@@ -267,6 +267,20 @@ def run_strands(band: Band) -> dict[Leg, list[str]]:
     return out
 
 
+class StagingLayer(NamedTuple):
+    band: Band
+    names: BlockNames
+    cm: Mapping[str, float]
+    parts: Mapping[str, str]
+    stored: Mapping[str, str]
+
+
+class SolvedSheet(NamedTuple):
+    bands: Bands
+    joined: Joined
+    runs: Runs
+
+
 Seqs = dict[
     Leg, tuple[list[str], Leg]
 ]  # (node, leg) -> the JMRI blocks from that switch leg along its run, its far end
@@ -282,18 +296,10 @@ def run_seqs(band: Band, names: BlockNames, cm: Mapping[str, float]) -> Seqs:
     return seqs
 
 
-def home_entry(
-    band: Band,
-    m: HomeMast,
-    names: BlockNames,
-    seqs: Seqs,
-    chains: Mapping[Leg, list[str]],
-    cm: Mapping[str, float],
-    parts: Mapping[str, str],
-    stored: Mapping[str, str],
-) -> StagingMast:
+def home_entry(layer: StagingLayer, m: HomeMast, seqs: Seqs, chains: Mapping[Leg, list[str]]) -> StagingMast:
     """One home mast of the plan (`m`) in generate's columns: at its switch's leg when the block boundary is there,
     else at the anchor where its OS block ends; RuleError when it has no block to face."""
+    band, names, cm, parts = layer.band, layer.names, layer.cm, layer.parts
     strands, nodes = band["strands"], band["nodes"]
     n, p = m["node"], m["leg"]
     seq, far = seqs[(n, p)]
@@ -309,7 +315,7 @@ def home_entry(
         facing = names["os"].get(far[0]) if far_node["kind"] == "switch" else None
     if facing is None:
         raise RuleError(f"switch {m['switch']} leg {p}: no block to face")
-    edge, names_ = plan_edge(band, chains[(n, p)], stored)
+    edge, names_ = plan_edge(band, chains[(n, p)], layer.stored)
     track_cm = sum(cm[b] for b in seq)
     back = 0.0
     if not at_turnout:
@@ -370,16 +376,9 @@ def intermediate_entry(
     )
 
 
-def generate(
-    band: Band,
-    names: BlockNames,
-    planned: MastPlan,
-    cm: Mapping[str, float],
-    parts: Mapping[str, str],
-    stored: Mapping[str, str],
-) -> list[StagingMast]:
+def generate(layer: StagingLayer, planned: MastPlan) -> list[StagingMast]:
     """The visible staging masts in the columns the files take, from mast_plan.plan's home masts and intermediates on
-    the staging band (`names`: the block layer, `cm`: block_cm): StagingMast entries in the plan's order; role
+    the staging band (`layer`: its block layer `names` and block lengths `cm`, block_cm): StagingMast entries in the plan's order; role
     (hartlib.devices.ROLES) is home or intermediate, as the plan places the mast. A home mast stands at its switch's
     leg when the block boundary is there (a turnout mast), else on the anchor where the switch's own OS block ends (an
     anchor mast, no switch); a part of the OS block (a JMRI block of its own, `parts`) is inside it, as mast_plan
@@ -387,10 +386,10 @@ def generate(
     29-31), and its lengths are the JMRI blocks' (block_lengths.csv), as build_signals.check_lengths reads them. A
     mast's `names` are the name store's for its run's plan edge (`stored`: staging_device_map.staging_names of
     `band`, plan_edge)."""
-    seqs = run_seqs(band, names, cm)
-    chains = run_strands(band)
-    return [home_entry(band, m, names, seqs, chains, cm, parts, stored) for m in planned["home"]] + [
-        intermediate_entry(band, x, chains, stored) for x in planned["intermediates"]
+    seqs = run_seqs(layer.band, layer.names, layer.cm)
+    chains = run_strands(layer.band)
+    return [home_entry(layer, m, seqs, chains) for m in planned["home"]] + [
+        intermediate_entry(layer.band, x, chains, layer.stored) for x in planned["intermediates"]
     ]
 
 
@@ -657,21 +656,20 @@ def device_rows(
 
 
 def plan(
-    band: Band,
-    bands: Bands,
-    joined: Joined,
-    runs: Runs,
-    names: BlockNames,
+    sheet: SolvedSheet,
+    layer: StagingLayer,
     locks: Mapping[str, str],
-    cm: Mapping[str, float],
     no_train: frozenset[frozenset[str]] = frozenset(),
 ) -> MastPlan:
     """mast_plan.plan over the staging level: its tracks by mast_rule (a helix end tagged H, no helix blocks), its
-    interlockings (`locks`), its block layer (`names`, of `band`, the staging band of `bands`) and block lengths
-    (`cm`), the owner's block splits and the tracks inside an interlocking that hold no train (`no_train`,
-    no_train_tracks). RuleError when `band` is not the staging band `bands` holds."""
+    interlockings (`locks`), `layer` (its parts inside their OS blocks: os_layer; its band the staging band of `sheet`)
+    and its block lengths, the owner's block splits and the tracks inside an interlocking that hold no train
+    (`no_train`, no_train_tracks). RuleError when the layer's band is not the staging band `sheet` holds."""
     import device_map_schematic as dms
 
+    bands, joined, runs = sheet
+    band = layer.band
+    names = sdm.os_layer(layer.names, layer.parts)
     found = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels=levels())
     plan_tracks.track_names(found)
     bi = [i for i, (title, _b, _o) in enumerate(bands) if plan_bands.band_level(title, levels())]
@@ -684,7 +682,7 @@ def plan(
         levels=levels(),
         cp_of=locks,
         layer={bi[0]: names},
-        cm=cm,
+        cm=layer.cm,
         split=block_override_rows.read_block_splits(dms.block_overrides(), found, levels()),
         no_train=no_train,
     )
@@ -750,11 +748,10 @@ def staging_masts(
             "until it does (python3 tools/schematic/plan_lengths.py)"
         )
     parts = sdm.staging_parts(rows=rows)
-    planned = plan(
-        band, bands, joined, runs, sdm.os_layer(names, parts), locks, cm, no_train_tracks()
-    )  # parts inside their blocks
     stored = sdm.staging_names(band, pd.DATA)  # the name store's of the folder solved from, by each strand's ID
-    gen = generate(band, names, planned, cm, parts, stored)
+    layer = StagingLayer(band, names, cm, parts, stored)
+    planned = plan(SolvedSheet(bands, joined, runs), layer, locks, no_train_tracks())
+    gen = generate(layer, planned)
     check_control_points(gen, planned, cp_of)
     for m in gen:  # the cp column names the control point (the drawings') of the mast's switch
         m["cp"] = cp_of[m["toward"]]
