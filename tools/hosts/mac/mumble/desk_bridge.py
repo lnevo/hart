@@ -108,10 +108,10 @@ class Bridge:
                 self.play[0] = head[n:]
         return out
 
-    def bed_slice(self, frames: int) -> np.ndarray:
-        idx = (self.bed_at + np.arange(frames)) % len(self.bed)
-        self.bed_at = int(idx[-1] + 1) % len(self.bed)
-        return self.bed[idx]
+    def bed_slice(self, bed: np.ndarray, frames: int) -> np.ndarray:
+        idx = (self.bed_at + np.arange(frames)) % len(bed)
+        self.bed_at = int(idx[-1] + 1) % len(bed)
+        return bed[idx]
 
     def on_audio(self, indata: np.ndarray, outdata: np.ndarray, frames: int, _t, status) -> None:
         if status:
@@ -124,7 +124,7 @@ class Bridge:
                 self.tx.idle(time.monotonic())
             out = self.take(frames)
             if self.bed is not None and self.tx.active:
-                out = np.clip(out.astype(np.int32) + self.bed_slice(frames), -32768, 32767).astype(np.int16)
+                out = np.clip(out.astype(np.int32) + self.bed_slice(self.bed, frames), -32768, 32767).astype(np.int16)
             outdata[:, 0] = out
             playing = bool(self.play) or bool(outdata[:, 0].any())
             send = should_send(self.gate, self.tx, dbfs(indata[:, 0].tolist()), playing)
