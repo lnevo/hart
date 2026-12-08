@@ -1,7 +1,6 @@
 # Code quality to A (2026-12-08)
 
 Status: active
-Claimed: worktree-agent-a18e773b2bb8610ab, /Users/lnevo/hart/.claude/worktrees/agent-a18e773b2bb8610ab, since 2026-12-08 00:48
 
 Lanes run by hart-24; merge queue held by hart-0a (data-phase2 run), "ready #N" to it, "go #N" back, then `make sync-main` on the other side.
 
