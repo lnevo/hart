@@ -7,10 +7,8 @@
 `check` validates docs/report-cards/scores.json. `slippage` prints each category's latest score
 against the one before it and exits 1 when any category went down.
 
-Every score shows as a letter with + or -, on the school percent cutoffs (A+ 9.6, A 9.3, A- 9.0,
-B+ 8.7, B 8.3 ...). Every card is on the 10-point scale; a 4-point score, such as one file's grade point,
-takes the same cutoffs as a share of 4 (A+ 3.84, A 3.72, A- 3.6 ...). Under the lowest cutoff is F.
-LETTERS and CUTOFFS are the one copy:
+Every card is on the 10-point scale with the school percent cutoffs (A+ 9.6, A 9.3, A- 9.0 ...); a file's grade
+point takes them as a share of 4 (A+ 3.84, A 3.72 ...). Under the lowest cutoff is F. LETTERS and CUTOFFS are the one copy:
 the status portal's build (tools/status/build.py) puts them into its cards.json.
 
 `dashboards` in the master keeps the claude.ai wave dashboards from before 2026-11-30 (the status portal
