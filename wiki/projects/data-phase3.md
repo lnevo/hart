@@ -1,7 +1,7 @@
 # Data masters: phase 3, drift for the rest (2026-12-08)
 
-Status: active (2026-12-08)
-Coordinator: hart-0a, since 2026-12-08 16:25
+Status: done (2026-12-08)
+Coordinator: hart-0a, 2026-12-08
 
 Goal: bring the data card's drift area (area 4, scored 6 on 2026-12-08) to an A. [Data phase 2](data-phase2.md) gave `make drift` locos and cars against the repo's copies. This phase adds STS, trains, industries, spots and waybills, and a live mode that compares the masters with what the Pi and STS hold now. The owner asked for it on 2026-12-08.
 
@@ -24,3 +24,29 @@ Plan: one report, `make drift`, with one module per kind, reading files. The liv
 - No lane writes to STS, Operations Pro, JMRI or a host. Only H4 reads a host, and only with the operating flag clear.
 - The report lists differences, and the owner decides each one.
 - Lane agents leave this page to the coordinator, who updates the table after each merge.
+
+## Outcome
+
+The data card went from B+ 8.7 to A- 9.1 (#1948), with the drift area from 6 to 9. `make drift LIVE=1` on main finds no differences, apart from 4 cars in STS that are not in the master, which the owner keeps listed.
+
+| Lane | PR |
+|---|---|
+| H0 Drift package | #1928 |
+| H1 STS | #1931 |
+| H2 Operations Pro | #1930 |
+| H3 Waybills | #1932 |
+| H4 Live | #1936 |
+| H5 Docs and rescore | #1939, #1948 |
+| H6 Owner decisions after the live run: staging towns, printed labels, cars not ready for STS, Shenango cards 89 to 95 | #1944 |
+| H7 Lane workflow: a fix round applies its brief (`apply: true`) | #1943 |
+| Not a lane: 5 locos added to Operations Pro; Aristech Chemical and A. Stucki Company renamed in Operations Pro and the STS plugin settings; deployed to the Pi and Windows | #1935 |
+
+Owner decisions on 2026-12-08: the Operations Pro names follow the public names; Shenango gets spurs K-1 and K-2 (placeholders, like McKees Rocks and McKeesport, which will be relabelled as the upper level is finished), coal in at K-1 and coke out at K-2; the receiver names on cards follow STS; card 42 is a covered hopper; card 95's via is `none`; printed labels keep their old party names and are not reprinted; cars not ready for STS stay out of it, HART 1776 until it has a real number.
+
+## Left for later
+
+- The 4 cars in STS and not in the master: CO 377700, COST 1, COW 86, MOW 0017.
+- Shenango's 7 waybills print at the next `make waybills`; 4 have never been printed. To print all 7: `generate_cc_waybill_labels.py --shipments COAL-SHEN-BAILEY,COAL-SHEN-CONSOL,COKE-CLEV,COKE-CLEV-BULK,COKE-RELOAD-SHEN,COKE-USS,COKE-USS-BULK --record`.
+- Cards 89 to 95 still need to reach the seed's frozen copy in `external/sts-helpers` (`docs/data/sidecars.md`).
+- STS car code HM is mapped to Hopper without confirmation (`sts_car_codes.csv`).
+- `sts_jmri_ops_settings.json` has no check; the JSON snapshots' contents are not compared.
