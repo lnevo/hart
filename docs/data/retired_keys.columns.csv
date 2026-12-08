@@ -1,0 +1,7 @@
+column,description,type,required,key,refs,values
+kind,"The kind of record, as entities.csv names it (mast, device, station). Its master is the first file of that row's master cell.",str,yes,yes,docs/data/entities.csv:kind,
+old_key,"The key that is retired, as the master held it. A key of several columns has / between the values in the sidecar's order (2/fb:101:N). No master of the kind may hold it again (tools/ops/retired_keys.py).",str,yes,yes,,
+new_key,"The key the record took when it was renamed or merged. Empty when it was removed, or when it was split and no one key carries it on: the note says which.",str,,,,
+date,"The date of the commit that retired it, YYYY-MM-DD.",str,yes,,,
+commit,"The commit that retired it, as a short hash. Empty for a key retired in the change that adds the row.",str,,,,
+note,"Why it was retired: renamed, merged, split or removed, and the ruling or owner decision.",str,yes,,,

@@ -77,6 +77,8 @@ SKIP_PREFIXES = (
 # the rest hold fixture names (Mast 99X) or old names on purpose, to test the rename
 # and old-name handling (rename_extension_tracks).
 SKIP_PARTS = ("/tests/",)
+# why: it lists gone names on purpose; tools/ops/retired_keys.py fails a master that holds one again
+RETIRED_KEYS = "docs/data/retired_keys.csv"
 TEXT_SUFFIXES = (".py", ".sh", ".js", ".mjs", ".csv", ".json", ".xml", ".html", ".svg", ".txt", ".cmd", ".yml", ".yaml")
 # The tracked files it lists, as git globs: one per suffix (readable() then leaves out SKIP_PREFIXES and tests). The
 # step's quiet_inputs in tools/pipeline/checks.toml are these (tools/audit/tests/test_manifest_scans.py).
@@ -207,6 +209,7 @@ def readable(rel: str) -> bool:
     return (
         rel.endswith(TEXT_SUFFIXES)
         and not rel.startswith(SKIP_PREFIXES)
+        and rel != RETIRED_KEYS
         and not any(part in f"/{rel}" for part in SKIP_PARTS)
     )
 
