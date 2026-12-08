@@ -209,7 +209,7 @@ class CarSideTests(Fixture):
     def test_a_master_car_not_ready_for_sts_is_not_expected_there(self) -> None:
         side = self.side([], ready=frozenset({"PRR5", "WM7"}))
         self.assertEqual(sorted(side.missing), ["PRR5", "WM7"])
-        self.assertIn("1 master cars are not ready for STS and are left out", side.note)
+        self.assertIn("master cars not ready for STS and left out: 1", side.note)
 
     def test_a_car_in_sts_that_is_not_ready_is_still_listed(self) -> None:
         side = self.side([{"id": 1, "reporting_marks": "NW123", "remarks": "Boxcar 40ft"}], ready=frozenset())

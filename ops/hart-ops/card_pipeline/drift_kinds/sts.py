@@ -27,7 +27,8 @@ CAR_NOTE = (
 READY_NOTE = (
     "; a master car is expected in STS only when the seed or bin/cars publish sends it: a photo in CarImagesFinal "
     "(generate_hart_seed.roster_ids_with_final_images), a row of sts_added_cars.csv, or a car_queue.csv row not yet "
-    "sent; {n} master cars are not ready for STS and are left out"
+    "sent (the photo test reads the repo's image_metadata.csv, merged roster and CarImagesFinal, not the seed's "
+    "inputs); master cars not ready for STS and left out: {n}"
 )
 PassengerTypes = Callable[[], tuple[frozenset[str] | None, str]]
 ReadyIds = Callable[[], tuple[frozenset[str] | None, str]]
