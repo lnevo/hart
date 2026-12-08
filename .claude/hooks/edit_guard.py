@@ -12,13 +12,19 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
+from types import ModuleType
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use(".claude/hooks")  # loaded by path from the tests
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:  # loaded by path from the tests
-    sys.path.insert(0, HERE)
 import inflight_warn  # noqa: E402
 import subagent_edit  # noqa: E402
-from block_log import Rule, refuse  # noqa: E402
+from block_log import Guard, Rule, refuse  # noqa: E402
 
 VENDOR = re.compile(r"(^|/)external/lcos-bridge/(lcos|reference)(/|$)")
 ALLOW_VENDOR = os.path.join(".claude", "allow-vendor-edit")
@@ -39,16 +45,19 @@ RULES = {
     ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
+GUARD = Guard("edit_guard", RULES)
 
 
-def load_guard():
+def load_guard() -> ModuleType:
     spec = importlib.util.spec_from_file_location("hart_main_guard_for_edits", os.path.join(HERE, "main_guard.py"))
+    if spec is None or spec.loader is None:
+        raise ImportError("no loader for main_guard.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def lexical_top(path):
+def lexical_top(path: str) -> str | None:
     """The checkout holding `path` as written, without following symlinks: a worktree's
     mirror links (media/, ops/car-cards/) belong to the worktree, not to the main checkout."""
     folder = os.path.dirname(path)
@@ -59,7 +68,7 @@ def lexical_top(path):
     return None
 
 
-def ignored(top, path):
+def ignored(top: str, path: str) -> bool:
     return (
         subprocess.run(
             ["git", "-C", top, "check-ignore", "-q", "--no-index", os.path.relpath(path, top)], capture_output=True
@@ -68,33 +77,33 @@ def ignored(top, path):
     )
 
 
-def tracked_target(guard, path):
+def tracked_target(guard: ModuleType, path: str) -> bool:
     real = os.path.realpath(path)
     if real == path:
         return False
     top = lexical_top(real)
-    return (
-        bool(top) and os.path.isdir(os.path.join(top, ".git")) and guard.main_checkout(top) and not ignored(top, real)
-    )
+    if not top:
+        return False
+    return os.path.isdir(os.path.join(top, ".git")) and guard.main_checkout(top) and not ignored(top, real)
 
 
-def main():
+def main() -> int:
     data = {}
     try:
         loaded = json.load(sys.stdin)
         data = loaded if isinstance(loaded, dict) else {}
         code = decide(data)
     except Exception as exc:  # noqa: BLE001 - a broken guard must block, not wave the edit through
-        return refuse(data, "edit_guard", RULES, "guard-error", "", f"The edit guard failed ({exc!r}).")
+        return refuse(data, GUARD, "guard-error", "", f"The edit guard failed ({exc!r}).")
     if code == 0:
         warn(data)
     return code
 
 
-def warn(data):
+def warn(data: dict) -> None:
     try:
         tool_input = data.get("tool_input") or {}
-        path = tool_input.get("file_path") or tool_input.get("notebook_path")
+        path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
         path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
         text = inflight_warn.warning(data, path, lexical_top(path))
     except Exception as exc:  # noqa: BLE001 - why: R54's warning never blocks; an edit the rules passed goes on
@@ -110,19 +119,19 @@ def warn(data):
         )
 
 
-def decide(data):
+def decide(data: dict) -> int:
     tool_input = data.get("tool_input")
     tool_input = tool_input if isinstance(tool_input, dict) else {}
     path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
     if not isinstance(path, str) or not path:
-        return refuse(data, "edit_guard", RULES, "edit-no-path", f"{data.get('tool_name', 'edit')} with no path")
+        return refuse(data, GUARD, "edit-no-path", f"{data.get('tool_name', 'edit')} with no path")
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
     found = subagent_edit.problem(data) if subagent_edit.is_subagent(data) else None
     if found:
-        return refuse(data, "edit_guard", subagent_edit.RULES, found[0], f"edit {path}", found[1])
+        return refuse(data, Guard("edit_guard", subagent_edit.RULES), found[0], f"edit {path}", found[1])
     vendor = VENDOR.search(path.replace(os.sep, "/"))
     if vendor and not os.path.exists(os.path.join(path[: vendor.start()] or os.sep, ALLOW_VENDOR)):
-        return refuse(data, "edit_guard", RULES, "edit-vendor", f"edit {path}")
+        return refuse(data, GUARD, "edit-vendor", f"edit {path}")
     top = lexical_top(path)
     if not top or not os.path.isdir(os.path.join(top, ".git")):
         return 0  # outside a repo, or in a worktree (whose .git is a file)
@@ -133,8 +142,7 @@ def decide(data):
         return 0
     return refuse(
         data,
-        "edit_guard",
-        RULES,
+        GUARD,
         "edit-main-checkout",
         f"edit {path}",
         f"{path} is in the main checkout, which stays on main.",

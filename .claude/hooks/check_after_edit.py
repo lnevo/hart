@@ -23,11 +23,17 @@ hook says so on one line and does not block."""
 import importlib.util
 import json
 import os
-import pathlib
 import re
 import subprocess
 import sys
 import time
+from pathlib import Path
+from types import ModuleType
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
 WATCHED = re.compile(
     r"(^|/)(jmri/layouts/hart/output/tables\.xml"
@@ -50,6 +56,7 @@ MIN_LEFT = 5.0
 # A check the budget leaves no time for, or one that runs past it, is not run here: never a failure, never silent
 OVER_BUDGET = "check_after_edit: {name}: not run in the edit hook (over the {budget:.0f} s budget; check.sh runs it)"
 NOTES: list[str] = []
+Check = tuple[str, list[str]]
 
 
 class MatchError(Exception):
@@ -64,7 +71,7 @@ class NotMarked(ManifestLoadError):
     """The checkout has no manifest.py, or marks no step after_edit: a branch from before the marks."""
 
 
-def manifest_checks(root, manifest_file=None):
+def manifest_checks(root: str, manifest_file: str | None = None) -> list[Check]:
     """(name, argv) of each step of root's checks.toml marked after_edit, in file order.
 
     Loads root's tools/pipeline/manifest.py by path (in sys.modules before it runs, for its dataclasses) and reads
@@ -86,12 +93,12 @@ def manifest_checks(root, manifest_file=None):
         del sys.modules[part]  # manifest.py imports its parts by name: a fallback load must not get the first's
     try:
         spec = importlib.util.spec_from_file_location(name, script)
-        if spec is None:
+        if spec is None or spec.loader is None:
             raise ImportError(f"no loader for {script}")
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
         spec.loader.exec_module(module)
-        data, shown = module.read(module.MANIFEST if manifest_file is None else pathlib.Path(manifest_file))
+        data, shown = module.read(module.MANIFEST if manifest_file is None else Path(manifest_file))
     except (Exception, SystemExit) as err:  # a broken manifest is a failure to see, not a reason to pass
         sys.modules.pop(name, None)
         raise ManifestLoadError(f"{MANIFEST_PY} did not load the step manifest: {err}") from err
@@ -120,7 +127,7 @@ def manifest_checks(root, manifest_file=None):
     return out
 
 
-def quick_checks(root):
+def quick_checks(root: str) -> list[Check]:
     """The checks for an edit to a watched file: the manifest's after_edit steps, then the whole unit-jmri job.
 
     A worktree branched before the after_edit marks (NotMarked) takes them from the checkout that holds this hook,
@@ -135,7 +142,7 @@ def quick_checks(root):
     return checks + [(UNIT_JMRI, UNIT_JMRI_ARGV)]
 
 
-def matching_tests(root, script):
+def matching_tests(root: str, script: str) -> list[str]:
     """The test files under TEST_DIRS that name the script's module, as paths relative to root.
 
     A test file matches when its text holds the module name (the file name without .py) as a
@@ -166,7 +173,7 @@ def matching_tests(root, script):
     return found
 
 
-def checks_for(root, path):
+def checks_for(root: str, path: str) -> tuple[list[Check], str]:
     """(checks, note) for an edit to path: quick_checks, with unit-jmri narrowed when path is a script."""
     checks = quick_checks(root)
     if not path.endswith(".py"):
@@ -192,10 +199,10 @@ def checks_for(root, path):
     )
 
 
-def comment_problem(root, path):
+def comment_problem(root: str, path: str) -> str:
     full = os.path.realpath(path)
     rel = os.path.relpath(full, os.path.realpath(root))
-    sys.path.insert(0, os.path.join(HOME, "tools/audit"))
+    hartlib.root.use("tools/audit")
     import check_habits
 
     if rel.startswith("..") or not check_habits.in_scope(rel.replace(os.sep, "/")) or not os.path.isfile(full):
@@ -205,7 +212,18 @@ def comment_problem(root, path):
     return f"--- comments FAILED ({check_habits.WHY})\n" + "\n".join(grown) if grown else ""
 
 
-def ruff_problem(root, path):
+def ruff_format(ruff: ModuleType, root: str, full: str, name: str) -> tuple[str, str]:
+    try:
+        if hasattr(ruff, "format_files") and ruff.format_files(root, [full]):
+            NOTES.append(f"check_after_edit: ruff format rewrote {name}; read it again before the next edit")
+    except ruff.RuffSetupError as err:
+        return "", f"check_after_edit: ruff format not run on {name}: {err}"
+    except ruff.RuffError as err:
+        return f"--- ruff format FAILED\n{err}", ""
+    return "", ""
+
+
+def ruff_problem(root: str, path: str) -> str:
     """pyflakes on the edited .py file: its findings as a failure text, or "" (clean, excluded by ruff.toml or ignored
     by git, as check.sh's whole-repo run leaves them, or a file outside root, which is not this checkout's). Paths are
     compared resolved, as git gives root: a file reached through a symlink (/tmp on macOS) is still the checkout's.
@@ -221,20 +239,13 @@ def ruff_problem(root, path):
         return ""
     try:
         spec = importlib.util.spec_from_file_location("hart_check_ruff", script)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"no loader for {script}")
         ruff = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(ruff)
     except (Exception, SystemExit) as err:  # a broken check script is a failure to see, not a reason to pass
         return f"--- ruff FAILED\n{RUFF_CHECK} did not load: {err!r}"
-    format_failed, format_skipped = "", ""
-    try:
-        if hasattr(ruff, "format_files") and ruff.format_files(root, [full]):
-            NOTES.append(
-                f"check_after_edit: ruff format rewrote {os.path.basename(path)}; read it again before the next edit"
-            )
-    except ruff.RuffSetupError as err:
-        format_skipped = f"check_after_edit: ruff format not run on {os.path.basename(path)}: {err}"
-    except ruff.RuffError as err:
-        format_failed = f"--- ruff format FAILED\n{err}"
+    format_failed, format_skipped = ruff_format(ruff, root, full, os.path.basename(path))
     try:
         count, out = ruff.run(root, [full])
     except ruff.RuffSetupError as err:
@@ -249,7 +260,7 @@ def ruff_problem(root, path):
     return format_failed
 
 
-def toplevel(directory):
+def toplevel(directory: str) -> str:
     try:
         done = subprocess.run(
             ["git", "-C", directory, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5
@@ -259,7 +270,7 @@ def toplevel(directory):
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
-def main():
+def main() -> int:
     NOTES.clear()
     data = json.load(sys.stdin)
     path = data.get("tool_input", {}).get("file_path", "")
@@ -269,18 +280,11 @@ def main():
     # Check the checkout that holds the edited file: agents often edit in a worktree,
     # and CLAUDE_PROJECT_DIR would test the main checkout instead.
     root = toplevel(os.path.dirname(os.path.abspath(path))) or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    failed = []
+    failed: list[str] = []
     if path.endswith(".py"):
         failed += [p for p in (ruff_problem(root, path), comment_problem(root, path)) if p]
     if not watched:
-        if failed:
-            print(
-                f"Quick checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed + NOTES),
-                file=sys.stderr,
-            )
-            return 2
-        return tell(NOTES)
-    env = dict(os.environ, JMRI_LAYOUT="hart")
+        return finish(path, failed, NOTES)
     try:
         checks, note = checks_for(root, path)
     except (MatchError, ManifestLoadError) as err:
@@ -293,6 +297,14 @@ def main():
         return 2
     if note:
         print(f"check_after_edit: {note}.", file=sys.stderr)
+    ran_failed, not_run = run_checks(checks, root)
+    over = [OVER_BUDGET.format(name=name, budget=BUDGET) for name in not_run] + NOTES
+    return finish(path, failed + ran_failed, over)
+
+
+def run_checks(checks: list[Check], root: str) -> tuple[list[str], list[str]]:
+    env = dict(os.environ, JMRI_LAYOUT="hart")
+    failed: list[str] = []
     started = time.monotonic()
     not_run = []  # over the budget: neither a pass nor a failure, and said so on a line of its own
     for name, argv in checks:
@@ -311,16 +323,20 @@ def main():
             ok, out = False, str(err)
         if not ok:
             failed.append(f"--- {name} FAILED ({time.monotonic() - t0:.1f}s)\n{out.strip()[-2000:]}")
-    over = [OVER_BUDGET.format(name=name, budget=BUDGET) for name in not_run] + NOTES
+    return failed, not_run
+
+
+def finish(path: str, failed: list[str], notes: list[str]) -> int:
     if failed:
         print(
-            f"Quick checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed + over), file=sys.stderr
+            f"Quick checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed + notes),
+            file=sys.stderr,
         )
         return 2
-    return tell(over)
+    return tell(notes)
 
 
-def tell(lines):
+def tell(lines: list[str]) -> int:
     if lines:
         print("\n".join(lines), file=sys.stderr)
         # exit 0 shows Claude no stderr: the lines go to its context as well, so the pass is never silent
