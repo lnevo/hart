@@ -127,15 +127,15 @@ class History(Scratch):
 
     def test_a_bad_check_base_fails_instead_of_skipping(self) -> None:
         self.commit_base()
-        with mock.patch.dict(os.environ, {"CHECK_BASE": "deadbeef"}):
-            with self.assertRaises(ratchet_base.BaseError):
-                R.history_problems(self.root)
+        with mock.patch.dict(os.environ, {"CHECK_BASE": "deadbeef"}), self.assertRaises(ratchet_base.BaseError):
+            R.history_problems(self.root)
 
     def test_check_data_exits_2_when_the_base_cannot_be_read(self) -> None:
         import check_data
 
-        with mock.patch.object(R, "live_problems", return_value=[]), mock.patch.object(
-            R, "history_problems", side_effect=ratchet_base.BaseError("no merge base")
+        with (
+            mock.patch.object(R, "live_problems", return_value=[]),
+            mock.patch.object(R, "history_problems", side_effect=ratchet_base.BaseError("no merge base")),
         ):
             self.assertEqual(check_data.check_retired_keys(), 2)
 
