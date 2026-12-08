@@ -1,0 +1,105 @@
+kind,old_key,new_key,date,commit,note
+mast,Mast 102RA,Bumper 101 Spur 1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2001)
+mast,Mast 102RB,Bumper 101 Spur 2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2002)
+mast,Mast 104R,Bumper 103 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2003)
+mast,Mast 10LA,Bumper EH-2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($1006)
+mast,Mast 10LB,Bumper EH-3,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($1007)
+mast,Mast 114RA,Bumper 113 Spur 1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2004)
+mast,Mast 114RB,Bumper 113 Spur 2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2005)
+mast,Mast 116R,Bumper 115 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2006)
+mast,Mast 120RC,Bumper 119 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2007)
+mast,Mast 122R,Bumper 121 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2008)
+mast,Mast 12L,Bumper EH-1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($1005)
+mast,Mast 130LA,Bumper 129 Spur 1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2009)
+mast,Mast 130LB,Bumper 129 Spur 2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($2010)
+mast,Mast 206L,Bumper 205 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3001)
+mast,Mast 210LA,Bumper 209 Spur 1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3003)
+mast,Mast 210LB,Bumper 209 Spur 2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3002)
+mast,Mast 214L,Bumper 213 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3004)
+mast,Mast 216LA,Bumper 215 Spur 1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3006)
+mast,Mast 216LB,Bumper 215 Spur 2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3005)
+mast,Mast 232L,Bumper 231 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3007)
+mast,Mast 236R,Bumper 235 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3008)
+mast,Mast 240L,Bumper 239 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3009)
+mast,Mast 242R,Bumper 241 Spur,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3010)
+mast,Mast 244RA,Bumper 243 Spur 1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3012)
+mast,Mast 244RB,Bumper 243 Spur 2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3011)
+mast,Mast 246LA,Bumper 245 Spur 1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3014)
+mast,Mast 246LB,Bumper 245 Spur 2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3013)
+mast,Mast 4LA,Bumper W-1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($1001)
+mast,Mast 4LB,Bumper W-2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($1002)
+device,mast:23:A:east,mast:23:A-1A:A:east,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:two-searchlight(IH:HART:C1:24RA_Top)(IH:HART:C1:24RA_Bottom)
+device,mast:23:A:east:bottom,mast:23:A-1A:A:east:bottom,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:24RA_Bottom
+device,mast:23:A:east:top,mast:23:A-1A:A:east:top,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:24RA_Top
+device,mast:23:B:east,mast:23:A-31B:B:east,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:one-low(IH:HART:C1:24RB)
+device,mast:23:B:east:single,mast:23:A-31B:B:east:single,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:24RB
+device,mast:23:B:west,mast:23:A-1A:B:west,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:one-searchlight(IH:HART:C1:24L)
+device,mast:23:B:west:single,mast:23:A-1A:B:west:single,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:24L
+device,mast:35:A:east,mast:35:A-33A:A:east,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:two-searchlight(IH:HART:C1:36RB_Top)(IH:HART:C1:36RB_Bottom)
+device,mast:35:A:east:bottom,mast:35:A-33A:A:east:bottom,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:36RB_Bottom
+device,mast:35:A:east:top,mast:35:A-33A:A:east:top,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:36RB_Top
+device,mast:35:B:east,mast:35:A-39A:B:east,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:two-searchlight(IH:HART:C1:36RA_Top)(IH:HART:C1:36RA_Bottom)
+device,mast:35:B:east:bottom,mast:35:A-39A:B:east:bottom,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:36RA_Bottom
+device,mast:35:B:east:top,mast:35:A-39A:B:east:top,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:36RA_Top
+device,mast:7:A:east,mast:7:A-5B:A:east,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:two-searchlight(IH:HART:C1:8RB_Top)(IH:HART:C1:8RB_Bottom)
+device,mast:7:A:east:bottom,mast:7:A-5B:A:east:bottom,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:8RB_Bottom
+device,mast:7:A:east:top,mast:7:A-5B:A:east:top,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:8RB_Top
+device,mast:7:A:west,mast:7:A-13C:A:west,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:two-low(IH:HART:C1:8LA_Top)(IH:HART:C1:8LA_Bottom)
+device,mast:7:A:west:bottom,mast:7:A-13C:A:west:bottom,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:8LA_Bottom
+device,mast:7:A:west:top,mast:7:A-13C:A:west:top,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:8LA_Top
+device,mast:7:B:east,mast:7:A-13C:B:east,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:one-searchlight(IH:HART:C1:8RA)
+device,mast:7:B:east:single,mast:7:A-13C:B:east:single,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:8RA
+device,mast:7:B:west,mast:7:A-5B:B:west,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:one-searchlight(IH:HART:C1:8LB)
+device,mast:7:B:west:single,mast:7:A-5B:B:west:single,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:8LB
+device,det:os:119,det:os:119:A,2026-11-28,07f3cc605,split into det:os:119:A and det:os:119:B (two OS blocks per single crossover); det:os:119:A keeps detector M2S3304
+device,det:os:211,det:os:211:A,2026-11-28,07f3cc605,split into det:os:211:A and det:os:211:B (two OS blocks per single crossover); det:os:211:A keeps detector M2S2400
+device,det:os:217,det:os:217:A,2026-11-28,07f3cc605,split into det:os:217:A and det:os:217:B (two OS blocks per single crossover); det:os:217:A keeps detector M2S2401
+device,det:os:221,det:os:221:A,2026-11-28,07f3cc605,split into det:os:221:A and det:os:221:B (two OS blocks per single crossover); det:os:221:A keeps detector M2S2303
+device,det:os:243,,2026-11-28,07f3cc605,split into det:os:243:A and det:os:243:B (two OS blocks per single crossover); no single successor
+device,det:os:245,,2026-11-28,07f3cc605,split into det:os:245:A and det:os:245:B (two OS blocks per single crossover); no single successor
+device,os:119,,2026-11-28,07f3cc605,split into os:119:A and os:119:B (two OS blocks per single crossover); no single successor
+device,os:211,,2026-11-28,07f3cc605,split into os:211:A and os:211:B (two OS blocks per single crossover); no single successor
+device,os:217,,2026-11-28,07f3cc605,split into os:217:A and os:217:B (two OS blocks per single crossover); no single successor
+device,os:221,,2026-11-28,07f3cc605,split into os:221:A and os:221:B (two OS blocks per single crossover); no single successor
+device,os:243,,2026-11-28,07f3cc605,split into os:243:A and os:243:B (two OS blocks per single crossover); no single successor
+device,os:245,,2026-11-28,07f3cc605,split into os:245:A and os:245:B (two OS blocks per single crossover); no single successor
+device,fb:101:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:101:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:103:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:103:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:105:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:105:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:113:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:113:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:115:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:115:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:129:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:129:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:205:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:205:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:207:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:207:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:209:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:209:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:213:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:213:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:215:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:215:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:231:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:231:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:233:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:233:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:235:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:235:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:237:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:237:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:239:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:239:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:243:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:243:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:245:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+device,fb:245:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
+station,st:plane,st:brick,2026-11-29,d9e0ea699,"merged into st:brick: Brick and Plane are one interlocking, Brick Plane (ruling 48)"
+control point,cp:plane,cp:brick,2026-11-29,d9e0ea699,"merged into cp:brick: Brick and Plane are one interlocking, Brick Plane (ruling 48)"
+industry,interchange,,2026-11-25,bdc5414f2,"removed: interchange is a kind of waybill traffic, not an industry"
+prototype track,pt:unread-k,pt:k-13,2026-11-28,2769a81f4,renamed: the unread label is recorded as K-13

@@ -144,6 +144,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
 # (hartlib.hand_tables.master_files). tests/test_unit_declarations.py checks each list against its source.
 SIDECAR_MASTERS = (
     "docs/data/prototype_tracks.csv",
+    "docs/data/retired_keys.csv",
     "docs/wiring/lcos/lcos_signal_logic.csv",
     "docs/wiring/lcos/lcos_signal_plan_notes.csv",
     "ops/hart-ops/data/HART_Spot_Waybills.csv",
@@ -169,6 +170,7 @@ SIDECAR_MASTERS = (
 ENTITY_MASTERS = (
     "docs/data/entities.csv",
     "docs/data/prototype_tracks.csv",
+    "docs/data/retired_keys.csv",
     "docs/wiring/lcos/lcos_signal_logic.csv",
     "docs/wiring/lcos/lcos_signal_plan_notes.csv",
     "ops/hart-ops/data/HART_Spot_Waybills.csv",
