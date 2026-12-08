@@ -126,6 +126,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "tools/schematic/split_store.py": {"tables_template.xml": WRITES + " from a PanelPro Store"},
     "tools/schematic/staging_device_map.py": {"stations.csv": THROUGH},
     "tools/ops/check_roster.py": {"locos.csv": RAW + " (--write: the addresses)"},
+    "tools/hosts/sts_jmri_ops_settings.py": {"sts_jmri_ops_settings.json": OWN},
     "tools/wiring/build_lcos_signal_manager_plan.py": {f"lcos_signal_{n}.csv": OWN for n in ("logic", "plan_notes")},
     "www/scripts/archive_catalogue.py": {"archive_catalogue.csv": OWN},
     "www/scripts/build_layout_docs.py": {"layout_docs_labels.csv": OWN},
