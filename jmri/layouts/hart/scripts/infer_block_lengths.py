@@ -85,11 +85,11 @@ def lap_shares(
     rows: list[dict[str, str]], min_step: int = MIN_STEP, ref: str = REF_BLOCK, blocks: list[str] | None = None
 ) -> dict[str, list[float]]:
     """Return {block: [share of lap time, one per lap]} from block_events rows."""
-    blocks = set(blocks or SENSOR_ROWS)
-    laps = defaultdict(dict)
+    wanted = set(blocks or SENSOR_ROWS)
+    laps: defaultdict[tuple[str, ...], dict[str, float]] = defaultdict(dict)
     doubled = set()
     for r in rows:
-        if int(r["step"]) < min_step or r["block"] not in blocks:
+        if int(r["step"]) < min_step or r["block"] not in wanted:
             continue
         key = (r["loco"], r["log"], r["step"], r["lap_index"])
         if r["block"] in laps[key]:
@@ -97,15 +97,15 @@ def lap_shares(
         laps[key][r["block"]] = float(r["transit_s"])
     for key in doubled:
         del laps[key]
-    full = [lap for lap in laps.values() if len(lap) == len(blocks)]
+    full = [lap for lap in laps.values() if len(lap) == len(wanted)]
     if not full:
         raise ValueError("no complete laps")
     ref_share = statistics.median(lap[ref] / sum(lap.values()) for lap in full)
     shares = defaultdict(list)
     for lap in laps.values():
-        if len(lap) == len(blocks):
+        if len(lap) == len(wanted):
             total, scale = sum(lap.values()), 1.0
-        elif len(lap) == len(blocks) - 1 and ref not in lap:
+        elif len(lap) == len(wanted) - 1 and ref not in lap:
             total, scale = sum(lap.values()), 1.0 - ref_share
         else:
             continue  # partial lap
@@ -241,7 +241,7 @@ def pass_centres(
     pins: dict[str, float],
     path: list[str] | None = None,
     **between: str,
-) -> dict[str, float | tuple[float, float]]:
+) -> dict[str, Any]:
     """Place the targets' centres from one timed pass (pass_runner.py), the loco at one speed
     between the two pins. events: [(epoch, "BS ...")] ACTIVE events, the first of each sensor
     counts. A section's centre time is halfway between its entry and the entry of the next
@@ -270,7 +270,7 @@ def pass_centres(
     if t0 == t1:
         raise ValueError("the pass has no time between the pins")
     per_s = (pins[to] - pins[frm]) / (t1 - t0)
-    out: dict[str, float | tuple[float, float]] = {"speed": abs(per_s)}
+    out: dict[str, Any] = {"speed": abs(per_s)}
     for tg in PASS_TARGETS:
         pos = pins[frm] + (centre(tg) - t0) * per_s
         out[tg] = (pos, pins["Switch 15"] - pos)
