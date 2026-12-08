@@ -101,5 +101,5 @@ device,fb:245:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired
 device,fb:245:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
 station,st:plane,st:brick,2026-11-29,d9e0ea699,"merged into st:brick: Brick and Plane are one interlocking, Brick Plane (ruling 48)"
 control point,cp:plane,cp:brick,2026-11-29,d9e0ea699,"merged into cp:brick: Brick and Plane are one interlocking, Brick Plane (ruling 48)"
-industry,interchange,,2026-11-25,bdc5414f2,"removed: interchange is a kind of waybill traffic, not an industry (owner, 2026-11-25)"
-prototype track,pt:unread-k,pt:k-13,2026-11-28,2769a81f4,"renamed: the unread label is recorded as K-13 (owner, 2026-11-28)"
+industry,interchange,,2026-11-25,bdc5414f2,"removed: interchange is a kind of waybill traffic, not an industry"
+prototype track,pt:unread-k,pt:k-13,2026-11-28,2769a81f4,renamed: the unread label is recorded as K-13

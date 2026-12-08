@@ -121,6 +121,11 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
         "the hidden staging masts dropped on 2026-11-20 with the system names they held, so no new mast reuses one "
         "and a Dispatcher unpark can restore them; a dated record of names that are gone",
     ),
+    "docs/data/retired_keys.csv": (
+        None,
+        "each key a master gave up, with the commit that retired it; its old keys are the names that are gone, so no "
+        "master gives one again (docs/data/README.md, Retiring a key)",
+    ),
     "jmri/layouts/hart/scripts/ctc_logic_smoke.py": (
         None,
         "the USS CTC machine, parked (2026-11-17); updated on unpark",
