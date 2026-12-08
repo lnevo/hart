@@ -92,7 +92,9 @@ class Bridge:
             if not was_active and self.lead is not None:
                 self.play.append(self.lead)
             pcm = np.frombuffer(chunk.pcm, dtype=np.int16).tolist()
-            self.play.append(np.array(voice_level(pcm, self.args.voice_gain_db, self.args.voice_ceiling_dbfs), dtype=np.int16))
+            self.play.append(
+                np.array(voice_level(pcm, self.args.voice_gain_db, self.args.voice_ceiling_dbfs), dtype=np.int16)
+            )
 
     def take(self, frames: int) -> np.ndarray:
         out = np.zeros(frames, dtype=np.int16)
@@ -174,7 +176,10 @@ def main() -> None:
     p.add_argument("--max-tx-s", type=float, default=60.0)
     p.add_argument("--lead-in-ms", type=int, default=400, help="keying tone before a transmission")
     p.add_argument(
-        "--static-dbfs", type=float, default=-54.0, help="static under a transmission that holds the cable keyed; -120 for none"
+        "--static-dbfs",
+        type=float,
+        default=-54.0,
+        help="static under a transmission that holds the cable keyed; -120 for none",
     )
     p.add_argument("--voice-gain-db", type=float, default=-10.0, help="gain on a dispatcher's audio before the cable")
     p.add_argument("--voice-ceiling-dbfs", type=float, default=-13.0, help="peak a dispatcher's audio is held under")
