@@ -251,15 +251,14 @@ def row_problems(
     when `line_places` is given (line_block_places; None: the drawing is not read), one the rule can give it: at an
     end switch of its block, or a station whose tracks name it."""
     bad, trial = [], {}
-    if rules.places is None:
-        rules = rules._replace(places=set().union(*cps.values()))
+    places = set().union(*cps.values()) if rules.places is None else rules.places
     for n, r in lines:
         at, level, layer = _at(n, r, where), r["level"], r["layer"]
         if layer not in sdm.LAYERS:
             bad.append(f"{at}: a device map holds no {layer} rows (layers {', '.join(sdm.LAYERS)})")
             continue
         bad += [f"{at}: {p}" for p in railroad.device_facts(r)]
-        bad += _cp_problems(at, r, cps, rules)
+        bad += _cp_problems(at, r, cps, rules, places)
         phs = sdm.split_names(r["trial_name"])
         if phs and layer not in TRIAL_LAYERS:
             bad.append(f"{at}: a {layer} row has a trial_name")
@@ -275,15 +274,9 @@ def row_problems(
     return bad
 
 
-def _cp_problems(at: str, r: dict, cps: dict[str, set[str]], rules: CpRules) -> list[str]:
-    bad = []
-    level, layer, places, line_places, ends_cps = (
-        r["level"],
-        r["layer"],
-        rules.places,
-        rules.line_places,
-        rules.ends_cps,
-    )
+def _cp_problems(at: str, r: dict, cps: dict[str, set[str]], rules: CpRules, places: set[str]) -> list[str]:
+    bad: list[str] = []
+    level, layer, line_places, ends_cps = r["level"], r["layer"], rules.line_places, rules.ends_cps
     if r["role"] in devices.LINE_ROLES:
         unknown = [p for p in devices.cp_list(r) if p not in places]
         if unknown:
