@@ -6,7 +6,7 @@ Print filled car cards from roster XML + cropped car photos.
 
 ## Inputs
 
-- `data/HART_MergedCarRoster.xml`, `data/OperationsEngineRoster.xml`
+- `data/HART_MergedCarRoster.xml`; `data/locos.csv` (maker, model and length of loco cards)
 - `data/image_metadata.csv`
 - Photos: `CarImagesFinal/` (and crop/OCR helpers in `card_pipeline/`)
 
