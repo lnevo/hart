@@ -292,22 +292,33 @@ def listing(root, kind: str | None) -> list[str]:
     if kind in (None, "clock"):
         out.append("clock   " + " ".join(f"{k}={v}" for k, v in section(root, TIMEBASE).attrib.items() if k != "class"))
     if kind in (None, "setting"):
-        for sec in tables.elements(root):
-            if sec.tag == "turnouts":
-                out.append(
-                    f"setting {sec.get('class').rsplit('.', 1)[-1]}: "
-                    f"closedspeed={sec.findtext('defaultclosedspeed')} "
-                    f"thrownspeed={sec.findtext('defaultthrownspeed')}"
-                )
-        out.append(f"setting blockrouting={section(root, LAYOUT_BLOCKS).get('blockrouting')}")
-        out.append(f"setting logicdelay={section(root, LOGICS).findtext('logicDelay')}")
-        out.append(f"setting blockspeed={section(root, BLOCKS).findtext('defaultspeed')}")
+        out += setting_lines(root)
     if kind in (None, "logixng"):
-        for el in root.iter("LogixNG"):
-            if el.find("systemName") is not None:
-                out.append(f"logixng {tables.system_name(el)}  {tables.user_name(el)!r}  enabled={el.get('enabled')}")
-        for el in root.iter("ConditionalNG"):
-            out.append(f"conditionalng {tables.system_name(el)}  {tables.user_name(el)!r}")
+        out += logixng_lines(root)
+    return out
+
+
+def setting_lines(root) -> list[str]:
+    out = [
+        f"setting {sec.get('class').rsplit('.', 1)[-1]}: "
+        f"closedspeed={sec.findtext('defaultclosedspeed')} "
+        f"thrownspeed={sec.findtext('defaultthrownspeed')}"
+        for sec in tables.elements(root)
+        if sec.tag == "turnouts"
+    ]
+    out.append(f"setting blockrouting={section(root, LAYOUT_BLOCKS).get('blockrouting')}")
+    out.append(f"setting logicdelay={section(root, LOGICS).findtext('logicDelay')}")
+    out.append(f"setting blockspeed={section(root, BLOCKS).findtext('defaultspeed')}")
+    return out
+
+
+def logixng_lines(root) -> list[str]:
+    out = [
+        f"logixng {tables.system_name(el)}  {tables.user_name(el)!r}  enabled={el.get('enabled')}"
+        for el in root.iter("LogixNG")
+        if el.find("systemName") is not None
+    ]
+    out += [f"conditionalng {tables.system_name(el)}  {tables.user_name(el)!r}" for el in root.iter("ConditionalNG")]
     return out
 
 
