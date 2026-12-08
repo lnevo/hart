@@ -630,18 +630,6 @@ links = [
 ]
 
 [[node]]
-id = "ops/hart-ops/data/OperationsEngineRoster.xml"
-label = "hart-ops OperationsEngineRoster.xml"
-kind = "structured"
-status = "live"
-path = "ops/hart-ops/data/OperationsEngineRoster.xml"
-desc = "Operations engine roster snapshot used for engine lookup on cards."
-links = [
-  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "engine lookup" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "snapshot engines (make drift)" },
-]
-
-[[node]]
 id = "ops/hart-ops/data/car_queue.csv"
 label = "car_queue.csv"
 kind = "structured"
@@ -689,6 +677,7 @@ desc = "Locomotive repository: road, number, model, DCC address, length, maker, 
 links = [
   { to = "ops/car-cards/print", label = "loco cards" },
   { to = "ops/hart-ops/bin/cars", label = "locos publish" },
+  { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "engine lookup (maker, model, length)" },
   { to = "ops/hart-ops/card_pipeline/site_gallery.py" },
   { to = "ops/hart-ops/card_pipeline/drift.py", label = "loco master (make drift)" },
 ]
