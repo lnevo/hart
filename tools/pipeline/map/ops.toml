@@ -243,7 +243,7 @@ links = [
   { to = "ops/hart-ops/bin/cars", label = "compare, sync read" },
   { to = "tools/hosts/deploy/stage.sh", label = "operations/*.xml" },
   { to = "tools/hosts/deploy/ship_mac.sh", label = "install_ops_files.sh" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car and engine rosters (make drift)" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car, engine, train and location rosters (make drift)" },
 ]
 
 [[node]]
@@ -537,6 +537,7 @@ path = "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv"
 desc = "CC/WB label pairs on hand per shipment code; make waybills reads it, --record adds printed pairs."
 links = [
   { to = "ops/hart-ops/card_pipeline/cc_waybill_api.py", label = "pairs on hand" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "shipment codes (make drift)" },
 ]
 
 [[node]]
@@ -615,6 +616,7 @@ path = "ops/hart-ops/data/HART_Spot_Waybills.csv"
 desc = "Spot waybill matrix by industry spot, commodity, car type. Feeds waybill cards and STS seed."
 links = [
   { to = "external/sts-helpers/seed/inputs", label = "copy" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "waybill master (make drift)" },
 ]
 
 [[node]]
@@ -733,9 +735,10 @@ label = "trains.csv"
 kind = "structured"
 status = "live"
 path = "ops/hart-ops/data/trains.csv"
-desc = "Train master keyed on train_symbol (ADR-039): CATS name, the road and card number of the train cards, engine, font, runs_job, on_desks (no for the Operations Pro staging trains), the Operations Pro name when it differs; column rules in trains.columns.csv."
+desc = "Train master keyed on train_symbol (ADR-039): CATS name, the road and card number of the train cards, engine, font, runs_job, on_desks (no for the Operations Pro staging trains), opspro (yes for the trains in Operations Pro), the Operations Pro name when it differs; column rules in trains.columns.csv."
 links = [
   { to = "ops/hart-ops/card_pipeline/train_cards.py", label = "road, card number" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "train master (make drift)" },
 ]
 
 [[node]]
@@ -764,6 +767,7 @@ links = [
   { to = "www/data/industries.json", label = "industry_id", side = "check" },
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet industries" },
   { to = "tools/hartlib/src/hartlib/map_revision.py", label = "spot sheet names, via crew_master.build" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "industry master (make drift)" },
 ]
 
 [[node]]
@@ -777,6 +781,7 @@ links = [
   { to = "external/sts-helpers/seed/inputs", label = "copy" },
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet spot cars (industry_facts)" },
   { to = "ops/hart-ops/publications", label = "spot sheet spot cars (industry_facts.py)" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "spot master, via industry_facts (make drift)" },
 ]
 
 [[node]]
@@ -986,7 +991,7 @@ label = "drift.py"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/drift.py"
-desc = "make drift (ADR-039 phase 2, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters, and the car master image_metadata.csv against HART_MergedCarRoster.xml, both Operations Pro car rosters and the STS snapshot cars (reporting marks, remarks); the STS masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv against the snapshot through sts_snapshot.py compare_kind (make sts-compare's code). Lists per copy the records missing there, the records not in the master and the identity fields that differ (road, number, type, DCC address); session state is not drift. Text, or a JSON summary with JSON=. Reads only."
+desc = "make drift (ADR-039 phases 2 and 3, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters, and the car master image_metadata.csv against HART_MergedCarRoster.xml, both Operations Pro car rosters and the STS snapshot cars (reporting marks, remarks); the STS masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv against the snapshot through sts_snapshot.py compare_kind (make sts-compare's code); the train master trains.csv against OperationsTrainRoster.xml (the opspro yes trains: lead engine road and model) and the built CATS list hart_trains.csv; the industry master industries.csv and spot_assignments.csv against the locations and tracks of OperationsLocationRoster.xml; the waybill master HART_Spot_Waybills.csv against the STS shipments (sts_shipments.csv and the snapshot, car type through sts_car_codes.csv) and the CC waybill inventory's shipment codes. Lists per copy the records missing there, the records not in the master and the identity fields that differ; session state is not drift. Text, or a JSON summary with JSON=. Reads only."
 links = [
   { to = "ops/hart-ops/card_pipeline/drift_kinds", label = "kinds (registry.py)" },
 ]
@@ -997,7 +1002,7 @@ label = "drift_kinds/"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/drift_kinds"
-desc = "The parts of make drift: core.py (Side, Kind, the missing, extra, field and duplicate comparison, COPY_NOTES), one module per kind (loco.py, car.py), sts.py (the STS snapshot: cars by reporting marks, and the STS masters through sts_snapshot.py compare_kind; locos not compared), registry.py (KINDS in report order; a new kind is a module with a KIND and one line there) and output.py (text report, JSON summary, LIMIT)."
+desc = "The parts of make drift: core.py (Side, Kind, the missing, extra, field and duplicate comparison, COPY_NOTES), one module per kind (loco.py, car.py, train.py, industry.py, spot.py, waybill.py; an Operations Pro location is an industry's by name, public_name or the block colour of its comment against sts_locations.csv, and a track is a spot by its Usage), sts.py (the STS snapshot: cars by reporting marks, and the STS masters through sts_snapshot.py compare_kind; locos not compared), registry.py (KINDS in report order; a new kind is a module with a KIND and one line there) and output.py (text report, JSON summary, LIMIT); live.py is make drift LIVE=1 (drift.py --live): refused with exit 2 while the operating flag is set, before any host is read; otherwise one scp, read only, of the Pi's OperationsEngineRoster.xml, OperationsCarRoster.xml, OperationsTrainRoster.xml, OperationsLocationRoster.xml and DecoderPro roster.xml (HART_PI_SSH and HART_PI_USERFILES through tools/env/load_env.sh, as pull_ops.sh and pull_roster.sh read them) and sts_snapshot.py pull --out (GET only) into a temporary folder outside the repo, deleted after; the kinds run on those copies (core.redirected: each kind reads its copy paths through core.copy_path; a copy with no host original stays the repo's), a copy that did not come is not compared, and the report starts with each live copy's source and fetch time."
 
 [[node]]
 id = "ops/hart-ops/publications/crew_master.py"
@@ -1221,7 +1226,7 @@ links = [
   { to = "ops/hart-ops/card_pipeline", label = "STS commodity names, commodities.json (industry_facts)" },
   { to = "ops/hart-ops/publications", label = "STS commodity names, commodities.json (industry_facts.py)" },
   { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS cars, locations, shipments, stations, jobs (make drift)" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS cars, locations, shipments, stations, jobs; waybill shipments and locations (make drift)" },
 ]
 
 [[node]]
@@ -1235,8 +1240,19 @@ links = [
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet spots, parties and colours (industry_facts)" },
   { to = "ops/hart-ops/publications", label = "spot sheet spots and parties (industry_facts.py)" },
   { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS master (make drift)" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS master; industry colours; shipment locations for the waybills (make drift)" },
   { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/sts_car_codes.csv"
+label = "sts_car_codes.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/sts_car_codes.csv"
+desc = "Master of the STS car codes: STS's code and description (seeded from the snapshot) and the car type of HART_Spot_Waybills.csv each stands for; read through hartlib.sts_car_codes."
+links = [
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car type of a shipment's car code (make drift)" },
 ]
 
 [[node]]
@@ -1250,7 +1266,7 @@ links = [
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet traffic and parties (industry_facts)" },
   { to = "ops/hart-ops/publications", label = "spot sheet traffic and parties (industry_facts.py)" },
   { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS master (make drift)" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS master; the shipments the waybill cards match (make drift)" },
   { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
 ]
 

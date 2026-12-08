@@ -1,0 +1,15 @@
+code,description,car_type
+FC,"flatcar, center beam",Coil Car
+FM,"flatcar, general service",Flat Car
+HM,"hopper, open top, twin hopper, gravity discharge inside rails",Hopper
+HK,"hopper, open top, triple hopper, gravity discharge outside rails",Hopper
+XM,"boxcar, general service",Boxcar
+GA,"gondola, open top",Gondola
+HC,"hopper, covered, gravity discharge",Covered Hopper
+HT,"hopper, open top, crosswise dump between rails",Hopper
+HP,"hopper, covered, pneumatic discharge",Covered Hopper
+TA,"tankcar, general service",Tank Car
+RM,"refrigerator, mechanical",Reefer
+WF,"work flatcar, MOW service",
+WC,"work crane car, MOW service",
+MS,"scale test car, MOW service",

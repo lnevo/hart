@@ -20,6 +20,7 @@ Load the model-railroad-skills plugin skills with the Skill tool before the work
 Scope: `tools/schematic/`, `tools/hartlib/` (see `tools/hartlib/README.md`) and the Layout Editor scripts, with their tests. Stay inside the paths your brief names; another agent may be working at the same time. Do not edit `jmri/scripts/` or vendor source unless the brief says so.
 
 Rules:
+- Edit files with the Edit or Write tool. The subagent guard reads a `python3 -` or `-c` script's whole text, so a word such as `subprocess`, `exec(` or a git write in a string the script writes refuses it.
 - Geometry is 1:1. New JMRI track is `mainline="yes"`.
 - Approved track geometry (grid, rows, cuts, anchors) is fixed. Labels adapt: change the label method or report that they do not fit; never move track to make room.
 - Before a geometry build, check facts against the source: the AnyRail plan, `jmri/layouts/hart/data/switches.csv` and the other data CSVs. Do not guess a switch or crossover fact.
@@ -32,6 +33,6 @@ Rules:
 
 Report in under 250 words: what changed, which outputs changed (or that all are byte-identical), the check results, the approval fingerprint state, files touched and anything left or uncertain.
 
-The close-out (`/done`) belongs to the main session. Finish with `make ready TITLE="<title>" BODY_FILE=<PR body file>` (it stages every changed file by name, names the branch agent/claude/<worktree folder>; FILES=, MSG= and TOPIC= override) in your worktree: it commits the named files, merges `origin/main` only when needed, regenerates and checks, pushes, runs `make remote` only when a change feeds a check that reads private files or REMOTE=1 is given (otherwise the PR opens as a draft and GitHub's check is the gate), and opens the PR. Then report the PR number, the full head SHA and the remote log path; do not merge. Do not deploy or act on a host: `.claude/hooks/subagent_guard.py` blocks those commands and every other git or gh write.
+The close-out (`/done`) belongs to the main session. Finish with `make ready TITLE="<title>" BODY_FILE=<PR body file>` (it stages every changed file by name, names the branch agent/claude/<worktree folder>; FILES=, MSG= and TOPIC= override) in your worktree (no `NAME=value` in front, no `make -C`): it commits the named files, merges `origin/main` only when needed, regenerates and checks, pushes, runs `make remote` only when a change feeds a check that reads private files or REMOTE=1 is given (otherwise the PR opens as a draft and GitHub's check is the gate), and opens the PR. Then report the PR number, the full head SHA and the remote log path; do not merge. Do not deploy or act on a host: `.claude/hooks/subagent_guard.py` blocks those commands and every other git or gh write.
 
 Keep `.claude/progress/schematic-builder-<topic>.md` in your worktree updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.

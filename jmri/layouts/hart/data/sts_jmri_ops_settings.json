@@ -8,15 +8,15 @@
     "map": {
         "locations": {
             "ARIS-CHEMICAL": {
-                "location": "Aristech Plastics",
+                "location": "Aristech Chemical",
                 "track": "Chemical Unload"
             },
             "ARIS-PELLETS": {
-                "location": "Aristech Plastics",
+                "location": "Aristech Chemical",
                 "track": "Pellet Unload"
             },
             "ARIS-SHIPPING": {
-                "location": "Aristech Plastics",
+                "location": "Aristech Chemical",
                 "track": "Shipping Door"
             },
             "CALG-CARBON": {
@@ -62,11 +62,11 @@
                 "location": "South Yard"
             },
             "STUK-CRANE": {
-                "location": "A. Stucki Co.",
+                "location": "A. Stucki Company",
                 "track": "Crane Track"
             },
             "STUK-TEAM": {
-                "location": "A. Stucki Co.",
+                "location": "A. Stucki Company",
                 "track": "Team Track"
             },
             "WEST-YARD": {

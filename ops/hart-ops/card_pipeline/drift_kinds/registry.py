@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from drift_kinds import car, loco
+from drift_kinds import car, industry, loco, spot, train, waybill
 from drift_kinds.core import Kind, Side
 from drift_kinds.sts import sts_sides
 
 KINDS: tuple[Kind, ...] = (
     loco.KIND,
     car.KIND,
+    train.KIND,
+    industry.KIND,
+    spot.KIND,
+    waybill.KIND,
 )
 
 

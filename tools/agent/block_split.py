@@ -19,7 +19,8 @@ SESSION = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 SHAPES_CSV = Path(__file__).with_name("block_shapes.csv")
 KINDS = ("real", "false")
 # why: block_log.py keeps a command's first COMMAND_CHARS characters; a row that long may have lost what matters
-CUT = 300
+CUT = 1000
+OLD_CUT = 300  # why: rows logged before the cut went to 1000 stop at 300; a new uncut row of exactly 300 is miscounted
 
 
 class Shape(NamedTuple):
@@ -52,7 +53,9 @@ def classify(row: Mapping[str, object]) -> Kind:
     for shape in SHAPES.get(str(row.get("rule")), ()):
         if shape.pattern.search(text):
             # why: a real shape in the kept text stands; a false one may hide a real call past the cut
-            return "unknown" if shape.kind == "false" and len(command) >= CUT else shape.kind
+            return (
+                "unknown" if shape.kind == "false" and (len(command) >= CUT or len(command) == OLD_CUT) else shape.kind
+            )
     return "unknown"
 
 

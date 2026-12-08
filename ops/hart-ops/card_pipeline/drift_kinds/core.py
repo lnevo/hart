@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,6 +21,8 @@ COPY_NOTES = {
     ),
 }
 Found = tuple[dict[str, dict[str, str]], list[str]]
+# why: make drift LIVE=1 points copies at files fetched from the hosts (live.py); each kind reads its copy paths through copy_path
+REDIRECTS: dict[Path, Path] = {}
 
 
 @dataclass
@@ -61,6 +64,7 @@ def compare(
     found: Found | None,
     fields: Mapping[str, str],
     master_ids: set[str] | None = None,
+    blank_is_value: bool = False,
 ) -> Side:
     side = Side(kind, name, rel(path), note=COPY_NOTES.get(rel(path), ""))
     if found is None:
@@ -71,7 +75,7 @@ def compare(
     ids = set(expected) if master_ids is None else master_ids
     side.count = len(tool) + len(side.duplicates)
     side.missing, side.extra = id_drift(ids, set(), set(tool))
-    side.mismatches = [d._asdict() for d in field_diffs(expected, tool, fields)]
+    side.mismatches = [d._asdict() for d in field_diffs(expected, tool, fields, blank_is_value)]
     return side
 
 
@@ -87,3 +91,17 @@ def attrs_by_id(path: Path, tag: str) -> Found | None:
         out.setdefault(key, dict(element.attrib))
     out.pop("", None)
     return out, sorted(duplicates)
+
+
+def copy_path(path: Path) -> Path:
+    return REDIRECTS.get(path, path)
+
+
+@contextmanager
+def redirected(paths: Mapping[Path, Path]) -> Iterator[None]:
+    REDIRECTS.update(paths)
+    try:
+        yield
+    finally:
+        for path in paths:
+            REDIRECTS.pop(path, None)

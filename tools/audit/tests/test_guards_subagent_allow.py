@@ -337,7 +337,7 @@ class InterpreterCodeIsReadWithItsStrings(unittest.TestCase):
         self.assertEqual(self.rule(HEREDOC.format(code)), "interpreter-code")
         done = run(SUBAGENT_GUARD, HEREDOC.format(code), str(ROOT))
         self.assertEqual(done.returncode, 2)
-        self.assertIn("to edit a file, use the Edit or Write tool, not an interpreter script", done.stderr)
+        self.assertIn("to edit a file, use the Edit or Write tool on that file, not an interpreter script", done.stderr)
 
     def test_strings_and_comments_are_read(self) -> None:
         for code in (
