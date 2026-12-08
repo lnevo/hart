@@ -31,7 +31,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/wiring")
-from hartlib import lcos_nodes, railroad_facts  # noqa: E402
+from hartlib import railroad_facts  # noqa: E402
 
 import lcos_head_rules  # noqa: E402
 import lcos_standard  # noqa: E402
@@ -217,11 +217,10 @@ def fill(
     )
 
 
-def _merge(found: dict[str, Want], want: Want) -> None:
-    name, rank, distance, head, home, cls = want.name, want.rank, want.distance, want.heads[0], want.home, want.cls
+def _merge(found: dict[str, Want], name: str, rank: Rank, cls: BlockClass, distance: int, head: str, home: str) -> None:
     old = found.get(name)
     if old is None:
-        found[name] = want
+        found[name] = Want(name, rank, distance, (head,), home, cls, (cls,))
         return
     own = dict(zip(old.heads, old.classes))
     own[head] = min(own.get(head, cls), cls, key=CLASSES.index)
@@ -251,15 +250,27 @@ def _wants(
         for b in h.blocks:
             home = _node(detectors.get(b.sensor))
             if home != h.node:
-                rank: Rank = "optional" if b.optional else b.set
-                want = Want(b.sensor, rank, b.distance, (h.id,), home or UNKNOWN, b.cls, (b.cls,))
-                _merge(un if home is None else bs, want)
+                _merge(
+                    un if home is None else bs,
+                    b.sensor,
+                    "optional" if b.optional else b.set,
+                    b.cls,
+                    b.distance,
+                    h.id,
+                    home or UNKNOWN,
+                )
         for c in h.checked:
             home = _node(turnouts.get(c.name))
             if home != h.node:
-                cls: BlockClass = "S" if c.otherwise == "Stop" else "A-own"
-                want = Want(c.name, c.otherwise, c.distance, (h.id,), home or UNKNOWN, cls, (cls,))
-                _merge(un if home is None else ts, want)
+                _merge(
+                    un if home is None else ts,
+                    c.name,
+                    c.otherwise,
+                    "S" if c.otherwise == "Stop" else "A-own",
+                    c.distance,
+                    h.id,
+                    home or UNKNOWN,
+                )
     return out
 
 
@@ -291,7 +302,7 @@ class Zone:
     area: str
 
 
-def zones(nodes: Iterable[lcos_nodes.LcosNode]) -> dict[str, tuple[Zone, bool]]:
+def zones(nodes: Iterable[railroad_facts.LcosNode]) -> dict[str, tuple[Zone, bool]]:
     return {
         f"C{n.node}": (
             Zone("staging" if n.level == 1 else "main and upper", n.area),
@@ -315,27 +326,34 @@ def _fits(c: NodeCount) -> bool:
     return c.blocks <= SLOTS and c.turnouts <= SLOTS
 
 
-@dataclass(frozen=True)
-class MoveBounds:
-    approved: frozenset[str]
-    zone_of: Mapping[str, tuple[Zone, bool]]
-    boards: Mapping[str, Iterable[str]] = field(default_factory=dict)
-    settled: frozenset[str] = frozenset()
-
-
 def propose_moves(
     heads: Sequence[HeadStandard],
     detectors: Mapping[str, tuple[int, int]],
     turnouts: Mapping[str, tuple[int, int]],
-    bounds: MoveBounds,
+    approved: frozenset[str],
+    zone_of: Mapping[str, tuple[Zone, bool]],
+    boards: Mapping[str, Iterable[str]] | None = None,
+    settled: frozenset[str] = frozenset(),
 ) -> dict[str, tuple[Move, ...]]:
-    approved, zone_of, boards, settled = bounds.approved, bounds.zone_of, bounds.boards, bounds.settled
-    plan = Placement.of(heads, detectors, turnouts, boards or {})
-    place = plan.place
+    place: dict[str, str] = {}
+    need: dict[str, tuple[dict[str, str], dict[str, str]]] = {}
     stay = {h.mast for h in heads if h.id in approved}
+    for h in heads:
+        if not h.node:
+            continue
+        place.setdefault(h.mast, h.node)
+        bs, ts = need.setdefault(h.mast, ({}, {}))
+        bs.update(
+            {b.sensor: f"C{detectors[b.sensor][0]}" for b in h.blocks if not b.optional and b.sensor in detectors}
+        )
+        ts.update({c.name: f"C{turnouts[c.name][0]}" for c in h.checked if c.name in turnouts})
+
+    def counts(at: Mapping[str, str], nodes: Iterable[str]) -> list[NodeCount]:
+        return [_count(n, [m for m, p in at.items() if p == n], need) for n in nodes]
+
     over = [
         c.node
-        for c in plan.counts(place, sorted(set(place.values())))
+        for c in counts(place, sorted(set(place.values())))
         if not _fits(c) and c.node in zone_of and c.node not in settled
     ]
     out: dict[str, tuple[Move, ...]] = {}
@@ -343,71 +361,38 @@ def propose_moves(
         mine = [n for n in over if zone_of[n][0] == zone]
         dests = sorted(n for n, (z, signal) in zone_of.items() if z == zone and signal)
         in_zone = sorted(set(dests) | {p for p in place.values() if zone_of.get(p, (None,))[0] == zone})
-        movable = [u for u in units((m for m, p in place.items() if p in mine), plan.boards) if not stay & set(u.masts)]
+        movable = [
+            u for u in units((m for m, p in place.items() if p in mine), boards or {}) if not stay & set(u.masts)
+        ]
         best: tuple[tuple[int, ...], tuple[Move, ...]] | None = None
         for k in range(1, MAX_MOVES + 1):
             for combo in itertools.combinations(movable, k):
                 for to in itertools.product(dests, repeat=k):
-                    tried = plan.try_moves(combo, to, in_zone, len(mine))
-                    if tried is not None and (best is None or tried[0] < best[0]):
-                        best = tried
+                    if any(place[u.masts[0]] == d for u, d in zip(combo, to)):
+                        continue
+                    if any(
+                        _boards_on(d, place, boards or {}) + sum(len(u.boards) for u, e in zip(combo, to) if e == d)
+                        > MAX_OU
+                        for d in set(to)
+                    ):
+                        continue
+                    at = {**place, **{m: d for u, d in zip(combo, to) for m in u.masts}}
+                    after = {c.node: c for c in counts(at, in_zone)}
+                    still = sum(not _fits(c) for c in after.values())
+                    if still >= len(mine):
+                        continue
+                    rank = (still, k, *sorted((c.blocks for c in after.values()), reverse=True))
+                    if best is None or rank < best[0]:
+                        best = (
+                            rank,
+                            tuple(
+                                Move(u.masts, place[u.masts[0]], d, (after[place[u.masts[0]]], after[d]), u.boards)
+                                for u, d in zip(combo, to)
+                            ),
+                        )
         for n in mine:
             out[n] = tuple(m for m in best[1] if m.src == n) if best else ()
     return out
-
-
-@dataclass(frozen=True)
-class Placement:
-    place: dict[str, str]
-    need: dict[str, tuple[dict[str, str], dict[str, str]]]
-    boards: Mapping[str, Iterable[str]]
-
-    @classmethod
-    def of(
-        cls,
-        heads: Sequence[HeadStandard],
-        detectors: Mapping[str, tuple[int, int]],
-        turnouts: Mapping[str, tuple[int, int]],
-        boards: Mapping[str, Iterable[str]],
-    ) -> Placement:
-        place: dict[str, str] = {}
-        need: dict[str, tuple[dict[str, str], dict[str, str]]] = {}
-        for h in heads:
-            if not h.node:
-                continue
-            place.setdefault(h.mast, h.node)
-            bs, ts = need.setdefault(h.mast, ({}, {}))
-            bs.update(
-                {b.sensor: f"C{detectors[b.sensor][0]}" for b in h.blocks if not b.optional and b.sensor in detectors}
-            )
-            ts.update({c.name: f"C{turnouts[c.name][0]}" for c in h.checked if c.name in turnouts})
-        return cls(place, need, boards)
-
-    def counts(self, at: Mapping[str, str], nodes: Iterable[str]) -> list[NodeCount]:
-        return [_count(n, [m for m, p in at.items() if p == n], self.need) for n in nodes]
-
-    def try_moves(
-        self, combo: tuple[Unit, ...], to: tuple[str, ...], in_zone: list[str], over: int
-    ) -> tuple[tuple[int, ...], tuple[Move, ...]] | None:
-        place = self.place
-        if any(place[u.masts[0]] == d for u, d in zip(combo, to)):
-            return None
-        if any(
-            _boards_on(d, place, self.boards) + sum(len(u.boards) for u, e in zip(combo, to) if e == d) > MAX_OU
-            for d in set(to)
-        ):
-            return None
-        at = {**place, **{m: d for u, d in zip(combo, to) for m in u.masts}}
-        after = {c.node: c for c in self.counts(at, in_zone)}
-        still = sum(not _fits(c) for c in after.values())
-        if still >= over:
-            return None
-        rank = (still, len(combo), *sorted((c.blocks for c in after.values()), reverse=True))
-        moves = tuple(
-            Move(u.masts, place[u.masts[0]], d, (after[place[u.masts[0]]], after[d]), u.boards)
-            for u, d in zip(combo, to)
-        )
-        return rank, moves
 
 
 def approved_heads(path: Path = PLAN) -> frozenset[str]:
@@ -441,10 +426,15 @@ def build(
     det, tw = std.inputs.detectors, std.inputs.turnout_wiring
     nodes = node_slots(std.heads, det, tw, approved, leave)
     facts = railroad_facts.Sources.under()
-    bounds = MoveBounds(
-        approved, zones(lcos_nodes.read_lcos_nodes(facts.lcos_nodes)), mast_boards(std), frozenset(leave)
+    moves = propose_moves(
+        std.heads,
+        det,
+        tw,
+        approved,
+        zones(railroad_facts.read_lcos_nodes(facts.lcos_nodes)),
+        mast_boards(std),
+        frozenset(leave),
     )
-    moves = propose_moves(std.heads, det, tw, bounds)
     setups = {h["id"]: setup_of(h["signal"]["jmri_lamps"]) for h in lcos_head_rules.build(std.inputs)["heads"]}
     return {n: replace(ns, moves=moves.get(n, ()), setups=setups) for n, ns in nodes.items()}
 
