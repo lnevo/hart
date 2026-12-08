@@ -87,7 +87,13 @@ class WaybillDriftTests(unittest.TestCase):
         self.assertEqual(diffs, [])
 
     def test_a_card_on_the_wrong_road_does_not_take_a_later_cards_shipment(self) -> None:
-        card = {"traffic": "interchange", "card_kind": "interchange", "commodity": "Coal", "car_type": "Hopper", "route_from": "A"}
+        card = {
+            "traffic": "interchange",
+            "card_kind": "interchange",
+            "commodity": "Coal",
+            "car_type": "Hopper",
+            "route_from": "A",
+        }
         cards = {"1": card | {"route_to": "B", "via": "POHC"}, "2": card | {"route_to": "B", "via": "CSX"}}
         locations = {"A": {"rpt_station": "A", "station_name": "Mckeesport-PA"}, "B": {"rpt_station": "B"}}
         ship = {"code": "S1", "commodity": "COAL", "loading_location": "A", "unloading_location": "B"}
@@ -143,9 +149,9 @@ class WaybillDriftTests(unittest.TestCase):
         with (
             mock.patch.object(registry, "KINDS", (Kind("waybill", self.sides),)),
             mock.patch.object(registry, "sts_sides", return_value=[]),
+            redirect_stdout(StringIO()) as out,
         ):
-            with redirect_stdout(StringIO()) as out:
-                self.assertEqual(drift.main([]), 0)
+            self.assertEqual(drift.main([]), 0)
         text = out.getvalue()
         self.assertIn("waybill: CC waybill inventory", text)
         self.assertIn("Total waybills: 3 missing, 4 not in the master, 7 field differences, 1 listed twice", text)

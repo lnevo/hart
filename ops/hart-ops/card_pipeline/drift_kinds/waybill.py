@@ -156,7 +156,9 @@ def waybill_sides(
     snap_locations = {r["code"]: r for r in read_json(snapshot / "locations.json") or []}
     return [
         shipment_side("STS shipments master", sts_shipments, cards, list(shipments.values()), locations, car_types),
-        shipment_side("STS shipments (snapshot)", snapshot / "shipments.json", cards, snap_shipments, snap_locations, car_types),
+        shipment_side(
+            "STS shipments (snapshot)", snapshot / "shipments.json", cards, snap_shipments, snap_locations, car_types
+        ),
         inventory_side(inventory, shipments),
     ]
 
