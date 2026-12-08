@@ -708,6 +708,28 @@ links = [
 ]
 
 [[node]]
+id = "tools/wiring/lcos_compare.py"
+label = "lcos_compare.py"
+kind = "generator"
+status = "live"
+path = "tools/wiring/lcos_compare.py"
+desc = "How a head's LCOS lamps compare with JMRI's over its routes' conditions: cases with a JMRI lamp, those LCOS matches, those where LCOS shows a less restrictive lamp and those where it is more cautious; the aspect rank Clear, Approach, Stop."
+links = [
+  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/wiring/lcos_head_ports.py"
+label = "lcos_head_ports.py"
+kind = "generator"
+status = "live"
+path = "tools/wiring/lcos_head_ports.py"
+desc = "A signal head's LCOS node and ports: wiring.csv's, else the README plan's marked plan, else the device master's head wiring text (main and upper, a draft) marked device map, else the README's not-placed node with no ports."
+links = [
+  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/wiring/lcos_head_rules.py"
 label = "lcos_head_rules.py"
 kind = "generator"

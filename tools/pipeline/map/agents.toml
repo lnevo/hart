@@ -356,6 +356,7 @@ links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
   { to = "tools/agent/worktree_closed.py", label = "imports" },
+  { to = "tools/agent/worktree_batch.py", label = "imports" },
   { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/agent/worktree_events.py", label = "imports" },
   { to = "tools/agent/worktree_submodule.py", label = "imports" },
@@ -413,6 +414,14 @@ kind = "generator"
 status = "live"
 path = "tools/agent/worktree_busy.py"
 desc = "The sweep's busy rules: a worktree a live process uses is kept; a merged, clean agent-* worktree goes despite its session's lock."
+
+[[node]]
+id = "tools/agent/worktree_batch.py"
+label = "worktree_batch.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_batch.py"
+desc = "Batched reads that keep the worktree sweep fast at session start: one gh pr list --search with every swept branch as head: (prefix matches dropped), started before the fetch and split into merged, closed-unmerged and open PRs; one git rev-list each for 'commit on the default branch' and 'commit on a remote branch' over every worktree; a worktree's git folder read from its .git file. Each answers None when unsure (gh failed or timed out, a full list, a branch name outside [A-Za-z0-9._/-], a short commit id), and the sweep then asks one at a time as before."
 
 [[node]]
 id = "tools/agent/worktree_closed.py"
@@ -574,7 +583,7 @@ label = "friction.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/friction.py"
-desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill."
+desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill. Each block is sorted from the transcripts: false when, among its next 10 calls within 15 minutes, the same agent ran every part of the blocked command in a call the hooks let through (each word of the part, and no more words than its $ or backtick words can fill) or edited the blocked file, so the block stopped nothing; real when a part never ran (the agent dropped or replaced it, or stopped); unknown when no transcript holds the call."
 links = [
   { to = "tools/agent/agent_outcomes.py", label = "block log and turn-limit readers" },
 ]
@@ -585,7 +594,7 @@ label = "agent_outcomes.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/agent_outcomes.py"
-desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log, each sorted real, false, not sorted or from a test by block_split.py; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
+desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log, each sorted real or false by what the agent did next (friction.py, from the transcripts), else by its command's shape (block_split.py), else not sorted, or from a test, with false blocks per day; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
 links = [
   { to = "tools/agent/report_cards.py", label = "cards.ax.outcomes" },
 ]
@@ -954,5 +963,27 @@ path = "tools/status/layout.py"
 desc = "Status portal layout lights (Bridge, MQTT, LCOS, CS): one read-only ssh call to the Pi (systemctl, ss, the CS-105 ping through JMRI's command channel) and the LCOS lamp sensor from JMRI's JSON server; writes data/layout.json."
 links = [
   { to = "tools/status/build.py", label = "data/layout.json" },
+]
+
+[[node]]
+id = "tools/ops/orient_deploy.py"
+label = "orient_deploy.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/orient_deploy.py"
+desc = "orient.py's deploy lines: per host a head line (commit, date, source) and its other lines from deploy_status.sh, a list of paths after a line ending in ':' counted on that line; first_line, the first non-blank line of a message."
+links = [
+  { to = "tools/ops/orient.py", label = "summarize_deploy, first_line" },
+]
+
+[[node]]
+id = "tools/status/work_load.py"
+label = "work_load.py"
+kind = "generator"
+status = "live"
+path = "tools/status/work_load.py"
+desc = "work.py's host-load sample: this Mac's load, CPUs, Claude sessions and subagents, and every 5 minutes the Windows box's load, CPUs and remote runs over ssh."
+links = [
+  { to = "tools/status/work.py", label = "sample()" },
 ]
 

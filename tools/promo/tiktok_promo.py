@@ -38,15 +38,19 @@ import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO
+from typing import IO, NamedTuple
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-if str(Path(__file__).resolve().parent) not in sys.path:  # promo_shots and soundtrack sit beside this file
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-from promo_shots import BUILD_QUICK, CUT_PAGES, SITE_SECTIONS, PromoError, capture_pages
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+hartlib.root.use("tools/promo")  # promo_shots and soundtrack sit beside this file
+from promo_shots import BUILD_QUICK, CUT_PAGES, SITE_SECTIONS, PromoError, Region, capture_pages  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 PHOTOS = ROOT / "media" / "photos-layout"
 EVOLUTION = ROOT / "www" / "assets" / "behind" / "panel-evolution"
 LOGO = ROOT / "www" / "assets" / "media" / "hart-logo.png"
@@ -83,6 +87,8 @@ Frames = Callable[[int], Iterator[Image.Image]]  # n -> n RGB frames
 BRAND = (11, 52, 62)  # dark teal of the site footer band
 GOLD = (240, 192, 85)  # --accent-on-dark
 WHITE = (255, 255, 255)
+PHONE_CARD = {False: (900, 1500, 410), True: (560, 940, 70)}
+CARD_AREA = (540, 1820)
 
 # ---------------------------------------------------------------- fonts / text
 
@@ -319,24 +325,21 @@ def _backdrop(name: str | None, fmt: Format) -> Image.Image:
     return Image.blend(im, Image.new("RGB", (fmt.w, fmt.h), BRAND), 0.62)
 
 
-def phone_scroll(
-    fmt: Format,
-    shot: Path,
-    travel: int = 3300,
-    start: int = 0,
-    top: int = 410,
-    sh: int = 1500,
-    bg: str | None = None,
-    hold: float = 0.12,
-) -> Frames:
+class Scroll(NamedTuple):
+    travel: int = 3300
+    start: int = 0
+    hold: float = 0.12
+
+
+def phone_scroll(fmt: Format, shot: Path, scroll: Scroll = Scroll(), bg: str | None = None) -> Frames:
     """A page capture scrolling inside a rounded phone-sized card."""
 
     def gen(n: int) -> Iterator[Image.Image]:
         page = Image.open(shot).convert("RGB")
-        sw, sh_, top_ = (560, 940, 70) if fmt.land else (900, sh, top)
+        sw, sh_, top_ = PHONE_CARD[fmt.land]
         cx = fmt.centre()[0]
         page = page.resize((sw, round(page.height * sw / page.width)), Image.LANCZOS)
-        dist = max(0, min(page.height - sh_ - start, travel))
+        dist = max(0, min(page.height - sh_ - scroll.start, scroll.travel))
         mask = Image.new("L", (sw, sh_), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, sw, sh_), radius=48, fill=255)
         base = backdrop(fmt, bg)
@@ -346,11 +349,11 @@ def phone_scroll(
         )
         shadow = shadow.filter(ImageFilter.GaussianBlur(18))
         base.paste(shadow, (0, 0), shadow)
-        wait = int(n * hold)
+        wait = int(n * scroll.hold)
         for i in range(n):
             t = max(0.0, (i - wait) / max(n - 1 - wait, 1))
             t = t * t * (3 - 2 * t)
-            y = start + int(dist * t)
+            y = scroll.start + int(dist * t)
             frame = base.copy()
             frame.paste(page.crop((0, y, sw, y + sh_)), (cx - sw // 2, top_), mask)
             yield frame
@@ -398,35 +401,27 @@ def build_cut(fonts: Fonts, shots: Mapping[str, Path], fmt: Format) -> list[Segm
     return segs
 
 
-def page_shot(
-    fmt: Format,
-    shot: Path,
-    y0: int,
-    y1: int,
-    x0: int = 0,
-    x1: int = 1080,
-    tilt: float = 0.0,
-    bg: str | None = None,
-    area: tuple[int, int] = (540, 1820),
-) -> Frames:
+def page_shot(fmt: Format, shots: Mapping[str, Path], region: Region, bg: str | None = None) -> Frames:
     """One region of a page capture as a card: pops in, then creeps closer.
 
-    y0..x1 are pixels in the 1080 px wide capture. Full-width regions show at
+    The region is in pixels of the 1080 px wide capture shots[region.page]. Full-width regions show at
     960 px; narrower crops show at 1000 px, so they read as a zoom.
     """
+    shot = shots[region.page]
+    _, y0, y1, x0, x1, tilt = region
 
     def gen(n: int) -> Iterator[Image.Image]:
-        region = Image.open(shot).convert("RGB").crop((x0, y0, x1, y1))
+        crop = Image.open(shot).convert("RGB").crop((x0, y0, x1, y1))
         dw = 960 if x1 - x0 >= 1080 else 1000
-        dh = round(region.height * dw / region.width)
-        room = area[1] - area[0]
+        dh = round(crop.height * dw / crop.width)
+        room = CARD_AREA[1] - CARD_AREA[0]
         if fmt.land:
             dw = min(dw, fmt.stage[2] - fmt.stage[0] - 80)
-            dh = round(region.height * dw / region.width)
+            dh = round(crop.height * dw / crop.width)
             room = fmt.stage[3] - fmt.stage[1] - 40
         if dh > room:
             dw, dh = round(dw * room / dh), room
-        region = region.resize((dw, dh), Image.LANCZOS)
+        crop = crop.resize((dw, dh), Image.LANCZOS)
         pad = 60
         card = Image.new("RGBA", (dw + 2 * pad, dh + 2 * pad), (0, 0, 0, 0))
         sh = Image.new("RGBA", card.size, (0, 0, 0, 0))
@@ -436,9 +431,9 @@ def page_shot(
         card.alpha_composite(sh.filter(ImageFilter.GaussianBlur(16)))
         mask = Image.new("L", (dw, dh), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, dw, dh), radius=30, fill=255)
-        card.paste(region, (pad, pad), mask)
+        card.paste(crop, (pad, pad), mask)
         base = backdrop(fmt, bg)
-        cx, cy = fmt.centre() if fmt.land else (fmt.w // 2, (area[0] + area[1]) // 2)
+        cx, cy = fmt.centre() if fmt.land else (fmt.w // 2, (CARD_AREA[0] + CARD_AREA[1]) // 2)
         for i in range(n):
             pop = 4
             if i < pop:
@@ -483,7 +478,7 @@ def site_cut(fonts: Fonts, shots: Mapping[str, Path], fmt: Format) -> list[Segme
     """Rapid-fire tour of the site: the sections of SITE_SECTIONS, each a title slam then quick shots."""
     segs = [
         Segment(
-            page_shot(fmt, shots["home"], 0, 1950, bg="IMG_8904.jpg"),
+            page_shot(fmt, shots, Region("home", 0, 1950, 0, 1080, 0), "IMG_8904.jpg"),
             2.1,
             "My model railroad has its own website",
             caption_y=150,
@@ -494,7 +489,7 @@ def site_cut(fonts: Fonts, shots: Mapping[str, Path], fmt: Format) -> list[Segme
         for r in sec.regions:
             segs.append(
                 Segment(
-                    page_shot(fmt, shots[r.page], r.y0, r.y1, r.x0, r.x1, r.tilt, sec.backdrop),
+                    page_shot(fmt, shots, r, sec.backdrop),
                     0.7,
                     sec.caption,
                     kicker=sec.name,
@@ -615,7 +610,7 @@ def route_card(fonts: Fonts, fmt: Format) -> Frames:
 def diverging_cut(fonts: Fonts, shots: Mapping[str, Path], voice: str, fmt: Format) -> list[Segment]:
     """The Diverging Route series promo, cut to the voiceover's words."""
     L = {ln.key: ln for ln in load_vo(voice)}
-    ai, ps = shots["ai"], functools.partial(page_shot, fmt)
+    ai, ps = shots["ai"], functools.partial(page_shot, fmt, shots)
     kick = "The Diverging Route"
     intro, title, switch = L["intro"], L["title"], L["switch"]
     hob, jobs, verdict, same, cta = L["hobbies"], L["jobs"], L["verdict"], L["same"], L["cta"]
@@ -625,37 +620,42 @@ def diverging_cut(fonts: Fonts, shots: Mapping[str, Path], voice: str, fmt: Form
         (0.0, photo(fmt, "IMG_8904.jpg", zoom=(1.0, 1.14)), intro.caption, ""),
         (intro.start + intro.seconds * 0.55, photo(fmt, "IMG_8947.jpg", zoom=(1.04, 1.16)), intro.caption, ""),
         (title.start, slam(fonts, fmt, "The Diverging Route", "A new series", "IMG_8904.jpg"), "", ""),
-        (title.at("new"), ps(ai, 560, 1900, bg="IMG_9231.jpg"), title.caption, ""),
+        (title.at("new"), ps(Region("ai", 560, 1900, 0, 1080, 0), "IMG_9231.jpg"), title.caption, ""),
         (title.at("model"), photo(fmt, "IMG_8307.jpg", zoom=(1.05, 1.18)), title.caption, ""),
         (switch.start, photo(fmt, "IMG_9231.jpg", zoom=(1.0, 1.16), drift=(0.0, -0.04)), switch.caption, sw),
         (switch.at("other"), photo(fmt, "IMG_8070.jpg", zoom=(1.04, 1.16), focus=(0.4, 0.6)), switch.caption, sw),
-        (switch.at("switch"), ps(ai, 700, 1800, 0, 700, tilt=-2, bg="IMG_9231.jpg"), switch.caption, sw),
+        (switch.at("switch"), ps(Region("ai", 700, 1800, 0, 700, -2), "IMG_9231.jpg"), switch.caption, sw),
         (switch.at("leaves"), photo(fmt, "IMG_7956.jpg", zoom=(1.04, 1.16)), switch.caption, sw),
         (switch.at("somewhere"), photo(fmt, "IMG_9231.jpg", zoom=(1.25, 1.4), focus=(0.4, 0.7)), switch.caption, sw),
         (hob.start, photo(fmt, "IMG_7915.jpg", zoom=(1.0, 1.1)), hb, ""),
-        (hob.at("historian"), ps(shots["photos"], 1900, 3000, tilt=-2, bg="IMG_9231.jpg"), "Historian", hb),
+        (hob.at("historian"), ps(Region("photos", 1900, 3000, 0, 1080, -2), "IMG_9231.jpg"), "Historian", hb),
         (hob.at("carpenter"), photo(fmt, "IMG_6653.jpg", zoom=(1.05, 1.15)), "Carpenter", hb),
         (hob.at("electrician"), photo(fmt, "IMG_7813.jpg", zoom=(1.05, 1.15)), "Electrician", hb),
         (hob.at("signal"), ctc_pan(fmt), "Signal engineer", hb),
         (hob.at("programmer"), photo(fmt, "IMG_7471.jpg", zoom=(1.05, 1.18)), "Programmer", hb),
-        (jobs.start, ps(ai, 3880, 4460, bg="IMG_8904.jpg"), jobs.caption, kick),
+        (jobs.start, ps(Region("ai", 3880, 4460, 0, 1080, 0), "IMG_8904.jpg"), jobs.caption, kick),
         (jobs.at("every"), photo(fmt, "IMG_8120.jpg", zoom=(1.04, 1.14)), jobs.caption, kick),
-        (jobs.at("research"), ps(shots["ai-research"], 250, 1350, bg="IMG_9231.jpg"), "The research", kick),
+        (jobs.at("research"), ps(Region("ai-research", 250, 1350, 0, 1080, 0), "IMG_9231.jpg"), "The research", kick),
         (jobs.at("helix"), photo(fmt, "IMG_0883.jpg", zoom=(1.04, 1.16)), "The helix", kick),
-        (jobs.at("wiring"), ps(shots["ai-electronics"], 250, 1350, tilt=-2, bg="IMG_7813.jpg"), "The wiring", kick),
-        (jobs.at("signals"), ps(shots["signals"], 1600, 2550, bg="IMG_7813.jpg"), "The signals", kick),
+        (jobs.at("wiring"), ps(Region("ai-electronics", 250, 1350, 0, 1080, -2), "IMG_7813.jpg"), "The wiring", kick),
+        (jobs.at("signals"), ps(Region("signals", 1600, 2550, 0, 1080, 0), "IMG_7813.jpg"), "The signals", kick),
         (
             jobs.at("paperwork"),
-            ps(shots["cards"], 3360, 4440, 150, 930, tilt=3, bg="IMG_8904.jpg"),
+            ps(Region("cards", 3360, 4440, 150, 930, 3), "IMG_8904.jpg"),
             "The paperwork",
             kick,
         ),
-        (jobs.at("speed"), ps(shots["speed-runs"], 2600, 3450, bg="IMG_9288.jpg"), "Even speed matching", kick),
-        (verdict.start, ps(shots["ai-research"], 1840, 2420, bg="IMG_9288.jpg"), "What I asked", kick),
-        (verdict.at("came"), ps(shots["ai-research"], 2600, 2940, tilt=-2, bg="IMG_9288.jpg"), "What came out", kick),
+        (
+            jobs.at("speed"),
+            ps(Region("speed-runs", 2600, 3450, 0, 1080, 0), "IMG_9288.jpg"),
+            "Even speed matching",
+            kick,
+        ),
+        (verdict.start, ps(Region("ai-research", 1840, 2420, 0, 1080, 0), "IMG_9288.jpg"), "What I asked", kick),
+        (verdict.at("came"), ps(Region("ai-research", 2600, 2940, 0, 1080, -2), "IMG_9288.jpg"), "What came out", kick),
         (
             verdict.at("honest"),
-            ps(shots["ai-research"], 2950, 3360, tilt=2, bg="IMG_9288.jpg"),
+            ps(Region("ai-research", 2950, 3360, 0, 1080, 2), "IMG_9288.jpg"),
             "An honest verdict",
             kick,
         ),
@@ -664,7 +664,7 @@ def diverging_cut(fonts: Fonts, shots: Mapping[str, Path], voice: str, fmt: Form
         (same.at("running"), photo(fmt, "IMG_8947.jpg", zoom=(1.1, 1.25)), "More time running trains", ""),
         (
             cta.start,
-            phone_scroll(fmt, ai, travel=2600, start=0, bg="IMG_8904.jpg", hold=0.05),
+            phone_scroll(fmt, ai, Scroll(travel=2600, start=0, hold=0.05), "IMG_8904.jpg"),
             "Find it at hartrailroad.com",
             kick,
         ),

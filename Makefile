@@ -1,7 +1,7 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover close-project lanes ask answer wt-sweep orient inflight whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover close-project lanes ask answer wt-sweep orient inflight whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review drift shot deploy-layout deploy-all deploy-status backup-status data-backups redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -204,6 +204,9 @@ sts-compare:  ## After a session: the STS snapshot against the masters sts_locat
 sts-review:  ## After a session: a fresh snapshot of the live STS (GET only), then what the push tool would change (ops/hart-ops/sts/sts_push.py)
 	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" python3 ops/hart-ops/sts/sts_push.py review
 
+drift:  ## The loco and car masters against the DecoderPro roster and the Operations Pro rosters in the repo, read only (JSON=- or JSON=<file>, ALL=1; docs/data/drift.md)
+	@ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/drift.py $(if $(JSON),--json '$(JSON)') $(if $(ALL),--all)
+
 publications:  ## Regenerate docs/ops from hart-ops
 	./tools/ops/rebuild_publications.sh
 
@@ -233,6 +236,9 @@ deploy-all:  ## Deploy to every layout host
 
 backup-status:  ## When the Pi and Windows backups last ran in full (ADR-035)
 	@./tools/hosts/backup_launchagents.sh status
+
+data-backups:  ## Size, newest file and newest local backup of each gitignored data set, read-only (ADR-035)
+	@python3 tools/hosts/gitignored_data_status.py
 
 deploy-status:  ## Show which commit each layout host last got: make deploy-status HOSTS="--pi --win"
 	./tools/hosts/deploy_status.sh $(HOSTS)

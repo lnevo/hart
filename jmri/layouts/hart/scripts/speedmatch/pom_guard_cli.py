@@ -29,9 +29,11 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pom_guard import (
+    DRY_RUN,
     GuardRefusal,
     DEFAULT_LEDGER_DIR,
     Locked,
+    OldValues,
     _cv_key,
     _read_json,
     _read_text,
@@ -195,13 +197,12 @@ def _main(argv):
             load_roster(a.roster_dir),
             state,
             absent_ok=a.absent_ok,
-            reads=reads,
-            ledger=load_ledger(lpath, rid),
+            old=OldValues(reads, load_ledger(lpath, rid)),
         )
     except GuardRefusal as e:
         sys.stdout.write("REFUSED %s\n" % e)
         return 2
-    execute(plan, None, apply=False, log=lambda m: sys.stdout.write(m + "\n"))
+    execute(plan, None, DRY_RUN, log=lambda m: sys.stdout.write(m + "\n"))
     return 0
 
 

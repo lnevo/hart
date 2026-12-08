@@ -119,13 +119,15 @@ class SyntheticTest(unittest.TestCase):
     def test_one_route_head_stops_on_its_whole_route_and_takes_the_next_mast(self):
         r = [STD.Route.of(pair("Mast A", [("OS Switch 1", "BS 1"), ("Track A", "BS A")], {"Switch 1": "N"}))]
         by_source = {"Mast A": [pair("Mast Z", [("Track A2", "BS A2")], {})]}
-        h = STD.head("Mast X", "S", "Head X", 1, "C1", r, None, None, ctx(by_source))
+        h = STD.head(STD.HeadSeat("Mast X", "S", "Head X", 1, "C1"), r, None, ctx(by_source))
         self.assertEqual((h.stop, h.approach, h.optional), (("BS 1", "BS A"), ("BS A2",), ()))
 
     def test_every_route_switch_stop_at_interlocking_else_approach(self):
         r = [STD.Route.of(pair("Mast A", [("OS Switch 1", "BS 1"), ("Track A", "BS A")], {"Switch 1": "N"}))]
-        inside = STD.head("Mast X", "S", "Head X", 1, "C1", r, None, None, ctx(interlocking=frozenset({"Switch 1"})))
-        yard = STD.head("Mast X", "S", "Head X", 1, "C1", r, None, None, ctx())
+        inside = STD.head(
+            STD.HeadSeat("Mast X", "S", "Head X", 1, "C1"), r, None, ctx(interlocking=frozenset({"Switch 1"}))
+        )
+        yard = STD.head(STD.HeadSeat("Mast X", "S", "Head X", 1, "C1"), r, None, ctx())
         self.assertEqual(inside.checked[0].otherwise, "Stop")
         self.assertEqual(yard.checked[0].otherwise, "Approach")
 
@@ -134,14 +136,14 @@ class SyntheticTest(unittest.TestCase):
         self.assertEqual(top, {"BS 1": "S", "BS 2": "S", "BS 3": "S", "BS A": "A-own", "BS B": "A-own"})
         r = [STD.Route.of(pair("Mast A", [("OS Switch 1", "BS 1"), ("Track A", "BS A")], {"Switch 1": "N"}))]
         by_source = {"Mast A": [pair("Mast Z", [("Track A2", "BS A2")], {})]}
-        h = STD.head("Mast X", "S", "Head X", 1, "C1", r, None, None, ctx(by_source))
+        h = STD.head(STD.HeadSeat("Mast X", "S", "Head X", 1, "C1"), r, None, ctx(by_source))
         self.assertEqual({b.sensor: b.cls for b in h.blocks}, {"BS 1": "S", "BS A": "S", "BS A2": "A-next"})
 
     def test_loop_half_takes_its_partners_class(self):
         r = [STD.Route.of(pair("Mast A", [("OS Switch 1", "BS 1")], {"Switch 1": "N"}))]
         by_source = {"Mast A": [pair("Mast Z", [("Loop 1", "BS L1")], {})]}
         c = STD.Context(by_source, frozenset(), {"BS L1": "BS L2", "BS L2": "BS L1"})
-        h = STD.head("Mast X", "S", "Head X", 1, "C1", r, None, None, c)
+        h = STD.head(STD.HeadSeat("Mast X", "S", "Head X", 1, "C1"), r, None, c)
         self.assertEqual(
             {b.sensor: b.cls for b in h.blocks if b.set == "Approach"}, {"BS L1": "A-next", "BS L2": "A-next"}
         )
@@ -408,7 +410,7 @@ class OverflowRuleTest(unittest.TestCase):
             _head("Mast Z", "S", "C2", [(f"z{i}", "S") for i in range(12)]),
         ]
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
-        moves = SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X S", "Mast Z S"}), zone)
+        moves = SLOTS.propose_moves(heads, det, {}, SLOTS.MoveBounds(frozenset({"Mast X S", "Mast Z S"}), zone))
         self.assertEqual([(m.masts, m.dst) for m in moves["C1"]], [(("Mast Y",), "C3")])
         self.assertEqual(moves["C2"], ())
 
@@ -423,10 +425,12 @@ class OverflowRuleTest(unittest.TestCase):
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
         boards = {"Mast X": {"C1-OU2"}, "Mast Y": {"C1-OU4"}, "Mast Z": {"C1-OU4"}}
         approved = frozenset({"Mast X S"})
-        (m,) = SLOTS.propose_moves(heads, det, {}, approved, zone, boards)["C1"]
+        (m,) = SLOTS.propose_moves(heads, det, {}, SLOTS.MoveBounds(approved, zone, boards))["C1"]
         self.assertEqual((m.masts, m.boards, m.dst), (("Mast Y", "Mast Z"), ("C1-OU4",), "C2"))
         self.assertIn("Mast Y and Mast Z (C1-OU4) from C1 to C2", m.text)
-        self.assertEqual(SLOTS.propose_moves(heads, det, {}, approved, zone)["C1"][0].masts, ("Mast Y",))
+        self.assertEqual(
+            SLOTS.propose_moves(heads, det, {}, SLOTS.MoveBounds(approved, zone))["C1"][0].masts, ("Mast Y",)
+        )
 
     def test_moves_whole_masts_within_the_zone_fewest_first(self):
         west, north = SLOTS.Zone("staging", "West"), SLOTS.Zone("staging", "North")
@@ -437,11 +441,13 @@ class OverflowRuleTest(unittest.TestCase):
             _head("Mast Y", "S", "C1", [("y1", "S"), ("y2", "S"), ("y3", "A-next")]),
         ]
         det = {b.sensor: (9, 0) for h in heads for b in h.blocks}
-        (m,) = SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X T"}), zone)["C1"]
+        (m,) = SLOTS.propose_moves(heads, det, {}, SLOTS.MoveBounds(frozenset({"Mast X T"}), zone))["C1"]
         self.assertEqual((m.masts, m.src, m.dst, m.status), (("Mast Y",), "C1", "C2", "proposed"))
         self.assertEqual(m.after, (SLOTS.NodeCount("C1", 6, 0), SLOTS.NodeCount("C2", 3, 0)))
         self.assertIn("pins not checked", m.text)
-        self.assertEqual(SLOTS.propose_moves(heads, det, {}, frozenset({"Mast X B", "Mast Y S"}), zone), {"C1": ()})
+        self.assertEqual(
+            SLOTS.propose_moves(heads, det, {}, SLOTS.MoveBounds(frozenset({"Mast X B", "Mast Y S"}), zone)), {"C1": ()}
+        )
 
 
 class AdvisorNodeCasesTest(unittest.TestCase):
