@@ -20,6 +20,9 @@ import archive_catalogue as A  # noqa: E402
 import serve_portal  # noqa: E402
 
 
+LOGO = "../ops/hart-ops/operator_logos/downloads/aristech-trim.png"
+
+
 def row(item_id: str, collection: str = "archive", path: str = "../media/a.jpg", **cells) -> dict:
     text = {"title": "T", "caption": "C"} if collection == "archive" else {}
     return {
@@ -95,7 +98,7 @@ class EditTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         d = Path(self.tmp.name)
         self.catalogue, self.archive, self.gallery = d / "c.csv", d / "archive.json", d / "gallery.json"
-        A.write([row("a", credit="Ann"), row("logo-x", "logo")], self.catalogue)
+        A.write([row("a", credit="Ann"), row("logo-x", "logo", path=LOGO)], self.catalogue)
         self.archive.write_text(json.dumps({"items": [item("a", credit="Ann")]}), encoding="utf-8")
         self.gallery.write_text(json.dumps({"albums": [{"id": "layout"}], "items": []}), encoding="utf-8")
         self.patches = [
@@ -128,6 +131,49 @@ class EditTests(unittest.TestCase):
         self.assertEqual(self.state(), [])
         self.assertEqual(serve_portal._update_gallery_item({"src": "../media/a.jpg", "to_archive": True})[0], 200)
         self.assertEqual(self.state(), [])
+
+    def files(self) -> list[str]:
+        return [p.read_text(encoding="utf-8") for p in (self.catalogue, self.archive, self.gallery)]
+
+    def test_an_edit_that_fails_the_catalogue_check_is_refused_and_writes_nothing(self) -> None:
+        was = self.files()
+        code, payload = serve_portal._update_archive_item({"id": "a", "title": ""})
+        self.assertEqual(code, 409)
+        self.assertTrue(any("title is required" in p for p in payload["problems"]), payload)
+        self.assertEqual(self.files(), was)
+        self.assertEqual(sorted(p.name for p in self.catalogue.parent.glob("*.tmp")), [])
+
+    def test_the_catalogue_is_replaced_before_archive_json_and_the_gallery(self) -> None:
+        order: list[str] = []
+        real = A.os.replace
+
+        def replace(src: Path, dst: Path) -> None:
+            order.append(Path(dst).name)
+            real(src, dst)
+
+        with mock.patch.object(A.os, "replace", side_effect=replace):
+            self.assertEqual(serve_portal._move_archive_item_to_layout({"id": "a"})[0], 200)
+        self.assertEqual(order, ["c.csv", "archive.json", "gallery.json"])
+
+    def test_an_item_sent_back_from_the_gallery_gets_an_id_no_catalogue_row_has(self) -> None:
+        A.write(A.read(self.catalogue) + [row("layout-b", "logo", path=LOGO)], self.catalogue)
+        g = {
+            "albums": [{"id": "layout"}],
+            "items": [{"id": "g", "album": "layout", "src": "../media/b.jpg", "title": "T", "caption": "C"}],
+        }
+        self.gallery.write_text(json.dumps(g), encoding="utf-8")
+        code, _ = serve_portal._update_gallery_item({"src": "../media/b.jpg", "to_archive": True})
+        self.assertEqual(code, 200)
+        rows = {r["id"]: r for r in A.read(self.catalogue)}
+        self.assertEqual((rows["layout-b"]["collection"], rows["layout-b"]["path"]), ("logo", LOGO))
+        self.assertEqual(rows["layout-b-2"]["path"], "../media/b.jpg")
+        self.assertEqual(self.state(), [])
+
+    def test_synced_never_overwrites_a_row_of_another_collection(self) -> None:
+        rows = A.read(self.catalogue)
+        with self.assertRaises(A.IdClash):
+            A.synced(rows, item("logo-x"))
+        self.assertEqual(serve_portal._save_archive(lambda r: A.synced(r, item("logo-x")), {})[0], 409)
 
 
 class RepoTests(unittest.TestCase):
