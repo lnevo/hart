@@ -103,8 +103,7 @@ def field_diffs(
 ) -> list[FieldDiff]:
     """The differing fields of cars in both, over the mapped fields only.
 
-    A field the repository leaves blank is skipped: the roster build keeps the tool's own value.
-    With blank_is_value, a blank is compared like any value, for a copy built field by field from the master.
+    A field the repository leaves blank is skipped (the roster build keeps the tool's), unless blank_is_value.
     """
     diffs: list[FieldDiff] = []
     for cid in sorted(expected.keys() & tool.keys()):
