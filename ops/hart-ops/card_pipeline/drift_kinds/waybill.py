@@ -18,6 +18,8 @@ SNAPSHOT = operations.HART_OPS_DATA / "sts_snapshot"
 LOADS = ("loaded", "interchange")
 # why: the card's via is the road of the offline party; each party station is staged by one road (sts_stations.csv)
 ROADS = {"McKees Rocks-PA": "POHC", "Mckeesport-PA": "CSX"}
+# why: a card that reaches no offline party says so (card 95), so a blank via is a missing value, not a match
+NO_ROAD = "none"
 FIELDS = ("via", "from", "to", "spots", "car_type")
 Key = tuple[str, str, str]
 
@@ -60,7 +62,7 @@ def shipment_has(
     party = end if end.get("station_name") in ROADS and start.get("station_name") not in ROADS else start
     island = start if party is end else end
     has = {
-        "via": ROADS.get(party.get("station_name", ""), ""),
+        "via": ROADS.get(party.get("station_name", ""), NO_ROAD),
         "from": start.get("rpt_station", ""),
         "to": end.get("rpt_station", ""),
         "spots": island.get("spot", ""),

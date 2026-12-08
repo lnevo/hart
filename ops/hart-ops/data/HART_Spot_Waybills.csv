@@ -92,4 +92,4 @@ card_id,industry_id,traffic,industry,card_kind,usage,spots,flow,commodity,load_s
 92,shenango,industry,Shenango Inc.,loaded,K-2,2,OUT,Coke,,Hopper,,"LTV Steel Cleveland Works (Cleveland, OH)",POHC,
 93,shenango,industry,Shenango Inc.,loaded,K-1,1,IN,Coal,,Hopper,"Consol Energy (Pittsburgh, PA)",,CSX,
 94,shenango,industry,Shenango Inc.,loaded,K-1,1,IN,Coal,,Hopper,"Consol Bailey Mine (Greene Co, PA)",,POHC,
-95,shenango,industry,Shenango Inc.,loaded,K-2,2,IN,Coke,,Hopper,,,,
+95,shenango,industry,Shenango Inc.,loaded,K-2,2,IN,Coke,,Hopper,,,none,

@@ -1,4 +1,5 @@
 import csv
+import importlib.util
 import json
 import sys
 import tempfile
@@ -11,7 +12,7 @@ from unittest import mock
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.root import use  # noqa: E402
+from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
 
@@ -20,6 +21,14 @@ from drift_kinds import registry, waybill  # noqa: E402
 from drift_kinds.core import Kind  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures/drift_waybills"
+MASTER = waybill.spot_waybills.PATH
+
+
+def load_check_data():
+    spec = importlib.util.spec_from_file_location("check_data", REPO_ROOT / "tools/ops/check_data.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def rows(name: str) -> list[dict[str, object]]:
@@ -151,21 +160,48 @@ class WaybillDriftTests(unittest.TestCase):
         _, _, missing, extra = waybill.match({"89": self.SHENANGO}, [self.COKE_USS], locations, {})
         self.assertEqual((missing, extra), (["89"], ["COKE-USS"]))
 
-    def test_a_blank_via_is_not_compared(self) -> None:
-        card = self.SHENANGO | {"via": "", "flow": "IN", "route_from": "", "route_to": ""}
-        locations = {
-            "SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"},
-            "SCALE": {"rpt_station": "", "station_name": "South Yard"},
-        }
-        ship = {
-            "code": "COKE-RELOAD-SHEN",
-            "commodity": "COKE",
-            "loading_location": "SCALE",
-            "unloading_location": "SHEN",
-        }
-        expected, found, missing, extra = waybill.match({"95": card}, [ship], locations, {})
+    RELOAD = {
+        "code": "COKE-RELOAD-SHEN",
+        "commodity": "COKE",
+        "loading_location": "SCALE",
+        "unloading_location": "SHEN",
+    }
+    SCALE = {
+        "SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"},
+        "SCALE": {"rpt_station": "", "station_name": "South Yard"},
+    }
+
+    def test_via_none_matches_a_shipment_with_no_offline_party(self) -> None:
+        card = self.SHENANGO | {"via": "none", "flow": "IN", "route_from": "", "route_to": ""}
+        expected, found, missing, extra = waybill.match({"95": card}, [self.RELOAD], self.SCALE, {})
         self.assertEqual((missing, extra), ([], []))
         self.assertEqual(waybill.field_diffs(expected, found, {f: f for f in waybill.FIELDS}), [])
+
+    def test_a_road_on_a_card_whose_shipment_has_no_offline_party_is_a_difference(self) -> None:
+        card = self.SHENANGO | {"via": "CSX", "flow": "IN", "route_from": "", "route_to": ""}
+        expected, found, _, _ = waybill.match({"95": card}, [self.RELOAD], self.SCALE, {})
+        diffs = [(d.field, d.repo, d.tool) for d in waybill.field_diffs(expected, found, {"via": "via"})]
+        self.assertEqual(diffs, [("via", "CSX", "none")])
+
+    def test_the_master_requires_via_on_every_card(self) -> None:
+        check_data = load_check_data()
+        sidecar = MASTER.with_name("HART_Spot_Waybills.columns.csv")
+        self.assertEqual(check_data.Checker().check(sidecar), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / sidecar.name
+            copy.write_text(sidecar.read_text(encoding="utf-8"), encoding="utf-8")
+            with MASTER.open(newline="", encoding="utf-8") as fh:
+                table = list(csv.DictReader(fh))
+            for row in table:
+                if row["card_id"] in ("41", "95"):
+                    row["via"] = ""
+            with (Path(tmp) / MASTER.name).open("w", newline="", encoding="utf-8") as fh:
+                out = csv.DictWriter(fh, fieldnames=list(table[0]), lineterminator="\n")
+                out.writeheader()
+                out.writerows(table)
+            problems = check_data.Checker().check(copy)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("via is required: 41; 95", problems[0])
 
     def test_empty_car_cards_are_left_out(self) -> None:
         side = self.sides()[0]

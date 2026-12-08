@@ -12,5 +12,5 @@ load_summary,"The group the lower table of the card prints for a load named in d
 car_type,"The car type. Empty on outbound empties, which take any car.",enum,card_kind=loaded;inbound_empty;interchange,,,Boxcar;Coil Car;Covered Hopper;Flat Car;Gondola;Hopper;Reefer;Tank Car
 route_from,"The shipper, for an inbound load or an interchange card.",str,,,,
 route_to,"The receiver, or the yard an outbound empty returns to.",str,,,,
-via,"The connection the car moves over: the road of the offline party the card reaches. Blank on a card that reaches no offline party (card 95, the coke reload from the South Yard scale back to Shenango).",enum,traffic=interchange,,,CSX;POHC
+via,"The connection the car moves over: the road of the offline party the card reaches. none on a card that reaches no offline party (card 95, the coke reload from the South Yard scale back to Shenango).",enum,yes,,,CSX;POHC;none
 interchange_flow,"On interchange traffic: IN or OUT, the side of the retired HART-WB-001 deck's loaded routing balance the card counted on. Empty on industry traffic. The card does not print it.",enum,traffic=interchange,,,IN;OUT
