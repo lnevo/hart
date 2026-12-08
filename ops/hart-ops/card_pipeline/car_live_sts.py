@@ -161,6 +161,15 @@ def fetch_live_cars() -> LiveCars:
     return LiveCars(url, str(health.get("stack", "unknown")), [LiveCar.from_api(c, url) for c in cars])
 
 
+def sts_cars_want(rows: list[CarRow], passenger_types: frozenset[str] | set[str]) -> dict[str, dict[str, str]]:
+    return {
+        f"{a['roadName']}{a['roadNumber']}": {
+            "remarks": f"{a['type']} {a['length']}ft" if a.get("type") and a.get("length") else ""
+        }
+        for a in expected_cars(rows, frozenset(passenger_types)).values()
+    }
+
+
 def live_sts_diffs(
     rows: list[CarRow], live: Sequence[LiveCar], passenger_types: frozenset[str] | set[str]
 ) -> list[FieldDiff]:
@@ -170,12 +179,7 @@ def live_sts_diffs(
     Not compared: position, load, status, job or destination (ADR-016).
     """
     tool = {c.reporting_marks: {"remarks": c.remarks} for c in live if c.reporting_marks}
-    want = {
-        f"{a['roadName']}{a['roadNumber']}": {"remarks": f"{a['type']} {a['length']}ft"}
-        for a in expected_cars(rows, frozenset(passenger_types)).values()
-        if a.get("type") and a.get("length")
-    }
-    return field_diffs(want, tool, {"remarks": "remarks"})
+    return field_diffs(sts_cars_want(rows, passenger_types), tool, {"remarks": "remarks"})
 
 
 def print_live_sts(

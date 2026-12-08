@@ -8,7 +8,7 @@ pull reads the STS REST API v1 at STS_API_URL (make sts-snapshot sets the Pi) th
 client (lib/sts_api.py) and the readers of tools/sync_hart_seed_config.py, both loaded from
 HART_STS_HELPERS (default external/sts-helpers). It sends GET requests only: any other method is refused
 before it leaves the process. It writes one JSON file per kind (locations, shipments, commodities,
-car codes, stations, jobs, pickup criteria, settings) and meta.json. It reads no owners, tokens or
+car codes, cars, stations, jobs, pickup criteria, settings) and meta.json. It reads no owners, tokens or
 backups. The snapshot folder takes only a pull from the stack /health calls "live"; --out writes
 another folder from any stack. A non-local STS is not read while the operating flag is set.
 
@@ -52,7 +52,17 @@ CARD_PIPELINE = HART_ROOT / "ops/hart-ops/card_pipeline"
 READ_TIMEOUT = 20
 # Keys left out wherever they appear: a personal name, credentials.
 DROPPED_KEYS = frozenset({"owner", "owner_id", "owner_name", "owners", "token", "api_token", "password"})
-KINDS = ("locations", "shipments", "commodities", "car_codes", "stations", "jobs", "pickup_criteria", "settings")
+KINDS = (
+    "locations",
+    "shipments",
+    "commodities",
+    "car_codes",
+    "cars",
+    "stations",
+    "jobs",
+    "pickup_criteria",
+    "settings",
+)
 
 
 class SnapshotError(RuntimeError):
@@ -148,6 +158,7 @@ def read_all(api: Any, sync: Any) -> dict[str, Any]:
         "shipments": sync.fetch_shipments(*sync.fetch_lookup_maps()),
         "commodities": by_id(api.get_all("/commodities")),
         "car_codes": by_id(api.get_all("/car-codes")),
+        "cars": by_id(api.get_all("/cars")),
         "stations": stations,
         "jobs": sync.fetch_jobs(details),
         "pickup_criteria": sync.fetch_pickup_criteria(details),
