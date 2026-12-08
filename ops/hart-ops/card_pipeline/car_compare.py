@@ -92,6 +92,10 @@ def print_field_sections(rows: list[CarRow], ops_path: Path, show_all: bool) -> 
         print("\nCannot check STS sections: " + NO_SEED_DIR.format(path=SEED_INPUTS))
 
 
+def id_drift(master: set[str], locos: set[str], ids: set[str]) -> tuple[list[str], list[str]]:
+    return sorted(master - locos - ids), sorted(ids - master)
+
+
 def print_id_sections(master: set[str], locos: set[str], ops_live: Path) -> None:
     """Roster ids missing from, or extra in, the roster export and Operations Pro."""
     targets = {
@@ -99,8 +103,7 @@ def print_id_sections(master: set[str], locos: set[str], ops_live: Path) -> None
         "Operations Pro": ops_ids(ops_live),
     }
     for name, ids in targets.items():
-        missing = sorted(master - locos - ids)
-        extra = sorted(ids - master)
+        missing, extra = id_drift(master, locos, ids)
         print(f"\n{name}: {len(ids)} cars")
         print(f"  Missing there: {len(missing)} {' '.join(missing)}")
         print(f"  Not in repository: {len(extra)} {' '.join(extra)}")
