@@ -1,5 +1,3 @@
-"""hartlib.waybill_inventory, the inventory master's reader (ADR-039)."""
-
 from __future__ import annotations
 
 import sys
