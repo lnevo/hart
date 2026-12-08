@@ -129,7 +129,10 @@ class ItemTwoWaitsAndPaused(unittest.TestCase):
         )
         self.assertEqual(close_rules.waits_on(text), "Next: Do Y.")
         real = (ROOT / "wiki/projects/remote-dispatch.md").read_text(encoding="utf-8")
-        self.assertEqual(close_rules.waits_on(real), "Stage 1 waits on the radio hardware; the rest can go ahead.")
+        self.assertEqual(
+            close_rules.waits_on(real),
+            "by the owner: a plan on the to-do list, not open work; picked back up when the owner is ready",
+        )
 
     def test_a_dated_paused_note_leaves_the_date_out(self) -> None:
         text = "Status: paused (2026-12-05, by the owner; back when ready)\n"

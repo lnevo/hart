@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -123,7 +124,7 @@ class Transmitter:
         self.events.append(Event("refused", user, now, why))
 
 
-def lead_in(ms: int, level_dbfs: float = -20.0, hz: float = 1000.0) -> list[int]:
+def lead_in(ms: int, level_dbfs: float = -24.0, hz: float = 1000.0) -> list[int]:
     n = RATE * ms // 1000
     amp = 32767 * 10 ** (level_dbfs / 20)
     return [int(amp * math.sin(2 * math.pi * hz * i / RATE)) for i in range(n)]
@@ -134,3 +135,29 @@ def should_send(gate: VoiceGate, tx: Transmitter, level_dbfs: float, playing: bo
         gate.reset()
         return False
     return gate.feed(level_dbfs)
+
+
+def static_bed(ms: int, level_dbfs: float, seed: int = 1, low_hz: float = 300.0, high_hz: float = 3000.0) -> list[int]:
+    n = RATE * ms // 1000
+    rng = random.Random(seed)
+    hp = math.exp(-2 * math.pi * low_hz / RATE)
+    lp = 1 - math.exp(-2 * math.pi * high_hz / RATE)
+    out: list[float] = []
+    prev_in = prev_hp = low = 0.0
+    for _ in range(n):
+        x = rng.gauss(0.0, 1.0)
+        prev_hp = hp * (prev_hp + x - prev_in)
+        prev_in = x
+        low += lp * (prev_hp - low)
+        out.append(low)
+    rms = math.sqrt(sum(v * v for v in out) / n) if n else 0.0
+    if not rms:
+        return [0] * n
+    scale = 32768 * 10 ** (level_dbfs / 20) / rms
+    return [max(-32768, min(32767, int(v * scale))) for v in out]
+
+
+def voice_level(samples: list[int], gain_db: float, ceiling_dbfs: float) -> list[int]:
+    gain = 10 ** (gain_db / 20)
+    top = int(32767 * 10 ** (ceiling_dbfs / 20))
+    return [max(-top, min(top, round(s * gain))) for s in samples]
