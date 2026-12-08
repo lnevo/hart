@@ -1042,29 +1042,51 @@ def track_labels(prefs: Mapping[str, Any]) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class LcosNode:
-    """An LCOS radio address of a level and area (lcos_nodes.csv, every level): staging's are the nodes in service, as
-    built (inventory v86); main and upper's the ones build_device_map.py may hand out, in the order it uses them."""
+    """An LCOS node of a level and area (lcos_nodes.csv, every level): staging's are the nodes in service, as built
+    (inventory v86); main and upper's the ones build_device_map.py may hand out, in the order it uses them. `node_id`
+    is the row's key (node:west-main-a), minted once and kept when the address changes; `node` is the LCOS radio
+    address (the file's address column), which wiring.csv and the device master name a node by."""
 
     line: int
     level: Level
     area: str
     node: int
     source: str = ""
+    node_id: str = ""
+
+    @property
+    def address(self) -> int:
+        """The node's LCOS radio address (the same as `node`)."""
+        return self.node
+
+
+NODE_ID = re.compile(
+    r"node:[a-z]+-(staging|main|upper)-[a-z]+"
+)  # lcos_nodes.csv's node_id: node:<area>-<level>-<letter>
 
 
 def read_lcos_nodes(path: Path) -> list[LcosNode]:
+    """Every row of lcos_nodes.csv. FactsError on a node_id not of the NODE_ID form, a node_id or address given
+    twice, a row with no area or a level that is not 1, 2 or 3."""
     out: list[LcosNode] = []
-    seen: dict[int, int] = {}  # node -> its line
-    for line, r in read_rows(path, ("level", "area", "node"), optional=("source",)):
+    seen: dict[int, int] = {}  # address -> its line
+    ids: dict[str, int] = {}  # node_id -> its line
+    for line, r in read_rows(path, ("node_id", "level", "area", "address"), optional=("source",)):
         where = _where(path, line)
-        node = _int(r["node"], where, "node")
+        node_id = r["node_id"]
+        if not NODE_ID.fullmatch(node_id):
+            raise FactsError(f"{where}: node_id {node_id!r} is not node:<area>-<staging|main|upper>-<letter>")
+        if node_id in ids:
+            raise FactsError(f"{path.name} lines {ids[node_id]} and {line}: both are {node_id}")
+        ids[node_id] = line
+        node = _int(r["address"], where, "address")
         if node in seen:
             raise FactsError(f"{path.name} lines {seen[node]} and {line}: both list node {node}")
         seen[node] = line
         if not r["area"]:
             raise FactsError(f"{where}: no area")
         level = parse_level(r["level"], where)
-        out.append(LcosNode(line, level, r["area"], node, r["source"]))
+        out.append(LcosNode(line, level, r["area"], node, r["source"], node_id))
     return out
 
 

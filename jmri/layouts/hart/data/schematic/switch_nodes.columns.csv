@@ -1,5 +1,5 @@
 column,description,type,required,key,refs,values
 level,"2 main, 3 upper: the switch's level.",enum,yes,,,2;3
 switch,"The switch number (switches.csv). Listed once.",str,yes,yes,,
-node,"The LCOS node that drives the switch's turnout: build_device_map.py puts its turnout there, and its feedback, OS detectors and masts follow (ruling 19). A node of the switch's area.",int,yes,,jmri/layouts/hart/data/schematic/lcos_nodes.csv:node,
+node,"The LCOS node that drives the switch's turnout: build_device_map.py puts its turnout there, and its feedback, OS detectors and masts follow (ruling 19). A node of the switch's area.",int,yes,,jmri/layouts/hart/data/schematic/lcos_nodes.csv:address,
 notes,"Why the switch is on this node.",str,,,,
