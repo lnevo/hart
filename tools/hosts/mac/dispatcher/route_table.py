@@ -81,7 +81,7 @@ class Panel:
 
 
 def _block(seg: ET.Element) -> str:
-    return seg.get("blockname") or seg.get("ident", "")
+    return seg.get("blockname") or seg.get("ident") or ""
 
 
 def read_panel(tables: Path, editor: str = "Staging Level") -> Panel:
@@ -94,7 +94,10 @@ def read_panel(tables: Path, editor: str = "Staging Level") -> Panel:
     le = next(e for e in root.iter("LayoutEditor") if e.get("name") == editor)
     segments: dict[str, Segment] = {}
     for s in le.iter("tracksegment"):
-        ends = tuple((s.get(f"connect{i}name", ""), _leg(s.get(f"type{i}", ""))) for i in (1, 2))
+        ends = (
+            (s.get("connect1name", ""), _leg(s.get("type1", ""))),
+            (s.get("connect2name", ""), _leg(s.get("type2", ""))),
+        )
         segments[s.get("ident", "")] = Segment(s.get("ident", ""), _block(s), ends)
     switches: dict[str, Switch] = {}
     for t in le.iter("layoutturnout"):
