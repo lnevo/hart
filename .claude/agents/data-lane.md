@@ -29,7 +29,7 @@ Rules:
 - Built outputs stay the same unless the lane changes them. Compare old and new (byte for byte, or field by field) and explain each difference.
 - Heavy jobs run through `python3 tools/agent/capacity.py heavy -- CMD`, which holds a slot (`make panels` and `make panelpro-test` do it themselves); `make capacity CAN=heavy` only reports.
 - Finish with `make ready TITLE="<title>" BODY_FILE=<PR body file>` (it stages every changed file by name, names the branch agent/claude/<worktree folder>; FILES=, MSG= and TOPIC= override) in your worktree (on its `agent/claude/*` branch): it commits, merges `origin/main` only when needed, checks, pushes, runs `make remote` only when a change feeds a check that reads private files or REMOTE=1 is given (otherwise the PR opens as a draft and GitHub's check is the gate) and opens the PR. Report the PR number, the full head SHA and the remote log path; do not merge. If it stops, fix what it names and run it again.
-- Run `/code-review medium` on your PR and send each finding through `finding-verifier` before fixing it; fix what it confirms.
+- Run `/code-review medium` on your PR and verify the findings with `make triage PR=N FINDINGS=<json>`, run in the background, before fixing any; fix what its fix brief confirms.
 - Do not edit `wiki/projects/`, ADR-039 or the Open work list in `wiki/home.md`. Write status lines to the progress file your brief names.
 - Write comments and docs as plain facts. Run `python3 tools/audit/check_ai_speak.py` on text you add.
 

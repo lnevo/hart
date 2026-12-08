@@ -311,8 +311,11 @@ class Gate(Posting):
             "",
             "Lane briefs now give each lane its own scratch folder\n",  # why: the first line of merged #1424
             "Lane-based routing fix\n",
+            "Lane changes of the plan\n",
+            "Lane G7 of wiki/projects/data-phase2.md\n",
         ):
             self.assertEqual("", eta.lane_line_problem(body), body)
+        self.assertIn("names no project page", eta.lane_line_problem("Lane G7 tests fixed\n"))
         self.assertIn("'Lane: P-L44'", eta.lane_line_problem("  Lane: P-L44\n\nbody"))
         self.assertIn("names no project page", eta.lane_line_problem("Lane: see P-L1 for details\n"))
 
