@@ -80,7 +80,6 @@ BLOCKED_PROGRAMS = {
     "pull_ops.sh",
     "pull_roster.sh",
     "land.py",  # tools/agent/land.py merges a PR: the coordinator's, never a subagent's
-    "triage.py",  # tools/agent/triage.py starts Claude processes: the coordinator's too
 }
 BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
@@ -95,7 +94,6 @@ BLOCKED_MAKE = (
     "sts-pull",
     "mqtt-clean",
     "land",
-    "triage",
     "takeover",
 )
 READY_SCRIPT = "tools/agent/ready.py"
@@ -266,7 +264,7 @@ RULES = {
         "A subagent's gh only reads; merges, edits, comments and reruns are the main session's.",
         f"gh pr view N or gh run view ID to read; {TO_MAIN}",
     ),
-    "make-target": Rule("This make target deploys, merges, pulls from a host or starts agents.", TO_MAIN),
+    "make-target": Rule("This make target deploys, merges, pulls from a host or publishes to the broker.", TO_MAIN),
     "host-program": Rule("This program deploys, publishes, reaches a host or merges.", TO_MAIN),
     "ssh-not-read-only": Rule(
         "ssh runs only plain read-only commands from the guard's READ_ONLY list.",
