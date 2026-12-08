@@ -1,6 +1,6 @@
 # Code quality to A (2026-12-08)
 
-Status: active
+Status: done (2026-12-08)
 
 Lanes run by hart-24; merge queue held by hart-0a (data-phase2 run), "ready #N" to it, "go #N" back, then `make sync-main` on the other side.
 
@@ -35,16 +35,31 @@ The automatic grader gives 3.499 over 169,221 lines with vendored code left out.
 
 ## Lanes
 
-| Lane | Work | Agent | PR | State |
+| Lane | Work | Agent | PR | Grade of its files |
 |---|---|---|---|---|
-| CQ-L0 | Leave `vendor/` folders out of the grade scope (`check_py_sizes.in_scope`); `report_cards.py files` for the lanes; this page | hart-24 | | |
-| CQ-L1 | `tools/schematic/**`: arguments, complexity, habits | schematic-builder (Opus) | | |
-| CQ-L2 | `tools/hartlib/src/**` except the G6 files: complexity in `devices.py`, `track_names.py` and the rest | schematic-builder (Fable) | | |
-| CQ-L2b | `railroad_facts.py`, `wiring.py`, `hand_lists.py`, after G6 (data-phase2) lands | schematic-builder (Fable) | | waits on G6 |
-| CQ-L3 | `tools/agent/**` except the AX lanes' files; `.claude/hooks/**` after AX-L1 lands | process-engineer (Opus) | | |
-| CQ-L4 | `jmri/layouts/hart/scripts/speedmatch/**`, `analyze.py` first | tool-fixer (Fable) | | |
-| CQ-L5 | `tools/{ops,status,wiring,audit,pipeline,hosts,promo}/**` except data-phase2's files | tool-fixer (Opus) | | |
-| CQ-L6 | Rescore the code card, with a hand grade of a sample of the changed files | rescore workflow | | |
+| CQ-L0 | Vendored folders out of the grade scope; `report_cards.py files` | hart-24 | #1886 | grader 3.486 → 3.499 |
+| CQ-L1a | 10 `tools/schematic` files and their callers | schematic-builder (Opus) | #1892 | 2.837 → 3.609 |
+| CQ-L1b | The rest of `tools/schematic` (`device_map_plant` row types and 20 more) | schematic-builder (Opus) | #1905 | 3.463 → 3.856 |
+| CQ-L2 | `tools/hartlib` (`devices.py`, `track_names.py` and 12 more) | schematic-builder (Fable) | #1896 | 2.996 → 3.641 |
+| CQ-L2b | `railroad_facts.py` split into four modules | schematic-builder (Fable) | #1910 | 1.95 → 3.97 |
+| CQ-L2c | `wiring.py` (new `wiring_rows.py`) and `hand_lists.py`, after G6b | schematic-builder (Fable) | #1922 | 2.529 → 3.898 |
+| CQ-L3 | `tools/agent` (12 files) | process-engineer (Opus) | #1895 | 3.038 → 3.812 |
+| CQ-L4 | Speed-match scripts, `analyze.py` first | tool-fixer (Fable) | #1894 | 2.462 → 3.201 |
+| CQ-L5a | `tools/{promo,status,ops,wiring,pipeline,hosts}` | tool-fixer (Opus) | #1891 | 2.364 → 3.617 |
+| CQ-L5b | 28 more files in those folders | tool-fixer (Opus) | #1899 | 3.392 → 3.822 |
+| CQ-L7 | `.claude/hooks` (guards; same decisions on 280k sample inputs) | process-engineer (Opus) | #1907 | 2.974 → 3.834 |
+| CQ-L8 | `tools/agent/worktrees.py`, `land.py` | process-engineer (Opus) | #1916 | 2.004 → 3.761 |
+| CQ-L9 | `tools/wiring/write_inventory.py`, `tools/ops/check_json.py` | tool-fixer (Opus) | #1915 | 2.812 → 3.845 |
+| CQ-L6 | Rescore of the code card, the 12-07 method | hart-24 | #1925 | card B+ 3.44 → A- 3.714 |
+
+## Result
+
+The code card is A-, 3.714 on the hand series (grader 3.765 on the 534 hand-graded files, less the +0.051 bias, rechecked). On all 694 graded files the grader went from 3.499 to 3.771, and the C and D files from 32 to 7. Every output stayed byte-identical: panels, approval fingerprints, the inventory workbook, the JSON checks. Each review finding went through `finding-verifier`: 61 findings over 13 PRs, 10 fixed, the rest wrong or style only.
+
+Left:
+- The rescore used the 12-07 method (no hand grade of a sample), so the card stays an estimate.
+- The margin over A- is 0.014. The costliest files left: `infer_block_lengths.py` 2.30, `sts_push.py` 2.58, `speedmatch/analyze.py` 2.58, `sml_events.py` 2.58, `build_device_map.py` 2.60.
+- Near their size limit after this project: `write_inventory.py` 785 and `check_json.py` 795 of 800 lines, `shell_parse.py` 793; the next change to each must split it first.
 
 ## Files each lane leaves alone
 
