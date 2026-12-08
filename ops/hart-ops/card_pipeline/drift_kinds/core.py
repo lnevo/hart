@@ -61,6 +61,7 @@ def compare(
     found: Found | None,
     fields: Mapping[str, str],
     master_ids: set[str] | None = None,
+    blank_is_value: bool = False,
 ) -> Side:
     side = Side(kind, name, rel(path), note=COPY_NOTES.get(rel(path), ""))
     if found is None:
@@ -71,7 +72,7 @@ def compare(
     ids = set(expected) if master_ids is None else master_ids
     side.count = len(tool) + len(side.duplicates)
     side.missing, side.extra = id_drift(ids, set(), set(tool))
-    side.mismatches = [d._asdict() for d in field_diffs(expected, tool, fields)]
+    side.mismatches = [d._asdict() for d in field_diffs(expected, tool, fields, blank_is_value)]
     return side
 
 

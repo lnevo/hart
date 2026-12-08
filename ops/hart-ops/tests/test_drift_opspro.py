@@ -134,6 +134,16 @@ class TrainDriftTests(Fixture):
         self.assertEqual(cats.missing, ["D749R"])
         self.assertEqual({(d["car_id"], d["field"]) for d in cats.mismatches}, {("CK1", "engine"), ("CK1", "font")})
 
+    def test_a_stale_value_where_the_master_is_blank_is_drift(self) -> None:
+        rows = self.cats.read_text(encoding="utf-8").splitlines(keepends=True)
+        stale = [r.replace(",,East,", ",4678,East,") if r.startswith("Route 23 AM,R23A,") else r for r in rows]
+        self.assertNotEqual(stale, rows)
+        self.cats.write_text("".join(stale), encoding="utf-8")
+        cats = self.sides()[1]
+        self.assertEqual(
+            [(d["car_id"], d["field"], d["repo"], d["tool"]) for d in cats.mismatches], [("R23A", "engine", "", "4678")]
+        )
+
     def test_a_missing_copy_is_not_compared(self) -> None:
         sides = train_sides(self.master, self.locos, self.dir / "none.xml", self.dir / "none.csv")
         self.assertEqual([s.compared for s in sides], [False, False])
@@ -167,6 +177,14 @@ class IndustryDriftTests(Fixture):
         opspro = self.ops("twice.xml", "locations", *LOCATIONS, twin)
         [side] = industry_sides(self.master, self.sts, opspro)
         self.assertEqual(side.duplicates, ["aristech"])
+
+    def test_an_industry_left_with_no_spur_is_a_track_type_difference(self) -> None:
+        yard = location("8", "Ferrellgas", "RED block", track("8s1", "LPG Unload", "Yard"))
+        opspro = self.ops("yard.xml", "locations", *LOCATIONS[:2], yard, *LOCATIONS[3:])
+        [industry] = industry_sides(self.master, self.sts, opspro)
+        self.assertNotIn("ferrellgas", industry.missing)
+        [spot] = spot_sides(self.spots, self.master, self.sts, opspro)
+        self.assertIn(("ferrellgas/LPG Unload", "trackType", "Spur", "Yard"), [tuple(d.values()) for d in spot.mismatches])
 
     def test_a_yard_only_location_is_no_industry(self) -> None:
         [side] = industry_sides(self.master, self.sts, self.opspro)

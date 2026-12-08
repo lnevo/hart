@@ -52,9 +52,11 @@ def locations(path: Path, names: dict[str, str], colours: dict[str, str]) -> tup
     twice_tracks: list[str] = []
     for location in operations.root(path).iter("location"):
         on = location.findall("track")
-        if not any(t.get("trackType") == "Spur" for t in on):
+        industry = industry_of(location, names, colours)
+        # why: a location of no industry counts only when it has a spur; an industry's location counts whatever its tracks
+        if not industry and not any(t.get("trackType") == "Spur" for t in on):
             continue
-        key = industry_of(location, names, colours) or location.get("name", "") or "(no name)"
+        key = industry or location.get("name", "") or "(no name)"
         if key in places:
             twice.append(key)
         places.setdefault(key, dict(location.attrib))

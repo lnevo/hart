@@ -75,7 +75,10 @@ def train_sides(
         for s, t in trains.items()
         if t.on_desks
     }
-    cats_side = compare("train", "CATS train list (built)", cats, built, cats_rows(cats), CATS_TRAIN_FIELDS)
+    # why: the builder writes every column from the master, so a blank in the master is a value the copy must match
+    cats_side = compare(
+        "train", "CATS train list (built)", cats, built, cats_rows(cats), CATS_TRAIN_FIELDS, blank_is_value=True
+    )
     return [ops_side, cats_side]
 
 

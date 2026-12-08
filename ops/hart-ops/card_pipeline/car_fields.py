@@ -96,18 +96,22 @@ def expected_cars(rows: list[CarRow], skip_types: AbstractSet[str]) -> dict[str,
 
 
 def field_diffs(
-    expected: Mapping[str, Mapping[str, str]], tool: Mapping[str, Mapping[str, str]], fields: Mapping[str, str]
+    expected: Mapping[str, Mapping[str, str]],
+    tool: Mapping[str, Mapping[str, str]],
+    fields: Mapping[str, str],
+    blank_is_value: bool = False,
 ) -> list[FieldDiff]:
     """The differing fields of cars in both, over the mapped fields only.
 
     A field the repository leaves blank is skipped: the roster build keeps the tool's own value.
+    With blank_is_value, a blank is compared like any value, for a copy built field by field from the master.
     """
     diffs: list[FieldDiff] = []
     for cid in sorted(expected.keys() & tool.keys()):
         for attr in fields.values():
             want = (expected[cid].get(attr) or "").strip()
             have = (tool[cid].get(attr) or "").strip()
-            if want and want != have:
+            if (want or blank_is_value) and want != have:
                 diffs.append(FieldDiff(cid, attr, want, have))
     return diffs
 
