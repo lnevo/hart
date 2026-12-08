@@ -550,8 +550,12 @@
   }
 
   // One entry of a map list: a picture, a title, a small line and a description.
-  const mapListItem = (href, img, title, small, what) =>
-    `<li><a href="${href}"><img src="${esc(img)}" alt="" loading="lazy">` +
+  // The built data names a WebP copy (img_webp) of a map picture; the PNG stays the fallback.
+  const withWebp = (tag, webp) =>
+    webp ? `<picture><source srcset="${esc(u(webp))}" type="image/webp">${tag}</picture>` : tag;
+
+  const mapListItem = (href, img, title, small, what, webp) =>
+    `<li><a href="${href}">${withWebp(`<img src="${esc(img)}" alt="" loading="lazy" decoding="async">`, webp)}` +
     `<span><strong>${esc(title)}</strong><small>${esc(small)}</small><em>${esc(what)}</em></span></a></li>`;
 
   function renderMapsIndex() {
@@ -581,11 +585,11 @@
     root.innerHTML =
       '<section class="maps-index">' +
       '<figure class="key-map"><button type="button" class="map-open" data-zoom aria-label="Open the subdivision diagram full screen">' +
-      `<img src="${esc(u(o.img))}" alt="${esc(o.alt)}"></button>` +
+      withWebp(`<img src="${esc(u(o.img))}" alt="${esc(o.alt)}">`, o.img_webp) + "</button>" +
       `<figcaption><strong>${esc(o.title)}</strong> · ${esc(pubLine(o))}<br>${esc(o.what)}` +
       ' <span class="no-print">Tap to zoom.</span></figcaption></figure>' +
       '<div><h2 class="sub-h">Station maps</h2><ul class="map-list">' +
-      join(data.maps, (m) => mapListItem(mapHref(m.id), u(m.img), m.title, m.pub + (m.revision ? ` · Rev ${m.revision}` : ""), m.what)) +
+      join(data.maps, (m) => mapListItem(mapHref(m.id), u(m.img), m.title, m.pub + (m.revision ? ` · Rev ${m.revision}` : ""), m.what, m.img_webp)) +
       "</ul></div></section>" +
       actions(sourceButton(o.source, "SM-01 source docx") + ghostLink("crew/maps/index.html", "Current station maps"));
     wireZoom(root);

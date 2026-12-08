@@ -396,6 +396,8 @@ def _vendor_logos_in(node: object, dest_root: Path) -> None:
         if isinstance(logo, str) and logo.startswith("../"):
             node["logo"] = _vendor_logo(logo, dest_root)
             node.update(_logo_extras(node["logo"], dest_root))
+        elif isinstance(logo, str) and logo.startswith("assets/") and (dest_root / logo).is_file():  # a logo kept in the tree
+            node.update(_logo_extras(logo, dest_root))
         for value in node.values():
             _vendor_logos_in(value, dest_root)
     elif isinstance(node, list):
@@ -474,7 +476,7 @@ def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: d
     for w in wanted:
         small = out.resize((w, round(out.height * w / out.width)), Image.LANCZOS)
         name = jpg.with_name(f"{jpg.stem}-{w}.webp")
-        if jpg not in made:
+        if jpg not in made or not name.exists():  # another page may ask for a width this build has not made yet
             small.save(
                 name,
                 "WEBP",
@@ -489,18 +491,87 @@ def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: d
     return f'<picture><source type="image/webp" srcset="{", ".join(entries)}"{attr}>{plain}</picture>'
 
 
+_VIDEO_TAG = re.compile(r"<video\b[^>]*>")
+_VIDEO_POSTER = re.compile(r"""(?<![\w-])poster=(["'])([^"']+?\.(?:jpe?g|png))\1""", re.I)
+
+
+def _webp_poster(tag: str, page: Path, dest_root: Path, made: dict) -> str:
+    """A <video poster> can name only one file, so point it at the picture's WebP companion (made here if no <img> got one)."""
+    got = _VIDEO_POSTER.search(tag)
+    if not got or re.match(r"[a-z][a-z0-9+.-]*:|//|[?#]", got.group(2), re.I):
+        return tag
+    ref = got.group(2)
+    jpg = ((dest_root if ref.startswith("/") else page.parent) / ref.lstrip("/")).resolve()
+    if dest_root.resolve() not in jpg.parents or not jpg.is_file() or jpg.stat().st_size < _WEBP_MIN_BYTES:
+        return tag
+    _plain_webp(jpg, made)
+    if not made[jpg] or not jpg.with_suffix(".webp").is_file():
+        return tag
+    return tag.replace(got.group(0), f'poster={got.group(1)}{html.escape(Path(ref).with_suffix(".webp").as_posix())}{got.group(1)}')
+
+
+def _plain_webp(jpg: Path, made: dict[Path, int]) -> None:
+    """Write <name>.webp beside one JPEG or PNG once (lossless for a PNG) and record the bytes saved in made, 0 when it did
+    not pay (under 15% smaller, an animated or 16-bit PNG) or an author's WebP already stands there."""
+    if jpg in made:
+        return
+    from PIL import Image, ImageOps
+
+    webp = jpg.with_suffix(".webp")
+    if webp.exists():  # a WebP already in the tree is the author's: never overwrite or delete it
+        made[jpg] = 0
+        return
+    with Image.open(jpg) as im:
+        icc = im.info.get("icc_profile")
+        is_png = jpg.suffix.lower() == ".png"
+        if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
+            made[jpg] = 0
+            return
+        out = ImageOps.exif_transpose(im).convert(
+            "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
+        )
+        out.save(
+            webp,
+            "WEBP",
+            method=6,
+            **({"lossless": True} if is_png else {"quality": 78}),
+            **({"icc_profile": icc} if icc else {}),
+        )
+    gain = jpg.stat().st_size - webp.stat().st_size
+    if gain < jpg.stat().st_size * 0.15:
+        webp.unlink()
+        gain = 0
+    made[jpg] = gain
+
+
+def _json_img_webp(node: object, dest_root: Path) -> bool:
+    """Add "img_webp" beside each "img" in the crew data whose picture got a WebP companion; the page draws a <picture>."""
+    changed = False
+    if isinstance(node, dict):
+        img = node.get("img")
+        if isinstance(img, str) and img.lower().endswith((".png", ".jpg", ".jpeg")) and "://" not in img:
+            webp = Path(img).with_suffix(".webp")
+            if (dest_root / webp).is_file() and "img_webp" not in node:
+                node["img_webp"] = webp.as_posix()
+                changed = True
+        for value in list(node.values()):
+            changed = _json_img_webp(value, dest_root) or changed
+    elif isinstance(node, list):
+        for value in node:
+            changed = _json_img_webp(value, dest_root) or changed
+    return changed
+
+
 def _webp_companions(dest_root: Path) -> int:
     """Serve large JPEGs (and PNGs, losslessly) as WebP where the page names them in a static <img>: write <name>.webp beside the original
     and wrap the tag in <picture> with the original as the fallback. Images a script builds, animated or 16-bit PNGs, tags already inside a
     <picture> and photos where WebP is not at least 15% smaller are left alone. Returns the bytes saved.
     Raises PillowMissing without Pillow."""
     _require_pillow("WebP companions")
-    from PIL import Image, ImageOps
-
     made: dict[Path, int] = {}  # JPEG -> bytes saved (0 when WebP did not pay)
     for page in sorted(dest_root.rglob("*.html")):
         text = page.read_text(encoding="utf-8")
-        if "<img" not in text:
+        if "<img" not in text and "<video" not in text:
             continue
 
         def wrap(m: re.Match, page: Path = page, text: str = text) -> str:
@@ -519,45 +590,26 @@ def _webp_companions(dest_root: Path) -> int:
             jpg = (base / ref.lstrip("/")).resolve()
             if dest_root.resolve() not in jpg.parents or not jpg.is_file() or jpg.stat().st_size < _WEBP_MIN_BYTES:
                 return tag
-            webp = jpg.with_suffix(".webp")
             widths = _IMG_WIDTHS.search(tag)
             if widths:
                 got = _responsive_picture(tag, ref, jpg, widths, made)
                 if got:
                     return got
                 tag = _IMG_DATA_SIZES.sub("", _IMG_WIDTHS.sub("", tag))
-            if jpg not in made:
-                if webp.exists():  # a WebP already in the tree is the author's: never overwrite or delete it
-                    made[jpg] = 0
-                    return tag
-                with Image.open(jpg) as im:
-                    icc = im.info.get("icc_profile")
-                    is_png = jpg.suffix.lower() == ".png"
-                    if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
-                        made[jpg] = 0
-                        return tag
-                    out = ImageOps.exif_transpose(im).convert(
-                        "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
-                    )
-                    out.save(
-                        webp,
-                        "WEBP",
-                        method=6,
-                        **({"lossless": True} if is_png else {"quality": 78}),
-                        **({"icc_profile": icc} if icc else {}),
-                    )
-                gain = jpg.stat().st_size - webp.stat().st_size
-                if gain < jpg.stat().st_size * 0.15:
-                    webp.unlink()
-                    gain = 0
-                made[jpg] = gain
+            _plain_webp(jpg, made)
             if not made[jpg]:
                 return tag
             return f'<picture><source srcset="{html.escape(Path(ref).with_suffix(".webp").as_posix())}" type="image/webp">{tag}</picture>'
 
         new = _IMG_TAG.sub(wrap, text)
+        new = _VIDEO_TAG.sub(lambda m, page=page: _webp_poster(m.group(0), page, dest_root, made), new)
         if new != text:
             page.write_text(new, encoding="utf-8")
+    crew = dest_root / "data" / "crew.json"
+    if crew.is_file():
+        data = json.loads(crew.read_text(encoding="utf-8"))
+        if _json_img_webp(data, dest_root):
+            crew.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return sum(made.values())
 
 

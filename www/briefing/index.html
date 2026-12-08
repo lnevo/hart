@@ -17,7 +17,7 @@
       <p id="briefing-lede"></p>
     </div>
     <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 45%">
-      <img width="1800" height="720" src="../assets/briefing/engine-house-banner.jpg" alt="Diesel locomotives lined up outside the engine house, ready to be assigned to trains." decoding="async">
+      <img width="1800" height="720" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1100px" src="../assets/briefing/engine-house-banner.jpg" alt="Diesel locomotives lined up outside the engine house, ready to be assigned to trains." decoding="async">
     </figure>
     <div id="briefing-body"><p class="muted">Loading…</p></div>
   </main>
@@ -72,8 +72,11 @@
           })[0];
           if (!it) return "";
           var src = /^https?:/i.test(it.src) ? it.src : HARTOps.base() + it.src;
+          // The built data names a WebP grid copy (thumb_webp); the full photo stays the fallback.
+          var img = '<img src="' + esc(src) + '" alt="' + esc(it.title) + '" loading="lazy" decoding="async">';
+          if (it.thumb_webp) img = '<picture><source srcset="' + esc(HARTOps.base() + it.thumb_webp) + '" type="image/webp">' + img + "</picture>";
           return (
-            '<li><figure><img src="' + esc(src) + '" alt="' + esc(it.title) + '" loading="lazy">' +
+            "<li><figure>" + img +
             "<figcaption>" + esc(ph.caption) + "</figcaption></figure></li>"
           );
         })
