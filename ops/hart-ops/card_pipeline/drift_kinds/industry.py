@@ -28,12 +28,17 @@ def industry_colours(industries: list[operations.IndustrySheet], sts_locations: 
     for loc in operations.read_sts_locations(sts_locations).values():
         if loc.color and loc.track != "Staging":
             colours.setdefault(loc.remarks, set()).add(loc.color.lower())
-    out = {}
+    out: dict[str, str] = {}
+    shared: set[str] = set()
     for ind in industries:
         found = colours.get(ind.name, set())
         if len(found) == 1:
-            out[found.pop()] = ind.industry_id
-    return out
+            colour = found.pop()
+            if colour in out:
+                shared.add(colour)
+            out[colour] = ind.industry_id
+    # why: a colour two industries share names neither, so its locations stay unmatched instead of going to the last
+    return {c: i for c, i in out.items() if c not in shared}
 
 
 def industry_of(location: ET.Element, names: dict[str, str], colours: dict[str, str]) -> str:

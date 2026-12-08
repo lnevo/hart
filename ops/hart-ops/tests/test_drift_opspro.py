@@ -196,6 +196,13 @@ class IndustryDriftTests(Fixture):
         self.assertEqual(side.extra, [])
         self.assertEqual([d["tool"] for d in side.mismatches], ["Ferrellgas Plant"])
 
+    def test_a_colour_two_industries_share_matches_neither(self) -> None:
+        sts = self.write("shared.csv", STS_LOCATIONS.replace(",yellow,Aristech", ",red,Aristech"))
+        loc = location("8", "Ferrellgas Plant", "RED block", track("8s1", "LPG Unload"))
+        [side] = industry_sides(self.master, sts, self.ops("shared.xml", "locations", loc))
+        self.assertEqual(side.extra, ["Ferrellgas Plant"])
+        self.assertIn("ferrellgas", side.missing)
+
     def test_two_locations_of_one_industry_are_listed_twice(self) -> None:
         twin = location("9", "Aristech Chemical", "", track("9s1", "Off Spot"))
         opspro = self.ops("twice.xml", "locations", *LOCATIONS, twin)

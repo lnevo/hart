@@ -61,7 +61,7 @@ def train_sides(
         if t.opspro != "yes":  # why: opspro no, the train runs on the CATS desks only (R23A, R23P, OCS1)
             continue
         loco = locos.get(t.engine)
-        # why: a blank engineRoad in Operations Pro is power assigned on the day (CK1, by the Yardmaster)
+        # why: the owner's rule: any train with a blank Operations Pro engineRoad takes its power on the day (CK1)
         assigned = symbol in ops_rows and not ops_rows[symbol].get("engineRoad", "").strip()
         engines[symbol] = {"engineRoad": loco.road_name, "engineModel": loco.model} if loco and not assigned else {}
     ops_side = compare("train", "Operations Pro trains", ops, engines, found, OPS_TRAIN_FIELDS)

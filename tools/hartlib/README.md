@@ -492,9 +492,9 @@ from them.
 It also reads the train master `trains.csv`: `read_trains(path)` gives `{train_symbol: Train}` in file order (`name`,
 `road`, `card_number`, `on_desks`), stopping with `OpsDataError` on an empty or repeated symbol, a bad `on_desks`, a
 train on the desks with no `road_name` and a `card_number` given twice. `train_cards.py` takes each card's road and
-number from it. A `Train` also holds `engine`, `font`, `runs_job`, `opspro_name`, `opspro` (yes or no) and `notes` ("" when the header has
-none); `read_trains(path, need=("engine", ...))` stops when the header lacks a column the caller needs
-(`cats/scripts/build_hart_trains.py`). `read_industry_sheet` gives each industry's `name`, `public_name`, `slug` and
+number from it. A `Train` also holds `engine`, `font`, `runs_job`, `opspro_name`, `opspro` (yes or no) and `notes`
+("" when the header has none); `read_trains(path, need=("engine", ...))` stops when the header lacks a column the
+caller needs (`cats/scripts/build_hart_trains.py`). `read_industry_sheet` gives each industry's `name`, `public_name`, `slug` and
 `blurb` too (`crew_master.py`).
 
 It also reads the car master, the card queues and the STS masters of `ops/hart-ops/data/`, each to the
