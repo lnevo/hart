@@ -110,7 +110,29 @@ How to measure again:
 
 ## Website UX
 
-Scores: D+, 6.8 (2026-11-28, first formal pass at `8515ccc7`), C, 7.3 (2026-11-28, after the [UX round](../archive/history/wiki/projects/ux-round.md), live at `5c392d9f`), C, 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas), C+, 7.8 (2026-11-28, after the [follow-ups](../archive/history/wiki/projects/followups-handoff.md), live at `50a8b5ea`, colour contrast measured for the first time; each higher same-day score adds a point on the chart), C+, 7.7 measured (2026-12-07 on the live site, after the process reset, P-L0 to P-L53: three slices and a content pass; not published, the card stays 7.8), B-, 8.0 (2026-12-07, after the scores uplift, S-L1 to S-L17, live at `be7cb45a`: three slices of 15, 33 and 62 pages and a content pass; published). Three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scores eight areas. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
+Scores: D+, 6.8 (2026-11-28, first formal pass at `8515ccc7`), C, 7.3 (2026-11-28, after the [UX round](../archive/history/wiki/projects/ux-round.md), live at `5c392d9f`), C, 7.6 (2026-11-28, after part 2, live at `2f3c6cce`, nine areas), C+, 7.8 (2026-11-28, after the [follow-ups](../archive/history/wiki/projects/followups-handoff.md), live at `50a8b5ea`, colour contrast measured for the first time; each higher same-day score adds a point on the chart), C+, 7.7 measured (2026-12-07 on the live site, after the process reset, P-L0 to P-L53: three slices and a content pass; not published, the card stays 7.8), B-, 8.0 (2026-12-07, after the scores uplift, S-L1 to S-L17, live at `be7cb45a`: three slices of 15, 33 and 62 pages and a content pass; published), A, 9.4 (2026-12-07, after [UX eight](projects/ux-eight.md), U-L0 to U-L13, at `9df3a8b9`: `make ux-measure` on the 98 pages and the content checklist; published). Up to the uplift, three `site-reviewer` agents with the UX lens split the site into navigation and hubs, the railroad content pages, and the crew and behind-the-scenes pages; each slice scored eight areas. Since UX eight, `make ux-measure` scores those eight areas by fixed rules. Content and value is a ninth area, scored once for the whole site per audience (owner, 2026-11-28). The card is the mean of the nine, each area rounded to a half.
+
+| Area | 12-07 after the uplift | 12-07 after UX eight | Measured on 2026-12-07 at `9df3a8b9`, after UX eight (U-L0 to U-L13) |
+|---|---|---|---|
+| Navigation and wayfinding | 8 | 10 | 0 of 98 pages fail. |
+| Layout and readability | 8.5 | 10 | 0 of 98 pages fail. |
+| Mobile | 7 | 10 | 0 of 2465 tap targets fail on 0 of 98 pages. |
+| Accessibility | 8.5 | 10 | 0 of 98 pages fail. |
+| Clarity for a first-time reader | 7.5 | 9 | 2 of 98 pages fail: /behind/wiring.html (595 characters with JS off beside 'Needs JavaScript'); /library/pipeline-map.html (332 characters with JS off). |
+| Consistency across pages | 9 | 10 | 0 of 98 pages fail. |
+| Weight and speed | 7 | 8 | 7 of 98 pages over 500 KB after scroll: /behind/ 863 KB (284 KB on arrival), /behind/layout-docs.html 1538 KB (126), /briefing/ 584 KB (320), /build/ 916 KB (236), /library/schematic-maps-article.html 895 KB (224), /operators/cards/ 535 KB (324), /photos/ 1047 KB (404). |
+| Links and errors | 9 | 10 | 0 of 98 pages fail. |
+| Content and value | 7.5 | 8 | Checklist `tools/agent/ux_content.toml`: 4 of 4 conflicts fixed, so 0 between pages. Claims: 5 of 9 confirmed, 2 partly (pohc-2000, csx-ple-date), 2 not found (shenango-dates, pov-island). Visitor 8.5, crew 8.5, model railroader 8, historian 7.5. [Detail](#website-ux-content-checklist-2026-12-07). |
+
+The mean of the nine is 9.4 (85 / 9), A, up from 8.0 (B-). `report_cards_page.py slippage` prints no SLIP line for this card. Part of the rise is a change of measure: the eight areas were judged by three reviewer slices at the uplift and by the fixed rules of `make ux-measure` (`tools/agent/ux_rubric.toml`) now. Content and value rose 7.5 to 8 because all four date conflicts are fixed on the live pages.
+
+Held back on 2026-12-07 after UX eight:
+- `make capacity CAN=light` said go, so `make ux-measure` ran locally; it exited 0. No page was looked at by hand, so nothing outside the script's rules was checked. Nothing on a real phone or with a screen reader.
+- axe could not decide these contrast checks (contrast_incomplete): bgGradient 10650, bgOverlap 1058, elmPartiallyObscured 87, elmPartiallyObscuring 7, imgNode 590, nonBmp 17, pseudoContent 333, shortTextContent 739.
+- Content and value: nycshs.org (403), the RailAmerica 2000 report, the DTE 8-K, the Beaver County Times and EPA were not opened; claim answers rest on Wikipedia, the Federal Register and the ICC valuation page. The pages read for the checklist were /, /briefing/, /railroads/, the two library articles, behind/signals, behind/jmri-additions, ai/control, ap/index, ap/log and ap/opsig; pages off the checklist were not swept. The 'Pages that describe the repo' check and `share_cards.py check` were not run. `check_ai_speak.py`: 50 files clean, 3 warnings, on www/exam/index.html.
+- Not on the checklist: the /railroads/ P&LE row is headed 'by 1879-1992' and the CSX step '1992-', while the same page says CSX took over in 1991 and Sept 1992 (minor; the CSX year is not settled by a primary source).
+
+The 12-07 table after the uplift (three site-reviewer slices):
 
 | Area | 11-28 | 12-07 morning | 12-07 after the uplift | Measured on 2026-12-07 on the live site at `be7cb45a`, after the scores uplift (S-L1 to S-L17) |
 |---|---|---|---|---|
@@ -137,6 +159,16 @@ Held back on 2026-12-07 after the uplift:
 - Slice 2 is 33 pages (the 32 named plus /docs/html/ standards). Slice 3 is 62 pages: the build/files list names four cut sheets but git tracks one, so three came from the live sitemap.xml; operators/room was left out. Chrome headless waited 4.5 s per page in slice 2, so slow JS content may be missed. All runs were from one Mac on a home connection.
 - Content and value is sampled: about 9 claims on about 20 content pages, read from the JSON behind most pages rather than the rendered DOM. The P&OV facts rest on a Tumblr blog that was not fetched; the Shenango dates were not confirmed (the one Wikipedia page tried is silent); PIR and POHC dates were checked against one Wikipedia page, not the STB notices the site cites. The 'Pages that describe the repo' check was not run. `share_cards.py check` reported all 81 page cards present, without listing which pages still show the site card. Prose for the crew, model-railroader and first-time audiences was read only on the home, briefing, history and library pages.
 - Slice 1's own mean was 8.31 (66.5 / 8); the card's areas are each slice set's judgment, rounded to a half.
+
+### Website UX content checklist, 2026-12-07
+
+Each id of `tools/agent/ux_content.toml` answered against the live pages and www/ source.
+
+- Conflicts, 4 of 4 fixed. pohc-1996: library/chartiers-valley-railroads.html now says PIR began Dec 1996 and Ohio Central bought it Dec 2000, renamed POHC. era: / says 'between December 2000 and 2016'; the Neville Island library page says 'December 2000-2016' and PIR 1996-2000; /briefing/ states no start year. csx-ple: the library article and /railroads/ both say part in 1991, the rest Sept 1992. pcy-years: /railroads/ shows PC&Y 1881-1892, ending 26 May 1892 with the P&LE half-purchase.
+- Confirmed: bo-1934 (Wikipedia P&LE, 1934 trackage rights McKeesport to New Castle; the NYCSHS page returned 403). bo-route (the site says McKeesport-New Castle; that P&LE line runs through McKees Rocks). pir-1996 (Federal Register 27 Dec 1996, STB FD 33308, transaction 6 Dec 1996). masts-98 (tables.xml: 69 SignalHead masts and 29 Virtual; behind/signals, behind/jmri-additions and ai/control state 98). sessions (ap/log and ap/opsig: 4 hosted sessions, 34 sessions and 108 hours on other layouts; ap/index agrees on 34 and 108 and gives no hosted count).
+- Partly: pohc-2000 (the STB notice covers 1996; Dec 2000 rests on the cited RailAmerica 2000 annual report, not retrieved). csx-ple-date (Wikipedia P&LE gives 1992 in the lead and a 1993 lease of Three Rivers; the site's 1991 and Sept 1992 come from a Wikipedia CSX-predecessors list that was not opened; no ICC or STB record found).
+- Not found: shenango-dates (the page cites EPA, a DTE 8-K and the Beaver County Times, none retrieved; Wikipedia has no Shenango page). pov-island (the div11-mcr-nmra.info P&OV ICC valuation gives 11.2 miles built 1900-02, 6.07 miles after 1916, commandeered 20 Sep 1918, returned 1 Jul 1919; it does not give 2.04 miles in 1923 or 'one of only two island railroads').
+- Per audience: first-time visitor 8.5 (home and briefing clear, era consistent); crew member 8.5 (briefing, primer and counts agree); model railroader 8; local historian 7.5 (the four conflicts fixed, 2 claims partly and 2 not found).
 
 ### Website UX measured on 2026-12-07 after the uplift
 
