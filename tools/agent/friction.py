@@ -61,7 +61,6 @@ HOOK_REFUSAL = "PreToolUse:"
 FOLLOW_CALLS = 10
 FOLLOW_SECONDS = 900
 MATCH_WINDOW = 120
-PART_SHARE = 0.8
 EDIT_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
 PARTS = re.compile(r"&&|\|\||[;|\n]")
 QUOTES = "'\"()`$"
@@ -70,6 +69,7 @@ NO_WORK = frozenset({"cd", "echo", "true", "pwd", "date", "sleep", "printf", ":"
 LEADS = frozenset({"do", "then", "else", "!", "{", "(", "while", "if", "until", "time"})
 ASSIGNMENT = re.compile(r"\w+=")
 UNKNOWN_WORD = re.compile(r"[$`]|^\d*[<>&]")
+UNKNOWN_WORDS = re.compile(r"\S*[$`]\S*")
 RULE_ID = re.compile(r"BLOCKED \[([^\]]+)\]")
 
 
@@ -260,7 +260,8 @@ def read_calls(path: Path) -> list[Call]:
     ended: dict[str, str | None] = {}
     with path.open(encoding="utf-8", errors="replace") as f:
         for line in f:
-            if '"tool_use"' not in line and '"tool_result"' not in line:
+            # why: a live session may be writing its last line; an unfinished line is skipped, not the whole file
+            if not line.endswith("\n") or ('"tool_use"' not in line and '"tool_result"' not in line):
                 continue
             row = json.loads(line)
             # why: api-request rows repeat a message's tool calls with no time; the user and assistant rows hold them
@@ -287,9 +288,23 @@ def words(part: str) -> list[str]:
     return [w for w in found if w]
 
 
-def parts_of(text: str) -> list[frozenset[str]]:
+class Part(NamedTuple):
+    words: frozenset[str]
+    unknown: int
+
+
+def parts_of(text: str) -> list[Part]:
     # why: a word with $ or ` has no value until the shell runs it; the rules that block expansions see those
-    return [frozenset(got) for part in PARTS.split(text) if (got := words(part)) and got[0] not in NO_WORK]
+    return [
+        Part(frozenset(got), len(UNKNOWN_WORDS.findall(part)))
+        for part in PARTS.split(text)
+        if (got := words(part)) and got[0] not in NO_WORK
+    ]
+
+
+def same_part(blocked: Part, done: Part) -> bool:
+    # why: a later part with more words than the unknown ones can fill is other work (a fetch without its refspec)
+    return blocked.words <= done.words and len(done.words) <= len(blocked.words) + blocked.unknown
 
 
 def ran_anyway(blocked: Call, later: Iterable[Call]) -> bool:
@@ -298,7 +313,7 @@ def ran_anyway(blocked: Call, later: Iterable[Call]) -> bool:
     if blocked.tool == "edit":
         return any(c.text == blocked.text for c in later)
     wanted, done = parts_of(blocked.text), [p for c in later for p in parts_of(c.text)]
-    return bool(wanted) and all(any(len(w & d) >= PART_SHARE * len(w) for d in done) for w in wanted)
+    return bool(wanted) and all(any(same_part(w, d) for d in done) for w in wanted)
 
 
 def sort_calls(calls: list[Call]) -> list[Sorted]:
@@ -307,7 +322,7 @@ def sort_calls(calls: list[Call]) -> list[Sorted]:
         if call.refused is None:
             continue
         end = call.at + datetime.timedelta(seconds=FOLLOW_SECONDS)
-        later = [c for c in calls[i + 1 :] if c.refused is None and c.at <= end][:FOLLOW_CALLS]
+        later = [c for c in calls[i + 1 : i + 1 + FOLLOW_CALLS] if c.refused is None and c.at <= end]
         rule = RULE_ID.search(call.refused)
         kind: Literal["real", "false"] = "false" if ran_anyway(call, later) else "real"
         out.append(Sorted(call.at, call.session, call.text, rule[1] if rule else "", kind))

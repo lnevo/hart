@@ -242,6 +242,28 @@ class SortBlocks(unittest.TestCase):
         got = self.kinds(bash(1, f"{STASH} && ls b", 0, "git-write"), bash(2, "ls b", 5))
         self.assertEqual(got, ["real"])
 
+    def test_a_later_command_with_a_word_more_is_other_work(self) -> None:
+        got = self.kinds(
+            bash(1, "git fetch -q --prune origin main:main", 0, "git-fetch-form"),
+            bash(2, "git fetch -q --prune origin main", 5),
+        )
+        self.assertEqual(got, ["real"])
+        got = self.kinds(bash(1, "git checkout -- a.py", 0, "git-write"), bash(2, "git checkout -- a.py b.py", 5))
+        self.assertEqual(got, ["real"])
+
+    def test_the_window_is_the_next_calls_blocked_ones_included(self) -> None:
+        retries = [bash(n, "x=$(ls); wc a", n, "r") for n in range(2, friction.FOLLOW_CALLS + 2)]
+        got = self.kinds(bash(1, "x=$(ls); wc a", 0, "r"), *retries, bash(99, "wc a", 60))
+        self.assertEqual(got[0], "real")
+        self.assertEqual(got[-1], "false")
+
+    def test_an_unfinished_last_line_is_skipped_not_the_file(self) -> None:
+        path = self.folder / "agent.jsonl"
+        lines = [*bash(1, "R=/r; $R a", 0, "expansion-program"), *bash(2, "/r a", 3)]
+        path.write_text("\n".join(lines) + "\n" + lines[0][:40], encoding="utf-8")
+        by_session, bad = friction.read_sorted([self.folder], DAY1)
+        self.assertEqual((bad, [s.kind for s in by_session[SESSION]]), (0, ["false"]))
+
     def test_a_stop_after_the_block_is_real(self) -> None:
         self.assertEqual(self.kinds(bash(1, STASH, 0, "git-write")), ["real"])
 

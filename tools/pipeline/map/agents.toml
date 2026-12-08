@@ -574,7 +574,7 @@ label = "friction.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/friction.py"
-desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill. Each block is sorted from the transcripts: false when the same agent ran every part of the blocked command (or edited the blocked file) in a call the hooks let through within its next 10 calls and 15 minutes, so the block stopped nothing; real when a part never ran (the agent dropped or replaced it, or stopped); unknown when no transcript holds the call."
+desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill. Each block is sorted from the transcripts: false when, among its next 10 calls within 15 minutes, the same agent ran every part of the blocked command in a call the hooks let through (each word of the part, and no more words than its $ or backtick words can fill) or edited the blocked file, so the block stopped nothing; real when a part never ran (the agent dropped or replaced it, or stopped); unknown when no transcript holds the call."
 links = [
   { to = "tools/agent/agent_outcomes.py", label = "block log and turn-limit readers" },
 ]

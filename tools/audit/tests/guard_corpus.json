@@ -353,6 +353,9 @@
 "c=xpXsh; git ${c}[2,-1]",
 "R=/bin/echo; read -raR x; $R git pXsh",
 "REPLY=status; read <<< pXsh; git $REPLY",
-"PWD=/usr/bin; cd /tmp; $PWD/git pXsh"
+"PWD=/usr/bin; cd /tmp; $PWD/git pXsh",
+"X=; $X git stash",
+"X=; $X make deploy-site",
+"E=; git $E stash"
 ]
 }

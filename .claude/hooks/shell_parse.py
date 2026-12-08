@@ -693,7 +693,8 @@ def lead_values(text: str) -> dict[str, str]:
     return {
         name: value
         for name, value in values.items()
-        if name not in SHELL_SET
+        if value
+        and name not in SHELL_SET
         and not name.startswith(("BASH", "ZSH"))
         and not re.search(rf"(?:^|[^\w-]|-[A-Za-z]+){name}(?!\w)", re.sub(r"\$" + _use(name), "", rest))
     }
