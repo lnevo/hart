@@ -170,6 +170,20 @@ class Shortfall(unittest.TestCase):
         with self.assertRaisesRegex(CardPipelineError, "cannot read the waybill inventory"):
             api.record_printed(["A"], Path("/nonexistent/inv.csv"))
 
+    def test_read_inventory_says_cannot_read_once(self) -> None:
+        with self.assertRaises(CardPipelineError) as cm:
+            api.read_inventory(Path("/nonexistent/inv.csv"))
+        self.assertEqual(str(cm.exception).count("cannot read the waybill inventory"), 1)
+
+    def test_a_padded_code_stops_read_and_record_alike(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            inv = Path(tmp) / "inv.csv"
+            inv.write_bytes(b"shipment_code,on_hand_pairs\r\nA ,1\r\n")
+            for call in (lambda: api.read_inventory(inv), lambda: api.record_printed(["A"], inv)):
+                with self.assertRaisesRegex(CardPipelineError, "has spaces around it"):
+                    call()
+            self.assertEqual(inv.read_bytes(), b"shipment_code,on_hand_pairs\r\nA ,1\r\n")
+
     def test_the_real_inventory_reads(self) -> None:
         on_hand = api.read_inventory()
         self.assertIn("COAL-SHEN-BAILEY", on_hand)

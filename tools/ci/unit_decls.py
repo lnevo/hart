@@ -164,6 +164,7 @@ SIDECAR_MASTERS = (
     "ops/hart-ops/data/sts_shipments.csv",
     "ops/hart-ops/data/sts_stations.csv",
     "ops/hart-ops/data/trains.csv",
+    "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
     "www/scripts/archive_catalogue.csv",
     "www/scripts/layout_docs_labels.csv",
     "www/scripts/repo_guide_submodules.csv",

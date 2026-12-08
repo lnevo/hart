@@ -24,13 +24,14 @@ from typing import Any, NamedTuple
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import waybill_inventory  # noqa: E402
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 from card_errors import CardPipelineError  # noqa: E402
 
 BASE = REPO_ROOT / "ops/hart-ops"
 HART_ROOT = REPO_ROOT
-INVENTORY = BASE / "docs" / "print" / "waybills" / "HART_CC_Waybill_Inventory.csv"
+INVENTORY = waybill_inventory.path()
 
 # The STS stacks by name: live is the Pi (the default), uat the Mac's container, sandbox the Mac's scratch stack.
 STACK_URLS = {
@@ -158,9 +159,10 @@ def open_waybills(orders: Iterable[Mapping[str, Any]], session: int | None = Non
 def read_inventory(path: Path = INVENTORY) -> dict[str, int]:
     """{shipment_code: on_hand_pairs} of the inventory."""
     try:
-        with path.open(newline="", encoding="utf-8") as f:
-            return {r["shipment_code"]: int(r["on_hand_pairs"] or 0) for r in csv.DictReader(f)}
-    except (OSError, KeyError, ValueError) as exc:
+        return {code: int(r["on_hand_pairs"] or 0) for code, r in waybill_inventory.read(path).items()}
+    except waybill_inventory.InventoryError as exc:
+        raise CardPipelineError(str(exc)) from exc
+    except ValueError as exc:
         raise CardPipelineError(f"cannot read the waybill inventory {path}: {exc}") from exc
 
 
@@ -211,17 +213,9 @@ def record_printed(codes: Iterable[str], path: Path = INVENTORY) -> None:
     """
     printed = Counter(codes)
     try:
-        with path.open(newline="", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            fields = list(reader.fieldnames or [])
-            rows = list(reader)
-    except (OSError, csv.Error) as exc:
-        raise CardPipelineError(f"cannot read the waybill inventory {path}: {exc}") from exc
-    if "shipment_code" not in fields or "on_hand_pairs" not in fields:
-        raise CardPipelineError(f"{path} has no shipment_code or on_hand_pairs column")
-    long_rows = [r["shipment_code"] for r in rows if None in r]
-    if long_rows:
-        raise CardPipelineError(f"{path}: rows with more cells than the header: {', '.join(long_rows)}")
+        fields, rows = waybill_inventory.read_table(path)
+    except waybill_inventory.InventoryError as exc:
+        raise CardPipelineError(str(exc)) from exc
     missing = sorted(set(printed) - {r["shipment_code"] for r in rows})
     if missing:
         raise CardPipelineError(f"{path} has no row for {', '.join(missing)}: add it before recording a print")
