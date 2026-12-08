@@ -64,32 +64,7 @@ def validate(data: dict[str, Any]) -> None:
     """Refuse a master the page cannot draw: missing keys, bad dates, duplicate ids, scores off scale."""
     seen: set[str] = set()
     for cat in data.get("categories", []):
-        missing = CATEGORY_KEYS - cat.keys()
-        if missing:
-            raise CardsError(f"category {cat.get('id', '?')}: missing {sorted(missing)}")
-        if cat["scale"] not in CUTOFFS:
-            raise CardsError(f"category {cat['id']}: scale {cat['scale']!r} is not one of {sorted(CUTOFFS)}")
-        if cat["id"] in seen:
-            raise CardsError(f"category {cat['id']}: id used twice")
-        seen.add(cat["id"])
-        if not cat["scores"]:
-            raise CardsError(f"category {cat['id']}: no scores")
-        last = ""
-        for s in cat["scores"]:
-            day = s.get("date", "")
-            try:
-                date.fromisoformat(day)
-            except ValueError as exc:
-                raise CardsError(f"category {cat['id']}: bad date {day!r}") from exc
-            if day < last:
-                raise CardsError(f"category {cat['id']}: scores out of date order at {day}")
-            last = day
-            value = s.get("value")
-            if not isinstance(value, (int, float)) or not 0 <= value <= cat["scale"]:
-                raise CardsError(f"category {cat['id']} {day}: value {value!r} not on 0..{cat['scale']}")
-        table = cat.get("table")
-        if table and any(len(row) != len(table["columns"]) for row in table["rows"]):
-            raise CardsError(f"category {cat['id']}: a table row does not match its columns")
+        check_category(cat, seen)
     for item in data.get("unscored", []):
         try:
             date.fromisoformat(item.get("date", ""))
@@ -97,24 +72,61 @@ def validate(data: dict[str, Any]) -> None:
             raise CardsError(f"unscored {item.get('title', '?')}: bad date {item.get('date')!r}") from exc
     ids: set[str] = set()
     for dash in data.get("dashboards", []):
-        kind = dash.get("kind", "wave")
-        if kind not in ("wave", "build"):
-            raise CardsError(f"dashboard {dash.get('id', '?')}: kind {kind!r} is not wave or build")
-        missing = (BUILD_KEYS if kind == "build" else DASHBOARD_KEYS) - dash.keys()
-        if missing:
-            raise CardsError(f"dashboard {dash.get('id', '?')}: missing {sorted(missing)}")
-        if dash["id"] in ids:
-            raise CardsError(f"dashboard {dash['id']}: id used twice")
-        ids.add(dash["id"])
-        if not isinstance(dash.get("running", False), bool):
-            raise CardsError(f"dashboard {dash['id']}: running must be true or false")
-        if not STAMP.match(dash["start"]):
-            raise CardsError(f"dashboard {dash['id']}: start {dash['start']!r} is not YYYY-MM-DDTHH:MM")
-        if kind == "build":
-            if "store" in dash:
-                raise CardsError(f"dashboard {dash['id']}: a build dashboard has no store")
-            if not STAMP.match(dash["end"]) or dash["end"] < dash["start"]:
-                raise CardsError(f"dashboard {dash['id']}: end {dash['end']!r} is not YYYY-MM-DDTHH:MM after start")
+        check_dashboard(dash, ids)
+
+
+def check_category(cat: dict[str, Any], seen: set[str]) -> None:
+    missing = CATEGORY_KEYS - cat.keys()
+    if missing:
+        raise CardsError(f"category {cat.get('id', '?')}: missing {sorted(missing)}")
+    if cat["scale"] not in CUTOFFS:
+        raise CardsError(f"category {cat['id']}: scale {cat['scale']!r} is not one of {sorted(CUTOFFS)}")
+    if cat["id"] in seen:
+        raise CardsError(f"category {cat['id']}: id used twice")
+    seen.add(cat["id"])
+    if not cat["scores"]:
+        raise CardsError(f"category {cat['id']}: no scores")
+    check_scores(cat)
+    table = cat.get("table")
+    if table and any(len(row) != len(table["columns"]) for row in table["rows"]):
+        raise CardsError(f"category {cat['id']}: a table row does not match its columns")
+
+
+def check_scores(cat: dict[str, Any]) -> None:
+    last = ""
+    for s in cat["scores"]:
+        day = s.get("date", "")
+        try:
+            date.fromisoformat(day)
+        except ValueError as exc:
+            raise CardsError(f"category {cat['id']}: bad date {day!r}") from exc
+        if day < last:
+            raise CardsError(f"category {cat['id']}: scores out of date order at {day}")
+        last = day
+        value = s.get("value")
+        if not isinstance(value, (int, float)) or not 0 <= value <= cat["scale"]:
+            raise CardsError(f"category {cat['id']} {day}: value {value!r} not on 0..{cat['scale']}")
+
+
+def check_dashboard(dash: dict[str, Any], ids: set[str]) -> None:
+    kind = dash.get("kind", "wave")
+    if kind not in ("wave", "build"):
+        raise CardsError(f"dashboard {dash.get('id', '?')}: kind {kind!r} is not wave or build")
+    missing = (BUILD_KEYS if kind == "build" else DASHBOARD_KEYS) - dash.keys()
+    if missing:
+        raise CardsError(f"dashboard {dash.get('id', '?')}: missing {sorted(missing)}")
+    if dash["id"] in ids:
+        raise CardsError(f"dashboard {dash['id']}: id used twice")
+    ids.add(dash["id"])
+    if not isinstance(dash.get("running", False), bool):
+        raise CardsError(f"dashboard {dash['id']}: running must be true or false")
+    if not STAMP.match(dash["start"]):
+        raise CardsError(f"dashboard {dash['id']}: start {dash['start']!r} is not YYYY-MM-DDTHH:MM")
+    if kind == "build":
+        if "store" in dash:
+            raise CardsError(f"dashboard {dash['id']}: a build dashboard has no store")
+        if not STAMP.match(dash["end"]) or dash["end"] < dash["start"]:
+            raise CardsError(f"dashboard {dash['id']}: end {dash['end']!r} is not YYYY-MM-DDTHH:MM after start")
 
 
 def shown(score: dict[str, Any], cat: dict[str, Any]) -> str:

@@ -13,7 +13,7 @@ import tomllib
 import warnings
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -329,14 +329,15 @@ def repo_path(root: Path, path: str) -> str:
         raise CardError(f"{path} is outside {root}") from err
 
 
+class MeasureSetup(NamedTuple):
+    ruff: Path | None
+    cache: Path = rm.CACHE
+
+
 def grade_files(
-    root: Path,
-    paths: Sequence[str],
-    base: str,
-    rubric: Mapping[str, Any],
-    ruff: Path | None,
-    cache: Path = rm.CACHE,
+    root: Path, paths: Sequence[str], base: str, rubric: Mapping[str, Any], setup: MeasureSetup
 ) -> dict[str, Any]:
+    ruff, cache = setup
     paths = [repo_path(root, p) for p in paths]
     commit = rm.resolve(root, base)
     version = rm.check_ruff.version_of(ruff) if ruff else "none"
@@ -436,11 +437,7 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(bad) or "rubric OK")
             return 1 if bad else 0
         if args.command == "files":
-            if not args.paths:
-                raise CardError("files needs the paths to grade")
-            got_files = grade_files(ROOT, args.paths, args.commit or "origin/main", rubric, rm.ruff_binary(ROOT))
-            print_files(got_files)
-            return 1 if got_files["dropped"] or got_files["set_dropped"] else 0
+            return files_command(args.paths, args.commit or "origin/main", rubric)
         if args.command == "calibrate":
             for r in calibrate(ROOT, rubric):
                 where = r["category"] + (f" / {r['area']}" if "area" in r else "")
@@ -452,6 +449,19 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     out = args.out or proposal_path(got["commit"])
     write_atomic(out, json.dumps(got, indent=1, sort_keys=True) + "\n")
+    print_measure(got, out)
+    return 0
+
+
+def files_command(paths: Sequence[str], base: str, rubric: Mapping[str, Any]) -> int:
+    if not paths:
+        raise CardError("files needs the paths to grade")
+    got_files = grade_files(ROOT, paths, base, rubric, MeasureSetup(rm.ruff_binary(ROOT)))
+    print_files(got_files)
+    return 1 if got_files["dropped"] or got_files["set_dropped"] else 0
+
+
+def print_measure(got: Mapping[str, Any], out: Path) -> None:
     code = got["cards"]["code"]
     print(f"{got['commit'][:9]}: code {code['value']} ({code['letter']}), {got['files_measured_now']} files measured")
     for cat, card in got["cards"].items():
@@ -460,7 +470,6 @@ def main(argv: list[str] | None = None) -> int:
     if row := got["cards"].get("ax", {}).get("outcomes", {}).get("row"):
         print(f"  ax / {row[0]}: {row[2]}")
     print(f"wrote {out}; docs/report-cards/scores.json is not changed")
-    return 0
 
 
 if __name__ == "__main__":
