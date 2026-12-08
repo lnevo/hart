@@ -47,7 +47,7 @@ def _obj_at(path: Path, r: StagingDevice | DeviceRow) -> str:
     return master_at(path, r.user_name, getattr(r, "level", STAGING_LEVEL), r.layer)
 
 
-Lines = list[tuple[int, Mapping[str, str]]]  # (line, master row), as device_row_problems takes them
+Lines = list[tuple[int, Mapping[str, str]]]
 
 
 def _occupancy_problems(lines: Lines, block_levels: Mapping[str, Lines], where: str) -> list[str]:

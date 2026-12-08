@@ -1,5 +1,3 @@
-"""A device master row's assignment by its JMRI name and its one-sentence description (hartlib.devices holds both)."""
-
 from __future__ import annotations
 
 import re

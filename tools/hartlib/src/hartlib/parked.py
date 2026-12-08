@@ -167,7 +167,6 @@ class _Parking(NamedTuple):
         return section == "LogixNGDigitalActions" and _name(c) in self.actions
 
 
-# The tables sections a feature takes single children of (_Parking.takes); any other is parked whole or left.
 _CHILD_SECTIONS = ("sensors", "memories", "logixs", "conditionals", "LogixNGConditionalNGs", "LogixNGDigitalActions")
 
 
