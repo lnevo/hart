@@ -103,7 +103,9 @@ def live_problems(root: Path = ROOT, checker: C.Checker | None = None) -> list[s
     return problems
 
 
-def _base_keys(tmp: Path, side: str, files: list[str], texts: dict[str, str | None], key_cells: tuple[str, ...]) -> set[str]:
+def _base_keys(
+    tmp: Path, side: str, files: list[str], texts: dict[str, str | None], key_cells: tuple[str, ...]
+) -> set[str]:
     for p in (side, *files):
         (tmp / p).parent.mkdir(parents=True, exist_ok=True)
         (tmp / p).write_text(texts[p] or "", encoding="utf-8")
