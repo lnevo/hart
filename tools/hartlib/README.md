@@ -151,9 +151,12 @@ given out by `build_device_map.py`'s rule. A device row is keyed by its device I
 mast:5:B:west:single, a detector's det:<block id>; naming-layers step 5) and holds no name: `read()` gives `w.device`
 the name store's name (`devices.user_names`, a detector's its block's) and `w.id` the ID, so a rename in
 `devices_field.csv` changes no row and the frozen pins stay. A row with no JMRI device has an id of its own
-(`button:35`, `calibration:12`, `det:track:227-241#1`, `det:spare:2-2`; `wiring.own_id` checks the form): `w.row_id`
-holds it and `w.id` is empty. Only a button's, relay's or calibration relay's label is
-in `device`; a main or upper track detector keeps its plan key (switch_a, switch_b, parallel, half).
+(`button:35`, `calibration:north-staging-b`, `det:track:227-241#1`, `det:spare:north-staging-a-2`; `wiring.own_id`
+checks the form, a calibration relay's and a spare input's against the row's node): `w.row_id` holds it and `w.id` is
+empty. Only a button's, relay's or calibration relay's label is in `device`; a main or upper track detector keeps its
+plan key (switch_a, switch_b, parallel, half). A row names its node by its `node_id` in `lcos_nodes.csv`
+(`node:north-staging-b`); `read()` gives `w.node` the node's address and `w.node_id` the id. `hand_lists.read_mast_nodes`
+and `read_switch_nodes` read their `node` the same way (`MastNode.node`, `SwitchNode.node`: the address).
 
 ### `hartlib.hand_lists`
 

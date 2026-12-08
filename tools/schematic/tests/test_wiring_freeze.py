@@ -55,7 +55,7 @@ class TheNodes(unittest.TestCase):
 
     def test_a_frozen_turnout_keeps_its_number_and_the_rule_takes_the_next(self):
         nodes = self.nodes()
-        nodes.freeze(wires('2,turnout,switch:123,,,,,,42,0,OU1,"1,2",wired,\n'))
+        nodes.freeze(wires('2,turnout,switch:123,,,,,,node:north-main-a,0,OU1,"1,2",wired,\n'))
         self.assertEqual(nodes.take(42, "turnout"), (1, 4209))
         self.assertEqual(nodes.take_frozen("turnout", "Switch 123").index, 0)
         self.assertIsNone(nodes.take_frozen("turnout", "Switch 123"))  # once
@@ -63,7 +63,7 @@ class TheNodes(unittest.TestCase):
     def test_a_head_goes_round_frozen_pins(self):
         nodes = self.nodes()
         nodes.taken[(42, "turnout")] = {0, 1}  # one 12V board: OU1
-        nodes.freeze(wires('2,head,mast:123:B:west:top,,,,,,42,0,OU2,"1,2,3",wired,\n'))
+        nodes.freeze(wires('2,head,mast:123:B:west:top,,,,,,node:north-main-a,0,OU2,"1,2,3",wired,\n'))
         place = lambda pins: nodes.place_mast(2, "North", pins, prefer=[42])  # noqa: E731
         self.assertEqual(place((3,)), (42, [(1, 4233, ((2, 4), (2, 5), (2, 6)))]))  # OU2-4..6, not on 1..3
         self.assertEqual(place((3,)), (42, [(2, 4234, ((3, 1), (3, 2), (3, 3)))]))  # OU2-7, 8 too few: OU3
@@ -74,7 +74,7 @@ class TheNodes(unittest.TestCase):
     def test_a_frozen_turnout_board_is_never_a_heads(self):
         """Switch 123 frozen on Turnout 7 (OU2): OU2 is a 12V board, so the rule's heads go on OU3."""
         nodes = self.nodes()
-        nodes.freeze(wires('2,turnout,switch:123,,,,,,42,7,OU2,"7,8",wired,\n'))
+        nodes.freeze(wires('2,turnout,switch:123,,,,,,node:north-main-a,7,OU2,"7,8",wired,\n'))
         self.assertEqual(nodes.n12(42), 2)
         node, (top, _bottom) = nodes.place_mast(2, "North", (3, 3), prefer=[42])
         self.assertEqual((node, top.ports[0]), (42, (3, 1)))
@@ -83,7 +83,7 @@ class TheNodes(unittest.TestCase):
         """A head frozen on OU2: the rule's turnouts take OU1 (Turnout 0 to 3) and not OU2 (4 to 7, LCOS's last),
         so a fifth turnout on the node stops, naming the frozen board."""
         nodes = self.nodes()
-        nodes.freeze(wires('2,head,mast:1:A:west:single,,,,,,42,0,OU2,"1,2,3",wired,\n'))
+        nodes.freeze(wires('2,head,mast:1:A:west:single,,,,,,node:north-main-a,0,OU2,"1,2,3",wired,\n'))
         self.assertEqual([nodes.take(42, "turnout")[0] for _ in range(4)], [0, 1, 2, 3])
         nodes.check_boards()  # OU1 turnouts, OU2 the head
         with self.assertRaisesRegex(
@@ -97,8 +97,8 @@ class TheNodes(unittest.TestCase):
         nodes = self.nodes()
         nodes.freeze(
             wires(
-                '2,turnout,switch:123,,,,,,42,0,OU1,"1,2",wired,\n'
-                '2,head,mast:1:A:west:single,,,,,,42,0,OU1,"3,4,5",wired,\n'
+                '2,turnout,switch:123,,,,,,node:north-main-a,0,OU1,"1,2",wired,\n'
+                '2,head,mast:1:A:west:single,,,,,,node:north-main-a,0,OU1,"3,4,5",wired,\n'
             )
         )
         with self.assertRaisesRegex(bdm.MapError, "node 42: heads on OU1, a 12V board a turnout is on"):
@@ -106,8 +106,8 @@ class TheNodes(unittest.TestCase):
         nodes = self.nodes()
         nodes.freeze(
             wires(
-                '2,turnout,switch:123,,,,,,42,0,OU1,"1,2",wired,\n'
-                '2,head,mast:1:A:west:single,,,,,,42,0,OU2,"6,7,8",wired,\n'
+                '2,turnout,switch:123,,,,,,node:north-main-a,0,OU1,"1,2",wired,\n'
+                '2,head,mast:1:A:west:single,,,,,,node:north-main-a,0,OU2,"6,7,8",wired,\n'
             )
         )
         nodes.used[42]["block"] = 1
@@ -117,18 +117,18 @@ class TheNodes(unittest.TestCase):
     def test_a_frozen_head_above_the_last_board_stops(self):
         """One head on OU9 passes the count of boards (1 of 5) but the node has no OU9."""
         nodes = self.nodes()
-        nodes.freeze(wires('2,head,mast:1:A:west:single,,,,,,42,0,OU9,"1,2,3",wired,\n'))
+        nodes.freeze(wires('2,head,mast:1:A:west:single,,,,,,node:north-main-a,0,OU9,"1,2,3",wired,\n'))
         with self.assertRaisesRegex(bdm.MapError, "node 42: a head is on OU9"):
             nodes.check_boards()
 
     def test_a_frozen_head_across_two_boards_holds_both(self):
         nodes = self.nodes()
-        nodes.freeze(wires('2,head,mast:1:A:west:single,,,,,,42,0,OU2,"7,8,OU3-1",wired,\n'))
+        nodes.freeze(wires('2,head,mast:1:A:west:single,,,,,,node:north-main-a,0,OU2,"7,8,OU3-1",wired,\n'))
         self.assertEqual((nodes.boards[42][2], nodes.boards[42][3]), ({7, 8}, {1}))
 
     def test_a_frozen_device_on_a_node_the_rule_does_not_hold_stops(self):
         with self.assertRaisesRegex(bdm.MapError, "Switch 9 is on node 13, which lcos_nodes.csv does not list"):
-            self.nodes().freeze(wires('2,turnout,switch:9,,,,,,13,0,OU1,"1,2",wired,\n'))
+            self.nodes().freeze(wires('2,turnout,switch:9,,,,,,node:west-staging-b,0,OU1,"1,2",wired,\n'))
 
     def test_what_a_node_gives_out_is_read_by_field(self):
         nodes = self.nodes()
@@ -246,16 +246,21 @@ class TheNodes(unittest.TestCase):
 
     def test_mast_nodes_csv_is_read_and_checked(self):
         p = Path(tempfile.mkdtemp()) / "mast_nodes.csv"
-        p.write_text("level,id,node,supply,notes\n2,mast:9:B:east,42,12V,x\n3,mast:201:C:east,23,,\n")
+        p.write_text(
+            "level,id,node,supply,notes\n2,mast:9:B:east,node:north-main-a,12V,x\n3,mast:201:C:east,node:west-upper-a,,\n"
+        )
         self.assertEqual(
             hand_lists.read_mast_nodes(p),
-            {"mast:9:B:east": MastNode(2, 42, True, "x"), "mast:201:C:east": MastNode(3, 23, False)},
+            {
+                "mast:9:B:east": MastNode(2, 42, True, "x", "node:north-main-a"),
+                "mast:201:C:east": MastNode(3, 23, False, "", "node:west-upper-a"),
+            },
         )
         for bad, why in (
-            ("1,mast:9:B:east,42,,", "level"),
-            ("2,switch:9,42,,", "no mast ID"),
-            ("2,mast:9:B:east,x,,", "not a number"),
-            ("2,mast:9:B:east,42,24V,", "supply"),
+            ("1,mast:9:B:east,node:north-main-a,,", "level"),
+            ("2,switch:9,node:north-main-a,,", "no mast ID"),
+            ("2,mast:9:B:east,42,,", "mast_nodes.csv line 2: node '42' is no node_id of lcos_nodes.csv"),
+            ("2,mast:9:B:east,node:north-main-a,24V,", "supply"),
         ):
             p.write_text("level,id,node,supply,notes\n" + bad + "\n")
             with self.assertRaisesRegex(hand_lists.HandListError, why):
@@ -263,18 +268,33 @@ class TheNodes(unittest.TestCase):
 
     def test_switch_nodes_csv_is_read_and_checked(self):
         p = Path(tempfile.mkdtemp()) / "switch_nodes.csv"
-        p.write_text("level,switch,node,notes\n2,123,22,x\n3,201,53,\n")
+        p.write_text("level,switch,node,notes\n2,123,node:north-upper-a,x\n3,201,node:west-upper-b,\n")
         self.assertEqual(
             hand_lists.read_switch_nodes(p),
-            {"123": hand_lists.SwitchNode(2, 22, "x"), "201": hand_lists.SwitchNode(3, 53)},
+            {
+                "123": hand_lists.SwitchNode(2, 22, "x", "node:north-upper-a"),
+                "201": hand_lists.SwitchNode(3, 53, "", "node:west-upper-b"),
+            },
         )
-        for bad, why in (("1,123,22,", "level"), ("2,,22,", "empty"), ("2,123,x,", "not a number")):
+        for bad, why in (
+            ("1,123,node:north-upper-a,", "level"),
+            ("2,,node:north-upper-a,", "empty"),
+            ("2,123,x,", "switch_nodes.csv line 2: node 'x' is no node_id of lcos_nodes.csv"),
+        ):
             p.write_text("level,switch,node,notes\n" + bad + "\n")
             with self.assertRaisesRegex(hand_lists.HandListError, why):
                 hand_lists.read_switch_nodes(p)
-        p.write_text("level,switch,node,notes\n2,123,22,\n3,123,22,\n")
+        p.write_text("level,switch,node,notes\n2,123,node:north-upper-a,\n3,123,node:north-upper-a,\n")
         with self.assertRaisesRegex(hand_lists.HandListError, "listed twice"):
             hand_lists.read_switch_nodes(p)
+
+    def test_a_copy_s_lcos_nodes_csv_beside_the_list_is_read(self):
+        """A test copy's lcos_nodes.csv in the list's folder gives the addresses; with none, the repo's does."""
+        d = Path(tempfile.mkdtemp())
+        (d / "lcos_nodes.csv").write_text("node_id,level,area,address,source\nnode:north-main-a,2,North,77,\n")
+        (d / "switch_nodes.csv").write_text("level,switch,node,notes\n2,123,node:north-main-a,\n")
+        self.assertEqual(hand_lists.read_switch_nodes(d / "switch_nodes.csv")["123"].node, 77)
+        self.assertEqual(hand_lists.read_switch_nodes(d / "switch_nodes.csv", {"node:north-main-a": 5})["123"].node, 5)
 
     def test_a_listed_switch_stays_in_its_zone_on_a_listed_node(self):
         nodes = bdm.Nodes(
@@ -310,13 +330,13 @@ class TheNodes(unittest.TestCase):
         self.assertEqual({k: str(v.node) for k, v in listed.items()}, placed)
 
     def test_a_frozen_row_with_no_lcos_number_stops_by_name(self):
-        (wire,) = wires('2,turnout,switch:123,,,,,,42,0,OU1,"1,2",wired,\n')
+        (wire,) = wires('2,turnout,switch:123,,,,,,node:north-main-a,0,OU1,"1,2",wired,\n')
         with self.assertRaisesRegex(bdm.MapError, "Switch 123 has no LCOS number to freeze"):
             self.nodes().freeze([wire._replace(index=None)])
 
     def test_a_frozen_row_the_map_does_not_use_stops(self):
         nodes = self.nodes()
-        nodes.freeze(wires('2,turnout,switch:999,,,,,,42,0,OU1,"1,2",wired,\n'))
+        nodes.freeze(wires('2,turnout,switch:999,,,,,,node:north-main-a,0,OU1,"1,2",wired,\n'))
         with self.assertRaisesRegex(
             bdm.MapError,
             "frozen rows for devices the device map does not give: "
@@ -361,9 +381,9 @@ class TheBuild(unittest.TestCase):
         other device takes those numbers or pins."""
         got = self.build(
             wires(
-                '2,turnout,switch:123,,,,,,22,7,OU2,"7,8",wired,\n'
-                '2,head,mast:123:B:west:top,,,,,,22,8,OU4,"1,2,3",wired,\n'
-                '2,head,mast:123:B:west:bottom,,,,,,22,9,OU4,"4,5,6",wired,\n'
+                '2,turnout,switch:123,,,,,,node:north-upper-a,7,OU2,"7,8",wired,\n'
+                '2,head,mast:123:B:west:top,,,,,,node:north-upper-a,8,OU4,"1,2,3",wired,\n'
+                '2,head,mast:123:B:west:bottom,,,,,,node:north-upper-a,9,OU4,"4,5,6",wired,\n'
             )
         )
         t = got[("turnout", "Switch 123")]
@@ -392,15 +412,15 @@ class TheBuild(unittest.TestCase):
         """Ports as wired, not three in a row: the comment gives them, and the rule's heads keep off them."""
         got = self.build(
             wires(
-                '2,head,mast:123:B:west:top,,,,,,42,8,OU4,"2,4,6",wired,\n'
-                '2,head,mast:123:B:west:bottom,,,,,,42,9,OU4,"1,3,5",wired,\n'
+                '2,head,mast:123:B:west:top,,,,,,node:north-main-a,8,OU4,"2,4,6",wired,\n'
+                '2,head,mast:123:B:west:bottom,,,,,,node:north-main-a,9,OU4,"1,3,5",wired,\n'
             )
         )
         self.assertEqual(got[("head", "Head 124LA Top")]["comment"], "Node: 42 Signal: 8 | OU: 4 Ports: 2,4,6")
 
     def test_freezing_a_mast_by_halves_stops(self):
         with self.assertRaisesRegex(bdm.MapError, "Mast 124LA: wiring.csv freezes 1 of its 2 head"):
-            self.build(wires('2,head,mast:123:B:west:top,,,,,,42,8,OU4,"1,2,3",wired,\n'))
+            self.build(wires('2,head,mast:123:B:west:top,,,,,,node:north-main-a,8,OU4,"1,2,3",wired,\n'))
 
     def test_the_freeze_gives_the_same_map(self):
         """Freezing a control point as the rule has it changes no device row."""
@@ -524,32 +544,38 @@ class TheCommand(unittest.TestCase):
                 for r in got
             ],
             [
-                ("turnout", "switch:9", "", "", "42", "0", "OU1", "1,2"),  # the LCC alias follows it
-                ("detector", "det:os:9", "", "", "42", "1", "", ""),
-                ("detector", "det:track:9-11", "", "9", "42", "2", "", ""),
+                ("turnout", "switch:9", "", "", "node:north-main-a", "0", "OU1", "1,2"),  # the LCC alias follows it
+                ("detector", "det:os:9", "", "", "node:north-main-a", "1", "", ""),
+                ("detector", "det:track:9-11", "", "9", "node:north-main-a", "2", "", ""),
             ],
-        )  # its own id, the track key
+        )  # its own id, the track key; the node by its node_id, not the address the wiring text gives
         self.assertTrue(all(r["status"] == "wired" for r in got))
 
+    def test_a_node_lcos_nodes_csv_does_not_list_stops_the_freeze(self):
+        with self.assertRaisesRegex(fw.FreezeError, "CP 9: switch:9: node 42 is no address of lcos_nodes.csv"):
+            fw.freeze_rows("CP 9", self.ROWS, self.KEYS, set(), "2026-11-21", {"52": "node:north-main-b"})
+
     def test_a_planned_row_turns_wired_and_a_second_freeze_adds_nothing(self):
-        planned = HEAD + "2,detector,det:track:9-11,,9,11,,,42,2,,,planned,the owner's pin\n"
+        planned = HEAD + "2,detector,det:track:9-11,,9,11,,,node:north-main-a,2,,,planned,the owner's pin\n"
         rows = fw.freeze_rows("CP 9", self.ROWS, self.KEYS, set(), "2026-11-21")
         text, added, turned = fw.merge(planned, rows)
         self.assertEqual((len(added), len(turned)), (2, 1))
-        self.assertIn("2,detector,det:track:9-11,,9,11,,,42,2,,,wired,\"the owner's pin; frozen from", text)
+        self.assertIn(
+            "2,detector,det:track:9-11,,9,11,,,node:north-main-a,2,,,wired,\"the owner's pin; frozen from", text
+        )
         again, added, turned = fw.merge(text, rows)
         self.assertEqual((again, added, turned), (text, [], []))
 
     def test_a_planned_row_the_map_does_not_follow_stops(self):
-        planned = HEAD + "2,detector,det:track:9-11,,9,11,,,42,5,,,planned,the owner's pin\n"
+        planned = HEAD + "2,detector,det:track:9-11,,9,11,,,node:north-main-a,5,,,planned,the owner's pin\n"
         rows = fw.freeze_rows("CP 9", self.ROWS, self.KEYS, set(), "2026-11-21")
         with self.assertRaisesRegex(
-            fw.FreezeError, "wiring.csv plans node 42 input 5, the device map has node 42 input 2"
+            fw.FreezeError, "wiring.csv plans node:north-main-a input 5, the device map has node:north-main-a input 2"
         ):
             fw.merge(planned, rows)
 
     def test_stray_spaces_are_read_as_wiring_csv_reads_them(self):
-        planned = HEAD + " 2 ,detector,det:track:9-11,,9,11,,,42,2,,,planned ,\n"
+        planned = HEAD + " 2 ,detector,det:track:9-11,,9,11,,,node:north-main-a,2,,,planned ,\n"
         rows = fw.freeze_rows("CP 9", self.ROWS, self.KEYS, set(), "2026-11-21")
         _text, added, turned = fw.merge(planned, rows)
         self.assertEqual((len(added), len(turned)), (2, 1))
@@ -564,9 +590,9 @@ class TheCommand(unittest.TestCase):
                 layer="occupancy",
                 role="helix",
                 user_name="BS Helix Outer",
-                system_name="M2S4101",
-                node="41",
-                comment="Node: 41 Block: 2",
+                system_name="M2S3101",
+                node="31",
+                comment="Node: 31 Block: 2",
                 blocks="Track Helix Outer",
                 id="det:block:131AA-helix",
             )
@@ -574,7 +600,7 @@ class TheCommand(unittest.TestCase):
         got = fw.freeze_rows("CP 127", rows, {}, {"Track Helix Outer"}, "2026-11-21")
         self.assertEqual(
             [(r["kind"], r["id"], r["node"], r["index"]) for r in got],
-            [("detector", "det:block:131AA-helix", "41", "2")],
+            [("detector", "det:block:131AA-helix", "node:helix-upper-b", "2")],
         )
         with self.assertRaisesRegex(fw.FreezeError, "no main or upper control point 'Princess'"):
             fw.freeze_rows("Princess", rows, {}, {"Track Helix Outer"}, "2026-11-21")
@@ -710,7 +736,7 @@ class OsPins(unittest.TestCase):
     def test_an_os_block_is_pinned_by_its_id(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "wiring.csv"
-            p.write_text(HEAD + "2,detector,det:os:123,,,,,,42,1,,,wired,\n", encoding="utf-8")
+            p.write_text(HEAD + "2,detector,det:os:123,,,,,,node:north-main-a,1,,,wired,\n", encoding="utf-8")
             self.assertEqual(bdm.read_pins(p, found=[], split=set()), {"OS Switch 123": (42, 0)})
 
 

@@ -550,9 +550,11 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
         def swap(text):
             return text.replace(
-                "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,det:block:7A-13C,,,,,,13,7,,,wired,"
+                "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,",
+                "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,7,,,wired,",
             ).replace(
-                "1,detector,det:block:11B-end,,,,,,13,7,,,wired,", "1,detector,det:block:11B-end,,,,,,13,1,,,wired,"
+                "1,detector,det:block:11B-end,,,,,,node:west-staging-b,7,,,wired,",
+                "1,detector,det:block:11B-end,,,,,,node:west-staging-b,1,,,wired,",
             )
 
         got = self.by(self.rows(pins=swap))
@@ -579,8 +581,10 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         rewired block's detector (the occupancy part of its comment) on the same build."""
 
         def swap(text):
-            return text.replace("1,detector,det:os:9,,,,,,13,8,", "1,detector,det:os:9,,,,,,13,2,").replace(
-                "1,detector,det:os:11,,,,,,13,2,", "1,detector,det:os:11,,,,,,13,8,"
+            return text.replace(
+                "1,detector,det:os:9,,,,,,node:west-staging-b,8,", "1,detector,det:os:9,,,,,,node:west-staging-b,2,"
+            ).replace(
+                "1,detector,det:os:11,,,,,,node:west-staging-b,2,", "1,detector,det:os:11,,,,,,node:west-staging-b,8,"
             )
 
         got, want = self.by(self.rows(pins=swap)), self.by(self.rows())
@@ -635,31 +639,31 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
     def test_pins_that_do_not_fit_stop(self):
         for pins, msg in (
             (
-                lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n", ""),
+                lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n", ""),
                 "staging block Track Barn: its detector BS Barn has no level 1 row",
             ),
             # wiring.csv keys a pin by its block's id: an id staging draws no block for, and one the master lacks
             (
-                lambda t: t + "1,detector,det:mast:5:B:west,,,,,,5,1,,,wired,\n",
+                lambda t: t + "1,detector,det:mast:5:B:west,,,,,,node:helix-staging-c,1,,,wired,\n",
                 r"staging has no block Mast 6LB \(mast:5:B:west\)",
             ),
             (
-                lambda t: t + "1,detector,det:block:99Z-end,,,,,,5,1,,,wired,\n",
+                lambda t: t + "1,detector,det:block:99Z-end,,,,,,node:helix-staging-c,1,,,wired,\n",
                 "block:99Z-end is no level 1 device of the device master",
             ),
             (
                 lambda t: t.replace(
-                    "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,",
-                    "1,detector,det:block:37B-helix,,,,,,13,1,,,wired,",
+                    "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,",
+                    "1,detector,det:block:37B-helix,,,,,,node:west-staging-b,1,,,wired,",
                 ),
                 "Track Helix Inner is a helix block",
             ),
             (
                 lambda t: t.replace(
-                    "2,detector,det:block:131AA-helix,,,,,,31,2,,,planned,",
-                    "2,detector,det:block:131AA-helix,,,,,,31,x,,,planned,",
+                    "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,2,,,planned,",
+                    "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,x,,,planned,",
                 ),
-                "node, index and ports are numbers",
+                "index and ports are numbers",
             ),
         ):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
@@ -670,8 +674,12 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         spare row and the old spare row of 2-2 goes: a spare is wiring.csv's alone, so nothing stops."""
         got = self.rows(
             pins=lambda t: t.replace(
-                "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,", "1,detector,det:spare:13-1,,,,,,13,1,,,wired,"
-            ).replace("1,detector,det:spare:2-2,,,,,,2,2,,,wired,", "1,detector,det:block:7A-13C,,,,,,2,2,,,wired,")
+                "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,",
+                "1,detector,det:spare:west-staging-b-1,,,,,,node:west-staging-b,1,,,wired,",
+            ).replace(
+                "1,detector,det:spare:north-staging-a-2,,,,,,node:north-staging-a,2,,,wired,",
+                "1,detector,det:block:7A-13C,,,,,,node:north-staging-a,2,,,wired,",
+            )
         )
         by = self.by(got)
         self.assertEqual(by[("occupancy", "BS Barn")]["system_name"], "M2S201")
@@ -899,9 +907,18 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
 
         def swap(t):
             return (
-                t.replace('1,turnout,switch:1,,,,,,4,0,OU1,"1,2"', "1,turnout,switch:1,,,,,,4,9,OU1,X")
-                .replace('1,turnout,switch:3,,,,,,4,1,OU1,"3,4"', '1,turnout,switch:3,,,,,,4,0,OU1,"1,2"')
-                .replace("1,turnout,switch:1,,,,,,4,9,OU1,X", '1,turnout,switch:1,,,,,,4,1,OU1,"3,4"')
+                t.replace(
+                    '1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,2"',
+                    "1,turnout,switch:1,,,,,,node:peninsula-staging-a,9,OU1,X",
+                )
+                .replace(
+                    '1,turnout,switch:3,,,,,,node:peninsula-staging-a,1,OU1,"3,4"',
+                    '1,turnout,switch:3,,,,,,node:peninsula-staging-a,0,OU1,"1,2"',
+                )
+                .replace(
+                    "1,turnout,switch:1,,,,,,node:peninsula-staging-a,9,OU1,X",
+                    '1,turnout,switch:1,,,,,,node:peninsula-staging-a,1,OU1,"3,4"',
+                )
             )
 
         by = {r["user_name"]: r for r in self.rows(swap)}
@@ -923,7 +940,10 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
         got = {
             r["user_name"]: r
             for r in self.rows(
-                lambda t: t.replace('1,turnout,switch:13,,,,,,4,3,OU1,"7,8"', '1,turnout,switch:13,,,,,,13,5,OU3,"1,2"')
+                lambda t: t.replace(
+                    '1,turnout,switch:13,,,,,,node:peninsula-staging-a,3,OU1,"7,8"',
+                    '1,turnout,switch:13,,,,,,node:west-staging-b,5,OU3,"1,2"',
+                )
             )
         }
         self.assertEqual(got["Switch 13"]["system_name"], "M2T1313")
@@ -1003,17 +1023,20 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
     def test_rows_that_do_not_match_stop(self):
         for edit, msg in (
             (
-                lambda t: t.replace('1,turnout,switch:1,,,,,,4,0,OU1,"1,2",wired,\n', ""),
+                lambda t: t.replace('1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,2",wired,\n', ""),
                 "staging turnout Switch 1: no turnout row for switch:1 in wiring.csv",
             ),
             # wiring.csv keys a turnout by its id: one the device master lacks is refused as it is read
             (
-                lambda t: t + '1,turnout,switch:999,,,,,,5,0,OU1,"1,2",wired,\n',
+                lambda t: t + '1,turnout,switch:999,,,,,,node:helix-staging-c,0,OU1,"1,2",wired,\n',
                 "switch:999 is no level 1 device of the device master",
             ),
             (
-                lambda t: t.replace("1,turnout,switch:13,,,,,,4,3,", "1,turnout,switch:13,,,,,,41,3,"),
-                "turnout Switch 13 is on node 41, no staging node",
+                lambda t: t.replace(
+                    "1,turnout,switch:13,,,,,,node:peninsula-staging-a,3,",
+                    "1,turnout,switch:13,,,,,,node:helix-upper-b,3,",
+                ),
+                "turnout Switch 13 is on node 31, no staging node",
             ),
         ):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
@@ -1032,8 +1055,8 @@ class StagingPins(unittest.TestCase):
 
     def test_read(self):
         got = self.read(
-            "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n1,detector,det:spare:2-2,,,,,,2,2,,,wired,spare\n"
-            "3,detector,det:block:131BB-helix,,,,,,41,1,,,planned,\n"
+            "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n1,detector,det:spare:north-staging-a-2,,,,,,node:north-staging-a,2,,,wired,spare\n"
+            "3,detector,det:block:131BB-helix,,,,,,node:helix-upper-b,1,,,planned,\n"
         )
         self.assertEqual(
             [(p.block, p.id, p.sensor, p.wiring, p.input) for p in got],
@@ -1047,14 +1070,24 @@ class StagingPins(unittest.TestCase):
     def test_bad_rows_stop(self):
         barn, eh1 = "1,detector,det:block:7A-13C,", "1,detector,det:block:11B-end,"
         for text, msg in (
-            (barn + ",7,13,,,13,1,,,wired,\n", "named by its block's id alone"),
-            (barn + ",,,,,41,1,,,wired,\n", "node 41 is no staging node"),
-            (barn + ",,,,,13,9,,,wired,\n", "a detector's index is 1 to 8, not 9"),
-            (barn + ",,,,,13,x,,,wired,\n", "node, index and ports are numbers"),
-            (barn + ",,,,,13,1,,,wired,\n" + eh1 + ",,,,,13,1,,,wired,\n", "node 13 Block 1 is line 2's as well"),
-            (barn + ",,,,,13,1,,,wired,\n" + barn + ",,,,,13,2,,,wired,\n", "det:block:7A-13C is line 2's as well"),
-            ("1,detector,det:block:7A-13C,Track Barn,,,,,13,1,,,wired,\n", "a detector is named by its id, not device"),
-            ("1,detector,block:7A-13C,,,,,,13,1,,,wired,\n", "a detector's id starts det:"),
+            (barn + ",7,13,,,node:west-staging-b,1,,,wired,\n", "named by its block's id alone"),
+            (barn + ",,,,,node:helix-upper-b,1,,,wired,\n", "node 31 is no staging node"),
+            (barn + ",,,,,node:west-staging-b,9,,,wired,\n", "a detector's index is 1 to 8, not 9"),
+            (barn + ",,,,,node:west-staging-b,x,,,wired,\n", "index and ports are numbers"),
+            (barn + ",,,,,13,1,,,wired,\n", "line 2: node '13' is no node_id of lcos_nodes.csv"),
+            (
+                barn + ",,,,,node:west-staging-b,1,,,wired,\n" + eh1 + ",,,,,node:west-staging-b,1,,,wired,\n",
+                "node 13 Block 1 is line 2's as well",
+            ),
+            (
+                barn + ",,,,,node:west-staging-b,1,,,wired,\n" + barn + ",,,,,node:west-staging-b,2,,,wired,\n",
+                "det:block:7A-13C is line 2's as well",
+            ),
+            (
+                "1,detector,det:block:7A-13C,Track Barn,,,,,node:west-staging-b,1,,,wired,\n",
+                "a detector is named by its id, not device",
+            ),
+            ("1,detector,block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n", "a detector's id starts det:"),
         ):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
                 self.read(text)

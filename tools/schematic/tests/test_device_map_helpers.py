@@ -49,13 +49,13 @@ class Readers(TempFiles):
         det:block:131AA-helix) found in the helix map, so a renamed helix track keeps its detector."""
         p = self.file(
             "wiring.csv",
-            WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,41,2,,,planned,\n"
-            "2,detector,det:track:107-109,,107,109,,,42,1,,,planned,\n"
-            "2,detector,det:os:107,,,,,,42,2,,,planned,\n"
-            "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n",
+            WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,2,,,planned,\n"
+            "2,detector,det:track:107-109,,107,109,,,node:north-main-a,1,,,planned,\n"
+            "2,detector,det:os:107,,,,,,node:north-main-a,2,,,planned,\n"
+            "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n",
         )
-        self.assertEqual(bdm.helix_pins(p), {"block:39B-helix": (41, 1)})
-        self.assertEqual(bdm.helix_pins(p, {"131A": "block:37B-helix"}), {"block:37B-helix": (41, 1)})
+        self.assertEqual(bdm.helix_pins(p), {"block:39B-helix": (31, 1)})
+        self.assertEqual(bdm.helix_pins(p, {"131A": "block:37B-helix"}), {"block:37B-helix": (31, 1)})
         with self.assertRaisesRegex(
             bdm.MapError,
             r"line 2: det:block:131AA-helix is on helix switch 131A, which the "
@@ -67,7 +67,9 @@ class Readers(TempFiles):
         self.assertEqual(bdm.helix_pins(), {"block:39B-helix": (31, 1), "block:37B-helix": (31, 0)})
 
     def test_a_bad_wiring_file_is_a_map_error(self):
-        p = self.file("wiring.csv", WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,41,9,,,planned,\n")
+        p = self.file(
+            "wiring.csv", WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,9,,,planned,\n"
+        )
         with self.assertRaisesRegex(bdm.MapError, "index is 1 to 8"):
             bdm.helix_pins(p)
 
@@ -474,9 +476,11 @@ class TheSplit(TempFiles):
 
     def test_a_patched_reader_path_reaches_the_builders_readers(self):
         """The readers' default paths are device_map_inputs' (its docstring): patched there, the builder reads it."""
-        p = self.file("wiring.csv", WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,41,3,,,planned,\n")
+        p = self.file(
+            "wiring.csv", WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,3,,,planned,\n"
+        )
         with unittest.mock.patch.object(inputs, "WIRING", p):
-            self.assertEqual(bdm.helix_pins(), {"block:39B-helix": (41, 2)})
+            self.assertEqual(bdm.helix_pins(), {"block:39B-helix": (31, 2)})
 
     def test_run_as_a_script_the_builder_is_the_running_module(self):
         """python3 build_device_map.py: builder() gets the running module, not a second copy loaded by name."""
@@ -498,7 +502,7 @@ class TheSplit(TempFiles):
         """The reader takes the tracks it resolves against; the builder's read_pins gives the solved schematic's."""
         with self.assertRaises(TypeError):
             inputs.read_pins(None)  # pylint: disable=no-value-for-parameter
-        p = self.file("wiring.csv", WIRING_HEAD + "2,detector,det:os:123,,,,,,42,1,,,planned,\n")
+        p = self.file("wiring.csv", WIRING_HEAD + "2,detector,det:os:123,,,,,,node:north-main-a,1,,,planned,\n")
         self.assertEqual(inputs.read_pins(p, [], set()), {"OS Switch 123": (42, 0)})
         self.assertEqual(bdm.read_pins(p, found=[], split=set()), {"OS Switch 123": (42, 0)})
 

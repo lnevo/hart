@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import paths
 from .errors import FactsError
 from .levels import Level, parse_level
 from .railroad_facts import _int, _where, read_rows
@@ -24,6 +26,8 @@ class LcosNode:
 
 
 NODE_ID = re.compile(r"node:[a-z]+-(staging|main|upper)-[a-z]+")
+FILE = "lcos_nodes.csv"
+PATH = paths.LAYOUT_DATA / "schematic" / FILE
 
 
 def read_lcos_nodes(path: Path) -> list[LcosNode]:
@@ -47,3 +51,31 @@ def read_lcos_nodes(path: Path) -> list[LcosNode]:
         level = parse_level(r["level"], where)
         out.append(LcosNode(line, level, r["area"], node, r["source"], node_id))
     return out
+
+
+def addresses(path: Path | None = None) -> dict[str, int]:
+    """{node_id: address} of lcos_nodes.csv (`path`, default the repo's). The hand-kept files name a node by its
+    node_id (wiring.csv, mast_nodes.csv, switch_nodes.csv); their readers give the address on from here."""
+    return {n.node_id: n.node for n in read_lcos_nodes(path or PATH)}
+
+
+def addresses_in(folder: Path) -> dict[str, int]:
+    """addresses() of the lcos_nodes.csv in `folder` (a test's copy), else of the repo's."""
+    beside = Path(folder) / FILE
+    return addresses(beside if beside.is_file() else PATH)
+
+
+def address_of(table: Mapping[str, int], node_id: str, where: str) -> int:
+    """The address of `node_id` in `table` (addresses()); FactsError naming `where` (file and line) when the id is no
+    node of lcos_nodes.csv."""
+    try:
+        return table[node_id]
+    except KeyError:
+        raise FactsError(
+            f"{where}: node {node_id!r} is no node_id of {FILE} (node:<area>-<staging|main|upper>-<letter>)"
+        ) from None
+
+
+def slug(node_id: str) -> str:
+    """The node_id less its node: prefix (west-main-a): the part an own id of a row on the node carries."""
+    return node_id.removeprefix("node:")

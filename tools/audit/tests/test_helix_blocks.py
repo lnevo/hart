@@ -165,7 +165,7 @@ class Pins(unittest.TestCase):
     # a helix block's detector by its id (det:<block id>; the name store names it), a track by its switches
     PINS = (
         HEAD
-        + "3,detector,det:block:131BB-helix,,,,,,31,1,,,planned,\n3,detector,det:track:227-241#2,,227,241,,2,31,4,,,planned,\n"
+        + "3,detector,det:block:131BB-helix,,,,,,node:helix-upper-b,1,,,planned,\n3,detector,det:track:227-241#2,,227,241,,2,node:helix-upper-b,4,,,planned,\n"
     )
     FOUND = [
         track("Track 227-241", "241", "227"),
@@ -182,7 +182,8 @@ class Pins(unittest.TestCase):
         self.assertEqual(self.read(self.PINS), {"Track Helix Inner": (31, 0), "Track 227-241 2": (31, 3)})
         # staging's rows (level 1) are read_staging_pins': this reader passes them by
         self.assertEqual(
-            self.read(self.PINS + "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n"), self.read(self.PINS)
+            self.read(self.PINS + "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n"),
+            self.read(self.PINS),
         )
         self.assertEqual(bdm.read_pins()["Track Helix Outer"], (31, 1))  # the committed file
 
@@ -200,30 +201,55 @@ class Pins(unittest.TestCase):
     def test_bad_pins_stop(self):
         outer = "det:block:131AA-helix"  # Track Helix Outer, the main level's helix track
         for text, msg in (
-            (self.PINS + f"2,detector,{outer},,,,,,31,1,,,planned,\n", "node 31 Block 1 is line 2's as well"),
-            (self.PINS + f"2,detector,{outer},,,,,,31,4,,,planned,\n", "node 31 Block 4 is line 3's as well"),
-            (self.PINS + f"2,detector,{outer},,,,,,31,9,,,planned,\n", "a detector's index is 1 to 8, not 9"),
-            (self.PINS + "3,detector,det:block:227B-231A,,,,,,31,2,,,planned,\n", "is no helix block"),
-            (self.PINS + "3,detector,det:block:131BB-helix,,37,39,,,31,2,,,planned,\n", "by its switches, not both"),
-            (self.PINS + f"2,detector,{outer},,,,,,forty,2,,,planned,\n", "node, index and ports are numbers"),
-            (self.PINS + "3,detector,det:track:227-241,,227,241,,,31,2,,,planned,\n", "in two halves"),  # half missing
             (
-                self.PINS + "3,detector,det:track:241-#1,,241,,,1,31,2,,,planned,\n",
+                self.PINS + f"2,detector,{outer},,,,,,node:helix-upper-b,1,,,planned,\n",
+                "node 31 Block 1 is line 2's as well",
+            ),
+            (
+                self.PINS + f"2,detector,{outer},,,,,,node:helix-upper-b,4,,,planned,\n",
+                "node 31 Block 4 is line 3's as well",
+            ),
+            (
+                self.PINS + f"2,detector,{outer},,,,,,node:helix-upper-b,9,,,planned,\n",
+                "a detector's index is 1 to 8, not 9",
+            ),
+            (self.PINS + "3,detector,det:block:227B-231A,,,,,,node:helix-upper-b,2,,,planned,\n", "is no helix block"),
+            (
+                self.PINS + "3,detector,det:block:131BB-helix,,37,39,,,node:helix-upper-b,2,,,planned,\n",
+                "by its switches, not both",
+            ),
+            (
+                self.PINS + f"2,detector,{outer},,,,,,forty,2,,,planned,\n",
+                "node 'forty' is no node_id of lcos_nodes.csv",
+            ),
+            (self.PINS + f"2,detector,{outer},,,,,,node:helix-upper-b,two,,,planned,\n", "index and ports are numbers"),
+            (
+                self.PINS + "3,detector,det:track:227-241,,227,241,,,node:helix-upper-b,2,,,planned,\n",
+                "in two halves",
+            ),  # half missing
+            (
+                self.PINS + "3,detector,det:track:241-#1,,241,,,1,node:helix-upper-b,2,,,planned,\n",
                 "one block: no half",
             ),  # half on a plain track
-            (self.PINS + "3,detector,det:track:241-227#1,,241,227,,1,31,2,,,planned,\n", "lower first"),
-            (self.PINS + "3,detector,det:track:9-10,,9,10,,,31,2,,,planned,\n", "no track runs Switch 9 to Switch 10"),
+            (self.PINS + "3,detector,det:track:241-227#1,,241,227,,1,node:helix-upper-b,2,,,planned,\n", "lower first"),
+            (
+                self.PINS + "3,detector,det:track:9-10,,9,10,,,node:helix-upper-b,2,,,planned,\n",
+                "no track runs Switch 9 to Switch 10",
+            ),
             # the level: a track is looked for on its row's level only, a helix block is on one (its
             # id is the device master's on that level alone)
-            (self.PINS + "2,detector,det:track:241-,,241,,,,31,2,,,planned,\n", "no track runs Switch 241 spur"),
             (
-                self.PINS + f"3,detector,{outer},,,,,,31,2,,,planned,\n",
+                self.PINS + "2,detector,det:track:241-,,241,,,,node:helix-upper-b,2,,,planned,\n",
+                "no track runs Switch 241 spur",
+            ),
+            (
+                self.PINS + f"3,detector,{outer},,,,,,node:helix-upper-b,2,,,planned,\n",
                 "block:131AA-helix is no level 3 device of the device master",
             ),
             (self.PINS + f",detector,{outer},,,,,,31,2,,,planned,\n", "level is 1, 2 or 3, not ''"),
             # a device by name is refused: its id names it
             (
-                self.PINS + "2,detector,det:block:131AA-helix,Track Helix Outer,,,,,31,2,,,planned,\n",
+                self.PINS + "2,detector,det:block:131AA-helix,Track Helix Outer,,,,,node:helix-upper-b,2,,,planned,\n",
                 "named by its id, not device",
             ),
             ("switch_a,switch_b,parallel,half,block,node,block_input,notes\n,,,,Track Helix Inner,31,1,\n", "columns"),
