@@ -72,7 +72,9 @@ def _webp_poster(tag: str, page: Path, dest_root: Path, made: dict) -> str:
     _plain_webp(jpg, made)
     if not made[jpg] or not jpg.with_suffix(".webp").is_file():
         return tag
-    return tag.replace(got.group(0), f'poster={got.group(1)}{html.escape(Path(ref).with_suffix(".webp").as_posix())}{got.group(1)}')
+    return tag.replace(
+        got.group(0), f"poster={got.group(1)}{html.escape(Path(ref).with_suffix('.webp').as_posix())}{got.group(1)}"
+    )
 
 
 def _plain_webp(jpg: Path, made: dict[Path, int]) -> None:

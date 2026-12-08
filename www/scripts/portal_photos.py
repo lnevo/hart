@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import functools
 import hashlib
-import html
 import inspect
 import json
 import os
@@ -24,7 +23,7 @@ import portal_thumb_webp
 import portal_webp
 import share_cards
 from portal_common import MIRROR_PREFIXES, PORTAL, PortalBuildError, _manifest, _source
-from portal_webp import _webp_companions  # noqa: F401
+from portal_webp import _webp_companions
 
 PILLOW_HINT = "Pillow is not installed (python3 -m pip install Pillow)"
 
@@ -398,7 +397,9 @@ def _vendor_logos_in(node: object, dest_root: Path) -> None:
         if isinstance(logo, str) and logo.startswith("../"):
             node["logo"] = _vendor_logo(logo, dest_root)
             node.update(_logo_extras(node["logo"], dest_root))
-        elif isinstance(logo, str) and logo.startswith("assets/") and (dest_root / logo).is_file():  # why: a logo kept in the tree
+        elif (
+            isinstance(logo, str) and logo.startswith("assets/") and (dest_root / logo).is_file()
+        ):  # why: a logo kept in the tree
             node.update(_logo_extras(logo, dest_root))
         for value in node.values():
             _vendor_logos_in(value, dest_root)
