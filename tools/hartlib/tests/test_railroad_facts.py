@@ -1,5 +1,5 @@
 """hartlib.railroad_facts on small fixtures: the strict CSV reader, switches.csv and its staging and main/upper views,
-interlockings, stations, OS labels, LCOS nodes, plan overrides, block lengths, the device map's rows and helpers and
+interlockings, stations, OS labels, plan overrides, block lengths, the device map's rows and helpers and
 the main/upper join. test_railroad.py holds the same readers to the committed data through hartlib.railroad;
 test_station_groups.py covers the desk areas."""
 
@@ -674,56 +674,6 @@ class OsLabel(unittest.TestCase):
         self.assertEqual(rf.half_text(7, "OS Switch 7", "a"), "7")
         self.assertEqual(rf.half_text(7, "OS Switch 7", "b"), "7b")
         self.assertEqual(rf.half_text(7, "Track Scale", "a"), "7a")
-
-
-class LcosNodes(Tmp):
-    def path(self, *extra: dict) -> Path:
-        rows = [
-            dict(node_id="node:brick-staging-a", level=1, area="Brick", address=4, source="v86"),
-            dict(node_id="node:north-main-a", level=2, area="North", address=10),
-        ]
-        return self.write_rows("lcos_nodes.csv", ("node_id", "level", "area", "address", "source"), rows + list(extra))
-
-    def test_the_nodes(self) -> None:
-        self.assertEqual(
-            rf.read_lcos_nodes(self.path()),
-            [
-                rf.LcosNode(2, 1, "Brick", 4, "v86", "node:brick-staging-a"),
-                rf.LcosNode(3, 2, "North", 10, "", "node:north-main-a"),
-            ],
-        )
-
-    def test_the_address_is_the_node(self) -> None:
-        north = rf.read_lcos_nodes(self.path())[1]
-        self.assertEqual((north.node_id, north.node, north.address), ("node:north-main-a", 10, 10))
-
-    def test_a_bad_row_stops(self) -> None:
-        cases = (
-            (dict(node_id="node:south-upper-a", level=3, area="South", address=4), r"lines 2 and 4: both list node 4"),
-            (dict(node_id="node:south-upper-a", level=3, area="", address=11), r"lcos_nodes.csv line 4: no area$"),
-            (dict(node_id="node:south-upper-a", level=4, area="South", address=11), r"line 4: level is 1, 2 or 3"),
-            (
-                dict(node_id="node:south-upper-a", level=3, area="South", address="x"),
-                r"line 4: address is a whole number, not 'x'",
-            ),
-            (
-                dict(node_id="node:north-main-a", level=3, area="South", address=11),
-                r"lines 3 and 4: both are node:north",
-            ),
-            (
-                dict(node_id="node:south-upper-1", level=3, area="South", address=11),
-                r"line 4: node_id 'node:south-upper-1'",
-            ),
-            (dict(node_id="", level=3, area="South", address=11), r"line 4: no node_id|node_id '' is not"),
-            (dict(node_id="node:South-upper-a", level=3, area="South", address=11), r"line 4: node_id 'node:South"),
-            (
-                dict(node_id="node:south-lower-a", level=3, area="South", address=11),
-                r"line 4: node_id 'node:south-lower",
-            ),
-        )
-        for row, pattern in cases:
-            with self.subTest(row):
-                self.fails(lambda: rf.read_lcos_nodes(self.path(row)), pattern)
 
 
 # ---------------------------------------------------------------- plan overrides and block lengths

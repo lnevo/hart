@@ -1,7 +1,8 @@
 import unittest
 
 from hartlib.lcos_routes import lcos_area_warnings, lcos_parent, lcos_route_problems, main_upper_areas
-from hartlib.railroad_facts import Level, LcosNode
+from hartlib.lcos_nodes import LcosNode
+from hartlib.railroad_facts import Level
 
 
 def nodes(*rows: tuple[Level, str, int]) -> list[LcosNode]:
