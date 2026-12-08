@@ -197,11 +197,13 @@ class Concurrency(unittest.TestCase):
             lock = Path(tmp) / "start.lock"
             cap = triage.SessionCap(10, count=lambda: 0, waits=triage.CapWaits(settle=0), shared=lock)
             ran: list[str] = []
+
+            def work(f: triage.Finding) -> triage.Result:
+                ran.append("b")
+                return triage.Result(f, "WRONG")
+
             with triage.held(lock):
-                other = threading.Thread(
-                    target=lambda: triage.run_all([finding("b")], lambda f: ran.append("b") or triage.Result(f, "WRONG"),
-                                                  jobs=1, cap=cap)
-                )
+                other = threading.Thread(target=lambda: triage.run_all([finding("b")], work, jobs=1, cap=cap))
                 with contextlib.redirect_stdout(io.StringIO()):
                     other.start()
                     time.sleep(0.3)
