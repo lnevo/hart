@@ -184,6 +184,8 @@ def sts_dump(settings: dict[str, Any]) -> str:
 
 
 def _with_url(settings: dict[str, Any], url: str) -> dict[str, Any]:
+    if not isinstance(settings, dict):
+        raise StsSettingsError("the settings are not a JSON object")
     connection = settings.get("connection")
     if not isinstance(connection, dict) or "url" not in connection:
         raise StsSettingsError("the settings have no connection.url")
@@ -194,15 +196,23 @@ def sts_restore(text: str, url: str) -> str:
     return sts_dump(_with_url(json.loads(text), url))
 
 
+def _port(url: str, which: str) -> int | None:
+    try:
+        return urlsplit(url).port
+    except ValueError as exc:
+        raise StsSettingsError(f"the {which} JMRI address {url} has a bad port: {exc}") from exc
+
+
 def sts_save(pasted: str, url: str) -> str:
     try:
         settings = json.loads(pasted)
     except json.JSONDecodeError as exc:
         raise StsSettingsError(f"the pasted settings are not JSON: {exc}") from exc
     got = _with_url(settings, url)
-    old = urlsplit(str(settings["connection"]["url"]))
-    if old.port != urlsplit(url).port:
-        raise StsSettingsError(f"the pasted JMRI port {old.port} is not the port in {url}; check the page's address")
+    pasted_url = str(settings["connection"]["url"])
+    old_port, new_port = _port(pasted_url, "pasted"), _port(url, "live")
+    if old_port != new_port:
+        raise StsSettingsError(f"the pasted JMRI port {old_port} is not the port in {url}; check the page's address")
     return sts_dump(got)
 
 

@@ -58,6 +58,22 @@ class StsJmriOpsSettingsTest(unittest.TestCase):
         with self.assertRaises(hosts.StsSettingsError):
             hosts.sts_save("not json", TRACKED)
 
+    def test_save_refuses_a_non_object_or_a_bad_port_as_a_settings_error(self) -> None:
+        for pasted in ("[]", '"text"', settings("http://x:abc")):
+            with self.subTest(pasted=pasted), self.assertRaises(hosts.StsSettingsError):
+                hosts.sts_save(pasted, TRACKED)
+        with self.assertRaises(hosts.StsSettingsError):
+            hosts.sts_save(settings(TRACKED), "http://x:abc")
+
+    def test_the_command_reports_a_bad_port_without_a_traceback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pasted = Path(tmp) / "pasted.json"
+            pasted.write_text(settings("http://x:abc"), encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(cli.main(["save", str(pasted)]), 1)
+        self.assertIn("bad port", err.getvalue())
+
     def test_the_command_reports_a_settings_error_and_exits_1(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             pasted = Path(tmp) / "pasted.json"

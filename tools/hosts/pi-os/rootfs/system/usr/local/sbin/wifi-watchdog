@@ -59,19 +59,22 @@ read_conf() {  # GW and ALT from $CONF, read as KEY=value lines, never run
   done < "$CONF"
   [ ${#ALT[@]} -gt 0 ] || log "no ALT in $CONF: only the router is checked"
 }
-gw_known() {  # GW from $CONF, else the default route's gateway on $IF once there is one
-  [ -n "$GW" ] && return 0
-  GW=$(ip -4 route show default dev "$IF" 2>/dev/null | awk '{print $3; exit}')
-  [ -n "$GW" ] && log "router $GW taken from the default route"
-  [ -n "$GW" ]
+ROUTER=""                      # router checked now: GW, else the default route's gateway read on each check
+gw_known() {  # sets ROUTER; a route-derived gateway is re-read every call, so a new router is followed
+  if [ -n "$GW" ]; then ROUTER=$GW; return 0; fi
+  local r
+  r=$(ip -4 route show default dev "$IF" 2>/dev/null | awk '{print $3; exit}')
+  if [ -n "$r" ] && [ "$r" != "$ROUTER" ]; then log "router $r taken from the default route"; fi
+  ROUTER=$r
+  [ -n "$ROUTER" ]
 }
 
 ping_ok() {  # $1 host -> 0 if any reply within ~4 s
   ping -n -q -c 2 -W 2 -I "$IF" "$1" >/dev/null 2>&1
 }
 gw_rtt() {
-  [ -n "$GW" ] || return 0
-  ping -n -c 1 -W 2 -I "$IF" "$GW" 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p'
+  [ -n "$ROUTER" ] || return 0
+  ping -n -c 1 -W 2 -I "$IF" "$ROUTER" 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p'
 }
 no_gw_logged=""
 link_ok() {  # router, or else any alternate host; with no router known it never reports a stall
@@ -80,7 +83,7 @@ link_ok() {  # router, or else any alternate host; with no router known it never
     no_gw_logged=1
     return 0
   fi
-  ping_ok "$GW" && return 0
+  ping_ok "$ROUTER" && return 0
   local h; for h in ${ALT[@]+"${ALT[@]}"}; do ping_ok "$h" && return 0; done
   return 1
 }
@@ -126,7 +129,7 @@ snapshot() { # $1 dir, $2 label — everything we can learn without changing sta
   timeout 5 cat "$DBG/forensics" > "$d/forensics.txt" 2>&1
   # reachability matrix
   {
-    for h in ${GW:+"$GW"} ${ALT[@]+"${ALT[@]}"} 1.1.1.1; do
+    for h in ${ROUTER:+"$ROUTER"} ${ALT[@]+"${ALT[@]}"} 1.1.1.1; do
       if ping_ok "$h"; then echo "$h OK"; else echo "$h FAIL"; fi
     done
   } > "$d/reach.txt" 2>&1

@@ -66,10 +66,23 @@ class WifiWatchdogSettings(unittest.TestCase):
 
     def test_no_settings_file_takes_the_default_route_and_skips_alternates(self) -> None:
         self.route.write_text("default via 10.1.2.1 proto dhcp metric 600\n", encoding="utf-8")
-        out, pinged, events = self.run_watchdog('read_conf; link_ok || echo stalled; echo "$GW|${#ALT[@]}"')
-        self.assertEqual(out.splitlines(), ["stalled", "10.1.2.1|0"])
+        out, pinged, events = self.run_watchdog('read_conf; link_ok || echo stalled; echo "$GW|$ROUTER|${#ALT[@]}"')
+        self.assertEqual(out.splitlines(), ["stalled", "|10.1.2.1|0"])
         self.assertEqual(pinged, ["10.1.2.1"])
         self.assertIn("router 10.1.2.1 taken from the default route", events)
+
+    def test_a_new_default_route_is_followed(self) -> None:
+        self.route.write_text("default via 10.1.2.1 proto dhcp metric 600\n", encoding="utf-8")
+        calls = (
+            "read_conf; link_ok || echo stalled; link_ok || echo stalled\n"
+            f'echo "default via 10.1.2.5 proto dhcp metric 600" > "{self.route}"\n'
+            'link_ok && echo up; echo "$ROUTER"'
+        )
+        out, pinged, events = self.run_watchdog(calls, up=("10.1.2.5",))
+        self.assertEqual(out.splitlines(), ["stalled", "stalled", "up", "10.1.2.5"])
+        self.assertEqual(pinged, ["10.1.2.1", "10.1.2.1", "10.1.2.5"])
+        self.assertEqual(events.count("router 10.1.2.1 taken from the default route"), 1, events)
+        self.assertIn("router 10.1.2.5 taken from the default route", events)
 
     def test_no_router_known_never_reports_a_stall(self) -> None:
         out, pinged, events = self.run_watchdog("read_conf; link_ok && echo ok; link_ok && echo ok")
