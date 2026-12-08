@@ -201,6 +201,7 @@ class Lander:
     out: list[str] = field(default_factory=list)
     armed: bool = False
     merged_sha: str = ""
+    merge_logged: bool = False
     branch: str = ""
     method: str = "--merge"
     merges: int = 0
@@ -605,6 +606,8 @@ class Lander:
         finally:
             self.leave(number)  # why: the next in line goes once this one merges or stops, before main's run
         self.say(f"Merged #{number}: {self.merged_sha}")
+        # why: the merge event ends the lane's ETA; after main's run it came minutes late (S-L17, #1838)
+        self.log_merge(number, f"merged {self.merged_sha}, main's push run not yet read")
         code = self.watch_main(self.merged_sha) if watch_main else 0
         self.say(self.ships([str(f.get("path")) for f in pr.get("files") or [] if isinstance(f, dict)]))
         return code
@@ -613,27 +616,38 @@ class Lander:
         ends = {0: "main green", MAIN_RED_EXIT: "main red", UNWATCHED_EXIT: "main's run not watched to the end"}
         stop = next((line for line in reversed(self.out) if line.startswith("STOP")), "no output")
         reason = f"merged {self.merged_sha}, {ends.get(code, f'exit {code}')}" if self.merged_sha else stop
+        if self.merged_sha and not self.merge_logged:
+            self.log_merge(number, reason)
+        elif self.events:  # why: after a merge event, the job's end (main green or red) is a land event
+            try:
+                if (events := load_tool(self.root / "tools/agent/events.py", "events")) is not None:
+                    events.append("land", reason, pr=number, exit=code, folder=self.events_folder)
+            except (OSError, ValueError, ImportError) as e:
+                self.say(f"status event not written: {e}")
+        if self.merged_sha and self.lane:  # why: lane agents leave project pages to the coordinator (P-L43)
+            self.say(f"Lane {self.lane[1]} merged: update its row in wiki/projects/{self.lane[0]}.md")
+        self.say(f"land of #{number} ended with exit {code}: {reason}")
+
+    def log_merge(self, number: int, text: str) -> None:
+        if not self.events or self.merge_logged:
+            return
         try:
-            events = load_tool(self.root / "tools/agent/events.py", "events") if self.events else None
-            if events is not None and self.merged_sha:
+            events = load_tool(self.root / "tools/agent/events.py", "events")
+            if events is not None:
                 lane = dict(zip(("project", "lane"), self.lane or ()))  # why: a merged lane needs no ETA (eta.py)
                 lane_open = self.lane_open(number) if lane else ""
                 events.append(
                     "merge",
-                    reason,
+                    text,
                     pr=number,
                     commit=self.merged_sha,
                     folder=self.events_folder,
                     lane_open=lane_open,
                     **lane,
                 )
-            elif events is not None:
-                events.append("land", reason, pr=number, exit=code, folder=self.events_folder)
+                self.merge_logged = True
         except (OSError, ValueError, ImportError) as e:
             self.say(f"status event not written: {e}")
-        if self.merged_sha and self.lane:  # why: lane agents leave project pages to the coordinator (P-L43)
-            self.say(f"Lane {self.lane[1]} merged: update its row in wiki/projects/{self.lane[0]}.md")
-        self.say(f"land of #{number} ended with exit {code}: {reason}")
 
 
 def on_signal(signum: int, _frame: FrameType | None) -> None:

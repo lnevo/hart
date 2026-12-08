@@ -208,12 +208,14 @@ phase('Write')
 // why: TOPIC=rescore-<date> alone reused a merged PR's branch on a second rescore that day (#1804, #1836), and the
 // worktree sweep then read the old merge; the measured ids and commit make each run's branch its own, since a merged
 // rescore PR moves origin/main. Argless new Date() throws in a workflow (it breaks resume), so no clock time here.
+// A rerun at the same commit gets the same name, so the write agent counts up (-2, -3) instead of naming it by hand
+// (#1839's agent picked rescore-2026-12-07-s-l17 itself: its run was briefed TOPIC=rescore-2026-12-07, the pre-#1838 text).
 const shortSha = String(got[0].commit).replace(/[^0-9a-zA-Z]/g, '').slice(0, 7)
 const topic = `rescore-${date}-${got.map((m) => m.id).join('-')}-${shortSha}`.replace(/[^\w-]/g, '-').toLowerCase()
 const skipped = missing.length ? `
 Not measured, so not scored: ${missing.map((id) => `${id} (${notMeasured[id]})`).join('; ')}. Leave each one's scores, table and section in docs/report-cards/scores.json and wiki/report-cards.md as they are; never add a score for it, guessed or carried forward. Name each in the PR body as not measured, with the reason.` : ''
 const writePrompt = `Write this rescore into the repo and open one PR. Date ${date}, label "${label}".
-For each category below, and no other: append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), replace its table with these areas, and update its section of wiki/report-cards.md (score, date, table, what was held back). Then run python3 tools/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=${topic}. Never merge.${skipped}
+For each category below, and no other: append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), replace its table with these areas, and update its section of wiki/report-cards.md (score, date, table, what was held back). Then run python3 tools/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=${topic}. Never merge. If make ready refuses because branch agent/claude/${topic} already exists (a rerun at the same commit), run it again with TOPIC=${topic}-2, then -3; never shorten TOPIC or name the branch by hand.${skipped}
 ${JSON.stringify(got, null, 1)}
 Return the PR number, the SLIP lines and what is left.`
 const answer = await agent(writePrompt, { label: 'write scores', phase: 'Write', agentType: 'tool-fixer', isolation: 'worktree', schema: WRITTEN })
