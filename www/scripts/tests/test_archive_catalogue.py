@@ -144,9 +144,14 @@ class EditTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.catalogue.parent.glob("*.tmp")), [])
 
     def test_the_catalogue_is_replaced_before_archive_json_and_the_gallery(self) -> None:
-        order = []
+        order: list[str] = []
         real = A.os.replace
-        with mock.patch.object(A.os, "replace", side_effect=lambda a, b: (order.append(Path(b).name), real(a, b))):
+
+        def replace(src: Path, dst: Path) -> None:
+            order.append(Path(dst).name)
+            real(src, dst)
+
+        with mock.patch.object(A.os, "replace", side_effect=replace):
             self.assertEqual(serve_portal._move_archive_item_to_layout({"id": "a"})[0], 200)
         self.assertEqual(order, ["c.csv", "archive.json", "gallery.json"])
 
