@@ -35,9 +35,9 @@ import json
 import re
 import sys
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
-from typing import NamedTuple, TypedDict
+from typing import Literal, NamedTuple, TypedDict
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -46,6 +46,7 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/agent", ".claude/hooks")  # block_log.py: the hooks folder is no package
+from block_log import COMMAND_CHARS, redact  # noqa: E402
 from block_log import log_path as block_log_path  # noqa: E402
 from land import LOG_DIR, MAIN_RED_EXIT, UNWATCHED_EXIT  # noqa: E402
 
@@ -56,6 +57,20 @@ TURN_MARK = "-turn limit (partial"  # every turn-limit notification's summary ho
 TURN_LIMIT = re.compile(r'<summary>Agent "(?P<agent>.*?)" stopped at its (?P<limit>\d+)-turn limit')
 TASK_ID = re.compile(r"<task-id>(?P<id>[^<]+)</task-id>")
 NOT_COUNTED = {"hand-resolved merge conflicts": "no tool logs them; make sync-main prints its conflicts only"}
+HOOK_REFUSAL = "PreToolUse:"
+FOLLOW_CALLS = 10
+FOLLOW_SECONDS = 900
+MATCH_WINDOW = 120
+PART_SHARE = 0.8
+EDIT_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
+PARTS = re.compile(r"&&|\|\||[;|\n]")
+QUOTES = "'\"()`$"
+# why: these change no file and act on nothing, so a block that only drops them still ran its work
+NO_WORK = frozenset({"cd", "echo", "true", "pwd", "date", "sleep", "printf", ":", "set", "export", "done", "fi", "for"})
+LEADS = frozenset({"do", "then", "else", "!", "{", "(", "while", "if", "until", "time"})
+ASSIGNMENT = re.compile(r"\w+=")
+UNKNOWN_WORD = re.compile(r"[$`]|^\d*[<>&]")
+RULE_ID = re.compile(r"BLOCKED \[([^\]]+)\]")
 
 
 def main_checkout(root: Path = ROOT) -> Path:
@@ -79,6 +94,7 @@ class Event(NamedTuple):
     kind: str  # "block", "land" or "turn limit"
     what: str  # the block's "hook: rule", the land's exit name, or the stopped agent's description
     key: str = ""  # what makes two copies of one event the same (turn limits); "" for none
+    sort: str = ""
 
 
 class Source(NamedTuple):
@@ -88,6 +104,8 @@ class Source(NamedTuple):
 
 class DayCounts(TypedDict):
     blocks: int
+    blocks_real: int
+    blocks_false: int
     lands: int
     refused: int
     main_red: int
@@ -109,8 +127,8 @@ def local_day(stamp: str | float) -> str:
     return when.astimezone().date().isoformat()
 
 
-def read_blocks(path: Path) -> Source:
-    """The block log's lines; a missing log has none."""
+def read_blocks(path: Path, by_session: Mapping[str, list[Sorted]] | None = None) -> Source:
+    """The block log's lines, each sorted by sort_block when `by_session` is given; a missing log has none."""
     if not path.exists():
         return Source([], 0)
     events, bad = [], 0
@@ -121,7 +139,8 @@ def read_blocks(path: Path) -> Source:
                     row = json.loads(line)
                     if not (isinstance(row["hook"], str) and isinstance(row["rule"], str)):
                         raise TypeError("hook and rule must be text")
-                    events.append(Event(local_day(row["at"]), "block", f"{row['hook']}: {row['rule']}"))
+                    kind = sort_block(row, by_session) if by_session is not None else ""
+                    events.append(Event(local_day(row["at"]), "block", f"{row['hook']}: {row['rule']}", sort=kind))
                 except (ValueError, KeyError, TypeError):
                     bad += 1
     except OSError as exc:
@@ -204,6 +223,135 @@ def read_turn_limits(folders: list[Path], since: datetime.date) -> Source:
     return Source(events, bad)
 
 
+class Call(NamedTuple):
+    at: datetime.datetime
+    session: str
+    tool: Literal["bash", "edit"]
+    text: str
+    refused: str | None
+
+
+class Sorted(NamedTuple):
+    at: datetime.datetime
+    session: str
+    text: str
+    rule: str
+    kind: Literal["real", "false"]
+
+
+def call_of(name: object, given: object) -> tuple[Literal["bash", "edit"], str] | None:
+    if not isinstance(given, dict):
+        return None
+    if name == "Bash" and isinstance(given.get("command"), str):
+        return "bash", given["command"]
+    path = given.get("file_path") or given.get("notebook_path")
+    return ("edit", f"edit {path}") if name in EDIT_TOOLS and isinstance(path, str) else None
+
+
+def refusal(part: Mapping[str, object]) -> str | None:
+    body = part.get("content")
+    if isinstance(body, list):
+        body = "".join(str(p.get("text", "")) for p in body if isinstance(p, dict))
+    return body if part.get("is_error") and isinstance(body, str) and body.startswith(HOOK_REFUSAL) else None
+
+
+def read_calls(path: Path) -> list[Call]:
+    made: dict[str, tuple[datetime.datetime, str, Literal["bash", "edit"], str]] = {}
+    ended: dict[str, str | None] = {}
+    with path.open(encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if '"tool_use"' not in line and '"tool_result"' not in line:
+                continue
+            row = json.loads(line)
+            # why: api-request rows repeat a message's tool calls with no time; the user and assistant rows hold them
+            if not isinstance(row, dict) or row.get("type") not in ("user", "assistant"):
+                continue
+            message = row.get("message")
+            parts = message.get("content") if isinstance(message, dict) else None
+            for part in parts if isinstance(parts, list) else []:
+                if not isinstance(part, dict):
+                    continue
+                if part.get("type") == "tool_use" and (got := call_of(part.get("name"), part.get("input"))):
+                    stamp = str(row["timestamp"])
+                    at = datetime.datetime.fromisoformat(stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp)
+                    made[str(part.get("id"))] = (at, str(row.get("sessionId") or ""), *got)
+                elif part.get("type") == "tool_result":
+                    ended[str(part.get("tool_use_id"))] = refusal(part)
+    return [Call(*made[i], ended[i]) for i in made if i in ended]
+
+
+def words(part: str) -> list[str]:
+    found = [w.strip(QUOTES) for w in part.split() if not UNKNOWN_WORD.search(w)]
+    while found and (found[0] in LEADS or ASSIGNMENT.match(found[0])):
+        found.pop(0)
+    return [w for w in found if w]
+
+
+def parts_of(text: str) -> list[frozenset[str]]:
+    # why: a word with $ or ` has no value until the shell runs it; the rules that block expansions see those
+    return [frozenset(got) for part in PARTS.split(text) if (got := words(part)) and got[0] not in NO_WORK]
+
+
+def ran_anyway(blocked: Call, later: Iterable[Call]) -> bool:
+    # why: a block is false when every part of it ran in a later call the hooks let through: it stopped nothing
+    later = [c for c in later if c.tool == blocked.tool]
+    if blocked.tool == "edit":
+        return any(c.text == blocked.text for c in later)
+    wanted, done = parts_of(blocked.text), [p for c in later for p in parts_of(c.text)]
+    return bool(wanted) and all(any(len(w & d) >= PART_SHARE * len(w) for d in done) for w in wanted)
+
+
+def sort_calls(calls: list[Call]) -> list[Sorted]:
+    out = []
+    for i, call in enumerate(calls):
+        if call.refused is None:
+            continue
+        end = call.at + datetime.timedelta(seconds=FOLLOW_SECONDS)
+        later = [c for c in calls[i + 1 :] if c.refused is None and c.at <= end][:FOLLOW_CALLS]
+        rule = RULE_ID.search(call.refused)
+        kind: Literal["real", "false"] = "false" if ran_anyway(call, later) else "real"
+        out.append(Sorted(call.at, call.session, call.text, rule[1] if rule else "", kind))
+    return out
+
+
+def read_sorted(folders: list[Path], since: datetime.date) -> tuple[dict[str, list[Sorted]], int]:
+    by_session: dict[str, list[Sorted]] = {}
+    bad = 0
+    for path in (p for folder in folders if folder.is_dir() for p in transcript_files(folder, since)):
+        try:
+            with path.open("rb") as f:
+                if HOOK_REFUSAL.encode() not in f.read():
+                    continue
+            found = sort_calls(read_calls(path))
+        except (OSError, ValueError, KeyError, TypeError):
+            bad += 1
+            continue
+        for s in found:
+            by_session.setdefault(s.session, []).append(s)
+    return by_session, bad
+
+
+def sort_block(row: Mapping[str, object], by_session: Mapping[str, list[Sorted]]) -> str:
+    # why: hooks log the time they ran and the transcript the call's; a command and rule that agree outrank time
+    try:
+        at = datetime.datetime.fromisoformat(str(row["at"]))
+    except (KeyError, ValueError):
+        return "unknown"
+    command, rule = str(row.get("command") or ""), str(row.get("rule") or "")
+    near = [s for s in by_session.get(str(row.get("session")), []) if abs((s.at - at).total_seconds()) <= MATCH_WINDOW]
+    if not near:
+        return "unknown"
+    best = min(
+        near,
+        key=lambda s: (
+            command not in redact(s.text)[:COMMAND_CHARS],
+            bool(s.rule) and s.rule != rule,
+            abs((s.at - at).total_seconds()),
+        ),
+    )
+    return best.kind
+
+
 def unique(events: Iterable[Event]) -> list[Event]:
     """Each event with a key once; events with no key all stay."""
     seen: set[str] = set()
@@ -235,6 +383,8 @@ def tally(events: Iterable[Event], since: datetime.date, today: datetime.date) -
         stopped = sorted(e.what for e in got if e.kind == "turn limit")
         days[day] = DayCounts(
             blocks=sum(blocks.values()),
+            blocks_real=sum(1 for e in got if e.kind == "block" and e.sort == "real"),
+            blocks_false=sum(1 for e in got if e.kind == "block" and e.sort == "false"),
             lands=sum(lands.values()),
             refused=lands["refused"],
             main_red=lands["main red"],
@@ -247,7 +397,7 @@ def tally(events: Iterable[Event], since: datetime.date, today: datetime.date) -
     return days
 
 
-COLUMNS = ("day", "blocks", "lands", "refused", "main red", "unwatched", "turn limits")
+COLUMNS = ("day", "blocks", "real", "false", "lands", "refused", "main red", "unwatched", "turn limits")
 
 
 def table(days: dict[str, DayCounts], unreadable: dict[str, int], agents: bool = False) -> str:
@@ -255,7 +405,12 @@ def table(days: dict[str, DayCounts], unreadable: dict[str, int], agents: bool =
     rows += [
         [
             day,
-            *(str(n) for n in (c["blocks"], c["lands"], c["refused"], c["main_red"], c["unwatched"], c["turn_limits"])),
+            *map(
+                str,
+                (c["blocks"], c["blocks_real"], c["blocks_false"], c["lands"], c["refused"], c["main_red"]),
+            ),
+            str(c["unwatched"]),
+            str(c["turn_limits"]),
         ]
         for day, c in days.items()
     ]
@@ -302,8 +457,9 @@ def main(argv: list[str] | None = None) -> int:
         since = since_day(a.since, today)
         blocks_path = a.blocks or Path(block_log_path())
         folders = a.transcripts or transcript_folders()
+        by_session, unsorted = read_sorted(folders, since)
         sources = {
-            "blocks": (str(blocks_path), read_blocks(blocks_path)),
+            "blocks": (str(blocks_path), read_blocks(blocks_path, by_session)),
             "lands": (str(a.land), read_lands(a.land)),
             "turn_limits": (", ".join(map(str, folders)), read_turn_limits(folders, since)),
         }
@@ -312,7 +468,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     events = unique(e for _path, src in sources.values() for e in src.events)
     days = tally(events, since, today)
-    unreadable = {name: src.unreadable for name, (_path, src) in sources.items()}
+    unreadable = {name: src.unreadable for name, (_path, src) in sources.items()} | {"block_sorting": unsorted}
     if a.json:
         print(
             json.dumps(
