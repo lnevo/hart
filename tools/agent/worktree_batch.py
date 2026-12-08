@@ -53,6 +53,8 @@ class PrSearch:
     def result(self, timeout: float = GH_TIMEOUT) -> PrLists | None:
         if not self.done:
             self.done, self.answer = True, self._collect(timeout)
+            if self.answer is None:
+                self._stop()  # why: one bad chunk leaves the others running
         return self.answer
 
     def _collect(self, timeout: float) -> PrLists | None:

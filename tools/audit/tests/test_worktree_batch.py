@@ -117,6 +117,11 @@ class Search(unittest.TestCase):
         ):
             self.assertIsNone(self.search(gh, ["agent/a"], limit=3), why)
 
+    def test_a_failed_chunk_stops_the_other_chunks(self) -> None:
+        gh = FakeGh([], code=1)
+        self.assertIsNone(self.search(gh, [f"agent/b{i}" for i in range(30)], chunk=25))
+        self.assertEqual(gh.killed, 2)
+
     def test_a_hung_gh_is_killed_and_answers_none(self) -> None:
         gh = FakeGh([], hang=True)
         self.assertIsNone(self.search(gh, ["agent/a"]))
@@ -156,7 +161,7 @@ class Repo(unittest.TestCase):
                 sh("git", "commit", "-q", "-m", name, cwd=path)
             self.heads[name] = sh("git", "rev-parse", "HEAD", cwd=path)
         sh("git", "update-ref", "refs/remotes/origin/agent/claude/pushed", self.heads["pushed"], cwd=self.main)
-        stamp = time.time() - 2 * 3600
+        stamp = time.time() - 7 * 3600  # why: past IDLE_OTHER, so the idle rule can remove one
         for name in self.heads:
             index = sh("git", "rev-parse", "--path-format=absolute", "--git-path", "index", cwd=self.path(name))
             os.utime(index, (stamp, stamp))
@@ -204,6 +209,8 @@ class GitDir(Repo):
 
 
 class SweepCalls(Repo):
+    open: frozenset[str] = frozenset()
+
     def sweep(self, lists, landed: str = "", batch_git: bool = True):
         made, ran = [], []
         real_run = subprocess.run
@@ -227,7 +234,7 @@ class SweepCalls(Repo):
             ),
             mock.patch.object(subprocess, "run", run),
             mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: self.lists().merged),
-            mock.patch.object(WT, "open_branches", lambda main, limit=1000: self.lists().opened),
+            mock.patch.object(WT, "open_branches", lambda main, limit=1000: self.open),
             mock.patch.object(WT.worktree_closed, "closed_by_branch", lambda main, limit=1000: {}),
             mock.patch.object(WT, "merged_prs", lambda branch, main: [{"headRefOid": "0" * 40, "mergedAt": OLD}]),
         ):
@@ -255,6 +262,14 @@ class SweepCalls(Repo):
         old, _, ran = self.sweep(None, batch_git=False)
         self.assertEqual(batched, old)
         self.assertTrue(any("--is-ancestor" in c and c[-1] == "origin/main" for c in ran), "old path asks per tree")
+
+    def test_an_open_pr_the_search_has_not_indexed_yet_still_keeps_its_worktree(self) -> None:
+        self.open = frozenset({"agent/claude/same"})
+        lines, _, _ = self.sweep(self.lists())
+        self.assertFalse([l for l in lines if self.path("same") in l and "remove" in l], lines)
+        self.open = frozenset()
+        lines, _, _ = self.sweep(self.lists())
+        self.assertTrue([l for l in lines if self.path("same") in l and "remove" in l], lines)
 
     def test_the_landed_branch_is_asked_of_github_directly(self) -> None:
         lists = BATCH.PrLists({}, {}, frozenset())

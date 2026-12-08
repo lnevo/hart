@@ -528,7 +528,7 @@ def sweep_repo(
     if landed and lists:  # why: a just-merged PR may be missing from GitHub's search index for a while
         by_branch[landed] = merged_prs(landed, main) or by_branch.get(landed, [])
     warm(main, [t.head for t in candidates], base, _ON_BASE, _ON_REMOTE)
-    opened, idle, verdicts = functools.cache(lambda: lists.opened if lists else open_branches(main)), {}, {}
+    opened, idle, verdicts = functools.cache(lambda: open_branches(main)), {}, {}  # why: search lags a new PR
     closed = functools.cache(lambda: lists.closed if lists else worktree_closed.closed_by_branch(main))
 
     def merged(t: Worktree) -> datetime | None:  # with no batch (GitHub refused it) merged_at asks per branch
