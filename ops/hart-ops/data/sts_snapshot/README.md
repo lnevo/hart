@@ -8,6 +8,7 @@ Every `.json` file in this folder is built by `ops/hart-ops/sts/sts_snapshot.py 
 | `shipments.json` | `GET /shipments`, with commodity, car code and location codes for their ids | one per shipment, by id |
 | `commodities.json` | `GET /commodities` | as STS gives them, by id |
 | `car_codes.json` | `GET /car-codes` | as STS gives them, by id |
+| `cars.json` | `GET /cars`: reporting marks, car code, remarks, and the session state (location, status, load) as STS gives them | one per car, by id |
 | `stations.json` | `GET /stations`, and `GET /stations/{id}` when the list has no instructions | as STS gives them, by id |
 | `jobs.json` | `GET /jobs/{id}`: name, description, steps | one per job, by id |
 | `pickup_criteria.json` | `GET /jobs/{id}`: each job's pickup criteria | one per criterion, by id |
@@ -19,3 +20,5 @@ The pull leaves out owners (a personal name), tokens and backups, and drops any 
 This folder takes only a pull from the stack `/health` calls `live`. `--out <folder>` writes a pull of UAT or the sandbox elsewhere.
 
 After a session, `make sts-snapshot` then `make sts-compare` lists what changed in STS against the masters `sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv` and `sts_jobs.csv`; the owner decides each difference. The masters were seeded from this folder's pull of 2026-11-29, so that comparison was empty.
+
+`make drift` reports the same differences, and compares `cars.json` with the car master `image_metadata.csv` by reporting marks (road and number) and remarks (type and length); the session state in `cars.json` is not compared.
