@@ -58,6 +58,73 @@ def on_active(n, now):
             readings.append(r[0])
             L("READ %d %.1f dt=%.2f mm=%.1f blocks=%d" % (len(readings), r[0], r[1], r[2], r[3]))
 HOOK[0] = on_active
+RUN_ENDS = object()
+def start_run(t):
+    for fn in FUNCS: getattr(t, "setF%d" % fn)(True)
+    L("RUN loco=%s direction=%s" % (P_ID, "forward" if P_FWD else "reverse"))
+    L("CFG route=%s mid=%s k=%d rel=%.4f max=%d settle=%d low_max=%d high_span=%d warm=%d@%d" % (
+        ROUTE, MID.replace(" ", "_"), STOP_K, STOP_REL, MAX_READINGS, SETTLE_EVENTS, LOW_MAX, HIGH_SPAN, WARM_LAPS, WARM_STEP))
+    L("LENGTHS " + json.dumps(LENGTHS))
+    time.sleep(1.0)
+def warm_up(t, stall):
+    if WARM_LAPS <= 0: return True
+    phase[0] = "warmup"; ref[0] = 0; mid[0] = False; last[0] = time.time()
+    t.setSpeedSetting(WARM_STEP / 126.0); L("WARMUP %d laps=%d" % (WARM_STEP, WARM_LAPS))
+    # the first REF ends a partial lap, so WARM_LAPS full laps need WARM_LAPS + 1
+    r = wait(lambda: ref[0] >= WARM_LAPS + 1, stall)
+    if r != "ok":
+        if r == "stall": why[0] = "stall %ds in warm-up" % stall
+        return False
+    L("WARMUP_DONE")
+    return True
+def start_step(t, st):
+    lock.acquire()   # STEP line, reader restart and phase change happen between two events
+    try:
+        L("STEP %d" % st)
+        reader.restart(span_for_step(st, LOW_MAX, HIGH_SPAN))
+        del readings[:]
+        phase[0] = "measure"; t0 = time.time(); last[0] = t0
+    finally:
+        lock.release()
+    t.setSpeedSetting(st / 126.0)
+    return t0
+def read_step(st, t0, stall):
+    reason = ""
+    while True:
+        r = wait(lambda: len(readings) >= STOP_K or time.time() - t0 > STEP_MAX_S, stall)
+        if r == "ok":
+            move, reason = should_move_on(readings, STOP_K, STOP_REL, MAX_READINGS)
+            if move: return reason
+            if time.time() - t0 > STEP_MAX_S: return "time"
+            # not settled yet: wait for one more reading
+            n0 = len(readings)
+            r = wait(lambda: len(readings) > n0 or time.time() - t0 > STEP_MAX_S, stall)
+        if r == "abort": return RUN_ENDS
+        if r == "stall":
+            if stall_action(st, STALL_SKIP_BELOW) == "skip": return "stalled"
+            why[0] = "stall %ds at step %d" % (stall, st); return RUN_ENDS
+def freeze(st, reason):
+    # freeze the readings at the decision: later events belong to the next step
+    lock.acquire()
+    try:
+        frozen = list(readings); phase[0] = "idle"
+    finally:
+        lock.release()
+    if frozen:
+        w = frozen[-STOP_K:]
+        L("STEPDONE %d reason=%s n=%d median=%.1f relsd=%.4f" % (st, reason, len(frozen), median(w), rel_stdev(w)))
+    else:
+        L("STEPDONE %d reason=%s n=0" % (st, reason))
+    return frozen
+def run_step(t, st, stall):
+    t0 = start_step(t, st)
+    reason = read_step(st, t0, stall)
+    if reason is RUN_ENDS: return RUN_ENDS
+    frozen = freeze(st, reason)
+    # only a step that settled may set the limit; a stalled or empty one never raises it
+    interval = None
+    if reason == "settled" and frozen: interval = (time.time() - t0) / float(len(frozen))
+    return next_stall(STALL0, STALL_CAP, interval)
 def run():
     t = None; tl = None
     try:
@@ -70,61 +137,12 @@ def run():
         t, tl = request_throttle(P_ID)
         if t is None: return
         if not set_direction(t, P_FWD): return
-        for fn in FUNCS: getattr(t, "setF%d" % fn)(True)
-        L("RUN loco=%s direction=%s" % (P_ID, "forward" if P_FWD else "reverse"))
-        L("CFG route=%s mid=%s k=%d rel=%.4f max=%d settle=%d low_max=%d high_span=%d warm=%d@%d" % (
-            ROUTE, MID.replace(" ", "_"), STOP_K, STOP_REL, MAX_READINGS, SETTLE_EVENTS, LOW_MAX, HIGH_SPAN, WARM_LAPS, WARM_STEP))
-        L("LENGTHS " + json.dumps(LENGTHS))
-        time.sleep(1.0)
+        start_run(t)
         stall = min(STALL0, STALL_CAP)
-        if WARM_LAPS > 0:
-            phase[0] = "warmup"; ref[0] = 0; mid[0] = False; last[0] = time.time()
-            t.setSpeedSetting(WARM_STEP / 126.0); L("WARMUP %d laps=%d" % (WARM_STEP, WARM_LAPS))
-            # the first REF ends a partial lap, so WARM_LAPS full laps need WARM_LAPS + 1
-            r = wait(lambda: ref[0] >= WARM_LAPS + 1, stall)
-            if r != "ok":
-                if r == "stall": why[0] = "stall %ds in warm-up" % stall
-                return
-            L("WARMUP_DONE")
+        if not warm_up(t, stall): return
         for st in STEPS_LIST:
-            lock.acquire()   # STEP line, reader restart and phase change happen between two events
-            try:
-                L("STEP %d" % st)
-                reader.restart(span_for_step(st, LOW_MAX, HIGH_SPAN))
-                del readings[:]
-                phase[0] = "measure"; t0 = time.time(); last[0] = t0
-            finally:
-                lock.release()
-            t.setSpeedSetting(st / 126.0)
-            reason = ""
-            while True:
-                r = wait(lambda: len(readings) >= STOP_K or time.time() - t0 > STEP_MAX_S, stall)
-                if r == "ok":
-                    move, reason = should_move_on(readings, STOP_K, STOP_REL, MAX_READINGS)
-                    if move: break
-                    if time.time() - t0 > STEP_MAX_S: reason = "time"; break
-                    # not settled yet: wait for one more reading
-                    n0 = len(readings)
-                    r = wait(lambda: len(readings) > n0 or time.time() - t0 > STEP_MAX_S, stall)
-                if r == "abort": return
-                if r == "stall":
-                    if stall_action(st, STALL_SKIP_BELOW) == "skip": reason = "stalled"; break
-                    why[0] = "stall %ds at step %d" % (stall, st); return
-            # freeze the readings at the decision: later events belong to the next step
-            lock.acquire()
-            try:
-                frozen = list(readings); phase[0] = "idle"
-            finally:
-                lock.release()
-            if frozen:
-                w = frozen[-STOP_K:]
-                L("STEPDONE %d reason=%s n=%d median=%.1f relsd=%.4f" % (st, reason, len(frozen), median(w), rel_stdev(w)))
-            else:
-                L("STEPDONE %d reason=%s n=0" % (st, reason))
-            # only a step that settled may set the limit; a stalled or empty one never raises it
-            interval = None
-            if reason == "settled" and frozen: interval = (time.time() - t0) / float(len(frozen))
-            stall = next_stall(STALL0, STALL_CAP, interval)
+            stall = run_step(t, st, stall)
+            if stall is RUN_ENDS: return
         why[0] = "all steps complete"
     except java.lang.Throwable as e: L("ERROR %s" % e)
     except Exception as e: L("ERROR %s" % e)

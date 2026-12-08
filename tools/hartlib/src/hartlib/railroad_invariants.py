@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from dataclasses import dataclass
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -27,6 +27,7 @@ from .railroad_facts import (
 
 if TYPE_CHECKING:
     from .railroad import Railroad
+    from .railroad_facts import Interlocking
 
 # ---------------------------------------------------------------- the rows of the device master, every level
 
@@ -46,35 +47,13 @@ def _obj_at(path: Path, r: StagingDevice | DeviceRow) -> str:
     return master_at(path, r.user_name, getattr(r, "level", STAGING_LEVEL), r.layer)
 
 
-def device_row_problems(
-    lines: Iterable[tuple[int, Mapping[str, str]]],
-    helix_blocks: set[str],
-    where: str = "the device master",
-    helix_file: str = "plan_overrides.json",
-) -> list[str]:
-    """The rules between the rows of the device master, one for every level, as problems naming the rows. `lines` are
-    (line, master row) of every level (outside devices.OUT_OF_MAPS); `helix_blocks` the helix tracks' blocks.
-    - every block has exactly one occupancy row naming it, on any level; a block named on more than one level is a
-      helix block (one JMRI block from its staging switch up the helix), and every helix block is;
-    - no two rows of one layer share a user name (but a helix block's rows), a system name (a turnout, sensor or head's
-      is no other such row's, of any of those layers) or a jmri_name (but a virtual LCC alias, which stands on its
-      turnout's); no two turnouts share a DCC address;
-    - every turnout has exactly one LCC alias "DCC <its user name>" on its DCC address, MTT<dcc>, bound by its own
-      system name when it is a field device and by its turnout's jmri_name when it is virtual (one internal turnout)."""
-    lines = list(lines)
-    bad: list[str] = []
-    block_levels: defaultdict[str, list[tuple[int, Mapping[str, str]]]] = defaultdict(list)
-    for n, r in lines:
-        if r["layer"] == "block":
-            block_levels[r["user_name"]].append((n, r))
-    shared = {b for b, rs in block_levels.items() if len({r["level"] for _n, r in rs}) > 1}
-    if shared != helix_blocks:
-        bad.append(
-            f"{where}: blocks named on more than one level: {sorted(shared) or 'none'}; exactly the helix "
-            f"blocks of {helix_file} ({sorted(helix_blocks)}) are"
-        )
+Lines = list[tuple[int, Mapping[str, str]]]
+
+
+def _occupancy_problems(lines: Lines, block_levels: Mapping[str, Lines], where: str) -> list[str]:
+    bad = []
     served: defaultdict[str, list[str]] = defaultdict(list)
-    for n, r in lines:
+    for _n, r in lines:
         if r["layer"] == "occupancy":
             for b in device_list(r["blocks"]):
                 served[b].append(_key(r))
@@ -87,6 +66,11 @@ def device_row_problems(
                 f"{where}: {rows_}: block {b} has {len(served[b])} occupancy rows naming it "
                 f"({', '.join(served[b]) or 'none'}), not one"
             )
+    return bad
+
+
+def _shared_cell_problems(lines: Lines, shared: set[str], where: str) -> list[str]:
+    bad = []
     for col in ("system_name", "user_name", "jmri_name", "dcc"):
         seen: dict[tuple[str, str], str] = {}  # (kind, value) -> the row that has it
         for n, r in lines:
@@ -104,6 +88,11 @@ def device_row_problems(
             if key in seen:
                 bad.append(f"{_at(n, r, where)}: {col} {v!r} is {seen[key]}'s as well")
             seen.setdefault(key, _key(r))
+    return bad
+
+
+def _alias_problems(lines: Lines, where: str) -> list[str]:
+    bad = []
     turnouts = {(r["level"], r["dcc"]): r for _n, r in lines if r["role"] == "turnout" and r["dcc"]}
     aliases: defaultdict[tuple[str, str], int] = defaultdict(int)
     for n, r in lines:
@@ -129,6 +118,38 @@ def device_row_problems(
                 f"{r['dcc'] or 'none'}, not one"
             )
     return bad
+
+
+def device_row_problems(
+    lines: Iterable[tuple[int, Mapping[str, str]]],
+    helix_blocks: set[str],
+    where: str = "the device master",
+    helix_file: str = "plan_overrides.json",
+) -> list[str]:
+    """The rules between the rows of the device master, one for every level, as problems naming the rows. `lines` are
+    (line, master row) of every level (outside devices.OUT_OF_MAPS); `helix_blocks` the helix tracks' blocks.
+    - every block has exactly one occupancy row naming it, on any level; a block named on more than one level is a
+      helix block (one JMRI block from its staging switch up the helix), and every helix block is;
+    - no two rows of one layer share a user name (but a helix block's rows), a system name (a turnout, sensor or head's
+      is no other such row's, of any of those layers) or a jmri_name (but a virtual LCC alias, which stands on its
+      turnout's); no two turnouts share a DCC address;
+    - every turnout has exactly one LCC alias "DCC <its user name>" on its DCC address, MTT<dcc>, bound by its own
+      system name when it is a field device and by its turnout's jmri_name when it is virtual (one internal turnout)."""
+    lines = list(lines)
+    bad: list[str] = []
+    block_levels: defaultdict[str, Lines] = defaultdict(list)
+    for n, r in lines:
+        if r["layer"] == "block":
+            block_levels[r["user_name"]].append((n, r))
+    shared = {b for b, rs in block_levels.items() if len({r["level"] for _n, r in rs}) > 1}
+    if shared != helix_blocks:
+        bad.append(
+            f"{where}: blocks named on more than one level: {sorted(shared) or 'none'}; exactly the helix "
+            f"blocks of {helix_file} ({sorted(helix_blocks)}) are"
+        )
+    bad += _occupancy_problems(lines, block_levels, where)
+    bad += _shared_cell_problems(lines, shared, where)
+    return bad + _alias_problems(lines, where)
 
 
 def master_rows(rr: Railroad) -> list[tuple[int, Mapping[str, str]]]:
@@ -514,28 +535,9 @@ def _device_map_masts(rr: Railroad) -> list[str]:
                 f"device map says {m.cp} {m.jmri_name} on {m.system_name}"
             )
         if r["system_name"].startswith("IF$vsm:"):
-            if r["switch"] or r["protects"]:
-                bad.append(
-                    f"{name}: virtual {r['mast']} stands at a switch or protects a block; it stands at a buffer stop"
-                )
-            if r["cp"] and r["cp"] not in cps:
-                bad.append(f"{name}: virtual {r['mast']} names control point {r['cp']!r}, which is none")
-            if r["facing"] not in blocks:
-                bad.append(f"{name}: virtual {r['mast']} faces {r['facing']}, which is no device map block")
+            bad += _virtual_mast_problems(r, name, cps, blocks)
             continue
-        if not r["switch"]:
-            if r["cp"] not in cps:  # an APB intermediate: between two track blocks, in its track's CP
-                bad.append(f"{name}: {r['mast']} (an intermediate) names control point {r['cp']!r}, which is none")
-        elif not r["cp"]:
-            if r["switch"] not in rr.main_upper_switches:
-                bad.append(f"{name}: {r['mast']} names Switch {r['switch']}, which is on neither level")
-            elif rr.main_upper_switches[r["switch"]].cp:
-                bad.append(
-                    f"{name}: {r['mast']} has no control point, but Switch {r['switch']} is in "
-                    f"{rr.main_upper_switches[r['switch']].cp}"
-                )
-        elif r["switch"] not in (cps[r["cp"]].switches if r["cp"] in cps else ()):
-            bad.append(f"{name}: {r['mast']} protects Switch {r['switch']}, which is not in {r['cp']}")
+        bad += _mast_place_problems(rr, r, cps)
         bad += [
             f"{name}: {r['mast']} {what} {b}, which is no device map block"
             for what, b in (("faces", r["facing"]), ("protects", r["protects"]))
@@ -543,6 +545,35 @@ def _device_map_masts(rr: Railroad) -> list[str]:
         ]
     bad += [f"{name}: device map mast {m} has no row" for m in sorted(set(masts) - seen, key=natural)]
     return bad
+
+
+def _virtual_mast_problems(r: dict, name: str, cps: Collection[str], blocks: Collection[str]) -> list[str]:
+    bad = []
+    if r["switch"] or r["protects"]:
+        bad.append(f"{name}: virtual {r['mast']} stands at a switch or protects a block; it stands at a buffer stop")
+    if r["cp"] and r["cp"] not in cps:
+        bad.append(f"{name}: virtual {r['mast']} names control point {r['cp']!r}, which is none")
+    if r["facing"] not in blocks:
+        bad.append(f"{name}: virtual {r['mast']} faces {r['facing']}, which is no device map block")
+    return bad
+
+
+def _mast_place_problems(rr: Railroad, r: dict, cps: Mapping[str, Interlocking]) -> list[str]:
+    name = rr.sources.masts.name
+    if not r["switch"]:
+        if r["cp"] not in cps:  # an APB intermediate: between two track blocks, in its track's CP
+            return [f"{name}: {r['mast']} (an intermediate) names control point {r['cp']!r}, which is none"]
+    elif not r["cp"]:
+        if r["switch"] not in rr.main_upper_switches:
+            return [f"{name}: {r['mast']} names Switch {r['switch']}, which is on neither level"]
+        if rr.main_upper_switches[r["switch"]].cp:
+            return [
+                f"{name}: {r['mast']} has no control point, but Switch {r['switch']} is in "
+                f"{rr.main_upper_switches[r['switch']].cp}"
+            ]
+    elif r["switch"] not in (cps[r["cp"]].switches if r["cp"] in cps else ()):
+        return [f"{name}: {r['mast']} protects Switch {r['switch']}, which is not in {r['cp']}"]
+    return []
 
 
 @invariant("tables", "tables")

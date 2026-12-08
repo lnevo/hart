@@ -2,13 +2,17 @@
 
 The records are TypedDicts: parse_log fills a run while it reads the log, the rows are written to CSV by key, and
 infer_block_lengths.py reads the passes by key. Positional tuples are NamedTuples. Standard library only: the Pi's
-speed-match publisher imports analyze.py, and this file ships with it (tools/hosts/deploy/stage.sh).
+speed-match publisher imports analyze.py, and this file ships with it (tools/hosts/deploy/stage.sh), as liverule.py does.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import NamedTuple, TypedDict
+
+import liverule as lr
+
+DEFAULT_ROUTE = "loop1"
 
 
 class AnalyzeError(ValueError):
@@ -142,3 +146,37 @@ class EventRow(TypedDict):
 
 
 Lengths = Mapping[str, "float | None"]  # sensor -> block length in mm, None where no trusted length
+
+
+class Course(NamedTuple):
+    order: Sequence[str]
+    lengths: Lengths
+
+
+class ReaderSettings(NamedTuple):
+    settle: int = lr.SETTLE_EVENTS
+    low_max: int = lr.LOW_MAX
+    high_span: int = lr.HIGH_SPAN
+
+
+class WindowRule(NamedTuple):
+    k: int
+    rel: float
+    max_n: int
+    reader: ReaderSettings
+
+
+class DistanceRule(NamedTuple):
+    target_mm: float
+    min_blocks: int
+    max_s: float
+    rel: float
+
+
+class ReplaySettings(NamedTuple):
+    k: int = lr.STOP_K
+    rel: float = lr.STOP_REL
+    max_n: int = lr.MAX_READINGS
+    route: str = DEFAULT_ROUTE
+    use_logged: bool = True
+    csv_lengths: bool = False

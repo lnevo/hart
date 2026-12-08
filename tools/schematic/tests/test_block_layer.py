@@ -20,6 +20,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
 import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
+import device_map_staging as DMS  # noqa: E402
 from hartlib import devices  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 
@@ -100,15 +101,14 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
                 self.runs,
                 self.found,
                 self.levels,
-                self.split,
-                BL.read_exceptions(self.found, self.bands, self.levels),
+                BL.Given(self.split, BL.read_exceptions(self.found, self.bands, self.levels)),
             )
         p = temp_file("block_overrides.csv", text)
         try:
             ex = BL.read_exceptions(self.found, self.bands, self.levels, p)
         finally:
             remove(p)
-        return BL.layer(self.bands, self.runs, self.found, self.levels, self.split, ex)
+        return BL.layer(self.bands, self.runs, self.found, self.levels, BL.Given(self.split, ex))
 
     posts = None  # the home masts' places for main_upper (None: the rule's)
 
@@ -387,14 +387,11 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
 
     def halves_layer(self, names: dict) -> BL.Layer:
         bands, found = self.renamed(names)
-        return BL.layer(
-            bands,
-            self.runs,
-            found,
-            self.levels,
+        split, ex = (
             BL.split_edges(found, self.levels, bdm.block_overrides()),
             BL.read_exceptions(found, bands, self.levels),
         )
+        return BL.layer(bands, self.runs, found, self.levels, BL.Given(split, ex))
 
     def test_halves_with_one_plan_name_are_numbered_not_merged(self):
         lay = self.halves_layer({"e15.0": "K", "e15.1": "K"})
@@ -431,8 +428,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
                 self.runs,
                 self.found,
                 self.levels,
-                {},
-                BL.read_exceptions(self.found, self.bands, self.levels),
+                BL.Given({}, BL.read_exceptions(self.found, self.bands, self.levels)),
             )
 
 
@@ -465,7 +461,7 @@ class Drawings(RepoReadOnly, unittest.TestCase):
             with self.assertRaises(BL.BlockError):
                 BL.drawings(folder)
             with self.assertRaisesRegex(BL.BlockError, "plan_overrides"):  # the store's lookup too
-                BL.store_names([], [], {}, {}, folder)
+                BL.store_names([], [], {}, {}, BL.NameSource(folder))
         finally:
             os.rmdir(folder)
 
@@ -538,7 +534,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         text = bdm.WIRING.read_text(encoding="utf-8")
         pf = temp_file("wiring.csv", pins(text) if pins else text)
         self.addCleanup(remove, pf)
-        return bdm.staging_rows(self.bands, self.joined, self.runs, self.files, ex, pf, places).rows
+        return bdm.staging_rows(self.bands, self.joined, self.runs, self.files, DMS.StagingSources(ex, pf, places)).rows
 
     @staticmethod
     def by(got):

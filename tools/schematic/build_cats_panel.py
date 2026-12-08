@@ -105,6 +105,7 @@ from cats_panel import (  # noqa: E402,F401
     half_label,
     helix_block,
     inside_os,
+    LevelDesk,
     intermediate_signal,
     legs_of,
     level_bands,
@@ -255,7 +256,7 @@ def bindings(bands: Bands, cats: ModuleType, F: Facts, o: DeskOptions, page: Map
         title_gap=o["title_gap"],
         bindings={"switches": named},
     )
-    dark, log, missing, joined = dark_bindings(bands, cats, P, F, bi, stored)
+    dark, log, missing, joined = dark_bindings(LevelDesk(bands, cats, P, F, bi), stored)
     names = {k: v for k, v in P.names.items() if k[1].startswith(f"b{bi}:") and k not in joined}
     blocks = block_bindings(band, F, names, stored)
     print("\n".join(log))

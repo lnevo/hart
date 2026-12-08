@@ -140,10 +140,10 @@ class Logs(unittest.TestCase):
         self.assertEqual(run["cfg"]["k"], 3)
         self.assertEqual(run["lengths"]["BS Switch 1"], 1000.0)
         # the CLI values (k=5, rel 0.1%, no lengths) lose to the log
-        row = analyze.summarize([run], {}, k=5, rel=0.001, max_n=12)[("L", "forward")][0]
+        row = analyze.summarize([run], {}, analyze.ReplaySettings(k=5, rel=0.001, max_n=12))[("L", "forward")][0]
         self.assertGreater(row["n"], 0)
         self.assertEqual(row["reason"], "settled")
-        old = analyze.summarize([run], {}, use_logged=False)[("L", "forward")][0]
+        old = analyze.summarize([run], {}, analyze.ReplaySettings(use_logged=False))[("L", "forward")][0]
         self.assertEqual(old["n"], 0)
 
     def test_old_logs_use_the_command_line_values(self):
@@ -262,7 +262,7 @@ class Correction(unittest.TestCase):
         measured = dict.fromkeys(steps, 100.0)
         target = dict.fromkeys(steps, 100.0)
         target[24] = 300.0  # only the anchors around step 24 want more
-        rep = correct.propose(table, measured, target, tol=0.03, max_ratio=100)
+        rep = correct.propose(table, measured, target, correct.Correction(tol=0.03, max_ratio=100))
         self.assertEqual(rep["values"], sorted(rep["values"]))
         raised = [a for a in rep["anchors"] if a.get("raised")]
         self.assertTrue(raised)
@@ -403,7 +403,8 @@ class Round3(unittest.TestCase):
         run = analyze.parse_log(lines)[0]
         run["lengths"] = dict(LENGTHS_1000)
         csv_len = dict.fromkeys(LENGTHS_1000, 2000.0)
-        row = analyze.summarize_runs([run], csv_len, k=5, rel=0.0001, csv_lengths=True)[0]["rows"][0]
+        settings = analyze.ReplaySettings(k=5, rel=0.0001, csv_lengths=True)
+        row = analyze.summarize_runs([run], csv_len, settings)[0]["rows"][0]
         self.assertEqual(row["reason"], "settled")  # k=3, 20% from the log's CFG
         self.assertAlmostEqual(row["median"], 200.0)  # 2000 mm / 10 s from the CSV lengths
         logged = analyze.summarize_runs([run], csv_len)[0]["rows"][0]

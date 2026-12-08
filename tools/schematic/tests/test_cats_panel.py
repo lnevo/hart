@@ -210,7 +210,9 @@ class Blocks(unittest.TestCase):
 
     def test_staging_and_main_upper_blocks_are_the_committed_ones(self):
         k = self.k
-        dark, log, missing, joined = B.dark_bindings(k["bands"], k["cats"], self.P, k["F"], k["bi"], self.stored)
+        dark, log, missing, joined = B.dark_bindings(
+            B.LevelDesk(k["bands"], k["cats"], self.P, k["F"], k["bi"]), self.stored
+        )
         names = {key: v for key, v in self.P.names.items() if key[1].startswith(f"b{k['bi']}:") and key not in joined}
         staging = B.block_bindings(k["bands"][k["bi"]][1], k["F"], names, self.stored)
         self.assertFalse(set(staging) & set(dark))
@@ -237,7 +239,7 @@ class Blocks(unittest.TestCase):
         bound = {label: e["block"] for label, e in level_sw.items() if "block" in e}
         self.assertEqual(bound, {label: block for (_lv, label), block in halves.items()})
         k = self.k
-        dark, *_ = B.dark_bindings(k["bands"], k["cats"], self.P, k["F"], k["bi"], self.stored)
+        dark, *_ = B.dark_bindings(B.LevelDesk(k["bands"], k["cats"], self.P, k["F"], k["bi"]), self.stored)
         self.assertLessEqual(set(halves.values()), set(dark))
         for block in halves.values():
             self.assertEqual(dark[block]["occupied"]["USER_NAME"], "BS " + block.removeprefix("OS "))
