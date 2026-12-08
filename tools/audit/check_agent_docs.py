@@ -244,10 +244,7 @@ def split_cells(row: str) -> list[str]:
     return cells
 
 
-def cell_word_counts(rel: str, text: str) -> list[tuple[int, int, int]]:
-    """(line, column, words) for every table cell in the Markdown `text` of `rel`, 1-based. Code fences and HTML
-    comments are not read. A table is a header row, a delimiter row (`|---|---|`) and the rows after it up to a
-    line with no pipe. An unclosed code fence or comment is an error, not a silent skip of the rest of the file."""
+def _clean_lines(rel: str, text: str) -> list[str]:
     lines = text.split("\n")
     clean: list[str] = []
     fence: tuple[str, int, int] | None = None  # (character, length, line it opened on)
@@ -271,6 +268,14 @@ def cell_word_counts(rel: str, text: str) -> list[tuple[int, int, int]]:
         raise AgentDocsError(f"{rel}:{fence[2]}: code fence never closed")
     if comment_from:
         raise AgentDocsError(f"{rel}:{comment_from}: HTML comment never closed")
+    return clean
+
+
+def cell_word_counts(rel: str, text: str) -> list[tuple[int, int, int]]:
+    """(line, column, words) for every table cell in the Markdown `text` of `rel`, 1-based. Code fences and HTML
+    comments are not read. A table is a header row, a delimiter row (`|---|---|`) and the rows after it up to a
+    line with no pipe. An unclosed code fence or comment is an error, not a silent skip of the rest of the file."""
+    clean = _clean_lines(rel, text)
     found = []
     no = 0
     while no < len(clean) - 1:

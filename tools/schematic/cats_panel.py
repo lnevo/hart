@@ -81,7 +81,6 @@ from cats_panel_bound import (  # noqa: E402,F401
     track_block,
 )
 from cats_panel_facts import Facts  # noqa: E402
-from hartlib.railroad_facts import DeviceRow  # noqa: E402
 
 
 class DeskPanel(Protocol):
@@ -110,6 +109,25 @@ class DarkBindings(NamedTuple):
     log: list[str]
     report: dict[str, Unbound]
     joined: set[BlockKey]
+
+
+class LevelDesk(NamedTuple):
+    bands: Bands
+    cats: ModuleType
+    P: DeskPanel
+    F: Facts
+    bound_bi: int
+
+
+class DeskBlock(NamedTuple):
+    panel_name: str
+    keys: list[BlockKey]
+    dark: list[BlockKey]
+
+
+class HelixNames(NamedTuple):
+    tracks: Mapping[str, Mapping[str, str]]
+    stored: Mapping[str, str]
 
 
 class DeskSignal(TypedDict):
@@ -386,15 +404,11 @@ def planned_sensor(name: str, F: Facts) -> dict[str, IoSpec] | None:
     return None if row is None or not row.system_name else spec(row.system_name, row.user_name)
 
 
-def inside_os(
-    bands: Bands, P: DeskPanel, bound_bi: int, name: str, row: DeviceRow, drawn: drawing_keys.Keys | None = None
-) -> str:
-    """Why device map block `name` (its DeviceRow `row`) has no block of its own on the desk, checked on the drawing:
-    each schematic track it holds (its drawing keys, read by its ID through `drawn`, drawn_keys of the master `row`
-    came from; with no `drawn`, a device map made in memory, or a row with no ID, a test's: its trial names) is drawn on main or upper from a switch to a switch (or
-    through a turnback or a connector), and the plugin gave every cell of it to their OS blocks (its track key is no
-    block, or one joined to an OS block). Anything else stops, naming the block."""
-    held = drawn.keys(row.id, str(row.level)) if drawn is not None and row.id else row.trial
+def inside_os(bands: Bands, P: DeskPanel, bound_bi: int, name: str, held: Collection[str]) -> str:
+    """Why device map block `name` has no block of its own on the desk, checked on the drawing: each schematic track
+    it holds (`held`, its drawing keys) is drawn on main or upper from a switch to a switch (or through a turnback or a
+    connector), and the plugin gave every cell of it to their OS blocks (its track key is no block, or one joined to
+    an OS block). Anything else stops, naming the block."""
     found, cm = [], {}
     for bi, band, _opts in level_bands(bands, bound_bi):
         for sid, s in band["strands"].items():
@@ -415,7 +429,7 @@ def inside_os(
                     "between switches, so it is not inside their OS blocks"
                 )
             cm[plan_edge(s)] = s["cm"]  # as the device map measures it
-    if not found or not held <= {placeholder(bands[bi][1]["strands"][sid]) for bi, sid in found}:
+    if not found or not set(held) <= {placeholder(bands[bi][1]["strands"][sid]) for bi, sid in found}:
         raise CatsPanelError(
             f"{name}: the device map's tracks {', '.join(sorted(held))} are not all drawn on main or upper"
         )
@@ -430,13 +444,12 @@ def _band_of(key: BlockKey) -> int:
     return int(key[1].split(":", 1)[0][1:])
 
 
-def dark_bindings(
-    bands: Bands, cats: ModuleType, P: DeskPanel, F: Facts, bound_bi: int, stored: Mapping[str, str]
-) -> DarkBindings:
+def dark_bindings(desk: LevelDesk, stored: Mapping[str, str]) -> DarkBindings:
     """DarkBindings for the main and upper blocks: device map names, MAIN_UPPER_DISCIPLINE, the
     station plate, the virtual occupancy sensor bound (the device map's jmri_name) and the planned detector kept as
     _planned_*; the report names each device map block with no block of its own on the desk, why, and its sensor;
     `joined` the staging keys of helix blocks, bound here (helix_block, by the `stored` staging names)."""
+    bands, P, F = desk.bands, desk.P, desk.F
     groups: defaultdict[BlockKey, list[BlockKey]] = defaultdict(list)
     for key in P.blocks:
         groups[P.find(key)].append(key)
@@ -444,14 +457,14 @@ def dark_bindings(
     log: list[str] = []
     seen: set[str] = set()
     joined: set[BlockKey] = set()
-    helix = plan_bands.read_helix_tracks()
+    helix = HelixNames(plan_bands.read_helix_tracks(), stored)
     part_of = dict(part_blocks(F.device).values())  # {part: its OS block}
     for root, keys in sorted(groups.items(), key=lambda kv: P.names[kv[0]]):
         panel_name = P.names[root]
-        dark = [k for k in keys if level_band(bands, _band_of(k), bound_bi)]
+        dark = [k for k in keys if level_band(bands, _band_of(k), desk.bound_bi)]
         if not dark:
             continue
-        name = _dark_name(bands, cats, F, panel_name, keys, dark, helix, stored, log)
+        name = _dark_name(desk, DeskBlock(panel_name, keys, dark), helix, log)
         joined.update(k for k in keys if k not in dark)
         e: BlockBinding = block_entry(panel_name, name, MAIN_UPPER_DISCIPLINE)
         e.update(_dark_sensors(name, part_of.get(name, name), F))  # a part: its OS block's sensor
@@ -459,26 +472,18 @@ def dark_bindings(
             log.append(f"blocks named {name} on the desk are one block")
         seen.add(name)
         out[panel_name] = e
-    return DarkBindings(out, log, _unbound(bands, P, F, bound_bi, seen, log), joined)
+    return DarkBindings(out, log, _unbound(desk, seen, log), joined)
 
 
-def _dark_name(
-    bands: Bands,
-    cats: ModuleType,
-    F: Facts,
-    panel_name: str,
-    keys: list[BlockKey],
-    dark: list[BlockKey],
-    helix: Mapping[str, Mapping[str, str]],
-    stored: Mapping[str, str],
-    log: list[str],
-) -> str:
-    """The device map block of desk block `panel_name` (its block keys `keys`, the main and upper ones `dark`): a
-    helix track's block, which staging's keys must name too; a double crossover's corner or middle, the plugin's
-    name; else device_name. CatsPanelError when the device map has no such block or staging names another."""
+def _dark_name(desk: LevelDesk, block: DeskBlock, helix: HelixNames, log: list[str]) -> str:
+    """The device map block of desk block `block`: a helix track's block, which staging's keys must name too; a double
+    crossover's corner or middle, the plugin's name; else device_name. CatsPanelError when the device map has no such
+    block or staging names another."""
+    bands, cats, F = desk.bands, desk.cats, desk.F
+    panel_name, keys, dark = block
     if len(dark) < len(keys):  # a helix track: one block from staging up the helix
         name = device_name(bands, cats, dark, F, log)
-        staged = {helix_block(k, helix, stored) for k in keys if k not in dark}
+        staged = {helix_block(k, helix.tracks, helix.stored) for k in keys if k not in dark}
         if staged != {name}:
             raise CatsPanelError(
                 f"desk block {panel_name} holds track of staging ({', '.join(sorted(map(str, staged)))}"
@@ -512,17 +517,17 @@ def _dark_sensors(name: str, sensor_of: str, F: Facts) -> BlockBinding:
     return e
 
 
-def _unbound(
-    bands: Bands, P: DeskPanel, F: Facts, bound_bi: int, seen: Collection[str], log: list[str]
-) -> dict[str, Unbound]:
+def _unbound(desk: LevelDesk, seen: Collection[str], log: list[str]) -> dict[str, Unbound]:
     """dark_bindings' report: each device map block not `seen` on the desk, why (inside_os, which stops on one that
     is not inside its switches' OS blocks), and its planned detector, logged, when it has one."""
+    F = desk.F
     drawn = drawn_keys(F.device) if getattr(F.device, "path", None) else None  # None: a test's map in memory
     report: dict[str, Unbound] = {}
     for name, row in sorted(F.device.blocks.items()):
         if name in seen:
             continue
-        why = inside_os(bands, P, bound_bi, name, row, drawn)
+        held = drawn.keys(row.id, str(row.level)) if drawn is not None and row.id else row.trial
+        why = inside_os(desk.bands, desk.P, desk.bound_bi, name, held)
         report[name] = Unbound(why=why)
         if planned_sensor(name, F):
             report[name]["detector"] = F.device.occupancy[name].user_name
@@ -590,10 +595,14 @@ def level_switch_bindings(
             if block:  # a half with an OS block of its own, as staging's halves (os_blocks)
                 out[label]["block"] = block
             if d["kind"] == "dx" and dx_corners is not None:
-                if num not in dx_corners:
-                    raise CatsPanelError(f"double crossover {label}: no corners found for it")
-                out[label]["corners"] = dict(bdm.xover_corners(num, dx_corners[num]), X=f"OS Switch {num}")
+                out[label]["corners"] = _dx_corner_blocks(label, num, dx_corners)
     return out
+
+
+def _dx_corner_blocks(label: str, num: str, dx_corners: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    if num not in dx_corners:
+        raise CatsPanelError(f"double crossover {label}: no corners found for it")
+    return dict(bdm.xover_corners(num, dx_corners[num]), X=f"OS Switch {num}")
 
 
 def _check_unpaired_half(band: Band, n: str, d: Mapping[str, Any], label: str, why: list[str]) -> None:
@@ -688,20 +697,7 @@ def switch_signal(
     block it faces (`by_trial`, block_names). A balloon loop's halves drawn at the switch each get an edge of their
     own (loop_half_edge), in `bands`. CatsPanelError on no such leg or several, on a track drawn twice there that is
     not a loop's halves, and on one piece of a track drawn on two levels."""
-    hits = []
-    for bi, band, _ in level_bands(bands, bound_bi):
-        for n, d in band["nodes"].items():
-            if d["kind"] not in ("switch", "dx") or bdm.base(d.get("label") or "") != r["switch"]:
-                continue
-            for port, sid in legs_of(d).items():
-                if by_trial.get(placeholder(band["strands"][sid])) == r["facing"]:
-                    hits.append((bi, n, port, sid))
-    if len(hits) != 1:
-        raise CatsPanelError(
-            f"{r['mast']}: Switch {r['switch']} has {len(hits)} legs on track {r['facing']} on the "
-            "desk; it must have one"
-        )
-    bi, n, _port, sid = hits[0]
+    bi, n, sid = _facing_leg(bands, bound_bi, r, by_trial)
     title, band, opts = bands[bi]
     s = band["strands"][sid]
     # pieces of its track that also end at this switch: the plugin would take the first (mast_piece)
@@ -732,6 +728,23 @@ def switch_signal(
         "heads": len(r["heads"]),
         "source": level_masts.PATH.name,
     }
+
+
+def _facing_leg(bands: Bands, bound_bi: int, r: Mapping[str, Any], by_trial: Mapping[str, str]) -> tuple[int, str, str]:
+    hits = []
+    for bi, band, _ in level_bands(bands, bound_bi):
+        for n, d in band["nodes"].items():
+            if d["kind"] not in ("switch", "dx") or bdm.base(d.get("label") or "") != r["switch"]:
+                continue
+            for sid in legs_of(d).values():
+                if by_trial.get(placeholder(band["strands"][sid])) == r["facing"]:
+                    hits.append((bi, n, sid))
+    if len(hits) != 1:
+        raise CatsPanelError(
+            f"{r['mast']}: Switch {r['switch']} has {len(hits)} legs on track {r['facing']} on the "
+            "desk; it must have one"
+        )
+    return hits[0]
 
 
 def _put_signals(bands: Bands, added: Mapping[int, list[DeskSignal]]) -> None:

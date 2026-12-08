@@ -248,34 +248,42 @@ def _needs_lengths(blocks: Iterable[str], cm: Mapping[str, float]) -> None:
         raise MapError(f"no length for block(s) {missing}: a mast's place and milepost need every block's length")
 
 
-def home_masts(
-    bands: Bands,
-    joined: plan_tracks.Joined,
-    found: list[plan_tracks.Track],
-    cp_of: Mapping[str, str],
-    running: set[str],
-    *,
-    levels: Mapping[str, int],
-    corner_blocks: dict | None = None,
-    split: frozenset[str] | set[str] = frozenset(),
-    no_train: frozenset[frozenset[str]] = frozenset(),
-) -> list[mr.HomeMast]:
-    """Step 1 (module text): the home masts of `levels`, each with its heads and kind; `running`: the running tracks
-    by rule (mast_rule.running_tracks); `no_train`: the tracks inside an interlocking that hold no train, by their
-    switch pairs (hartlib.railroad.no_train_pairs)."""
+class Drawn(NamedTuple):
+    bands: Bands
+    joined: plan_tracks.Joined
+    found: list[plan_tracks.Track]
+    levels: Mapping[str, int]
+
+
+class HomeRules(NamedTuple):
+    cp_of: Mapping[str, str]
+    corner_blocks: dict | None = None
+    split: frozenset[str] | set[str] = frozenset()
+    no_train: frozenset[frozenset[str]] = frozenset()
+
+
+class Blocks(NamedTuple):
+    layer: Mapping[int, Mapping[str, dict]]
+    cm: Mapping[str, float]
+
+
+class _Numbering(NamedTuple):
+    level: int
+    bi: int
+    code: str
+    mp_at: Mapping[str, float]
+    cm: Mapping[str, float]
+    cp_of: Mapping[str, str]
+
+
+def home_masts(drawn: Drawn, rules: HomeRules, running: set[str]) -> list[mr.HomeMast]:
+    """Step 1 (module text): the home masts of `drawn.levels`, each with its heads and kind; `running`: the running
+    tracks by rule (mast_rule.running_tracks)."""
+    bands, joined, found, levels = drawn
+    cp_of, corner_blocks, split, no_train = rules
     spurs = mr.signalled_spurs(found, cp_of)
-    home = mr.masts(
-        bands,
-        found,
-        cp_of,
-        corner_blocks or {},
-        levels=levels,
-        running_extra=running,
-        spurs=spurs,
-        split=split,
-        joined=joined,
-        no_train=no_train,
-    )
+    rule = mr.MastInputs(cp_of, corner_blocks or {}, running, spurs, split, no_train)
+    home = mr.masts(bands, found, rule, joined=joined, levels=levels)
     for m in home:
         if m["heads"] == 1 and mast_routes.facing_on_route(bands[m["band"]][1], m["node"], m["leg"], cp_of):
             m["heads"] = 2
@@ -284,7 +292,7 @@ def home_masts(
 
 
 def _signalled_run(
-    band: Band, bi: int, run: Run, legs: Mapping, cp_of: Mapping[str, str], running: set[str]
+    band: Band, run: Run, legs: Mapping, cp_of: Mapping[str, str], running: set[str]
 ) -> tuple[Run, list[str]] | None:
     """(the run, read from a balloon loop's half 1, and its two end switches' numbers) when the run takes
     intermediates: switch to switch, one end in an interlocking, and main, running by rule or inside one
@@ -296,7 +304,7 @@ def _signalled_run(
     sw = [_label(band, start[0]), _label(band, end[0])]
     if not any(s in cp_of for s in sw):
         return None
-    t = legs.get((bi, start[0], start[1]))
+    t = legs.get((start[0], start[1]))
     if t is None:
         return None
     inside = cp_of.get(sw[0]) is not None and cp_of.get(sw[0]) == cp_of.get(sw[1])
@@ -307,20 +315,9 @@ def _signalled_run(
     return run, sw
 
 
-def _boundary_pair(
-    run: Run,
-    sw: list[str],
-    a: str,
-    b: str,
-    *,
-    level: int,
-    bi: int,
-    code: str,
-    mp_at: Mapping[str, float],
-    cm: Mapping[str, float],
-    cp_of: Mapping[str, str],
-) -> list[Pending]:
+def _boundary_pair(run: Run, sw: list[str], a: str, b: str, at: _Numbering) -> list[Pending]:
     """The westbound and eastbound intermediates at the boundary of blocks `a` and `b` on `run` (end switches `sw`)."""
+    level, bi, code, mp_at, cm, cp_of = at
     start, seq, end = run
     if start[0] not in mp_at or end[0] not in mp_at:
         raise MapError(
@@ -368,18 +365,19 @@ def _boundary_pair(
 
 
 def intermediates(
-    bands: Bands,
-    found: list[plan_tracks.Track],
+    drawn: Drawn,
     runs_by_band: Mapping[int, list[Run]],
-    layer: Mapping[int, Mapping[str, dict]],
-    cm: Mapping[str, float],
+    blocks: Blocks,
     cp_of: Mapping[str, str],
     running: set[str],
-    levels: Mapping[str, int],
 ) -> list[Intermediate]:
     """Step 2 (module text): a pair at each boundary of two long blocks (over mast_routes.LONG_CM) inside a run that
     takes intermediates (_signalled_run), named by assign_numbers. MapError on a band of runs with no level."""
-    legs = plan_tracks.by_leg(found)
+    bands, levels = drawn.bands, drawn.levels
+    layer, cm = blocks
+    legs: defaultdict[int, dict[tuple[str, str], plan_tracks.Track]] = defaultdict(dict)
+    for (b, n, port), t in plan_tracks.by_leg(drawn.found).items():
+        legs[b][(n, port)] = t
     pending: list[Pending] = []
     for bi, runs in sorted(runs_by_band.items()):
         band = bands[bi][1]
@@ -388,9 +386,9 @@ def intermediates(
             raise MapError(f"band {bands[bi][0]!r} has runs but no level")
         code = LINE_CODE[level]
         os_ = layer[bi]["os"]
-        mp_at = node_mileposts(band)
+        at = _Numbering(level, bi, code, node_mileposts(band), cm, cp_of)
         for raw in runs:
-            got = _signalled_run(band, bi, Run(*raw), legs, cp_of, running)
+            got = _signalled_run(band, Run(*raw), legs[bi], cp_of, running)
             if got is None:
                 continue
             run, sw = got
@@ -398,9 +396,7 @@ def intermediates(
             _needs_lengths(run.blocks, cm)
             for a, b in zip(body, body[1:]):
                 if cm[a] > mast_routes.LONG_CM and cm[b] > mast_routes.LONG_CM:
-                    pending += _boundary_pair(
-                        run, sw, a, b, level=level, bi=bi, code=code, mp_at=mp_at, cm=cm, cp_of=cp_of
-                    )
+                    pending += _boundary_pair(run, sw, a, b, at)
     return assign_numbers(pending)
 
 
@@ -413,7 +409,7 @@ def _buffer_stop_needs(
         posts[m["band"]].add((m["node"], m["leg"]))
     need: defaultdict[tuple[int, str], set[str]] = defaultdict(set)
     for m in home:
-        _signal, bumpers = mast_routes.route_ends(bands, m["band"], m["node"], m["leg"], posts, joined)
+        _signal, bumpers = mast_routes.route_ends(bands, (m["band"], m["node"], m["leg"]), posts, joined)
         for e in bumpers:
             need[e].add(m["name"])
     return need
@@ -434,18 +430,14 @@ def _buffer_stop_tracks(
 
 
 def virtual_masts(
-    bands: Bands,
-    joined: plan_tracks.Joined,
-    home: Sequence[mr.HomeMast],
-    runs_by_band: Mapping[int, list[Run]],
-    cm: Mapping[str, float],
-    levels: Mapping[str, int],
+    drawn: Drawn, home: Sequence[mr.HomeMast], runs_by_band: Mapping[int, list[Run]], cm: Mapping[str, float]
 ) -> list[VirtualMast]:
     """Step 3 (module text): each VirtualMast; node and leg are the switch leg the track to the buffer stop leaves,
     switch its number, bumper the buffer stop's node, facing the block next to the buffer stop, seq the blocks from
     the switch to the buffer stop, total their cm and needed_by the visible masts whose routes end there; name is
     Bumper <track> (level_masts.bumper_name). MapError on a buffer stop no track from a switch reaches, a facing block
     that is not a Track, or two masts named from one track."""
+    bands, joined, levels = drawn.bands, drawn.joined, drawn.levels
     need = _buffer_stop_needs(bands, joined, home)
     reach = _buffer_stop_tracks(bands, runs_by_band)
     placed: list[tuple[tuple, VirtualMast]] = []
@@ -602,21 +594,12 @@ def plan(
         raise MapError(f"no block layer for band(s) {[bands[bi][0] for bi in sorted(wanted - set(layer))]}")
     runs_by_band = {bi: run_blocks(bands[bi][1], layer[bi]) for bi in sorted(wanted)}
     running = mr.running_tracks(bands, found, cp_of)
+    drawn = Drawn(bands, joined, found, levels)
     if home is None:
-        home = home_masts(
-            bands,
-            joined,
-            found,
-            cp_of,
-            running,
-            levels=levels,
-            corner_blocks=corner_blocks,
-            split=split,
-            no_train=no_train,
-        )
-    inter = intermediates(bands, found, runs_by_band, layer, cm, cp_of, running, levels)
+        home = home_masts(drawn, HomeRules(cp_of, corner_blocks, split, no_train), running)
+    inter = intermediates(drawn, runs_by_band, Blocks(layer, cm), cp_of, running)
     visible = [m["name"] for m in home] + [m["name"] for m in inter]
-    virtual = virtual_masts(bands, joined, home, runs_by_band, cm, levels)
+    virtual = virtual_masts(drawn, home, runs_by_band, cm)
     names = visible + [m["name"] for m in virtual]
     twice = sorted({n for n in names if names.count(n) > 1}, key=mr.natural)
     if twice:

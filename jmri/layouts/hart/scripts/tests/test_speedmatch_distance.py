@@ -574,7 +574,7 @@ class AnalyzeDistance(unittest.TestCase):
 
     def test_distance_mode_comes_from_the_log_even_without_its_settings(self):
         runs = analyze.parse_log(distance_log([(8, steady(ORDER1, ORDER1[0], 250.0, LEN1, 12))]))
-        sm = analyze.summarize_runs(runs, LEN1, use_logged=False)
+        sm = analyze.summarize_runs(runs, LEN1, analyze.ReplaySettings(use_logged=False))
         self.assertAlmostEqual(sm[0]["rows"][0]["median"], 250.0, delta=0.1)
         self.assertEqual(sm[0]["rows"][0]["reason"], "settled")
 
@@ -645,7 +645,7 @@ class AnalyzeDistance(unittest.TestCase):
         for k, dt in enumerate((7.5, 6.0, 6.0, 6.0, 6.0, 6.0)):  # one slow block, then steady
             t += dt
             ev.append((t, ORDER1[(3 + k) % len(ORDER1)]))
-        blocks, why, rsd, extra = analyze.replay_distance(ev, ORDER1, LEN1, 6000.0, 2, 60.0, 0.03)
+        blocks, why, rsd, extra = analyze.replay_distance(ev, ORDER1, LEN1, analyze.DistanceRule(6000.0, 2, 60.0, 0.03))
         self.assertTrue(extra)
         self.assertEqual(why, "settled")
         self.assertGreaterEqual(sum(b[1] for b in blocks), 12000.0)

@@ -470,7 +470,7 @@ def generate(plugin: Path, graph: str, name: str) -> dict:
     return dict(schema=SCHEMA, source=sdm.SIGNALS_SOURCE, signals=rows, unplaced=[])
 
 
-def main(argv: list[str]) -> int:
+def usage(argv: list[str]) -> int | None:
     if {"-h", "--help"} & set(argv):  # help wins over --check and over a typo beside it: it only prints
         print(__doc__ or "build_signals.py [--check]")  # python -OO strips the docstring
         return 0
@@ -481,6 +481,13 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
+    return None
+
+
+def main(argv: list[str]) -> int:
+    asked = usage(argv)
+    if asked is not None:
+        return asked
     check = "--check" in argv
     if not check:
         pd.paths.exit_if_overridden(Path(__file__).name)
@@ -503,6 +510,19 @@ def main(argv: list[str]) -> int:
         print(exc, file=sys.stderr)
         return 1
     target = layer_files.path("signals", pd.DATA)
+    stale = report_sections(updates, old, check, target)
+    if target.read_text(encoding="utf-8") != want[target]:
+        if check:
+            if not stale:
+                print(f"{target.name}'s formatting is stale; run python3 tools/schematic/build_signals.py")
+            stale = 1
+        else:
+            target.write_text(want[target], encoding="utf-8")
+            print(f"wrote {target.relative_to(pd.REPO)}")
+    return stale
+
+
+def report_sections(updates: dict, old: dict, check: bool, target: Path) -> int:
     stale = 0
     for (_kind, name), new in updates.items():
         where = f"{target.name}[{name}]"
@@ -513,14 +533,6 @@ def main(argv: list[str]) -> int:
             print(f"{where} is stale; run python3 tools/schematic/build_signals.py")
             lines = lambda section: layer_files.dumps(section).splitlines(True)  # noqa: E731
             sys.stdout.writelines(difflib.unified_diff(lines(old[name]), lines(new), where, "fresh", n=1))
-    if target.read_text(encoding="utf-8") != want[target]:
-        if check:
-            if not stale:
-                print(f"{target.name}'s formatting is stale; run python3 tools/schematic/build_signals.py")
-            stale = 1
-        else:
-            target.write_text(want[target], encoding="utf-8")
-            print(f"wrote {target.relative_to(pd.REPO)}")
     return stale
 
 

@@ -59,7 +59,6 @@ import json
 import os
 import sys
 import tempfile
-import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import ModuleType
@@ -105,6 +104,7 @@ from cats_panel import (  # noqa: E402,F401
     half_label,
     helix_block,
     inside_os,
+    LevelDesk,
     intermediate_signal,
     legs_of,
     level_bands,
@@ -131,6 +131,8 @@ from cats_panel import Bands, BlockBinding, MastBinding, SwitchBinding, Unbound 
 from cats_panel_dress import (  # noqa: E402,F401
     ABS_PLATE,
     HEADER,
+    Frozen,
+    Grid,
     ORDER,
     PLATE_PX,
     dress,
@@ -255,7 +257,7 @@ def bindings(bands: Bands, cats: ModuleType, F: Facts, o: DeskOptions, page: Map
         title_gap=o["title_gap"],
         bindings={"switches": named},
     )
-    dark, log, missing, joined = dark_bindings(bands, cats, P, F, bi, stored)
+    dark, log, missing, joined = dark_bindings(LevelDesk(bands, cats, P, F, bi), stored)
     names = {k: v for k, v in P.names.items() if k[1].startswith(f"b{bi}:") and k not in joined}
     blocks = block_bindings(band, F, names, stored)
     print("\n".join(log))
@@ -362,16 +364,15 @@ def write_desks(
     cats: ModuleType,
     P: Any,
     o: DeskOptions,
-    frozen: tuple[list[ET.Element], list[ET.Element]],
+    frozen: Frozen,
     desks: Mapping[str, Path | None],
 ) -> None:
     """Write panel P (the plugin's) as each desk of `desks` ({"CTC" or "ABS": its path, None to leave it out}),
     dressed with the frozen header and plate (`frozen`: frozen_header) and the station plates."""
-    header, plate = frozen
     for desk, path in desks.items():
         if path is not None:
-            xml = cats.to_xml(P, "CTC", header, o["window"])
-            path.write_text(dress(cats, xml, header, plate, desk, o["fit"], desk_plates()), encoding="utf-8")
+            xml = cats.to_xml(P, "CTC", frozen.header, o["window"])
+            path.write_text(dress(Grid(cats, o["fit"]), xml, frozen, desk, desk_plates()), encoding="utf-8")
 
 
 def report(cats: ModuleType, P: Any, bands: Bands, o: DeskOptions) -> None:

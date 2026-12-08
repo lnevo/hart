@@ -55,7 +55,7 @@ from device_map_inputs import (  # noqa: E402  the readers
     read_places,
     read_staging_pins,
 )
-from device_map_rows import device_row, owner_over  # noqa: E402  every level's row makers
+from device_map_rows import Device, Wired, device_row, owner_over  # noqa: E402  every level's row makers
 from device_map_schematic import (  # noqa: E402
     block_overrides,
     builder,
@@ -227,16 +227,10 @@ def staging_layer(
         railroad.no_train_pairs(cps),
     )
     split = block_layer.split_edges(found, levels, exceptions, bdm.OVERRIDES.parent)
-    lay = block_layer.layer(
-        bands,
-        runs,
-        found,
-        levels,
-        split,
-        block_layer.read_exceptions(found, bands, levels, exceptions),
-        posts=posts,
-        data=bdm.OVERRIDES.parent,
+    given = block_layer.Given(
+        split, block_layer.read_exceptions(found, bands, levels, exceptions), posts=posts, data=bdm.OVERRIDES.parent
     )
+    lay = block_layer.layer(bands, runs, found, levels, given)
     if len(lay.bands) != 1:
         raise MapError(f"staging is drawn on {len(lay.bands)} bands; its trial names need one")
     return lay, next(iter(lay.bands)), found
@@ -446,15 +440,25 @@ class StagingRows(NamedTuple):
     drawn: dict[str, str]
 
 
+class StagingSources(NamedTuple):
+    exceptions: Path | None = None
+    pins: Path | None = None
+    places: Places | None = None
+    part_names: NameMemory | None = None
+
+
+class _RowSources(NamedTuple):
+    beans: Mapping[str, Beans]
+    cp_of: Mapping[str, str]
+    wired: StagingWiring
+
+
 def staging_rows(
     bands: Bands,
     joined: Joined,
     runs: Runs,
     files: devices.Files | None = None,
-    exceptions: Path | None = None,
-    pins: Path | None = None,
-    places: Places | None = None,
-    part_names: NameMemory | None = None,
+    sources: StagingSources = StagingSources(),
 ) -> StagingRows:
     """Staging's block and occupancy rows of the master: the one block process's blocks and parts of the staging
     band (staging_layer), each block row and its occupancy row generated (device_map_rows.device_row: its role from
@@ -474,6 +478,7 @@ def staging_rows(
     a part while its field rows stand (the owner's cells would be lost: remove them), a detector block with no pin, or
     a pin whose block staging does not
     have or is a helix block."""
+    exceptions, pins, places, part_names = sources
     f = files or builder().device_files()
     s = _staging_blocks(bands, joined, runs, f, exceptions)
     # staging's parts, and a block the owner has no field row for, carry their block names here, where main and
@@ -481,7 +486,7 @@ def staging_rows(
     beans = _bean_names(s, _unnamed_blocks(s), staging_part_names(f) if part_names is None else part_names)
     wired = _staging_wiring(pins, f)
     _check_pins(s, wired.pins)
-    named, drawn = _block_and_part_rows(s, beans, staging_cps(), wired)
+    named, drawn = _block_and_part_rows(s, _RowSources(beans, staging_cps(), wired))
     _part_comments(s, named)
     _line_cps(s, named, read_places() if places is None else places)
     occupancy = _occupancy_rows(s, named, beans, wired.pin_of)
@@ -609,16 +614,14 @@ def _drop(prior: dict[FieldKey, MasterRow], layer: str, name: str, did: str = ""
     return [name for _k in keys]
 
 
-def _block_and_part_rows(
-    s: StagingBlocks, beans: Mapping[str, Beans], cp_of: Mapping[str, str], wired: StagingWiring
-) -> tuple[dict[str, MasterRow], dict[str, str]]:
+def _block_and_part_rows(s: StagingBlocks, src: _RowSources) -> tuple[dict[str, MasterRow], dict[str, str]]:
     """{drawn name: row} of staging's blocks and parts, in name order (a row may hold the owner's name), and
     {block id: generated name} of the blocks."""
     named: dict[str, MasterRow] = {}
     drawn: dict[str, str] = {}
     for name in sorted(s.blocks | set(s.lay.parts), key=natural):
         if name in s.lay.parts:
-            named[name] = _part_block_row(s, beans, name)
+            named[name] = _part_block_row(s, src.beans, name)
             continue
         if name not in s.ids:
             s.bad.append(f"staging block {name}: the plan gives it no ends, so no device ID")
@@ -626,7 +629,7 @@ def _block_and_part_rows(
             _drop(s.prior, "occupancy", occupancy_user(name))
             continue
         did = s.ids[name]
-        named[name] = _block_row(s, beans, name, did, cp_of, wired)
+        named[name] = _block_row(s, src, name, did)
         drawn[did] = name  # its generated name: the caller follows the owner's rename on every level
     return named, drawn
 
@@ -657,28 +660,17 @@ def _part_block_row(s: StagingBlocks, beans: Mapping[str, Beans], name: str) -> 
     return row
 
 
-def _block_row(
-    s: StagingBlocks, beans: Mapping[str, Beans], name: str, did: str, cp_of: Mapping[str, str], wired: StagingWiring
-) -> MasterRow:
+def _block_row(s: StagingBlocks, src: _RowSources, name: str, did: str) -> MasterRow:
     """The row of a block, generated as main and upper's are (device_map_rows.device_row); its comment marks where
     its detector goes (wire_block fills it from its pin, or its helix pin), and the owner's words go over it. A
     comment that marks a detector no pin wires is a problem, put in s.bad."""
+    beans, cp_of, wired = src
     pin = wired.pin_of.get(did)
     at = (pin.node, pin.k) if pin else wired.on_helix.get(did)
-    row = _owned(
-        s,
-        beans,
-        device_row(
-            STAGING_LEVEL,
-            cp_of.get(did.split(":")[1], "") if did.startswith("os:") else "",
-            "block",
-            name,
-            comment=f"{name}; {devices.OCCUPANCY_MARK}" if at else name,
-            trial=s.trials[name],
-            role=_block_role(s.lay, name, did),
-            ident=did,
-        ),
-    )
+    cp = cp_of.get(did.split(":")[1], "") if did.startswith("os:") else ""
+    comment, trial = f"{name}; {devices.OCCUPANCY_MARK}" if at else name, s.trials[name]
+    block = Device(STAGING_LEVEL, cp, "block", name, _block_role(s.lay, name, did), did, trial=trial)
+    row = _owned(s, beans, device_row(block, Wired("", "", comment)))
     if at is not None:
         try:
             row = wire_block(row, *at)
@@ -759,17 +751,9 @@ def _occupancy_rows(
             s,
             beans,
             device_row(
-                STAGING_LEVEL,
-                block["cp"],
-                "occupancy",
-                occupancy_user(name),
-                pin.sensor,
-                pin.node,
-                pin.wiring,
-                notes=f"blocks {name}",
-                jmri=pin.sensor,
-                role=block["role"],
-                ident=did,
+                Device(STAGING_LEVEL, block["cp"], "occupancy", occupancy_user(name), block["role"], did, pin.sensor),
+                Wired(pin.sensor, pin.node, pin.wiring),
+                f"blocks {name}",
                 blocks=name,
                 detector="wired",
             ),

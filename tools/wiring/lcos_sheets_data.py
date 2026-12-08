@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from collections.abc import Mapping
 
 sys.path[:0] = [
@@ -35,6 +35,17 @@ class Need:
     need: str
 
 
+class SlotKey(NamedTuple):
+    node: str | None
+    kind: str
+    name: str
+
+
+class SlotPlan(NamedTuple):
+    numbers: Mapping[SlotKey, int]
+    by_node: Mapping[str, slots.NodeSlots]
+
+
 def _route(row: Mapping[str, Any]) -> RouteView:
     return RouteView(
         tuple(Need(t["name"], t["need"]) for t in row["next_turnouts"]),
@@ -53,27 +64,20 @@ def _block_names(doc: Mapping[str, Any]) -> dict[str, list[str]]:
     return out
 
 
-def _slot_numbers(nodes: Mapping[str, slots.NodeSlots]) -> dict[tuple[str, str, str], int]:
-    out: dict[tuple[str, str, str], int] = {}
+def _slot_numbers(nodes: Mapping[str, slots.NodeSlots]) -> dict[SlotKey, int]:
+    out: dict[SlotKey, int] = {}
     for n, ns in nodes.items():
         for kind, fill in (("block", ns.blocks), ("turnout", ns.turnouts)):
-            out.update({(n, kind, s.want.name): s.slot for s in fill.slots})
+            out.update({SlotKey(n, kind, s.want.name): s.slot for s in fill.slots})
     return out
 
 
-def _place(
-    at: tuple[int, int] | None,
-    node: str | None,
-    kind: str,
-    name: str,
-    offset: int,
-    numbers: Mapping[tuple[str, str, str], int],
-) -> dict[str, Any]:
-    if at is None or node is None:
+def _place(at: tuple[int, int] | None, key: SlotKey, offset: int, numbers: Mapping[SlotKey, int]) -> dict[str, Any]:
+    if at is None or key.node is None:
         return {}
-    if f"C{at[0]}" == node:
+    if f"C{at[0]}" == key.node:
         return {"checkbox": f"Local {at[1] + offset}"}
-    slot = numbers.get((node, kind, name))
+    slot = numbers.get(key)
     return {"checkbox": f"Remote {slot} (Node {at[0]})"} if slot is not None else {"not_entered": True}
 
 
@@ -85,18 +89,15 @@ def _outcome(row: Mapping[str, Any], occupied: list[str], checks: list[rules.Che
     return rules.lcos_outcome(_route(row), occupied, checks, sets)
 
 
-def _head(
-    entry: dict[str, Any],
-    h: standard.HeadStandard,
-    inp: rules.Inputs,
-    names: Mapping[str, list[str]],
-    numbers: Mapping[tuple[str, str, str], int],
-    ns: slots.NodeSlots | None,
-) -> None:
-    caps = [c for c in (ns.caps if ns else []) if c.head == h.id]
-    setup = caps[0].setup if caps else rules.setup_of(entry["signal"]["jmri_lamps"])
-    if caps:
-        entry["signal"] = signal_entry(setup, set(entry["signal"]["jmri_lamps"]), entry["ports"])
+def _wiring(inp: rules.Inputs, name: str) -> dict[str, str]:
+    if name not in inp.turnout_wiring:
+        return {}
+    return {"wiring": f"Node: {inp.turnout_wiring[name][0]} Turnout: {inp.turnout_wiring[name][1]}"}
+
+
+def _turnout_rows(
+    h: standard.HeadStandard, inp: rules.Inputs, numbers: Mapping[SlotKey, int]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     turnouts = [
         {
             "name": c.name,
@@ -106,28 +107,18 @@ def _head(
             "reason": c.reason,
             "status": c.status,
             "rule_source": RULE_SOURCE,
-            **_place(inp.turnout_wiring.get(c.name), h.node, "turnout", c.name, 0, numbers),
-            **(
-                {"wiring": f"Node: {inp.turnout_wiring[c.name][0]} Turnout: {inp.turnout_wiring[c.name][1]}"}
-                if c.name in inp.turnout_wiring
-                else {}
-            ),
+            **_place(inp.turnout_wiring.get(c.name), SlotKey(h.node, "turnout", c.name), 0, numbers),
+            **_wiring(inp, c.name),
         }
         for c in h.checked
     ]
-    unchecked = [
-        {
-            "name": u.name,
-            "reason": u.reason,
-            "status": u.status,
-            **(
-                {"wiring": f"Node: {inp.turnout_wiring[u.name][0]} Turnout: {inp.turnout_wiring[u.name][1]}"}
-                if u.name in inp.turnout_wiring
-                else {}
-            ),
-        }
-        for u in h.unchecked
-    ]
+    unchecked = [{"name": u.name, "reason": u.reason, "status": u.status, **_wiring(inp, u.name)} for u in h.unchecked]
+    return turnouts, unchecked
+
+
+def _block_rows(
+    h: standard.HeadStandard, inp: rules.Inputs, names: Mapping[str, list[str]], numbers: Mapping[SlotKey, int]
+) -> list[dict[str, Any]]:
     blocks = []
     for b in h.blocks:
         det = inp.detectors.get(b.sensor)
@@ -138,13 +129,29 @@ def _head(
             "class": b.cls,
             "blocks": names.get(b.sensor, []),
             "rule_source": RULE_SOURCE,
-            **_place(det, h.node, "block", b.sensor, -1, numbers),
+            **_place(det, SlotKey(h.node, "block", b.sensor), -1, numbers),
         }
         if det:
             row["detector"] = f"Node: {det[0]} Block: {det[1]}"
         else:
             row["not_entered"] = True
         blocks.append(row)
+    return blocks
+
+
+def _difference_kind(row: Mapping[str, Any], kept: bool) -> str:
+    if row["dropped"]:
+        return "dropped_route"
+    if row["jmri"]["next_clear"] is None and kept:
+        return "bumper" if row["dest"].startswith("Bumper") else "dest_no_logic"
+    if not row["lit"]:
+        return "proceeds_off_route"
+    return "aspect"
+
+
+def _route_rows(
+    entry: dict[str, Any], h: standard.HeadStandard, setup: Setup, turnouts: list[dict[str, Any]], blocks: list[dict]
+) -> tuple[list[tuple[str | None, str | None]], list[dict[str, Any]]]:
     entered = {b["sensor"]: b["set"] for b in blocks if not b.get("not_entered")}
     checks = [rules.Check(t["name"], t["clear"], t["otherwise"]) for t in turnouts]
     cases = []
@@ -169,15 +176,27 @@ def _head(
         wrong = [c for c in CONDITIONS if jm[c] and lamps[c] != jm[c]]
         if wrong:
             said = "; ".join(f"with {rules.CONDITION[c]} it shows {lamps[c]}, JMRI {jm[c]}" for c in wrong)
-            if row["dropped"]:
-                kind = "dropped_route"
-            elif row["jmri"]["next_clear"] is None and kept:
-                kind = "bumper" if row["dest"].startswith("Bumper") else "dest_no_logic"
-            elif not row["lit"]:
-                kind = "proceeds_off_route"
-            else:
-                kind = "aspect"
-            diffs.append({"kind": kind, "text": f"LCOS: this head toward {row['dest']}: {said}."})
+            diffs.append(
+                {"kind": _difference_kind(row, kept), "text": f"LCOS: this head toward {row['dest']}: {said}."}
+            )
+    return cases, diffs
+
+
+def _head(
+    entry: dict[str, Any],
+    h: standard.HeadStandard,
+    inp: rules.Inputs,
+    names: Mapping[str, list[str]],
+    plan: SlotPlan,
+) -> None:
+    numbers, ns = plan.numbers, plan.by_node.get(h.node or "")
+    caps = [c for c in (ns.caps if ns else []) if c.head == h.id]
+    setup = caps[0].setup if caps else rules.setup_of(entry["signal"]["jmri_lamps"])
+    if caps:
+        entry["signal"] = signal_entry(setup, set(entry["signal"]["jmri_lamps"]), entry["ports"])
+    turnouts, unchecked = _turnout_rows(h, inp, numbers)
+    blocks = _block_rows(h, inp, names, numbers)
+    cases, diffs = _route_rows(entry, h, setup, turnouts, blocks)
     for c in caps:
         diffs.append({"kind": "cap", "text": f"LCOS: yellow at most, {c.line}; the head keeps its three pins."})
     entry["differences"] = diffs
@@ -220,13 +239,13 @@ def wont_fit(ns: slots.NodeSlots) -> str | None:
 def apply(doc: dict[str, Any], inp: rules.Inputs) -> dict[str, Any]:
     std = standard.build(inp)
     nodes = slots.build(std)
-    numbers = _slot_numbers(nodes)
+    plan = SlotPlan(_slot_numbers(nodes), nodes)
     names = _block_names(doc)
     by_id = {h.id: h for h in std.heads}
     for entry in doc["heads"]:
         h = by_id.get(entry["id"])
         if h is not None:
-            _head(entry, h, inp, names, numbers, nodes.get(h.node or ""))
+            _head(entry, h, inp, names, plan)
     by_head = {e["id"]: e for e in doc["heads"]}
     for m in doc["masts"]:
         for i, row in enumerate(m["all"]):

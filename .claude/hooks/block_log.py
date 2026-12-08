@@ -46,6 +46,11 @@ class Rule(NamedTuple):
     instead: str
 
 
+class Guard(NamedTuple):
+    hook: str
+    rules: Mapping[str, Rule]
+
+
 def log_path() -> str:
     return os.path.expanduser(os.environ.get(LOG_ENV) or DEFAULT_LOG)
 
@@ -111,14 +116,14 @@ def log_block(payload: object, hook: str, rule: Callable[[], str], command: str 
     return True
 
 
-def refuse(payload: object, hook: str, rules: Mapping[str, Rule], rule_id: str, command: str, why: str = "") -> int:
+def refuse(payload: object, guard: Guard, rule_id: str, command: str, why: str = "") -> int:
     try:
-        rule = rules[rule_id]
+        rule = guard.rules[rule_id]
         session = session_of(payload)
-        repeat = last_block_age(session, hook, rule_id, datetime.datetime.now().astimezone()) if session else None
+        repeat = last_block_age(session, guard.hook, rule_id, datetime.datetime.now().astimezone()) if session else None
         text = message(rule_id, command, why or rule.why, rule.instead, repeat)
     except Exception as err:  # noqa: BLE001 - a broken message must still block
         text = f"BLOCKED [{rule_id}] {redact(command)[:SHOWN_CHARS]}\n{why or err!r}\n{VARIANT}\n{NO_WORKAROUND}"
     print(text, file=sys.stderr)
-    log_block(payload, hook, lambda: rule_id, command)
+    log_block(payload, guard.hook, lambda: rule_id, command)
     return 2

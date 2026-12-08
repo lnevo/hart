@@ -189,29 +189,30 @@ class Posting(unittest.TestCase):
     def test_make_note_resolves_plus_minutes_and_checks_before_writing(self) -> None:
         with mock.patch.object(events, "now", return_value=NOW):
             self.assertEqual(
-                lanes.post_note("eta", "process-reset", "P-L1", "+35m"), ["noted process-reset P-L1: ETA 12:35"]
+                lanes.post_note(lanes.Note("eta", "process-reset", "P-L1", "+35m")),
+                ["noted process-reset P-L1: ETA 12:35"],
             )
         self.assertEqual(
             [("process-reset", "P-L1", "12:35")], [(e["project"], e["lane"], e["eta"]) for e in self.logged()]
         )
         for args in (("x", "no-such-project", "", "12:00"), ("x", "process-reset", "", "soon")):
             with self.subTest(args=args), self.assertRaises(lanes.LaneError):
-                lanes.post_note(*args)
+                lanes.post_note(lanes.Note(*args))
         self.assertEqual(1, len(self.logged()))
-        self.assertEqual([], lanes.post_note("blocked on x", blocker="x"))
+        self.assertEqual([], lanes.post_note(lanes.Note("blocked on x", blocker="x")))
         self.assertEqual("x", self.logged()[-1]["blocker"])
 
     def test_make_note_logs_what_and_leaves_it_out_when_empty(self) -> None:
         with mock.patch.object(events, "now", return_value=NOW):
             self.assertEqual(0, lanes.main(["note", "build started", "--project", "process-reset", "--lane", "P-L1",
                                             "--eta", "+50m", "--what", " Lane descriptions. "]))  # fmt: skip
-            lanes.post_note("later", "process-reset", "P-L1", "+20m")
+            lanes.post_note(lanes.Note("later", "process-reset", "P-L1", "+20m"))
         self.assertEqual(["Lane descriptions.", None], [e.get("what") for e in self.logged()])
 
     def test_make_note_refuses_an_eta_with_no_project_and_writes_nothing(self) -> None:
         for lane in ("", "P-L1"):
             with self.subTest(lane=lane), self.assertRaisesRegex(lanes.LaneError, "ETA needs PROJECT="):
-                lanes.post_note("eta", "", lane, "+30m")
+                lanes.post_note(lanes.Note("eta", "", lane, "+30m"))
         self.assertEqual([], self.logged())
         self.assertEqual(2, lanes.main(["note", "eta", "--eta", "+30m"]))
 
@@ -407,7 +408,9 @@ class MergedLanes(unittest.TestCase):
         self.assertEqual(lanes.lane_prs(self.prs), lanes.cached_prs())
         (line,) = eta.late_lines(NOW, self.evs)
         self.assertNotIn("P-L16", line)
-        nudge = eta.nudge_lines("hart-43", {"process-reset": PAGE}, self.evs, [], NOW, self.cache.parent / "n")
+        nudge = eta.nudge_lines(
+            "hart-43", eta.Coordination({"process-reset": PAGE}, self.evs, []), NOW, self.cache.parent / "n"
+        )
         self.assertNotIn("P-L16", nudge[1])
         self.assertIn("P-L40 11:00", nudge[1])
 
@@ -448,7 +451,7 @@ class Nudge(unittest.TestCase):
 
     def nudge(self, name: str, now: datetime = NOW, evs: list[dict[str, Any]] | None = None) -> list[str]:
         evs = [note("11:00", "P-L1")] if evs is None else evs
-        return eta.nudge_lines(name, {"process-reset": PAGE}, evs, [], now, self.folder)
+        return eta.nudge_lines(name, eta.Coordination({"process-reset": PAGE}, evs, []), now, self.folder)
 
     def test_only_the_coordinator_is_reminded_and_at_most_every_half_hour(self) -> None:
         self.assertEqual([], self.nudge("hart-7"))

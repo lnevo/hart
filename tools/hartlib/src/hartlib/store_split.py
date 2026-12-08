@@ -185,45 +185,54 @@ def new_template(
     )
     root = doc.root
     store_top = [c for c in tables.elements(store)]
-
-    def sections() -> dict[SecKey, ET.Element]:
-        return {tables_sections.section_key(s): s for s in tables.elements(root) if s.tag != PANEL}
-
     for item in changes:
-        key, s = item.key, item.store
+        key = item.key
         if isinstance(key, SectionKey):
-            have = sections().get((key.tag, key.cls))
-            if have is not None:
-                idx = list(root).index(have)
-                root.remove(have)
-                if s is not None:
-                    root.insert(idx, copy.deepcopy(s))
-            elif s is not None:
-                root.insert(_after(root, store_top, s), copy.deepcopy(s))
+            _put_section(root, store_top, key, item.store)
             continue
-        sec = None if isinstance(key, (PanelKey, LogicKey)) else sections().get(key.section)
+        sec = None if isinstance(key, (PanelKey, LogicKey)) else _sections(root).get(key.section)
         if sec is None:
             raise SplitError(f"the template has no section for {label(key)}")
         if isinstance(key, AttrsKey):
-            keep = s.attrib if s is not None else {}
+            keep = item.store.attrib if item.store is not None else {}
             sec.attrib.clear()
             sec.attrib.update(keep)
             continue
-        assert isinstance(key, (BeanKey, SettingKey))
-        here = index_section(sec, key.section, by_content)
-        if key in here:
-            old = here[key]
-            idx = list(sec).index(old)
-            sec.remove(old)
-            if s is not None:
-                sec.insert(idx, copy.deepcopy(s))
-        elif s is not None:
-            sec.insert(_slot(sec, key), copy.deepcopy(s))
-        else:
-            raise SplitError(f"{item.id} {label(key)}: deleted in the Store, but the template has no such item")
+        _put_item(sec, item, by_content)
     tables_sections.jmri_sort(root)
     tables_sections.finish(root)
     return doc
+
+
+def _sections(root: ET.Element) -> dict[SecKey, ET.Element]:
+    return {tables_sections.section_key(s): s for s in tables.elements(root) if s.tag != PANEL}
+
+
+def _put_section(root: ET.Element, store_top: list[ET.Element], key: SectionKey, s: ET.Element | None) -> None:
+    have = _sections(root).get((key.tag, key.cls))
+    if have is not None:
+        idx = list(root).index(have)
+        root.remove(have)
+        if s is not None:
+            root.insert(idx, copy.deepcopy(s))
+    elif s is not None:
+        root.insert(_after(root, store_top, s), copy.deepcopy(s))
+
+
+def _put_item(sec: ET.Element, item: Item, by_content: frozenset[tuple]) -> None:
+    key, s = item.key, item.store
+    assert isinstance(key, (BeanKey, SettingKey))
+    here = index_section(sec, key.section, by_content)
+    if key in here:
+        old = here[key]
+        idx = list(sec).index(old)
+        sec.remove(old)
+        if s is not None:
+            sec.insert(idx, copy.deepcopy(s))
+    elif s is not None:
+        sec.insert(_slot(sec, key), copy.deepcopy(s))
+    else:
+        raise SplitError(f"{item.id} {label(key)}: deleted in the Store, but the template has no such item")
 
 
 def _slot(sec: ET.Element, key: BeanKey | SettingKey) -> int:
@@ -271,27 +280,32 @@ def verify(p: Plan, c: Choices, repo: ET.Element, rebuilt: ET.Element, template:
             bad.append(f"{i.id} {i.where}: the rebuilt tables do not hold the Store's version")
     merged = [i for i in p.of(DEVICE) if i.id in c.merge]
     for i in merged:
-        if i.part == ROW:
-            for key, store_el in ((i.key, i.store),) + i.also:
-                if canon(N.get(key)) != canon(store_el):
-                    bad.append(f"{i.id} {label(key)}: the rebuilt tables do not hold the Store's version")
-            continue
-        for key, store_el in ((i.key, i.store),) + i.also:
-            if store_el is None:  # a rename or comment is of a bean the Store holds (store_plan._build_drafts)
-                bad.append(f"{i.id} {label(key)}: the plan merges a {i.part} of a bean the Store lacks")
-                continue
-            el = _rebuilt_bean(N, key, store_el)
-            if el is None or value(el, i.part) != value(store_el, i.part):
-                bad.append(
-                    f"{i.id} {label(key)}: the rebuilt tables give {i.part} {value(el, i.part)!r}, not the "
-                    f"Store's {value(store_el, i.part)!r}"
-                )
+        bad += _merged_problems(i, N)
     for key in set(R) | set(N):
         if key in changed:
             continue
         if key in T or not merged:
             if canon(R.get(key)) != canon(N.get(key)):
                 bad.append(f"{label(key)}: the rebuild changed it, and no choice asked for that")
+    return bad
+
+
+def _merged_problems(i: Item, N: Mapping[ItemKey, ET.Element]) -> list[str]:
+    bad = []
+    for key, store_el in ((i.key, i.store),) + i.also:
+        if i.part == ROW:
+            if canon(N.get(key)) != canon(store_el):
+                bad.append(f"{i.id} {label(key)}: the rebuilt tables do not hold the Store's version")
+            continue
+        if store_el is None:  # a rename or comment is of a bean the Store holds (store_plan._build_drafts)
+            bad.append(f"{i.id} {label(key)}: the plan merges a {i.part} of a bean the Store lacks")
+            continue
+        el = _rebuilt_bean(N, key, store_el)
+        if el is None or value(el, i.part) != value(store_el, i.part):
+            bad.append(
+                f"{i.id} {label(key)}: the rebuilt tables give {i.part} {value(el, i.part)!r}, not the "
+                f"Store's {value(store_el, i.part)!r}"
+            )
     return bad
 
 

@@ -50,11 +50,22 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees
-from worktree_busy import at_or_under, is_agent_lock
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+hartlib.root.use("tools/agent")
+from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
+from worktree_busy import at_or_under, is_agent_lock  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+GIT_FAILED = (
+    GitCommandError,
+    OSError,
+    subprocess.SubprocessError,
+    ValueError,
+)  # why: git failed, timed out or misprinted
 LABEL = "com.hartrailroad.housekeeping"
 INTERVAL = 3600
 LOG_DIR = Path.home() / ".cache/hart/housekeeping"
@@ -272,7 +283,7 @@ class MainCheckout:
 def fast_forward_main(root: Path, dry_run: bool = False, run: Run = run_cmd) -> tuple[bool, list[str]]:
     try:
         line = _fast_forward_main(MainCheckout.of(root, run), dry_run)
-    except Exception as err:
+    except GIT_FAILED as err:
         return False, [f"main checkout: not fast-forwarded ({type(err).__name__}: {err})"]
     return True, [f"main checkout: {line}"]
 
@@ -297,7 +308,7 @@ def main_state(root: Path, run: Run = run_cmd) -> str:
         main = MainCheckout.of(root, run)
         why = main.blocker()
         ahead, behind = (0, 0) if why else main.counts()
-    except Exception:
+    except GIT_FAILED:
         return ""
     why = why or (f"has {ahead} commit(s) not on origin/{BASE}" if ahead else "")
     if why:

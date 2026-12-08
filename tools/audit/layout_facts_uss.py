@@ -10,6 +10,7 @@ from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import NamedTuple
 
 from hartlib import occupancy_bindings
 from layout_facts_base import Report, facts
@@ -104,11 +105,17 @@ def _track(name: str) -> str:
     return name.removeprefix("Track ")
 
 
+class UssPanel(NamedTuple):
+    label: str
+    pe: str
+
+
 def check_uss_panel(
-    label: str, pe: str, switches: dict[int, facts.Switch], gen: ModuleType, cells: dict, r: Report
+    panel: UssPanel, switches: dict[int, facts.Switch], gen: ModuleType, cells: dict, r: Report
 ) -> None:
     """A USS panel (`pe`, its <paneleditor> text) against switches.csv, and its track jewels and labels against a
     fresh build from the board grid `cells` (uss_board_cells.csv) by `gen` (gen_ctc_track_plan)."""
+    label, pe = panel
     _check_levers_and_dots(label, pe, switches, r)
     _t, _tracks, lamps, texts = gen.build_geometry(cells)
     want_lamps = Counter((s, x, y, tip) for s, x, y, tip in lamps)

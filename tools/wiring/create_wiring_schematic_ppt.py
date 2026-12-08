@@ -19,7 +19,7 @@ import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -187,6 +187,19 @@ def collect_turnouts(wb: Any) -> list[TurnoutRow] | None:
 # ---------------------------------------------------------------- slides
 
 
+class Frame(NamedTuple):
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+class GridStyle(NamedTuple):
+    header_pt: int
+    body_pt: int
+    widths: Sequence[float] = ()
+
+
 def title(slide: Any, text: str, top: float, height: float, size: int) -> None:
     frame = slide.shapes.add_textbox(Inches(0.5), Inches(top), Inches(9), Inches(height)).text_frame
     frame.text = text
@@ -194,19 +207,10 @@ def title(slide: Any, text: str, top: float, height: float, size: int) -> None:
     frame.paragraphs[0].font.bold = True
 
 
-def grid(
-    slide: Any,
-    headers: Sequence[str],
-    rows: Sequence[Sequence[str]],
-    x: float,
-    y: float,
-    w: float,
-    h: float,
-    header_pt: int,
-    body_pt: int,
-    widths: Sequence[float] = (),
-) -> None:
+def grid(slide: Any, headers: Sequence[str], rows: Sequence[Sequence[str]], frame: Frame, style: GridStyle) -> None:
     """A table with a blue header row and striped data rows."""
+    x, y, w, h = frame
+    header_pt, body_pt, widths = style
     table = slide.shapes.add_table(len(rows) + 1, len(headers), Inches(x), Inches(y), Inches(w), Inches(h)).table
     for col, text in enumerate(headers):
         cell = table.cell(0, col)
@@ -245,7 +249,7 @@ def summary_slide(prs: Any, nodes: Sequence[NodeSummary], boards: dict[str, Node
         )
         for n in nodes
     ]
-    grid(slide, SUMMARY_HEADERS, rows, 0.5, 1.5, 9, 5.5, 12, 10)
+    grid(slide, SUMMARY_HEADERS, rows, Frame(0.5, 1.5, 9, 5.5), GridStyle(12, 10))
 
 
 def turnout_slide(prs: Any, turnouts: Sequence[TurnoutRow]) -> None:
@@ -254,7 +258,7 @@ def turnout_slide(prs: Any, turnouts: Sequence[TurnoutRow]) -> None:
     rows = [(t.turnout, t.node, t.button, t.feedback, ", ".join(t.signals)) for t in turnouts]
     half = (len(rows) + 1) // 2
     for x, part in ((0.32, rows[:half]), (5.18, rows[half:])):
-        grid(slide, TURNOUT_HEADERS, part, x, 1.41, 4.5, 5.5, 9, 8, TURNOUT_WIDTHS)
+        grid(slide, TURNOUT_HEADERS, part, Frame(x, 1.41, 4.5, 5.5), GridStyle(9, 8, TURNOUT_WIDTHS))
 
 
 def port_table(
@@ -263,11 +267,10 @@ def port_table(
     heading: str,
     fill: RGBColor,
     rows: Sequence[tuple[str, str]],
-    body_rows: int,
 ) -> None:
-    """A two-column table under a merged coloured heading row, with `body_rows` rows below it."""
+    """A two-column table under a merged coloured heading row, with a row below it for each of `rows`."""
     table = slide.shapes.add_table(
-        body_rows + 1, 2, Inches(place[0]), Inches(place[1]), Inches(SECTION_W), Inches(SECTION_H)
+        len(rows) + 1, 2, Inches(place[0]), Inches(place[1]), Inches(SECTION_W), Inches(SECTION_H)
     ).table
     head = table.cell(0, 0)
     head.text = heading
@@ -303,13 +306,13 @@ def node_slide(prs: Any, node: NodeSummary, boards: NodeBoards, continued: bool)
     left = [(LEFT_X, y) for y in ROWS_Y]
     right = [(RIGHT_X, y) for y in ROWS_Y]
     for place, board_id in zip(left, sorted(boards.outputs)):
-        port_table(slide, place, board_id, HEADER_FILL, board_rows(board_id, boards.outputs[board_id]), PORTS_PER_BOARD)
+        port_table(slide, place, board_id, HEADER_FILL, board_rows(board_id, boards.outputs[board_id]))
     inputs = sorted(boards.inputs)
     for place, board_id in zip(right, inputs):
-        port_table(slide, place, board_id, INPUT_FILL, board_rows(board_id, boards.inputs[board_id]), PORTS_PER_BOARD)
+        port_table(slide, place, board_id, INPUT_FILL, board_rows(board_id, boards.inputs[board_id]))
     if boards.blocks and len(inputs) < len(right):
         blocks = sorted(boards.blocks, key=lambda b: b[0])[:PORTS_PER_BOARD]
-        port_table(slide, right[len(inputs)], f"{node.node_id} Blocks", BLOCK_FILL, blocks, len(blocks))
+        port_table(slide, right[len(inputs)], f"{node.node_id} Blocks", BLOCK_FILL, blocks)
 
 
 def build_deck(

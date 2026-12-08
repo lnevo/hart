@@ -24,6 +24,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -34,6 +35,23 @@ PUBLISH = ("steprun", "pass", "stoptest")
 DEFAULT_OUT = sources.REPO / "www/data/speedmatch"
 
 
+class ExportError(ValueError):
+    pass
+
+
+class RunLog(NamedTuple):
+    rid: str
+    lines: list
+
+
+class Moment(NamedTuple):
+    now: float | None
+    mode: str
+
+
+RECORDED = Moment(None, "recorded")
+
+
 def load_labels(path):
     """The session's labels file: {"runs": {log name: {level, headline, text}}, "skip": {log name: why}}.
     level is used, superseded or not-used. Every published log needs an entry; skipped logs are
@@ -42,7 +60,7 @@ def load_labels(path):
     runs, skip = d.get("runs") or {}, d.get("skip") or {}
     bad = [k for k, v in runs.items() if v.get("level") not in ("used", "superseded", "not-used")]
     if bad:
-        raise SystemExit("labels: unknown level for " + ", ".join(sorted(bad)))
+        raise ExportError("labels: unknown level for " + ", ".join(sorted(bad)))
     return {k: (v["level"], v["headline"], v["text"]) for k, v in runs.items()}, set(skip)
 
 
@@ -174,15 +192,17 @@ def apply_frame(prev, d):
     return cur
 
 
-def run_view(store, rid, lines, reference, note=None, now=None, mode="recorded"):
-    """(snapshot, index entry) for one run already fed into store. rid is the store's id (a log
-    name, or a path on the Pi); lines are the log's lines. The snapshot is what the live page
+def run_view(store, log, reference, note=None, moment=RECORDED):
+    """(snapshot, index entry) for one run already fed into store. log.rid is the store's id (a log
+    name, or a path on the Pi); log.lines are the log's lines. The snapshot is what the live page
     would show with this run in focus; note is the record's label (None on the Pi, where a run
     has no label yet). Shared by this export and publish_live.py, so both write the same files."""
+    rid, lines = log
     run = store.runs[rid]
     name = Path(rid).name
     rid_out = name[:-4] if name.endswith(".log") else name
-    snap = store.snapshot(now=now or run.t_end or run.t_last, reachable=True, message=None, mode=mode, focus=rid)
+    now = moment.now or run.t_end or run.t_last
+    snap = store.snapshot(now=now, reachable=True, message=None, mode=moment.mode, focus=rid)
     focus = next(r for r in snap["runs"] if r["id"] == rid)
     stop = fix_focus(focus, run.kind, lines, name)
     # Only published kinds, and only this run and the ones that began before it, as the live page
@@ -260,69 +280,55 @@ def frames_of(store, rid, lines, name, kind_hint=None):
     return frames
 
 
-def export(logdir, out, labels):
-    """Write this session's runs into out, keeping runs of other sessions already there. Built in
-    a folder next to out and swapped in at the end, so a failure leaves out as it was."""
-    notes, skip = load_labels(labels)
-    state.warm_caches()
-    logs = read_published(logdir, skip)
-    unknown = [rid for rid, _ in logs if rid not in notes]
-    if unknown:
-        raise SystemExit("no label for: " + ", ".join(unknown))
-    reference = sources.reference_curves()
-    out = Path(out)
-    tmp = out.with_name(out.name + ".new")
-    if tmp.exists():
+def _dump(path, doc):
+    path.write_text(json.dumps(doc, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _close_replay(frames, run, last_view):
+    final = frames[0][1]
+    for _, d in frames[1:]:
+        final = apply_frame(final, d)
+    frames.append([run.t_end or run.t_last or frames[-1][0], encode(final, last_view)])
+    if not frames[-1][1]:
+        frames.pop()  # the replay already ends where the record does
+
+
+def _publish_run(store, tmp, log, note, reference):
+    rid, lines = log
+    frames = frames_of(store, rid, lines, Path(rid).name)
+    run = store.runs.get(rid)
+    if run is None or not any(state.parse_line(ln) for ln in lines):
         shutil.rmtree(tmp)
-    (tmp / "runs").mkdir(parents=True)
-    mine = {rid[:-4] for rid, _ in logs} | {n[:-4] for n in skip}
-    store = state.Store()
-    index = []
-    for rid, lines in logs:
-        frames = frames_of(store, rid, lines, Path(rid).name)
-        run = store.runs.get(rid)
-        if run is None or not any(state.parse_line(ln) for ln in lines):
-            shutil.rmtree(tmp)
-            raise SystemExit("%s: no readable line, nothing to publish (label it in skip or fix the log)" % rid)
-        level, headline, text = notes[rid]
-        snap, entry = run_view(store, rid, lines, reference, {"level": level, "headline": headline, "text": text})
-        (tmp / entry["file"]).write_text(
-            json.dumps(snap, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8"
-        )
-        if frames:
-            final = frames[0][1]
-            for _, d in frames[1:]:
-                final = apply_frame(final, d)
-            frames.append(
-                [
-                    run.t_end or run.t_last or frames[-1][0],
-                    encode(final, next(r for r in snap["runs"] if r["id"] == rid)),
-                ]
-            )
-            if not frames[-1][1]:
-                frames.pop()  # the replay already ends where the record does
-            entry["frames"] = "runs/%s.frames.json" % entry["id"]
-            (tmp / entry["frames"]).write_text(
-                json.dumps(
-                    {"events_shown": state.EVENTS_SHOWN, "frames": frames}, separators=(",", ":"), sort_keys=True
-                )
-                + "\n",
-                encoding="utf-8",
-            )
-        index.append(entry)
+        raise ExportError("%s: no readable line, nothing to publish (label it in skip or fix the log)" % rid)
+    level, headline, text = note
+    snap, entry = run_view(store, log, reference, {"level": level, "headline": headline, "text": text})
+    _dump(tmp / entry["file"], snap)
+    if frames:
+        _close_replay(frames, run, next(r for r in snap["runs"] if r["id"] == rid))
+        entry["frames"] = "runs/%s.frames.json" % entry["id"]
+        _dump(tmp / entry["frames"], {"events_shown": state.EVENTS_SHOWN, "frames": frames})
+    return entry
+
+
+def _kept_runs(out, tmp, mine):
+    kept = []
     old_index = out / "index.json"
-    if old_index.exists():  # keep the runs of other sessions
-        for r in json.loads(old_index.read_text(encoding="utf-8")).get("runs", []):
-            f = out / r["file"]
-            if r["id"] not in mine and f.exists():
-                shutil.copy2(f, tmp / r["file"])
-                if r.get("frames") and (out / r["frames"]).exists():
-                    shutil.copy2(out / r["frames"], tmp / r["frames"])
-                else:
-                    r.pop("frames", None)
-                index.append(r)
-    index.sort(key=lambda r: (-(r["start"] or 0), r["id"]))
-    (tmp / "index.json").write_text(json.dumps({"runs": index}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    if not old_index.exists():
+        return kept
+    for r in json.loads(old_index.read_text(encoding="utf-8")).get("runs", []):
+        f = out / r["file"]
+        if r["id"] in mine or not f.exists():
+            continue
+        shutil.copy2(f, tmp / r["file"])
+        if r.get("frames") and (out / r["frames"]).exists():
+            shutil.copy2(out / r["frames"], tmp / r["frames"])
+        else:
+            r.pop("frames", None)
+        kept.append(r)
+    return kept
+
+
+def _swap_in(tmp, out):
     if out.exists():
         gone = out.with_name(out.name + ".old")
         if gone.exists():
@@ -332,6 +338,30 @@ def export(logdir, out, labels):
         shutil.rmtree(gone)
     else:
         tmp.rename(out)
+
+
+def export(logdir, out, labels):
+    """Write this session's runs into out, keeping runs of other sessions already there. Built in
+    a folder next to out and swapped in at the end, so a failure leaves out as it was."""
+    notes, skip = load_labels(labels)
+    state.warm_caches()
+    logs = [RunLog(rid, lines) for rid, lines in read_published(logdir, skip)]
+    unknown = [log.rid for log in logs if log.rid not in notes]
+    if unknown:
+        raise ExportError("no label for: " + ", ".join(unknown))
+    reference = sources.reference_curves()
+    out = Path(out)
+    tmp = out.with_name(out.name + ".new")
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    (tmp / "runs").mkdir(parents=True)
+    mine = {log.rid[:-4] for log in logs} | {n[:-4] for n in skip}
+    store = state.Store()
+    index = [_publish_run(store, tmp, log, notes[log.rid], reference) for log in logs]
+    index += _kept_runs(out, tmp, mine)
+    index.sort(key=lambda r: (-(r["start"] or 0), r["id"]))
+    (tmp / "index.json").write_text(json.dumps({"runs": index}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    _swap_in(tmp, out)
     return index
 
 
@@ -345,7 +375,11 @@ def main(argv=None):
     )
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="where the JSON goes (default www/data/speedmatch)")
     a = ap.parse_args(argv)
-    print("%d runs published in %s" % (len(export(a.logdir, a.out, a.labels)), a.out))
+    try:
+        index = export(a.logdir, a.out, a.labels)
+    except ExportError as e:
+        raise SystemExit(str(e)) from e
+    print("%d runs published in %s" % (len(index), a.out))
 
 
 if __name__ == "__main__":

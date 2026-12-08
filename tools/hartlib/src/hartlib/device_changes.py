@@ -139,6 +139,13 @@ def _stderr(line: str) -> None:
     print(line, file=sys.stderr)
 
 
+def check_only(warn: Callable[[str], None] | None = None) -> Callable[[str], None]:
+    def marked(line: str) -> None:
+        (warn or _stderr)(CHECK_ONLY + line)
+
+    return marked
+
+
 def stop(
     old: Iterable[Mapping[str, str]], new: Iterable[Mapping[str, str]], field: Iterable[Mapping[str, str]]
 ) -> Changes:

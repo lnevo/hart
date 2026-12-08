@@ -215,7 +215,7 @@ class States(unittest.TestCase):
         prs = [pr(7, "Lane P-L7 of process-reset", draft=True)]
         found = {ln.id: ln.state for ln in lanes.lane_states(prs, evs, NOW)["process-reset"]}
         self.assertEqual(found, {"P-L7": "open", "P-L3": "blocked", "P-L4": "running"})
-        out = "\n".join(lanes.status_lines({"process-reset": PAGE}, [], evs[:2], {"hart-43": 1}, NOW))
+        out = "\n".join(lanes.status_lines(lanes.Snapshot({"process-reset": PAGE}, [], evs[:2], {"hart-43": 1}, NOW)))
         self.assertNotIn("P-L1", out)
 
     def test_a_removed_worktree_ends_its_lane_with_no_pr(self) -> None:
@@ -240,7 +240,7 @@ class States(unittest.TestCase):
 
 class Warnings(unittest.TestCase):
     def lines(self, page: str, prs: Any, evs: list[dict[str, Any]], running: Any) -> list[str]:
-        return lanes.status_lines({"process-reset": page}, prs, evs, running, NOW)
+        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, evs, running, NOW))
 
     def test_open_lanes_and_no_coordinator(self) -> None:
         out = self.lines("# P\n\nStatus: active\n", [pr(2, "Lane P-L2 of process-reset", draft=True)], [], {})
@@ -322,12 +322,12 @@ class Warnings(unittest.TestCase):
     def test_short_counts_the_merged_lanes(self) -> None:
         prs = [pr(1, "Lane P-L1 of process-reset", "MERGED", merged=NOW.isoformat())]
         self.assertEqual(self.lines(PAGE, prs, [], {})[1], "  process-reset: P-L1 merged #1")
-        short = lanes.status_lines({"process-reset": PAGE}, prs, [], {}, NOW, limit=10)
+        short = lanes.status_lines(lanes.Snapshot({"process-reset": PAGE}, prs, [], {}, NOW), limit=10)
         self.assertEqual(short[1], "  process-reset: 1 merged in the last day")
 
     def test_short_holds_ten_lines_with_many_warnings(self) -> None:
         prs = [pr(n, f"Lane P-L{n} of process-reset", draft=True) for n in range(1, 13)]
-        short = lanes.status_lines({"process-reset": PAGE}, prs, [], {"hart-43": 1}, NOW, limit=10)
+        short = lanes.status_lines(lanes.Snapshot({"process-reset": PAGE}, prs, [], {"hart-43": 1}, NOW), limit=10)
         self.assertEqual(len(short), 10)
         self.assertEqual(short[1], "  and 5 more: make orient")
         self.assertEqual(sum("warning" in l for l in short), 8)
@@ -335,7 +335,7 @@ class Warnings(unittest.TestCase):
     def test_short_counts_the_more_line_toward_the_limit(self) -> None:
         pages = {f"p{n:02}": PAGE.replace("Process", f"P{n}") for n in range(10)}
         prs = [pr(n, f"Lane X-{n} of p{n:02}", draft=n < 3) for n in range(10)]
-        short = lanes.status_lines(pages, prs, [], {"hart-43": 1}, NOW, limit=10)
+        short = lanes.status_lines(lanes.Snapshot(pages, prs, [], {"hart-43": 1}, NOW), limit=10)
         self.assertEqual(len(short), 10)
         self.assertEqual(short[6], "  and 5 more: make orient")
         self.assertEqual(sum("warning" in l for l in short), 3)
@@ -405,7 +405,7 @@ class PullRequests(unittest.TestCase):
         found = lanes.pull_requests(self.fake({"open": [], "merged": many}))
         note = f"Lanes: only the newest {lanes.MERGED_LIMIT} merged PRs were read; older merged lanes are not shown"
         self.assertEqual(lanes.limit_notes(found), [note])
-        out = lanes.status_lines({"process-reset": PAGE}, found, [], {}, NOW)
+        out = lanes.status_lines(lanes.Snapshot({"process-reset": PAGE}, found, [], {}, NOW))
         self.assertEqual(out[1], note)
 
     def test_a_failed_call_is_a_message(self) -> None:
@@ -443,7 +443,7 @@ class Takeover(Repo):
     def test_in_a_worktree_the_line_moves_the_event_is_logged_and_next_and_open_prs_print(self) -> None:
         self.git_worktree()
         prs = [pr(7, "Lane P-L7 of process-reset", draft=True), pr(8, "Lane P-L8 of slim-down")]
-        out = lanes.takeover("process-reset", "hart-a7", self.tree, NOW, prs)
+        out = lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.tree, prs)
         text = (self.tree / "wiki/projects/process-reset.md").read_text(encoding="utf-8")
         self.assertIn("Status: active\nCoordinator: hart-a7, since 2026-12-05 20:00\n\nGoal", text)
         self.assertEqual(out[0], "process-reset: coordinator hart-a7 since 2026-12-05 20:00 (was hart-43)")
@@ -466,7 +466,9 @@ class Takeover(Repo):
             shipped.append((slug, name, when))
             return "  page line: log /x.log"
 
-        out = lanes.takeover("process-reset", "hart-a7", self.root, NOW, "gh pr list failed: offline", ship)
+        out = lanes.takeover(
+            lanes.Takeover("process-reset", "hart-a7", NOW), self.root, "gh pr list failed: offline", ship
+        )
         self.assertEqual((self.root / "wiki/projects/process-reset.md").read_text(encoding="utf-8"), PAGE)
         self.assertEqual(shipped, [("process-reset", "hart-a7", NOW)])
         self.assertEqual(out[1], "  page line: log /x.log")
@@ -474,27 +476,31 @@ class Takeover(Repo):
 
     def test_in_a_worktree_no_job_starts(self) -> None:
         self.git_worktree()
-        lanes.takeover("process-reset", "hart-a7", self.tree, NOW, [], ship=mock.Mock(side_effect=AssertionError))
+        lanes.takeover(
+            lanes.Takeover("process-reset", "hart-a7", NOW), self.tree, [], ship=mock.Mock(side_effect=AssertionError)
+        )
 
     def test_a_job_that_cannot_start_is_an_error_after_the_event(self) -> None:
         self.git_worktree()
         with self.assertRaisesRegex(lanes.LaneError, "did not start"):
-            lanes.takeover("process-reset", "hart-a7", self.root, NOW, [], ship=mock.Mock(side_effect=OSError("x")))
+            lanes.takeover(
+                lanes.Takeover("process-reset", "hart-a7", NOW), self.root, [], ship=mock.Mock(side_effect=OSError("x"))
+            )
         self.assertEqual(len(self.logged()), 1)
 
     def test_a_takeover_from_the_main_checkout_holds_past_two_weeks(self) -> None:
         self.git_worktree()
-        lanes.takeover("process-reset", "hart-a7", self.root, NOW, [], ship=lambda *_: "")
+        lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.root, [], ship=lambda *_: "")
         later = NOW + timedelta(days=20)
         self.assertEqual(lanes.coordinator("process-reset", PAGE, lanes.coordinator_events()).name, "hart-a7")
-        out = lanes.takeover("process-reset", "hart-b2", self.tree, later, [])
+        out = lanes.takeover(lanes.Takeover("process-reset", "hart-b2", later), self.tree, [])
         self.assertTrue(out[0].endswith("(was hart-a7)"), out[0])
 
     def test_a_page_that_is_not_active_is_refused_and_nothing_changes(self) -> None:
         self.git_worktree()
         (self.tree / "wiki/projects/slim-down.md").write_text("# Slim\n\nStatus: done\n", encoding="utf-8")
         with self.assertRaises(lanes.LaneError):
-            lanes.takeover("slim-down", "hart-a7", self.tree, NOW, [])
+            lanes.takeover(lanes.Takeover("slim-down", "hart-a7", NOW), self.tree, [])
         self.assertEqual(
             (self.tree / "wiki/projects/slim-down.md").read_text(encoding="utf-8"), "# Slim\n\nStatus: done\n"
         )
@@ -504,14 +510,14 @@ class Takeover(Repo):
         self.git_worktree()
         with mock.patch.object(lanes.events, "append", side_effect=OSError("disk full")):
             with self.assertRaises(lanes.LaneError):
-                lanes.takeover("process-reset", "hart-a7", self.tree, NOW, [])
+                lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.tree, [])
         self.assertEqual((self.tree / "wiki/projects/process-reset.md").read_text(encoding="utf-8"), PAGE)
 
     def test_a_name_with_a_comma_or_a_newline_is_refused(self) -> None:
         self.git_worktree()
         for name in ("a, b", "hart-1\nStatus: done", " "):
             with self.assertRaises(lanes.LaneError):
-                lanes.takeover("process-reset", name, self.tree, NOW, [])
+                lanes.takeover(lanes.Takeover("process-reset", name, NOW), self.tree, [])
         self.assertEqual((self.tree / "wiki/projects/process-reset.md").read_text(encoding="utf-8"), PAGE)
         self.assertFalse(self.events.exists())
 

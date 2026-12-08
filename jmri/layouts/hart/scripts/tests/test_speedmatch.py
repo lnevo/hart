@@ -370,7 +370,7 @@ class Correction(unittest.TestCase):
     def test_entry_is_scaled_by_the_measured_ratio(self):
         measured = dict.fromkeys(range(0, 127, 6), 100.0)
         target = dict.fromkeys(range(0, 127, 6), 120.0)
-        rep = correct.propose([100] * 28, measured, target, tol=0.03)
+        rep = correct.propose([100] * 28, measured, target, correct.Correction(tol=0.03))
         self.assertEqual(rep["values"], [120] * 28)
         self.assertFalse(rep["all_within"])
 
@@ -384,18 +384,18 @@ class Correction(unittest.TestCase):
         table = list(range(10, 38)) + []
         measured = dict.fromkeys(range(0, 127, 6), 100.0)
         target = {s: (20.0 if s < 60 else 400.0) for s in range(0, 127, 6)}  # down then up
-        rep = correct.propose(table, measured, target, max_ratio=100)
+        rep = correct.propose(table, measured, target, correct.Correction(max_ratio=100))
         v = rep["values"]
         self.assertTrue(all(1 <= x <= 255 for x in v))
         self.assertEqual(v, sorted(v))
-        sat = correct.propose([250] * 28, measured, dict.fromkeys(measured, 400.0), max_ratio=100)
+        sat = correct.propose([250] * 28, measured, dict.fromkeys(measured, 400.0), correct.Correction(max_ratio=100))
         self.assertEqual(sat["values"], [255] * 28)
         self.assertIn("reaches 255", sat["anchors"][0]["note"])
 
     def test_one_round_cannot_move_an_entry_more_than_max_ratio(self):
         measured = dict.fromkeys(range(0, 127, 6), 10.0)
         target = dict.fromkeys(measured, 100.0)
-        rep = correct.propose([40] * 28, measured, target, max_ratio=1.5)
+        rep = correct.propose([40] * 28, measured, target, correct.Correction(max_ratio=1.5))
         self.assertEqual(rep["values"], [60] * 28)
 
     def test_no_measurement_keeps_the_entry(self):

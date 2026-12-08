@@ -17,6 +17,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import device_map_plant as plant  # noqa: E402
 import device_map_records as rec  # noqa: E402
+from device_map_rows import Device  # noqa: E402
 from device_map_inputs import UID, Places  # noqa: E402
 from map_error import MapError  # noqa: E402
 
@@ -87,13 +88,14 @@ def track(name, ends, **over):
 
 GROUP = rec.Group(2, "North", "CP 201")
 LOCAL = rec.Group(2, "North", "")
+TRACK = Device(2, "", "block", "Track 1-3", "track", "block:x")
 
 
 class Rows(unittest.TestCase):
     def test_add_makes_a_whole_row_and_keeps_a_blocks_id(self):
         st = state()
-        plant.add(st, 2, "CP 201", "block", "OS Switch 201", role="os", ident="os:201", trial="t", notes="n")
-        plant.add(st, 2, "CP 201", "mast", "Mast 202L", role="home", ident="m", facing="Track 1-3", dir="west")
+        plant.add(st, Device(2, "CP 201", "block", "OS Switch 201", "os", "os:201", trial="t"), notes="n")
+        plant.add(st, Device(2, "CP 201", "mast", "Mast 202L", "home", "m"), facing="Track 1-3", dir="west")
         self.assertEqual(set(st.rows[0]), set(rec.DeviceMapRow.__annotations__))
         self.assertEqual((st.rows[0]["id"], st.rows[0]["trial_name"], st.rows[0]["notes"]), ("os:201", "t", "n"))
         self.assertEqual((st.rows[1]["facing"], st.rows[1]["dir"], st.rows[1]["switch"]), ("Track 1-3", "west", ""))
@@ -101,13 +103,13 @@ class Rows(unittest.TestCase):
 
     def test_add_stops_on_a_column_that_is_no_fact(self):
         with self.assertRaisesRegex(MapError, "unknown fact columns"):
-            plant.add(state(), 2, "", "block", "Track 1-3", role="track", ident="b", colour="red")
+            plant.add(state(), Device(2, "", "block", "Track 1-3", "track", "b"), colour="red")
 
     def test_an_occupancy_row_states_its_detector(self):
         st = state(block_ids={("2", "Track 1-3"): "block:x"})
-        plant.occupancy(st, 2, "", "Track 1-3", role="track", notes=plant.NO_DETECTOR)
-        plant.occupancy(st, 2, "", "Track 1-3", role="track", notes=plant.NOT_WIRED)
-        plant.detected(st, 2, "", "Track 1-3", (4, 0, 400), role="track")
+        plant.occupancy(st, TRACK, notes=plant.NO_DETECTOR)
+        plant.occupancy(st, TRACK, notes=plant.NOT_WIRED)
+        plant.detected(st, TRACK, (4, 0, 400))
         self.assertEqual([r["detector"] for r in st.rows], ["none", "not_wired", "planned"])
         last = st.rows[-1]
         self.assertEqual(
@@ -119,7 +121,7 @@ class Rows(unittest.TestCase):
     def test_an_occupancy_row_with_no_input_and_no_reason_stops(self):
         st = state(block_ids={("2", "Track 1-3"): "block:x"})
         with self.assertRaisesRegex(MapError, "occupancy of Track 1-3: no detector and no reason why"):
-            plant.occupancy(st, 2, "", "Track 1-3", role="track", notes="later")
+            plant.occupancy(st, TRACK, notes="later")
 
     def test_a_block_name_with_no_clean_key_stops(self):
         with self.assertRaises(MapError):

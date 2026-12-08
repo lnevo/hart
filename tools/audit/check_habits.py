@@ -297,6 +297,40 @@ def _file_aliases(assigns: list[ast.Assign | ast.AnnAssign]) -> set[str]:
     return names
 
 
+def _climb_base(node: ast.AST, inner: set[int]) -> ast.AST | None:
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "parents":
+        index = node.slice
+        if isinstance(index, ast.Constant) and type(index.value) is int and index.value > 0:
+            return node.value.value
+        return None
+    if (
+        isinstance(node, ast.Attribute)
+        and node.attr == "parent"
+        and id(node) not in inner
+        and isinstance(node.value, ast.Attribute)
+        and node.value.attr == "parent"
+    ):
+        below: ast.AST = node.value
+        while isinstance(below, ast.Attribute) and below.attr == "parent":
+            inner.add(id(below))
+            below = below.value
+        return below
+    return None
+
+
+def _path_edit(node: ast.AST) -> int:
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        return node.func.attr in ("insert", "append", "extend") and _is_sys_path(node.func.value)
+    if isinstance(node, ast.Assign):
+        return (
+            any(_is_sys_path(t) or (isinstance(t, ast.Subscript) and _is_sys_path(t.value)) for t in node.targets)
+            and ast.unparse(node) != STANDARD_LINE
+        )
+    if isinstance(node, ast.AugAssign):
+        return _is_sys_path(node.target)
+    return 0
+
+
 def climbs_and_edits(tree: ast.Module, rel: str = "") -> tuple[int, int]:
     if any(map(_imports_jython, tree.body)):
         return 0, 0
@@ -307,34 +341,12 @@ def climbs_and_edits(tree: ast.Module, rel: str = "") -> tuple[int, int]:
     for node in ast.walk(tree):
         if _imports_jython(node) and rel.startswith("jmri/") and not is_test(rel):
             return 0, 0
-        if isinstance(node, ast.AnnAssign):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
             assigns.append(node)
-        elif isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "parents":
-            index = node.slice
-            if isinstance(index, ast.Constant) and type(index.value) is int and index.value > 0:
-                climbed.append(node.value.value)
-        elif (
-            isinstance(node, ast.Attribute)
-            and node.attr == "parent"
-            and id(node) not in inner
-            and isinstance(node.value, ast.Attribute)
-            and node.value.attr == "parent"
-        ):
-            below: ast.AST = node.value
-            while isinstance(below, ast.Attribute) and below.attr == "parent":
-                inner.add(id(below))
-                below = below.value
-            climbed.append(below)
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            edits += node.func.attr in ("insert", "append", "extend") and _is_sys_path(node.func.value)
-        elif isinstance(node, ast.Assign):
-            assigns.append(node)
-            edits += (
-                any(_is_sys_path(t) or (isinstance(t, ast.Subscript) and _is_sys_path(t.value)) for t in node.targets)
-                and ast.unparse(node) != STANDARD_LINE
-            )
-        elif isinstance(node, ast.AugAssign):
-            edits += _is_sys_path(node.target)
+        base = _climb_base(node, inner)
+        if base is not None:
+            climbed.append(base)
+        edits += _path_edit(node)
     assigns.sort(key=lambda a: (a.lineno, a.col_offset))
     aliases = _file_aliases(assigns)
     return sum(1 for base in climbed if _names(base) & aliases), edits

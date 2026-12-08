@@ -57,25 +57,16 @@ def spot(leg: str = "A", eastward: bool = True) -> mr.LegSpot:
 
 class HomeMast(unittest.TestCase):
     def test_number_letter_and_kind(self):
-        m = mr.home_mast(
-            spot(), cp="CP 101", switch="101", protects="", heads=2, track="Track 101-103", half=0, running=True
-        )
+        m = mr.home_mast(spot(), cp="CP 101", switch="101", heads=2, faced=mr.Faced("Track 101-103", 0, True, ""))
         self.assertEqual(
             (m["number"], m["letter"], m["dir"], m["kind"], m["row"], m["node"], m["leg"]),
             (102, "L", "west", "two-searchlight", 3, "n101", "A"),
         )
         east = mr.home_mast(
-            spot("B", eastward=False),
-            cp="CP 101",
-            switch="101",
-            protects="",
-            heads=1,
-            track="Track 101-103",
-            half=0,
-            running=False,
+            spot("B", eastward=False), cp="CP 101", switch="101", heads=1, faced=mr.Faced("Track 101-103", 0, False, "")
         )
         self.assertEqual((east["letter"], east["dir"], east["kind"]), ("R", "east", "one-low"))
-        run = mr.home_mast(spot("B"), cp="", switch="101", protects="", heads=1, track="T", half=0, running=True)
+        run = mr.home_mast(spot("B"), cp="", switch="101", heads=1, faced=mr.Faced("T", 0, True, ""))
         self.assertEqual(run["kind"], "one-searchlight")
 
 
@@ -129,14 +120,7 @@ class LegMast(unittest.TestCase):
 class Letters(unittest.TestCase):
     def home(self, node: str, leg: str) -> mr.HomeMast:
         return mr.home_mast(
-            mr.LegSpot(2, 0, node, leg, "s", 0, True),
-            cp="CP",
-            switch="101",
-            protects="",
-            heads=1,
-            track="T",
-            half=0,
-            running=True,
+            mr.LegSpot(2, 0, node, leg, "s", 0, True), cp="CP", switch="101", heads=1, faced=mr.Faced("T", 0, True, "")
         )
 
     def test_two_masts_of_one_number_and_way_are_a_and_b_in_plan_order(self):
@@ -167,7 +151,8 @@ class Signalled(unittest.TestCase):
         y = Letters.home(Letters(), "y", "A")
         z = Letters.home(Letters(), "z", "A")
 
-        def reaches(_bands, _bi, node, _leg, posts, _joined):
+        def reaches(_bands, start, posts, _joined):
+            node = start[1]
             return node == "z" or (node == "x" and ("y", "A") in posts[0])
 
         with unittest.mock.patch.object(mr, "reaches_signal", reaches):

@@ -40,13 +40,19 @@ import subprocess
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use(".claude/hooks")  # loaded by path from edit_guard.py, worktree_sweep.py and the tests
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:  # loaded by path from edit_guard.py, worktree_sweep.py and the tests
-    sys.path.insert(0, HERE)
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
-from block_log import Rule, refuse  # noqa: E402
+from block_log import Guard, Rule, refuse  # noqa: E402
+from cd_places import UNSHOWN, Place, cd_dest, places, uncommented, without_redirects  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
 
 SPLIT = shell_parse.ROUGH_SPLIT
@@ -97,7 +103,6 @@ REMOTE_TOUCH = re.compile(
     r"\bpwsh\b|\bcmd(\.exe)?\s+/[ck]\b",
     re.I,
 )  # Windows runs LCOS MASTER and takes the deploys
-UNSHOWN = re.compile(r"[$`{}*?\[]")  # an ssh target the text does not spell out
 HOST_KEYS = ("HART_PI_SSH", "HART_WIN_SSH", "HART_PI_WEB_HOST", "HART_MQTT_BROKER")
 NOT_IN_DEFAULTS_ENV = ("HART_WIN_SSH", "HART_MQTT_BROKER")
 ENV_FILES = [os.path.join(HERE, "..", "..", "tools", "env", n) for n in ("defaults.env", "hart.env")]
@@ -161,6 +166,7 @@ RULES = {
         "kill <PID> (pgrep -fl <your worktree path> lists yours)",
     ),
 }
+GUARD = Guard("main_guard", RULES)
 STAGE_ALL = {"-A", "--all", ".", "./", ":/"}
 COMMIT_ALL = re.compile(r"-[avnsqe]*a[avnsqe]*m?")
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
@@ -516,30 +522,16 @@ def switch_problem(target: str, sub: str, args: Sequence[str]) -> str | None:
         return f"a {sub} to {comment[0]}"
     if not names or names == ["main"]:
         return None
-    if sub == "checkout" and names[0] != "-":
-        if len(names) > 1:
-            return None
-        commit = git(target, "rev-parse", "--verify", "--quiet", names[0] + "^{commit}")
-        if os.path.exists(os.path.join(target, names[0])) and not commit:
-            return None
+    if sub == "checkout" and names[0] != "-" and restores_files(target, names):
+        return None
     return f"a {sub} to {names[0]}"
 
 
-# why: shell_parse leaves redirections in a command's words; `2>&1` is no branch name. `>` alone takes the next word.
-REDIRECT = re.compile(r"(?:\d+|&)?(?:>>|>&|>\||<<<|<<|<&|<>|>|<)(.*)", re.S)
-
-
-def without_redirects(words: Sequence[str]) -> list[str]:
-    kept: list[str] = []
-    skip = False
-    for w in words:
-        if skip:
-            skip = False
-        elif m := REDIRECT.fullmatch(w):
-            skip = not m.group(1)
-        else:
-            kept.append(w)
-    return kept
+def restores_files(target: str, names: list[str]) -> bool:
+    if len(names) > 1:
+        return True
+    commit = git(target, "rev-parse", "--verify", "--quiet", names[0] + "^{commit}")
+    return os.path.exists(os.path.join(target, names[0])) and not commit
 
 
 def gh_pr_checkout(words: Sequence[str]) -> bool:
@@ -548,44 +540,6 @@ def gh_pr_checkout(words: Sequence[str]) -> bool:
 
 
 Found = tuple[str, str]
-
-
-# why: the shell drops a comment, shell_parse keeps it as words.
-def uncommented(words: Sequence[str]) -> list[str]:
-    return list(words[: next((i for i, w in enumerate(words) if w.startswith("#")), len(words))])
-
-
-CD_OPTION = re.compile(r"-[LPe@]+")
-
-
-# why: None is a directory the text does not show (`cd -`, a variable, the pushd stack); it may be the main checkout.
-def cd_dest(words: Sequence[str]) -> str | None:
-    head, args = shell_parse.base(words[0]), uncommented(words[1:])
-    while args and CD_OPTION.fullmatch(args[0]):
-        args.pop(0)
-    args = args[1:] if args[:1] == ["--"] else args
-    if head == "popd" or len(args) > 1 or (head == "pushd" and not args):
-        return None
-    dest = args[0] if args else "~"
-    return None if dest.startswith(("-", "+")) or UNSHOWN.search(dest) else os.path.expanduser(dest)
-
-
-Place = str | None
-
-
-# why: a cd in a subshell or substitution that ended does not move later commands; one in text read again may (eval).
-def places(start: str, cds: Sequence[tuple[tuple[str, ...], Place]], scope: tuple[str, ...]) -> set[Place]:
-    found: set[Place] = {start}
-    for at, dest in cds:
-        same = next((i for i, (a, b) in enumerate(zip(at, scope)) if a != b), min(len(at), len(scope)))
-        if same < len(at) and not at[same].startswith("-"):
-            continue
-        moved = {
-            None if dest is None or (p is None and not os.path.isabs(dest)) else os.path.join(p or "", dest)
-            for p in found
-        }
-        found = moved if same == len(at) else found | moved
-    return found
 
 
 def main_of(cwd: str) -> str:
@@ -764,7 +718,7 @@ def main() -> int:
         data = json.load(sys.stdin)
         return decide(data)
     except Exception as exc:  # noqa: BLE001 - a broken guard must block, not wave the command through
-        return refuse(data, "main_guard", RULES, "guard-error", "", f"The guard failed ({exc!r}).")
+        return refuse(data, GUARD, "guard-error", "", f"The guard failed ({exc!r}).")
 
 
 def decide(data: dict) -> int:
@@ -774,12 +728,12 @@ def decide(data: dict) -> int:
     found = line_problem(command, cwd) or repo_problem(command, cwd, project)
     if found:
         shown = "" if found[0] == "private-name" else command
-        return refuse(data, "main_guard", RULES, found[0], shown, found[1])
+        return refuse(data, GUARD, found[0], shown, found[1])
     flag = operating()
     if flag is not None:
         what = host_problem(command, flag, layout_env())
         if what:
-            return refuse(data, "main_guard", RULES, "operating-flag", command, operating_message(what, flag))
+            return refuse(data, GUARD, "operating-flag", command, operating_message(what, flag))
     if PUBLISH.search(command):
         print(
             json.dumps(

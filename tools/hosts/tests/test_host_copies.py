@@ -11,7 +11,6 @@ launch_cats.sh starts CATS, so for those the test reads the one assignment. No n
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import os
 import re
@@ -54,14 +53,6 @@ def run(cmd: list[str], cwd: Path = ROOT) -> list[str]:
     return done.stdout.splitlines()
 
 
-def is_ip(host: str) -> bool:
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return True
-
-
 def one(pattern: str, rel: str) -> str:
     text = (ROOT / rel).read_text(encoding="utf-8")
     found = re.findall(pattern, text, flags=re.MULTILINE)
@@ -82,16 +73,14 @@ class HostCopiesTest(unittest.TestCase):
         got = one(r"^\$PiHost = '([^']+)'", "tools/hosts/windows/apply_hart_package_local.ps1")
         self.assertEqual(got, self.d["HART_PI_WEB_HOST"])
 
-    def test_jmri_ops_settings_url_matches_this_machines_setting(self) -> None:
-        setting = os.environ.get("HART_JMRI_JSON") or read_env_file().get("HART_JMRI_JSON")
-        if not setting:
-            self.skipTest("HART_JMRI_JSON is not set here (tools/env/hart.env)")
+    def test_jmri_ops_settings_url_is_the_default_and_this_machines_port(self) -> None:
         settings = json.loads((ROOT / "jmri/layouts/hart/data/sts_jmri_ops_settings.json").read_text(encoding="utf-8"))
-        tracked, local = urlsplit(settings["connection"]["url"]), urlsplit(setting)
-        self.assertEqual(tracked.port, local.port)
-        if all(is_ip(u.hostname or "") for u in (tracked, local)):
-            # why: a hostname and an address can name the same Pi, so hosts compare only when both are addresses
-            self.assertEqual(tracked.hostname, local.hostname)
+        tracked = urlsplit(settings["connection"]["url"])
+        default = urlsplit(self.d["HART_JMRI_JSON"])
+        self.assertEqual((tracked.scheme, tracked.netloc), (default.scheme, default.netloc))
+        setting = os.environ.get("HART_JMRI_JSON") or read_env_file().get("HART_JMRI_JSON")
+        if setting:
+            self.assertEqual(tracked.port, urlsplit(setting).port)
 
     def test_card_pipeline_defaults(self) -> None:
         got = run([sys.executable, "-c", "import cars; print(cars.PI_HOST); print(cars.PI_OPS_DIR)"], cwd=CARD_PIPELINE)
