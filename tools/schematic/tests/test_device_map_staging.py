@@ -99,7 +99,7 @@ class SwitchSteps(unittest.TestCase):
     def test_a_device_with_no_wiring_row_is_named_by_the_owners_name(self):
         w = self.inputs({("turnout", "switch:5"): wire("M2T400")})
         got = switches._switch_wires(
-            w, "5", "switch:5", {"N": "fb:5:N", "R": "fb:5:R"}, None, {"N": field(user_name="Yard lead N"), "R": None}
+            w, "5", switches.SwitchField(None, None, {"N": field(user_name="Yard lead N"), "R": None})
         )
         self.assertIsNone(got)
         self.assertEqual(

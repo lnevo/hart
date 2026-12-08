@@ -208,13 +208,13 @@ class DeskSteps(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             unittest.mock.patch.object(
-                b, "dress", side_effect=lambda cats, xml, header, plate, desk, fit, plates: f"{desk} {xml} {fit}\n"
+                b, "dress", side_effect=lambda grid, xml, frozen, desk, plates: f"{desk} {xml} {grid.fit}\n"
             ),
             unittest.mock.patch.object(b, "desk_plates", return_value=[]),
         ):
             ctc = Path(tmp) / "ctc.xml"
             cats = SimpleNamespace(to_xml=lambda P, desk, header, window: f"xml {desk} {window}")
-            b.write_desks(cats, object(), OPTIONS, ([], []), {"CTC": ctc, "ABS": None})
+            b.write_desks(cats, object(), OPTIONS, b.Frozen([], []), {"CTC": ctc, "ABS": None})
             self.assertEqual(ctc.read_text(encoding="utf-8"), "CTC xml CTC (1900, 1000) (90, 40)\n")
             self.assertEqual([p.name for p in Path(tmp).iterdir()], ["ctc.xml"])
 

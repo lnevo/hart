@@ -40,43 +40,50 @@ if TYPE_CHECKING:  # the records module imports the plan modules; the row makers
 Key = tuple[str, str]  # (level, id) of a master row, as its text cells give them
 
 
-def device_row(
-    level: int,
-    cp: str,
-    layer: Layer,
-    user: str,
-    system: str = "",
-    node: int | str = "",
-    comment: str = "",
-    trial: str = "",
-    notes: str = "",
-    dcc: int | str = "",
-    jmri: str = "",
-    *,
-    role: str,
-    ident: str,
-    **facts: str,
-) -> DeviceMapRow:
-    """A device-map row with the role (hartlib.devices.ROLES) its caller says it has and its device ID (`ident`,
-    hartlib.device_ids), from the plan facts its caller holds; `facts` the fact columns (railroad.DEVICE_FACTS),
-    each empty when not given. MapError on a fact column that is not one."""
+class Device(NamedTuple):
+    level: int
+    cp: str
+    layer: Layer
+    user: str
+    role: str
+    ident: str
+    jmri: str = ""
+    dcc: int | str = ""
+    trial: str = ""
+
+
+class Wired(NamedTuple):
+    """Where a device is wired: its LCOS system name, node and the row's comment ("Node: 4 Turnout: 0 ...")."""
+
+    system: str
+    node: int | str
+    where: str
+
+
+UNWIRED = Wired("", "", "")  # no system name, node or wiring text
+
+
+def device_row(device: Device, wired: Wired = UNWIRED, notes: str = "", **facts: str) -> DeviceMapRow:
+    """The row of `device` (its role, hartlib.devices.ROLES, and ID, hartlib.device_ids, as its caller gives them; no
+    role is read off a name), wired as `wired` says; `facts` the fact columns (railroad.DEVICE_FACTS), each empty when
+    not given. MapError on a fact column that is not one."""
     unknown = sorted(set(facts) - set(railroad.DEVICE_FACTS))
     if unknown:
-        raise MapError(f"{layer} {user}: unknown fact columns {unknown}")
+        raise MapError(f"{device.layer} {device.user}: unknown fact columns {unknown}")
     row: DeviceMapRow = {
-        "level": level,
-        "cp": cp,
-        "layer": layer,
-        "id": ident,
-        "user_name": user,
-        "system_name": system,
-        "jmri_name": jmri,
-        "node": node,
-        "dcc": dcc,
-        "comment": comment,
-        "trial_name": trial,
+        "level": device.level,
+        "cp": device.cp,
+        "layer": device.layer,
+        "id": device.ident,
+        "user_name": device.user,
+        "system_name": wired.system,
+        "jmri_name": device.jmri,
+        "node": wired.node,
+        "dcc": device.dcc,
+        "comment": wired.where,
+        "trial_name": device.trial,
         "notes": notes,
-        "role": role,
+        "role": device.role,
         "blocks": facts.get("blocks", ""),
         "detector": facts.get("detector", ""),
         "stop": facts.get("stop", ""),
@@ -88,12 +95,15 @@ def device_row(
     return row
 
 
-class Wired(NamedTuple):
-    """Where a device is wired: its LCOS system name, node and wiring text ("Node: 4 Turnout: 0 ...")."""
-
-    system: str
-    node: int | str
-    where: str
+class SwitchSpec(NamedTuple):
+    level: int
+    cp: str
+    number: str
+    labels: Iterable[str]
+    dcc: int | str
+    jmri: str
+    notes: str = ""
+    alias_notes: str = ""
 
 
 def switch_shape(jmri: str, dcc: int | str) -> tuple[str, bool]:
@@ -109,77 +119,29 @@ def switch_shape(jmri: str, dcc: int | str) -> tuple[str, bool]:
 
 
 def switch_device_rows(
-    level: int,
-    cp: str,
-    s: str,
-    labels: Iterable[str],
-    turnout: Wired,
-    fbs: Mapping[str, Wired],
-    dcc: int | str,
-    *,
-    jmri: str,
-    alias_notes: str,
-    notes: str = "",
-    alias: bool = True,
-    feedback: bool = True,
+    sw: SwitchSpec, turnout: Wired, fbs: Mapping[str, Wired], *, alias: bool = True
 ) -> list[DeviceMapRow]:
-    """The rows of switch `s` (device_row form): its turnout "Switch <s>" (its trial name from its plan labels,
-    `labels`; `notes`), its LCC alias "DCC Switch <s>" (MTT<dcc>, on the turnout's node and wiring, `alias_notes`; none
-    when `alias` is false) and its feedback "FB Switch <s> N" and "R" (`fbs`: {"N": Wired, "R": Wired}; none when
-    `feedback` is false: a hand-thrown switch, device_map_plant.hand_thrown_rows). `jmri`: the
-    JMRI name the turnout is bound by; the alias's and the feedback rows' follow it (switch_shape). The turnout and
-    alias rows get no cp (devices.place gives a turnout's place from the switch lists); the feedback rows get `cp`."""
-    alias_jmri, fb_bound = switch_shape(jmri, dcc)
-    trial = ", ".join(f"Switch {lb}" for lb in sorted(set(labels), key=railroad.natural))
-    rows = [
-        device_row(
-            level,
-            "",
-            "turnout",
-            f"Switch {s}",
-            turnout.system,
-            turnout.node,
-            turnout.where,
-            trial,
-            notes,
-            dcc,
-            jmri=jmri,
-            role="turnout",
-            ident=device_ids.switch_id(s),
-        )
-    ]
+    """The rows of switch `sw` (device_row form): its turnout "Switch <n>" (trial name from its plan labels; its
+    notes), its LCC alias "DCC Switch <n>" (MTT<dcc>, on the turnout's node and wiring, alias_notes; none when `alias`
+    is false) and its feedback "FB Switch <n> N" and "R" (`fbs`: {"N": Wired, "R": Wired}; none when `fbs` is empty:
+    a hand-thrown switch, device_map_plant.hand_thrown_rows). `sw.jmri`: the JMRI name the turnout is bound by; the
+    alias's and the feedback rows' follow it (switch_shape). The turnout and alias rows get no cp (devices.place gives
+    a turnout's place from the switch lists); the feedback rows get `sw.cp`."""
+    s = sw.number
+    alias_jmri, fb_bound = switch_shape(sw.jmri, sw.dcc)
+    trial = ", ".join(f"Switch {lb}" for lb in sorted(set(sw.labels), key=railroad.natural))
+    switch = Device(sw.level, "", "turnout", f"Switch {s}", "turnout", device_ids.switch_id(s), sw.jmri, sw.dcc, trial)
+    rows = [device_row(switch, turnout, sw.notes)]
     if alias:
-        rows.append(
-            device_row(
-                level,
-                "",
-                "turnout",
-                f"DCC Switch {s}",
-                f"MTT{dcc}",
-                turnout.node,
-                turnout.where,
-                notes=alias_notes,
-                dcc=dcc,
-                jmri=alias_jmri,
-                role="lcc_alias",
-                ident=device_ids.dcc_id(s),
-            )
+        alias_device = Device(
+            sw.level, "", "turnout", f"DCC Switch {s}", "lcc_alias", device_ids.dcc_id(s), alias_jmri, sw.dcc
         )
-    for nr in "NR" if feedback else "":
+        rows.append(device_row(alias_device, Wired(f"MTT{sw.dcc}", turnout.node, turnout.where), sw.alias_notes))
+    for nr in "NR" if fbs else "":
         w = fbs[nr]
+        fb_jmri = w.system if fb_bound else ""
         rows.append(
-            device_row(
-                level,
-                cp,
-                "fb",
-                f"FB Switch {s} {nr}",
-                w.system,
-                w.node,
-                w.where,
-                jmri=w.system if fb_bound else "",
-                role="fb",
-                ident=device_ids.fb_id(s, nr),
-            )
+            device_row(Device(sw.level, sw.cp, "fb", f"FB Switch {s} {nr}", "fb", device_ids.fb_id(s, nr), fb_jmri), w)
         )
     return rows
 
