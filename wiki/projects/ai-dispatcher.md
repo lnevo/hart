@@ -1,6 +1,6 @@
 # AI dispatcher
 
-Status: active (stage 2 built and run on the radio 2026-12-08; the layout was off, so turnout states were the broker's retained values)
+Status: paused (2026-12-08: practice paused after the first live run; the next build is under Next build, picked back up when the owner is ready)
 Goal: A dispatcher on the desk radio that answers crews by itself: it hears a call, plans the route on the staging level, grants authority one piece at a time and says which switches it would line. It reads the layout over MQTT and sends nothing.
 
 Opened 2026-12-08 from [plan F](../../archive/history/wiki/projects/future-directions.md#f-an-ai-dispatcher-on-the-frs-radios). It shares the desk radio cable and its audio settings with the [remote dispatcher](remote-dispatch.md); only one of the two runs at a time.
