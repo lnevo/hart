@@ -5,7 +5,7 @@ description: Use when coordinating more than one lane, agent or session, when th
 
 # The status portal, lanes and report cards
 
-The owner follows the work on one page: **https://www.hartrailroad.com/status/work/** (Home at `/status/`, network at `/status/net/`). It builds itself every minute from logs ([ADR-040, 2026-11-30 amendment](../../../wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md)); nobody types rows. The owner's reasons: [`portal.md`](portal.md), "Why".
+The owner follows the work on one page: **https://www.hartrailroad.com/status/work/** (Home at `/status/`, network at `/status/net/`). It builds itself every minute from logs ([ADR-040, 2026-11-30 amendment](../../../wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md)); nobody types rows. The owner's reasons: the claude.ai dashboards were "a lot of overhead for the coordinator", and the pages should generate "without the coordinator having to do very much" (owner, 2026-11-30). This project's own timeline was the first one shown (owner, 2026-11-30).
 
 ## What a coordinator does
 

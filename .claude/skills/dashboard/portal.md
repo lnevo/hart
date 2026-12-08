@@ -2,10 +2,6 @@
 
 Detail for the `dashboard` skill; not a skill. The skill says what a coordinator does; this page says how the portal builds lanes, ETAs and pages.
 
-## Why
-
-The owner's reasons: the claude.ai dashboards were "a lot of overhead for the coordinator", and the pages should generate "without the coordinator having to do very much" (owner, 2026-11-30). This project's own timeline was the first one shown (owner, 2026-11-30).
-
 ## Lane descriptions
 
 A lane's description on the portal is the first `what` logged for it, else the first sentence of its What or Work cell in the project page's Lanes table (any table whose first column is Lane); a part such as `P-L23b` uses `P-L23`'s row when it has none. The lane workflow logs each lane's title (else its `what`, else its brief's first sentence) with the build's first `make note ... WHAT="..."`, and does not build a lane that has none of them. `make wt PROJECT= LANE=` stops, making no worktree, when the page on origin/main has no row for the lane and no `WHAT="<one line>"` is given; `WHAT=` is logged on the worktree event.
