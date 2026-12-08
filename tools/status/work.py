@@ -484,9 +484,8 @@ class ProjectBuilder:
         ln = lane_in(p, own[1])
         ln.started = ln.started or ev["at"]
         ln.updated = ev["at"]
-        if (
-            ev.get("what") and (p.id, ln.id) not in self.logged
-        ):  # why: the first description logged wins over the page row
+        # why: the first description logged wins over the page row
+        if ev.get("what") and (p.id, ln.id) not in self.logged:
             self.logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
         if ev["kind"] in ("lane", "worktree"):
             apply_lane_event(ln, ev)

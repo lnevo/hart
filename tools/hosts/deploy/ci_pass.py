@@ -62,7 +62,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-ROOT = hartlib.root.find_root(__file__)  # why: land.py loads this file from another checkout; the root is this file's
+# why: land.py loads this file from another checkout, so the root is this file's checkout, not hartlib's REPO_ROOT
+ROOT = hartlib.root.find_root(__file__)
 WORKFLOW = ".github/workflows/check.yml"
 JOB = "check"
 # check.yml's check.sh shards: "check shard <i>/<n>", with ": <label>" when its plan job gave one (the matrix job's name)
