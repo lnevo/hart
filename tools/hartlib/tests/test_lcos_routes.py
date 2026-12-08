@@ -1,8 +1,13 @@
+import sys
 import unittest
+from pathlib import Path
 
-from hartlib.lcos_routes import lcos_area_warnings, lcos_parent, lcos_route_problems, main_upper_areas
-from hartlib.lcos_nodes import LcosNode
-from hartlib.railroad_facts import Level
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.lcos_routes import lcos_area_warnings, lcos_parent, lcos_route_problems, main_upper_areas  # noqa: E402
+from hartlib.lcos_nodes import LcosNode  # noqa: E402
+from hartlib.railroad_facts import Level  # noqa: E402
 
 
 def nodes(*rows: tuple[Level, str, int]) -> list[LcosNode]:
