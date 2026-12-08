@@ -30,7 +30,7 @@ ENGINE_FIELDS = {"road_name": "roadName", "road_number": "roadNumber", "loco_typ
 MERGED_CAR_FIELDS = {"roster_road": "roadName", "road_number": "roadNumber", "car_type": "type"}
 OPS_CAR_FIELDS = {c: a for c, a in OPS_FIELDS.items() if a in ("roadName", "roadNumber")}
 LIMIT = 20
-# Where a copy comes from, printed with its counts: drift in a copy no step writes is a stale file, not a tool change.
+# why: drift in a copy no step writes is a stale file; the report says where each snapshot comes from
 COPY_NOTES = {
     "ops/hart-ops/data/OperationsEngineRoster.xml": (
         "a snapshot no step writes; engine_lookup.py reads it for the loco card text (docs/data/drift.md)"
