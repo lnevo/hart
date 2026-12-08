@@ -87,7 +87,9 @@ class NothingUnique(unittest.TestCase):
             mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}),
             mock.patch.object(WT, "open_branches", lambda main, limit=1000: self.open),
         ):
-            return WT.sweep_repo(self.main, WT.worktrees(self.main), dry_run, [], None, WT.Clock(), "main", None, None)
+            return WT.sweep_repo(
+                self.main, WT.worktrees(self.main), WT.SweepRun(dry_run, [], None, WT.Clock()), WT.Scope("main")
+            )
 
     def test_a_clean_agent_worktree_on_main_is_removed_with_its_branch(self) -> None:
         path = self.tree("agent-a1", "agent/claude/done-lane")

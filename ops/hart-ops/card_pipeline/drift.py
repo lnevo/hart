@@ -21,7 +21,7 @@ from locos import engine_element
 
 LOCO_MASTER = operations.LOCOS_CSV
 DECODERPRO = HART_ROOT / "jmri/layouts/hart/roster/roster.xml"
-ENGINE_ROSTERS = (operations.ROSTERS["engines"], operations.HART_OPS_DATA / "OperationsEngineRoster.xml")
+ENGINE_ROSTERS = (operations.ROSTERS["engines"],)
 CAR_ROSTERS = (OPS_MERGED, OPS)
 STS_SNAPSHOT = operations.HART_OPS_DATA / "sts_snapshot"
 KINDS = ("loco", "car")
@@ -30,11 +30,8 @@ ENGINE_FIELDS = {"road_name": "roadName", "road_number": "roadNumber", "loco_typ
 MERGED_CAR_FIELDS = {"roster_road": "roadName", "road_number": "roadNumber", "car_type": "type"}
 OPS_CAR_FIELDS = {c: a for c, a in OPS_FIELDS.items() if a in ("roadName", "roadNumber")}
 LIMIT = 20
-# why: drift in a copy no step writes is a stale file; the report says where each snapshot comes from
+# why: the report says where a snapshot copy comes from, so its drift can be traced to its writer
 COPY_NOTES = {
-    "ops/hart-ops/data/OperationsEngineRoster.xml": (
-        "a snapshot no step writes; engine_lookup.py reads it for the loco card text (docs/data/drift.md)"
-    ),
     "ops/hart-ops/data/OperationsCarRoster.xml": (
         "written from the merged roster by bin/cars publish (export_operations_roster.py)"
     ),

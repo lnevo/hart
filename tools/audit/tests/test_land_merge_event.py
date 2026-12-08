@@ -123,5 +123,20 @@ class MergeEvent(unittest.TestCase):
         self.assertIn("status event not written: events broke", buf.getvalue())
 
 
+class LoadTool(unittest.TestCase):
+    def test_a_script_loads_from_its_own_folder_and_a_missing_one_is_none(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        (root / "tools/probe").mkdir(parents=True)
+        (root / "tools/probe/land_probe_tool.py").write_text("ANSWER = 42\n", encoding="utf-8")
+        self.addCleanup(sys.modules.pop, "land_probe_tool", None)
+        saved = list(sys.path)
+        self.addCleanup(sys.path.__setitem__, slice(None), saved)
+        module = LAND.load_tool(root / "tools/probe/land_probe_tool.py", "land_probe_tool")
+        self.assertEqual(getattr(module, "ANSWER", None), 42)
+        self.assertEqual(sys.path[0], str(root / "tools/probe"))
+        self.assertIsNone(LAND.load_tool(root / "tools/probe/absent.py", "absent"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Check that every loco the rosters and the train list name is in the loco master (ADR-039, lane L4d).
 
-``ops/hart-ops/data/locos.csv`` is the loco master. Its copies are the two Operations Pro engine rosters
-(the live one under ``jmri/layouts/hart/operations/`` and the snapshot in ``ops/hart-ops/data/``) and the
-``engine`` column of ``cats/data/hart_trains.csv``. This check reads them and fails when one names a loco
-the master lacks:
+``ops/hart-ops/data/locos.csv`` is the loco master. Its copies are the Operations Pro engine roster under
+``jmri/layouts/hart/operations/`` and the ``engine`` column of ``cats/data/hart_trains.csv``. This check reads
+them and fails when one names a loco the master lacks:
 
 - each roster ``id`` must be a master row's Operations Pro id (``locos.ops_id``: road name and number with
   no space);
@@ -38,16 +37,11 @@ hartlib.root.use("ops/hart-ops/card_pipeline")
 import locos  # noqa: E402  (loco_roster_id, ops_id: the one definition of the two id forms)
 
 MASTER = operations.LOCOS_CSV
-ROSTERS = (operations.ROSTERS["engines"], operations.HART_OPS_DATA / "OperationsEngineRoster.xml")
+ROSTERS = (operations.ROSTERS["engines"],)
 TRAINS = ROOT / "cats/data/hart_trains.csv"
 
-# (file, value) -> why it is a known gap. Owner questions of lane L4d; remove an entry when it is settled.
-REPORTED: dict[tuple[str, str], str] = {
-    (
-        "ops/hart-ops/data/OperationsEngineRoster.xml",
-        "CWRY2091",
-    ): "the owner chose POHC 2091 (2026-11-25); the snapshot roster keeps CWRY until phase 2 reconciles it",
-}
+# (file, value) -> why it is a known gap, while the owner decides it; remove an entry when it is settled.
+REPORTED: dict[tuple[str, str], str] = {}
 
 
 def rel(path: Path) -> str:

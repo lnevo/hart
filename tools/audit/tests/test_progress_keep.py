@@ -157,7 +157,9 @@ class Sweep(unittest.TestCase):
             mock.patch.object(WT, "open_branches", lambda main, limit=1000: frozenset()),
             mock.patch.object(WT, "pid_running", return_value=False),
         ):
-            return WT.sweep_repo(self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), "main", None, None)
+            return WT.sweep_repo(
+                self.main, WT.worktrees(self.main), WT.SweepRun(False, [], None, WT.Clock()), WT.Scope("main")
+            )
 
     def locked(self, path: str) -> bool:
         return any(t.locked for t in WT.worktrees(self.main) if t.path == path)

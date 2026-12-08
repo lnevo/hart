@@ -25,10 +25,10 @@ MOW,MOW,MOW,,
 RMLI,RMLI,RMLI,,"Railroad Museum of Long Island (boxcar RMLI 2018); the name is read off the car photo, IMG_9126"
 RMP,RMP,RMP,,"Railroad Museum of Pennsylvania (boxcar RMP 50); the name is read off the car photo, IMG_9130"
 CSX,CSX,,CSX,
-CWRY,Ohio Central,,OC;OHIO CENTRAL,
+CWRY,Ohio Central,,,"the road of loco 2091 until the owner named it POHC 2091 (2026-11-25); its Ohio Central spellings moved to POHC (working value, owner question of lane G2c)"
 UNION,,UNION;UN,,
 CR,,,CR;CONRAIL,
 NWR,,,,"a road locos.csv names; no marks or spellings yet, so a card shows the code"
-POHC,,,,"a road locos.csv names; no marks or spellings yet, so a card shows the code"
+POHC,,,OC;OHIO CENTRAL,"a road locos.csv names; no marks yet, so a loco card from locos.csv shows the code. The Ohio Central spellings of the loco photo rows (IMG_9192) are a working value (lane G2c)"
 PRC,,,,"a road locos.csv names; no marks or spellings yet, so a card shows the code"
 HART,,,,"the home road trains.csv names (CK1); no marks or spellings yet, so a card shows the code"

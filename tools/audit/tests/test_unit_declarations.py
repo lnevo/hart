@@ -42,12 +42,13 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         (
             "ops/hart-ops/data/image_metadata.csv",
             "ops/hart-ops/data/OperationsCarRoster.xml",
+            LOCOS,
             "ops/hart-ops/operator_logos/party_logo_map.json",
             "ops/hart-ops/requirements-test.txt",
             "docs/ops/HART Railroad Scale Operating Instructions.docx",
             "www/data/crew.json",
         ),
-        (ENTITIES, LCOS_LOGIC, TRAINS, LOCOS, "ops/packages/README.md", "www/data/site.json"),
+        (ENTITIES, LCOS_LOGIC, TRAINS, "ops/packages/README.md", "www/data/site.json"),
     ),
     "unit-schematic": (
         (

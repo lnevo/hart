@@ -142,8 +142,7 @@ def load_tool(path: Path, name: str) -> ModuleType | None:
     """A repo script imported by path, or None when it is not there."""
     if not path.is_file():
         return None
-    if str(path.parent) not in sys.path:
-        sys.path.insert(0, str(path.parent))
+    hartlib.root.use(path.parent.name, root=path.parent.parent)
     return importlib.import_module(name)
 
 
@@ -404,29 +403,36 @@ class Lander:
             return False
         said, shown = self.clock(), list[int]()
         while True:
-            try:
-                ahead, rejoined = self.queue.turn(number, self.pid)
-            except land_queue.QueueError as e:
-                raise Refused(str(e)) from e
-            if rejoined:
-                self.say(f"#{number}'s place in the land queue was gone: it joins again at the back")
-            for gone in self.queue.dropped:
-                self.say(f"#{gone.pr}'s land job (PID {gone.pid}) is gone: it leaves the queue")
-            self.queue.dropped.clear()
+            ahead = self.queue_ahead(self.queue, number)
             if not ahead:
                 if shown:
                     self.say(f"{time.strftime('%H:%M')} #{number}'s turn: the landings ahead of it ended")
                 return bool(shown)
             if ahead != shown or self.clock() - said >= HEARTBEAT:
                 if shown:  # why: a PR merged or closed by hand while it waited needs no turn
-                    pr = self.view(number, waiting=True) or {}
-                    if oid := merged_oid(pr):
-                        raise AlreadyMerged(oid)
-                    if pr and pr.get("state") != "OPEN":
-                        raise Refused(f"PR #{number} is {pr.get('state')} while it waited its turn, not merged")
+                    self.check_still_open(number)
                 said, shown = self.clock(), ahead
                 self.say(f"{time.strftime('%H:%M')} #{number} {land_queue.waiting_line(ahead)}")
             self.sleep(self.poll)
+
+    def queue_ahead(self, queue: land_queue.Queue, number: int) -> list[int]:
+        try:
+            ahead, rejoined = queue.turn(number, self.pid)
+        except land_queue.QueueError as e:
+            raise Refused(str(e)) from e
+        if rejoined:
+            self.say(f"#{number}'s place in the land queue was gone: it joins again at the back")
+        for gone in queue.dropped:
+            self.say(f"#{gone.pr}'s land job (PID {gone.pid}) is gone: it leaves the queue")
+        queue.dropped.clear()
+        return ahead
+
+    def check_still_open(self, number: int) -> None:
+        pr = self.view(number, waiting=True) or {}
+        if oid := merged_oid(pr):
+            raise AlreadyMerged(oid)
+        if pr and pr.get("state") != "OPEN":
+            raise Refused(f"PR #{number} is {pr.get('state')} while it waited its turn, not merged")
 
     def arm(self, number: int, head: str) -> None:
         error = self.act(number, ["pr", "merge", str(number), "--auto", self.method, "--match-head-commit", head])
@@ -483,10 +489,7 @@ class Lander:
         unarmed, updated_from, head = 0, "", target
         last: tuple[Any, ...] = ()
         while True:
-            left = "armed" if self.armed else "not armed"
-            if self.fails >= READ_FAILS or self.clock() - progress > STALL:
-                why = f"{READ_FAILS} failed gh calls in a row" if self.fails >= READ_FAILS else f"no change, {STALL} s"
-                raise Unwatched(f"PR #{number}: {why}; auto-merge is left as it is ({left})")
+            self.check_watched(number, progress)
             pr = self.view(number, waiting=True)
             if pr is None:
                 self.fails += 1
@@ -495,18 +498,12 @@ class Lander:
             self.fails = 0 if self.armed else self.fails
             if oid := merged_oid(pr):
                 return oid
-            if pr.get("state") != "OPEN":
-                raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
-            if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
-                raise self.refuse(number, self.conflict(number))
+            self.check_mergeable(number, pr)
             now, (status, conclusion) = str(pr.get("headRefOid")), check_state(pr)
             state = (now, status, conclusion, pr.get("mergeStateStatus"), bool(pr.get("autoMergeRequest")))
             last, progress = (last, progress) if state == last else (state, self.clock())
             if now != head:
-                by = "update-branch" if head == updated_from else "pushed by someone else"
-                self.say(f"head moved to {now[:12]} ({by})")
-                if self.check_reviewed(number, pr, waiting=True):
-                    head = now  # why: a head whose files could not be read is checked again next poll
+                head = self.moved_head(number, pr, head, updated_from)
             if not self.armed and pr.get("autoMergeRequest"):
                 self.armed = True
                 self.say(f"auto-merge on #{number} is on")
@@ -524,36 +521,40 @@ class Lander:
                 updated_from = now
             passed = status == "COMPLETED" and conclusion in PASSING
             self.stuck(number, pr, now, pr.get("mergeStateStatus") == "CLEAN" and passed)
-            if self.clock() - said >= HEARTBEAT:
-                said = self.clock()
-                self.say(
-                    f"{time.strftime('%H:%M')} #{number} waiting for the merge: `{CHECK}` "
-                    f"{(status or 'not registered').lower()} on {now[:12]}"
-                )
+            said = self.heartbeat(number, said, f"`{CHECK}` {(status or 'not registered').lower()} on {now[:12]}")
             self.sleep(self.poll)
+
+    def heartbeat(self, number: int, said: float, check: str) -> float:
+        if self.clock() - said < HEARTBEAT:
+            return said
+        self.say(f"{time.strftime('%H:%M')} #{number} waiting for the merge: {check}")
+        return self.clock()
+
+    def check_watched(self, number: int, progress: float) -> None:
+        if self.fails >= READ_FAILS or self.clock() - progress > STALL:
+            why = f"{READ_FAILS} failed gh calls in a row" if self.fails >= READ_FAILS else f"no change, {STALL} s"
+            left = "armed" if self.armed else "not armed"
+            raise Unwatched(f"PR #{number}: {why}; auto-merge is left as it is ({left})")
+
+    def check_mergeable(self, number: int, pr: dict[str, Any]) -> None:
+        if pr.get("state") != "OPEN":
+            raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
+        if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
+            raise self.refuse(number, self.conflict(number))
+
+    def moved_head(self, number: int, pr: dict[str, Any], head: str, updated_from: str) -> str:
+        now = str(pr.get("headRefOid"))
+        by = "update-branch" if head == updated_from else "pushed by someone else"
+        self.say(f"head moved to {now[:12]} ({by})")
+        # why: a head whose files could not be read is checked again next poll
+        return now if self.check_reviewed(number, pr, waiting=True) else head
 
     def watch_main(self, sha: str) -> int:
         start, seen = self.clock(), 0.0
         while True:
+            pushes = ["run", "list", "--workflow", WORKFLOW, "--branch", "main", "--event", "push", "--commit", sha]
             try:
-                runs = json.loads(
-                    self.gh(
-                        [
-                            "run",
-                            "list",
-                            "--workflow",
-                            WORKFLOW,
-                            "--branch",
-                            "main",
-                            "--event",
-                            "push",
-                            "--commit",
-                            sha,
-                            "--json",
-                            "databaseId,status,conclusion,url,headSha",
-                        ]
-                    )
-                )
+                runs = json.loads(self.gh([*pushes, "--json", "databaseId,status,conclusion,url,headSha"]))
             except LandError as e:
                 self.say(f"{e}; reading again at the next poll")
                 runs = []
@@ -643,8 +644,7 @@ class Lander:
         if not self.events or self.merge_logged:
             return
         try:
-            events = load_tool(self.root / "tools/agent/events.py", "events")
-            if events is not None:
+            if (events := load_tool(self.root / "tools/agent/events.py", "events")) is not None:
                 lane = dict(zip(("project", "lane"), self.lane or ()))  # why: a merged lane needs no ETA (eta.py)
                 lane_open = self.lane_open(number) if lane else ""
                 events.append(
