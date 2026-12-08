@@ -26,7 +26,46 @@ sys.path[:0] = [
 from hartlib import levels, paths, root as hl_root, tables as hl_tables  # noqa: E402
 
 hl_root.use("jmri/layouts/hart/scripts")
+import ctc_plan_edit  # noqa: E402
+import ctc_plan_icons  # noqa: E402
 import layout_facts as facts  # noqa: E402
+from ctc_plan_edit import (  # noqa: E402, F401  the panel text edits, re-exported as gen_ctc_track_plan.<name>
+    _ctc_uid_block,
+    _has_knockout_at,
+    _replace_knockout_at,
+    _replace_sensoricon,
+    _replace_signal_lever,
+    _set_sidi_lists,
+    _sidi_signal_list,
+    fix_brick_signal_levers,
+    patch_brick_sidi,
+    store_format,
+)
+from ctc_plan_icons import PTS_N, PTS_R, RAIL, _bresenham, _punch_black, _save_gif  # noqa: E402, F401
+from ctc_plan_xml import (  # noqa: E402, F401  the XML templates, re-exported as gen_ctc_track_plan.<name>
+    BG,
+    CODE_BTN,
+    GREEN_JEWEL,
+    HEAD,
+    KNOCKOUT,
+    LAMP,
+    LOCK_CAP,
+    LOCK_TOGGLE,
+    MAST,
+    PLATE_NUM,
+    SIG_LEVER,
+    SIG_LEVER_LN,
+    SIG_LEVER_NR,
+    SIGNAL_PLATE_Y,
+    SW_IND,
+    SW_LEVER,
+    SWITCH_PLATE_Y,
+    TEXT,
+    THIN,
+    TRACK,
+    TURNOUT,
+    U,
+)
 from uss_switch_only_columns import ensure_columns  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -41,8 +80,6 @@ SOURCE_TABLES = ROOT / "tables/tables.xml"
 THIN_DIR = ROOT / "jmri/layouts/hart/ctc/icons"
 JMRI_RES = Path("/Applications/JMRI/resources")
 
-U = "program:resources/icons/USS/"
-THIN = "preference:ctc/icons/"
 
 # Square cells. 20 packed tiles: 12 + 20*65 + 12 = 1324.
 # USS 7" plate: gold 0–31, silver 32–36, dark diagram 38–274, silver 275–280.
@@ -201,393 +238,9 @@ def _skip_label(raw: str) -> bool:
 SLASH = {"UPPERSLASH", "LOWERSLASH"}
 BACKSLASH = {"UPPERBACKSLASH", "LOWERBACKSLASH"}
 
-RAIL = (255, 255, 255, 255)
-PTS_N = (255, 214, 80, 255)
-PTS_R = (255, 170, 40, 255)
-
-
-def _save_gif(im, path: Path) -> None:
-    """1-bit transparency GIF (index 0 = empty)."""
-    from PIL import Image
-
-    w, h = im.size
-    rgba = im.convert("RGBA")
-    pal = Image.new("P", (w, h))
-    pal.putpalette([0, 0, 0, 255, 255, 255, 255, 214, 80, 255, 170, 40, 255, 40, 40] + [0, 0, 0] * 251)
-    data = []
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = rgba.getpixel((x, y))
-            if a < 128:
-                data.append(0)
-            elif r > 200 and g > 200 and b > 200:
-                data.append(1)
-            elif r > 200 and g < 80:
-                data.append(4)
-            elif g > 180:
-                data.append(2)
-            else:
-                data.append(3)
-    pal.putdata(data)
-    pal.save(path, transparency=0, disposal=2)
-
-
-def _bresenham(x0: int, y0: int, x1: int, y1: int) -> list[tuple[int, int]]:
-    pts = []
-    dx, dy = abs(x1 - x0), abs(y1 - y0)
-    sx = 1 if x0 < x1 else -1
-    sy = 1 if y0 < y1 else -1
-    err = dx - dy
-    while True:
-        pts.append((x0, y0))
-        if x0 == x1 and y0 == y1:
-            break
-        e2 = 2 * err
-        if e2 > -dy:
-            err -= dy
-            x0 += sx
-        if e2 < dx:
-            err += dx
-            y0 += sy
-    return pts
-
-
-def _punch_black(im):
-    im = im.convert("RGBA")
-    pix = im.load()
-    for y in range(im.size[1]):
-        for x in range(im.size[0]):
-            r, g, b, a = pix[x, y]
-            if r < 40 and g < 40 and b < 40:
-                pix[x, y] = (0, 0, 0, 0)
-    return im
-
 
 def write_cell_icons() -> None:
-    from PIL import Image, ImageDraw
-
-    THIN_DIR.mkdir(parents=True, exist_ok=True)
-    n = CELL_W
-    mid = n // 2
-    last = n - 1
-    bar = 6
-
-    def blank():
-        return Image.new("RGBA", (n, n), (0, 0, 0, 0))
-
-    def stroke(im, x0, y0, x1, y1, color=RAIL, width=bar):
-        pix = im.load()
-        w, h = im.size
-        dx, dy = x1 - x0, y1 - y0
-        if abs(dx) >= abs(dy):
-            half = width // 2
-            offsets = [(0, oy) for oy in range(-half, half + 1)]
-        else:
-            half = width // 2
-            offsets = [(ox, 0) for ox in range(-half, half + 1)]
-        for x, y in _bresenham(x0, y0, x1, y1):
-            for ox, oy in offsets:
-                xx, yy = x + ox, y + oy
-                if 0 <= xx < w and 0 <= yy < h:
-                    pix[xx, yy] = color
-
-    us = blank()
-    stroke(us, 0, mid, mid, 0)
-    _save_gif(us, THIN_DIR / "cell-us.gif")
-    ls = blank()
-    stroke(ls, mid, last, last, mid)
-    _save_gif(ls, THIN_DIR / "cell-ls.gif")
-    ub = blank()
-    stroke(ub, mid, 0, last, mid)
-    _save_gif(ub, THIN_DIR / "cell-ub.gif")
-    lb = blank()
-    stroke(lb, 0, mid, mid, last)
-    _save_gif(lb, THIN_DIR / "cell-lb.gif")
-
-    block = JMRI_RES / "icons/USS/track/block"
-    if (block / "line025.gif").is_file():
-        h = _punch_black(Image.open(block / "line025.gif"))
-        _save_gif(h, THIN_DIR / "stock-h.gif")
-        _save_gif(h.rotate(90, expand=True), THIN_DIR / "stock-v.gif")
-    if (block / "eotwht.gif").is_file():
-        _save_gif(_punch_black(Image.open(block / "eotwht.gif")), THIN_DIR / "stock-end.gif")
-    if not (THIN_DIR / "stock-h.gif").is_file():
-        h = Image.new("RGBA", (24, 8), (0, 0, 0, 0))
-        ImageDraw.Draw(h).rectangle((0, 1, 23, 6), fill=RAIL)
-        _save_gif(h, THIN_DIR / "stock-h.gif")
-        _save_gif(h.rotate(90, expand=True), THIN_DIR / "stock-v.gif")
-    if not (THIN_DIR / "stock-end.gif").is_file():
-        end = Image.new("RGBA", (26, 16), (0, 0, 0, 0))
-        ImageDraw.Draw(end).rectangle((0, 4, 19, 11), fill=RAIL)
-        ImageDraw.Draw(end).rectangle((19, 0, 25, 15), fill=RAIL)
-        _save_gif(end, THIN_DIR / "stock-end.gif")
-
-    def dot(color):
-        im = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
-        ImageDraw.Draw(im).ellipse((1, 1, 7, 7), fill=color)
-        return im
-
-    _save_gif(dot(PTS_N), THIN_DIR / "pts-closed.gif")
-    _save_gif(dot(PTS_R), THIN_DIR / "pts-thrown.gif")
-    _save_gif(dot(PTS_N), THIN_DIR / "pts-unknown.gif")
-    _save_gif(dot((180, 180, 180, 255)), THIN_DIR / "pts-inconsistent.gif")
-
-
-BG = """<positionablelabel x="{x}" y="0" level="1" forcecontroloff="false" hidden="no" positionable="false" showtooltip="false" editable="true" icon="yes" class="jmri.jmrit.display.configurexml.PositionableLabelXml">
-      <icon url="{u}background/{gif}" scale="1.0">
-        <rotation>0</rotation>
-      </icon>
-    </positionablelabel>"""
-
-TURNOUT = """<turnouticon turnout="{name}" x="{x}" y="{y}" level="7" forcecontroloff="true" hidden="no" positionable="true" showtooltip="false" editable="true" tristate="false" momentary="false" directControl="false" class="jmri.jmrit.display.configurexml.TurnoutIconXml">
-      <icons>
-        <closed url="{closed}" scale="1.0">
-          <rotation>0</rotation>
-        </closed>
-        <thrown url="{thrown}" scale="1.0">
-          <rotation>0</rotation>
-        </thrown>
-        <unknown url="{unknown}" scale="1.0">
-          <rotation>0</rotation>
-        </unknown>
-        <inconsistent url="{inconsistent}" scale="1.0">
-          <rotation>0</rotation>
-        </inconsistent>
-      </icons>
-      <iconmaps />
-    </turnouticon>"""
-
-# Occupancy jewels are display only (forcecontroloff): a click must never set a block occupied (R48).
-LAMP = """<sensoricon sensor="{sensor}" x="{x}" y="{y}" level="10" forcecontroloff="true" hidden="no" positionable="true" showtooltip="true" editable="true" momentary="false" icon="yes" class="jmri.jmrit.display.configurexml.SensorIconXml">
-      <tooltip>{tip}</tooltip>
-      <active url="{u}sensor/red-on.gif" scale="1.0">
-        <rotation>0</rotation>
-      </active>
-      <inactive url="{u}sensor/red-off.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inactive>
-      <unknown url="{u}sensor/s-unknown.gif" scale="1.0">
-        <rotation>0</rotation>
-      </unknown>
-      <inconsistent url="{u}sensor/s-inconsistent.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inconsistent>
-      <iconmaps />
-    </sensoricon>"""
-
-TRACK = """<positionablelabel x="{x}" y="{y}" level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="true" icon="yes" class="jmri.jmrit.display.configurexml.PositionableLabelXml">
-      <icon url="{url}{gif}" degrees="0" scale="1.0">
-        <rotation>{rot}</rotation>
-      </icon>
-    </positionablelabel>"""
-
-TEXT = """<positionablelabel x="{x}" y="{y}" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="true" text="{text}" fontname="Dialog.plain" size="{size}" style="1" red="{red}" green="{green}" blue="{blue}" hasBackground="no" justification="left" class="jmri.jmrit.display.configurexml.PositionableLabelXml">
-      <tooltip>Text Label</tooltip>
-    </positionablelabel>"""
-
-SW_LEVER = """<sensoricon sensor="IS{uid}:LEVER" x="{x}" y="379" level="10" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" momentary="false" icon="yes" class="jmri.jmrit.display.configurexml.SensorIconXml">
-      <tooltip>IS{uid}:LEVER</tooltip>
-      <active url="{u}plate/levers/lever-left-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </active>
-      <inactive url="{u}plate/levers/lever-right-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inactive>
-      <unknown url="{u}plate/levers/lever-unknown-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </unknown>
-      <inconsistent url="{u}plate/levers/lever-inconsistent-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inconsistent>
-      <iconmaps />
-    </sensoricon>"""
-
-SW_IND = """<sensoricon sensor="IS{uid}:{kind}" x="{x}" y="340" level="10" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" momentary="false" icon="yes" class="jmri.jmrit.display.configurexml.SensorIconXml">
-      <tooltip>IS{uid}:{kind}</tooltip>
-      <active url="program:resources/icons/USS/sensor/{on}.gif" scale="1.0">
-        <rotation>0</rotation>
-      </active>
-      <inactive url="program:resources/icons/USS/sensor/{off}.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inactive>
-      <unknown url="program:resources/icons/USS/sensor/s-unknown.gif" scale="1.0">
-        <rotation>0</rotation>
-      </unknown>
-      <inconsistent url="program:resources/icons/USS/sensor/s-inconsistent.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inconsistent>
-      <iconmaps />
-    </sensoricon>"""
-
-CODE_BTN = """<sensoricon sensor="IS{uid}:CB" x="{x}" y="632" level="10" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" momentary="true" icon="yes" class="jmri.jmrit.display.configurexml.SensorIconXml">
-      <tooltip>IS{uid}:CB</tooltip>
-      <active url="{u}plate/levers/code-press.gif" scale="1.0">
-        <rotation>0</rotation>
-      </active>
-      <inactive url="{u}plate/levers/code.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inactive>
-      <unknown url="{u}plate/levers/code-unknown.gif" scale="1.0">
-        <rotation>0</rotation>
-      </unknown>
-      <inconsistent url="{u}plate/levers/code-inconsistent.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inconsistent>
-      <iconmaps />
-    </sensoricon>"""
-
-LOCK_TOGGLE = """<sensoricon sensor="IS{uid}:LOCKTOGGLE" x="{x}" y="541" level="10" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" momentary="false" icon="yes" class="jmri.jmrit.display.configurexml.SensorIconXml">
-      <tooltip>IS{uid}:LOCKTOGGLE</tooltip>
-      <active url="{u}plate/levers/switch-on.gif" scale="1.0">
-        <rotation>0</rotation>
-      </active>
-      <inactive url="{u}plate/levers/switch-off.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inactive>
-      <unknown url="{u}plate/levers/switch-unknown.gif" scale="1.0">
-        <rotation>0</rotation>
-      </unknown>
-      <inconsistent url="{u}plate/levers/switch-inconsistent.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inconsistent>
-      <iconmaps />
-    </sensoricon>"""
-
-LOCK_CAP = """<positionablelabel x="{x}" y="{y}" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" text="{text}" fontname="Dialog.plain" size="11" style="0" red="255" green="255" blue="255" hasBackground="no" justification="centre" class="jmri.jmrit.display.configurexml.PositionableLabelXml">
-      <tooltip>Text Label</tooltip>
-    </positionablelabel>"""
-
-# Original 15-col machine: odd on SWITCH (y=356), even on SIGNAL (y=470),
-# centred on the 65px plate. x = column origin + 29.
-PLATE_NUM = """<positionablelabel x="{x}" y="{y}" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" text="{text}" fontname="Dialog.plain" size="11" style="0" red="255" green="255" blue="255" hasBackground="no" justification="centre" class="jmri.jmrit.display.configurexml.PositionableLabelXml">
-      <tooltip>Text Label</tooltip>
-    </positionablelabel>"""
-SWITCH_PLATE_Y = 356
-SIGNAL_PLATE_Y = 470
-
-SIG_LEVER = """<multisensoricon x="{x}" y="492" level="10" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" updown="false" class="jmri.jmrit.display.configurexml.MultiSensorIconXml">
-      <tooltip>IS{uid}:LDGL,IS{uid}:NGL,IS{uid}:RDGL</tooltip>
-      <active url="{u}plate/levers/lever-left-wide.gif" scale="1.0" sensor="IS{uid}:LDGL">
-        <rotation>0</rotation>
-      </active>
-      <active url="{u}plate/levers/lever-vertical-wide.gif" scale="1.0" sensor="IS{uid}:NGL">
-        <rotation>0</rotation>
-      </active>
-      <active url="{u}plate/levers/lever-right-wide.gif" scale="1.0" sensor="IS{uid}:RDGL">
-        <rotation>0</rotation>
-      </active>
-      <inactive url="{u}plate/levers/lever-inactive-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inactive>
-      <unknown url="{u}plate/levers/lever-unknown-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </unknown>
-      <inconsistent url="{u}plate/levers/lever-inconsistent-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inconsistent>
-    </multisensoricon>"""
-
-SIG_LEVER_LN = """<multisensoricon x="{x}" y="492" level="10" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" updown="false" class="jmri.jmrit.display.configurexml.MultiSensorIconXml">
-      <tooltip>IS{uid}:LDGL,IS{uid}:NGL,</tooltip>
-      <active url="{u}plate/levers/lever-left-wide.gif" scale="1.0" sensor="IS{uid}:LDGL">
-        <rotation>0</rotation>
-      </active>
-      <active url="{u}plate/levers/lever-vertical-wide.gif" scale="1.0" sensor="IS{uid}:NGL">
-        <rotation>0</rotation>
-      </active>
-      <inactive url="{u}plate/levers/lever-inactive-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inactive>
-      <unknown url="{u}plate/levers/lever-unknown-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </unknown>
-      <inconsistent url="{u}plate/levers/lever-inconsistent-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inconsistent>
-    </multisensoricon>"""
-
-SIG_LEVER_NR = """<multisensoricon x="{x}" y="492" level="10" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" updown="false" class="jmri.jmrit.display.configurexml.MultiSensorIconXml">
-      <tooltip>,IS{uid}:NGL,IS{uid}:RDGL</tooltip>
-      <active url="{u}plate/levers/lever-vertical-wide.gif" scale="1.0" sensor="IS{uid}:NGL">
-        <rotation>0</rotation>
-      </active>
-      <active url="{u}plate/levers/lever-right-wide.gif" scale="1.0" sensor="IS{uid}:RDGL">
-        <rotation>0</rotation>
-      </active>
-      <inactive url="{u}plate/levers/lever-inactive-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inactive>
-      <unknown url="{u}plate/levers/lever-unknown-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </unknown>
-      <inconsistent url="{u}plate/levers/lever-inconsistent-wide.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inconsistent>
-    </multisensoricon>"""
-
-KNOCKOUT = """<positionablelabel x="{x}" y="454" level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" icon="yes" class="jmri.jmrit.display.configurexml.PositionableLabelXml">
-      <icon url="program:resources/icons/USSpanels/Panels/knockout.gif" degrees="0" scale="1.0">
-        <rotation>0</rotation>
-      </icon>
-    </positionablelabel>"""
-
-GREEN_JEWEL = """<sensoricon sensor="IS{uid}:{kind}" x="{x}" y="454" level="10" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" momentary="false" icon="yes" class="jmri.jmrit.display.configurexml.SensorIconXml">
-      <tooltip>IS{uid}:{kind}</tooltip>
-      <active url="program:resources/icons/USS/sensor/green-on.gif" scale="1.0">
-        <rotation>0</rotation>
-      </active>
-      <inactive url="program:resources/icons/USS/sensor/green-off.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inactive>
-      <unknown url="program:resources/icons/USS/sensor/s-unknown.gif" scale="1.0">
-        <rotation>0</rotation>
-      </unknown>
-      <inconsistent url="program:resources/icons/USS/sensor/s-inconsistent.gif" scale="1.0">
-        <rotation>0</rotation>
-      </inconsistent>
-      <iconmaps />
-    </sensoricon>"""
-
-MAST = """<signalmasticon signalmast="{name}" x="{x}" y="{y}" level="11" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" degrees="0" clickmode="0" litmode="false" scale="0.5" imageset="{imageset}" class="jmri.jmrit.display.configurexml.SignalMastIconXml">
-      <tooltip>{name}</tooltip>
-    </signalmasticon>"""
-
-HEAD = """<signalheadicon signalhead="{head}" x="{x}" y="{y}" level="11" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" clickmode="0" litmode="false" degrees="0" class="jmri.jmrit.display.configurexml.SignalHeadIconXml">
-      <tooltip>{name}</tooltip>
-      <icons>
-        <held url="{stop}" scale="1.0">
-          <rotation>0</rotation>
-        </held>
-        <dark url="{unk}" scale="1.0">
-          <rotation>0</rotation>
-        </dark>
-        <red url="{stop}" scale="1.0">
-          <rotation>0</rotation>
-        </red>
-        <yellow url="{rest}" scale="1.0">
-          <rotation>0</rotation>
-        </yellow>
-        <green url="{clr}" scale="1.0">
-          <rotation>0</rotation>
-        </green>
-        <lunar url="{rest}" scale="1.0">
-          <rotation>0</rotation>
-        </lunar>
-        <flashred url="{stop}" scale="1.0">
-          <rotation>0</rotation>
-        </flashred>
-        <flashyellow url="{rest}" scale="1.0">
-          <rotation>0</rotation>
-        </flashyellow>
-        <flashgreen url="{clr}" scale="1.0">
-          <rotation>0</rotation>
-        </flashgreen>
-        <flashlunar url="{rest}" scale="1.0">
-          <rotation>0</rotation>
-        </flashlunar>
-      </icons>
-      <iconmaps />
-    </signalheadicon>"""
+    ctc_plan_icons.write_cell_icons(THIN_DIR, JMRI_RES, CELL_W)
 
 
 def ux(cx: int, cy: int | None = None) -> int:
@@ -977,212 +630,7 @@ STRIP = [
 
 
 def reposition_levers(text: str) -> str:
-    """Slide existing UniqueID lever groups onto the 20-column slots."""
-    xs: dict[int, list[int]] = defaultdict(list)
-    for m in re.finditer(r'sensor="IS(\d+):[^"]+" x="(\d+)"', text):
-        xs[int(m.group(1))].append(int(m.group(2)))
-    for uid, slot in UID_SLOT.items():
-        if uid not in xs:
-            continue
-        cur = int(round((min(xs[uid]) - 12) / 65.0))
-        delta = (12 + 65 * slot) - (12 + 65 * cur)
-        if delta == 0:
-            continue
-        text = re.sub(
-            r'(sensor="IS%d:[^"]+" x=")(\d+)(")' % uid,
-            lambda m, d=delta: "%s%d%s" % (m.group(1), int(m.group(2)) + d, m.group(3)),
-            text,
-        )
-
-    def _ms(m: re.Match) -> str:
-        block = m.group(0)
-        uid_m = re.search(r"IS(\d+):", block)
-        if not uid_m:
-            return block
-        uid = int(uid_m.group(1))
-        if uid not in UID_SLOT:
-            return block
-        xm = re.search(r'<multisensoricon x="(\d+)"', block)
-        if not xm:
-            return block
-        x = int(xm.group(1))
-        cur = int(round((x - 12) / 65.0))
-        d = (12 + 65 * UID_SLOT[uid]) - (12 + 65 * cur)
-        if d == 0:
-            return block
-        return re.sub(
-            r'(<multisensoricon x=")(\d+)(")',
-            lambda mm, delta=d: "%s%d%s" % (mm.group(1), int(mm.group(2)) + delta, mm.group(3)),
-            block,
-            count=1,
-        )
-
-    return re.sub(r"<multisensoricon\b.*?</multisensoricon>", _ms, text, flags=re.S)
-
-
-def _replace_signal_lever(text: str, uid: int, xml: str) -> str:
-    return re.sub(
-        r'<multisensoricon x="\d+" y="492"[^>]*>.*?</multisensoricon>',
-        lambda m, uid=uid, xml=xml: xml if ("IS%d:" % uid) in m.group(0) else m.group(0),
-        text,
-        flags=re.S,
-    )
-
-
-def _replace_sensoricon(text: str, sensor: str, xml: str) -> str:
-    return re.sub(
-        r'<sensoricon sensor="%s"[^>]*>.*?</sensoricon>' % re.escape(sensor),
-        xml,
-        text,
-        count=1,
-        flags=re.S,
-    )
-
-
-def _replace_knockout_at(text: str, x: int, xml: str) -> str:
-    return re.sub(
-        r'<positionablelabel x="%d" y="454"[^>]*>\s*<icon url="[^"]*knockout\.gif"[^>]*>.*?</positionablelabel>' % x,
-        xml,
-        text,
-        count=1,
-        flags=re.S,
-    )
-
-
-def _has_knockout_at(text: str, x: int) -> bool:
-    return bool(
-        re.search(
-            r'x="%d" y="454"[^>]*>\s*<icon url="[^"]*knockout\.gif"' % x,
-            text,
-        )
-    )
-
-
-def fix_brick_signal_levers(text: str) -> str:
-    """Column 1 = N/R, 101 = L/N. 102 stays L/N, 117 stays LNR."""
-    text = _replace_signal_lever(text, 4, SIG_LEVER_NR.format(uid=4, x=20, u=U))
-    text = _replace_signal_lever(text, 2, SIG_LEVER_LN.format(uid=2, x=85, u=U))
-
-    if re.search(r'sensor="IS4:LDGK"', text):
-        text = _replace_sensoricon(text, "IS4:LDGK", KNOCKOUT.format(x=16))
-    if _has_knockout_at(text, 50) and not re.search(r'sensor="IS4:RDGK"', text):
-        text = _replace_knockout_at(text, 50, GREEN_JEWEL.format(uid=4, kind="RDGK", x=50))
-
-    if _has_knockout_at(text, 81) and not re.search(r'sensor="IS2:LDGK"', text):
-        text = _replace_knockout_at(text, 81, GREEN_JEWEL.format(uid=2, kind="LDGK", x=81))
-    if re.search(r'sensor="IS2:RDGK"', text):
-        text = _replace_sensoricon(text, "IS2:RDGK", KNOCKOUT.format(x=115))
-
-    if not _has_knockout_at(text, 180):
-        text = re.sub(
-            r'(<sensoricon sensor="IS6:NGK"[^>]*>.*?</sensoricon>)',
-            r"\1\n    " + KNOCKOUT.format(x=180),
-            text,
-            count=1,
-            flags=re.S,
-        )
-    return text
-
-
-def _ctc_uid_block(text: str, uid: int) -> re.Match | None:
-    return re.search(
-        r"<ctcCodeButtonData>\s*<UniqueID>%d</UniqueID>.*?</ctcCodeButtonData>" % uid,
-        text,
-        re.S,
-    )
-
-
-def _sidi_signal_list(tag: str, names: list[str]) -> str:
-    if not names:
-        return "      <%s />" % tag
-    inner = "\n".join("        <signal>%s</signal>" % n for n in names)
-    return "      <%s>\n%s\n      </%s>" % (tag, inner, tag)
-
-
-def _set_sidi_lists(block: str, direction: str, ltr: list[str], rtl: list[str], swap_trl: bool) -> str:
-    block = re.sub(
-        r"<SIDI_TrafficDirection>[A-Z]+</SIDI_TrafficDirection>",
-        "<SIDI_TrafficDirection>%s</SIDI_TrafficDirection>" % direction,
-        block,
-        count=1,
-    )
-    block = re.sub(
-        r"      <SIDI_LeftRightTrafficSignals(?: />|>.*?</SIDI_LeftRightTrafficSignals>)",
-        _sidi_signal_list("SIDI_LeftRightTrafficSignals", ltr),
-        block,
-        count=1,
-        flags=re.S,
-    )
-    block = re.sub(
-        r"      <SIDI_RightLeftTrafficSignals(?: />|>.*?</SIDI_RightLeftTrafficSignals>)",
-        _sidi_signal_list("SIDI_RightLeftTrafficSignals", rtl),
-        block,
-        count=1,
-        flags=re.S,
-    )
-    if not swap_trl:
-        return block
-    left_m = re.search(r"<TRL_LeftRules(?: />|>(.*?)</TRL_LeftRules>)", block, re.S)
-    right_m = re.search(r"<TRL_RightRules(?: />|>(.*?)</TRL_RightRules>)", block, re.S)
-    if not left_m or not right_m:
-        return block
-    left_inner = left_m.group(1) if left_m.lastindex else ""
-    right_inner = right_m.group(1) if right_m.lastindex else ""
-
-    def rules(tag: str, inner: str | None) -> str:
-        if not inner or not inner.strip():
-            return "      <%s />" % tag
-        return "      <%s>%s</%s>" % (tag, inner, tag)
-
-    block = re.sub(
-        r"      <TRL_LeftRules(?: />|>.*?</TRL_LeftRules>)",
-        rules("TRL_LeftRules", right_inner),
-        block,
-        count=1,
-        flags=re.S,
-    )
-    block = re.sub(
-        r"      <TRL_RightRules(?: />|>.*?</TRL_RightRules>)",
-        rules("TRL_RightRules", left_inner),
-        block,
-        count=1,
-        flags=re.S,
-    )
-    return block
-
-
-def patch_brick_sidi(text: str) -> str:
-    """Switch 1 (UID 13, Mast 2L) codes from R; Switch 3 (UID 14, Masts 4RA/4RB)
-    codes from L, to match the 2-position levers."""
-    specs = (
-        (13, "RIGHT", ["Mast 2L"], []),
-        (14, "LEFT", [], ["Mast 4RA", "Mast 4RB"]),
-    )
-    for uid, direction, ltr, rtl in specs:
-        m = _ctc_uid_block(text, uid)
-        if not m:
-            continue
-        block = m.group(0)
-        already = "<SIDI_TrafficDirection>%s</SIDI_TrafficDirection>" % direction in block
-        block = _set_sidi_lists(block, direction, ltr, rtl, swap_trl=not already)
-        text = text[: m.start()] + block + text[m.end() :]
-    return text
-
-
-def store_format(panel: str) -> str:
-    """The USS panel as a PanelPro Store writes it into tables.xml, so a rebuild changes
-    only what it means to: items locked (editable="false"), fonts as family plus name,
-    and degrees="0" on every icon. GUIObjects.xml keeps the generator's own form."""
-    panel = panel.replace('editable="true"', 'editable="false"')
-    panel = re.sub(r'fontname="([A-Za-z]+)\.(?:plain|bold|italic|bolditalic)"', r'fontFamily="\1" fontname="\1"', panel)
-    panel = re.sub(r'(<[a-zA-Z]+ url="[^"]*") scale="', r'\1 degrees="0" scale="', panel)
-    # Mast icons: the Store writes degrees after litmode.
-    panel = re.sub(r'(<signalmasticon [^>]*?) degrees="0"( clickmode="\d+" litmode="\w+")', r'\1\2 degrees="0"', panel)
-    # Head icons: no degrees on the tag, and no lunar icons (these heads have none).
-    panel = re.sub(r'(<signalheadicon [^>]*?) degrees="0"', r"\1", panel)
-    panel = re.sub(r"\n\s*<(flash)?lunar [^>]*>\s*<rotation>0</rotation>\s*</(flash)?lunar>", "", panel)
-    # The background plate sits at the panel's own indent.
-    return re.sub(r'\n[ \t]+(<positionablelabel x="-?\d+" y="0" level="1" )', r"\n    \1", panel)
+    return ctc_plan_edit.reposition_levers(text, UID_SLOT)
 
 
 def apply(text: str, cells: dict, close_tag: str = "</paneleditor>") -> str:
@@ -1209,111 +657,11 @@ def resolve_icon(url: str) -> Path | None:
 
 
 def render_preview(gui_text: str, out: Path) -> None:
-    from PIL import Image, ImageDraw, ImageFont
-
-    W, H = PANEL_W, 560
-    S = 2
-    img = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 255))
-    draw = ImageDraw.Draw(img)
-    try:
-        font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 22)
-        font_sm = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 14)
-    except OSError:
-        font = font_sm = ImageFont.load_default()
-
-    def paste(path: Path, x: int, y: int, rot: int = 0) -> None:
-        if not path.exists():
-            return
-        tile = Image.open(path).convert("RGBA")
-        if rot:
-            tile = tile.rotate(-90 * rot, expand=True)
-        tile = tile.resize((tile.size[0] * S, tile.size[1] * S), Image.Resampling.NEAREST)
-        img.alpha_composite(tile, (x * S, y * S))
-
-    for m in re.finditer(
-        r'<positionablelabel x="(\d+)" y="(\d+)"[^>]*>\s*<icon url="([^"]+)"[^>]*>(?:\s*<rotation>(\d+)</rotation>)?',
-        gui_text,
-    ):
-        x, y, url, rot = int(m.group(1)), int(m.group(2)), m.group(3), int(m.group(4) or 0)
-        if y > H:
-            continue
-        p = resolve_icon(url)
-        if p:
-            paste(p, x, y, rot)
-
-    for m in re.finditer(
-        r'<turnouticon turnout="([^"]+)" x="(\d+)" y="(\d+)"[^>]*>.*?<closed url="([^"]+)"',
-        gui_text,
-        re.S,
-    ):
-        x, y, url = int(m.group(2)), int(m.group(3)), m.group(4)
-        if y > H:
-            continue
-        p = resolve_icon(url)
-        if p:
-            paste(p, x, y)
-
-    for m in re.finditer(
-        r'<sensoricon sensor="([^"]+)" x="(\d+)" y="(\d+)"',
-        gui_text,
-    ):
-        x, y = int(m.group(2)), int(m.group(3))
-        if y > H:
-            continue
-        sensor = m.group(1)
-        if sensor.endswith(":LEVER"):
-            p = resolve_icon(U + "plate/levers/lever-left-wide.gif")
-        elif sensor.endswith(":CB"):
-            p = resolve_icon(U + "plate/levers/code.gif")
-        else:
-            p = resolve_icon(U + "sensor/red-off.gif")
-        if p:
-            paste(p, x, y)
-
-    for m in re.finditer(
-        r'<positionablelabel x="(\d+)" y="(\d+)"[^>]*text="([^"]+)"[^>]*size="(\d+)"[^>]*red="(\d+)" green="(\d+)" blue="(\d+)"',
-        gui_text,
-    ):
-        x, y, text, size = int(m.group(1)), int(m.group(2)), m.group(3), int(m.group(4))
-        rgb = (int(m.group(5)), int(m.group(6)), int(m.group(7)))
-        if y > H:
-            continue
-        draw.text((x * S, y * S), text, fill=rgb + (255,), font=font if size >= 12 else font_sm)
-
-    out.parent.mkdir(parents=True, exist_ok=True)
-    img.convert("RGB").save(out)
-    print("preview %s (%dx%d)" % (out, W * S, H * S))
+    ctc_plan_icons.render_preview(gui_text, out, resolve_icon, PANEL_W)
 
 
 def install_preference_icons() -> list[Path]:
-    """Copy preference:ctc/icons GIFs (and GUIObjects.xml) into local profiles."""
-    dests: list[Path] = []
-    candidates = [
-        Path.home() / "JMRI_UserFiles",
-    ]
-    for base in candidates:
-        if not base.is_dir():
-            continue
-        if base.name == "JMRI_UserFiles":
-            dests.append(base / "ctc")
-        dests.extend(p / "ctc" for p in base.glob("*.jmri") if p.is_dir())
-    written: list[Path] = []
-    gifs = sorted(THIN_DIR.glob("*.gif"))
-    if not gifs:
-        return written
-    for dest in dests:
-        icons = dest / "icons"
-        icons.mkdir(parents=True, exist_ok=True)
-        for gif in gifs:
-            target = icons / gif.name
-            target.write_bytes(gif.read_bytes())
-            written.append(target)
-        if GUI_XML.is_file():
-            panel = dest / "GUIObjects.xml"
-            panel.write_bytes(GUI_XML.read_bytes())
-            written.append(panel)
-        print("CTC icons -> %s" % dest)
-    return written
+    return ctc_plan_icons.install_preference_icons(THIN_DIR, GUI_XML)
 
 
 def parked_target(path: Path) -> bool:
