@@ -1,4 +1,4 @@
-"""make drift: the loco and car masters against their copies, read only (docs/data/drift.md)."""
+"""make drift: the masters against their copies, read only (docs/data/drift.md)."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ __all__ = [
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="The loco and car masters against their copies, read only.")
+    parser = argparse.ArgumentParser(description="The masters against their copies, read only.")
     parser.add_argument("--json", metavar="FILE", help="write the JSON summary to FILE (- prints it instead of text)")
     parser.add_argument("--all", action="store_true", help="list every record, not the first 20")
     args = parser.parse_args(argv)

@@ -1,0 +1,92 @@
+"""make drift, industries: industries.csv against the Operations Pro locations (docs/data/drift.md)."""
+
+from __future__ import annotations
+
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from drift_kinds.core import Found, Kind, Side, compare
+
+from hartlib import operations
+
+INDUSTRY_MASTER = operations.INDUSTRIES
+STS_LOCATIONS = operations.STS_LOCATIONS
+OPS_LOCATIONS = operations.OPERATIONS_DIR / "OperationsLocationRoster.xml"
+INDUSTRY_FIELDS = {"public_name": "name"}
+BLOCK = re.compile(r"\s*([A-Za-z]+) block\b")
+# why: no master holds the Operations Pro location name; public_name is the working value (owner question, lane H2)
+INDUSTRY_NOTE = (
+    "a location is an industry's when its name is the industry's name or public_name, else when its comment's block "
+    "colour is the colour of the industry's STS locations (sts_locations.csv); the name is compared with public_name; "
+    "a location with a spur and no industry is listed as not in the master"
+)
+
+
+def industry_colours(industries: list[operations.IndustrySheet], sts_locations: Path) -> dict[str, str]:
+    colours: dict[str, set[str]] = {}
+    for loc in operations.read_sts_locations(sts_locations).values():
+        if loc.color and loc.track != "Staging":
+            colours.setdefault(loc.remarks, set()).add(loc.color.lower())
+    out = {}
+    for ind in industries:
+        found = colours.get(ind.name, set())
+        if len(found) == 1:
+            out[found.pop()] = ind.industry_id
+    return out
+
+
+def industry_of(location: ET.Element, names: dict[str, str], colours: dict[str, str]) -> str:
+    if location.get("name", "") in names:
+        return names[location.get("name", "")]
+    block = BLOCK.match(location.get("comment", ""))
+    return colours.get(block.group(1).lower(), "") if block else ""
+
+
+def locations(path: Path, names: dict[str, str], colours: dict[str, str]) -> tuple[Found, Found] | None:
+    if not path.is_file():
+        return None
+    places: dict[str, dict[str, str]] = {}
+    tracks: dict[str, dict[str, str]] = {}
+    twice: list[str] = []
+    twice_tracks: list[str] = []
+    for location in operations.root(path).iter("location"):
+        on = location.findall("track")
+        if not any(t.get("trackType") == "Spur" for t in on):
+            continue
+        key = industry_of(location, names, colours) or location.get("name", "") or "(no name)"
+        if key in places:
+            twice.append(key)
+        places.setdefault(key, dict(location.attrib))
+        for track in on:
+            spot = f"{key}/{track.get('name', '')}"
+            if spot in tracks:
+                twice_tracks.append(spot)
+            tracks.setdefault(spot, dict(track.attrib))
+    return (places, sorted(twice)), (tracks, sorted(twice_tracks))
+
+
+def ops_locations(
+    master: Path, sts_locations: Path, ops: Path
+) -> tuple[list[operations.IndustrySheet], tuple[Found, Found] | None]:
+    industries = operations.read_industry_sheet(master)
+    names = {n: i.industry_id for i in industries for n in (i.name, i.public_name) if n}
+    return industries, locations(ops, names, industry_colours(industries, sts_locations))
+
+
+def noted(side: Side, note: str) -> list[Side]:
+    if side.compared:
+        side.note = note
+    return [side]
+
+
+def industry_sides(
+    master: Path = INDUSTRY_MASTER, sts_locations: Path = STS_LOCATIONS, ops: Path = OPS_LOCATIONS
+) -> list[Side]:
+    industries, found = ops_locations(master, sts_locations, ops)
+    want = {i.industry_id: {"name": i.public_name or i.name} for i in industries}
+    tool = found[0] if found else None
+    return noted(compare("industry", "Operations Pro locations", ops, want, tool, INDUSTRY_FIELDS), INDUSTRY_NOTE)
+
+
+KIND = Kind("industry", industry_sides)
