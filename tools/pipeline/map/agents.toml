@@ -629,8 +629,9 @@ label = "housekeeping.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/housekeeping.py"
-desc = "make housekeeping (hourly launchd agent, make housekeeping-install), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs owner_notify.py check (--dry-run with DRY=1). main_state gives orient its line about the main checkout."
+desc = "make housekeeping (hourly launchd agent, make housekeeping-install), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). main_state gives orient its line about the main checkout."
 links = [
+  { to = "tools/agent/dependabot_batch.py", label = "weekly batch" },
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
   { to = "tools/agent/owner_notify.py", label = "runs check (hourly)" },
@@ -917,7 +918,7 @@ label = "dependabot_batch.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/dependabot_batch.py"
-desc = "make dependabot-batch (ux-eight lane U-L13): the weekly Dependabot batch lane. Lists every open Dependabot PR from one gh pr list call: the ones whose required check passed with the make land command, the rest to report. It lands nothing itself; the lane's agent runs the checks and the coordinator lands. LOG=1 logs a lane event for the dependabot project's weekly lane, which the status portal shows."
+desc = "make dependabot-batch (ux-eight lane U-L13): the weekly Dependabot batch lane. Lists every open Dependabot PR from one gh pr list call: to land, the ones whose required check passed and that change nothing under .github/ (an action bump changes what CI runs, so it waits for a review, land.py's RISKY rule); the rest to report with the reason. LOG=1 logs a lane event for the dependabot project's weekly lane, which the status portal shows. Housekeeping's hourly run calls it with --due --land --log: --due does nothing once a batch was logged since the last Monday 09:00 (close_rules.BATCH_DAY, BATCH_HOUR), so a Mac asleep at 09:00 runs it at its next hourly run; --land starts land.py's background job for each PR to land and logs any that did not start. GitHub's own auto-merge (dependabot-automerge.yml) never merges these PRs on its own: main requires a branch up to date with it, and only land.py updates the branch."
 links = [
   { to = "tools/agent/events.py", label = "lane event" },
 ]

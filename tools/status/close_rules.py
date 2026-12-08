@@ -24,8 +24,8 @@ DEPENDABOT_LANE = "weekly"
 DEPENDABOT_TITLE = "Dependabot weekly batch"
 DEPENDABOT_PAGE = ".github/dependabot.yml"
 DEPENDABOT_WHAT = (
-    "Once a week a process-engineer lane takes every open Dependabot PR, runs the checks on the Windows box, "
-    "lands the green ones and reports the rest (make dependabot-batch)."
+    "Every Monday from 09:00 the hourly housekeeping run lands the Dependabot PRs whose check passed and lists "
+    "the rest here: a failed check, or an action bump that needs a review (make dependabot-batch)."
 )
 BATCH_DAY = 0  # why: datetime.weekday() of Monday, the owner's batch day
 BATCH_HOUR = 9
