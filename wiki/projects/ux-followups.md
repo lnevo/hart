@@ -1,7 +1,6 @@
 # UX follow-ups (2026-12-07)
 
-Status: active
-Coordinator: hart-0a, since 2026-12-07 22:20
+Status: done (2026-12-07)
 
 Goal: Clears what [UX eight](ux-eight.md) left: the seven review nits in the portal, notification and land code, and the two pages that show little with JS off. Weight is left out on the owner's word (2026-12-07).
 
@@ -31,9 +30,13 @@ UX eight closed with Website UX at 9.4 (#1867), every area at 8 or more by `make
 6. `tools/status/close_rules.py` (~14, `waits_on`): takes the first sentence on the page that says waits on, waiting for or blocked on, even about something else, and satisfies `no_waits`. **PLAUSIBLE**: no current page shows it; the search is now limited to the prose above the first heading (#1872).
 7. `tools/status/close_rules.py` (~81): a paused page's dated Status note (`Status: paused (2026-12-05)`) becomes its waits line. **WRONG**: the Status note is the intended last fallback, pinned by a test. Not fixed.
 
-## Next
+## Report
 
-1. A session runs `make takeover PROJECT=ux-followups`.
-2. F-L1 and F-L3 in parallel; F-L2 once F-L1's verdicts are in.
-3. Deploy F-L3, show the two pages with JS off on the live site, `make ux-measure`, then rescore UX (publishes only above 9.4).
-4. `make close-project PROJECT=ux-followups`, the retro and a short report here.
+Done 2026-12-07 by hart-0a. Of the seven nits, three were CONFIRMED, two PLAUSIBLE and two WRONG; the five real ones were fixed with a test each in #1872 (high review, no findings). #1873 put a zones-and-devices table on behind/wiring and a lanes table on library/pipeline-map, written at build time; deployed at 2c0171a8, and both pages read with JS off on the live site. `make ux-measure` on live: Clarity 9 to 10, Navigation, Layout, Mobile, Accessibility, Consistency and Links still 10, Weight 8 (left out). Website UX rescored 9.4 to 9.6 (#1875). Not checked: a real phone or screen reader; the new tables by eye beyond their text.
+
+## Retro
+
+- Verifying first paid: two of seven nits were wrong and two more could not be shown, so the fix PR stayed small.
+- Subagents may not edit wiki/projects pages, so F-L2's brief to record the verdicts there could not be done; the coordinator writes the project page.
+- The lane's before-and-after `make ux-measure` ran on a local server without gzip, so Weight read 2; measure on the live site after deploy.
+- A rescore candidate for the content checklist turned up: the signals page says 177 routes where tables.xml and ai/control say 168 (`sml-pairs`, not yet in tools/agent/ux_content.toml).
