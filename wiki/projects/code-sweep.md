@@ -1,7 +1,7 @@
 # Code sweep: size limits and the lowest grades (2026-12-08)
 
 Status: active (2026-12-08)
-Coordinator: open; the next session takes it over with `make takeover PROJECT=code-sweep`
+Coordinator: hart-61, since 2026-12-08 17:08
 
 Goal: clear what the project card's Organization area and the code card still name. On 2026-12-08 the owner asked for it after asking whether the project card's notes still held ("4 Python files over 1,000 lines ... 32 C and D files"). Then the code card and the project card are rescored, method unchanged.
 
