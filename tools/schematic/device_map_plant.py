@@ -19,7 +19,7 @@ import re
 import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -31,8 +31,8 @@ import mast_rule  # noqa: E402  LOOP_HALF
 import block_override_rows  # noqa: E402
 from device_map_inputs import PINS, UID, loop_placeholder  # noqa: E402
 from device_map_nodes import DetectorInput  # noqa: E402
-from device_map_records import DeviceMapRow, Group, Layer, MapBuild, MasterCells, cells  # noqa: E402
-from device_map_rows import Wired, device_row, switch_device_rows  # noqa: E402
+from device_map_records import DeviceMapRow, Group, MapBuild, MasterCells, cells  # noqa: E402
+from device_map_rows import UNWIRED, Device, SwitchSpec, Wired, device_row, switch_device_rows  # noqa: E402
 from device_map_schematic import half_blocks, line_role  # noqa: E402
 from device_map_staging import helix_ends, line_cp, part_row  # noqa: E402
 from hartlib import device_ids, devices, level_devices, railroad  # noqa: E402
@@ -49,9 +49,6 @@ HAND_THROWN = level_devices.HAND_THROWN  # starts a hand-thrown switch's turnout
 DETECTOR_OF_NOTE = {NOT_WIRED: "not_wired", NO_DETECTOR: "none"}  # an occupancy row with no input: its detector fact
 PART_OF_OS = re.compile(r"OS Switch (\d+)[a-d]?")
 PIN_RE = re.compile(r"^Node: (\d+) (Turnout|Signal|Sensor|Block): (\d+)$")
-
-
-UNWIRED = Wired("", "", "")  # a hand-thrown switch's turnout: no system name, node or wiring
 
 
 def block_sensor(block: str) -> str:
@@ -76,79 +73,33 @@ def track_id(st: MapBuild, name: str) -> str:
     return st.track_ids[name]
 
 
-def add(
-    st: MapBuild,
-    level: int,
-    cp: str,
-    layer: Layer,
-    user: str,
-    *,
-    role: str,
-    ident: str,
-    system: str = "",
-    node: int | str = "",
-    comment: str = "",
-    trial: str = "",
-    notes: str = "",
-    jmri: str = "",
-    **facts: str,
-) -> None:
-    """A device-map row with the role (hartlib.devices.ROLES) its caller says it has: no role is read off a name;
-    and its device ID (`ident`, hartlib.device_ids), from the plan facts its caller holds. A block row's ID is kept
-    in st.block_ids for its detector and the masts facing it. MapError on a fact column that is not one."""
+def add(st: MapBuild, device: Device, wired: Wired = UNWIRED, notes: str = "", **facts: str) -> None:
+    """The device-map row of `device` (device_map_rows.device_row), with the role and device ID its caller gives
+    from the plan facts it holds: no role is read off a name. A block row's ID is kept in st.block_ids for its
+    detector and the masts facing it. MapError on a fact column that is not one."""
     # device_row gives every column of DeviceMapRow (its own check stops on any other)
-    st.rows.append(
-        cast(
-            DeviceMapRow,
-            device_row(
-                level, cp, layer, user, system, node, comment, trial, notes, jmri=jmri, role=role, ident=ident, **facts
-            ),
-        )
-    )
-    if layer == "block":
-        st.block_ids[(str(level), user)] = ident
+    st.rows.append(cast(DeviceMapRow, device_row(device, wired, notes, **facts)))
+    if device.layer == "block":
+        st.block_ids[(str(device.level), device.user)] = device.ident
 
 
-def occupancy(
-    st: MapBuild,
-    level: int,
-    cp: str,
-    block: str,
-    *,
-    role: str,
-    system: str = "",
-    node: int | str = "",
-    comment: str = "",
-    notes: str = "",
-) -> None:
-    """The occupancy row of `block`, whose role (`role`) it shares: its virtual sensor (jmri_name), the block it
-    serves and its detector: planned on an input (`system`, M2S), planned with no input yet (NOT_WIRED) or none
-    planned (NO_DETECTOR). Its ID is its block's (det:<block id>): add the block row first."""
-    detector = "planned" if system else DETECTOR_OF_NOTE.get(notes)
+def occupancy(st: MapBuild, block: Device, wired: Wired = UNWIRED, notes: str = "") -> None:
+    """The occupancy row of the block row `block`, whose level, cp and role it shares: its virtual sensor
+    (jmri_name), the block it serves and its detector: planned on an input (`wired`, M2S), planned with no input yet
+    (NOT_WIRED) or none planned (NO_DETECTOR). Its ID is its block's (det:<block id>): add the block row first."""
+    detector = "planned" if wired.system else DETECTOR_OF_NOTE.get(notes)
     if detector is None:
-        raise MapError(f"occupancy of {block}: no detector and no reason why ({notes!r})")
-    add(
-        st,
-        level,
-        cp,
-        "occupancy",
-        occupancy_user(block),
-        system=system,
-        node=node,
-        comment=comment,
-        notes=notes,
-        jmri=block_sensor(block),
-        blocks=block,
-        detector=detector,
-        role=role,
-        ident=device_ids.det_id(st.block_ids[(str(level), block)]),
-    )
+        raise MapError(f"occupancy of {block.user}: no detector and no reason why ({notes!r})")
+    jmri = block_sensor(block.user)
+    ident = device_ids.det_id(st.block_ids[(str(block.level), block.user)])
+    sensor = Device(block.level, block.cp, "occupancy", occupancy_user(block.user), block.role, ident, jmri)
+    add(st, sensor, wired, notes, blocks=block.user, detector=detector)
 
 
-def detected(st: MapBuild, level: int, cp: str, block: str, on: DetectorInput, *, role: str) -> None:
-    """The occupancy row of `block` with its detector planned on the input `on`."""
+def detected(st: MapBuild, block: Device, on: DetectorInput) -> None:
+    """The occupancy row of the block row `block` with its detector planned on the input `on`."""
     node, k, packed = on
-    occupancy(st, level, cp, block, system=f"M2S{packed}", node=node, comment=f"Node: {node} Block: {k + 1}", role=role)
+    occupancy(st, block, Wired(f"M2S{packed}", node, f"Node: {node} Block: {k + 1}"))
 
 
 def mainline_switches(found: Iterable[Track]) -> set[str]:
@@ -275,20 +226,14 @@ def switch_rows(st: MapBuild, group: Group, s: str, node: int | None, note: str 
     st.rows.extend(
         cast(
             list[DeviceMapRow],
-            switch_device_rows(
-                group.level,
-                group.cp,
-                s,
-                switch_labels(st, s),
-                turnout,
-                fbs,
-                st.dcc[s],
-                jmri=VIRTUAL_TURNOUT + s,
-                alias_notes="LCC alias of the MQTT turnout (ADR-005)",
-                notes=note,
-            ),
+            switch_device_rows(switch_spec(st, group, s, note), turnout, fbs),
         )
     )
+
+
+def switch_spec(st: MapBuild, group: Group, s: str, note: str) -> SwitchSpec:
+    alias_notes = "LCC alias of the MQTT turnout (ADR-005)"
+    return SwitchSpec(group.level, group.cp, s, switch_labels(st, s), st.dcc[s], VIRTUAL_TURNOUT + s, note, alias_notes)
 
 
 def switch_labels(st: MapBuild, s: str) -> list[str]:
@@ -304,21 +249,20 @@ def hand_thrown_rows(st: MapBuild, group: Group, s: str, note: str) -> None:
     st.rows.extend(
         cast(
             list[DeviceMapRow],
-            switch_device_rows(
-                group.level,
-                group.cp,
-                s,
-                switch_labels(st, s),
-                UNWIRED,
-                {},
-                st.dcc[s],
-                jmri=VIRTUAL_TURNOUT + s,
-                alias_notes="LCC alias of the MQTT turnout (ADR-005)",
-                notes=note,
-                feedback=False,
-            ),
+            switch_device_rows(switch_spec(st, group, s, note), UNWIRED, {}),
         )
     )
+
+
+class OsBlock(NamedTuple):
+    device: Device
+    switch: str
+    note: str
+    detect: bool
+
+
+def os_block(group: Group, s: str, block: str, ident: str, role: str) -> Device:
+    return Device(group.level, group.cp, "block", block, role, ident, trial=block)
 
 
 def os_rows(st: MapBuild, group: Group, s: str, detect: bool = True) -> None:
@@ -331,36 +275,21 @@ def os_rows(st: MapBuild, group: Group, s: str, detect: bool = True) -> None:
     if halves:
         half_rows(st, group, s, halves, detect)
         return
-    block = f"OS Switch {s}"
-    os_block_rows(st, group, s, block, device_ids.os_id(s), "os", "", detect)
+    block = os_block(group, s, f"OS Switch {s}", device_ids.os_id(s), "os")
+    os_block_rows(st, group, OsBlock(block, s, "", detect))
 
 
-def os_block_rows(
-    st: MapBuild, group: Group, s: str, block: str, ident: str, role: str, note: str, detect: bool
-) -> None:
-    lv, cp = group.level, group.cp
-    on = st.nodes.pinned(block, lv, st.os_pin_level)
-    if on is None and detect:
-        on = st.nodes.detector(block, lv, group.area, home_of(st, s), st.os_pin_level)
+def os_block_rows(st: MapBuild, group: Group, os: OsBlock) -> None:
+    block = os.device
+    on = st.nodes.pinned(block.user, block.level, st.os_pin_level)
+    if on is None and os.detect:
+        on = st.nodes.detector(block.user, block.level, group.area, home_of(st, os.switch), st.os_pin_level)
     if on:
-        add(
-            st, lv, cp, "block", block, node=on[0], comment=group.place, trial=block, notes=note, role=role, ident=ident
-        )
-        detected(st, lv, cp, block, on, role=role)
+        add(st, block, Wired("", on[0], group.place), os.note)
+        detected(st, block, on)
         return
-    add(
-        st,
-        lv,
-        cp,
-        "block",
-        block,
-        comment=group.place,
-        trial=block,
-        notes=note if detect else ", ".join(filter(None, (note, OFF_MAIN))),
-        role=role,
-        ident=ident,
-    )
-    occupancy(st, lv, cp, block, notes=NOT_WIRED if detect else NO_DETECTOR, role=role)
+    add(st, block, Wired("", "", group.place), os.note if os.detect else ", ".join(filter(None, (os.note, OFF_MAIN))))
+    occupancy(st, block, notes=NOT_WIRED if os.detect else NO_DETECTOR)
 
 
 def crossover_halves(level: int | str) -> dict[str, list[tuple[str, str]]]:
@@ -378,44 +307,25 @@ def half_rows(st: MapBuild, group: Group, s: str, halves: Sequence[tuple[str, st
     """A single crossover's block per half (crossover_halves), each with its occupancy row: half a keeps the
     switch's detector, half b is wired later (NOT_WIRED), as a double crossover's corners."""
     for block, ident in halves:
-        os_half_rows(st, group, s, block, ident, "os", f"half {block[-1]} of the single crossover", detect)
+        note = f"half {block[-1]} of the single crossover"
+        os_half_rows(st, group, OsBlock(os_block(group, s, block, ident, "os"), s, note, detect))
 
 
 def corner_rows(st: MapBuild, group: Group, s: str, detect: bool) -> None:
     """A double crossover's block per corner, each corner's ID by the schematic leg it serves (xover_corners: {leg:
     block}), in block name order: corner a keeps the switch's detector, the others are wired later (NOT_WIRED)."""
     for leg, block in sorted(st.corner_blocks[s].items(), key=lambda kv: kv[1]):
-        os_half_rows(
-            st,
-            group,
-            s,
-            block,
-            device_ids.os_id(s, leg),
-            CORNER,
-            f"corner {block[-1].upper()} of the double crossover",
-            detect,
-        )
+        note = f"corner {block[-1].upper()} of the double crossover"
+        os_half_rows(st, group, OsBlock(os_block(group, s, block, device_ids.os_id(s, leg), CORNER), s, note, detect))
 
 
-def os_half_rows(
-    st: MapBuild, group: Group, s: str, block: str, ident: str, role: str, note: str, detect: bool
-) -> None:
-    if detect and not block.endswith("a") and block not in st.nodes.pins:
-        add(
-            st,
-            group.level,
-            group.cp,
-            "block",
-            block,
-            comment=group.place,
-            trial=block,
-            notes=note,
-            role=role,
-            ident=ident,
-        )
-        occupancy(st, group.level, group.cp, block, notes=NOT_WIRED, role=role)
+def os_half_rows(st: MapBuild, group: Group, os: OsBlock) -> None:
+    block = os.device
+    if os.detect and not block.user.endswith("a") and block.user not in st.nodes.pins:
+        add(st, block, Wired("", "", group.place), os.note)
+        occupancy(st, block, notes=NOT_WIRED)
         return
-    os_block_rows(st, group, s, block, ident, role, note, detect)
+    os_block_rows(st, group, os)
 
 
 def part_rows(st: MapBuild) -> list[MasterCells]:
@@ -479,26 +389,16 @@ def track_half_rows(st: MapBuild, t: Track, sws: list[str], half: int | None, sp
     name, role, level = loop_placeholder(t["name"], half), line_role(t, half), t["level"]
     cp = line_cp(name, level, t, st.places, helix_ends(st.helix))
     pinned = st.nodes.take_pinned(name)
-    add(
-        st,
-        level,
-        cp,
-        "block",
-        name,
-        comment=" / ".join(ends_cp),
-        trial=trial_of(st, name),
-        notes=track_note(t, half, split, pinned is not None),
-        role=role,
-        ident=track_id(st, name),
-    )
+    block = Device(level, cp, "block", name, role, track_id(st, name), trial=trial_of(st, name))
+    add(st, block, Wired("", "", " / ".join(ends_cp)), track_note(t, half, split, pinned is not None))
     if pinned:  # the owner's input (wiring.csv)
-        detected(st, level, cp, name, pinned, role=role)
+        detected(st, block, pinned)
     elif not (t["main"] and sws):
-        occupancy(st, level, cp, name, notes=NO_DETECTOR, role=role)
+        occupancy(st, block, notes=NO_DETECTOR)
     elif half and half > 1:  # wired later: no node or input yet
-        occupancy(st, level, cp, name, notes=NOT_WIRED, role=role)
+        occupancy(st, block, notes=NOT_WIRED)
     else:
-        detected(st, level, cp, name, track_detector(st, level, sws), role=role)
+        detected(st, block, track_detector(st, level, sws))
 
 
 def track_detector(st: MapBuild, level: int, sws: list[str]) -> DetectorInput:

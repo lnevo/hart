@@ -55,7 +55,7 @@ from device_map_inputs import (  # noqa: E402  the readers
     read_places,
     read_staging_pins,
 )
-from device_map_rows import device_row, owner_over  # noqa: E402  every level's row makers
+from device_map_rows import Device, Wired, device_row, owner_over  # noqa: E402  every level's row makers
 from device_map_schematic import (  # noqa: E402
     block_overrides,
     builder,
@@ -667,20 +667,10 @@ def _block_row(s: StagingBlocks, src: _RowSources, name: str, did: str) -> Maste
     beans, cp_of, wired = src
     pin = wired.pin_of.get(did)
     at = (pin.node, pin.k) if pin else wired.on_helix.get(did)
-    row = _owned(
-        s,
-        beans,
-        device_row(
-            STAGING_LEVEL,
-            cp_of.get(did.split(":")[1], "") if did.startswith("os:") else "",
-            "block",
-            name,
-            comment=f"{name}; {devices.OCCUPANCY_MARK}" if at else name,
-            trial=s.trials[name],
-            role=_block_role(s.lay, name, did),
-            ident=did,
-        ),
-    )
+    cp = cp_of.get(did.split(":")[1], "") if did.startswith("os:") else ""
+    comment, trial = f"{name}; {devices.OCCUPANCY_MARK}" if at else name, s.trials[name]
+    block = Device(STAGING_LEVEL, cp, "block", name, _block_role(s.lay, name, did), did, trial=trial)
+    row = _owned(s, beans, device_row(block, Wired("", "", comment)))
     if at is not None:
         try:
             row = wire_block(row, *at)
@@ -761,17 +751,9 @@ def _occupancy_rows(
             s,
             beans,
             device_row(
-                STAGING_LEVEL,
-                block["cp"],
-                "occupancy",
-                occupancy_user(name),
-                pin.sensor,
-                pin.node,
-                pin.wiring,
-                notes=f"blocks {name}",
-                jmri=pin.sensor,
-                role=block["role"],
-                ident=did,
+                Device(STAGING_LEVEL, block["cp"], "occupancy", occupancy_user(name), block["role"], did, pin.sensor),
+                Wired(pin.sensor, pin.node, pin.wiring),
+                f"blocks {name}",
                 blocks=name,
                 detector="wired",
             ),

@@ -37,6 +37,7 @@ import copy
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -93,7 +94,7 @@ def add(root: ET.Element, P, bands, chrome: tuple[int, int]) -> list[dict]:
     after = full
     for bi, name in names.items():
         dy, height = translation(full, of, bi, chrome)
-        panel = band_panel(full, of, joins, names, bi, name, dy, height, chrome)
+        panel = band_panel(Split(full, of, joins, names), BandPlace(bi, name, dy, height), chrome)
         check_links(panel)
         root.insert(list(root).index(after) + 1, panel)
         after = panel
@@ -233,6 +234,11 @@ def membership(full: ET.Element, P, areas) -> dict:
         if y is not None and _area_of(float(y), areas) != band:
             astray.append(f"{_what(el)} (band {band}, area {_area_of(float(y), areas)})")
         of[id(el)] = band
+    _check_membership(twice, lost, astray)
+    return of
+
+
+def _check_membership(twice: list[str], lost: list[str], astray: list[str]) -> None:
     if twice:
         raise BandPanelError(f"{len(twice)} element(s) of {FULL_PANEL!r} in two bands: {'; '.join(twice[:6])}")
     if lost:
@@ -241,7 +247,6 @@ def membership(full: ET.Element, P, areas) -> dict:
         raise BandPanelError(
             f"{len(astray)} element(s) of {FULL_PANEL!r} stand outside their band's area: {'; '.join(astray[:6])}"
         )
-    return of
 
 
 def band_joins(full: ET.Element, P, of) -> dict[str, tuple[ET.Element, ET.Element]]:
@@ -338,10 +343,24 @@ def edge_connector(point: ET.Element, join: str, linked: str, partner: str) -> E
     return el
 
 
-def band_panel(
-    full: ET.Element, of, joins, names, bi: int, name: str, dy: int, height: int, chrome: tuple[int, int]
-) -> ET.Element:
-    """The band panel of band `bi` (module text)."""
+class Split(NamedTuple):
+    full: ET.Element
+    of: dict
+    joins: dict[str, tuple[ET.Element, ET.Element]]
+    names: dict[int, str]
+
+
+class BandPlace(NamedTuple):
+    bi: int
+    name: str
+    dy: int
+    height: int
+
+
+def band_panel(split: Split, band: BandPlace, chrome: tuple[int, int]) -> ET.Element:
+    """The band panel of `band` (module text)."""
+    full, of, joins, names = split
+    bi, name, dy, height = band
     edges = {}
     for ident, (a, b) in joins.items():
         for mine, theirs in ((a, b), (b, a)):

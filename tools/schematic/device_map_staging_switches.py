@@ -24,7 +24,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 from map_error import MapError  # noqa: E402
 from device_map_inputs import CPS, NODES, STAGING_NAMES, WIRING, staging_nodes, wiring_rows  # noqa: E402  the readers
-from device_map_rows import Wired, owner_over, switch_device_rows  # noqa: E402  every level's row makers
+from device_map_rows import SwitchSpec, Wired, owner_over, switch_device_rows  # noqa: E402  every level's row makers
 from device_map_schematic import builder  # noqa: E402
 from hartlib import device_ids, devices, layer_files, railroad, track_names, wiring  # noqa: E402
 
@@ -169,7 +169,7 @@ def _switch_rows(w: _WiredInputs, s: str, labels: list[str]) -> list[MasterRow] 
     fb_ids = {nr: device_ids.fb_id(s, nr) for nr in "NR"}
     f_turnout, f_alias = w.owner.pop(("turnout", tid), None), w.owner.pop(("turnout", aid), None)
     f_fb = {nr: w.owner.pop(("fb", fb_ids[nr]), None) for nr in "NR"}
-    wires = _switch_wires(w, s, tid, fb_ids, f_turnout, f_fb)
+    wires = _switch_wires(w, s, SwitchField(f_turnout, f_alias, f_fb))
     if wires is None:
         return None
     turnout_wire = wires[("turnout", tid)]
@@ -182,15 +182,9 @@ def _switch_rows(w: _WiredInputs, s: str, labels: list[str]) -> list[MasterRow] 
         )
         return None
     made = switch_device_rows(
-        STAGING_LEVEL,
-        w.cp_of.get(s, ""),
-        s,
-        labels,
+        SwitchSpec(STAGING_LEVEL, w.cp_of.get(s, ""), s, labels, dcc, turnout_wire.address),
         _wired(turnout_wire),
         {nr: _wired(wires[("fb", fb_ids[nr])]) for nr in "NR"},
-        dcc,
-        jmri=turnout_wire.address,
-        alias_notes="",
         alias=bool(dcc) or f_alias is not None,
     )
     # the master's form (devices.master_row); the DCC address is put back after, as a field turnout's wiring
@@ -210,20 +204,19 @@ def _switch_rows(w: _WiredInputs, s: str, labels: list[str]) -> list[MasterRow] 
     return got
 
 
-def _switch_wires(
-    w: _WiredInputs,
-    s: str,
-    tid: str,
-    fb_ids: Mapping[str, str],
-    f_turnout: MasterRow | None,
-    f_fb: Mapping[str, MasterRow | None],
-) -> dict[FieldKey, wiring.Wire] | None:
+class SwitchField(NamedTuple):
+    turnout: MasterRow | None
+    alias: MasterRow | None
+    fb: Mapping[str, MasterRow | None]
+
+
+def _switch_wires(w: _WiredInputs, s: str, owned: SwitchField) -> dict[FieldKey, wiring.Wire] | None:
     """{(kind, device ID): wiring.csv row} of switch `s`'s turnout and two feedback inputs; None, with a problem in
-    w.bad for each device wiring.csv has no row for (named by the owner's user name, else the generated one)."""
-    keys = [("turnout", tid)] + [("fb", fb_ids[nr]) for nr in "NR"]
+    w.bad for each device wiring.csv has no row for (named by its `owned` user name, else the generated one)."""
+    keys = [("turnout", device_ids.switch_id(s))] + [("fb", device_ids.fb_id(s, nr)) for nr in "NR"]
     lost = [k for k in keys if k not in w.by]
     for kind, did in lost:
-        f = f_turnout if kind == "turnout" else f_fb[did[-1]]
+        f = owned.turnout if kind == "turnout" else owned.fb[did[-1]]
         name = (f or {}).get("user_name") or (f"Switch {s}" if kind == "turnout" else f"FB Switch {s} {did[-1]}")
         w.bad.append(f"staging {kind} {name}: no {kind} row for {did} in {WIRING.name}")
     return None if lost else {k: w.by[k] for k in keys}
