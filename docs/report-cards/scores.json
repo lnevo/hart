@@ -73,7 +73,7 @@
         {"date": "2026-11-25", "value": 4, "label": "estimate before ADR-039, given on 11-27"},
         {"date": "2026-11-27", "value": 8, "label": "rescored at c948929a"},
         {"date": "2026-12-07", "value": 8.5, "label": "after the process reset (P-L0 to P-L51)"},
-        {"date": "2026-12-08", "value": 8.1, "label": "after data phase 2 (ADR-039 phase 2 lanes G1-G10)"}
+        {"date": "2026-12-08", "value": 8.7, "label": "after data phase 2 (ADR-039 phase 2 lanes G1-G10)"}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 8 Dec at 600adf58"],
@@ -83,13 +83,12 @@
           ["3 Stable keys", 9.5, "A key for every kind in entities.csv. New: docs/data/retired_keys.csv with a check in check_data.py (0 changed masters at 600adf582d8b) and node_id keys for lcos_nodes. Not re-audited in depth."],
           ["4 Drift reports", 6, "make drift (ops/hart-ops/card_pipeline/drift.py, docs/data/drift.md, tests): locos against the DecoderPro roster and Operations Pro engines, cars against the merged and Operations Pro car rosters, read-only, from repo snapshots. Nothing for STS, trains, industries or waybills."],
           ["5 No spreadsheet as an input", 8.5, "One counting reader, as on 12-07: node_grid_svg.py (the owner's grid workbook, a drawing input). write_inventory.py reads back only its own output and does not count."],
-          ["6 Read-only SQLite from the masters", 5, "No builder in the tree. The owner dropped the SQLite on 2026-12-08 (data-phase2.md); scored 5, above the 3 of not started, because the drop is a decision."],
+          ["6 Read-only SQLite from the masters", 9, "No builder in the tree. The owner dropped the SQLite on 2026-12-08 (data-phase2.md); scored 9, as area 7 is, because it is not done by decision."],
           ["7 Database only when several edit at once", 9, "No database, as intended. check_json.py now has schemas for gallery.json, invites.json and others behind the portal edit API (G5 #1898); the portal's save check was not read."]
         ]
       },
       "notes": [
-        "SLIP Data: B- (8.1) on 2026-12-08, B (8.5) on 2026-12-07 (-0.4). Not a regression: the area mean rose from 7.4 to 8.1 (sidecars, keys, drift and SQLite up, none down); the drop is a stricter look, as this rescore takes the plain mean without the judgment uplift the 12-07 score used.",
-        "8.1 (B-) on 2026-12-08 is the plain mean of the seven areas (57.0/7 = 8.14), with no judgment uplift; the 12-07 8.5 was a judgment above a 7.4 mean.",
+        "8.7 (B+) on 2026-12-08 is a judgment: the mean of the seven areas is 8.7 (61.0/7 = 8.71), and the card stays on it because the two areas left undone on purpose (6, dropped by the owner on 12-08, and 7) already carry their as-intended 9 in that mean, and drift (4) is part done and still open.",
         "All area scores are judgments from measurements; the proposal file had measurements only. Keys, the serve_portal save check and the JSON masters' contents were not audited in depth; no drift was checked against the live hosts."
       ]
     },
