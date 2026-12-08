@@ -49,18 +49,20 @@
         {"date": "2026-11-27", "value": 3.301, "label": "after wave 6 (B+)"},
         {"date": "2026-11-27", "value": 3.297, "label": "after the loose ends"},
         {"date": "2026-11-27", "value": 3.298, "label": "after the leftovers"},
-        {"date": "2026-12-07", "value": 3.44, "label": "estimate: automatic grader 3.493 on the 534 files at both commits, less its +0.051 bias at 75d10992a; not a hand grade"}
+        {"date": "2026-12-07", "value": 3.44, "label": "estimate: automatic grader 3.493 on the 534 files at both commits, less its +0.051 bias at 75d10992a; not a hand grade"},
+        {"date": "2026-12-08", "value": 3.714, "label": "estimate after code-quality-a (CQ-L0 to CQ-L9): automatic grader 3.765 on the 534 files, less its +0.051 bias; not a hand grade"}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 7 Dec"],
+        "columns": ["Area", "Score", "Measured on 8 Dec"],
         "rows": [
-          ["Line-weighted grade over graded source files (estimate)", 3.44, "Automatic grader 3.493 on the 534 files graded by hand on 11-27, less its +0.051 bias at 75d10992a, the last hand-graded commit. Not a hand grade."],
-          ["All graded files, automatic grader (not comparable)", 3.479, "656 graded files and 167,218 lines at 05b351e0 (657 and 3.479 at 793dd77b5); 460 A-range, 32 C and D; 5 parked files listed, not graded. Lowest: speedmatch/analyze.py 1.27, tools/agent/worktrees.py 1.34, tools/status/work.py 1.46, speedmatch/pom_guard.py 1.48, tools/schematic/panel_stamps.py 1.70."]
+          ["Line-weighted grade over graded source files (estimate)", 3.714, "Automatic grader 3.765 on the 534 files graded by hand on 11-27, at d57132b29, less its +0.051 bias at 75d10992a, the last hand-graded commit (rechecked: computed 3.349 against hand 3.298). Not a hand grade."],
+          ["All graded files, automatic grader (not comparable)", 3.771, "694 graded files and 172,763 lines at d57132b29; 571 A-range, 7 C and D; 5 parked files listed, not graded; vendored folders left out (owner, 2026-12-08). Lowest: infer_block_lengths.py 2.30, sts_push.py 2.58, speedmatch/analyze.py 2.58, sml_events.py 2.58, build_device_map.py 2.60."]
         ]
       },
       "notes": [
         "3.44 (B+) on 2026-12-07 is an estimate on the hand-graded series (the owner chose this on 2026-12-07 over a new series or a regrade): the automatic grader gives 3.493 on the 534 files graded by hand on 11-27, and 0.051 is taken off for its bias at 75d10992a, the last hand-graded commit. No file was graded by hand.",
-        "The automatic grader's 3.479 on all 656 files and its 32 C and D files are not comparable to the hand 3.298: a different set of files (122 more), a wider scale that uses more of the low end, and a calibration with mean absolute error 0.029 and a +0.051 bias at the last hand-graded commit."
+        "The automatic grader's 3.479 on all 656 files and its 32 C and D files are not comparable to the hand 3.298: a different set of files (122 more), a wider scale that uses more of the low end, and a calibration with mean absolute error 0.029 and a +0.051 bias at the last hand-graded commit.",
+        "3.714 (A-) on 2026-12-08 uses the 12-07 method unchanged: the same 534 files, rubric and +0.051 bias, rechecked at 75d10992a. One scope change, by the owner on 2026-12-08 (\"Ignore the vendor code\"): vendored folders (vendor/, node_modules/) are not graded (#1886). None of the 534 files is vendored, so the estimate is the same either way; on all graded files it moved the 1eb17a777 baseline from 3.486 to 3.499."
       ]
     },
     {

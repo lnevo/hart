@@ -51,6 +51,21 @@ Line-weighted average over the graded source files, parked code left out. Owner,
 
 The final card covers 534 source files and 123,997 lines; the margin over B+ is 117 grade-point-lines. A cleanup must not lower the card: check fix PRs against the grade habits in `AGENTS.md` before merge (copied helpers, dates in comments, `from None`, `sys.exit` in library code), or have the files graded before merge. On 2026-11-27 the loose-ends round took the average from 3.301 to 3.298, and the fixes after it (#1361 pipefail, #1362 deploy gate) ended at 3.297, because each added copied shell blocks, dated text and long history comments and the regrade ran only after the merge. The owner stopped it: "we're backtracking now." The leftovers round regraded at 3.298, a B, 0.002 under B+. Do not open a fix-the-fix round just to recover grade points without asking the owner first.
 
+Rescored on 2026-12-08: A-, about 3.714, after the [code-quality-a](projects/code-quality-a.md) project (CQ-L0 to CQ-L9, #1886 to #1922). Same method as 12-07: on the 534 files graded by hand on 11-27 the grader gives 3.765 at `d57132b29`, and the +0.051 bias at `75d10992a` is taken off. The bias was checked again: computed 3.349 against the hand 3.298 there. No file was graded by hand.
+
+One scope change, by the owner on 2026-12-08: "Ignore the vendor code." Vendored folders (`vendor/`, `node_modules/`) are not graded, by the size check or the grader (#1886); `www/remote/vendor/qrcode.js` and `nacl-fast.min.js` were the only ones. None of the 534 files is vendored, so the estimate is the same with or without the change; on all graded files it moved the start of the project (`1eb17a777`) from 3.486 to 3.499.
+
+| Area | 12-07 | 12-08 | Measured on 2026-12-08 at `d57132b29` |
+|---|---|---|---|
+| Line-weighted grade over the 534 hand-graded files | 3.44 (estimate) | 3.714 (estimate) | Automatic grader 3.765 on the same 534 files, less its +0.051 bias at `75d10992a`. Not a hand grade. |
+| All graded files, automatic grader (not comparable) | 3.479 | 3.771 | 694 graded files and 172,763 lines; 571 A-range files, 7 C and D files (32 on 12-07); 5 parked files listed, not graded; vendored folders left out. Lowest: `infer_block_lengths.py` 2.30, `sts_push.py` 2.58, `speedmatch/analyze.py` 2.58, `sml_events.py` 2.58, `build_device_map.py` 2.60. |
+
+How the fixes were kept real (the project page has the rules): no `noqa`, rubric or ruff rule change; arguments grouped into named domain types and long functions split into named steps; every output byte-identical (panels, approval fingerprints, inventory workbook, JSON checks); every review finding checked by a verifier before any fix. Files run from a copied tree kept their path setup.
+
+Held back on 2026-12-08:
+- Still an estimate, not a hand grade, and the bias is assumed to hold at today's commit.
+- The margin over A- (3.7) is 0.014 on the estimate, about 1,900 grade-point-lines: a cleanup that lowers the grade can take the card back to B+, so check fix PRs with `python3 tools/agent/report_cards.py files <paths>` before merge.
+
 Rescored on 2026-12-07: B+, about 3.44, an estimate on this hand-graded series (the owner chose this on 2026-12-07 over a new series or a regrade). No file was graded by hand. `make report-cards` grades with `tools/agent/report_cards_rubric.toml`; on the 534 files graded by hand on 11-27, taken at both commits, it gives 3.493, and 0.051 is taken off for its bias at `75d10992a`, the last hand-graded commit, which leaves 3.44.
 
 | Area | 11-27 (hand) | 12-07 | Measured on 2026-12-07 |
