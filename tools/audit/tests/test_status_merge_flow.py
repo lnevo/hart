@@ -61,7 +61,7 @@ class Breaks(unittest.TestCase):
             land(4, "STOP: `check` on 6a6e2ec6e7f8 ended failure: not merged", "10:07"),
             land(5, "STOP: stopped by signal SIGTERM. Nothing was merged.", "10:08"),
         ]
-        self.assertEqual(kinds(evs), ["collision", "repeat", "tooling", "tooling", "tooling"])
+        self.assertEqual(kinds(evs), ["collision", "tooling", "tooling", "tooling"])
 
     def test_routine_stops_are_not_breaks(self) -> None:
         evs = [
@@ -71,10 +71,23 @@ class Breaks(unittest.TestCase):
         ]
         self.assertEqual(kinds(evs), [])
 
-    def test_one_failed_commit_is_one_break(self) -> None:
+    def test_one_failed_commit_is_one_failure(self) -> None:
         sha = "6a6e2ec6e7f8" + "0" * 28
         evs = [land(4, "STOP: `check` on 6a6e2ec6e7f8 ended failure: not merged", "10:30")]
-        self.assertEqual(kinds(evs, runs=[run("agent/claude/x", sha, "failure", "10:20")]), ["repeat"])
+        merged = [pr(4, "agent/claude/x", "11:00")]
+        runs = [run("agent/claude/x", sha, "failure", "10:20"), run("agent/claude/x", "9" * 40, "failure", "10:40")]
+        self.assertEqual(kinds(evs, merged=merged, runs=runs), ["repeat"])
+
+    def test_a_prs_first_failed_check_is_routine(self) -> None:
+        merged = [pr(4, "x", "11:00")]
+        self.assertEqual(kinds(merged=merged, runs=[run("x", "a" * 40, "failure", "10:00")]), [])
+        evs = [{"at": at("10:30"), "kind": "remote", "text": "make remote exit 1", "branch": "x", "exit": 1}]
+        self.assertEqual(kinds(evs, merged=merged, runs=[run("x", "a" * 40, "failure", "10:00")]), ["repeat"])
+
+    def test_first_failures_are_counted_per_pr(self) -> None:
+        merged = [pr(1, "a", "11:00"), pr(2, "b", "11:00")]
+        runs = [run("a", "a" * 40, "failure", "10:00"), run("b", "b" * 40, "failure", "10:00")]
+        self.assertEqual(kinds(merged=merged, runs=runs), [])
 
     def test_cancelled_runs_are_routine_and_reruns_count(self) -> None:
         runs = [run("b", "a" * 40, "cancelled", "09:00"), run("b", "b" * 40, "success", "09:10", attempt=2)]
@@ -89,8 +102,9 @@ class Breaks(unittest.TestCase):
     def test_revert_is_main_broken(self) -> None:
         self.assertEqual(kinds(merged=[pr(8, "revert-7", "12:00", title='Revert "x"')]), ["main"])
 
-    def test_failed_remote_is_a_repeated_check(self) -> None:
-        evs = [{"at": at("09:00"), "kind": "remote", "text": "make remote exit 1", "branch": "b", "exit": 1},
+    def test_a_second_failed_remote_is_a_repeated_check(self) -> None:
+        evs = [{"at": at("08:00"), "kind": "remote", "text": "make remote exit 1", "branch": "b", "exit": 1},
+               {"at": at("09:00"), "kind": "remote", "text": "make remote exit 1", "branch": "b", "exit": 1},
                {"at": at("09:30"), "kind": "remote", "text": "make remote exit 0", "branch": "b", "exit": 0}]  # fmt: skip
         self.assertEqual(kinds(evs), ["repeat"])
 
@@ -106,15 +120,33 @@ class Breaks(unittest.TestCase):
                   block("s1", "r", "10:03")]  # fmt: skip
         self.assertEqual(kinds(blocks=blocks), ["stuck"])
 
+    def test_stuck_runs_are_counted_by_rule(self) -> None:
+        blocks = [
+            block(s, r, t) for s, r in (("s1", "r"), ("s2", "r"), ("s3", "q")) for t in ("10:00", "10:01", "10:02")
+        ]
+        _, f = merge_flow.build([], blocks, [], [], DAY, 14)
+        self.assertEqual(f["stuck_rules"], [{"rule": "main_guard r", "n": 2}, {"rule": "main_guard q", "n": 1}])
+
     def test_a_long_pause_ends_a_run(self) -> None:
         blocks = [block("s1", "r", "10:00"), block("s1", "r", "10:01"), block("s1", "r", "11:00")]
         self.assertEqual(kinds(blocks=blocks), [])
 
 
+class BlockLog(unittest.TestCase):
+    def test_test_sessions_in_the_log_are_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "blocks.jsonl"
+            rows = [block("s1", "r", "10:00"), block("ff77bba7-c768-40d8-9aa9-fc4caa746e4f", "r", "10:01")]
+            path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            got = merge_flow.read_blocks(path, datetime.fromisoformat(at("09:00")))
+            self.assertEqual([b["session"][:8] for b in got], ["ff77bba7"])
+
+
 class Rate(unittest.TestCase):
     def test_a_branch_break_marks_the_pr_merged_after_it(self) -> None:
         merged = [pr(1, "a", "10:00"), pr(2, "b", "10:30"), pr(3, "c", "11:00"), pr(4, "d", "11:30")]
-        runs = [run("b", "f" * 40, "failure", "10:10"), run("d", "e" * 40, "failure", "11:40")]
+        runs = [run("b", "f" * 40, "failure", "10:05"), run("b", "c" * 40, "failure", "10:10"),
+                run("d", "e" * 40, "failure", "11:35"), run("d", "d" * 40, "failure", "11:40")]  # fmt: skip
         _, f = merge_flow.build([], [], merged, runs, DAY, 14)
         today = f["days"][-1]
         self.assertEqual((today["merges"], today["clean"], f["rate_today"]), (4, 3, 75))
