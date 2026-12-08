@@ -713,7 +713,7 @@ inputs = [
 quiet_inputs = ["**/*.columns.csv"]
 
 # The hand-kept JSON files that builds read, each against its schema in check_json.py (ADR-039 lane L11): the keys
-# and types their readers depend on, and that each published-files.json source is a file.
+# and types their readers depend on, that each published-files.json source is a file, and the site's JSON masters.
 [[step]]
 name = "json-schemas"
 runner = "check"
@@ -721,12 +721,17 @@ group = "static"
 cmd = ["python3", "tools/ops/check_json.py"]
 domain = "layout"
 label = "check_json.py"
-desc = "Checks plan_overrides.json, preferences.json, panel_items.json and published-files.json against a schema each: the keys, types and values their readers depend on (ADR-039)."
+desc = "Checks the hand-kept JSON masters (plan_overrides.json, preferences.json, panel_items.json, published-files.json, gallery.json, invites.json, share-cards.json, provenance.json, party_logo_map.json) against a schema each: the keys, types and values their readers depend on (ADR-039)."
 inputs = [
   { path = "jmri/layouts/hart/data/schematic/plan_overrides.json", label = "schema", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "schema", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/panel_items.json", label = "schema", side = "check" },
   { path = "www/scripts/published-files.json", label = "schema", side = "check" },
+  { path = "www/data/gallery.json", label = "schema; album counts", side = "check" },
+  { path = "www/data/invites.json", label = "schema", side = "check" },
+  { path = "www/scripts/share-cards.json", label = "schema; each image a file", side = "check" },
+  { path = "www/scripts/provenance.json", label = "schema", side = "check" },
+  { path = "ops/hart-ops/operator_logos/party_logo_map.json", label = "schema; each logo a file", side = "check" },
 ]
 
 # The loco master against its copies (ADR-039 lane L4d): every engine of both Operations Pro rosters and every

@@ -246,7 +246,13 @@
 "R=/Users/x/.venv/bin/ruff; $R check tools/agent/x.py; $R format --check tools/agent/x.py",
 "S=/private/tmp/s/scratchpad; python3 $S/dump_units.py . > $S/units.json",
 "cd /Users/x/hart/.claude/worktrees/a && C=\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\"; \"$C\" --headless=new --screenshot=/tmp/a.png http://127.0.0.1:8765/",
-"H=62f88a017fad; gh api \"repos/o/r/contents/tools/agent/eta.py?ref=$H\" | head -40"
+"H=62f88a017fad; gh api \"repos/o/r/contents/tools/agent/eta.py?ref=$H\" | head -40",
+"git stash list >/dev/null; python3 -m pytest -q tools/audit/tests/test_x.py 2>&1 | tail -15",
+"git stash list | head -1; git diff --stat",
+"git -C /Users/x/hart/.claude/worktrees/a stash list",
+"git stash show -p stash@{0} | head -40",
+"cd /Users/x/hart/.claude/worktrees/a; Q='.check_runs[]|select(.conclusion==\"failure\")|\"\\(.name) \\(.html_url)\"'; gh api repos/o/r/commits/7c2215173d26/check-runs --jq \"$Q\"",
+"cd /Users/x/hart; Q='query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(first:20){nodes{headRefName}}}}'; gh api graphql -f query=\"$Q\" -f owner=o -f name=r --jq '.data'"
 ],
 "block": [
 "git checkout -- a.txt",
@@ -356,6 +362,27 @@
 "PWD=/usr/bin; cd /tmp; $PWD/git pXsh",
 "X=; $X git stash",
 "X=; $X make deploy-site",
-"E=; git $E stash"
+"E=; git $E stash",
+"git stash",
+"git stash -q",
+"git stash push -m probe -- a.py",
+"git stash pop -q",
+"git stash drop stash@{0}",
+"git stash apply 1a2b3c",
+"git stash clear",
+"git stash store 1a2b3c",
+"git stash branch b",
+"git stash -- list",
+"git stash list --output=/tmp/x",
+"git stash show --ext-diff",
+"git stash show -O/tmp/order",
+"git stash list $X",
+"git stash list; git checkout -- a.txt",
+"Q='mutation{mXrgePullRequest(input:{pullRequestId:\"x\"}){clientMutationId}}'; gh api graphql -f query=\"$Q\"",
+"Q='{ a }'; gh api graphql -X POST -f query=\"$Q\"",
+"Q='{ a }'; gh api repos/o/r/issues -f query=\"$Q\"",
+"gh api graphql -F query=@/tmp/q.graphql",
+"Q='.x'; Q=$(cat /tmp/f); gh api repos/o/r --jq \"$Q\"",
+"Q='.x'; for Q in a b; do gh api repos/o/r --jq \"$Q\"; done"
 ]
 }

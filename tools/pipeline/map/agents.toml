@@ -100,6 +100,17 @@ path = ".claude/hooks/subagent_guard.py"
 desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad, by program name; resolves no variables (an expansion blocks only in the program word or the git, gh or make subcommand). Read-only gh run and git fetch pass. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
 
 [[node]]
+id = ".claude/hooks/subagent_git.py"
+label = "subagent_git.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_git.py"
+desc = "subagent_guard.py's git and gh rules. Git: the writing subcommands block; `git stash list` and `git stash show` pass with git log's option checks (no --output, --ext-diff, --textconv, -O); `-c` keys outside GIT_SAFE_KEY block. gh api passes with no method, no --input and no field, or for `graphql` with one `query=` field that holds no mutation or subscription and no -F field read from a file. A double-quoted \"$NAME\" that is the whole --jq or --template value, or a field's `query=` value, is spelled out when NAME holds a single-quoted literal set at the line's start (shell_parse.lead_values with quoted=True); any other expansion in gh api blocks."
+links = [
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/subagent_allow.py"
 label = "subagent_allow.py"
 kind = "generator"

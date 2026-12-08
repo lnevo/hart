@@ -20,6 +20,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
 
+from guards_case import BLOCK_LOG as TEST_LOG  # noqa: E402
 from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env  # noqa: E402
 
 HOOKS = ROOT / ".claude/hooks"
@@ -200,6 +201,42 @@ class Hooks(LogCase):
             self.assertFalse(BLOCK_LOG.log_block(["not", "a", "payload"], "h", lambda: "r"))
             self.assertTrue(BLOCK_LOG.log_block({"session_id": "s"}, "h", lambda: "r"))
         self.assertEqual(self.rules(), [("h", "r")])
+
+
+class TestsKeepTheRealLog(unittest.TestCase):
+    def test_every_guard_test_module_points_the_log_at_a_temporary_file(self) -> None:
+        tests = Path(__file__).parent
+        real = os.path.realpath(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG))
+        env = {k: v for k, v in os.environ.items() if k != BLOCK_LOG.LOG_ENV}
+        for path in sorted(tests.glob("test_guards*.py")):
+            with self.subTest(path.name):
+                code = (
+                    f"import os, sys; sys.path[:0] = [{str(tests)!r}]; import {path.stem}; "
+                    f"print(os.environ.get({BLOCK_LOG.LOG_ENV!r}, ''))"
+                )
+                done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, cwd=tests)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertTrue(done.stdout.strip(), "the module leaves the block log at its default")
+                got = os.path.realpath(done.stdout.strip())
+                self.assertNotEqual(got, real)
+                self.assertTrue(got.startswith(os.path.realpath(tempfile.gettempdir())), got)
+
+    def test_a_hook_started_with_a_session_writes_the_temporary_log(self) -> None:
+        self.assertNotEqual(os.path.realpath(TEST_LOG), os.path.realpath(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG)))
+        before = Path(TEST_LOG).read_text(encoding="utf-8") if Path(TEST_LOG).exists() else ""
+        with tempfile.TemporaryDirectory() as cwd:
+            payload = json.dumps({"tool_input": {"command": "scp a host:b"}, "cwd": cwd, "session_id": "fixture"})
+            env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, PATH=GIT_ONLY_PATH)
+            done = subprocess.run(
+                [sys.executable, str(HOOKS / "subagent_guard.py")],
+                input=payload,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+        self.assertEqual(done.returncode, 2)
+        added = Path(TEST_LOG).read_text(encoding="utf-8")[len(before) :]
+        self.assertEqual([json.loads(line)["session"] for line in added.splitlines()], ["fixture"])
 
 
 class Rules(unittest.TestCase):
