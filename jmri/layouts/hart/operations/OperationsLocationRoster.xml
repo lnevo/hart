@@ -413,7 +413,7 @@
         </comments>
       </track>
     </location>
-    <location id="7" name="Aristech Plastics" ops="1" dir="15" switchList="true" comment="YELLOW block: STS Aristech Plastics (Neville Island)" switchListComment="">
+    <location id="7" name="Aristech Chemical" ops="1" dir="15" switchList="true" comment="YELLOW block: STS Aristech Plastics (Neville Island)" switchListComment="">
       <types>
         <carType name="Boxcar" />
         <carType name="Covered Hopper" />
@@ -481,7 +481,7 @@
         </types>
       </track>
     </location>
-    <location id="9" name="A. Stucki Co." ops="1" dir="15" switchList="true" comment="GREEN block: STS A. Stucki Co. (Neville Island)" switchListComment="">
+    <location id="9" name="A. Stucki Company" ops="1" dir="15" switchList="true" comment="GREEN block: STS A. Stucki Co. (Neville Island)" switchListComment="">
       <types>
         <carType name="Boxcar" />
         <carType name="Coilcar" />
