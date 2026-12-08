@@ -187,7 +187,8 @@ class PagePartsTest(unittest.TestCase):
             ],
             "edges": [{"from": "g", "to": "o2"}, {"from": "g", "to": "c"}, {"from": "g", "to": "c"}],
         }
-        table = MAP.lane_table(data, [{"n": 3}, {"n": 1}])
+        table = MAP.EFF.lane_table(data, [{"n": 3}, {"n": 1}], "4 boxes, 3 links")
+        self.assertIn("<caption>4 boxes, 3 links in 2 lanes</caption>", table)
         self.assertIn('<th scope="row">Lane &lt;A&gt;</th><td>3</td><td>two.csv, one.csv</td>', table)
         self.assertIn('<th scope="row">Lane B</th><td>1</td><td>none</td>', table)
         self.assertNotIn(".cache", table)
