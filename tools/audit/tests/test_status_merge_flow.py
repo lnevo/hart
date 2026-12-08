@@ -132,6 +132,16 @@ class Breaks(unittest.TestCase):
         self.assertEqual(kinds(blocks=blocks), [])
 
 
+class BlockLog(unittest.TestCase):
+    def test_test_sessions_in_the_log_are_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "blocks.jsonl"
+            rows = [block("s1", "r", "10:00"), block("ff77bba7-c768-40d8-9aa9-fc4caa746e4f", "r", "10:01")]
+            path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            got = merge_flow.read_blocks(path, datetime.fromisoformat(at("09:00")))
+            self.assertEqual([b["session"][:8] for b in got], ["ff77bba7"])
+
+
 class Rate(unittest.TestCase):
     def test_a_branch_break_marks_the_pr_merged_after_it(self) -> None:
         merged = [pr(1, "a", "10:00"), pr(2, "b", "10:30"), pr(3, "c", "11:00"), pr(4, "d", "11:30")]

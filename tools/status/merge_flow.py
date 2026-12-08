@@ -19,6 +19,7 @@ KINDS: tuple[Kind, ...] = ("main", "collision", "repeat", "tooling", "stuck")
 CACHE = Path.home() / ".cache" / "hart" / "status" / "github-cache.json"
 REPO_SLUG = "lnevo/hart"
 STUCK_RUN = 3
+REAL_SESSION = 8
 STUCK_GAP = timedelta(minutes=30)
 BREAKS_SHOWN = 60
 REFRESH_DAYS = 1  # why: a PR merged just before midnight, or a run finished late, is read again the next day
@@ -202,7 +203,9 @@ def read_blocks(path: Path, since: datetime) -> list[dict[str, Any]]:
                 b = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(b, dict) and b.get("at") and datetime.fromisoformat(b["at"]) >= since:
+            # why: guard tests wrote fake sessions (s1) to the real log until 652e1bc48; real ids are UUIDs
+            real = len(str(b.get("session", ""))) >= REAL_SESSION if isinstance(b, dict) else False
+            if real and b.get("at") and datetime.fromisoformat(b["at"]) >= since:
                 out.append(b)
     return out
 
