@@ -602,7 +602,11 @@ def _webp_companions(dest_root: Path) -> int:
             return f'<picture><source srcset="{html.escape(Path(ref).with_suffix(".webp").as_posix())}" type="image/webp">{tag}</picture>'
 
         new = _IMG_TAG.sub(wrap, text)
-        new = _VIDEO_TAG.sub(lambda m, page=page: _webp_poster(m.group(0), page, dest_root, made), new)
+
+        def poster(m: re.Match, page: Path = page) -> str:
+            return _webp_poster(m.group(0), page, dest_root, made)
+
+        new = _VIDEO_TAG.sub(poster, new)
         if new != text:
             page.write_text(new, encoding="utf-8")
     crew = dest_root / "data" / "crew.json"
