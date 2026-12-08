@@ -159,6 +159,30 @@ class LaneLine(unittest.TestCase):
             (Path(d) / lanes.PROJECTS / "see.md").write_text("# See\n", encoding="utf-8")
             self.assertTrue(lanes.project_page("wiki/projects/see.md", Path(d)))
 
+    def test_an_id_with_no_hyphen_holds_a_digit(self) -> None:
+        for body, want in (
+            ("Lane G7 of wiki/projects/data-phase2.md\n\nBody", ("data-phase2", "G7")),
+            ("Lane G6b of wiki/projects/data-phase2.md: hand-kept lists", ("data-phase2", "G6b")),
+            ("Lane G10 of data-phase2.", ("data-phase2", "G10")),
+            ("Lane: data-phase2 G2b\n", ("data-phase2", "G2b")),
+            ("Lane P-L16 of wiki/projects/process-reset.md", ("process-reset", "P-L16")),
+        ):
+            self.assertEqual(lanes.pr_lane(pr(1, body)), want, body)
+        for body in (
+            "Lane changes of the plan",
+            "Lane Gx of wiki/projects/data-phase2.md",
+            "Lane g7 of wiki/projects/data-phase2.md",
+            "Fixes a bug.\n\nLane G7 of wiki/projects/data-phase2.md",
+        ):
+            self.assertIsNone(lanes.pr_lane(pr(1, body)), body)
+        table = "## Lanes\n\n| Lane | What |\n|---|---|\n| G1 | a |\n| G6b | b |\n| CQ-L2 | c |\n| Done | d |\n"
+        self.assertEqual(lanes.page_lane_ids(table), {"g1", "g6b", "cq-l2"})
+        titled = (
+            "## Lanes\n\n| Lane | Job |\n|---|---|\n| G1 Catalogue fix | a |\n| G2c Engine snapshot retired | b |\n"
+            "| G6a Stable node ids: master | c |\n| P-L16 Retire it | d |\n| Lane changes | e |\n| Gx Thing 2 | f |\n"
+        )
+        self.assertEqual(lanes.page_lane_ids(titled), {"g1", "g2c", "g6a", "p-l16"})
+
     def test_prose_is_no_lane_line(self) -> None:
         self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset (draft of 2: x)")))
         self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset")))
