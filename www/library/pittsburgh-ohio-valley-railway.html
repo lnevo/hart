@@ -26,6 +26,8 @@
     .history-wrap .table-scroll { overflow-x: auto; margin: 0 0 1.2rem; }
     .history-wrap table.roster { font-size: 0.9rem; margin: 0; }
     .history-wrap table.roster td:last-child { white-space: nowrap; }
+    /* a phone: the page links wrap, so the table fits the screen and none sits half under the scroll edge */
+    @media (max-width: 640px) { .history-wrap table.roster td.refs { white-space: normal; } }
     .history-wrap table.roster.schedule td:last-child { white-space: normal; }
     .history-wrap .src {
       font-size: 0.9rem;

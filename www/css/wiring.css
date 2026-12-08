@@ -789,3 +789,17 @@
   }
 
 }
+
+/* A phone: the filter buttons and view tabs are 40px tall, and the tabs wrap instead of scrolling, so none sits half
+   under the scroll edge. */
+@media (max-width: 640px) {
+  .wr-dd-btn,
+  .wr-tabs button {
+    min-height: 2.5rem;
+  }
+
+  .wr-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}

@@ -45,7 +45,7 @@
         }).join("") + "</ul>";
       }
       if (fn.links && fn.links.length) {
-        html += '<p class="small">Before you come: ' + fn.links.map(function (l) {
+        html += '<p class="small link-line">Before you come: ' + fn.links.map(function (l) {
           return '<a href="' + href(l.href) + '">' + esc(l.label) + "</a>";
         }).join(" · ") + "</p>";
       }
@@ -262,7 +262,7 @@
               href("crew/maps/index.html") + '">All station maps</a></figcaption></figure>';
           }
           if (sec.link) {
-            html += '<p><a href="' + href(sec.link.href) + '">' + esc(sec.link.label) + "</a></p>";
+            html += '<p class="lone-link"><a href="' + href(sec.link.href) + '">' + esc(sec.link.label) + "</a></p>";
           }
           html += "</section>";
           if (data.arrive && data.arrive.after === sec.id) html += arriveBlock;

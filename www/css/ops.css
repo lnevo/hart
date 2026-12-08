@@ -4841,6 +4841,14 @@ html.zoomer-open body {
     margin: -0.3rem -0.5rem -0.5rem;
   }
 
+  /* A trail that wraps onto a second line, on a phone: the rows sit 20px apart so the padded links of one row do not overlap
+     those of the next. */
+  @media (max-width: 600px) {
+    .crumb ol {
+      row-gap: 1.3rem;
+    }
+  }
+
   /* Home icon at the head of a breadcrumb: 24px wide drawn, so the hit area grows to the left, into the page
      margin, and stays clear of the next crumb. */
   .crumb .crumb-home {
@@ -4943,6 +4951,58 @@ html.zoomer-open body {
     min-height: 2.5rem;
     padding: 0;
     margin: 0;
+  }
+}
+
+/* A line of links ("Related: A · B · C") on a phone: the links are flex items, each its own 40px-tall rectangle, so a
+   link that wraps does not overlap the ones beside it. A lone link in its own paragraph grows by padding with an equal
+   negative margin. */
+@media screen and (max-width: 640px) {
+  p.link-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.4rem;
+  }
+
+  p.link-line a {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding-block: 0;
+    margin-block: 0;
+  }
+
+  p.lone-link a {
+    display: inline-block;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
+  /* The answer-key pages (exam/answers.html, play/answers.html): the rule buttons grow to 40px, and the Hide answers
+     checkbox is drawn 40px square with a negative margin that keeps its row. */
+  .xa-ref {
+    min-height: 2.5rem;
+  }
+
+  main .xa-tools {
+    row-gap: 1rem;
+  }
+
+  main .xa-back {
+    margin-top: 1.3rem;
+  }
+
+  .xa-back a {
+    display: inline-block;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
+  .xa-tools input[type="checkbox"] {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: -0.85rem;
   }
 }
 

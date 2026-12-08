@@ -30,6 +30,10 @@ svg{width:100%;height:100%;display:block;user-select:none}
 #bar #file{width:150px;padding:4px 6px}
 #bar button{padding:3px 8px}
 #bar h1{font-size:14px;margin:0 2px 0 0;white-space:nowrap}
+/* this page's root font is 13px, so the header's rem sizes come out under 40px: the logo link grows by padding and an
+   equal negative margin, the three header buttons to 40px */
+.site-header .brand{padding-block:4px;margin-block:-4px}
+.site-header .nav-toggle,.site-header .theme-toggle,.site-header .search-toggle{width:40px;height:40px}
 #back{color:var(--pm-blue-700);text-decoration:none;margin-right:2px;font-size:16px}
 #bar [hidden]{display:none!important}
 #btns{display:flex;gap:4px;align-items:center;flex-wrap:nowrap;white-space:nowrap}
@@ -292,6 +296,10 @@ html.dark .effb .tt{stroke:var(--pm-slate-900);fill:var(--pm-slate-200)}
  #rail .fv,#viewlist label,#rail .hr{min-height:40px;box-sizing:border-box;display:flex;align-items:center;gap:6px;margin:0}
  #rail .fv label,#viewlist label,#rail .hr{display:flex;align-items:center}
  #legend>summary{display:flex;align-items:center;min-height:40px}
+ /* the back arrow: 16 x 22 drawn, 40 x 40 to tap (padding and an equal negative margin keep the bar's size); the legend
+    is left off the lane overview, where it would sit over the cards (the lane view has it) */
+ #back{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;padding:9px 12px;margin:-9px -12px}
+ #stage:has(#wrap.ov) #legend{display:none}
  #rail .only{min-width:40px;min-height:40px;padding:0 8px}
  #bar #tree summary{display:flex;align-items:center;min-height:40px;padding-block:0;margin-block:0}
  #tree a{min-height:40px;display:flex;align-items:center}
