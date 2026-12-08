@@ -103,15 +103,54 @@ def live_problems(root: Path = ROOT, checker: C.Checker | None = None) -> list[s
     return problems
 
 
-def _base_keys(
-    tmp: Path, side: str, files: list[str], texts: dict[str, str | None], key_cells: tuple[str, ...]
-) -> set[str]:
-    for p in (side, *files):
+def shapes(side: str) -> tuple[list[str], list[str]]:
+    p = Path(side)
+    base = (p.parent / p.name[: -len(C.SUFFIX)]).as_posix()
+    return [f"{base}.csv"], [f"{base}_{s}.csv" for s in C.PAIR]
+
+
+def _base_files(side: str, texts: dict[str, str | None]) -> list[str] | None:
+    for files in shapes(side):
+        if all(texts.get(p) is not None for p in files):
+            return files
+    return None
+
+
+def _base_keys(tmp: Path, side: str, files: list[str], texts: dict[str, str | None], root: Path, m: Master) -> set[str]:
+    side_text = texts.get(side)
+    if side_text is None:
+        side_text = (root / side).read_text(encoding="utf-8")
+    for p, text in ((side, side_text), *((f, texts[f] or "") for f in files)):
         (tmp / p).parent.mkdir(parents=True, exist_ok=True)
-        (tmp / p).write_text(texts[p] or "", encoding="utf-8")
+        (tmp / p).write_text(text, encoding="utf-8")
     _, head, rows, _ = C.Checker().master(tmp / side)
-    groups = key_columns(key_cells, C.read_sidecar(tmp / side))
-    return keys_of(rows, groups, head)
+    return keys_of(rows, key_columns(m.key_cells, C.read_sidecar(tmp / side)), head)
+
+
+def _by_key(rows: list[dict[str, str]]) -> dict[tuple[str, str], dict[str, str]]:
+    return {(r["kind"], r["old_key"]): r for r in rows}
+
+
+def register_problems(
+    was: list[dict[str, str]], now: list[dict[str, str]], held: dict[str, set[str]], base: str
+) -> list[str]:
+    rows = _by_key(now)
+    problems = []
+    for (kind, old), row in _by_key(was).items():
+        new = row["new_key"]
+        if (kind, old) in rows:
+            if rows[(kind, old)]["new_key"] != new:
+                problems.append(
+                    f"{RETIRED}: {kind} {old!r} had new_key {new!r} at {base[:12]}; a row's new_key does not change"
+                )
+            continue
+        keys = held.get(kind, set())
+        if not (new and old in keys and new not in keys and (kind, new) in rows):
+            problems.append(
+                f"{RETIRED}: the {kind} row for {old!r} was there at {base[:12]} and is gone; a row goes only when "
+                f"the key comes back to its record (new_key {new!r}) and a row retires that new_key"
+            )
+    return problems
 
 
 def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
@@ -119,30 +158,48 @@ def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
         base = ratchet_base.resolve(root)
         masters = read_masters(root)
         files = {s: [f.relative_to(root).as_posix() for f in C.master_files(root / s)] for s in masters}
-        changed = set(ratchet_base.changed(root, base, *(p for s, fs in files.items() for p in (s, *fs))))
-        todo = [s for s in masters if changed & {s, *files[s]}]
-        texts = ratchet_base.texts(root, base, (p for s in todo for p in (s, *files[s])))
+        either = {s: [p for fs in shapes(s) for p in fs] for s in masters}
+        changed = set(ratchet_base.changed(root, base, RETIRED, *(p for s in masters for p in (s, *either[s]))))
+        todo = [s for s in masters if changed & {s, *either[s]}]
+        texts = ratchet_base.texts(root, base, [RETIRED, *(p for s in todo for p in (s, *either[s]))])
     except ratchet_base.BaseError as exc:
         return [], f"history check skipped ({exc})"
+    now_rows = read_retired(root)
     retired: dict[str, set[str]] = {}
-    for row in read_retired(root):
+    for row in now_rows:
         retired.setdefault(row["kind"], set()).add(row["old_key"])
-    problems = []
+    problems: list[str] = []
+    skipped: list[str] = []
+    held: dict[str, set[str]] = {}
     now = C.Checker()
     with tempfile.TemporaryDirectory() as tmp:
-        for side in todo:
-            if any(texts.get(p) is None for p in (side, *files[side])):
-                continue
+        for n, side in enumerate(todo):
             m = masters[side]
+            keys = master_keys(now, root / side, m.key_cells)
+            held.update(dict.fromkeys(m.kinds, keys))
+            was_files = _base_files(side, texts)
+            if was_files is None:
+                if any(texts.get(p) is not None for p in either[side]):
+                    skipped.append(f"{side} (only part of a pair at the base)")
+                continue  # why: with no master file at the base the master is new
             try:
-                was = _base_keys(Path(tmp), side, files[side], texts, m.key_cells)
-            except C.DataError:
+                was = _base_keys(Path(tmp) / str(n), side, was_files, texts, root, m)
+            except C.DataError as exc:
+                skipped.append(f"{side} (the base copy does not read: {exc})")
                 continue
-            gone = was - master_keys(now, root / side, m.key_cells)
-            gone -= set().union(*(retired.get(k, set()) for k in m.kinds))
+            gone = was - keys - set().union(*(retired.get(k, set()) for k in m.kinds))
             problems += [
                 f"{files[side][0]}: key {key!r} was there at {base[:12]} and is gone; add a {RETIRED} row "
                 f"(kind {m.kinds[0]!r}, old_key {key!r}) so it is not given again"
                 for key in sorted(gone)
             ]
-    return problems, f"history checked against {base[:12]}, {len(todo)} changed master(s)"
+    if RETIRED in changed:
+        was_rows = list(csv.DictReader((texts.get(RETIRED) or "").splitlines()))
+        by_kind = {k: m for m in masters.values() for k in m.kinds}
+        for kind in ({r["kind"] for r in was_rows} - set(held)) & set(by_kind):
+            held[kind] = master_keys(now, root / by_kind[kind].sidecar, by_kind[kind].key_cells)
+        problems += register_problems(was_rows, now_rows, held, base)
+    note = f"history checked against {base[:12]}, {len(todo)} changed master(s)"
+    if skipped:
+        note += f"; {len(skipped)} not checked: " + "; ".join(skipped)
+    return problems, note

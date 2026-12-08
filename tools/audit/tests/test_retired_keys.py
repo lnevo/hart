@@ -148,11 +148,66 @@ class History(Scratch):
             ([], f"history checked against {os.environ[ratchet_base.ENV][:12]}, 0 changed master(s)"),
         )
 
+    def test_a_single_master_turned_into_a_pair_is_still_checked(self) -> None:
+        self.commit_base()
+        (self.root / "data/things.csv").unlink()
+        self.write("data/things_generated.csv", "thing_id,name\nt:a,A\n")
+        self.write("data/things_field.csv", "thing_id,name\n")
+        problems, note = R.history_problems(self.root)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("data/things_generated.csv: key 't:b' was there", problems[0])
+        self.assertNotIn("not checked", note)
+
+    def test_a_base_copy_that_does_not_read_is_named_in_the_note(self) -> None:
+        self.write("data/things.columns.csv", "column,bogus\nthing_id,id\nname,name\n")
+        self.commit_base()
+        self.write("data/things.columns.csv", SIDECARS["data/things.columns.csv"])
+        self.write("data/things.csv", "thing_id,name\nt:a,A\n")
+        problems, note = R.history_problems(self.root)
+        self.assertEqual(problems, [])
+        self.assertIn("1 not checked: data/things.columns.csv (the base copy does not read", note)
+
     def test_a_master_new_since_the_base_passes(self) -> None:
         self.commit_base()
         self.write("docs/data/entities.csv", ENTITIES + "fresh,id,data/fresh.csv,none,none,repo\n")
         self.write("data/fresh.columns.csv", "column,description,key\nid,id,yes\n")
         self.write("data/fresh.csv", "id\nf:1\n")
+        self.assertEqual(R.history_problems(self.root)[0], [])
+
+
+class Register(Scratch):
+    def setUp(self) -> None:
+        super().setUp()
+        self.retire("thing,t:z,t:a,2026-12-08,abc,renamed\n")
+        self.commit_base()
+
+    def test_a_row_deleted_while_the_key_stays_retired_fails(self) -> None:
+        self.retire("")
+        self.write("data/things.csv", "thing_id,name\nt:a,A\nt:b,B\nt:z,Z\n")
+        problems = R.history_problems(self.root)[0]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("row for 't:z' was there", problems[0])
+
+    def test_a_row_goes_when_the_key_comes_back_to_its_record(self) -> None:
+        self.retire("thing,t:a,t:z,2026-12-09,,renamed back\n")
+        self.write("data/things.csv", "thing_id,name\nt:z,A\nt:b,B\n")
+        self.assertEqual(R.history_problems(self.root)[0], [])
+
+    def test_a_row_of_a_removed_key_never_goes(self) -> None:
+        self.retire("thing,t:z,,2026-12-08,abc,removed\n")
+        self.commit_base()
+        self.retire("")
+        self.write("data/things.csv", "thing_id,name\nt:a,A\nt:b,B\nt:z,Z\n")
+        self.assertIn("row for 't:z' was there", R.history_problems(self.root)[0][0])
+
+    def test_a_new_key_does_not_change(self) -> None:
+        self.retire("thing,t:z,t:b,2026-12-08,abc,renamed\n")
+        problems = R.history_problems(self.root)[0]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("had new_key 't:a'", problems[0])
+
+    def test_a_filled_in_commit_and_a_new_row_pass(self) -> None:
+        self.retire("thing,t:z,t:a,2026-12-08,def,renamed (ruling 1)\nthing,t:y,,2026-12-08,,removed\n")
         self.assertEqual(R.history_problems(self.root)[0], [])
 
 
