@@ -22,8 +22,10 @@ import re
 from pathlib import Path
 
 import portal_nojs_crew
+import portal_nojs_library
 import portal_nojs_pages
 import portal_nojs_photos
+import portal_nojs_wiring
 
 _MAIN = re.compile(r"<main\b([^>]*)>")
 _EMPTY_HEADER = re.compile(r"(<header\b[^>]*\bdata-ops-header\b[^>]*>)\s*(</header>)")
@@ -229,12 +231,17 @@ def add_primer_text(dest: Path) -> bool:
 
 def nojs_stage(dest: Path) -> None:
     """Stage 7b: static header and footer on every page, the primer's text on the primer, and the content of the
-    crew pages, the publications shelf, About, Articles, the lineage charts, the Layout Explorer, Photos and the Device viewer."""
+    crew pages, the publications shelf, About, Articles, the lineage charts, the Layout Explorer, Photos, the Device viewer and the wiring viewer's zone table."""
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)
     crew = portal_nojs_crew.add_crew_pages(dest)
     shelf = portal_nojs_crew.add_shelf(dest)
-    pages = portal_nojs_pages.add_pages(dest) + portal_nojs_photos.add_pages(dest)
+    pages = (
+        portal_nojs_pages.add_pages(dest)
+        + portal_nojs_photos.add_pages(dest)
+        + portal_nojs_library.add_pages(dest)
+        + portal_nojs_wiring.add_pages(dest)
+    )
     print(
         f"No-JS fallbacks: header and footer on {n} pages"
         + (", primer text" if primer else "")

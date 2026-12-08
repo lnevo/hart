@@ -97,7 +97,10 @@
 .ce .ce-line .name{font-size:12px;line-height:1.25;color:var(--muted);text-align:center;text-wrap:balance}
 .ce .ce-line [aria-current="step"] .name{color:var(--ink);font-weight:600}
 .ce .ce-line-cap{display:none;margin:8px 0 0;font-family:var(--f-mono);font-size:12px;color:var(--muted);text-align:center}
-@media (max-width:640px){.ce .ce-line .name{display:none}.ce .ce-line-cap{display:block}.ce .ce-line .dot{width:26px;height:26px;font-size:11px}.ce .ce-line ol::before,.ce .ce-line .fill{top:12px}}
+@media (max-width:640px){.ce .ce-line .name{display:none}.ce .ce-line-cap{display:block}.ce .ce-line .dot{width:26px;height:26px;font-size:11px}.ce .ce-line ol::before,.ce .ce-line .fill{top:12px}
+/* tap targets of 40 px: ten stops are 37 px apiece across a phone, so they sit in two rows of five, without the line
+   through them, and each button gets padding with an equal negative margin */
+.ce .ce-line ol{grid-template-columns:repeat(5,minmax(0,1fr));row-gap:15px}.ce .ce-line ol::before,.ce .ce-line .fill{display:none}.ce .ce-line button{padding-block:7px;margin-block:-7px}}
 .ce .learn article[hidden]{padding:0;border:0;margin-top:-16px}
 @media print{.ce .learn article[hidden]{display:block!important;content-visibility:visible!important;padding:14px 18px;border:1px solid var(--rule);margin-top:0}.ce .ce-line,.ce .learn-step,.ce .learn-go,.ce-feature{display:none}}
 @media (prefers-reduced-motion:no-preference){.ce .learn article.in{animation:ce-in .22s ease}}

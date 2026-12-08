@@ -24,6 +24,7 @@ efficiency overlay draw from these, so the page needs no layout of the whole map
 
 from __future__ import annotations
 
+import html
 import json
 import sys
 from collections import Counter
@@ -179,6 +180,30 @@ def lanes(
             }
         )
     return out
+
+
+def lane_table(data: Mapping[str, Any], lane_list: Sequence[Mapping[str, Any]], counts: str) -> str:
+    # why: the no-script table names the four most linked outputs per lane, skipping cache folders
+    links: Counter[str] = Counter(end for e in data["edges"] for end in (e["from"], e["to"]))
+    rows = []
+    for d, lane in zip(data["domains"], lane_list, strict=True):
+        outs = sorted(
+            (
+                n
+                for n in data["nodes"]
+                if n["domain"] == d["id"] and n["kind"] == "output" and ".cache" not in n["label"]
+            ),
+            key=lambda n: (-links[n["id"]], n["label"]),
+        )[:4]
+        rows.append(
+            f'<tr><th scope="row">{html.escape(d["label"])}</th><td>{lane["n"]}</td>'
+            f"<td>{html.escape(', '.join(n['label'] for n in outs)) or 'none'}</td></tr>"
+        )
+    return (
+        f'<table class="data-table"><caption>{html.escape(counts)} in {len(rows)} lanes</caption>'
+        "<thead><tr><th>Lane</th><th>Boxes</th><th>Main outputs</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table>"
+    )
 
 
 def bundles(nodes: Sequence[Mapping[str, Any]], edges: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:

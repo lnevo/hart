@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Remove agent worktrees whose PR is merged, or that hold nothing beyond origin/main: at session start and after
-`gh pr merge` (gh as the command word; is_merge).
+`gh pr merge` (gh as the command word; is_merge). Each call first links the mirrors into a worktree (mirror_lines).
 
 Calls tools/agent/worktrees.py sweep, keeping the session's working and project directories. A merge done
 on GitHub is caught at the next session start. The sweep also covers the worktrees of the checked-out submodules
@@ -40,6 +40,7 @@ PRUNE_SCRIPT = "tools/agent/progress_prune.py"
 LANES_TIMEOUT = 25
 LANES_SCRIPT = "tools/agent/lanes.py"
 INFLIGHT_SCRIPT = "tools/agent/inflight.py"
+MIRROR_SCRIPT = "tools/agent/worktree_mirrors.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
 # the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
 OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
@@ -95,11 +96,14 @@ def main() -> int:
     except ValueError:
         return 0
     event = data.get("hook_event_name", "")
-    if event == "PostToolUse" and not is_merge(data.get("tool_input", {}).get("command", "")):
-        return 0
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
-    context = old_drivers_line(project) if event == "SessionStart" else []
+    linked = mirror_lines(project, cwd)
+    if event == "PostToolUse" and not is_merge(data.get("tool_input", {}).get("command", "")):
+        if linked:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": linked[0]}}))
+        return 0
+    context = linked + (old_drivers_line(project) if event == "SessionStart" else [])
     orient = start_orient(project, cwd) if event == "SessionStart" else None
     prune = start_prune(project) if event == "SessionStart" else None
     lanes = start_lanes(project) if event == "SessionStart" else None
@@ -125,6 +129,20 @@ def main() -> int:
             )
         )
     return 0
+
+
+def mirror_lines(project: str, cwd: str) -> list[str]:
+    # why: harness worktrees (isolation: "worktree") are made without make wt, so the first Bash call links media/
+    script = Path(project) / MIRROR_SCRIPT
+    try:
+        spec = importlib.util.spec_from_file_location("hart_worktree_mirrors", script)
+        if spec is None or spec.loader is None or not script.is_file():
+            return []
+        mirrors = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mirrors)
+        return mirrors.link_for(cwd)
+    except Exception as err:  # why: this hook never blocks; a failed link is one line and the next call retries
+        return [f"Mirror links (media/) not made in {cwd}: {err}"]
 
 
 def old_drivers_line(project: str) -> list[str]:

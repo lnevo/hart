@@ -22,7 +22,7 @@ The east end of Neville Island was one industrial machine.
 
 ## Overview
 
-Around 1900, American Steel & Wire bought former farmland on the southern and eastern end of Neville Island, built a blast furnace, and built its own industrial railroad, the Pittsburgh & Ohio Valley. In 1929 Davison Coke & Iron bought that furnace property and built new coke ovens and a cement plant. Davison was reorganized out of bankruptcy in 1936 as **Pittsburgh Coke & Iron Company**. After chemicals were added around 1940, the firm took the name **Pittsburgh Coke & Chemical** (PC&C), commonly dated 1942.
+At the turn of the 20th century, American Steel & Wire bought former farmland on the southern and eastern end of Neville Island, built a blast furnace, and built its own industrial railroad, the Pittsburgh & Ohio Valley. In 1929 Davison Coke & Iron bought that furnace property and built new coke ovens and a cement plant. Davison was reorganized out of bankruptcy in 1936 as **Pittsburgh Coke & Iron Company**. After chemicals were added around 1940, the firm took the name **Pittsburgh Coke & Chemical** (PC&C), commonly dated 1942.
 
 During the 1960s PC&C broke apart:
 
@@ -30,7 +30,7 @@ During the 1960s PC&C broke apart:
 | --- | --- | --- |
 | Coke & iron | PC&C → Shenango (1962) → DTE Energy (2008) → last coke 6 January 2016 | Shenango Coke Works |
 | Ingot molds | Shenango-Penn Mold (1939) at 3100 Grand Avenue, middle of the island → foundry closed in 1990. Hot metal came from the east-end furnaces. This is not the 1962 coke-and-iron purchase. | — |
-| Cement | Green Bag → Marquette (1961) → Lone Star (1982) → Kosmos (by 1996) → Eagle Materials (2020); now a terminal | Kosmos Cement |
+| Cement | Green Bag → Marquette (1961) → Lone Star (1982) → Kosmos (from 1988) → Eagle Materials (2020); now a terminal | Kosmos Cement |
 | Activated carbon | PC&C Activated Carbon → Pittsburgh Activated Carbon → Calgon (1965) | Calgon Carbon |
 | Industrial chemicals | PC&C chemicals → U.S. Steel / USS Chemicals (1966) → Aristech (1986) → Mitsubishi-backed buyout (1990) → Sunoco (1 Jan 2001) → plasticizer business to BASF (2004); plant to Ashland (2007) | Aristech Chemical |
 
@@ -70,13 +70,12 @@ During the 1960s PC&C broke apart:
 | 1986 | USX transfers USS Chemicals assets, including Neville Island, to newly formed **Aristech Chemical Corporation**. |
 | 1987 | Pennsylvania PUC records cement truck shipments originating at Lone Star Cement, Neville Island. |
 | 13 Jun 1988 | Shenango, Inc. pleads guilty to Clean Water Act discharges. EPA still describes the Neville Island plant as producing **coke and pig iron** with a blast furnace and coke ovens. |
-| Jan 1990 | Plant veterans date the shutdown of Shenango’s mid-island **ingot-mold foundry** (3100 Grand Avenue) to January 1990. That foundry was a 1939 Shenango-Penn Mold plant, fed by hot metal from the east-end furnaces; it is not the coke works. TRI releases from the foundry division collapse in 1990. |
+| 1990 | Shenango’s mid-island **ingot-mold foundry** (3100 Grand Avenue) closes; mold production had already moved to other Shenango plants. That foundry was a 1939 Shenango-Penn Mold plant, fed by hot metal from the east-end furnaces; it is not the coke works. TRI releases from the foundry division collapse in 1990. |
 | Mar 1990 | Mitsubishi-backed management buyout takes Aristech private (about $877 million; tender completed 7 March 1990). |
 | Early Oct 1990 | Shenango Group, owned by the Aloe family, announces it will close the furnace and foundry, about 500 jobs, citing the cost of modernizing (up to $10 million to reline the furnace), a shrinking ingot-mold market, and Brazilian imports. |
-| 30 Nov 1990 | Foundry closes: the *Post-Gazette* of 5 December says it “closed Friday.” Plant veterans remember January 1990 (above); mold production had already moved to other Shenango plants. |
 | 5–6 Dec 1990 | Last blast furnace expected to run dry when the ore runs out, leaving USX's Edgar Thomson as the only ironmaking left in the Pittsburgh area. |
 | 1990–mid 1991 | East-end **blast furnaces taken off**. The iron-department general foreman dates the iron-department close and the sale of the pig-casting machine to this window: he left Neville Island in March 1991 and was plant manager of Maryland Pig Services at Sparrows Point from July 1991, running the machine that had been at Shenango. The *Post-Gazette* article of 5 December 1990 describes the final heat. |
-| By 1994–1996 | Kosmos Cement (Southdown 75% / Lone Star 25%) operates a Pittsburgh cement plant. Allegheny County (1996) names Kosmos owner/operator of Portland cement production at **200 Neville Road**. |
+| From 1988 | Kosmos Cement (Southdown 75% / Lone Star 25%) operates a Pittsburgh cement plant. Allegheny County (1996) names Kosmos owner/operator of Portland cement production at **200 Neville Road**. |
 | Apr 1995 | Aristech sells unsaturated polyester resin and maleic-anhydride units on Neville Island to Ashland; keeps the plasticizer plant. |
 | 16 Nov 2000 | Cemex completes its merger with Southdown, the 75% partner in Kosmos. |
 | 1 Jan 2001 | **Sunoco buys Aristech from Mitsubishi** for $695 million. The five plants in the deal include **Neville Island, PA**, plus Neal, WV; Haverhill, OH; Pasadena and LaPorte, TX; and a Pittsburgh research center. Plasticizer capacity was part of the acquired business. |
@@ -161,7 +160,7 @@ This is the branch HART cards as Shenango Coke Works.
 
 The ingot-mold foundry is a different company and a different part of the island. **Shenango-Penn Mold** bought it in **1939**, at **3100 Grand Avenue**, in the middle of the island. It was casting molds through the 1940s. In those years the east end was still Pittsburgh Coke & Iron, then Pittsburgh Coke & Chemical. Shenango Furnace did not buy the coke and iron until 1962.
 
-Hot metal for the foundry came from the east-end furnaces. The *Post-Gazette* of 5 December 1990 says the foundry “closed Friday,” which is 30 November, with mold production already moved to other Shenango plants. Plant veterans remember **January 1990**. Toxics Release Inventory reports for the foundry division drop from tens of thousands of pounds in 1989 to 5 pounds in 1990. HART does not switch this plant.
+Hot metal for the foundry came from the east-end furnaces. The *Post-Gazette* of 5 December 1990 says the foundry closed in 1990, with mold production already moved to other Shenango plants. Toxics Release Inventory reports for the foundry division drop from tens of thousands of pounds in 1989 to 5 pounds in 1990. HART does not switch this plant.
 
 Ronald Meiss, who made molds at Sharpsville, recalled Shenango foundries there, in Buffalo, and on Neville Island; in 1990 the *Post-Gazette* listed company plants at Sharpsville, at Penn in Westmoreland County, and at Hamilton, Ontario. Mike Laslo described a newer greensand area at Neville Island that made the stools the molds sat on, and David Finch recalled Bollinger Corp., an Ambridge engineering firm, designing new molds for Shenango. Stanley Quick placed Joe De Franco's 1978 photo of P&OV #4 at this foundry.
 
@@ -175,7 +174,7 @@ In late 1960 and January 1961, PC&C agreed to sell wholly owned Green Bag Cement
 
 Marquette became a Gulf & Western subsidiary in 1976 and was sold to **Lone Star Industries** in 1982. Pennsylvania PUC records show truck shipments originating at **Lone Star Cement Company, Neville Island** in 1987.
 
-By the mid-1990s **Kosmos Cement Company** (Southdown 75%, Lone Star 25%) operated cement plants in Kosmosdale, Kentucky, and Pittsburgh, Pennsylvania. A 1996 Allegheny County / EPA order names Kosmos as owner/operator of Portland cement production at 200 Neville Road. Cemex completed its merger with Southdown on 16 November 2000. Eagle Materials bought the Kosmos business, including the Pittsburgh terminal at that address, from the Kosmos Cement Company partnership; the deal closed on 6 March 2020. At the sale Cemex held 75% of Kosmos and a Buzzi Unicem subsidiary the rest. How Lone Star’s 25% passed to Buzzi Unicem is not documented here. Calgon Carbon’s plant (section 6) gives the same street address in EPA and state records; how the two properties came to share it is not documented here. The Kosmos site today is a **cement terminal** (bulk Type IL, masonry, packaged portland), not a kiln plant.
+From 1988 **Kosmos Cement Company** (Southdown 75%, Lone Star 25%) operated cement plants in Kosmosdale, Kentucky, and Pittsburgh, Pennsylvania. A 1996 Allegheny County / EPA order names Kosmos as owner/operator of Portland cement production at 200 Neville Road. Cemex completed its merger with Southdown on 16 November 2000. Eagle Materials bought the Kosmos business, including the Pittsburgh terminal at that address, from the Kosmos Cement Company partnership; the deal closed on 6 March 2020. At the sale Cemex held 75% of Kosmos and a Buzzi Unicem subsidiary the rest. How Lone Star’s 25% passed to Buzzi Unicem is not documented here. Calgon Carbon’s plant (section 6) gives the same street address in EPA and state records; how the two properties came to share it is not documented here. The Kosmos site today is a **cement terminal** (bulk Type IL, masonry, packaged portland), not a kiln plant.
 
 ---
 
@@ -257,7 +256,7 @@ Pittsburgh Coke & Chemical
         │
         ├── Cement (slag portland / Green Bag)
         │       ──► Marquette (1961) ──► Lone Star (1982)
-        │       ──► Kosmos production (by 1996)
+        │       ──► Kosmos production (from 1988)
         │       ──► Eagle Materials terminal (2020)
         │
         ├── Activated carbon ──► Pittsburgh Activated Carbon
@@ -287,7 +286,7 @@ The island industries crews switch are the surviving trade names of this east-en
 
 The island’s industrial railroad ancestor is American Steel & Wire’s **Pittsburgh & Ohio Valley**, interchanging with the **PC&Y** (later Pittsburgh Industrial / Ohio Central / **POHC**).
 
-HART operates in a freelanced 1996–2016 setting. Inside that span every name above can appear: PIR (1996–2000) and then POHC (from December 2000) on the short line, Aristech until Sunoco bought it at the start of 2001, LTV Steel’s Cleveland Works as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
+HART operates in a freelanced December 2000–2016 setting. The Pittsburgh Industrial Railroad (PIR, 1996–2000) ran the short line just before it; the layout opens with the Pittsburgh & Ohio Central (POHC), which took over in December 2000. Inside the span, Aristech can appear only until Sunoco bought it at the start of 2001, LTV Steel’s Cleveland Works as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
 
 Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley_Railroads.md) · [`POHC_Line_Industries_McKees_Rocks_to_Washington.md`](POHC_Line_Industries_McKees_Rocks_to_Washington.md)
 
@@ -334,7 +333,11 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 14. Allegheny County / EPA, Kosmos Cement enforcement order, 1996 (200 Neville Road production).  
     https://www.epa.gov/sites/default/files/2017-08/documents/kosmos_cement.pdf
 
-15. Lone Star Industries 1994 10-K (Kosmos partnership: Southdown 75%, Lone Star 25%; plants in Kentucky and Pittsburgh).
+15. Lone Star Industries, Form 10-K for fiscal 1994, SEC EDGAR accession 0000060195-95-000001 (Kosmos, 75% Southdown and 25% Lone Star, operates the Pittsburgh plant; Southdown manages it; plants in Kentucky and Pittsburgh).  
+    https://www.sec.gov/Archives/edgar/data/0000060195/000006019595000001/0000060195-95-000001.txt
+
+15a. Eagle Materials Form 8-K/A, exhibit 99.1, gives 7 March 1988 as the formation date of the Kosmos partnership.  
+    https://www.sec.gov/Archives/edgar/data/918646/000119312520140702/d886119dex991.htm
 
 16. Eagle Materials / Kosmos acquisition exhibits (Pittsburgh terminal at 200 Neville Road); Kosmos locations page.  
     https://www.kosmoscement.com/locations/

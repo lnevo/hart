@@ -337,7 +337,13 @@ class CrewPages(unittest.TestCase):
                 json.dumps({"groups": [{"id": "g", "label": "G"}], "items": [{"group": "g", "revision": 3}]}),
                 encoding="utf-8",
             )
+            (dest / "docs" / "index.html").write_text(
+                '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>'
+                '<div id="pub-shelf"><p class="muted">Loading…</p></div>',
+                encoding="utf-8",
+            )
             self.assertTrue(portal_nojs_crew.add_shelf(dest))  # a numeric revision is fine
+            self.assertIn('<li><a href="#g">G</a></li>', (dest / "docs" / "index.html").read_text(encoding="utf-8"))
             self.assertIn("<small>Rev 3</small>", (dest / "docs" / "index.html").read_text(encoding="utf-8"))
 
     def test_shelf(self) -> None:
@@ -428,7 +434,7 @@ class Pages(unittest.TestCase):
         out = portal_nojs_pages.render_about(self.real(portal_nojs_pages.ABOUT_REL), data) or ""
         self.assertIn('<h1 id="about-title">About &lt;X&gt;</h1>', out)
         self.assertIn(
-            '<div id="about-sections" data-static><section class="panel"><h2>H</h2><div class="prose"><p>P</p>'
+            '<div id="about-sections" data-static><section class="panel"><h2 id="about-h">H</h2><div class="prose"><p>P</p>'
             '<figure class="about-figure"><img src="../a.jpg" alt="A" loading="lazy"><figcaption>C</figcaption>'
             '</figure><ul><li>B</li></ul><p class="about-links muted">See also: <a href="../x.html">X</a> · '
             '<a href="../y.html">Y</a></p></div></section></div>',
@@ -436,6 +442,8 @@ class Pages(unittest.TestCase):
         )
         self.assertIn('<a class="card" href="../m.html"><h3>M</h3><p>MB</p></a>', out)
         self.assertNotIn("Loading…", out)
+        self.assertIn('<li><a href="#about-h">H</a></li>', out)
+        self.assertIn('<li><a href="#more-title">More</a></li>', out)
 
     def test_articles_drop_the_needs_javascript_note(self) -> None:
         data = {"title": "T", "lede": "L", "items": [{"kind": "K", "title": "A & B", "blurb": "Bl", "href": "a.html"}]}
@@ -667,6 +675,12 @@ class PhotosAndRoster(unittest.TestCase):
     def test_absolute_picture_addresses_are_kept(self) -> None:
         fig = portal_nojs_photos._figure({"title": "T", "src": "https://example.org/a.jpg"}, "../", [])
         self.assertIn('<a href="https://example.org/a.jpg"><img src="https://example.org/a.jpg"', fig)
+
+    def test_thumb_with_a_webp_copy_is_a_picture_like_the_js_gallery(self) -> None:
+        it = {"title": "T", "src": "p/a.jpg", "thumb": "p/t/a.jpg", "thumb_webp": "p/t/a.webp"}
+        fig = portal_nojs_photos._figure(it, "../", [])
+        self.assertIn('<picture><source type="image/webp" srcset="../p/t/a.webp"><img src="../p/t/a.jpg"', fig)
+        self.assertNotIn("<picture>", portal_nojs_photos._figure({"title": "T", "src": "p/a.jpg"}, "../", []))
 
     def test_photos_jump_list_targets_the_sections(self) -> None:
         out = self.photos()

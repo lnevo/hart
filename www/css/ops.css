@@ -289,11 +289,12 @@ picture > source {
   outline-offset: 2px;
 }
 
-/* Skip link (first thing in the header, drawn by js/nav.js): hidden until focused. */
+/* Skip link (first thing in the header, drawn by js/nav.js): off the left edge until focused (above the top it
+   would sit over the sticky header once the page is scrolled). */
 .skip-link {
   position: absolute;
-  left: 0.75rem;
-  top: -3rem;
+  left: -100vw;
+  top: 0.5rem;
   z-index: 100;
   padding: 0.45rem 0.8rem;
   background: var(--brand-bg);
@@ -303,7 +304,7 @@ picture > source {
 }
 
 .skip-link:focus {
-  top: 0.5rem;
+  left: 0.75rem;
   color: var(--on-brand);
 }
 
@@ -2060,29 +2061,48 @@ main:not(.full-bleed) .btn-ghost:hover {
   border-color: var(--rule);
 }
 
+/* A dot is a transparent 48px button (41px on screen at the smallest a dot is drawn) so a thumb can hit it;
+   the 14px dot itself is drawn by ::after. */
 .hotspot {
   position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
-  border: 2px solid var(--hotspot-edge);
-  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border: 0;
+  background: transparent;
   padding: 0;
   cursor: pointer;
-  box-shadow: 0 0 0 1px var(--hotspot-shade);
   z-index: 2;
   /* --hotspot-scale (set on #map-stage by layout-explorer.js) undoes the map's zoom-out, so a dot stays
      a clickable size on screen at Fit. */
   transform: scale(var(--hotspot-scale, 1));
 }
 
-.hotspot.turnout {
+.hotspot::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 17px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--hotspot-edge);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--hotspot-shade);
+}
+
+.hotspot.turnout::after {
   background: var(--ok);
 }
 
-.hotspot.signal {
+.hotspot.signal::after {
   background: var(--signal);
   border-radius: 2px;
+}
+
+/* The control-point menu is for a phone only (the 600px block below shows it). */
+.cp-pick {
+  display: none;
 }
 
 .hotspot.dim {
@@ -2091,9 +2111,13 @@ main:not(.full-bleed) .btn-ghost:hover {
 
 .hotspot.active,
 .hotspot:hover {
-  transform: scale(calc(var(--hotspot-scale, 1) * 1.35));
-  outline: 2px solid var(--marker-hover);
   z-index: 3;
+}
+
+.hotspot.active::after,
+.hotspot:hover::after {
+  transform: scale(1.35);
+  outline: 2px solid var(--marker-hover);
 }
 
 .detail-panel {
@@ -4710,8 +4734,8 @@ html.zoomer-open body {
 
   .btn:hover,
   .card:hover,
-  .hotspot.active,
-  .hotspot:hover {
+  .hotspot.active::after,
+  .hotspot:hover::after {
     transform: none;
   }
 }
@@ -4809,22 +4833,45 @@ html.zoomer-open body {
     min-height: 2.5rem;
   }
 
+  /* Crew-sheet checkboxes: a checkbox ignores padding, so the box itself is 40px square, and the negative
+     margin keeps the row's layout. Screen only, so the printed sheet is unchanged. */
   .steps input {
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: -0.3rem -0.5rem -0.5rem;
+  }
+
+  /* A trail that wraps onto a second line, on a phone: the rows sit 20px apart so the padded links of one row do not overlap
+     those of the next. */
+  @media (max-width: 600px) {
+    .crumb ol {
+      row-gap: 1.3rem;
+    }
+  }
+
+  /* Home icon at the head of a breadcrumb: 24px wide drawn, so the hit area grows to the left, into the page
+     margin, and stays clear of the next crumb. */
+  .crumb .crumb-home {
+    padding-left: 1rem;
+    margin-left: -1rem;
+  }
+
+  .back-top a {
+    display: inline-block;
+    padding: 0.65rem 0.5rem;
+    margin: -0.65rem -0.5rem;
+  }
+
+  /* Short cell links ("p.125") grow sideways too. */
+  td a {
+    padding-inline: 0.5rem;
+    margin-inline: -0.5rem;
   }
 
   /* 44 x 44px hit area on the footer links (padding and an equal negative margin keep the look). */
   .site-footer a {
-    padding: 0.8rem 0.5rem;
-    margin: -0.8rem -0.5rem;
-  }
-
-  /* The layout map dots keep their drawn size; a transparent square around each (44px at the smallest the dot is drawn) takes the click. */
-  .hotspot::before {
-    content: "";
-    position: absolute;
-    inset: -21px;
+    padding: 0.8rem 0.25rem;
+    margin: -0.8rem -0.25rem;
   }
 
   /* Long URLs and file paths wrap instead of widening a phone page. */
@@ -4840,5 +4887,184 @@ html.zoomer-open body {
     aspect-ratio: auto !important;
     height: 70vh;
     max-height: none;
+  }
+
+  /* A dot at the map's edge reaches 20px past it; the gap keeps that clear of the zoom buttons above. */
+  .explorer-page .toolbar {
+    margin-bottom: 1.5rem;
+  }
+
+  /* The control-point menu: a labelled select with a 40px target, and a line saying what the map now shows. */
+  label.cp-pick {
+    display: block;
+    flex-basis: 100%;
+    margin-bottom: -0.25rem;
+    font-weight: 600;
+  }
+
+  select.cp-pick {
+    display: block;
+    flex-basis: 100%;
+    min-height: 2.5rem;
+  }
+
+  /* The Switches and Masts checkboxes: the box itself is 40px, as on the crew sheets. */
+  label.chip input {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: 0;
+  }
+}
+
+/* Footer on a phone: the text wraps to several lines, so lines are 40px apart and the link boxes meet without
+   overlapping; the padding trick above is not needed here. */
+@media screen and (max-width: 640px) {
+  .site-footer {
+    line-height: 2.5rem;
+    padding-block: 0.4rem;
+  }
+
+  .site-footer a {
+    padding-block: 0;
+    margin-block: 0;
+  }
+}
+
+/* Tab buttons: 40px tall on a phone. */
+@media (max-width: 640px) {
+  .panel-tabs button {
+    min-height: 2.5rem;
+  }
+}
+
+/* Table links on a phone: the padded boxes of neighbouring links ("p.71, p.87, ...") and of rows 30px apart
+   overlap, so each link is its own 40px box and a row with a link is at least 40px tall. Only cells that are
+   nothing but links (td.refs, or a lone link) get the box; a link inside a sentence stays inline, wraps and
+   keeps the padding and margin set above. */
+@media screen and (max-width: 640px) {
+  td.refs a,
+  td > a:only-child {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0;
+    margin: 0;
+  }
+}
+
+/* A line of links ("Related: A · B · C") on a phone: the links are flex items, each its own 40px-tall rectangle, so a
+   link that wraps does not overlap the ones beside it. A lone link in its own paragraph grows by padding with an equal
+   negative margin. */
+@media screen and (max-width: 640px) {
+  p.link-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.4rem;
+  }
+
+  p.link-line a {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding-block: 0;
+    margin-block: 0;
+  }
+
+  p.lone-link a {
+    display: inline-block;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
+  /* The answer-key pages (exam/answers.html, play/answers.html): the rule buttons grow to 40px, and the Hide answers
+     checkbox is drawn 40px square with a negative margin that keeps its row. */
+  .xa-ref {
+    min-height: 2.5rem;
+  }
+
+  main .xa-tools {
+    row-gap: 1rem;
+  }
+
+  main .xa-back {
+    margin-top: 1.3rem;
+  }
+
+  .xa-back a {
+    display: inline-block;
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
+  }
+
+  .xa-tools input[type="checkbox"] {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: -0.85rem;
+  }
+}
+
+/* Link lists and link lines on a phone: each link is a 40px-tall box, so lines of links, "see also" lines and
+   contents chips no longer sit closer than a finger. Phone only; a desktop page is unchanged. */
+@media screen and (max-width: 640px) {
+  .ai-see a,
+  .feature-more a,
+  .explainer-more a,
+  .about-links a,
+  .xa-top a,
+  .xa-toc a,
+  .video-meta a,
+  .spot-meta a,
+  .ai-pager a,
+  .person p a,
+  .saying a,
+  p.code a,
+  .ap-list .ap-rule,
+  .cc-list li a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+    margin-block: 0;
+  }
+
+  small a,
+  main li > a:only-child {
+    display: inline-block;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    padding-block: 0.5rem;
+  }
+
+  /* A short word ("article", 36px wide) grows to 40px sideways; the equal negative margin keeps the text where it was. */
+  small a {
+    padding-inline: 0.25rem;
+    margin-inline: -0.25rem;
+  }
+
+  .feature-toc a {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+  }
+
+  /* Door links (home page) wrap into lines 31px apart, so their 40px boxes overlap; the lines move to 40px
+     apart and the short ones ("LCOS") grow sideways into the column gap. */
+  .door-links {
+    row-gap: 1.1rem;
+  }
+
+  .door-links a {
+    padding-inline: 0.5rem;
+    margin-inline: -0.5rem;
+  }
+
+  .btn,
+  .shelf .actions .btn {
+    min-height: 2.5rem;
   }
 }

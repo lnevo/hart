@@ -147,7 +147,10 @@ function execSummary(X){
   rows.push(['Active projects',X.projects.length?'<ul>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a><span class="mute">:</span>&nbsp; <span class="mono">${p.running} running · ${p.review} in review${p.blocked?` · <span class="bad">${p.blocked} blocked</span>`:''} · ${p.merged_today.length} merged today</span></li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
   // Needs attention lists only the decisions waiting for the owner's answer (owner, 2026-12-06); problems agents
   // work on (red main, failed checks, stopped lands) are the muted "Agents are handling" row.
-  rows.push(['Needs attention',X.decisions?.length?decisionsList(X.decisions):'<span class="ok">Nothing waits for you.</span>']);
+  // The one exception: an owner notice the build raised without GitHub (summary.notices), above the decisions.
+  const N=(X.attention||[]).filter(a=>a.kind==='notice');
+  const notes=N.length?'<ul>'+N.map(a=>`<li class="bad">${esc(a.text)}</li>`).join('')+'</ul>':'';
+  rows.push(['Needs attention',notes+(X.decisions?.length?decisionsList(X.decisions):notes?'':'<span class="ok">Nothing waits for you.</span>')]);
   if(X.waiting.length) rows.push(['Waiting on the owner','<ul>'+X.waiting.map(q=>`<li><span class="mute">${esc(q.title)}:</span> ${esc(q.text)}</li>`).join('')+'</ul>']);
   const H=X.handling||[];
   if(H.length) rows.push(['Agents are handling','<ul class="mute">'+H.map(a=>`<li>${a.url?`<a class="mute" href="${esc(a.url)}"${Portal.out(a.url)}>${esc(a.text)}</a>`:esc(a.text)}</li>`).join('')+'</ul>']);
@@ -284,9 +287,12 @@ function load(D){
     series:[{key:k,color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r[k]}${u==='count'?'':'%'}</b>`}));
 }
 function prs(D){
-  $('#prnote').innerHTML=`${D.open_prs.length} open · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
-  const rows=[...D.open_prs.map(p=>({...p,state:'open'})),...D.merged.slice(0,MERGED_SHOWN).map(p=>({...p,state:'merged'}))];
-  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.checks==='fail'?' <span class="mute" title="an agent is on it; not a decision for the owner">(check failed)</span>':''}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
+  // Open PRs no lane lists (work.json unowned, lane U-L13) are a group of their own, after the others.
+  const U=new Set(D.unowned||[]), mine=D.open_prs.filter(p=>!U.has(p.number)), loose=D.open_prs.filter(p=>U.has(p.number));
+  $('#prnote').innerHTML=`${D.open_prs.length} open${loose.length?` · ${loose.length} unowned`:''} · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
+  const rows=[...mine.map(p=>({...p,state:'open'})),...loose.map(p=>({...p,state:'open',unowned:true})),...D.merged.slice(0,MERGED_SHOWN).map(p=>({...p,state:'merged'}))];
+  const head=p=>p.unowned&&p===rows.find(r=>r.unowned)?'<tr><th colspan="4">Unowned: no lane takes these</th></tr>':'';
+  $('#prtable').innerHTML='<tbody>'+rows.map(p=>`${head(p)}<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.checks==='fail'?' <span class="mute" title="an agent is on it; not a decision for the owner">(check failed)</span>':''}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
 }
 function deploys(D){
   $('#deptable').innerHTML=D.deploys.length?'<tbody>'+D.deploys.slice(0,FEED_SHOWN).map(d=>

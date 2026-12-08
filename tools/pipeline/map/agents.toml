@@ -212,9 +212,10 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; memory folder check."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; memory folder check. After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
+  { to = "tools/agent/worktree_mirrors.py", label = "links mirrors" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
   { to = "tools/agent/lanes.py", label = "runs status --short" },
   { to = "tools/agent/inflight.py", label = "starts refresh in the background" },
@@ -233,6 +234,18 @@ links = [
   { to = "tools/status/work.py", label = "pr_lane, coordinator, eta_at" },
   { to = "tools/agent/takeover_ship.py", label = "starts from the main checkout" },
   { to = "tools/agent/eta.py", label = "open_etas" },
+]
+
+[[node]]
+id = "tools/agent/project_close.py"
+label = "project_close.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/project_close.py"
+desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Coordinator line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done."
+links = [
+  { to = "tools/agent/events.py", label = "project done event" },
+  { to = "tools/agent/lanes.py", label = "open_etas ends the ETAs" },
 ]
 
 [[node]]
@@ -327,7 +340,7 @@ label = "lane_row.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/lane_row.py"
-desc = "make wt PROJECT= LANE=: warns when the project page on origin/main has no Lanes table row for the lane; the status portal reads a lane's description from that row."
+desc = "make wt PROJECT= LANE=: stops before the worktree is made when the project page on origin/main has no Lanes table row for the lane and no WHAT= is given; the status portal reads a lane's description from that row or the logged WHAT."
 links = [
   { to = "tools/status/work.py", label = "imports" },
 ]
@@ -346,8 +359,17 @@ links = [
   { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/agent/worktree_events.py", label = "imports" },
   { to = "tools/agent/worktree_submodule.py", label = "imports" },
+  { to = "tools/agent/worktree_mirrors.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
 ]
+
+[[node]]
+id = "tools/agent/worktree_mirrors.py"
+label = "worktree_mirrors.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_mirrors.py"
+desc = "Links the main checkout's gitignored mirrors (media/, ops/car-cards/, ops/hart-ops/.venv) into a worktree under .claude/worktrees/ as symlinks, nothing copied, and lists them in the shared info/exclude so the worktree stays clean. Never replaces a path already there and never links into the main checkout. Run by make wt, worktrees.py submodules (tools/check.sh) and the sweep hook after each Bash call, which covers the workflow harness's worktrees. git worktree remove deletes the links, not the originals."
 
 [[node]]
 id = "tools/agent/worktree_events.py"
@@ -563,9 +585,31 @@ label = "agent_outcomes.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/agent_outcomes.py"
-desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log (the log holds no override or later run, so real against false is not measured); review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
+desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log, each sorted real, false, not sorted or from a test by block_split.py; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
 links = [
   { to = "tools/agent/report_cards.py", label = "cards.ax.outcomes" },
+]
+
+[[node]]
+id = "tools/agent/block_split.py"
+label = "block_split.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/block_split.py"
+desc = "Lane S-L4, read-only: sorts each line of the guard block log (~/.cache/hart/hooks/blocks.jsonl) real (the guard stopped what a ruling or the subagent rules forbid: a commit, stash, branch change, push, pkill -f, the main checkout) or false (a legitimate command, such as an edit script whose strings name git, a restore of the agent's own file, a value set in the same line) by the command's shape per rule (block_shapes.csv); a line with no command or an unlisted rule is not sorted, and one from a test session (no UUID) counts as a test. A shape is a regex on the logged command, so the split is an estimate; the sample behind it is in the S-L4 PR."
+links = [
+  { to = "tools/agent/agent_outcomes.py", label = "blocks.real and false" },
+]
+
+[[node]]
+id = "tools/agent/block_shapes.csv"
+label = "guard block shapes"
+kind = "structured"
+status = "live"
+path = "tools/agent/block_shapes.csv"
+desc = "Hand-kept shapes for block_split.py: per guard rule, in order, a kind (real or false) and a regex on the logged command; the first that matches decides."
+links = [
+  { to = "tools/agent/block_split.py" },
 ]
 
 [[node]]
@@ -585,8 +629,9 @@ label = "housekeeping.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/housekeeping.py"
-desc = "make housekeeping (hourly launchd agent, make housekeeping-install), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs owner_notify.py check (--dry-run with DRY=1). main_state gives orient its line about the main checkout."
+desc = "make housekeeping (hourly launchd agent, make housekeeping-install), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). main_state gives orient its line about the main checkout."
 links = [
+  { to = "tools/agent/dependabot_batch.py", label = "weekly batch" },
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
   { to = "tools/agent/owner_notify.py", label = "runs check (hourly)" },
@@ -598,7 +643,7 @@ label = "owner_notify.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/owner_notify.py"
-desc = "Lane P-L29: notifies the owner only when they must act. Triggers: an owner decision waiting (tools/agent/decisions.py waiting(), lane P-L27; skipped while absent), main's check failed twice in a row (cancelled runs skipped; once per streak), one guard rule blocking twice in one session today (hook block log; once per rule a day), a lane of a running project past its make note ETA by 30 minutes with no merged PR (lanes matched as make lanes does: lanes.pr_lane and lanes.lane_key, so case does not split a lane; a sweep removal logged by branch only ends the lane its worktree named; a later ETA note does not reopen an ended lane), and an automatic compaction of a main session while a lane runs (precompact reads a PreCompact hook payload; hooks see compaction only as it starts). Each notice is a `notice` event (portal feed) and, once per key, a comment by github-actions[bot] mentioning the owner on the Owner notices issue: local triggers start the owner-notice workflow (gh workflow run, one run per check), which posts; main red is posted by that workflow after a failed check run on main. make notify and make housekeeping run check; DRY=1 names the notices only. check reads the issue's key marks: a key on the issue is never given again; a key sent an hour ago or more and not on the issue (the workflow run failed or was cancelled) is sent again, as is one the workflow could not be started for. An ImportError raised inside decisions.py is reported, not read as the module being absent."
+desc = "Lane P-L29: notifies the owner only when they must act. Triggers: an owner decision waiting (tools/agent/decisions.py waiting(), lane P-L27; skipped while absent), main's check failed twice in a row (cancelled runs skipped; once per streak), one guard rule blocking twice in one session today (hook block log; once per rule a day), a lane of a running project past its make note ETA by 30 minutes with no merged PR (lanes matched as make lanes does: lanes.pr_lane and lanes.lane_key, so case does not split a lane; a sweep removal logged by branch only ends the lane its worktree named; a later ETA note does not reopen an ended lane), and an automatic compaction of a main session while a lane runs (precompact reads a PreCompact hook payload; hooks see compaction only as it starts). Each notice is a `notice` event (portal feed) and, once per key, a comment by github-actions[bot] mentioning the owner on the Owner notices issue: local triggers start the owner-notice workflow (gh workflow run, one run per check), which posts; main red is posted by that workflow after a failed check run on main. make notify and make housekeeping run check; DRY=1 names the notices only. check reads the issue's key marks: a key on the issue is never given again; a key sent an hour ago or more and not on the issue (the workflow run failed or was cancelled) is sent again, as is one the workflow could not be started for. An ImportError raised inside decisions.py is reported, not read as the module being absent. Portal triggers (ux-eight lane U-L13): after_build, called by tools/status/build.py's minute build (only when it samples), writes ~/.cache/hart/status/last-build.json and raises portal-github (once a day) when GitHub was not read; each key is raised once, delivered or not, so an outage gives one notice in the portal feed, not one a minute. Only check raises portal-stale, when that stamp is older than 10 minutes: the minute build's own gap is a Mac sleep, since cron does not run while the Mac sleeps."
 links = [
   { to = "tools/agent/events.py", label = "notice events" },
   { to = "tools/agent/lanes.py", label = "lane line and key" },
@@ -689,6 +734,84 @@ links = [
   { to = "tools/agent/report_cards.py" },
 ]
 
+[[node]]
+id = "tools/agent/report_card_measures.py"
+label = "report_card_measures.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/report_card_measures.py"
+desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas, the areas scored once site-wide and the measures each slice runs. ux_measure.py measures the slices' pages (.claude/workflows/rescore.js runs it); exits 1 when the UX card has no slices or area table, so the workflow reports UX as not measured."
+links = [
+  { to = "docs/report-cards/scores.json", label = "reads the card titles" },
+  { to = "tools/agent/ux_measure.py", label = "UX slice pages" },
+]
+
+[[node]]
+id = "tools/agent/ux_measure.py"
+label = "ux_measure.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_measure.py"
+desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, cached by commit; the rescore workflow copies its scores."
+links = [
+  { to = "docs/report-cards/scores.json", label = "UX area scores, through the rescore workflow" },
+]
+
+[[node]]
+id = "tools/agent/ux_cdp.py"
+label = "ux_cdp.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_cdp.py"
+desc = "ux_measure.py's DevTools client, standard library only: starts headless Chrome on a free port, one WebSocket for every tab's session, device metrics, cache off, script execution off for the JS-off render, and the bytes each tab transferred."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_pages.py"
+label = "ux_pages.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_pages.py"
+desc = "ux_measure.py's page lists: turns each UX slice's prose (names, folders, 'every page under', grouped names) into sitemap paths, and reports a name on no page or on two."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_probe.js"
+label = "ux_probe.js"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_probe.js"
+desc = "The page side of ux_measure.py, run in Chrome: tap targets, overflow, jump lists, links and ids, metadata, keyboard reach of scrollers and tablists, text in main, the scroll-through."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_rubric.toml"
+label = "UX rubric"
+kind = "structured"
+status = "live"
+path = "tools/agent/ux_rubric.toml"
+desc = "Hand-kept rules for make ux-measure: the ladders from share failing to an area score, each area's thresholds with the reason for each, the pinned axe-core with its hashes, the colour-contrast treatment and the run timings. Frozen for the ux-eight wave."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_content.toml"
+label = "UX content checklist"
+kind = "structured"
+status = "live"
+path = "tools/agent/ux_content.toml"
+desc = "The fixed list of claims and known conflicts between pages that the rescore's Content and value reviewer answers one by one, with the audiences scored."
+links = [
+  { to = "docs/report-cards/scores.json", label = "Content and value, through the rescore workflow" },
+]
+
 [[link]]
 from = ".cursor"
 to = ".claude/hooks/cursor_adapter.py"
@@ -739,7 +862,7 @@ label = "status work.py"
 kind = "generator"
 status = "live"
 path = "tools/status/work.py"
-desc = "Status portal work data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks from the event log, gh, wiki/projects and the hook block log; writes data/work.json in the portal build."
+desc = "Status portal work data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks from the event log, gh, wiki/projects and the hook block log; writes data/work.json in the portal build. A lane's description is the first `what` a lane, worktree or note event logged (the lane workflow's first make note WHAT=, make wt WHAT=), else the first sentence of its What or Work cell in any page table whose first column is Lane."
 links = [
   { to = "tools/status/build.py", label = "data/work.json" },
 ]
@@ -772,9 +895,43 @@ label = "status summary.py"
 kind = "generator"
 status = "live"
 path = "tools/status/summary.py"
-desc = "The work page's executive summary and in-progress lines (process-reset lane P-L32), from work.json and the scores master: main's last completed check run, card letters with their trend (report_cards_page.letter), per active project its goal, ETA and lanes by state (lanes also from PRs whose body opens 'Lane <id> of wiki/projects/<page>.md'), questions waiting on the owner (waiting_on_owner, today the pages' 'Waiting on the owner' sections; P-L27 replaces its source), what needs attention (the decisions waiting for the owner's answer, from decisions.waiting) and what agents are handling (red main, open PRs whose checks failed, lands that stopped). work.py calls its page and check parsers; build.py writes data/summary.json."
+desc = "The work page's executive summary and in-progress lines (process-reset lane P-L32), from work.json and the scores master: main's last completed check run, card letters with their trend (report_cards_page.letter), per active project its goal, ETA and lanes by state (lanes also from PRs whose body opens 'Lane <id> of wiki/projects/<page>.md'), questions waiting on the owner (waiting_on_owner, today the pages' 'Waiting on the owner' sections; P-L27 replaces its source), what needs attention (the decisions waiting for the owner's answer, from decisions.waiting) and what agents are handling (red main, open PRs whose checks failed, lands that stopped, the lanes missing data from work_check.py). work.py calls its page and check parsers; build.py writes data/summary.json."
 links = [
   { to = "tools/status/build.py", label = "data/summary.json" },
+]
+
+[[node]]
+id = "tools/status/close_rules.py"
+label = "close_rules.py"
+kind = "generator"
+status = "live"
+path = "tools/status/close_rules.py"
+desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Coordinator and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs form the dependabot project's weekly lane, its ETA the next Monday 09:00; the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
+links = [
+  { to = "tools/status/work.py", label = "imports" },
+  { to = "tools/agent/dependabot_batch.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/agent/dependabot_batch.py"
+label = "dependabot_batch.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/dependabot_batch.py"
+desc = "make dependabot-batch (ux-eight lane U-L13): the weekly Dependabot batch lane. Lists every open Dependabot PR from one gh pr list call: to land, the ones whose required check passed and that change nothing under .github/ (an action bump changes what CI runs, so it waits for a review, land.py's RISKY rule); the rest to report with the reason. LOG=1 logs a lane event for the dependabot project's weekly lane, which the status portal shows. Housekeeping's hourly run calls it with --due --land --log: --due does nothing once a batch was logged since the last Monday 09:00 (close_rules.BATCH_DAY, BATCH_HOUR), so a Mac asleep at 09:00 runs it at its next hourly run; --land starts land.py's background job for each PR to land and logs any that did not start. GitHub's own auto-merge (dependabot-automerge.yml) never merges these PRs on its own: main requires a branch up to date with it, and only land.py updates the branch."
+links = [
+  { to = "tools/agent/events.py", label = "lane event" },
+]
+
+[[node]]
+id = "tools/status/work_check.py"
+label = "work_check.py"
+kind = "generator"
+status = "live"
+path = "tools/status/work_check.py"
+desc = "The data check over work.json (ux-eight lanes U-L12 and U-L13): counts the lanes with no description (a closed, merged, done or failed lane of a done project needs none), running with no ETA, in review or CI with no ETA, running in a paused project, made from a coordinator or project event, or with an unknown status; the projects done but showing a coordinator, ETA or running lane, running with every lane merged, or running with no lanes and nothing they wait on; open PRs in no lane and not in the unowned group; and GitHub not read with no portal notice raised today (work.json's github_notice, which work.py sets from every event since DAYS and build.py sets again after the notice is raised); one Check entry per count. summary.py puts 'lanes missing data: N' under 'Agents are handling' in the minute portal build; tools/audit/tests/test_work_check.py runs it on work.json built from a fixture, so work.py dropping a field fails CI. CLI: python3 tools/status/work_check.py work.json [--list], exit 1 on a gap, 2 when unreadable."
+links = [
+  { to = "tools/status/summary.py", label = "imports" },
 ]
 
 [[node]]

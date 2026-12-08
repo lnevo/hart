@@ -8,7 +8,7 @@ stays on main for pulls and deploys.
   worktrees.py new <topic> [--agent claude]   create .claude/worktrees/<topic> on
                                               agent/<agent>/<topic> from origin/main
   worktrees.py sweep [--dry-run] [--keep DIR] remove merged worktrees and idle ones with nothing new
-  worktrees.py submodules [PATH]              check out CHECK_SUBMODULES where missing
+  worktrees.py submodules [PATH]              check out CHECK_SUBMODULES and link the mirrors where missing
                                               (tools/check.sh runs it, for worktrees not made by new)
 
 `new` links the gitignored mirrors the website build and the hart-ops tests need
@@ -37,8 +37,8 @@ reported "outside, kept"), and vendor submodules (SKIP_SUBMODULES) are never ent
 is fetched, whatever it is called. One whose PR closed unmerged goes once clean, its branch
 gone from origin and its commit on a remote; otherwise it is kept for a look (worktree_closed.judge). That rule needs
 commits beyond the default branch or the closed head under its commit: a new worktree on main that reuses an old
-topic name is left to the idle rule. No worktree is
-removed while a live process runs in it, and a merged, clean agent-* worktree goes even while its session's lock is
+topic name is left to the idle rule. A live process in a worktree keeps it, except a stale holder a day after the
+merge (an orphaned http.server, shell or watcher, ended first), and a merged, clean agent-* worktree goes even while its session's lock is
 live (worktree_busy.py). Runs from the merge hook and at session start (.claude/hooks/worktree_sweep.py), and after
 each land, after make land-wait and hourly (tools/agent/housekeeping.py).
 """
@@ -67,25 +67,20 @@ from worktree_rules import (
     nothing_unique_since,
     open_branches,
 )
-from worktree_busy import RELEASED, Busy, agent_lock_released
+from worktree_busy import RELEASED, Busy, Waiting, agent_lock_released
 import worktree_closed
 import progress_keep
 from worktree_events import record_new, record_removed
 from worktree_submodule import init_submodule
+from worktree_mirrors import link_mirrors
 
 ROOT = Path(__file__).resolve().parents[2]
-MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
 # Submodules the checks import from: the schematic-maps plugin behind make panels and the Layout Editor tests.
 CHECK_SUBMODULES = ("external/model-railroad-skills",)
 TOPIC = re.compile(r"[a-z0-9]+([-_][a-z0-9]+)*")
 GRACE = timedelta(minutes=30)
 # Files in a worktree's git dir that mean an operation is stopped part way; such a worktree is never removed.
 IN_PROGRESS = ("rebase-merge", "rebase-apply", "BISECT_LOG", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
-
-
-class Waiting(str):
-    """Why a worktree is kept, when a later sweep removes it without anyone acting (a live lock, the grace period,
-    the detached idle time). Any other reason is a plain str and needs a look; sweep_repo words the line by it."""
 
 
 @dataclass
@@ -348,7 +343,7 @@ def plan(
     `merged(tree)` returns when its work was merged, or None while it is open work; `why_open(tree)`, when given,
     names why such a worktree stays (None for plain open work, which is not listed). With `home` (the repository's
     own .claude/worktrees/ folder; given for submodules only) a worktree anywhere else is never removed: it may be
-    another session's working copy. `busy(path)` names what runs in a worktree (worktree_busy.Busy.why), which keeps
+    another session's working copy. `busy(path, merged_for)` names what runs in a worktree (Busy.judge), which keeps
     it; it is asked last, for a worktree that would otherwise go, so a sweep with nothing to remove scans nothing; `released(tree, merged_for)` is True when a live lock no longer keeps it (worktree_busy.agent_lock_released).
     `landed(tree)` is True for the worktree of a PR make land just merged with main green: it skips GRACE only.
     """
@@ -376,8 +371,8 @@ def plan(
             )
         elif dirty(tree.path):
             kept.append((tree, "merged, but has uncommitted or untracked changes"))
-        elif busy and (held := busy(tree.path)):  # last: the process scan runs only once a removal is due
-            kept.append((tree, Waiting(held)))
+        elif busy and (held := busy(tree.path, now - when)):  # last: the process scan runs only once a removal is due
+            kept.append((tree, held))
         else:
             remove.append(tree)
     return remove, kept
@@ -596,7 +591,7 @@ def sweep_repo(
         is_dirty,
         home=home,
         why_open=why_open,
-        busy=busy.why,
+        busy=busy.judge,
         released=released,
         landed=lambda t: bool(landed) and t.branch == landed and not t.locked and on_base(t, main, base),
     )
@@ -611,7 +606,8 @@ def sweep_repo(
             )
             break
         if dry_run:
-            lines.append(f"would remove {tree.path} ({label})")
+            ends = "".join(f"; would end {h.words()}" for h in busy.to_end.get(tree.path, []))
+            lines.append(f"would remove {tree.path} ({label}){ends}")
             continue
         began = time.monotonic()
         try:
@@ -626,13 +622,16 @@ def sweep_repo(
             except OSError as err:
                 refused = f"copying its progress files failed: {err}"
             else:
-                refused = remove_worktree(tree.path, main) if os.path.isdir(tree.path) else None
+                refused = busy.end(tree.path) or (
+                    remove_worktree(tree.path, main) if os.path.isdir(tree.path) else None
+                )
             if refused:
                 if tree.locked:  # put the lock back as it was, so the refusal changes nothing
                     git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
-                lines.append(f"kept {tree.path}: {refused}")
+                ended = "".join(f"; {note}" for note in busy.ended.get(tree.path, []))
+                lines.append(f"kept {tree.path}: {refused}{ended}")
                 continue
-            cleanup = after_removal(tree, main)
+            cleanup = busy.ended.get(tree.path, []) + after_removal(tree, main)
             record_removed(tree)
         finally:
             clock.removing += time.monotonic() - began
@@ -728,21 +727,6 @@ def git_ok(*args: str, cwd: str | Path | None = None) -> bool:
     return subprocess.run(["git", "-C", str(cwd or ROOT), *args], capture_output=True, timeout=60).returncode == 0
 
 
-def exclude_mirrors(main: Path) -> None:
-    """List the mirror links in the shared info/exclude: .gitignore's `.venv/` matches only a
-    directory, so a symlink would show as untracked and the sweep would keep the worktree."""
-    common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=main))
-    exclude = common / "info" / "exclude"
-    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.exists() else []
-    missing = [f"/{rel}" for rel in MIRRORS if f"/{rel}" not in have]
-    if missing:
-        exclude.parent.mkdir(parents=True, exist_ok=True)
-        with exclude.open("a", encoding="utf-8") as f:
-            f.write(
-                "".join(f"{line}\n" for line in ["# agent worktree mirror links (tools/agent/worktrees.py)", *missing])
-            )
-
-
 def new(topic: str, agent: str) -> Path:
     """A worktree for `topic` on the branch agent/<agent>/<topic>, from origin/main, its mirrors linked.
     WorktreeError on a bad topic or a folder already there; GitCommandError when git fails."""
@@ -758,12 +742,7 @@ def new(topic: str, agent: str) -> Path:
     except GitCommandError as err:
         print(f"warning: {err}; the worktree starts from origin/main as last fetched", file=sys.stderr)
     git("worktree", "add", "-q", "-b", branch, str(path), "origin/main", cwd=main)
-    exclude_mirrors(main)
-    for rel in MIRRORS:
-        src, dst = main / rel, path / rel
-        if src.exists() and not dst.exists():
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.symlink_to(src)
+    link_mirrors(path, main, Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=main)))
     init_check_submodules(path, main)
     return path
 
@@ -790,10 +769,9 @@ def main(argv: list[str] | None = None) -> int:
     p_new = sub.add_parser("new", help="create a worktree for a task")
     p_new.add_argument("topic")
     p_new.add_argument("--agent", default="claude")
-    p_new.add_argument(
-        "--project", default="", help="the wiki/projects page (no .md) the work belongs to, for the status portal"
-    )
+    p_new.add_argument("--project", default="", help="the wiki/projects page (no .md) of the work, for the portal")
     p_new.add_argument("--lane", default="", help="the lane id on that project, as in 3-L7")
+    p_new.add_argument("--what", default="", help="the lane's one-line description, for the status portal")
     p_subs = sub.add_parser("submodules", help="check out the submodules the checks need, if missing")
     p_subs.add_argument("path", nargs="?", default=".", help="the checkout (default: the current folder)")
     p_sweep = sub.add_parser("sweep", help="remove worktrees whose PR is merged")
@@ -812,7 +790,7 @@ def main(argv: list[str] | None = None) -> int:
 def run(args: argparse.Namespace) -> int:
     if args.cmd == "new":
         path = new(args.topic, args.agent)
-        record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane)
+        record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane, args.what)
         print(path)
     elif args.cmd == "submodules":
         try:
@@ -823,6 +801,8 @@ def run(args: argparse.Namespace) -> int:
         if not found:
             print(f"warning: {args.path} is not a git checkout; no submodules checked out", file=sys.stderr)
             return 1
+        common = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)
+        link_mirrors(Path(top), Path(found[0].path), Path(common))
         return 0 if init_check_submodules(Path(top), Path(found[0].path)) else 1
     else:
         for line in sweep(args.dry_run, args.keep, args.budget, args.landed) or ["no merged worktrees"]:

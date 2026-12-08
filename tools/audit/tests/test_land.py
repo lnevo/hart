@@ -733,7 +733,7 @@ class Ends(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads((logs / "12.result").read_text())["code"], 0)
         self.assertFalse((logs / "12.pid").exists(), "the PID file goes with the result")
-        self.assertEqual([(e["kind"], e["commit"]) for e in events], [("merge", MERGE)])
+        self.assertEqual([(e["kind"], e.get("commit")) for e in events], [("merge", MERGE), ("land", None)])
         self.assertIn(f"land of #12 ended with exit 0: merged {MERGE}, main green", out)
         self.assertEqual(got, [{"landed": "agent/x"}])
         self.assertIn("swept 2", out)

@@ -20,11 +20,13 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
+import block_split  # noqa: E402
 import friction  # noqa: E402
 
 DAYS = 7
 LIMIT = 500
-PR_FIELDS = "number,state,mergedAt,closedAt,body"
+PR_FIELDS = "number,state,mergedAt,closedAt,body,files"
+PAGES = "wiki/projects/"
 LANE = re.compile(r"(?m)^Lane:\s*(.+?)\s*$")
 REVIEWED = re.compile(r"(?m)^Reviewed:.*$")
 FINDINGS = re.compile(r"(\d+) findings?\b")
@@ -32,7 +34,6 @@ FIXED_AFTER = re.compile(r"(\d+) fixed after finding-verifier")
 CONFIRMED = re.compile(r"confirmed (\d+)|(\d+) confirmed")
 PLAUSIBLE = re.compile(r"(\d+) plausible")
 ALL_CONFIRMED = re.compile(r"\ball (?:\w+ )?confirmed\b")
-FALSE_SPLIT = "the block log records neither an override nor a later run of the same command"
 Fetch = Callable[[str], list[dict[str, Any]]]
 
 
@@ -69,8 +70,16 @@ def lane_of(body: object) -> str | None:
     return found[1].split()[-1] if found else None
 
 
+def page_record(pr: Mapping[str, Any]) -> bool:
+    # why: a PR that changes only project pages is the coordinator's record of a lane, not a lane PR landed again
+    paths = [f.get("path") for f in pr.get("files") or [] if isinstance(f, dict)]
+    return bool(paths) and all(isinstance(p, str) and p.startswith(PAGES) for p in paths)
+
+
 def land_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any]:
-    closed_prs = [(lane_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since)]
+    closed_prs = [
+        (lane_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since) and not page_record(p)
+    ]
     lane_prs = [(lane, p) for lane, p in closed_prs if lane is not None]
     merged = sorted(((p["mergedAt"], lane, p["number"]) for lane, p in lane_prs if p.get("mergedAt")))
     seen: set[str] = set()
@@ -146,9 +155,19 @@ def review_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, A
     }
 
 
-def block_outcomes(events: Iterable[friction.Event], since: str) -> dict[str, Any]:
+def block_outcomes(
+    events: Iterable[friction.Event], since: str, split: Mapping[str, Mapping[str, int]] | None = None
+) -> dict[str, Any]:
     rules = Counter(e.what for e in events if e.kind == "block" and e.day >= since)
-    return {"total": sum(rules.values()), "by_rule": dict(rules.most_common()), "real": None, "false": None}
+    kinds: Counter[str] = Counter()
+    for by_kind in (split or {}).values():
+        kinds.update(by_kind)
+    return {
+        "total": sum(rules.values()),
+        "by_rule": dict(rules.most_common()),
+        **{kind: kinds[kind] for kind in ("real", "false", "unknown", "test")},
+        "split_by_rule": {rule: dict(by_kind) for rule, by_kind in (split or {}).items()},
+    }
 
 
 def turn_outcomes(events: Iterable[friction.Event], since: str) -> dict[str, Any]:
@@ -167,15 +186,17 @@ def collect(
     start = today - datetime.timedelta(days=days - 1)
     since = start.isoformat()
     out: dict[str, Any] = {"since": since, "until": today.isoformat(), "days": days, "unreadable": {}}
-    missing = {"blocks real or false": FALSE_SPLIT}
+    missing: dict[str, str] = {}
     try:
         prs = fetch(since)
         out["land"], out["reviews"] = land_outcomes(prs, since), review_outcomes(prs, since)
     except OutcomeError as err:
         missing["land"] = missing["reviews"] = str(err)
     try:
-        src = friction.read_blocks(blocks_path or Path(friction.block_log_path()))
-        out["blocks"], out["unreadable"]["blocks"] = block_outcomes(src.events, since), src.unreadable
+        path = blocks_path or Path(friction.block_log_path())
+        src = friction.read_blocks(path)
+        split = block_split.split(block_split.read_rows(path), since)
+        out["blocks"], out["unreadable"]["blocks"] = block_outcomes(src.events, since, split), src.unreadable
     except friction.FrictionError as err:
         missing["blocks"] = str(err)
     try:
@@ -198,7 +219,10 @@ def measured_text(out: Mapping[str, Any]) -> str:
         )
     if blocks := out.get("blocks"):
         top = ", ".join(f"{rule} {n}" for rule, n in list(blocks["by_rule"].items())[:3])
-        parts.append(f"{blocks['total']} guard blocks{f' ({top})' if top else ''}, real or false not measured")
+        parts.append(
+            f"{blocks['total']} guard blocks{f' ({top})' if top else ''}: {blocks['real']} real, "
+            f"{blocks['false']} false, {blocks['unknown']} not sorted, {blocks['test']} from tests"
+        )
     if rev := out.get("reviews"):
         share = rev["confirmed_share"]
         unparsed = f", {len(rev['unparsed_prs'])} lines with no count" if rev["unparsed_prs"] else ""
@@ -208,7 +232,7 @@ def measured_text(out: Mapping[str, Any]) -> str:
         )
     if turns := out.get("turn_limits"):
         parts.append(f"{turns['total']} turn-limit stops")
-    parts += [f"{name} not measured" for name in out.get("not_measured", {}) if name != "blocks real or false"]
+    parts += [f"{name} not measured" for name in out.get("not_measured", {})]
     return "; ".join(parts) + "."
 
 

@@ -136,19 +136,19 @@
         },
         {
           "name": "Lone Star Cement",
-          "years": "1982–mid 1990s",
+          "years": "1982–1988",
           "from": 1982,
-          "to": 1995,
+          "to": 1987,
           "made": "Portland cement",
           "wordmark": "Lone Star"
         },
         {
-          "handoff": "By 1996 · Kosmos Cement"
+          "handoff": "1988 · Kosmos Cement formed (Southdown 75%, Lone Star 25%)"
         },
         {
           "name": "Kosmos Cement",
-          "years": "by 1996–2020",
-          "from": 1996,
+          "years": "1988–2020",
+          "from": 1988,
           "to": 2019,
           "made": "Portland cement",
           "logo_id": "logo-kosmos-trim",
@@ -679,12 +679,27 @@
         ]
       },
       {
-        "years": "1986–1989",
+        "years": "1986–1988",
         "from": 1986,
-        "to": 1989,
+        "to": 1988,
         "cells": [
           "Shenango: coke and pig iron",
           "Lone Star Cement: portland cement",
+          "Calgon Carbon: activated carbon",
+          "Aristech: plasticizers and maleic anhydride",
+          "Shenango-Penn Mold: ingot molds",
+          "Pittsburgh & Ohio Valley: plant switcher",
+          "Pittsburgh & Lake Erie",
+          "PC&Y"
+        ]
+      },
+      {
+        "years": "1989",
+        "from": 1989,
+        "to": 1989,
+        "cells": [
+          "Shenango: coke and pig iron",
+          "Kosmos Cement (Southdown 75%, Lone Star 25%): portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech: plasticizers and maleic anhydride",
           "Shenango-Penn Mold: ingot molds",
@@ -699,7 +714,7 @@
         "to": 1990,
         "cells": [
           "Shenango: coke; pig iron shutting down",
-          "Lone Star Cement: portland cement",
+          "Kosmos Cement (Southdown 75%, Lone Star 25%): portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech (Mitsubishi from March 1990): plasticizers",
           "Foundry closed in January",
@@ -714,7 +729,7 @@
         "to": 1991,
         "cells": [
           "Shenango: merchant coke; iron off by mid-year",
-          "Lone Star Cement: portland cement",
+          "Kosmos Cement (Southdown 75%, Lone Star 25%): portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech (Mitsubishi from March 1990): plasticizers",
           "Closed; next operator not dated",
@@ -729,7 +744,7 @@
         "to": 1992,
         "cells": [
           "Shenango: merchant coke",
-          "Lone Star Cement: portland cement",
+          "Kosmos Cement (Southdown 75%, Lone Star 25%): portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech (Mitsubishi from March 1990): plasticizers",
           "Closed; next operator not dated",
@@ -744,7 +759,7 @@
         "to": 1993,
         "cells": [
           "Shenango: merchant coke",
-          "Lone Star Cement: portland cement",
+          "Kosmos Cement (Southdown 75%, Lone Star 25%): portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech (Mitsubishi from March 1990): plasticizers",
           "Closed; next operator not dated",
@@ -759,7 +774,7 @@
         "to": 1994,
         "cells": [
           "Shenango: merchant coke",
-          "Lone Star Cement: portland cement",
+          "Kosmos Cement (Southdown 75%, Lone Star 25%): portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech (Mitsubishi from March 1990): plasticizers",
           "Closed; next operator not dated",
@@ -774,7 +789,7 @@
         "to": 1995,
         "cells": [
           "Shenango: merchant coke",
-          "Lone Star Cement: portland cement",
+          "Kosmos Cement (Southdown 75%, Lone Star 25%): portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech: plasticizers. Ashland: polyester and maleic from April",
           "Neville Metals name filed 30 Nov",

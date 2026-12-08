@@ -101,25 +101,31 @@
         {"date": "2026-11-28", "value": 6.8, "label": "first formal pass"},
         {"date": "2026-11-28", "value": 7.3, "label": "after the UX round (#1380 to #1387)"},
         {"date": "2026-11-28", "value": 7.6, "label": "after part 2 (#1394, #1395, #1398); nine areas"},
-        {"date": "2026-11-28", "value": 7.8, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea"}
+        {"date": "2026-11-28", "value": 7.8, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea"},
+        {"date": "2026-12-07", "value": 8.0, "label": "after the scores uplift (S-L1 to S-L17)"},
+        {"date": "2026-12-07", "value": 9.4, "label": "after UX eight (U-L0 to U-L13)"},
+        {"date": "2026-12-07", "value": 9.6, "label": "after UX follow-ups (F-L2 #1872, F-L3 #1873)"}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 28 Nov after the follow-ups"],
+        "columns": ["Area", "Score", "Measured on 7 Dec at 2c0171a8 (live)"],
         "rows": [
-          ["Navigation and wayfinding", 8, "Slices 8.5, 7.5, 7.5 (the third provisional). Menu button at every width opens on Enter, Esc returns focus; search works; jump lists on plants, railroads, helix, history and 5 of 7 hubs; layout, photos, articles and roster have none."],
-          ["Layout and readability", 8, "2 of 92 pages scroll sideways at 375 px (library/chartiers-valley-railroads 817 px, library/repository-guide 459 px, a long URL and a code path); one h1 on every page."],
-          ["Mobile", 7, "Slices 7, 6.5, 8. Footer links 42 px tall (19 before), 34 to 37 px wide; crew-sheet block targets under 32 px 22 (45); 755 non-inline targets under 40 px site-wide; the layout map's 146 dots are 12 px."],
-          ["Accessibility", 8, "Skip link and main#main on 92 of 92; 0 images without alt; 8 visible tablists pass arrows, Home and End, wiring and tables-file with tabpanels. Contrast measured for the first time (axe-core): fails on 12 pages, 27 nodes (white on #f00 chips 4.0:1 on 10 pages, plants 4.38:1, railroads 3.99:1, pipeline map 3.27:1); 17 pages have unfocusable scrollers (a wider count than the 3 before)."],
-          ["Clarity for a first-time reader", 7, "Slices 7.5, 7, 7. 26 pages gloss codes on first use; crew sheets say Crew Instructions and Revision; about, articles, plants and railroads read with JS off. Still bare: crew/index (CK1, NVL, DS, YM), railroads (B&O, P&WV, PRR); photos and roster show nothing with JS off."],
-          ["Consistency across pages", 8, "Header, footer, title, description, h1 and lang on 92 of 92 (89 of 94 before); cut plans, Publication Standards and the pipeline map now on the template; sentence case on h1 and title; one name, Plants."],
-          ["Weight and speed", 7.5, "Median page with images 51 KB; 6 pages over 1 MB (layout-docs 3.5 MB, clinic 2.2 MB, schematic-maps 1.7 MB); logos 60 to 85% lighter as WebP. First full count of image bytes per page, so not a regression."],
-          ["Links and errors", 9, "0 dead internal links in about 4,000 targets on 92 pages; one dead external (a news.google.com newspapers link on two library pages)."],
-          ["Content and value", 8, "Visitor 7, crew member 8.5, model railroader 8, historian 8.5. 7 small conflicts, among them 1900 in the lede against 1899 a paragraph later, and two miles of rail against about 11 miles built."]
+          ["Navigation and wayfinding", 10, "0 of 98 pages fail"],
+          ["Layout and readability", 10, "0 of 98 pages fail"],
+          ["Mobile", 10, "0 of 2465 tap targets fail on 0 of 98 pages"],
+          ["Accessibility", 10, "0 of 98 pages fail"],
+          ["Clarity for a first-time reader", 10, "0 of 98 pages fail"],
+          ["Consistency across pages", 10, "0 of 98 pages fail"],
+          ["Weight and speed", 8, "7 of 98 pages over 500 KB after scroll: /behind/ (1: 863 KB after scroll (284 KB on arrival)); /behind/layout-docs.html (1: 1538 KB after scroll (126 KB on arrival)); /briefing/ (1: 584 KB after scroll (320 KB on arrival)); /build/ (1: 916 KB after scroll (236 KB on arrival)); /library/schematic-maps-article.html (1: 895 KB after scroll (224 KB on arrival)); /operators/cards/ (1: 535 KB after scroll (324 KB on arrival)); /photos/ (1: 1043 KB after scroll (400 KB on arrival))"],
+          ["Links and errors", 10, "0 of 98 pages fail"],
+          ["Content and value", 8, "Checklist tools/agent/ux_content.toml, answered by id on 2026-12-07 against live pages and www/ source. CONFLICTS (4 of 4 fixed, 0 between pages): pohc-1996 fixed (live library/chartiers-valley-railroads.html says PIR bought Dec 1996, sold Dec 2000 and renamed POHC; neville-island page says PIR 1996-2000, POHC from December 2000; Wikipedia PIR page: 1996-2000, successor POHC). era fixed (live / says 'between December 2000 and 2016'; neville-island page 'December 2000-2016'; /briefing/ and data/briefing.json state no start year). csx-ple fixed (live /railroads/ and the library article both say part in 1991, the rest Sept 1992; same wording). pcy-years fixed (live /railroads/ card data-from 1881, data-to 1892, shown 1881-1892; article gives 26 May 1892 for the P&LE half purchase). CLAIMS (9): confirmed 5: bo-1934 (Wikipedia P&LE raw text: B&O bought trackage rights over the P&LE from McKeesport to New Castle in 1934), bo-route (site says McKeesport-New Castle on the P&LE, matches Wikipedia; the McKees Rocks Ohio River main is a different CSX line the page also names, so no conflict), pir-1996 (the page cites Federal Register 27 Dec 1996, STB FD 33308/33309; Wikipedia PIR start_year 1996; the govinfo notice itself was not opened today, so this rests on Wikipedia plus the citation), masts-98 (tables.xml: 69 SignalHead masts plus 29 Virtual = 98; behind/signals says 98, 69 real and 29 hidden; ai/control says 98; behind/jmri-additions planned-masts marker says 98), sessions (ap/log: 34 sessions and 108 hours on other layouts, 4 hosted sessions with 18 attendees; ap/index says 108 hours; ap/opsig points to the hosted list and gives no count, so no disagreement). Partly 2: pohc-2000 (Wikipedia says POHC took over from RailAmerica in 2000, which fits; the month December 2000 rests on a RailAmerica 2000 annual report the page cites and I did not retrieve), csx-ple-date (Wikipedia P&LE says 1992 in the lead and 1993 for the purchase of the system; the site's 1991 and Sept 1992 rest on a Wikipedia CSX-predecessors list I did not open; no STB or ICC record found). Not found 2: shenango-dates (page cites EPA, DTE 8-K and Beaver County Times, none retrieved; the Wikipedia pages I tried gave nothing; 1962 purchase and 6 Jan 2016 closure stay unverified), pov-island (the 2.04 miles in 1923 and 'one of only two island railroads' rest on a Tumblr blog and a linked article on pittsburgh-ohio-valley-railway.html and chartiers-valley-railroads.html; no ICC valuation report or published history found that says either). PER AUDIENCE: first-time visitor 8.5 (home and briefing consistent on era; one home line states the setting plainly), crew member 8.5 (briefing, signals, control and AP counts agree with tables.xml), model railroader 8 (mast and SML counts agree except the one count conflict in held_back), local historian 7.5 (no date conflicts left, 2 claims partly and 2 not found). Area score 8 (mean 8.1, rounded to a half)."]
         ]
       },
       "notes": [
-        "7.8 at 50a8b5ea, a fourth same-day point after 6.8, 7.3 and 7.6 (the owner: a higher same-day score adds a point). Consistency rose 6.5 to 8 and Clarity 6.5 to 7, the two areas the owner asked about; Mobile and Weight fell half a point because tap targets and image bytes were counted on every page for the first time.",
-        "Nothing was checked on a real phone or with a screen reader; contrast in dark mode, on images and on hover was not measured; slice 3's Navigation was not re-measured."
+        "9.6 (A) on 2026-12-07 at 2c0171a8, after the UX follow-ups (F-L2 #1872, F-L3 #1873): the plain mean of the nine areas (86 / 9). The eight measurable areas come from make ux-measure (tools/agent/ux_measure.py, rules in tools/agent/ux_rubric.toml) on all 98 pages; Content and value from the fixed checklist tools/agent/ux_content.toml. Up from 9.4 (A) at 9df3a8b9. Clarity rose 9 to 10: behind/wiring and library/pipeline-map no longer fail with JS off (F-L2 added their JS-off copies). The other seven measurable areas are unchanged: six at 10 with 0 of 98 pages failing; Weight 8 (the same 7 pages over 500 KB after scroll, /photos/ 1043 KB against 1047). Content and value stays 8 (4 of 4 conflicts fixed; of 9 claims 5 confirmed, 2 partly, 2 not found).",
+        "ux-measure printed 'pages from the cache; links checked again': page measurements were reused from its cache and only links were rechecked. axe could not decide these contrast checks (contrast_incomplete): bgGradient 10645, bgOverlap 1079, elmPartiallyObscured 92, elmPartiallyObscuring 7, imgNode 589, nonBmp 17, pseudoContent 333, shortTextContent 742. No page was looked at by hand; nothing on a real phone or with a screen reader.",
+        "Content and value, not on the checklist: behind/signals.html says 69 source masts with 177 routes, while tables.xml holds 168 destinations and ai/control.html says 168 pairs (candidate checklist claim 'sml-pairs'); behind/jmri-additions says 68 sources and 167 destinations for the planned set, a different measure. The /railroads/ P&LE card is headed 1879-1992 and the library row says 1991-92, both the open csx-ple-date point. chartiers-valley-railroads.html shows '1892-93' for the PC&Y half purchase beside the 26 May 1892 row. ap/log's hosted total 18 is attendees, not hours.",
+        "Content and value sources: Wikipedia raw text for P&LE, PIR and POHC only; the Shenango Coke Works and Neville Island Wikipedia pages returned an error or nothing; govinfo, STB, ICC, nycshs.org, the RailAmerica report, the DTE 8-K, the Beaver County Times, EPA and the Tumblr blog were not fetched. Only the checklist pages were read. The 'Pages that describe the repo' check, share_cards.py check, check_ai_speak.py and the full site-reviewer finding report were not run.",
+        "report_cards_page.py slippage on 2026-12-07: no SLIP line; Website UX A 9.6 against A 9.4 (+0.2)."
       ]
     },
     {
@@ -127,29 +133,30 @@
       "title": "Agent experience",
       "scale": 10,
       "what": "How sessions and subagents work in the repo: memory, session start, skills, shipping and merging.",
-      "wiki": "archive/history/wiki/projects/ax-cleanup.md",
+      "wiki": "wiki/report-cards.md#agent-experience",
       "scores": [
         {"date": "2026-11-25", "value": 6.1, "label": "before the AX round, inferred on 11-28 at 21ed847c0"},
         {"date": "2026-11-25", "value": 7.0, "label": "after the AX round (#1104 to #1107, #1109), inferred on 11-28 at a7273fd81"},
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
-        {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"}
+        {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"},
+        {"date": "2026-12-07", "value": 8.9, "label": "after the scores uplift (S-L1 to S-L17)"}
       ],
       "table": {
-        "columns": ["Area (28 Nov, 14:35)", "Score", "Measured"],
+        "columns": ["Area", "Score", "Measured on 7 Dec at be7cb45a"],
         "rows": [
-          ["Instructions", 8.5, "Root AGENTS.md 916 words, 64 lines; five folder AGENTS.md 1,361 words (summed now); check_agent_docs OK."],
-          ["Skills and agents", 9, "10 skills (12): coordinate 1,105 and dashboard 1,198 after the merges (#1435), all under 1,300; 11,703 skill words; 10 agents; the process budget (#1428) holds, one in, one out even."],
-          ["Memory", 9.5, "21 files, 4,044 words; unchanged."],
-          ["Session start", 8.5, "orient --short 0.68 s on three runs, 8 lines, 1 warning (an old page copy in a merged lane's worktree); sweep dry run 5.2 s."],
-          ["Shipping and merging", 8.3, "455 land, queue, guard, triage, housekeeping, worktree, sync-main, ready, friction and process-budget tests pass (361). friction.py for 11-28: 54 lands, 6 refused, 1 main red, 12 turn-limit stops; the run budget gets credit once they fall."],
-          ["Housekeeping", 9, "13 worktrees (21), 4 agent-a: 3 live or locked lanes and 1 in its grace period; .claude/progress holds the archive and one hand-off note."],
-          ["Outcomes (7 days to 06 Dec)", "", "11 lane PRs closed: 11 merged (1 re-landed), 0 closed unmerged; first-time share 0.91; 433 guard blocks (subagent_guard: interpreter-code 69, subagent_guard: git-write 59, subagent_guard: unresolved expansion 47), real or false not measured; 59 review findings, 51 confirmed by finding-verifier (share 0.86), 2 lines with no count; 18 turn-limit stops."]
+          ["Instructions", 9.3, "Proposal kept. Root AGENTS.md 500 words, 43 lines. Five folder AGENTS.md (tools, cats, jmri, tools/schematic, ops/hart-ops) total 1,581 words, so 2,081 with the root. Both match 12-07."],
+          ["Skills and agents", 8.8, "Proposal kept. 13 SKILL.md files, 8,398 words (8,479 on 12-07). Largest is coordinate at 1,248 words, now under the 1,300 the last card held. Then dashboard 1,177 and deploy 1,125. 13 named agents."],
+          ["Memory", 9, "24 memory files, 4,549 words, identical to 12-07. Each MEMORY.md entry is a one-line pointer. Not re-judged for how it reads to a fresh session."],
+          ["Session start", 8.7, "orient --short took 0.46, 0.37 and 0.37 s on three runs (0.61 to 0.70 s on 12-07). Output is 3 lines: queue, claims (0), worktrees in progress (none). No warnings (12-07 had 10 lines and a warning). worktrees.py sweep --dry-run took 6.33 s (6.6 s on 12-07), with one removal pending in the 30-minute grace window. I moved down from a cleaner-than-last-time 9 because the sweep time is not better."],
+          ["Shipping and merging", 8.6, "831 tests in the 42 land, queue, triage, guard, housekeeping, worktree, sync-main, ready, friction and orient modules of tools/audit/tests pass (318 s; 807 on 12-07). friction.py per day, 12-01 to 12-07: lands 19, 23, 25, 45, 64, 68, 31. Refused 1, 1, 8, 4, 1, 0, 0. Main red 0 on every day. Unwatched 0 to 1. Turn-limit stops 1, 1, 4, 11, 1, 0, 0. 12-06 and 12-07 are clean. Outcomes row, 7 days: 20 of 20 lane PRs merged (2 re-landed, 1761 and 1804), 0 closed unmerged, first-time share 0.9. 541 guard blocks: 91 real, 63 false, 362 unsorted, 25 from tests. 51 of 59 review findings confirmed by finding-verifier (0.86). 18 turn-limit stops, mostly 12-04. The row goes in the table unscored. Held below 9 by the week's 15 refused lands and 18 stops, and by 362 unsorted guard blocks."],
+          ["Housekeeping", 9, "4 worktrees in git worktree list: the main checkout and 3 wf_ worktrees of the running workflows. 0 agent-a worktrees (9 on 12-07). One of the three, s-l17, is merged and waits in the sweep's 30-minute grace. .claude/progress holds 25 files (67 on 12-07). 0 are older than the card's find -mtime +1, and 0 by -mtime +0 (15 and 18 on 12-07)."],
+          ["Outcomes (7 days to 12-07)", "", "20 lane PRs closed: 20 merged (2 re-landed, 1761 and 1804), 0 closed unmerged; first-time share 0.9; 541 guard blocks: 91 real, 63 false, 362 unsorted, 25 from tests; 51 of 59 review findings confirmed by finding-verifier (0.86); 18 turn-limit stops, mostly 12-04. PRs 1716 and 1755 not parsed; 2 Reviewed lines had no count."]
         ]
       },
       "notes": [
-        "Rescored at 14:35 on 64f76a2d by a repo-auditor after the process-budget round: 8.8, B+ (8.5, B at 13:00). Housekeeping 7.5 to 9, Session start 8 to 8.5, Shipping 8.5 to 8.3 on 12 turn-limit stops.",
-        "The brief run budget is a day old and gets credit once turn-limit stops fall; the merged skills were judged from headings and word counts.",
-        "Next: turn-limit stops with the run budget in use; keep the main checkout current; split worktrees.py at net zero."
+        "8.9 (B+) on 2026-12-07 at be7cb45a, after the scores uplift (S-L1 to S-L17): the mean of the six areas (53.4 / 6). Up from the published 8.8 and the unpublished 8.65 measured that morning. Housekeeping 8 to 9 (0 agent-a worktrees, 0 old progress files), Session start 8.5 to 8.7, Skills and agents 8.6 to 8.8 (coordinate 1,248 words), Shipping and merging 8.5 to 8.6.",
+        "Measured by the rescoring session itself, not a separate repo-auditor. Worktree, progress, memory and friction counts come from this machine; memory and skill quality were judged from word counts only; 362 of 541 guard blocks are unsorted.",
+        "report_cards_page.py slippage on 2026-12-07: no SLIP line; Agent experience B+ 8.9 against B+ 8.8 (+0.1)."
       ]
     }
   ],

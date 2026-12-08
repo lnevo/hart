@@ -47,6 +47,15 @@ def encode_uri(s: str) -> str:
     return quote(s, safe=";,/?:@&=+$-_.!~*'()#")
 
 
+def map_lede(m: dict, archive: bool = False) -> str:
+    if archive:
+        return f"{m['what']} This is the earlier drawing, kept for reference; at the layout use the current {m['title']} map."
+    nums = sorted((str(s["n"]) for s in m.get("switches") or []), key=int)
+    sw = nums[0] if len(nums) == 1 else ", ".join(nums[:-1]) + " and " + nums[-1] if nums else ""
+    base = m.get("now") or m["what"]
+    return base + (f" A crew lines a route by the switch numbers on it ({sw}) and the track names." if sw else "")
+
+
 def join(items, fn, sep: str = "") -> str:
     return sep.join(fn(x) for x in items or [])
 
@@ -741,6 +750,18 @@ def add_shelf(dest: Path) -> bool:
         print(f"WARNING: no static shelf on {DOCS_REL}: publications.json has no {e!r}")
         return False
     new = _PUB_ROOT.sub(lambda _m: f'<div id="pub-shelf" data-static>{shelf}</div>', text, count=1)
+    items = data.get("items") or []
+    links = "".join(
+        f'<li><a href="#{esc(g["id"])}">{esc(g.get("label"))}</a></li>'
+        for g in data.get("groups") or []
+        if any(d.get("group") == g.get("id") for d in items)
+    )
+    if links:
+        new = new.replace(
+            '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
+            f'<nav class="jump" id="page-jump" aria-label="On this page"><p class="jump-label">On this page</p><ul>{links}</ul></nav>',
+            1,
+        )
     new = new.replace(
         '<p class="muted" id="pub-lede"></p>', f'<p class="muted" id="pub-lede">{esc(data.get("lede"))}</p>', 1
     )
