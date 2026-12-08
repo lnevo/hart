@@ -73,6 +73,26 @@ class MovedBeforeArming(unittest.TestCase):
         self.assertIn("Nothing was merged", out)
 
 
+class MovedAtReady(unittest.TestCase):
+    def test_a_head_that_moves_at_gh_pr_ready_is_checked_before_it_is_armed(self) -> None:
+        shared = {"oid": "e" * 40, "messageHeadline": "other lane's work"}
+        gh = FakeGitHub(before=[{}, {"headRefOid": NEW_HEAD, "commits": [shared]}])
+        gh.pr["isDraft"] = True
+        gh.others = [{"number": 9, "author": {"login": "lnevo"}, "commits": [shared]}]
+        code, out = land(gh)
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn("PR #12 carries 1 commit(s) of another open PR", out)
+        self.assertEqual(arms(gh), [], "the new head is never armed")
+
+    def test_a_clean_head_that_moves_at_gh_pr_ready_is_armed(self) -> None:
+        gh = FakeGitHub(before=[{}, {"headRefOid": NEW_HEAD}])
+        gh.pr["isDraft"] = True
+        code, out = land(gh, watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(arms(gh), [NEW_HEAD])
+        self.assertEqual(sum(c[:2] == ["api", "--paginate"] for c in gh.calls[: gh.calls.index(gh.merge_call())]), 2)
+
+
 class FirstRead(unittest.TestCase):
     def test_a_github_or_network_error_on_the_first_read_is_read_again(self) -> None:
         for error in (

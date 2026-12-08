@@ -604,7 +604,7 @@ class Lander:
             if pr.get("isDraft") is True:
                 self.gh(["pr", "ready", str(number)])
                 self.say(f"PR #{number} marked ready")
-                pr = self.open_pr(number)
+                self.check_reviewed(number, pr := self.open_pr(number))  # why: a push may land at `gh pr ready`
             self.arm(number, str(pr["headRefOid"]))
             self.merged_sha = self.wait_merged(number, str(pr["headRefOid"]))
         except AlreadyMerged as e:
