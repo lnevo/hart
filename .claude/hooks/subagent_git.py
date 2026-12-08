@@ -1,0 +1,238 @@
+from __future__ import annotations
+
+import re
+from dataclasses import replace
+from typing import Literal
+
+import shell_parse
+from shell_parse import SimpleCommand, base
+
+BLOCKED_GIT = {
+    "commit",
+    "push",
+    "pull",
+    "merge",
+    "rebase",
+    "reset",
+    "stash",
+    "switch",
+    "checkout",
+    "restore",
+    "clean",
+    "cherry-pick",
+    "revert",
+    "am",
+    "apply",
+    "rm",
+    "mv",
+    "add",
+}
+GIT_WRITING = {
+    "branch": {"-d", "-D", "-m", "-M", "-c", "-C", "--delete", "--move", "--copy", "-f", "--force"},
+    "worktree": {"add", "remove", "move", "prune"},
+    "tag": {"-d", "--delete", "-a", "-s", "-f"},
+    "submodule": {"update", "add", "deinit", "sync"},
+}
+GH_WRITING = {
+    "merge",
+    "create",
+    "close",
+    "edit",
+    "comment",
+    "delete",
+    "review",
+    "reopen",
+    "ready",
+    "lock",
+    "unlock",
+    "rerun",
+    "cancel",
+    "upload",
+    "transfer",
+    "archive",
+    "fork",
+    "sync",
+}
+GH_WORKFLOW_WRITING = {"run", "enable", "disable"}
+GIT_SAFE_KEY = re.compile(
+    r"user\.[a-z]+|color\..+|advice\..+|core\.(quotepath|autocrlf)|init\.defaultbranch"
+    r"|safe\.directory|commit\.gpgsign",
+    re.S,
+)
+GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
+GH_VALUE_OPTIONS = {"-R", "--repo"}
+FETCH_FLAGS = {"-q", "--quiet", "--prune", "-p", "--tags", "-t", "--no-tags"}
+GIT_READING = {"show", "grep", "log", "diff", "rev-parse"}
+GIT_STASH_READING = {"list", "show"}
+GIT_RUNNING_LONG = ("output", "open-files-in-pager", "ext-diff", "textconv", "exec-path")
+GIT_LONG_ALLOWED = {"text"}
+GH_API_FILTERS = {"-q", "--jq", "-t", "--template"}
+GH_API_FIELDS = {"-f", "-F", "--field", "--raw-field"}
+GH_API_SENDS = {"-X", "--method", "--input"}
+GH_API_VALUES = {"-H", "--header", "-p", "--preview", "--hostname", "--cache"} | GH_API_FILTERS
+GRAPHQL_WRITE = re.compile(r"(?<![\w$])(mutation|subscription)(?!\w)", re.I)
+Problem = Literal["", "gh-write", "git-runs-program", "git-fetch-form", "git-write"]
+
+
+def git_subcommand(args: list[str]) -> str:
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in GIT_VALUE_OPTIONS else 1
+    return args[i] if i < len(args) else ""
+
+
+def stash_reads(args: list[str]) -> bool:
+    sub = git_subcommand(args)
+    rest = args[args.index(sub) + 1 :] if sub in args else []
+    return sub == "stash" and rest[:1] != [] and rest[0] in GIT_STASH_READING
+
+
+def git_runs(args: list[str]) -> str:
+    sub = git_subcommand(args)
+    if sub not in GIT_READING and not stash_reads(args):
+        return ""
+    for word in args:
+        if word == "--":
+            break
+        if word.startswith("--"):
+            name = word[2:].split("=", 1)[0]
+            if any(
+                name.startswith(opt) or (len(name) >= 4 and name not in GIT_LONG_ALLOWED and opt.startswith(name))
+                for opt in GIT_RUNNING_LONG
+            ):
+                return word
+        elif word.startswith("-O") or (sub == "grep" and word.startswith("-") and "O" in word):
+            return word
+    return ""
+
+
+def git_config_runs(args: list[str]) -> str:
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        opt = args[i]
+        if opt in ("-c", "--config-env"):
+            setting = args[i + 1] if i + 1 < len(args) else ""
+            if not GIT_SAFE_KEY.fullmatch(setting.split("=", 1)[0].strip().lower()):
+                return f"{opt} {setting}".strip()
+        elif opt.startswith("--config-env=") and not GIT_SAFE_KEY.fullmatch(opt.split("=", 2)[1].strip().lower()):
+            return opt
+        i += 2 if opt in GIT_VALUE_OPTIONS else 1
+    return ""
+
+
+def plain_fetch(args: list[str]) -> bool:
+    i = 0
+    while i < len(args):
+        word = args[i]
+        if word == "--depth" and i + 1 < len(args) and args[i + 1].isdigit():
+            i += 2
+            continue
+        if word.startswith("-") and word not in FETCH_FLAGS and not re.fullmatch(r"--depth=\d+", word):
+            return False
+        if not word.startswith("-") and (":" in word or word.startswith("+")):
+            return False
+        i += 1
+    return True
+
+
+def gh_words(args: list[str], count: int = 2) -> list[str]:
+    words: list[str] = []
+    i = 0
+    while i < len(args) and len(words) < count:
+        if args[i] in GH_VALUE_OPTIONS:
+            i += 2
+            continue
+        if not args[i].startswith("-"):
+            words.append(args[i])
+        i += 1
+    return words
+
+
+def gh_api_parts(args: list[str]) -> tuple[str, list[tuple[str, str]]] | None:
+    endpoint, fields, i = "", [], 0
+    while i < len(args):
+        word = args[i]
+        if word in GH_API_SENDS or word.startswith(("--method=", "--input=")):
+            return None
+        if word in GH_API_FIELDS:
+            fields.append((word, args[i + 1] if i + 1 < len(args) else ""))
+            i += 2
+            continue
+        if word.startswith(("--field=", "--raw-field=")):
+            fields.append((word.split("=", 1)[0], word.split("=", 1)[1]))
+        elif word.startswith("-") and not word.startswith("--"):
+            if word[1:2] in ("f", "F"):
+                fields.append((word[:2], word[2:]))
+            elif set(word[1:]) & {"X", "f", "F"}:
+                return None
+            elif word in GH_API_VALUES:
+                i += 1
+        elif word in GH_API_VALUES:
+            i += 1
+        elif not word.startswith("-") and not endpoint:
+            endpoint = word
+        i += 1
+    return endpoint, fields
+
+
+def gh_api_writes(args: list[str]) -> bool:
+    parts = gh_api_parts(args)
+    if parts is None:
+        return True
+    endpoint, fields = parts
+    if not fields:
+        return False
+    queries = [value[len("query=") :] for _option, value in fields if value.startswith("query=")]
+    reads_file = any(opt in ("-F", "--field") and value.partition("=")[2].startswith("@") for opt, value in fields)
+    return endpoint != "graphql" or len(queries) != 1 or reads_file or bool(GRAPHQL_WRITE.search(queries[0]))
+
+
+def quoted_use(word: str, values: dict[str, str]) -> str | None:
+    found = re.fullmatch(shell_parse.QUOTED_DOLLAR + r"(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})", word)
+    name = found and (found[1] or found[2])
+    return values.get(name) if name else None
+
+
+def gh_api_spelled(cmd: SimpleCommand, values: dict[str, str]) -> SimpleCommand:
+    words = list(cmd.words)
+    plain = [w.translate(shell_parse.UNMARK) for w in words]
+    if not words or base(plain[0]) != "gh" or gh_words(plain[1:], 1) != ["api"]:
+        return cmd
+    if any(m.startswith("-") for m in cmd.scope):
+        return cmd
+    mark = str.maketrans({"$": shell_parse.LITERAL_DOLLAR, "`": shell_parse.LITERAL_TICK})
+    for i in range(2, len(words)):
+        before, word = plain[i - 1], words[i]
+        head, _, tail = word.partition("=")
+        if before in GH_API_FILTERS and (value := quoted_use(word, values)) is not None:
+            words[i] = value.translate(mark)
+        elif head in ("--jq", "--template") and (value := quoted_use(tail, values)) is not None:
+            words[i] = f"{head}={value.translate(mark)}"
+        elif before in GH_API_FIELDS and head == "query" and (value := quoted_use(tail, values)) is not None:
+            words[i] = f"query={value.translate(mark)}"
+    return replace(cmd, words=tuple(words))
+
+
+def gh_problem(args: list[str]) -> Problem:
+    words = gh_words(args, 1)
+    if words == ["api"]:
+        return "gh-write" if gh_api_writes(args[args.index("api") + 1 :]) else ""
+    verbs = gh_words(args, 3)
+    return (
+        "gh-write"
+        if any(a in GH_WRITING for a in verbs)
+        or (verbs[:1] == ["workflow"] and verbs[1:2] and verbs[1] in GH_WORKFLOW_WRITING)
+        else ""
+    )
+
+
+def git_problem(args: list[str]) -> Problem:
+    if git_config_runs(args) or git_runs(args):
+        return "git-runs-program"
+    sub = git_subcommand(args)
+    rest = args[args.index(sub) + 1 :] if sub in args else []
+    if sub == "fetch" and not plain_fetch(rest):
+        return "git-fetch-form"
+    if stash_reads(args):
+        return ""
+    return "git-write" if sub in BLOCKED_GIT or set(rest) & GIT_WRITING.get(sub, set()) else ""

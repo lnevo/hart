@@ -46,6 +46,16 @@ if HERE not in sys.path:  # loaded by path from the tests
 import shell_parse  # noqa: E402
 import subagent_allow  # noqa: E402
 import subagent_edit  # noqa: E402
+from subagent_git import (  # noqa: E402
+    BLOCKED_GIT,
+    GIT_WRITING,
+    gh_api_spelled,
+    gh_problem,
+    gh_words,
+    git_problem,
+    git_runs,
+    git_subcommand,
+)
 from block_log import Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
 
@@ -83,53 +93,6 @@ BLOCKED_MAKE = (
     "triage",
     "takeover",
 )
-BLOCKED_GIT = {
-    "commit",
-    "push",
-    "pull",
-    "merge",
-    "rebase",
-    "reset",
-    "stash",
-    "switch",
-    "checkout",
-    "restore",
-    "clean",
-    "cherry-pick",
-    "revert",
-    "am",
-    "apply",
-    "rm",
-    "mv",
-    "add",
-}
-GIT_WRITING = {
-    "branch": {"-d", "-D", "-m", "-M", "-c", "-C", "--delete", "--move", "--copy", "-f", "--force"},
-    "worktree": {"add", "remove", "move", "prune"},
-    "tag": {"-d", "--delete", "-a", "-s", "-f"},
-    "submodule": {"update", "add", "deinit", "sync"},
-}
-GH_WRITING = {
-    "merge",
-    "create",
-    "close",
-    "edit",
-    "comment",
-    "delete",
-    "review",
-    "reopen",
-    "ready",
-    "lock",
-    "unlock",
-    "rerun",
-    "cancel",
-    "upload",
-    "transfer",
-    "archive",
-    "fork",
-    "sync",
-}
-GH_WORKFLOW_WRITING = {"run", "enable", "disable"}
 READY_SCRIPT = "tools/agent/ready.py"
 READY_VARS = {
     "FILES",
@@ -172,11 +135,6 @@ SYNC_SCRIPT = "tools/agent/sync_main.py"
 SYNC_VARS = {"CONTINUE=1", "ABORT=1"}
 SYNC_OPTIONS = {"--continue", "--abort", "-h", "--help"}
 SYNC_PR = re.compile(r"PR=[1-9][0-9]{0,6}")  # why: a fix agent continues PR N (lane workflow)
-GIT_SAFE_KEY = re.compile(
-    r"user\.[a-z]+|color\..+|advice\..+|core\.(quotepath|autocrlf)|init\.defaultbranch"
-    r"|safe\.directory|commit\.gpgsign",
-    re.S,
-)
 GIT_RUNNING_ENV = re.compile(
     r"GIT_CONFIG.*|GIT_(PAGER|EDITOR|SEQUENCE_EDITOR|SSH|SSH_COMMAND|EXTERNAL_DIFF|ASKPASS"
     r"|EXEC_PATH|DIR|WORK_TREE|PROXY_COMMAND|TEMPLATE_DIR)|PAGER|EDITOR|VISUAL|HOME"
@@ -184,8 +142,6 @@ GIT_RUNNING_ENV = re.compile(
     re.S,
 )
 RUNS_GIT = {"git", "gh", "make"}
-GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
-GH_VALUE_OPTIONS = {"-R", "--repo"}
 SHELLS = shell_parse.SHELLS
 INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|python[\d.]*|node|perl|ruby")
 HARMLESS_REDIRECT = re.compile(r"(?<=\s)\d?>&\d(?=\s|$|[;|&])|(?<=\s)\d?>\s*/dev/null(?=\s|$|[;|&])")
@@ -193,7 +149,6 @@ FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
 EXPANDS = re.compile("[$" + shell_parse.QUOTED_DOLLAR + r"][A-Za-z_{(0-9@*#?!$=~^+-]|`")
 SPLITS = re.compile(r"\$[A-Za-z_{(0-9@*#?!$=~^+-]|`")
 UNSEEN = re.compile("[$`()" + shell_parse.QUOTED_DOLLAR + shell_parse.ANSI_C + "]")
-FETCH_FLAGS = {"-q", "--quiet", "--prune", "-p", "--tags", "-t", "--no-tags"}
 SOURCES = {"source", "."}
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
 # Programs a subagent may run on a layout host. None of them can write a file or run another program.
@@ -245,9 +200,6 @@ WRITING_OPTIONS = {
     "find": ("-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fls"),
     "journalctl": ("--vacuum", "--rotate", "--flush", "--setup-keys", "--update-catalog"),
 }
-GIT_READING = {"show", "grep", "log", "diff", "rev-parse"}
-GIT_RUNNING_LONG = ("output", "open-files-in-pager", "ext-diff", "textconv", "exec-path")
-GIT_LONG_ALLOWED = {"text"}
 SSH_FLAGS = set("46qTnCv")
 SSH_VALUE_OPTIONS = {"-p", "-l"}
 SSH_O_KEYS = {
@@ -345,50 +297,6 @@ RULES = {
 Found = tuple[str, str]
 
 
-def git_subcommand(args: list[str]) -> str:
-    i = 0
-    while i < len(args) and args[i].startswith("-"):
-        i += 2 if args[i] in GIT_VALUE_OPTIONS else 1
-    return args[i] if i < len(args) else ""
-
-
-def git_runs(args: list[str]) -> str:
-    """For a reading git subcommand (GIT_READING), the first word of its arguments, global options included, that
-    writes a file or runs a program, else ''. git grep takes bundled short options (`-iOsh`), so for grep any
-    single-dash word holding O counts; for the others a word starting with -O."""
-    sub = git_subcommand(args)
-    if sub not in GIT_READING:
-        return ""
-    for word in args:
-        if word == "--":
-            break
-        if word.startswith("--"):
-            name = word[2:].split("=", 1)[0]
-            if any(
-                name.startswith(opt) or (len(name) >= 4 and name not in GIT_LONG_ALLOWED and opt.startswith(name))
-                for opt in GIT_RUNNING_LONG
-            ):
-                return word
-        elif word.startswith("-O") or (sub == "grep" and word.startswith("-") and "O" in word):
-            return word
-    return ""
-
-
-def git_config_runs(args: list[str]) -> str:
-    """The `-c key=value` or `--config-env` among git's global options whose key is not in GIT_SAFE_KEY, else ''."""
-    i = 0
-    while i < len(args) and args[i].startswith("-"):
-        opt = args[i]
-        if opt in ("-c", "--config-env"):
-            setting = args[i + 1] if i + 1 < len(args) else ""
-            if not GIT_SAFE_KEY.fullmatch(setting.split("=", 1)[0].strip().lower()):
-                return f"{opt} {setting}".strip()
-        elif opt.startswith("--config-env=") and not GIT_SAFE_KEY.fullmatch(opt.split("=", 2)[1].strip().lower()):
-            return opt
-        i += 2 if opt in GIT_VALUE_OPTIONS else 1
-    return ""
-
-
 def blocked_name(word: str, args: list[str]) -> bool:
     name, first = base(word), next((w for w in shell_parse.operands(args)[0] if not w.startswith("-")), "")
     return name in BLOCKED_PROGRAMS or f"{name} {first}" in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
@@ -469,63 +377,14 @@ def blocked_local(program: str, args: list[str]) -> str:
     if program == "make" and any(a.startswith(BLOCKED_MAKE) for a in args):
         return "make-target"
     if program == "gh":
-        if args[:1] == ["api"]:
-            writes = any(
-                a in ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
-                or a.startswith(("-X", "--method="))
-                for a in args
-            )
-            return "gh-write" if writes else ""
-        verbs = gh_words(args, 3)
-        return (
-            "gh-write"
-            if any(a in GH_WRITING for a in verbs)
-            or (verbs[:1] == ["workflow"] and verbs[1:2] and verbs[1] in GH_WORKFLOW_WRITING)
-            else ""
-        )
-    if program != "git":
-        return ""
-    if git_config_runs(args) or git_runs(args):
-        return "git-runs-program"
-    sub = git_subcommand(args)
-    rest = args[args.index(sub) + 1 :] if sub in args else []
-    if sub == "fetch" and not plain_fetch(rest):
-        return "git-fetch-form"
-    return "git-write" if sub in BLOCKED_GIT or set(rest) & GIT_WRITING.get(sub, set()) else ""
-
-
-def plain_fetch(args: list[str]) -> bool:
-    i = 0
-    while i < len(args):
-        word = args[i]
-        if word == "--depth" and i + 1 < len(args) and args[i + 1].isdigit():
-            i += 2
-            continue
-        if word.startswith("-") and word not in FETCH_FLAGS and not re.fullmatch(r"--depth=\d+", word):
-            return False
-        if not word.startswith("-") and (":" in word or word.startswith("+")):
-            return False
-        i += 1
-    return True
+        return gh_problem(args)
+    return git_problem(args) if program == "git" else ""
 
 
 def runs_blocked_script(program: str, args: list[str]) -> bool:
     ops = shell_parse.operands(args)[0]
     script = script_index(program, ops) if program not in SHELLS else (0 if ops else None)
     return script is not None and script >= 0 and blocked_name(ops[script], ops[script + 1 :])
-
-
-def gh_words(args: list[str], count: int = 2) -> list[str]:
-    words: list[str] = []
-    i = 0
-    while i < len(args) and len(words) < count:
-        if args[i] in GH_VALUE_OPTIONS:
-            i += 2
-            continue
-        if not args[i].startswith("-"):
-            words.append(args[i])
-        i += 1
-    return words
 
 
 def ssh_target_index(args: list[str]) -> int:
@@ -639,7 +498,9 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
     if program == "git":
         sub = git_subcommand(plain_args)
         at = plain_args.index(sub) if sub in plain_args else len(args)
-        if (args[at : at + 1] and expands(args[at])) or (sub in GIT_WRITING and any(map(expands, args[at:]))):
+        if (args[at : at + 1] and expands(args[at])) or (
+            (sub in GIT_WRITING or sub == "stash") and any(map(expands, args[at:]))
+        ):
             return "expansion-subcommand", ""
     if program == "gh" and (
         any(expands(w) for w in gh_words(args)) or (gh_words(plain_args, 1) == ["api"] and any(map(expands, args)))
@@ -737,7 +598,9 @@ def find(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> Fo
     except shell_parse.TooDeep:
         return "nested-shells", ""
     runs_git, git_env = "", ""
+    quoted = shell_parse.lead_values(command, quoted=True)
     for cmd in parsed:
+        cmd = gh_api_spelled(cmd, quoted)
         found = check_command(cmd)
         program = base(plain(cmd.words[0])) if cmd.words else ""
         args = [plain(w) for w in cmd.words[1:]]

@@ -677,15 +677,17 @@ LEAD = re.compile(
     rf"[ \t]*(?:cd +{LITERAL_WORD}+|(?P<name>[A-Za-z_]\w*)=(?:(?P<bare>{LITERAL_WORD}*)|'(?P<single>[\w./@+,%:=~ -]*)'"
     rf"|\"(?P<double>[\w./@+,%:=~ -]*)\"))[ \t]*(?:;|&&|\n)"
 )
+# why: a single-quoted value is literal whatever it holds; only the gh api filters and queries take it (subagent_git)
+LEAD_QUOTED = re.compile(LEAD.pattern.replace(r"'(?P<single>[\w./@+,%:=~ -]*)'", r"'(?P<single>[^']*)'"))
 
 
-def lead_values(text: str) -> dict[str, str]:
+def lead_values(text: str, quoted: bool = False) -> dict[str, str]:
     # why: a later set, unset, read, export, printf -vNAME or loop changes NAME; source and eval run unseen text
     if UNSEEN_CODE.search(text):
         return {}
     values: dict[str, str] = {}
     at = 0
-    while found := LEAD.match(text, at):
+    while found := (LEAD_QUOTED if quoted else LEAD).match(text, at):
         if found["name"]:
             values[found["name"]] = next(v for v in found.group("bare", "single", "double") if v is not None)
         at = found.end()

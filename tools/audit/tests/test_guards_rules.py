@@ -216,6 +216,79 @@ class SubagentReviewForms(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(self.guard.problem(command).startswith("[git-environment]"))
 
+    def test_git_stash_list_and_show_pass_and_every_stash_write_blocks(self) -> None:
+        for command in ("git stash list", "git stash show", "git stash show -p stash@{1}", "git -C /tmp/a stash list"):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "git stash",
+            "git stash push -m x",
+            "git stash save x",
+            "git stash pop",
+            "git stash drop",
+            "git stash apply",
+            "git stash clear",
+            "git stash store abc",
+            "git stash create",
+            "git stash branch b",
+            "git stash -- list",
+            "git stash showx",
+            "git checkout -- a.txt",
+            "git restore a.txt",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[git-write]"))
+        for command in ("git stash list --output=/tmp/x", "git stash show --ext-diff", "git stash show -O/tmp/o"):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[git-runs-program]"))
+        for command in ("git stash list $X", 'git stash show "$S"', "git stash $(echo list)"):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-subcommand]"))
+
+    def test_gh_api_reads_a_query_held_in_a_literal_set_at_the_line_start(self) -> None:
+        for command in (
+            "Q='.[] | .name'; gh api repos/o/r/pulls --jq \"$Q\"",
+            "Q='.[] | .name' && gh api repos/o/r/pulls -q \"${Q}\" --paginate | head",
+            "Q='.x'; gh api repos/o/r --jq=\"$Q\"",
+            "Q='$(touch x)'; gh api repos/o/r --jq \"$Q\"",
+            "Q='{ viewer { login } }'; gh api graphql -f query=\"$Q\"",
+            "Q='query($o:String!){ repository(owner:$o){ id } }'; gh api graphql -f query=\"$Q\" -f o=x --jq '.data'",
+            "gh api graphql -f query='{ viewer { login } }'",
+            "gh api graphql --raw-field query='{ a }' -F n=5",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "Q='mutation { x }'; gh api graphql -f query=\"$Q\"",
+            "gh api graphql -f query='mutation{a}'",
+            "gh api graphql -f query='subscription{a}'",
+            "Q='{a}'; gh api graphql -f query=\"$Q\" -f query='mutation{b}'",
+            "Q='{a}'; gh api repos/o/r/issues -f query=\"$Q\"",
+            "Q='{a}'; gh api graphql -X POST -f query=\"$Q\"",
+            "Q='{a}'; gh api graphql --method=POST -f query=\"$Q\"",
+            "gh api graphql --input q.json",
+            "gh api graphql -F query=@q.graphql",
+            "gh api graphql -f query='{a}' -F v=@f",
+            "gh api graphql -f o=x",
+            "gh api -iX POST repos/o/r/issues",
+            "gh api graphql -if query={a}",
+            "Q='.x'; gh api repos/o/r --jq \"$Q\" -f a=b",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[gh-write]"))
+        for command in (
+            'gh api repos/o/r --jq "$Q"',
+            "Q='.x'; Q=$(cat f); gh api repos/o/r --jq \"$Q\"",
+            "Q='.x'; unset Q; gh api repos/o/r --jq \"$Q\"",
+            "Q='.x'; for Q in a; do gh api repos/o/r --jq \"$Q\"; done",
+            "Q='{a}'; bash -c 'gh api graphql -f query=\"$Q\"'",
+            "Q='. as $x | $x'; gh api repos/o/r --jq \"$Q $R\"",
+            "Q='{ a b }'; gh api \"$Q\"",
+            "Q='{ a b }'; gh api graphql -f \"$Q\"",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-subcommand]"))
+
     def test_gh_repo_option_values_do_not_hide_a_write(self) -> None:
         for command in ("gh -R o/r pr merge 5", "gh --repo o/r pr close 5", "gh -R o/r run rerun 5"):
             with self.subTest(command=command):
