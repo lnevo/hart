@@ -396,7 +396,7 @@ def _vendor_logos_in(node: object, dest_root: Path) -> None:
         if isinstance(logo, str) and logo.startswith("../"):
             node["logo"] = _vendor_logo(logo, dest_root)
             node.update(_logo_extras(node["logo"], dest_root))
-        elif isinstance(logo, str) and logo.startswith("assets/") and (dest_root / logo).is_file():  # a logo kept in the tree
+        elif isinstance(logo, str) and logo.startswith("assets/") and (dest_root / logo).is_file():  # why: a logo kept in the tree
             node.update(_logo_extras(logo, dest_root))
         for value in node.values():
             _vendor_logos_in(value, dest_root)
@@ -476,7 +476,7 @@ def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: d
     for w in wanted:
         small = out.resize((w, round(out.height * w / out.width)), Image.LANCZOS)
         name = jpg.with_name(f"{jpg.stem}-{w}.webp")
-        if jpg not in made or not name.exists():  # another page may ask for a width this build has not made yet
+        if jpg not in made or not name.exists():  # why: another page may ask for a width this build has not made yet
             small.save(
                 name,
                 "WEBP",
@@ -496,7 +496,7 @@ _VIDEO_POSTER = re.compile(r"""(?<![\w-])poster=(["'])([^"']+?\.(?:jpe?g|png))\1
 
 
 def _webp_poster(tag: str, page: Path, dest_root: Path, made: dict) -> str:
-    """A <video poster> can name only one file, so point it at the picture's WebP companion (made here if no <img> got one)."""
+    # why: a <video poster> names one file, so it takes the picture's WebP companion (made here when no <img> got one)
     got = _VIDEO_POSTER.search(tag)
     if not got or re.match(r"[a-z][a-z0-9+.-]*:|//|[?#]", got.group(2), re.I):
         return tag
@@ -511,8 +511,7 @@ def _webp_poster(tag: str, page: Path, dest_root: Path, made: dict) -> str:
 
 
 def _plain_webp(jpg: Path, made: dict[Path, int]) -> None:
-    """Write <name>.webp beside one JPEG or PNG once (lossless for a PNG) and record the bytes saved in made, 0 when it did
-    not pay (under 15% smaller, an animated or 16-bit PNG) or an author's WebP already stands there."""
+    # why: made[jpg] is the bytes saved, 0 when WebP did not pay or an author's WebP already stands there
     if jpg in made:
         return
     from PIL import Image, ImageOps
@@ -545,7 +544,7 @@ def _plain_webp(jpg: Path, made: dict[Path, int]) -> None:
 
 
 def _json_img_webp(node: object, dest_root: Path) -> bool:
-    """Add "img_webp" beside each "img" in the crew data whose picture got a WebP companion; the page draws a <picture>."""
+    # why: the crew pages draw their pictures from data, so the data names the WebP of each "img" that got one
     changed = False
     if isinstance(node, dict):
         img = node.get("img")

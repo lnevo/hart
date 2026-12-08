@@ -58,7 +58,7 @@ class WebpCompanions(unittest.TestCase):
         self.assertIn('poster="p.webp"', page.read_text())
 
     def test_video_poster_stays_when_no_webp_was_made(self):
-        Image.new("RGB", (40, 40)).save(self.root / "s.jpg")  # under the size floor: no WebP
+        Image.new("RGB", (40, 40)).save(self.root / "s.jpg")  # why: under the size floor, no WebP
         page = self.page('<video poster="s.jpg"></video>')
         pgp._webp_companions(self.root)
         self.assertIn('poster="s.jpg"', page.read_text())
