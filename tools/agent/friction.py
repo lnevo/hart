@@ -397,7 +397,7 @@ def tally(events: Iterable[Event], since: datetime.date, today: datetime.date) -
     return days
 
 
-COLUMNS = ("day", "blocks", "real", "false", "lands", "refused", "main red", "unwatched", "turn limits")
+COLUMNS = ("day", "blocks", "lands", "refused", "main red", "unwatched", "turn limits")
 
 
 def table(days: dict[str, DayCounts], unreadable: dict[str, int], agents: bool = False) -> str:
@@ -405,18 +405,15 @@ def table(days: dict[str, DayCounts], unreadable: dict[str, int], agents: bool =
     rows += [
         [
             day,
-            *map(
-                str,
-                (c["blocks"], c["blocks_real"], c["blocks_false"], c["lands"], c["refused"], c["main_red"]),
-            ),
-            str(c["unwatched"]),
-            str(c["turn_limits"]),
+            *(str(n) for n in (c["blocks"], c["lands"], c["refused"], c["main_red"], c["unwatched"], c["turn_limits"])),
         ]
         for day, c in days.items()
     ]
     widths = [max(len(r[i]) for r in rows) for i in range(len(COLUMNS))]
     out = ["  ".join(cell.rjust(w) if i else cell.ljust(w) for i, (cell, w) in enumerate(zip(r, widths))) for r in rows]
     for day, counts in days.items():
+        if counts["blocks"]:
+            out.append(f"{day} blocks sorted  {counts['blocks_real']} real, {counts['blocks_false']} false")
         for name, n in counts["blocks_by_rule"].items():
             out.append(f"{day} block  {n:3}  {name}")
         for name in counts["stopped_agents"] if agents else []:

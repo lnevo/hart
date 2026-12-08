@@ -132,10 +132,9 @@ class Counts(Fixture):
         self.assertEqual(code, 0)
         lines = out.splitlines()
         self.assertEqual(
-            lines[0].split(),
-            ["day", "blocks", "real", "false", "lands", "refused", "main", "red", "unwatched", "turn", "limits"],
+            lines[0].split(), ["day", "blocks", "lands", "refused", "main", "red", "unwatched", "turn", "limits"]
         )
-        self.assertEqual(lines[1].split(), [DAY1.isoformat(), "2", "0", "0", "2", "1", "0", "0", "1"])
+        self.assertEqual(lines[1].split(), [DAY1.isoformat(), "2", "2", "1", "0", "0", "1"])
         self.assertIn(f"{DAY1.isoformat()} block    2  main_guard: push to main", lines)
         self.assertNotIn("L1 lane", out)
         self.assertIn("unreadable lines in blocks: 3", lines)
@@ -296,7 +295,7 @@ class SortBlocks(unittest.TestCase):
         argv = ["--since", day, "--blocks", str(blocks), "--land", str(land), "--transcripts", str(self.folder)]
         with contextlib.redirect_stdout(out):
             self.assertEqual(friction.main(argv), 0)
-        self.assertEqual(out.getvalue().splitlines()[1].split()[:4], [day, "2", "1", "1"])
+        self.assertIn(f"{day} blocks sorted  1 real, 1 false", out.getvalue().splitlines())
 
 
 if __name__ == "__main__":
