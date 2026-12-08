@@ -270,10 +270,10 @@ def roster_entry(row: Mapping[str, str]) -> RosterEntry:
 def card_row(row: Mapping[str, str]) -> tuple[dict[str, str], EngineRecord]:
     """A repository row and engine record in the shape generate_all_cards.row_to_card reads.
 
-    The engine record comes from locos.csv itself, so a card can be built before publish
-    has put the loco in the engine roster.
+    The engine record is the one engine_lookup.load_engine_roster builds from locos.csv, so a card
+    can be built for a row added since the roster was loaded.
     """
-    from engine_lookup import ROAD_DISPLAY, manufacturer_for_model
+    from engine_lookup import ROAD_DISPLAY, engine_record
 
     card = {
         "roster_id": row["roster_id"],
@@ -286,16 +286,7 @@ def card_row(row: Mapping[str, str]) -> tuple[dict[str, str], EngineRecord]:
         "roster_length_ft": row.get("length_ft", ""),
         "notes": row.get("model", ""),
     }
-    engine: EngineRecord = {
-        "engine_roster_id": ops_id(row["road_name"], row["road_number"]),
-        "roster_road": row["road_name"],
-        "road_number": row["road_number"],
-        "engine_type": row.get("loco_type", ""),
-        "model": row.get("model", ""),
-        "length_ft": row.get("length_ft", ""),
-        "manufacturer": row.get("mfg") or manufacturer_for_model(row.get("model", "")),
-    }
-    return card, engine
+    return card, engine_record(row)
 
 
 def photo_to_jpg(src: Path, dst: Path) -> None:

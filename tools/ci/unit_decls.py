@@ -33,17 +33,17 @@ REPO_FILES = (
 CODE = (*TOOLS, *LAYOUT, *REPO_FILES)  # what a unit job reads unless it says more
 SITE = ("www/**/*", "ops/**/*", "docs/**/*", "wiki/**/*", "media/**/*", "archive/**/*", "external/**/*")
 # The files of ops/hart-ops/data/ that unit-hart-ops reads (a trace of the whole suite, the sts-helpers tests
-# included): the rest of that folder (trains.csv, locos.csv, the queues, the sidecars) is not its input.
+# included): the rest of that folder (trains.csv, the queues, the sidecars) is not its input.
 UNIT_HART_OPS_DATA = (
     "HART_MergedCarRoster.xml",
     "HART_Spot_Waybills.csv",
     "OperationsCarRoster.xml",
-    "OperationsEngineRoster.xml",
     "crew.json",
     "image_metadata.csv",
     "industries.csv",
     "industry_history.csv",
     "loco_models.csv",
+    "locos.csv",
     "roads.csv",
     "spot_assignments.csv",
     "spot_usages.csv",

@@ -63,7 +63,7 @@ class Roads(unittest.TestCase):
     def test_the_repo_files_read(self):
         r = roads.read_roads()
         self.assertEqual(r.display["NW"], "N&W")
-        self.assertEqual(r.engine_aliases["OHIO CENTRAL"], "CWRY")
+        self.assertEqual(r.engine_aliases["OHIO CENTRAL"], "POHC")
         self.assertEqual(r.car_aliases["NORFOLKANDWESTERN"], "NW")
         self.assertEqual(roads.read_loco_models()["RS3"], "ALCO")
 

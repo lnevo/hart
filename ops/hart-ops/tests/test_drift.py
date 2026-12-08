@@ -130,9 +130,12 @@ class LocoDriftTests(unittest.TestCase):
         lines = drift.report([side])
         self.assertEqual(lines[2:4], ["  About this copy: a snapshot no step writes", "  Records there: 1"])
 
-    def test_both_snapshots_in_the_repo_have_a_note(self) -> None:
-        for path in (drift.ENGINE_ROSTERS[1], drift.CAR_ROSTERS[1]):
-            self.assertIn(drift.rel(path), drift.COPY_NOTES)
+    def test_the_car_snapshot_has_a_note(self) -> None:
+        self.assertIn(drift.rel(drift.CAR_ROSTERS[1]), drift.COPY_NOTES)
+
+    def test_the_retired_engine_snapshot_is_not_a_copy(self) -> None:
+        self.assertEqual(drift.ENGINE_ROSTERS, (drift.operations.ROSTERS["engines"],))
+        self.assertFalse((drift.operations.HART_OPS_DATA / "OperationsEngineRoster.xml").exists())
 
     def test_the_writer_each_snapshot_note_names_matches_the_pipeline_map(self) -> None:
         maps = "".join(p.read_text(encoding="utf-8") for p in (drift.HART_ROOT / "tools/pipeline/map").glob("*.toml"))
