@@ -378,9 +378,12 @@ def piece_names(
 
 
 def _name_entries(
-    runs: Mapping[str, list[tuple[End, End]]], names: Mapping[str, str], main_runs: list[str], bad: list[str]
-) -> list[list[str]]:
-    tracks = []
+    runs: Mapping[str, list[tuple[End, End]]],
+    names: Mapping[str, str | list[str]],
+    main_runs: list[str],
+    bad: list[str],
+) -> list[list[str | list[str]]]:
+    tracks: list[list[str | list[str]]] = []
     for run in list(dict.fromkeys([*names, *main_runs])):
         if run.endswith(("-end", "-helix")):
             if run in main_runs and run.endswith("-end"):

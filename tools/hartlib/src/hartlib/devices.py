@@ -525,7 +525,8 @@ def unmerge(
     gives a field cell a value other than the field file's (the builder would override the owner; for a user_name,
     the builder does not take the owner's name for that device)."""
     keyed = {key_of(r): r for r in field if r["level"]}
-    out, bad = [], []
+    out: list[dict[str, str]] = []
+    bad: list[str] = []
     for r in rows:
         if not r["level"]:
             continue
