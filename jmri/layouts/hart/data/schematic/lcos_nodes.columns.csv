@@ -1,5 +1,6 @@
 column,description,type,required,key,refs,values
+node_id,"The node's stable id, node:<area>-<level>-<letter> in lower case (node:west-main-a): level is staging, main or upper, and the letter runs a, b, ... in file order within the area and level. Minted once from the rows of 2026-12-08; it does not change when the node's address, area or level changes.",str,yes,yes,,
 level,"1 staging, 2 main, 3 upper: the level where the node sits. A node may serve a block of another level: helix node 31 sits on level 3 and serves the level-2 helix block 131AA (wiring.csv's rows give each device's own level).",enum,yes,,,1;2;3
 area,"The node's area on its level (Helix, North, West, Peninsula): the inventory's board location. switches.csv's area names one of these.",str,yes,,,
-node,"The node's LCOS radio address, unique railroad-wide. wiring.csv and the device master name a node by it.",int,yes,yes,,
+address,"The node's LCOS radio address, unique railroad-wide (a key of its own: the condition holds on every row). wiring.csv and the device master name a node by it.",int,yes,level=1;2;3,,
 source,Where the node's row came from (the inventory or the node grid) and the owner's notes.,str,,,,

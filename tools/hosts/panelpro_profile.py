@@ -326,17 +326,8 @@ def _safe(what: str, value: str) -> None:
         )
 
 
-def check_profile(profile: Path, launch: str, user_files: str | None) -> Path:
-    """Check that JMRI started with -p launch reads profile; return the user files folder."""
-    _safe("JMRI_PROFILE_XML", str(profile))
-    _safe("JMRI_PROFILE", launch)
-    if user_files:
-        _safe("JMRI_USER_FILES", user_files)
-    if profile.name != "profile.xml" or profile.parent.name != "profile":
-        raise ProfileError(f"not a JMRI profile.xml (want <name>.jmri/profile/profile.xml): {profile}")
+def _check_launch(profile: Path, launch: str, pid: str, live: bool) -> None:
     profile_dir = profile.parent.parent
-    live = profile_dir.resolve() == live_profile_dir().resolve()
-    pid = read_properties(profile.parent / "profile.properties").get("profile.id", "")
     if launch.startswith("/"):
         target = Path(launch)
         if not target.is_dir() and Path(launch + ".jmri").is_dir():
@@ -360,6 +351,20 @@ def check_profile(profile: Path, launch: str, user_files: str | None) -> Path:
             f"{profile_dir} carries the live profile's id; JMRI could start the live profile. "
             "Leave JMRI_PROFILE unset so the run starts it by folder"
         )
+
+
+def check_profile(profile: Path, launch: str, user_files: str | None) -> Path:
+    """Check that JMRI started with -p launch reads profile; return the user files folder."""
+    _safe("JMRI_PROFILE_XML", str(profile))
+    _safe("JMRI_PROFILE", launch)
+    if user_files:
+        _safe("JMRI_USER_FILES", user_files)
+    if profile.name != "profile.xml" or profile.parent.name != "profile":
+        raise ProfileError(f"not a JMRI profile.xml (want <name>.jmri/profile/profile.xml): {profile}")
+    profile_dir = profile.parent.parent
+    live = profile_dir.resolve() == live_profile_dir().resolve()
+    pid = read_properties(profile.parent / "profile.properties").get("profile.id", "")
+    _check_launch(profile, launch, pid, live)
     found = profile_user_files(profile_dir)
     if not live and found.resolve() == live_user_files().resolve():
         raise ProfileError(

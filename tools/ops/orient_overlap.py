@@ -202,15 +202,7 @@ def collect(
 ) -> tuple[dict[str, list[str]], list[str]]:
     """Every changed path with the labels of the places that change it, and the notes. trees[0] is the main
     checkout (git lists it first) and is skipped, as is the worktree at `exclude`."""
-    notes = []
-    line = None
-    try:
-        line = base_line(root)
-    except OverlapError as err:
-        notes.append(f"cannot read {BASE} ({err}); commits not compared")
-    else:
-        if line is None:
-            notes.append(f"{BASE} not found; committed changes not compared, only uncommitted ones")
+    line, notes = _base_and_notes(root)
     pr_of = {p.branch: p.number for p in prs}
     work = [t for t in trees[1:] if os.path.isdir(t.path) and not (exclude and same_path(t.path, exclude))]
 
@@ -232,12 +224,26 @@ def collect(
         label = tree_label(tree, root, pr_of.get(tree.branch or ""))
         for path in got or ():
             places.setdefault(path, []).append(label)
+    _add_pr_places(places, prs, local)
+    return places, notes
+
+
+def _base_and_notes(root: str | Path) -> tuple[set[str] | None, list[str]]:
+    try:
+        line = base_line(root)
+    except OverlapError as err:
+        return None, [f"cannot read {BASE} ({err}); commits not compared"]
+    if line is None:
+        return None, [f"{BASE} not found; committed changes not compared, only uncommitted ones"]
+    return line, []
+
+
+def _add_pr_places(places: dict[str, list[str]], prs: Sequence[PullRequest], local: set[str]) -> None:
     for pr in prs:
         if pr.branch in local:
             continue
         for path in set(pr.files):
             places.setdefault(path, []).append(f"PR #{pr.number} ({pr.branch})")
-    return places, notes
 
 
 def classify(root: str | Path, places: dict[str, list[str]], notes: list[str]) -> OverlapReport:

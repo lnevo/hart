@@ -207,6 +207,20 @@ def _path_list_problems(paths: list, where: Repo) -> list[str]:
     return out
 
 
+def field_problems(entry: dict, fields: dict[str, tuple[type, bool]]) -> list[str]:
+    out = [f"{key}: not a field (fields: {', '.join(fields)})" for key in sorted(set(entry) - set(fields))]
+    for key, (kind, required) in fields.items():
+        if key not in entry:
+            if required:
+                out.append(f"{key}: missing")
+        elif not isinstance(entry[key], kind) or (kind is str and not entry[key].strip()):
+            out.append(
+                f"{key}: must be {'true or false' if kind is bool else 'a ' + kind.__name__}"
+                f"{'' if kind is not str else ' with text'}, not {entry[key]!r}"
+            )
+    return out
+
+
 def _edges(items: list) -> tuple[Edge, ...]:
     return tuple(
         Edge(i, "", "") if isinstance(i, str) else Edge(i["path"], i.get("label", ""), i.get("side", "")) for i in items

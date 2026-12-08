@@ -108,7 +108,7 @@ class RightEdge(unittest.TestCase):
         )
         panel = ET.Element("layout-config", panelwidth="10", panelheight="10")
         with mock.patch.object(pi, "drawn_boxes", return_value=((0, 0, 1, 1), {})):
-            got = pi.place(panel, data, None, None, (2000, 2000), (0, 0))
+            got = pi.place(panel, data, pi.Readers(None, None), pi.Window((2000, 2000), (0, 0)))
         labels = [el for el in panel if el.tag == "positionablelabel"]
         rights = {int(el.get("x")) + pi.pi_dialog.width(el.get("text"), 12) for el in labels}
         self.assertEqual(rights, {176})  # 4 px left of the lamp at 180

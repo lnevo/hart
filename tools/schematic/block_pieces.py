@@ -18,6 +18,12 @@ OsGift = tuple[str, int, "float | None"]  # a track row given to an OS block: (b
 natural = railroad.natural
 
 
+class Problems(NamedTuple):
+    level: int
+    where: str
+    bad: list[str]
+
+
 def is_link(t: Track) -> bool:
     """Whether track `t` is a link: between two different switches and shorter than LINK_CM."""
     sws = [v for k, v in t["ends"] if k == "sw"]
@@ -34,13 +40,12 @@ def link_block(ends: Ends) -> str | None:
     return None
 
 
-def masted_block(
-    t: Track, ends: Ends, masts: Mapping[str, str], level: int, where: str, bad: list[str]
-) -> tuple[str | None, str | None]:
+def masted_block(t: Track, ends: Ends, masts: Mapping[str, str], problems: Problems) -> tuple[str | None, str | None]:
     """(the OS block link `t` is part of, why) from `ends` (end_blocks) and `masts` ({end switch: the home mast that
     stands at its points facing the link}; the block boundary is at the mast): with a mast at one
     end, the OS block at the other end; with none, link_block's (the lower-numbered switch's). A mast at both ends is a
-    problem in `bad` (why None): the link would be inside the OS block of one of them."""
+    problem in `problems` (why None): the link would be inside the OS block of one of them."""
+    level, where, bad = problems
     if len(masts) > 1:
         bad.append(
             f"level {level}: the link {t['name']} has a home mast facing it at both ends ("
@@ -69,12 +74,12 @@ def end_blocks(
     nodes: Mapping[str, Any],
     os_: Mapping[str, str],
     corners: Mapping[str, Mapping[str, str]],
-    level: int,
-    bad: list[str],
+    problems: Problems,
 ) -> Ends:
     """{end switch: the OS block at that end of track `t` on this band (`os_`), None for a switch drawn on another
     band}: a double crossover's corner block of the leg the track leaves (`corners`, {switch number: {leg: block}}).
-    A double crossover with no corners given is a problem in `bad` (and None)."""
+    A double crossover with no corners given is a problem in `problems` (and None)."""
+    level, bad = problems.level, problems.bad
     out: Ends = {}
     for (node, port), (k, end) in zip(t["legs"], t["ends"]):
         if k != "sw":
@@ -106,31 +111,20 @@ class Piece(NamedTuple):
 
 
 def exception_pieces(
-    t: Track, ex: Mapping[str, OsGift], own: str, ends: Ends, where: str, bad: list[str]
+    t: Track, ex: Mapping[str, OsGift], own: str, ends: Ends, problems: Problems
 ) -> list[Piece] | None:
     """The pieces (row name, block, overrides line or 0, cm) of a track block_overrides.csv gives to OS blocks (`ex`, {end:
     (block, line, cm)}), from its lower-numbered switch's end: the whole track as one part (its own name, its whole
     length), or a piece per end the file names ("<track> at <switch>"). Pieces at both ends share the track evenly;
     a piece at one end takes the cm its row gives, and the rest of the track, its own block
-    `own`, the remaining length. None (with the problem in `bad`) when a block is not the OS block at its end, a
-    parted track is drawn in several pieces, or a length is missing, out of range or given where none is taken."""
+    `own`, the remaining length. None (with the problem in `problems`) when a block is not the OS block at its end,
+    a parted track is drawn in several pieces, or a length is missing, out of range or given where none is taken."""
     sws = sorted(ends, key=natural)
     if "" in ex:
-        block, line, cm = ex[""]
-        if cm is not None:
-            bad.append(
-                f"{where} line {line}: cm {cm:g} for the whole of {t['name']}: only a piece at one end takes its length"
-            )
-            return None
-        if block not in {ends[s] for s in sws}:
-            bad.append(
-                f"{where} line {line}: {t['name']} is given {block}, the OS block of neither of its end switches"
-            )
-            return None
-        return [Piece(t["name"], block, line, t["cm"])]
+        return _whole_piece(t, ex[""], {ends[s] for s in sws}, problems)
     if len(t["strands"]) != 1:
-        bad.append(
-            f"{where} lines {', '.join(str(x[1]) for x in ex.values())}: {t['name']} is drawn as "
+        problems.bad.append(
+            f"{problems.where} lines {', '.join(str(x[1]) for x in ex.values())}: {t['name']} is drawn as "
             f"{len(t['strands'])} pieces; a track parted at an end is one"
         )
         return None
@@ -138,30 +132,53 @@ def exception_pieces(
     for s in sws:
         if s not in ex:
             continue
-        block, line, cm = ex[s]
-        name = f"{t['name']} at {s}"
-        if block != ends[s]:
-            bad.append(
-                f"{where} line {line}: the piece of {t['name']} at Switch {s} is given {block}, not that "
-                f"switch's OS block {ends[s]}"
-            )
+        piece = _end_piece(t, (s, ends[s]), ex, problems)
+        if piece is None:
             return None
-        if len(ex) == 2:
-            if cm is not None:
-                bad.append(
-                    f"{where} line {line}: cm {cm:g} for {name}: only a piece at one end takes its length "
-                    "(pieces at both ends share the track evenly)"
-                )
-                return None
-            cm = round(t["cm"] / 2, 1)
-        elif cm is None:
-            bad.append(f"{where} line {line}: {name}: give its cm, the length of the piece inside {block}")
-            return None
-        elif cm >= t["cm"]:
-            bad.append(f"{where} line {line}: {name}: cm {cm:g} is not under the track's {t['cm']:g}")
-            return None
-        out.append(Piece(name, block, line, cm))
+        out.append(piece)
     if len(ex) == 1:  # the rest of the track stays its own block
         rest = Piece(own, own, 0, round(t["cm"] - out[0].cm, 1))
         out = [out[0], rest] if next(iter(ex)) == sws[0] else [rest, out[0]]
     return out
+
+
+def _whole_piece(t: Track, gift: OsGift, end_os: set, problems: Problems) -> list[Piece] | None:
+    block, line, cm = gift
+    where, bad = problems.where, problems.bad
+    if cm is not None:
+        bad.append(
+            f"{where} line {line}: cm {cm:g} for the whole of {t['name']}: only a piece at one end takes its length"
+        )
+        return None
+    if block not in end_os:
+        bad.append(f"{where} line {line}: {t['name']} is given {block}, the OS block of neither of its end switches")
+        return None
+    return [Piece(t["name"], block, line, t["cm"])]
+
+
+def _end_piece(t: Track, end: tuple[str, str | None], ex: Mapping[str, OsGift], problems: Problems) -> Piece | None:
+    s, os_block = end
+    block, line, cm = ex[s]
+    where, bad = problems.where, problems.bad
+    name = f"{t['name']} at {s}"
+    if block != os_block:
+        bad.append(
+            f"{where} line {line}: the piece of {t['name']} at Switch {s} is given {block}, not that "
+            f"switch's OS block {os_block}"
+        )
+        return None
+    if len(ex) == 2:
+        if cm is not None:
+            bad.append(
+                f"{where} line {line}: cm {cm:g} for {name}: only a piece at one end takes its length "
+                "(pieces at both ends share the track evenly)"
+            )
+            return None
+        cm = round(t["cm"] / 2, 1)
+    elif cm is None:
+        bad.append(f"{where} line {line}: {name}: give its cm, the length of the piece inside {block}")
+        return None
+    elif cm >= t["cm"]:
+        bad.append(f"{where} line {line}: {name}: cm {cm:g} is not under the track's {t['cm']:g}")
+        return None
+    return Piece(name, block, line, cm)
