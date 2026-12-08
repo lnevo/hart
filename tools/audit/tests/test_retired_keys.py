@@ -119,9 +119,25 @@ class Live(Scratch):
 
 class History(Scratch):
     def test_outside_git_the_history_part_is_skipped(self) -> None:
-        problems, note = R.history_problems(self.root)
+        env = {k: v for k, v in os.environ.items() if k != "CHECK_BASE"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            problems, note = R.history_problems(self.root)
         self.assertEqual(problems, [])
         self.assertIn("skipped", note)
+
+    def test_a_bad_check_base_fails_instead_of_skipping(self) -> None:
+        self.commit_base()
+        with mock.patch.dict(os.environ, {"CHECK_BASE": "deadbeef"}):
+            with self.assertRaises(ratchet_base.BaseError):
+                R.history_problems(self.root)
+
+    def test_check_data_exits_2_when_the_base_cannot_be_read(self) -> None:
+        import check_data
+
+        with mock.patch.object(R, "live_problems", return_value=[]), mock.patch.object(
+            R, "history_problems", side_effect=ratchet_base.BaseError("no merge base")
+        ):
+            self.assertEqual(check_data.check_retired_keys(), 2)
 
     def test_a_key_lost_since_the_base_needs_a_row(self) -> None:
         self.commit_base()

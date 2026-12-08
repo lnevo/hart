@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import os
 import re
 import sys
 import tempfile
@@ -163,6 +164,9 @@ def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
         todo = [s for s in masters if changed & {s, *either[s]}]
         texts = ratchet_base.texts(root, base, [RETIRED, *(p for s in todo for p in (s, *either[s]))])
     except ratchet_base.BaseError as exc:
+        # why: only a tree with no git at all may skip; a bad CHECK_BASE or a git failure must not pass green
+        if os.environ.get("CHECK_BASE") or (root / ".git").exists():
+            raise
         return [], f"history check skipped ({exc})"
     now_rows = read_retired(root)
     retired: dict[str, set[str]] = {}

@@ -367,6 +367,9 @@ def check_retired_keys() -> int:
     try:
         live = R.live_problems()
         history, note = R.history_problems()
+    except R.ratchet_base.BaseError as exc:
+        print(f"check_data: retired keys: {exc}", file=sys.stderr)
+        return 2
     except (DataError, R.C.DataError, OSError, KeyError) as exc:
         live, history, note = [f"cannot check: {exc}"], [], "history not checked"
     for p in live + history:
