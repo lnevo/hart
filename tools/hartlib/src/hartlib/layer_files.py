@@ -37,7 +37,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -369,7 +368,21 @@ def _prune_views(current: Path) -> None:
     now = time.time()
     for mtime, old in sorted(views, reverse=True)[VIEWS_KEPT - 1 :]:
         if now - mtime >= VIEW_GRACE_S and old.is_dir():
-            shutil.rmtree(old, ignore_errors=True)
+            _remove_view(old)
+
+
+def _remove_view(folder: Path) -> None:
+    # why: shutil.rmtree unlinks by a name relative to a folder descriptor, which repo_read_only() reads against the
+    # working folder (the repo) and refuses; a view holds only links and files, so each goes by its full path
+    for entry in folder.iterdir():
+        try:
+            entry.unlink()
+        except OSError:
+            continue
+    try:
+        folder.rmdir()
+    except OSError:
+        pass  # why: another process wrote to it meanwhile; the next prune takes it
 
 
 @dataclass(frozen=True)
