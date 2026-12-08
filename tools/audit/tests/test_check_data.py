@@ -158,6 +158,15 @@ class Sidecars(Base):
             C.DataError, "header is not the sidecar", self.problems, "a,x,,,,,\nb,x,,,,,\n", "b,a\n1,2\n"
         )
 
+    def test_a_master_row_with_an_unquoted_comma_is_an_error(self) -> None:
+        self.assertRaisesRegex(
+            C.DataError,
+            r"t\.csv line 3: 3 fields, expected 2",
+            self.problems,
+            "a,x,,,,,\nb,x,,,,,\n",
+            'a,b\n1,"2,3"\n1,2,3\n',
+        )
+
     def test_no_master(self) -> None:
         side = self.write("lone.columns.csv", HEAD + "a,x,,,,,\n")
         self.assertRaisesRegex(C.DataError, "no master", C.Checker().check, side)
