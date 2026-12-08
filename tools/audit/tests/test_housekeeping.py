@@ -558,8 +558,8 @@ class BranchFailures(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("worktree sweep: 1 line(s)", lines)
         self.assertIn("progress prune: 1 line(s)", lines)
-        self.assertTrue(lines[-3].startswith("branches: did not run: Command '['git', 'fetch'"), lines)
-        self.assertEqual(lines[-2:], ["owner notices: 1 line(s)", "swept"])
+        self.assertTrue(lines[-5].startswith("branches: did not run: Command '['git', 'fetch'"), lines)
+        self.assertEqual(lines[-4:], ["dependabot batch: 1 line(s)", "swept", "owner notices: 1 line(s)", "swept"])
 
     def test_the_owner_notices_run_last_and_a_dry_run_sends_none(self) -> None:
         calls: list[list[str]] = []
@@ -577,6 +577,8 @@ class BranchFailures(unittest.TestCase):
                     HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
                 tail = ["--dry-run"] if dry else []
                 self.assertEqual(calls[-1][1:], [str(repo / "tools/agent/owner_notify.py"), "check", *tail])
+                batch = [] if dry else ["--land", "--log"]
+                self.assertEqual(calls[-2][1:], [str(repo / "tools/agent/dependabot_batch.py"), "--due", *batch])
 
     def test_branches_subcommand_exits_1_when_git_cannot_run(self) -> None:
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
