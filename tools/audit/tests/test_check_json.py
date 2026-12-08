@@ -1,4 +1,4 @@
-"""tools/ops/check_json.py: the repo's four build-input JSON files pass their schemas, and a missing required key or a
+"""tools/ops/check_json.py: the repo's hand-kept JSON files pass their schemas, and a missing required key or a
 wrong type fails with the file and the key path named; the panel_items schema keeps panel_items.py's field lists."""
 
 from __future__ import annotations
@@ -24,6 +24,9 @@ SPEC.loader.exec_module(J)
 
 PLAN, PREFS, ITEMS = J.PLAN_OVERRIDES_FILE, J.PREFERENCES_FILE, J.PANEL_ITEMS_FILE
 PUBLISHED = "www/scripts/published-files.json"
+GALLERY, INVITES = "www/data/gallery.json", "www/data/invites.json"
+SHARE, PROVENANCE = "www/scripts/share-cards.json", "www/scripts/provenance.json"
+PARTIES = "ops/hart-ops/operator_logos/party_logo_map.json"
 
 
 def load(rel: str):
@@ -204,6 +207,54 @@ class Broken(unittest.TestCase):
     def test_published_site_path_outside_the_site(self):
         found = self.broken(PUBLISHED, lambda d: d.update({"../x.png": next(iter(d.values()))}))
         self.assertNamed(found, PUBLISHED, '"../x.png" (the key)', "not a path inside the site")
+
+    def test_gallery_album_counts_and_unknown_album(self):
+        found = self.broken(GALLERY, lambda d: d["albums"][0].update(count=d["albums"][0]["count"] + 1))
+        self.assertNamed(found, GALLERY, "top level", "album count is not its items")
+        found = self.broken(GALLERY, lambda d: d["items"][0].update(album="nowhere"))
+        self.assertNamed(found, GALLERY, "top level", "which albums does not list")
+
+    def test_gallery_item_id_src_and_keys(self):
+        def edit(d):
+            d["items"][0]["colour"] = "red"
+            d["items"].append(dict(d["items"][1], id="new-one"))
+
+        found = self.broken(GALLERY, edit)
+        self.assertNamed(found, GALLERY, "items[0].colour", "is not a key here")
+        found = self.broken(GALLERY, lambda d: d["items"].append(dict(d["items"][1], id="new-one")))
+        self.assertNamed(found, GALLERY, "items", "src given twice")
+        found = self.broken(GALLERY, lambda d: d["items"][0].update(id="Has Space"))
+        self.assertNamed(found, GALLERY, "items[0].id", "does not match")
+
+    def test_invites_session_needs_its_fields(self):
+        found = self.broken(INVITES, lambda d: d["sessions"][0].pop("when"))
+        self.assertNamed(found, INVITES, "sessions[0].when", "is required")
+        found = self.broken(INVITES, lambda d: d["sessions"][1].update(id=d["sessions"][0]["id"]))
+        self.assertNamed(found, INVITES, "sessions[1].id", "is given twice")
+
+    def test_share_card_image_is_a_file_and_rows_are_kind_and_name(self):
+        page = "roster/index.html"
+        found = self.broken(SHARE, lambda d: d["cards"][page].update(image="assets/share/none.jpg"))
+        self.assertNamed(found, SHARE, f"cards[{json.dumps(page)}].image", "is not a file under www/")
+        found = self.broken(SHARE, lambda d: d["cards"][page]["rows"].append({"kind": "block"}))
+        self.assertNamed(
+            found,
+            SHARE,
+            f"cards[{json.dumps(page)}].rows[{len(load(SHARE)['cards'][page]['rows'])}].name",
+            "is required",
+        )
+
+    def test_provenance_classes_and_mixed_parts(self):
+        found = self.broken(PROVENANCE, lambda d: d["rules"]["index.html"].pop("parts"))
+        self.assertNamed(found, PROVENANCE, 'rules["index.html"]', "a mixed rule names its parts")
+        found = self.broken(PROVENANCE, lambda d: d["rules"]["index.html"].update({"class": "myth"}))
+        self.assertNamed(found, PROVENANCE, 'rules["index.html"].class', "is not one of")
+        found = self.broken(PROVENANCE, lambda d: d["classes"].pop("hobby"))
+        self.assertNamed(found, PROVENANCE, "classes.hobby", "is required")
+
+    def test_party_logo_is_a_file_under_ops(self):
+        found = self.broken(PARTIES, lambda d: d["by_party"].update({"Nobody Co": "operator_logos/parties/no.png"}))
+        self.assertNamed(found, PARTIES, 'by_party["Nobody Co"]', "is not a file under ops/hart-ops/")
 
 
 class Checker(unittest.TestCase):

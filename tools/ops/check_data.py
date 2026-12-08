@@ -252,8 +252,10 @@ def _type_problem(rule: dict[str, str], value: str) -> str | None:
 class Checker:
     """Checks sidecars; caches each master it loads, so refs to one master read it once."""
 
-    def __init__(self) -> None:
+    # why: stand_ins maps a master to a file read in its place: archive_catalogue.save checks rows before it writes
+    def __init__(self, stand_ins: dict[Path, Path] | None = None) -> None:
         self._masters: dict[Path, tuple[list[str], list[str], list[dict[str, str]], list[str]]] = {}
+        self._stand_ins = {k.resolve(): v for k, v in (stand_ins or {}).items()}
 
     def master(self, sidecar_or_csv: Path) -> tuple[list[str], list[str], list[dict[str, str]], list[str]]:
         """(file names, header, merged rows, where each row is) of the master a sidecar or a refs path names."""
@@ -261,7 +263,7 @@ class Checker:
         if p not in self._masters:
             base = p.name[: -len(SUFFIX)] if p.name.endswith(SUFFIX) else p.name[: -len(".csv")]
             side = p.parent / f"{base}{SUFFIX}"
-            files = master_files(p)
+            files = [self._stand_ins.get(f.resolve(), f) for f in master_files(p)]
             if side.is_file():
                 spec = read_sidecar(side)
                 head = [r["column"] for r in spec]
