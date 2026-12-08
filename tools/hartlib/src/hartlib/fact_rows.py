@@ -1,5 +1,4 @@
-"""A fact file's rows read strictly: the CSV reader every hartlib fact reader shares, with how a message names
-a line or a device master row and the cell parsers. hartlib.railroad_facts gives these names too."""
+"""A fact file's rows read strictly: the CSV read the fact readers share (wiki/pipelines/switch-facts.md)."""
 
 from __future__ import annotations
 

@@ -1,5 +1,4 @@
-"""The plan overrides read strictly: the helix tracks, the track labels drawn for them and a sheet's section of
-plan_overrides.json (hartlib.railroad_facts gives these names too)."""
+"""The plan overrides read strictly: helix tracks and track labels (wiki/pipelines/schematic-panels.md)."""
 
 from __future__ import annotations
 
@@ -30,9 +29,6 @@ TRACK_LABELS = "track_labels"  # preferences.json[main_upper]: {plan name: label
 
 
 def _helix_sections(path: Path) -> tuple[Mapping[str, Any], Mapping[str, Any], Mapping[str, Any]]:
-    """The staging and main_upper sections of the plan overrides `path`, as merged with their track names, and the
-    main_upper preferences' track labels as the name store names them. FactsError on a file, section or label the
-    layer files or the name store refuse."""
     folder = path.parent
     try:
         whole = layer_files.merged(folder)  # the names of the staging helix ends are the name store's
@@ -54,8 +50,6 @@ def _helix_sections(path: Path) -> tuple[Mapping[str, Any], Mapping[str, Any], M
 
 
 def _helix_feet(staging: Mapping[str, Any], path: Path) -> dict[str, str]:
-    """{helix track name: its staging switch} of the staging section's `end` edits of kind helix. FactsError on
-    one not of five fields, an empty name and a name given twice."""
     feet: dict[str, str] = {}
     for e in staging.get("edits", []):
         if e.get("op") != "end":
@@ -76,8 +70,6 @@ def _helix_feet(staging: Mapping[str, Any], path: Path) -> dict[str, str]:
 
 
 def _helix_tops(upper: Mapping[str, Any], path: Path) -> dict[str, str]:
-    """{helix track name: its main or upper switch} of the main_upper section's `helix` map, in its order.
-    FactsError on a `helix` that is no map, an empty name and a name given twice."""
     tops: dict[str, str] = {}
     helix = upper.get("helix")
     if not isinstance(helix, dict):

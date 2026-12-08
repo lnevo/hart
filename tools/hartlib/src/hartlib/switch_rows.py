@@ -1,5 +1,4 @@
-"""switches.csv's rows: their columns and record, the read and its checks (read_switch_rows, one step per
-concern), and the groupings every reader takes from them. hartlib.railroad_facts gives these names too."""
+"""switches.csv's rows: the record, the read and its checks (wiki/pipelines/switch-facts.md)."""
 
 from __future__ import annotations
 

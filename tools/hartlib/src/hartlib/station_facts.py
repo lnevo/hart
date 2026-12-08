@@ -1,5 +1,4 @@
-"""stations.csv read strictly: the stations of every level, their desk areas and the desk areas' switch
-labels (hartlib.railroad_facts gives these names too; hartlib.railroad has the layers and the rules)."""
+"""stations.csv read strictly: the stations and their desk areas (wiki/pipelines/schematic-panels.md)."""
 
 from __future__ import annotations
 
@@ -88,8 +87,6 @@ class DeskArea:
 
 
 def _station_switches(cell: str, at: str) -> tuple[str, ...]:
-    """The switch numbers of a station's `switches` cell (; or , between them). FactsError naming `at` on none, one
-    that is not a number and one listed twice."""
     sw = tuple(s.strip() for s in re.split(r"[;,]", cell) if s.strip())
     if not sw:
         raise FactsError(f"{at}: no switches")
@@ -102,7 +99,6 @@ def _station_switches(cell: str, at: str) -> tuple[str, ...]:
 
 
 def _check_desk_code(code: str, at: str) -> None:
-    """FactsError naming `at` on a desk code that is missing, more than one, or not capital letters."""
     if not code:
         raise FactsError(f"{at}: no desk code (every station is in one desk area)")
     if re.search(r"[\s,;/]", code):
@@ -112,8 +108,6 @@ def _check_desk_code(code: str, at: str) -> None:
 
 
 def _check_tracks(cell: str, at: str) -> None:
-    """FactsError naming `at` on a `tracks` cell that is not blank, none, or block IDs with ; between them, each
-    given once."""
     if not cell or cell == STATION_NO_TRACKS:
         return
     ids = [t.strip() for t in cell.split(";")]
@@ -204,8 +198,7 @@ def _innermost(stations: list[Station], path: Path) -> dict[tuple[int, str], Sta
 
 
 def _by_desk_code(stations: list[Station], path: Path) -> dict[str, list[Station]]:
-    """{desk code: its stations, in file order}, the codes in the order they first appear; the first station of a
-    code names its area. FactsError on a code used on two levels."""
+    """{desk code: its stations, in file order}; the first names the area. FactsError on a code used on two levels."""
     members: dict[str, list[Station]] = {}
     for st in stations:
         held = members.setdefault(st.desk_code, [])
@@ -220,7 +213,6 @@ def _by_desk_code(stations: list[Station], path: Path) -> dict[str, list[Station
 
 
 def _check_leads(members: Mapping[str, list[Station]], path: Path) -> None:
-    """FactsError on a desk area whose first station lies inside another station of the same area."""
     for code, held in members.items():
         lead = held[0]
         outer = next((st for st in held if set(lead.switches) < set(st.switches)), None)
@@ -235,8 +227,6 @@ def _check_leads(members: Mapping[str, list[Station]], path: Path) -> None:
 def _check_staging_switches(
     stations: list[Station], areas: list[DeskArea], switches: Iterable[str], path: Path
 ) -> None:
-    """FactsError on a staging station switch that is none of `switches` (staging's switch numbers), and on one of
-    `switches` that no staging desk area of `areas` holds."""
     known = set(switches)
     for st in stations:
         for s in st.switches:
@@ -322,8 +312,6 @@ def os_label(r: SwitchRow, where: Path, letters: HalfLetters | Callable[[], Half
 
 
 def _os_labels(stations: Path, switches: Path) -> dict[str, list[str]]:
-    """{switch number: the labels of its OS blocks (os_label), in the order of `switches` (switches.csv)}, a
-    crossover half's letter from block_overrides.csv beside `stations`, read when the first half is met."""
     from . import hand_lists  # it imports this module
 
     letters: dict[tuple[str, str], str] = {}

@@ -1,5 +1,4 @@
-"""The main and upper device map read strictly: its columns, its rows and the rules its virtual names follow
-(build_device_map.py writes it; hartlib.railroad_facts gives these names too)."""
+"""The main and upper device map read strictly (wiki/pipelines/schematic-panels.md)."""
 
 from __future__ import annotations
 
@@ -102,7 +101,6 @@ class DeviceMap:
 
 
 def _occupancy_facts(r: dict) -> list[str]:
-    """Problems with an occupancy row's blocks and detector columns (device_facts)."""
     bad = []
     if not device_list(r.get("blocks", "")):
         bad.append("an occupancy row names no blocks")
@@ -117,7 +115,6 @@ def _occupancy_facts(r: dict) -> list[str]:
 
 
 def _mast_facts(r: dict) -> list[str]:
-    """Problems with a mast row's facing, switch and dir columns (device_facts)."""
     bad = []
     if not r.get("facing"):
         bad.append("a mast row names no facing block")
@@ -148,10 +145,8 @@ def device_facts(r: dict) -> list[str]:
 
 
 def _check_occupancy(row: DeviceRow, where: str, block_ids: Mapping[tuple[str, str], str], level: str) -> None:
-    """FactsError naming `where` on an occupancy row that is not its kind's detector: by the row's assignment, not
-    its level, a field detector (swapped in by its row, ADR-028) is its wired M2S sensor; any other is a virtual
-    stand-in with a planned M2S one or none. Either serves the one block it is the detector of (_detects, the block's
-    ID from `block_ids`, {(level cell, block user name): id} of the block rows read so far, at `level`)."""
+    # by the row's assignment, not its level: a field detector (swapped in by its
+    # row, ADR-028) is its wired M2S sensor; any other is a virtual stand-in with a planned M2S one or none
     if row.swapped:
         if not (row.jmri_name.startswith("M2S") and row.jmri_name == row.system_name) or row.detector != "wired":
             raise FactsError(
@@ -241,7 +236,6 @@ class _OwnerRows(NamedTuple):
 
     @staticmethod
     def _holds(r: DeviceRow, keys: frozenset[tuple[int, str]]) -> bool:
-        """Whether the row, or the mast of a head row, is one of `keys`."""
         return bool(r.id) and (
             (r.level, r.id) in keys or (r.layer == "head" and (r.level, r.id.rsplit(":", 1)[0]) in keys)
         )
@@ -250,15 +244,12 @@ class _OwnerRows(NamedTuple):
         return self._holds(r, self.named)
 
     def swaps(self, r: DeviceRow) -> bool:
-        """Whether `r` is a field device swapped in (its own assignment, or one of `swapped`): no virtual name."""
         return r.swapped or self._holds(r, self.swapped)
 
 
 def _pairing_problems(rows: list[DeviceRow], blocks: list[DeviceRow], occ: list[DeviceRow]) -> list[str]:
-    """Block or occupancy rows given twice (a dict or set of them would fold a second row away), and rows with no id
-    among rows with ids."""
     bad = []
-    for layer in ("block", "occupancy"):
+    for layer in ("block", "occupancy"):  # the dicts and sets below would fold a second row away
         twice = sorted(n for n, k in Counter(r.user_name for r in rows if r.layer == layer).items() if k > 1)
         if twice:
             bad.append(f"{layer} rows given twice: {', '.join(twice)}")
@@ -270,8 +261,6 @@ def _pairing_problems(rows: list[DeviceRow], blocks: list[DeviceRow], occ: list[
 
 
 def _detector_name_problem(b: DeviceRow, r: DeviceRow, owner: _OwnerRows) -> str | None:
-    """What is wrong with the virtual name of `r`, the occupancy row of block `b`: an owner-named pair is held to
-    the name's form, any other to the sensor numbered by the block."""
     if owner.names(b) or owner.names(r):
         if level_devices.is_block_sensor(r.jmri_name):
             return None
@@ -286,8 +275,8 @@ def _detector_name_problem(b: DeviceRow, r: DeviceRow, owner: _OwnerRows) -> str
 
 
 def _detector_problems(blocks: list[DeviceRow], occ: list[DeviceRow], owner: _OwnerRows) -> list[str]:
-    """Each block's detector row, row by row: by its ID, else by the name rule."""
     bad = []
+    # each block's detector row, row by row: by its ID, else by the name rule
     want = {(f"det:{b.id}" if b.id else "name:" + level_devices.occupancy_user(b.user_name)): b for b in blocks}
     have = {(r.id if r.id else "name:" + r.user_name): r for r in occ}
     if set(want) != set(have):
@@ -305,8 +294,6 @@ def _detector_problems(blocks: list[DeviceRow], occ: list[DeviceRow], owner: _Ow
 
 
 def _head_name_problem(r: DeviceRow, owner: _OwnerRows) -> str | None:
-    """What is wrong with a head row's virtual name: an owner-named head (or mast) is held to the name's form, any
-    other to the name its user name gives."""
     if owner.names(r):
         if level_devices.HEAD.fullmatch(r.jmri_name):
             return None
@@ -319,7 +306,6 @@ def _head_name_problem(r: DeviceRow, owner: _OwnerRows) -> str | None:
 
 
 def _turnout_name_problem(r: DeviceRow) -> str | None:
-    """What is wrong with a turnout row's virtual name, which comes from its switch number (turnout_switch)."""
     n = turnout_switch(r)
     if n is None or r.jmri_name != level_devices.TURNOUT_PREFIX + n:
         return f"turnout {r.user_name}: jmri_name {r.jmri_name!r}, not {level_devices.TURNOUT_PREFIX}<switch number>"
@@ -327,7 +313,6 @@ def _turnout_name_problem(r: DeviceRow) -> str | None:
 
 
 def _shared_name_problems(rows: list[DeviceRow]) -> list[str]:
-    """The layers where a virtual name is empty or given twice (a turnout and its LCC alias share one)."""
     bad = []
     for layer in ("occupancy", "head", "mast", "turnout"):
         names = [r.jmri_name for r in rows if r.layer == layer and r.role != "lcc_alias"]
