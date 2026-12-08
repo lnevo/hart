@@ -24,6 +24,7 @@ You build the HART public website. Read `www/README.md` first; its build rules a
 - Before reporting, run `python3 www/scripts/check_portal_build.py` and `python3 tools/audit/check_ai_speak.py`, and fix what they find.
 - A new or renamed page in Operations, Backstage or The Diverging Route needs its own share thumbnail (`www/README.md`, Share thumbnails). If the brief gave none, do not leave the site card in place silently: propose a picture of the page's own subject in your report, or make the card when a fitting picture is already in the repo. The check above lists pages still on the site card.
 - Another agent may be working at the same time. Stay inside the paths your brief names.
+- Edit files with the Edit or Write tool. The subagent guard reads a `python3 -` or `-c` script's whole text, so a word such as `subprocess`, `exec(` or a git write in a string the script writes refuses it.
 
 Report in under 200 words: what changed, files touched, check result, and anything left or uncertain.
 

@@ -88,13 +88,17 @@ class Cut(unittest.TestCase):
         self.assertEqual(bs.CUT, block_log.COMMAND_CHARS)
 
     def test_a_cut_command_that_only_looks_false_is_unknown(self) -> None:
-        cut = ("python3 - <<'EOF'\np='a.py'\ns=open(p).read()\n" + "x = 1\n" * 60)[: bs.CUT]
+        cut = ("python3 - <<'EOF'\np='a.py'\ns=open(p).read()\n" + "x = 1\n" * 200)[: bs.CUT]
         self.assertEqual(self.kind("interpreter-code", cut), "unknown")
         self.assertEqual(self.kind("interpreter-code", cut[: bs.CUT - 1]), "false")
-        self.assertEqual(self.kind("expansion-program", ("R=/x/ruff; $R check " + "a.py " * 80)[: bs.CUT]), "unknown")
+        self.assertEqual(self.kind("expansion-program", ("R=/x/ruff; $R check " + "a.py " * 250)[: bs.CUT]), "unknown")
+
+    def test_a_row_cut_at_the_old_length_is_unknown_too(self) -> None:
+        old = ("python3 - <<'EOF'\np='a.py'\ns=open(p).read()\n" + "x = 1\n" * 200)[: bs.OLD_CUT]
+        self.assertEqual(self.kind("interpreter-code", old), "unknown")
 
     def test_a_cut_command_with_a_real_shape_in_the_kept_text_is_real(self) -> None:
-        run = "python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['git', 'push'])\n" + "x = 1\n" * 60
+        run = "python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['git', 'push'])\n" + "x = 1\n" * 200
         self.assertEqual(self.kind("interpreter-code", run[: bs.CUT]), "real")
         self.assertEqual(self.kind("main-checkout", "y" * bs.CUT), "real")
 
