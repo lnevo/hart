@@ -70,9 +70,18 @@ class ShapeSteps(unittest.TestCase):
         )
 
     def test_cross_field_rule_runs_only_after_the_shape_passes(self) -> None:
-        rule = J.obj({"a": J.whole()}, check=lambda v: "a must be 2" if v.get("a") != 2 else None)
+        rule = J.with_rule(J.obj({"a": J.whole()}), lambda v: "a must be 2" if v.get("a") != 2 else None)
         self.assertEqual(J.problems({"a": 1}, rule), ["top level: a must be 2"])
         self.assertEqual(J.problems({"a": "x"}, rule), ["a: must be a whole number, not text"])
+
+    def test_with_rule_copies_the_node_of_any_type(self) -> None:
+        even = J.with_rule(J.whole(0), lambda v: "is odd" if v % 2 else None)
+        self.assertEqual(J.problems(3, even), ["top level: is odd"])
+        self.assertEqual(J.problems(-1, even), ["top level: -1 is below 0"])
+        self.assertEqual(J.problems(3, J.whole(0)), [])
+        self.assertNotIn("check", J.ANY)
+        self.assertEqual(J.problems(1, J.with_rule(J.ANY, lambda v: "no")), ["top level: no"])
+        self.assertNotIn("check", J.ANY)
 
     def test_unknown_node_type_is_an_error(self) -> None:
         with self.assertRaisesRegex(ValueError, "schema node type 'blob'"):
