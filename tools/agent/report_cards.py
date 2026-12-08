@@ -373,7 +373,9 @@ def print_files(got: Mapping[str, Any]) -> None:
         left = ", ".join(f"{k} {v}" for k, v in (a or {}).get("penalties", {}).items())
         print(f"  {r['path']}: {was} -> {now}" + (f"; still off: {left}" if left else ""))
     s = got["set"]
-    print(f"  set: {s['before']['grade']} over {s['before']['lines']} lines -> {s['after']['grade']} over {s['after']['lines']}")
+    print(
+        f"  set: {s['before']['grade']} over {s['before']['lines']} lines -> {s['after']['grade']} over {s['after']['lines']}"
+    )
     for p in got["dropped"]:
         print(f"report_cards: {p} grades lower than at base", file=sys.stderr)
     if got["set_dropped"]:
