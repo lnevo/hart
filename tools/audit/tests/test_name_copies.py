@@ -155,6 +155,11 @@ class NameCopiesTest(unittest.TestCase):
         gen = self.write("www/data/x.json", '{"m": "Mast 32L"}\n')
         self.assertEqual([], self.stale([md, gen]))
 
+    def test_the_retired_keys_register_is_not_read_and_its_neighbours_are(self):
+        self.assertFalse(check.readable("docs/data/retired_keys.csv"))
+        self.assertTrue(check.readable("docs/data/retired_keys.columns.csv"))
+        self.assertTrue(check.readable("docs/data/prototype_tracks.csv"))
+
     def test_frozen_schematic_files_are_read_and_generated_ones_not(self):
         sch = "jmri/layouts/hart/data/schematic/"
         for rel in ("staging_le/masts.csv", "staging_le/overlay.json", "plan_overrides.json"):

@@ -37,7 +37,7 @@ On 2026-12-08 the owner asked for items 1 to 5 of the 8.9 card's "held back" lis
 | AX-L1b | Wrong blocks AX-L1 left: guard tests write to a temp block log; read-only `git stash list`, `gh api --jq "$Q"` and analysis heredocs allowed where they can be told apart from writes (hart-0a's list, 2026-12-08) | process-engineer | #1901 | merged: guard tests write to a temp block log; read-only `git stash list`, `gh api --jq` and analysis heredocs allowed |
 | AX-L6 | Rescore agent experience once L1 to L5 land, in the queue after the data and code-quality rescores' turn (one rescore PR at a time, from origin/main). 12-04's 11 turn-limit stops are left out of Shipping and merging, a one-off choice for this rescore given the fix holds. All 11 hit limits of 30 to 80 turns, the limits went to 150 and 300 on 12-05, and 12-06 to 12-08 had 0 stops over 137 lands | rescore workflow | #1897 | merged: 9.0 (A-), up from 8.9 |
 
-Review findings: lanes cannot start `finding-verifier`, so they save findings and the coordinator runs `make triage`. It confirmed a real gap in #1882 (a re-read head armed unchecked) and an empty-value hole in #1884 that the lanes had set aside.
+Review findings: lanes could not then start `finding-verifier`, so they saved findings and the coordinator ran `make triage`; since #1913 lanes run `make triage` themselves. It confirmed a real gap in #1882 (a re-read head armed unchecked) and an empty-value hole in #1884 that the lanes had set aside.
 
 ## Files each lane owns
 
