@@ -1,33 +1,147 @@
-"""switches.csv's rows read and checked (hartlib.railroad_facts.read_switch_rows), one step per concern.
-railroad_facts.read_switch_rows calls read here; this module reads railroad_facts' columns and records, so it is
-imported when the read runs."""
+"""switches.csv's rows: the record, the read and its checks (wiki/pipelines/switch-facts.md)."""
 
 from __future__ import annotations
 
+import csv
 import re
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
 from .errors import FactsError
-from .levels import ALL_LEVELS, Level, parse_level
-from .railroad_facts import (
-    HAND_SOURCES,
-    HANDS,
-    LEG_IDS,
-    STAGING_ONLY,
-    SWITCH_COLUMNS,
-    SWITCH_OPTIONAL,
-    SWITCH_WIDE,
-    SwitchNames,
-    SwitchRow,
-    _int,
-    _no_label_columns,
-    _where,
-    read_rows,
-    switch_groups,
-    switch_names,
+from .fact_rows import _int, _where, read_rows
+from .levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
+
+HANDS = {"", "L", "R"}
+SWITCH_COLUMNS = (
+    "level",
+    "switch",
+    "half",
+    "os_id",
+    "closed_id",
+    "thrown_id",
+    "hand",
+    "hand_source",
+    "area",
+    "le_ident",
+    "cats_inverted",
+    "ctc_is",
+    "ctc_signals",
+    "notes",
 )
+# A staging row's OS block and legs are given by their device IDs only (os_id, closed_id, thrown_id). SwitchRow's
+# os_block, closed_leg and thrown_leg are the name store's names of those IDs (devices.user_names), so a rename in
+# devices_field.csv reaches every reader; a LABEL_COLUMNS column (a copy of a name) in the header stops the read.
+LEG_IDS = {"os_block": "os_id", "closed_leg": "closed_id", "thrown_leg": "thrown_id"}
+LABEL_COLUMNS = tuple(LEG_IDS)
+HAND_SOURCES = ("plan", "owner")  # plan: build_hands.py writes it from the plan graph; owner: hand-kept
+# Columns that hold a fact of the whole switch: given on its first row only (a crossover's later rows leave them blank)
+# Read when the header has it (a short row or an older file reads it as blank): the owner's wired exception
+SWITCH_OPTIONAL = ("wired",)
+SWITCH_WIDE = ("area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "notes", "wired")
+# Staging's bindings to its live Layout Editor, CATS desks and USS CTC board; main and upper leave them blank
+STAGING_ONLY = ("le_ident", "cats_inverted", "ctc_is", "ctc_signals")
+OS_BLOCK = re.compile(r"OS Switch (\d+)([a-z]?)")
+HALF_OS_ID = re.compile(r"os:\d+:A-\w+")  # a staging crossover half's OS block ID (hartlib.device_ids)
+
+
+@dataclass(frozen=True)
+class SwitchRow:
+    """A row of switches.csv: one OS block of a staging switch (keyed by os_block), or one half of a main or upper
+    switch (keyed by half, the label the drawings print: 107, or a crossover half 101A). switches.columns.csv says
+    what each column holds. os_block, closed_leg and thrown_leg are no columns: on a row keyed by its OS block they
+    are the name store's names of os_id, closed_id and thrown_id (read_switch_rows); a row keyed by its half has
+    none."""
+
+    line: int
+    level: Level
+    switch: int
+    half: str
+    os_block: str
+    closed_leg: str
+    thrown_leg: str
+    hand: str
+    hand_source: str
+    area: str
+    le_ident: str
+    cats_inverted: str
+    ctc_is: str
+    ctc_signals: str
+    notes: str
+    os_id: str = ""  # the device IDs of the OS block and legs (LEG_IDS): staging's key
+    closed_id: str = ""
+    thrown_id: str = ""
+    wired: str = ""  # yes: a local main or upper switch the owner wires with no leg on the main route
+
+    @property
+    def by_os(self) -> bool:
+        """Whether the row is keyed by its OS block's device ID (os_id: staging's rows today), not by its half: its
+        shape follows this column, not its level."""
+        return bool(self.os_id)
+
+    @property
+    def key(self) -> str:
+        return self.os_block if self.by_os else self.half
+
+
+def switch_names(path: Path) -> Mapping[tuple[str, str], str]:
+    """The name store's {(level, id): user name} for switches.csv at `path`: the device master beside it (a pair's
+    devices_generated.csv, else a one-file copy's devices.csv: a test's copy), else the repo's
+    (hartlib.devices.user_names). FactsError (a DevicesError) on a master that does not load."""
+    from . import devices  # devices imports this module, so the import waits for the call
+
+    data = Path(path).parent
+    for source in (devices.master_path(data), data / devices.ONE_FILE):
+        if source.is_file():
+            return devices.user_names(source)
+    return devices.user_names()  # a copy of switches.csv alone (a test's) names by this repo's master
+
+
+def _no_label_columns(path: Path) -> None:
+    """FactsError when switches.csv's header has a name column (LABEL_COLUMNS): the name store holds the names."""
+    try:
+        with path.open(newline="", encoding="utf-8") as fh:
+            header = next(csv.reader(fh), [])
+    except OSError:
+        return  # read_rows says why it cannot be read
+    given = [c.strip() for c in header if c.strip() in LABEL_COLUMNS]
+    if given:
+        raise FactsError(
+            f"{path.name}: {', '.join(given)} are no columns: a row gives the device IDs (os_id, "
+            "closed_id, thrown_id) and the name store gives their names"
+        )
+
+
+SwitchNames = Mapping[tuple[str, str], str]
+
+
+def read_switch_rows(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = None) -> list[SwitchRow]:
+    """switches.csv's rows in file order, each held to the shape of its key, not its level:
+    a row keyed by its OS block (an os_id: staging's rows today, SwitchRow.by_os) or by its half (main and upper's).
+    An OS-keyed row's os_block, closed_leg and thrown_leg are the names of its os_id, closed_id and thrown_id in
+    `names` ({(level, id): user name}; switch_names of `path` by default, read when the first such row is met).
+    Stops with FactsError naming the file and line on: a missing column, a name column (LABEL_COLUMNS: the file
+    holds IDs, not copies of names), a level that is not 1, 2 or 3, a switch number on two levels or on rows that are
+    not together, a key (an os_block, or a half) given twice, an os_id that is not os:<n> or os:<n>:<half>, an
+    OS-keyed row without its legs' IDs, an ID the name store has no device for, an OS-keyed row with a half or a plan
+    hand_source, a half-keyed row with a leg ID, a column of the live bindings (STAGING_ONLY) or a half that is not
+    its number (107) or its number and A or B (101A), a half-keyed switch whose rows are not either one half {n} or
+    both {n}A and {n}B, a hand that is not L, R or blank, a hand with no hand_source (plan or owner) or an owner
+    hand_source with no hand (a plan row's blank hand is build_hands.py's to fill), and a whole-switch column
+    (SWITCH_WIDE; on an OS-keyed switch the hand too) on a switch's later row. A half-keyed row has no OS block or
+    legs."""
+    return read(path, names)
+
+
+def switch_groups(rows: Iterable[SwitchRow], levels: Iterable[int]) -> dict[int, list[SwitchRow]]:
+    """Switch number -> its rows (first row first) of the given levels, in file order."""
+    levels = set(levels)
+    out: dict[int, list[SwitchRow]] = {}
+    for r in rows:
+        if r.level in levels:
+            out.setdefault(r.switch, []).append(r)
+    return out
 
 
 class _LegNames:
@@ -211,3 +325,29 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
         out.append(row)
     _check_groups(out, path)
     return out
+
+
+@dataclass(frozen=True)
+class LocalSwitch:
+    """A main or upper switch in no control point (a switches.csv switch whose first row gives its area): yards and
+    spurs. `wired`: the owner wires it though no leg of it is on the main route (switches.csv wired yes)."""
+
+    line: int
+    switch: str
+    level: int
+    area: str
+    notes: str = ""
+    wired: bool = False
+
+
+def local_switches(rows: list[SwitchRow]) -> list[LocalSwitch]:
+    """The main and upper switches whose first row of switches.csv (read_switch_rows) gives an area, in file order."""
+    return [
+        LocalSwitch(rs[0].line, str(n), rs[0].level, rs[0].area, rs[0].notes, rs[0].wired == "yes")
+        for n, rs in switch_groups(rows, MAIN_UPPER).items()
+        if rs[0].area
+    ]
+
+
+def read_local_switches(path: Path) -> list[LocalSwitch]:
+    return local_switches(read_switch_rows(path))

@@ -158,27 +158,37 @@ def gh_api_parts(args: list[str]) -> tuple[str, list[tuple[str, str]]] | None:
     endpoint, fields, i = "", [], 0
     while i < len(args):
         word = args[i]
-        if word in GH_API_SENDS or word.startswith(("--method=", "--input=")):
+        if word in GH_API_SENDS or word.startswith(("--method=", "--input=")) or short_sends(word):
             return None
         if word in GH_API_FIELDS:
             fields.append((word, args[i + 1] if i + 1 < len(args) else ""))
             i += 2
             continue
-        if word.startswith(("--field=", "--raw-field=")):
-            fields.append((word.split("=", 1)[0], word.split("=", 1)[1]))
-        elif word.startswith("-") and not word.startswith("--"):
-            if word[1:2] in ("f", "F"):
-                fields.append((word[:2], word[2:]))
-            elif set(word[1:]) & {"X", "f", "F"}:
-                return None
-            elif word in GH_API_VALUES:
-                i += 1
+        field = attached_field(word)
+        if field:
+            fields.append(field)
         elif word in GH_API_VALUES:
             i += 1
         elif not word.startswith("-") and not endpoint:
             endpoint = word
         i += 1
     return endpoint, fields
+
+
+def short_options(word: str) -> bool:
+    return word.startswith("-") and not word.startswith("--")
+
+
+def short_sends(word: str) -> bool:
+    return short_options(word) and word[1:2] not in ("f", "F") and bool(set(word[1:]) & {"X", "f", "F"})
+
+
+def attached_field(word: str) -> tuple[str, str] | None:
+    if word.startswith(("--field=", "--raw-field=")):
+        return word.split("=", 1)[0], word.split("=", 1)[1]
+    if short_options(word) and word[1:2] in ("f", "F"):
+        return word[:2], word[2:]
+    return None
 
 
 def gh_api_writes(args: list[str]) -> bool:
