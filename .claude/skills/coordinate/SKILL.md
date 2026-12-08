@@ -5,7 +5,7 @@ description: Use when the owner says go on a hand-off or a plan with several ind
 
 # Hand-offs, lanes and other sessions
 
-Sessions on this Mac share `main`, its capacity and the layout hosts. One session, the **coordinator**, holds the merge queue, and the others are **lane sessions**. `ListAgents` names the live sessions, `SendMessage` reaches one, `notify_when_idle` tells you when one finishes a turn. Merge mechanics and gates: [`merging.md`](merging.md), [`pr-gates.md`](pr-gates.md). Lane detail (split, models, shipping, review, messages): [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md).
+Sessions on this Mac share `main`, its capacity and the layout hosts. One session, the **coordinator**, holds the merge queue, and the others are **lane sessions**. `ListAgents` names the live sessions, `SendMessage` reaches one, `notify_when_idle` tells you when one finishes a turn. `AGENTS.md`, "Agents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md), [`pr-gates.md`](pr-gates.md). Lane detail: [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md).
 
 ## Start
 
@@ -26,9 +26,9 @@ On "go" for a hand-off, run its independent items as parallel agents without bei
 
 ## While they run
 
-Set each brief's interval by the job's expected length: under about 10 minutes, start and end lines only; 10 to 30 minutes, a line at least every 3 minutes; longer, every 5. The main session keeps the same intervals and logs around each long command ([`handoff-notes.md`](handoff-notes.md), "While they run"). Watch the progress folder. Tell the owner only blockers, decisions and merges. Never report a pending agent's result before it arrives.
+Set each brief's interval by the job's expected length: under about 10 minutes, start and end lines only; 10 to 30 minutes, a line at least every 3 minutes; longer, every 5. The main session keeps the same intervals and logs around each long command. Watch the progress folder (Monitor recipe and logging: [`handoff-notes.md`](handoff-notes.md), "While they run"). Tell the owner only blockers, decisions and merges. Never report a pending agent's result before it arrives.
 
-The status portal builds itself from logs: the coordinator names each lane once with `make wt PROJECT= LANE=` and types only ETAs, blockers and rulings with `make note` ([`dashboard`](../dashboard/SKILL.md) skill). A lane session tells the coordinator its plan and each change.
+The coordinator names each lane once with `make wt PROJECT= LANE=` and types only ETAs, blockers and rulings with `make note` ([`dashboard`](../dashboard/SKILL.md) skill). The portal builds itself from logs. A lane session tells the coordinator its plan and each change.
 
 ## Files other sessions own
 
@@ -36,7 +36,7 @@ The status portal builds itself from logs: the coordinator names each lane once 
 - Some files are shared by every lane (`tools/pipeline/checks.toml`, `tools/check.sh`, `tools/ci/unit_decls.py`); the coordinator names the session that owns them. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
 - A large diff to a file many branches touch (`checks.toml`, a lane file of `tools/pipeline/map/`) goes after the other open PRs that touch it, never between them.
 - Put each lane's exclusions in its brief, with the reason.
-- Every hand-written brief carries the template's "In flight" line (R54, `make inflight` before the first edit). The `lane` workflow adds it itself; the edit guard warns once per file an agent edits there.
+- Every hand-written brief carries the template's "In flight" line (R54, `make inflight` before the first edit). The `lane` workflow adds it itself. The edit guard warns once per file an agent edits there.
 
 ## Merging
 

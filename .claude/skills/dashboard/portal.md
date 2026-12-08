@@ -1,6 +1,6 @@
 # The status portal: how it works
 
-Detail for the `dashboard` skill; not a skill. The skill says what a coordinator does; this page says how the portal builds lanes, ETAs and pages.
+Detail for the `dashboard` skill. Not a skill: it loads when the skill links here. The skill says what a coordinator does; this page says how the portal builds lanes, ETAs and pages.
 
 ## Lane descriptions
 

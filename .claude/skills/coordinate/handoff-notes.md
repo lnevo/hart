@@ -4,7 +4,7 @@ Detail for the `coordinate` skill. Not a skill: it loads when that section links
 
 ## Coordinator line
 
-The session that took the merge queue writes `Coordinator: <session name>, since YYYY-MM-DD HH:MM` under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints it (`Queue: ...`). Pick an agent by `AGENTS.md`, "Agents".
+The session that took the merge queue writes `Coordinator: <session name>, since YYYY-MM-DD HH:MM` under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints it (`Queue: ...`).
 
 ## Split
 

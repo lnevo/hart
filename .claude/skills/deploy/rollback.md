@@ -1,6 +1,6 @@
 # Rollback: redeploy an older commit
 
-Detail for the `deploy` skill's "Rollback" section; not a skill. How the redeploy works inside: [`docs/hosts/DEPLOY.md`](../../../docs/hosts/DEPLOY.md), "Redeploy an older commit (rollback)".
+Detail for the `deploy` skill's "Rollback" section. Not a skill: it loads when that section links here. How the redeploy works inside: [`docs/hosts/DEPLOY.md`](../../../docs/hosts/DEPLOY.md), "Redeploy an older commit (rollback)".
 
 - `make redeploy COMMIT=<sha> HOSTS="--pi --win"` (`--mac` for the Mac only; `--dry-run` and `--stage-only DIR` pass through). Quit PanelPro on the Pi first.
 - It refuses a commit not on `origin/main` (`git fetch` first; `--allow-unmerged` overrides) and stops if `~/JMRI_UserFiles/tables.xml` holds an unpulled Store: run `make tables-pull` first. An unpulled Pi session stops the Pi step: run `make ops-pull`. For the Pi it makes the same check as a deploy (`make ops-pull`, `make tables-pull-pi`).

@@ -42,7 +42,7 @@ After it runs: `make deploy-status HOSTS="--pi --win"` (or `tools/hosts/deploy_s
 
 ### Rollback (older commit)
 
-`make redeploy COMMIT=<sha> HOSTS="--pi --win"`, with PanelPro on the Pi quit first. What it refuses, its Store and Operations checks, finding the commit and going forward again: [`rollback.md`](rollback.md). A redeploy uses `HART_DISCARD_PI_CHANGES=1` only with the owner's yes.
+`make redeploy COMMIT=<sha> HOSTS="--pi --win"`, with PanelPro on the Pi quit first. What it refuses, its Store and Operations checks, finding the commit and going forward again: [`rollback.md`](rollback.md). Set `HART_DISCARD_PI_CHANGES=1` on a redeploy only with the owner's yes, after `make ops-pull` (`rollback.md`).
 
 ## Website
 
