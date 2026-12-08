@@ -36,6 +36,7 @@ sys.path.insert(0, str(CODE / "tools" / "agent"))
 import close_rules
 import decisions
 import events
+import merge_flow
 import summary
 import work_load
 
@@ -650,6 +651,13 @@ def github_notice(evs: Iterable[dict[str, Any]], now: datetime) -> str:
 
 
 @dataclass(frozen=True)
+class Flow:
+    merged: list[dict[str, Any]]
+    runs: list[dict[str, Any]]
+    blocks: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
 class Logs:
     evs: list[dict[str, Any]]
     prs: list[dict[str, Any]] | None
@@ -659,6 +667,7 @@ class Logs:
     archived: dict[str, str] | None = None
     asked: list[dict[str, Any]] | None = None
     coordinators: list[dict[str, Any]] | None = None
+    flow: Flow | None = None
 
 
 def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = None) -> dict[str, Any]:
@@ -683,17 +692,12 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         p.samples = project_samples(p, samples, now)
     owned = {n for p in projects for ln in p.lanes for n in ln.prs}
     today = now.date().isoformat()
-    merged = [
-        {
-            "number": p["number"],
-            "title": p["title"],
-            "branch": p["headRefName"],
-            "at": local(p["mergedAt"]),
-            "url": p["url"],
-        }
-        for p in prs
-        if p["state"] == "MERGED" and local(p["mergedAt"])[:10] >= since.isoformat()
-    ]
+    flow = None
+    if logs.flow is not None:
+        merged, flow = merge_flow.build(evs, logs.flow.blocks, logs.flow.merged, logs.flow.runs, now.date(), DAYS)
+    else:  # why: GitHub's merge search failed; the newest 100 PRs still give today's merges
+        merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
+    merged = [m for m in merged if m["at"][:10] >= since.isoformat()]
     return {
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
@@ -717,6 +721,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
         "merged_today": sum(1 for m in merged if m["at"][:10] == today),
+        "friction": flow,
         "deploys": deploys[-30:][::-1],
         "last_deploy": {
             h: next((d for d in reversed(deploys) if h in str(d.get("host", "")).split("+")), None)
@@ -729,6 +734,13 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "decisions": waiting,
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
     }
+
+
+def read_flow(now: datetime) -> Flow | None:
+    merged, runs, ok = merge_flow.github(subprocess.run, now.date(), DAYS)
+    if not ok and not merged:
+        return None
+    return Flow(merged, runs, merge_flow.read_blocks(HOOK_BLOCKS, now - timedelta(days=DAYS)))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -751,6 +763,7 @@ def main(argv: list[str] | None = None) -> int:
         evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), main_ci(now=now), archived,
         asked=asked,
         coordinators=list(events.read(date.min, kinds=("coordinator",))),  # why: a takeover holds at any age
+        flow=read_flow(now),
     )  # fmt: skip
     data = build(logs, now)
     tmp = args.out + ".tmp"

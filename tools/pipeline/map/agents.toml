@@ -889,6 +889,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/status/merge_flow.py"
+label = "status merge_flow.py"
+kind = "generator"
+status = "live"
+path = "tools/status/merge_flow.py"
+desc = "Clean merges for the status portal (dashboard skill's portal.md, Clean merges): merged PRs and check.yml runs from gh, one day per call through ~/.cache/hart/status/github-cache.json; process breaks (main broken, collision, repeated check, tooling, stuck on guard) from land and remote events, CI runs and the hook block log; per day merges, clean merges and breaks by kind."
+links = [
+  { to = "tools/status/work.py", label = "merged, friction" },
+]
+
+[[node]]
 id = "tools/status/build.py"
 label = "status build.py"
 kind = "generator"

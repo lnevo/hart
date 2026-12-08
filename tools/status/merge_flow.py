@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Clean merges and process breaks for the status portal: .claude/skills/dashboard/portal.md, "Clean merges"."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from collections.abc import Callable, Iterable
+from dataclasses import asdict, dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+Run = Callable[..., Any]
+Kind = Literal["main", "collision", "repeat", "tooling", "stuck"]
+KINDS: tuple[Kind, ...] = ("main", "collision", "repeat", "tooling", "stuck")
+CACHE = Path.home() / ".cache" / "hart" / "status" / "github-cache.json"
+REPO_SLUG = "lnevo/hart"
+STUCK_RUN = 3
+STUCK_GAP = timedelta(minutes=30)
+BREAKS_SHOWN = 60
+REFRESH_DAYS = 1  # why: a PR merged just before midnight, or a run finished late, is read again the next day
+
+# why: a make land STOP that matches none of these is routine (a review line, a passed ETA), not a break
+LAND_KINDS: tuple[tuple[Kind, re.Pattern[str]], ...] = (
+    ("collision", re.compile(r"conflicts with main|expected head oid does not match", re.I)),
+    ("repeat", re.compile(r"`check` on ([0-9a-f]{7,40}) ended failure", re.I)),
+    (
+        "tooling",
+        re.compile(r"gh pr \w+ failed|GraphQL|internet connection|no `check` check .* registered|signal", re.I),
+    ),
+)
+REVERT = re.compile(r"^revert\b", re.I)
+
+
+@dataclass(frozen=True)
+class Break:
+    at: str
+    kind: Kind
+    text: str
+    pr: int | None = None
+    branch: str = ""
+    url: str = ""
+    key: str = ""  # why: the same failed check seen by CI and by make land is one break
+
+
+def _gh(run: Run, args: list[str]) -> list[dict[str, Any]] | None:
+    try:
+        out = run(["gh", *args], capture_output=True, text=True, check=True, timeout=90).stdout
+        data = json.loads(out)
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        print(f"merge_flow: gh {args[0]} {args[1]} failed: {e}", file=sys.stderr)
+        return None
+    return data if isinstance(data, list) else None
+
+
+def fetch_merged(run: Run, day: date) -> list[dict[str, Any]] | None:
+    return _gh(
+        run,
+        [
+            *("pr", "list", "--repo", REPO_SLUG, "--state", "merged", "--search", f"merged:{day.isoformat()}"),
+            *("--limit", "1000", "--json", "number,title,headRefName,mergedAt,url,mergeCommit"),
+        ],
+    )
+
+
+def fetch_runs(run: Run, day: date) -> list[dict[str, Any]] | None:
+    return _gh(
+        run,
+        [
+            *("run", "list", "--repo", REPO_SLUG, "--workflow", "check.yml", "--created", day.isoformat()),
+            *(
+                "--limit",
+                "1000",
+                "--json",
+                "databaseId,conclusion,status,attempt,event,headBranch,headSha,createdAt,url",
+            ),
+        ],
+    )
+
+
+def load_cache(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def github(
+    run: Run, today: date, days: int, path: Path = CACHE
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
+    since = today - timedelta(days=days)
+    cache = load_cache(path)
+    warm = cache.get("since") and cache["since"] <= since.isoformat()
+    window = today - timedelta(days=REFRESH_DAYS) if warm else since
+    merged: list[dict[str, Any]] = []
+    runs: list[dict[str, Any]] = []
+    ok = True
+    # why: GitHub's search answers at most 1000 results, so each day is its own call
+    for i in range((today - window).days + 1):
+        day = window + timedelta(days=i)
+        m, r = fetch_merged(run, day), fetch_runs(run, day)
+        ok = ok and m is not None and r is not None
+        merged += m or []
+        runs += r or []
+    by_pr = {str(p["number"]): p for p in cache.get("merged", [])} if warm else {}
+    by_run = {str(r["databaseId"]): r for r in cache.get("runs", [])} if warm else {}
+    by_pr.update({str(p["number"]): p for p in merged})
+    by_run.update({str(r["databaseId"]): r for r in runs})
+    keep_from = since.isoformat()
+    m = [p for p in by_pr.values() if (p.get("mergedAt") or "")[:10] >= keep_from]
+    r = [x for x in by_run.values() if (x.get("createdAt") or "")[:10] >= keep_from]
+    if ok:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"since": since.isoformat(), "merged": m, "runs": r}), encoding="utf-8")
+            tmp.replace(path)
+        except OSError as e:
+            print(f"merge_flow: cache not written: {e}", file=sys.stderr)
+    return m, r, ok
+
+
+def local(ts: str) -> str:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().isoformat(timespec="seconds")
+
+
+def land_breaks(evs: Iterable[dict[str, Any]]) -> list[Break]:
+    out = []
+    for e in evs:
+        text = str(e.get("text", ""))
+        if e.get("kind") not in ("land", "merge") or not text.startswith("STOP"):
+            continue
+        for kind, pat in LAND_KINDS:
+            m = pat.search(text)
+            if m:
+                key = f"repeat:{m.group(1)[:12]}" if kind == "repeat" else ""
+                out.append(Break(e["at"], kind, text[:200], pr=e.get("pr"), key=key))
+                break
+    return out
+
+
+def remote_breaks(evs: Iterable[dict[str, Any]]) -> list[Break]:
+    return [
+        Break(e["at"], "repeat", str(e.get("text", "make remote failed")), branch=str(e.get("branch", "")))
+        for e in evs
+        if e.get("kind") == "remote" and e.get("exit") not in (0, None)
+    ]
+
+
+def run_breaks(runs: Iterable[dict[str, Any]], merged: Iterable[dict[str, Any]]) -> list[Break]:
+    by_commit = {(p.get("mergeCommit") or {}).get("oid", ""): p for p in merged}
+    out = []
+    for r in runs:
+        at, sha, branch = local(r["createdAt"]), str(r.get("headSha", "")), str(r.get("headBranch", ""))
+        failed = r.get("status") == "completed" and r.get("conclusion") == "failure"
+        if r.get("event") == "push" and branch == "main":
+            if failed:
+                p = by_commit.get(sha)
+                pr = p["number"] if p else None
+                out.append(Break(at, "main", f"main's check failed on {sha[:7]}", pr=pr, url=r.get("url", "")))
+            continue
+        if r.get("event") != "pull_request":
+            continue
+        if failed:
+            out.append(Break(at, "repeat", f"CI check failed on {sha[:7]}", branch=branch, url=r.get("url", ""),
+                             key=f"repeat:{sha[:12]}"))  # fmt: skip
+        elif (r.get("attempt") or 1) > 1:
+            out.append(Break(at, "repeat", f"CI check run again on {sha[:7]}", branch=branch, url=r.get("url", "")))
+    return out
+
+
+def revert_breaks(merged: Iterable[dict[str, Any]]) -> list[Break]:
+    return [
+        Break(local(p["mergedAt"]), "main", f"revert: {p['title']}"[:200], url=p.get("url", ""))
+        for p in merged
+        if REVERT.search(p.get("title", ""))
+    ]
+
+
+def read_blocks(path: Path, since: datetime) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    out = []
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            try:
+                b = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(b, dict) and b.get("at") and datetime.fromisoformat(b["at"]) >= since:
+                out.append(b)
+    return out
+
+
+def stuck_breaks(blocks: Iterable[dict[str, Any]]) -> list[Break]:
+    by_session: dict[str, list[dict[str, Any]]] = {}
+    for b in blocks:
+        by_session.setdefault(str(b.get("session", "")), []).append(b)
+    out = []
+    for bs in by_session.values():
+        bs.sort(key=lambda b: datetime.fromisoformat(b["at"]))
+        n, prev = 0, None
+        for b in bs:
+            same = (
+                prev is not None
+                and (b.get("hook"), b.get("rule")) == (prev.get("hook"), prev.get("rule"))
+                and datetime.fromisoformat(b["at"]) - datetime.fromisoformat(prev["at"]) <= STUCK_GAP
+            )
+            n = n + 1 if same else 1
+            if n == STUCK_RUN:
+                out.append(
+                    Break(b["at"], "stuck", f"{b.get('hook', '')} {b.get('rule', '')}: {STUCK_RUN}+ blocks in a row")
+                )
+            prev = b
+    return out
+
+
+def dedupe(breaks: Iterable[Break]) -> list[Break]:
+    seen: set[str] = set()
+    out = []
+    for b in sorted(breaks, key=lambda b: datetime.fromisoformat(b.at)):
+        if b.key and b.key in seen:
+            continue
+        seen.add(b.key)
+        out.append(b)
+    return out
+
+
+def merge_record(p: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "number": p["number"],
+        "title": p["title"],
+        "branch": p["headRefName"],
+        "at": local(p["mergedAt"]),
+        "url": p["url"],
+    }
+
+
+def attach(breaks: list[Break], merged: list[dict[str, Any]]) -> list[Break]:
+    by_branch: dict[str, list[dict[str, Any]]] = {}
+    for p in merged:
+        by_branch.setdefault(p["branch"], []).append(p)
+    out = []
+    for b in breaks:
+        after = sorted((p for p in by_branch.get(b.branch, []) if p["at"] >= b.at), key=lambda p: p["at"])
+        out.append(Break(b.at, b.kind, b.text, after[0]["number"], b.branch, b.url, b.key) if b.pr is None and after else b)
+    return out
+
+
+def summarize(merged: list[dict[str, Any]], breaks: list[Break], today: date, days: int) -> dict[str, Any]:
+    broke = {b.pr for b in breaks if b.pr is not None}
+    rows = []
+    for i in range(days - 1, -1, -1):
+        d = (today - timedelta(days=i)).isoformat()
+        day_merges = [p for p in merged if p["at"][:10] == d]
+        kinds = {k: sum(1 for b in breaks if b.at[:10] == d and b.kind == k) for k in KINDS}
+        rows.append(
+            {
+                "day": d,
+                "merges": len(day_merges),
+                "clean": sum(1 for p in day_merges if p["number"] not in broke),
+                "breaks": kinds,
+            }
+        )
+    week = rows[-7:]
+    wm, wc = sum(r["merges"] for r in week), sum(r["clean"] for r in week)
+    t = rows[-1]
+    return {
+        "days": rows,
+        "rate_today": round(100 * t["clean"] / t["merges"]) if t["merges"] else None,
+        "rate_week": round(100 * wc / wm) if wm else None,
+        "breaks": [asdict(b) for b in sorted(breaks, key=lambda b: b.at, reverse=True)[:BREAKS_SHOWN]],
+    }
+
+
+def build(
+    evs: list[dict[str, Any]],
+    blocks: list[dict[str, Any]],
+    merged_raw: list[dict[str, Any]],
+    runs: list[dict[str, Any]],
+    today: date,
+    days: int,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    merged = sorted((merge_record(p) for p in merged_raw if p.get("mergedAt")), key=lambda m: m["at"], reverse=True)
+    found = [
+        *land_breaks(evs),
+        *remote_breaks(evs),
+        *run_breaks(runs, merged_raw),
+        *revert_breaks(merged_raw),
+        *stuck_breaks(blocks),
+    ]
+    breaks = attach(dedupe(found), merged)
+    since = (today - timedelta(days=days - 1)).isoformat()
+    breaks = [b for b in breaks if b.at[:10] >= since]
+    return merged, summarize(merged, breaks, today, days)

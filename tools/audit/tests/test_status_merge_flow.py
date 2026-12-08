@@ -1,0 +1,194 @@
+"""Clean merges: .claude/skills/dashboard/portal.md, "Clean merges"."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/status", "tools/agent")
+import merge_flow  # noqa: E402
+import work  # noqa: E402
+
+TZ = timezone(timedelta(hours=-5))
+DAY = date(2026, 12, 8)
+
+
+def at(hhmm: str, day: str = "2026-12-08") -> str:
+    return datetime.fromisoformat(f"{day}T{hhmm}:00").replace(tzinfo=TZ).isoformat()
+
+
+def utc(hhmm: str, day: str = "2026-12-08") -> str:
+    return datetime.fromisoformat(at(hhmm, day)).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def pr(n: int, branch: str, merged: str, title: str = "work", commit: str = "") -> dict:
+    return {"number": n, "title": title, "headRefName": branch, "mergedAt": utc(merged), "url": f"u/{n}",
+            "mergeCommit": {"oid": commit or f"{n:040x}"}}  # fmt: skip
+
+
+def run(branch: str, sha: str, conclusion: str, created: str, event: str = "pull_request", attempt: int = 1) -> dict:
+    return {"databaseId": hash((branch, sha, created, attempt)), "conclusion": conclusion, "status": "completed",
+            "attempt": attempt, "event": event, "headBranch": branch, "headSha": sha, "createdAt": utc(created), "url": "r"}  # fmt: skip
+
+
+def land(n: int, text: str, hhmm: str) -> dict:
+    return {"at": at(hhmm), "kind": "land", "text": text, "pr": n, "exit": 1}
+
+
+def block(session: str, rule: str, hhmm: str) -> dict:
+    return {"at": at(hhmm), "hook": "main_guard", "rule": rule, "session": session}
+
+
+def kinds(evs=(), blocks=(), merged=(), runs=()) -> list[str]:
+    _, f = merge_flow.build(list(evs), list(blocks), list(merged), list(runs), DAY, 14)
+    return sorted(b["kind"] for b in f["breaks"])
+
+
+class Breaks(unittest.TestCase):
+    def test_land_stops_by_cause(self) -> None:
+        evs = [
+            land(1, "STOP: PR #1 conflicts with main: merge origin/main into agent/claude/a and push", "10:00"),
+            land(2, "STOP: gh pr view failed (exit 1): GraphQL: Something went wrong", "10:05"),
+            land(3, "STOP: no `check` check on 4d014d151f26 registered after 600 s. Nothing was merged.", "10:06"),
+            land(4, "STOP: `check` on 6a6e2ec6e7f8 ended failure: not merged", "10:07"),
+            land(5, "STOP: stopped by signal SIGTERM. Nothing was merged.", "10:08"),
+        ]
+        self.assertEqual(kinds(evs), ["collision", "repeat", "tooling", "tooling", "tooling"])
+
+    def test_routine_stops_are_not_breaks(self) -> None:
+        evs = [
+            land(1, "STOP: PR #1 changes wiki/rulings.toml and its description has no review line", "10:00"),
+            land(2, "STOP: ux-eight U-L3 ETA 10:00 has passed, and the dashboard's ETAs are always current", "10:01"),
+            {"at": at("10:02"), "kind": "land", "text": "merged abc, main green", "pr": 3, "exit": 0},
+        ]
+        self.assertEqual(kinds(evs), [])
+
+    def test_one_failed_commit_is_one_break(self) -> None:
+        sha = "6a6e2ec6e7f8" + "0" * 28
+        evs = [land(4, "STOP: `check` on 6a6e2ec6e7f8 ended failure: not merged", "10:30")]
+        self.assertEqual(kinds(evs, runs=[run("agent/claude/x", sha, "failure", "10:20")]), ["repeat"])
+
+    def test_cancelled_runs_are_routine_and_reruns_count(self) -> None:
+        runs = [run("b", "a" * 40, "cancelled", "09:00"), run("b", "b" * 40, "success", "09:10", attempt=2)]
+        self.assertEqual(kinds(runs=runs), ["repeat"])
+
+    def test_main_red_names_the_pr_that_merged(self) -> None:
+        merged = [pr(7, "agent/claude/m", "11:00", commit="c" * 40)]
+        _, f = merge_flow.build([], [], merged, [run("main", "c" * 40, "failure", "11:01", event="push")], DAY, 14)
+        self.assertEqual([(b["kind"], b["pr"]) for b in f["breaks"]], [("main", 7)])
+        self.assertEqual(f["days"][-1]["clean"], 0)
+
+    def test_revert_is_main_broken(self) -> None:
+        self.assertEqual(kinds(merged=[pr(8, "revert-7", "12:00", title='Revert "x"')]), ["main"])
+
+    def test_failed_remote_is_a_repeated_check(self) -> None:
+        evs = [{"at": at("09:00"), "kind": "remote", "text": "make remote exit 1", "branch": "b", "exit": 1},
+               {"at": at("09:30"), "kind": "remote", "text": "make remote exit 0", "branch": "b", "exit": 0}]  # fmt: skip
+        self.assertEqual(kinds(evs), ["repeat"])
+
+    def test_stuck_needs_three_in_a_row(self) -> None:
+        blocks = [
+            block("s1", "r", "10:00"),
+            block("s1", "r", "10:01"),
+            block("s1", "other", "10:02"),
+            block("s1", "r", "10:03"),
+        ]
+        self.assertEqual(kinds(blocks=blocks), [])
+        blocks = [block("s1", "r", "10:00"), block("s2", "r", "10:00"), block("s1", "r", "10:01"), block("s1", "r", "10:02"),
+                  block("s1", "r", "10:03")]  # fmt: skip
+        self.assertEqual(kinds(blocks=blocks), ["stuck"])
+
+    def test_a_long_pause_ends_a_run(self) -> None:
+        blocks = [block("s1", "r", "10:00"), block("s1", "r", "10:01"), block("s1", "r", "11:00")]
+        self.assertEqual(kinds(blocks=blocks), [])
+
+
+class Rate(unittest.TestCase):
+    def test_a_branch_break_marks_the_pr_merged_after_it(self) -> None:
+        merged = [pr(1, "a", "10:00"), pr(2, "b", "10:30"), pr(3, "c", "11:00"), pr(4, "d", "11:30")]
+        runs = [run("b", "f" * 40, "failure", "10:10"), run("d", "e" * 40, "failure", "11:40")]
+        _, f = merge_flow.build([], [], merged, runs, DAY, 14)
+        today = f["days"][-1]
+        self.assertEqual((today["merges"], today["clean"], f["rate_today"]), (4, 3, 75))
+        self.assertEqual(sorted(b["pr"] or 0 for b in f["breaks"]), [0, 2])
+
+    def test_days_oldest_first_and_week_rate(self) -> None:
+        merged = [pr(1, "a", "10:00"), {**pr(2, "b", "10:00"), "mergedAt": utc("10:00", "2026-12-07")}]
+        _, f = merge_flow.build([land(2, "STOP: PR #2 conflicts with main", "09:00")], [], merged, [], DAY, 14)
+        self.assertEqual(len(f["days"]), 14)
+        self.assertEqual(f["days"][-1]["day"], "2026-12-08")
+        self.assertEqual((f["rate_today"], f["rate_week"]), (100, 50))
+
+    def test_no_merges_today_has_no_rate(self) -> None:
+        _, f = merge_flow.build([], [], [], [], DAY, 14)
+        self.assertIsNone(f["rate_today"])
+        self.assertIsNone(f["rate_week"])
+
+
+class GitHubCache(unittest.TestCase):
+    def fake(self, calls: list[list[str]], fail: bool = False):
+        def run_(cmd, **_kw):
+            calls.append(cmd)
+            if fail:
+                raise subprocess.CalledProcessError(1, cmd)
+            day = cmd[cmd.index("--search") + 1].split(":")[1] if "--search" in cmd else cmd[cmd.index("--created") + 1]
+            if cmd[1] == "pr":
+                out = [{**pr(int(day[-2:]), "b", "10:00"), "mergedAt": f"{day}T15:00:00Z"}]
+            else:
+                out = [
+                    {
+                        **run("b", "a" * 40, "success", "10:00"),
+                        "databaseId": int(day[-2:]),
+                        "createdAt": f"{day}T15:00:00Z",
+                    }
+                ]
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(out), "")
+
+        return run_
+
+    def test_cold_reads_every_day_then_warm_reads_two(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "c.json"
+            calls: list[list[str]] = []
+            merged, runs, ok = merge_flow.github(self.fake(calls), DAY, 3, path)
+            self.assertTrue(ok)
+            self.assertEqual((len(calls), len(merged), len(runs)), (8, 4, 4))
+            calls.clear()
+            merged, runs, ok = merge_flow.github(self.fake(calls), DAY, 3, path)
+            self.assertEqual((len(calls), len(merged)), (4, 4))
+
+    def test_a_failed_read_keeps_the_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "c.json"
+            merge_flow.github(self.fake([]), DAY, 3, path)
+            before = path.read_text()
+            _m, _r, ok = merge_flow.github(self.fake([], fail=True), DAY, 3, path)
+            self.assertFalse(ok)
+            self.assertEqual(path.read_text(), before)
+
+
+class WorkJson(unittest.TestCase):
+    def test_merged_comes_from_the_flow_not_the_newest_prs(self) -> None:
+        now = datetime.fromisoformat(at("15:00"))
+        merged = [pr(n, f"b{n}", "10:00") for n in range(1, 151)]
+        logs = work.Logs([], [], {}, [], flow=work.Flow(merged, [], []))
+        data = work.build(logs, now, name_check=lambda _t: None)
+        self.assertEqual((data["merged_today"], len(data["merged"]), data["friction"]["rate_today"]), (150, 150, 100))
+
+    def test_without_the_flow_the_prs_still_give_merges(self) -> None:
+        now = datetime.fromisoformat(at("15:00"))
+        prs = [{**pr(1, "b", "10:00"), "state": "MERGED", "createdAt": utc("09:00"), "closedAt": utc("10:00")}]
+        data = work.build(work.Logs([], prs, {}, []), now, name_check=lambda _t: None)
+        self.assertEqual((data["merged_today"], data["friction"]), (1, None))
+
+
+if __name__ == "__main__":
+    unittest.main()
