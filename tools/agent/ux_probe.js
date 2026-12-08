@@ -9,13 +9,24 @@
   const squash = (s) => (s || '').replace(/\s+/g, ' ').trim()
   const root = () => document.querySelector('main') || document.body
 
-  // A box: drawn, not hidden, more than 1 px each way (the sr-only pattern is 1 px), not wholly off the page
-  // (the skip link sits above the top until focused).
+  // Inside a closed <details> and not in its own summary: Chrome still gives such an element a box, but a user
+  // sees nothing until the details opens.
+  const folded = (el) => {
+    for (let d = el.parentElement ? el.parentElement.closest('details') : null; d; d = d.parentElement && d.parentElement.closest('details')) {
+      if (d.open) continue
+      const summary = [...d.children].find((c) => c.tagName === 'SUMMARY')
+      if (!(summary && (summary === el || summary.contains(el)))) return true
+    }
+    return false
+  }
+  // A box: drawn, not hidden, not folded away, more than 1 px each way (the sr-only pattern is 1 px), not wholly
+  // off the page (the skip link sits above the top until focused).
   const shown = (el) => {
     const r = el.getBoundingClientRect()
     if (r.width <= 1 || r.height <= 1) return false
     const s = getComputedStyle(el)
     if (s.visibility === 'hidden' || s.visibility === 'collapse' || Number(s.opacity) === 0) return false
+    if (folded(el) || (el.checkVisibility && !el.checkVisibility())) return false
     return r.bottom + scrollY > 0 && r.right + scrollX > 0
   }
   const blockOf = (el) => {
@@ -48,8 +59,42 @@
     return [r.left + r.width / 2, r.top + r.height / 2]
   }
 
+  // The part of the viewport a user can tap at this scroll: below the fixed or sticky bars along the top edge and
+  // above those along the bottom. A bar that holds the target, or is narrower than half the viewport, is not one.
+  const band = (el, pins) => {
+    let top = 0
+    let bottom = innerHeight
+    for (const p of pins) {
+      const r = p.getBoundingClientRect()
+      if (p.contains(el) || r.width < innerWidth / 2 || r.height <= 1 || r.height >= innerHeight / 2 || !shown(p)) continue
+      if (r.top <= 0.5) top = Math.max(top, r.bottom)
+      else if (r.bottom >= innerHeight - 0.5) bottom = Math.min(bottom, r.top)
+    }
+    return [top, bottom]
+  }
+  // Scroll the target's aim point into the band, so a bar the page scrolls under does not cover it; returns the aim.
+  const reach = (el, pins) => {
+    const clear = ([x, y]) => {
+      const [top, bottom] = band(el, pins)
+      return x >= 0 && x <= innerWidth && y >= top && y <= bottom
+    }
+    let at = aim(el)
+    if (clear(at)) return at
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+    at = aim(el)
+    if (clear(at)) return at
+    // why: a target near the end of the page, or taller than the band, can still sit under a bar after centring
+    const [top, bottom] = band(el, pins)
+    scrollBy({ top: at[1] - (top + bottom) / 2, behavior: 'instant' })
+    return aim(el)
+  }
+
   const taps = () => {
+    // why: boxes are read in page coordinates, which hold for a sticky bar only at the top of the page
+    scrollTo(0, 0)
+    const pins = [...document.querySelectorAll('body *')].filter((e) => /^(fixed|sticky)$/.test(getComputedStyle(e).position))
     const els = [...document.querySelectorAll(TARGETS)].filter((el) => shown(el) && !inText(el))
+    const pinned = els.map((el) => pins.find((p) => p.contains(el)) || null)
     const boxes = els.map((el) => {
       const r = el.getBoundingClientRect()
       return { l: r.left + scrollX, t: r.top + scrollY, r: r.right + scrollX, b: r.bottom + scrollY, w: r.width, h: r.height }
@@ -62,6 +107,8 @@
         // why: overlap under 0.5 px either way is sub-pixel rounding between neighbours, not a shared tap area
         if (Math.min(a.r, b.r) - Math.max(a.l, b.l) <= 0.5 || Math.min(a.b, b.b) - Math.max(a.t, b.t) <= 0.5) continue
         if (els[i].contains(els[j]) || els[j].contains(els[i])) continue
+        // why: a fixed or sticky bar and the page under it move apart as the page scrolls; reach() tests the cover
+        if (pinned[i] !== pinned[j]) continue
         overlaps[i] = true
         overlaps[j] = true
       }
@@ -69,11 +116,7 @@
     const fails = []
     els.forEach((el, i) => {
       const small = boxes[i].w < 40 || boxes[i].h < 40
-      let [x, y] = aim(el)
-      if (y < 0 || y > innerHeight || x < 0 || x > innerWidth) {
-        el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
-        ;[x, y] = aim(el)
-      }
+      const [x, y] = reach(el, pins)
       const hit = document.elementFromPoint(x, y)
       const covered = !(hit && (hit === el || el.contains(hit)))
       if (small || covered || overlaps[i]) {
