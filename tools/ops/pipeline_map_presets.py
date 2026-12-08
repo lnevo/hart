@@ -46,6 +46,9 @@ def preset_problems(i: int, pr: dict, ids: set[str], seen_edges: set[tuple[str, 
 
 
 def line_problems(line: object, focus: object, ids: set[str], edges: set[tuple[str, str]]) -> list[str]:
+    """What is wrong with a preset's main line ("line": the box ids in order, which a Start button lights): each id a
+    node, the focus among them, no id twice, and each id linked to the next by an edge in that direction (any kind,
+    side links included)."""
     if not isinstance(line, list) or not line or not all(isinstance(v, str) for v in line):
         return ["line must be a list of node ids"]
     problems = [f"line: {v!r} is not a node" for v in line if v not in ids]
@@ -61,6 +64,8 @@ def line_problems(line: object, focus: object, ids: set[str], edges: set[tuple[s
 
 
 def also_problems(also: object, line: object, ids: set[str], edges: set[tuple[str, str]]) -> list[str]:
+    """What is wrong with the boxes a preset lights beside its line ("also"): a line to sit beside, each id a node, not
+    on the line, not listed twice, and linked to or from a line box."""
     if not isinstance(also, list) or not all(isinstance(v, str) for v in also):
         return ["also must be a list of node ids"]
     if not isinstance(line, list) or not line:

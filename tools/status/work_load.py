@@ -11,6 +11,7 @@ Run = Callable[..., Any]
 
 
 def sample(repo: Path, run: Run = subprocess.run, minute: int | None = None) -> dict[str, Any]:
+    """This Mac's load and Claude counts, and every 5 minutes the Windows box's (an ssh round trip)."""
     load = os.getloadavg()[0]
     ps = run(["ps", "-axo", "comm"], capture_output=True, text=True, timeout=10).stdout.split("\n")
     out: dict[str, Any] = {

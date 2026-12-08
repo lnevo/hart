@@ -529,7 +529,8 @@ def _checkbox(at: tuple[int, int] | None, node: str | None, local_offset: int) -
 
 
 def watched_blocks(split: Split | None, kept: list[Route], r: Route) -> tuple[tuple[Watch, ...], tuple[Watch, ...]]:
-    # why: a split head watches its own blocks up to the split (ruling 11), next signals Approach (rulings 6, 13)
+    """(Stop, Approach) blocks LCOS watches for route r: its own up to the split on a split head's kept route
+    (ruling 11), and the next signal's blocks Approach on every route (rulings 6, 13)."""
     return (split.before + (split.os,), r.approach) if split and r in kept else (r.stop, r.approach)
 
 
