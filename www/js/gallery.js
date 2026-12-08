@@ -78,7 +78,9 @@
 
   // The build's thumbnail (item.thumb) for the grid and lists; the lightbox opens the full src.
   function thumbImg(it, alt) {
-    return '<img src="' + esc(resolveSrc(it.thumb || it.src)) + '" alt="' + esc(alt) + '"' + sizeAttrs(it) + ' loading="lazy" decoding="async">';
+    var img = '<img src="' + esc(resolveSrc(it.thumb || it.src)) + '" alt="' + esc(alt) + '"' + sizeAttrs(it) + ' loading="lazy" decoding="async">';
+    // thumb_webp: the build's WebP copy of the thumbnail; the img stays the fallback and the lightbox's trigger.
+    return it.thumb && it.thumb_webp ? '<picture><source type="image/webp" srcset="' + esc(resolveSrc(it.thumb_webp)) + '">' + img + "</picture>" : img;
   }
 
   function curateControls(it, albums) {
@@ -299,9 +301,17 @@
       pg.grid.classList.toggle("build-timeline", v === "grid" && month);
       pg.grid.classList.toggle("gallery-masonry", v === "grid" && !month);
     }
-    if (v === "list") pg.grid.innerHTML = listHtml(pg.visible, pg.data.albums);
+    var shown = pg.visible.slice(0, HARTViewer.pageLimit(pg, pg.album + "|" + v));
+    if (v === "list") pg.grid.innerHTML = listHtml(shown, pg.data.albums);
     else if (v === "gallery") pg.grid.innerHTML = stageHtml(pg.visible, pg.stageIndex);
-    else pg.grid.innerHTML = gridHtml(pg.visible, { byMonth: month, canEdit: pg.canEdit, albums: pg.data.albums });
+    else pg.grid.innerHTML = gridHtml(shown, { byMonth: month, canEdit: pg.canEdit, albums: pg.data.albums });
+    var paged = v !== "gallery";
+    HARTViewer.pageMore(pg.grid, paged ? shown.length : 0, paged ? pg.visible.length : 0, function () {
+      var first = shown.length;
+      pg.limit += HARTViewer.PAGE;
+      renderGrid(pg);
+      HARTViewer.focusItem(pg.grid, first);
+    });
     if (v === "gallery") {
       HARTViewer.bindStage(
         pg.grid,
@@ -347,8 +357,13 @@
     pg.stageIndex = 0;
     renderAlbums(pg);
     renderGrid(pg);
+    var at = pg.visible.indexOf(item);
+    if (at >= pg.limit && !(pg.viewBar && pg.view === "gallery")) {
+      pg.limit = HARTViewer.limitFor(at);
+      renderGrid(pg);
+    }
     return HARTOps.revealItem({
-      index: pg.visible.indexOf(item),
+      index: at,
       galleryView: !!pg.viewBar && pg.view === "gallery",
       setStage: function (i) { setStage(pg, i); },
       grid: pg.grid,

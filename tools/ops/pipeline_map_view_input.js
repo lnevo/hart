@@ -361,7 +361,8 @@
   placeMenus();
 
   /* ---- tour: a few steps over the main controls for a first visit; Skip or Done ends it for good on this browser,
-     and the ? button runs it again. A visit that opens a shared link (any address after #) is not interrupted. */
+     and the ? button runs it again. A visit that opens a shared link (any address after #) is not interrupted, and on a phone it
+     does not start by itself (the box would cover the controls); the ? button still runs it. */
   const tour = document.getElementById("tour"), TOUR_KEY = "pipelineMapTourDone";
   const TOUR = [
     { at: [], title: "The lanes",
@@ -426,7 +427,7 @@
   document.addEventListener("keydown", e => { if (tourAt >= 0 && e.key === "Escape") { e.stopImmediatePropagation(); tourEnd(); } }, true);
   let tourDone = false;
   try { tourDone = localStorage.getItem(TOUR_KEY) === "1"; } catch (e) { tourDone = false; }
-  if (!tourDone && !location.hash) setTimeout(() => tourShow(0), 400);
+  if (!tourDone && !location.hash && innerWidth > 600) setTimeout(() => tourShow(0), 400);
 
   /* ---- share: the address with the view as it is now, zoom and position included, copied to the clipboard */
   document.getElementById("share").onclick = () => {

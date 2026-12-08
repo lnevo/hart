@@ -86,6 +86,37 @@ class Reason(unittest.TestCase):
         os.utime(old, (stamp, stamp))
         self.assertNotEqual(self.reason(), "")
 
+    def read_only_stop(self, agent: str, written: Path, stop_hook_active: bool = False) -> str:
+        call = {"type": "tool_use", "name": "Bash", "input": {"command": f"cat > {written}"}}
+        row = {"type": "assistant", "message": {"id": "w", "content": [call]}}
+        rows = self.transcript.read_text() + json.dumps(row) + "\n"
+        self.transcript.write_text(rows)
+        payload = {"agent_type": agent, "cwd": str(self.main), "agent_transcript_path": str(self.transcript)}
+        return STOP.reason({**payload, "stop_hook_active": stop_hook_active})
+
+    def test_a_read_only_agent_stop_archives_the_file_it_wrote(self) -> None:
+        (self.main / ".claude/agents/finding-verifier.md").write_text("---\ndisallowedTools: Edit, Write\n---\n")
+        progress = self.main / STOP.PROGRESS
+        progress.mkdir(parents=True)
+        mine, other = progress / "finding-verifier-review-9.md", progress / "finding-verifier-review-8.md"
+        mine.write_text("verdict\n")
+        other.write_text("a parallel run\n")
+        brief = {"type": "user", "message": {"content": f"a sibling writes {other}"}}
+        self.transcript.write_text(self.transcript.read_text() + json.dumps(brief) + "\n")
+        self.assertEqual(self.read_only_stop("finding-verifier", mine), "")
+        self.assertFalse(mine.exists())
+        self.assertTrue(other.exists())
+        self.assertEqual(len(list((progress / "archive").glob("*/finding-verifier-review-9.md"))), 1)
+
+    def test_a_read_only_agent_with_no_file_is_not_asked_for_one(self) -> None:
+        (self.main / ".claude/agents/site-reviewer.md").write_text("---\ndisallowedTools: Edit, Write, Agent\n---\n")
+        self.assertEqual(self.read_only_stop("site-reviewer", self.main / "elsewhere.md"), "")
+        explore = self.main / STOP.PROGRESS / "Explore-scan.md"
+        explore.parent.mkdir(parents=True)
+        explore.write_text("x\n")
+        self.assertEqual(self.read_only_stop("Explore", explore, stop_hook_active=True), "")
+        self.assertFalse(explore.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

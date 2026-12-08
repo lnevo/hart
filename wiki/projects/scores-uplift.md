@@ -1,9 +1,10 @@
 # Scores uplift (2026-12-07)
 
-Status: active
-Coordinator: hart-47, since 2026-12-07 09:32
+Status: done (2026-12-07)
 
-Goal: Raises the website UX and agent experience report cards above their 2026-11-28 scores and clears what the process reset left open. Nothing is built yet; the lanes below wait for a coordinator.
+Goal: Raises the website UX and agent experience report cards above their 2026-11-28 scores and clears what the process reset left open.
+
+**Result (2026-12-07, #1839):** UX 8.0 (was 7.8), agent experience 8.9 (was 8.8), both published. Every lane merged; the follow-ups are in Next.
 
 On 2026-12-07 the owner asked for a new wave for the leftovers of [process reset](process-reset.md) and for the AX and UX scores. The 2026-12-07 rescore measured UX at 7.7 (published 7.8) and agent experience at 8.65 (published 8.8); only scores that improved are published, so these two stay where they are until they beat the old ones. Every measurement below is from [`report-cards.md`](../report-cards.md) at `793dd77b5` and the live site on 2026-12-07.
 
@@ -57,10 +58,62 @@ Content conflicts (S-L14):
 4. The Neville article gives the foundry two closing dates (Jan 1990 from plant veterans, 30 Nov 1990 from the Post-Gazette) and does not choose.
 5. The Route 23 streetcar runs on the 1996 to 2016 layout although the line ended in 1952; it is not marked as invented.
 
+## Owner decisions (2026-12-07)
+
+- Layout map dots (S-L12): look unchanged, each dot gets an invisible 40 px tap area.
+- pcc-pig-iron: split under headings with a jump list, though the 1951 clipping has none of its own.
+- Content wording (S-L14), asked one at a time:
+  - Rail: "a few miles of rail" on the home page.
+  - Railroad and furnace dates: "at the turn of the 20th century".
+  - Foundry: closed "1990", no month.
+  - Route 23: marked as a what-if where it is introduced (the real line ended in 1952).
+  - Cement: Kosmos Cement (Southdown 75%, Lone Star 25%) from 1988, Lone Star 1982 to 1988, from Lone Star's 1994 SEC annual report; the 1988 change is inferred from Kosmos's formation in March 1988 and the last Lone Star record of 1987.
+- Photos (S-L13b): WebP thumbnails, all 259 kept; the page stays over 1 MB by the card's measure.
+- Old worktree agent-a0857 (2026-12-05, 35 uncommitted changes): archived in `.claude/progress/archive/2026-12-07/` (patch, untracked tar, status), then removed.
+
+## What merged
+
+| Lane | PR | Change |
+|---|---|---|
+| S-L1 | #1810 | Sweep archives progress files of any type, never deletes |
+| S-L2 | #1813 | Racing takeovers: the later one wins, the earlier PR closes |
+| S-L3 | #1832 | The three open questions checked; nightly random-order counting |
+| S-L4 | #1834 | Guard blocks sorted real or false (72% false); no rule changed; #1830 closed after three bypasses |
+| S-L5 | #1815 | Dependabot groups torch with torchvision |
+| S-L6 | #1816 | Rescore refuses a category whose measures did not run |
+| S-L7 | #1827 | Sweep names and ends stale holders of merged worktrees |
+| S-L8 | #1829 | ax and code measures; coordinate skill 1,248 words |
+| S-L9 | #1811 | Jump lists on the long pages, ids on articles' h2s |
+| S-L10 | #1814 | axe-core violations to 0 |
+| S-L11 | #1812 | Pages fit 375 px; text shows with JS off |
+| S-L12 | #1822 | Tap areas, map dots, pig-iron headings |
+| S-L13 | #1828 | Three pages under 1 MB |
+| S-L13b | #1833 | Photos thumbnails WebP, 10.97 MB to 6.05 MB |
+| S-L14 | #1821 | Four content wordings |
+| S-L14b | #1831 | Cement: Kosmos from 1988 |
+| S-L15a | #1835 | Rescore: axe-core per UX slice; not_run names only listed measures |
+| S-L16 | #1837 | Progress prune |
+| S-L17 | #1838 | not_run as a fixed choice; a done project drops its Coordinator and ETAs |
+| S-L15 | #1839 | Rescore published: UX 8.0, AX 8.9 |
+
+The site was deployed three times and checked live (R22).
+
+## Retro
+
+- What worked: every lane went through the `lane` workflow, owner questions one at a time, and the AX levers (progress folder 82 to 25, worktrees to main, `orient --short` 0.36 s) were fixed before rescoring rather than argued.
+- The lane fixer only patches review findings, so a wrong direction (S-L4's guard loosening, three bypasses) needed a hand split. A lane should stop after two failed reviews on a guard and ask for a new direction.
+- Lane worktrees lack the `media/` links, so a lane on original photos cannot start (S-L13b used generated test images).
+- GitHub showed stale diffs twice (#1816, #1830); each cost a check.
+- The rescore was refused twice before #1835 and #1838: agents put caveats in not_run, and UX slices had no axe-core measure.
+
 ## Next
 
-1. Coordinator: a fresh session runs `make takeover PROJECT=scores-uplift`, then `make capacity CAN=edit WAIT=1`.
-2. Ask the owner first, together: the look of the layout map's dots (S-L12) and whether the content fixes (S-L14) may state a choice or must show both sources.
-3. Wave 1, in parallel as capacity allows: S-L1, S-L2, S-L5, S-L6 (small process lanes; S-L1 and S-L7 both touch the sweep, so run them in one lane or one after the other), S-L9, S-L10, S-L11 (site lanes touch different pages; check `make inflight` first). S-L3 and S-L4 are measure-first.
-4. Wave 2: S-L7, S-L8, S-L12, S-L13, S-L14 once the owner has answered.
-5. Close: S-L15, then the retro and the owner's short report here.
+The wave is done; these are follow-ups for a later wave. A session takes them with `make takeover PROJECT=scores-uplift`.
+
+1. Content (agent, then owner): UX Content fell to 7.5. The historian lens found 4 conflicts, led by POHC "assembled in 1996" against December 2000; of 9 claims checked 1 was contradicted and 2 not found. `archive-researcher` first, owner picks each wording.
+2. Mobile (agent): 91 tap targets under 40 px remain; the plants count could not be reproduced, so measure it again first.
+3. Rescore branch names (process-engineer): `rescore-<date>` still collided after #1838; the agent named the branch by hand.
+4. Merged-lane ETAs (process-engineer): S-L17's merge did not clear its ETA warning; cleared by `make note`.
+5. Guard false blocks (process-engineer): interpreter-code 80, expansion-program 42, git-write own-file restores 32 a week; S-L4's shapes in `tools/agent/block_shapes.csv`. A loosening must keep `test_the_bypasses_found_in_lane_s_l4_stay_refused` passing.
+6. Lane worktrees and `media/` (process-engineer): link the originals so a site lane can use them.
+7. Old preview server: PID 55640 (`http.server` 8792, started 2026-12-02 from worktree agent-aac4458c0d0cc9f3f, not this wave's) still runs; stop it if nobody claims it.

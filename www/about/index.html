@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <style>
+    .panel h2[id] { scroll-margin-top: 6rem; }
     .about-links { margin: 0.9rem 0 0; font-size: 0.95rem; }
     .about-links a { white-space: nowrap; }
   </style>
@@ -21,6 +22,7 @@
         <img width="1916" height="332" src="../assets/panels/digicon-abs.png" alt="A dispatcher panel diagram of the layout, showing the main line, yards and sidings with signal marks." style="object-fit: contain; background: #000; /* colour-ok */" decoding="async">
       </figure>
       <p class="section-note" id="about-lede"></p>
+      <nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>
     </div>
     <div id="about-sections"><p class="muted">Loading…</p></div>
     <section class="panel">
@@ -38,8 +40,12 @@
     function list(items) {
       return "<ul>" + (items || []).map(function (b) { return "<li>" + esc(b) + "</li>"; }).join("") + "</ul>";
     }
+    // Each h2 takes an id of its words (about-<slug>); the jump list under the lede links to them.
+    function slug(t) {
+      return "about-" + String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    }
     function section(s) {
-      var html = '<section class="panel"><h2>' + esc(s.heading) + '</h2><div class="prose">';
+      var html = '<section class="panel"><h2 id="' + slug(s.heading) + '">' + esc(s.heading) + '</h2><div class="prose">';
       html += (s.paragraphs || []).map(function (p) { return "<p>" + esc(p) + "</p>"; }).join("");
       if (s.image) {
         html += '<figure class="about-figure"><img src="' + esc(HARTOps.base() + s.image.src) + '" alt="' +
@@ -62,6 +68,13 @@
         document.getElementById("about-lede").textContent = data.lede || "";
         document.getElementById("about-sections").innerHTML = (data.sections || []).map(section).join("");
         document.getElementById("more-title").textContent = data.more_title || "";
+        var heads = (data.sections || []).map(function (x) { return [slug(x.heading), x.heading]; });
+        if (data.more_title) heads.push(["more-title", data.more_title]);
+        var nav = document.getElementById("page-jump");
+        nav.innerHTML = '<p class="jump-label">On this page</p><ul>' + heads.map(function (h) {
+          return '<li><a href="#' + h[0] + '">' + esc(h[1]) + "</a></li>";
+        }).join("") + "</ul>";
+        nav.hidden = !heads.length;
         document.getElementById("more-grid").innerHTML = (data.more || [])
           .map(function (m) {
             return '<a class="card" href="' + esc(HARTOps.base() + m.href) + '"><h3>' +

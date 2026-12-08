@@ -578,8 +578,8 @@ function sectionHtml(sec, name, list, first, REFS) {
 }
 
 /* The links to each section that has questions, and to the signals run's tables when there are any. */
-const tocHtml = (qs, SEC, GEN) => Object.keys(SEC).filter(s => qs.some(q => q.sec === s)).map(s => `<a href="#${s}">${esc(SEC[s])}</a>`).join(" · ") +
-  (GEN.n ? ` · <a href="#signals">Signals run: at each signal</a>` : "");
+const tocHtml = (qs, SEC, GEN) => Object.keys(SEC).filter(s => qs.some(q => q.sec === s)).map(s => `<li><a href="#${s}">${esc(SEC[s])}</a></li>`).join("") +
+  (GEN.n ? `<li><a href="#signals">Signals run: at each signal</a></li>` : "");
 
 /* The answer key: qs grouped by the deck's sections SEC, the reference dialogs REFS, the signals run's tables GEN. */
 function render(qs, SEC, REFS = {}, GEN = { n: 0, html: "" }) {
@@ -657,7 +657,7 @@ body.xa-hide .xa-why,body.xa-hide .xa-ow{display:none}
       <input type="search" id="xaFilter" placeholder="Filter by rule, word or answer" aria-label="Filter questions">
       <label><input type="checkbox" id="xaHide"> Hide answers</label>
     </div>
-    <p class="xa-toc">${toc}</p>
+    <nav class="jump" aria-label="Sections"><ul>${toc}</ul></nav>
 ${groups}
 ${GEN.html}
 ${Object.entries(REFS).map(([id, r]) => `<dialog class="xa-dlg" id="ref-${id}" aria-labelledby="ref-${id}-h">

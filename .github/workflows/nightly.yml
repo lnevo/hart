@@ -1,12 +1,18 @@
-# Lane P-L38a of wiki/projects/process-reset.md: the random-order run of main, once a night and on demand, out of the
+# Lane P-L38a of wiki/projects/process-reset.md: the random-order run of main, once a day and on demand, out of the
 # pull request path (it held a runner up to 13 minutes on every pull request). Each unit suite runs in one process, in
 # random order and under coverage.py (tools/ci/random_order.py), then the changed-line coverage of main's commits since
 # the day before (tools/ci/changed_coverage.py). A failed suite fails the run; the status portal reads main's newest
 # completed run of this workflow (tools/status/work.py) and lists a red one under "Agents are handling".
+#
+# GitHub starts this repo's scheduled runs hours late or not at all (check.yml's Monday 07:17 UTC run started at 19:13
+# and 20:13 UTC; watch-jmri-pr ran 1 to 3 of its 6 daily slots), and the one 06:41 slot of this file had not run a
+# day after it landed. So there is a slot every 3 hours, and the `due` job keeps one run a day
+# (tools/ci/nightly_due.py): a scheduled run that finds another run of the last 20 hours cancels itself, and the
+# portal skips a cancelled run.
 name: nightly
 on:
   schedule:
-    - cron: "41 6 * * *"
+    - cron: "41 */3 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,8 +20,60 @@ concurrency:
   group: nightly-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write      # reads this workflow's runs; cancels this run when it is not due
+    # This job fails open: a red due job counts as a verdict, holds off every slot for 20 hours and shows on the
+    # portal as a failed nightly. Each step has continue-on-error, and the run is not due only when the decision
+    # step printed due=false and the cancel step did not fail; any other outcome runs the order job.
+    outputs:
+      due: ${{ (steps.due.outputs.due == 'false' && steps.cancel.outcome != 'failure') && 'false' || 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          sparse-checkout: tools/ci
+      - name: One run a day
+        id: due
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # gh gets 3 tries; nightly_due.py reads an empty or broken list as due, and a failed checkout (no
+          # tools/ci) is due.
+          set -uo pipefail
+          if [ ! -f tools/ci/nightly_due.py ]; then
+            echo "::warning::no tools/ci/nightly_due.py (checkout failed): the run goes on"
+            echo "due=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          runs=""
+          for try in 1 2 3; do
+            if runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow nightly.yml --branch main --limit 30 \
+              --json databaseId,status,conclusion,createdAt); then
+              break
+            fi
+            runs=""
+            echo "::warning::gh run list failed (try $try of 3)"
+            [ "$try" = 3 ] || sleep $((try * 10))
+          done
+          printf '%s' "$runs" \
+            | python3 tools/ci/nightly_due.py --run-id "${{ github.run_id }}" --event "${{ github.event_name }}" \
+            >> "$GITHUB_OUTPUT" || echo "due=true" >> "$GITHUB_OUTPUT"
+      - name: Cancel a run that is not due
+        id: cancel
+        if: steps.due.outputs.due == 'false'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "${{ github.run_id }}" --repo "$GITHUB_REPOSITORY"
   order:
     name: random order and changed-line coverage
+    needs: due
+    if: needs.due.outputs.due == 'true'
     # A suite stops at random_order.py's SUITE_TIMEOUT (20 minutes); this caps the rest of the job.
     timeout-minutes: 40
     runs-on: ubuntu-latest

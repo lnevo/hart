@@ -11,7 +11,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
@@ -39,6 +39,8 @@ MERGED_NOTE = re.compile(r"merged #\d+", re.I)  # why: tools/status/work.py ends
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
+LANES_HEADING = re.compile(r"^## Lanes\b")
+LANE_ROW = re.compile(r"^\|\s*([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\s*\|", re.I)
 GH_TIMEOUT = 30
 OPEN_LIMIT = 1000  # why: every open PR, so an old open lane does not drop out
 MERGED_LIMIT = 200
@@ -46,6 +48,8 @@ PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
 RECENT = timedelta(days=1)
 NO_ETA = ("open", "running")
 ENDED = ("done", "merged", "failed")
+CLOSE_IDLE = timedelta(hours=6)  # why: an active page whose lanes all merged this long ago is a project left open
+LANE_KINDS = ("lane", "worktree", "note")
 
 
 class LaneError(Exception):
@@ -100,6 +104,18 @@ def active(root: Path = ROOT) -> dict[str, str]:
     return out
 
 
+def done_slugs(root: Path = ROOT) -> set[str]:
+    out = set()
+    for slug in slugs(root):
+        try:
+            text = page_text(slug, root)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if orient_pages.parse_page(f"{slug}.md", text).status == "done":
+            out.add(slug)
+    return out
+
+
 def next_items(text: str) -> list[str]:
     out: list[str] = []
     inside = False
@@ -108,6 +124,17 @@ def next_items(text: str) -> list[str]:
             inside = bool(NEXT_HEADING.match(line))
         if inside and line.strip():
             out.append(line)
+    return out
+
+
+def page_lane_ids(text: str) -> set[str]:
+    out: set[str] = set()  # why: casefolded like lane_key, so a page row matches its PR's Lane line
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = bool(LANES_HEADING.match(line))
+        elif inside and (m := LANE_ROW.match(line)):
+            out.add(m.group(1).casefold())
     return out
 
 
@@ -487,6 +514,12 @@ def status_lines(
             warnings.append(f"  warning: {slug} has {len(live)} open lane(s) and no Coordinator line; {fix}")
         elif live and coord is not None and running is not None and coord.name not in running:
             warnings.append(f"  warning: {slug}'s coordinator {coord.name} is no longer running; {fix}")
+        unstarted = page_lane_ids(text) - {lane_key(slug, ln.id)[1] for ln in lanes}
+        if lanes and not live and not unstarted and now - last_activity(slug, lanes, evs) >= CLOSE_IDLE:
+            warnings.append(
+                f"  warning: {slug}'s {len(lanes)} lane(s) all merged, no PR open and no lane event for "
+                f"{CLOSE_IDLE // timedelta(hours=1)} h; make close-project PROJECT={slug}"
+            )
         for ln in lanes:
             if ln.state in NO_ETA and not ln.eta:
                 warnings.append(
@@ -500,6 +533,16 @@ def status_lines(
         out = [*kept, f"  and {total - len(kept) - len(warnings)} more: make orient"]
     body = out + warnings
     return ["Lanes (from the PRs' Lane lines):", *body] if body else []
+
+
+def last_activity(slug: str, lanes: list[Lane], evs: list[dict[str, Any]]) -> datetime:
+    times = [at for ev in evs if ev.get("project") == slug and ev.get("kind") in LANE_KINDS and (at := _at(ev))]
+    for ln in lanes:
+        try:
+            times.append(datetime.fromisoformat(ln.merged_at.replace("Z", "+00:00")))
+        except ValueError:
+            continue
+    return max(times, default=datetime.min.replace(tzinfo=timezone.utc))
 
 
 def _recent(iso: str, now: datetime) -> bool:
@@ -600,6 +643,9 @@ def open_etas(
         p, key = out.setdefault(slug, ProjectEtas(slug)), lane.casefold()
         if ev.get("kind") == "coordinator":
             p.own = None  # why: a takeover ends the last coordinator's project ETA; the new one posts its own
+        elif ev.get("kind") == "project" and ev.get("status") == "done":
+            p.own = None  # why: make close-project ends every ETA of the project, its lanes' too (lane S-L17)
+            p.lanes.clear()
         elif ev.get("kind") == "note" and ev.get("eta") and (when := eta_at(str(ev["eta"]), str(ev["at"]))):
             noted = Eta(lane, str(ev["eta"]), datetime.fromisoformat(when))
             if lane:
@@ -651,13 +697,15 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
     return [f"{slug} {ln}: ETA {eta.strip()}" for ln in lanes]
 
 
-def post_note(text: str, project: str = "", lane: str = "", eta: str = "", blocker: str = "") -> list[str]:
+def post_note(
+    text: str, project: str = "", lane: str = "", eta: str = "", blocker: str = "", what: str = ""
+) -> list[str]:
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
     slug = require_project(project) if project.strip() else ""
     when = resolve_eta(eta) if eta.strip() else ""
     try:
-        events.append("note", text, project=slug, lane=lane.strip(), eta=when, blocker=blocker)
+        events.append("note", text, project=slug, lane=lane.strip(), eta=when, blocker=blocker, what=what.strip())
     except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
         return [f"note not written: {err}"]
     return (
@@ -678,7 +726,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--eta", required=True)
     n = sub.add_parser("note", help="make note: an ETA (HH:MM or +Nm), a blocker or a ruling on the portal")
     n.add_argument("text")
-    for name in ("project", "lane", "eta", "blocker"):
+    for name in ("project", "lane", "eta", "blocker", "what"):
         n.add_argument(f"--{name}", default="")
     s = sub.add_parser("status", help="lane states and warnings")
     s.add_argument("--short", action="store_true", help="at most 10 lines (the session-start hook)")
@@ -693,7 +741,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "eta":
             lines = post_etas(require_project(args.project), args.lanes.split(), args.eta)
         elif args.cmd == "note":
-            lines = post_note(args.text, args.project, args.lane, args.eta, args.blocker)
+            lines = post_note(args.text, args.project, args.lane, args.eta, args.blocker, args.what)
         else:
             lines = report(args.short)
     except LaneError as err:

@@ -24,6 +24,7 @@ import report_cards as rc  # noqa: E402
 
 TODAY = datetime.date(2026, 12, 6)
 SINCE = "2026-11-30"
+UUID = "0d1001cf-1c28-4e41-9492-576a7e2a6703"
 
 
 def pr(
@@ -58,6 +59,20 @@ class Land(unittest.TestCase):
                 "first_time_share": 0.33,
             },
         )
+
+    def test_a_pr_that_changes_only_project_pages_is_not_a_lane_pr(self) -> None:
+        page = [{"path": "wiki/projects/process-reset.md"}]
+        prs = [
+            {**pr(1, "Lane: P-L50", merged="2026-12-02T10:00:00Z"), "files": page},
+            {**pr(2, "Lane: P-L50", merged="2026-12-03T10:00:00Z"), "files": [{"path": "tools/a.py"}]},
+            {**pr(3, "Lane: P-L50", merged="2026-12-04T10:00:00Z"), "files": page},
+            {**pr(4, "Lane: P-L51", merged="2026-12-04T10:00:00Z"), "files": [*page, {"path": "tools/b.py"}]},
+            {**pr(5, "Lane: P-L51", merged="2026-12-05T10:00:00Z"), "files": [{"path": "external/x"}, *page]},
+            {**pr(6, "Lane: P-L52", merged="2026-12-05T10:00:00Z"), "files": []},
+        ]
+        got = ao.land_outcomes(prs, SINCE)
+        self.assertEqual((4, [5], 0.75), (got["merged"], got["relanded_prs"], got["first_time_share"]))
+        self.assertIn("files", ao.PR_FIELDS.split(","))
 
     def test_no_lane_prs_has_no_share(self) -> None:
         self.assertIsNone(ao.land_outcomes([pr(1, "")], SINCE)["first_time_share"])
@@ -143,9 +158,21 @@ class Collect(unittest.TestCase):
         self.root = Path(tmp.name)
         self.blocks = self.root / "blocks.jsonl"
         rows = [
-            {"at": "2026-12-05T10:00:00-05:00", "hook": "subagent_guard", "rule": "git-write"},
-            {"at": "2026-12-05T11:00:00-05:00", "hook": "subagent_guard", "rule": "git-write"},
-            {"at": "2026-12-01T11:00:00-05:00", "hook": "main_guard", "rule": "main-checkout"},
+            {
+                "at": "2026-12-05T10:00:00-05:00",
+                "hook": "subagent_guard",
+                "rule": "git-write",
+                "session": UUID,
+                "command": "git stash list",
+            },
+            {
+                "at": "2026-12-05T11:00:00-05:00",
+                "hook": "subagent_guard",
+                "rule": "git-write",
+                "session": UUID,
+                "command": "git checkout -- a.py",
+            },
+            {"at": "2026-12-01T11:00:00-05:00", "hook": "main_guard", "rule": "main-checkout", "session": "s1"},
             {"at": "2026-11-20T11:00:00-05:00", "hook": "main_guard", "rule": "main-checkout"},
         ]
         self.blocks.write_text("".join(json.dumps(r) + "\n" for r in rows) + "not json\n", encoding="utf-8")
@@ -169,15 +196,21 @@ class Collect(unittest.TestCase):
         self.assertEqual(asked, [SINCE])
         self.assertEqual((got["since"], got["until"], got["days"]), (SINCE, "2026-12-06", 7))
         self.assertEqual(got["blocks"]["by_rule"], {"subagent_guard: git-write": 2, "main_guard: main-checkout": 1})
-        self.assertEqual((got["blocks"]["total"], got["blocks"]["real"], got["blocks"]["false"]), (3, None, None))
+        blocks = got["blocks"]
+        self.assertEqual([blocks[k] for k in ("total", "real", "false", "unknown", "test")], [3, 1, 1, 0, 1])
+        self.assertEqual(
+            blocks["split_by_rule"],
+            {"subagent_guard: git-write": {"real": 1, "false": 1}, "main_guard: main-checkout": {"test": 1}},
+        )
         self.assertEqual(got["unreadable"], {"blocks": 1, "turn_limits": 0})
         self.assertEqual(got["turn_limits"], {"total": 1, "by_agent": {"P-L18 build (80 turns)": 1}})
-        self.assertEqual(list(got["not_measured"]), ["blocks real or false"])
+        self.assertEqual(got["not_measured"], {})
         self.assertEqual(got["row"][:2], ["Outcomes (7 days to 06 Dec)", ""])
         self.assertEqual(
             got["row"][2],
             "1 lane PRs closed: 1 merged (0 re-landed), 0 closed unmerged; first-time share 1.0; "
-            "3 guard blocks (subagent_guard: git-write 2, main_guard: main-checkout 1), real or false not measured; "
+            "3 guard blocks (subagent_guard: git-write 2, main_guard: main-checkout 1): 1 real, 1 false, "
+            "0 not sorted, 1 from tests; "
             "2 review findings, 1 confirmed by finding-verifier (share 0.5); 1 turn-limit stops.",
         )
 

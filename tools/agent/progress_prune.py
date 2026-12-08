@@ -17,8 +17,8 @@ until that lane merged: a merged PR's head branch ends in the topic (agent/claud
 row of a table on the page that starts with the lane (`| L3 Wiring inputs | ...`) gives a merged PR as the lane's
 own (lane_prs: after "Done", or in a PR column). The merged PRs are read only when such a file is otherwise done;
 when GitHub cannot list them the page keeps the file.
-A file whose topic is a head (last part) of the last RECENT_MERGED merged PRs, or <agent>-<head>, is archived once
-untouched for TOUCHED, when no worktree, branch or open PR matches that head or its topic (merged_topic).
+A file untouched for TOUCHED goes early when a read-only agent wrote it, its topic is [<agent>-]<head>[-more] of a
+recent merged or closed PR and no name in use matches (merged_topic), or it names a removed worktree (gone_workflow).
 
 Files are moved, never deleted or replaced: the move keeps the file's time, a taken archive name gives
 <topic>-2<suffix> (-3 and on), archive/ is never pruned, and a file that cannot be moved stays ("left"). When GitHub
@@ -62,6 +62,8 @@ GH_TIMEOUT = 20
 MERGED_LIMIT = 1000
 RECENT_MERGED = 100
 TOUCHED = timedelta(hours=1)  # a file changed this recently is in use, whatever merged
+READ_ONLY = ("explore", "plan")  # why: built-in agents, with no .claude/agents/ file to read
+WORKFLOW = re.compile(r"\bwf_[0-9a-z]+-[0-9a-z]+-\d+\b")
 PR_REF = re.compile(r"#(\d+)\b")
 DONE_PR = re.compile(r"\bDone\b[^#]*?#(\d+)\b")
 
@@ -206,11 +208,11 @@ def kept_by_page(topic: str, pages: Pages, merged: Callable[[], Merged | None]) 
     return False
 
 
-def merged_prs(main: str, limit: int = MERGED_LIMIT) -> Merged | None:
-    """The newest `limit` merged PRs' numbers and head branches; None when gh cannot say."""
+def merged_prs(main: str, limit: int = MERGED_LIMIT, state: str = "merged") -> Merged | None:
+    """The newest `limit` merged (or closed, with merged) PRs' numbers and head branches; None when gh cannot say."""
     try:
         listed = subprocess.run(
-            ["gh", "pr", "list", "--state", "merged", "--limit", str(limit), "--json", "number,headRefName"],
+            ["gh", "pr", "list", "--state", state, "--limit", str(limit), "--json", "number,headRefName"],
             cwd=main,
             capture_output=True,
             text=True,
@@ -323,10 +325,10 @@ def prune_recent(files: list[ProgressFile], trees: list[Worktree], now: datetime
     folder = Path(main) / PROGRESS
     stale = done(files, set(), now)
     fresh = [f for f in files if f not in stale and stale_after(f) == STALE]
-    recent = merged_prs(main, limit=RECENT_MERGED) if fresh else None
+    recent = merged_prs(main, limit=RECENT_MERGED, state="closed") if fresh else None
     heads = recent.heads if recent is not None else frozenset()
-    agents = agent_names(Path(main))
-    fresh = [f for f in fresh if merged_topic(f, heads, set(), now, agents)]
+    agents, read_only = agent_names(Path(main)), read_only_agents(Path(main))
+    fresh = [f for f in fresh if finished_early(f, heads, set(), now, agents, read_only)]
     if not stale and not fresh:
         return []
     checkouts = [Path(t.path) for t in trees if os.path.isdir(t.path)]
@@ -335,7 +337,9 @@ def prune_recent(files: list[ProgressFile], trees: list[Worktree], now: datetime
     merged = functools.cache(lambda: merged_prs(main))
     finished = [f for f in done(stale, names, now) if not kept_by_page(f.topic, pages, merged)]
     finished += [
-        f for f in fresh if merged_topic(f, heads, names, now, agents) and not kept_by_page(f.topic, pages, merged)
+        f
+        for f in fresh
+        if finished_early(f, heads, names, now, agents, read_only) and not kept_by_page(f.topic, pages, merged)
     ]
     return archive(finished, folder, dry_run)
 
@@ -352,10 +356,94 @@ def merged_topic(
         return False
     topic = f.topic.lower()
     agents = agent_names(ROOT) if agents is None else agents
-    # why: only the whole topic or <agent>-<head>; a bare suffix test let a merged "fix" take x-fix.md
-    found = [h for h in heads if topic == h or any(topic == f"{a}-{h}" for a in agents)]
-    used = any(matches(n, topic) or topic.endswith("-" + n.lower()) for n in names if n)
-    return bool(found) and not used and not any(matches(n, h) for n in names for h in found)
+    # why: the head starts the topic or follows <agent>-; a bare suffix test let a merged "fix" take x-fix.md
+    agent = next((a for a in sorted(agents, key=len, reverse=True) if topic.startswith(a + "-")), "")
+    rest = topic[len(agent) + 1 :] if agent else topic
+    found = [h for h in heads if topic == h or rest == h or rest.startswith(h + "-")]
+    return bool(found) and not in_use(topic, names) and not any(matches(n, h) for n in names for h in found)
+
+
+def in_use(topic: str, names: set[str]) -> bool:
+    return any(matches(n, topic) or topic.endswith("-" + n.lower()) for n in names if n)
+
+
+def gone_workflow(topic: str, names: set[str]) -> bool:
+    found = WORKFLOW.search(topic.lower())
+    if found is None or any(found.group() in n.lower() for n in names):
+        return False
+    rest = topic.lower()[: found.start()].rstrip("-")
+    return not in_use(topic, names) and not (rest and in_use(rest, names))
+
+
+def read_only_agents(main: Path) -> frozenset[str]:
+    found = set(READ_ONLY)
+    for path in (main / ".claude/agents").glob("*.md"):
+        try:
+            head = path.read_text(encoding="utf-8").split("\n---", 1)[0]
+        except (OSError, UnicodeDecodeError):
+            continue  # why: an agent file being written counts as one that can edit, so its files wait the day
+        for line in head.splitlines():
+            key, _, value = line.partition(":")
+            if key.strip() == "disallowedTools" and {"Edit", "Write"} <= {t.strip() for t in value.split(",")}:
+                found.add(path.stem.lower())
+    return frozenset(found)
+
+
+def finished_early(
+    f: ProgressFile,
+    heads: frozenset[str],
+    names: set[str],
+    now: datetime,
+    agents: frozenset[str],
+    read_only: frozenset[str],
+) -> bool:
+    if now - f.changed < TOUCHED:
+        return False
+    topic = f.topic.lower()
+    if any(topic.startswith(a + "-") for a in read_only):
+        # why: a lane topic such as plan-e-progress starts like a read-only agent; a name in use that starts it keeps it
+        return not any(matches(n, topic) for n in names if n)
+    return merged_topic(f, heads, names, now, agents) or gone_workflow(topic, names)
+
+
+WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+REDIRECT = re.compile(r"(?:>>?|\btee(?:\s+-a)?)\s*['\"]?([^\s'\";|&<>]+)")
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?([^\n]*)\n.*?^\s*\1\s*$", re.M | re.S)
+
+
+def written_paths(transcript: str) -> set[str]:
+    # why: only the run's own tool calls; the brief, user turns and tool results name parallel runs' files too
+    found: set[str] = set()
+    for line in transcript.splitlines():
+        try:
+            entry = json.loads(line)
+            content = entry["message"]["content"] if entry.get("type") == "assistant" else []
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue  # why: a row that cannot be read names no write, so it archives nothing
+        for item in content if isinstance(content, list) else []:
+            if not isinstance(item, dict) or item.get("type") != "tool_use" or not isinstance(item.get("input"), dict):
+                continue
+            given = item["input"]
+            if item.get("name") in WRITE_TOOLS and isinstance(given.get("file_path"), str):
+                found.add(given["file_path"])
+            elif item.get("name") == "Bash" and isinstance(given.get("command"), str):
+                # why: a heredoc body is text the run writes, not a target; a quoted "> path" in it is not a write
+                found.update(REDIRECT.findall(HEREDOC.sub(r" \2", given["command"])))
+    return found
+
+
+def finished_run(agent: str, transcript: str, folders: list[Path], since: float | None) -> list[str]:
+    if not folders or agent.lower() not in read_only_agents(folders[0]):
+        return []
+    mine = re.compile(rf"(?:^|/)\.claude/progress/({re.escape(agent)}-[\w-]+\.md)$", re.I)
+    named = {m.group(1).lower() for p in written_paths(transcript) if (m := mine.search(p))}
+    files = [
+        f
+        for folder in dict.fromkeys(folders)
+        for f in progress_files(folder / PROGRESS)
+        if f.path.name.lower() in named and (since is None or f.path.stat().st_mtime >= since)
+    ]
+    return archive(files, folders[0] / PROGRESS, dry_run=False)
 
 
 def main(argv: list[str] | None = None) -> int:

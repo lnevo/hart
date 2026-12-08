@@ -230,7 +230,7 @@ class WorkTest(unittest.TestCase):
         ]  # 12:30 here yesterday: out, though its text sorts after the cutoff
         self.assertEqual(len(work.build(evs, [], {}, [], now)["samples"]), 1)
 
-    def test_make_wt_with_project_and_no_lane_files_the_lane_under_its_topic(self):
+    def test_make_wt_with_project_and_no_lane_is_project_work_on_the_timeline_not_a_lane(self):
         evs = [
             {"at": at("12:00"), "kind": "worktree", "branch": "agent/claude/fix", "topic": "fix", "project": "p"},
             {"at": at("12:10"), "kind": "note", "project": "p", "text": "Owner: ruling"},
@@ -239,8 +239,8 @@ class WorkTest(unittest.TestCase):
         (p,) = work.build_projects(
             evs, [pr(9, "agent/claude/fix", "MERGED", "2026-11-30T17:30:00Z")], {}, date(2026, 11, 16)
         )
-        (lane,) = p.lanes  # the project-wide note adds no lane
-        self.assertEqual((lane.id, lane.status, lane.started, lane.prs), ("fix", "merged", at("12:00"), [9]))
+        self.assertEqual(p.lanes, [])  # why: U-L13 item 3, a project event is never a lane row
+        self.assertEqual([e["kind"] for e in p.timeline], ["worktree", "note", "merge"])
 
     def test_a_lane_that_moves_on_drops_its_blocker(self):
         evs = [

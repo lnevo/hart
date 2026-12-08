@@ -1,22 +1,24 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover lanes ask answer wt-sweep orient inflight whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
+.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover close-project lanes ask answer wt-sweep orient inflight whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review shot deploy-layout deploy-all deploy-status backup-status redeploy deploy-site speedmatch
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
 
-wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id>] [PATHS="a b"]; refuses a PROJECT with no page; PATHS= first prints the live work on those paths and who owns it
+wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(PATHS),python3 tools/agent/inflight.py paths "$$PATHS";)
-	@$(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE))
+	@$(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE)) $(if $(WHAT),--what="$$WHAT")
 	@$(if $(PROJECT),python3 tools/audit/check_goal_lines.py --form $(PROJECT))
-	@$(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py $(PROJECT) $(LANE))
 
-note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..."]
-	@python3 tools/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED"  # values reach the shell through the environment, never re-parsed
+note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>"]
+	@python3 tools/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT"  # values reach the shell through the environment, never re-parsed
 
 takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree in place; from the main checkout a background job ships it in its own PR and lands it, log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
 	@python3 tools/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
+
+close-project:  ## Close a finished project, in a worktree: make close-project PROJECT=<slug>; sets the page's Status to done, removes its Coordinator line and its link on wiki/home.md's Active projects line (ships with the worktree's PR) and ends its ETAs on the portal and in orient
+	@python3 tools/agent/project_close.py "$$PROJECT"
 
 lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
 	@python3 tools/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
@@ -33,6 +35,10 @@ wt-sweep:  ## Remove agent worktrees whose PR is merged
 .PHONY: housekeeping housekeeping-install housekeeping-uninstall
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d); DRY=1 names them only. The launchd agent runs it hourly
 	@python3 tools/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run)
+
+.PHONY: dependabot-batch
+dependabot-batch:  ## The weekly Dependabot batch lane: lists each open Dependabot PR, make land for the green ones, the rest to report; LOG=1 logs it on the status portal
+	@python3 tools/agent/dependabot_batch.py $(if $(filter 1 yes true,$(LOG)),--log)
 
 .PHONY: notify
 notify:  ## Notify the owner only of what they must act on (decision waiting, main red twice, a guard rule blocking twice, a lane past its ETA): a portal line and one GitHub mention; DRY=1 names them only. make housekeeping runs it hourly
@@ -67,6 +73,9 @@ skill-evals:  ## By hand only, costs model calls: ask Claude which skill or agen
 
 report-cards:  ## The report cards measured from code with proposed scores (tools/agent/report_cards_rubric.toml), written to ~/.cache/hart/report-cards/proposed-<commit>.json (the run's last line names it) for the rescore workflow; never writes scores.json: make report-cards [COMMIT=origin/main] [CALIBRATE=1]
 	@python3 tools/agent/report_cards.py $(if $(CALIBRATE),calibrate,--commit $(if $(COMMIT),$(COMMIT),HEAD))
+
+ux-measure:  ## Website UX areas scored by fixed rules (tools/agent/ux_rubric.toml) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1]; on the Windows box: make remote CMD="make ux-measure"
+	@python3 tools/agent/ux_measure.py --commit '$(or $(COMMIT),HEAD)' $(if $(BASE),--base '$(BASE)') $(if $(PAGES),--pages $(PAGES)) $(if $(filter 1 yes true,$(FRESH)),--fresh) $(if $(filter 1 yes true,$(JSON)),--json)
 
 orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
 	@python3 tools/ops/orient.py
