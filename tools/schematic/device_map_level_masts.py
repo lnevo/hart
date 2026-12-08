@@ -23,6 +23,7 @@ import le_common  # noqa: E402  bare: a switch label as the plan prints it
 import mast_plan  # noqa: E402  virtual_system_names
 from device_map_nodes import NoBoardRoom  # noqa: E402
 from device_map_plant import add  # noqa: E402
+from device_map_rows import Device, Wired  # noqa: E402
 from device_map_records import (  # noqa: E402
     Group,
     LineMast,
@@ -305,56 +306,20 @@ def mast_rows(st: MapBuild, group: Group, first: str, m: VisibleMast) -> None:
         stands, role = f"Switch {m['switch']}", "home"
         notes = f"home signal from {m['track']}" + (f" into {m['protects']}" if m["protects"] else "")
         facts = {"switch": m["switch"]}
-    add(
-        st,
-        lv,
-        cp,
-        "mast",
-        f"Mast {m['name']}",
-        system=wired.mast,
-        node=wired.node,
-        comment=f"{group.place} | {stands}",
-        notes=notes,
-        jmri=virtual,
-        facing=m["facing"],
-        protects=m["protects"],
-        dir=m["dir"],
-        role=role,
-        ident=m["id"],
-        **facts,
-    )
+    mast = Device(lv, cp, "mast", f"Mast {m['name']}", role, m["id"], virtual)
+    on = Wired(wired.mast, wired.node, f"{group.place} | {stands}")
+    add(st, mast, on, notes, facing=m["facing"], protects=m["protects"], dir=m["dir"], **facts)
     for i, head in enumerate(wired.heads):
         ident = device_ids.head_id(m["id"], device_ids.head_place(i, len(users)))
         if not head.system:  # no node yet: the mast's comment says where it stands
             where = f"{group.place} | " + (f"Switch {m['switch']}" if m["switch"] else "intermediate")
-            add(
-                st,
-                lv,
-                cp,
-                "head",
-                head.user,
-                comment=where,
-                notes=HEAD_NOT_WIRED,
-                jmri=head_name(head.user, lv),
-                role="head",
-                ident=ident,
-            )
+            device = Device(lv, cp, "head", head.user, "head", ident, head_name(head.user, lv))
+            add(st, device, Wired("", "", where), HEAD_NOT_WIRED)
             continue
         listed = st.nodes.masts.get(m["id"])
-        add(
-            st,
-            lv,
-            cp,
-            "head",
-            head.user,
-            system=head.system,
-            node=wired.node,
-            comment=f"Node: {wired.node} Signal: {head.signal} | {head.ports}",
-            jmri=head_name(head.user, lv),
-            notes=TWELVE_NOTE if listed and listed.twelve else "",
-            role="head",
-            ident=ident,
-        )
+        on = Wired(head.system, wired.node, f"Node: {wired.node} Signal: {head.signal} | {head.ports}")
+        device = Device(lv, cp, "head", head.user, "head", ident, head_name(head.user, lv))
+        add(st, device, on, TWELVE_NOTE if listed and listed.twelve else "")
 
 
 def virtual_mast_rows(st: MapBuild, virtual: Iterable[VirtualMast], vnames: Mapping[str, str]) -> None:
@@ -362,22 +327,12 @@ def virtual_mast_rows(st: MapBuild, virtual: Iterable[VirtualMast], vnames: Mapp
     for m in virtual:
         sw = st.switches[m["switch"]]
         system = vnames[m["name"]]
-        add(
-            st,
-            m["level"],
-            sw.cp,
-            "mast",
-            level_masts.user_name(m["name"]),
-            system=system,
-            comment=f"{sw.cp or sw.area} | buffer stop",
-            notes=f"virtual bumper mast facing {m['facing']} at its buffer stop: the destination of "
-            f"{', '.join('Mast ' + x for x in m['needed_by'])}",
-            jmri=system,
-            facing=m["facing"],
-            dir=m["dir"],
-            role="hidden",
-            ident=m["id"],
+        mast = Device(m["level"], sw.cp, "mast", level_masts.user_name(m["name"]), "hidden", m["id"], system)
+        notes = (
+            f"virtual bumper mast facing {m['facing']} at its buffer stop: the destination of "
+            f"{', '.join('Mast ' + x for x in m['needed_by'])}"
         )
+        add(st, mast, Wired(system, "", f"{sw.cp or sw.area} | buffer stop"), notes, facing=m["facing"], dir=m["dir"])
 
 
 def plan_rows(

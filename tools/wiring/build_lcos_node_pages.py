@@ -291,6 +291,102 @@ def check_head(mast: dict[str, str], head: Head, wired: dict | None) -> None:
         )
 
 
+def _aligned_rows(
+    mast: dict[str, str], logic: dict[str, str] | None, mine: list[Route], all_routes: list[Route]
+) -> list[str]:
+    if logic:
+        return [
+            f"| Aligned | {logic['turnout_polarity']} | lcos_signal_logic.csv |",
+            f"| OR aspect | {logic['or_aspect']} | lcos_signal_logic.csv |",
+        ]
+    pol = " or ".join(r.polarity for r in mine) or "-"
+    rule = (
+        "two-head top Main, bottom Diverged"
+        if len(mine) == 1 and len(all_routes) == 2
+        else "the leg the head faces from"
+        if len(all_routes) == 1
+        else "one head, two routes: owner to pick"
+        if all_routes
+        else "no plant"
+    )
+    return [
+        f"| Aligned | {pol} | rule: {rule} |",
+        f"| OR aspect | {or_aspect(mast)} | rule: Stop except the balloon intermediates |",
+    ]
+
+
+def _stop_block_lines(
+    data: Data, mast: dict[str, str], notes: dict[str, str] | None, mine: list[Route], node: int
+) -> list[str]:
+    out = []
+    if notes:
+        for group in ("blocks_throat", "blocks_main", "blocks_diverge"):
+            names = [n.strip() for n in notes[group].split("|") if n.strip()]
+            if names:
+                out.append(
+                    f"- {group.split('_')[1]} (lcos_signal_plan_notes.csv): "
+                    + "; ".join(data.detector(data.detector_of_name(n), node) for n in names)
+                )
+        return out
+    seen: list[str] = []
+    for block in [mast["protects"]] + [r.exit_block for r in mine]:
+        for b in block.split(" / "):
+            if b not in seen and b not in ("-", ""):
+                seen.append(b)
+    return [f"- {data.detector(b, node)} (rule: the OS and the block the route leaves into)" for b in seen]
+
+
+def _route_condition(data: Data, mast: dict[str, str], aspect: str, all_routes: list[Route]) -> str:
+    dests = data.sml.get(mast["mast"], [])
+    diverging = aspect.startswith("Diverging")
+    want = (
+        [r for r in all_routes if (r.polarity == "Diverged") == diverging]
+        if mast_type(mast) in TWO_HEAD
+        else all_routes
+    )
+    parts = []
+    for r in want:
+        ahead = [d for d in dests if facing_of(data, d) == r.exit_block]
+        parts.append(
+            f"Switch {mast['switch']} {r.polarity}, into {r.exit_block}" + (f", to {', '.join(ahead)}" if ahead else "")
+        )
+    nxt = "showing Stop" if aspect.endswith("Approach") else "showing a proceed aspect"
+    return "; ".join(parts) + f"; destination {nxt}" if parts else "-"
+
+
+def _aspect_lines(data: Data, mast: dict[str, str], head: Head, all_routes: list[Route]) -> list[str]:
+    out = [
+        "",
+        "**Aspects this head lights, and Stop**",
+        "",
+        "| Aspect | This head | Port lit | JMRI: route and destination |",
+        "|---|---|---|---|",
+    ]
+    key = (mast["mast"], head.role)
+    dests = data.sml.get(mast["mast"], [])
+    aspects = APPEARANCE[mast_type(mast)]  # check_head stopped on any other type
+    plan = None if data.wired.get(key) else data.plan.get(key)
+    pins = len(plan.ports) if plan else 3  # a planned head has only the pins it lights (README)
+    for aspect in [a for a in aspects if a != "Stop"] + ["Stop"]:
+        lamp = aspects[aspect][head.lamp]
+        if lamp == "red" and aspect != "Stop":
+            continue  # the other head shows this aspect; this one stays red
+        if pins == 1 and aspect != "Stop":
+            continue  # pinned red: no other lamp
+        if pins == 2 and lamp == "green":
+            lamp = "yellow"  # red and yellow only: Clear on the yellow pin
+        if aspect == "Stop":
+            cond = "any watched block occupied, the route not set, or no destination clear"
+        else:
+            cond = _route_condition(data, mast, aspect, all_routes)
+        out.append(f"| {aspect} | {lamp} | {PORT_OF[lamp]} | {cond} |")
+    unmatched = [d for d in dests if not any(facing_of(data, d) == r.exit_block for r in all_routes)]
+    out += ["", f"JMRI destinations (discovered_sml.xml, enabled): {', '.join(dests) or 'none'}."]
+    if unmatched:
+        out.append(f"Beyond the next plant, route not shown here: {', '.join(unmatched)}.")
+    return out
+
+
 def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> list[str]:
     check_head(mast, head, data.wired.get((mast["mast"], head.role)))
     mtype = mast_type(mast)
@@ -313,78 +409,10 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
     out += ["", "**Screen 2: aligned turnout and OR aspect**", "", "| Field | Value | From |", "|---|---|---|"]
     t_text = f"Switch {mast['switch']} (Node: {turnout[0]} Turnout: {turnout[1]})" if turnout else "-"
     out.append(f"| Turnout | {t_text} | device master |")
-    if logic:
-        out.append(f"| Aligned | {logic['turnout_polarity']} | lcos_signal_logic.csv |")
-        out.append(f"| OR aspect | {logic['or_aspect']} | lcos_signal_logic.csv |")
-    else:
-        pol = " or ".join(r.polarity for r in mine) or "-"
-        rule = (
-            "two-head top Main, bottom Diverged"
-            if len(mine) == 1 and len(all_routes) == 2
-            else "the leg the head faces from"
-            if len(all_routes) == 1
-            else "one head, two routes: owner to pick"
-            if all_routes
-            else "no plant"
-        )
-        out.append(f"| Aligned | {pol} | rule: {rule} |")
-        out.append(f"| OR aspect | {or_aspect(mast)} | rule: Stop except the balloon intermediates |")
+    out += _aligned_rows(mast, logic, mine, all_routes)
     out += ["", "**Screen 3: blocks that force Stop**", ""]
-    if notes:
-        for group in ("blocks_throat", "blocks_main", "blocks_diverge"):
-            names = [n.strip() for n in notes[group].split("|") if n.strip()]
-            if names:
-                out.append(
-                    f"- {group.split('_')[1]} (lcos_signal_plan_notes.csv): "
-                    + "; ".join(data.detector(data.detector_of_name(n), node) for n in names)
-                )
-    else:
-        seen: list[str] = []
-        for block in [mast["protects"]] + [r.exit_block for r in mine]:
-            for b in block.split(" / "):
-                if b not in seen and b not in ("-", ""):
-                    seen.append(b)
-        out += [f"- {data.detector(b, node)} (rule: the OS and the block the route leaves into)" for b in seen]
-    out += [
-        "",
-        "**Aspects this head lights, and Stop**",
-        "",
-        "| Aspect | This head | Port lit | JMRI: route and destination |",
-        "|---|---|---|---|",
-    ]
-    dests = data.sml.get(mast["mast"], [])
-    aspects = APPEARANCE[mtype]  # check_head stopped on any other type
-    plan = None if data.wired.get(key) else data.plan.get(key)
-    pins = len(plan.ports) if plan else 3  # a planned head has only the pins it lights (README)
-    for aspect in [a for a in aspects if a != "Stop"] + ["Stop"]:
-        lamp = aspects[aspect][head.lamp]
-        if lamp == "red" and aspect != "Stop":
-            continue  # the other head shows this aspect; this one stays red
-        if pins == 1 and aspect != "Stop":
-            continue  # pinned red: no other lamp
-        if pins == 2 and lamp == "green":
-            lamp = "yellow"  # red and yellow only: Clear on the yellow pin
-        if aspect == "Stop":
-            cond = "any watched block occupied, the route not set, or no destination clear"
-        else:
-            diverging = aspect.startswith("Diverging")
-            want = (
-                [r for r in all_routes if (r.polarity == "Diverged") == diverging] if mtype in TWO_HEAD else all_routes
-            )
-            parts = []
-            for r in want:
-                ahead = [d for d in dests if facing_of(data, d) == r.exit_block]
-                parts.append(
-                    f"Switch {mast['switch']} {r.polarity}, into {r.exit_block}"
-                    + (f", to {', '.join(ahead)}" if ahead else "")
-                )
-            nxt = "showing Stop" if aspect.endswith("Approach") else "showing a proceed aspect"
-            cond = "; ".join(parts) + f"; destination {nxt}" if parts else "-"
-        out.append(f"| {aspect} | {lamp} | {PORT_OF[lamp]} | {cond} |")
-    unmatched = [d for d in dests if not any(facing_of(data, d) == r.exit_block for r in all_routes)]
-    out += ["", f"JMRI destinations (discovered_sml.xml, enabled): {', '.join(dests) or 'none'}."]
-    if unmatched:
-        out.append(f"Beyond the next plant, route not shown here: {', '.join(unmatched)}.")
+    out += _stop_block_lines(data, mast, notes, mine, node)
+    out += _aspect_lines(data, mast, head, all_routes)
     return out + [""]
 
 

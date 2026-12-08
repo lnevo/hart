@@ -109,30 +109,34 @@ class Tables:
             return {self.block_user.get(bp.dest, bp.dest) for bp in self.paths.get(user, [])}
         out: set[str] = set()
         for seg in self.segments.values():
-            if seg.get("blockname") != user:
-                continue
-            for i in ("1", "2"):
-                name, kind = seg.get(f"connect{i}name"), seg.get(f"type{i}") or ""
-                if kind == "POS_POINT" and name in self.points:
-                    pp = self.points[name]
-                    for other in (pp.get("connect1name"), pp.get("connect2name")):
-                        o = self.segments.get(other or "")
-                        if o is not None and (joined := o.get("blockname")):
-                            out.add(joined)
-                elif kind.startswith("TURNOUT_") and name in self.layout_turnouts:
-                    # a turnout with no block joins none
-                    if (joined_lt := self.turnout_block(self.layout_turnouts[name], kind[-1])) is not None:
-                        out.add(joined_lt)
-                elif kind.startswith(("SLIP_", "LEVEL_XING_")):
-                    raise LayoutFactsError(
-                        f"{user}: track segment {seg.get('ident')} ends at {kind} {name}, a slip "
-                        "or level crossing the panel check does not read; give the block a cp"
-                    )
-                elif kind:
-                    raise LayoutFactsError(
-                        f"{user}: track segment {seg.get('ident')} ends at {kind} {name!r}, which is not on the panel"
-                    )
+            if seg.get("blockname") == user:
+                for i in ("1", "2"):
+                    out |= self._end_joins(user, seg, i)
         return out - {user}
+
+    def _end_joins(self, user: str, seg: ET.Element, i: str) -> set[str]:
+        name, kind = seg.get(f"connect{i}name"), seg.get(f"type{i}") or ""
+        out: set[str] = set()
+        if kind == "POS_POINT" and name in self.points:
+            pp = self.points[name]
+            for other in (pp.get("connect1name"), pp.get("connect2name")):
+                o = self.segments.get(other or "")
+                if o is not None and (joined := o.get("blockname")):
+                    out.add(joined)
+        elif kind.startswith("TURNOUT_") and name in self.layout_turnouts:
+            # a turnout with no block joins none
+            if (joined_lt := self.turnout_block(self.layout_turnouts[name], kind[-1])) is not None:
+                out.add(joined_lt)
+        elif kind.startswith(("SLIP_", "LEVEL_XING_")):
+            raise LayoutFactsError(
+                f"{user}: track segment {seg.get('ident')} ends at {kind} {name}, a slip "
+                "or level crossing the panel check does not read; give the block a cp"
+            )
+        elif kind:
+            raise LayoutFactsError(
+                f"{user}: track segment {seg.get('ident')} ends at {kind} {name!r}, which is not on the panel"
+            )
+        return out
 
     @overload
     def track_name(self, user: str) -> str: ...

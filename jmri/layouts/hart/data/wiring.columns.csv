@@ -7,7 +7,7 @@ switch_a,"A main or upper track detector's track: the lower end switch number (p
 switch_b,The track's other end switch number.,int,,,,
 parallel,"1 or 2 when two tracks share both end switches (plan_tracks.plan_order); else empty.",int,,,,
 half,"1 or 2 for a half of a balloon loop or a split track; else empty.",int,,,,
-node,The LCOS radio address of the node the device is on.,int,yes,,jmri/layouts/hart/data/schematic/lcos_nodes.csv:node,
+node,The LCOS radio address of the node the device is on.,int,yes,,jmri/layouts/hart/data/schematic/lcos_nodes.csv:address,
 index,"The LCOS number in the device's wiring text: Turnout, Sensor and Signal from 0, Block from 1 (1 to 8). Empty on a button, relay or calibration relay.",int,kind=turnout;fb;head;detector,,,
 board,"OU<n> or IN<n>: the board a turnout, feedback, head, button, relay or calibration relay lands on. Empty on a detector (its input is its index).",str,,,,
 ports,"The pins on the board, a comma between them; a head's pin on a second OU board is OU<n>-<pin> (7,OU3-8,OU3-7). Empty on a detector.",str,,,,

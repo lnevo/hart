@@ -228,7 +228,7 @@ class FrozenPlate(unittest.TestCase):
 
         where, boxes = {}, []
         sec = self.plate(1)
-        D._place_plate(self.cats, sec, "ABS", self.fit, where, boxes)
+        D._place_plate(D.Grid(self.cats, self.fit), sec, "ABS", where, boxes)
         self.assertIs(where[(1, 0)], sec)
         self.assertEqual(sec.find("SEC_NAME").get("NAME"), "ABS DIGICON")
         self.assertEqual([b.cell for b in boxes], [(1, 0)])
@@ -237,9 +237,9 @@ class FrozenPlate(unittest.TestCase):
         import cats_panel_dress as D
 
         with self.assertRaisesRegex(B.CatsPanelError, r"plate cell \(1, 0\) holds one SEC_NAME and nothing else"):
-            D._place_plate(self.cats, self.plate(1, extra=True), "CTC", self.fit, {}, [])
+            D._place_plate(D.Grid(self.cats, self.fit), self.plate(1, extra=True), "CTC", {}, [])
         with self.assertRaisesRegex(B.CatsPanelError, f"runs past column {self.fit[0]}"):
-            D._place_plate(self.cats, self.plate(self.fit[0], "A LONG PLATE"), "CTC", self.fit, {}, [])
+            D._place_plate(D.Grid(self.cats, self.fit), self.plate(self.fit[0], "A LONG PLATE"), "CTC", {}, [])
 
     def test_restack_puts_sections_row_by_row_and_stops_on_an_empty_cell(self):
         import xml.etree.ElementTree as ET
@@ -276,9 +276,9 @@ class ControlPointPlates(unittest.TestCase):
 
     def test_a_plate_with_no_plant_or_no_free_cell_stops(self):
         with self.assertRaisesRegex(B.CatsPanelError, "Nowhere's plate: none of its switches .* has a plant"):
-            B.station_plates(self.cats, self.root(), [("Nowhere", ("999",))], {}, [], self.fit)
+            B.station_plates(B.Grid(self.cats, self.fit), self.root(), [("Nowhere", ("999",))], {}, [])
         with self.assertRaisesRegex(B.CatsPanelError, "no free cell on the desk for Brick's plate 'BRICK'"):
-            B.station_plates(self.cats, self.root(), [("Brick", ("1", "3"))], {}, [], (0, 0))
+            B.station_plates(B.Grid(self.cats, (0, 0)), self.root(), [("Brick", ("1", "3"))], {}, [])
 
     def test_a_plate_may_reach_as_far_right_as_the_frozen_plate_may(self):
         """station_plates keeps a plate inside the same right edge as dress keeps the frozen plate,
@@ -304,15 +304,15 @@ class ControlPointPlates(unittest.TestCase):
             if n is not None
         ]
         got = B.station_plates(
-            self.cats, root, [("Princess", ("35", "37", "39"))], dict(used), list(boxes), (53, self.fit[1])
+            B.Grid(self.cats, (53, self.fit[1])), root, [("Princess", ("35", "37", "39"))], dict(used), list(boxes)
         )
         self.assertEqual(got, [("PRINCESS", (52, 2))])
-        self.assertEqual(B.right_edge(self.cats, (53, 30)), 54 * self.cats.GRID_PX)
+        self.assertEqual(B.right_edge(B.Grid(self.cats, (53, 30))), 54 * self.cats.GRID_PX)
 
     def test_a_plate_takes_the_free_cell_nearest_its_plants(self):
         root = self.root()
         used = {(int(s.get("X")), int(s.get("Y"))): s for s in root.iter("SECTION")}
-        got = B.station_plates(self.cats, root, [("Brick", ("1", "3"))], dict(used), [], self.fit)
+        got = B.station_plates(B.Grid(self.cats, self.fit), root, [("Brick", ("1", "3"))], dict(used), [])
         self.assertEqual([t for t, _c in got], ["BRICK"])
         self.assertNotIn(got[0][1], used)
 

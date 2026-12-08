@@ -12,16 +12,20 @@
 # Journal tag: wifi-watchdog   (journalctl -t wifi-watchdog)
 #
 # Install: /usr/local/sbin/wifi-watchdog + wifi-watchdog.service (Restart=always)
+# Settings: /etc/default/wifi-watchdog, written at image build by tools/hosts/pi-os/watchdog_settings.sh from hart.env
+#   GW=<router address>    without it the default route's gateway is used; with neither, stall checks are skipped
+#   ALT=<address> ...      hosts tried when the router does not answer; without it only the router is checked
 # Remove:  systemctl disable --now wifi-watchdog; rm /usr/local/sbin/wifi-watchdog \
 #          /etc/systemd/system/wifi-watchdog.service; (logs: rm -r /var/log/wifi-watchdog)
 
 set -u
 IF=wlan0
 CON=Easte
-GW=10.0.0.1
-ALT=(10.0.0.36 10.0.0.60)      # Sat-2, MT300N — "is it only the router?" check
+CONF=${WIFI_WATCHDOG_CONF:-/etc/default/wifi-watchdog}
+GW=""
+ALT=()                         # "is it only the router?" check
 DBG=/sys/kernel/debug/ieee80211/phy0
-LOG=/var/log/wifi-watchdog
+LOG=${WIFI_WATCHDOG_LOG:-/var/log/wifi-watchdog}
 CHECK_EVERY=15                 # seconds between health checks
 FAIL_LIMIT=4                   # consecutive failed checks before acting (~1 min)
 STATS_EVERY=60                 # seconds between stats.csv lines
@@ -43,15 +47,44 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ts()   { date '+%Y-%m-%dT%H:%M:%S%z'; }
 log()  { echo "$(ts) $*" >> "$LOG/events.log"; logger -t wifi-watchdog -- "$*"; }
 
+read_conf() {  # GW and ALT from $CONF, read as KEY=value lines, never run
+  local k v
+  [ -r "$CONF" ] || { log "no $CONF: router from the default route, no alternate hosts"; return 0; }
+  while IFS='=' read -r k v; do
+    v=${v%\"}; v=${v#\"}
+    case "$k" in
+      GW) GW=$v ;;
+      ALT) read -r -a ALT <<< "$v" ;;
+    esac
+  done < "$CONF"
+  [ ${#ALT[@]} -gt 0 ] || log "no ALT in $CONF: only the router is checked"
+}
+ROUTER=""                      # router checked now: GW, else the default route's gateway read on each check
+gw_known() {  # sets ROUTER; a route-derived gateway is re-read every call, so a new router is followed
+  if [ -n "$GW" ]; then ROUTER=$GW; return 0; fi
+  local r
+  r=$(ip -4 route show default dev "$IF" 2>/dev/null | awk '{print $3; exit}')
+  if [ -n "$r" ] && [ "$r" != "$ROUTER" ]; then log "router $r taken from the default route"; fi
+  ROUTER=$r
+  [ -n "$ROUTER" ]
+}
+
 ping_ok() {  # $1 host -> 0 if any reply within ~4 s
   ping -n -q -c 2 -W 2 -I "$IF" "$1" >/dev/null 2>&1
 }
 gw_rtt() {
-  ping -n -c 1 -W 2 -I "$IF" "$GW" 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p'
+  [ -n "$ROUTER" ] || return 0
+  ping -n -c 1 -W 2 -I "$IF" "$ROUTER" 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p'
 }
-link_ok() {  # router, or else any alternate host
-  ping_ok "$GW" && return 0
-  local h; for h in "${ALT[@]}"; do ping_ok "$h" && return 0; done
+no_gw_logged=""
+link_ok() {  # router, or else any alternate host; with no router known it never reports a stall
+  if ! gw_known; then
+    [ -n "$no_gw_logged" ] || log "no GW in $CONF and no default route on $IF: stall checks skipped"
+    no_gw_logged=1
+    return 0
+  fi
+  ping_ok "$ROUTER" && return 0
+  local h; for h in ${ALT[@]+"${ALT[@]}"}; do ping_ok "$h" && return 0; done
   return 1
 }
 
@@ -96,7 +129,7 @@ snapshot() { # $1 dir, $2 label — everything we can learn without changing sta
   timeout 5 cat "$DBG/forensics" > "$d/forensics.txt" 2>&1
   # reachability matrix
   {
-    for h in "$GW" "${ALT[@]}" 1.1.1.1; do
+    for h in ${ROUTER:+"$ROUTER"} ${ALT[@]+"${ALT[@]}"} 1.1.1.1; do
       if ping_ok "$h"; then echo "$h OK"; else echo "$h FAIL"; fi
     done
   } > "$d/reach.txt" 2>&1
@@ -161,7 +194,7 @@ bcast_check() {
 }
 
 # ---- mDNS (avahi) hostname keeper ----
-# avahi publishes <hostname>.local. It can stop, or rename itself to e.g. RPi-JMRI-2.local after a
+# avahi publishes <hostname>.local. It can stop, or rename itself with a suffix (RPi-JMRI-2) after a
 # (possibly false) name conflict and never switch back. We check and repair only that.
 # JMRI's own adverts (_withrottle/_http, jmri-*.local) come from JMRI's jmDNS: log only, never act.
 MDNS_NAME="$(hostname).local"
@@ -243,6 +276,8 @@ recover() {
 }
 
 # ---- main loop ----
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0   # sourced by tools/hosts/tests/test_wifi_watchdog.py: functions only
+read_conf
 log "started (pid $$): check every ${CHECK_EVERY}s, act after ${FAIL_LIMIT} failures"
 fails=0; first_fail=""; last_stats=0; last_mdns=0; last_jmri=0; last_bcast=0
 while true; do

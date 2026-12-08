@@ -166,33 +166,20 @@ class MastInputs(NamedTuple):
     no_train: frozenset[frozenset[str]] = frozenset()
 
 
-def masts(
-    bands: Bands,
-    found: Sequence[Track],
-    cp_of: Mapping[str, str],
-    corner_blocks: Mapping[str, Mapping[str, str]] | None = None,
-    running_extra: frozenset[str] | set[str] = frozenset(),
-    spurs: frozenset[str] | set[str] = frozenset(),
-    split: frozenset[str] | set[str] = frozenset(),
-    *,
-    joined: Joined,
-    levels: Levels,
-    no_train: frozenset[frozenset[str]] = frozenset(),
-) -> list[HomeMast]:
+def masts(bands: Bands, found: Sequence[Track], rule: MastInputs, *, joined: Joined, levels: Levels) -> list[HomeMast]:
     """Home masts where a track from outside a control point meets one of its switches, or where a track inside one
     is long enough to hold a train (over LONG_CM: running track inside an interlocking, staging's K-1/K-2), or where a
     track ending at a bumper that can hold a train leaves one (staging's W-1 and W-2); never at the ends of a track
-    inside one the owner says holds no train (`no_train`, by its pair of switches: Brick-Plane). `running_extra`:
-    track names that count as running track besides the main route (passing sidings); `spurs`: spur names that get an exit dwarf
-    at their switch even when it is in no control point (cp "" then). Each mast
-    gives its switch `node` and `leg`, and `kind`, its JMRI basic appearance: two-searchlight facing the points (two
+    inside one the owner says holds no train (`rule.no_train`, by its pair of switches: Brick-Plane).
+    `rule.running_extra`: track names that count as running track besides the main route (passing sidings);
+    `rule.spurs`: spur names that get an exit dwarf at their switch even when it is in no control point (cp "" then).
+    Each mast gives its switch `node` and `leg`, and `kind`, its JMRI basic appearance: two-searchlight facing the points (two
     heads), one-searchlight on a trailing leg of running track (the main route, or a long track inside an
     interlocking), one-low (a dwarf) on a trailing leg off it (the stock basic system shows Diverging aspects only
     on two heads). A mast none of whose routes reaches another signal is left out (reaches_signal; `joined`, the
     plugin's partners, says which connector ends run on to another band). `levels`: {band title: level}
     (band_levels). Each leg's mast is leg_mast's, the dark ones left out by signalled, the A and B letters given by
     letter_masts."""
-    rule = MastInputs(cp_of, corner_blocks or {}, running_extra, spurs, split, no_train)
     ends = leg_ends(found)
     out: list[HomeMast] = []
     order: dict[LegKey, LetterOrder] = {}  # (band, node, leg) of a mast: letter_order of its track
@@ -232,7 +219,7 @@ def leg_mast(
         if t["name"] not in rule.spurs:
             return None
         return (
-            home_mast(spot, cp=cp or "", switch=num, protects="", heads=1, track=t["name"], half=0, running=False),
+            home_mast(spot, cp=cp or "", switch=num, heads=1, faced=Faced(t["name"], 0, False, "")),
             letter_order(t, 0, p),
         )
     loop = kind == "sw" and far == num and t["loop"]  # comes back to this switch
@@ -257,7 +244,7 @@ def leg_mast(
     track = f"{t['name']} {half}" if half else f"{t['name']} {split_half}" if split_half else t["name"]
     protects = rule.corner_blocks[num][p] if d["kind"] == "dx" else ""
     return (
-        home_mast(spot, cp=cp, switch=num, protects=protects, heads=heads, track=track, half=half, running=running),
+        home_mast(spot, cp=cp, switch=num, heads=heads, faced=Faced(track, half, running, protects)),
         letter_order(t, half, p),
     )
 
@@ -270,7 +257,7 @@ def signalled(bands: Bands, out: list[HomeMast], joined: Joined) -> list[HomeMas
         posts: defaultdict[int, set[Leg]] = defaultdict(set)
         for m in out:
             posts[m["band"]].add((m["node"], m["leg"]))
-        kept = [m for m in out if reaches_signal(bands, m["band"], m["node"], m["leg"], posts, joined)]
+        kept = [m for m in out if reaches_signal(bands, (m["band"], m["node"], m["leg"]), posts, joined)]
         if len(kept) == len(out):
             return out
         out = kept
@@ -302,12 +289,18 @@ def put_order(order: dict[LegKey, LetterOrder], key: LegKey, value: LetterOrder)
     order[key] = value
 
 
-def home_mast(
-    spot: LegSpot, *, cp: str, switch: str, protects: str, heads: int, track: str, half: int, running: bool
-) -> HomeMast:
-    """A home mast at `spot` (a leg of switch `switch`), facing `track`: numbered one above its switch, lettered L
-    when it reads eastward (it faces west) and R otherwise, its kind from its heads and whether it stands on running
-    track."""
+class Faced(NamedTuple):
+    track: str
+    half: int
+    running: bool
+    protects: str
+
+
+def home_mast(spot: LegSpot, *, cp: str, switch: str, heads: int, faced: Faced) -> HomeMast:
+    """A home mast at `spot` (a leg of switch `switch`), facing the track `faced`: numbered one above its switch,
+    lettered L when it reads eastward (it faces west) and R otherwise, its kind from its heads and whether it stands
+    on running track."""
+    track, half, running, protects = faced
     return HomeMast(
         level=spot.level,
         cp=cp,

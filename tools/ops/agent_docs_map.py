@@ -32,6 +32,7 @@ import re
 import sys
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -239,36 +240,41 @@ def reading_order(pairs: set[tuple[str, str]], start: str) -> list[tuple[str, st
     return sorted((a, b) for a, b in pairs if a not in level or (b in level and level[b] > level[a]))
 
 
-def doc_edges(
-    set_nodes: dict[str, str],
-    tracked: frozenset[str],
-    read: Callable[[str], str],
-    checked: list[str],
-    checker: str,
-    ignored: Callable[[str], bool] | None = None,
-) -> list[dict]:
-    """The generated links. set_nodes maps each box path of the set to its id; `checked` is what check_agent_docs
-    reads and `checker` is its box."""
-    folders = tuple(p for p in set_nodes if p in FOLDERS)
+class DocSource(NamedTuple):
+    tracked: frozenset[str]
+    read: Callable[[str], str]
+    ignored: Callable[[str], bool] | None = None
+
+
+def _invoked_names(set_nodes: dict[str, str]) -> dict[str, str]:
     names = {}
     for path in set_nodes:
         if matches(path, ".claude/agents/*.md"):
             names[PurePosixPath(path).stem] = path
         elif matches(path, ".claude/commands/*.md"):
             names["/" + PurePosixPath(path).stem] = path
+    return names
+
+
+def _box_files(path: str, source: DocSource) -> list[str]:
+    if path in FOLDERS:
+        return sorted(f for f in source.tracked if f.startswith(path + "/"))
+    # a box's own file is not read when git ignores it (a built page is only a link target); a new doc box not
+    # yet committed is read as before
+    return [] if (source.ignored or DOCS_CHECK.is_ignored)(path) else [path]
+
+
+def doc_edges(set_nodes: dict[str, str], source: DocSource, checked: list[str], checker: str) -> list[dict]:
+    """The generated links. set_nodes maps each box path of the set to its id; `checked` is what check_agent_docs
+    reads and `checker` is its box."""
+    folders = tuple(p for p in set_nodes if p in FOLDERS)
+    names = _invoked_names(set_nodes)
     found: set[tuple[str, str]] = set()
     for path, nid in set_nodes.items():
-        # a box's own file is not read when git ignores it (a built page is only a link target); a new doc box not
-        # yet committed is read as before
-        files = (
-            ([] if (ignored or DOCS_CHECK.is_ignored)(path) else [path])
-            if path not in FOLDERS
-            else sorted(f for f in tracked if f.startswith(path + "/"))
-        )
-        for f in files:
+        for f in _box_files(path, source):
             if not f.endswith(READ_SUFFIXES):
                 continue
-            for ref in DOCS_CHECK.references(f, read(f)):
+            for ref in DOCS_CHECK.references(f, source.read(f)):
                 to = _owner(ref.target, set_nodes, folders)
                 if to is None and ref.kind == "code" and ref.raw in names:
                     to = set_nodes[names[ref.raw]]
@@ -328,7 +334,7 @@ def regenerate(
     set_nodes = {n["path"]: n["id"] for n in gen_nodes} | {p: hand_paths[p] for p in HAND_KEPT}
     # the checker's box is the manifest lane's (its id is its path), drawn after this lane; the graph's validate
     # fails on the link when no lane or declaration draws it
-    gen_edges = doc_edges(set_nodes, tracked, read, checked, hand_paths.get(CHECKER, CHECKER))
+    gen_edges = doc_edges(set_nodes, DocSource(tracked, read), checked, hand_paths.get(CHECKER, CHECKER))
     hand_keys = {(e.get("from"), e.get("to")) for e in hand_edges}
     dupes = sorted(f"{e['from']} -> {e['to']}" for e in gen_edges if (e["from"], e["to"]) in hand_keys)
     if dupes:
