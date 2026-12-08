@@ -12,7 +12,7 @@ Rescore at most monthly, or when the owner asks (owner, 2026-11-29); not at a wa
 4. Run `python3 tools/agent/report_cards_page.py slippage`. A line starting `SLIP` is a drop: say it to the owner with the reason (a real regression, or a wider or stricter look than last time) and note it in `notes`.
 5. Merge the PR. The status portal shows the new score within a minute; there is no page to refresh (ADR-040 amendment of 2026-11-30).
 
-A score is a judgment resting on measurements; never raise or keep one without a measurement taken that day.
+A score is a judgment resting on measurements; never raise or keep one without a measurement taken that day. The code card takes the automatic grader's number as measured, with nothing added or taken off (R57).
 
 ## The portal and the earlier dashboards
 

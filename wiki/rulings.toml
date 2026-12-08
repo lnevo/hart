@@ -625,3 +625,14 @@ enforcer = [
 ]
 motive = "owner"
 gap = "a PR with no Lane line is not checked; a lane merged outside make land counts as open until a \"merged #N\" note; ETAs older than a day are not read"
+
+[[ruling]]
+id = "R57"
+date = "2026-12-08"
+kind = "owner"
+text = "A code quality score is the automatic grader's number as measured: no bias correction or other adjustment is added to it or taken off it."
+scope = "docs/report-cards/**"
+enforcer = ["judgment"]
+why = "a score in scores.json does not show how it was reached; the code card's 'How to measure again' and the dashboard skill's rescore steps say to take the grader's number as it comes out"
+motive = "owner"
+gap = "no check compares a code score with the grader's output at its commit"
