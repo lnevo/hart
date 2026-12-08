@@ -179,12 +179,10 @@ class PagePartsTest(unittest.TestCase):
     def test_the_site_page_has_40px_targets_at_load_on_a_phone(self) -> None:
         data = MAP.load(MAP.GRAPH)
         page = MAP.build(data, True, MAP.SITE_BACK)
-        # the logo link and header buttons (this page's root font is 13px), the back arrow, the legend off the overview
         self.assertIn(".site-header .brand{padding-block:4px;margin-block:-4px}", page)
         self.assertIn(".site-header .nav-toggle,.site-header .theme-toggle,.site-header .search-toggle{width:40px;height:40px}", page)
         self.assertRegex(page, r"#back\{[^}]*padding:9px 12px;margin:-9px -12px\}")
         self.assertIn("#stage:has(#wrap.ov) #legend{display:none}", page)
-        # the tour does not start by itself on a phone, and the overview's arrows are not offered as buttons there
         self.assertIn("!location.hash && innerWidth > 600", page)
         self.assertRegex(page, r'const phone = innerWidth <= 600, arcRole = phone \? "" :')
 
