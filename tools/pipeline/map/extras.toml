@@ -397,6 +397,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/promo/promo_frames.py"
+label = "promo_frames.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/promo_frames.py"
+desc = "The promo videos' frame formats, fonts, captions and segments, and the frame makers for layout photos, the evolution films, page captures in a phone card and the end card."
+links = [
+  { to = "tools/promo/tiktok_promo.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/promo/tiktok_promo.py"
 label = "tiktok_promo.py"
 kind = "generator"

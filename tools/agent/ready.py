@@ -52,12 +52,40 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from types import ModuleType
-from typing import NamedTuple
 from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent")
+from ready_text import (  # noqa: E402,F401
+    BODY_SUFFIXES,
+    DRAFT_NOTE,
+    FOOTER_LINE,
+    FOOTER_MARKER,
+    FORBIDDEN_NAMES,
+    LIGHT_NOTE,
+    SESSION_ENV,
+    SESSION_ID,
+    TRAILER,
+    Attribution,
+    PrText,
+    PrView,
+    ReadyError,
+    Request,
+    check_update,
+    kept_description,
+    pr_body,
+    pr_text,
+    read_body_file,
+    with_session,
+    without_trailers,
+)
 
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)")  # Agent tool or workflow worktree
-BODY_SUFFIXES = (".md", ".txt")
 LOG_DIR = Path("/tmp/hart-ready")
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
 ATTRIBUTION_FILE = ".claude/ready-attribution.json"
@@ -65,7 +93,6 @@ BASE_KEY = "hart-ready-base"
 WORKTREES = ".claude/worktrees"
 NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
 PASS_LINE = "ALL PASSED"
-FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 FORBIDDEN_PREFIX = "tools/cats/src-repo"
 CREDENTIAL_LIKE = re.compile(
     r"(^|/)(\.env[^/]*|[^/]*credential[^/]*|[^/]*secret[^/]*|id_(rsa|dsa|ecdsa|ed25519)[^/]*"
@@ -73,21 +100,9 @@ CREDENTIAL_LIKE = re.compile(
     r"|settings\.local\.json)$",
     re.I,
 )
-TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit")}
-SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"  # Claude Code's claude.ai session, inherited by subagents
-SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 PRIVATE_GATE = ("tools/ci/changed_kind.py", "--git", "--private")
 TWIN_NOTE = ("python3", "tools/signal_twin/twin_warning.py", "--stdin")  # a note on the gate line, never a gate
-DRAFT_NOTE = (
-    "GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
-    "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` "
-    "passed."
-)
-
-
-class ReadyError(Exception):
-    """A step failed or a rule refused; the message says which and what to do."""
 
 
 @dataclass(frozen=True)
@@ -114,31 +129,6 @@ DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git")) 
 
 
 @dataclass(frozen=True)
-class Request:
-    """What the lane asks for: the files to stage, the commit message, the PR title and body."""
-
-    files: tuple[str, ...]
-    msg: str
-    title: str = ""
-    body: str = ""
-    branch: str = ""  # BRANCH=agent/claude/<topic>: renames an isolation worktree's worktree-agent-* branch
-    remote: bool = False  # REMOTE=1: run make remote whatever the gate says
-    topic: str = ""
-    notes: tuple[str, ...] = ()
-    replace_body: bool = False
-    new_pr: bool = False
-    pr: int = 0
-    eta: str = ""
-
-
-@dataclass(frozen=True)
-class Attribution:
-    commit: tuple[str, ...]
-    pr: tuple[str, ...]
-    source: str = ""  # one line: the session the lines name and where it came from
-
-
-@dataclass(frozen=True)
 class Shipped:
     pr: int
     url: str
@@ -147,24 +137,6 @@ class Shipped:
     gate: str = ""  # the gate's one line: why make remote ran or did not
     draft: bool = False
     body_updated: bool = False
-
-
-class PrView(NamedTuple):
-    """The open-or-not PR for the branch, from gh pr view."""
-
-    number: int
-    url: str
-    state: str
-    head: str = ""  # headRefName: the PR's branch
-    draft: bool = False
-    body: str = ""
-
-
-class PrText(NamedTuple):
-    req: Request
-    kind: str
-    attribution: Attribution
-    name_check: Callable[[str], bool]
 
 
 GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
@@ -347,12 +319,6 @@ def changed_files(repo: Path, leave_out: Sequence[str] = ()) -> list[str]:
     return found
 
 
-def without_trailers(message: str, attribution: Sequence[str]) -> str:
-    keys = {m.group(1).lower() for line in attribution if (m := TRAILER.match(line))}
-    kept = [line for line in message.splitlines() if not ((m := TRAILER.match(line)) and m.group(1).lower() in keys)]
-    return "\n".join(kept).rstrip()
-
-
 def file_problem(repo: Path, path: str) -> str:
     """'' when `path` may be staged by name, else why not."""
     norm = os.path.normpath(path)
@@ -365,22 +331,6 @@ def file_problem(repo: Path, path: str) -> str:
     if not lines(git(repo, "status", "--porcelain", "--", norm)):
         return NO_CHANGE
     return ""
-
-
-def read_body_file(repo: Path, path: str, what: str = "BODY_FILE") -> str:
-    """The text of BODY_FILE (the PR body) or MSG_FILE (the commit message): a .md or .txt file inside the worktree
-    or the temp folders, never a private file, since both are published."""
-    resolved = Path(path).expanduser().resolve()
-    roots = [repo.resolve(), *{Path(t).resolve() for t in (tempfile.gettempdir(), "/tmp", "/private/tmp")}]
-    if not any(resolved.is_relative_to(r) for r in roots):
-        raise ReadyError(f"{what} {path}: outside the worktree and the temp folders")
-    name = resolved.name
-    if resolved.suffix not in BODY_SUFFIXES or name in FORBIDDEN_NAMES or name.startswith(".env"):
-        raise ReadyError(f"{what} {path}: it is a {' or '.join(BODY_SUFFIXES)} file, never a private one")
-    try:
-        return resolved.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ReadyError(f"{what} {path}: cannot read: {exc}") from exc
 
 
 def private_name_check(repo: Path) -> Callable[[str], bool]:
@@ -408,22 +358,6 @@ def read_attribution(repo: Path) -> Attribution:
             raise ReadyError(f"{path}: {key!r} must be a list of lines")
         found[key] = tuple(value)
     return with_session(Attribution(found["commit"], found["pr"]), path, os.environ.get(SESSION_ENV, ""))
-
-
-def with_session(attribution: Attribution, path: Path, env_session: str) -> Attribution:
-    """Every session_<id> set to `env_session` (CLAUDE_CODE_BRIDGE_SESSION_ID) when it is one, whatever the file names;
-    else the file's, and `source` asks to check it. `source` says which session the lines name and where from."""
-    if not SESSION_ID.fullmatch(env_session):
-        in_file = ", ".join(sorted(set(SESSION_ID.findall("\n".join(attribution.commit + attribution.pr)))))
-        note = f"{SESSION_ENV} holds no session id" if env_session else f"{SESSION_ENV} is not set"
-        source = f"attribution: {in_file or 'no session id'} from {path} ({note}; check it is this session's)"
-        return replace(attribution, source=source)
-
-    def fix(lines: tuple[str, ...]) -> tuple[str, ...]:
-        return tuple(SESSION_ID.sub(env_session, line) for line in lines)
-
-    source = f"attribution: {env_session} from {SESSION_ENV}, the other lines from {path}"
-    return Attribution(fix(attribution.commit), fix(attribution.pr), source)
 
 
 def commit(repo: Path, paths: Sequence[str], message: str, attribution: Attribution) -> None:
@@ -629,60 +563,6 @@ def shipping_branch(repo: Path, tools: Tools, req: Request, branch: str) -> str:
     )
     tools.say(f"NEW_PR=1: branch {target} from {branch}'s HEAD; its PR's base is {base}{stacked}")
     return target
-
-
-LIGHT_NOTE = "`make pr-kind` printed `light`."
-FOOTER_MARKER = "<!-- ready-footer -->"
-FOOTER_LINE = re.compile(
-    r"Generated with|^Co-Authored-By:|claude\.ai/code/session_|^"
-    + re.escape(LIGHT_NOTE)
-    + "$|^"
-    + re.escape(DRAFT_NOTE)
-    + "$"
-)
-
-
-def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False, before: str = "") -> str:
-    """The PR body as gh gets it: `before`, BODY or BODY_FILE, FOOTER_MARKER, the notes and the attribution."""
-    if not req.body.strip():
-        raise ReadyError('BODY="..." or BODY_FILE=path is needed to open the PR')
-    body = before + req.body.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
-    if kind.startswith("light"):
-        body += f"\n{LIGHT_NOTE}\n"
-    if draft:
-        body += f"\n{DRAFT_NOTE}\n"
-    return body + "\n" + "\n".join(attribution.pr) + "\n"
-
-
-def kept_description(description: str, attribution: Attribution) -> str:
-    text = description.replace("\r\n", "\n")
-    if FOOTER_MARKER in text:
-        return text[: text.rindex(FOOTER_MARKER)].strip()
-    own = {line.strip() for line in attribution.pr}
-    lines = text.rstrip().splitlines()
-    while lines and (not lines[-1].strip() or lines[-1].strip() in own or FOOTER_LINE.search(lines[-1].strip())):
-        lines.pop()
-    return "\n".join(lines).strip()
-
-
-def check_update(req: Request, found: PrView, attribution: Attribution, name_check: Callable[[str], bool]) -> str:
-    if name_check(req.body):
-        raise ReadyError("the PR body holds the private name")
-    kept = "" if req.replace_body else kept_description(found.body, attribution)
-    if name_check(kept):
-        raise ReadyError(
-            f"the description of open PR #{found.number} holds the private name; REPLACE_BODY=1 "
-            "replaces it with BODY or BODY_FILE"
-        )
-    return kept
-
-
-def pr_text(req: Request, kind: str, attribution: Attribution, draft: bool = False) -> tuple[str, str]:
-    """The PR title and body as gh pr create gets them; ReadyError when either is missing."""
-    title = req.title.strip() or next(iter(req.msg.strip().splitlines()), "")
-    if not title:
-        raise ReadyError('TITLE="..." (or MSG) is needed to open the PR')
-    return title, pr_body(req, kind, attribution, draft)
 
 
 def gh_with_body(

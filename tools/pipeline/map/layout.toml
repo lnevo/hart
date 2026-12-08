@@ -1473,6 +1473,18 @@ links = [
 ]
 
 [[node]]
+id = "jmri/layouts/hart/scripts/speedmatch/dashboard/dashparse.py"
+label = "dashparse.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/speedmatch/dashboard/dashparse.py"
+desc = "The speed-match log line parser and the dashboard's row types, for dashstate.py (stdlib, no I/O); ships to the Pi with the publisher."
+links = [
+  { to = "tools/hosts/deploy/stage.sh", label = "publisher files" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/dashstate.py", label = "imports" },
+]
+
+[[node]]
 id = "jmri/layouts/hart/scripts/speedmatch/dashboard/dashsources.py"
 label = "dashsources.py"
 kind = "generator"
@@ -1651,6 +1663,17 @@ path = "jmri/layouts/hart/scripts/check_bean_comments.py"
 desc = "Checks that the staging heads' wiring comments in the device master are wiring.csv's (check mode, live); its rename rules stay for reference."
 links = [
   { to = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh", label = "runs after Stage 1" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/bean_comment_format.py"
+label = "bean_comment_format.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/bean_comment_format.py"
+desc = "check_bean_comments.py's comment grammar: LCOS Node, OU and Ports comments rewritten to the pipe form or built from port ids, head user names, and the userName and comment edits of a bean's XML text."
+links = [
+  { to = "jmri/layouts/hart/scripts/check_bean_comments.py", label = "imports" },
 ]
 
 [[node]]
