@@ -1,0 +1,138 @@
+"""The device master's files read, checked and merged (load, parse); hartlib.devices re-exports every name here."""
+
+from __future__ import annotations
+
+import csv
+import io
+from collections.abc import Iterable, Mapping
+from functools import lru_cache
+from pathlib import Path
+from types import MappingProxyType
+
+from . import places
+from .device_merge import check_field, check_generated, merge
+from .device_schema import COLUMNS, MASTER_FILE, DevicesError, Files, check_rows, key_of, places_of, row_text
+from .railroad_facts import MasterRow
+
+
+@lru_cache(maxsize=16)
+def _read(name: str, data: bytes, table: places.Table) -> tuple[Mapping[str, str], ...]:
+    """The rows of one file's bytes (the generated or the field file: one header), cp cells named by `table`
+    (places_of). Cached on the bytes themselves and the Table (one per content of the two lists), so a write of the
+    same size in the same clock tick, or a changed list, can never return stale rows."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise DevicesError(f"{name}: not UTF-8 text ({exc.reason} at byte {exc.start})") from exc
+    reader = csv.reader(io.StringIO(text, newline=""))
+    header = next(reader, None)
+    if header is None or tuple(header) != COLUMNS:
+        raise DevicesError(f"{name}: the header is not the master's columns ({', '.join(COLUMNS)}); got {header}")
+    rows = []
+    for line, fields in enumerate(reader, 2):
+        if len(fields) != len(COLUMNS):
+            raise DevicesError(f"{name} line {line}: {len(fields)} fields, expected {len(COLUMNS)}")
+        rows.append(MappingProxyType(table.with_names(dict(zip(COLUMNS, fields)), f"{name} line {line}")))
+    return tuple(rows)
+
+
+def _read_file(path: Path) -> tuple[Mapping[str, str], ...]:
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise DevicesError(f"{path}: cannot read it ({exc.strerror})") from exc
+    return _read(path.name, data, places_of(path))
+
+
+def generated_rows(files: Files | Path | str | None = None) -> tuple[Mapping[str, str], ...]:
+    """The generated file's rows as written (field cells empty), unmerged. Two uses only: a writer keeps the other
+    writers' rows (outputs_after), and a builder's name memory (allocated_names): the numbers it gave before, so a
+    generated name never shifts. A builder never takes an owner's cell from here."""
+    f = Files.of(files)
+    rows = _read_file(f.master)
+    if f.field is not None:
+        check_generated(rows, f.master.name)
+    return rows
+
+
+def allocated_names(
+    levels: Iterable[str], layer: str, roles: Iterable[str] | None = None, files: Files | Path | str | None = None
+) -> dict[str, Mapping[str, str]]:
+    """{user name: generated row} of the `layer` rows of `levels` (and `roles`) as the builders last wrote them: the
+    one read-back a builder makes of its own output (ADR-029 amendment), for the names it numbered itself (a virtual
+    mast's ordinal, a part's block and layout block numbers), so a rebuild gives every one the number it had. Never
+    an owner's cell: those are field_index's."""
+    levels, roles = frozenset(levels), None if roles is None else frozenset(roles)
+    return {
+        r["user_name"]: r
+        for r in generated_rows(files)
+        if r["level"] in levels and r["layer"] == layer and (roles is None or r["role"] in roles)
+    }
+
+
+def field_rows(files: Files | Path | str | None = None) -> tuple[Mapping[str, str], ...]:
+    """The field file's rows, checked (check_field); () for a copy with no field file."""
+    f = Files.of(files)
+    if f.field is None:
+        return ()
+    rows = _read_file(f.field)
+    check_field(rows, f.field.name)
+    return rows
+
+
+def field_index(files: Files | Path | str | None = None) -> Mapping[tuple[str, ...], Mapping[str, str]]:
+    """{(level, id): field row} of the field file's keyed rows (those with a level, KEY): the owner's cells, the one
+    place a builder reads them from (it never reads them back from its own last output)."""
+    return MappingProxyType({key_of(r): r for r in field_rows(files) if r["level"]})
+
+
+@lru_cache(maxsize=8)
+def _merged(
+    gname: str, gdata: bytes, fname: str | None, fdata: bytes | None, table: places.Table
+) -> tuple[MasterRow, ...]:
+    generated = _read(gname, gdata, table)
+    (check_rows if fname is None else check_generated)(generated, gname)  # a one-file copy holds every cell
+    return as_device_rows(
+        generated if fname is None else merge(generated, _read(fname, fdata, table), (gname, fname)), gname
+    )
+
+
+def as_device_rows(rows: Iterable[Mapping[str, str]], name: str = MASTER_FILE) -> tuple[MasterRow, ...]:
+    """Checked rows of the merged view as DeviceRow (MasterRow for a Store's level-less row), at their place in it."""
+    return tuple(MasterRow.from_master(r, n, f"{name} row {n} ({row_text(r)})") for n, r in enumerate(rows, 2))
+
+
+def _field_bytes(f: Files) -> bytes:
+    if f.field is None:
+        raise DevicesError(f"{f.master}: a one-file copy has no field file")
+    try:
+        return f.field.read_bytes()
+    except OSError as exc:
+        raise DevicesError(f"{f.field}: cannot read it ({exc.strerror})") from exc
+
+
+def parse(text: str, name: str = MASTER_FILE, files: Files | None = None) -> tuple[MasterRow, ...]:
+    """The merged rows of a generated file's text (one outputs_after gives, before it is written) with `files`'
+    field file (none, or a Files with no field file: the text holds every cell), checked as load checks the files.
+    DevicesError naming the file on any problem."""
+    table = places_of(files)
+    if files is None or files.field is None:
+        return _merged(name, text.encode("utf-8"), None, None, table)
+    return _merged(name, text.encode("utf-8"), files.field.name, _field_bytes(files), table)
+
+
+def load(files: Files | Path | str | None = None) -> tuple[MasterRow, ...]:
+    """The master's rows (DeviceRow; MasterRow for a Store's level-less one): the generated file merged with the field
+    file (merge), checked (check_rows). Read once per state of the two files: the merge is cached on both files' bytes, so every reader of
+    one run shares it and a changed file is always read again. `files` is the Files of a copy, or a master's path
+    (Files.of). A bad row ANYWHERE stops the load (check_rows names its key and file); there is no way round it.
+    DevicesError on any problem."""
+    f = Files.of(files)
+    try:
+        gdata = f.master.read_bytes()
+    except OSError as exc:
+        raise DevicesError(f"{f.master}: cannot read it ({exc.strerror})") from exc
+    table = places_of(f)
+    if f.field is None:
+        return _merged(f.master.name, gdata, None, None, table)
+    return _merged(f.master.name, gdata, f.field.name, _field_bytes(f), table)
