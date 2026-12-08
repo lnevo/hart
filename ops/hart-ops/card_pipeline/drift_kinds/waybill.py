@@ -37,16 +37,19 @@ def ends_key(start: str, end: str, commodity: str) -> Key:
     return squash(start), squash(end), squash(commodity)
 
 
-def card_want(card: Mapping[str, str]) -> tuple[Key, dict[str, str]]:
-    start, end = card_ends(card)
+# why: with no STS location for the card's usage, the industry end's track text and the spots are STS's placeholders
+def card_want(card: Mapping[str, str], own_location: bool = True) -> tuple[Key, dict[str, str]]:
+    start, end = card_ends(card, usage=own_location)
     want = {"via": card["via"], "from": start, "to": end, "car_type": card["car_type"]}
     if card["traffic"] == "industry":
         want["spots"] = card["spots"]
+        if not own_location:
+            del want["spots"], want["to" if card["flow"] == "IN" else "from"]
     return ends_key(start, end, card["commodity"]), want
 
 
-def industry_key(card: Mapping[str, str]) -> Key:
-    return ends_key(*card_ends(card, usage=False), card["commodity"])
+def has_own_location(card: Mapping[str, str], places: set[str]) -> bool:
+    return card["traffic"] != "industry" or squash(f"{card['industry']}, {card['usage']}") in places
 
 
 def shipment_has(
@@ -79,25 +82,21 @@ def match(
     expected: dict[str, dict[str, str]] = {}
     found: dict[str, dict[str, str]] = {}
     loads = {card_id: card for card_id, card in cards.items() if card["card_kind"] in LOADS}
-    wants = {card_id: card_want(card) for card_id, card in loads.items()}
-    # why: STS keeps Shenango as one location named for the industry (SHEN-COKE-SHIPPING), with no usage
-    keys = (
-        {card_id: key for card_id, (key, _) in wants.items()},
-        {card_id: industry_key(card) for card_id, card in loads.items()},
-    )
+    # why: STS keeps Shenango as one location (SHEN-COKE-SHIPPING) with no usage; per-usage locations restore the rest
+    places = {squash(loc.get("rpt_station", "")) for loc in locations.values()}
+    wants = {card_id: card_want(card, has_own_location(card, places)) for card_id, card in loads.items()}
     # why: a card on the wrong road must not take the shipment a later card on the right road matches
-    for by_key in keys:
-        for same_road in (True, False):
-            for card_id, (_, want) in wants.items():
-                options = pool.get(by_key[card_id], [])
-                pick = next((o for o in options if not same_road or o[1]["via"] == want["via"]), None)
-                if card_id in expected or pick is None:
-                    continue
-                options.remove(pick)
-                expected[card_id], found[card_id] = dict(want), pick[1]
-                # why: a car code with no car_type in sts_car_codes.csv (the MOW codes) is not compared
-                if not pick[1]["car_type"]:
-                    expected[card_id].pop("car_type")
+    for same_road in (True, False):
+        for card_id, (key, want) in wants.items():
+            options = pool.get(key, [])
+            pick = next((o for o in options if not same_road or o[1]["via"] == want["via"]), None)
+            if card_id in expected or pick is None:
+                continue
+            options.remove(pick)
+            expected[card_id], found[card_id] = dict(want), pick[1]
+            # why: a car code with no car_type in sts_car_codes.csv (the MOW codes) is not compared
+            if not pick[1]["car_type"]:
+                expected[card_id].pop("car_type")
     missing = [card_id for card_id in loads if card_id not in expected]
     extra = sorted(code for options in pool.values() for code, _ in options)
     return expected, found, missing, extra
@@ -119,7 +118,9 @@ def shipment_side(
     empties = sum(1 for c in cards.values() if c["card_kind"] not in LOADS)
     side.note = (
         f"each load card matched to a shipment on shipper, receiver and commodity; the {empties} empty-car cards "
-        "have no shipment and are left out; car type through sts_car_codes.csv"
+        "have no shipment and are left out; car type through sts_car_codes.csv; a card whose usage has no STS location "
+        "of its own (Shenango's one location) is matched on the industry, and its industry end's text and spots are "
+        "not compared"
     )
     first: dict[str, Mapping[str, str]] = {}
     for ship in shipments:

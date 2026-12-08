@@ -100,55 +100,72 @@ class WaybillDriftTests(unittest.TestCase):
         expected, found, missing, extra = waybill.match(cards, [ship], locations, {})
         self.assertEqual((list(found), missing, extra), (["2"], ["1"], []))
 
-    def test_a_card_matches_a_location_sts_keeps_whole_by_the_industry_name(self) -> None:
-        card = {
-            "traffic": "industry",
-            "card_kind": "loaded",
-            "industry": "Shenango Inc.",
-            "usage": "K-1",
-            "spots": "1-2",
-            "flow": "OUT",
-            "commodity": "Coke",
-            "car_type": "Hopper",
-            "route_from": "",
-            "route_to": "U.S. Steel",
-            "via": "CSX",
+    SHENANGO = {
+        "traffic": "industry",
+        "card_kind": "loaded",
+        "industry": "Shenango Inc.",
+        "usage": "K-2",
+        "spots": "2",
+        "flow": "OUT",
+        "commodity": "Coke",
+        "car_type": "Hopper",
+        "route_from": "",
+        "route_to": "U.S. Steel",
+        "via": "CSX",
+    }
+    USS = {"rpt_station": "U.S. Steel", "station_name": "Mckeesport-PA"}
+    COKE_USS = {
+        "code": "COKE-USS",
+        "commodity": "COKE",
+        "car_code": "HM",
+        "loading_location": "SHEN",
+        "unloading_location": "USS",
+    }
+
+    def test_a_card_whose_usage_has_no_sts_location_matches_at_industry_level(self) -> None:
+        locations = {"SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"}, "USS": self.USS}
+        expected, found, missing, extra = waybill.match(
+            {"89": self.SHENANGO}, [self.COKE_USS], locations, {"HM": "Hopper"}
+        )
+        self.assertEqual((missing, extra, list(found)), ([], [], ["89"]))
+        self.assertEqual(sorted(expected["89"]), ["car_type", "to", "via"])
+        diffs = waybill.field_diffs(expected, found, {f: f for f in waybill.FIELDS})
+        self.assertEqual(diffs, [])
+
+    def test_a_card_whose_usage_has_its_own_sts_location_compares_the_end_and_spots(self) -> None:
+        locations = {"SHEN": {"rpt_station": "Shenango Inc., K-2", "spot": "3"}, "USS": self.USS}
+        expected, found, missing, extra = waybill.match({"89": self.SHENANGO}, [self.COKE_USS], locations, {})
+        self.assertEqual((missing, extra), ([], []))
+        diffs = {
+            (d.car_id, d.field): (d.repo, d.tool) for d in waybill.field_diffs(expected, found, {"spots": "spots"})
         }
+        self.assertEqual(diffs, {("89", "spots"): ("2", "3")})
+        self.assertEqual(expected["89"]["from"], "Shenango Inc., K-2")
+
+    def test_a_card_with_its_own_location_does_not_match_the_industry_alone(self) -> None:
         locations = {
             "SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"},
-            "USS": {"rpt_station": "U.S. Steel", "station_name": "Mckeesport-PA"},
+            "K2": {"rpt_station": "Shenango Inc., K-2", "spot": "2"},
+            "USS": self.USS,
         }
-        ship = {"code": "COKE-USS", "commodity": "COKE", "loading_location": "SHEN", "unloading_location": "USS"}
-        expected, found, missing, extra = waybill.match({"89": card}, [ship], locations, {"HM": "Hopper"})
-        self.assertEqual((missing, extra), ([], []))
-        self.assertEqual((expected["89"]["from"], found["89"]["from"]), ("Shenango Inc., K-1", "Shenango Inc."))
+        _, _, missing, extra = waybill.match({"89": self.SHENANGO}, [self.COKE_USS], locations, {})
+        self.assertEqual((missing, extra), (["89"], ["COKE-USS"]))
 
-    def test_a_card_takes_the_location_named_for_its_usage_first(self) -> None:
-        card = {
-            "traffic": "industry",
-            "card_kind": "loaded",
-            "industry": "Mill",
-            "usage": "Dock",
-            "spots": "1",
-            "flow": "IN",
-            "commodity": "Coal",
-            "car_type": "",
-            "route_from": "Mine",
-            "route_to": "",
-            "via": "CSX",
-        }
-        cards = {"1": card, "2": card | {"usage": "Shed"}}
+    def test_a_blank_via_is_not_compared(self) -> None:
+        card = self.SHENANGO | {"via": "", "flow": "IN", "route_from": "", "route_to": ""}
         locations = {
-            "MINE": {"rpt_station": "Mine"},
-            "WHOLE": {"rpt_station": "Mill"},
-            "DOCK": {"rpt_station": "Mill, Dock"},
+            "SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"},
+            "SCALE": {"rpt_station": "", "station_name": "South Yard"},
         }
-        ships = [
-            {"code": "S-WHOLE", "commodity": "COAL", "loading_location": "MINE", "unloading_location": "WHOLE"},
-            {"code": "S-DOCK", "commodity": "COAL", "loading_location": "MINE", "unloading_location": "DOCK"},
-        ]
-        _, found, missing, extra = waybill.match(cards, ships, locations, {})
-        self.assertEqual((found["1"]["to"], found["2"]["to"], missing, extra), ("Mill, Dock", "Mill", [], []))
+        ship = {
+            "code": "COKE-RELOAD-SHEN",
+            "commodity": "COKE",
+            "loading_location": "SCALE",
+            "unloading_location": "SHEN",
+        }
+        expected, found, missing, extra = waybill.match({"95": card}, [ship], locations, {})
+        self.assertEqual((missing, extra), ([], []))
+        self.assertEqual(waybill.field_diffs(expected, found, {f: f for f in waybill.FIELDS}), [])
 
     def test_empty_car_cards_are_left_out(self) -> None:
         side = self.sides()[0]

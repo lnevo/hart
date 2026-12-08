@@ -50,7 +50,7 @@ The staging towns of the offline parties are not industries. An Operations Pro l
 
 ### Waybills
 
-Each load card (loaded or interchange) is matched to one STS shipment. The empty-car cards have no shipment, because STS routes the empties itself, and are left out. The card's via is the road of the offline party (POHC at McKees Rocks, CSX at Mckeesport). A card is matched first on the STS location named for its usage (`Aristech Chemical Corp., Pellet Unload`). A card that no such location matches is then matched on the industry's name alone, because STS keeps Shenango as one location, `SHEN-COKE-SHIPPING`, named `Shenango Inc.` with spot `OUT`; the card's Shenango end and spots then differ and are listed.
+Each load card (loaded or interchange) is matched to one STS shipment. The empty-car cards have no shipment, because STS routes the empties itself, and are left out. The card's via is the road of the offline party (POHC at McKees Rocks, CSX at Mckeesport). A card whose usage has an STS location of its own (`Aristech Chemical Corp., Pellet Unload`) is matched and compared in full. A card whose usage has none is matched at industry level, on the industry's name, and its industry end's track text and its spots are not compared. STS keeps Shenango as one location, `SHEN-COKE-SHIPPING` (`Shenango Inc.`, spot `OUT`), so Shenango's cards 89 to 95 are compared this way; when STS gets a location per track, the full comparison applies with no change to the report. A blank via (card 95, the coke reload, which reaches no offline party) is not compared.
 
 The CC waybill inventory is compared by shipment code both ways: a code STS has that the inventory lacks, and a code the inventory has that STS lacks. Its description is the text printed on labels already printed, which the owner will not reprint (2026-12-08), so it is not compared. A shipment's car code is turned into a car type by `sts_car_codes.csv`; a code with no type there (the MOW codes) is not compared.
 
@@ -74,11 +74,10 @@ These are expected. The report lists them every run. None is a fault in the tool
 
 | Kind | Drift | Why |
 |------|-------|-----|
-| waybill | Shenango's 7 cards (89 to 95): the Shenango end (`Shenango Inc., K-1` against `Shenango Inc.`) and the spots (`1-2` against `OUT`) differ from STS, on both STS sides. | STS keeps Shenango as one location with no usage or spot number. The cards' usage, spots and the reload card's via are working values (owner question, lane H6). |
-| waybill | Card 95, the coke reload, has via CSX; STS has none. | The reload runs from the South Yard scale back to Shenango and reaches no offline party. |
+| waybill | Shenango's 7 cards (89 to 95) are compared at industry level: no Shenango track text or spots. | STS keeps Shenango as one location. K-1, K-2, McKees Rocks and McKeesport are placeholder names that change as the upper level is finished. The side's note says so. |
 | car (live STS) | 4 STS cars are not in the master: CO 377700, COST 1, COW 86, MOW 0017. | The owner decides whether each joins the master or leaves STS. |
 
-Left out since 2026-12-08, and named in each side's note: the staging towns McKees Rocks and McKeesport (industry and spot), the CC inventory descriptions of labels already printed (waybill), and the 11 master cars not ready for STS (car): the 10 freight cars with no photo yet, and HART 1776, whose `image_metadata.csv` row has no `roster_id`, so the seed does not find its photo.
+Left out since 2026-12-08, and named in each side's note: the staging towns McKees Rocks and McKeesport (industry and spot), the CC inventory descriptions of labels already printed (waybill), and the 11 master cars not ready for STS (car): the 10 freight cars with no photo yet, and HART 1776, whose `image_metadata.csv` row has no `roster_id`, so the seed does not find its photo. HART 1776 stays out of STS until it has a real number; 1776 is a placeholder that is not on the car.
 
 ## Live mode
 
