@@ -73,23 +73,28 @@ from housekeeping import main_state  # noqa: E402
 from eta import late_lines as eta_lines  # noqa: E402
 from progress_keep import notes as progress_notes  # noqa: E402
 
+from orient_claims import (  # noqa: E402,F401
+    ARTIFACT_LINK,
+    DASHBOARD_LINE,
+    PROJECTS,
+    SCORES,
+    OrientError,
+    claim,
+    resolve_page,
+    same_path,
+    unclaim,
+    unlisted_dashboards,
+)
+
 ROOT = hartlib.root.REPO_ROOT
-PROJECTS = Path("wiki/projects")
 WORKTREES = Path(".claude/worktrees")  # under the main checkout: where make wt and Claude Code put worktrees
 BASE = "origin/main"
 GIT_TIMEOUT = 20
 FETCH_TIMEOUT = 20
 NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
 SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
-SCORES = Path("docs/report-cards/scores.json")  # the report cards' master; its `dashboards` feed the master page
-DASHBOARD_LINE = re.compile(r"^Dashboard:(.*)$")
-ARTIFACT_LINK = re.compile(r"https://claude\.ai/(?:code/)?artifact/[\w-]+")
 if TYPE_CHECKING:
     from tools.agent.worktrees import Worktree
-
-
-class OrientError(Exception):
-    """A failure that stops the run: the worktrees cannot be read, or a claim cannot be written."""
 
 
 @dataclass
@@ -197,10 +202,6 @@ def in_progress(trees: list[Tree]) -> list[Tree]:
 
 
 # ---------------------------------------------------------------- claims
-
-
-def same_path(a: str, b: str) -> bool:
-    return os.path.realpath(os.path.normpath(a)) == os.path.realpath(os.path.normpath(b))
 
 
 def read_claims(trees: list[Tree], wt: ModuleType) -> tuple[list[tuple[Claim, str]], list[str]]:
@@ -600,33 +601,6 @@ def capped(lines: list[str], limit: int | None) -> list[str]:
     return lines[:limit] + [f"  and {len(lines) - limit} more: make orient"]
 
 
-def unlisted_dashboards(root: Path) -> list[str]:
-    """One line per `Dashboard:` link on an active project page that scores.json's dashboards do not list."""
-    try:
-        listed = {
-            str(d.get("link", "")).rstrip("/").rsplit("/", 1)[-1]
-            for d in json.loads((root / SCORES).read_text(encoding="utf-8")).get("dashboards", [])
-        }
-    except (OSError, ValueError, AttributeError) as err:
-        return [f"{SCORES}: not read ({err}); dashboards on active pages not checked"]
-    out = []
-    for path in sorted((root / PROJECTS).glob("*.md")):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        if parse_page(path.name, text).status != "active":
-            continue
-        for line in text.splitlines():
-            m = DASHBOARD_LINE.match(line)
-            if m:
-                out += [
-                    f"{PROJECTS / path.name}: dashboard {url} is not in {SCORES} dashboards; add it "
-                    "(dashboard skill, report-cards.md)"
-                    for url in ARTIFACT_LINK.findall(m.group(1))
-                    if url.rsplit("/", 1)[-1] not in listed
-                ]  # by id: either link form names it
-                break  # the page's own line, under its Status line; later mentions are prose
-    return out
-
-
 @statuses_cached  # why: the queue and the overlap list read the same git status of each worktree
 def report(short: bool, here: str) -> list[str]:
     """The report's lines. The local parts come first, so a failure to read the worktrees stops the run before any
@@ -732,22 +706,6 @@ def toplevel(cwd: str) -> Path:
     return Path(git("rev-parse", "--show-toplevel", cwd=cwd))
 
 
-def resolve_page(arg: str, top: Path, cwd: str) -> Path:
-    """PAGE as a path (from cwd) or a name in wiki/projects/; it must be a page in this worktree's wiki/projects/."""
-    if not arg.strip():
-        raise OrientError("name a page in wiki/projects/")
-    folder = (top / PROJECTS).resolve()
-    if "/" in arg or os.sep in arg:
-        path = (Path(cwd) / arg).resolve()
-    else:
-        path = (folder / (arg if arg.endswith(".md") else f"{arg}.md")).resolve()
-    if path.parent != folder or path.suffix != ".md":
-        raise OrientError(f"{arg} is not a page in {top / PROJECTS}")
-    if not path.is_file():
-        raise OrientError(f"{path} does not exist")
-    return path
-
-
 def current_branch(top: Path) -> str:
     branch = git("branch", "--show-current", cwd=top)
     if not branch:
@@ -757,55 +715,6 @@ def current_branch(top: Path) -> str:
     if not BRANCH.match(branch):
         raise OrientError(f"branch {branch!r} cannot be written in a Claimed line")
     return branch
-
-
-def claim(page_path: Path, branch: str, top: Path, now: datetime) -> str:
-    text = page_path.read_text(encoding="utf-8")
-    page = parse_page(page_path.name, text)
-    if page.status_line is None:
-        raise OrientError(f"{page_path} has no Status line to claim under")
-    if page.status != "active":
-        raise OrientError(f"{page_path} is {page.status}, not active; only active projects are claimed")
-    if page.problems:
-        raise OrientError(f"{page_path}:{page.problems[0][0]}: {page.problems[0][1]}; fix it first")
-    if "," in str(top):
-        raise OrientError(f"worktree path {top} holds a comma, which a Claimed line cannot carry")
-    mine = [c for c in page.claims if c.branch == branch and same_path(c.path, str(top))]
-    if mine:
-        return f"{page_path.name} is already claimed by {branch} (line {mine[0].line})"
-    lines = text.splitlines(keepends=True)
-    at = page.status_line + len(page.claims)  # after the Status line and the claims under it (0-based index)
-    entry = f"Claimed: {branch}, {top}, since {now:%Y-%m-%d %H:%M}\n"
-    if at > 0 and not lines[at - 1].endswith("\n"):
-        lines[at - 1] += "\n"
-    lines.insert(at, entry)
-    new = "".join(lines)
-    after = parse_page(page_path.name, new)
-    if (
-        after.problems
-        or len(after.claims) != len(page.claims) + 1
-        or not any(c.branch == branch and same_path(c.path, str(top)) for c in after.claims)
-    ):
-        raise OrientError(
-            f"writing the claim would not leave one valid claim for {branch} in {page_path}; nothing written"
-        )
-    page_path.write_text(new, encoding="utf-8")
-    return f"claimed {page_path.name}: {entry.strip()}"
-
-
-def unclaim(page_path: Path, branch: str) -> str:
-    text = page_path.read_text(encoding="utf-8")
-    page = parse_page(page_path.name, text)
-    drop = {c.line for c in page.claims if c.branch == branch}
-    if not drop:
-        raise OrientError(f"{page_path.name} has no claim by {branch}")
-    lines = text.splitlines(keepends=True)
-    new = "".join(l for no, l in enumerate(lines, 1) if no not in drop)
-    after = parse_page(page_path.name, new)
-    if any(c.branch == branch for c in after.claims) or len(after.claims) != len(page.claims) - len(drop):
-        raise OrientError(f"removing the claim did not leave the other claims in {page_path} intact; nothing written")
-    page_path.write_text(new, encoding="utf-8")
-    return f"unclaimed {page_path.name} ({len(drop)} line{'s' if len(drop) > 1 else ''} by {branch})"
 
 
 def drop_stale(trees: list[Tree], wt: ModuleType) -> list[str]:

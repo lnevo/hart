@@ -46,6 +46,18 @@ from pathlib import Path
 
 from . import paths
 from .errors import HartlibError
+from .sts_rows import (  # noqa: F401
+    SHIPMENT_TIMES,
+    SHIPMENT_WHOLE,
+    STS_JOB_COLUMNS,
+    STS_LOCATION_COLUMNS,
+    STS_SHIPMENT_COLUMNS,
+    STS_STATION_COLUMNS,
+    StsJob,
+    StsLocation,
+    StsShipment,
+    StsStation,
+)
 
 OPERATIONS_DIR = paths.REPO_ROOT / "jmri" / "layouts" / "hart" / "operations"
 HART_OPS_DATA = paths.REPO_ROOT / "ops" / "hart-ops" / "data"
@@ -660,78 +672,6 @@ STS_STATIONS = HART_OPS_DATA / "sts_stations.csv"
 STS_LOCATIONS = HART_OPS_DATA / "sts_locations.csv"
 STS_SHIPMENTS = HART_OPS_DATA / "sts_shipments.csv"
 STS_JOBS = HART_OPS_DATA / "sts_jobs.csv"
-STS_STATION_COLUMNS = ["name", "station_nbr", "sort_seq", "color1", "color2", "instructions"]
-STS_LOCATION_COLUMNS = ["code", "station_name", "track", "spot", "rpt_station", "color", "remarks"]
-STS_SHIPMENT_COLUMNS = [
-    "code",
-    "description",
-    "commodity",
-    "car_code",
-    "loading_location",
-    "unloading_location",
-    "min_interval",
-    "max_interval",
-    "min_amount",
-    "max_amount",
-    "min_load_time",
-    "max_load_time",
-    "min_unload_time",
-    "max_unload_time",
-    "special_instructions",
-    "remarks",
-    "consignment_id",
-]
-STS_JOB_COLUMNS = ["name", "description"]
-SHIPMENT_WHOLE = ("min_amount", "max_amount", "consignment_id")
-SHIPMENT_TIMES = ("min_load_time", "max_load_time", "min_unload_time", "max_unload_time")  # blank: STS holds none
-
-
-@dataclass(frozen=True)
-class StsStation:
-    name: str  # the key (South Yard, Mckeesport-PA)
-    station_nbr: int  # two stations may share one
-    sort_seq: int
-    color1: int
-    color2: int
-    instructions: str  # may run over several lines
-
-
-@dataclass(frozen=True)
-class StsLocation:
-    code: str  # the key (ARIS-PELLETS)
-    station_name: str  # an sts_stations.csv name
-    track: str
-    spot: str
-    rpt_station: str  # the shipper or receiver STS prints on a waybill
-    color: str  # a CSS colour name, or ""
-    remarks: str
-
-
-@dataclass(frozen=True)
-class StsShipment:
-    code: str  # the key; interchange shipments start IX-
-    description: str
-    commodity: str
-    car_code: str
-    loading_location: str  # an sts_locations.csv code
-    unloading_location: str  # an sts_locations.csv code
-    min_interval: float
-    max_interval: float
-    min_amount: int
-    max_amount: int
-    min_load_time: int | None  # None: STS holds none
-    max_load_time: int | None
-    min_unload_time: int | None
-    max_unload_time: int | None
-    special_instructions: str
-    remarks: str
-    consignment_id: int
-
-
-@dataclass(frozen=True)
-class StsJob:
-    name: str  # the key, a trains.csv train_symbol
-    description: str  # may run over several lines
 
 
 def _keyed(path: Path, cols: list[str], needed: list[str]) -> list[tuple[int, dict[str, str]]]:

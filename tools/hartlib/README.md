@@ -587,6 +587,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.layer_files` | the schematic's layer files: one file per kind, a section per sheet (`LayerFileError`) |
 | `hartlib.jmri_profile` | edits to a JMRI profile's own files: profile.xml's Start Up list and user-interface.xml's saved panel windows |
 | `hartlib.store_items`, `hartlib.store_keys`, `hartlib.store_plan` | the parts of `hartlib.store_split` (see its section) |
+| `hartlib.sts_rows` | the STS masters' column lists and row types (`StsStation`, `StsLocation`, `StsShipment`, `StsJob`); `hartlib.operations` reads the files and names them too |
 
 ## The tables.xml traps the lookups exist for
 
