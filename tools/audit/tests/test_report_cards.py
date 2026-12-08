@@ -127,6 +127,15 @@ class BetterScoresHigher(unittest.TestCase):
         self.assertLess(tested, 4.0)
         self.assertAlmostEqual(alone, 4.0 - RUBRIC["code"]["file"]["weights"]["untested"])
 
+    def test_penalties_name_what_the_grade_loses(self) -> None:
+        messy = {**CLEAN, "lines": 900, "habits": {"dated-note": 1}, "ruff": {"C901": 9, "PLR0913": 3}}
+        pen = rc.file_penalties("tools/x/lib.py", messy, SEEN, RUBRIC)
+        weights = RUBRIC["code"]["file"]["weights"]
+        self.assertAlmostEqual(4.0 - sum(pen.values()), rc.file_grade("tools/x/lib.py", messy, SEEN, RUBRIC))
+        self.assertAlmostEqual(pen["complex"] + pen["args"] + pen["swallowed"], weights["lint_cap"])
+        self.assertAlmostEqual(pen["args"] / pen["complex"], (3 * weights["args"]) / (9 * weights["complex"]))
+        self.assertEqual(pen["habits"], weights["habit"])
+
     def test_area_score_rises_with_a_better_measure(self) -> None:
         low = rc.area_cards(measures(test_functions=5000), RUBRIC, {})["project"]
         high = rc.area_cards(measures(test_functions=9000), RUBRIC, {})["project"]
@@ -270,3 +279,54 @@ def commit_repo(tmp: Path, files: dict[str, str]) -> Path:
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GradeFiles(unittest.TestCase):
+    def grade(self, files: dict[str, str], edits: dict[str, str | None], named: list[str]) -> dict[str, Any]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = commit_repo(Path(tmp), files)
+            for rel, text in edits.items():
+                if text is None:
+                    (root / rel).unlink()
+                else:
+                    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                    (root / rel).write_text(text)
+            return rc.grade_files(root, named, "HEAD", RUBRIC, None, Path(tmp) / "cache")
+
+    def test_a_working_tree_edit_is_graded_against_the_base(self) -> None:
+        long_def = "def f() -> int:\n" + "    x = 1\n" * 120 + "    return x\n"
+        got = self.grade({"tools/a/lib.py": "x = 1\n"}, {"tools/a/lib.py": long_def}, ["tools/a/lib.py"])
+        row = got["files"][0]
+        self.assertEqual(row["before"]["grade"], 4.0 - RUBRIC["code"]["file"]["weights"]["untested"])
+        self.assertIn("longest_def", row["after"]["penalties"])
+        self.assertEqual(got["dropped"], ["tools/a/lib.py"])
+        self.assertTrue(got["set_dropped"])
+
+    def test_a_split_is_judged_by_the_set(self) -> None:
+        big = "".join(f"def f{n}() -> int:\n    return {n}\n\n\n" for n in range(300))
+        half = "".join(f"def f{n}() -> int:\n    return {n}\n\n\n" for n in range(150))
+        got = self.grade(
+            {"tools/a/big.py": big},
+            {"tools/a/big.py": None, "tools/a/one.py": half, "tools/a/two.py": half},
+            ["tools/a/big.py", "tools/a/one.py", "tools/a/two.py"],
+        )
+        by = {r["path"]: r for r in got["files"]}
+        self.assertNotIn("after", by["tools/a/big.py"])
+        self.assertNotIn("before", by["tools/a/one.py"])
+        self.assertEqual(got["dropped"], [])
+        self.assertFalse(got["set_dropped"])
+        self.assertGreaterEqual(got["set"]["after"]["grade"], got["set"]["before"]["grade"])
+
+    def test_vendored_and_test_files_are_not_graded(self) -> None:
+        got = self.grade(
+            {"www/vendor/q.js": "var a;\n", "tools/a/tests/test_x.py": "def test_x() -> None:\n    pass\n"},
+            {},
+            ["www/vendor/q.js", "tools/a/tests/test_x.py"],
+        )
+        self.assertEqual([set(r) for r in got["files"]], [{"path"}, {"path"}])
+        self.assertIsNone(got["set"]["before"]["grade"])
+        self.assertFalse(got["set_dropped"])
+
+    def test_files_needs_paths_and_measure_takes_none(self) -> None:
+        self.assertEqual(rc.main(["files"]), 2)
+        self.assertEqual(rc.main(["check", "tools/a.py"]), 2)
