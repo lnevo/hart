@@ -18,6 +18,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -71,15 +72,15 @@ class RouteLookupTest(unittest.TestCase):
         self.assertEqual({"r": "BS A"}, data["mid"])
 
     def test_a_block_without_a_sensor_stops_with_its_name(self):
-        with self.assertRaises(SystemExit) as cm:
+        with self.assertRaises(build_routes.BuildError) as cm:
             build_routes.build(ET.fromstring(MINI), {"r": ["block:A", "block:NS", "block:G"]}, {"r": "block:A"}, NAMES)
         self.assertIn("Track Gone, Track No Sensor", str(cm.exception))
 
     def test_an_id_the_device_master_lacks_stops_with_the_id(self):
-        with self.assertRaises(SystemExit) as cm:
+        with self.assertRaises(build_routes.BuildError) as cm:
             build_routes.build(ET.fromstring(MINI), {"r": ["block:A", "block:X"]}, {"r": "block:A"}, NAMES)
         self.assertIn("block:X", str(cm.exception))
-        with self.assertRaises(SystemExit) as cm:  # a main level block of the same id is not staging's
+        with self.assertRaises(build_routes.BuildError) as cm:  # a main level block of the same id is not staging's
             build_routes.build(ET.fromstring(MINI), {"r": ["block:A"]}, {"r": "block:A"}, {("2", "block:A"): "A"})
         self.assertIn("block:A", str(cm.exception))
 
@@ -92,6 +93,15 @@ class RouteLookupTest(unittest.TestCase):
         )
         self.assertEqual([["BS A", "Track Renamed"]], data["routes"]["r"])
         self.assertEqual({"r": ["block:A"]}, data["ids"])
+
+    def test_main_stops_with_the_build_error_as_its_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bare = Path(tmp) / "analyze.py"
+            bare.write_text("ROUTE_BLOCKS = {}\n", encoding="utf-8")
+            with mock.patch.object(build_routes.route_order, "__defaults__", (bare,)):
+                with self.assertRaises(SystemExit) as cm:
+                    build_routes.main(["--check"])
+        self.assertRegex(str(cm.exception), r"analyze\.py has no ROUTE_MID_BLOCK\Z")
 
     def test_routes_json_is_current_and_matches_the_typed_order(self):
         self.assertEqual(0, build_routes.main(["--check"]))
