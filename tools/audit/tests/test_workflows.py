@@ -441,7 +441,10 @@ class Lane(unittest.TestCase):
         **AREAS,
         "areas": [{"area": a, "score": 9, "measured": f"{a} m"} for a in AX_AREAS],
         "value": 9,
-        "memory": {"files": 2, "read": [{"file": f, "verdict": "helps", "example": "e"} for f in ("MEMORY.md", "a.md")]},
+        "memory": {
+            "files": 2,
+            "read": [{"file": f, "verdict": "helps", "example": "e"} for f in ("MEMORY.md", "a.md")],
+        },
         "skills": [{"skill": s, "words": 900, "verdict": "helps", "example": "e"} for s in ("x", "y", "z")],
         "guard_split": {"real": 91, "false": 63, "unsorted": 362},
     }

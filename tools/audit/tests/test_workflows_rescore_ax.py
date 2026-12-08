@@ -45,7 +45,12 @@ DROP = object()
 class RescoreAx(unittest.TestCase):
     # why: borrowed, not inherited, so the Lane tests do not run twice
     run_flow = test_workflows.Lane.run_flow
-    AX, AX_AREAS, AREAS, CARDS = test_workflows.Lane.AX, test_workflows.Lane.AX_AREAS, test_workflows.Lane.AREAS, test_workflows.Lane.CARDS
+    AX, AX_AREAS, AREAS, CARDS = (
+        test_workflows.Lane.AX,
+        test_workflows.Lane.AX_AREAS,
+        test_workflows.Lane.AREAS,
+        test_workflows.Lane.CARDS,
+    )
 
     def flow(self, answer: Any) -> dict[str, Any]:
         return self.run_flow("rescore", {"read cards": self.CARDS, "measure ax": answer, "write": WRITE}, ARGS)
