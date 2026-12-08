@@ -599,7 +599,7 @@ def render(data: Graph, back: str = "", site: bool = False) -> str:
         .replace("__LEGEND__", legend)
         .replace("__DATE__", esc(data.get("updated", "")))
         .replace("__COUNTS__", counts)
-        .replace("__NOSCRIPT__", counts)
+        .replace("__NOSCRIPT__", EFF.lane_table(data, extras["lanes"], counts))
         .replace("__DATA__", json.dumps(page_data, separators=(",", ":")).replace("<", "\\u003c"))
         .replace("__SCRIPT__", script_text())
     )
