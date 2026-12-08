@@ -160,7 +160,7 @@ def live_sides(
     copies: Copies, sts: Path, kinds: tuple[Kind, ...] | None = None, live_kinds: Mapping[str, Callable] | None = None
 ) -> list[Side]:
     table = LIVE_KINDS if live_kinds is None else live_kinds
-    sides = []
+    sides: list[Side] = []
     for kind in registry.KINDS if kinds is None else kinds:
         sides += table[kind.name](copies) if kind.name in table else kind.sides()
     return sides + sts_sides(snapshot=sts)

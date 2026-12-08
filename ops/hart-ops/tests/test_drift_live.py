@@ -12,6 +12,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+from typing import NoReturn
 from unittest import mock
 
 sys.path[:0] = [
@@ -69,7 +70,7 @@ class FakeSts:
         return self.error
 
 
-def refuse_host(*_: object) -> str:
+def refuse_host(*_: object) -> NoReturn:
     raise AssertionError("a host was read")
 
 
