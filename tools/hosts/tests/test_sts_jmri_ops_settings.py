@@ -36,7 +36,7 @@ class StsJmriOpsSettingsTest(unittest.TestCase):
         self.assertEqual(tool.live_url({"HART_JMRI_JSON": LIVE}, {"HART_JMRI_JSON": TRACKED}), LIVE)
 
     def test_live_url_stops_when_nothing_sets_it(self) -> None:
-        with self.assertRaises(SystemExit) as stop:
+        with self.assertRaises(tool.SettingsError) as stop:
             tool.live_url({}, {})
         self.assertIn("tools/env/hart.env", str(stop.exception))
 
@@ -47,11 +47,11 @@ class StsJmriOpsSettingsTest(unittest.TestCase):
         self.assertEqual(tool.save(pasted, TRACKED), tracked)
 
     def test_save_refuses_another_port_or_no_url(self) -> None:
-        with self.assertRaises(SystemExit):
+        with self.assertRaises(tool.SettingsError):
             tool.save(settings("http://10.1.2.3:8080"), TRACKED)
-        with self.assertRaises(SystemExit):
+        with self.assertRaises(tool.SettingsError):
             tool.save('{"connection": {}}', TRACKED)
-        with self.assertRaises(SystemExit):
+        with self.assertRaises(tool.SettingsError):
             tool.save("not json", TRACKED)
 
 

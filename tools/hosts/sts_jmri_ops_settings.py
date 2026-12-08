@@ -19,6 +19,10 @@ from hartlib import hosts, root  # noqa: E402
 SETTINGS = root.REPO_ROOT / "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
 
 
+class SettingsError(ValueError):
+    pass
+
+
 def base_url(json_url: str) -> str:
     url = json_url.strip().rstrip("/")
     return url[: -len("/json")] if url.endswith("/json") else url
@@ -36,7 +40,7 @@ def live_url(env: Mapping[str, str] | None = None, file_values: Mapping[str, str
             value = (source.get(name) or "").strip()
             if value:
                 return base_url(value)
-    raise SystemExit(
+    raise SettingsError(
         "HART_JMRI_JSON is not set on this machine: set it in tools/env/hart.env (hart.env.example lists it). "
         "The STS container on the Pi reaches JMRI at the Pi's address, not RPi-JMRI.local."
     )
@@ -49,7 +53,7 @@ def dump(settings: dict) -> str:
 def with_url(settings: dict, url: str) -> dict:
     connection = settings.get("connection")
     if not isinstance(connection, dict) or "url" not in connection:
-        raise SystemExit("the settings have no connection.url")
+        raise SettingsError("the settings have no connection.url")
     return {**settings, "connection": {**connection, "url": url}}
 
 
@@ -61,11 +65,11 @@ def save(pasted: str, url: str) -> str:
     try:
         settings = json.loads(pasted)
     except json.JSONDecodeError as exc:
-        raise SystemExit(f"the pasted settings are not JSON: {exc}") from exc
+        raise SettingsError(f"the pasted settings are not JSON: {exc}") from exc
     got = with_url(settings, url)
     old = urlsplit(str(settings["connection"]["url"]))
     if old.port != urlsplit(url).port:
-        raise SystemExit(f"the pasted JMRI port {old.port} is not the port in {url}; check the page's address")
+        raise SettingsError(f"the pasted JMRI port {old.port} is not the port in {url}; check the page's address")
     return dump(got)
 
 
@@ -76,11 +80,15 @@ def main(argv: list[str] | None = None) -> int:
     keep = sub.add_parser("save", help="write the repo copy from the settings copied off the page")
     keep.add_argument("file", nargs="?", help="the copied settings (default: stdin)")
     args = parser.parse_args(argv)
-    if args.command == "restore":
-        sys.stdout.write(restore(SETTINGS.read_text(encoding="utf-8"), live_url()))
-        return 0
-    pasted = Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
-    SETTINGS.write_text(save(pasted, tracked_url()), encoding="utf-8")
+    try:
+        if args.command == "restore":
+            sys.stdout.write(restore(SETTINGS.read_text(encoding="utf-8"), live_url()))
+            return 0
+        pasted = Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
+        SETTINGS.write_text(save(pasted, tracked_url()), encoding="utf-8")
+    except SettingsError as exc:
+        print(f"sts_jmri_ops_settings.py: {exc}", file=sys.stderr)
+        return 1
     print(f"wrote {SETTINGS.relative_to(root.REPO_ROOT)}")
     return 0
 
