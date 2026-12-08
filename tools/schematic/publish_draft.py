@@ -491,35 +491,46 @@ def run(argv: list[str]) -> int:
         print(__doc__.split("\n\n")[0])
         return 2
     if "--preview" in argv:
-        i = argv.index("--preview")
-        if i + 1 >= len(argv) or argv[i + 1].startswith("--"):
-            raise PublishError("--preview needs a folder")
-        folder = Path(argv[i + 1]).expanduser().resolve()
-        if folder.is_relative_to(REPO):
-            raise PublishError(f"--preview writes outside the repo; {folder} is inside it")
-        write_stations(draw_stations(), folder / "stations")
-        return preview(draw(), folder)
-    check = "--check" in argv
-    if check:
-        same, differ = compare_drawing()
-        print("published draft is current" if same else "published draft differs from the drawing")
-        print(f"station sheets differ: {', '.join(differ)}" if differ else "station sheets are current")
-        try:
-            pages = [p.relative_to(REPO).as_posix() for p in map_revision.drift(prefs=page_prefs())]
-            pages = [
-                f"{p} (differs from crew_master.build: the crew master or the title block)"
-                if p == "www/data/crew.json"
-                else p
-                for p in pages
-            ]
-        except ValueError as e:
-            pages = [str(e)]
-        print(
-            f"station map pages differ from the title block: {', '.join(pages)}"
-            if pages
-            else "station map pages carry the title block's revision and date"
-        )
-        return 0 if same and not differ and not pages else 1
+        return run_preview(argv)
+    if "--check" in argv:
+        return check_published()
+    return run_publish(target)
+
+
+def run_preview(argv: list[str]) -> int:
+    i = argv.index("--preview")
+    if i + 1 >= len(argv) or argv[i + 1].startswith("--"):
+        raise PublishError("--preview needs a folder")
+    folder = Path(argv[i + 1]).expanduser().resolve()
+    if folder.is_relative_to(REPO):
+        raise PublishError(f"--preview writes outside the repo; {folder} is inside it")
+    write_stations(draw_stations(), folder / "stations")
+    return preview(draw(), folder)
+
+
+def check_published() -> int:
+    same, differ = compare_drawing()
+    print("published draft is current" if same else "published draft differs from the drawing")
+    print(f"station sheets differ: {', '.join(differ)}" if differ else "station sheets are current")
+    try:
+        pages = [p.relative_to(REPO).as_posix() for p in map_revision.drift(prefs=page_prefs())]
+        pages = [
+            f"{p} (differs from crew_master.build: the crew master or the title block)"
+            if p == "www/data/crew.json"
+            else p
+            for p in pages
+        ]
+    except ValueError as e:
+        pages = [str(e)]
+    print(
+        f"station map pages differ from the title block: {', '.join(pages)}"
+        if pages
+        else "station map pages carry the title block's revision and date"
+    )
+    return 0 if same and not differ and not pages else 1
+
+
+def run_publish(target: Path) -> int:
     try:
         prefs = page_prefs()
         map_revision.planned(REPO / "www", prefs)  # the station map data holds together before any write
