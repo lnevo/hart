@@ -26,6 +26,17 @@
 .feature-head .kicker a {
   color: var(--accent-text);
   text-decoration: none;
+  /* 40px tap height: padding and an equal negative margin keep the line */
+  display: inline-block;
+  padding-block: 0.65rem;
+  margin-block: -0.65rem;
+}
+
+/* A back link under the breadcrumb, on a phone: the links' padded boxes would overlap, so the line sits lower. */
+@media (max-width: 600px) {
+  .feature-head .kicker:has(> a) {
+    margin-top: 1.3rem;
+  }
 }
 
 .feature-head .kicker a:hover {

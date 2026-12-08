@@ -110,7 +110,10 @@ class PagePartsTest(unittest.TestCase):
                 MAP.VIEW_INPUT_JS,
             ),
         )
-        self.assertEqual(MAP.script_text(), layout + helpers + facets + view + frame + lanes + rail + nav + end)
+        self.assertEqual(
+            MAP.script_text(),
+            MAP.COMMENT_LINES.sub("", layout + helpers + facets + view + frame + lanes + rail + nav + end),
+        )
         self.assertEqual([name for name, _ in MAP.script_parts()], list(NAMES))
         self.assertNotIn("app()", helpers)
         self.assertNotIn("app()", facets)
@@ -155,6 +158,62 @@ class PagePartsTest(unittest.TestCase):
         for index in (NAMES.index("pipeline_map_view.js"), len(parts) - 1):
             with self.subTest(left_out=parts[index][0]):
                 self.assertFalse(parses("".join(text for i, (_, text) in enumerate(parts) if i != index)))
+
+    def test_comment_only_lines_are_not_sent_but_code_lines_are(self) -> None:
+        text = "// gone\n  // gone too\nconst a = 1;  // kept\nconst u = 'http://x';\n"
+        self.assertEqual(MAP.COMMENT_LINES.sub("", text), "const a = 1;  // kept\nconst u = 'http://x';\n")
+        self.assertNotRegex(MAP.script_text(), r"(?m)^\s*//")
+
+    def test_the_page_names_its_scrollers_and_summarises_itself_without_script(self) -> None:
+        data = MAP.load(MAP.GRAPH)
+        page = MAP.build(data, True, MAP.SITE_BACK)
+        for ident in ("presets", "viewlist", "morebody"):
+            with self.subTest(scroller=ident):
+                self.assertRegex(page, rf'<div id="{ident}"[^>]*role="region"[^>]*aria-label="[^"]+"[^>]*tabindex="0"')
+        noscript = re.search(r"<noscript>(.*?)</noscript>", page, re.S)
+        assert noscript is not None
+        self.assertIn(f"{len(data['nodes'])} boxes, {len(data['edges'])} links", noscript.group(1))
+        self.assertIn("/wiki/pipelines/README.md", noscript.group(1))
+        self.assertRegex(page, r"@media \(max-width:600px\)\{[^@]*min-height:40px")
+
+    def test_the_no_script_table_has_each_lane_with_its_box_count_and_linked_outputs(self) -> None:
+        data = {
+            "domains": [{"id": "a", "label": "Lane <A>"}, {"id": "b", "label": "Lane B"}],
+            "nodes": [
+                {"id": "o1", "label": "one.csv", "kind": "output", "domain": "a"},
+                {"id": "o2", "label": "two.csv", "kind": "output", "domain": "a"},
+                {"id": "c", "label": ".cache/x", "kind": "output", "domain": "a"},
+                {"id": "g", "label": "gen.py", "kind": "generator", "domain": "b"},
+            ],
+            "edges": [{"from": "g", "to": "o2"}, {"from": "g", "to": "c"}, {"from": "g", "to": "c"}],
+        }
+        table = MAP.EFF.lane_table(data, [{"n": 3}, {"n": 1}], "4 boxes, 3 links")
+        self.assertIn("<caption>4 boxes, 3 links in 2 lanes</caption>", table)
+        self.assertIn('<th scope="row">Lane &lt;A&gt;</th><td>3</td><td>two.csv, one.csv</td>', table)
+        self.assertIn('<th scope="row">Lane B</th><td>1</td><td>none</td>', table)
+        self.assertNotIn(".cache", table)
+
+    def test_the_site_page_carries_the_seven_lanes_in_its_noscript(self) -> None:
+        data = MAP.load(MAP.GRAPH)
+        page = MAP.build(data, True, MAP.SITE_BACK)
+        noscript = re.search(r"<noscript>(.*?)</noscript>", page, re.S)
+        assert noscript is not None
+        rows = re.findall(r'<tr><th scope="row">', noscript.group(1))
+        self.assertEqual(len(rows), len(data["domains"]))
+        self.assertIn("#stage{display:none}", noscript.group(1))
+
+    def test_the_site_page_has_40px_targets_at_load_on_a_phone(self) -> None:
+        data = MAP.load(MAP.GRAPH)
+        page = MAP.build(data, True, MAP.SITE_BACK)
+        self.assertIn(".site-header .brand{padding-block:4px;margin-block:-4px}", page)
+        self.assertIn(
+            ".site-header .nav-toggle,.site-header .theme-toggle,.site-header .search-toggle{width:40px;height:40px}",
+            page,
+        )
+        self.assertRegex(page, r"#back\{[^}]*padding:9px 12px;margin:-9px -12px\}")
+        self.assertIn("#stage:has(#wrap.ov) #legend{display:none}", page)
+        self.assertIn("!location.hash && innerWidth > 600", page)
+        self.assertRegex(page, r'const phone = innerWidth <= 600, arcRole = phone \? "" :')
 
 
 if __name__ == "__main__":

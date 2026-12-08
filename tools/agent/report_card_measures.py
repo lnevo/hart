@@ -57,8 +57,10 @@ def bullets(lines: list[str]) -> list[str]:
 
 
 def areas(lines: list[str]) -> list[str]:
-    rows = [line for line in lines if line.startswith("|")]
-    return [row.split("|")[1].strip() for row in rows[2:]] if len(rows) > 2 else []
+    start = next((i for i, line in enumerate(lines) if line.startswith("|")), len(lines))
+    end = next((i for i in range(start, len(lines)) if not lines[i].startswith("|")), len(lines))
+    rows = lines[start:end]
+    return [row.split("|")[1].strip() for row in rows[2:]]
 
 
 def slices(lines: list[str]) -> list[dict[str, Any]]:

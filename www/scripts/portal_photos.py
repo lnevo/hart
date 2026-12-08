@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import functools
 import hashlib
-import html
 import inspect
 import json
 import os
@@ -20,8 +19,11 @@ from datetime import datetime
 from pathlib import Path
 
 import portal_common
+import portal_thumb_webp
+import portal_webp
 import share_cards
 from portal_common import MIRROR_PREFIXES, PORTAL, PortalBuildError, _manifest, _source
+from portal_webp import _webp_companions
 
 PILLOW_HINT = "Pillow is not installed (python3 -m pip install Pillow)"
 
@@ -125,7 +127,7 @@ def _vendor_fleet_images(path: Path, dest_root: Path, max_px: int = 1600, subdir
 # _render_jpeg, so a change to how photos are drawn never reuses copies drawn the old way.
 JPEG_CACHE_ENV = "HART_WEB_JPEG_CACHE"
 JPEG_CACHE_KEEP_DAYS = 60
-_CACHED_NAME = re.compile(r"^[0-9a-f]{64}(\.jpg|\.\d+\.tmp)$")  # only these are the cache's own files
+_CACHED_NAME = re.compile(r"^[0-9a-f]{64}(\.jpg|\.webp|\.\d+\.tmp)$")  # only these are the cache's own files
 
 
 def _jpeg_cache() -> Path | None:
@@ -227,6 +229,14 @@ def _render_jpeg(src: Path, out: Path, max_px: int) -> None:
 _RENDER_SOURCE = inspect.getsource(_render_jpeg)  # read once, as written: part of every cache key
 
 
+def _record_thumb_webp(item: dict, dest_root: Path, thumb: Path) -> None:
+    _require_pillow(f"WebP thumbnail for {thumb.name}")
+    if portal_thumb_webp.make(dest_root / thumb, _jpeg_cache(), _render_key()):
+        item["thumb_webp"] = thumb.with_suffix(".webp").as_posix()
+    else:
+        item.pop("thumb_webp", None)
+
+
 def _gallery_thumbs(path: Path, dest_root: Path, subdir: str, thumb_px: int = 640) -> None:
     """Give every local gallery image a grid thumbnail (assets/<subdir>/thumbs/) and its full size.
 
@@ -253,6 +263,7 @@ def _gallery_thumbs(path: Path, dest_root: Path, subdir: str, thumb_px: int = 64
             continue
         _web_jpeg(src, dest_root / thumb, thumb_px)
         item["thumb"] = thumb.as_posix()
+        _record_thumb_webp(item, dest_root, thumb)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -317,6 +328,7 @@ def _vendor_archive_images(
             thumb = Path("assets") / "archive" / "thumbs" / f"{slug}.jpg"
             _web_jpeg(src, dest_root / thumb, thumb_px)
             item["thumb"] = thumb.as_posix()
+            _record_thumb_webp(item, dest_root, thumb)
             from PIL import Image  # _web_jpeg above has required Pillow
 
             try:  # the original's size, for the grid to reserve the thumbnail's space before it loads
@@ -385,6 +397,10 @@ def _vendor_logos_in(node: object, dest_root: Path) -> None:
         if isinstance(logo, str) and logo.startswith("../"):
             node["logo"] = _vendor_logo(logo, dest_root)
             node.update(_logo_extras(node["logo"], dest_root))
+        elif (
+            isinstance(logo, str) and logo.startswith("assets/") and (dest_root / logo).is_file()
+        ):  # why: a logo kept in the tree
+            node.update(_logo_extras(logo, dest_root))
         for value in node.values():
             _vendor_logos_in(value, dest_root)
     elif isinstance(node, list):
@@ -429,127 +445,6 @@ def _card_thumbs(dest_root: Path) -> None:
             page.write_text(new, encoding="utf-8")
 
 
-_WEBP_MIN_BYTES = 20_000  # JPEGs and PNGs over this get a WebP companion (a PNG's is lossless)
-_IMG_TAG = re.compile(r"<img\b[^>]*>")
-_IMG_SRC = re.compile(r"""(?<![\w-])src=(["'])([^"']+?\.(?:jpe?g|png))\1""", re.I)
-_IMG_SKIP = re.compile(r"""(?<![\w-])(?:srcset|sizes|data-src)=""", re.I)
-_IMG_WIDTHS = re.compile(r'\sdata-webp-widths="([\d, ]+)"')
-_IMG_DATA_SIZES = re.compile(r'\sdata-sizes="([^"]*)"')
-_WEBP_VARIANT_QUALITY = 72
-
-
-def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: dict) -> str:
-    from PIL import Image, ImageOps
-
-    sizes = _IMG_DATA_SIZES.search(tag)
-    plain = _IMG_DATA_SIZES.sub("", _IMG_WIDTHS.sub("", tag))
-    webp = jpg.with_suffix(".webp")
-    is_png = jpg.suffix.lower() == ".png"
-    with Image.open(jpg) as im:
-        if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
-            return ""
-        icc = im.info.get("icc_profile")
-        out = ImageOps.exif_transpose(im).convert(
-            "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
-        )
-    save = {"lossless": True} if is_png else {"quality": 78}
-    extra = {"icc_profile": icc} if icc else {}
-    wanted = [w for w in sorted({int(n) for n in re.findall(r"\d+", widths.group(1))}) if w < out.width * 0.9]
-    if not wanted or (webp.exists() and jpg not in made):
-        return ""
-    if jpg not in made:
-        out.save(webp, "WEBP", method=6, **save, **extra)
-    entries = []
-    for w in wanted:
-        small = out.resize((w, round(out.height * w / out.width)), Image.LANCZOS)
-        name = jpg.with_name(f"{jpg.stem}-{w}.webp")
-        if jpg not in made:
-            small.save(
-                name,
-                "WEBP",
-                method=6,
-                **({"lossless": True} if is_png else {"quality": _WEBP_VARIANT_QUALITY}),
-                **extra,
-            )
-        entries.append(f"{html.escape(Path(ref).with_name(name.name).as_posix())} {w}w")
-    entries.append(f"{html.escape(Path(ref).with_suffix('.webp').as_posix())} {out.width}w")
-    made[jpg] = max(jpg.stat().st_size - webp.stat().st_size, 0)
-    attr = f' sizes="{sizes.group(1)}"' if sizes else ""
-    return f'<picture><source type="image/webp" srcset="{", ".join(entries)}"{attr}>{plain}</picture>'
-
-
-def _webp_companions(dest_root: Path) -> int:
-    """Serve large JPEGs (and PNGs, losslessly) as WebP where the page names them in a static <img>: write <name>.webp beside the original
-    and wrap the tag in <picture> with the original as the fallback. Images a script builds, animated or 16-bit PNGs, tags already inside a
-    <picture> and photos where WebP is not at least 15% smaller are left alone. Returns the bytes saved.
-    Raises PillowMissing without Pillow."""
-    _require_pillow("WebP companions")
-    from PIL import Image, ImageOps
-
-    made: dict[Path, int] = {}  # JPEG -> bytes saved (0 when WebP did not pay)
-    for page in sorted(dest_root.rglob("*.html")):
-        text = page.read_text(encoding="utf-8")
-        if "<img" not in text:
-            continue
-
-        def wrap(m: re.Match, page: Path = page, text: str = text) -> str:
-            tag = m.group(0)
-            src = _IMG_SRC.search(tag)
-            if (
-                not src
-                or _IMG_SKIP.search(tag)
-                or "<picture" in text[max(0, m.start() - 200) : m.start()].rsplit("</picture>", 1)[-1]
-            ):
-                return tag
-            ref = src.group(2)
-            if re.match(r"[a-z][a-z0-9+.-]*:|//|[?#]", ref, re.I) or "'" in ref or "+" in ref:
-                return tag
-            base = dest_root if ref.startswith("/") else page.parent
-            jpg = (base / ref.lstrip("/")).resolve()
-            if dest_root.resolve() not in jpg.parents or not jpg.is_file() or jpg.stat().st_size < _WEBP_MIN_BYTES:
-                return tag
-            webp = jpg.with_suffix(".webp")
-            widths = _IMG_WIDTHS.search(tag)
-            if widths:
-                got = _responsive_picture(tag, ref, jpg, widths, made)
-                if got:
-                    return got
-                tag = _IMG_DATA_SIZES.sub("", _IMG_WIDTHS.sub("", tag))
-            if jpg not in made:
-                if webp.exists():  # a WebP already in the tree is the author's: never overwrite or delete it
-                    made[jpg] = 0
-                    return tag
-                with Image.open(jpg) as im:
-                    icc = im.info.get("icc_profile")
-                    is_png = jpg.suffix.lower() == ".png"
-                    if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
-                        made[jpg] = 0
-                        return tag
-                    out = ImageOps.exif_transpose(im).convert(
-                        "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
-                    )
-                    out.save(
-                        webp,
-                        "WEBP",
-                        method=6,
-                        **({"lossless": True} if is_png else {"quality": 78}),
-                        **({"icc_profile": icc} if icc else {}),
-                    )
-                gain = jpg.stat().st_size - webp.stat().st_size
-                if gain < jpg.stat().st_size * 0.15:
-                    webp.unlink()
-                    gain = 0
-                made[jpg] = gain
-            if not made[jpg]:
-                return tag
-            return f'<picture><source srcset="{html.escape(Path(ref).with_suffix(".webp").as_posix())}" type="image/webp">{tag}</picture>'
-
-        new = _IMG_TAG.sub(wrap, text)
-        if new != text:
-            page.write_text(new, encoding="utf-8")
-    return sum(made.values())
-
-
 def _vendor_logos(dest: Path) -> None:
     """Stage 4: copy the ../external/ logos named in the industry and lineage data into assets/logos/."""
     _vendor_json_logos(dest / "data" / "industries.json", dest)
@@ -590,7 +485,13 @@ _PHOTO_JSON = ("data/industries.json", "data/gallery.json", "data/fleet-gallery.
 # The code the photo group runs, whole files: this one (every stage and helper of the group), portal_common.py (the
 # manifest lookups and mirror prefixes it resolves sources with) and share_cards.py (the card thumbs). An edit to any
 # of them misses the stamp, helpers included, so a saved run is never reused under changed code.
-PHOTO_CODE_FILES = (Path(__file__), Path(portal_common.__file__), Path(share_cards.__file__))
+PHOTO_CODE_FILES = (
+    Path(__file__),
+    Path(portal_common.__file__),
+    Path(share_cards.__file__),
+    Path(portal_thumb_webp.__file__),
+    Path(portal_webp.__file__),
+)
 
 
 @functools.cache

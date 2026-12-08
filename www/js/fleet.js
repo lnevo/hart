@@ -11,11 +11,14 @@
   // Grid, list, and strip show the build's thumbnail (item.thumb, with the full image's width/height
   // to reserve space); the stage and lightbox open the full src.
   function thumbImg(it, alt) {
-    return (
+    var img =
       '<img src="' + esc(resolveSrc(it.thumb || it.src)) + '" alt="' + esc(alt) + '"' +
       (it.width && it.height ? ' width="' + Number(it.width) + '" height="' + Number(it.height) + '"' : "") +
-      ' loading="lazy" decoding="async">'
-    );
+      ' loading="lazy" decoding="async">';
+    // thumb_webp: the build's WebP copy of the thumbnail; the img stays the fallback and the lightbox's trigger.
+    return it.thumb && it.thumb_webp
+      ? '<picture><source type="image/webp" srcset="' + esc(resolveSrc(it.thumb_webp)) + '">' + img + "</picture>"
+      : img;
   }
 
   function resolveSrc(src) {
@@ -63,6 +66,8 @@
       state.q = params.get("q") || "";
       numInput.value = state.q;
       var visible = [];
+      var shown = []; // the part of visible Grid and List draw (js/photo-viewer.js, Show more)
+      var paging = {};
       var galleryIndex = 0;
 
       function inAlbum() {
@@ -135,7 +140,7 @@
       function gridHtml() {
         return (
           '<div class="gallery-masonry">' +
-          visible
+          shown
             .map(function (it, i) {
               return (
                 '<button type="button" class="g-item" data-idx="' + i + '">' +
@@ -152,7 +157,7 @@
         return (
           '<div class="fleet-list-wrap"><table class="fleet-list">' +
           "<thead><tr><th><span class=\"sr-only\">Picture</span></th><th>Road</th><th>Number</th><th>Type</th><th class=\"fl-note\">Notes</th></tr></thead><tbody>" +
-          visible
+          shown
             .map(function (it, i) {
               return (
                 '<tr data-idx="' + i + '" tabindex="0">' +
@@ -208,13 +213,22 @@
         clearBtn.hidden = !(state.road || state.type || state.q);
         if (!visible.length) {
           out.innerHTML = '<p class="muted fleet-empty">No cars match. Try another road, type, or number.</p>';
+          HARTViewer.pageMore(out, 0, 0, null);
           return;
         }
         if (galleryIndex >= visible.length) galleryIndex = 0;
         out.className = "fleet-view view-" + view;
+        shown = visible.slice(0, HARTViewer.pageLimit(paging, [state.album, state.road, state.type, state.q, view].join("|")));
         if (view === "list") out.innerHTML = listHtml();
         else if (view === "gallery") out.innerHTML = galleryHtml();
         else out.innerHTML = gridHtml();
+        var paged = view !== "gallery";
+        HARTViewer.pageMore(out, paged ? shown.length : 0, paged ? visible.length : 0, function () {
+          var first = shown.length;
+          paging.limit += HARTViewer.PAGE;
+          renderItems();
+          HARTViewer.focusItem(out, first);
+        });
 
         if (view === "gallery") {
           HARTViewer.bindStage(out, step, setStage);
@@ -292,8 +306,13 @@
         state.road = state.type = state.q = "";
         numInput.value = "";
         renderAll();
+        var at = visible.indexOf(item);
+        if (at >= paging.limit && view !== "gallery") {
+          paging.limit = HARTViewer.limitFor(at);
+          renderItems();
+        }
         return HARTOps.revealItem({
-          index: visible.indexOf(item),
+          index: at,
           galleryView: view === "gallery",
           setStage: setStage,
           grid: out,

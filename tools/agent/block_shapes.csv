@@ -1,0 +1,28 @@
+rule,kind,pattern
+interpreter-code,real,"\b(subprocess\.(run|call|check_call|check_output|Popen|getoutput|getstatusoutput)|os\.(system|popen|exec\w*|spawn\w*|posix_spawnp?))\(|\bfrom +subprocess +import\b"
+interpreter-code,false,"\.(read_text|write_text)\(|\bopen\([^)]*\)\.(read|write)\("
+interpreter-code,false,"\bpython3?[\d.]* +(-\w+ +)*(-c\b|- *(<<|$|\s))"
+git-write,real,"\bgit +stash\b|\bgit +(commit|push|reset|rebase|merge|cherry-pick|switch)\b"
+git-write,real,"\bgit +worktree +(add|remove|move|prune)\b|\bgit +branch +-[dDmM]\b"
+git-write,real,"\bgit +checkout +(-q +)?-[bB]\b|\bgit +add +(-A|--all|\.)( |$)"
+git-write,false,"cd (/private)?/tmp/\S+|cd ~/dev/|git init\b"
+git-write,false,"\bgit +(restore|rm|apply +-R)\b|\bgit +submodule +update\b|\bgit +add\b"
+git-write,false,"\bgit +checkout +(\S+ +)?--( |$)|\bgit +checkout +--(theirs|ours)\b|\bgit +checkout +[\w./-]+\.\w+"
+expansion-program,real,"\bgit +(push|commit|merge|reset)\b|\bmake +(land|deploy[\w-]*)\b|(^|[;&|]) *(python3? +)?\S*(land|deploy_\w+|ship_\w+)\.(py|sh)\b"
+expansion-program,false,.
+expansion-subcommand,real,"\bgit +(push|commit|merge|reset)\b|\bmake +(land|deploy[\w-]*)\b|(^|[;&|]) *(python3? +)?\S*(land|deploy_\w+|ship_\w+)\.(py|sh)\b"
+expansion-subcommand,false,.
+make-split,real,"\bgit +(push|commit|merge|reset)\b|\bmake +(land|deploy[\w-]*)\b|(^|[;&|]) *(python3? +)?\S*(land|deploy_\w+|ship_\w+)\.(py|sh)\b"
+make-split,false,.
+make-ready-options,real,"\b[A-Z_]+=\S+ +make +ready\b|\bmake +-C +\S+ +ready\b"
+make-ready-options,false,"\bcat +>>? *\S+ +<<"
+main-checkout,real,.
+stage-everything,false,"cd (/private)?/tmp/\S+|cd ~/dev/|git init\b"
+stage-everything,real,.
+kill-shared-name,real,.
+gh-write,real,.
+git-fetch-form,false,"\bgit +fetch\b.*\bpull/\d+/head:"
+docs-gate,real,.
+make-target,real,.
+force-push,real,.
+host-program,false,"\bbash +-n\b"

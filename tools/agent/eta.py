@@ -159,13 +159,20 @@ def merged(evs: list[dict[str, Any]], prs: list[dict[str, Any]] | None = None) -
 
 
 def late_lines(
-    now: datetime | None = None, evs: Iterable[dict[str, Any]] | None = None, prs: list[dict[str, Any]] | None = None
+    now: datetime | None = None,
+    evs: Iterable[dict[str, Any]] | None = None,
+    prs: list[dict[str, Any]] | None = None,
+    done: Iterable[str] | None = None,
 ) -> list[str]:
     now = now or events.now()
     read = recent_events(now) if evs is None else list(evs)
+    # why: a done project's ETA is over (lane S-L17); with no evs given the live pages are read, else done names them
+    finished = set(lanes.done_slugs() if done is None and evs is None else done or ())
     found = lanes.open_etas(read, now, merged(read, prs))
     return [
-        f"warning: {line}" for p in sorted(found.values(), key=lambda p: p.project) if (line := lanes.late_line(p, now))
+        f"warning: {line}"
+        for p in sorted(found.values(), key=lambda p: p.project)
+        if p.project not in finished and (line := lanes.late_line(p, now))
     ]
 
 

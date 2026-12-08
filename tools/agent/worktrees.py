@@ -8,7 +8,7 @@ stays on main for pulls and deploys.
   worktrees.py new <topic> [--agent claude]   create .claude/worktrees/<topic> on
                                               agent/<agent>/<topic> from origin/main
   worktrees.py sweep [--dry-run] [--keep DIR] remove merged worktrees and idle ones with nothing new
-  worktrees.py submodules [PATH]              check out CHECK_SUBMODULES where missing
+  worktrees.py submodules [PATH]              check out CHECK_SUBMODULES and link the mirrors where missing
                                               (tools/check.sh runs it, for worktrees not made by new)
 
 `new` links the gitignored mirrors the website build and the hart-ops tests need
@@ -72,9 +72,9 @@ import worktree_closed
 import progress_keep
 from worktree_events import record_new, record_removed
 from worktree_submodule import init_submodule
+from worktree_mirrors import link_mirrors
 
 ROOT = Path(__file__).resolve().parents[2]
-MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
 # Submodules the checks import from: the schematic-maps plugin behind make panels and the Layout Editor tests.
 CHECK_SUBMODULES = ("external/model-railroad-skills",)
 TOPIC = re.compile(r"[a-z0-9]+([-_][a-z0-9]+)*")
@@ -727,21 +727,6 @@ def git_ok(*args: str, cwd: str | Path | None = None) -> bool:
     return subprocess.run(["git", "-C", str(cwd or ROOT), *args], capture_output=True, timeout=60).returncode == 0
 
 
-def exclude_mirrors(main: Path) -> None:
-    """List the mirror links in the shared info/exclude: .gitignore's `.venv/` matches only a
-    directory, so a symlink would show as untracked and the sweep would keep the worktree."""
-    common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=main))
-    exclude = common / "info" / "exclude"
-    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.exists() else []
-    missing = [f"/{rel}" for rel in MIRRORS if f"/{rel}" not in have]
-    if missing:
-        exclude.parent.mkdir(parents=True, exist_ok=True)
-        with exclude.open("a", encoding="utf-8") as f:
-            f.write(
-                "".join(f"{line}\n" for line in ["# agent worktree mirror links (tools/agent/worktrees.py)", *missing])
-            )
-
-
 def new(topic: str, agent: str) -> Path:
     """A worktree for `topic` on the branch agent/<agent>/<topic>, from origin/main, its mirrors linked.
     WorktreeError on a bad topic or a folder already there; GitCommandError when git fails."""
@@ -757,12 +742,7 @@ def new(topic: str, agent: str) -> Path:
     except GitCommandError as err:
         print(f"warning: {err}; the worktree starts from origin/main as last fetched", file=sys.stderr)
     git("worktree", "add", "-q", "-b", branch, str(path), "origin/main", cwd=main)
-    exclude_mirrors(main)
-    for rel in MIRRORS:
-        src, dst = main / rel, path / rel
-        if src.exists() and not dst.exists():
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.symlink_to(src)
+    link_mirrors(path, main, Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=main)))
     init_check_submodules(path, main)
     return path
 
@@ -789,10 +769,9 @@ def main(argv: list[str] | None = None) -> int:
     p_new = sub.add_parser("new", help="create a worktree for a task")
     p_new.add_argument("topic")
     p_new.add_argument("--agent", default="claude")
-    p_new.add_argument(
-        "--project", default="", help="the wiki/projects page (no .md) the work belongs to, for the status portal"
-    )
+    p_new.add_argument("--project", default="", help="the wiki/projects page (no .md) of the work, for the portal")
     p_new.add_argument("--lane", default="", help="the lane id on that project, as in 3-L7")
+    p_new.add_argument("--what", default="", help="the lane's one-line description, for the status portal")
     p_subs = sub.add_parser("submodules", help="check out the submodules the checks need, if missing")
     p_subs.add_argument("path", nargs="?", default=".", help="the checkout (default: the current folder)")
     p_sweep = sub.add_parser("sweep", help="remove worktrees whose PR is merged")
@@ -811,7 +790,7 @@ def main(argv: list[str] | None = None) -> int:
 def run(args: argparse.Namespace) -> int:
     if args.cmd == "new":
         path = new(args.topic, args.agent)
-        record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane)
+        record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane, args.what)
         print(path)
     elif args.cmd == "submodules":
         try:
@@ -822,6 +801,8 @@ def run(args: argparse.Namespace) -> int:
         if not found:
             print(f"warning: {args.path} is not a git checkout; no submodules checked out", file=sys.stderr)
             return 1
+        common = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)
+        link_mirrors(Path(top), Path(found[0].path), Path(common))
         return 0 if init_check_submodules(Path(top), Path(found[0].path)) else 1
     else:
         for line in sweep(args.dry_run, args.keep, args.budget, args.landed) or ["no merged worktrees"]:

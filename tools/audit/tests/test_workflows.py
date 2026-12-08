@@ -24,7 +24,7 @@ const [file, answersJson, argsJson] = process.argv.slice(1)
 const answers = JSON.parse(answersJson)
 const calls = []
 const agent = async (prompt, opts) => {
-  calls.push({ label: opts.label, agentType: opts.agentType || '', effort: opts.effort || '', model: opts.model || '', isolation: opts.isolation || '', prompt })
+  calls.push({ label: opts.label, agentType: opts.agentType || '', effort: opts.effort || '', model: opts.model || '', isolation: opts.isolation || '', schema: opts.schema || null, prompt })
   const key = Object.keys(answers).find((k) => opts.label.startsWith(k))
   return key === undefined ? null : answers[key]
 }
@@ -36,8 +36,14 @@ const pipeline = (items, ...stages) => Promise.all(items.map(async (item, i) => 
 const parallel = (thunks) => Promise.all(thunks.map((t) => t().catch(() => null)))
 const logs = []
 const src = fs.readFileSync(file, 'utf8').replace('export const meta', 'const meta')
-const run = new Function('agent', 'pipeline', 'parallel', 'log', 'phase', 'args', 'return (async () => {' + src + '})()')
-run(agent, pipeline, parallel, (m) => logs.push(m), () => {}, JSON.parse(argsJson))
+// the workflow runtime throws on argless new Date(), Date.now() and Math.random() (they break resume); so does this harness
+class RunDate extends Date {
+  constructor(...a) { if (!a.length) throw new Error('argless new Date() throws in a workflow'); super(...a) }
+  static now() { throw new Error('Date.now() throws in a workflow') }
+}
+const RunMath = Object.assign(Object.create(Math), { random: () => { throw new Error('Math.random() throws in a workflow') } })
+const run = new Function('agent', 'pipeline', 'parallel', 'log', 'phase', 'args', 'Date', 'Math', 'return (async () => {' + src + '})()')
+run(agent, pipeline, parallel, (m) => logs.push(m), () => {}, JSON.parse(argsJson), RunDate, RunMath)
   .then((result) => console.log(JSON.stringify({ result, calls, logs })))
 """
 
@@ -77,6 +83,7 @@ class Lane(unittest.TestCase):
             [{k: r[k] for k in ("lane", "pr", "ready")} for r in out["result"]],
         )
         self.assertIn("make land PR=5", out["logs"][-1])
+        self.assertIn("make close-project PROJECT=x in a worktree", out["logs"][-1])
 
     def test_a_risky_lane_fixes_on_the_same_pr_and_is_reviewed_again(self) -> None:
         finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
@@ -124,6 +131,25 @@ class Lane(unittest.TestCase):
         self.assertIn("TOPIC=p-l99. Never merge.", build)
         self.assertIn("Put nothing in front of make ready", build)
         self.assertIn("make ready takes the session from your environment", build)
+
+    def test_the_first_note_logs_the_lane_description_safe_in_double_quotes(self) -> None:
+        cases = (
+            ({**self.LANE, "title": 'Portal "lane" `data` $HOME \\ check'}, 'WHAT="Portal lane data HOME check"'),
+            ({**self.LANE, "title": "", "brief": "Fix the  thing.\nThen more."}, 'WHAT="Fix the thing."'),
+            ({**self.LANE, "what": "Given line.", "title": "t"}, 'WHAT="Given line."'),
+        )
+        for lane, what in cases:
+            with self.subTest(what=what):
+                build = self.run_flow("lane", {}, {"project": "wiki/projects/x.md", "lanes": [lane]})["calls"][0]
+                self.assertIn(f'TEXT="build started" {what} (the lane', build["prompt"])
+
+    def test_a_lane_with_no_description_is_not_built(self) -> None:
+        lane = {**self.LANE, "title": "", "brief": "  "}
+        out = self.run_flow("lane", {"build": self.built(["x"])}, {"project": "wiki/projects/x.md", "lanes": [lane]})
+        self.assertEqual([], out["calls"])
+        (got,) = out["result"]
+        self.assertEqual((got["ready"], got["pr"]), (False, None))
+        self.assertIn("P-L99 has no description", got["stop"])
 
     def test_the_progress_note_stays_in_the_worktree(self) -> None:
         build = self.run_flow("lane", {}, {"lanes": [self.LANE]})["calls"][0]["prompt"]
@@ -422,15 +448,14 @@ class Lane(unittest.TestCase):
         },
     }
 
-    def ux_answers(self, nav: tuple[float, float] = (8, 7)) -> dict:
+    def ux_answers(self, nav: float = 7.5) -> dict:
         def got(scores: dict) -> dict:
             areas = [{"area": k, "score": v, "measured": f"{k} m"} for k, v in scores.items()]
             return {**self.AREAS, "areas": areas}
 
         return {
             "read cards": self.CARDS,
-            "measure ux slice 1": got({"Nav": nav[0], "Mobile": 6}),
-            "measure ux slice 2": got({"Nav": nav[1], "Mobile": 7}),
+            "measure ux script": {**got({"Nav": nav, "Mobile": 6.5}), "errors": {}, "unreached": []},
             "measure ux Content": got({"Content": 9}),
         }
 
@@ -441,7 +466,7 @@ class Lane(unittest.TestCase):
             {"categories": ["ux", "ax"], "label": "after x", "date": "2026-12-06"},
         )
         types = {c["label"]: c["agentType"] for c in out["calls"]}
-        self.assertEqual("site-reviewer", types["measure ux slice 1"])
+        self.assertEqual("site-reviewer", types["measure ux script"])
         self.assertEqual("site-reviewer", types["measure ux Content"])
         self.assertEqual("repo-auditor", types["measure ax"])
         self.assertEqual(9, out["result"]["written"]["pr"])
@@ -450,24 +475,30 @@ class Lane(unittest.TestCase):
         self.assertEqual("worktree", next(c["isolation"] for c in out["calls"] if c["label"] == "write scores"))
         self.assertIn("report_card_measures.py --commit origin/main", out["calls"][0]["prompt"])
 
-    def test_rescore_briefs_each_ux_slice_with_its_page_list(self) -> None:
-        out = self.run_flow("rescore", self.ux_answers(), {"categories": ["ux"], "date": "2026-12-06"})
+    def test_rescore_scores_ux_by_the_script_and_judges_only_content(self) -> None:
+        cards = {**self.CARDS, "ux": {**self.CARDS["ux"], "areas": ["Nav", "Mobile", "Content", "Nav"]}}
+        out = self.run_flow(
+            "rescore", {**self.ux_answers(), "read cards": cards}, {"categories": ["ux"], "date": "2026-12-06"}
+        )
         prompts = {c["label"]: c["prompt"] for c in out["calls"]}
-        self.assertIn("about, history\n", prompts["measure ux slice 1"])
-        self.assertIn("crew/ck1; and also the /ai/ pages", prompts["measure ux slice 2"])
-        self.assertNotIn("about, history", prompts["measure ux slice 2"])
-        for n in (1, 2):
-            self.assertIn("these pages and no others, the same pages as last time", prompts[f"measure ux slice {n}"])
-            self.assertIn("Nav, Mobile.", prompts[f"measure ux slice {n}"])
-            self.assertIn("- With JS off: fetch the live HTML.", prompts[f"measure ux slice {n}"])
-        self.assertIn("- Content: one site-reviewer, site-wide.", prompts["measure ux Content"])
+        self.assertEqual(
+            ["read cards", "measure ux script", "measure ux Content", "write scores"],
+            [c["label"] for c in out["calls"]],
+        )
+        script = prompts["measure ux script"]
+        self.assertIn("- m1: make ux-measure COMMIT=origin/main JSON=1", script)
+        self.assertIn("never change a score or a measurement, and never score an area yourself", script)
+        self.assertIn("These 2 areas: Nav, Mobile.", script)
+        self.assertIn('its "errors" names any page, or its "unreached" names any link, put m1 in not_run', script)
+        content = prompts["measure ux Content"]
+        self.assertIn("- m1: Content: one site-reviewer, site-wide.", content)
+        self.assertIn("the fixed checklist tools/agent/ux_content.toml", content)
         write = json.loads(prompts["write scores"].split("\n", 2)[2].rsplit("\nReturn", 1)[0])
         self.assertEqual(1, len(write))
-        areas = {a["area"]: a["score"] for a in write[0]["areas"]}
-        # why: Nav 8 and 7 is 7.5 on the half; the card is the mean of Nav 7.5, Mobile 6.5 and Content 9
-        self.assertEqual({"Nav": 7.5, "Mobile": 6.5, "Content": 9}, areas)
+        self.assertEqual({"Nav": 7.5, "Mobile": 6.5, "Content": 9}, {a["area"]: a["score"] for a in write[0]["areas"]})
+        # why: the card is the mean of the script's Nav 7.5 and Mobile 6.5 and the judged Content 9
         self.assertEqual(7.7, write[0]["value"])
-        self.assertIn("Slice 1 (8): Nav m Slice 2 (7): Nav m", write[0]["areas"][0]["measured"])
+        self.assertEqual("Nav m", write[0]["areas"][0]["measured"])
 
     def test_rescore_never_scores_ux_without_its_slices_or_with_a_slice_missing(self) -> None:
         args = {"categories": ["ux"], "date": "2026-12-06"}
@@ -482,10 +513,19 @@ class Lane(unittest.TestCase):
                 self.assertEqual(["ux"], out["result"]["missing"])
                 self.assertFalse(any(c["label"].startswith(("measure", "write")) for c in out["calls"]))
         two = self.ux_answers()
+        script = two["measure ux script"]
         for label, answer in (
-            ("measure ux slice 2", None),
-            ("measure ux slice 2", {**two["measure ux slice 2"], "not_run": ["375 px: no Chrome"]}),
-            ("measure ux slice 2", {**two["measure ux slice 2"], "areas": two["measure ux slice 2"]["areas"][:1]}),
+            ("measure ux script", None),
+            ("measure ux script", {**script, "not_run": [{"measure": "m1", "why": "no Chrome"}]}),
+            ("measure ux script", {**script, "areas": script["areas"][:1]}),
+            ("measure ux script", self.ux_answers(nav=7.3)["measure ux script"]),
+            ("measure ux script", self.ux_answers(nav=11)["measure ux script"]),
+            # why: the script's errors are checked in code, so an empty not_run cannot pass unmeasured pages
+            ("measure ux script", {**script, "errors": {"/crew/": "no load event"}}),
+            ("measure ux script", {k: v for k, v in script.items() if k != "errors"}),
+            # why: a link not reached is a network failure, not a broken link; the card is not measured
+            ("measure ux script", {**script, "unreached": ["https://www.hartrailroad.com/crew/"]}),
+            ("measure ux script", {k: v for k, v in script.items() if k != "unreached"}),
             ("measure ux Content", {**two["measure ux Content"], "commit": "d"}),
         ):
             with self.subTest(label=label, answer=answer):
@@ -502,6 +542,7 @@ class Lane(unittest.TestCase):
             {},
             {**areas, "areas": []},
             {**areas, "value": None},
+            {**areas, "not_run": [{"measure": "m1", "why": "no checkout"}]},
             {**areas, "not_run": ["check_data.py: no checkout"]},
             {k: v for k, v in areas.items() if k != "not_run"},
             {**areas, "areas": [{"area": "a", "score": 8, "measured": " "}]},
@@ -525,10 +566,75 @@ class Lane(unittest.TestCase):
     def test_rescore_names_the_measures_and_asks_which_did_not_run(self) -> None:
         out = self.run_flow("rescore", {"read cards": self.CARDS}, {"categories": ["data"], "date": "2026-12-06"})
         measure = next(c["prompt"] for c in out["calls"] if c["label"] == "measure data")
-        self.assertIn("- Run check_data.py.", measure)
-        self.assertIn("goes in not_run with why", measure)
+        self.assertIn("- m1: Run check_data.py.", measure)
+        self.assertIn("goes in not_run as {measure: its id, why}", measure)
+        self.assertIn("a check outside the list, a site that refused a request", measure)
         self.assertIn("never carry a last score forward", measure)
         self.assertIn("the agent returned nothing", out["result"]["not_measured"]["data"])
+
+    def test_rescore_not_run_takes_only_the_listed_measure_ids(self) -> None:
+        cards = {**self.CARDS, "measures": {**self.CARDS["measures"], "data": ["Run check_data.py.", "Count rows."]}}
+        out = self.run_flow(
+            "rescore", {**self.ux_answers(), "read cards": cards}, {"categories": ["ux", "data"], "date": "2026-12-06"}
+        )
+        schemas = {
+            c["label"]: c["schema"]["properties"]["not_run"] for c in out["calls"] if c["label"].startswith("measure")
+        }
+        enum = lambda s: s["items"]["properties"]["measure"]["enum"]  # noqa: E731
+        self.assertEqual(["m1", "m2"], enum(schemas["measure data"]))
+        self.assertEqual(["m1"], enum(schemas["measure ux script"]))
+        self.assertEqual(["m1"], enum(schemas["measure ux Content"]))
+        script = next(c["schema"] for c in out["calls"] if c["label"] == "measure ux script")
+        self.assertIn("errors", script["required"])
+        content = next(c["schema"] for c in out["calls"] if c["label"] == "measure ux Content")
+        self.assertNotIn("errors", content["properties"])
+        self.assertEqual(["measure", "why"], schemas["measure data"]["items"]["required"])
+
+    def test_rescore_names_a_measure_that_did_not_run_by_its_text(self) -> None:
+        missed = {**self.AREAS, "not_run": [{"measure": "m1", "why": "no checkout"}]}
+        out = self.run_flow(
+            "rescore",
+            {"read cards": self.CARDS, "measure data": missed},
+            {"categories": ["data"], "date": "2026-12-06"},
+        )
+        self.assertEqual("did not run: m1 (Run check_data.py.): no checkout", out["result"]["not_measured"]["data"])
+        self.assertIsNone(out["result"]["written"])
+
+    def test_rescore_ships_on_a_branch_of_its_own(self) -> None:
+        out = self.run_flow(
+            "rescore",
+            {**self.ux_answers(), "measure ax": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+            {"categories": ["ux", "ax"], "date": "2026-12-06"},
+        )
+        write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
+        self.assertIn("TOPIC=rescore-2026-12-06-ux-ax-c. Never merge.", write)
+        self.assertNotIn("TOPIC=rescore-2026-12-06.", write)
+
+    def test_rescore_branch_ends_with_the_measured_commit_not_the_clock(self) -> None:
+        sha = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b"
+        out = self.run_flow(
+            "rescore",
+            {
+                "read cards": self.CARDS,
+                "measure data": {**self.AREAS, "commit": sha},
+                "write": {"pr": 9, "slips": [], "left": ""},
+            },
+            {"categories": ["data"], "date": "2026-12-06"},
+        )
+        write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
+        self.assertIn("TOPIC=rescore-2026-12-06-data-1a2b3c4. Never merge.", write)
+        self.assertEqual(9, out["result"]["written"]["pr"])
+
+    def test_rescore_counts_up_when_its_branch_already_exists(self) -> None:
+        out = self.run_flow(
+            "rescore",
+            {**self.ux_answers(), "measure ax": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+            {"categories": ["ux", "ax"], "date": "2026-12-06"},
+        )
+        write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
+        self.assertIn("branch agent/claude/rescore-2026-12-06-ux-ax-c already exists", write)
+        self.assertIn("TOPIC=rescore-2026-12-06-ux-ax-c-2, then -3", write)
+        self.assertIn("never shorten TOPIC or name the branch by hand", write)
 
     def test_rescore_with_a_broken_ux_section_still_measures_the_others(self) -> None:
         cards = {"measures": {"data": ["Run check_data.py."]}, "ux_error": "Website UX lists no slices"}

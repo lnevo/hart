@@ -440,3 +440,29 @@
     display: none;
   }
 }
+
+/* Show more under a photo grid (js/photo-viewer.js): the button is a 40px tap target on every screen. */
+.show-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.show-more[hidden],
+.show-more button[hidden] {
+  display: none;
+}
+
+.show-more .show-more-btn {
+  font: inherit;
+  font-weight: 700;
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+  padding: 0.5rem 1.25rem;
+}
+
+.show-more p {
+  margin: 0;
+}
