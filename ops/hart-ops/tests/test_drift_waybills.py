@@ -1,4 +1,5 @@
 import csv
+import importlib.util
 import json
 import sys
 import tempfile
@@ -11,7 +12,7 @@ from unittest import mock
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.root import use  # noqa: E402
+from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
 
@@ -20,6 +21,14 @@ from drift_kinds import registry, waybill  # noqa: E402
 from drift_kinds.core import Kind  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures/drift_waybills"
+MASTER = waybill.spot_waybills.PATH
+
+
+def load_check_data():
+    spec = importlib.util.spec_from_file_location("check_data", REPO_ROOT / "tools/ops/check_data.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def rows(name: str) -> list[dict[str, object]]:
@@ -100,6 +109,100 @@ class WaybillDriftTests(unittest.TestCase):
         expected, found, missing, extra = waybill.match(cards, [ship], locations, {})
         self.assertEqual((list(found), missing, extra), (["2"], ["1"], []))
 
+    SHENANGO = {
+        "traffic": "industry",
+        "card_kind": "loaded",
+        "industry": "Shenango Inc.",
+        "usage": "K-2",
+        "spots": "2",
+        "flow": "OUT",
+        "commodity": "Coke",
+        "car_type": "Hopper",
+        "route_from": "",
+        "route_to": "U.S. Steel",
+        "via": "CSX",
+    }
+    USS = {"rpt_station": "U.S. Steel", "station_name": "Mckeesport-PA"}
+    COKE_USS = {
+        "code": "COKE-USS",
+        "commodity": "COKE",
+        "car_code": "HM",
+        "loading_location": "SHEN",
+        "unloading_location": "USS",
+    }
+
+    def test_a_card_whose_usage_has_no_sts_location_matches_at_industry_level(self) -> None:
+        locations = {"SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"}, "USS": self.USS}
+        expected, found, missing, extra = waybill.match(
+            {"89": self.SHENANGO}, [self.COKE_USS], locations, {"HM": "Hopper"}
+        )
+        self.assertEqual((missing, extra, list(found)), ([], [], ["89"]))
+        self.assertEqual(sorted(expected["89"]), ["car_type", "to", "via"])
+        diffs = waybill.field_diffs(expected, found, {f: f for f in waybill.FIELDS})
+        self.assertEqual(diffs, [])
+
+    def test_a_card_whose_usage_has_its_own_sts_location_compares_the_end_and_spots(self) -> None:
+        locations = {"SHEN": {"rpt_station": "Shenango Inc., K-2", "spot": "3"}, "USS": self.USS}
+        expected, found, missing, extra = waybill.match({"89": self.SHENANGO}, [self.COKE_USS], locations, {})
+        self.assertEqual((missing, extra), ([], []))
+        diffs = {
+            (d.car_id, d.field): (d.repo, d.tool) for d in waybill.field_diffs(expected, found, {"spots": "spots"})
+        }
+        self.assertEqual(diffs, {("89", "spots"): ("2", "3")})
+        self.assertEqual(expected["89"]["from"], "Shenango Inc., K-2")
+
+    def test_a_card_with_its_own_location_does_not_match_the_industry_alone(self) -> None:
+        locations = {
+            "SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"},
+            "K2": {"rpt_station": "Shenango Inc., K-2", "spot": "2"},
+            "USS": self.USS,
+        }
+        _, _, missing, extra = waybill.match({"89": self.SHENANGO}, [self.COKE_USS], locations, {})
+        self.assertEqual((missing, extra), (["89"], ["COKE-USS"]))
+
+    RELOAD = {
+        "code": "COKE-RELOAD-SHEN",
+        "commodity": "COKE",
+        "loading_location": "SCALE",
+        "unloading_location": "SHEN",
+    }
+    SCALE = {
+        "SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"},
+        "SCALE": {"rpt_station": "", "station_name": "South Yard"},
+    }
+
+    def test_via_none_matches_a_shipment_with_no_offline_party(self) -> None:
+        card = self.SHENANGO | {"via": "none", "flow": "IN", "route_from": "", "route_to": ""}
+        expected, found, missing, extra = waybill.match({"95": card}, [self.RELOAD], self.SCALE, {})
+        self.assertEqual((missing, extra), ([], []))
+        self.assertEqual(waybill.field_diffs(expected, found, {f: f for f in waybill.FIELDS}), [])
+
+    def test_a_road_on_a_card_whose_shipment_has_no_offline_party_is_a_difference(self) -> None:
+        card = self.SHENANGO | {"via": "CSX", "flow": "IN", "route_from": "", "route_to": ""}
+        expected, found, _, _ = waybill.match({"95": card}, [self.RELOAD], self.SCALE, {})
+        diffs = [(d.field, d.repo, d.tool) for d in waybill.field_diffs(expected, found, {"via": "via"})]
+        self.assertEqual(diffs, [("via", "CSX", "none")])
+
+    def test_the_master_requires_via_on_every_card(self) -> None:
+        check_data = load_check_data()
+        sidecar = MASTER.with_name("HART_Spot_Waybills.columns.csv")
+        self.assertEqual(check_data.Checker().check(sidecar), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / sidecar.name
+            copy.write_text(sidecar.read_text(encoding="utf-8"), encoding="utf-8")
+            with MASTER.open(newline="", encoding="utf-8") as fh:
+                table = list(csv.DictReader(fh))
+            for row in table:
+                if row["card_id"] in ("41", "95"):
+                    row["via"] = ""
+            with (Path(tmp) / MASTER.name).open("w", newline="", encoding="utf-8") as fh:
+                out = csv.DictWriter(fh, fieldnames=list(table[0]), lineterminator="\n")
+                out.writeheader()
+                out.writerows(table)
+            problems = check_data.Checker().check(copy)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("via is required: 41; 95", problems[0])
+
     def test_empty_car_cards_are_left_out(self) -> None:
         side = self.sides()[0]
         self.assertNotIn("3", side.missing)
@@ -125,21 +228,11 @@ class WaybillDriftTests(unittest.TestCase):
         self.assertEqual(side.name, "CC waybill inventory")
         self.assertEqual(side.missing, ["COKE-USS"])
         self.assertEqual(side.extra, ["RETIRED-CODE"])
-        self.assertEqual(
-            side.mismatches,
-            [
-                {
-                    "car_id": "ARIS-PELLETS-IN-DOW",
-                    "field": "description",
-                    "repo": "Dow Chemical (Midland, MI) to Aristech Chemical Corp.",
-                    "tool": "Dow Chemical (Midland, MI) to Aristech Plastics",
-                }
-            ],
-        )
 
-    def test_inventory_counts_and_status_are_not_drift(self) -> None:
+    def test_the_printed_description_counts_and_status_are_not_drift(self) -> None:
         side = self.sides()[2]
-        self.assertEqual({d["field"] for d in side.mismatches}, {"description"})
+        self.assertEqual(side.mismatches, [])
+        self.assertIn("the description is the text of labels already printed and is not compared", side.note)
 
     def test_a_missing_inventory_is_not_compared(self) -> None:
         side = self.sides(inventory=self.snapshot / "none.csv")[2]
@@ -154,7 +247,7 @@ class WaybillDriftTests(unittest.TestCase):
             self.assertEqual(drift.main([]), 0)
         text = out.getvalue()
         self.assertIn("waybill: CC waybill inventory", text)
-        self.assertIn("Total waybills: 3 missing, 4 not in the master, 7 field differences, 1 listed twice", text)
+        self.assertIn("Total waybills: 3 missing, 4 not in the master, 6 field differences, 1 listed twice", text)
 
 
 class SquashTests(unittest.TestCase):

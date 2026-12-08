@@ -55,6 +55,8 @@ class SeedHelpers(Protocol):
 
     def load_added_cars(self, hart_dir: Path) -> dict[str, dict[str, str]]: ...
 
+    def roster_ids_with_final_images(self, metadata_csv: Path, final_dir: Path, roster_xml: Path) -> set[str]: ...
+
 
 def seed_helpers() -> tuple[SeedHelpers, None] | tuple[None, str]:
     """(generate_hart_seed, None), or (None, reason) when the sts-helpers submodule cannot load."""

@@ -21,6 +21,7 @@ import drift  # noqa: E402
 import sts_snapshot  # noqa: E402
 from car_live_sts import LiveCar, live_sts_diffs  # noqa: E402
 from car_records import CarRow  # noqa: E402
+from car_repo import row_id  # noqa: E402
 from drift_kinds import sts  # noqa: E402
 
 PASSENGERS = frozenset({"Caboose", "Coach"})
@@ -152,10 +153,21 @@ class CarSideTests(Fixture):
             car_row("BO", "2235", "Locomotive"),
         ]
 
-    def side(self, cars: list[dict[str, Any]] | None, passengers: frozenset[str] | None = PASSENGERS) -> drift.Side:
+    def side(
+        self,
+        cars: list[dict[str, Any]] | None,
+        passengers: frozenset[str] | None = PASSENGERS,
+        ready: frozenset[str] | None = None,
+    ) -> drift.Side:
         if cars is not None:
             write_json(self.snap / "cars.json", cars)
-        return sts.car_side(self.snap, self.rows, lambda: (passengers, "no seed here"))
+        everyone = frozenset(row_id(r) for r in self.rows)
+        return sts.car_side(
+            self.snap,
+            self.rows,
+            lambda: (passengers, "no seed here"),
+            lambda: (everyone if ready is None else ready, ""),
+        )
 
     def test_identity_drift_and_session_state_left_out(self) -> None:
         side = self.side(
@@ -193,6 +205,21 @@ class CarSideTests(Fixture):
         live = [LiveCar.from_api(c, "x") for c in cars]
         diffs = [d._asdict() for d in live_sts_diffs(self.rows, live, PASSENGERS)]
         self.assertEqual(self.side(cars).mismatches, diffs)
+
+    def test_a_master_car_not_ready_for_sts_is_not_expected_there(self) -> None:
+        side = self.side([], ready=frozenset({"PRR5", "WM7"}))
+        self.assertEqual(sorted(side.missing), ["PRR5", "WM7"])
+        self.assertIn("master cars not ready for STS and left out: 1", side.note)
+
+    def test_a_car_in_sts_that_is_not_ready_is_still_listed(self) -> None:
+        side = self.side([{"id": 1, "reporting_marks": "NW123", "remarks": "Boxcar 40ft"}], ready=frozenset())
+        self.assertEqual(side.extra, ["NW123"])
+
+    def test_no_rule_for_which_cars_go_to_sts_is_not_compared(self) -> None:
+        write_json(self.snap / "cars.json", [])
+        side = sts.car_side(self.snap, self.rows, lambda: (PASSENGERS, ""), lambda: (None, "no photos here"))
+        self.assertFalse(side.compared)
+        self.assertIn("no photos here", side.note)
 
     def test_no_cars_json_is_not_compared(self) -> None:
         side = self.side(None)

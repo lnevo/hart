@@ -18,6 +18,8 @@ SNAPSHOT = operations.HART_OPS_DATA / "sts_snapshot"
 LOADS = ("loaded", "interchange")
 # why: the card's via is the road of the offline party; each party station is staged by one road (sts_stations.csv)
 ROADS = {"McKees Rocks-PA": "POHC", "Mckeesport-PA": "CSX"}
+# why: a card that reaches no offline party says so (card 95), so a blank via is a missing value, not a match
+NO_ROAD = "none"
 FIELDS = ("via", "from", "to", "spots", "car_type")
 Key = tuple[str, str, str]
 
@@ -26,19 +28,30 @@ def squash(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def card_ends(card: Mapping[str, str]) -> tuple[str, str]:
+def card_ends(card: Mapping[str, str], usage: bool = True) -> tuple[str, str]:
     if card["traffic"] == "interchange":
         return card["route_from"], card["route_to"]
-    spot = f"{card['industry']}, {card['usage']}"
+    spot = f"{card['industry']}, {card['usage']}" if usage else card["industry"]
     return (card["route_from"], spot) if card["flow"] == "IN" else (spot, card["route_to"])
 
 
-def card_want(card: Mapping[str, str]) -> tuple[Key, dict[str, str]]:
-    start, end = card_ends(card)
+def ends_key(start: str, end: str, commodity: str) -> Key:
+    return squash(start), squash(end), squash(commodity)
+
+
+# why: with no STS location for the card's usage, the industry end's track text and the spots are STS's placeholders
+def card_want(card: Mapping[str, str], own_location: bool = True) -> tuple[Key, dict[str, str]]:
+    start, end = card_ends(card, usage=own_location)
     want = {"via": card["via"], "from": start, "to": end, "car_type": card["car_type"]}
     if card["traffic"] == "industry":
         want["spots"] = card["spots"]
-    return (squash(start), squash(end), squash(card["commodity"])), want
+        if not own_location:
+            del want["spots"], want["to" if card["flow"] == "IN" else "from"]
+    return ends_key(start, end, card["commodity"]), want
+
+
+def has_own_location(card: Mapping[str, str], places: set[str]) -> bool:
+    return card["traffic"] != "industry" or squash(f"{card['industry']}, {card['usage']}") in places
 
 
 def shipment_has(
@@ -49,13 +62,13 @@ def shipment_has(
     party = end if end.get("station_name") in ROADS and start.get("station_name") not in ROADS else start
     island = start if party is end else end
     has = {
-        "via": ROADS.get(party.get("station_name", ""), ""),
+        "via": ROADS.get(party.get("station_name", ""), NO_ROAD),
         "from": start.get("rpt_station", ""),
         "to": end.get("rpt_station", ""),
         "spots": island.get("spot", ""),
         "car_type": car_types.get(ship.get("car_code", ""), ""),
     }
-    return (squash(has["from"]), squash(has["to"]), squash(ship["commodity"])), has
+    return ends_key(has["from"], has["to"], ship["commodity"]), has
 
 
 def match(
@@ -70,10 +83,13 @@ def match(
         pool.setdefault(key, []).append((ship["code"], has))
     expected: dict[str, dict[str, str]] = {}
     found: dict[str, dict[str, str]] = {}
-    loads = {card_id: card_want(card) for card_id, card in cards.items() if card["card_kind"] in LOADS}
+    loads = {card_id: card for card_id, card in cards.items() if card["card_kind"] in LOADS}
+    # why: STS keeps Shenango as one location (SHEN-COKE-SHIPPING) with no usage; per-usage locations restore the rest
+    places = {squash(loc.get("rpt_station", "")) for loc in locations.values()}
+    wants = {card_id: card_want(card, has_own_location(card, places)) for card_id, card in loads.items()}
     # why: a card on the wrong road must not take the shipment a later card on the right road matches
     for same_road in (True, False):
-        for card_id, (key, want) in loads.items():
+        for card_id, (key, want) in wants.items():
             options = pool.get(key, [])
             pick = next((o for o in options if not same_road or o[1]["via"] == want["via"]), None)
             if card_id in expected or pick is None:
@@ -104,7 +120,9 @@ def shipment_side(
     empties = sum(1 for c in cards.values() if c["card_kind"] not in LOADS)
     side.note = (
         f"each load card matched to a shipment on shipper, receiver and commodity; the {empties} empty-car cards "
-        "have no shipment and are left out; car type through sts_car_codes.csv"
+        "have no shipment and are left out; car type through sts_car_codes.csv; a card whose usage has no STS location "
+        "of its own (Shenango's one location) is matched on the industry, and its industry end's text and spots are "
+        "not compared"
     )
     first: dict[str, Mapping[str, str]] = {}
     for ship in shipments:
@@ -133,10 +151,13 @@ def text_rows(rows: Mapping[str, object]) -> dict[str, dict[str, str]]:
 
 def inventory_side(path: Path, shipments: Mapping[str, Mapping[str, str]]) -> Side:
     found: Found | None = (waybill_inventory.read(path), []) if path.is_file() else None
-    want = {code: {"description": ship["description"]} for code, ship in shipments.items()}
-    side = compare("waybill", "CC waybill inventory", path, want, found, {"description": "description"})
+    # why: the description is the text on labels already printed, which the owner will not reprint (2026-12-08)
+    side = compare("waybill", "CC waybill inventory", path, {code: {} for code in shipments}, found, {})
     if side.compared:
-        side.note = "shipment codes against sts_shipments.csv; pairs, needs, status and sessions are not drift"
+        side.note = (
+            "shipment codes against sts_shipments.csv, both ways; the description is the text of labels already "
+            "printed and is not compared; pairs, needs, status and sessions are not drift"
+        )
     return side
 
 
