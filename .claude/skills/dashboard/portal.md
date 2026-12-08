@@ -14,7 +14,7 @@ An `ETA` is placed from the note that gives it: `HH:MM` is the first such time f
 
 ## Clean merges
 
-How easily the work merges, not how much (owner, 2026-12-08). Home's first Railroad gauge and a Work tile show the clean-merge rate: the share of today's merged PRs that no process break touched, with the 7-day rate and the daily rates as a line; the Activity tab lists the breaks. `tools/status/merge_flow.py` builds it into work.json's `friction`.
+How easily the work merges, not how much. Home's first Railroad gauge and a Work tile show the clean-merge rate: the share of today's merged PRs that no process break touched, with the 7-day rate and the daily rates as a line; the Activity tab lists the breaks. `tools/status/merge_flow.py` builds it into work.json's `friction`.
 
 A break is the process failing so that someone had to do unexpected work; routine is not one (a guard that redirects once, a lint fix, a missing review line, a passed ETA). Kinds:
 
