@@ -12,8 +12,8 @@ import hartlib.device_map_facts as dm  # noqa: E402
 ROLES = {"block": "track", "occupancy": "track", "turnout": "turnout", "head": "head"}
 
 
-def drow(layer: str, user: str, **cells: str) -> dm.DeviceRow:
-    return dm.DeviceRow(level=2, layer=layer, user_name=user, role=ROLES[layer], **cells)
+def drow(layer: str, user: str, id: str = "", jmri_name: str = "") -> dm.DeviceRow:
+    return dm.DeviceRow(level=2, layer=layer, user_name=user, role=ROLES[layer], id=id, jmri_name=jmri_name)
 
 
 class DeviceMapFacts(unittest.TestCase):

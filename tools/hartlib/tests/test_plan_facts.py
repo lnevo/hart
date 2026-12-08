@@ -58,7 +58,7 @@ class HelixTracks(unittest.TestCase):
         self.assertEqual(
             plan_facts._helix_tops({"helix": {"131A": "Up", 233: "Down"}}, PATH), {"Up": "131A", "Down": "233"}
         )
-        cases = {
+        cases: dict[str, dict[str, object]] = {
             "`helix` is a map of switch to helix track name, not None": {},
             "`helix` is a map of switch to helix track name, not ['Up']": {"helix": ["Up"]},
             "helix entry 131A is named ''": {"helix": {"131A": ""}},
