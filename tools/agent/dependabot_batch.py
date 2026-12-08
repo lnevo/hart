@@ -34,7 +34,8 @@ class Plan(NamedTuple):
 
 
 def run_cmd(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, capture_output=True, text=True, timeout=60, check=False, **kw)
+    # why: a caller's timeout (land's LAND_TIMEOUT) replaces the 60 s default; passing both raised TypeError
+    return subprocess.run(args, capture_output=True, text=True, check=False, **{"timeout": 60, **kw})
 
 
 def open_prs(run: Run = run_cmd) -> list[dict[str, Any]]:

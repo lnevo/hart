@@ -22,9 +22,11 @@ Single tests while iterating; `make static` (about 20 s) before `make ready`, wh
 
 ## Run budget
 
-A subagent stops at its turn limit, `maxTurns` in its `.claude/agents/*.md` frontmatter (30 to 80); Each brief estimates the lane's tool calls; a lane expected to pass about 70% of its agent's limit is split in two. The lane runs `make ready` at the end of each stage, so a stop loses one stage at most, and reports at about 90% of its limit with what is left, not at the limit.
+A subagent stops at its turn limit, `maxTurns` in its `.claude/agents/*.md` frontmatter (read it there; it changes). Each brief estimates the lane's tool calls; a lane expected to pass about 70% of its agent's limit is split in two. The lane runs `make ready` at the end of each stage, so a stop loses one stage at most, and reports at about 90% of its limit with what is left, not at the limit.
 
 A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-11-28).
+
+**Every brief carries the Run budget line**, a read-only one too (advisor, repo-auditor, a review): 17 of the 18 turn-limit stops from 2026-12-01 to 12-07 came from briefs with none, five of them read-only surveys. A survey of "every" rule, check or file names how many it reads, or splits by area. A stopped lane is launched again with only what its report says is left, never the same brief: one generator lane stopped twice on one brief (AX-L2).
 
 A lane that runs `make panels` or SML discovery and also reviews its PR is two lanes: one builds and stops at `make ready`, then a lander runs the remote check and the review. The brief states the lane's estimate.
 

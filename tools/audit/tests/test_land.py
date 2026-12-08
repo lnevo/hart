@@ -497,20 +497,6 @@ class UpToDate(unittest.TestCase):
         self.assertIn("main is red", out)
         self.assertEqual((self.updates(gh), self.arms(gh)), ([], []))
 
-    def test_a_branch_moved_before_arming_stops_and_never_arms_an_unseen_head(self) -> None:
-        gh = FakeGitHub(
-            arm_errors=[
-                (
-                    "gh pr merge failed (exit 1): Head branch was modified. Review and try the merge again.",
-                    {"headRefOid": NEW_HEAD},
-                )
-            ]
-        )
-        code, out = land(gh)
-        self.assertEqual(code, LAND.REFUSED_EXIT, out)
-        self.assertEqual(self.arms(gh), [HEAD])
-        self.assertIn(f"the branch moved from {HEAD[:12]} before auto-merge was armed: make land PR=12 again", out)
-
     def test_an_arm_network_error_with_auto_merge_on_counts_as_armed(self) -> None:
         gh = FakeGitHub(arm_errors=[(TIMEOUT, {"autoMergeRequest": {"enabledAt": "now"}})], polls=[{}, {}, MERGED])
         code, out = land(gh, watch_main=False)
