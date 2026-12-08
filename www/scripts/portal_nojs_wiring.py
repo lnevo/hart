@@ -1,5 +1,3 @@
-"""Stage 7b: the zones-and-devices table in behind/wiring.html's <noscript> (README, Without JavaScript)."""
-
 from __future__ import annotations
 
 import json
