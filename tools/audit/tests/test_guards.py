@@ -396,9 +396,7 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 
-    def test_triage_is_allowed(self) -> None:
-        # A lane sends its /code-review findings through finding-verifier itself; triage.py caps its own
-        # capacity, turns and budget (AX uplift follow-up, 2026-12-08).
+    def test_triage_is_allowed(self) -> None:  # a lane verifies its own findings; triage.py caps capacity and budget
         for command in (
             "make triage PR=12 FINDINGS=/tmp/f.json",
             "make -s triage PR=12",
@@ -410,8 +408,7 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
         for command in ("make land PR=12", "make triage PR=12 && make land PR=12"):
-            with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+            self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2, command)
 
     def test_reading_git_that_writes_or_runs_is_blocked(self) -> None:
         for command in (
