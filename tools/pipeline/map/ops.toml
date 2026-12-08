@@ -988,7 +988,7 @@ label = "drift.py"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/drift.py"
-desc = "make drift (ADR-039 phase 2, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters, the car master image_metadata.csv against HART_MergedCarRoster.xml and both Operations Pro car rosters, and the waybill master HART_Spot_Waybills.csv against the STS shipments (sts_shipments.csv and the snapshot) and the CC waybill inventory's shipment codes. Lists per copy the records missing there, the records not in the master and the identity fields that differ (road, number, type, DCC address; a waybill's car type, road, spots and party names); session state is not drift. Text, or a JSON summary with JSON=. Reads only."
+desc = "make drift (ADR-039 phase 2, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters, the car master image_metadata.csv against HART_MergedCarRoster.xml and both Operations Pro car rosters, and the waybill master HART_Spot_Waybills.csv against the STS shipments (sts_shipments.csv and the snapshot) and the CC waybill inventory's shipment codes. Lists per copy the records missing there, the records not in the master and the identity fields that differ (road, number, type, DCC address; a waybill's road, spots and party names); session state is not drift. Text, or a JSON summary with JSON=. Reads only."
 links = [
   { to = "ops/hart-ops/card_pipeline/drift_kinds", label = "kinds (registry.py)" },
 ]

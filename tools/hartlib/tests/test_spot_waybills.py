@@ -51,6 +51,10 @@ class BadFiles(unittest.TestCase):
         with self.assertRaisesRegex(HartlibError, "not a whole number"):
             sw.read(self.write(f"{HEADER}\nx{',' * (len(sw.NEEDED) - 1)}\n"))
 
+    def test_a_card_with_a_leading_zero_stops(self) -> None:
+        with self.assertRaisesRegex(HartlibError, "not a whole number"):
+            sw.read(self.write(f"{HEADER}\n07{',' * (len(sw.NEEDED) - 1)}\n"))
+
     def test_a_long_row_stops(self) -> None:
         with self.assertRaisesRegex(HartlibError, "more cells"):
             sw.read(self.write(f"{HEADER}\n1{',' * len(sw.NEEDED)}\n"))

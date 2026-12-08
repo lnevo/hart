@@ -66,18 +66,17 @@ def match(
         pool.setdefault(key, []).append((ship["code"], has))
     expected: dict[str, dict[str, str]] = {}
     found: dict[str, dict[str, str]] = {}
-    missing = []
-    for card_id, card in cards.items():
-        if card["card_kind"] not in LOADS:
-            continue
-        key, want = card_want(card)
-        options = pool.get(key, [])
-        if not options:
-            missing.append(card_id)
-            continue
-        pick = next((o for o in options if o[1]["via"] == want["via"]), options[0])
-        options.remove(pick)
-        expected[card_id], found[card_id] = want, pick[1]
+    loads = {card_id: card_want(card) for card_id, card in cards.items() if card["card_kind"] in LOADS}
+    # why: a card on the wrong road must not take the shipment a later card on the right road matches
+    for same_road in (True, False):
+        for card_id, (key, want) in loads.items():
+            options = pool.get(key, [])
+            pick = next((o for o in options if not same_road or o[1]["via"] == want["via"]), None)
+            if card_id in expected or pick is None:
+                continue
+            options.remove(pick)
+            expected[card_id], found[card_id] = want, pick[1]
+    missing = [card_id for card_id in loads if card_id not in expected]
     extra = sorted(code for options in pool.values() for code, _ in options)
     return expected, found, missing, extra
 

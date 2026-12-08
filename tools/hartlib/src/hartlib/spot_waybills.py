@@ -52,7 +52,7 @@ def read(path: Path = PATH) -> dict[str, dict[str, str]]:
         if None in row:
             raise SpotWaybillError(f"{path}:{line}: more cells than the header")
         card = row[KEY] or ""
-        if not card.isdigit():
+        if not (card.isascii() and card.isdigit() and str(int(card)) == card):
             raise SpotWaybillError(f"{path}:{line}: {KEY} {card!r} is not a whole number")
         if card in out:
             raise SpotWaybillError(f"{path}:{line}: {KEY} {card} is already on line {lines[card]}")

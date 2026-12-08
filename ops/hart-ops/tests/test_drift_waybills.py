@@ -80,6 +80,14 @@ class WaybillDriftTests(unittest.TestCase):
         diffs = [d for d in self.sides()[0].mismatches if d["field"] == "via"]
         self.assertEqual(diffs, [])
 
+    def test_a_card_on_the_wrong_road_does_not_take_a_later_cards_shipment(self) -> None:
+        card = {"traffic": "interchange", "card_kind": "interchange", "commodity": "Coal", "route_from": "A"}
+        cards = {"1": card | {"route_to": "B", "via": "POHC"}, "2": card | {"route_to": "B", "via": "CSX"}}
+        locations = {"A": {"rpt_station": "A", "station_name": "Mckeesport-PA"}, "B": {"rpt_station": "B"}}
+        ship = {"code": "S1", "commodity": "COAL", "loading_location": "A", "unloading_location": "B"}
+        expected, found, missing, extra = waybill.match(cards, [ship], locations)
+        self.assertEqual((list(found), missing, extra), (["2"], ["1"], []))
+
     def test_empty_car_cards_are_left_out(self) -> None:
         side = self.sides()[0]
         self.assertNotIn("3", side.missing)
