@@ -37,8 +37,7 @@ LIMITS = {".py": 800, ".js": 800, ".sh": 500}
 # (tools/audit/tests/test_manifest_scans.py)
 SCAN_GLOBS = tuple(f"**/*{suffix}" for suffix in LIMITS)
 # Code this repo does not grow: vendored or submodule code, the archive (the third-party STRR speed-match scripts
-# are there) and parked features (docs/parked/UNPARK.md). The same set ruff.toml leaves out. No vendored or minified
-# .js is tracked outside them (2026-11-25: the longest .js lines are hand-written data in www/exam/run.js).
+# are there) and parked features (docs/parked/UNPARK.md). The same set ruff.toml leaves out.
 EXCLUDED = ("archive/", "external/", "reference/", "tools/cats/src-repo/", "jmri/layouts/hart/parked/")
 WARN_SHARE = 0.9
 
@@ -68,10 +67,13 @@ def warn_at(limit: int) -> int:
     return int(limit * WARN_SHARE)
 
 
+# why: third-party code at any depth is kept as it came (npm installs, vendor/ with its VENDOR.txt), never graded
+VENDOR_DIRS = frozenset({"node_modules", "vendor"})
+
+
 def in_scope(path: str) -> bool:
-    """A kind LIMITS covers, outside EXCLUDED and outside node_modules (an npm install's untracked vendor code, which
-    .gitignore does not leave out)."""
-    return limit_of(path) is not None and not path.startswith(EXCLUDED) and "node_modules" not in path.split("/")[:-1]
+    """A kind LIMITS covers, outside EXCLUDED and outside any VENDOR_DIRS folder."""
+    return limit_of(path) is not None and not path.startswith(EXCLUDED) and VENDOR_DIRS.isdisjoint(path.split("/")[:-1])
 
 
 def tracked(root: Path | None = None) -> list[str]:

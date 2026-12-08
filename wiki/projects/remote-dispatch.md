@@ -1,6 +1,6 @@
 # Remote dispatcher
 
-Status: active
+Status: paused (2026-12-08, by the owner: a plan on the to-do list, not open work; picked back up when the owner is ready)
 Goal: Lets a dispatcher outside the house run a session over the home VPN, talking to crews on the FRS radio. The voice link, remote JMRI profile and invite portal are built; a phone test, the radio cable, instructions and a first session remain.
 
 Opened 2026-12-03. Stage 1 waits on the radio hardware; the rest can go ahead.
