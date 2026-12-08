@@ -30,6 +30,15 @@ ENGINE_FIELDS = {"road_name": "roadName", "road_number": "roadNumber", "loco_typ
 MERGED_CAR_FIELDS = {"roster_road": "roadName", "road_number": "roadNumber", "car_type": "type"}
 OPS_CAR_FIELDS = {c: a for c, a in OPS_FIELDS.items() if a in ("roadName", "roadNumber")}
 LIMIT = 20
+# why: drift in a copy no step writes is a stale file; the report says where each snapshot comes from
+COPY_NOTES = {
+    "ops/hart-ops/data/OperationsEngineRoster.xml": (
+        "a snapshot no step writes; engine_lookup.py reads it for the loco card text (docs/data/drift.md)"
+    ),
+    "ops/hart-ops/data/OperationsCarRoster.xml": (
+        "written from the merged roster by bin/cars publish (export_operations_roster.py)"
+    ),
+}
 Found = tuple[dict[str, dict[str, str]], list[str]]
 
 
@@ -67,7 +76,7 @@ def compare(
     fields: Mapping[str, str],
     master_ids: set[str] | None = None,
 ) -> Side:
-    side = Side(kind, name, rel(path))
+    side = Side(kind, name, rel(path), note=COPY_NOTES.get(rel(path), ""))
     if found is None:
         side.compared = False
         side.note = "file is missing"
@@ -176,6 +185,8 @@ def report(sides: list[Side], show_all: bool = False) -> list[str]:
         if not side.compared:
             lines.append(f"  Not compared: {side.note}")
             continue
+        if side.note:
+            lines.append(f"  About this copy: {side.note}")
         lines.append(f"  Records there: {side.count}")
         lines.append(f"  Missing there: {len(side.missing)} {listed(side.missing, show_all)}".rstrip())
         lines.append(f"  Not in the master: {len(side.extra)} {listed(side.extra, show_all)}".rstrip())
