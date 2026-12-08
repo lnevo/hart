@@ -1,5 +1,3 @@
-"""lane.js apply lanes (data-phase3, PRs #1930-#1932): the brief is applied with no finding left; the head must move."""
-
 from __future__ import annotations
 
 import json
