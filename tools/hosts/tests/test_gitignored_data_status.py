@@ -79,6 +79,37 @@ class ReportTest(unittest.TestCase):
         dump = status.when(status.dt.datetime.fromtimestamp(T0))
         self.assertIn(f"  Pi database dump: {dump}", self.section("sts-pi (live STS)"))
 
+    def test_a_fresh_pi_dump_does_not_hide_an_old_windows_push(self) -> None:
+        self.backups.mkdir()
+        (self.backups / "win-last-ok").write_text("2000-01-01 00:00:00\n", encoding="utf-8")
+        touch(self.sts / "pi/db/sts_db3_20260101-000000.sql.gz", T0)
+        touch(self.sts / "pi/backups/web.sql", T0)
+        self.assertEqual(self.section("sts-pi (live STS)")[-1], "  CHANGED SINCE the newest backup (2000-01-01 00:00)")
+
+    def test_the_pi_dumps_alone_are_no_backup_of_the_pi_copy(self) -> None:
+        touch(self.sts / "pi/db/sts_db3_20260101-000000.sql.gz", T0)
+        self.assertEqual(self.section("sts-pi (live STS)")[-1], "  NO BACKUP")
+
+    def test_an_empty_set_with_a_stamp_is_empty(self) -> None:
+        (self.main / "media").mkdir(parents=True)
+        self.backups.mkdir()
+        (self.backups / "win-last-ok").write_text("2030-01-01 00:00:00\n", encoding="utf-8")
+        self.assertEqual(self.section("media")[1:], ["  Windows weekly push: 2030-01-01 00:00", "  EMPTY"])
+
+    def test_a_file_count_other_than_at_the_push_is_flagged(self) -> None:
+        touch(self.main / "media/a.png", T0)
+        touch(self.main / "media/b.png", T0)
+        (self.main / "media/link.png").symlink_to(self.main / "media/a.png")
+        self.backups.mkdir()
+        (self.backups / "win-last-ok").write_text("2030-01-01 00:00:00\n", encoding="utf-8")
+        (self.backups / "win-last-counts").write_text("media 2\ncar-cards 3\n", encoding="utf-8")
+        self.assertEqual(self.section("media")[1:], ["  Windows weekly push: 2030-01-01 00:00"])
+        (self.main / "media/b.png").unlink()
+        self.assertEqual(
+            self.section("media")[1:],
+            ["  Windows weekly push: 2030-01-01 00:00", "  CHANGED SINCE the Windows weekly push: 2 files then, 1 now"],
+        )
+
     def test_the_mac_database_newer_than_its_backups_is_flagged(self) -> None:
         touch(self.sts / "backups/sts.sql", T0)
         touch(self.sts / "database/ibdata1", T0 + DAY)
