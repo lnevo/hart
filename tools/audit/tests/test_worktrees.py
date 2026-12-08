@@ -1,7 +1,6 @@
 """Agent worktrees: the sweep removes only merged, clean worktrees; the main checkout stays on main.
 
-Temporary repos stand in for hart; GitHub is replaced by a dict of merged PR heads, so
-nothing here touches the network or the real worktrees.
+Temporary repos stand in for hart; GitHub is replaced by a dict of merged PR heads, so nothing here touches the network.
 """
 
 from __future__ import annotations
@@ -38,6 +37,7 @@ def load(path: Path, name: str):
 
 
 WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_test")
+mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 
 
 def sh(*args: str, cwd: str) -> str:

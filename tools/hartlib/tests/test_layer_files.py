@@ -1,9 +1,11 @@
 """hartlib.layer_files: one file per layer kind, a section per sheet, read and written in one format."""
 
 import json
+import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -334,6 +336,28 @@ class PreferencesGenerated(unittest.TestCase):
             self.assertEqual(L.view(self.data), folder)
             self.assertFalse((folder / "preferences.json").is_symlink())
             self.assertIn("detail_sheets", json.loads((folder / "preferences.json").read_text())["staging"])
+
+    def test_the_view_cache_keeps_the_newest_views_and_any_used_in_the_grace_time(self) -> None:
+        with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
+            base = Path(cache) / "plan-merged"
+            now = time.time()
+            old = [base / f"{n:012x}" for n in range(25)]
+            for n, folder in enumerate(old):
+                folder.mkdir(parents=True)
+                (folder / "plan_overrides.json").write_text("{}", encoding="utf-8")
+                os.utime(folder, (now - 3600 - n, now - 3600 - n))
+            recent = [base / "aaaaaaaaaaa0", base / "aaaaaaaaaaa1"]
+            for folder in recent:
+                folder.mkdir()
+            (base / "not-a-view").mkdir()
+            current = L.view(self.data)
+            self.assertEqual(current.parent, base)
+            kept = sorted(p.name for p in base.iterdir())
+            expected = old[: L.VIEWS_KEPT - 1 - len(recent)] + recent + [current, base / "not-a-view"]
+            self.assertEqual(kept, sorted(p.name for p in expected))
+            os.utime(current, (now - 3600 * 24, now - 3600 * 24))
+            self.assertEqual(L.view(self.data), current)
+            self.assertGreater(current.stat().st_mtime, now - 60)
 
     def test_the_repo_files_split_detail_sheets_out_of_the_hand_file(self) -> None:
         self.assertNotIn("detail_sheets", L.read("preferences", "staging"))

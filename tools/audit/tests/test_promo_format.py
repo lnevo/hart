@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -61,6 +62,43 @@ class Tables(unittest.TestCase):
     def test_quick_photo_focus_lies_inside_the_photo(self) -> None:
         for q in promo_shots.BUILD_QUICK:
             self.assertTrue(0 <= q.focus.x <= 1 and 0 <= q.focus.y <= 1, q)
+
+
+class Cards(unittest.TestCase):
+    """page_shot and phone_scroll on a plain capture, without the site captures."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.shot = Path(tmp.name) / "page.png"
+        TP.Image.new("RGB", (1080, 4000), (200, 10, 10)).save(self.shot)
+        self.fmt = TP.FORMATS["vertical"]
+
+    def test_page_shot_reads_the_region_from_its_page(self) -> None:
+        gen = TP.page_shot(self.fmt, {"page": self.shot}, promo_shots.Region("page", 100, 900, 0, 1080, 0))
+        frames = list(gen(6))
+        self.assertEqual([f.size for f in frames], [(1080, 1920)] * 6)
+        self.assertEqual(frames[-1].getpixel((540, 960)), (200, 10, 10))
+
+    def test_page_shot_of_a_page_not_captured_is_a_key_error(self) -> None:
+        with self.assertRaises(KeyError):
+            TP.page_shot(self.fmt, {}, promo_shots.Region("page", 0, 10, 0, 1080, 0))
+
+    def test_a_tilted_card_differs_from_a_level_one(self) -> None:
+        shots = {"page": self.shot}
+        level = next(TP.page_shot(self.fmt, shots, promo_shots.Region("page", 0, 900, 0, 1080, 0))(4))
+        tilted = next(TP.page_shot(self.fmt, shots, promo_shots.Region("page", 0, 900, 0, 1080, 3))(4))
+        self.assertNotEqual(level.tobytes(), tilted.tobytes())
+
+    def test_phone_scroll_holds_then_scrolls(self) -> None:
+        TP.Image.new("RGB", (1080, 2000), (0, 0, 0)).save(self.shot)
+        page = TP.Image.open(self.shot)
+        page.paste((255, 255, 255), (0, 1000, 1080, 2000))
+        page.save(self.shot)
+        frames = list(TP.phone_scroll(self.fmt, self.shot, TP.Scroll(travel=2000, start=0, hold=0.5))(4))
+        self.assertEqual(frames[0].tobytes(), frames[1].tobytes())
+        self.assertNotEqual(frames[0].tobytes(), frames[-1].tobytes())
+        self.assertEqual(frames[-1].size, (1080, 1920))
 
 
 if __name__ == "__main__":

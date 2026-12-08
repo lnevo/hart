@@ -55,21 +55,25 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
-from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs
-from orient_overlap import short_line, statuses_cached, worktree_status
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
-# this folder is on sys.path when the script runs; the tests add it
-from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders
+hartlib.root.use("tools/ops", "tools/agent")
+from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs  # noqa: E402
+from orient_overlap import short_line, statuses_cached, worktree_status  # noqa: E402
+from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders  # noqa: E402
+from orient_deploy import first_line, summarize_deploy  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agent"))
-from decisions import orient_lines as answer_lines
-from housekeeping import main_state
-from eta import late_lines as eta_lines
-from progress_keep import notes as progress_notes
+from decisions import orient_lines as answer_lines  # noqa: E402
+from housekeeping import main_state  # noqa: E402
+from eta import late_lines as eta_lines  # noqa: E402
+from progress_keep import notes as progress_notes  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
 WORKTREES = Path(".claude/worktrees")  # under the main checkout: where make wt and Claude Code put worktrees
 BASE = "origin/main"
@@ -96,14 +100,6 @@ class Tree:
     lock: str  # "", "session running", "session ended", or "locked: <reason>" for a lock with no session pid
     ahead: int | None = 0  # None when origin/main is not in the repo, so the count is unknown
     last: datetime | None = None
-
-
-@dataclass
-class DeployNote:
-    """A line of a host's deploy status; paths counts the path lines listed under it when it ends in ":"."""
-
-    text: str
-    paths: int = 0
 
 
 # ---------------------------------------------------------------- git
@@ -218,10 +214,7 @@ def read_claims(trees: list[Tree], wt: ModuleType) -> tuple[list[tuple[Claim, st
     for t in trees:
         if not os.path.isdir(t.path):
             if listed is None:
-                try:
-                    listed = {os.path.realpath(w.path) for w in wt.worktrees(ROOT)}
-                except wt.GitCommandError as err:
-                    raise OrientError(str(err)) from err
+                listed = listed_worktrees(wt)
             if os.path.realpath(t.path) in listed:
                 problems.setdefault(("", t.path), []).append(
                     f"worktree {t.path} is missing on disk (git worktree prune)"
@@ -231,27 +224,44 @@ def read_claims(trees: list[Tree], wt: ModuleType) -> tuple[list[tuple[Claim, st
         if not folder.is_dir():
             continue
         for page_path in sorted(folder.glob("*.md")):
-            try:
-                text = page_path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError) as err:
-                problems.setdefault((page_path.name, str(err)), []).append(f"{page_path}: cannot read ({err})")
-                continue
-            page = parse_page(page_path.name, text)
-            for c in page.claims:
-                key = (c.page, c.branch, os.path.normpath(c.path), c.since)
-                claims.setdefault(key, c)
-                sources.setdefault(key, []).append(t.path)
-            raw = text.splitlines()
-            for no, msg in page.problems:
-                line = raw[no - 1] if 0 < no <= len(raw) else ""
-                problems.setdefault((page_path.name, no, msg, line), []).append(
-                    f"{PROJECTS / page_path.name}:{no} in {short_path(t.path)}: {msg}"
-                )
+            read_claim_page(page_path, t.path, ClaimsFound(claims, sources, problems))
     out = []
     for key, c in sorted(claims.items(), key=lambda kv: (kv[1].page, kv[1].since)):
         out.append((c, claim_state(c, trees, sources[key])))
     lines = [p[0] + (f" (and {len(p) - 1} more copies)" if len(p) > 1 else "") for p in problems.values()]
     return out, lines
+
+
+def listed_worktrees(wt: ModuleType) -> set[str]:
+    try:
+        return {os.path.realpath(w.path) for w in wt.worktrees(ROOT)}
+    except wt.GitCommandError as err:
+        raise OrientError(str(err)) from err
+
+
+class ClaimsFound(NamedTuple):
+    claims: dict[tuple, Claim]
+    sources: dict[tuple, list[str]]
+    problems: dict[tuple, list[str]]
+
+
+def read_claim_page(page_path: Path, tree: str, found: ClaimsFound) -> None:
+    try:
+        text = page_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as err:
+        found.problems.setdefault((page_path.name, str(err)), []).append(f"{page_path}: cannot read ({err})")
+        return
+    page = parse_page(page_path.name, text)
+    for c in page.claims:
+        key = (c.page, c.branch, os.path.normpath(c.path), c.since)
+        found.claims.setdefault(key, c)
+        found.sources.setdefault(key, []).append(tree)
+    raw = text.splitlines()
+    for no, msg in page.problems:
+        line = raw[no - 1] if 0 < no <= len(raw) else ""
+        found.problems.setdefault((page_path.name, no, msg, line), []).append(
+            f"{PROJECTS / page_path.name}:{no} in {short_path(tree)}: {msg}"
+        )
 
 
 QUEUE_NOBODY = "Queue: nobody named; ask every session before merging (coordinate skill)"
@@ -361,10 +371,6 @@ def run(cmd: list[str], timeout: int) -> tuple[int | None, str, str]:
     return done.returncode, done.stdout, done.stderr
 
 
-def first_line(text: str) -> str:
-    return next((l.strip() for l in text.splitlines() if l.strip()), "no message")
-
-
 def fetch_base() -> str:
     code, _, err = run(["git", "fetch", "--quiet", "origin", "main"], FETCH_TIMEOUT)
     if code == 0:
@@ -407,44 +413,7 @@ def deploy_summary() -> list[str]:
     code, out, err = run([str(ROOT / "tools/hosts/deploy_status.sh"), "--pi", "--win"], NET_TIMEOUT)
     if code is None:
         return [f"deploy status unavailable ({err})"]
-    return summarize_deploy(out, code, err)
-
-
-def summarize_deploy(out: str, code: int, err: str) -> list[str]:
-    """Per host: a head line (commit, date, source) and its other lines; a list of paths after a line ending in ":"
-    becomes a count on that line."""
-    blocks: list[tuple[str, dict[str, str], list[DeployNote]]] = []
-    for raw in out.splitlines():
-        if raw.startswith("== "):
-            blocks.append((raw[3:].strip(), {}, []))
-        elif not blocks or not raw.strip():
-            continue
-        elif raw.startswith("    "):
-            notes = blocks[-1][2]
-            if notes and notes[-1].text.endswith(":"):
-                notes[-1].paths += 1
-            else:
-                notes.append(DeployNote(raw.strip()))
-        elif re.match(r"^  [a-z_0-9]+=", raw):
-            key, _, value = raw.strip().partition("=")
-            blocks[-1][1][key] = value
-        else:
-            blocks[-1][2].append(DeployNote(raw.strip()))
-    lines = []
-    for host, fields, notes in blocks:
-        commit = fields.get("commit")
-        lines.append(
-            f"{host}: {commit[:8]} at {fields.get('date', '?')} ({fields.get('source', '?')})" if commit else f"{host}:"
-        )
-        for note in notes:
-            text, count = note.text, note.paths
-            if count:
-                text = f"{text[:-1]} {count} path{'s' if count > 1 else ''} (make deploy-status lists them)"
-            lines.append("  " + text)
-    if not lines:
-        return [f"deploy status printed nothing (exit {code}: {first_line(err)})"]
-    if code not in (0, 1):  # 1 is a host without a stamp, already in its own line
-        lines.append(f"deploy_status.sh exit {code}: {first_line(err)}")
+    lines: list[str] = summarize_deploy(out, code, err)
     return lines
 
 
@@ -671,22 +640,10 @@ def report(short: bool, here: str) -> list[str]:
         ROOT_MAIN = Path(trees[0].path)
         claims, problems = read_claims(trees, wt)
     busy = in_progress(trees)
-    prs: list[dict] | str = []
-    deploys: list[str] = []
-    flag = ""
-    ingest: list[str] = []
-    lanes: list[str] = []
-    if not short:
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            prs_job, deploys_job, flag_job = pool.submit(open_prs), pool.submit(deploy_summary), pool.submit(operating)
-            pi_job, mac_job, lanes_job = pool.submit(pi_unpulled), pool.submit(mac_tables), pool.submit(lane_lines)
-            prs, deploys, flag = prs_job.result(), deploys_job.result(), flag_job.result()
-            pi, mac, lanes = pi_job.result(), mac_job.result(), lanes_job.result()
-        ingest = ingest_lines(pi, mac)
-        note = ingest_base_note()
-        ingest += [note] if note else []
+    net = NO_NETWORK if short else ask_network()
+    prs = net.prs
     limit = SHORT_LIMIT if short else None
-    out = [] if short else [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {flag}"]
+    out = [] if short else [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {net.flag}"]
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
@@ -696,42 +653,76 @@ def report(short: bool, here: str) -> list[str]:
     if unlisted:
         out.append(f"Dashboards missing from the master page ({len(unlisted)}):")
         out += capped(["  " + line for line in unlisted], limit)
-    out.append(f"Claims ({len(claims)})" + (":" if claims else ": none"))
+    out += claim_section(claims, problems, limit)
+    out += busy_section(trees, busy, prs, here, limit)
+    pr_files = parse_prs(prs)
+    overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
+    if short:
+        out += short_line(overlap)
+        return out
+    out += open_pr_lines(prs)
+    out += net.lanes
+    out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
+    out.append("Last deploys (compared with this checkout):")
+    out += ["  " + line for line in net.deploys]
+    out += ["  " + line for line in site_deploy_lines()]
+    out.append("Waiting to ingest (what a host holds that the repo lacks):")
+    out += ["  " + line for line in net.ingest]
+    return out
+
+
+class Network(NamedTuple):
+    prs: list[dict] | str
+    deploys: list[str]
+    flag: str
+    ingest: list[str]
+    lanes: list[str]
+
+
+NO_NETWORK = Network([], [], "", [], [])
+
+
+def ask_network() -> Network:
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        prs_job, deploys_job, flag_job = pool.submit(open_prs), pool.submit(deploy_summary), pool.submit(operating)
+        pi_job, mac_job, lanes_job = pool.submit(pi_unpulled), pool.submit(mac_tables), pool.submit(lane_lines)
+        prs, deploys, flag = prs_job.result(), deploys_job.result(), flag_job.result()
+        pi, mac, lanes = pi_job.result(), mac_job.result(), lanes_job.result()
+    ingest = ingest_lines(pi, mac)
+    note = ingest_base_note()
+    ingest += [note] if note else []
+    return Network(prs, deploys, flag, ingest, lanes)
+
+
+def claim_section(claims: list[tuple[Claim, str]], problems: list[str], limit: int | None) -> list[str]:
+    out = [f"Claims ({len(claims)})" + (":" if claims else ": none")]
     out += capped([claim_line(c, state) for c, state in claims], limit)
     if problems:
         out.append(f"Claim problems ({len(problems)}):")
         out += capped(["  " + p for p in problems], limit)
+    return out
+
+
+def busy_section(trees: list[Tree], busy: list[Tree], prs: list[dict] | str, here: str, limit: int | None) -> list[str]:
     by_branch = {p["headRefName"]: p["number"] for p in prs} if isinstance(prs, list) else {}
     rule = (
         f"{BASE} not found, so all but the main checkout"
         if any(t.ahead is None for t in trees)
         else f"commits not on {BASE}, or locked by a running session"
     )
-    out.append(f"Worktrees in progress ({len(busy)}; {rule})" + (":" if busy else ": none"))
-    out += capped([tree_line(t, by_branch, here) for t in busy], limit)
-    pr_files = parse_prs(prs)
-    overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
-    if short:
-        out += short_line(overlap)
-        return out
+    out = [f"Worktrees in progress ({len(busy)}; {rule})" + (":" if busy else ": none")]
+    return out + capped([tree_line(t, by_branch, here) for t in busy], limit)
+
+
+def open_pr_lines(prs: list[dict] | str) -> list[str]:
     if isinstance(prs, str):
-        out.append(f"Open PRs: {prs}")
-    else:
-        more = f", the first {PR_LIMIT} only" if len(prs) >= PR_LIMIT else ""
-        out.append(f"Open PRs ({len(prs)}{more})" + (":" if prs else ": none"))
-        out += [
-            f"  #{p['number']}{' (draft)' if p.get('isDraft') else ''} {p.get('headRefName', '?')}: "
-            f"{p.get('title', '')}"
-            for p in prs
-        ]
-    out += lanes
-    out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
-    out.append("Last deploys (compared with this checkout):")
-    out += ["  " + line for line in deploys]
-    out += ["  " + line for line in site_deploy_lines()]
-    out.append("Waiting to ingest (what a host holds that the repo lacks):")
-    out += ["  " + line for line in ingest]
-    return out
+        return [f"Open PRs: {prs}"]
+    more = f", the first {PR_LIMIT} only" if len(prs) >= PR_LIMIT else ""
+    out = [f"Open PRs ({len(prs)}{more})" + (":" if prs else ": none")]
+    return out + [
+        f"  #{p['number']}{' (draft)' if p.get('isDraft') else ''} {p.get('headRefName', '?')}: {p.get('title', '')}"
+        for p in prs
+    ]
 
 
 # ---------------------------------------------------------------- claim / unclaim

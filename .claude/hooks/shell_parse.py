@@ -7,10 +7,10 @@ text; `find -exec`; and the command behind a wrapper (env, nohup, time, timeout,
 xargs, watch, eval, trap, zsh's noglob and others in WRAPPERS and LINE_WRAPPERS) or a keyword (if, then, do,
 while, until, `!`, `{`). Each command comes back with its program first and the VAR=value words in front of it apart.
 
-It never runs anything and never expands variables. `#` never starts a comment, so text after it is read as
-commands. A `case` pattern's `)` splits the line as a subshell's does, so the pattern word reads as a command of
-its own. A line it cannot split (an unbalanced quote, `$(` or backtick) raises ParseError; `rough_commands` is the
-fallback split, which ignores quotes. This is a guardrail against mistakes, not a security boundary.
+It runs nothing and expands only a literal NAME=value that starts the line (spelled_commands). `#` starts no
+comment: text after it reads as commands. A `case` pattern's `)` splits the line as a subshell's does, so the
+pattern word reads as a command of its own. A line it cannot split (an unbalanced quote, `$(` or backtick) raises
+ParseError; `rough_commands` is the fallback split, which ignores quotes. A guardrail, not a security boundary.
 
 With `marked=True` the words keep where a `$` or backtick came from: LITERAL_DOLLAR and LITERAL_TICK stand for one
 that is quoted or escaped (it expands nothing), QUOTED_DOLLAR for a `$` inside double quotes (it expands, but its
@@ -661,3 +661,64 @@ def rough_commands(text: str) -> list[SimpleCommand]:
     """The fallback for a line simple_commands cannot split: separators and words split with quotes ignored,
     and only innermost substitutions read. Raises TooDeep only."""
     return _expand(text, 0, rough=True)
+
+
+LITERAL_WORD = r"[\w./@+,%:=~-]"
+UNSEEN_CODE = re.compile(
+    r"(?<![\w.-])(?:eval|source)(?![\w.-])|(?:^|[;&|({\n]|\b(?:then|do|else|builtin|command))\s*\.\s"
+)
+# why: the shell or a command sets these with no NAME in the line (read sets REPLY, cd sets PWD, IFS splits words)
+SHELL_SET = frozenset(
+    "IFS PS1 PS2 PS3 PS4 REPLY reply OPTARG OPTIND PWD OLDPWD RANDOM SECONDS LINENO PATH path HOME CDPATH cdpath argv"
+    " status pipestatus PIPESTATUS match mbegin mend MATCH MBEGIN MEND MAPFILE COPROC SHLVL UID EUID PPID HISTCMD"
+    " COLUMNS LINES GLOBIGNORE FUNCNAME ERRNO EPOCHSECONDS EPOCHREALTIME TTYIDLE _".split()
+)
+LEAD = re.compile(
+    rf"[ \t]*(?:cd +{LITERAL_WORD}+|(?P<name>[A-Za-z_]\w*)=(?:(?P<bare>{LITERAL_WORD}*)|'(?P<single>[\w./@+,%:=~ -]*)'"
+    rf"|\"(?P<double>[\w./@+,%:=~ -]*)\"))[ \t]*(?:;|&&|\n)"
+)
+
+
+def lead_values(text: str) -> dict[str, str]:
+    # why: a later set, unset, read, export, printf -vNAME or loop changes NAME; source and eval run unseen text
+    if UNSEEN_CODE.search(text):
+        return {}
+    values: dict[str, str] = {}
+    at = 0
+    while found := LEAD.match(text, at):
+        if found["name"]:
+            values[found["name"]] = next(v for v in found.group("bare", "single", "double") if v is not None)
+        at = found.end()
+    rest = text[at:]
+    return {
+        name: value
+        for name, value in values.items()
+        if value
+        and name not in SHELL_SET
+        and not name.startswith(("BASH", "ZSH"))
+        and not re.search(rf"(?:^|[^\w-]|-[A-Za-z]+){name}(?!\w)", re.sub(r"\$" + _use(name), "", rest))
+    }
+
+
+def _use(name: str) -> str:
+    # why: zsh reads $NAME[2,-1] as a slice and $NAME:h as a modifier, so a use followed by [ or : is not the value
+    return rf"(?:{name}(?![\w\[:])|\{{{name}\}}(?!\[))"
+
+
+def _spell(word: str, values: Mapping[str, str]) -> str:
+    for name, value in values.items():
+        use = _use(name)
+        word = re.sub(QUOTED_DOLLAR + use, lambda _m: value, word)
+        # why: a bare $NAME may split on blanks, which one word cannot hold, so a value with a blank stays as it is
+        word = word if re.search(r"\s", value) else re.sub(r"\$" + use, lambda _m: value, word)
+    return word
+
+
+def spelled_commands(text: str) -> list[SimpleCommand]:
+    # why: text another shell reads again (bash -c, a heredoc to sh) keeps $NAME: that shell may not have NAME
+    values = lead_values(text)
+    found = simple_commands(text, marked=True)
+    return [
+        c if any(m.startswith("-") for m in c.scope) else replace(c, words=tuple(_spell(w, values) for w in c.words))
+        for c in found
+    ]
