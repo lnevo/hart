@@ -84,6 +84,14 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
 
 
     <div class="view" id="v-activity" hidden>
+      <section class="panel" id="flowwrap" hidden>
+        <div class="head"><h2>Clean merges</h2><span class="note" id="flownote"></span></div>
+        <h3>Share of each day's merges no break touched</h3>
+        <div class="chart" id="c-clean"></div>
+        <h3 style="margin-top:14px">Breaks per day, by kind</h3>
+        <div class="key" id="breakkey"></div>
+        <div class="chart" id="c-breaks"></div>
+      </section>
       <div class="grid2">
         <section class="panel">
           <div class="head"><h2>Pull requests</h2><span class="note" id="prnote"></span></div>
@@ -306,6 +314,22 @@ function deploys(D){
   $('#blockwrap').hidden=!D.blocks.length;
   $('#blocklist').innerHTML=D.blocks.slice(0,FEED_SHOWN).map(b=>`<li><span class="t">${esc(hm(b.at))}</span><span class="k">${esc(b.hook)}</span><span>${esc(b.rule)}</span></li>`).join('');
 }
+function flowCharts(D){
+  const F=D.friction; $('#flowwrap').hidden=!F; if(!F) return;
+  const day=d=>new Date(d+'T00:00:00'), K=Object.keys(Work.BREAK_COLORS);
+  const x0=day(F.days[0].day).getTime(), x1=day(F.days[F.days.length-1].day).getTime()+864e5;
+  const iso=(d,h)=>{const t=day(d); t.setHours(h); return t.toISOString();};
+  const total=r=>K.reduce((a,k)=>a+(r[k]||0),0);
+  $('#flownote').textContent=`Today ${F.rate_today??'—'}% · 7-day ${F.rate_week??'—'}% · last ${F.days.length} days. A break is the process failing; single guard redirects are routine.`;
+  Portal.chart($('#c-clean'),{rows:F.days.map(d=>({t:iso(d.day,12),day:d.day,v:d.merges?Math.round(100*d.clean/d.merges):null,m:d.merges,c:d.clean})),
+    x0,x1,height:170,unit:'%',top:100,kind:'line',label:'Clean-merge rate per day',empty:'No merges yet.',series:[{key:'v',color:'var(--good)'}],
+    tip:r=>`${esc(dayLabel(r.day))} · <b>${r.v}%</b> clean<br>${r.c} of ${r.m} merges`});
+  $('#breakkey').innerHTML=K.map(k=>`<span><i style="background:${Work.BREAK_COLORS[k]}"></i>${esc(Work.BREAK_KINDS[k])}</span>`).join('');
+  Portal.chart($('#c-breaks'),{rows:F.days.map(d=>({t:iso(d.day,0),day:d.day,...d.breaks,m:d.merges})),
+    x0,x1,height:170,unit:'breaks',kind:'bars',step:864e5,label:'Process breaks per day by kind',empty:'No breaks.',
+    series:K.map(k=>({key:k,color:Work.BREAK_COLORS[k],label:Work.BREAK_KINDS[k]})),
+    tip:r=>`${esc(dayLabel(r.day))} · <b>${total(r)}</b> breaks, ${r.m} merges<br>`+K.filter(k=>r[k]).map(k=>`<i class="sw" style="background:${Work.BREAK_COLORS[k]}"></i>${esc(Work.BREAK_KINDS[k])} ${r[k]}`).join('<br>')});
+}
 function breaks(D){
   const B=D.friction?.breaks||[]; $('#breakwrap').hidden=!B.length;
   $('#breaklist').innerHTML=B.slice(0,FEED_SHOWN).map(b=>`<li><span class="t">${esc(short(b.at.slice(0,10)))} ${esc(hm(b.at))}</span><span class="k">${esc(Work.BREAK_KINDS[b.kind]||b.kind)}</span><span>${b.pr?prLink(b.pr)+' ':''}${b.url?`<a href="${esc(b.url)}"${Portal.out(REPO)}>${esc(b.text)}</a>`:esc(b.text)}</span></li>`).join('');
@@ -323,7 +347,7 @@ const run=(what,f)=>{try{f()}catch(e){console.error(what,e)}};
 function drawWork(){const D=S.work; if(!D) return;
   Portal.freshness($('#fresh'),D.built,'Built');
   if(!D.github) $('#fresh').insertAdjacentHTML('beforeend',' <b>GitHub was not read this time</b>: PR states may be behind.');
-  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('breaks',()=>breaks(D)); run('load',()=>load(D));
+  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('breaks',()=>breaks(D)); run('flow',()=>flowCharts(D)); run('load',()=>load(D));
 }
 function drawRuns(){run('runs',gantt); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');
