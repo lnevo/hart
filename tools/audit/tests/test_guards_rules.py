@@ -217,9 +217,23 @@ class SubagentReviewForms(unittest.TestCase):
                 self.assertTrue(self.guard.problem(command).startswith("[git-environment]"))
 
     def test_git_stash_list_and_show_pass_and_every_stash_write_blocks(self) -> None:
-        for command in ("git stash list", "git stash show", "git stash show -p stash@{1}", "git -C /tmp/a stash list"):
+        for command in (
+            "git stash list",
+            "git stash show",
+            "git stash show -p stash@{1}",
+            "git -C /tmp/a stash list",
+            "git -C stash stash list",
+            "git -C stash stash show -p",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "git -C stash stash pop",
+            "git -C list stash list x; git -C stash stash",
+            "git -C pop stash pop",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[git-write]"))
         for command in (
             "git stash",
             "git stash push -m x",
@@ -288,6 +302,7 @@ class SubagentReviewForms(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertTrue(self.guard.problem(command).startswith("[expansion-subcommand]"))
+        self.assertIn("Q='<filter or query>' at the line's start", self.guard.RULES["expansion-subcommand"].instead)
 
     def test_gh_repo_option_values_do_not_hide_a_write(self) -> None:
         for command in ("gh -R o/r pr merge 5", "gh --repo o/r pr close 5", "gh -R o/r run rerun 5"):

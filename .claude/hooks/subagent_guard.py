@@ -55,6 +55,7 @@ from subagent_git import (  # noqa: E402
     git_problem,
     git_runs,
     git_subcommand,
+    git_subcommand_at,
 )
 from block_log import Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
@@ -282,7 +283,8 @@ RULES = {
     ),
     "expansion-subcommand": Rule(
         "An expansion decides the git, gh or make subcommand.",
-        "the subcommand written out: git log $REF passes, git $SUB does not",
+        "the subcommand written out: git log $REF passes, git $SUB does not; in gh api, set Q='<filter or query>' "
+        'at the line\'s start, then --jq "$Q" or (graphql) -f query="$Q"',
     ),
     "make-split": Rule(
         "An unquoted expansion in make may split into another target.",
@@ -496,8 +498,7 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
         return "expansion-program", f"An expansion stands in the program word: {plain(marked[0])}."
     args, plain_args = marked[1:], [plain(w) for w in marked[1:]]
     if program == "git":
-        sub = git_subcommand(plain_args)
-        at = plain_args.index(sub) if sub in plain_args else len(args)
+        sub, at = git_subcommand(plain_args), git_subcommand_at(plain_args)
         if (args[at : at + 1] and expands(args[at])) or (
             (sub in GIT_WRITING or sub == "stash") and any(map(expands, args[at:]))
         ):

@@ -673,12 +673,18 @@ SHELL_SET = frozenset(
     " status pipestatus PIPESTATUS match mbegin mend MATCH MBEGIN MEND MAPFILE COPROC SHLVL UID EUID PPID HISTCMD"
     " COLUMNS LINES GLOBIGNORE FUNCNAME ERRNO EPOCHSECONDS EPOCHREALTIME TTYIDLE _".split()
 )
-LEAD = re.compile(
-    rf"[ \t]*(?:cd +{LITERAL_WORD}+|(?P<name>[A-Za-z_]\w*)=(?:(?P<bare>{LITERAL_WORD}*)|'(?P<single>[\w./@+,%:=~ -]*)'"
-    rf"|\"(?P<double>[\w./@+,%:=~ -]*)\"))[ \t]*(?:;|&&|\n)"
-)
+
+
+def _lead(single: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"[ \t]*(?:cd +{LITERAL_WORD}+|(?P<name>[A-Za-z_]\w*)=(?:(?P<bare>{LITERAL_WORD}*)|'(?P<single>{single})'"
+        rf"|\"(?P<double>[\w./@+,%:=~ -]*)\"))[ \t]*(?:;|&&|\n)"
+    )
+
+
+LEAD = _lead(r"[\w./@+,%:=~ -]*")
 # why: a single-quoted value is literal whatever it holds; only the gh api filters and queries take it (subagent_git)
-LEAD_QUOTED = re.compile(LEAD.pattern.replace(r"'(?P<single>[\w./@+,%:=~ -]*)'", r"'(?P<single>[^']*)'"))
+LEAD_QUOTED = _lead(r"[^']*")
 
 
 def lead_values(text: str, quoted: bool = False) -> dict[str, str]:

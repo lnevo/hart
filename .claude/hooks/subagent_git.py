@@ -74,21 +74,26 @@ GRAPHQL_WRITE = re.compile(r"(?<![\w$])(mutation|subscription)(?!\w)", re.I)
 Problem = Literal["", "gh-write", "git-runs-program", "git-fetch-form", "git-write"]
 
 
-def git_subcommand(args: list[str]) -> str:
+def git_subcommand_at(args: list[str]) -> int:
     i = 0
     while i < len(args) and args[i].startswith("-"):
         i += 2 if args[i] in GIT_VALUE_OPTIONS else 1
-    return args[i] if i < len(args) else ""
+    return min(i, len(args))
+
+
+def git_subcommand(args: list[str]) -> str:
+    at = git_subcommand_at(args)
+    return args[at] if at < len(args) else ""
 
 
 def stash_reads(args: list[str]) -> bool:
-    sub = git_subcommand(args)
-    rest = args[args.index(sub) + 1 :] if sub in args else []
-    return sub == "stash" and rest[:1] != [] and rest[0] in GIT_STASH_READING
+    at = git_subcommand_at(args)
+    return args[at : at + 1] == ["stash"] and args[at + 1 : at + 2] != [] and args[at + 1] in GIT_STASH_READING
 
 
 def git_runs(args: list[str]) -> str:
     sub = git_subcommand(args)
+    # why: stash list and show take the log and diff options that write a file or run a program
     if sub not in GIT_READING and not stash_reads(args):
         return ""
     for word in args:
@@ -101,6 +106,7 @@ def git_runs(args: list[str]) -> str:
                 for opt in GIT_RUNNING_LONG
             ):
                 return word
+        # why: git grep bundles short options (-iOsh), so any O in one opens a pager program
         elif word.startswith("-O") or (sub == "grep" and word.startswith("-") and "O" in word):
             return word
     return ""
@@ -229,8 +235,8 @@ def gh_problem(args: list[str]) -> Problem:
 def git_problem(args: list[str]) -> Problem:
     if git_config_runs(args) or git_runs(args):
         return "git-runs-program"
-    sub = git_subcommand(args)
-    rest = args[args.index(sub) + 1 :] if sub in args else []
+    at = git_subcommand_at(args)
+    sub, rest = git_subcommand(args), args[at + 1 :]
     if sub == "fetch" and not plain_fetch(rest):
         return "git-fetch-form"
     if stash_reads(args):
