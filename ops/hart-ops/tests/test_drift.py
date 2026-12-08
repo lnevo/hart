@@ -4,7 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from typing import cast
@@ -85,6 +85,25 @@ class LocoDriftTests(unittest.TestCase):
         self.assertEqual(side.extra, ["CWRY2091"])
         self.assertEqual(side.mismatches, [{"car_id": "BO2235", "field": "type", "repo": "Diesel", "tool": "Engine"}])
 
+    def test_an_engine_listed_twice_is_drift(self) -> None:
+        ops = engines_xml(
+            self.dir / "eng.xml",
+            '<engine id="BO2235" roadName="BO" roadNumber="2235" type="Diesel"/>',
+            '<engine id="BO2235" roadName="BO" roadNumber="2236" type="Diesel"/>',
+            '<engine roadName="X" roadNumber="1"/>',
+        )
+        side = drift.loco_sides(self.master, self.roster, (ops,))[1]
+        self.assertEqual(side.duplicates, ["(no id)", "BO2235"])
+        self.assertEqual(side.count, 3)
+
+    def test_a_padded_roster_address_matches_the_number(self) -> None:
+        self.roster.write_text(
+            '<roster-config><locomotive id="NWR 06" roadName="NWR" roadNumber="06" dccAddress=" 06"/>'
+            "</roster-config>",
+            encoding="utf-8",
+        )
+        self.assertEqual(drift.loco_sides(self.master, self.roster, ())[0].mismatches, [])
+
     def test_location_and_moves_of_an_engine_are_not_drift(self) -> None:
         ops = engines_xml(
             self.dir / "eng.xml",
@@ -143,8 +162,9 @@ class ReportTests(unittest.TestCase):
 
     def test_summary_totals_count_only_compared_sides(self) -> None:
         data = drift.summary(self.sides())
-        self.assertEqual(data["car"], {"missing": 25, "extra": 0, "mismatches": 0})
-        self.assertEqual(data["loco"], {"missing": 0, "extra": 0, "mismatches": 0})
+        zero = {"not_compared": 0, "duplicates": 0, "missing": 0, "extra": 0, "mismatches": 0}
+        self.assertEqual(data["car"], zero | {"missing": 25})
+        self.assertEqual(data["loco"], zero | {"not_compared": 1})
         json.dumps(data)
 
     def test_long_lists_are_cut_unless_all(self) -> None:
@@ -168,6 +188,17 @@ class ReportTests(unittest.TestCase):
         ):
             self.assertEqual(drift.main(["--json", "-"]), 0)
         self.assertEqual(json.loads(out.getvalue())["car"]["missing"], 25)
+
+    def test_an_unwritable_json_file_exits_2(self) -> None:
+        with (
+            mock.patch.object(drift, "read_rows", return_value=([], [])),
+            mock.patch.object(drift, "loco_sides", return_value=self.sides()),
+            mock.patch.object(drift, "car_sides", return_value=[]),
+            redirect_stdout(StringIO()) as out,
+            redirect_stderr(StringIO()),
+        ):
+            self.assertEqual(drift.main(["--json", "/nonexistent-dir/x/out.json"]), 2)
+        self.assertEqual(out.getvalue(), "")
 
     def test_id_drift_leaves_locos_out_of_missing(self) -> None:
         self.assertEqual(car_compare.id_drift({"A", "L"}, {"L"}, {"B"}), (["A"], ["B"]))

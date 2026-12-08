@@ -15,7 +15,6 @@ from car_repo import HART_ROOT, MERGED, OPS, OPS_MERGED, read_rows, row_id
 
 from car_compare import id_drift
 from car_fields import NOT_CARS, OPS_FIELDS, OPS_SKIP_TYPES, expected_cars, field_diffs
-from car_ops_roster import ops_car_attrs
 from car_records import CarRow
 from hartlib import operations
 from locos import engine_element
@@ -31,6 +30,7 @@ ENGINE_FIELDS = {"road_name": "roadName", "road_number": "roadNumber", "loco_typ
 MERGED_CAR_FIELDS = {"roster_road": "roadName", "road_number": "roadNumber", "car_type": "type"}
 OPS_CAR_FIELDS = {c: a for c, a in OPS_FIELDS.items() if a in ("roadName", "roadNumber")}
 LIMIT = 20
+Found = tuple[dict[str, dict[str, str]], list[str]]
 
 
 @dataclass
@@ -44,10 +44,11 @@ class Side:
     missing: list[str] = field(default_factory=list)
     extra: list[str] = field(default_factory=list)
     mismatches: list[dict[str, str]] = field(default_factory=list)
+    duplicates: list[str] = field(default_factory=list)
 
     @property
     def drift(self) -> int:
-        return len(self.missing) + len(self.extra) + len(self.mismatches)
+        return len(self.missing) + len(self.extra) + len(self.mismatches) + len(self.duplicates)
 
 
 def rel(path: Path) -> str:
@@ -62,32 +63,48 @@ def compare(
     name: str,
     path: Path,
     expected: Mapping[str, Mapping[str, str]],
-    tool: Mapping[str, Mapping[str, str]] | None,
+    found: Found | None,
     fields: Mapping[str, str],
     master_ids: set[str] | None = None,
 ) -> Side:
     side = Side(kind, name, rel(path))
-    if tool is None:
+    if found is None:
         side.compared = False
         side.note = "file is missing"
         return side
+    tool, side.duplicates = found
     ids = set(expected) if master_ids is None else master_ids
-    side.count = len(tool)
+    side.count = len(tool) + len(side.duplicates)
     side.missing, side.extra = id_drift(ids, set(), set(tool))
     side.mismatches = [d._asdict() for d in field_diffs(expected, tool, fields)]
     return side
 
 
-def attrs_by_id(path: Path, tag: str) -> dict[str, dict[str, str]] | None:
+def attrs_by_id(path: Path, tag: str) -> Found | None:
     if not path.is_file():
         return None
-    return {e.get("id", ""): dict(e.attrib) for e in ET.parse(path).getroot().iter(tag) if e.get("id")}
+    out: dict[str, dict[str, str]] = {}
+    duplicates = []
+    for element in ET.parse(path).getroot().iter(tag):
+        key = element.get("id", "")
+        if key in out or not key:
+            duplicates.append(key or "(no id)")
+        out.setdefault(key, dict(element.attrib))
+    out.pop("", None)
+    if tag == "locomotive":
+        for attrs in out.values():
+            attrs["dccAddress"] = number(attrs.get("dccAddress", ""))
+    return out, sorted(duplicates)
+
+
+def number(text: str) -> str:
+    text = text.strip()
+    return str(int(text)) if text.isdigit() else text
 
 
 def roster_want(row: Mapping[str, str]) -> dict[str, str]:
     want = {attr: row[col].strip() for col, attr in ROSTER_LOCO_FIELDS.items()}
-    if want["dccAddress"].isdigit():
-        want["dccAddress"] = str(int(want["dccAddress"]))
+    want["dccAddress"] = number(want["dccAddress"])
     return want
 
 
@@ -114,8 +131,8 @@ def car_sides(rows: list[CarRow], merged: Path = MERGED, rosters: tuple[Path, ..
     expected = expected_cars(cars, OPS_SKIP_TYPES)
     ids = {row_id(r) for r in cars}
 
-    def tool(path: Path) -> dict[str, dict[str, str]] | None:
-        return ops_car_attrs(path) if path.is_file() else None
+    def tool(path: Path) -> Found | None:
+        return attrs_by_id(path, "car")
 
     sides = [compare("car", "Merged car roster (built)", merged, expected, tool(merged), MERGED_CAR_FIELDS, ids)]
     for path in rosters:
@@ -132,6 +149,8 @@ def sts_sides(snapshot: Path = STS_SNAPSHOT) -> list[Side]:
 def totals(sides: list[Side], kind: str) -> dict[str, int]:
     mine = [s for s in sides if s.kind == kind and s.compared]
     return {
+        "not_compared": sum(1 for s in sides if s.kind == kind and not s.compared),
+        "duplicates": sum(len(s.duplicates) for s in mine),
         "missing": sum(len(s.missing) for s in mine),
         "extra": sum(len(s.extra) for s in mine),
         "mismatches": sum(len(s.mismatches) for s in mine),
@@ -160,6 +179,8 @@ def report(sides: list[Side], show_all: bool = False) -> list[str]:
         lines.append(f"  Records there: {side.count}")
         lines.append(f"  Missing there: {len(side.missing)} {listed(side.missing, show_all)}".rstrip())
         lines.append(f"  Not in the master: {len(side.extra)} {listed(side.extra, show_all)}".rstrip())
+        if side.duplicates:
+            lines.append(f"  Listed twice or with no id: {len(side.duplicates)} {listed(side.duplicates, show_all)}")
         lines.append(f"  Field differences: {len(side.mismatches)}")
         shown = side.mismatches if show_all else side.mismatches[:LIMIT]
         lines += [f"    {d['car_id']} {d['field']}: master={d['repo']!r} there={d['tool']!r}" for d in shown]
@@ -168,7 +189,8 @@ def report(sides: list[Side], show_all: bool = False) -> list[str]:
     for kind in KINDS:
         t = totals(sides, kind)
         lines.append(
-            f"\nTotal {kind}s: {t['missing']} missing, {t['extra']} not in the master, {t['mismatches']} field differences"
+            f"\nTotal {kind}s: {t['missing']} missing, {t['extra']} not in the master, {t['mismatches']} field differences, "
+            f"{t['duplicates']} listed twice, {t['not_compared']} copies not compared"
         )
     return lines
 
@@ -181,16 +203,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         rows, _ = read_rows()
         sides = loco_sides() + car_sides(rows) + sts_sides()
-    except (OSError, ET.ParseError, operations.OpsDataError) as err:
-        print(f"drift: {err}", file=sys.stderr)
+        data = json.dumps(summary(sides), indent=2) + "\n"
+        if args.json and args.json != "-":
+            Path(args.json).write_text(data, encoding="utf-8")
+    except (OSError, KeyError, ValueError, ET.ParseError, operations.OpsDataError) as err:
+        print(f"drift: {err!r}", file=sys.stderr)
         return 2
-    data = json.dumps(summary(sides), indent=2) + "\n"
-    if args.json == "-":
-        sys.stdout.write(data)
-        return 0
-    print("\n".join(report(sides, args.all)))
-    if args.json:
-        Path(args.json).write_text(data, encoding="utf-8")
+    sys.stdout.write(data if args.json == "-" else "\n".join(report(sides, args.all)) + "\n")
     return 0
 
 

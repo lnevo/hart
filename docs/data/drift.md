@@ -18,8 +18,11 @@ For each copy the report lists:
 - **Missing there:** records in the master that the copy lacks.
 - **Not in the master:** records in the copy that the master lacks.
 - **Field differences:** the record is in both, and a field differs.
+- **Listed twice or with no id:** an id the copy holds more than once, or an entry with no id. The first entry with an id is the one compared.
 
-The expected value of a field is the value the copy's writer makes from the master row: `locos.engine_element` for the engine rosters and `car_fields.expected_cars` (the merged roster build) for the cars. A field left blank in the master is not compared. A DCC address is compared as a number, so `06` in `locos.csv` matches `6` in the roster.
+A copy whose file is missing is listed as not compared, and the totals count it.
+
+The expected value of a field is the value the copy's writer makes from the master row: `locos.engine_element` for the engine rosters and `car_fields.expected_cars` (the merged roster build) for the cars. A field left blank in the master is not compared. A DCC address is compared as a number on both sides, so `06` in `locos.csv` matches `6` in the roster.
 
 Operations Pro's car type is not compared, because it follows the STS car code and not `car_type` (see `car_fields.py`). Rows of `image_metadata.csv` with car type Locomotive or Streetcar are not cars and are left out, as `bin/cars compare` does.
 
@@ -40,6 +43,6 @@ make drift JSON=<file>     the text report, and the JSON summary in <file>
 make drift ALL=1           every record, not the first 20 of each list
 ```
 
-The JSON summary has the totals per kind (`loco`, `car`: `missing`, `extra`, `mismatches`) and one entry per copy under `sides`. The exit status is 0 whatever drift it finds; it is 2 when a master or a copy cannot be read.
+The JSON summary has the totals per kind (`loco`, `car`: `missing`, `extra`, `mismatches`, `duplicates`, `not_compared`) and one entry per copy under `sides`. The exit status is 0 whatever drift it finds. It is 2 when a master cannot be read, a copy does not parse, or the JSON file cannot be written; nothing is printed then but the error.
 
 The report does not fix anything. The owner decides each difference: a change to a master goes through its own tool (`bin/cars`, `bin/cars locos`), and a copy in an outside tool is brought into line by that tool's step.
