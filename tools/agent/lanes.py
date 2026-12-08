@@ -489,8 +489,7 @@ def lane_states(
     lanes = pr_lanes(prs)
     etas: dict[tuple[str, str], tuple[str, str]] = {}  # why: the ETA and the time of its note
     branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a removal by branch only
-    ended: set[tuple[str, str]] = set()
-    noted: set[tuple[str, str]] = set()  # why: lanes only a build note started
+    ended, noted = set[tuple[str, str]](), set[tuple[str, str]]()  # why: noted: lanes only a build note started
     timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
     for _, ev in sorted(timed, key=lambda t: t[0]):
         key = event_key(ev, branches)
@@ -499,8 +498,8 @@ def lane_states(
         kind = ev.get("kind")
         if kind == "note" and ev.get("eta"):
             etas[key] = (str(ev["eta"]), str(ev["at"]))  # why: a note may come before the lane's first event
-            # why: a lane workflow agent's harness worktree logs no make wt event; its first ETA note starts the lane
-            if key not in lanes and key not in ended and not ev.get("blocker") and not ev.get("source"):
+            # why: a lane workflow agent's harness worktree logs no make wt event; its build note starts the lane
+            if key not in lanes and key not in ended and events.note_starts_lane(ev):
                 lanes[key] = Lane(str(ev["project"]), str(ev["lane"]))
                 noted.add(key)
         if kind in ("worktree", "lane"):
@@ -512,8 +511,8 @@ def lane_states(
             lanes.pop(key, None)  # why: land.py's merge event ends a lane whose PR the PR list does not show
             ended.add(key)
     for key, (eta, given) in etas.items():
-        if key in noted and (due := eta_at(eta, given)) and datetime.fromisoformat(due) < now:
-            lanes.pop(key, None)  # why: a lane only a build note started has no end event; its passed ETA ends it
+        if key in noted and events.noted_lane_over(eta_at(eta, given), now):
+            lanes.pop(key, None)
         elif key in lanes:
             lanes[key].eta = eta
     out: dict[str, list[Lane]] = {}
@@ -742,19 +741,21 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
 
 def post_note(note: Note) -> list[str]:
     text, project, lane, eta, blocker, what = note
+    lane = lane.strip()
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
-    if lane.strip() and not LANE_ID.match(lane.strip()):
-        raise LaneError(f"LANE={lane.strip()!r} is not a lane id: one word such as P-L16, G7 or S1b, no spaces")
+    if lane and not LANE_ID.match(lane):
+        raise LaneError(f"LANE={lane!r} is not a lane id: one word such as P-L16, G7 or S1b, no spaces")
     slug = require_project(project) if project.strip() else ""
     when = resolve_eta(eta) if eta.strip() else ""
+    where = events.lane_worktree() if lane else ""  # why: events.note_starts_lane reads it
     try:
-        events.append("note", text, project=slug, lane=lane.strip(), eta=when, blocker=blocker, what=what.strip())
+        events.append(
+            "note", text, project=slug, lane=lane, eta=when, blocker=blocker, what=what.strip(), worktree=where
+        )
     except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
         return [f"note not written: {err}"]
-    return (
-        [f"noted{f' {slug}' if slug else ''}{f' {lane.strip()}' if lane.strip() else ''}: ETA {when}"] if when else []
-    )
+    return [f"noted{f' {slug}' if slug else ''}{f' {lane}' if lane else ''}: ETA {when}"] if when else []
 
 
 def main(argv: list[str] | None = None) -> int:

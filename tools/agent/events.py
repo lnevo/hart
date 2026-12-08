@@ -70,6 +70,22 @@ def plain_lane(value: Any) -> bool:
     return isinstance(value, str) and bool(LANE_ID.match(value))
 
 
+def lane_worktree(cwd: Path | None = None) -> str:
+    # why: the coordinator works in the main checkout ('' here); a lane agent in .claude/worktrees/<folder>
+    parts = (cwd or Path.cwd()).parts
+    return next((parts[i + 2] for i in range(len(parts) - 2) if parts[i : i + 2] == (".claude", "worktrees")), "")
+
+
+def note_starts_lane(ev: dict[str, Any]) -> bool:
+    # why: a lane agent's note from its worktree starts a lane; a planning ETA (make lanes) names no worktree
+    return bool(ev.get("eta") and ev.get("worktree")) and not ev.get("blocker") and not ev.get("source")
+
+
+def noted_lane_over(due: str, now: datetime) -> bool:
+    # why: a lane only a note started has no end event; once its last ETA (lanes.eta_at) passed it is not running
+    return bool(due) and datetime.fromisoformat(due) < now
+
+
 def append(
     kind: str, text: str = "", *, at: datetime | None = None, folder: Path | None = None, **fields: Any
 ) -> dict[str, Any]:

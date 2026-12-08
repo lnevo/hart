@@ -12,7 +12,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -70,6 +70,8 @@ class LaneRun(unittest.TestCase):
         for patch in (
             unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.dir)}),
             unittest.mock.patch.object(lanes, "slugs", return_value=[PROJECT]),
+            # why: make note runs in the lane agent's harness worktree; the test may run from the main checkout or CI
+            unittest.mock.patch.object(events, "lane_worktree", return_value="wf_1-1"),
         ):
             patch.start()
             self.addCleanup(patch.stop)
@@ -96,11 +98,11 @@ class LaneRun(unittest.TestCase):
     def note(self, prompt: str) -> None:
         self.assertEqual(0, lanes.main(note_argv(prompt)))
 
-    def states(self) -> tuple[str, str]:
+    def states(self, now: datetime | None = None) -> tuple[str, str]:
         evs = list(events.read(date.min, self.dir))
-        projects = work.build_projects(evs, self.prs, {PROJECT: PAGE})
+        projects = work.build_projects(evs, self.prs, {PROJECT: PAGE}, now=now)
         portal = {ln.id: ln.status for p in projects if p.id == PROJECT for ln in p.lanes}
-        orient = {ln.id: ln.state for ln in lanes.lane_states(self.prs, evs).get(PROJECT, [])}
+        orient = {ln.id: ln.state for ln in lanes.lane_states(self.prs, evs, now).get(PROJECT, [])}
         self.assertLessEqual(set(portal), {"S9"}, "the portal shows a lane the run never named")
         return portal.get("S9", "none"), orient.get("S9", "none")
 
@@ -156,6 +158,62 @@ class LaneRun(unittest.TestCase):
         worktree_events.record_removed(Removed("/x/.claude/worktrees/wf_1-1", "worktree-wf_1-1"))
         self.assertEqual(("merged", "merged"), self.states(), "the sweep removed the harness worktree")
         self.assertTrue(out["result"][0]["ready"])
+
+    def test_a_build_note_with_no_pr_stops_running_once_its_eta_passed(self) -> None:
+        calls = {c["label"]: c["prompt"] for c in self.run_lane()["calls"]}
+        self.note(calls["build S9"])
+        self.assertEqual(("running", "running"), self.states())
+        (build,) = self.read()
+        due = datetime.fromisoformat(work.eta_at(build["eta"], build["at"]))
+        self.assertEqual(("running", "running"), self.states(due - timedelta(minutes=1)), "ETA not yet passed")
+        for later in (due + timedelta(minutes=1), events.now() + timedelta(days=3)):
+            self.assertEqual(("none", "none"), self.states(later), f"no PR, no end event, {later:%a %H:%M}")
+
+    def test_a_merge_event_ends_a_lane_only_a_build_note_started(self) -> None:
+        calls = {c["label"]: c["prompt"] for c in self.run_lane()["calls"]}
+        self.note(calls["build S9"])
+        events.append("merge", "merged #41", pr=41, commit=FIXED, project=PROJECT, lane="S9", lane_open="")
+        portal, orient = self.states()
+        self.assertEqual("merged", portal)
+        self.assertEqual("none", orient)  # why: make orient lists lanes still open; a merged one leaves the list
+
+    def test_the_coordinators_planning_eta_starts_no_lane(self) -> None:
+        with unittest.mock.patch.object(events, "lane_worktree", return_value=""):
+            self.assertEqual(0, lanes.main(note_argv('make note PROJECT=flow-test LANE=S9 ETA=+30m TEXT="starts"')))
+        self.assertEqual(("queued", "none"), self.states())
+        self.assertEqual(0, lanes.main(["eta", PROJECT, "--lanes", "S9", "--eta", "+30m"]))
+        self.assertEqual(("queued", "none"), self.states(), "make lanes")
+
+    def test_old_events_with_a_lane_id_with_a_space_draw_no_lane(self) -> None:
+        # why: the real 2026-12-08 log: make wt split LANE= at a space, so the branch was cut short too
+        old = [
+            {"kind": "worktree", "project": PROJECT, "lane": "S1b 2", "branch": "worktree-wf_16e0d851-752-"},
+            {"kind": "worktree", "project": PROJECT, "lane": "CQ-L1a cq-l1a", "branch": "agent/claude/"},
+            {"kind": "worktree", "project": PROJECT, "lane": "S1b 2", "branch": "agent/claude/s1b"},
+            {"kind": "worktree", "branch": "worktree-wf_16e0d851-752-", "status": "done"},
+        ]
+        lines = [json.dumps({"at": events.now().isoformat(), **ev}) for ev in old]
+        (self.dir / f"{date.today().isoformat()}.jsonl").write_text("\n".join(lines) + "\n")
+        self.assertEqual(("none", "none"), self.states())
+        self.prs = [
+            {**pr, "headRefName": "agent/claude/s1b"} for pr in self.pr("Lane S9 of wiki/projects/flow-test.md")
+        ]
+        self.assertEqual(("review", "in review"), self.states(), "the PR's own Lane line names the lane")
+
+    def read(self) -> list[dict[str, Any]]:
+        return list(events.read(date.min, self.dir))
+
+    def pr(self, body: str) -> list[dict[str, Any]]:
+        return [
+            {
+                "number": 41,
+                "title": "Flow test",
+                "state": "OPEN",
+                "headRefName": "agent/claude/s9",
+                "body": body,
+                "createdAt": gh_time(events.now()),
+            }
+        ]
 
     def test_a_note_for_a_lane_id_with_a_space_is_refused(self) -> None:
         argv = note_argv('make note PROJECT=flow-test LANE=S9 ETA=+5m TEXT="build started"')
