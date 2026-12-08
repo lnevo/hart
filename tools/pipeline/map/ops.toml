@@ -995,6 +995,18 @@ links = [
 ]
 
 [[node]]
+id = "tools/hosts/gitignored_data_status.py"
+label = "gitignored_data_status.py (make data-backups)"
+kind = "generator"
+status = "live"
+path = "tools/hosts/gitignored_data_status.py"
+desc = "Read-only report of media/, ops/car-cards/, docs/wiring/bench/ and the STS data: size, newest file and the newest backup the Mac can see (the backup jobs' last-ok stamps, the Pi STS dumps, the Mac STS backups); flags a set changed since its backup or with none. Contacts no host."
+links = [
+  { to = "tools/hosts/backup_win_push.sh", label = "reads win-last-ok" },
+  { to = "tools/hosts/pi_sts_pull_backups.sh", label = "reads its dumps" },
+]
+
+[[node]]
 id = "tools/hosts/backup_pi_pull.sh"
 label = "backup_pi_pull.sh"
 kind = "generator"
