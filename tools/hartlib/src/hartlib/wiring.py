@@ -17,8 +17,8 @@ Columns (COLUMNS):
   (hartlib.device_ids): switch:<n>, fb:<n>:N|R, a head's <mast id>:top|bottom|single, a detector's det:<block id>
   (det:block:17C-29C, det:os:19). A row with no device of the master holds an id of its own (own_id), which is no
   device's: a button's button:<switch n> (button:35), a relay's relay:<words>, a calibration relay's
-  calibration:<node> (calibration:12), a main or upper track detector's its key (track_detector_id:
-  det:track:227-241#1), and a staging spare input's det:spare:<node>-<index> (spare_detector_id: det:spare:2-2).
+  calibration:<node slug> (calibration:north-staging-b), a main or upper track detector's its key (track_detector_id:
+  det:track:227-241#1), and a staging spare input's det:spare:<node slug>-<index> (det:spare:north-staging-a-2).
   Wire.id is the device's ID and is empty on such a row; Wire.row_id is the cell. The row holds no
   name: `read` gives each Wire the device's user name from the name store (hartlib.devices.user_names; a detector's
   is its block's), so a rename in devices_field.csv changes no row here and the frozen pins stay as they are. A main
@@ -26,7 +26,7 @@ Columns (COLUMNS):
   number first), a key from the plan as well. A staging detector with neither is a spare input.
 - device: a button's, relay's or calibration relay's label (Switch 1 BTN, C4 calibration relay): they have no JMRI
   device, so no ID. Empty on every other row.
-- node: the LCOS radio address. index: the LCOS number in the device's wiring text, "Turnout: <i>", "Sensor: <i>",
+- node: a node_id of lcos_nodes.csv (Wire.node: its address). index: the LCOS number, "Turnout: <i>", "Sensor: <i>",
   "Signal: <i>" from 0, "Block: <i>" from 1 (1 to 8). board (OU<n> or IN<n>) and ports: where a turnout, feedback or
   head lands; a detector has neither (its input is the index). A head is on one node, but its three pins may span
   two OU boards: a port that is on another board than `board` names it, "OU<n>-<pin>"
@@ -47,7 +47,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple, cast, get_args
 
-from . import paths
+from . import lcos_nodes, paths
 from .device_ids import HEAD_PLACES
 from .levels import Level, parse_level
 from .railroad_facts import STAGING_LEVEL, FactsError
@@ -56,7 +56,6 @@ if TYPE_CHECKING:
     from . import devices as devices_mod
 
 PATH = paths.WIRING
-NODES = paths.LAYOUT_DATA / "schematic" / "lcos_nodes.csv"  # each node's level and area (board_location)
 COLUMNS = [
     "level",
     "kind",
@@ -195,9 +194,9 @@ def track_detector_id(switch_a: str, switch_b: str, parallel: str = "", half: st
     )
 
 
-def spare_detector_id(node: int, index: int) -> str:
-    """The own id of a staging detector input with no block: det:spare:<node>-<index> (det:spare:3-8)."""
-    return f"{SPARE_DETECTOR}{node}-{index}"
+def spare_detector_id(node_id: str, index: int) -> str:
+    """The own id of a staging input with no block: det:spare:<node slug>-<index> (det:spare:west-staging-a-8)."""
+    return f"{SPARE_DETECTOR}{lcos_nodes.slug(node_id)}-{index}"
 
 
 def names_beside(path: Path) -> Mapping[tuple[str, str], str]:
@@ -337,10 +336,9 @@ def _check_words(r: Mapping[str, str], at: str) -> None:
         raise _BadRow(f"{at}: status is wired or planned, not {r['status']!r}")
 
 
-def _numbers(r: Mapping[str, str], kind: Kind, at: str) -> _Numbers:
-    """The row's node, index and pins, each a number in its kind's range."""
+def _numbers(r: Mapping[str, str], kind: Kind, at: str, node: int) -> _Numbers:
+    """The row's node address (given), index and pins, each a number in its kind's range."""
     try:
-        node = int(r["node"])
         index = None if kind in LOCAL and not r["index"] else int(r["index"])
         items = [p.strip() for p in r["ports"].split(",")] if r["ports"] else []
         spans = tuple(OWN_BOARD.fullmatch(p) for p in items)
@@ -350,7 +348,7 @@ def _numbers(r: Mapping[str, str], kind: Kind, at: str) -> _Numbers:
         ports = tuple(int(m.group(2)) if m else int(p) for p, m in zip(items, spans))
         boards = tuple(m.group(1) if m else r["board"] for m in spans)
     except ValueError as exc:
-        raise _BadRow(f"{at}: node, index and ports are numbers") from exc
+        raise _BadRow(f"{at}: index and ports are numbers") from exc
     if any(spans) and kind != "head":
         raise _BadRow(f"{at}: only a head's pins may span two boards; a {kind} is on its board alone")
     low = 1 if kind == "detector" else 0
@@ -362,7 +360,7 @@ def _numbers(r: Mapping[str, str], kind: Kind, at: str) -> _Numbers:
     return _Numbers(node, index, ports, boards, spans)
 
 
-def own_id(r: Mapping[str, str], kind: Kind, keyed: bool, node: int, index: int | None, at: str = "") -> str:
+def own_id(r: Mapping[str, str], kind: Kind, keyed: bool, node_id: str, index: int | None, at: str = "") -> str:
     """The row's device ID: its id cell, or "" when the cell is the row's own id (a button's, relay's or calibration
     relay's, a main or upper track detector's, a staging spare input's; the module text). ValueError naming `at` on
     an empty id or an own id not in its form."""
@@ -374,7 +372,7 @@ def own_id(r: Mapping[str, str], kind: Kind, keyed: bool, node: int, index: int 
         )
     if kind in LOCAL:
         tail = ident[len(kind) + 1 :] if ident.startswith(f"{kind}:") else ""
-        want = f"calibration:{node}" if kind == "calibration" else ""
+        want = f"calibration:{lcos_nodes.slug(node_id)}" if kind == "calibration" else ""
         if not OWN_WORDS.fullmatch(tail) or (want and ident != want):
             raise ValueError(
                 f"{at}: a {kind}'s id is {want or kind + ':<lower-case words joined by ->'}, not {ident!r}"
@@ -397,7 +395,7 @@ def own_id(r: Mapping[str, str], kind: Kind, keyed: bool, node: int, index: int 
     if ident.startswith(TRACK_DETECTOR):
         raise ValueError(f"{at}: {ident} is a track detector's id: give its switch_a and switch_b (main and upper)")
     if ident.startswith(SPARE_DETECTOR):
-        want = spare_detector_id(node, index) if index is not None else "det:spare:<node>-<index>"
+        want = spare_detector_id(node_id, index) if index is not None else "det:spare:<node slug>-<index>"
         if r["level"] != "1" or ident != want:
             raise ValueError(f"{at}: a spare input is a staging detector's, with the id {want}, not {ident!r}")
         return ""
@@ -523,6 +521,7 @@ def _row(
     store_name: _Names,
     wanted: set[str] | None,
     claims: _Claims,
+    nodes: Mapping[str, int],
 ) -> Wire:
     """One csv row as a checked Wire; _BadRow naming its line otherwise."""
     at = f"line {line}"
@@ -531,10 +530,10 @@ def _row(
     r = {str(k): str(v or "").strip() for k, v in raw.items()}
     _check_words(r, at)
     kind = cast(Kind, r["kind"])
-    nums = _numbers(r, kind, at)
     keyed = any(r[c] for c in ("switch_a", "switch_b", "parallel", "half"))
     try:
-        ident = own_id(r, kind, keyed, nums.node, nums.lcos, at)
+        nums = _numbers(r, kind, at, lcos_nodes.address_of(nodes, r["node"], at))
+        ident = own_id(r, kind, keyed, r["node"], nums.lcos, at)
     except ValueError as exc:
         raise _BadRow(str(exc)) from exc
     row_id, r = r["id"], {**r, "id": ident}  # the checks below see the device's ID ("" for an own id)
@@ -570,6 +569,7 @@ def read(
     names: Mapping[tuple[str, str], str] | None = None,
     levels: Iterable[int | str] | None = None,
     files: devices_mod.Files | None = None,
+    nodes: Mapping[str, int] | None = None,
 ) -> list[Wire]:
     """The rows of wiring.csv, each checked. Stops (FactsError, naming the file and line) on a file not in COLUMNS, an
     unknown level, kind or status, a number that is not one, an index past its kind's range, a board or ports that do
@@ -579,8 +579,9 @@ def read(
     detector's its block's, so the wiring follows a rename with no row changed. `levels` (default every level): the
     levels whose rows are named; a row of another level keeps its id and an empty `device`, so a staging builder that
     reads only staging's names never opens the generated file. `files` (a hartlib.devices.Files): the device master
-    a copy's builder names its rows from."""
+    a copy's builder names its rows from. `nodes`: {node_id: address}, default lcos_nodes.addresses_in."""
     path = path or PATH
+    nodes = lcos_nodes.addresses_in(Path(path).parent / "schematic") if nodes is None else nodes
     store_name = _Names(path, names, files)
     wanted = None if levels is None else {str(lv) for lv in levels}
     rows = _read_rows(path)
@@ -588,7 +589,7 @@ def read(
     claims = _Claims()
     for i, raw in enumerate(rows, 2):
         try:
-            out.append(_row(raw, i, path.name, store_name, wanted, claims))
+            out.append(_row(raw, i, path.name, store_name, wanted, claims, nodes))
         except _BadRow as exc:
             bad.append(str(exc))
     if bad:
@@ -704,10 +705,9 @@ def digicon_rows(path: Path | None = None, files: devices_mod.Files | None = Non
     (B) disc; a head with neither is the mast's one disc (S), its lamps "Head <mast> R". board_location is the node's
     place in lcos_nodes.csv ("West - Staging"). FactsError on a head whose name is not "Head <mast>[ Top| Bottom]"."""
     from . import devices
-    from .lcos_nodes import read_lcos_nodes
 
     level_name = {1: "Staging", 2: "Main", 3: "Upper"}
-    place = {n.node: f"{n.area} - {level_name[n.level]}" for n in read_lcos_nodes(NODES)}
+    place = {n.node: f"{n.area} - {level_name[n.level]}" for n in lcos_nodes.read_lcos_nodes(lcos_nodes.PATH)}
     if files is None:
         data = Path(path or PATH).parent
         files = devices.Files.under(data) if (data / devices.GENERATED_FILE).is_file() else None

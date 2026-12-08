@@ -16,12 +16,12 @@ from hartlib.railroad_facts import FactsError  # noqa: E402
 HEAD = ",".join(W.COLUMNS) + "\n"
 # Each device by its ID (naming-layers step 5); a file with no device master beside it is named by the repo's
 GOOD = (
-    HEAD + '1,turnout,switch:1,,,,,,4,0,OU1,"1,2",wired,\n'
-    "1,fb,fb:1:N,,,,,,4,3,IN1,1,wired,\n"
-    '1,head,mast:5:B:west:single,,,,,,4,0,OU2,"1,2,3",wired,\n'
-    "1,detector,det:block:7A-13C,,,,,,13,1,,,wired,\n"
-    "1,detector,det:spare:2-2,,,,,,2,2,,,wired,spare\n"
-    "3,detector,det:track:227-241#2,,227,241,,2,41,4,,,planned,\n"
+    HEAD + '1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,2",wired,\n'
+    "1,fb,fb:1:N,,,,,,node:peninsula-staging-a,3,IN1,1,wired,\n"
+    '1,head,mast:5:B:west:single,,,,,,node:peninsula-staging-a,0,OU2,"1,2,3",wired,\n'
+    "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n"
+    "1,detector,det:spare:north-staging-a-2,,,,,,node:north-staging-a,2,,,wired,spare\n"
+    "3,detector,det:track:227-241#2,,227,241,,2,node:helix-upper-b,4,,,planned,\n"
 )
 
 
@@ -42,12 +42,13 @@ class Read(unittest.TestCase):
                 ("head", "IH432", "Node: 4 Signal: 0 | OU: 2 Ports: 1,2,3"),
                 ("detector", "M2S1300", "Node: 13 Block: 1"),
                 ("detector", "M2S201", "Node: 2 Block: 2"),
-                ("detector", "M2S4103", "Node: 41 Block: 4"),
+                ("detector", "M2S3103", "Node: 31 Block: 4"),
             ],
         )
         self.assertEqual(self.read(GOOD)[3].input, "Block 13-1")
         local = self.read(
-            GOOD + "1,button,button:1,Switch 1 BTN,,,,,4,,IN2,1,wired,\n1,relay,relay:1,Relay 1,,,,,2,,OU2,8,wired,\n"
+            GOOD
+            + "1,button,button:1,Switch 1 BTN,,,,,node:peninsula-staging-a,,IN2,1,wired,\n1,relay,relay:1,Relay 1,,,,,node:north-staging-a,,OU2,8,wired,\n"
         )
         self.assertEqual(
             [(w.kind, w.index, w.wiring_text) for w in local[-2:]],
@@ -58,18 +59,21 @@ class Read(unittest.TestCase):
 
     def test_an_own_id_is_the_row_id_and_names_no_device(self):
         """A row with no JMRI device keeps its own id in row_id; Wire.id, the device's ID, stays empty."""
-        rows = self.read(GOOD + "1,calibration,calibration:4,C4 calibration relay,,,,,4,,OU2,8,wired,\n")
+        rows = self.read(
+            GOOD
+            + "1,calibration,calibration:peninsula-staging-a,C4 calibration relay,,,,,node:peninsula-staging-a,,OU2,8,wired,\n"
+        )
         self.assertEqual(
             [(w.id, w.row_id) for w in rows[3:]],
             [
                 ("det:block:7A-13C", "det:block:7A-13C"),
-                ("", "det:spare:2-2"),
+                ("", "det:spare:north-staging-a-2"),
                 ("", "det:track:227-241#2"),
-                ("", "calibration:4"),
+                ("", "calibration:peninsula-staging-a"),
             ],
         )
         self.assertEqual(W.track_detector_id("227", "241", "2", "1"), "det:track:227-241:p2#1")
-        self.assertEqual(W.spare_detector_id(3, 8), "det:spare:3-8")
+        self.assertEqual(W.spare_detector_id("node:west-staging-a", 8), "det:spare:west-staging-a-8")
 
     def test_every_row_of_the_file_has_its_id(self):
         rows = W.read()
@@ -79,9 +83,9 @@ class Read(unittest.TestCase):
         self.assertLessEqual(
             {
                 "button:35",
-                "calibration:13",
-                "det:spare:2-2",
-                "det:spare:3-8",
+                "calibration:west-staging-b",
+                "det:spare:north-staging-a-2",
+                "det:spare:west-staging-a-8",
                 "det:track:227-241#1",
                 "det:track:227-241#2",
             },
@@ -147,47 +151,78 @@ class Read(unittest.TestCase):
         for extra, msg in (
             ('4,turnout,switch:3,,,,,,4,1,OU1,"3,4",wired,', "level is 1, 2 or 3"),
             ('1,motor,switch:3,,,,,,4,1,OU1,"3,4",wired,', "kind is one of"),
-            ('1,turnout,switch:3,,,,,,4,1,OU1,"3,4",built,', "status is wired or planned"),
-            ('1,turnout,switch:3,,,,,,four,1,OU1,"3,4",wired,', "are numbers"),
-            ('1,turnout,switch:3,,,,,,4,8,OU1,"3,4",wired,', "a turnout's index is 0 to 7"),
-            ("1,detector,det:block:9B-end,,,,,,4,0,,,wired,", "a detector's index is 1 to 8"),
-            ('1,turnout,switch:3,,,,,,4,1,IN1,"3,4",wired,', "lands on an OU board"),
-            ("1,turnout,switch:3,,,,,,4,1,OU1,3,wired,", "takes 2 port"),
-            ("1,fb,fb:3:N,,,,,,4,4,IN1,9,wired,", "takes 1 port"),
-            ('1,turnout,,,,,,,4,1,OU1,"3,4",wired,', "every row has an id"),
-            ('1,turnout,switch:3,,101,,,,4,1,OU1,"3,4",wired,', "named by its id alone"),
-            ("1,detector,det:block:9B-end,,,,,,4,1,OU1,1,wired,", "no board or ports"),
-            ("3,detector,det:block:227B-231A,,227,241,,1,41,5,,,planned,", "not both"),
-            ("1,detector,det:track:13-15,,13,15,,,3,1,,,wired,", "a staging detector is named by its block's id alone"),
-            ("1,button,button:1,Switch 1 BTN,,,,,4,0,IN2,1,wired,", "a button has no JMRI device, so no index"),
-            ("1,button,button:1,Switch 1 BTN,,,,,4,,OU2,1,wired,", "lands on an IN board"),
-            ("1,relay,relay:2,Relay 2,,,,,4,,OU1,2,wired,", "node 4 OU1-2 is line 2's"),
-            ('1,turnout,switch:1,,,,,,4,1,OU1,"3,4",wired,', "turnout switch:1 is line 2's"),
-            ('1,turnout,switch:3,,,,,,4,0,OU1,"3,4",wired,', "node 4 Turnout 0 is line 2's"),
-            ('1,turnout,switch:3,,,,,,4,1,OU1,"2,3",wired,', "node 4 OU1-2 is line 2's"),
-            ("1,detector,det:block:9B-end,,,,,,13,1,,,wired,", "node 13 Block 1 is line 5's"),
-            ('1,turnout,switch:3,,,,,,4,1,OU1,"3,4",wired,,extra', "more fields"),
-            # naming-layers step 5: a device by its ID only, which the device master must have
-            ('1,turnout,switch:3,Switch 3,,,,,4,1,OU1,"3,4",wired,', "a turnout is named by its id, not device"),
-            ('1,turnout,fb:3:N,,,,,,4,1,OU1,"3,4",wired,', "a turnout's id starts switch:"),
-            ('1,turnout,switch:2,,,,,,4,1,OU1,"3,4",wired,', "switch:2 is no level 1 device"),
-            ("1,detector,det:block:9Z-end,,,,,,4,3,,,wired,", "block:9Z-end is no level 1 device"),
-            ("1,button,switch:1,Switch 1 BTN,,,,,4,,IN2,1,wired,", "a button's id is button:"),
-            ("1,relay,relay:7,,,,,,4,,OU2,7,wired,", "give its label in device"),
-            # an own id (a row with no JMRI device) in its form
-            ("1,button,,Switch 1 BTN,,,,,4,,IN2,1,wired,", "every row has an id"),
-            ("1,button,button:Switch 1,Switch 1 BTN,,,,,4,,IN2,1,wired,", "a button's id is button:"),
+            ('1,turnout,switch:3,,,,,,node:peninsula-staging-a,1,OU1,"3,4",built,', "status is wired or planned"),
+            ('1,turnout,switch:3,,,,,,four,1,OU1,"3,4",wired,', "line 8: node 'four' is no node_id of lcos_nodes.csv"),
+            ('1,turnout,switch:3,,,,,,4,1,OU1,"3,4",wired,', "line 8: node '4' is no node_id"),
+            ('1,turnout,switch:3,,,,,,node:peninsula-staging-a,x,OU1,"3,4",wired,', "index and ports are numbers"),
+            ('1,turnout,switch:3,,,,,,node:peninsula-staging-a,8,OU1,"3,4",wired,', "a turnout's index is 0 to 7"),
+            ("1,detector,det:block:9B-end,,,,,,node:peninsula-staging-a,0,,,wired,", "a detector's index is 1 to 8"),
+            ('1,turnout,switch:3,,,,,,node:peninsula-staging-a,1,IN1,"3,4",wired,', "lands on an OU board"),
+            ("1,turnout,switch:3,,,,,,node:peninsula-staging-a,1,OU1,3,wired,", "takes 2 port"),
+            ("1,fb,fb:3:N,,,,,,node:peninsula-staging-a,4,IN1,9,wired,", "takes 1 port"),
+            ('1,turnout,,,,,,,node:peninsula-staging-a,1,OU1,"3,4",wired,', "every row has an id"),
+            ('1,turnout,switch:3,,101,,,,node:peninsula-staging-a,1,OU1,"3,4",wired,', "named by its id alone"),
+            ("1,detector,det:block:9B-end,,,,,,node:peninsula-staging-a,1,OU1,1,wired,", "no board or ports"),
+            ("3,detector,det:block:227B-231A,,227,241,,1,node:helix-upper-b,5,,,planned,", "not both"),
             (
-                "1,calibration,calibration:3,C4 calibration relay,,,,,4,,OU2,8,wired,",
-                "a calibration's id is calibration:4",
+                "1,detector,det:track:13-15,,13,15,,,node:west-staging-a,1,,,wired,",
+                "a staging detector is named by its block's id alone",
             ),
-            ("3,detector,det:track:227-241#1,,227,241,,2,41,5,,,planned,", "has the id det:track:227-241#2"),
-            ("3,detector,det:track:227-241#3,,,,,,41,5,,,planned,", "is a track detector's id"),
-            ("1,detector,det:spare:2-3,,,,,,2,4,,,wired,", "with the id det:spare:2-4"),
-            ("3,detector,det:spare:41-5,,,,,,41,5,,,planned,", "a spare input is a staging"),
             (
-                "1,button,button:1,Switch 1 BTN,,,,,4,,IN2,1,wired,\n"
-                "1,button,button:1,Switch 3 BTN,,,,,4,,IN2,2,wired,",
+                "1,button,button:1,Switch 1 BTN,,,,,node:peninsula-staging-a,0,IN2,1,wired,",
+                "a button has no JMRI device, so no index",
+            ),
+            ("1,button,button:1,Switch 1 BTN,,,,,node:peninsula-staging-a,,OU2,1,wired,", "lands on an IN board"),
+            ("1,relay,relay:2,Relay 2,,,,,node:peninsula-staging-a,,OU1,2,wired,", "node 4 OU1-2 is line 2's"),
+            ('1,turnout,switch:1,,,,,,node:peninsula-staging-a,1,OU1,"3,4",wired,', "turnout switch:1 is line 2's"),
+            ('1,turnout,switch:3,,,,,,node:peninsula-staging-a,0,OU1,"3,4",wired,', "node 4 Turnout 0 is line 2's"),
+            ('1,turnout,switch:3,,,,,,node:peninsula-staging-a,1,OU1,"2,3",wired,', "node 4 OU1-2 is line 2's"),
+            ("1,detector,det:block:9B-end,,,,,,node:west-staging-b,1,,,wired,", "node 13 Block 1 is line 5's"),
+            ('1,turnout,switch:3,,,,,,node:peninsula-staging-a,1,OU1,"3,4",wired,,extra', "more fields"),
+            # naming-layers step 5: a device by its ID only, which the device master must have
+            (
+                '1,turnout,switch:3,Switch 3,,,,,node:peninsula-staging-a,1,OU1,"3,4",wired,',
+                "a turnout is named by its id, not device",
+            ),
+            ('1,turnout,fb:3:N,,,,,,node:peninsula-staging-a,1,OU1,"3,4",wired,', "a turnout's id starts switch:"),
+            ('1,turnout,switch:2,,,,,,node:peninsula-staging-a,1,OU1,"3,4",wired,', "switch:2 is no level 1 device"),
+            (
+                "1,detector,det:block:9Z-end,,,,,,node:peninsula-staging-a,3,,,wired,",
+                "block:9Z-end is no level 1 device",
+            ),
+            ("1,button,switch:1,Switch 1 BTN,,,,,node:peninsula-staging-a,,IN2,1,wired,", "a button's id is button:"),
+            ("1,relay,relay:7,,,,,,node:peninsula-staging-a,,OU2,7,wired,", "give its label in device"),
+            # an own id (a row with no JMRI device) in its form
+            ("1,button,,Switch 1 BTN,,,,,node:peninsula-staging-a,,IN2,1,wired,", "every row has an id"),
+            (
+                "1,button,button:Switch 1,Switch 1 BTN,,,,,node:peninsula-staging-a,,IN2,1,wired,",
+                "a button's id is button:",
+            ),
+            (
+                "1,calibration,calibration:west-staging-a,C4 calibration relay,,,,,node:peninsula-staging-a,,OU2,8,wired,",
+                "a calibration's id is calibration:peninsula-staging-a",
+            ),
+            (
+                "1,calibration,calibration:4,C4 calibration relay,,,,,node:peninsula-staging-a,,OU2,8,wired,",
+                "a calibration's id is calibration:peninsula-staging-a, not 'calibration:4'",
+            ),
+            (
+                "1,detector,det:spare:2-2,,,,,,node:north-staging-a,2,,,wired,",
+                "with the id det:spare:north-staging-a-2",
+            ),
+            (
+                "3,detector,det:track:227-241#1,,227,241,,2,node:helix-upper-b,5,,,planned,",
+                "has the id det:track:227-241#2",
+            ),
+            ("3,detector,det:track:227-241#3,,,,,,node:helix-upper-b,5,,,planned,", "is a track detector's id"),
+            (
+                "1,detector,det:spare:north-staging-a-3,,,,,,node:north-staging-a,4,,,wired,",
+                "with the id det:spare:north-staging-a-4",
+            ),
+            ("3,detector,det:spare:helix-upper-b-5,,,,,,node:helix-upper-b,5,,,planned,", "a spare input is a staging"),
+            (
+                "1,button,button:1,Switch 1 BTN,,,,,node:peninsula-staging-a,,IN2,1,wired,\n"
+                "1,button,button:1,Switch 3 BTN,,,,,node:peninsula-staging-a,,IN2,2,wired,",
                 "button button:1 is line 8's",
             ),
         ):
@@ -208,10 +243,10 @@ class Digicon(unittest.TestCase):
 
     def test_a_two_head_mast_and_a_single_head(self):
         p = self.read(
-            '1,head,mast:23:A-1A:A:east:top,,,,,,2,0,OU1,"1,2,3",wired,\n'
-            '1,head,mast:23:A-1A:A:east:bottom,,,,,,2,6,OU1,"4,5,6",wired,\n'
-            '1,head,mast:5:B:west:single,,,,,,4,0,OU2,"1,2,3",wired,\n'
-            "1,calibration,calibration:4,C4 calibration relay,,,,,4,,OU2,8,wired,\n"
+            '1,head,mast:23:A-1A:A:east:top,,,,,,node:north-staging-a,0,OU1,"1,2,3",wired,\n'
+            '1,head,mast:23:A-1A:A:east:bottom,,,,,,node:north-staging-a,6,OU1,"4,5,6",wired,\n'
+            '1,head,mast:5:B:west:single,,,,,,node:peninsula-staging-a,0,OU2,"1,2,3",wired,\n'
+            "1,calibration,calibration:peninsula-staging-a,C4 calibration relay,,,,,node:peninsula-staging-a,,OU2,8,wired,\n"
         )
         rows = W.digicon_rows(p)
         self.assertEqual(
@@ -236,8 +271,8 @@ class Digicon(unittest.TestCase):
         """Only wired heads are Digicon heads, as the old signal_wiring.csv held: a planned head's ports are
         reserved, nothing is on them yet."""
         p = self.read(
-            '1,head,mast:23:A-1A:A:east:top,,,,,,2,0,OU1,"1,2,3",planned,\n'
-            '1,head,mast:5:B:west:single,,,,,,4,0,OU2,"1,2,3",wired,\n'
+            '1,head,mast:23:A-1A:A:east:top,,,,,,node:north-staging-a,0,OU1,"1,2,3",planned,\n'
+            '1,head,mast:5:B:west:single,,,,,,node:peninsula-staging-a,0,OU2,"1,2,3",wired,\n'
         )
         self.assertEqual({r["mast_user_name"] for r in W.digicon_rows(p)}, {"Mast 6LB"})
 
@@ -270,7 +305,7 @@ class Digicon(unittest.TestCase):
         mast = dict.fromkeys(devices.COLUMNS, "") | dict(
             level="2", layer="mast", id="mast:107:B:west", user_name="Mast 108LA", role="home"
         )
-        p = self.read('2,head,mast:107:B:west:bottom,,,,,,33,1,OU3,"4,5,6",wired,\n')
+        p = self.read('2,head,mast:107:B:west:bottom,,,,,,node:west-main-a,1,OU3,"4,5,6",wired,\n')
         bottom = head("virtual", "IH:HART:C3:108LA_Bottom", "Node: 33 Signal: 1 | OU: 3 Ports: 4,5,6", "bottom")
         with unittest.mock.patch.object(
             devices, "load", lambda files=None: devices.as_device_rows([mast, head("field", "IH3332"), bottom])
@@ -300,13 +335,14 @@ class Digicon(unittest.TestCase):
     def test_a_head_that_is_not_named_as_a_head_stops(self):
         # mast:5:B:west is the mast, Mast 6LB, not one of its heads: a head's id ends in its place
         with self.assertRaisesRegex(FactsError, "a head's id is its mast's id and its place"):
-            W.digicon_rows(self.read('1,head,mast:5:B:west,,,,,,4,0,OU2,"1,2,3",wired,\n'))
+            W.digicon_rows(self.read('1,head,mast:5:B:west,,,,,,node:peninsula-staging-a,0,OU2,"1,2,3",wired,\n'))
 
     def test_a_renamed_head_keeps_its_mast_and_lamps(self):
         # the mast and the place come from the id, so an owner's name for the head changes no lamp
         d = Path(tempfile.mkdtemp())
         (d / "wiring.csv").write_text(
-            ",".join(W.COLUMNS) + '\n1,head,mast:5:B:west:single,,,,,,4,0,OU2,"1,2,3",wired,\n', encoding="utf-8"
+            ",".join(W.COLUMNS) + '\n1,head,mast:5:B:west:single,,,,,,node:peninsula-staging-a,0,OU2,"1,2,3",wired,\n',
+            encoding="utf-8",
         )
         names = {("1", "mast:5:B:west:single"): "Head Plane West", ("1", "mast:5:B:west"): "Mast 6LB"}
         w = W.read(d / "wiring.csv", names)[0]
@@ -323,7 +359,7 @@ class Spans(unittest.TestCase):
         return p
 
     def test_a_head_across_two_boards(self):
-        p = self.read('1,head,mast:31:C:east:single,,,,,,12,2,OU2,"7,OU3-8,OU3-7",wired,\n')
+        p = self.read('1,head,mast:31:C:east:single,,,,,,node:north-staging-b,2,OU2,"7,OU3-8,OU3-7",wired,\n')
         [w] = W.read(p)
         self.assertEqual(w.pins, [("OU2", 7), ("OU3", 8), ("OU3", 7)])
         self.assertEqual(w.wiring_text, "Node: 12 Signal: 2 | OU: 2 Ports: 7 | OU: 3 Ports: 8,7")
@@ -332,7 +368,7 @@ class Spans(unittest.TestCase):
     def test_a_fifth_board_is_read_and_parsed(self):
         """OU5 and up (the device map adds boards where a zone needs them): a row's board, another board's pin, and a
         head's wiring text with fewer than three pins."""
-        (w,) = W.read(self.read('1,head,mast:1:A:west:top,,,,,,4,0,OU5,"7,8,OU6-1",wired,\n'))
+        (w,) = W.read(self.read('1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU5,"7,8,OU6-1",wired,\n'))
         self.assertEqual(w.pins, [("OU5", 7), ("OU5", 8), ("OU6", 1)])
         self.assertEqual(W.head_text("Node: 52 Signal: 3 | OU: 5 Ports: 1,2"), W.HeadText(52, 3, ("OU5-1", "OU5-2")))
         self.assertEqual(W.head_text("Node: 52 Signal: 4 | OU: 5 Ports: 8 | OU: 6 Ports: 1").pins, ("OU5-8", "OU6-1"))
@@ -345,25 +381,40 @@ class Spans(unittest.TestCase):
             ('"4,5"', [("OU2", 4), ("OU2", 5)]),
             ('"6,7,8"', [("OU2", 6), ("OU2", 7), ("OU2", 8)]),
         ):
-            (w,) = W.read(self.read(f"1,head,mast:1:A:west:top,,,,,,4,0,OU2,{ports},wired,\n"))
+            (w,) = W.read(self.read(f"1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,{ports},wired,\n"))
             self.assertEqual(w.pins, pins)
         for ports in ('""', '"1,2,3,4"'):
             with self.assertRaisesRegex(FactsError, "a head takes 1 to 3 port"):
-                W.read(self.read(f"1,head,mast:1:A:west:top,,,,,,4,0,OU2,{ports},wired,\n"))
+                W.read(self.read(f"1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,{ports},wired,\n"))
         with self.assertRaisesRegex(FactsError, "a turnout takes 2 port"):
-            W.read(self.read('1,turnout,switch:1,,,,,,4,0,OU1,"1",wired,\n'))
+            W.read(self.read('1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1",wired,\n'))
 
     def test_what_a_span_may_not_do_stops(self):
         for text, msg in (
-            ('1,turnout,switch:1,,,,,,4,0,OU1,"1,OU2-2",wired,', "only a head's pins may span"),
-            ('1,head,mast:1:A:west:top,,,,,,4,0,OU2,"OU3-1,2,3",wired,', "the first pin OU3-1 is on the row's board"),
-            ('1,head,mast:1:A:west:top,,,,,,4,0,OU2,"1,OU2-2,3",wired,', "given as a pin alone, not OU2-<pin>"),
-            ('1,head,mast:1:A:west:top,,,,,,4,0,OU2,"7,OU3-8,6",wired,', "on OU2 come first, then those on"),
-            ('1,head,mast:1:A:west:top,,,,,,4,0,OU2,"7,OU0-8,OU0-7",wired,', "port 'OU0-8' is a pin 1 to 8"),
-            ('1,head,mast:1:A:west:top,,,,,,4,0,OU1,"1,OU2-1,OU3-1",wired,', "at most two boards"),
-            ('1,head,mast:1:A:west:top,,,,,,4,0,OU2,"1,1,2",wired,', "a pin is given twice"),
+            ('1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,OU2-2",wired,', "only a head's pins may span"),
             (
-                '1,head,mast:1:A:west:top,,,,,,4,0,OU2,"6,7,8",wired,\n1,head,mast:1:A:west:bottom,,,,,,4,1,OU3,"8,OU2-8,OU2-7",wired,',
+                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"OU3-1,2,3",wired,',
+                "the first pin OU3-1 is on the row's board",
+            ),
+            (
+                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"1,OU2-2,3",wired,',
+                "given as a pin alone, not OU2-<pin>",
+            ),
+            (
+                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"7,OU3-8,6",wired,',
+                "on OU2 come first, then those on",
+            ),
+            (
+                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"7,OU0-8,OU0-7",wired,',
+                "port 'OU0-8' is a pin 1 to 8",
+            ),
+            (
+                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU1,"1,OU2-1,OU3-1",wired,',
+                "at most two boards",
+            ),
+            ('1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"1,1,2",wired,', "a pin is given twice"),
+            (
+                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"6,7,8",wired,\n1,head,mast:1:A:west:bottom,,,,,,node:peninsula-staging-a,1,OU3,"8,OU2-8,OU2-7",wired,',
                 "node 4 OU2-8 is line 2's, OU2-7 is line 2's",
             ),
         ):
@@ -407,9 +458,9 @@ class OneWay(unittest.TestCase):
     def test_held_names_the_frozen_control_points(self):
         p = self.file(
             [
-                self.row("1", "turnout", "switch:1", "4", "0", "wired"),
-                self.row("2", "turnout", "switch:101", "42", "0", "wired", self.NOTE),
-                self.row("2", "detector", "det:os:101", "42", "1", "planned", "the owner's pin"),
+                self.row("1", "turnout", "switch:1", "node:peninsula-staging-a", "0", "wired"),
+                self.row("2", "turnout", "switch:101", "node:north-main-a", "0", "wired", self.NOTE),
+                self.row("2", "detector", "det:os:101", "node:north-main-a", "1", "planned", "the owner's pin"),
             ]
         )
         got = W.held(p)
@@ -423,7 +474,13 @@ class OneWay(unittest.TestCase):
             self.file(
                 [
                     self.row(
-                        "2", "turnout", "switch:101", "42", "0", "wired", "pin; " + W.freeze_note("CP 9", "2026-11-21")
+                        "2",
+                        "turnout",
+                        "switch:101",
+                        "node:north-main-a",
+                        "0",
+                        "wired",
+                        "pin; " + W.freeze_note("CP 9", "2026-11-21"),
                     )
                 ]
             )
@@ -431,14 +488,14 @@ class OneWay(unittest.TestCase):
         self.assertEqual(W.frozen_cp(w), "CP 9")
 
     def test_a_hand_wired_main_row_fails(self):
-        p = self.file([self.row("2", "turnout", "switch:101", "42", "0", "wired", "by hand")])
+        p = self.file([self.row("2", "turnout", "switch:101", "node:north-main-a", "0", "wired", "by hand")])
         self.assertRegex(W.audit(p)[0], "line 2: main/upper turnout Switch 101 is wired, but no freeze wrote it")
 
     def test_a_frozen_control_point_with_a_row_not_wired_fails(self):
         p = self.file(
             [
-                self.row("2", "turnout", "switch:101", "42", "0", "wired", self.NOTE),
-                self.row("2", "detector", "det:os:101", "42", "1", "planned", self.NOTE),
+                self.row("2", "turnout", "switch:101", "node:north-main-a", "0", "wired", self.NOTE),
+                self.row("2", "detector", "det:os:101", "node:north-main-a", "1", "planned", self.NOTE),
             ]
         )
         self.assertRegex("; ".join(W.audit(p)), "OS Switch 101 is of CP 9, which is frozen, but is planned")
@@ -446,19 +503,19 @@ class OneWay(unittest.TestCase):
     def test_staging_by_hand_and_planned_main_rows_pass(self):
         p = self.file(
             [
-                self.row("1", "turnout", "switch:1", "4", "0", "wired", "as built"),
-                self.row("2", "detector", "det:os:101", "42", "1", "planned"),
+                self.row("1", "turnout", "switch:1", "node:peninsula-staging-a", "0", "wired", "as built"),
+                self.row("2", "detector", "det:os:101", "node:north-main-a", "1", "planned"),
             ]
         )
         self.assertEqual(W.audit(p), [])
 
     def test_text_not_in_the_freeze_format_fails(self):
-        p = self.file([self.row("1", "turnout", "switch:1", "4", "0", "wired")])
+        p = self.file([self.row("1", "turnout", "switch:1", "node:peninsula-staging-a", "0", "wired")])
         p.write_text(p.read_text().replace("\n", "\r\n"), encoding="utf-8", newline="")
         self.assertRegex("; ".join(W.audit(p)), "not the form freeze_wiring.py writes")
 
     def test_a_row_with_a_stray_field_stops_cleanly(self):
-        p = self.file([self.row("1", "turnout", "switch:1", "4", "0", "wired")])
+        p = self.file([self.row("1", "turnout", "switch:1", "node:peninsula-staging-a", "0", "wired")])
         p.write_text(p.read_text().replace("wired,", "wired,,extra,"), encoding="utf-8")
         with self.assertRaisesRegex(FactsError, "more fields than columns"):  # the check prints it as a FAIL
             W.audit(p)

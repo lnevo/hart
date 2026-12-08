@@ -41,9 +41,9 @@ from pathlib import Path
 from collections.abc import Mapping
 from typing import Any, Literal, NamedTuple, cast, get_args
 
-from . import level_masts, paths
+from . import lcos_nodes, level_masts, paths
 from .railroad_facts import natural, read_rows
-from .errors import HartlibError
+from .errors import FactsError, HartlibError
 
 DATA = paths.LAYOUT_DATA
 SCHEMATIC = DATA / "schematic"
@@ -424,21 +424,29 @@ class MastNode(NamedTuple):
     node: int
     twelve: bool
     notes: str = ""
+    node_id: str = ""
 
 
-def read_mast_nodes(path: Path = MAST_NODES) -> dict[str, MastNode]:
+def _node_address(nodes: Mapping[str, int], node_id: str, where: str) -> int:
+    try:
+        return lcos_nodes.address_of(nodes, node_id, where)
+    except FactsError as exc:
+        raise HandListError(str(exc)) from exc
+
+
+def read_mast_nodes(path: Path = MAST_NODES, nodes: Mapping[str, int] | None = None) -> dict[str, MastNode]:
     out: dict[str, MastNode] = {}
+    nodes = lcos_nodes.addresses_in(Path(path).parent) if nodes is None else nodes
     for line, r in read_rows(Path(path), MAST_NODE_COLUMNS, optional=("notes",)):
         where = f"{Path(path).name} line {line}"
         if r["level"] not in MAST_LEVELS:
             raise HandListError(f"{where}: level {r['level']!r} is not main or upper ({', '.join(MAST_LEVELS)})")
         if not r["id"].startswith("mast:") or r["id"] in out:
             raise HandListError(f"{where}: {r['id']!r} is no mast ID, or is listed twice")
-        if not r["node"].isdigit():
-            raise HandListError(f"{where}: node {r['node']!r} is not a number")
+        address = _node_address(nodes, r["node"], where)
         if r["supply"] not in ("", TWELVE):
             raise HandListError(f"{where}: supply {r['supply']!r} is neither empty nor {TWELVE}")
-        out[r["id"]] = MastNode(int(r["level"]), int(r["node"]), r["supply"] == TWELVE, r.get("notes") or "")
+        out[r["id"]] = MastNode(int(r["level"]), address, r["supply"] == TWELVE, r.get("notes") or "", r["node"])
     return out
 
 
@@ -450,19 +458,20 @@ class SwitchNode(NamedTuple):
     level: int
     node: int
     notes: str = ""
+    node_id: str = ""
 
 
-def read_switch_nodes(path: Path = SWITCH_NODES) -> dict[str, SwitchNode]:
+def read_switch_nodes(path: Path = SWITCH_NODES, nodes: Mapping[str, int] | None = None) -> dict[str, SwitchNode]:
     out: dict[str, SwitchNode] = {}
+    nodes = lcos_nodes.addresses_in(Path(path).parent) if nodes is None else nodes
     for line, r in read_rows(Path(path), SWITCH_NODE_COLUMNS, optional=("notes",)):
         where = f"{Path(path).name} line {line}"
         if r["level"] not in MAST_LEVELS:
             raise HandListError(f"{where}: level {r['level']!r} is not main or upper ({', '.join(MAST_LEVELS)})")
         if not r["switch"] or r["switch"] in out:
             raise HandListError(f"{where}: switch {r['switch']!r} is empty, or is listed twice")
-        if not r["node"].isdigit():
-            raise HandListError(f"{where}: node {r['node']!r} is not a number")
-        out[r["switch"]] = SwitchNode(int(r["level"]), int(r["node"]), r.get("notes") or "")
+        address = _node_address(nodes, r["node"], where)
+        out[r["switch"]] = SwitchNode(int(r["level"]), address, r.get("notes") or "", r["node"])
     return out
 
 

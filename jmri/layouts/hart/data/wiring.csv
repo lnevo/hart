@@ -1,151 +1,151 @@
 level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,status,notes
-1,turnout,switch:35,,,,,,1,0,OU1,"1,2",wired,
-1,turnout,switch:37,,,,,,1,1,OU1,"3,4",wired,
-1,turnout,switch:39,,,,,,1,2,OU1,"5,6",wired,
-1,fb,fb:35:N,,,,,,1,0,IN1,1,wired,
-1,fb,fb:35:R,,,,,,1,1,IN1,2,wired,
-1,fb,fb:37:N,,,,,,1,2,IN1,3,wired,
-1,fb,fb:37:R,,,,,,1,3,IN1,4,wired,
-1,fb,fb:39:N,,,,,,1,4,IN1,5,wired,
-1,fb,fb:39:R,,,,,,1,5,IN1,6,wired,
-1,button,button:35,Switch 35 BTN,,,,,1,,IN2,1,wired,
-1,button,button:37,Switch 37 BTN,,,,,1,,IN2,2,wired,
-1,button,button:39,Switch 39 BTN,,,,,1,,IN2,3,wired,
-1,calibration,calibration:1,C1 calibration relay,,,,,1,,OU2,8,wired,was C1 RELAY 1 in v85
-1,detector,det:block:37C-39C#2,,,,,,1,1,,,wired,
-1,detector,det:block:37C-39C#1,,,,,,1,2,,,wired,
-1,detector,det:os:37,,,,,,1,3,,,wired,
-1,detector,det:os:39,,,,,,1,4,,,wired,
-1,detector,det:os:35:A-39A,,,,,,1,5,,,wired,
-1,detector,det:os:35:A-33A,,,,,,1,6,,,wired,
-1,detector,det:block:33A-35A,,,,,,1,7,,,wired,
-1,detector,det:block:23B-35B,,,,,,1,8,,,wired,
-1,calibration,calibration:2,C2 calibration relay,,,,,2,,OU2,8,wired,C2 RELAY 1
-1,detector,det:block:1A-23A,,,,,,2,1,,,wired,
-1,detector,det:spare:2-2,,,,,,2,2,,,wired,"spare: wired, no block assigned"
-1,detector,det:block:7B-33C,,,,,,2,3,,,wired,
-1,detector,det:block:21B-25B,,,,,,2,4,,,wired,
-1,detector,det:block:21C-25C,,,,,,2,5,,,wired,
-1,detector,det:block:19C-27C,,,,,,2,6,,,wired,
-1,detector,det:block:17C-29C,,,,,,2,7,,,wired,
-1,detector,det:block:15B-23B,,,,,,2,8,,,wired,
-1,turnout,switch:15,,,,,,3,0,OU1,"1,2",wired,
-1,turnout,switch:17,,,,,,3,1,OU1,"3,4",wired,
-1,turnout,switch:19,,,,,,3,2,OU1,"5,6",wired,
-1,turnout,switch:21,,,,,,3,3,OU1,"7,8",wired,
-1,fb,fb:15:N,,,,,,3,0,IN1,1,wired,
-1,fb,fb:15:R,,,,,,3,1,IN1,2,wired,
-1,fb,fb:17:N,,,,,,3,2,IN1,3,wired,
-1,fb,fb:17:R,,,,,,3,3,IN1,4,wired,
-1,fb,fb:19:N,,,,,,3,4,IN1,5,wired,
-1,fb,fb:19:R,,,,,,3,5,IN1,6,wired,
-1,fb,fb:21:N,,,,,,3,6,IN1,7,wired,
-1,fb,fb:21:R,,,,,,3,7,IN1,8,wired,
-1,button,button:15,Switch 15 BTN,,,,,3,,IN2,1,wired,
-1,button,button:17,Switch 17 BTN,,,,,3,,IN2,2,wired,
-1,button,button:19,Switch 19 BTN,,,,,3,,IN2,3,wired,
-1,button,button:21,Switch 21 BTN,,,,,3,,IN2,4,wired,
-1,calibration,calibration:3,C3 calibration relay,,,,,3,,OU2,8,wired,was C3 RELAY 1 in v85
-1,detector,det:os:13,,,,,,3,1,,,wired,
-1,detector,det:os:15,,,,,,3,2,,,wired,
-1,detector,det:os:17,,,,,,3,3,,,wired,
-1,detector,det:os:19,,,,,,3,5,,,wired,
-1,detector,det:os:21,,,,,,3,7,,,wired,
-1,detector,det:spare:3-8,,,,,,3,8,,,wired,"spare: wired, no block assigned"
-1,turnout,switch:1,,,,,,4,0,OU1,"1,2",wired,
-1,turnout,switch:3,,,,,,4,1,OU1,"3,4",wired,
-1,turnout,switch:5,,,,,,4,2,OU1,"5,6",wired,
-1,turnout,switch:13,,,,,,4,3,OU1,"7,8",wired,
-1,fb,fb:1:N,,,,,,4,3,IN1,1,wired,
-1,fb,fb:1:R,,,,,,4,4,IN1,2,wired,
-1,fb,fb:3:N,,,,,,4,5,IN1,3,wired,
-1,fb,fb:3:R,,,,,,4,6,IN1,4,wired,
-1,fb,fb:5:N,,,,,,4,7,IN1,5,wired,
-1,fb,fb:5:R,,,,,,4,8,IN1,6,wired,
-1,fb,fb:13:N,,,,,,4,9,IN1,7,wired,
-1,fb,fb:13:R,,,,,,4,10,IN1,8,wired,
-1,button,button:1,Switch 1 BTN,,,,,4,,IN2,1,wired,
-1,button,button:3,Switch 3 BTN,,,,,4,,IN2,2,wired,
-1,button,button:5,Switch 5 BTN,,,,,4,,IN2,3,wired,
-1,button,button:13,Switch 13 BTN,,,,,4,,IN2,4,wired,
-1,head,mast:5:B:west:single,,,,,,4,0,OU2,"1,2,3",wired,
-1,calibration,calibration:4,C4 calibration relay,,,,,4,,OU2,8,wired,was C4 RELAY 1 in v85
-1,detector,det:os:3,,,,,,4,1,,,wired,
-1,detector,det:os:1,,,,,,4,2,,,wired,
-1,detector,det:block:3C-end,,,,,,4,3,,,wired,
-1,detector,det:block:3B-end,,,,,,4,4,,,wired,
-1,detector,det:os:5,,,,,,4,5,,,wired,
-1,detector,det:block:1C-5A#1+1C-5A#2,,,,,,4,6,,,wired,
-1,detector,det:block:5B-7A,,,,,,4,7,,,wired,
-1,detector,det:block:5C-7B,,,,,,4,8,,,wired,
-1,turnout,switch:25,,,,,,12,0,OU1,"1,2",wired,
-1,turnout,switch:27,,,,,,12,1,OU1,"3,4",wired,
-1,turnout,switch:29,,,,,,12,2,OU1,"5,6",wired,
-1,turnout,switch:31,,,,,,12,3,OU1,"7,8",wired,
-1,turnout,switch:23,,,,,,12,4,OU4,"1,2",wired,
-1,turnout,switch:33,,,,,,12,5,OU4,"3,4",wired,
-1,fb,fb:25:N,,,,,,12,0,IN1,1,wired,
-1,fb,fb:25:R,,,,,,12,1,IN1,2,wired,
-1,fb,fb:27:N,,,,,,12,2,IN1,3,wired,
-1,fb,fb:27:R,,,,,,12,3,IN1,4,wired,
-1,fb,fb:29:N,,,,,,12,4,IN1,5,wired,
-1,fb,fb:29:R,,,,,,12,5,IN1,6,wired,
-1,fb,fb:31:N,,,,,,12,6,IN1,7,wired,
-1,fb,fb:31:R,,,,,,12,7,IN1,8,wired,
-1,fb,fb:23:N,,,,,,12,8,IN3,1,wired,
-1,fb,fb:23:R,,,,,,12,9,IN3,2,wired,
-1,fb,fb:33:N,,,,,,12,10,IN3,3,wired,
-1,fb,fb:33:R,,,,,,12,11,IN3,4,wired,
-1,button,button:25,Switch 25 BTN,,,,,12,,IN2,1,wired,
-1,button,button:27,Switch 27 BTN,,,,,12,,IN2,2,wired,
-1,button,button:29,Switch 29 BTN,,,,,12,,IN2,3,wired,
-1,button,button:31,Switch 31 BTN,,,,,12,,IN2,4,wired,
-1,button,button:23,Switch 23 BTN,,,,,12,,IN2,5,wired,
-1,button,button:33,Switch 33 BTN,,,,,12,,IN2,6,wired,
-1,calibration,calibration:12,C12 calibration relay,,,,,12,,OU2,8,wired,was C12 RELAY 1 in v85
-1,detector,det:os:25,,,,,,12,1,,,wired,
-1,detector,det:os:27,,,,,,12,3,,,wired,
-1,detector,det:os:23:A-1A,,,,,,12,4,,,wired,
-1,detector,det:os:29,,,,,,12,5,,,wired,
-1,detector,det:os:23:A-31B,,,,,,12,6,,,wired,
-1,detector,det:os:31,,,,,,12,7,,,wired,
-1,detector,det:os:33,,,,,,12,8,,,wired,
-1,turnout,switch:7,,,,,,13,0,OU2,"1,2",wired,
-1,turnout,switch:11,,,,,,13,1,OU2,"3,4",wired,
-1,turnout,switch:9,,,,,,13,2,OU2,"5,6",wired,
-1,fb,fb:7:N,,,,,,13,0,IN1,1,wired,
-1,fb,fb:7:R,,,,,,13,1,IN1,2,wired,
-1,fb,fb:11:N,,,,,,13,2,IN1,3,wired,
-1,fb,fb:11:R,,,,,,13,3,IN1,4,wired,
-1,fb,fb:9:N,,,,,,13,4,IN1,5,wired,
-1,fb,fb:9:R,,,,,,13,5,IN1,6,wired,
-1,button,button:7,Switch 7 BTN,,,,,13,,IN2,1,planned,"(owner, 2026-11-21)"
-1,button,button:11,Switch 11 BTN,,,,,13,,IN2,2,planned,"(owner, 2026-11-21)"
-1,button,button:9,Switch 9 BTN,,,,,13,,IN2,3,planned,"(owner, 2026-11-21)"
-1,calibration,calibration:13,C13 calibration relay,,,,,13,,OU1,8,planned,pin 8 of the first 5V board
-1,detector,det:block:7A-13C,,,,,,13,1,,,wired,
-1,detector,det:os:11,,,,,,13,2,,,wired,
-1,detector,det:os:7:A-13C,,,,,,13,3,,,wired,
-1,detector,det:os:7:A-5B,,,,,,13,4,,,wired,
-1,detector,det:block:9C-end,,,,,,13,5,,,wired,
-1,detector,det:block:9B-end,,,,,,13,6,,,wired,
-1,detector,det:block:11B-end,,,,,,13,7,,,wired,
-1,detector,det:os:9,,,,,,13,8,,,wired,
-2,detector,det:block:131AA-helix,,,,,,31,2,,,planned,"helix node 31: Block 31-2 (owner, 2026-11-20); was node 41 (R46)"
-2,detector,det:track:107-107#2,,107,107,,2,53,1,,,planned,"spare input on C53: Block 53-1 (owner, 2026-12-03); was node 14 (R46)"
-2,detector,det:track:119-121,,119,121,,,32,1,,,planned,"spare input on C32: Block 32-1 (owner, 2026-12-03); was node 52 (R46)"
-2,detector,det:track:121-125,,121,125,,,32,2,,,planned,"spare input on C32: Block 32-2 (owner, 2026-12-03); was node 52 (R46)"
-2,detector,det:os:121,,,,,,42,7,,,planned,"spare input on C42: Block 42-7 (owner, 2026-12-03)"
-2,detector,det:os:119:B,,,,,,42,8,,,planned,"spare input on C42: Block 42-8 (owner, 2026-12-03)"
-3,detector,det:block:131BB-helix,,,,,,31,1,,,planned,"helix node 31, one DNCT2B: Block 31-1 (owner, 2026-11-20); a helix block is named by its id (det:<block id>), with no switches; was node 41 (R46)"
-3,detector,det:track:227-241#1,,227,241,,1,31,3,,,planned,"half 1 of the peninsula loop moves from 31-1 to 31-3 (owner, 2026-11-20); was node 41 (R46)"
-3,detector,det:track:227-241#2,,227,241,,2,31,4,,,planned,"half 2 of the peninsula loop, planned with no input until now: 31-4 (owner, 2026-11-20); was node 41 (R46)"
-3,detector,det:track:211-217:p1,,211,217,1,,24,5,,,planned,"spare input on C24: Block 24-5 (owner, 2026-12-03)"
-3,detector,det:track:217-219,,217,219,,,24,6,,,planned,"spare input on C24: Block 24-6 (owner, 2026-12-03)"
-3,detector,det:os:211:B,,,,,,24,7,,,planned,"spare input on C24: Block 24-7 (owner, 2026-12-03)"
-3,detector,det:os:217:B,,,,,,24,8,,,planned,"spare input on C24: Block 24-8 (owner, 2026-12-03)"
-3,detector,det:os:241,,,,,,21,5,,,planned,"spare input on C21: Block 21-5 (owner, 2026-12-03)"
-3,detector,det:os:225:D,,,,,,31,5,,,planned,"spare input on C31: Block 31-5 (owner, 2026-12-03); was node 41 (R46)"
-3,detector,det:os:225:A,,,,,,31,6,,,planned,"spare input on C31: Block 31-6 (owner, 2026-12-03); was node 41 (R46)"
-3,detector,det:os:225:B,,,,,,31,7,,,planned,"spare input on C31: Block 31-7 (owner, 2026-12-03); was node 41 (R46)"
-3,detector,det:os:221:B,,,,,,23,8,,,planned,"spare input on C23: Block 23-8 (owner, 2026-12-03)"
+1,turnout,switch:35,,,,,,node:helix-staging-b,0,OU1,"1,2",wired,
+1,turnout,switch:37,,,,,,node:helix-staging-b,1,OU1,"3,4",wired,
+1,turnout,switch:39,,,,,,node:helix-staging-b,2,OU1,"5,6",wired,
+1,fb,fb:35:N,,,,,,node:helix-staging-b,0,IN1,1,wired,
+1,fb,fb:35:R,,,,,,node:helix-staging-b,1,IN1,2,wired,
+1,fb,fb:37:N,,,,,,node:helix-staging-b,2,IN1,3,wired,
+1,fb,fb:37:R,,,,,,node:helix-staging-b,3,IN1,4,wired,
+1,fb,fb:39:N,,,,,,node:helix-staging-b,4,IN1,5,wired,
+1,fb,fb:39:R,,,,,,node:helix-staging-b,5,IN1,6,wired,
+1,button,button:35,Switch 35 BTN,,,,,node:helix-staging-b,,IN2,1,wired,
+1,button,button:37,Switch 37 BTN,,,,,node:helix-staging-b,,IN2,2,wired,
+1,button,button:39,Switch 39 BTN,,,,,node:helix-staging-b,,IN2,3,wired,
+1,calibration,calibration:helix-staging-b,C1 calibration relay,,,,,node:helix-staging-b,,OU2,8,wired,was C1 RELAY 1 in v85
+1,detector,det:block:37C-39C#2,,,,,,node:helix-staging-b,1,,,wired,
+1,detector,det:block:37C-39C#1,,,,,,node:helix-staging-b,2,,,wired,
+1,detector,det:os:37,,,,,,node:helix-staging-b,3,,,wired,
+1,detector,det:os:39,,,,,,node:helix-staging-b,4,,,wired,
+1,detector,det:os:35:A-39A,,,,,,node:helix-staging-b,5,,,wired,
+1,detector,det:os:35:A-33A,,,,,,node:helix-staging-b,6,,,wired,
+1,detector,det:block:33A-35A,,,,,,node:helix-staging-b,7,,,wired,
+1,detector,det:block:23B-35B,,,,,,node:helix-staging-b,8,,,wired,
+1,calibration,calibration:north-staging-a,C2 calibration relay,,,,,node:north-staging-a,,OU2,8,wired,C2 RELAY 1
+1,detector,det:block:1A-23A,,,,,,node:north-staging-a,1,,,wired,
+1,detector,det:spare:north-staging-a-2,,,,,,node:north-staging-a,2,,,wired,"spare: wired, no block assigned"
+1,detector,det:block:7B-33C,,,,,,node:north-staging-a,3,,,wired,
+1,detector,det:block:21B-25B,,,,,,node:north-staging-a,4,,,wired,
+1,detector,det:block:21C-25C,,,,,,node:north-staging-a,5,,,wired,
+1,detector,det:block:19C-27C,,,,,,node:north-staging-a,6,,,wired,
+1,detector,det:block:17C-29C,,,,,,node:north-staging-a,7,,,wired,
+1,detector,det:block:15B-23B,,,,,,node:north-staging-a,8,,,wired,
+1,turnout,switch:15,,,,,,node:west-staging-a,0,OU1,"1,2",wired,
+1,turnout,switch:17,,,,,,node:west-staging-a,1,OU1,"3,4",wired,
+1,turnout,switch:19,,,,,,node:west-staging-a,2,OU1,"5,6",wired,
+1,turnout,switch:21,,,,,,node:west-staging-a,3,OU1,"7,8",wired,
+1,fb,fb:15:N,,,,,,node:west-staging-a,0,IN1,1,wired,
+1,fb,fb:15:R,,,,,,node:west-staging-a,1,IN1,2,wired,
+1,fb,fb:17:N,,,,,,node:west-staging-a,2,IN1,3,wired,
+1,fb,fb:17:R,,,,,,node:west-staging-a,3,IN1,4,wired,
+1,fb,fb:19:N,,,,,,node:west-staging-a,4,IN1,5,wired,
+1,fb,fb:19:R,,,,,,node:west-staging-a,5,IN1,6,wired,
+1,fb,fb:21:N,,,,,,node:west-staging-a,6,IN1,7,wired,
+1,fb,fb:21:R,,,,,,node:west-staging-a,7,IN1,8,wired,
+1,button,button:15,Switch 15 BTN,,,,,node:west-staging-a,,IN2,1,wired,
+1,button,button:17,Switch 17 BTN,,,,,node:west-staging-a,,IN2,2,wired,
+1,button,button:19,Switch 19 BTN,,,,,node:west-staging-a,,IN2,3,wired,
+1,button,button:21,Switch 21 BTN,,,,,node:west-staging-a,,IN2,4,wired,
+1,calibration,calibration:west-staging-a,C3 calibration relay,,,,,node:west-staging-a,,OU2,8,wired,was C3 RELAY 1 in v85
+1,detector,det:os:13,,,,,,node:west-staging-a,1,,,wired,
+1,detector,det:os:15,,,,,,node:west-staging-a,2,,,wired,
+1,detector,det:os:17,,,,,,node:west-staging-a,3,,,wired,
+1,detector,det:os:19,,,,,,node:west-staging-a,5,,,wired,
+1,detector,det:os:21,,,,,,node:west-staging-a,7,,,wired,
+1,detector,det:spare:west-staging-a-8,,,,,,node:west-staging-a,8,,,wired,"spare: wired, no block assigned"
+1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,2",wired,
+1,turnout,switch:3,,,,,,node:peninsula-staging-a,1,OU1,"3,4",wired,
+1,turnout,switch:5,,,,,,node:peninsula-staging-a,2,OU1,"5,6",wired,
+1,turnout,switch:13,,,,,,node:peninsula-staging-a,3,OU1,"7,8",wired,
+1,fb,fb:1:N,,,,,,node:peninsula-staging-a,3,IN1,1,wired,
+1,fb,fb:1:R,,,,,,node:peninsula-staging-a,4,IN1,2,wired,
+1,fb,fb:3:N,,,,,,node:peninsula-staging-a,5,IN1,3,wired,
+1,fb,fb:3:R,,,,,,node:peninsula-staging-a,6,IN1,4,wired,
+1,fb,fb:5:N,,,,,,node:peninsula-staging-a,7,IN1,5,wired,
+1,fb,fb:5:R,,,,,,node:peninsula-staging-a,8,IN1,6,wired,
+1,fb,fb:13:N,,,,,,node:peninsula-staging-a,9,IN1,7,wired,
+1,fb,fb:13:R,,,,,,node:peninsula-staging-a,10,IN1,8,wired,
+1,button,button:1,Switch 1 BTN,,,,,node:peninsula-staging-a,,IN2,1,wired,
+1,button,button:3,Switch 3 BTN,,,,,node:peninsula-staging-a,,IN2,2,wired,
+1,button,button:5,Switch 5 BTN,,,,,node:peninsula-staging-a,,IN2,3,wired,
+1,button,button:13,Switch 13 BTN,,,,,node:peninsula-staging-a,,IN2,4,wired,
+1,head,mast:5:B:west:single,,,,,,node:peninsula-staging-a,0,OU2,"1,2,3",wired,
+1,calibration,calibration:peninsula-staging-a,C4 calibration relay,,,,,node:peninsula-staging-a,,OU2,8,wired,was C4 RELAY 1 in v85
+1,detector,det:os:3,,,,,,node:peninsula-staging-a,1,,,wired,
+1,detector,det:os:1,,,,,,node:peninsula-staging-a,2,,,wired,
+1,detector,det:block:3C-end,,,,,,node:peninsula-staging-a,3,,,wired,
+1,detector,det:block:3B-end,,,,,,node:peninsula-staging-a,4,,,wired,
+1,detector,det:os:5,,,,,,node:peninsula-staging-a,5,,,wired,
+1,detector,det:block:1C-5A#1+1C-5A#2,,,,,,node:peninsula-staging-a,6,,,wired,
+1,detector,det:block:5B-7A,,,,,,node:peninsula-staging-a,7,,,wired,
+1,detector,det:block:5C-7B,,,,,,node:peninsula-staging-a,8,,,wired,
+1,turnout,switch:25,,,,,,node:north-staging-b,0,OU1,"1,2",wired,
+1,turnout,switch:27,,,,,,node:north-staging-b,1,OU1,"3,4",wired,
+1,turnout,switch:29,,,,,,node:north-staging-b,2,OU1,"5,6",wired,
+1,turnout,switch:31,,,,,,node:north-staging-b,3,OU1,"7,8",wired,
+1,turnout,switch:23,,,,,,node:north-staging-b,4,OU4,"1,2",wired,
+1,turnout,switch:33,,,,,,node:north-staging-b,5,OU4,"3,4",wired,
+1,fb,fb:25:N,,,,,,node:north-staging-b,0,IN1,1,wired,
+1,fb,fb:25:R,,,,,,node:north-staging-b,1,IN1,2,wired,
+1,fb,fb:27:N,,,,,,node:north-staging-b,2,IN1,3,wired,
+1,fb,fb:27:R,,,,,,node:north-staging-b,3,IN1,4,wired,
+1,fb,fb:29:N,,,,,,node:north-staging-b,4,IN1,5,wired,
+1,fb,fb:29:R,,,,,,node:north-staging-b,5,IN1,6,wired,
+1,fb,fb:31:N,,,,,,node:north-staging-b,6,IN1,7,wired,
+1,fb,fb:31:R,,,,,,node:north-staging-b,7,IN1,8,wired,
+1,fb,fb:23:N,,,,,,node:north-staging-b,8,IN3,1,wired,
+1,fb,fb:23:R,,,,,,node:north-staging-b,9,IN3,2,wired,
+1,fb,fb:33:N,,,,,,node:north-staging-b,10,IN3,3,wired,
+1,fb,fb:33:R,,,,,,node:north-staging-b,11,IN3,4,wired,
+1,button,button:25,Switch 25 BTN,,,,,node:north-staging-b,,IN2,1,wired,
+1,button,button:27,Switch 27 BTN,,,,,node:north-staging-b,,IN2,2,wired,
+1,button,button:29,Switch 29 BTN,,,,,node:north-staging-b,,IN2,3,wired,
+1,button,button:31,Switch 31 BTN,,,,,node:north-staging-b,,IN2,4,wired,
+1,button,button:23,Switch 23 BTN,,,,,node:north-staging-b,,IN2,5,wired,
+1,button,button:33,Switch 33 BTN,,,,,node:north-staging-b,,IN2,6,wired,
+1,calibration,calibration:north-staging-b,C12 calibration relay,,,,,node:north-staging-b,,OU2,8,wired,was C12 RELAY 1 in v85
+1,detector,det:os:25,,,,,,node:north-staging-b,1,,,wired,
+1,detector,det:os:27,,,,,,node:north-staging-b,3,,,wired,
+1,detector,det:os:23:A-1A,,,,,,node:north-staging-b,4,,,wired,
+1,detector,det:os:29,,,,,,node:north-staging-b,5,,,wired,
+1,detector,det:os:23:A-31B,,,,,,node:north-staging-b,6,,,wired,
+1,detector,det:os:31,,,,,,node:north-staging-b,7,,,wired,
+1,detector,det:os:33,,,,,,node:north-staging-b,8,,,wired,
+1,turnout,switch:7,,,,,,node:west-staging-b,0,OU2,"1,2",wired,
+1,turnout,switch:11,,,,,,node:west-staging-b,1,OU2,"3,4",wired,
+1,turnout,switch:9,,,,,,node:west-staging-b,2,OU2,"5,6",wired,
+1,fb,fb:7:N,,,,,,node:west-staging-b,0,IN1,1,wired,
+1,fb,fb:7:R,,,,,,node:west-staging-b,1,IN1,2,wired,
+1,fb,fb:11:N,,,,,,node:west-staging-b,2,IN1,3,wired,
+1,fb,fb:11:R,,,,,,node:west-staging-b,3,IN1,4,wired,
+1,fb,fb:9:N,,,,,,node:west-staging-b,4,IN1,5,wired,
+1,fb,fb:9:R,,,,,,node:west-staging-b,5,IN1,6,wired,
+1,button,button:7,Switch 7 BTN,,,,,node:west-staging-b,,IN2,1,planned,"(owner, 2026-11-21)"
+1,button,button:11,Switch 11 BTN,,,,,node:west-staging-b,,IN2,2,planned,"(owner, 2026-11-21)"
+1,button,button:9,Switch 9 BTN,,,,,node:west-staging-b,,IN2,3,planned,"(owner, 2026-11-21)"
+1,calibration,calibration:west-staging-b,C13 calibration relay,,,,,node:west-staging-b,,OU1,8,planned,pin 8 of the first 5V board
+1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,
+1,detector,det:os:11,,,,,,node:west-staging-b,2,,,wired,
+1,detector,det:os:7:A-13C,,,,,,node:west-staging-b,3,,,wired,
+1,detector,det:os:7:A-5B,,,,,,node:west-staging-b,4,,,wired,
+1,detector,det:block:9C-end,,,,,,node:west-staging-b,5,,,wired,
+1,detector,det:block:9B-end,,,,,,node:west-staging-b,6,,,wired,
+1,detector,det:block:11B-end,,,,,,node:west-staging-b,7,,,wired,
+1,detector,det:os:9,,,,,,node:west-staging-b,8,,,wired,
+2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,2,,,planned,"helix node 31: Block 31-2 (owner, 2026-11-20); was node 41 (R46)"
+2,detector,det:track:107-107#2,,107,107,,2,node:west-upper-b,1,,,planned,"spare input on C53: Block 53-1 (owner, 2026-12-03); was node 14 (R46)"
+2,detector,det:track:119-121,,119,121,,,node:north-main-b,1,,,planned,"spare input on C32: Block 32-1 (owner, 2026-12-03); was node 52 (R46)"
+2,detector,det:track:121-125,,121,125,,,node:north-main-b,2,,,planned,"spare input on C32: Block 32-2 (owner, 2026-12-03); was node 52 (R46)"
+2,detector,det:os:121,,,,,,node:north-main-a,7,,,planned,"spare input on C42: Block 42-7 (owner, 2026-12-03)"
+2,detector,det:os:119:B,,,,,,node:north-main-a,8,,,planned,"spare input on C42: Block 42-8 (owner, 2026-12-03)"
+3,detector,det:block:131BB-helix,,,,,,node:helix-upper-b,1,,,planned,"helix node 31, one DNCT2B: Block 31-1 (owner, 2026-11-20); a helix block is named by its id (det:<block id>), with no switches; was node 41 (R46)"
+3,detector,det:track:227-241#1,,227,241,,1,node:helix-upper-b,3,,,planned,"half 1 of the peninsula loop moves from 31-1 to 31-3 (owner, 2026-11-20); was node 41 (R46)"
+3,detector,det:track:227-241#2,,227,241,,2,node:helix-upper-b,4,,,planned,"half 2 of the peninsula loop, planned with no input until now: 31-4 (owner, 2026-11-20); was node 41 (R46)"
+3,detector,det:track:211-217:p1,,211,217,1,,node:peninsula-upper-a,5,,,planned,"spare input on C24: Block 24-5 (owner, 2026-12-03)"
+3,detector,det:track:217-219,,217,219,,,node:peninsula-upper-a,6,,,planned,"spare input on C24: Block 24-6 (owner, 2026-12-03)"
+3,detector,det:os:211:B,,,,,,node:peninsula-upper-a,7,,,planned,"spare input on C24: Block 24-7 (owner, 2026-12-03)"
+3,detector,det:os:217:B,,,,,,node:peninsula-upper-a,8,,,planned,"spare input on C24: Block 24-8 (owner, 2026-12-03)"
+3,detector,det:os:241,,,,,,node:helix-upper-a,5,,,planned,"spare input on C21: Block 21-5 (owner, 2026-12-03)"
+3,detector,det:os:225:D,,,,,,node:helix-upper-b,5,,,planned,"spare input on C31: Block 31-5 (owner, 2026-12-03); was node 41 (R46)"
+3,detector,det:os:225:A,,,,,,node:helix-upper-b,6,,,planned,"spare input on C31: Block 31-6 (owner, 2026-12-03); was node 41 (R46)"
+3,detector,det:os:225:B,,,,,,node:helix-upper-b,7,,,planned,"spare input on C31: Block 31-7 (owner, 2026-12-03); was node 41 (R46)"
+3,detector,det:os:221:B,,,,,,node:west-upper-a,8,,,planned,"spare input on C23: Block 23-8 (owner, 2026-12-03)"
