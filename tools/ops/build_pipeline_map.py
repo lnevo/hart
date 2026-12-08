@@ -556,6 +556,35 @@ def page_extras(data: Graph) -> dict[str, Any]:
     return extras
 
 
+MAIN_OUTPUTS = 4
+
+
+def lane_table(data: Graph, lanes: list[dict[str, Any]]) -> str:
+    # why: the no-script table lists the four most linked outputs per lane, skipping cache folders
+    links: dict[str, int] = {}
+    for e in data["edges"]:
+        for end in (e["from"], e["to"]):
+            links[end] = links.get(end, 0) + 1
+    rows = []
+    for d, lane in zip(data["domains"], lanes, strict=True):
+        outs = sorted(
+            (
+                n
+                for n in data["nodes"]
+                if n["domain"] == d["id"] and n["kind"] == "output" and ".cache" not in n["label"]
+            ),
+            key=lambda n: (-links.get(n["id"], 0), n["label"]),
+        )[:MAIN_OUTPUTS]
+        rows.append(
+            f'<tr><th scope="row">{esc(d["label"])}</th><td>{lane["n"]}</td>'
+            f"<td>{esc(', '.join(n['label'] for n in outs)) or 'none'}</td></tr>"
+        )
+    return (
+        '<table class="data-table"><thead><tr><th>Lane</th><th>Boxes</th><th>Main outputs</th></tr></thead>'
+        f"<tbody>{''.join(rows)}</tbody></table>"
+    )
+
+
 def render(data: Graph, back: str = "", site: bool = False) -> str:
     legend = "".join(
         f'<div><span class="sw" style="background:{fill};border-color:{ink}"></span>{esc(label)}</div>'
@@ -600,6 +629,7 @@ def render(data: Graph, back: str = "", site: bool = False) -> str:
         .replace("__DATE__", esc(data.get("updated", "")))
         .replace("__COUNTS__", counts)
         .replace("__NOSCRIPT__", counts)
+        .replace("__LANETABLE__", lane_table(data, extras["lanes"]))
         .replace("__DATA__", json.dumps(page_data, separators=(",", ":")).replace("<", "\\u003c"))
         .replace("__SCRIPT__", script_text())
     )
@@ -650,6 +680,7 @@ PLACEHOLDERS = (
     "__DATE__",
     "__COUNTS__",
     "__NOSCRIPT__",
+    "__LANETABLE__",
     "__DATA__",
     "__SCRIPT__",
 )
