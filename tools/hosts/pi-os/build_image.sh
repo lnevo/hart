@@ -47,6 +47,7 @@ log "staging into $STAGE"
 mkdir -p "$STAGE" "$WORK/out" "$WORK/cache"
 trap 'rm -rf "$STAGE/private" "$STAGE/net"' EXIT
 rsync -a --delete "$HERE/" "$STAGE/os/"
+"$HERE/watchdog_settings.sh" "$STAGE/os/rootfs/system/etc/default/wifi-watchdog"
 umask 077
 rsync -a --delete "$PRIV/" "$STAGE/private/"
 mkdir -p "$STAGE/net"

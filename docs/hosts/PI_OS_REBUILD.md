@@ -116,7 +116,7 @@ Most of this goes into the repo under `tools/hosts/pi-os/`. Secrets don't: Wi-Fi
 
 1. **Mosquitto:** listener on 1883, anonymous access and persistence as now, and `mosquitto.db` restored.
 2. **Docker and STS:** `sts-docker` and `sts-plugins` cloned into `~/sts`, started with `docker-compose.yml` plus `docker-compose.release.yml`, database restored from the Phase 1 backup. Per ADR-020 the Pi gets STS only by git pull and rebuild.
-3. **System files:** the Wi-Fi watchdog (script and unit), the display setup, and the iptables rules (without the 12090 forward if it's dropped).
+3. **System files:** the Wi-Fi watchdog (script and unit, and `/etc/default/wifi-watchdog`, which `build_image.sh` writes from `HART_PI_WIFI_GW` and `HART_PI_WIFI_ALT` in `tools/env/hart.env`), the display setup, and the iptables rules (without the 12090 forward if it's dropped).
 4. **Services:** `hart-speedmatch-live` (already in the repo), and `lcos-bridge` with its udev rule and service, left off unless the bridge has moved to the Pi by then.
 5. **Deploy:** `sync_hart_package.sh --pi --win` puts `JMRI_UserFiles` back from the repo; the roster is copied over the result.
 
