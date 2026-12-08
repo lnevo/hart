@@ -34,32 +34,32 @@
     {
       "id": "code",
       "title": "Code quality",
-      "scale": 4,
-      "what": "Line-weighted grade point over the graded source files, parked code left out. B+ is 3.3.",
+      "scale": 10,
+      "what": "Line-weighted grade point over the graded source files, parked code left out, put on the 10-point scale (grade point times 2.5).",
       "wiki": "wiki/report-cards.md#code-quality",
       "link": "https://claude.ai/artifact/2feCxg41LpAFfoP3e6Z8nE",
-      "target": 3.3,
       "scores": [
-        {"date": "2026-11-26", "value": 2.815, "label": "start (hand 2.868)"},
-        {"date": "2026-11-26", "value": 3.023, "label": "after wave 1 (hand 3.039)"},
-        {"date": "2026-11-26", "value": 3.12, "label": "after wave 2 (hand 3.130)"},
-        {"date": "2026-11-26", "value": 3.182, "label": "after wave 3 (hand 3.197)"},
-        {"date": "2026-11-27", "value": 3.218, "label": "after wave 4 (hand 3.224)"},
-        {"date": "2026-11-27", "value": 3.28, "label": "after wave 5 (hand 3.260)"},
-        {"date": "2026-11-27", "value": 3.337, "label": "after wave 6 (hand 3.301)"},
-        {"date": "2026-11-27", "value": 3.349, "label": "after the loose ends (hand 3.297)"},
-        {"date": "2026-11-27", "value": 3.349, "label": "after the leftovers (hand 3.298)"},
-        {"date": "2026-12-07", "value": 3.493, "label": "automatic grader on the 534 files graded by hand on 11-27"},
-        {"date": "2026-12-08", "value": 3.765, "label": "after code-quality-a (CQ-L0 to CQ-L9): automatic grader on the 534 files"}
+        {"date": "2026-11-26", "value": 7.04, "label": "start (grade point 2.815, hand 2.868)"},
+        {"date": "2026-11-26", "value": 7.56, "label": "after wave 1 (grade point 3.023, hand 3.039)"},
+        {"date": "2026-11-26", "value": 7.8, "label": "after wave 2 (grade point 3.120, hand 3.130)"},
+        {"date": "2026-11-26", "value": 7.96, "label": "after wave 3 (grade point 3.182, hand 3.197)"},
+        {"date": "2026-11-27", "value": 8.04, "label": "after wave 4 (grade point 3.218, hand 3.224)"},
+        {"date": "2026-11-27", "value": 8.2, "label": "after wave 5 (grade point 3.280, hand 3.260)"},
+        {"date": "2026-11-27", "value": 8.34, "label": "after wave 6 (grade point 3.337, hand 3.301)"},
+        {"date": "2026-11-27", "value": 8.37, "label": "after the loose ends (grade point 3.349, hand 3.297)"},
+        {"date": "2026-11-27", "value": 8.37, "label": "after the leftovers (grade point 3.349, hand 3.298)"},
+        {"date": "2026-12-07", "value": 8.73, "label": "automatic grader on the 534 files graded by hand on 11-27 (grade point 3.493)"},
+        {"date": "2026-12-08", "value": 9.41, "label": "after code-quality-a (CQ-L0 to CQ-L9): automatic grader on the 534 files (grade point 3.765)"}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 8 Dec"],
         "rows": [
-          ["Line-weighted grade over the 534 files graded by hand on 11-27, automatic grader", 3.765, "Automatic grader on the same 534 files at d57132b29, as measured, with nothing added or taken off (owner, 2026-12-08; R57). The earlier points of this series are the grader at each hand-graded commit (make report-cards CALIBRATE=1); the hand grades stay in their labels."],
-          ["All graded files, automatic grader (not comparable)", 3.771, "694 graded files and 172,763 lines at d57132b29; 571 A-range, 7 C and D; 5 parked files listed, not graded; vendored folders left out (#1886). Lowest: infer_block_lengths.py 2.30, sts_push.py 2.58, speedmatch/analyze.py 2.58, sml_events.py 2.58, build_device_map.py 2.60."]
+          ["Line-weighted grade over the 534 files graded by hand on 11-27, automatic grader", 9.41, "Automatic grader on the same 534 files at d57132b29: grade point 3.765, times 2.5, with nothing else added or taken off (owner, 2026-12-08; R57). The earlier points of this series are the grader at each hand-graded commit (make report-cards CALIBRATE=1); the hand grades stay in their labels."],
+          ["All graded files, automatic grader (not comparable)", 9.43, "Grade point 3.771. 694 graded files and 172,763 lines at d57132b29; 596 files at A- or better (3.6 and up) and 31 under B- (below 3.2) on the new cutoffs (571 and 7 on the old ones); 5 parked files listed, not graded; vendored folders left out (#1886). Lowest: infer_block_lengths.py 2.30, sts_push.py 2.58, speedmatch/analyze.py 2.58, sml_events.py 2.58, build_device_map.py 2.60."]
         ]
       },
       "notes": [
+        "Owner, 2026-12-08 (R57): the card is on the 10-point scale like the others, the grade point times 2.5, and every card takes the same cutoffs with A+ at 9.6. Earlier points were converted the same way and keep their grade point in the label; the letters on the climb moved with the cutoffs (start C-, 11-27 B, 12-07 B+, 12-08 A).",
         "Owner, 2026-12-08 (R57): the grader's +0.051 bias correction is removed, and no adjustment is added to or taken off a code score again. Every point of the series is now the automatic grader's number: 11-26 to 11-27 are the grader at each hand-graded commit (2.815 to 3.349, hand 2.868 to 3.298, in the labels), 12-07 is 3.493 (was 3.44 after the correction) and 12-08 is 3.765 (was 3.714). On the new series 11-27 ends at B+ (3.349), not B, and 12-07 is B+ either way.",
         "The automatic grader's 3.479 on all 656 files (12-07) and 3.771 on all 694 (12-08) cover more files than the 534 of the series, so they are not set beside it.",
         "One scope change on 12-08: vendored folders (vendor/, node_modules/) are not graded (#1886). None of the 534 files is vendored, so the series is the same either way."
