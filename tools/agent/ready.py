@@ -160,6 +160,13 @@ class PrView(NamedTuple):
     body: str = ""
 
 
+class PrText(NamedTuple):
+    req: Request
+    kind: str
+    attribution: Attribution
+    name_check: Callable[[str], bool]
+
+
 GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
 
 PROCESS_DIRS = ("tools/ops/", "tools/agent/", "tools/audit/", ".claude/hooks/")
@@ -690,44 +697,28 @@ def gh_with_body(
         os.unlink(f.name)
 
 
-def update_body(
-    repo: Path,
-    tools: Tools,
-    req: Request,
-    found: PrView,
-    kind: str,
-    attribution: Attribution,
-    name_check: Callable[[str], bool],
-) -> None:
+def update_body(repo: Path, tools: Tools, text: PrText, found: PrView) -> None:
     """Add BODY or BODY_FILE to the description of `found` (the branch's open PR, from open_pr_of) under an Update
     heading, or replace the description with it (REPLACE_BODY=1). The draft note stays while the PR is a draft."""
-    kept = check_update(req, found, attribution, name_check)
-    body = pr_body(req, kind, attribution, found.draft, f"{kept}\n\n## Update {tools.clock()}\n\n" if kept else "")
+    kept = check_update(text.req, found, text.attribution, text.name_check)
+    before = f"{kept}\n\n## Update {tools.clock()}\n\n" if kept else ""
+    body = pr_body(text.req, text.kind, text.attribution, found.draft, before)
     done = gh_with_body(repo, tools, body, ["pr", "edit", str(found.number)])
     if done.returncode != 0:
         raise ReadyError(f"gh pr edit failed:\n{done.stdout}{done.stderr}")
     tools.say(f"PR #{found.number}: description {'added to' if kept else 'replaced'} with BODY/BODY_FILE")
 
 
-def open_pr(
-    repo: Path,
-    tools: Tools,
-    req: Request,
-    branch: str,
-    kind: str,
-    attribution: Attribution,
-    name_check: Callable[[str], bool],
-    draft: bool = False,
-) -> tuple[int, str, bool]:
+def open_pr(repo: Path, tools: Tools, text: PrText, branch: str, draft: bool = False) -> tuple[int, str, bool]:
     """(number, url, whether BODY or BODY_FILE went into an open PR's description)."""
     found = open_pr_of(repo, tools, branch)
     if found:
         tools.say(f"PR #{found.number} is already open: {found.url}")
-        if req.body.strip():
-            update_body(repo, tools, req, found, kind, attribution, name_check)
-        return found.number, found.url, bool(req.body.strip())
-    title, body = pr_text(req, kind, attribution, draft)
-    if name_check(title) or name_check(body):
+        if text.req.body.strip():
+            update_body(repo, tools, text, found)
+        return found.number, found.url, bool(text.req.body.strip())
+    title, body = pr_text(text.req, text.kind, text.attribution, draft)
+    if text.name_check(title) or text.name_check(body):
         raise ReadyError("the PR title or body holds the private name")
     made = gh_with_body(
         repo,
@@ -744,71 +735,79 @@ def open_pr(
     return created.number, created.url, False
 
 
-def continued_branch(repo: Path, tools: Tools, number: int) -> str:
-    try:
-        return str(load("ready_pr.py").continued(repo, tools.gh, number, BRANCH.fullmatch))
-    except ValueError as exc:
-        raise ReadyError(str(exc)) from exc
-
-
-def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
-    tools = tools or Tools()
-    say = tools.say
+def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     if req.pr and (req.new_pr or req.branch or req.topic):
         raise ReadyError("PR=N ships to that PR's branch; it takes no NEW_PR, BRANCH or TOPIC")
     if req.new_pr and not (req.branch or req.topic):
         raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
     own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
     view = None if req.new_pr else pr_view(repo, tools, str(req.pr or git(repo, "branch", "--show-current")))
+    say = tools.say
     tools.eta_gate(req, view, say)  # why: its refusal says nothing was done, so no branch is renamed or switched yet
     branch = check_place(repo, "" if own else req.branch, "" if own else req.topic, keep=bool(req.pr))
-    branch = continued_branch(repo, tools, req.pr) or shipping_branch(repo, tools, req, branch)
+    try:
+        continued = str(load("ready_pr.py").continued(repo, tools.gh, req.pr, BRANCH.fullmatch))
+    except ValueError as exc:
+        raise ReadyError(str(exc)) from exc
+    return continued or shipping_branch(repo, tools, req, branch)
+
+
+def check_text_first(repo: Path, tools: Tools, branch: str, text: PrText) -> None:
+    found = open_pr_of(repo, tools, branch)
+    if not found:
+        title, body = pr_text(text.req, text.kind, text.attribution)
+        if text.name_check(title) or text.name_check(body):
+            raise ReadyError("the PR title or body holds the private name")
+    elif text.req.body.strip():
+        check_update(text.req, found, text.attribution, text.name_check)
+
+
+def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution) -> set[str]:
+    if not req.files:
+        req = replace(req, files=tuple(changed_files(repo, req.notes)))
+        tools.say("FILES (every changed file): " + (" ".join(req.files) or "none"))
+    stage_and_commit(repo, req, attribution)
+    catch_up_own_branch(repo, branch, tools.say)
+    merge_main_if_needed(repo, tools.say)
+    base = git(repo, "merge-base", "HEAD", "origin/main")
+    touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
+    if not touched:
+        raise ReadyError("the branch has no change against origin/main; nothing to ship")
+    outputs = run_steps(repo, tools.regenerate, touched, tools.say)
+    run_steps(repo, tools.checks, touched, tools.say)
+    run_steps(repo, tools.data_tests, touched, tools.say)
+    changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
+    if changed:
+        commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
+    dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))
+    if dirty:
+        tools.say("left uncommitted (not in FILES): " + " ".join(d[3:] for d in dirty))
+    return touched
+
+
+def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
+    tools = tools or Tools()
+    branch = start_branch(repo, tools, req)
     if not req.msg.strip() and req.title.strip():
         req = replace(req, msg=req.title)
     name_check = private_name_check(repo)
     if name_check(req.msg) or name_check(req.title):
         raise ReadyError("MSG or TITLE holds the private name")
     attribution = read_attribution(repo)
-    say(attribution.source)
+    tools.say(attribution.source)
     # the PR is opened, or its description updated, at the end: check the text before the long steps
-    found = open_pr_of(repo, tools, branch)
-    if not found:
-        title, body = pr_text(req, "", attribution)
-        if name_check(title) or name_check(body):
-            raise ReadyError("the PR title or body holds the private name")
-    elif req.body.strip():
-        check_update(req, found, attribution, name_check)
-    if not req.files:
-        req = replace(req, files=tuple(changed_files(repo, req.notes)))
-        say("FILES (every changed file): " + (" ".join(req.files) or "none"))
-    stage_and_commit(repo, req, attribution)
-    catch_up_own_branch(repo, branch, say)
-    merge_main_if_needed(repo, say)
-    base = git(repo, "merge-base", "HEAD", "origin/main")
-    touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
-    if not touched:
-        raise ReadyError("the branch has no change against origin/main; nothing to ship")
-    outputs = run_steps(repo, tools.regenerate, touched, say)
-    run_steps(repo, tools.checks, touched, say)
-    run_steps(repo, tools.data_tests, touched, say)
-    changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
-    if changed:
-        commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
-    dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))
-    if dirty:
-        say("left uncommitted (not in FILES): " + " ".join(d[3:] for d in dirty))
+    check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))
+    touched = commit_and_check(repo, tools, req, branch, attribution)
     push(repo, branch)
     head = git(repo, "rev-parse", "HEAD")
     kind = tools.pr_kind(repo)
-    say(f"make pr-kind: {kind}")
-    log: Path | None = None
+    tools.say(f"make pr-kind: {kind}")
     gate, draft = choose_gate(repo, tools, req, kind, touched)
     twin = subprocess.run(TWIN_NOTE, cwd=repo, input="\n".join(sorted(touched)), capture_output=True, text=True)
     gate += f"\n{twin.stdout.strip()}" if twin.returncode == 0 and twin.stdout.strip() else ""
-    say(gate)
-    if gate.startswith("remote"):
-        log = remote_run(repo, tools, branch, head)
-    number, url, updated = open_pr(repo, tools, req, branch, kind, attribution, name_check, draft)
+    tools.say(gate)
+    log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
+    number, url, updated = open_pr(repo, tools, PrText(req, kind, attribution, name_check), branch, draft)
     return Shipped(number, url, head, log, gate, draft, updated)
 
 

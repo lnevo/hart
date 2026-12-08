@@ -76,6 +76,29 @@ class Coordinator:
     source: Literal["page", "event"]
 
 
+class Takeover(NamedTuple):
+    slug: str
+    name: str
+    now: datetime | None = None
+
+
+class Snapshot(NamedTuple):
+    pages: dict[str, str]
+    prs: list[dict[str, Any]] | str
+    evs: list[dict[str, Any]]
+    running: dict[str, int] | None
+    now: datetime | None = None
+
+
+class Note(NamedTuple):
+    text: str
+    project: str = ""
+    lane: str = ""
+    eta: str = ""
+    blocker: str = ""
+    what: str = ""
+
+
 def slugs(root: Path = ROOT) -> list[str]:
     return sorted(p.stem for p in (root / PROJECTS).glob("*.md"))
 
@@ -245,13 +268,12 @@ def ship_from_main(slug: str, name: str, when: datetime) -> str:
 
 
 def takeover(
-    slug: str,
-    name: str,
+    change: Takeover,
     root: Path = ROOT,
-    now: datetime | None = None,
     prs: list[dict[str, Any]] | str | None = None,
     ship: Callable[[str, str, datetime], str] = ship_from_main,
 ) -> list[str]:
+    slug, name, now = change
     if not name.strip() or BAD_NAME.search(name):
         raise LaneError(f"session name {name!r} is empty or holds a comma or a control character")
     now = now or events.now()
@@ -422,10 +444,7 @@ def read_prs(code: int | None, stdout: str, stderr: str) -> list[dict[str, Any]]
     return prs
 
 
-def lane_states(
-    prs: list[dict[str, Any]], evs: list[dict[str, Any]], now: datetime | None = None
-) -> dict[str, list[Lane]]:
-    now = now or events.now()
+def pr_lanes(prs: list[dict[str, Any]]) -> dict[tuple[str, str], Lane]:
     lanes: dict[tuple[str, str], Lane] = {}  # why: keyed by lane_key, so P-L28 and p-l28 are one lane
     for pr in sorted(prs, key=lambda p: p["number"]):
         named = pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
@@ -437,33 +456,52 @@ def lane_states(
             ln.state = "open" if pr.get("isDraft") else "in review"
         elif ln.state not in ("open", "in review"):
             ln.state, ln.merged_at = "merged", str(pr.get("mergedAt") or "")
+    return lanes
+
+
+def event_key(ev: dict[str, Any], branches: dict[str, tuple[str, str]]) -> tuple[str, str] | None:
+    named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
+    branch = str(ev.get("branch") or "")
+    kind = ev.get("kind")
+    if all(named):
+        key = lane_key(*named)
+        if kind == "worktree" and branch:
+            branches[branch] = key
+        return key
+    if kind in ("worktree", "lane") and branch in branches:
+        return branches[branch]
+    return None
+
+
+def apply_lane_event(lanes: dict[tuple[str, str], Lane], key: tuple[str, str], ev: dict[str, Any]) -> None:
+    named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
+    status = str(ev.get("status") or "running")
+    known = lanes.get(key)
+    if known is not None and known.prs:
+        return
+    if status in ENDED:
+        lanes.pop(key, None)
+    elif status in ("running", "blocked") and all(named):
+        lanes.setdefault(key, Lane(*named)).state = "blocked" if status == "blocked" else "running"
+
+
+def lane_states(
+    prs: list[dict[str, Any]], evs: list[dict[str, Any]], now: datetime | None = None
+) -> dict[str, list[Lane]]:
+    now = now or events.now()
+    lanes = pr_lanes(prs)
     etas: dict[tuple[str, str], str] = {}
     branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a removal by branch only
     timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
     for _, ev in sorted(timed, key=lambda t: t[0]):
-        named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
-        branch = str(ev.get("branch") or "")
-        kind = ev.get("kind")
-        if all(named):
-            key = lane_key(*named)
-            if kind == "worktree" and branch:
-                branches[branch] = key
-        elif kind in ("worktree", "lane") and branch in branches:
-            key = branches[branch]
-        else:
+        key = event_key(ev, branches)
+        if key is None:
             continue
+        kind = ev.get("kind")
         if kind == "note" and ev.get("eta"):
             etas[key] = str(ev["eta"])  # why: a note may come before the lane's first event
-        if kind not in ("worktree", "lane"):
-            continue
-        status = str(ev.get("status") or "running")
-        known = lanes.get(key)
-        if known is not None and known.prs:
-            continue
-        if status in ENDED:
-            lanes.pop(key, None)
-        elif status in ("running", "blocked") and all(named):
-            lanes.setdefault(key, Lane(*named)).state = "blocked" if status == "blocked" else "running"
+        if kind in ("worktree", "lane"):
+            apply_lane_event(lanes, key, ev)
     for key, eta in etas.items():
         if key in lanes:
             lanes[key].eta = eta
@@ -488,14 +526,8 @@ def lane_word(ln: Lane) -> str:
     return f"{ln.id} {ln.state}" + (f" #{ln.prs[-1]}" if ln.prs else "") + (f" (ETA {ln.eta})" if ln.eta else "")
 
 
-def status_lines(
-    pages: dict[str, str],
-    prs: list[dict[str, Any]] | str,
-    evs: list[dict[str, Any]],
-    running: dict[str, int] | None,
-    now: datetime | None = None,
-    limit: int | None = None,
-) -> list[str]:
+def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
+    pages, prs, evs, running, now = snap
     now = now or events.now()
     states = lane_states(prs if isinstance(prs, list) else [], evs, now)
     out = [f"Lanes: PRs not read ({prs}); lanes from events only"] if isinstance(prs, str) else limit_notes(prs)
@@ -558,7 +590,7 @@ def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -
     found = pull_requests() if prs is None else prs
     if prs is None:
         save_prs(found)
-    return status_lines(active(), found, evs, running_sessions(), limit=10 if short else None)
+    return status_lines(Snapshot(active(), found, evs, running_sessions()), limit=10 if short else None)
 
 
 def eta_ok(eta: str) -> bool:
@@ -697,9 +729,8 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
     return [f"{slug} {ln}: ETA {eta.strip()}" for ln in lanes]
 
 
-def post_note(
-    text: str, project: str = "", lane: str = "", eta: str = "", blocker: str = "", what: str = ""
-) -> list[str]:
+def post_note(note: Note) -> list[str]:
+    text, project, lane, eta, blocker, what = note
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
     slug = require_project(project) if project.strip() else ""
@@ -737,11 +768,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.cmd == "takeover":
             slug = require_project(args.project)
-            lines = takeover(slug, args.name.strip() or own_name())
+            lines = takeover(Takeover(slug, args.name.strip() or own_name()))
         elif args.cmd == "eta":
             lines = post_etas(require_project(args.project), args.lanes.split(), args.eta)
         elif args.cmd == "note":
-            lines = post_note(args.text, args.project, args.lane, args.eta, args.blocker, args.what)
+            lines = post_note(Note(args.text, args.project, args.lane, args.eta, args.blocker, args.what))
         else:
             lines = report(args.short)
     except LaneError as err:
