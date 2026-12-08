@@ -92,7 +92,8 @@ def operating_reason() -> str | None:
     if out.returncode != 0:
         raise LiveStsError(f"cannot read the operating flag (exit {out.returncode}); not touching the STS")
     line = out.stdout.strip()
-    return line.split("reason=", 1)[1] if "reason=" in line else (line or "set")
+    reason = line.split("reason=", 1)[1].strip() if "reason=" in line else line
+    return reason or "set, no reason given"
 
 
 def target_is_local(url: str) -> bool:
