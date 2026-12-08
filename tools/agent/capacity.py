@@ -15,7 +15,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Literal, TextIO
+from typing import Literal, NamedTuple, TextIO
 from collections.abc import Callable, Iterator
 
 Kind = Literal["light", "edit", "heavy"]
@@ -385,24 +385,28 @@ def make_remote_argv(cmd: list[str]) -> list[str]:
     return [str(ROOT / "tools/hosts/win_run.sh"), "--", "bash", "-c", shlex.join(cmd)]
 
 
+class HeavyProbes(NamedTuple):
+    mac: Callable[[], Snapshot] = snapshot
+    box: Callable[[], Remote] = remote_snapshot
+    pushed: Callable[[], str] = not_pushed
+
+
 def run_heavy_or_remote(
     cmd: list[str],
     say: Callable[[str], None],
-    snap: Callable[[], Snapshot] = snapshot,
-    remote: Callable[[], Remote] = remote_snapshot,
-    pushed: Callable[[], str] = not_pushed,
+    probes: HeavyProbes = HeavyProbes(),
     run: Callable[[list[str]], int] = lambda argv: subprocess.run(argv).returncode,
     local: Callable[[list[str]], int] | None = None,
 ) -> int:
     on_mac = local or (lambda c: run_heavy(c, say))
-    mac = snap()
+    mac = probes.mac()
     if mac.free_heavy > 0:
         return on_mac(cmd)
-    box = remote()
+    box = probes.box()
     if box.free == 0:
         say(f"capacity: no heavy room on the Mac and no free Windows slot ({box.line()}); waiting on the Mac")
         return on_mac(cmd)
-    problem = pushed()
+    problem = probes.pushed()
     if problem:
         say(f"capacity: no heavy room on the Mac; not sent to Windows: {problem}. Push, or run without --remote-ok.")
         return EXIT_USAGE
@@ -427,14 +431,19 @@ def duration(text: str) -> float:
     return value
 
 
+class Clock(NamedTuple):
+    sleep: Callable[[float], None] = time.sleep
+    now: Callable[[], float] = time.monotonic
+
+
 def wait_for(
     kind: Kind,
     timeout: float,
     snap: Callable[[], Snapshot] = snapshot,
-    sleep: Callable[[float], None] = time.sleep,
-    now: Callable[[], float] = time.monotonic,
+    clock: Clock = Clock(),
     say: Callable[[str], None] = lambda line: print(line, file=sys.stderr, flush=True),
 ) -> tuple[bool, str]:
+    sleep, now = clock
     start, next_say = now(), 0.0
     while True:
         go, line = snap().can(kind)
@@ -447,41 +456,32 @@ def wait_for(
         sleep(WAIT_POLL)
 
 
-def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args[:1] == ["heavy"]:
-        rest = args[1:]
-        remote_ok = rest[:1] == ["--remote-ok"]
-        rest = rest[1:] if remote_ok else rest
-        cmd = rest[1:] if rest[:1] == ["--"] else rest
-        if not cmd:
-            print("usage: capacity.py heavy [--remote-ok] -- CMD [ARG ...]", file=sys.stderr)
-            return EXIT_USAGE
+def main_heavy(args: list[str]) -> int:
+    remote_ok = args[:1] == ["--remote-ok"]
+    rest = args[1:] if remote_ok else args
+    cmd = rest[1:] if rest[:1] == ["--"] else rest
+    if not cmd:
+        print("usage: capacity.py heavy [--remote-ok] -- CMD [ARG ...]", file=sys.stderr)
+        return EXIT_USAGE
 
-        def say(line: str) -> None:
-            print(line, file=sys.stderr, flush=True)
+    def say(line: str) -> None:
+        print(line, file=sys.stderr, flush=True)
 
-        return run_heavy_or_remote(cmd, say) if remote_ok else run_heavy(cmd, say)
-    parser = argparse.ArgumentParser(description="Free agent and heavy-job slots now.", epilog=USAGE)
-    parser.add_argument("--json", action="store_true")
-    parser.add_argument("--remote", action="store_true", help="with --json: probe the Windows box too")
-    parser.add_argument("--can", choices=("light", "edit", "heavy"))
-    parser.add_argument("--wait", action="store_true", help="with --can: check every 30 s until it fits")
-    parser.add_argument("--timeout", type=duration, help="with --wait: give up after this long (default 30m)")
-    opts = parser.parse_args(args)
-    if (opts.wait or opts.timeout is not None) and not opts.can:
-        parser.error("--wait and --timeout need --can")
-    if opts.timeout is not None and not opts.wait:
-        parser.error("--timeout needs --wait")
-    if opts.can:
-        if opts.wait:
-            go, line = wait_for(opts.can, WAIT_TIMEOUT if opts.timeout is None else opts.timeout)
-        else:
-            go, line = snapshot().can(opts.can)
-        print(line, file=out)
-        if opts.can == "heavy":
-            print(remote_snapshot().line(), file=out)
-        return EXIT_GO if go else EXIT_HOLD
+    return run_heavy_or_remote(cmd, say) if remote_ok else run_heavy(cmd, say)
+
+
+def main_can(opts: argparse.Namespace, out: TextIO) -> int:
+    if opts.wait:
+        go, line = wait_for(opts.can, WAIT_TIMEOUT if opts.timeout is None else opts.timeout)
+    else:
+        go, line = snapshot().can(opts.can)
+    print(line, file=out)
+    if opts.can == "heavy":
+        print(remote_snapshot().line(), file=out)
+    return EXIT_GO if go else EXIT_HOLD
+
+
+def print_slots(opts: argparse.Namespace, out: TextIO) -> int:
     snap = snapshot()
     if opts.json:
         data = asdict(snap) | {
@@ -498,6 +498,24 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
         print(f"mac: {snap.line()}", file=out)
         print(remote_snapshot().line(), file=out)
     return EXIT_GO
+
+
+def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["heavy"]:
+        return main_heavy(args[1:])
+    parser = argparse.ArgumentParser(description="Free agent and heavy-job slots now.", epilog=USAGE)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--remote", action="store_true", help="with --json: probe the Windows box too")
+    parser.add_argument("--can", choices=("light", "edit", "heavy"))
+    parser.add_argument("--wait", action="store_true", help="with --can: check every 30 s until it fits")
+    parser.add_argument("--timeout", type=duration, help="with --wait: give up after this long (default 30m)")
+    opts = parser.parse_args(args)
+    if (opts.wait or opts.timeout is not None) and not opts.can:
+        parser.error("--wait and --timeout need --can")
+    if opts.timeout is not None and not opts.wait:
+        parser.error("--timeout needs --wait")
+    return main_can(opts, out) if opts.can else print_slots(opts, out)
 
 
 if __name__ == "__main__":

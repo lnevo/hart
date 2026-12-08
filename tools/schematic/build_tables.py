@@ -45,6 +45,7 @@ import hashlib
 import os
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Collection, Iterable
 from pathlib import Path
 
 sys.path[:0] = [
@@ -178,24 +179,22 @@ def discovery_digest(data: bytes) -> str:
     leaves this the same needs no new discovery on PanelPro. Coordinates, sizes, colours and fonts are dropped; the
     connections, blocks, turnout types, mast slots and mast definitions stay."""
     root = ET.fromstring(data)
-    for parent in list(root.iter()):
-        for child in [c for c in parent if c.tag in DISCOVERY_BLIND_DRAWING]:
-            parent.remove(child)
+    _drop_children(root.iter(), DISCOVERY_BLIND_DRAWING)
     for el in root.iter():
         for name in list(el.attrib):
             if name in DISCOVERY_BLIND_ATTRS or (name.lower().endswith("color") and el.tag == "LayoutEditor"):
                 del el.attrib[name]
-    for parent in root.iter():
-        for child in [c for c in parent if c.tag == "comment"]:
-            parent.remove(child)
+    _drop_children(root.iter(), {"comment"})
     for path in DISCOVERY_BLIND_USERNAMES:
-        for bean in root.iterfind(path):
-            for name in bean.findall("userName"):
-                bean.remove(name)
-    for panel in root.iter("LayoutEditor"):
-        for child in [c for c in panel if c.tag in DISCOVERY_BLIND_PANEL_ELEMENTS]:
-            panel.remove(child)
+        _drop_children(root.iterfind(path), {"userName"})
+    _drop_children(root.iter("LayoutEditor"), DISCOVERY_BLIND_PANEL_ELEMENTS)
     return hashlib.sha256(ET.tostring(root, encoding="utf-8")).hexdigest()
+
+
+def _drop_children(parents: Iterable[ET.Element], tags: Collection[str]) -> None:
+    for parent in list(parents):
+        for child in [c for c in parent if c.tag in tags]:
+            parent.remove(child)
 
 
 def check(root) -> None:

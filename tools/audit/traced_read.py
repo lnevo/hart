@@ -41,6 +41,38 @@ class Trace:
         self.skips: list[tuple[str, str]] = []  # (test id, reason), one per skip reported
         self.which: set[tuple[str, str]] = set()  # (name, what shutil.which found or "")
 
+    RUN_KINDS = ("b", "s", "x", "t")
+
+    def add_run_line(self, pid: int, kind: str, rest: list[str]) -> None:
+        if kind == "b":
+            self.expected_roots += 1
+        elif kind == "s" and len(rest) >= 3:
+            try:
+                self.starts.append((pid, int(rest[0]), rest[1], int(rest[2])))
+                self.start_argv.append(rest[3:])
+            except ValueError:
+                pass
+        elif kind == "x" and len(rest) >= 2:
+            self.spawns.append((pid, rest[0], rest[1], rest[2:]))
+        elif kind == "t" and len(rest) == 1 and rest[0].isdigit():
+            self.runner_ns.append(int(rest[0]))
+
+    def add_file_line(self, kind: str, rest: list[str]) -> None:
+        if kind == "d" and len(rest) == 2:
+            self.listed.add(rest[0])
+            self.listed_as.setdefault(rest[0], rest[1])
+        elif kind == "p" and len(rest) == 2:
+            self.present.setdefault(rest[1], rest[0])
+        elif kind == "k" and len(rest) == 2:
+            self.skips.append((rest[0], rest[1]))
+        elif kind == "h" and len(rest) == 2:
+            self.which.add((rest[0], rest[1]))
+        elif kind == "c" and rest:
+            self.reads.add(rest[0])  # code is read like data for the stamps; self.code says which
+            self.code.add(rest[0])
+        elif rest:
+            {"r": self.reads, "w": self.writes, "m": self.misses, "d": self.listed}.get(kind, set()).add(rest[0])
+
     @property
     def started_ns(self) -> int | None:
         times = [t for *_, t in self.starts if t] + self.runner_ns
@@ -63,32 +95,10 @@ def parse(log: str | os.PathLike) -> Trace:
             pid = int(pid_s)
         except ValueError:
             continue
-        if kind == "b":
-            t.expected_roots += 1
-        elif kind == "s" and len(rest) >= 3:
-            try:
-                t.starts.append((pid, int(rest[0]), rest[1], int(rest[2])))
-                t.start_argv.append(rest[3:])
-            except ValueError:
-                pass
-        elif kind == "x" and len(rest) >= 2:
-            t.spawns.append((pid, rest[0], rest[1], rest[2:]))
-        elif kind == "d" and len(rest) == 2:
-            t.listed.add(rest[0])
-            t.listed_as.setdefault(rest[0], rest[1])
-        elif kind == "p" and len(rest) == 2:
-            t.present.setdefault(rest[1], rest[0])
-        elif kind == "k" and len(rest) == 2:
-            t.skips.append((rest[0], rest[1]))
-        elif kind == "t" and len(rest) == 1 and rest[0].isdigit():
-            t.runner_ns.append(int(rest[0]))
-        elif kind == "h" and len(rest) == 2:
-            t.which.add((rest[0], rest[1]))
-        elif kind == "c" and rest:
-            t.reads.add(rest[0])  # code is read like data for the stamps; t.code says which
-            t.code.add(rest[0])
-        elif rest:
-            {"r": t.reads, "w": t.writes, "m": t.misses, "d": t.listed}.get(kind, set()).add(rest[0])
+        if kind in Trace.RUN_KINDS:
+            t.add_run_line(pid, kind, rest)
+        else:
+            t.add_file_line(kind, rest)
     return t
 
 
@@ -185,6 +195,13 @@ def program(argv: list[str]) -> str:
     return os.path.basename(argv[0]) if argv else ""
 
 
+def _replay_cmd(cwd: str, argv: list[str], root: str) -> list[str]:
+    cmd = [cwd, *argv]
+    for r in _root_forms(root):
+        cmd = [a.replace(r, ROOT_MARK, 1) if (a == r or a.startswith(r + os.sep)) else a for a in cmd]
+    return cmd
+
+
 def untraced(t: Trace, root: str, also_inside: tuple[str, ...] = ()) -> tuple[list[str], list[list[str]]]:
     """The programs the hook could not see that may have read the checkout (sorted, one entry per program), and the
     read-only git commands (cwd first, then argv, the root written as {root}) to replay at compare time. A spawn is
@@ -211,9 +228,7 @@ def untraced(t: Trace, root: str, also_inside: tuple[str, ...] = ()) -> tuple[li
             continue
         if name == "git":
             if git_reads_only(argv):
-                cmd = [cwd, *argv]
-                for r in _root_forms(root):
-                    cmd = [a.replace(r, ROOT_MARK, 1) if (a == r or a.startswith(r + os.sep)) else a for a in cmd]
+                cmd = _replay_cmd(cwd, argv, root)
                 if cmd not in gits:
                     gits.append(cmd)
                 continue
@@ -387,6 +402,17 @@ def hash_entries(rs: dict[str, list[str]], root: str, hasher: _Hasher | None = N
     return out
 
 
+def _modified_since(names: list[str], root: str, since: int) -> list[str]:
+    late = []
+    for n in names:
+        try:
+            if os.stat(_abs(n, root)).st_mtime_ns >= since:
+                late.append(n)
+        except OSError:
+            late.append(n)  # read, not written by the job, and gone now
+    return late
+
+
 def changed_since(t: Trace, rs: dict[str, list[str]], root: str, extra_files: Iterable[str] = ()) -> list[str]:
     """The read files (and `extra_files`) the job did not write that were modified after it started: their content
     now may not be what the job read, so nothing may be recorded."""
@@ -395,15 +421,7 @@ def changed_since(t: Trace, rs: dict[str, list[str]], root: str, extra_files: It
         return ["(no start time)"]
     skip = _skip_prefixes(root)
     written = {n for n in (keep(p, root, skip) for p in t.writes) if n is not None}
-    late = []
-    for n in [*rs["files"], *extra_files]:
-        if n in written:
-            continue
-        try:
-            if os.stat(_abs(n, root)).st_mtime_ns >= since:
-                late.append(n)
-        except OSError:
-            late.append(n)  # read, not written by the job, and gone now
+    late = _modified_since([n for n in [*rs["files"], *extra_files] if n not in written], root, since)
     holders = {os.path.dirname(w) or "." for w in written} | written
     as_listed = {n: v for n, v in ((keep(p, root, skip), v) for p, v in t.listed_as.items()) if n is not None}
     for n in rs["dirs"]:

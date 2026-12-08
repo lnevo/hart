@@ -46,7 +46,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 from collections.abc import Callable, Iterator
 
 sys.path[:0] = [
@@ -260,6 +260,12 @@ def running_claude() -> int:
     return count_claude(out, os.getpid())
 
 
+class CapWaits(NamedTuple):
+    poll: float = CAP_POLL
+    settle: float = 0.5
+    max_wait: float = DEFAULT_MAX_WAIT
+
+
 class SessionCap:
     """Waits before each start while the count of Claude processes is at or above the cap, for at most max_wait
     seconds. The lock makes the check and the start one step, so two workers never both take the last place."""
@@ -268,16 +274,13 @@ class SessionCap:
         self,
         cap: int,
         count: Callable[[], int] = running_claude,
-        sleep: Callable[[float], None] = time.sleep,
-        poll: float = CAP_POLL,
-        settle: float = 0.5,
-        max_wait: float = DEFAULT_MAX_WAIT,
-        clock: Callable[[], float] = time.monotonic,
+        clock: capacity.Clock = capacity.Clock(),
+        waits: CapWaits = CapWaits(),
         room: Callable[[], bool] = lambda: True,
     ) -> None:
-        self.cap, self.count, self.sleep, self.poll, self.settle = cap, count, sleep, poll, settle
-        self.room = room
-        self.max_wait, self.clock = max_wait, clock
+        self.cap, self.count, self.room = cap, count, room
+        self.sleep, self.clock = clock
+        self.poll, self.settle, self.max_wait = waits
         self.lock = threading.Lock()
 
     def wait(self, label: str, since: float | None = None) -> bool:
@@ -510,7 +513,7 @@ def main(argv: list[str] | None = None) -> int:
     fixed = env_int("HART_SESSION_CAP", 0)
     cap = SessionCap(
         fixed or capacity.snapshot().max_agents,
-        max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT),
+        waits=CapWaits(max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT)),
         room=(lambda: True) if fixed else (lambda: capacity.snapshot().can("light")[0]),
     )
     print(f"triage: PR #{args.pr}, {len(findings)} findings, {args.jobs} at once, head {head.sha}", flush=True)

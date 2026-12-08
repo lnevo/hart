@@ -31,7 +31,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/wiring")
-from hartlib import railroad_facts  # noqa: E402
+from hartlib import lcos_nodes, railroad_facts  # noqa: E402
 
 import lcos_head_rules  # noqa: E402
 import lcos_standard  # noqa: E402
@@ -291,7 +291,7 @@ class Zone:
     area: str
 
 
-def zones(nodes: Iterable[railroad_facts.LcosNode]) -> dict[str, tuple[Zone, bool]]:
+def zones(nodes: Iterable[lcos_nodes.LcosNode]) -> dict[str, tuple[Zone, bool]]:
     return {
         f"C{n.node}": (
             Zone("staging" if n.level == 1 else "main and upper", n.area),
@@ -442,7 +442,7 @@ def build(
     nodes = node_slots(std.heads, det, tw, approved, leave)
     facts = railroad_facts.Sources.under()
     bounds = MoveBounds(
-        approved, zones(railroad_facts.read_lcos_nodes(facts.lcos_nodes)), mast_boards(std), frozenset(leave)
+        approved, zones(lcos_nodes.read_lcos_nodes(facts.lcos_nodes)), mast_boards(std), frozenset(leave)
     )
     moves = propose_moves(std.heads, det, tw, bounds)
     setups = {h["id"]: setup_of(h["signal"]["jmri_lamps"]) for h in lcos_head_rules.build(std.inputs)["heads"]}

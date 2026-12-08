@@ -156,7 +156,7 @@ class Readers(Copy):
         self.edit("switches", ",hand_source,area,", ",hand_source,")
         self.fails(lambda: R.read_local_switches(self.src.switches), "switches.csv: no column area")
         self.edit("lcos_nodes", "2,North,42,", "2,North,42,x,y,")
-        self.fails(lambda: R.read_lcos_nodes(self.src.lcos_nodes), r"lcos_nodes.csv line 11: 4 fields")
+        self.fails(lambda: R.read_lcos_nodes(self.src.lcos_nodes), r"lcos_nodes.csv line 11: 5 fields")
         self.fails(lambda: R.read_rows(self.tmp / "missing.csv", ["a"]), "cannot read it")
 
     def test_the_device_maps_facts_are_columns(self) -> None:
@@ -551,7 +551,7 @@ class Readers(Copy):
             lambda: R.read_local_switches(self.src.switches),
             r"\(Switch 101\): Switch 101 is also on line 25; a switch's rows go together",
         )
-        self.append("lcos_nodes", "3,West,42,again")
+        self.append("lcos_nodes", "node:west-upper-z,3,West,42,again")
         self.fails(lambda: R.read_lcos_nodes(self.src.lcos_nodes), "both list node 42")
 
     def test_a_switch_in_a_control_point_and_local(self) -> None:

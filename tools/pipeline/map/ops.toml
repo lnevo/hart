@@ -815,6 +815,17 @@ links = [
 ]
 
 [[node]]
+id = "ops/hart-ops/operator_logos/party_logo_map.json"
+label = "party_logo_map.json"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/operator_logos/party_logo_map.json"
+desc = "Hand-kept map of an STS party name (by_party) to its logo file under ops/hart-ops; schema-checked by check_json.py."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py", label = "by_party" },
+]
+
+[[node]]
 id = "ops/hart-ops/publications"
 label = "publications/ rebuild_*.py"
 kind = "generator"
