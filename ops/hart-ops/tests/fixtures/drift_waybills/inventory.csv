@@ -1,0 +1,8 @@
+shipment_code,first_seen_session,on_hand_pairs,need_through_s4,need_through_s5,need_peak_s1_s20,short_through_s5,short_peak_s20,status,consignment,description
+ARIS-PELLETS-IN-DOW,3,2,1,1,2,0,0,fully_covered_s20,Plastic Pellets,"Dow Chemical (Midland, MI) to Aristech Plastics"
+ARIS-RESIN-OUT-BEMIS,,0,0,0,0,0,0,not_printed,Plastic Resins,"Aristech Chemical Corp. to Bemis Company (Flemington, NJ)"
+IX-PELLETS-BASF-OI-TOL,,0,0,0,0,0,0,not_printed,Plastic Pellets,"BASF (Wyandotte, MI) to Owens-Illinois (Toledo, OH)"
+IX-PELLETS-BASF-OI-TOL-CSX,,0,0,0,0,0,0,not_printed,Plastic Pellets,"BASF (Wyandotte, MI) to Owens-Illinois (Toledo, OH)"
+IX-COILS-WEIRTON-RYERSON,,0,0,0,0,0,0,not_printed,Steel Coils,"Weirton Steel (Weirton, WV) to Ryerson Steel Service (Pittsburgh, PA)"
+IX-FORGINGS-SFP-CAT,,0,0,0,0,0,0,not_printed,Forged Components,"Standard Forged Products (McKees Rocks, PA) to Caterpillar (Peoria, IL)"
+RETIRED-CODE,,4,0,0,0,0,0,fully_covered_s20,Coal,Gone

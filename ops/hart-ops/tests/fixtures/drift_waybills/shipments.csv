@@ -1,0 +1,8 @@
+code,description,commodity,car_code,loading_location,unloading_location,min_interval,max_interval,min_amount,max_amount,min_load_time,max_load_time,min_unload_time,max_unload_time,special_instructions,remarks,consignment_id
+ARIS-PELLETS-IN-DOW,"Dow Chemical (Midland, MI) to Aristech Chemical Corp.",PLASTICPELLETS,HP,DOWCHEM-PHOA,ARIS-PELLETS,1.0,1.0,1,2,0,0,0,0,,,22
+ARIS-RESIN-OUT-BEMIS,"Aristech Chemical Corp. to Bemis Company (Flemington, NJ)",PLASTICRESINS,HP,ARIS-SHIPPING,BEMIS-PRES,1.0,1.0,1,2,0,0,0,0,,,22
+IX-PELLETS-BASF-OI-TOL-CSX,"BASF (Wyandotte, MI) to Owens-Illinois (Toledo, OH)",PLASTICPELLETS,HP,BASF-PLST,OWENS-PLST-MR,1.0,1.0,1,2,0,0,0,0,,,22
+IX-PELLETS-BASF-OI-TOL,"BASF (Wyandotte, MI) to Owens-Illinois (Toledo, OH)",PLASTICPELLETS,HP,BASF-PLST-MR,OWENSTOL-PLST,1.0,1.0,1,2,0,0,0,0,,,22
+IX-COILS-WEIRTON-RYERSON,"Weirton Steel (Weirton, WV) to Ryerson Steel Service (Pittsburgh, PA)",STEELCOILS,FC,WEIRTON-COIL,RYERSON-STG-MR,1.0,1.0,1,2,0,0,0,0,,,22
+IX-FORGINGS-SFP-CAT,"Standard Forged Products (McKees Rocks, PA) to Caterpillar (Peoria, IL)",FORGEDCOMPONENTS,FM,STDFO-FORG-MR,CATERPIL-FORG,1.0,1.0,1,2,0,0,0,0,,,22
+COKE-USS,"Shenango Inc. to U.S. Steel Edgar Thomson Works (Braddock, PA)",COKE,HM,SHEN-COKE-SHIPPING,USSTEELE-COKE,1.0,1.0,1,2,0,0,0,0,,,22
