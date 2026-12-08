@@ -1,5 +1,3 @@
-"""layer_files._prune_views under repo_read_only() with the repo as the working folder."""
-
 from __future__ import annotations
 
 import os

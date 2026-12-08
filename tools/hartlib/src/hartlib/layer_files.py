@@ -372,8 +372,7 @@ def _prune_views(current: Path) -> None:
 
 
 def _remove_view(folder: Path) -> None:
-    # why: shutil.rmtree unlinks by a name relative to a folder descriptor, which repo_read_only() reads against the
-    # working folder (the repo) and refuses; a view holds only links and files, so each goes by its full path
+    # why: full paths, not shutil.rmtree's dir_fd names, which repo_read_only() reads as files in the repo
     for entry in folder.iterdir():
         try:
             entry.unlink()
