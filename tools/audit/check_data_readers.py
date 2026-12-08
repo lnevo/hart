@@ -90,7 +90,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     ),
     "tools/ci/unit_decls.py": {
         f"{n}.csv": LISTS
-        for n in """HART_Spot_Waybills archive_catalogue car_queue
+        for n in """HART_CC_Waybill_Inventory HART_Spot_Waybills archive_catalogue car_queue
         image_metadata industries industry_history layout_docs_labels lcos_signal_logic loco_models
         lcos_signal_plan_notes loco_queue locos repo_guide_submodules roads spot_assignments spot_usages sts_jobs sts_locations sts_shipments
         sts_stations trains""".split()
