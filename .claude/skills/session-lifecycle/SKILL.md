@@ -23,7 +23,7 @@ On "hand off to hart-xx":
 2. A standing ruling the owner gave goes in `wiki/rulings.toml` with its enforcer first; corrections are already in the work.
 3. `SendMessage` the target: one line with the project slug, `make takeover PROJECT=<slug>`, and any running job with its log. Wait for its reply before you stand down.
 
-A session told "take the hand-off" (also after /clear) runs `make takeover PROJECT=<slug>`: it sets the page's `Coordinator:` line to this session (in a worktree; from the main checkout only the portal event), logs the change, and prints the page's Next list and the lane PRs still open. Then it posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM`. `make wt PROJECT=` and `make note PROJECT=` take only a slug that has a page in `wiki/projects/`.
+A session told "take the hand-off" (also after /clear) runs `make takeover PROJECT=<slug>`: it sets the page's `Coordinator:` line to this session (in a worktree; from the main checkout only the portal event), logs the change, and prints the page's Next list and the lane PRs still open. Then it posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM`. Then start the lanes that are ready (their Starts after is met) without asking for a go, unless the owner said to wait (R58). `make wt PROJECT=` and `make note PROJECT=` take only a slug that has a page in `wiki/projects/`.
 
 ## Ready to clear or exit
 
