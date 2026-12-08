@@ -12,7 +12,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -155,18 +155,46 @@ def review_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, A
     }
 
 
-def block_outcomes(
-    events: Iterable[friction.Event], since: str, split: Mapping[str, Mapping[str, int]] | None = None
-) -> dict[str, Any]:
+class Split(NamedTuple):
+    by_rule: dict[str, dict[str, int]]
+    false_by_day: dict[str, int]
+
+
+def split_blocks(
+    rows: Iterable[Mapping[str, object]], since: str, by_session: Mapping[str, list[friction.Sorted]]
+) -> Split:
+    # why: what the agent did next decides; a block no transcript holds falls back to its command's shape
+    by_rule: dict[str, Counter[str]] = {}
+    false_by_day: Counter[str] = Counter()
+    for row in rows:
+        try:
+            day = friction.local_day(str(row["at"]))
+        except (KeyError, ValueError):
+            continue
+        if day < since:
+            continue
+        kind = block_split.classify(row)
+        if kind != "test":
+            kind = friction.sort_block(row, by_session)
+            kind = block_split.classify(row) if kind == "unknown" else kind
+        by_rule.setdefault(f"{row.get('hook')}: {row.get('rule')}", Counter())[kind] += 1
+        false_by_day[day] += kind == "false"
+    ordered = sorted(by_rule.items(), key=lambda kv: -sum(kv[1].values()))
+    return Split({rule: dict(kinds) for rule, kinds in ordered}, dict(sorted(false_by_day.items())))
+
+
+def block_outcomes(events: Iterable[friction.Event], since: str, split: Split | None = None) -> dict[str, Any]:
     rules = Counter(e.what for e in events if e.kind == "block" and e.day >= since)
     kinds: Counter[str] = Counter()
-    for by_kind in (split or {}).values():
+    split = split or Split({}, {})
+    for by_kind in split.by_rule.values():
         kinds.update(by_kind)
     return {
         "total": sum(rules.values()),
         "by_rule": dict(rules.most_common()),
         **{kind: kinds[kind] for kind in ("real", "false", "unknown", "test")},
-        "split_by_rule": {rule: dict(by_kind) for rule, by_kind in (split or {}).items()},
+        "split_by_rule": split.by_rule,
+        "false_by_day": split.false_by_day,
     }
 
 
@@ -195,8 +223,10 @@ def collect(
     try:
         path = blocks_path or Path(friction.block_log_path())
         src = friction.read_blocks(path)
-        split = block_split.split(block_split.read_rows(path), since)
+        by_session, unsorted = friction.read_sorted(folders or friction.transcript_folders(), start)
+        split = split_blocks(block_split.read_rows(path), since, by_session)
         out["blocks"], out["unreadable"]["blocks"] = block_outcomes(src.events, since, split), src.unreadable
+        out["unreadable"]["block_sorting"] = unsorted
     except friction.FrictionError as err:
         missing["blocks"] = str(err)
     try:
@@ -221,7 +251,7 @@ def measured_text(out: Mapping[str, Any]) -> str:
         top = ", ".join(f"{rule} {n}" for rule, n in list(blocks["by_rule"].items())[:3])
         parts.append(
             f"{blocks['total']} guard blocks{f' ({top})' if top else ''}: {blocks['real']} real, "
-            f"{blocks['false']} false, {blocks['unknown']} not sorted, {blocks['test']} from tests"
+            f"{blocks['false']} false ({blocks['false'] / out['days']:.1f} a day), {blocks['unknown']} not sorted, {blocks['test']} from tests"
         )
     if rev := out.get("reviews"):
         share = rev["confirmed_share"]

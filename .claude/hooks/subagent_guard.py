@@ -729,7 +729,7 @@ def find(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> Fo
     command = strip_harmless_redirects(command)
     try:
         try:
-            parsed = shell_parse.simple_commands(command, marked=True)
+            parsed = shell_parse.spelled_commands(command)
         except shell_parse.TooDeep:
             raise
         except shell_parse.ParseError:

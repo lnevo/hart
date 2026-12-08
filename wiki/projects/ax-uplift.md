@@ -29,12 +29,15 @@ On 2026-12-08 the owner asked for items 1 to 5 of the 8.9 card's "held back" lis
 
 | Lane | Work | Agent | PR | State |
 |---|---|---|---|---|
-| AX-L1 | Guard blocks real or false: record what follows each block (the same command allowed later, a changed command, or nothing) so `agent_outcomes.py` can split them; sort the week's 362; fix the false ones at their rule | process-engineer | | |
-| AX-L2 | Refused lands and turn-limit stops: group the 15 refusals (`~/.cache/hart/land/*.result`) and 18 stops by cause; fix the top causes in `make land` or the brief's run budget | process-engineer | | |
-| AX-L3 | Sweep speed: profile `worktrees.py sweep --dry-run` and bring it under 2 s, at net zero lines | process-engineer | | |
-| AX-L4 | Skill size: coordinate, dashboard and deploy under 1,000 words each, reference moved to side files the skill links | process-engineer | | |
-| AX-L5 | Rescore method: the `rescore` workflow briefs a separate `repo-auditor` for agent experience, which reads memory and the skills for a fresh session, not only word counts | process-engineer | | |
-| AX-L6 | Rescore agent experience after L1 to L5 land, once 12-04 is out of the 7-day window (from 2026-12-11) | rescore workflow | | |
+| AX-L1 | Guard blocks real or false: record what follows each block (the same command allowed later, a changed command, or nothing) so `agent_outcomes.py` can split them; sort the week's 362; fix the false ones at their rule | process-engineer | #1884 | in queue: 648 blocks in 7 days, 0 unsorted (362 before), 54 false; guard fills in fixed values set at a line's start |
+| AX-L2 | Refused lands and turn-limit stops: group the 15 refusals (`~/.cache/hart/land/*.result`) and 18 stops by cause; fix the top causes in `make land` or the brief's run budget | process-engineer | #1882 | landing: 53 land stops sorted by cause, 6 fixed (network retries, moved head re-checked); turn-limit stops traced to briefs with no run budget |
+| AX-L3 | Sweep speed: profile `worktrees.py sweep --dry-run` and bring it under 2 s, at net zero lines | process-engineer | #1889 | in queue: sweep dry run 6-7 s to about 1.2 s, same output |
+| AX-L4 | Skill size: coordinate, dashboard and deploy under 1,000 words each, reference moved to side files the skill links | process-engineer | #1883 | merged: coordinate 998, dashboard 985, deploy 980 words |
+| AX-L5 | Rescore method: the `rescore` workflow briefs a separate `repo-auditor` for agent experience, which reads memory and the skills for a fresh session, not only word counts | process-engineer | #1885 | merged: a separate repo-auditor scores agent experience and must read memory and the largest skills |
+| AX-L1b | Wrong blocks AX-L1 left: guard tests write to a temp block log; read-only `git stash list`, `gh api --jq "$Q"` and analysis heredocs allowed where they can be told apart from writes (hart-0a's list, 2026-12-08) | process-engineer | | after #1884 |
+| AX-L6 | Rescore agent experience once L1 to L5 land, in the queue after the data and code-quality rescores' turn (one rescore PR at a time, from origin/main). 12-04's 11 turn-limit stops are left out of Shipping and merging, a one-off choice for this rescore given the fix holds. All 11 hit limits of 30 to 80 turns, the limits went to 150 and 300 on 12-05, and 12-06 to 12-08 had 0 stops over 137 lands | rescore workflow | | |
+
+Review findings: lanes cannot start `finding-verifier`, so they save findings and the coordinator runs `make triage`. It confirmed a real gap in #1882 (a re-read head armed unchecked) and an empty-value hole in #1884 that the lanes had set aside.
 
 ## Files each lane owns
 
