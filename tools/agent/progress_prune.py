@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import ModuleType
+from typing import NamedTuple
 
 from worktrees import GitCommandError, Worktree, worktrees  # on sys.path when the script runs; the tests add it
 
@@ -327,8 +328,8 @@ def prune_recent(files: list[ProgressFile], trees: list[Worktree], now: datetime
     fresh = [f for f in files if f not in stale and stale_after(f) == STALE]
     recent = merged_prs(main, limit=RECENT_MERGED, state="closed") if fresh else None
     heads = recent.heads if recent is not None else frozenset()
-    agents, read_only = agent_names(Path(main)), read_only_agents(Path(main))
-    fresh = [f for f in fresh if finished_early(f, heads, set(), now, agents, read_only)]
+    agents = KnownAgents(agent_names(Path(main)), read_only_agents(Path(main)))
+    fresh = [f for f in fresh if finished_early(f, heads, set(), now, agents)]
     if not stale and not fresh:
         return []
     checkouts = [Path(t.path) for t in trees if os.path.isdir(t.path)]
@@ -337,9 +338,7 @@ def prune_recent(files: list[ProgressFile], trees: list[Worktree], now: datetime
     merged = functools.cache(lambda: merged_prs(main))
     finished = [f for f in done(stale, names, now) if not kept_by_page(f.topic, pages, merged)]
     finished += [
-        f
-        for f in fresh
-        if finished_early(f, heads, names, now, agents, read_only) and not kept_by_page(f.topic, pages, merged)
+        f for f in fresh if finished_early(f, heads, names, now, agents) and not kept_by_page(f.topic, pages, merged)
     ]
     return archive(finished, folder, dry_run)
 
@@ -389,21 +388,19 @@ def read_only_agents(main: Path) -> frozenset[str]:
     return frozenset(found)
 
 
-def finished_early(
-    f: ProgressFile,
-    heads: frozenset[str],
-    names: set[str],
-    now: datetime,
-    agents: frozenset[str],
-    read_only: frozenset[str],
-) -> bool:
+class KnownAgents(NamedTuple):
+    every: frozenset[str]
+    read_only: frozenset[str]
+
+
+def finished_early(f: ProgressFile, heads: frozenset[str], names: set[str], now: datetime, agents: KnownAgents) -> bool:
     if now - f.changed < TOUCHED:
         return False
     topic = f.topic.lower()
-    if any(topic.startswith(a + "-") for a in read_only):
+    if any(topic.startswith(a + "-") for a in agents.read_only):
         # why: a lane topic such as plan-e-progress starts like a read-only agent; a name in use that starts it keeps it
         return not any(matches(n, topic) for n in names if n)
-    return merged_topic(f, heads, names, now, agents) or gone_workflow(topic, names)
+    return merged_topic(f, heads, names, now, agents.every) or gone_workflow(topic, names)
 
 
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
