@@ -184,7 +184,9 @@ class IndustryDriftTests(Fixture):
         [industry] = industry_sides(self.master, self.sts, opspro)
         self.assertNotIn("ferrellgas", industry.missing)
         [spot] = spot_sides(self.spots, self.master, self.sts, opspro)
-        self.assertIn(("ferrellgas/LPG Unload", "trackType", "Spur", "Yard"), [tuple(d.values()) for d in spot.mismatches])
+        self.assertIn(
+            ("ferrellgas/LPG Unload", "trackType", "Spur", "Yard"), [tuple(d.values()) for d in spot.mismatches]
+        )
 
     def test_a_yard_only_location_is_no_industry(self) -> None:
         [side] = industry_sides(self.master, self.sts, self.opspro)
