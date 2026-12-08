@@ -241,7 +241,9 @@ class SweepCalls(Repo):
             WT._ON_BASE.clear()
             WT._ON_REMOTE.clear()
             trees = WT.worktrees(self.main)
-            lines = WT.sweep_repo(self.main, trees, True, [], None, WT.Clock(), "main", None, None, landed=landed)
+            lines = WT.sweep_repo(
+                self.main, trees, WT.SweepRun(True, [], None, WT.Clock()), WT.Scope("main", landed=landed)
+            )
         return lines, made, ran
 
     def lists(self) -> BATCH.PrLists:
@@ -279,7 +281,7 @@ class SweepCalls(Repo):
     def test_a_submodule_with_nothing_to_sweep_never_asks_its_default_branch(self) -> None:
         ask = mock.Mock(return_value="main")
         trees = WT.worktrees(self.main)[:1]
-        self.assertEqual(WT.sweep_repo(self.main, trees, True, [], None, WT.Clock(), ask, None, None), [])
+        self.assertEqual(WT.sweep_repo(self.main, trees, WT.SweepRun(True, [], None, WT.Clock()), WT.Scope(ask)), [])
         ask.assert_not_called()
 
 

@@ -371,6 +371,7 @@ links = [
   { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/agent/worktree_events.py", label = "imports" },
   { to = "tools/agent/worktree_submodule.py", label = "imports" },
+  { to = "tools/agent/worktree_sweep_types.py", label = "imports" },
   { to = "tools/agent/worktree_mirrors.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
 ]
@@ -1009,3 +1010,14 @@ links = [
   { to = ".claude/hooks/main_guard.py", label = "imports" },
 ]
 
+
+[[node]]
+id = "tools/agent/worktree_sweep_types.py"
+label = "worktree_sweep_types.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_sweep_types.py"
+desc = "The types the worktree sweep passes between its steps: the run's settings and time budget (Clock, SweepRun), which worktrees of one repository it judges (Scope), and the questions plan asks of each worktree (Rules)."
+links = [
+  { to = "tools/agent/worktree_busy.py", label = "imports" },
+]

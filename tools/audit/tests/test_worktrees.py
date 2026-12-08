@@ -176,46 +176,47 @@ class Plan(Repo):
         return lambda tree: when if tree.branch == "agent/claude/x" else None
 
     def test_merged_clean_worktree_is_removed(self) -> None:
-        remove, kept = WT.plan(self.trees(), self.merged(), [], WT.is_dirty)
+        remove, kept = WT.plan(self.trees(), WT.Rules(self.merged(), WT.is_dirty), [])
         self.assertEqual([t.path for t in remove], [self.wt])
         self.assertEqual(kept, [])
 
     def test_open_work_is_not_planned(self) -> None:
-        remove, kept = WT.plan(self.trees(), lambda tree: None, [], WT.is_dirty)
+        remove, kept = WT.plan(self.trees(), WT.Rules(lambda tree: None, WT.is_dirty), [])
         self.assertEqual((remove, kept), ([], []))
 
     def test_dirty_kept_and_own_or_project_dir_kept(self) -> None:
         Path(self.wt, "new.txt").write_text("unsaved\n")
-        remove, kept = WT.plan(self.trees(), self.merged(), [], WT.is_dirty)
+        remove, kept = WT.plan(self.trees(), WT.Rules(self.merged(), WT.is_dirty), [])
         self.assertEqual((remove, len(kept)), ([], 1))
         os.remove(Path(self.wt, "new.txt"))
         for keep in ([self.wt + "/sub"], ["/elsewhere", self.wt]):
-            remove, kept = WT.plan(self.trees(), self.merged(), keep, WT.is_dirty)
+            remove, kept = WT.plan(self.trees(), WT.Rules(self.merged(), WT.is_dirty), keep)
             self.assertEqual((remove, len(kept)), ([], 1), keep)
 
     def test_recent_merge_waits_for_the_grace_period(self) -> None:
         now = datetime.now(UTC)
-        remove, kept = WT.plan(self.trees(), self.merged(now - timedelta(minutes=5)), [], WT.is_dirty, now)
+        remove, kept = WT.plan(self.trees(), WT.Rules(self.merged(now - timedelta(minutes=5)), WT.is_dirty), [], now)
         self.assertEqual((remove, len(kept)), ([], 1))
-        remove, _ = WT.plan(self.trees(), self.merged(now - WT.GRACE - timedelta(minutes=1)), [], WT.is_dirty, now)
+        late = WT.Rules(self.merged(now - WT.GRACE - timedelta(minutes=1)), WT.is_dirty)
+        remove, _ = WT.plan(self.trees(), late, [], now)
         self.assertEqual(len(remove), 1)
 
     def test_the_landed_worktree_skips_only_the_grace_period(self) -> None:
         now = datetime.now(UTC)
         just = self.merged(now - timedelta(minutes=1))
-        remove, _ = WT.plan(self.trees(), just, [], WT.is_dirty, now, landed=lambda t: True)
+        remove, _ = WT.plan(self.trees(), WT.Rules(just, WT.is_dirty, landed=lambda t: True), [], now)
         self.assertEqual([t.path for t in remove], [self.wt])
-        remove, kept = WT.plan(self.trees(), just, [], WT.is_dirty, now, landed=lambda t: False)
+        remove, kept = WT.plan(self.trees(), WT.Rules(just, WT.is_dirty, landed=lambda t: False), [], now)
         self.assertEqual((remove, len(kept)), ([], 1))
         Path(self.wt, "new.txt").write_text("unsaved\n")
-        remove, kept = WT.plan(self.trees(), just, [], WT.is_dirty, now, landed=lambda t: True)
+        remove, kept = WT.plan(self.trees(), WT.Rules(just, WT.is_dirty, landed=lambda t: True), [], now)
         self.assertEqual((remove, kept[0][1]), ([], "merged, but has uncommitted or untracked changes"))
         os.remove(Path(self.wt, "new.txt"))
-        remove, _ = WT.plan(self.trees(), just, [self.wt], WT.is_dirty, now, landed=lambda t: True)
+        remove, _ = WT.plan(self.trees(), WT.Rules(just, WT.is_dirty, landed=lambda t: True), [self.wt], now)
         self.assertEqual(remove, [])
 
     def test_main_checkout_is_never_planned(self) -> None:
-        remove, _ = WT.plan(self.trees(), lambda tree: LONG_AGO, [], WT.is_dirty)
+        remove, _ = WT.plan(self.trees(), WT.Rules(lambda tree: LONG_AGO, WT.is_dirty), [])
         self.assertNotIn(self.main, [t.path for t in remove])
 
 
@@ -270,7 +271,7 @@ class Detached(Repo):
     def test_kept_worktrees_say_why(self) -> None:
         trees = WT.worktrees(self.main)
         why = lambda t: "detached reason" if t.path == self.det else None  # noqa: E731
-        remove, kept = WT.plan(trees, lambda t: None, [], WT.is_dirty, why_open=why)
+        remove, kept = WT.plan(trees, WT.Rules(lambda t: None, WT.is_dirty, why), [])
         self.assertEqual(remove, [])
         self.assertEqual([(t.path, r) for t, r in kept], [(self.det, "detached reason")])
 
@@ -278,7 +279,8 @@ class Detached(Repo):
         saved = (WT.ROOT, WT.merged_by_branch)
         WT.ROOT, WT.merged_by_branch = Path(self.wt), lambda main, limit=1000: {}
         try:
-            lines = WT.sweep_repo(self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), None, None, None)
+            run = WT.SweepRun(False, [], None, WT.Clock())
+            lines = WT.sweep_repo(self.main, WT.worktrees(self.main), run, WT.Scope(None))
         finally:
             WT.ROOT, WT.merged_by_branch = saved
         self.assertTrue(any(self.det in l and "detached" in l for l in lines), lines)
@@ -611,9 +613,8 @@ class SubmodulePlanTest(unittest.TestCase):
     def run_plan(self, trees, when, keep=(), dirty=()):
         return WT.plan(
             [fake_tree("main", "main")] + trees,
-            lambda t: when.get(t.path),
+            WT.Rules(lambda t: when.get(t.path), lambda p: p in dirty),
             list(keep),
-            lambda p: p in dirty,
             now=SWEEP_NOW,
         )
 
@@ -704,9 +705,8 @@ class SubmodulePlanTest(unittest.TestCase):
         when = {t.path: SWEEP_NOW - timedelta(days=1) for t in (inside, outside)}
         remove, kept = WT.plan(
             [fake_tree("main", "main"), inside, outside],
-            lambda t: when.get(t.path),
+            WT.Rules(lambda t: when.get(t.path), lambda p: False),
             [],
-            lambda p: False,
             now=SWEEP_NOW,
             home="/r/main/.claude/worktrees",
         )
@@ -838,12 +838,8 @@ class SubmoduleSweepTest(unittest.TestCase):
 
     def test_a_repository_with_only_its_main_checkout_makes_no_network_call(self):
         with mock.patch.object(WT, "merged_by_branch", side_effect=AssertionError("network call")):
-            self.assertEqual(
-                WT.sweep_repo(
-                    str(self.parent), WT.worktrees(str(self.parent)), False, [], None, WT.Clock(), "main", None, None
-                ),
-                [],
-            )
+            run, parent = WT.SweepRun(False, [], None, WT.Clock()), str(self.parent)
+            self.assertEqual(WT.sweep_repo(parent, WT.worktrees(parent), run, WT.Scope("main")), [])
 
     def test_submodule_repos_lists_the_checked_out_submodule(self):
         self.assertEqual(WT.submodule_repos(str(self.parent)), [str(self.sub)])

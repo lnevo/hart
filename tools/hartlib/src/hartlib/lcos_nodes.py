@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import paths
 from .errors import FactsError
 from .levels import Level, parse_level
 from .railroad_facts import _int, _where, read_rows
@@ -24,6 +26,8 @@ class LcosNode:
 
 
 NODE_ID = re.compile(r"node:[a-z]+-(staging|main|upper)-[a-z]+")
+FILE = "lcos_nodes.csv"
+PATH = paths.LAYOUT_DATA / "schematic" / FILE
 
 
 def read_lcos_nodes(path: Path) -> list[LcosNode]:
@@ -47,3 +51,25 @@ def read_lcos_nodes(path: Path) -> list[LcosNode]:
         level = parse_level(r["level"], where)
         out.append(LcosNode(line, level, r["area"], node, r["source"], node_id))
     return out
+
+
+def addresses(path: Path | None = None) -> dict[str, int]:
+    return {n.node_id: n.node for n in read_lcos_nodes(path or PATH)}
+
+
+def addresses_in(folder: Path) -> dict[str, int]:
+    beside = Path(folder) / FILE
+    return addresses(beside if beside.is_file() else PATH)
+
+
+def address_of(table: Mapping[str, int], node_id: str, where: str) -> int:
+    try:
+        return table[node_id]
+    except KeyError:
+        raise FactsError(
+            f"{where}: node {node_id!r} is no node_id of {FILE} (node:<area>-<staging|main|upper>-<letter>)"
+        ) from None
+
+
+def slug(node_id: str) -> str:
+    return node_id.removeprefix("node:")

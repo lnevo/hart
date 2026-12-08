@@ -252,7 +252,7 @@ class Sweep(unittest.TestCase):
     def sweep(self, busy) -> list[str]:
         with mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: self.prs):
             return WT.sweep_repo(
-                self.main, WT.worktrees(self.main), False, [], None, WT.Clock(), "main", None, None, busy
+                self.main, WT.worktrees(self.main), WT.SweepRun(False, [], None, WT.Clock(), busy), WT.Scope("main")
             )
 
     def test_a_merged_clean_agent_worktree_goes_despite_its_live_session_lock(self) -> None:
@@ -377,7 +377,7 @@ class Sweep(unittest.TestCase):
         busy = self.held(path, {62032: (1, SERVER)})
         with mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: self.prs):
             lines = WT.sweep_repo(
-                self.main, WT.worktrees(self.main), True, [], None, WT.Clock(), "main", None, None, busy
+                self.main, WT.worktrees(self.main), WT.SweepRun(True, [], None, WT.Clock(), busy), WT.Scope("main")
             )
         self.assertTrue(os.path.exists(path), lines)
         self.assertEqual(self.killed, [])
