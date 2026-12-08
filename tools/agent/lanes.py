@@ -27,11 +27,13 @@ import orient_pages  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
 ARCHIVED = Path("archive/history/wiki/projects")
+# why: P-L16 and CQ-L2 have a hyphen; data-phase2's G7 and G6b have none but hold a digit, so "Lane changes" is prose
+ID = r"(?:[A-Z][A-Za-z0-9]*-[A-Za-z0-9]+|[A-Z](?=[A-Za-z]*\d)[A-Za-z0-9]+)"
 LANE_LINE = re.compile(
-    r"\ALane:?[ \t]+([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\b(?:(?!\bof\b)[^\n])*\bof "
+    r"\ALane:?[ \t]+(" + ID + r")\b(?:(?!\bof\b)[^\n])*\bof "
     r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
 )
-LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\b(?!-)")
+LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+(" + ID + r")\b(?!-)")
 LANE_ID = re.compile(r"^[A-Za-z0-9][\w.-]*$")
 ETA = re.compile(r"^(?:([A-Za-z]{3,9}) |(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):?(\d{2})$")
 RELATIVE = re.compile(r"^\+(\d{1,4})m$")
@@ -40,7 +42,9 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
 LANES_HEADING = re.compile(r"^## Lanes\b")
-LANE_ROW = re.compile(r"^\|\s*([A-Z][A-Za-z0-9]*-[A-Za-z0-9]+)\s*\|", re.I)
+LANE_ROW = re.compile(
+    r"^\|\s*(" + ID + r")(?![\w-])[^|]*\|", re.I
+)  # why: a row may put a title after the id, "| G1 Catalogue fix |"
 GH_TIMEOUT = 30
 OPEN_LIMIT = 1000  # why: every open PR, so an old open lane does not drop out
 MERGED_LIMIT = 200

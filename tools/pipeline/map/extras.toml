@@ -248,6 +248,7 @@ path = "tools/audit/ratchet_base.py"
 desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_py_sizes, check_habits, check_mypy, check_agent_docs, check_rulings and check_hand_tables import it."
 links = [
   { to = "tools/check.sh", label = "imported by the ratchets", side = "check" },
+  { to = "tools/ops/retired_keys.py", label = "imported" },
 ]
 
 [[node]]
@@ -265,6 +266,25 @@ kind = "structured"
 status = "live"
 path = "docs/data/entities.csv"
 desc = "Each kind of record on the layout, its key and the one repo file that is its master (ADR-039); hartlib.hand_tables reads the CSV masters it names for the railroad's names."
+
+[[node]]
+id = "docs/data/retired_keys.csv"
+label = "retired_keys.csv"
+kind = "structured"
+status = "live"
+path = "docs/data/retired_keys.csv"
+desc = "Each key a master gave up (renamed, merged, split or removed), by entities.csv kind, with the key it became and the commit (ADR-039 decision 4; sidecar retired_keys.columns.csv)."
+
+[[node]]
+id = "tools/ops/retired_keys.py"
+label = "retired_keys.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/retired_keys.py"
+desc = "The no-reuse checks check_data.py runs after the sidecars: no master holds a key retired_keys.csv lists for its kind, and a key a master held at the base commit (ratchet_base) and lost has a retired_keys.csv row; outside git or with no base the history part is skipped."
+links = [
+  { to = "tools/ops/check_data.py", label = "imported" },
+]
 
 [[node]]
 id = "wiki/rulings.toml"

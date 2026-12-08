@@ -28,6 +28,10 @@ A spreadsheet, a slide deck or a JSON file for the site is never a master. It is
 - **Crew jobs and their text:** a new `ops/hart-ops/data/crew.json` (crew jobs keyed on `code`, destination colors keyed on `id`, TT-23, the spot sheet, EQ-01 and the station map text). `www/data/crew.json` and the crew, YM-01, DS-01 and EQ-01 docx are built from it; the spot sheet's industry names come from `industries.csv`.
 - **Stations and control points:** two files with new ids. `schematic/stations.csv` owns stations (`station_id`) and `schematic/interlockings.csv` owns control points (`cp_id`). Every `cp` cell then holds ids.
 
+## Retiring a key
+
+A key is given once and never reused. To rename, merge, split or remove a record, add a row to `retired_keys.csv` in the same change: the `kind` as this catalogue names it, the `old_key`, the `new_key` it became (empty when it was removed or split with no one successor), the `date`, the `commit` (empty until the change is committed) and a `note` saying why. A key of several columns is written with `/` between its values (`2/switch:35`). The `data-schemas` step (`tools/ops/retired_keys.py`, run by `check_data.py`) fails when a master holds a key listed as retired for its kind, and when a key a master held at the merge base of `origin/main` is gone with no row. Only the masters of a kind here are checked; a master that went from one file to a pair, or back, is read at the base in its old shape. Rows are kept: the step fails when a row of the base is gone or its `new_key` changed. To bring a renamed key back to the same record, rename the record back, delete the old row and add a row retiring the `new_key`; the step checks that the master holds the old key again and no longer holds the `new_key`. A row whose `new_key` is empty stays.
+
 ## Railroad data in code
 
 A table typed into a script that holds the railroad's own names is a copy of a master or a fact with no master.
