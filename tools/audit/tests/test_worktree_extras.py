@@ -181,7 +181,6 @@ class DetachedWait(unittest.TestCase):
 
 
 class NewChecksTheLane(unittest.TestCase):  # why: a lane events.append refuses would crash make wt after new()
-
     def test_a_lane_with_a_slash_stops_before_the_worktree(self) -> None:
         err = io.StringIO()
         with mock.patch.object(WT, "new") as made, mock.patch.object(WT, "record_new") as logged, redirect_stderr(err):
