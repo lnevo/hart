@@ -40,7 +40,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import devices, paths, wiring  # noqa: E402
+from hartlib import devices, lcos_nodes, paths, wiring  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 hartlib.root.use("tools/schematic")
@@ -162,12 +162,28 @@ def detector_row(
     raise Skip(f"{r['user_name']}: no track key for {block}")
 
 
+def node_ids(path: Path | None = None) -> dict[str, str]:
+    return {str(address): node_id for node_id, address in lcos_nodes.addresses(path).items()}
+
+
+def with_node_id(row: WiringRow, ids: Mapping[str, str]) -> WiringRow:
+    if row["node"] not in ids:
+        raise Skip(f"{row['id'] or row['kind']}: node {row['node']} is no address of lcos_nodes.csv")
+    return row | dict(node=ids[row["node"]])
+
+
 def freeze_rows(
-    cp: str, rows: Iterable[DeviceRow], keys: Mapping[str, TrackKey], helix: set[str], today: str
+    cp: str,
+    rows: Iterable[DeviceRow],
+    keys: Mapping[str, TrackKey],
+    helix: set[str],
+    today: str,
+    ids: Mapping[str, str] | None = None,
 ) -> list[WiringRow]:
     """The wiring.csv rows (wiring.COLUMNS, status wired) of control point `cp`'s devices on a node, in the device
-    master's order. FreezeError on no such control point, or naming every device of it that cannot be frozen."""
+    master's order, its node by node_id. FreezeError on no such control point, or naming every device of it that cannot be frozen."""
     rows = list(rows)
+    ids = node_ids() if ids is None else ids
     mine = [r for r in rows if cp_of(r) == cp]
     if not mine:
         cps = sorted({c for r in rows if (c := cp_of(r))}, key=_cp_sort)
@@ -182,9 +198,9 @@ def freeze_rows(
             continue  # an LCC alias: its turnout's row carries it
         try:
             if r["layer"] in PIN_LAYERS:
-                out.append(pin_row(r, base))
+                out.append(with_node_id(pin_row(r, base), ids))
             elif r["layer"] == "occupancy" and r["node"]:
-                out.append(detector_row(r, base, keys, helix, devices.is_os(r, where(r))))
+                out.append(with_node_id(detector_row(r, base, keys, helix, devices.is_os(r, where(r))), ids))
         except Skip as exc:
             bad.append(str(exc))
     if bad:
@@ -228,8 +244,8 @@ def merge(text: str, new: list[WiringRow]) -> tuple[str, list[WiringRow], list[W
         elif rows[i]["status"] == "planned":
             if (rows[i]["node"], rows[i]["index"]) != (r["node"], r["index"]):
                 moved.append(
-                    f"{r['id'] or r['switch_a'] + '-' + r['switch_b']}: wiring.csv plans node "
-                    f"{rows[i]['node']} input {rows[i]['index']}, the device map has node {r['node']} "
+                    f"{r['id'] or r['switch_a'] + '-' + r['switch_b']}: wiring.csv plans "
+                    f"{rows[i]['node']} input {rows[i]['index']}, the device map has {r['node']} "
                     f"input {r['index']}"
                 )
                 continue

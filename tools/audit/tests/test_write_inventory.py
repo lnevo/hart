@@ -148,7 +148,8 @@ class Inventory(unittest.TestCase):
 
         p = Path(tempfile.mkdtemp()) / "wiring.csv"
         p.write_text(
-            ",".join(WI.wiring.COLUMNS) + "\n1,relay,relay:3-2,C3 relay 2,,,,,3,,OU2,7,planned,\n", encoding="utf-8"
+            ",".join(WI.wiring.COLUMNS) + "\n1,relay,relay:3-2,C3 relay 2,,,,,node:west-staging-a,,OU2,7,planned,\n",
+            encoding="utf-8",
         )
         nodes = WI.gather([], WI.read_node_rows())
         WI.add_local(nodes, p)

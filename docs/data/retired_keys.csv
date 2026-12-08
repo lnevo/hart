@@ -103,3 +103,11 @@ station,st:plane,st:brick,2026-11-29,d9e0ea699,"merged into st:brick: Brick and 
 control point,cp:plane,cp:brick,2026-11-29,d9e0ea699,"merged into cp:brick: Brick and Plane are one interlocking, Brick Plane (ruling 48)"
 industry,interchange,,2026-11-25,bdc5414f2,"removed: interchange is a kind of waybill traffic, not an industry"
 prototype track,pt:unread-k,pt:k-13,2026-11-28,2769a81f4,renamed: the unread label is recorded as K-13
+wiring record,1/calibration:1,1/calibration:helix-staging-b,2026-12-08,,re-keyed to the node's stable id (node:helix-staging-b) when wiring.csv moved to node ids (G6b)
+wiring record,1/calibration:2,1/calibration:north-staging-a,2026-12-08,,re-keyed to the node's stable id (node:north-staging-a) when wiring.csv moved to node ids (G6b)
+wiring record,1/calibration:3,1/calibration:west-staging-a,2026-12-08,,re-keyed to the node's stable id (node:west-staging-a) when wiring.csv moved to node ids (G6b)
+wiring record,1/calibration:4,1/calibration:peninsula-staging-a,2026-12-08,,re-keyed to the node's stable id (node:peninsula-staging-a) when wiring.csv moved to node ids (G6b)
+wiring record,1/calibration:12,1/calibration:north-staging-b,2026-12-08,,re-keyed to the node's stable id (node:north-staging-b) when wiring.csv moved to node ids (G6b)
+wiring record,1/calibration:13,1/calibration:west-staging-b,2026-12-08,,re-keyed to the node's stable id (node:west-staging-b) when wiring.csv moved to node ids (G6b)
+wiring record,1/det:spare:2-2,1/det:spare:north-staging-a-2,2026-12-08,,re-keyed to the node's stable id (node:north-staging-a) when wiring.csv moved to node ids (G6b)
+wiring record,1/det:spare:3-8,1/det:spare:west-staging-a-8,2026-12-08,,re-keyed to the node's stable id (node:west-staging-a) when wiring.csv moved to node ids (G6b)
