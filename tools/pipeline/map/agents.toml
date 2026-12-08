@@ -688,7 +688,7 @@ label = "triage.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/triage.py"
-desc = "make triage PR=N FINDINGS=<json>: the coordinator verifies /code-review findings, one headless finding-verifier each (2 at once, each start held until capacity.py has room), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
+desc = "make triage PR=N FINDINGS=<json>: a lane or the coordinator verifies /code-review findings, one headless finding-verifier each (2 at once, each start held until capacity.py has room, one triage run's start at a time), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
 links = [
   { to = "tools/agent/capacity.py", label = "room to start" },
 ]

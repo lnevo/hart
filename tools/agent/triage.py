@@ -3,7 +3,7 @@
 
     triage.py PR --findings FILE [--out DIR] [--jobs N] [--timeout S]
 
-`make triage PR=N FINDINGS=<file>` is the coordinator's way to verify review findings. FILE holds the findings as a
+`make triage PR=N FINDINGS=<file>` is how a lane or the coordinator verifies review findings. FILE holds the findings as a
 JSON list of {file, line, summary, failure_scenario, severity}. The run:
 
 1. Reads the PR's head branch and full SHA (`gh pr view`), fetches that branch once (`git fetch origin <branch>`),
@@ -25,8 +25,8 @@ There is no option to run the review itself: `claude -p "/code-review low <PR>"`
 no findings list, so the review stays a session's step and its findings JSON is saved by hand.
 
 Exit 0 when every finding got a verdict, 1 when one or more are not verified, 2 for a bad call or when the PR, the
-fetch, the head SHA, the verifier worktree or the findings cannot be read. It starts Claude processes, so it is the
-coordinator's: subagent_guard.py blocks it and `make triage` for subagents.
+fetch, the head SHA, the verifier worktree or the findings cannot be read. It starts Claude processes, so it waits for
+a free slot (step 2); a lane agent may run it, since lane agents cannot launch finding-verifier themselves.
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ import os
 import re
 import shutil
 import signal
+import fcntl
 import subprocess
 import sys
 import threading
@@ -268,7 +269,7 @@ class CapWaits(NamedTuple):
 
 class SessionCap:
     """Waits before each start while the count of Claude processes is at or above the cap, for at most max_wait
-    seconds. The lock makes the check and the start one step, so two workers never both take the last place."""
+    seconds. The locks (thread, and the file `shared` across runs) make the check and the start one step."""
 
     def __init__(
         self,
@@ -277,8 +278,9 @@ class SessionCap:
         clock: capacity.Clock = capacity.Clock(),
         waits: CapWaits = CapWaits(),
         room: Callable[[], bool] = lambda: True,
+        shared: Path | None = None,
     ) -> None:
-        self.cap, self.count, self.room = cap, count, room
+        self.cap, self.count, self.room, self.shared = cap, count, room, shared
         self.sleep, self.clock = clock
         self.poll, self.settle, self.max_wait = waits
         self.lock = threading.Lock()
@@ -296,13 +298,29 @@ class SessionCap:
             self.sleep(self.poll)
 
 
+@contextmanager
+def held(path: Path | None) -> Iterator[None]:
+    try:
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        handle = open(path, "a") if path is not None else None
+    except OSError:
+        handle = None
+    if handle is None:
+        yield
+        return
+    with handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
 def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: int, cap: SessionCap) -> list[Result]:
     """Run work on each finding, at most `jobs` at once, each start held behind capacity."""
 
     def one(index: int, finding: Finding) -> Result:
         label = f"finding {index} ({finding.file}:{finding.line})"
         since = cap.clock()  # time queued behind another worker's wait counts too
-        with cap.lock:
+        with cap.lock, held(cap.shared):
             if not cap.wait(label, since):
                 result = Result(
                     finding,
@@ -515,6 +533,7 @@ def main(argv: list[str] | None = None) -> int:
         fixed or capacity.snapshot().max_agents,
         waits=CapWaits(max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT)),
         room=(lambda: True) if fixed else (lambda: capacity.snapshot().can("light")[0]),
+        shared=DEFAULT_OUT / "start.lock",
     )
     print(f"triage: PR #{args.pr}, {len(findings)} findings, {args.jobs} at once, head {head.sha}", flush=True)
     try:
