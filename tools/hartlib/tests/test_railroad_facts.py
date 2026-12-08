@@ -694,7 +694,6 @@ class LcosNodes(Tmp):
         )
 
     def test_the_address_is_the_node(self) -> None:
-        """node_id is the key; `node` and `address` are both the radio address, so readers of `node` are unchanged."""
         north = rf.read_lcos_nodes(self.path())[1]
         self.assertEqual((north.node_id, north.node, north.address), ("node:north-main-a", 10, 10))
 

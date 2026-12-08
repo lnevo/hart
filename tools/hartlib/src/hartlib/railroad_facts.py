@@ -1042,10 +1042,8 @@ def track_labels(prefs: Mapping[str, Any]) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class LcosNode:
-    """An LCOS node of a level and area (lcos_nodes.csv, every level): staging's are the nodes in service, as built
-    (inventory v86); main and upper's the ones build_device_map.py may hand out, in the order it uses them. `node_id`
-    is the row's key (node:west-main-a), minted once and kept when the address changes; `node` is the LCOS radio
-    address (the file's address column), which wiring.csv and the device master name a node by."""
+    """An LCOS node (lcos_nodes.csv, every level): node_id is its stable key (node:west-main-a); node, also .address,
+    is its radio address. Staging's rows are as built (inventory v86); main and upper's build_device_map.py hands out."""
 
     line: int
     level: Level
@@ -1056,21 +1054,16 @@ class LcosNode:
 
     @property
     def address(self) -> int:
-        """The node's LCOS radio address (the same as `node`)."""
         return self.node
 
 
-NODE_ID = re.compile(
-    r"node:[a-z]+-(staging|main|upper)-[a-z]+"
-)  # lcos_nodes.csv's node_id: node:<area>-<level>-<letter>
+NODE_ID = re.compile(r"node:[a-z]+-(staging|main|upper)-[a-z]+")
 
 
 def read_lcos_nodes(path: Path) -> list[LcosNode]:
-    """Every row of lcos_nodes.csv. FactsError on a node_id not of the NODE_ID form, a node_id or address given
-    twice, a row with no area or a level that is not 1, 2 or 3."""
     out: list[LcosNode] = []
     seen: dict[int, int] = {}  # address -> its line
-    ids: dict[str, int] = {}  # node_id -> its line
+    ids: dict[str, int] = {}
     for line, r in read_rows(path, ("node_id", "level", "area", "address"), optional=("source",)):
         where = _where(path, line)
         node_id = r["node_id"]
