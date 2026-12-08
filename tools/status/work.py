@@ -37,6 +37,7 @@ import close_rules
 import decisions
 import events
 import summary
+import work_load
 
 SCHEMA = 1
 REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # why: make status-preview reads a merge of branches
@@ -343,16 +344,9 @@ def nightly_ci(run: Run = subprocess.run) -> dict[str, Any] | None:
 # ---- projects and lanes ----
 
 
-def build_projects(
-    evs: list[dict[str, Any]],
-    prs: list[dict[str, Any]],
-    pages: dict[str, str],
-    since: date,
-    archived: dict[str, str] | None = None,
-    coordinators: list[dict[str, Any]] | None = None,
-) -> list[Project]:
-    """Every project with an event since `since`, plus every page whose Status is active; an archived page is done."""
-    archived = archived or {}
+def lane_branches(
+    evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: dict[str, str]
+) -> dict[str, tuple[str, str]]:
     branch_lane: dict[str, tuple[str, str]] = {}
     project_work: dict[str, tuple[str, str]] = {}  # why: make wt PROJECT= with no LANE= is project work, no lane row
     for ev in evs:
@@ -367,138 +361,182 @@ def build_projects(
             branch_lane.setdefault(pr.get("headRefName", ""), named)
     for branch, key in project_work.items():
         branch_lane.setdefault(branch, key)
-    by_branch: dict[str, list[dict[str, Any]]] = {}
-    for pr in prs:
-        by_branch.setdefault(pr.get("headRefName", ""), []).append(pr)
-    pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
+    return branch_lane
 
-    projects: dict[str, Project] = {}
-    logged: dict[tuple[str, str], str] = {}
 
-    def project(pid: str) -> Project:
-        if pid not in projects:
-            if pid not in pages and pid in archived:
-                title = wiki_status(archived[pid])[0]
-                projects[pid] = Project(pid, title or pid, "done", f"{ARCHIVED}{pid}.md")
-                return projects[pid]
-            text = pages.get(pid, "")
-            title, status, coord = wiki_status(text)
-            lanes = lanes_module()
-            taken = lanes.coordinator(pid, text, [*evs, *(coordinators or [])]) if lanes is not None else None
-            if taken is not None and taken.source == "event":
-                coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
-            claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
-            projects[pid] = Project(
-                pid,
-                title or pid,
-                status or "running",
-                f"{PROJECTS}{pid}.md",
-                coord,
-                claims,
-                summary.page_goal(text),
-                summary.owner_questions(text),
-            )
-        return projects[pid]
+def lane_in(p: Project, lid: str) -> Lane:
+    for ln in p.lanes:
+        if ln.id == lid:
+            return ln
+    ln = Lane(lid)
+    p.lanes.append(ln)
+    return ln
 
-    def lane(p: Project, lid: str) -> Lane:
-        for ln in p.lanes:
-            if ln.id == lid:
-                return ln
-        ln = Lane(lid)
-        p.lanes.append(ln)
-        return ln
 
-    def owner(ev: dict[str, Any]) -> tuple[str, str] | None:
-        """(project, lane) an event belongs to: named in it, or through its branch or PR."""
-        branch = ev.get("branch") or pr_branch.get(ev.get("pr", -1), "")
-        by_branch = branch_lane.get(branch)
+def apply_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
+    ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
+    if ln.status != "blocked":
+        ln.blocker = ""  # a lane that moves on is no longer waiting
+    if ev["kind"] == "lane" or not ln.text:  # why: a worktree event's text is only a fallback
+        ln.text = ev.get("text", ln.text)
+    ln.branch = ev.get("branch", ln.branch)
+
+
+def apply_lane_note(ln: Lane, ev: dict[str, Any]) -> None:
+    if "eta" in ev:
+        ln.eta, ln.eta_at = ev["eta"], eta_at(ev["eta"], ev["at"])
+    ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
+    if ev.get("blocker"):
+        ln.status = "blocked"
+    if MERGED_NOTE.match(ev.get("text", "")):
+        ln.status, ln.blocker = "merged", ""
+    elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
+        ln.status, ln.blocker = "running", ""
+
+
+def apply_lane_prs(ln: Lane, found: list[dict[str, Any]]) -> bool:
+    branch_prs = sorted(found, key=lambda x: x["number"])
+    if branch_prs and not ln.started:
+        ln.started = min(local(pr.get("createdAt")) for pr in branch_prs)
+        ln.text = ln.text or branch_prs[-1].get("title", "")
+    for pr in branch_prs:
+        if pr["number"] not in ln.prs:
+            ln.prs.append(pr["number"])
+        if pr["state"] == "MERGED":
+            ln.updated = max(ln.updated, local(pr.get("mergedAt")))
+    is_open = any(pr["state"] == "OPEN" for pr in branch_prs)
+    if ln.status in ("blocked", "failed", "done"):
+        return is_open
+    if is_open:
+        ln.status = "review"  # one PR still waits, whatever the others did
+    elif any(pr["state"] == "MERGED" for pr in branch_prs):
+        ln.status = "merged"
+    return is_open
+
+
+class ProjectBuilder:
+    def __init__(
+        self,
+        evs: list[dict[str, Any]],
+        prs: list[dict[str, Any]],
+        pages: dict[str, str],
+        archived: dict[str, str],
+        coordinators: list[dict[str, Any]],
+    ) -> None:
+        self.evs, self.prs, self.pages, self.archived, self.coordinators = evs, prs, pages, archived, coordinators
+        self.branch_lane = lane_branches(evs, prs, pages)
+        self.pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
+        self.projects: dict[str, Project] = {}
+        self.logged: dict[tuple[str, str], str] = {}
+
+    def project(self, pid: str) -> Project:
+        if pid not in self.projects:
+            self.projects[pid] = self.new_project(pid)
+        return self.projects[pid]
+
+    def new_project(self, pid: str) -> Project:
+        if pid not in self.pages and pid in self.archived:
+            title = wiki_status(self.archived[pid])[0]
+            return Project(pid, title or pid, "done", f"{ARCHIVED}{pid}.md")
+        text = self.pages.get(pid, "")
+        title, status, coord = wiki_status(text)
+        lanes = lanes_module()
+        taken = lanes.coordinator(pid, text, [*self.evs, *self.coordinators]) if lanes is not None else None
+        if taken is not None and taken.source == "event":
+            coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
+        claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
+        return Project(
+            pid,
+            title or pid,
+            status or "running",
+            f"{PROJECTS}{pid}.md",
+            coord,
+            claims,
+            summary.page_goal(text),
+            summary.owner_questions(text),
+        )
+
+    def owner(self, ev: dict[str, Any]) -> tuple[str, str] | None:
+        branch = ev.get("branch") or self.pr_branch.get(ev.get("pr", -1), "")
+        by_branch = self.branch_lane.get(branch)
         if ev.get("project"):  # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
             branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
             lid = ev.get("lane") or branch_lane_id
             return ev["project"], "" if close_rules.event_lane(lid) else lid
         return by_branch
 
-    for ev in evs:
-        own = owner(ev)
+    def add_event(self, ev: dict[str, Any]) -> None:
+        own = self.owner(ev)
         if not own:
-            continue
-        p = project(own[0])
+            return
+        p = self.project(own[0])
         p.timeline.append(ev)
         p.started = p.started or ev["at"]
         if ev["kind"] == "project":
             if ev.get("status") == "done":
                 p.ended = ev["at"]
-            if ev.get("status") and pid_status_from_events(pages, archived, own[0]):
+            if ev.get("status") and pid_status_from_events(self.pages, self.archived, own[0]):
                 p.status = "done" if ev["status"] == "done" else "running"
         if not own[1]:
             if ev["kind"] == "note" and "eta" in ev:
                 p.eta, p.eta_at = ev["eta"], eta_at(ev["eta"], ev["at"])
-            continue
-        ln = lane(p, own[1])
+            return
+        ln = lane_in(p, own[1])
         ln.started = ln.started or ev["at"]
         ln.updated = ev["at"]
-        if ev.get("what") and (p.id, ln.id) not in logged:  # why: the first description logged wins over the page row
-            logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
+        # why: the first description logged wins over the page row
+        if ev.get("what") and (p.id, ln.id) not in self.logged:
+            self.logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
         if ev["kind"] in ("lane", "worktree"):
-            ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
-            if ln.status != "blocked":
-                ln.blocker = ""  # a lane that moves on is no longer waiting
-            if ev["kind"] == "lane" or not ln.text:  # why: a worktree event's text is only a fallback
-                ln.text = ev.get("text", ln.text)
-            ln.branch = ev.get("branch", ln.branch)
+            apply_lane_event(ln, ev)
         if ev["kind"] == "note":
-            if "eta" in ev:
-                ln.eta, ln.eta_at = ev["eta"], eta_at(ev["eta"], ev["at"])
-            ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
-            if ev.get("blocker"):
-                ln.status = "blocked"
-            if MERGED_NOTE.match(ev.get("text", "")):
-                ln.status, ln.blocker = "merged", ""
-            elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
-                ln.status, ln.blocker = "running", ""
+            apply_lane_note(ln, ev)
 
-    open_pr: dict[str, set[str]] = {}  # why: close_rules.close keeps a lane whose PR is still open
-    lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for branch, key in branch_lane.items():
-        lane_prs.setdefault(key, []).extend(by_branch.get(branch, []))
-    for (pid, lid), found in lane_prs.items():
-        if not lid:
-            continue
-        ln = lane(project(pid), lid)
-        branch_prs = sorted(found, key=lambda x: x["number"])
-        if branch_prs and not ln.started:
-            ln.started = min(local(pr.get("createdAt")) for pr in branch_prs)
-            ln.text = ln.text or branch_prs[-1].get("title", "")
-        for pr in branch_prs:
-            if pr["number"] not in ln.prs:
-                ln.prs.append(pr["number"])
-            if pr["state"] == "MERGED":
-                ln.updated = max(ln.updated, local(pr.get("mergedAt")))
-        if any(pr["state"] == "OPEN" for pr in branch_prs):
-            open_pr.setdefault(pid, set()).add(lid)
-        if ln.status in ("blocked", "failed", "done"):
-            continue
-        if any(pr["state"] == "OPEN" for pr in branch_prs):
-            ln.status = "review"  # one PR still waits, whatever the others did
-        elif any(pr["state"] == "MERGED" for pr in branch_prs):
-            ln.status = "merged"
+    def add_prs(self) -> dict[str, set[str]]:
+        by_branch: dict[str, list[dict[str, Any]]] = {}
+        for pr in self.prs:
+            by_branch.setdefault(pr.get("headRefName", ""), []).append(pr)
+        open_pr: dict[str, set[str]] = {}  # why: close_rules.close keeps a lane whose PR is still open
+        lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for branch, key in self.branch_lane.items():
+            lane_prs.setdefault(key, []).extend(by_branch.get(branch, []))
+        for (pid, lid), found in lane_prs.items():
+            if lid and apply_lane_prs(lane_in(self.project(pid), lid), found):
+                open_pr.setdefault(pid, set()).add(lid)
+        return open_pr
 
-    for pid, text in pages.items():
-        if wiki_status(text)[1] == "running":
-            project(pid)
-    for p in projects.values():
-        close_rules.close(p, open_pr.get(p.id, set()))
-        if not p.lanes and p.status != "done":
-            page = pages.get(p.id, "")
-            p.waits = close_rules.waits_on(page, summary.owner_questions(page))
-        whats = lane_whats(pages.get(p.id) or archived.get(p.id, ""))
-        for ln in p.lanes:
-            ln.what = logged.get((p.id, ln.id)) or lane_what(whats, ln.id)
-        p.timeline.sort(key=lambda e: e["at"])
-        p.lanes.sort(key=lambda ln: ln.started or "~")
-    return sorted(
-        projects.values(), key=lambda p: (p.status != "running", -(ms(p.timeline[-1]["at"]) if p.timeline else 0))
-    )
+    def finish(self, open_pr: dict[str, set[str]]) -> list[Project]:
+        for pid, text in self.pages.items():
+            if wiki_status(text)[1] == "running":
+                self.project(pid)
+        for p in self.projects.values():
+            close_rules.close(p, open_pr.get(p.id, set()))
+            if not p.lanes and p.status != "done":
+                page = self.pages.get(p.id, "")
+                p.waits = close_rules.waits_on(page, summary.owner_questions(page))
+            whats = lane_whats(self.pages.get(p.id) or self.archived.get(p.id, ""))
+            for ln in p.lanes:
+                ln.what = self.logged.get((p.id, ln.id)) or lane_what(whats, ln.id)
+            p.timeline.sort(key=lambda e: e["at"])
+            p.lanes.sort(key=lambda ln: ln.started or "~")
+        return sorted(
+            self.projects.values(),
+            key=lambda p: (p.status != "running", -(ms(p.timeline[-1]["at"]) if p.timeline else 0)),
+        )
+
+
+def build_projects(
+    evs: list[dict[str, Any]],
+    prs: list[dict[str, Any]],
+    pages: dict[str, str],
+    archived: dict[str, str] | None = None,
+    coordinators: list[dict[str, Any]] | None = None,
+) -> list[Project]:
+    """Every project with an event, plus every page whose Status is active; an archived page is done."""
+    builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
+    for ev in evs:
+        builder.add_event(ev)
+    return builder.finish(builder.add_prs())
 
 
 def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
@@ -540,68 +578,6 @@ def eta_at(eta: str, given: str) -> str:
 
 def ms(ts: str) -> float:
     return datetime.fromisoformat(ts).timestamp()
-
-
-# ---- host load ----
-
-
-def sample(run: Run = subprocess.run, minute: int | None = None) -> dict[str, Any]:
-    """This Mac's load and Claude counts, and every 5 minutes the Windows box's (an ssh round trip)."""
-    load = os.getloadavg()[0]
-    ps = run(["ps", "-axo", "comm"], capture_output=True, text=True, timeout=10).stdout.split("\n")
-    out: dict[str, Any] = {
-        "mac_load1": round(load, 2),
-        "mac_cpus": os.cpu_count(),
-        "sessions": sum(1 for c in ps if c.strip() == "claude"),
-    }
-    tasks = Path(os.environ.get("CLAUDE_TASKS_ROOT") or f"/private/tmp/claude-{os.getuid()}")
-    cutoff = datetime.now().timestamp() - 180
-    try:
-        out["subagents"] = sum(1 for f in tasks.glob("*/*/tasks/a*.output") if f.stat().st_mtime >= cutoff)
-    except OSError:
-        out["subagents"] = None
-    if (minute if minute is not None else datetime.now().minute) % 5 == 0:
-        out.update(win_load(run))
-    return out
-
-
-def win_load(run: Run) -> dict[str, Any]:
-    env = run(
-        ["bash", "-c", 'source tools/env/load_env.sh && echo "$HART_WIN_SSH ${HART_WIN_SSH_PORT:-2222}"'],
-        capture_output=True,
-        text=True,
-        cwd=str(REPO),
-        timeout=10,
-    ).stdout.split()
-    if len(env) != 2:
-        return {}
-    try:
-        got = (
-            run(
-                [
-                    "ssh",
-                    "-o",
-                    "BatchMode=yes",
-                    "-o",
-                    "ConnectTimeout=8",
-                    "-o",
-                    "LogLevel=ERROR",
-                    "-p",
-                    env[1],
-                    env[0],
-                    "wsl.exe -d Ubuntu-24.04 -- bash -s",
-                ],
-                input='cut -d" " -f1 /proc/loadavg; nproc; ls -d ~/wt/*/ 2>/dev/null | wc -l\n',
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            .stdout.replace("\r", " ")
-            .split()
-        )
-        return {"win_load1": float(got[0]), "win_cpus": int(got[1]), "win_remote_runs": int(got[2])}
-    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-        return {}
 
 
 # ---- hook blocks ----
@@ -673,22 +649,24 @@ def github_notice(evs: Iterable[dict[str, Any]], now: datetime) -> str:
     return key if any(e.get("key") == key and notice_delivered(e) for e in evs) else ""
 
 
-def build(
-    evs: list[dict[str, Any]],
-    prs: list[dict[str, Any]] | None,
-    pages: dict[str, str],
-    blocks: list[dict[str, Any]],
-    now: datetime,
-    main: dict[str, Any] | None = None,
-    archived: dict[str, str] | None = None,
-    name_check: decisions.NameCheck | None = None,
-    asked: list[dict[str, Any]] | None = None,
-    coordinators: list[dict[str, Any]] | None = None,
-) -> dict[str, Any]:
+@dataclass(frozen=True)
+class Logs:
+    evs: list[dict[str, Any]]
+    prs: list[dict[str, Any]] | None
+    pages: dict[str, str]
+    blocks: list[dict[str, Any]]
+    main: dict[str, Any] | None = None
+    archived: dict[str, str] | None = None
+    asked: list[dict[str, Any]] | None = None
+    coordinators: list[dict[str, Any]] | None = None
+
+
+def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = None) -> dict[str, Any]:
+    evs, prs = logs.evs, logs.prs
     since = (now - timedelta(days=DAYS)).date()
     check = name_check or decisions.name_check()
     # why: `asked` covers decisions.LOOKBACK_DAYS, so a decision stays listed as long as make answer takes it
-    waiting = decisions.waiting(evs if asked is None else asked, check)
+    waiting = decisions.waiting(evs if logs.asked is None else logs.asked, check)
     # why: project timelines and the feed show an ask's text too, so they get the decisions list's public-text check
     evs = [e for e in evs if not (e["kind"] == "ask" and decisions.ask_problem(e, check))]
     sample_from = (
@@ -698,7 +676,8 @@ def build(
     prs = prs or []
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
-    projects = build_projects([e for e in evs if e["kind"] != "sample"], prs, pages, since, archived, coordinators)
+    unsampled = [e for e in evs if e["kind"] != "sample"]
+    projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators)
     batch_lane(projects, prs, now)
     for p in projects:
         p.samples = project_samples(p, samples, now)
@@ -744,8 +723,8 @@ def build(
             for h in ("pi", "win", "website")
         },
         "samples": [e for e in samples if ms(e["at"]) >= sample_from],
-        "blocks": blocks,
-        "main": main,
+        "blocks": logs.blocks,
+        "main": logs.main,
         "lands_stopped": lands_stopped(evs, prs),
         "decisions": waiting,
         "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
@@ -760,7 +739,7 @@ def main(argv: list[str] | None = None) -> int:
     now = events.now()
     if not args.no_sample:
         try:
-            events.append("sample", **sample())
+            events.append("sample", **work_load.sample(REPO))
         except OSError as e:
             print(f"work: sample not written: {e}", file=sys.stderr)
     since = (now - timedelta(days=DAYS)).date()
@@ -768,11 +747,12 @@ def main(argv: list[str] | None = None) -> int:
     archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
     ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
     asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
-    data = build(
-        evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), now, main_ci(now=now), archived,
+    logs = Logs(
+        evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), main_ci(now=now), archived,
         asked=asked,
         coordinators=list(events.read(date.min, kinds=("coordinator",))),  # why: a takeover holds at any age
     )  # fmt: skip
+    data = build(logs, now)
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

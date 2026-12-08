@@ -76,7 +76,7 @@ PRS = [pr(1, "F-L1", "MERGED"), pr(2, "F-L2", "OPEN")]
 
 
 def fixture() -> dict:
-    return json.loads(json.dumps(work.build(EVENTS, PRS, {"fix": PAGE}, [], NOW)))
+    return json.loads(json.dumps(work.build(work.Logs(EVENTS, PRS, {"fix": PAGE}, []), NOW)))
 
 
 class NewYorkClock(unittest.TestCase):
