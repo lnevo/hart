@@ -1,0 +1,173 @@
+"""Lane S6 of wiki/projects/code-sweep.md: a lane workflow run's own events, step by step, through the status build."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import unittest.mock
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any, NamedTuple
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/status", "tools/agent", "tools/audit/tests")
+import eta  # noqa: E402
+import events  # noqa: E402
+import lanes  # noqa: E402
+import work  # noqa: E402
+import worktree_events  # noqa: E402
+from test_workflows import FLOWS, HARNESS  # noqa: E402
+
+PROJECT = "flow-test"
+LANE = {"id": "S9", "title": "Flow test", "brief": "Change tools/agent/x.py.", "agentType": "process-engineer"}
+PAGE = "# Flow test\n\nStatus: active (2026-12-08)\n\n## Lanes\n\n| Lane | What |\n|---|---|\n| S9 | Change x. |\n"
+NOTE = re.compile(r'make note (PROJECT=\S+ LANE=\S+ ETA=\S+ TEXT="[^"]*"(?: WHAT="[^"]*")?)')
+BODY = re.compile(r'The PR body starts "([^"]+)"')
+FIX_SHIP = re.compile(r'make ready PR=\d+ TITLE="[^"]*" BODY_FILE=<file> ETA=(\+\d+m)')
+FINDING = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+HEAD = "a" * 40
+FIXED = "b" * 40
+
+
+class Removed(NamedTuple):
+    path: str
+    branch: str | None
+
+
+def gh_time(when: datetime) -> str:
+    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def note_argv(prompt: str) -> list[str]:
+    m = NOTE.search(prompt)
+    if m is None:
+        raise AssertionError(f"no make note in the prompt: {prompt[:200]}")
+    given = dict(word.split("=", 1) for word in shlex.split(m.group(1)))
+    # why: the same argv as the Makefile's note recipe
+    return [
+        *("note", given["TEXT"], "--project", given["PROJECT"], "--lane", given["LANE"]),
+        *("--eta", given["ETA"], "--blocker", "", f"--what={given.get('WHAT', '')}"),
+    ]
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class LaneRun(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        for patch in (
+            unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.dir)}),
+            unittest.mock.patch.object(lanes, "slugs", return_value=[PROJECT]),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.prs: list[dict[str, Any]] = []
+
+    def run_lane(self) -> dict[str, Any]:
+        answers = {
+            "build": {"pr": 41, "head": HEAD, "files": ["tools/agent/x.py"], "summary": "s", "left": ""},
+            "review": {"findings": [FINDING]},
+            "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
+            "fix": {"pr": 41, "head": FIXED, "files": ["tools/agent/x.py"], "summary": "s", "left": ""},
+            "re-review": {"findings": []},
+        }
+        args = {"project": f"wiki/projects/{PROJECT}.md", "lanes": [LANE]}
+        done = subprocess.run(
+            ["node", "-e", HARNESS, str(FLOWS / "lane.js"), json.dumps(answers), json.dumps(args)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        return json.loads(done.stdout)
+
+    def note(self, prompt: str) -> None:
+        self.assertEqual(0, lanes.main(note_argv(prompt)))
+
+    def states(self) -> tuple[str, str]:
+        evs = list(events.read(date.min, self.dir))
+        projects = work.build_projects(evs, self.prs, {PROJECT: PAGE})
+        portal = {ln.id: ln.status for p in projects if p.id == PROJECT for ln in p.lanes}
+        orient = {ln.id: ln.state for ln in lanes.lane_states(self.prs, evs).get(PROJECT, [])}
+        self.assertLessEqual(set(portal), {"S9"}, "the portal shows a lane the run never named")
+        return portal.get("S9", "none"), orient.get("S9", "none")
+
+    def open_pr(self, prompt: str) -> None:
+        body = BODY.search(prompt)
+        if body is None:
+            raise AssertionError("the build prompt names no first line for the PR body")
+        self.prs = [
+            {
+                "number": 41,
+                "title": "Flow test",
+                "state": "OPEN",
+                "isDraft": True,
+                "headRefName": f"agent/claude/{LANE['id'].lower()}",
+                "body": body.group(1) + "\n\nWhat changed.",
+                "createdAt": gh_time(events.now()),
+                "url": "https://example.invalid/pull/41",
+            }
+        ]
+
+    def test_the_lane_state_at_each_step_of_a_risky_lane_run(self) -> None:
+        out = self.run_lane()
+        calls = {c["label"]: c["prompt"] for c in out["calls"]}
+        self.assertEqual(["build S9", "review S9", "verify S9", "fix S9", "re-review S9"], [*calls])
+        self.assertEqual(("none", "none"), self.states())
+
+        self.note(calls["build S9"])
+        self.assertEqual(("running", "running"), self.states(), "build note in a harness worktree, no make wt")
+
+        self.open_pr(calls["build S9"])
+        self.assertEqual(("review", "open"), self.states(), "make ready opened a draft PR")
+
+        self.note(calls["review S9"])
+        self.assertEqual(("review", "open"), self.states(), "review started")
+
+        self.note(calls["fix S9"])
+        ship = FIX_SHIP.search(calls["fix S9"])
+        if ship is None:
+            raise AssertionError("the fix prompt ships with no make ready PR=N ETA=+Nm")
+        posted = eta.gate((PROJECT, "S9"), ship.group(1), "")
+        self.assertEqual(1, len(posted))
+        self.assertRegex(posted[0], r"\Aflow-test S9: ETA \S+ posted\Z")
+        self.prs[0]["isDraft"] = False
+        self.assertEqual(("review", "in review"), self.states(), "fix round shipped with make ready PR=41")
+
+        self.note(calls["re-review S9"])
+        self.assertEqual(("review", "in review"), self.states(), "second review")
+
+        self.prs[0].update(state="MERGED", mergedAt=gh_time(events.now()))
+        events.append("merge", "merged #41", pr=41, commit=FIXED, project=PROJECT, lane="S9", lane_open="")
+        self.assertEqual(("merged", "merged"), self.states(), "make land merged it")
+
+        worktree_events.record_removed(Removed("/x/.claude/worktrees/wf_1-1", "worktree-wf_1-1"))
+        self.assertEqual(("merged", "merged"), self.states(), "the sweep removed the harness worktree")
+        self.assertTrue(out["result"][0]["ready"])
+
+    def test_a_note_for_a_lane_id_with_a_space_is_refused(self) -> None:
+        argv = note_argv('make note PROJECT=flow-test LANE=S9 ETA=+5m TEXT="build started"')
+        argv[argv.index("--lane") + 1] = "S1b 2"
+        self.assertEqual(2, lanes.main(argv))
+        self.assertEqual([], list(events.read(date.min, self.dir)))
+
+    def test_an_old_event_with_a_lane_id_with_a_space_is_no_lane(self) -> None:
+        old = {"at": events.now().isoformat(), "kind": "note", "project": PROJECT, "lane": "S1b 2", "eta": "23:00"}
+        (self.dir / f"{date.today().isoformat()}.jsonl").write_text(json.dumps(old) + "\n")
+        self.assertEqual(("none", "none"), self.states())
+
+
+if __name__ == "__main__":
+    unittest.main()
