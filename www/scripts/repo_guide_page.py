@@ -172,6 +172,7 @@ HARTLIB_OTHER = {
     "switch_rows": "the switch list's rows, read and checked",
     "wiring_rows": "the wiring source's rows, read and checked",
     "sml_qa": "the native SML QA's steps and the staging devices they drive",
+    "waybill_inventory": "the CC waybill label pairs on hand per STS shipment",
 }
 
 
