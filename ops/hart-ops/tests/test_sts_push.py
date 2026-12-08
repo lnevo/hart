@@ -179,9 +179,7 @@ class FakeStack:
 
     def get_all(self, path):
         return copy.deepcopy(
-            {"/stations": self.stations, "/commodities": self.commodities, "/car-codes": self.car_codes, "/cars": []}[
-                path
-            ]
+            {"/stations": self.stations, "/commodities": self.commodities, "/car-codes": self.car_codes}.get(path, [])
         )
 
     def post(self, path, body):
