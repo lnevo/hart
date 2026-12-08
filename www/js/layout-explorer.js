@@ -4,9 +4,12 @@
   var ZOOM_MAX = 1.5; // past the image's own pixels it only blurs
   var ZOOM_FACTOR = 1.25; // one press of + or -, and the most one wheel event may zoom
   var HOTSPOT_PX = 14; // a dot's size on the map image (.hotspot in ops.css)
+  var HOTSPOT_BOX_PX = 48; // a dot's tap box on the map image (.hotspot in ops.css)
   var HOTSPOT_MIN_PX = 12; // the smallest a dot may look on screen
   var PHONE_VIEW_PX = 600; // a view narrower than this is a phone
-  var PHONE_ZOOM = 0.45; // where the map opens on a phone: the board's labels are about 12px
+  var PHONE_DOT_PX = 40.5; // a dot's tap box on a phone, whatever the zoom: 40px plus a rounding margin
+  var PHONE_ZOOM = 2.15; // where the map opens on a phone: the two closest dots are 19.2 map px apart, so 41px apart here
+  var PHONE_ZOOM_MAX = 2.4; // a phone may zoom past the image's pixels so the closest dots stay 40px apart
   var MV = window.HARTMapView;
 
   var state = {
@@ -22,6 +25,14 @@
 
   function $(sel) {
     return document.querySelector(sel);
+  }
+
+  function isPhone() {
+    return $("#map-scroll").clientWidth < PHONE_VIEW_PX;
+  }
+
+  function zoomMax() {
+    return isPhone() ? PHONE_ZOOM_MAX : ZOOM_MAX;
   }
 
   var base = HARTOps.base;
@@ -101,11 +112,15 @@
       fy = before.h / 2;
     }
     var p = MV.pointAt(before.v, fx, fy);
-    state.zoom = MV.clamp(z, state.fit, ZOOM_MAX);
+    state.zoom = MV.clamp(z, state.fit, zoomMax());
     var stage = $("#map-stage");
     var wrap = $("#map-zoom-wrap");
     stage.style.transform = "scale(" + state.zoom + ")";
-    stage.style.setProperty("--hotspot-scale", String(Math.max(1, HOTSPOT_MIN_PX / (HOTSPOT_PX * state.zoom))));
+    // On a phone every dot's tap box is the same size on screen at any zoom, so close dots do not share a tap area.
+    var dotScale = isPhone()
+      ? PHONE_DOT_PX / (HOTSPOT_BOX_PX * state.zoom)
+      : Math.max(1, HOTSPOT_MIN_PX / (HOTSPOT_PX * state.zoom));
+    stage.style.setProperty("--hotspot-scale", String(dotScale));
     // floor: a box rounded up past the frame would show scrollbars at Fit
     wrap.style.width = Math.floor(state.naturalW * state.zoom) + "px";
     wrap.style.height = Math.floor(state.naturalH * state.zoom) + "px";
@@ -115,7 +130,7 @@
     after.scroll.scrollTop = s.top;
     $("#zoom-label").textContent = Math.round(state.zoom * 100) + "%";
     $("#zoom-range").value = String(Math.round(state.zoom * 100));
-    updateOverview();
+    updateView();
   }
 
   // Measure the frame with nothing in it, so scrollbars from the current zoom do not shrink the fit.
@@ -129,7 +144,7 @@
     wrap.style.height = saved[1];
     var range = $("#zoom-range");
     range.min = String(Math.ceil(state.fit * 100));
-    range.max = String(Math.round(ZOOM_MAX * 100));
+    range.max = String(Math.round(zoomMax() * 100));
   }
 
   function fitAll() {
@@ -151,6 +166,29 @@
     frame.style.height = r.h * 100 + "%";
   }
 
+  // On a phone only the dots whose centre is in the view are on the page. A dot scrolled out of the box would
+  // still have a tap area over the controls above it; the 1.5rem gap under the toolbar holds a dot at the edge.
+  // A dot with focus stays, so Tab and the scroll it causes do not lose their place.
+  function cullDots() {
+    var stage = $("#map-stage");
+    if (!state.dots || !stage) return;
+    var phone = isPhone();
+    var vw = view();
+    state.dots.forEach(function (btn) {
+      var it = btn._item;
+      var x = vw.v.offX + it.x * state.zoom - vw.v.scrollLeft;
+      var y = vw.v.offY + it.y * state.zoom - vw.v.scrollTop;
+      var on = !phone || btn === document.activeElement || (x >= 0 && x <= vw.w && y >= 0 && y <= vw.h);
+      if (on && !btn.isConnected) stage.appendChild(btn);
+      else if (!on && btn.isConnected) btn.remove();
+    });
+  }
+
+  function updateView() {
+    updateOverview();
+    cullDots();
+  }
+
   // Centre the main view on the map point under the pointer in the overview.
   function panFromOverview(ev) {
     var img = $("#overview-img").getBoundingClientRect();
@@ -164,9 +202,85 @@
     vw.scroll.scrollTop = s.top;
   }
 
+  // The control points the map's devices belong to, most devices first. A device may list several, split by ";".
+  function controlPoints() {
+    var by = {};
+    (state.data.items || []).forEach(function (item) {
+      if (item.x == null || item.y == null) return;
+      (item.cp || "")
+        .split(";")
+        .map(function (n) {
+          return n.trim();
+        })
+        .filter(Boolean)
+        .forEach(function (name) {
+          (by[name] = by[name] || []).push(item);
+        });
+    });
+    return Object.keys(by)
+      .map(function (name) {
+        return { name: name, items: by[name] };
+      })
+      .sort(function (a, b) {
+        return b.items.length - a.items.length || a.name.localeCompare(b.name);
+      });
+  }
+
+  // The middle of the w by h box (map pixels) that holds the most of the items: a control point can be wider than the view.
+  function densest(items, w, h) {
+    var best = null;
+    var bestN = -1;
+    items.forEach(function (a) {
+      var inside = items.filter(function (b) {
+        return Math.abs(b.x - a.x) <= w / 2 && Math.abs(b.y - a.y) <= h / 2;
+      });
+      if (inside.length > bestN) {
+        bestN = inside.length;
+        best = {
+          x: inside.reduce(function (t, b) { return t + b.x; }, 0) / inside.length,
+          y: inside.reduce(function (t, b) { return t + b.y; }, 0) / inside.length,
+        };
+      }
+    });
+    return best;
+  }
+
+  // Zoom in on a control point and put the middle of its devices in the middle of the view; "" shows the whole map.
+  function showControlPoint(name) {
+    var cp = state.cps.filter(function (c) {
+      return c.name === name;
+    })[0];
+    var status = $("#cp-status");
+    if (!cp) {
+      fitAll();
+      status.textContent = "Showing the whole map.";
+      return;
+    }
+    zoomTo(isPhone() ? PHONE_ZOOM : Math.max(state.zoom, 1));
+    var vw = view();
+    var p = densest(cp.items, vw.w / state.zoom, vw.h / state.zoom);
+    var s = MV.scrollFor(p, state.zoom, vw.w / 2, vw.h / 2, vw.v.offX, vw.v.offY);
+    vw.scroll.scrollLeft = s.left;
+    vw.scroll.scrollTop = s.top;
+    status.textContent = "Showing " + cp.name + ": " + cp.items.length + " devices. Drag the map to see more.";
+  }
+
+  function fillControlPoints() {
+    var pick = $("#cp-pick");
+    if (!pick) return;
+    state.cps = controlPoints();
+    pick.innerHTML = '<option value="">Whole map</option>';
+    state.cps.forEach(function (c) {
+      var o = document.createElement("option");
+      o.value = c.name;
+      o.textContent = c.name + " (" + c.items.length + ")";
+      pick.appendChild(o);
+    });
+  }
+
   function wireView() {
     var scroll = $("#map-scroll");
-    scroll.addEventListener("scroll", updateOverview);
+    scroll.addEventListener("scroll", updateView);
 
     // Pinch on a trackpad, or Ctrl/Cmd + wheel, zooms at the pointer; a plain wheel scrolls as usual.
     scroll.addEventListener(
@@ -266,6 +380,7 @@
     stage.querySelectorAll(".hotspot").forEach(function (n) {
       n.remove();
     });
+    state.dots = [];
     (state.data.items || []).forEach(function (item) {
       if (item.x == null || item.y == null) return;
       var btn = document.createElement("button");
@@ -283,9 +398,15 @@
         state.activeId = pick.id;
         paint();
         showDetail(pick);
+        if (ev.detail === 0) { // from the keyboard: the dots were redrawn, so put focus back on the one opened
+          state.dots.forEach(function (d) {
+            if (d._item === pick && d.isConnected) d.focus({ preventScroll: true });
+          });
+        }
       });
-      stage.appendChild(btn);
+      state.dots.push(btn);
     });
+    cullDots();
   }
 
   function updateMeta() {
@@ -304,6 +425,7 @@
 
   async function load() {
     state.activeId = null;
+    state.cps = [];
     var b = base();
     var res = await fetch(b + DATA_URL, { cache: "no-cache" });
     if (!res.ok) throw new Error(DATA_URL + " " + res.status);
@@ -317,7 +439,20 @@
       $("#overview-img").src = img.src;
       $("#map-scroll").style.aspectRatio = state.naturalW + " / " + state.naturalH; // the board's own shape
       fitAll();
-      if ($("#map-scroll").clientWidth < PHONE_VIEW_PX && state.fit < PHONE_ZOOM) zoomTo(PHONE_ZOOM, 0, 0);
+      fillControlPoints();
+      if (isPhone()) {
+        // The arrow keys pan the map once it has focus.
+        var box = $("#map-scroll");
+        box.tabIndex = 0;
+        box.setAttribute("role", "region");
+        box.setAttribute("aria-label", "Digicon map");
+      }
+      if (isPhone() && state.cps.length) {
+        // A phone opens on the control point with the most devices, at a zoom where each dot is a 40px tap.
+        var pick = $("#cp-pick");
+        pick.value = state.cps[0].name;
+        showControlPoint(pick.value);
+      }
       paint();
     }
 
@@ -357,8 +492,15 @@
     $("#zoom-out").addEventListener("click", function () {
       zoomTo(state.zoom / ZOOM_FACTOR);
     });
-    $("#zoom-fit").addEventListener("click", fitAll);
+    $("#zoom-fit").addEventListener("click", function () {
+      $("#cp-pick").value = "";
+      $("#cp-status").textContent = "";
+      fitAll();
+    });
     wireView();
+    $("#cp-pick").addEventListener("change", function (ev) {
+      showControlPoint(ev.target.value);
+    });
 
     await load();
   }
