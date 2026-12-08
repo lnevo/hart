@@ -435,6 +435,16 @@ class Lane(unittest.TestCase):
         "not_run": [],
         "held_back": "",
     }
+    # why: ax is measured only with its six areas and the memory, skill and guard-split reads (lane AX-L5)
+    AX_AREAS = ("Instructions", "Skills and agents", "Memory", "Session start", "Shipping and merging", "Housekeeping")
+    AX: dict[str, Any] = {
+        **AREAS,
+        "areas": [{"area": a, "score": 9, "measured": f"{a} m"} for a in AX_AREAS],
+        "value": 9,
+        "memory": {"files": 2, "read": [{"file": f, "verdict": "helps", "example": "e"} for f in ("MEMORY.md", "a.md")]},
+        "skills": [{"skill": s, "words": 900, "verdict": "helps", "example": "e"} for s in ("x", "y", "z")],
+        "guard_split": {"real": 91, "false": 63, "unsorted": 362},
+    }
     CARDS: dict[str, Any] = {
         "measures": {"data": ["Run check_data.py."], "ax": ["Run the agent audit."], "ux": []},
         "ux": {
@@ -462,7 +472,7 @@ class Lane(unittest.TestCase):
     def test_rescore_measures_each_category_then_writes_once(self) -> None:
         out = self.run_flow(
             "rescore",
-            {**self.ux_answers(), "measure ax": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+            {**self.ux_answers(), "measure ax": self.AX, "write": {"pr": 9, "slips": [], "left": ""}},
             {"categories": ["ux", "ax"], "label": "after x", "date": "2026-12-06"},
         )
         types = {c["label"]: c["agentType"] for c in out["calls"]}
@@ -603,7 +613,7 @@ class Lane(unittest.TestCase):
     def test_rescore_ships_on_a_branch_of_its_own(self) -> None:
         out = self.run_flow(
             "rescore",
-            {**self.ux_answers(), "measure ax": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+            {**self.ux_answers(), "measure ax": self.AX, "write": {"pr": 9, "slips": [], "left": ""}},
             {"categories": ["ux", "ax"], "date": "2026-12-06"},
         )
         write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
@@ -628,7 +638,7 @@ class Lane(unittest.TestCase):
     def test_rescore_counts_up_when_its_branch_already_exists(self) -> None:
         out = self.run_flow(
             "rescore",
-            {**self.ux_answers(), "measure ax": self.AREAS, "write": {"pr": 9, "slips": [], "left": ""}},
+            {**self.ux_answers(), "measure ax": self.AX, "write": {"pr": 9, "slips": [], "left": ""}},
             {"categories": ["ux", "ax"], "date": "2026-12-06"},
         )
         write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")

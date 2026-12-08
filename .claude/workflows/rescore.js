@@ -4,7 +4,7 @@ export const meta = {
   whenToUse: 'The owner asks for a rescore, or a category is more than a month old (dashboard skill, report-cards.md); args.categories names the card ids',
   phases: [
     { title: 'Read', detail: 'each card\'s measures and the UX slices from wiki/report-cards.md' },
-    { title: 'Measure', detail: 'the category\'s "How to measure again", by the reviewer that fits; UX by make ux-measure plus a judged Content area' },
+    { title: 'Measure', detail: 'the category\'s "How to measure again", by the reviewer that fits; UX by make ux-measure plus a judged Content area; ax by a repo-auditor that reads memory and the three largest skills' },
     { title: 'Write', detail: 'scores.json, wiki/report-cards.md, slippage, make ready' },
   ],
 }
@@ -128,6 +128,72 @@ const RULES = 'Score each area from what you measured today, never from the last
 const measurePrompt = (id, measures) => `Measure the report card category "${id}" for a rescore. Fetch origin and measure commit ${commit}; report the full SHA from the proposal's "commit" field. Follow the category's "How to measure again" in wiki/report-cards.md, and read its last table in docs/report-cards/scores.json for the areas and the earlier measurements.
 ${howTo(measures)}First run make report-cards COMMIT=${commit} and read the proposal file its last line names ("wrote <path>"): its measurements and proposed area scores come from code by tools/agent/report_cards_rubric.toml, and its judgment notes name the areas left to you. Start from a proposed score, and say why when you move from it. ${RULES}`
 
+// Agent experience is measured by a repo-auditor of its own, never by the session that ran the work or this rescore
+// (lane AX-L5 of wiki/projects/ax-uplift.md): on 2026-12-07 the rescoring session measured itself and judged memory and
+// skills from word counts only. The auditor returns what it read, and code refuses the card when a read is missing.
+const AX_AREAS = ['Instructions', 'Skills and agents', 'Memory', 'Session start', 'Shipping and merging', 'Housekeeping']
+const VERDICTS = ['helps', 'misleads', 'stale', 'noise']
+const READ = (key) => ({
+  type: 'object',
+  properties: {
+    [key]: { type: 'string' },
+    ...(key === 'skill' ? { words: { type: 'integer', description: 'wc -w of its SKILL.md at the commit' } } : {}),
+    verdict: { type: 'string', enum: VERDICTS },
+    example: { type: 'string', description: 'a line or step from it, quoted or named, and what it does for a fresh session' },
+  },
+  required: [key, ...(key === 'skill' ? ['words'] : []), 'verdict', 'example'],
+})
+const AX_READS = {
+  memory: {
+    type: 'object',
+    properties: {
+      files: { type: 'integer', description: 'the count of files in the memory folder, MEMORY.md included' },
+      read: { type: 'array', items: READ('file'), description: 'one entry per file in the folder' },
+    },
+    required: ['files', 'read'],
+  },
+  skills: { type: 'array', minItems: 3, maxItems: 3, items: READ('skill'), description: 'the three largest SKILL.md files' },
+  guard_split: {
+    type: 'object',
+    properties: { real: { type: 'integer' }, false: { type: 'integer' }, unsorted: { type: 'integer' } },
+    required: ['real', 'false', 'unsorted'],
+    description: 'the guard blocks of the proposal\'s cards.ax.outcomes.blocks: real, false and unknown (unsorted)',
+  },
+}
+const axSchema = (measures) => {
+  const s = areasSchema(measures)
+  return { ...s, properties: { ...s.properties, ...AX_READS }, required: [...s.required, ...Object.keys(AX_READS)] }
+}
+const text = (x) => typeof x === 'string' && !!x.trim()
+const count = (x) => Number.isInteger(x) && x >= 0
+const readOk = (r, key) => !!(r && text(r[key]) && VERDICTS.includes(r.verdict) && text(r.example))
+const distinct = (rows, key) => new Set(rows.map((r) => r[key].trim())).size === rows.length
+// why: the score alone cannot show the reads were done; each read must be there, one per file or skill, with an example
+const axMissing = (m) => {
+  const mem = m.memory
+  if (!mem || !Number.isInteger(mem.files) || mem.files < 1 || !Array.isArray(mem.read)) return 'no memory reads'
+  if (!mem.read.every((r) => readOk(r, 'file')) || !distinct(mem.read, 'file')) return 'a memory read with no file, verdict or example'
+  if (mem.read.length !== mem.files) return `${mem.read.length} memory files read of ${mem.files}`
+  const sk = m.skills
+  if (!Array.isArray(sk) || sk.length !== 3) return 'not three skill reads'
+  if (!sk.every((r) => readOk(r, 'skill') && Number.isInteger(r.words) && r.words > 0) || !distinct(sk, 'skill')) {
+    return 'a skill read with no skill, words, verdict or example'
+  }
+  const g = m.guard_split
+  if (!g || !count(g.real) || !count(g.false) || !count(g.unsorted)) return 'no guard-block real, false and unsorted counts'
+  if (!sameNames(m, AX_AREAS)) return `areas ${m.areas.map((a) => a.area).join(', ')}, not ${AX_AREAS.join(', ')}`
+  return ''
+}
+const axPrompt = (measures) => `Measure the report card category "ax" (Agent experience) for a rescore. You are a separate auditor: the session that did the work and runs this rescore does not measure it, so take no number from its briefs, PR bodies or progress notes, and run every measure yourself. Fetch origin and measure commit ${commit}; report the full SHA from the proposal's "commit" field.
+The six areas, each scored 0 to 10, named exactly: ${AX_AREAS.join(', ')}. The Outcomes row is not an area.
+The last measurements: the ax table in docs/report-cards/scores.json and the dated tables of the Agent experience section of wiki/report-cards.md at that commit. Compare with them; never copy a score.
+${howTo(measures)}First run make report-cards COMMIT=${commit} and read the proposal file its last line names ("wrote <path>"): its measurements and proposed area scores come from code by tools/agent/report_cards_rubric.toml, and its judgment notes name the areas left to you. Start from a proposed score, and say why when you move from it.
+Return these reads too; without them the card is not measured:
+- memory: list the project's auto-memory folder (~/.claude/projects/<the main checkout's path with each / as ->/memory/) and read every file with the Read tool, MEMORY.md first and then each file it points to, as a fresh session would. files is the count of files there; read has one {file, verdict, example} per file: helps, misleads (says what the repo or a ruling contradicts), stale (no longer true) or noise (nothing a session needs), with the line it rests on.
+- skills: the three largest .claude/skills/*/SKILL.md by wc -w at the commit, each read whole as a fresh session would, as {skill, words, verdict, example}: a step it makes clear, or where it misleads or spends words on nothing.
+- guard_split: real, false and unsorted (its "unknown") from cards.ax.outcomes.blocks in the proposal (python3 tools/agent/agent_outcomes.py --json gives the same). If the proposal has no blocks, the measure that lists them did not run.
+Score Memory from the memory reads and Skills and agents from the skill reads as well as the counts, and name an example from the reads in each of those two measurements. ${RULES}`
+
 // The eight measurable UX areas come from one script with fixed rules (lane U-L0 of wiki/projects/ux-eight.md); the
 // agent that runs it copies its scores and adds held_back notes only. Content and value stays judged, from a fixed
 // checklist of claims and conflicts.
@@ -193,6 +259,13 @@ const measured = await pipeline(toMeasure, async (id) => {
     return { id, ...r.m }
   }
   const measures = cardMeasures(id)
+  if (id === 'ax') {
+    const m = await agent(axPrompt(measures), { label: 'measure ax', phase: 'Measure', agentType: 'repo-auditor', schema: axSchema(measures) })
+    const gap = scored(m) ? axMissing(m) : why(m, measures)
+    if (!gap) return { id, ...m }
+    notMeasured[id] = gap
+    return null
+  }
   const m = await agent(measurePrompt(id, measures), { label: `measure ${id}`, phase: 'Measure', agentType: REVIEWER[id] || 'repo-auditor', schema: areasSchema(measures) })
   if (scored(m)) return { id, ...m }
   notMeasured[id] = why(m, measures)
@@ -215,7 +288,7 @@ const topic = `rescore-${date}-${got.map((m) => m.id).join('-')}-${shortSha}`.re
 const skipped = missing.length ? `
 Not measured, so not scored: ${missing.map((id) => `${id} (${notMeasured[id]})`).join('; ')}. Leave each one's scores, table and section in docs/report-cards/scores.json and wiki/report-cards.md as they are; never add a score for it, guessed or carried forward. Name each in the PR body as not measured, with the reason.` : ''
 const writePrompt = `Write this rescore into the repo and open one PR. Date ${date}, label "${label}".
-For each category below, and no other: append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), replace its table with these areas, and update its section of wiki/report-cards.md (score, date, table, what was held back). Then run python3 tools/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=${topic}. Never merge. If make ready refuses because branch agent/claude/${topic} already exists (a rerun at the same commit), run it again with TOPIC=${topic}-2, then -3; never shorten TOPIC or name the branch by hand.${skipped}
+For each category below, and no other: append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), replace its table with these areas, and update its section of wiki/report-cards.md (score, date, table, what was held back). For ax, its memory, skills and guard_split reads stay out of scores.json; its wiki section gets a line for each: the memory verdict counts and the three skills' verdicts, each with one example, and the real, false and unsorted guard blocks. Then run python3 tools/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=${topic}. Never merge. If make ready refuses because branch agent/claude/${topic} already exists (a rerun at the same commit), run it again with TOPIC=${topic}-2, then -3; never shorten TOPIC or name the branch by hand.${skipped}
 ${JSON.stringify(got, null, 1)}
 Return the PR number, the SLIP lines and what is left.`
 const answer = await agent(writePrompt, { label: 'write scores', phase: 'Write', agentType: 'tool-fixer', isolation: 'worktree', schema: WRITTEN })
