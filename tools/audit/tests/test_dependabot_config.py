@@ -34,6 +34,9 @@ class DependabotConfig(unittest.TestCase):
         for name in ("torch", "torchvision", "torchaudio"):
             self.assertRegex(torch, rf"(?m)^          - {name}$")
         self.assertNotIn("update-types", torch)
+        rest = groups.split("pip-minor-patch:")[1].split("update-types:")[0]
+        for name in ("torch", "torchvision", "torchaudio"):
+            self.assertRegex(rest, rf"(?m)^          - {name}$", "pip-minor-patch must exclude the torch family")
 
     def test_directories_kept(self):
         self.assertIn("- /ops/hart-ops", CONFIG)

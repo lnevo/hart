@@ -38,7 +38,7 @@ A lane that runs `make panels` or SML discovery and also reviews its PR is two l
 
 ## Review (code only)
 
-After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, send each finding through `finding-verifier`, fix what it confirms with a test each, and ship every fix in one more `make ready` run; never push to a PR waiting in the queue, since every push restarts its check. List the findings and what you did with each in the report.
+After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, save the findings as a JSON list of `{file, line, summary, failure_scenario, severity}` and run `make triage PR=N FINDINGS=<file>` with `run_in_background` and wait for it to end (a few findings outlast a foreground call; lane agents cannot launch `finding-verifier` themselves; never dismiss a finding by your own reading), fix what `~/.cache/hart/triage/<N>/fix-brief.md` confirms with a test each, and ship every fix in one more `make ready` run; never push to a PR waiting in the queue, since every push restarts its check. List the findings and what you did with each in the report.
 
 ## Traps every code brief names
 

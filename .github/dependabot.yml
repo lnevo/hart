@@ -9,15 +9,23 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # torch 2.15 needs torchvision 0.30, not yet on PyPI (2026-12-08); remove once it is.
+      - dependency-name: torch
+        versions: [">=2.15"]
     groups:
       # Each torchvision release requires one torch release, so a bump of one alone fails its check.
-      # This group comes first and takes every update type: a dependency joins the first group it matches.
       torch:
         patterns:
           - torch
           - torchvision
           - torchaudio
+      # The exclusion keeps the torch family out of this group: Dependabot put torch alone here (#1911).
       pip-minor-patch:
+        exclude-patterns:
+          - torch
+          - torchvision
+          - torchaudio
         update-types:
           - minor
           - patch
