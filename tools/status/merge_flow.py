@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TypedDict
 
 Run = Callable[..., Any]
 Kind = Literal["main", "collision", "repeat", "tooling", "stuck"]
@@ -33,6 +33,13 @@ LAND_KINDS: tuple[tuple[Kind, re.Pattern[str]], ...] = (
     ),
 )
 REVERT = re.compile(r"^revert\b", re.I)
+
+
+class DayRow(TypedDict):
+    day: str
+    merges: int
+    clean: int
+    breaks: dict[Kind, int]
 
 
 @dataclass(frozen=True)
@@ -253,19 +260,13 @@ def attach(breaks: list[Break], merged: list[dict[str, Any]]) -> list[Break]:
 
 def summarize(merged: list[dict[str, Any]], breaks: list[Break], today: date, days: int) -> dict[str, Any]:
     broke = {b.pr for b in breaks if b.pr is not None}
-    rows = []
+    rows: list[DayRow] = []
     for i in range(days - 1, -1, -1):
         d = (today - timedelta(days=i)).isoformat()
         day_merges = [p for p in merged if p["at"][:10] == d]
         kinds = {k: sum(1 for b in breaks if b.at[:10] == d and b.kind == k) for k in KINDS}
-        rows.append(
-            {
-                "day": d,
-                "merges": len(day_merges),
-                "clean": sum(1 for p in day_merges if p["number"] not in broke),
-                "breaks": kinds,
-            }
-        )
+        clean = sum(1 for p in day_merges if p["number"] not in broke)
+        rows.append(DayRow(day=d, merges=len(day_merges), clean=clean, breaks=kinds))
     week = rows[-7:]
     wm, wc = sum(r["merges"] for r in week), sum(r["clean"] for r in week)
     t = rows[-1]
