@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import numpy as np
 from scipy.io import wavfile
@@ -197,6 +198,157 @@ def section_at(cue: Cue, beat: int) -> str:
     return "outro"
 
 
+@dataclass
+class Tracks:
+    drums: np.ndarray
+    bass: np.ndarray
+    pad_l: np.ndarray
+    pad_r: np.ndarray
+    arp_l: np.ndarray
+    arp_r: np.ndarray
+    fx: np.ndarray
+
+
+@dataclass(frozen=True)
+class Kit:
+    kick: np.ndarray
+    clap: np.ndarray
+    hat: np.ndarray
+    open_hat: np.ndarray
+
+
+class Beat(NamedTuple):
+    index: int
+    t: float
+    length: float
+    kind: str
+    pos: int
+    chord: int
+    hit: bool
+
+
+def _drums(tr: Tracks, kit: Kit, at: Beat, kicks: list[float]) -> None:
+    # drums
+    t, beat, kind = at.t, at.length, at.kind
+    if kind in ("rise", "full"):
+        place(tr.drums, kit.kick, t, 1.0)
+        kicks.append(t)
+    if kind == "full" and not at.hit:
+        if at.pos in (1, 3):
+            place(tr.drums, kit.clap, t, 0.55)
+        for s in range(4):
+            place(tr.drums, kit.hat, t + s * beat / 4, 0.16 if s % 2 else 0.09)
+        place(tr.drums, kit.open_hat, t + beat / 2, 0.08)
+    if kind == "rise":
+        place(tr.drums, kit.hat, t + beat / 2, 0.12)
+
+
+def _bass(tr: Tracks, at: Beat) -> None:
+    # bass: 8ths, octave bounce
+    t, beat = at.t, at.length
+    if at.hit:
+        place(tr.bass, bass_note(BASS[at.chord], beat * 1.5), t, 0.6)
+    elif at.kind == "full":
+        root = BASS[at.chord]
+        for s in range(2):
+            note = root + (12 if s else 0)
+            place(tr.bass, bass_note(note, beat / 2 * 0.95), t + s * beat / 2, 0.55)
+
+
+def _pad(tr: Tracks, at: Beat) -> None:
+    # pad, one chord per bar
+    if at.pos == 0:
+        cutoff = {"intro": 700, "rise": 1100}.get(at.kind, 2200)
+        dur = 4 * at.length
+        for m in PADS[at.chord]:
+            place(tr.pad_l, pad_note(m, dur, cutoff, 0), at.t, 0.11)
+            place(tr.pad_r, pad_note(m, dur, cutoff, 1), at.t, 0.11)
+
+
+def _arp(tr: Tracks, cue: Cue, at: Beat) -> None:
+    # arp, 16ths
+    b, beat, kind = at.index, at.length, at.kind
+    if kind in ("intro", "rise", "full"):
+        notes = PADS[at.chord]
+        cutoff = 3800
+        if kind == "intro":
+            cutoff = 1400
+        elif kind == "rise":  # filter opens across the section
+            ra, rb = next((x, y) for x, y, k in cue.sections if x <= b < y)
+            cutoff = 1400 + 2400 * (b - ra) / max(1, rb - ra - 1)
+        for s in range(4):
+            step = (b * 4 + s) % len(ARP)
+            m = notes[ARP[step]] + 12
+            place(tr.arp_l if s % 2 == 0 else tr.arp_r, pluck(m, beat / 4 * 1.6, cutoff), at.t + s * beat / 4, 0.16)
+
+
+def _transition(tr: Tracks, at: Beat) -> None:
+    # transitions
+    if at.hit:
+        place(tr.fx, crash(), at.t, 0.32)
+        place(tr.fx, riser(at.length * 2), at.t - at.length * 2, 0.14)
+
+
+def _rise_fills(tr: Tracks, kit: Kit, cue: Cue, beat: float) -> None:
+    # rise sections: a riser into the next section and a snare roll on the last beat
+    for a, b2, kind in cue.sections:
+        if kind == "rise":
+            place(tr.fx, riser((b2 - a) * beat), a * beat, 0.12)
+            for s in range(8):
+                place(tr.drums, kit.clap, (b2 - 1) * beat + s * beat / 8, 0.12 + 0.05 * s)
+
+
+def _outro(tr: Tracks, kit: Kit, cue: Cue, beat: float) -> None:
+    # outro: the home chord rings out under a crash
+    t = cue.outro * beat
+    rest = cue.beats * beat - t + 0.5
+    place(tr.drums, kit.kick, t, 1.0)
+    place(tr.fx, crash(), t, 0.35)
+    place(tr.bass, bass_note(BASS[0], rest), t, 0.6)
+    for m in PADS[0] + (PADS[0][0] + 12,):
+        place(tr.pad_l, pad_note(m, rest, 2400, 0) * decay(int(rest * SR), 0.9), t, 0.12)
+        place(tr.pad_r, pad_note(m, rest, 2400, 1) * decay(int(rest * SR), 0.9), t, 0.12)
+
+
+def _sidechain(tr: Tracks, kicks: list[float]) -> None:
+    # sidechain: pad, bass and arp duck under each kick
+    n = len(tr.drums)
+    duck = np.ones(n)
+    tt = np.arange(n) / SR
+    for k in kicks:
+        i = int(k * SR)
+        seg = tt[i : i + int(0.4 * SR)] - k
+        duck[i : i + len(seg)] = np.minimum(duck[i : i + len(seg)], 1 - 0.6 * np.exp(-seg * 9))
+    for buf in (tr.bass, tr.pad_l, tr.pad_r, tr.arp_l, tr.arp_r):
+        buf *= duck
+
+
+def _echo(tr: Tracks, beat: float) -> tuple[np.ndarray, np.ndarray]:
+    # dotted-8th echo on the arp, crossing sides
+    d = int(beat * 0.75 * SR)
+    echo_l, echo_r = tr.arp_l.copy(), tr.arp_r.copy()
+    for k in range(1, 4):
+        g = 0.38**k
+        src_l, src_r = (tr.arp_r, tr.arp_l) if k % 2 else (tr.arp_l, tr.arp_r)
+        echo_l[d * k :] += src_l[: -d * k] * g
+        echo_r[d * k :] += src_r[: -d * k] * g
+    return echo_l, echo_r
+
+
+def _master(tr: Tracks, echo: tuple[np.ndarray, np.ndarray], total: float) -> np.ndarray:
+    echo_l, echo_r = echo
+    left = tr.drums + tr.bass + tr.pad_l + echo_l + tr.fx
+    right = tr.drums + tr.bass + tr.pad_r + echo_r + tr.fx
+    left += reverb(tr.pad_l + echo_l + tr.fx * 0.5, seed=1) * 0.35
+    right += reverb(tr.pad_r + echo_r + tr.fx * 0.5, seed=2) * 0.35
+
+    mix = np.stack([left, right], axis=1)[: int(total * SR)]
+    fade = int(0.4 * SR)
+    mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
+    mix /= np.max(np.abs(mix)) + 1e-9
+    return np.tanh(mix * 1.3) / np.tanh(1.3) * 0.89
+
+
 def render(cut: str) -> np.ndarray:
     global RNG
     RNG = np.random.default_rng(SEED)  # independent of what rendered before
@@ -204,111 +356,26 @@ def render(cut: str) -> np.ndarray:
     beat = 60.0 / cue.bpm
     total = cue.beats * beat
     n = int(total * SR) + SR
-    mk = lambda: np.zeros(n)  # noqa: E731
-    drums, bass, pad_l, pad_r, arp_l, arp_r, fx = (mk() for _ in range(7))
+    tr = Tracks(*(np.zeros(n) for _ in range(7)))
     kicks: list[float] = []
-    K, C, H, HO = kick(), clap(), hat(), hat(True)
+    kit = Kit(kick(), clap(), hat(), hat(True))
 
     for b in range(cue.beats):
-        t = b * beat
-        kind = section_at(cue, b)
         bar, pos = divmod(b, 4)
-        chord = bar % 4
-        hit = b in cue.hits
+        at = Beat(b, b * beat, beat, section_at(cue, b), pos, bar % 4, b in cue.hits)
         if b >= cue.outro and cue.outro:
             continue
-        # drums
-        if kind in ("rise", "full"):
-            place(drums, K, t, 1.0)
-            kicks.append(t)
-        if kind == "full" and not hit:
-            if pos in (1, 3):
-                place(drums, C, t, 0.55)
-            for s in range(4):
-                place(drums, H, t + s * beat / 4, 0.16 if s % 2 else 0.09)
-            place(drums, HO, t + beat / 2, 0.08)
-        if kind == "rise":
-            place(drums, H, t + beat / 2, 0.12)
-        # bass: 8ths, octave bounce
-        if hit:
-            place(bass, bass_note(BASS[chord], beat * 1.5), t, 0.6)
-        elif kind == "full":
-            root = BASS[chord]
-            for s in range(2):
-                note = root + (12 if s else 0)
-                place(bass, bass_note(note, beat / 2 * 0.95), t + s * beat / 2, 0.55)
-        # pad, one chord per bar
-        if pos == 0:
-            cutoff = {"intro": 700, "rise": 1100}.get(kind, 2200)
-            dur = 4 * beat
-            for m in PADS[chord]:
-                place(pad_l, pad_note(m, dur, cutoff, 0), t, 0.11)
-                place(pad_r, pad_note(m, dur, cutoff, 1), t, 0.11)
-        # arp, 16ths
-        if kind in ("intro", "rise", "full"):
-            notes = PADS[chord]
-            cutoff = 3800
-            if kind == "intro":
-                cutoff = 1400
-            elif kind == "rise":  # filter opens across the section
-                ra, rb = next((x, y) for x, y, k in cue.sections if x <= b < y)
-                cutoff = 1400 + 2400 * (b - ra) / max(1, rb - ra - 1)
-            for s in range(4):
-                step = (b * 4 + s) % len(ARP)
-                m = notes[ARP[step]] + 12
-                place(arp_l if s % 2 == 0 else arp_r, pluck(m, beat / 4 * 1.6, cutoff), t + s * beat / 4, 0.16)
-        # transitions
-        if hit:
-            place(fx, crash(), t, 0.32)
-            place(fx, riser(beat * 2), t - beat * 2, 0.14)
+        _drums(tr, kit, at, kicks)
+        _bass(tr, at)
+        _pad(tr, at)
+        _arp(tr, cue, at)
+        _transition(tr, at)
 
-    # rise sections: a riser into the next section and a snare roll on the last beat
-    for a, b2, kind in cue.sections:
-        if kind == "rise":
-            place(fx, riser((b2 - a) * beat), a * beat, 0.12)
-            for s in range(8):
-                place(drums, C, (b2 - 1) * beat + s * beat / 8, 0.12 + 0.05 * s)
-
-    # outro: the home chord rings out under a crash
+    _rise_fills(tr, kit, cue, beat)
     if cue.outro:
-        t = cue.outro * beat
-        rest = total - t + 0.5
-        place(drums, K, t, 1.0)
-        place(fx, crash(), t, 0.35)
-        place(bass, bass_note(BASS[0], rest), t, 0.6)
-        for m in PADS[0] + (PADS[0][0] + 12,):
-            place(pad_l, pad_note(m, rest, 2400, 0) * decay(int(rest * SR), 0.9), t, 0.12)
-            place(pad_r, pad_note(m, rest, 2400, 1) * decay(int(rest * SR), 0.9), t, 0.12)
-
-    # sidechain: pad, bass and arp duck under each kick
-    duck = np.ones(n)
-    tt = np.arange(n) / SR
-    for k in kicks:
-        i = int(k * SR)
-        seg = tt[i : i + int(0.4 * SR)] - k
-        duck[i : i + len(seg)] = np.minimum(duck[i : i + len(seg)], 1 - 0.6 * np.exp(-seg * 9))
-    for buf in (bass, pad_l, pad_r, arp_l, arp_r):
-        buf *= duck
-
-    # dotted-8th echo on the arp, crossing sides
-    d = int(beat * 0.75 * SR)
-    echo_l, echo_r = arp_l.copy(), arp_r.copy()
-    for k in range(1, 4):
-        g = 0.38**k
-        src_l, src_r = (arp_r, arp_l) if k % 2 else (arp_l, arp_r)
-        echo_l[d * k :] += src_l[: -d * k] * g
-        echo_r[d * k :] += src_r[: -d * k] * g
-
-    left = drums + bass + pad_l + echo_l + fx
-    right = drums + bass + pad_r + echo_r + fx
-    left += reverb(pad_l + echo_l + fx * 0.5, seed=1) * 0.35
-    right += reverb(pad_r + echo_r + fx * 0.5, seed=2) * 0.35
-
-    mix = np.stack([left, right], axis=1)[: int(total * SR)]
-    fade = int(0.4 * SR)
-    mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
-    mix /= np.max(np.abs(mix)) + 1e-9
-    return np.tanh(mix * 1.3) / np.tanh(1.3) * 0.89
+        _outro(tr, kit, cue, beat)
+    _sidechain(tr, kicks)
+    return _master(tr, _echo(tr, beat), total)
 
 
 def write(cut: str, path: str) -> float:
