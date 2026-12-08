@@ -99,15 +99,19 @@ def refuse_generated(target: Path | str, script: str) -> None:
 # ---------------------------------------------------------------- the template
 
 
-def read_template(path: Path = TEMPLATE) -> tables.Tables:
-    """The template, checked: the fixed envelope (PROLOG, EPILOG, ROOT_ATTRS), exactly the SECTIONS in their order,
-    and none of what a Store writes each time (tables_normal.ENVELOPE_DROPS), no panel and no Signal Mast Logic."""
+def _load(path: Path) -> tables.Tables:
     try:
-        doc = tables.load(path)
+        return tables.load(path)
     except OSError as exc:
         raise TablesBuildError(f"{paths.rel(path)}: cannot read it ({exc.strerror})") from exc
     except ET.ParseError as exc:
         raise TablesBuildError(f"{paths.rel(path)}: not XML ({exc})") from exc
+
+
+def read_template(path: Path = TEMPLATE) -> tables.Tables:
+    """The template, checked: the fixed envelope (PROLOG, EPILOG, ROOT_ATTRS), exactly the SECTIONS in their order,
+    and none of what a Store writes each time (tables_normal.ENVELOPE_DROPS), no panel and no Signal Mast Logic."""
+    doc = _load(path)
     where = paths.rel(path)
     if doc.prolog != PROLOG or doc.epilog != EPILOG:
         raise TablesBuildError(
@@ -505,6 +509,12 @@ def _layer_beans(r: Mapping[str, str], where: _Where) -> list[tuple[BeanKey, ET.
         return [(MASTS, el)]
     if layer != "block":
         raise TablesBuildError(f"the device master: {at}: no bean for layer {layer!r}")
+    return _block_layer_beans(r, where)
+
+
+def _block_layer_beans(r: Mapping[str, str], where: _Where) -> list[tuple[BeanKey, ET.Element]]:
+    user, name = r["user_name"], bean_name(r)
+    at = f"{r['layer']} {user!r}"
     length = where.lengths.get(user)
     if length is None:
         raise TablesBuildError(f"the device master: {at}: no row in block_lengths.csv")

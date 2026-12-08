@@ -55,11 +55,12 @@ from types import MappingProxyType
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal, get_args
 
-from . import level_devices, names, paths, places
+from . import names, paths, places
 from .levels import LevelText
 
 if TYPE_CHECKING:
     from . import device_changes as device_changes_mod
+from .device_describe import assignment_of, describe
 from .device_rows import row_cells
 from .errors import HartlibError
 from .railroad_facts import DEVICE_COLUMNS, DEVICE_LIST, MASTER_COLUMNS, NAME_LAYERS, MasterRow, FactsError
@@ -112,9 +113,6 @@ WRITERS = ("build_device_map.py", "panel_items.json")
 # piece of track inside another block: a JMRI block on its block's occupancy sensor, built by its level's builder, with
 # no occupancy row or detector of its own)
 OUT_OF_MAPS = ("spare", "panel_status", "part")
-# internal names: a virtual device. level_devices.BLOCK_PREFIX: a main or upper block (hartlib.block_numbering)
-SOURCE_PREFIXES = ("IT:HART:", "IS:HART:", "IH:HART:", "IB:HART:", level_devices.BLOCK_PREFIX)
-
 COLUMNS = MASTER_COLUMNS  # the file's header, in order (railroad_facts.MasterRow holds a row of them)
 # The CATS disciplines a block row's cats_discipline may hold (owner's cell; hartlib.occupancy_bindings gives the
 # CATS desk builders the blocks that have one)
@@ -167,7 +165,6 @@ _SHARED = tuple(c for c in DEVICE_COLUMNS if c not in ("comment",))
 TURNOUT_IDS = {"turnout": re.compile(r"switch:[1-9]\d*"), "lcc_alias": re.compile(r"dcc:[1-9]\d*")}
 
 _NODE_TEXT = re.compile(r"Node: \d+")
-_WIRED_HEAD = re.compile(r"\(IH\d+\)")
 
 
 # The master or its dictionary cannot stand as it is, or a write would break it: a facts problem like any other, so
@@ -287,6 +284,28 @@ def row_text(row: MasterRow | Mapping[str, str]) -> str:
     return key_text(name_key(row))
 
 
+def _field_cell_problems(r: Mapping[str, str], at: str) -> list[str]:
+    bad = []
+    if r["written_by"]:
+        bad.append(
+            f"{at}: written_by {r['written_by']!r}; a field row has no writer (the builders write {GENERATED_FILE})"
+        )
+    if not r["level"]:
+        return bad
+    extra = [c for c in COLUMNS if c not in KEY + FIELD_HELD + FIELD_COLUMNS and r[c]]
+    if extra:
+        bad.append(
+            f"{at}: {', '.join(extra)} set; a field row holds only its key ({', '.join(KEY)}), "
+            f"layer and {', '.join(FIELD_COLUMNS)} (the builders make the rest)"
+        )
+    if not r["id"].strip():
+        bad.append(
+            f"{at}: id is empty; a field row is keyed by its device's id on its level (the id of its "
+            f"row in {GENERATED_FILE}, hartlib.device_ids)"
+        )
+    return bad
+
+
 def check_field(rows: Iterable[Mapping[str, str]], name: str = FIELD_FILE) -> None:
     """The field file's own rules: no writer; a keyed row (one with a level) holds its key (level, id), its layer
     and FIELD_COLUMNS cells only; a key once; rows in level and layer order. A level-less row (a Store's device) is a
@@ -295,22 +314,7 @@ def check_field(rows: Iterable[Mapping[str, str]], name: str = FIELD_FILE) -> No
     for r in rows:
         k = key_of(r)
         at = f"{name}: {row_text(r)}"
-        if r["written_by"]:
-            bad.append(
-                f"{at}: written_by {r['written_by']!r}; a field row has no writer (the builders write {GENERATED_FILE})"
-            )
-        if r["level"]:
-            extra = [c for c in COLUMNS if c not in KEY + FIELD_HELD + FIELD_COLUMNS and r[c]]
-            if extra:
-                bad.append(
-                    f"{at}: {', '.join(extra)} set; a field row holds only its key ({', '.join(KEY)}), "
-                    f"layer and {', '.join(FIELD_COLUMNS)} (the builders make the rest)"
-                )
-            if not r["id"].strip():
-                bad.append(
-                    f"{at}: id is empty; a field row is keyed by its device's id on its level (the id of its "
-                    f"row in {GENERATED_FILE}, hartlib.device_ids)"
-                )
+        bad += _field_cell_problems(r, at)
         if k in seen:
             bad.append(f"{at}: the key is twice in the file ({key_text(k)})")
         seen.add(k)
@@ -413,6 +417,35 @@ def merge(
 BLOCK_REFS = ("part_of", "blocks", "facing", "protects")
 
 
+@dataclass(frozen=True)
+class _Renames:
+    by_level: Mapping[str, Mapping[str, str]]
+    on_level: Mapping[str, frozenset[str]]
+
+    @classmethod
+    def of(cls, rows: Iterable[Mapping[str, str]], generated: Iterable[Mapping[str, str]]) -> _Renames:
+        new = {(r["level"], r["id"]): r["user_name"] for r in rows if r["level"] and r["layer"] == "block"}
+        by_level: dict[str, dict[str, str]] = {}
+        for g in generated:
+            if g["level"] and g["layer"] == "block":
+                now = new.get((g["level"], g["id"]))
+                if now is not None and now != g["user_name"]:
+                    by_level.setdefault(g["level"], {})[g["user_name"]] = now
+        on_level: dict[str, set[str]] = {}
+        for (level, _id), name in new.items():
+            on_level.setdefault(level, set()).add(name)
+        return cls(by_level, {level: frozenset(names) for level, names in on_level.items()})
+
+    def follow(self, level: str, block: str) -> str:
+        mine = self.by_level.get(level, {})
+        if block in mine:
+            return mine[block]
+        if any(block in names for names in self.on_level.values()):  # some block still has the name
+            return block
+        hits = [now for renamed in self.by_level.values() for old, now in renamed.items() if old == block]
+        return hits[0] if len(hits) == 1 else block
+
+
 def follow_renames(rows: list[Mapping[str, str]], generated: Iterable[Mapping[str, str]]) -> list[Mapping[str, str]]:
     """`rows` (merged) with each block named in BLOCK_REFS by the name the merged view gives it: where the owner's
     name (a field user_name) replaced a block's generated name, a part's part_of, a detector's blocks and a mast's
@@ -421,36 +454,12 @@ def follow_renames(rows: list[Mapping[str, str]], generated: Iterable[Mapping[st
     rename on the one other level whose block had that name, by the block's id, unless another level still has a
     block of that name. So a rename leaves the view consistent (no part of a block that is no row) and a reader takes
     the new name everywhere. Rows with no rename to follow are returned as they are."""
-    renamed: dict[str, dict[str, str]] = {}
-    new = {(r["level"], r["id"]): r["user_name"] for r in rows if r["level"] and r["layer"] == "block"}
-    for g in generated:
-        if g["level"] and g["layer"] == "block":
-            now = new.get((g["level"], g["id"]))
-            if now is not None and now != g["user_name"]:
-                renamed.setdefault(g["level"], {})[g["user_name"]] = now
-    if not renamed:
+    renames = _Renames.of(rows, generated)
+    if not renames.by_level:
         return rows
-    on_level: dict[str, set[str]] = {}
-    for (level, _id), name in new.items():
-        on_level.setdefault(level, set()).add(name)
-    kept = {n for names in on_level.values() for n in names}  # names some block still has after the merge
-    elsewhere: dict[str, list[str]] = {}
-    for level, mine in renamed.items():
-        for old, now in mine.items():
-            elsewhere.setdefault(old, []).append(now)
-
-    def follow(level: str, b: str) -> str:
-        mine = renamed.get(level, {})
-        if b in mine:
-            return mine[b]
-        if b in on_level.get(level, ()) or b in kept:
-            return b
-        hits = elsewhere.get(b, [])
-        return hits[0] if len(hits) == 1 else b
-
     out = []
     for r in rows:
-        cells = {c: LIST.join(follow(r["level"], b) for b in r[c].split(LIST)) for c in BLOCK_REFS if r[c]}
+        cells = {c: LIST.join(renames.follow(r["level"], b) for b in r[c].split(LIST)) for c in BLOCK_REFS if r[c]}
         changed = {c: v for c, v in cells.items() if v != r[c]}
         out.append(MappingProxyType({**r, **changed}) if changed else r)
     return out
@@ -480,6 +489,32 @@ def redundant(generated: Iterable[Mapping[str, str]], field: Iterable[Mapping[st
     return out
 
 
+def _without_field_cells(r: Mapping[str, str], f: Mapping[str, str], writer: str, bad: list[str]) -> dict[str, str]:
+    row = dict(r)
+    for c in FIELD_COLUMNS:
+        v = f[c]
+        if not v:
+            continue
+        if c == "user_name":  # kept: the builder gives the owner's name, as readers see it
+            if row[c] != v:
+                bad.append(
+                    f"{writer} names id {row['id']!r} (level {row['level']}, {row['layer']}) "
+                    f"{row[c]!r}, but {FIELD_FILE} names it {v!r}: {writer} does not take the owner's "
+                    "name for this device; remove the field row's user_name to keep the generated one"
+                )
+        elif c == "jmri_comment" and OCCUPANCY_MARK in v:
+            if not is_templated(v, row[c]):
+                bad.append(
+                    f"{writer} gives {row_text(r)} jmri_comment {row[c]!r}, which is not "
+                    f"{FIELD_FILE}'s {v!r} with its {OCCUPANCY_MARK} filled"
+                )
+        elif row[c] != v:
+            bad.append(f"{writer} gives {row_text(r)} {c} {row[c]!r}, but {FIELD_FILE} holds {v!r}")
+        else:
+            row[c] = ""
+    return row
+
+
 def unmerge(
     rows: Iterable[Mapping[str, str]], field: Iterable[Mapping[str, str]], writer: str = "the builder"
 ) -> list[dict[str, str]]:
@@ -490,36 +525,13 @@ def unmerge(
     gives a field cell a value other than the field file's (the builder would override the owner; for a user_name,
     the builder does not take the owner's name for that device)."""
     keyed = {key_of(r): r for r in field if r["level"]}
-    out, bad = [], []
+    out: list[dict[str, str]] = []
+    bad: list[str] = []
     for r in rows:
         if not r["level"]:
             continue
-        row = dict(r)
         f = keyed.get(key_of(r))
-        if f is not None:
-            for c in FIELD_COLUMNS:
-                v = f[c]
-                if not v:
-                    continue
-                if c == "user_name":  # kept: the builder gives the owner's name, as readers see it
-                    if row[c] != v:
-                        bad.append(
-                            f"{writer} names id {row['id']!r} (level {row['level']}, {row['layer']}) "
-                            f"{row[c]!r}, but {FIELD_FILE} names it {v!r}: {writer} does not take the owner's "
-                            "name for this device; remove the field row's user_name to keep the generated one"
-                        )
-                    continue
-                if c == "jmri_comment" and OCCUPANCY_MARK in v:
-                    if not is_templated(v, row[c]):
-                        bad.append(
-                            f"{writer} gives {row_text(r)} jmri_comment {row[c]!r}, which is not "
-                            f"{FIELD_FILE}'s {v!r} with its {OCCUPANCY_MARK} filled"
-                        )
-                elif row[c] != v:
-                    bad.append(f"{writer} gives {row_text(r)} {c} {row[c]!r}, but {FIELD_FILE} holds {v!r}")
-                else:
-                    row[c] = ""
-        out.append(row)
+        out.append(dict(r) if f is None else _without_field_cells(r, f, writer, bad))
     if bad:
         raise DevicesError("; ".join(bad))
     return out
@@ -904,63 +916,6 @@ def check_rows(rows: Iterable[Mapping[str, str]], where: str = "the device maste
     device_row_checks.check_rows(rows, where)
 
 
-# ---------------------------------------------------------------- roles, assignments, descriptions
-
-
-def assignment_of(jmri_name: str) -> str:
-    """How a device-map row is in JMRI: none without a jmri_name, virtual for an internal name (IT/IS/IH/IB:HART:, a
-    hidden mast, a mast over internal heads), else field."""
-    if not jmri_name:
-        return "none"
-    if jmri_name.startswith(SOURCE_PREFIXES) or jmri_name.startswith("IF$vsm"):
-        return "virtual"
-    if jmri_name.startswith("IF$shsm") and not _WIRED_HEAD.search(jmri_name):
-        return "virtual"
-    return "field"
-
-
-def describe(r: Mapping[str, str]) -> str:
-    """One plain sentence for a row from its columns; DevicesError on a role it has no sentence for. Writers call this
-    for the rows they write; a hand-kept row's sentence is kept as given."""
-    u, role, node = r["user_name"], r["role"], r["node"]
-    on = f" on LCOS node {node}" if node else ""
-    at = f" at {place(r)}" if place(r) else ""
-    live = "wired in JMRI" if r["assignment"] == "field" else "a virtual stand-in until the plant is wired"
-    if role == "turnout":
-        if level_devices.hand_thrown(r):
-            return f"Turnout {u}{at}, thrown by hand: a virtual stand-in with no wiring planned."
-        return f"Turnout {u}{at}, {live}{on}."
-    if role == "lcc_alias":
-        return f"LCC alias {u} of the turnout with the same number, DCC address {r['dcc'] or 'not set'}."
-    if role == "fb":
-        return f"Feedback sensor {u}: reports one position of its turnout{on}."
-    if role == "os":
-        return f"Block {u}: the track through the points of its switch."
-    if role == "xover_corner":
-        return f"Block {u}: one corner of a double crossover."
-    if role == "track":
-        return f"Track block {u}."
-    if role == "spur":
-        return f"Block {u}: a spur that ends at a buffer stop."
-    if role == "loop_half":
-        return f"Block {u}: one half of a balloon loop."
-    if role == "helix":
-        return f"Block {u}: a helix track, one block for its whole length."
-    if role == "home":
-        return f"Signal mast {u} at a switch, facing {r['facing'] or 'its track'}."
-    if role == "intermediate":
-        return f"Intermediate signal mast {u} between two blocks, facing {r['facing'] or 'its track'}."
-    if role == "hidden":
-        return f"Hidden routing mast {u}, facing {r['facing'] or 'its track'}; it shows no signal on the panel."
-    if role == "head":
-        return f"Signal head {u} of {'Mast ' + u.removeprefix('Head ').split(' ')[0]}, {live}."
-    if role == "spare":
-        return f"Spare detector {u}: a field detector with no block assigned."
-    if role == "part":
-        return f"Piece {u} of block {r['part_of']}: a JMRI block of its own on {r['part_of']}'s occupancy sensor."
-    raise DevicesError(f"no description rule for role {role!r} ({u})")
-
-
 # ---------------------------------------------------------------- device-map rows and master rows
 
 
@@ -1128,14 +1083,13 @@ def outputs_after_rows(
     new: Iterable[Mapping[str, str]],
     files: Files | None = None,
     warn: Callable[[str], None] | None = None,
-    check: bool = False,
 ) -> dict[Path, str]:
     """{path: text} of the generated file once `writer` has written `new`, its rows as readers will see them (merged
     form, written_by set to it), in place of the rows it holds (replace_rows on the merged view). The writer's rows
     go in with the field file's cells left empty (unmerge); every other writer's generated row is kept as written.
     Once the result has merged back, the write's new and gone IDs and its renames against the last generated file go
-    to `warn` (default: stderr; hartlib.device_changes, decisions 3, 5 and 6 of the naming-layers hand-off), each line
-    marked check-only when `check` (a --check run, which writes nothing). The caller writes the texts (or compares
+    to `warn` (default: stderr; hartlib.device_changes, decisions 3, 5 and 6 of the naming-layers hand-off); a --check
+    run, which writes nothing, passes device_changes.check_only(warn) to mark each line. The caller writes the texts (or compares
     them for --check); nothing is written here. DevicesError when the writer would touch a row it does not hold,
     override a field cell, drop an ID the field file holds owner's cells for (device_changes.stop lists it and the new
     IDs that may be its device's), or the result does not merge back to what the writer gave."""
@@ -1143,7 +1097,7 @@ def outputs_after_rows(
 
     out, changes = _after_rows(writer, new, files)
     if changes is not None:
-        device_changes.say(writer, changes, warn, check)
+        device_changes.say(writer, changes, warn)
     return out
 
 
@@ -1179,13 +1133,12 @@ def outputs_after(
     files: Files | None = None,
     master_rows: Iterable[Mapping[str, str]] = (),
     warn: Callable[[str], None] | None = None,
-    check: bool = False,
 ) -> dict[Path, str]:
     """outputs_after_rows for `old_rows`, old-form device-map rows each with the role its writer gives it (master_row
     gives each its master form), and
     `master_rows`, rows already in the master's form (a builder's staging rows, built on the owner's field rows, or
     rows the device maps leave out). What a reader of the master sees for these rows is what the writer gave; DevicesError
-    when it is not. `warn` and `check`: where the write's ID changes and renames go, once it has read back
+    when it is not. `warn`: where the write's ID changes and renames go, once it has read back
     (outputs_after_rows)."""
     from . import device_changes  # it reads this module
 
@@ -1201,7 +1154,7 @@ def outputs_after(
     if held != want or any(back.get(k) != r for k, r in whole.items()):
         raise DevicesError(f"{writer}: the rows written do not read back as given")
     if changes is not None:
-        device_changes.say(writer, changes, warn, check)
+        device_changes.say(writer, changes, warn)
     return out
 
 

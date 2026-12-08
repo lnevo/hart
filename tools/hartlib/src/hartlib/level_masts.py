@@ -39,7 +39,7 @@ import argparse
 import re
 import sys
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -259,19 +259,7 @@ def read(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> list[di
     return rows
 
 
-def row_problems(r: dict) -> str:
-    """What breaks the file's rules in one row (its cells as strings), "" when nothing does (read)."""
-    if r["level"] not in {str(lv) for lv in LEVELS}:
-        return f"level {r['level']!r} is not one of {', '.join(map(str, LEVELS))}"
-    level = int(r["level"])
-    if not MAST_USER.fullmatch(r["mast"]):
-        return (
-            f"the name {r['mast']!r} is not Mast <number>[L|R][letter], Mast <A|B><milepost number> or Bumper <track>"
-        )
-    if r["dir"] not in ("east", "west"):
-        return f"dir {r['dir']!r} is not east or west"
-    if r["leg"] not in ("", *LEGS.values()):
-        return f"leg {r['leg']!r} is not one of {', '.join(LEGS.values())} or empty"
+def _plan_facts_problem(r: dict) -> str:
     facts = [r[c] for c in PLAN_FIELDS]
     if any(facts) and not all(facts[:2] + facts[3:]):  # names may be empty (a plan edge with no names)
         return f"plan facts {dict(zip(PLAN_FIELDS, facts))}: a row has all of them (names may be empty) or none"
@@ -283,20 +271,25 @@ def row_problems(r: dict) -> str:
             return f"edge_cm {r['edge_cm']!r} and cm_from_toward {r['cm_from_toward']!r} are not numbers"
         if len(ends) != 2 or not ends[0]:
             return f"run {r['run']!r} is not <toward>;<far end>"
-    heads = [tuple(h.split("=", 1)) for h in r["head_system_names"].split(LIST) if h]
-    if r["system_name"].startswith("IF$vsm:"):
-        if (
-            virtual_level(r["system_name"]) != level
-            or heads
-            or r["device_system_name"] != r["system_name"]
-            or r["switch"]
-            or r["protects"]
-        ):
-            return (
-                f"virtual mast {r['system_name']!r} is a VirtualSignalMast of its level's thousand with no heads, "
-                "its device_system_name the same, standing at a buffer stop (no switch, nothing protected)"
-            )
-        return ""
+    return ""
+
+
+def _virtual_problem(r: dict, level: int, heads: list[tuple[str, ...]]) -> str:
+    if (
+        virtual_level(r["system_name"]) != level
+        or heads
+        or r["device_system_name"] != r["system_name"]
+        or r["switch"]
+        or r["protects"]
+    ):
+        return (
+            f"virtual mast {r['system_name']!r} is a VirtualSignalMast of its level's thousand with no heads, "
+            "its device_system_name the same, standing at a buffer stop (no switch, nothing protected)"
+        )
+    return ""
+
+
+def _visible_problem(r: dict, level: int, heads: list[tuple[str, ...]]) -> str:
     if not SHSM.fullmatch(r["system_name"]):
         return f"system name {r['system_name']!r} is neither IF$shsm:<aspects>:<type>(<heads>) nor IF$vsm"
     if not r["facing"] or not r["protects"]:
@@ -310,6 +303,28 @@ def row_problems(r: dict) -> str:
         if p
     ]
     return "; ".join(bad)
+
+
+def row_problems(r: dict) -> str:
+    """What breaks the file's rules in one row (its cells as strings), "" when nothing does (read)."""
+    if r["level"] not in {str(lv) for lv in LEVELS}:
+        return f"level {r['level']!r} is not one of {', '.join(map(str, LEVELS))}"
+    level = int(r["level"])
+    if not MAST_USER.fullmatch(r["mast"]):
+        return (
+            f"the name {r['mast']!r} is not Mast <number>[L|R][letter], Mast <A|B><milepost number> or Bumper <track>"
+        )
+    if r["dir"] not in ("east", "west"):
+        return f"dir {r['dir']!r} is not east or west"
+    if r["leg"] not in ("", *LEGS.values()):
+        return f"leg {r['leg']!r} is not one of {', '.join(LEGS.values())} or empty"
+    plan = _plan_facts_problem(r)
+    if plan:
+        return plan
+    heads = [tuple(h.split("=", 1)) for h in r["head_system_names"].split(LIST) if h]
+    if r["system_name"].startswith("IF$vsm:"):
+        return _virtual_problem(r, level, heads)
+    return _visible_problem(r, level, heads)
 
 
 def names(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> set[str]:
@@ -362,6 +377,62 @@ def _switch(row: Mapping[str, str]) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def _hidden_break(r: Mapping[str, str]) -> NameBreak | None:
+    name = r["user_name"]
+    if not BUMPER_USER.fullmatch(name):
+        return NameBreak(name, "name", "a hidden bumper mast is named Bumper <the track it ends>")
+    try:
+        bumper = bumper_name(r.get("facing", ""))
+    except ValueError:
+        return NameBreak(name, "track", "a facing of Track <name>, the track it ends")
+    if name != bumper:
+        return NameBreak(name, "track", f"{bumper}, from the track it faces")
+    return None
+
+
+def _lever_breaks(r: Mapping[str, str], n: int, side: str) -> list[NameBreak]:
+    name = r["user_name"]
+    out = []
+    if n % 2:
+        out.append(NameBreak(name, "even", "an even signal lever number"))
+    s = _switch(r)
+    if s is None:
+        out.append(NameBreak(name, "switch", "a switch column or a mast:block:<switch> ID to hold the lever to"))
+    elif n != s + 1:
+        out.append(NameBreak(name, "switch", f"lever {s + 1} (Switch {s} + 1)"))
+    want = SIDE.get(r.get("dir", ""))
+    if want is None:
+        out.append(NameBreak(name, "direction", "a dir of east or west"))
+    elif side != want:
+        out.append(NameBreak(name, "direction", f"{want} for a mast facing {r['dir']}"))
+    return out
+
+
+def _letter_breaks(levers: Mapping[tuple[str, str], list[tuple[str, str]]]) -> list[NameBreak]:
+    out = []
+    for (lever, side), group in levers.items():
+        letters = sorted(x for x, _ in group)
+        expect = [""] if len(group) == 1 else [chr(ord("A") + i) for i in range(len(group))]
+        if letters != expect:
+            want = "no route letter" if len(group) == 1 else "letters " + ", ".join(expect)
+            for _, name in sorted(group, key=lambda g: g[1]):
+                out.append(NameBreak(name, "route letter", f"lever {lever}{side} lists {len(group)} masts: {want}"))
+    return out
+
+
+def _retired_breaks(retired: Iterable[str], live: Collection[str]) -> list[NameBreak]:
+    out = []
+    for name in retired:
+        m = LEVER.fullmatch(name)
+        if not m:
+            out.append(NameBreak(name, "name", "Mast <even n><L|R>[A|B] (retired)"))
+        elif int(m.group(1)) % 2:
+            out.append(NameBreak(name, "even", "an even signal lever number (retired)"))
+        if name in live:
+            out.append(NameBreak(name, "retired", "a retired name that no live mast still uses"))
+    return out
+
+
 def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ()) -> list[NameBreak]:
     """Every rule each mast row (user_name, role, id, switch, dir, facing) and each retired mast name breaks, in order.
     A hidden mast (a bumper mast) is held to its track, outside the lever plan; a retired name keeps the lever form."""
@@ -372,16 +443,8 @@ def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ())
         name, role = r["user_name"], r.get("role", "")
         live.add(name)
         if role == "hidden":
-            if not BUMPER_USER.fullmatch(name):
-                out.append(NameBreak(name, "name", "a hidden bumper mast is named Bumper <the track it ends>"))
-                continue
-            try:
-                bumper = bumper_name(r.get("facing", ""))
-            except ValueError:
-                out.append(NameBreak(name, "track", "a facing of Track <name>, the track it ends"))
-                continue
-            if name != bumper:
-                out.append(NameBreak(name, "track", f"{bumper}, from the track it faces"))
+            hidden = _hidden_break(r)
+            out += [hidden] if hidden else []
             continue
         if role == "intermediate":
             if not MILEPOST.fullmatch(name):
@@ -391,36 +454,9 @@ def name_breaks(masts: Iterable[Mapping[str, str]], retired: Iterable[str] = ())
         if not m:
             out.append(NameBreak(name, "name", "Mast <even n><L|R>[A|B]"))
             continue
-        n, side, letter = int(m.group(1)), m.group(2), m.group(3)
-        if n % 2:
-            out.append(NameBreak(name, "even", "an even signal lever number"))
-        s = _switch(r)
-        if s is None:
-            out.append(NameBreak(name, "switch", "a switch column or a mast:block:<switch> ID to hold the lever to"))
-        elif n != s + 1:
-            out.append(NameBreak(name, "switch", f"lever {s + 1} (Switch {s} + 1)"))
-        want = SIDE.get(r.get("dir", ""))
-        if want is None:
-            out.append(NameBreak(name, "direction", "a dir of east or west"))
-        elif side != want:
-            out.append(NameBreak(name, "direction", f"{want} for a mast facing {r['dir']}"))
-        levers[(m.group(1), side)].append((letter, name))
-    for (lever, side), group in levers.items():
-        letters = sorted(x for x, _ in group)
-        expect = [""] if len(group) == 1 else [chr(ord("A") + i) for i in range(len(group))]
-        if letters != expect:
-            want = "no route letter" if len(group) == 1 else "letters " + ", ".join(expect)
-            for _, name in sorted(group, key=lambda g: g[1]):
-                out.append(NameBreak(name, "route letter", f"lever {lever}{side} lists {len(group)} masts: {want}"))
-    for name in retired:
-        m = LEVER.fullmatch(name)
-        if not m:
-            out.append(NameBreak(name, "name", "Mast <even n><L|R>[A|B] (retired)"))
-        elif int(m.group(1)) % 2:
-            out.append(NameBreak(name, "even", "an even signal lever number (retired)"))
-        if name in live:
-            out.append(NameBreak(name, "retired", "a retired name that no live mast still uses"))
-    return out
+        out += _lever_breaks(r, int(m.group(1)), m.group(2))
+        levers[(m.group(1), m.group(2))].append((m.group(3), name))
+    return out + _letter_breaks(levers) + _retired_breaks(retired, live)
 
 
 def crowded_levers(masts: Iterable[Mapping[str, str]]) -> list[str]:
