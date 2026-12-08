@@ -1,47 +1,95 @@
-# Drift report: locos and cars
+# Drift report
 
-`make drift` compares the loco and car masters with the copies of them in the repo and lists every record that differs. It is phase 2 of [ADR-039](../../wiki/decisions/ADR-039-data-masters-in-git.md). The code is `ops/hart-ops/card_pipeline/drift.py`.
+`make drift` compares each data master with the copies of it and lists every record that differs. It is phase 2 and phase 3 of [ADR-039](../../wiki/decisions/ADR-039-data-masters-in-git.md). The code is `ops/hart-ops/card_pipeline/drift.py` and the package `ops/hart-ops/card_pipeline/drift_kinds/`: one module per kind (`loco`, `car`, `train`, `industry`, `spot`, `waybill`), `sts.py` for the STS masters, `live.py` for `LIVE=1`, and `core.py` and `output.py` for what they share. A new kind is one module with a `KIND` and one line in `registry.py`. The tests are `ops/hart-ops/tests/test_drift*.py`.
 
-It reads files only. It writes no master, no roster and no outside tool, and it opens no network connection. It reads the files that the deploy, `make ops-pull`, `make roster-pull` and `make sts-snapshot` leave in the repo, so run those first if you want the latest state of the Pi.
+Without `LIVE=1` it reads files only. It writes no master, no roster and no outside tool, and it opens no network connection. It reads the files that the deploy, `make ops-pull`, `make roster-pull` and `make sts-snapshot` leave in the repo, so run those first if you want the latest state of the Pi. `LIVE=1` fetches the copies now; see [Live mode](#live-mode).
 
 ## What it compares
 
-| Master | Copy | Key in the copy | Fields |
-|--------|------|-----------------|--------|
-| `ops/hart-ops/data/locos.csv` | DecoderPro roster `jmri/layouts/hart/roster/roster.xml` | `id` = `roster_id` (`BO 2235`) | road, number, DCC address |
-| `ops/hart-ops/data/locos.csv` | Operations Pro engines `jmri/layouts/hart/operations/OperationsEngineRoster.xml` | `id` = road and number with no space (`BO2235`) | road, number, type |
-| `ops/hart-ops/data/image_metadata.csv` | `ops/hart-ops/data/HART_MergedCarRoster.xml` (built from the master) | `id` = `roster_id` | road, number, type |
-| `ops/hart-ops/data/image_metadata.csv` | Operations Pro cars `jmri/layouts/hart/operations/OperationsCarRoster.xml` and `ops/hart-ops/data/OperationsCarRoster.xml` | `id` = `roster_id` | road, number |
+A master row is matched to a copy by a key. Each copy gets the same four lists:
 
-For each copy the report lists:
+- **Missing there:** keys in the master that the copy lacks.
+- **Not in the master:** keys in the copy that the master lacks.
+- **Field differences:** the record is in both, and a compared field differs.
+- **Listed twice or with no id:** a key the copy holds more than once, or an entry with no key. The first entry is the one compared.
 
-- **Missing there:** records in the master that the copy lacks.
-- **Not in the master:** records in the copy that the master lacks.
-- **Field differences:** the record is in both, and a field differs.
-- **Listed twice or with no id:** an id the copy holds more than once, or an entry with no id. The first entry with an id is the one compared.
+A copy whose file is missing, or cannot be read, is listed as not compared, and the totals count it.
 
-A copy whose file is missing is listed as not compared, and the totals count it.
+The expected value of a field is what the copy's writer makes from the master row. A field left blank in the master is not compared, except for the CATS train list, whose builder writes every column. A DCC address is compared as a number on both sides, so `06` in `locos.csv` matches `6` in the roster.
 
-The expected value of a field is the value the copy's writer makes from the master row: `locos.engine_element` for the engine rosters and `car_fields.expected_cars` (the merged roster build) for the cars. A field left blank in the master is not compared. A DCC address is compared as a number on both sides, so `06` in `locos.csv` matches `6` in the roster.
+| Kind | Master | Copy | Key | Fields compared |
+|------|--------|------|-----|-----------------|
+| loco | `ops/hart-ops/data/locos.csv` | DecoderPro roster `jmri/layouts/hart/roster/roster.xml` | `roster_id` (`BO 2235`) | road name, road number, DCC address |
+| loco | `locos.csv` | Operations Pro engines `jmri/layouts/hart/operations/OperationsEngineRoster.xml` | road and number with no space (`BO2235`) | road name, road number, engine type |
+| car | `ops/hart-ops/data/image_metadata.csv` | `ops/hart-ops/data/HART_MergedCarRoster.xml` (built from the master) | `roster_id` | road, number, car type |
+| car | `image_metadata.csv` | Operations Pro cars `jmri/layouts/hart/operations/OperationsCarRoster.xml` and `ops/hart-ops/data/OperationsCarRoster.xml` | `roster_id` | road, number |
+| car | `image_metadata.csv` | STS cars in `ops/hart-ops/data/sts_snapshot/cars.json` | reporting marks (road and number) | remarks (type and length, `Hopper 50ft`) |
+| train | `ops/hart-ops/data/trains.csv` | Operations Pro trains `OperationsTrainRoster.xml` | `opspro_name`, else `train_symbol` | engine road, engine model |
+| train | `trains.csv` | CATS train list `cats/data/hart_trains.csv` (built) | `train_symbol` | train name, engine, font, runs job, notes |
+| industry | `ops/hart-ops/data/industries.csv` | Operations Pro locations `OperationsLocationRoster.xml` | `industry_id` | location name against `public_name` |
+| spot | `ops/hart-ops/data/spot_assignments.csv` | Operations Pro tracks in the same file | `industry_id/Usage` | track type is Spur |
+| waybill | `ops/hart-ops/data/HART_Spot_Waybills.csv` | STS shipments, in `sts_shipments.csv` and in the snapshot | shipper, receiver and commodity, squashed to letters and digits | via, from, to, spots, car type |
+| waybill | `sts_shipments.csv` | CC waybill inventory `ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv` | shipment `code` | description |
+| STS location, shipment, station, job | `sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv`, `sts_jobs.csv` in `ops/hart-ops/data/` | `locations.json`, `shipments.json`, `stations.json`, `jobs.json` in `ops/hart-ops/data/sts_snapshot/` | `code` for locations and shipments, `name` for stations and jobs | every master column that the snapshot rows also have |
 
-Operations Pro's engine `type` attribute is the engine type, one of the names in the roster's `<types>` list (Diesel, Steam, Electric and others); the model is a separate `model` attribute. `locos.engine_element` writes `loco_type` there, so `type` is compared with `loco_type`. On 2026-12-08 all 12 engines of the layout roster `jmri/layouts/hart/operations/OperationsEngineRoster.xml` say Diesel, as the master does.
+### Locos and cars
 
-Operations Pro's car type is not compared, because it follows the STS car code and not `car_type` (see `car_fields.py`). Rows of `image_metadata.csv` with car type Locomotive or Streetcar are not cars and are left out, as `bin/cars compare` does.
+Operations Pro's engine `type` attribute is the engine type, one of the names in the roster's `<types>` list; the model is a separate `model` attribute. `locos.engine_element` writes `loco_type` there, so `type` is compared with `loco_type`. Rows of `image_metadata.csv` with car type Locomotive or Streetcar are not cars and are left out, as `bin/cars compare` does. Operations Pro's car type is not compared, because it follows the STS car code and not `car_type` (see `car_fields.py`). STS car remarks are compared as the seed writes them; the STS car code is not (see [What is not compared](#what-is-not-compared)).
 
-## The snapshot in `ops/hart-ops/data/`
+### Trains
 
-The report prints a line "About this copy" for it.
+Trains with `opspro` no run on the CATS desks only and are left out of the Operations Pro side. A train whose engine road is blank in Operations Pro takes its power on the day (the owner's rule, CK1), so its engine is not compared. A train is on the CATS side only when `on_desks` is set.
 
-- `OperationsEngineRoster.xml` was a snapshot with no writer, last changed 2026-11-09. The owner retired it on 2026-12-08. The loco cards now take maker, model and length from `locos.csv` (`engine_lookup.load_engine_roster`).
-- `OperationsCarRoster.xml` is written by `export_operations_roster.py`, which `build_car_roster_sor.py` runs in `bin/cars publish`; it is then the merged roster with a different comment line. Its readers are `build_merged_car_roster.py` (it fills color and the caboose and passenger flags of cars from it), `car_compare.py` (`bin/cars compare`, "Roster export"), `bin/cars import-legacy` (`car_intake.py`), `process_car_images.py` and this report.
+### Industries and spots
 
-## What is not drift
+No master holds the Operations Pro location name, so `public_name` is the working value. A location is an industry's when its name is the industry's name or `public_name`, else when the block colour at the start of its comment is the colour of the industry's STS locations in `sts_locations.csv`. A colour that two industries share names neither. A location of no industry that has a spur is listed as not in the master. Spots are one Operations Pro track per `Usage`; spot numbers are not in Operations Pro.
 
-The `wins_in_session` column of [`entities.csv`](entities.csv) says which side is right during a session. Identity is the repo's. Location, track, load, destination, moves and the out-of-service flag belong to Operations Pro and STS, so the report never compares them.
+### Waybills
 
-## STS
+Each load card (loaded or interchange) is matched to one STS shipment. The empty-car cards have no shipment, because STS routes the empties itself, and are left out. The card's via is the road of the offline party (POHC at McKees Rocks, CSX at Mckeesport). A shipment's car code is turned into a car type by `sts_car_codes.csv`; a code with no type there (the MOW codes) is not compared.
 
-The STS snapshot in `ops/hart-ops/data/sts_snapshot/` holds no cars or locos, so the report lists STS as not compared for both kinds. `bin/cars compare --live-sts` reads the live STS cars over GET.
+### STS masters
+
+These are the same comparisons as `make sts-compare`. `sts_snapshot.compare_kind` reads each master and the snapshot rows. A master column that the snapshot rows have no field for is listed in the note as not compared. The STS car side needs `cars.json`, which `make sts-snapshot` writes; without it the report says so and lists the side as not compared.
+
+## What is not compared
+
+The `wins_in_session` column of [`entities.csv`](entities.csv) says which side is right during a session. Identity is the repo's. Location, track, load, status, destination, moves and the out-of-service flag belong to Operations Pro and STS, so the report never compares them. Besides that:
+
+- **STS car code.** The seed derives it from type, class and its config, so it is not a field of the master.
+- **Operations Pro car type.** It follows the STS car code.
+- **Inventory counts and print status.** In the CC waybill inventory, pairs, needs, status and sessions are session state; only the description is compared.
+- **Spot numbers.** Operations Pro has none.
+- **STS locos.** STS holds none, so the loco kind lists the STS snapshot as not compared.
+
+## Known drift on 2026-12-08
+
+These are expected. The report lists them every run. None is a fault in the tool.
+
+| Kind | Drift | Why |
+|------|-------|-----|
+| spot | Two spurs are missing in Operations Pro. | They are offline spurs. |
+| industry | McKees Rocks and McKeesport are missing in Operations Pro. | They have no Operations Pro location. |
+| waybill | Shenango's 7 STS shipments match no card. | No card exists for them. |
+| waybill | 42 CC inventory descriptions differ from `sts_shipments.csv`. | They use older party names. The next `make waybills ARGS=--record` refreshes them. |
+| car (live STS) | 11 master cars are not in STS; 10 of them are marked "No photo yet". | They are in the master and not yet in STS. |
+| car (live STS) | 4 STS cars are not in the master: CO 377700, COST 1, COW 86, MOW 0017. | The owner decides whether each joins the master or leaves STS. |
+
+## Live mode
+
+```
+make drift LIVE=1
+```
+
+It compares the masters with copies fetched now instead of the repo's copies.
+
+- **Pi files, over ssh.** `scp` copies these into a temporary folder: the Operations Pro engine, car, train and location rosters, and the DecoderPro `roster.xml`. The host and folder come from `tools/env/load_env.sh` (`HART_PI_SSH`, `HART_PI_USERFILES`). The ssh options are no password prompt and a 15 second connect time out.
+- **STS, by GET.** `sts_snapshot.py pull --out <folder>` writes the snapshot, cars included, into the temporary folder. The STS address is `STS_API_URL`; the recipe sets it to `RPi-JMRI.local` when you do not.
+- **Everything else** is still the repo's file. The report heading says which copies were fetched and when.
+
+It writes nothing on a host and nothing in the repo. The temporary folder is `hart-drift-live-*` under `TMPDIR`, outside the repo, and is deleted when the report ends. If `TMPDIR` is inside the repo, it stops.
+
+It refuses while the operating flag is set (`tools/hosts/operating.sh`): no host is read, nothing is printed but the reason, and the exit status is 2. If a host does not answer, the report does not stop. A Pi file that did not come, or does not parse, is listed as not compared with the reason, and the other copies are compared. The same holds when the STS does not answer: its sides are not compared, with the error.
 
 ## Output
 
@@ -50,8 +98,16 @@ make drift                 text report
 make drift JSON=-          the JSON summary on stdout instead of text
 make drift JSON=<file>     the text report, and the JSON summary in <file>
 make drift ALL=1           every record, not the first 20 of each list
+make drift LIVE=1          the live copies (combine with the others)
 ```
 
-The JSON summary has the totals per kind (`loco`, `car`: `missing`, `extra`, `mismatches`, `duplicates`, `not_compared`) and one entry per copy under `sides`. The exit status is 0 whatever drift it finds. It is 2 when a master cannot be read, a copy does not parse, or the JSON file cannot be written; nothing is printed then but the error.
+The JSON summary has the totals per kind (`loco`, `car`, `train`, `industry`, `spot`, `waybill` and the STS kinds: `missing`, `extra`, `mismatches`, `duplicates`, `not_compared`) and one entry per copy under `sides`. With `LIVE=1` it adds a `live` list of the sources with the time each was fetched. The exit status is 0 whatever drift it finds. It is 2 when a master cannot be read, a copy does not parse, the JSON file cannot be written, or `LIVE=1` is refused; nothing is printed then but the error.
 
 The report does not fix anything. The owner decides each difference: a change to a master goes through its own tool (`bin/cars`, `bin/cars locos`), and a copy in an outside tool is brought into line by that tool's step.
+
+## The snapshot in `ops/hart-ops/data/`
+
+The report prints a line "About this copy" for it.
+
+- `OperationsEngineRoster.xml` was a snapshot with no writer, last changed 2026-11-09. The owner retired it on 2026-12-08. The loco cards now take maker, model and length from `locos.csv` (`engine_lookup.load_engine_roster`).
+- `OperationsCarRoster.xml` is written by `export_operations_roster.py`, which `build_car_roster_sor.py` runs in `bin/cars publish`; it is then the merged roster with a different comment line. Its readers are `build_merged_car_roster.py`, `car_compare.py`, `bin/cars import-legacy`, `process_car_images.py` and this report.
