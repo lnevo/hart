@@ -1,5 +1,5 @@
 """hartlib.railroad_facts on small fixtures: the strict CSV reader, switches.csv and its staging and main/upper views,
-interlockings, stations, OS labels, LCOS nodes, plan overrides, block lengths, the device map's rows and helpers and
+interlockings, stations, OS labels, plan overrides, block lengths, the device map's rows and helpers and
 the main/upper join. test_railroad.py holds the same readers to the committed data through hartlib.railroad;
 test_station_groups.py covers the desk areas."""
 
@@ -674,28 +674,6 @@ class OsLabel(unittest.TestCase):
         self.assertEqual(rf.half_text(7, "OS Switch 7", "a"), "7")
         self.assertEqual(rf.half_text(7, "OS Switch 7", "b"), "7b")
         self.assertEqual(rf.half_text(7, "Track Scale", "a"), "7a")
-
-
-class LcosNodes(Tmp):
-    def path(self, *extra: dict) -> Path:
-        rows = [dict(level=1, area="Brick", node=4, source="v86"), dict(level=2, area="North", node=10)]
-        return self.write_rows("lcos_nodes.csv", ("level", "area", "node", "source"), rows + list(extra))
-
-    def test_the_nodes(self) -> None:
-        self.assertEqual(
-            rf.read_lcos_nodes(self.path()), [rf.LcosNode(2, 1, "Brick", 4, "v86"), rf.LcosNode(3, 2, "North", 10, "")]
-        )
-
-    def test_a_bad_row_stops(self) -> None:
-        cases = (
-            (dict(level=3, area="South", node=4), r"lcos_nodes.csv lines 2 and 4: both list node 4"),
-            (dict(level=3, area="", node=11), r"lcos_nodes.csv line 4: no area$"),
-            (dict(level=4, area="South", node=11), r"line 4: level is 1, 2 or 3"),
-            (dict(level=3, area="South", node="x"), r"line 4: node is a whole number, not 'x'"),
-        )
-        for row, pattern in cases:
-            with self.subTest(row):
-                self.fails(lambda: rf.read_lcos_nodes(self.path(row)), pattern)
 
 
 # ---------------------------------------------------------------- plan overrides and block lengths

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from .railroad_facts import LcosNode
+from .lcos_nodes import LcosNode
 
 LCOS_MASTER = 0
 LCOS_ROUTE_DIGITS = 4

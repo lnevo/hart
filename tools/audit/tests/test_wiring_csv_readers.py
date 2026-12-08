@@ -86,7 +86,8 @@ class CommittedFiles(Case):
     def test_the_nodes(self) -> None:
         rows = AM.read_node_rows()  # every level's nodes
         self.assertTrue(rows)
-        self.assertEqual(rows, plain(AM.NODES))
+        want = [dict(level=r["level"], area=r["area"], node=r["address"], source=r["source"]) for r in plain(AM.NODES)]
+        self.assertEqual(rows, want)
 
 
 class BadHeader(Case):
@@ -101,14 +102,14 @@ class BadHeader(Case):
             AM.read_device_rows(self.tmp / "missing.csv")
 
     def test_the_nodes(self) -> None:
-        for column in ("level", "area", "node"):
+        for column in ("node_id", "level", "area", "address"):
             with self.subTest(column):
                 self.stops(AM.read_node_rows, AM.NODES, column)
         self.assertEqual(len(AM.read_node_rows(self.without(AM.NODES, "source"))), len(plain(AM.NODES)))
 
     def test_a_node_level_that_is_no_level_stops(self) -> None:
         bad = self.tmp / "nodes.csv"
-        bad.write_text(AM.NODES.read_text(encoding="utf-8") + "4,North,62,\n", encoding="utf-8")
+        bad.write_text(AM.NODES.read_text(encoding="utf-8") + "node:north-main-z,4,North,62,\n", encoding="utf-8")
         with self.assertRaisesRegex(
             FactsError, r"nodes.csv line \d+: level is 1, 2 or 3 \(staging, main, upper\), not 4"
         ):
@@ -116,8 +117,10 @@ class BadHeader(Case):
 
     def test_a_row_longer_than_the_header(self) -> None:
         bad = self.tmp / "nodes.csv"
-        bad.write_text("level,area,node,source\n2,Barn,31,plan,stray\n", encoding="utf-8")
-        with self.assertRaisesRegex(FactsError, r"^nodes\.csv line 2: 4 fields \(level,area,node,source\), not 5$"):
+        bad.write_text("node_id,level,area,address,source\nnode:barn-main-a,2,Barn,31,plan,stray\n", encoding="utf-8")
+        with self.assertRaisesRegex(
+            FactsError, r"^nodes\.csv line 2: 5 fields \(node_id,level,area,address,source\), not 6$"
+        ):
             AM.read_node_rows(bad)
 
 

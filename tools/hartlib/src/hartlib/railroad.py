@@ -59,7 +59,6 @@ from .railroad_facts import (  # noqa: F401  re-exported (railroad.read_switches
     HelixTrack,
     LayerError,
     Interlocking,
-    LcosNode,
     LocalSwitch,
     MainUpperSwitch,
     PlanOverrides,
@@ -77,7 +76,6 @@ from .railroad_facts import (  # noqa: F401  re-exported (railroad.read_switches
     read_device_map,
     read_hands,
     read_helix_tracks,
-    read_lcos_nodes,
     read_interlockings,
     read_local_switches,
     read_staging_devices,
@@ -88,6 +86,7 @@ from .railroad_facts import (  # noqa: F401  re-exported (railroad.read_switches
     read_switches,
     read_tables,
 )
+from .lcos_nodes import LcosNode, read_lcos_nodes
 from .railroad_invariants import INVARIANTS, Invariant, Problem, invariant  # noqa: F401
 from .railroad_invariants import (  # noqa: F401
     _device_map,
