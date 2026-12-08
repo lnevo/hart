@@ -144,7 +144,7 @@ class LaneRun(unittest.TestCase):
             raise AssertionError("the fix prompt ships with no make ready PR=N ETA=+Nm")
         posted = eta.gate((PROJECT, "S9"), ship.group(1), "")
         self.assertEqual(1, len(posted))
-        self.assertRegex(posted[0], r"\Aflow-test S9: ETA \S+ posted\Z")
+        self.assertRegex(posted[0], r"\Aflow-test S9: ETA (?:\d{4}-\d\d-\d\d )?\d\d:\d\d posted\Z")
         self.prs[0]["isDraft"] = False
         self.assertEqual(("review", "in review"), self.states(), "fix round shipped with make ready PR=41")
 
