@@ -11,7 +11,7 @@
 - `outside_tools`: programs that keep their own copy of the records, such as STS, Operations Pro, JMRI, DecoderPro, CATS and the website.
 - `wins_in_session`: which side is right while the layout is operating. Identity and design data come from the repo. State that the layout creates, such as where a car is, comes from the tool that records it.
 
-Items inside a cell are separated by `;`. A cell that holds a comma is in double quotes; `entities.columns.csv` describes the columns, and `tools/ops/check_data.py` fails on a row that does not have all six.
+Items inside a cell are separated by `;`. A cell that holds a comma is in double quotes, so every row keeps its six columns.
 
 ## Master and copy
 

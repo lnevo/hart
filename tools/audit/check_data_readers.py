@@ -73,7 +73,6 @@ ALLOWED: dict[str, dict[str, str]] = {
     "jmri/layouts/hart/scripts/speedmatch/analyze.py": {"block_lengths.csv": PI},
     "jmri/layouts/hart/scripts/speedmatch/dashboard/dashsources.py": {"speed_by_step_2026-11-08.csv": REF},
     "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py": {"speed_by_step_2026-11-08.csv": REF},
-    "ops/hart-ops/card_pipeline/cc_waybill_api.py": {"HART_CC_Waybill_Inventory.csv": OWN},
     "ops/hart-ops/card_pipeline/car_repo.py": {
         "car_queue.csv": THROUGH + "; writes it back",
         "image_metadata.csv": RAW,
@@ -91,7 +90,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     ),
     "tools/ci/unit_decls.py": {
         f"{n}.csv": LISTS
-        for n in """HART_CC_Waybill_Inventory HART_Spot_Waybills archive_catalogue car_queue
+        for n in """HART_Spot_Waybills archive_catalogue car_queue
         image_metadata industries industry_history layout_docs_labels lcos_signal_logic loco_models
         lcos_signal_plan_notes loco_queue locos repo_guide_submodules roads spot_assignments spot_usages sts_jobs sts_locations sts_shipments
         sts_stations trains""".split()
