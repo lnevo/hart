@@ -20,7 +20,7 @@ Where it stands at `afa746da` (main, 2026-12-08):
 | S2 Over 800, source | The other 7 source files over 800 lines, each under its limit, behaviour unchanged; the two near the limit get room (each under 700). | the 9 files and the modules split out of them | this page | `tool-fixer`, `site-builder` for the two `www/scripts` files; low review |
 | S3 C and D files | Raise the other 6 C and D files to B or better on the grader (`python3 tools/agent/report_cards.py files <paths>` before and after), behaviour unchanged, a test for each script that has none. | the 6 files, their tests | this page | `tool-fixer`, `schematic-builder` for the two `tools/schematic` files; high review for `sts_push.py` (it writes to STS; the lane runs no push) |
 | S4 Over 800, tests | The 26 test files over 800 lines split by subject, no test lost (the count of tests the same before and after). | the 26 test files | S1 to S3 (they touch some of the same tests) | `tool-fixer`; low review |
-| S5 Rescore | The code card, then the project card, from `origin/main`, with the rescore workflow and the method of 12-07 and 12-08 unchanged. | `docs/report-cards/scores.json`, `wiki/report-cards.md` | S1 to S4 | rescore workflow |
+| S5 Rescore | The code card, then the project card, from `origin/main`, with the rescore workflow and the method of 12-07 and 12-08, except that the grader's number is taken as measured with no bias correction (owner, 2026-12-08; R57). | `docs/report-cards/scores.json`, `wiki/report-cards.md` | S1 to S4 | rescore workflow |
 
 ## Rules for the lanes
 

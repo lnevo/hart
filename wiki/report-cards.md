@@ -44,33 +44,36 @@ Line-weighted average over the graded source files, parked code left out. Owner,
 
 | | Start (11-26) | Wave 1 | Wave 2 | Wave 3 | Wave 4 | Wave 5 | Wave 6 (11-27) |
 |---|---|---|---|---|---|---|---|
-| Average | 2.868 (B-) | 3.039 | 3.130 | 3.197 | 3.224 | 3.260 | 3.301 (B+) |
+| Average, by hand | 2.868 (B-) | 3.039 | 3.130 | 3.197 | 3.224 | 3.260 | 3.301 (B+) |
+| Average, automatic grader (the scored series) | 2.815 (B-) | 3.023 | 3.120 | 3.182 | 3.218 | 3.280 | 3.337 (B+) |
 | C and D files | 63 | 32 | 15 | 1 | 1 | 2 | 2 |
 | A-range files | 8 | 18 | 133 | 157 | 167 | 189 | 200 |
 | Files read | 70 | 110 | 469 | 488 | 493 | 515 | 526 |
 
-The final card covers 534 source files and 123,997 lines; the margin over B+ is 117 grade-point-lines. A cleanup must not lower the card: check fix PRs against the grade habits in `AGENTS.md` before merge (copied helpers, dates in comments, `from None`, `sys.exit` in library code), or have the files graded before merge. On 2026-11-27 the loose-ends round took the average from 3.301 to 3.298, and the fixes after it (#1361 pipefail, #1362 deploy gate) ended at 3.297, because each added copied shell blocks, dated text and long history comments and the regrade ran only after the merge. The owner stopped it: "we're backtracking now." The leftovers round regraded at 3.298, a B, 0.002 under B+. Do not open a fix-the-fix round just to recover grade points without asking the owner first.
+The final card covers 534 source files and 123,997 lines; the margin over B+ is 117 grade-point-lines. A cleanup must not lower the card: check fix PRs against the grade habits in `AGENTS.md` before merge (copied helpers, dates in comments, `from None`, `sys.exit` in library code), or have the files graded before merge. On 2026-11-27 the loose-ends round took the average from 3.301 to 3.298, and the fixes after it (#1361 pipefail, #1362 deploy gate) ended at 3.297, because each added copied shell blocks, dated text and long history comments and the regrade ran only after the merge. The owner stopped it: "we're backtracking now." The leftovers round regraded at 3.298, a B, 0.002 under B+ (the automatic grader gives 3.349, B+, at both commits). Do not open a fix-the-fix round just to recover grade points without asking the owner first.
 
-Rescored on 2026-12-08: A-, about 3.714, after the [code-quality-a](projects/code-quality-a.md) project (CQ-L0 to CQ-L9, #1886 to #1922). Same method as 12-07: on the 534 files graded by hand on 11-27 the grader gives 3.765 at `d57132b29`, and the +0.051 bias at `75d10992a` is taken off. The bias was checked again: computed 3.349 against the hand 3.298 there. No file was graded by hand.
+No adjustment, by the owner on 2026-12-08 (R57): the code score is the automatic grader's number as measured; the +0.051 bias correction used on 12-07 and 12-08 is removed, and nothing is added to or taken off a code score again. The series in `scores.json` was moved onto the grader's scale the same day: each point from 11-26 to 11-27 is the grader at the commit graded by hand (`make report-cards CALIBRATE=1`; the hand grade stays in the label and in the row above), 12-07 is 3.493 (B+, was 3.44) and 12-08 is 3.765 (A-, was 3.714). On the grader the 11-27 card ends at B+, 3.349, not B.
+
+Rescored on 2026-12-08: A-, 3.765, after the [code-quality-a](projects/code-quality-a.md) project (CQ-L0 to CQ-L9, #1886 to #1922): the grader on the 534 files graded by hand on 11-27, at `d57132b29`. No file was graded by hand. (First published as 3.714, with the bias taken off.)
 
 One scope change, by the owner on 2026-12-08: "Ignore the vendor code." Vendored folders (`vendor/`, `node_modules/`) are not graded, by the size check or the grader (#1886); `www/remote/vendor/qrcode.js` and `nacl-fast.min.js` were the only ones. None of the 534 files is vendored, so the estimate is the same with or without the change; on all graded files it moved the start of the project (`1eb17a777`) from 3.486 to 3.499.
 
 | Area | 12-07 | 12-08 | Measured on 2026-12-08 at `d57132b29` |
 |---|---|---|---|
-| Line-weighted grade over the 534 hand-graded files | 3.44 (estimate) | 3.714 (estimate) | Automatic grader 3.765 on the same 534 files, less its +0.051 bias at `75d10992a`. Not a hand grade. |
+| Line-weighted grade over the 534 hand-graded files | 3.493 | 3.765 | Automatic grader on the same 534 files, as measured. Not a hand grade. |
 | All graded files, automatic grader (not comparable) | 3.479 | 3.771 | 694 graded files and 172,763 lines; 571 A-range files, 7 C and D files (32 on 12-07); 5 parked files listed, not graded; vendored folders left out. Lowest: `infer_block_lengths.py` 2.30, `sts_push.py` 2.58, `speedmatch/analyze.py` 2.58, `sml_events.py` 2.58, `build_device_map.py` 2.60. |
 
 How the fixes were kept real (the project page has the rules): no `noqa`, rubric or ruff rule change; arguments grouped into named domain types and long functions split into named steps; every output byte-identical (panels, approval fingerprints, inventory workbook, JSON checks); every review finding checked by a verifier before any fix. Files run from a copied tree kept their path setup.
 
 Held back on 2026-12-08:
-- Still an estimate, not a hand grade, and the bias is assumed to hold at today's commit.
-- The margin over A- (3.7) is 0.014 on the estimate, about 1,900 grade-point-lines: a cleanup that lowers the grade can take the card back to B+, so check fix PRs with `python3 tools/agent/report_cards.py files <paths>` before merge.
+- The grader's number, not a hand grade.
+- The margin over A- (3.7) is 0.065, about 8,800 grade-point-lines: a cleanup that lowers the grade can take the card back to B+, so check fix PRs with `python3 tools/agent/report_cards.py files <paths>` before merge.
 
-Rescored on 2026-12-07: B+, about 3.44, an estimate on this hand-graded series (the owner chose this on 2026-12-07 over a new series or a regrade). No file was graded by hand. `make report-cards` grades with `tools/agent/report_cards_rubric.toml`; on the 534 files graded by hand on 11-27, taken at both commits, it gives 3.493, and 0.051 is taken off for its bias at `75d10992a`, the last hand-graded commit, which leaves 3.44.
+Rescored on 2026-12-07: B+, 3.493, on the 534 files graded by hand on 11-27 (the owner chose this series on 2026-12-07 over a new series or a regrade). No file was graded by hand. `make report-cards` grades with `tools/agent/report_cards_rubric.toml`. (First published as 3.44, with the +0.051 bias at `75d10992a` taken off.)
 
 | Area | 11-27 (hand) | 12-07 | Measured on 2026-12-07 |
 |---|---|---|---|
-| Line-weighted grade over the 534 hand-graded files | 3.298 | 3.44 (estimate) | Automatic grader 3.493 on the same 534 files, less its +0.051 bias at `75d10992a`. Not a hand grade. |
+| Line-weighted grade over the 534 hand-graded files | 3.298 (grader 3.349) | 3.493 | Automatic grader on the same 534 files, as measured. Not a hand grade. |
 | All graded files, automatic grader (not comparable) | | 3.479 | 656 graded files and 167,218 lines at `05b351e0` (657 files, still 3.479, at `793dd77b5`); 460 A-range files, 32 C and D files; 5 parked files listed, not graded. Lowest: `speedmatch/analyze.py` 1.27, `tools/agent/worktrees.py` 1.34, `tools/status/work.py` 1.46, `speedmatch/pom_guard.py` 1.48, `tools/schematic/panel_stamps.py` 1.70. |
 
 Why 3.479 and its 32 C and D files are not set beside 3.298:
@@ -79,13 +82,12 @@ Why 3.479 and its 32 C and D files are not set beside 3.298:
 - Calibration: against the hand grades its mean absolute error is 0.029, with a +0.051 bias at the last hand-graded commit.
 
 Held back on 2026-12-07:
-- The 3.44 is an estimate, not a hand grade; no file was read by hand.
-- The bias was measured at one commit (`75d10992a`) and is assumed to hold at today's.
+- The grader's number, not a hand grade; no file was read by hand.
 
 How to measure again:
 - `make report-cards COMMIT=origin/main`: the automatic grader (`tools/agent/report_cards_rubric.toml`) over every graded file, parked files left out. Record the line-weighted average, the graded files and lines, the A-range and the C and D counts, the parked files listed and the five lowest files.
-- `make report-cards CALIBRATE=1`: the grader against the hand grades at each `[[calibration]]` commit; the difference at `75d10992a`, the last hand-graded commit, is the grader's bias.
-- The estimate on the hand series: the grader's line-weighted average over the 534 files graded by hand on 11-27, taken at the commit measured, less that bias.
+- `make report-cards CALIBRATE=1`: the grader against the hand grades at each `[[calibration]]` commit, for reference only.
+- The score: the grader's line-weighted average over the 534 files graded by hand on 11-27, taken at the commit measured, as it comes out. Nothing is added or taken off (owner, 2026-12-08; R57).
 
 ## Data
 

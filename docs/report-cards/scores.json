@@ -40,29 +40,29 @@
       "link": "https://claude.ai/artifact/2feCxg41LpAFfoP3e6Z8nE",
       "target": 3.3,
       "scores": [
-        {"date": "2026-11-26", "value": 2.868, "label": "start (B-)"},
-        {"date": "2026-11-26", "value": 3.039, "label": "after wave 1"},
-        {"date": "2026-11-26", "value": 3.13, "label": "after wave 2"},
-        {"date": "2026-11-26", "value": 3.197, "label": "after wave 3"},
-        {"date": "2026-11-27", "value": 3.224, "label": "after wave 4"},
-        {"date": "2026-11-27", "value": 3.26, "label": "after wave 5"},
-        {"date": "2026-11-27", "value": 3.301, "label": "after wave 6 (B+)"},
-        {"date": "2026-11-27", "value": 3.297, "label": "after the loose ends"},
-        {"date": "2026-11-27", "value": 3.298, "label": "after the leftovers"},
-        {"date": "2026-12-07", "value": 3.44, "label": "estimate: automatic grader 3.493 on the 534 files at both commits, less its +0.051 bias at 75d10992a; not a hand grade"},
-        {"date": "2026-12-08", "value": 3.714, "label": "estimate after code-quality-a (CQ-L0 to CQ-L9): automatic grader 3.765 on the 534 files, less its +0.051 bias; not a hand grade"}
+        {"date": "2026-11-26", "value": 2.815, "label": "start (hand 2.868)"},
+        {"date": "2026-11-26", "value": 3.023, "label": "after wave 1 (hand 3.039)"},
+        {"date": "2026-11-26", "value": 3.12, "label": "after wave 2 (hand 3.130)"},
+        {"date": "2026-11-26", "value": 3.182, "label": "after wave 3 (hand 3.197)"},
+        {"date": "2026-11-27", "value": 3.218, "label": "after wave 4 (hand 3.224)"},
+        {"date": "2026-11-27", "value": 3.28, "label": "after wave 5 (hand 3.260)"},
+        {"date": "2026-11-27", "value": 3.337, "label": "after wave 6 (hand 3.301)"},
+        {"date": "2026-11-27", "value": 3.349, "label": "after the loose ends (hand 3.297)"},
+        {"date": "2026-11-27", "value": 3.349, "label": "after the leftovers (hand 3.298)"},
+        {"date": "2026-12-07", "value": 3.493, "label": "automatic grader on the 534 files graded by hand on 11-27"},
+        {"date": "2026-12-08", "value": 3.765, "label": "after code-quality-a (CQ-L0 to CQ-L9): automatic grader on the 534 files"}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 8 Dec"],
         "rows": [
-          ["Line-weighted grade over graded source files (estimate)", 3.714, "Automatic grader 3.765 on the 534 files graded by hand on 11-27, at d57132b29, less its +0.051 bias at 75d10992a, the last hand-graded commit (rechecked: computed 3.349 against hand 3.298). Not a hand grade."],
+          ["Line-weighted grade over the 534 files graded by hand on 11-27, automatic grader", 3.765, "Automatic grader on the same 534 files at d57132b29, as measured, with nothing added or taken off (owner, 2026-12-08; R57). The earlier points of this series are the grader at each hand-graded commit (make report-cards CALIBRATE=1); the hand grades stay in their labels."],
           ["All graded files, automatic grader (not comparable)", 3.771, "694 graded files and 172,763 lines at d57132b29; 571 A-range, 7 C and D; 5 parked files listed, not graded; vendored folders left out (#1886). Lowest: infer_block_lengths.py 2.30, sts_push.py 2.58, speedmatch/analyze.py 2.58, sml_events.py 2.58, build_device_map.py 2.60."]
         ]
       },
       "notes": [
-        "3.44 (B+) on 2026-12-07 is an estimate on the hand-graded series (the owner chose this on 2026-12-07 over a new series or a regrade): the automatic grader gives 3.493 on the 534 files graded by hand on 11-27, and 0.051 is taken off for its bias at 75d10992a, the last hand-graded commit. No file was graded by hand.",
-        "The automatic grader's 3.479 on all 656 files and its 32 C and D files are not comparable to the hand 3.298: a different set of files (122 more), a wider scale that uses more of the low end, and a calibration with mean absolute error 0.029 and a +0.051 bias at the last hand-graded commit.",
-        "3.714 (A-) on 2026-12-08 uses the 12-07 method unchanged: the same 534 files, rubric and +0.051 bias, rechecked at 75d10992a. One scope change since 12-07: vendored folders (vendor/, node_modules/) are not graded (#1886). None of the 534 files is vendored, so the estimate is the same either way; on all graded files it moved the 1eb17a777 baseline from 3.486 to 3.499."
+        "Owner, 2026-12-08 (R57): the grader's +0.051 bias correction is removed, and no adjustment is added to or taken off a code score again. Every point of the series is now the automatic grader's number: 11-26 to 11-27 are the grader at each hand-graded commit (2.815 to 3.349, hand 2.868 to 3.298, in the labels), 12-07 is 3.493 (was 3.44 after the correction) and 12-08 is 3.765 (was 3.714). On the new series 11-27 ends at B+ (3.349), not B, and 12-07 is B+ either way.",
+        "The automatic grader's 3.479 on all 656 files (12-07) and 3.771 on all 694 (12-08) cover more files than the 534 of the series, so they are not set beside it.",
+        "One scope change on 12-08: vendored folders (vendor/, node_modules/) are not graded (#1886). None of the 534 files is vendored, so the series is the same either way."
       ]
     },
     {
