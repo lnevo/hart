@@ -1608,12 +1608,12 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/scripts/bean_comment_prose.py"
-label = "bean_comment_prose.py"
+id = "jmri/layouts/hart/scripts/bean_comment_format.py"
+label = "bean_comment_format.py"
 kind = "generator"
 status = "live"
-path = "jmri/layouts/hart/scripts/bean_comment_prose.py"
-desc = "The block, turnout and occupancy sensor comment tables of check_bean_comments.py, with the 100-series plant numbers in their prose renamed to Switch N."
+path = "jmri/layouts/hart/scripts/bean_comment_format.py"
+desc = "check_bean_comments.py's comment grammar: LCOS Node, OU and Ports comments rewritten to the pipe form or built from port ids, head user names, and the userName and comment edits of a bean's XML text."
 links = [
   { to = "jmri/layouts/hart/scripts/check_bean_comments.py", label = "imports" },
 ]
