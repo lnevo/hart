@@ -55,6 +55,9 @@ class BadFiles(unittest.TestCase):
     def test_an_empty_code(self) -> None:
         self.assert_stops("shipment_code,on_hand_pairs\nA,1\n ,0\n", r":3: shipment_code is empty")
 
+    def test_a_code_with_spaces_around_it(self) -> None:
+        self.assert_stops("shipment_code,on_hand_pairs\nA ,1\n", r":2: shipment_code 'A ' has spaces around it")
+
     def test_a_missing_column(self) -> None:
         self.assert_stops("shipment_code,status\nA,ok\n", "has no on_hand_pairs column")
 

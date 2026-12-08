@@ -160,6 +160,8 @@ def read_inventory(path: Path = INVENTORY) -> dict[str, int]:
     """{shipment_code: on_hand_pairs} of the inventory."""
     try:
         return {code: int(r["on_hand_pairs"] or 0) for code, r in waybill_inventory.read(path).items()}
+    except waybill_inventory.InventoryError as exc:
+        raise CardPipelineError(str(exc)) from exc
     except ValueError as exc:
         raise CardPipelineError(f"cannot read the waybill inventory {path}: {exc}") from exc
 

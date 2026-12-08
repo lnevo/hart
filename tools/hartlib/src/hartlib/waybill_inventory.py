@@ -36,9 +36,11 @@ def read_table(path: Path = PATH) -> tuple[list[str], list[dict[str, str]]]:
     for line, row in enumerate(rows, start=2):
         if None in row:
             raise InventoryError(f"{path}:{line}: more cells than the header")
-        code = (row[KEY] or "").strip()
-        if not code:
+        code = row[KEY] or ""
+        if not code.strip():
             raise InventoryError(f"{path}:{line}: {KEY} is empty")
+        if code != code.strip():
+            raise InventoryError(f"{path}:{line}: {KEY} {code!r} has spaces around it")
         if code in seen:
             raise InventoryError(f"{path}:{line}: {KEY} {code} is already on line {seen[code]}")
         seen[code] = line
@@ -46,4 +48,4 @@ def read_table(path: Path = PATH) -> tuple[list[str], list[dict[str, str]]]:
 
 
 def read(path: Path = PATH) -> dict[str, dict[str, str]]:
-    return {row[KEY].strip(): row for row in read_table(path)[1]}
+    return {row[KEY]: row for row in read_table(path)[1]}
