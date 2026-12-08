@@ -250,9 +250,7 @@ def _on_write(args: Args) -> None:
 
 
 def _on_remove(args: Args) -> None:
-    p = _path(args[0])
-    if p is not None:
-        _write("w", p)
+    _on_write(args[:1])
 
 
 def _spawn(argv: object, cwd: object, env: object) -> None:
@@ -467,6 +465,8 @@ from traced_read import (  # noqa: E402,F401
     _ROOT_FORMS,
     Trace,
     _abs,
+    _modified_since,
+    _replay_cmd,
     _root_forms,
     _skip_prefixes,
     changed_since,

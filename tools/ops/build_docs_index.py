@@ -103,37 +103,59 @@ def _plain_text(text: str) -> str:
     return re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
 
 
-def summarize(text: str) -> str:
-    """One-line summary of a Markdown text, or '' when it has none (see the module docstring for the rule)."""
-    lines = [ln.strip() for ln in text.splitlines()]
-    for line in lines[:OVERRIDE_LINES]:
-        if line.startswith("summary:"):
-            return _cap(_plain_text(line[len("summary:") :]))
-    after_heading = in_fence = in_comment = in_block = False
+class _Skips:
+    def __init__(self) -> None:
+        self.fence = self.comment = False
+
+    def inside(self, line: str) -> bool:
+        if self.fence:
+            self.fence = not line.startswith("```")
+            return True
+        if self.comment:
+            self.comment = "-->" not in line
+            return True
+        return False
+
+    def opens(self, line: str) -> bool:
+        if line.startswith("```"):
+            self.fence = True
+            return True
+        if line.startswith("<!--"):
+            self.comment = "-->" not in line
+            return True
+        return False
+
+
+def _first_paragraph(lines: list[str]) -> list[str]:
+    start = next((i + 1 for i, line in enumerate(lines) if line.startswith("# ")), len(lines))
+    skips = _Skips()
+    in_block = False
     paragraph: list[str] = []
-    for line in lines:
-        if not after_heading:
-            after_heading = line.startswith("# ")
-        elif in_fence:
-            in_fence = not line.startswith("```")
-        elif in_comment:
-            in_comment = "-->" not in line
-        elif not line:
+    for line in lines[start:]:
+        if skips.inside(line):
+            continue
+        if not line:
             if paragraph:
                 break
             in_block = False
-        elif in_block:
+        elif in_block or skips.opens(line):
             continue
-        elif line.startswith("```"):
-            in_fence = True
-        elif line.startswith("<!--"):
-            in_comment = "-->" not in line
         elif _skipped(line):
             if paragraph:
                 break
             in_block = True
         else:
             paragraph.append(line)
+    return paragraph
+
+
+def summarize(text: str) -> str:
+    """One-line summary of a Markdown text, or '' when it has none (see the module docstring for the rule)."""
+    lines = [ln.strip() for ln in text.splitlines()]
+    for line in lines[:OVERRIDE_LINES]:
+        if line.startswith("summary:"):
+            return _cap(_plain_text(line[len("summary:") :]))
+    paragraph = _first_paragraph(lines)
     return _cap(_first_sentence(_plain_text(" ".join(paragraph)))) if paragraph else ""
 
 
