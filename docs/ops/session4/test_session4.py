@@ -31,6 +31,26 @@ def test_every_sign_sheet_holds_all_signs():
     assert len(pages) == 1 and all(">" + cp["name"] + "<" in pages[0] for cp in cps)
 
 
+def test_text_and_rect_defaults_and_style_keywords():
+    assert make_signs.t(1, 2, "A&B", 3) == (
+        '<text x="1.00" y="2.00" font-family="Helvetica, Arial, sans-serif" font-size="3" font-weight="bold" '
+        'fill="#000" text-anchor="middle">A&amp;B</text>'
+    )
+    assert 'text-anchor="start"' in make_signs.t(1, 2, "s", 3, anchor="start")
+    assert 'transform="rotate(90 1 2)"' in make_signs.t(1, 2, "s", 3, rot=90)
+    assert make_signs.rect(1, 2, 3, 4) == (
+        '<rect x="1.00" y="2.00" width="3.00" height="4.00" fill="none" stroke="#000" stroke-width="0.3"/>'
+    )
+    assert make_signs.rect(1, 2, 3, 4, "#fff", stroke="#888", sw=0.2, dash="1,1").endswith(
+        'stroke="#888" stroke-width="0.2" stroke-dasharray="1,1"/>'
+    )
+
+
+def test_chips_wrap_four_to_a_row():
+    got = make_signs.chips(0, 0, [{"hex": "#111"}] * 5, 7, 1)
+    assert len(got) == 5 and 'x="0.00" y="8.00"' in got[4]
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):
