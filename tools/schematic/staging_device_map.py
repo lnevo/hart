@@ -562,7 +562,7 @@ def _row_problems(
     except (cdm.DeviceMasterError, railroad.FactsError) as exc:
         raise StagingMapError(str(exc)) from exc
     # staging's rows cross no level but a helix block's, whose cp lists the places it joins
-    return cdm.row_problems(lines, cps, paths.rel(device_map), ends_cps={}, places=places), cps.get(str(LEVEL), set())
+    return cdm.row_problems(lines, cps, paths.rel(device_map), cdm.CpRules({}, places)), cps.get(str(LEVEL), set())
 
 
 def track_runs(keys: drawing_keys.Keys) -> TrackRuns:

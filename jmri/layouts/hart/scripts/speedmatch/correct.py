@@ -168,6 +168,20 @@ class Profile(NamedTuple):
     skipped: list[SkippedStep]
 
 
+class Speeds(NamedTuple):
+    measured: float | None
+    target: float | None
+
+
+class Correction(NamedTuple):
+    tol: float = TOLERANCE
+    gain: float = 1.0
+    max_ratio: float = 1.5
+
+
+ONE_ROUND = Correction()
+
+
 def interp(x: float, pts: Iterable[tuple[float, float]]) -> float | None:
     """Linear interpolation over (step, speed) points. None outside the measured range:
     nothing is extrapolated, above or below."""
@@ -185,11 +199,10 @@ def _add_note(row: AnchorRow, text: str) -> None:
     row["note"] = (row["note"] + "; " if row["note"] else "") + text
 
 
-def _anchor(
-    k: int, old: int, step: float, m: float | None, t: float | None, tol: float, gain: float, max_ratio: float
-) -> tuple[AnchorRow, int]:
+def _anchor(k: int, old: int, step: float, speeds: Speeds, correction: Correction) -> tuple[AnchorRow, int]:
     """The row of entry k and the value the measurement asks for, before the rising pass. A raise never lowers the
     entry and a cut never raises it, whatever the rounding or the 1..255 clamp do."""
+    m, t = speeds
     row: AnchorRow = {
         "k": k,
         "cv": CV_START + k - 1,
@@ -202,6 +215,7 @@ def _anchor(
         "note": "",
         "kind": "keep",
     }
+    tol, gain, max_ratio = correction
     val = old
     if not m or not t or m <= 0 or t <= 0:
         row["note"] = "no usable measurement (outside the measured steps or none)"
@@ -257,18 +271,16 @@ def propose(
     table: Sequence[int | str],
     measured: Mapping[int, float],
     target: Mapping[int, float],
-    tol: float = TOLERANCE,
-    gain: float = 1.0,
-    max_ratio: float = 1.5,
+    correction: Correction = ONE_ROUND,
 ) -> Report:
     """Propose a corrected table.
 
     table     28 current values (CV67..CV94)
     measured  {step: mm/s} of the loco being corrected, with the current table
     target    {step: mm/s} to match (e.g. 2121's profile in the paired direction)
-    tol       relative tolerance (0.03 = 3%)
-    gain      1.0 applies the whole measured ratio; less applies a fraction
-    max_ratio the largest factor one round may apply to an entry (and its inverse)
+    correction.tol        relative tolerance (0.03 = 3%)
+    correction.gain       1.0 applies the whole measured ratio; less applies a fraction
+    correction.max_ratio  the largest factor one round may apply to an entry (and its inverse)
 
     SpeedTableError for a table that is not 28 entries.
     """
@@ -278,7 +290,7 @@ def propose(
     anchors: list[AnchorRow] = []
     raw: list[int] = []
     for k, (old, step) in enumerate(zip(table, ANCHOR_STEPS), start=1):
-        row, val = _anchor(k, int(old), step, interp(step, mp), interp(step, tp), tol, gain, max_ratio)
+        row, val = _anchor(k, int(old), step, Speeds(interp(step, mp), interp(step, tp)), correction)
         anchors.append(row)
         raw.append(val)
     _start_low_raises(raw, anchors)
@@ -529,7 +541,7 @@ def run(a: argparse.Namespace) -> int:
     ]
     if not measured or not target:
         raise ProfileError("no profile rows for %s %s or for the target" % (a.loco, a.direction))
-    rep = propose(table, measured, target, a.tol, a.gain)
+    rep = propose(table, measured, target, Correction(a.tol, a.gain))
     prop = proposal(a.loco, rep, a.round, a.max_rounds, a.tol)
     prop["skipped_steps"] = skipped
     _write_outputs(Path(a.out), prop, rep, skipped)

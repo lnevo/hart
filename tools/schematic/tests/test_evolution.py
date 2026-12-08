@@ -40,7 +40,7 @@ class DefaultFolderTest(unittest.TestCase):
 
     def test_without_media_it_stops_and_makes_nothing(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(evolution, "REPO", Path(d)):
-            with self.assertRaises(SystemExit) as stop:
+            with self.assertRaises(evolution.EvolutionError) as stop:
                 evolution.default_folder()
             self.assertIn("media", str(stop.exception))
             self.assertEqual([], list(Path(d).iterdir()))
@@ -176,7 +176,7 @@ class SiteTest(unittest.TestCase):
 
     def test_no_ffmpeg_stops_with_a_message(self):
         with mock.patch.object(evolution.shutil, "which", return_value=None):
-            with self.assertRaises(SystemExit) as e:
+            with self.assertRaises(evolution.EvolutionError) as e:
                 evolution.site([], [], Path("."))
         self.assertIn("ffmpeg not found", str(e.exception))
 

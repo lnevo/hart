@@ -62,15 +62,14 @@ class Master(unittest.TestCase):
 class RowRules(Master):
     def test_the_committed_rows_hold_on_every_level(self):
         self.assertEqual({r["level"] for _n, r in self.lines}, {"1", "2", "3"})
-        self.assertEqual(cdm.row_problems(self.lines, self.cps, places=self.places), [])
+        self.assertEqual(cdm.row_problems(self.lines, self.cps, rules=cdm.CpRules(places=self.places)), [])
         self.assertEqual(cdm.check_rows(self.lines, self.helix), [])
 
     def test_a_cp_is_one_of_its_levels(self):
         got = cdm.row_problems(
             self.edited({("2", "Switch 107"): dict(cp="CP 201"), ("1", "OS Switch 9"): dict(cp="CP 107")}),
             self.cps,
-            ends_cps={},
-            places=self.places,
+            rules=cdm.CpRules(ends_cps={}, places=self.places),
         )
         self.assertProblem(r"Switch 107 \(level 2, turnout\): cp 'CP 201' is no level 2 control point", got)
         self.assertProblem(r"OS Switch 9 \(level 1, block\): cp 'CP 107' is no level 1 control point", got)
@@ -79,7 +78,7 @@ class RowRules(Master):
         """A line block lists the stations or control points it joins (build_device_map.line_cp), of any level (a
         helix block joins two); each is a station of stations.csv or a control point of interlockings.csv."""
         got = cdm.row_problems(
-            self.edited({("1", "Track Barn"): dict(cp="Barn;Nowhere")}), self.cps, places=self.places
+            self.edited({("1", "Track Barn"): dict(cp="Barn;Nowhere")}), self.cps, rules=cdm.CpRules(places=self.places)
         )
         self.assertEqual(
             got,
@@ -90,7 +89,9 @@ class RowRules(Master):
         )
         self.assertEqual(
             cdm.row_problems(
-                self.edited({("1", "Track Barn"): dict(cp="West Yard;CP 127")}), self.cps, places=self.places
+                self.edited({("1", "Track Barn"): dict(cp="West Yard;CP 127")}),
+                self.cps,
+                rules=cdm.CpRules(places=self.places),
             ),
             [],
         )
@@ -101,9 +102,11 @@ class RowRules(Master):
         ends = self.ends()
         self.assertEqual(ends["Track 127-221"], {"CP 127", "CP 201"})
         self.assertFalse(hasattr(cdm, "KNOWN_CP"))
-        self.assertEqual(cdm.row_problems(self.lines, self.cps, ends_cps=ends, places=self.places), [])
+        self.assertEqual(
+            cdm.row_problems(self.lines, self.cps, rules=cdm.CpRules(ends_cps=ends, places=self.places)), []
+        )
         # every line block lists its places now, so none leans on its end switches
-        self.assertEqual(cdm.row_problems(self.lines, self.cps, ends_cps={}, places=self.places), [])
+        self.assertEqual(cdm.row_problems(self.lines, self.cps, rules=cdm.CpRules(ends_cps={}, places=self.places)), [])
 
     def test_a_line_blocks_places_are_the_rules_inputs(self):
         """Each place a line block lists is at one of its end switches or a station whose tracks name it (the rule's
@@ -114,12 +117,13 @@ class RowRules(Master):
             line_places = cdm.line_block_places(cdm.block_end_switches(cdm.master_lines()))
         self.assertEqual(line_places["Track W-1"], {"Brick Plane", "West Yard"})
         self.assertEqual(line_places["Track Helix Inner"], {"Princess", "CP 127"})
-        self.assertEqual(cdm.row_problems(self.lines, self.cps, places=self.places, line_places=line_places), [])
+        self.assertEqual(
+            cdm.row_problems(self.lines, self.cps, rules=cdm.CpRules(places=self.places, line_places=line_places)), []
+        )
         got = cdm.row_problems(
             self.edited({("1", "Track Barn"): dict(cp="CP 201"), ("3", "BS 127-221"): dict(cp="CP 201;CP 107")}),
             self.cps,
-            places=self.places,
-            line_places=line_places,
+            rules=cdm.CpRules(places=self.places, line_places=line_places),
         )
         self.assertProblem(
             r"Track Barn \(level 1, block\): cp names CP 201, at no end switch of Track Barn and named "

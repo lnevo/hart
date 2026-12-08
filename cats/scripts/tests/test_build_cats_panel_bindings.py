@@ -466,7 +466,7 @@ class MainAndUpper(unittest.TestCase):
         bands[1][1]["strands"]["e24"]["cm"] = 398.1
         row = block
         self.assertEqual(
-            B.inside_os(bands, FakeP({}), 0, "Track 101-103", row("Track 101AC-103AA")),
+            B.inside_os(bands, FakeP({}), 0, "Track 101-103", row("Track 101AC-103AA").trial),
             "inside its switches' OS blocks on the desk (3.4 cm, too short at one cell per grid unit for a block)",
         )
         # a track key joined to an OS block counts as inside it; a long one says why it has no block
@@ -475,16 +475,16 @@ class MainAndUpper(unittest.TestCase):
         )
         self.assertIn(
             "398.1 cm, too short at one cell per grid unit",
-            B.inside_os(bands, FakeP({("track", "b1:e24"): None}), 0, "Track 101-111", row("Track 101BC-103AB")),
+            B.inside_os(bands, FakeP({("track", "b1:e24"): None}), 0, "Track 101-111", row("Track 101BC-103AB").trial),
         )
         with self.assertRaisesRegex(B.CatsPanelError, "Track X: its schematic track e28 is a desk block"):
-            B.inside_os(bands, FakeP({("track", "b1:e28"): None}), 0, "Track X", row("Track 101AC-103AA"))
+            B.inside_os(bands, FakeP({("track", "b1:e28"): None}), 0, "Track X", row("Track 101AC-103AA").trial)
         with self.assertRaisesRegex(
             B.CatsPanelError, "Track Y: its schematic track e99 has no desk block and does not run between switches"
         ):
-            B.inside_os(bands, FakeP({}), 0, "Track Y", row("Track 101AB-end #3"))  # e99 ends at a bumper
+            B.inside_os(bands, FakeP({}), 0, "Track Y", row("Track 101AB-end #3").trial)  # e99 ends at a bumper
         with self.assertRaisesRegex(B.CatsPanelError, "Track Z: the device map's tracks .* are not all drawn"):
-            B.inside_os(bands, FakeP({}), 0, "Track Z", row("Track 101AC-103AA", "Track 500A-501A"))
+            B.inside_os(bands, FakeP({}), 0, "Track Z", row("Track 101AC-103AA", "Track 500A-501A").trial)
 
     def test_staging_and_dark_blocks_never_take_one_name(self):
         B.check_apart({"West": {"name": "Track West"}}, {"OS 101": {"name": "OS Switch 101"}})

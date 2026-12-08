@@ -248,9 +248,7 @@ class RemoteHeavy(unittest.TestCase):
         return capacity.run_heavy_or_remote(
             ["./tools/check.sh"],
             self.lines.append,
-            snap=lambda: mac,
-            remote=lambda: remote,
-            pushed=lambda: pushed,
+            capacity.HeavyProbes(lambda: mac, lambda: remote, lambda: pushed),
             run=run,
             local=local,
         )
@@ -359,7 +357,11 @@ class Wait(unittest.TestCase):
         clock, lines = Clock(), list[str]()
         loads = iter([8.0, 8.0, 8.0, 2.0])
         go, line = capacity.wait_for(
-            "edit", 1800, snap=lambda: snap(load1=next(loads)), sleep=clock.sleep, now=clock.now, say=lines.append
+            "edit",
+            1800,
+            snap=lambda: snap(load1=next(loads)),
+            clock=capacity.Clock(clock.sleep, clock.now),
+            say=lines.append,
         )
         self.assertTrue(go)
         self.assertTrue(line.startswith("go: 6 edit slot(s) free"), line)
@@ -373,7 +375,9 @@ class Wait(unittest.TestCase):
             seen.append(clock.t)
             return snap(load1=8.0 + len(seen) / 10)
 
-        go, line = capacity.wait_for("edit", 1200, snap=busy, sleep=clock.sleep, now=clock.now, say=lambda _: None)
+        go, line = capacity.wait_for(
+            "edit", 1200, snap=busy, clock=capacity.Clock(clock.sleep, clock.now), say=lambda _: None
+        )
         self.assertFalse(go)
         self.assertEqual(len(seen), 41)
         self.assertLessEqual(seen[-1] - seen[0], 1200)
@@ -429,8 +433,7 @@ class Wait(unittest.TestCase):
             "edit",
             3600,
             snap=lambda: snap(load1=8.0),
-            sleep=late,
-            now=clock.now,
+            clock=capacity.Clock(late, clock.now),
             say=lambda _: said.append(clock.t - 1000.0),
         )
         self.assertEqual(len(said), 12, said)

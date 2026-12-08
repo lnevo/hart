@@ -145,37 +145,50 @@ class LaneState:
     done: bool = False
 
 
-def lane_states(evs: Iterable[Mapping[str, Any]], prs: Iterable[Mapping[str, Any]]) -> dict[tuple[str, str], LaneState]:
-    found: dict[tuple[str, str], LaneState] = {}  # why: keyed by lanes.lane_key, as make lanes keys a lane
-    branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a worktree's removal by branch only
-    for ev in evs:
-        kind, branch = ev.get("kind"), str(ev.get("branch") or "")
-        named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
-        if all(named):
-            key = lanes.lane_key(*named)
-            if kind == "worktree" and branch:
-                branches[branch] = key
-            if kind not in ("lane", "note") and not (kind == "worktree" and ev.get("status") in DONE):
-                continue
-        elif kind in ("worktree", "lane") and branch in branches and ev.get("status") in DONE:
-            key = branches[branch]
-        else:
-            continue
-        ln = found.setdefault(key, LaneState(named[1] or key[1]))
-        if kind in ("lane", "worktree") and ev.get("status"):
-            ln.done = ev["status"] in DONE
-        if kind == "note":
-            if ev.get("eta"):
-                ln.eta_at = work.eta_at(str(ev["eta"]), str(ev["at"]))  # why: an ETA note never reopens an ended lane
-            if work.MERGED_NOTE.match(str(ev.get("text", ""))):
-                ln.done = True
+def event_lane(ev: Mapping[str, Any], branches: dict[str, tuple[str, str]]) -> tuple[str, str] | None:
+    kind, branch = ev.get("kind"), str(ev.get("branch") or "")
+    named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
+    if all(named):
+        key = lanes.lane_key(*named)
+        if kind == "worktree" and branch:
+            branches[branch] = key
+        if kind not in ("lane", "note") and not (kind == "worktree" and ev.get("status") in DONE):
+            return None
+        return key
+    if kind in ("worktree", "lane") and branch in branches and ev.get("status") in DONE:
+        return branches[branch]
+    return None
+
+
+def apply_event(ln: LaneState, ev: Mapping[str, Any]) -> None:
+    kind = ev.get("kind")
+    if kind in ("lane", "worktree") and ev.get("status"):
+        ln.done = ev["status"] in DONE
+    if kind == "note":
+        if ev.get("eta"):
+            ln.eta_at = work.eta_at(str(ev["eta"]), str(ev["at"]))  # why: an ETA note never reopens an ended lane
+        if work.MERGED_NOTE.match(str(ev.get("text", ""))):
+            ln.done = True
+
+
+def merged_pr_lanes(prs: Iterable[Mapping[str, Any]]) -> set[tuple[str, str]]:
     states: dict[tuple[str, str], set[str]] = {}
     for pr in prs:
         named_pr = lanes.pr_lane(dict(pr))
         if named_pr:
             states.setdefault(lanes.lane_key(*named_pr), set()).add(str(pr.get("state")))
-    for key, seen in states.items():
-        if key in found and "MERGED" in seen and "OPEN" not in seen:
+    return {key for key, seen in states.items() if "MERGED" in seen and "OPEN" not in seen}
+
+
+def lane_states(evs: Iterable[Mapping[str, Any]], prs: Iterable[Mapping[str, Any]]) -> dict[tuple[str, str], LaneState]:
+    found: dict[tuple[str, str], LaneState] = {}  # why: keyed by lanes.lane_key, as make lanes keys a lane
+    branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a worktree's removal by branch only
+    for ev in evs:
+        key = event_lane(ev, branches)
+        if key is not None:
+            apply_event(found.setdefault(key, LaneState(str(ev.get("lane") or "") or key[1])), ev)
+    for key in merged_pr_lanes(prs):
+        if key in found:
             found[key].done = True
     return found
 

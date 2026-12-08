@@ -27,6 +27,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/agent")
 import triage  # noqa: E402
+from capacity import Clock  # noqa: E402
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 HEAD = triage.Head(branch="agent/claude/topic", sha=SHA)
@@ -185,7 +186,7 @@ class Concurrency(unittest.TestCase):
                 live[0] -= 1
             return triage.Result(f, "WRONG", text="WRONG\nno")
 
-        cap = triage.SessionCap(10, count=lambda: 0, settle=0)
+        cap = triage.SessionCap(10, count=lambda: 0, waits=triage.CapWaits(settle=0))
         with contextlib.redirect_stdout(io.StringIO()):
             results = triage.run_all([finding(f"f{i}") for i in range(9)], work, jobs=3, cap=cap)
         self.assertEqual(peak[0], 3)
@@ -193,7 +194,9 @@ class Concurrency(unittest.TestCase):
 
     def test_waits_while_at_the_session_cap(self) -> None:
         counts, slept = iter([10, 11, 9]), list[float]()
-        cap = triage.SessionCap(10, count=lambda: next(counts), sleep=slept.append, poll=15, settle=0)
+        cap = triage.SessionCap(
+            10, count=lambda: next(counts), clock=Clock(slept.append), waits=triage.CapWaits(poll=15, settle=0)
+        )
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             triage.run_all([finding("only")], lambda f: triage.Result(f, "WRONG"), jobs=3, cap=cap)
@@ -208,7 +211,7 @@ class Concurrency(unittest.TestCase):
             clock[0] += s
 
         cap = triage.SessionCap(
-            10, count=lambda: 12, sleep=sleep, poll=15, settle=0, max_wait=60, clock=lambda: clock[0]
+            10, count=lambda: 12, clock=Clock(sleep, lambda: clock[0]), waits=triage.CapWaits(15, 0, 60)
         )
         ran: list[triage.Finding] = []
 
@@ -226,7 +229,9 @@ class Concurrency(unittest.TestCase):
     def test_a_start_waits_while_capacity_has_no_room(self) -> None:
         rooms = iter([False, False, True])
         slept: list[float] = []
-        cap = triage.SessionCap(10, count=lambda: 0, sleep=slept.append, poll=15, settle=0, room=lambda: next(rooms))
+        cap = triage.SessionCap(
+            10, count=lambda: 0, clock=Clock(slept.append), waits=triage.CapWaits(15, 0), room=lambda: next(rooms)
+        )
         self.assertTrue(cap.wait("f1"))
         self.assertEqual(slept, [15, 15])
 
@@ -251,7 +256,7 @@ class Concurrency(unittest.TestCase):
         def work(f: triage.Finding) -> triage.Result:
             raise RuntimeError("bad")
 
-        cap = triage.SessionCap(10, count=lambda: 0, settle=0)
+        cap = triage.SessionCap(10, count=lambda: 0, waits=triage.CapWaits(settle=0))
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             results = triage.run_all([finding("x")], work, jobs=1, cap=cap)
         self.assertEqual(results[0].verdict, triage.NOT_VERIFIED)

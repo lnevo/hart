@@ -25,6 +25,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
+import device_map_staging  # noqa: E402
 from hartlib import devices  # noqa: E402
 
 GENERATED = os.path.realpath(devices.MASTER)
@@ -72,7 +73,9 @@ class TheStagingRows(unittest.TestCase):
     def test_staging_rows_read_the_field_file_and_never_the_generated_one(self):
         names = bdm.staging_part_names()  # the name memory: the generated file, read before the watch
         with opens() as got:
-            rows, drawn = bdm.staging_rows(self.bands, self.joined, self.runs, part_names=names)
+            rows, drawn = bdm.staging_rows(
+                self.bands, self.joined, self.runs, sources=device_map_staging.StagingSources(part_names=names)
+            )
         self.assertNotIn(GENERATED, got)
         self.assertIn(FIELD, got)
         self.assertGreater(len(rows), 100)

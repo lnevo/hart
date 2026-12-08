@@ -432,7 +432,9 @@ class HomeMasts(unittest.TestCase):
             patch(mr, "signalled_spurs", lambda found, cp_of: set()),
             patch(mast_routes, "facing_on_route", lambda band, n, p, cps: ["9"] if (n, p) in facing else []),
         ):
-            got = mp.home_masts([("Staging level", {}, {})], {}, [], {}, set(), levels={"Staging level": 1})
+            got = mp.home_masts(
+                mp.Drawn([("Staging level", {}, {})], {}, [], {"Staging level": 1}), mp.HomeRules({}), set()
+            )
         return [(m["name"], m["kind"], m["heads"]) for m in got]
 
     def test_kind_from_heads_and_running_track(self):
@@ -478,14 +480,11 @@ class Intermediates(unittest.TestCase):
         run = run or (("N39", "B"), self.SEQ, ("N37", "A"))
         found = [track("Track K", [run[0], run[2]], (("sw", "39"), ("sw", "37")), main=main)]
         return mp.intermediates(
-            bands or self.bands(),
-            found,
+            mp.Drawn(bands or self.bands(), {}, found, levels or {"Staging level": 1}),
             {0: [run]},
-            {0: {"os": self.OS}},
-            self.CM if cm is None else cm,
+            mp.Blocks({0: {"os": self.OS}}, self.CM if cm is None else cm),
             self.CPS if cps is None else cps,
             set(running),
-            levels or {"Staging level": 1},
         )
 
     def test_a_pair_at_the_boundary_named_from_its_milepost(self):
@@ -578,14 +577,11 @@ class Intermediates(unittest.TestCase):
             )
         ]
         got = mp.intermediates(
-            [("Main level", band, {})],
-            found,
+            mp.Drawn([("Main level", band, {})], {}, found, {"Main level": 2}),
             {0: [run]},
-            {0: {"os": {"N1": "OS Switch 107"}}},
-            cm,
+            mp.Blocks({0: {"os": {"N1": "OS Switch 107"}}}, cm),
             {"107": "CP 107"},
             set(),
-            {"Main level": 2},
         )
         self.assertEqual(
             {(m["name"], m["dir"], m["facing"], m["protects"]) for m in got},
@@ -634,9 +630,8 @@ class Virtual(unittest.TestCase):
     HOME = [dict(name="120RA", band=0, node="N5", leg="A")]
 
     def virtual(self, runs=None, home=None):
-        return mp.virtual_masts(
-            self.bands(), {}, self.HOME if home is None else home, runs or self.RUNS, self.CM, {"Main level": 2}
-        )
+        drawn = mp.Drawn(self.bands(), {}, [], {"Main level": 2})
+        return mp.virtual_masts(drawn, self.HOME if home is None else home, runs or self.RUNS, self.CM)
 
     def test_a_bumper_mast_where_a_route_reaches_a_buffer_stop_first(self):
         got = {m["name"]: (m["facing"], m["switch"], m["dir"], m["total"], m["needed_by"]) for m in self.virtual()}
@@ -657,7 +652,9 @@ class Virtual(unittest.TestCase):
     def test_a_facing_block_that_is_not_a_track_stops(self):
         runs = {0: [(("N5", "C"), ["Spur X"], ("E3", "E"))] + self.RUNS[0][:2]}
         with self.assertRaisesRegex(MapError, "buffer stop E3 on 'Main level': .*'Spur X' is not one"):
-            mp.virtual_masts(self.bands(), {}, self.HOME, runs, {**self.CM, "Spur X": 1.0}, {"Main level": 2})
+            mp.virtual_masts(
+                mp.Drawn(self.bands(), {}, [], {"Main level": 2}), self.HOME, runs, {**self.CM, "Spur X": 1.0}
+            )
 
     def test_two_buffer_stops_named_from_one_track_stop(self):
         runs = {0: [(("N5", "C"), ["Track 101 Spur 1"], ("E3", "E"))] + self.RUNS[0][:2]}

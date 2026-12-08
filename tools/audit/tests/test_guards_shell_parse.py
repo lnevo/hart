@@ -313,6 +313,15 @@ class SpelledCommands(unittest.TestCase):
         self.assertEqual(self.spelled("R=/v; bash -c '$R x'"), [("$R", "x")])
         self.assertEqual(self.spelled("C='/a b'; $C x"), [("$C", "x")])
 
+    def test_any_single_quoted_lead_value_is_read_only_when_asked_and_never_spelled(self) -> None:
+        text = 'cd /w; Q=\'.[] | "\\(.a) $b"\'; R=/v; gh api x --jq "$Q"'
+        self.assertEqual(shell_parse.lead_values(text), {})
+        self.assertEqual(shell_parse.lead_values(text, quoted=True), {"Q": '.[] | "\\(.a) $b"', "R": "/v"})
+        self.assertIn(("gh", "api", "x", "--jq", "$Q"), self.spelled(text))
+        for changed in ("Q='.x'; z; Q=y", "Q='.x'; unset Q", "Q='.x'; eval z", "Q='.x'; for Q in a; do z; done"):
+            with self.subTest(text=changed):
+                self.assertNotIn("Q", shell_parse.lead_values(changed, quoted=True))
+
 
 if __name__ == "__main__":
     unittest.main()

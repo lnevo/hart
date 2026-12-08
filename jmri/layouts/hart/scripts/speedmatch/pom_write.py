@@ -229,10 +229,10 @@ def _run():
                 time.sleep(0.2)
                 return ("ok" if status == jmri.ProgListener.OK else "failed"), text
 
-            guard.execute(plan, write_cv, apply=_APPLY,
-                          consists_broken=_G.get("CONSISTS_BROKEN", False) is True,
-                          roster_old_ok=_G.get("ROSTER_OLD_OK", False) is True,
-                          rollback_path=_G.get("ROLLBACK"), ledger=ledger, ledger_file=ledger_file, log=L)
+            switches = guard.Switches(apply=_APPLY, consists_broken=_G.get("CONSISTS_BROKEN", False) is True,
+                                      roster_old_ok=_G.get("ROSTER_OLD_OK", False) is True)
+            files = guard.RunFiles(rollback_path=_G.get("ROLLBACK"), ledger=ledger, ledger_file=ledger_file)
+            guard.execute(plan, write_cv, switches, files, log=L)
         except R as e:
             L("REFUSED %s" % e)
     except _ANY as e:

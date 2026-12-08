@@ -36,8 +36,10 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "panel-stamps"
@@ -221,22 +223,23 @@ def unstampable(root: Path = ROOT) -> str | None:
     return None
 
 
-def digest(
-    label: str,
-    cmd,
-    patterns,
-    root: Path = ROOT,
-    publishes: bool = False,
-    hasher=None,
-    extra: str = "",
-    files=None,
-    plugin: str | None = None,
-) -> str:
-    """The sha256 over a job's label and command line, the Python, SCHEMATIC_REQUIRED, the plugin's state, `extra`, the
-    merge base with origin/main when `publishes`, and every file `patterns` name.
-    `hasher(path)` may stand in for reading the file (a cache keyed on its size and mtime); `files` replaces the expansion
-    of `patterns` (a caller that walks a wide tree and prunes it); `plugin` replaces plugin_state(root) (a caller that
-    checks many jobs at one moment and works it out once)."""
+class Job(NamedTuple):
+    label: str
+    cmd: Sequence[str]
+    patterns: Sequence[str]
+    publishes: bool = False
+    extra: str = ""
+
+
+class Place(NamedTuple):
+    root: Path = ROOT
+    store: Path = STORE
+
+
+def digest(job: Job, root: Path = ROOT) -> str:
+    """The sha256 over `job`'s label and command line, the Python, SCHEMATIC_REQUIRED, the plugin's state, its
+    `extra`, the merge base with origin/main when it publishes, and every file its patterns name."""
+    label, cmd, patterns, publishes, extra = job
     h = hashlib.sha256()
 
     def put(tag: str, text: str) -> None:
@@ -246,14 +249,13 @@ def digest(
     put("cmd", " ".join(cmd))
     put("python", f"{sys.version_info[:3]} {os.path.realpath(sys.executable)} {os.environ.get('PYTHONPATH', '')}")
     put("schematic-required", os.environ.get("SCHEMATIC_REQUIRED", ""))
-    put("plugin", plugin_state(root) if plugin is None else plugin)
+    put("plugin", plugin_state(root))
     if extra:
         put("extra", extra)
     if publishes:
         put("merge-base", _git("merge-base", "HEAD", "origin/main", cwd=root))
-    hasher = hasher or (lambda p: hashlib.sha256(p.read_bytes()).hexdigest())
-    for p in files if files is not None else expand(patterns, root):
-        put(p.relative_to(root).as_posix(), hasher(p))
+    for p in expand(patterns, root):
+        put(p.relative_to(root).as_posix(), hashlib.sha256(p.read_bytes()).hexdigest())
     return h.hexdigest()
 
 
@@ -272,7 +274,7 @@ def key(name: str, cmd, root: Path, programs: list[str], gits: list) -> str:
         pat for k, pats in step.programs.items() if any(k.lower() in p.lower() for p in programs) for pat in pats
     ]
     extra = f"programs={','.join(programs)}\ngit={','.join(traced.git_replay(gits, str(root)))}"
-    return digest(name, cmd, (*step.outputs, *CODE, *extra_pats), root, step.publishes, extra=extra)
+    return digest(Job(name, cmd, (*step.outputs, *CODE, *extra_pats), step.publishes, extra), root)
 
 
 def _file(name: str, store: Path) -> Path:
@@ -299,11 +301,10 @@ def snapshot(root: Path = ROOT) -> str:
     return traced.snapshot(root, plugin_state(root))
 
 
-def record(
-    name: str, trace_log, cmd=(), root: Path = ROOT, store: Path = STORE, before: str | None = None
-) -> str | None:
-    """Record `name`'s stamp from `trace_log`; None when recorded, else why not (and any old stamp is dropped).
-    `before` is the snapshot() taken before the step ran: a different one now records nothing."""
+def record(name: str, trace_log, cmd=(), place: Place = Place(), before: str | None = None) -> str | None:
+    """Record `name`'s stamp from `trace_log` in `place`; None when recorded, else why not (and any old stamp is
+    dropped). `before` is the snapshot() taken before the step ran: a different one now records nothing."""
+    root, store = place
     reason = unstampable(root)
     if reason is None and before is not None and before != snapshot(root):
         reason = "HEAD, origin/main or the plugin changed while the step ran"
@@ -358,11 +359,30 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     action, name, rest = argv[0], argv[1], argv[2:]
     if action == "forget":  # needs no manifest: a failed step's stamp goes even when panels.toml is broken
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
-            print(f"panel_stamps.py: {name!r} is not a step name", file=sys.stderr)
-            return 2
-        forget(name)
+        return _forget_cli(name)
+    unknown = _unknown_step(name)
+    if unknown is not None:
+        return unknown
+    if action == "current":
+        return 0 if is_current(name, rest) else 1
+    if action == "why":
+        print(why_not_current(name, rest) or "current")
         return 0
+    if action == "record":
+        return _record_cli(name, rest)
+    forget(name)
+    return 0
+
+
+def _forget_cli(name: str) -> int:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
+        print(f"panel_stamps.py: {name!r} is not a step name", file=sys.stderr)
+        return 2
+    forget(name)
+    return 0
+
+
+def _unknown_step(name: str) -> int | None:
     try:
         known = steps()
     except StepsError as err:
@@ -371,25 +391,21 @@ def main(argv: list[str] | None = None) -> int:
     if name not in known:
         print(f"panel_stamps.py: no step {name!r} (known: {', '.join(known)})", file=sys.stderr)
         return 2
-    if action == "current":
-        return 0 if is_current(name, rest) else 1
-    if action == "why":
-        print(why_not_current(name, rest) or "current")
-        return 0
-    if action == "record":
-        if rest[:1] != ["--trace"] or len(rest) < 2:
-            print("panel_stamps.py record NAME --trace LOG [--snapshot FILE] [CMD ...]", file=sys.stderr)
-            return 2
-        log, rest = rest[1], rest[2:]
-        before = None
-        if rest[:1] == ["--snapshot"] and len(rest) >= 2:
-            snap = Path(rest[1])
-            before, rest = (snap.read_text().strip() if snap.is_file() else "missing"), rest[2:]
-        reason = record(name, log, rest, before=before)
-        if reason:
-            print(f"   {name}: not stamped: {reason}")
-        return 0
-    forget(name)
+    return None
+
+
+def _record_cli(name: str, rest: list[str]) -> int:
+    if rest[:1] != ["--trace"] or len(rest) < 2:
+        print("panel_stamps.py record NAME --trace LOG [--snapshot FILE] [CMD ...]", file=sys.stderr)
+        return 2
+    log, rest = rest[1], rest[2:]
+    before = None
+    if rest[:1] == ["--snapshot"] and len(rest) >= 2:
+        snap = Path(rest[1])
+        before, rest = (snap.read_text().strip() if snap.is_file() else "missing"), rest[2:]
+    reason = record(name, log, rest, before=before)
+    if reason:
+        print(f"   {name}: not stamped: {reason}")
     return 0
 
 
