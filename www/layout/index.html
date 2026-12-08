@@ -28,6 +28,9 @@
     </div>
     <div class="toolbar">
       <input id="layout-search" type="search" placeholder="Search switch or mast…">
+      <label class="cp-pick" for="cp-pick">Control point</label>
+      <select id="cp-pick" class="cp-pick" aria-describedby="cp-status"><option value="">Whole map</option></select>
+      <p class="sr-only" id="cp-status" role="status"></p>
       <label class="chip"><input type="checkbox" data-kind="turnout" checked> Switches</label>
       <label class="chip"><input type="checkbox" data-kind="signal" checked> Masts</label>
       <div class="zoom-controls" aria-label="Map zoom">

@@ -2100,6 +2100,11 @@ main:not(.full-bleed) .btn-ghost:hover {
   border-radius: 2px;
 }
 
+/* The control-point menu is for a phone only (the 600px block below shows it). */
+.cp-pick {
+  display: none;
+}
+
 .hotspot.dim {
   opacity: 0.18;
 }
@@ -4874,6 +4879,32 @@ html.zoomer-open body {
     aspect-ratio: auto !important;
     height: 70vh;
     max-height: none;
+  }
+
+  /* A dot at the map's edge reaches 20px past it; the gap keeps that clear of the zoom buttons above. */
+  .explorer-page .toolbar {
+    margin-bottom: 1.5rem;
+  }
+
+  /* The control-point menu: a labelled select with a 40px target, and a line saying what the map now shows. */
+  label.cp-pick {
+    display: block;
+    flex-basis: 100%;
+    margin-bottom: -0.25rem;
+    font-weight: 600;
+  }
+
+  select.cp-pick {
+    display: block;
+    flex-basis: 100%;
+    min-height: 2.5rem;
+  }
+
+  /* The Switches and Masts checkboxes: the box itself is 40px, as on the crew sheets. */
+  label.chip input {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: 0;
   }
 }
 
