@@ -25,10 +25,14 @@ location, track and load each STS location, station and commodity stands for.
 **Check names against JMRI** marks any that JMRI does not have. Save when done.
 
 HART's settings are kept in the repo as
-`jmri/layouts/hart/data/sts_jmri_ops_settings.json`. To restore them, paste that
-file into the **Settings file** box at the bottom of the page and save. After
-changing the settings on the page, copy the box back into that file and commit
-it.
+`jmri/layouts/hart/data/sts_jmri_ops_settings.json`, with the JMRI address as
+`RPi-JMRI.local` (ruling R26 keeps LAN addresses out of the repo). To restore
+them, run `python3 tools/hosts/sts_jmri_ops_settings.py restore`, which prints
+the file with `HART_JMRI_JSON` filled in; paste that into the **Settings file**
+box at the bottom of the page and save. After changing the settings on the page,
+copy the box into a file and run
+`python3 tools/hosts/sts_jmri_ops_settings.py save <file>`, which writes the repo
+copy with `RPi-JMRI.local` again, then commit it.
 
 ## Refreshing JMRI
 

@@ -108,6 +108,10 @@ grep -qx 'autologin-user=pi' "$m/etc/lightdm/lightdm.conf.d/hart-autologin.conf"
 w="$m/etc/systemd/system/multi-user.target.wants"
 # Enable links are absolute paths into the image, so test the link, not its target.
 for s in wifi-watchdog mosquitto smbd nmbd docker ssh; do [[ -L "$w/$s.service" ]] && ok "$s enabled" || bad "$s not enabled"; done
+grep -qE '^GW=[0-9.]+$' "$m/etc/default/wifi-watchdog" 2>/dev/null \
+  && ok "wifi-watchdog router set" || bad "wifi-watchdog has no GW: set HART_PI_WIFI_GW in tools/env/hart.env and rebuild"
+grep -qE '^ALT="[0-9. ]+"$' "$m/etc/default/wifi-watchdog" 2>/dev/null \
+  && ok "wifi-watchdog alternate hosts set" || bad "wifi-watchdog has no ALT: set HART_PI_WIFI_ALT in tools/env/hart.env and rebuild"
 [[ -L "$w/lcos-bridge.service" ]] && bad "lcos-bridge enabled" || ok "lcos-bridge off"
 [[ -f "$m/etc/cloud/cloud-init.disabled" ]] && ok "cloud-init disabled" || bad "cloud-init not disabled"
 [[ ! -e "$m/usr/local/lib/hart/display-setup.sh" ]] && ok "build-only display-setup.sh removed" || bad "display-setup.sh left in the image"
