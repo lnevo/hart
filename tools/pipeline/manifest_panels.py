@@ -21,6 +21,7 @@ from manifest_base import (
     _edges,
     _entries,
     _path_list_problems,
+    field_problems,
     glob_regex,
     path_problem,
     read,
@@ -105,21 +106,7 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
         if not bad:
             step = _panel_step(entry)
             first = boxes.setdefault(step.box, step)
-            text = [k for k in PANEL_BOX_TEXT if k in entry]
-            if first is step and len(text) != len(PANEL_BOX_TEXT):
-                bad.append(
-                    f"{who}: {', '.join(k for k in PANEL_BOX_TEXT if k not in entry)}: missing (the first "
-                    f"step drawn in box {step.box} gives its {', '.join(PANEL_BOX_TEXT)})"
-                )
-            elif first is not step and text:
-                bad.append(f"{who}: {', '.join(text)}: step {first.name!r} gives box {step.box}'s text; drop it here")
-            if first.script != step.script:
-                bad.append(
-                    f"{who}: box: {step.box} is the box of step {first.name!r}, which runs {first.script}, not "
-                    f"{step.script}"
-                )
-            if where is not None and first is step and step.domain not in where.domains:
-                bad.append(f"{who}: domain: {step.domain!r} is not a map domain ({', '.join(sorted(where.domains))})")
+            bad += [f"{who}: {msg}" for msg in _box_problems(entry, step, first, where)]
             steps.append(step)
         problems += bad
     if problems:
@@ -132,23 +119,39 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
     return tuple(steps)
 
 
+def _box_problems(entry: dict, step: PanelStep, first: PanelStep, where: Repo | None) -> list[str]:
+    out = []
+    text = [k for k in PANEL_BOX_TEXT if k in entry]
+    if first is step and len(text) != len(PANEL_BOX_TEXT):
+        out.append(
+            f"{', '.join(k for k in PANEL_BOX_TEXT if k not in entry)}: missing (the first "
+            f"step drawn in box {step.box} gives its {', '.join(PANEL_BOX_TEXT)})"
+        )
+    elif first is not step and text:
+        out.append(f"{', '.join(text)}: step {first.name!r} gives box {step.box}'s text; drop it here")
+    if first.script != step.script:
+        out.append(f"box: {step.box} is the box of step {first.name!r}, which runs {first.script}, not {step.script}")
+    if where is not None and first is step and step.domain not in where.domains:
+        out.append(f"domain: {step.domain!r} is not a map domain ({', '.join(sorted(where.domains))})")
+    return out
+
+
 def _panel_problems(entry: dict, where: Repo | None) -> list[str]:
-    out = [f"{key}: not a field (fields: {', '.join(PANEL_FIELDS)})" for key in sorted(set(entry) - set(PANEL_FIELDS))]
-    for key, (kind, required) in PANEL_FIELDS.items():
-        if key not in entry:
-            if required:
-                out.append(f"{key}: missing")
-        elif not isinstance(entry[key], kind) or (kind is str and not entry[key].strip()):
-            out.append(
-                f"{key}: must be {'true or false' if kind is bool else 'a ' + kind.__name__}"
-                f"{'' if kind is not str else ' with text'}, not {entry[key]!r}"
-            )
+    out = field_problems(entry, PANEL_FIELDS)
     if out:
         return out
     if not NAME_RE.fullmatch(entry["name"]):
         out.append(f"name: {entry['name']!r} must be lower case letters, digits and hyphens (stamps key on it)")
     if entry["mode"] not in PANEL_MODES:
         out.append(f"mode: {entry['mode']!r} is not one of {', '.join(PANEL_MODES)}")
+    out += _panel_cmd_problems(entry, where)
+    for key in PANEL_EDGE_KEYS:
+        out += [f"{key}: {msg}" for msg in _panel_edge_problems(entry.get(key, []), key, where)]
+    return out + _panel_list_problems(entry, where)
+
+
+def _panel_cmd_problems(entry: dict, where: Repo | None) -> list[str]:
+    out = []
     cmd, check_args = entry["cmd"], entry["check_args"]
     words_bad = [w for w in (*cmd, *check_args) if not isinstance(w, str) or not PANEL_WORD_RE.fullmatch(w)]
     if words_bad:
@@ -176,8 +179,11 @@ def _panel_problems(entry: dict, where: Repo | None) -> list[str]:
                 out.append(f"box: {why or f'{box} is the script cmd runs; drop box'}")
             elif where is not None and box not in where.files:
                 out.append(f"box: {box} is not a tracked file")
-    for key in PANEL_EDGE_KEYS:
-        out += [f"{key}: {msg}" for msg in _panel_edge_problems(entry.get(key, []), key, where)]
+    return out
+
+
+def _panel_list_problems(entry: dict, where: Repo | None) -> list[str]:
+    out = []
     outputs = {
         i if isinstance(i, str) else i.get("path") for i in entry.get("outputs", []) if isinstance(i, (str, dict))
     }  # any other item is named by _panel_edge_problems above
@@ -318,12 +324,8 @@ def writer_problems(
     return out
 
 
-def panel_order_problems(steps) -> list[str]:
-    """Why the steps' file order is not one make panels can run, or []. Each writer of a file a step reads comes
-    before it, unless the step updates that file itself or names the writer in the input's written_later; two steps
-    write one file only when both list it in updates; a written_later name is a step that writes that file later."""
+def _both_write_problems(steps) -> list[str]:
     out: list[str] = []
-    index = {s.name: i for i, s in enumerate(steps)}
     for i, a in enumerate(steps):
         for b in steps[i + 1 :]:
             out.extend(
@@ -333,6 +335,15 @@ def panel_order_problems(steps) -> list[str]:
                 for ob in b.outputs
                 if _overlap(oa.path, ob.path) and not (oa.path in a.updates and ob.path in b.updates)
             )
+    return out
+
+
+def panel_order_problems(steps) -> list[str]:
+    """Why the steps' file order is not one make panels can run, or []. Each writer of a file a step reads comes
+    before it, unless the step updates that file itself or names the writer in the input's written_later; two steps
+    write one file only when both list it in updates; a written_later name is a step that writes that file later."""
+    out = _both_write_problems(steps)
+    index = {s.name: i for i, s in enumerate(steps)}
     for r, reader in enumerate(steps):
         later = dict(reader.written_later)
         for item in reader.inputs:
