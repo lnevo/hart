@@ -151,7 +151,7 @@ def _difference_kind(row: Mapping[str, Any], kept: bool) -> str:
 
 def _route_rows(
     entry: dict[str, Any], h: standard.HeadStandard, setup: Setup, turnouts: list[dict[str, Any]], blocks: list[dict]
-) -> tuple[list[tuple[str, str]], list[dict[str, str]]]:
+) -> tuple[list[tuple[str | None, str | None]], list[dict[str, Any]]]:
     entered = {b["sensor"]: b["set"] for b in blocks if not b.get("not_entered")}
     checks = [rules.Check(t["name"], t["clear"], t["otherwise"]) for t in turnouts]
     cases = []
