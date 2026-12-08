@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import io
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -99,6 +103,17 @@ class Plan(unittest.TestCase):
         self.assertEqual(DB.status(DB.plan([pr(1)]), None), "running", "a listing alone is not a failed land")
         self.assertEqual(DB.status(DB.plan([]), []), "done")
         self.assertEqual(DB.log_text(DB.plan([]), []), "batch: no open Dependabot PR")
+
+    def test_an_unwritable_events_folder_exits_2_like_a_plan_failure(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        blocker = Path(tmp.name) / "file"
+        blocker.write_text("")
+        self.enterContext(mock.patch.object(DB, "open_prs", return_value=[]))
+        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(blocker / "events")}))
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(DB.main(["--log"]), 2)
+        self.assertIn("dependabot batch: log: ", err.getvalue())
 
 
 if __name__ == "__main__":
