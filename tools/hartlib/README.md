@@ -621,6 +621,12 @@ The broker and JMRI JSON settings:
 `mqtt_broker()`, `mqtt_port()`, `jmri_json_url()`, `read_env_file()`, `env_file_path()`,
 `PI_HOST`. The lookup order is in the module docstring.
 
+### `hartlib.sts_settings`
+
+The STS jmri_ops settings copy, `jmri/layouts/hart/data/sts_jmri_ops_settings.json`: `read_settings()`,
+`write_settings()`, `restore(text, live_url())` (the copy with `HART_JMRI_JSON` filled in) and
+`save(pasted, tracked_url())` (the copy with `RPi-JMRI.local` again). `tools/hosts/sts_jmri_ops_settings.py` runs them.
+
 ## Old paths
 
 `jmri/layout_paths.py`, `tools/ops/lib/hart_hosts.py` and `tools/ops/lib/hart_paths.py` are gone; import hartlib.

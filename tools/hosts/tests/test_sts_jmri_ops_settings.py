@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,9 +14,10 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib import sts_settings as tool  # noqa: E402
 
 hartlib.root.use("tools/hosts")
-import sts_jmri_ops_settings as tool  # noqa: E402
+import sts_jmri_ops_settings as cli  # noqa: E402
 
 TRACKED = "http://RPi-JMRI.local:12080"
 LIVE = "http://10.1.2.3:12080"
@@ -53,6 +57,15 @@ class StsJmriOpsSettingsTest(unittest.TestCase):
             tool.save('{"connection": {}}', TRACKED)
         with self.assertRaises(tool.SettingsError):
             tool.save("not json", TRACKED)
+
+    def test_the_command_reports_a_settings_error_and_exits_1(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pasted = Path(tmp) / "pasted.json"
+            pasted.write_text("not json", encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(cli.main(["save", str(pasted)]), 1)
+        self.assertIn("the pasted settings are not JSON", err.getvalue())
 
 
 if __name__ == "__main__":
