@@ -74,7 +74,7 @@ class Export(unittest.TestCase):
                 "%.3f RUN loco=1 direction=forward\n" % T
             )
             (Path(d) / "moveto_CSX_1_20260101_000000.log").write_text("%.3f x\n" % T)
-            with self.assertRaises(SystemExit):
+            with self.assertRaises(ex.ExportError):
                 ex.export(d, Path(d) / "out", labels(d))
 
     def test_moveto_logs_are_not_read(self):
@@ -90,7 +90,7 @@ class Export(unittest.TestCase):
             name = "steprun_CSX_2121_forward_20260101_000000.log"
             (Path(d) / name).write_text("not a log line\n")
             lab = labels(d, {name: {"level": "used", "headline": "Used", "text": "x"}})
-            with self.assertRaises(SystemExit) as cm:
+            with self.assertRaises(ex.ExportError) as cm:
                 ex.export(d, out, lab)
             self.assertIn(name, str(cm.exception))
             self.assertEqual((out / "index.json").read_text(), '{"runs": []}')
@@ -118,8 +118,17 @@ class Export(unittest.TestCase):
             self.assertFalse((out / "runs" / (skipped[:-4] + ".json")).exists())
 
     def test_an_unknown_level_is_refused(self):
-        with tempfile.TemporaryDirectory() as d, self.assertRaises(SystemExit):
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(ex.ExportError):
             ex.load_labels(labels(d, {"a.log": {"level": "maybe", "headline": "", "text": ""}}))
+
+    def test_main_stops_with_the_export_error_as_its_message(self):
+        with tempfile.TemporaryDirectory() as d:
+            name = "steprun_CSX_1_forward_20260101_000000.log"
+            (Path(d) / name).write_text("%.3f RUN loco=1 direction=forward\n" % T)
+            with self.assertRaises(SystemExit) as cm:
+                ex.main([d, "--labels", str(labels(d)), "--out", str(Path(d) / "out")])
+            self.assertEqual(str(cm.exception), "no label for: " + name)
+            self.assertFalse((Path(d) / "out").exists())
 
 
 class Replay(unittest.TestCase):
