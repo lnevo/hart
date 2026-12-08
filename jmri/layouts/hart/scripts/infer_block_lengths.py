@@ -40,6 +40,7 @@ import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -70,23 +71,25 @@ SENSOR_ROWS = {sensor[3:]: row for sensor, row in analyze.LOOP}  # loop1
 REF_BLOCK = next(iter(SENSOR_ROWS))
 
 
-def route_rows(route):
+def route_rows(route: str) -> dict[str, str]:
     """{sensor without "BS ": csv row} for a route, in running order."""
     return {sensor[3:]: row for sensor, row in analyze.route_loop(route)}
 
 
-def route_ref(route):
+def route_ref(route: str) -> str:
     """The lap reference block: each route's first sensor (loop1: East Ext)."""
     return REF_BLOCK if route == DEFAULT_ROUTE else next(iter(route_rows(route)))
 
 
-def lap_shares(rows, min_step=MIN_STEP, ref=REF_BLOCK, blocks=None):
+def lap_shares(
+    rows: list[dict[str, str]], min_step: int = MIN_STEP, ref: str = REF_BLOCK, blocks: list[str] | None = None
+) -> dict[str, list[float]]:
     """Return {block: [share of lap time, one per lap]} from block_events rows."""
-    blocks = set(blocks or SENSOR_ROWS)
-    laps = defaultdict(dict)
+    wanted = set(blocks or SENSOR_ROWS)
+    laps: defaultdict[tuple[str, ...], dict[str, float]] = defaultdict(dict)
     doubled = set()
     for r in rows:
-        if int(r["step"]) < min_step or r["block"] not in blocks:
+        if int(r["step"]) < min_step or r["block"] not in wanted:
             continue
         key = (r["loco"], r["log"], r["step"], r["lap_index"])
         if r["block"] in laps[key]:
@@ -94,15 +97,15 @@ def lap_shares(rows, min_step=MIN_STEP, ref=REF_BLOCK, blocks=None):
         laps[key][r["block"]] = float(r["transit_s"])
     for key in doubled:
         del laps[key]
-    full = [lap for lap in laps.values() if len(lap) == len(blocks)]
+    full = [lap for lap in laps.values() if len(lap) == len(wanted)]
     if not full:
         raise ValueError("no complete laps")
     ref_share = statistics.median(lap[ref] / sum(lap.values()) for lap in full)
     shares = defaultdict(list)
     for lap in laps.values():
-        if len(lap) == len(blocks):
+        if len(lap) == len(wanted):
             total, scale = sum(lap.values()), 1.0
-        elif len(lap) == len(blocks) - 1 and ref not in lap:
+        elif len(lap) == len(wanted) - 1 and ref not in lap:
             total, scale = sum(lap.values()), 1.0 - ref_share
         else:
             continue  # partial lap
@@ -112,7 +115,7 @@ def lap_shares(rows, min_step=MIN_STEP, ref=REF_BLOCK, blocks=None):
     return shares
 
 
-def infer(rows, loop_mm: float, **kw):
+def infer(rows: list[dict[str, str]], loop_mm: float, **kw: Any) -> dict[str, tuple[float, float, int]]:
     """Return {block: (median mm, half-range mm, n laps)}; loop_mm is the route's plan length (plan(route))."""
     out = {}
     for b, s in lap_shares(rows, **kw).items():
@@ -126,6 +129,7 @@ _ORDER = list(SENSOR_ROWS)
 ROUTE_FROM_SW5 = _ORDER[_ORDER.index("Switch 5") :] + _ORDER[: _ORDER.index("Switch 5")]
 # route -> the run a measured row names (block_lengths_measured.csv `run`)
 RUN = {"loop1": "loop1 laps", "loop2": "loop2 passes"}
+PASS_TARGETS = ("Switch 7", "Switch 13")  # the sections a timed pass places
 
 
 def plan(route: str) -> plan_routes.RoutePlan:
@@ -138,13 +142,18 @@ def plan(route: str) -> plan_routes.RoutePlan:
     return routes[route]
 
 
-def route_from_sw5(route):
+def route_from_sw5(route: str) -> list[str]:
     names = list(route_rows(route))
     i = names.index("Switch 5")
     return names[i:] + names[:i]
 
 
-def pinned(result, loop_mm: float, turnouts: dict[str, int], route=ROUTE_FROM_SW5):
+def pinned(
+    result: dict[str, tuple[float, float, int]],
+    loop_mm: float,
+    turnouts: dict[str, int],
+    route: list[str] = ROUTE_FROM_SW5,
+) -> dict[str, tuple[float, float, int]]:
     """Re-fit the timed lengths so each turnout's OS centre lands on the plan's turnout centre.
 
     Between two plan turnouts, the timed positions are scaled to the plan distance between
@@ -161,7 +170,7 @@ def pinned(result, loop_mm: float, turnouts: dict[str, int], route=ROUTE_FROM_SW
     xs = [xs[-1] - total] + xs + [xs[0] + total]
     ys = [ys[-1] - loop_mm] + ys + [ys[0] + loop_mm]
 
-    def to_plan(x):
+    def to_plan(x: float) -> float:
         for k in range(len(xs) - 1):
             if xs[k] <= x <= xs[k + 1]:
                 return ys[k] + (x - xs[k]) / (xs[k + 1] - xs[k]) * (ys[k + 1] - ys[k])
@@ -175,7 +184,13 @@ def pinned(result, loop_mm: float, turnouts: dict[str, int], route=ROUTE_FROM_SW
     return out
 
 
-def locate(result, turnouts, route, targets=("Switch 7", "Switch 13"), anchor="Switch 15"):
+def locate(
+    result: dict[str, tuple[float, float, int]],
+    turnouts: dict[str, int],
+    route: list[str],
+    targets: tuple[str, ...] = ("Switch 7", "Switch 13"),
+    anchor: str = "Switch 15",
+) -> dict[str, tuple[float, float]]:
     """Where the target sections' centres fall along the route, in mm from Switch 5's points
     (the plan frame the pins use), and their distance from the anchor's centre (positive =
     before the anchor along the route). result is the pinned() output. Returns
@@ -188,43 +203,64 @@ def locate(result, turnouts, route, targets=("Switch 7", "Switch 13"), anchor="S
     return {t: (centre[t], centre[anchor] - centre[t]) for t in targets}
 
 
-def pass_centres(events, route, pins, targets=("Switch 7", "Switch 13"), frm="Switch 5", to="Switch 15", path=None):
+def _bare(name: str) -> str:
+    return name[3:] if name.startswith("BS ") else name
+
+
+def _pass_ends(route: str, pins: dict[str, float], between: dict[str, str]) -> tuple[str, str]:
+    frm, to = _bare(between.pop("frm", "Switch 5")), _bare(between.pop("to", "Switch 15"))
+    if between:
+        raise TypeError(f"pass_centres() got unexpected keyword arguments {sorted(between)}")
+    for n in (frm, to):
+        if n not in pins:
+            raise ValueError(f"{n} is not a pin on the {route} plan; the pins are {', '.join(sorted(pins))}")
+    return frm, to
+
+
+def _pass_sign(seq: list[str], first: dict[str, float], ends: tuple[str, str], path: list[str] | None) -> int:
+    frm, to = ends
+    if not path:
+        return 1 if first[to] > first[frm] else -1
+    want = [_bare(n) for n in path]
+    lit = sorted((first[n], n) for n in want if n in first)
+    got = [n for _, n in lit]
+    if got != want:
+        raise ValueError(
+            "the sensors lit in the order "
+            + ",".join(got)
+            + " but the logged PATH is "
+            + ",".join(want)
+            + " (the loco went the wrong way, or a sensor was missed)"
+        )
+    return 1 if len(want) > 1 and seq[(seq.index(want[0]) + 1) % len(seq)] == want[1] else -1
+
+
+def pass_centres(
+    events: list[tuple[float, str]],
+    route: str,
+    pins: dict[str, float],
+    path: list[str] | None = None,
+    **between: str,
+) -> dict[str, Any]:
     """Place the targets' centres from one timed pass (pass_runner.py), the loco at one speed
     between the two pins. events: [(epoch, "BS ...")] ACTIVE events, the first of each sensor
     counts. A section's centre time is halfway between its entry and the entry of the next
     section in the direction of travel; the pins' centres sit at pins[frm] and pins[to] (mm
     from Switch 5's points), so a target's position is a straight-line interpolation on those
-    times. frm and to must be pins of the route (BS prefix allowed); path, when the log has one,
-    is the sensors expected from frm to to in order, and the order the sensors lit must match it.
+    times. between: frm and to (default Switch 5 and Switch 15), pins of the route (BS prefix allowed); path,
+    when the log has one, is the sensors expected from frm to to in order, and the order the sensors lit must match it.
     Returns {"speed": mm/s, target: (centre mm, mm before OS Switch 15's centre), ...}."""
-    frm, to = (n[3:] if n.startswith("BS ") else n for n in (frm, to))
-    for n in (frm, to):
-        if n not in pins:
-            raise ValueError(f"{n} is not a pin on the {route} plan; the pins are {', '.join(sorted(pins))}")
+    frm, to = _pass_ends(route, pins, between)
     seq = route_from_sw5(route)
-    first = {}
+    first: dict[str, float] = {}
     for t, name in events:
-        first.setdefault(name[3:] if name.startswith("BS ") else name, t)
+        first.setdefault(_bare(name), t)
     for need in (frm, to):
         if need not in first:
             raise ValueError(f"the pass never lit BS {need}")
-    if path:
-        want = [n[3:] if n.startswith("BS ") else n for n in path]
-        lit = sorted((first[n], n) for n in want if n in first)
-        got = [n for _, n in lit]
-        if got != want:
-            raise ValueError(
-                "the sensors lit in the order "
-                + ",".join(got)
-                + " but the logged PATH is "
-                + ",".join(want)
-                + " (the loco went the wrong way, or a sensor was missed)"
-            )
-        sign = 1 if len(want) > 1 and seq[(seq.index(want[0]) + 1) % len(seq)] == want[1] else -1
-    else:
-        sign = 1 if first[to] > first[frm] else -1  # +1: the route's own order
+    sign = _pass_sign(seq, first, (frm, to), path)
 
-    def centre(s):
+    def centre(s: str) -> float:
         nxt = seq[(seq.index(s) + sign) % len(seq)]
         if s not in first or nxt not in first:
             raise ValueError(f"no entry time for BS {s if s not in first else nxt}")
@@ -234,14 +270,20 @@ def pass_centres(events, route, pins, targets=("Switch 7", "Switch 13"), frm="Sw
     if t0 == t1:
         raise ValueError("the pass has no time between the pins")
     per_s = (pins[to] - pins[frm]) / (t1 - t0)
-    out = {"speed": abs(per_s)}
-    for tg in targets:
+    out: dict[str, Any] = {"speed": abs(per_s)}
+    for tg in PASS_TARGETS:
         pos = pins[frm] + (centre(tg) - t0) * per_s
         out[tg] = (pos, pins["Switch 15"] - pos)
     return out
 
 
-def measured_rows(result, route=DEFAULT_ROUTE, only=None, date=EVENTS_DATE, plan=block_lengths.PLAN):
+def measured_rows(
+    result: dict[str, tuple[float, float, int]],
+    route: str = DEFAULT_ROUTE,
+    only: set[str] | None = None,
+    date: str = EVENTS_DATE,
+    plan: Path = block_lengths.PLAN,
+) -> tuple[list[block_lengths.Measured], dict[str, float]]:
     """The measured file's rows with the new lengths, not yet written: each of the route's blocks (only: the sensors
     to write, default all of the route's) gets its measured length, the run (RUN) and `date`; every other row
     is kept. Returns (rows, mm by block name)."""
@@ -260,9 +302,9 @@ def measured_rows(result, route=DEFAULT_ROUTE, only=None, date=EVENTS_DATE, plan
     return list(have.values()), mm
 
 
-def report_passes(logs, route, pins):
-    """Print each pass's placement, then the mean and the difference of the passes."""
-    found = []
+def report_passes(logs: list[Path], route: str, pins: dict[str, float]) -> int:
+    """Print each pass's placement, then the mean and the difference of the passes. Returns the usable passes."""
+    found: list[tuple[dict, dict]] = []
     for p in logs:
         for ps in analyze.parse_pass_log(Path(p).read_text().splitlines(), Path(p).name):
             try:
@@ -280,9 +322,7 @@ def report_passes(logs, route, pins):
                 print(
                     f"  OS {t} centre {pos:.0f} mm from Switch 5's points, {before:.0f} mm before OS Switch 15's centre"
                 )
-    if not found:
-        raise SystemExit("no usable pass in the logs")
-    for t in ("Switch 7", "Switch 13"):
+    for t in ("Switch 7", "Switch 13") if found else ():
         pos = [r[t][0] for _, r in found]
         before = [r[t][1] for _, r in found]
         print(
@@ -291,9 +331,10 @@ def report_passes(logs, route, pins):
         )
         if len(found) > 1:
             print(f"  passes differ by {max(pos) - min(pos):.0f} mm (last minus first {pos[-1] - pos[0]:+.0f} mm)")
+    return len(found)
 
 
-def main():
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--route", choices=sorted(analyze.ROUTES), default=analyze.DEFAULT_ROUTE)
     ap.add_argument(
@@ -323,6 +364,42 @@ def main():
     ap.add_argument(
         "--locate", action="store_true", help="print where the OS Switch 7 and 13 section centres fall along the route"
     )
+    return ap
+
+
+def _check_events(ap: argparse.ArgumentParser, a: argparse.Namespace) -> None:
+    if a.events is None:
+        if a.route != DEFAULT_ROUTE:
+            ap.error("--events is required for %s" % a.route)
+        a.events = EVENTS
+        a.date = a.date or EVENTS_DATE
+    if a.apply and not a.date:
+        ap.error("--apply with --events needs --date, the date of the run")
+
+
+def _print_lengths(route: str, result: dict, loop_mm: float) -> None:
+    print(f"{route}: {'sensor':30} {'mm':>8} {'+-mm':>6} {'in':>7} {'laps':>5}")
+    for sensor in route_from_sw5(route):
+        mm, spread, n = result[sensor]
+        print(f"{sensor:36} {mm:8.0f} {spread:6.0f} {mm / MM_PER_IN:7.1f} {n:5d}")
+    print(f"{'total':36} {sum(v[0] for v in result.values()):8.0f}   (plan loop {loop_mm:.0f})")
+
+
+def _rows_to_write(route: str, names: dict[str, str], result: dict, overwrite: bool) -> set[str] | None:
+    if route == DEFAULT_ROUTE:
+        return None
+    owned = set(SENSOR_ROWS)  # loop 1 owns its 17 rows
+    operating = block_lengths.operating_lengths()  # measured where there is one, else the plan length
+    print("rows on both routes (loop 1 value from the block lengths, this run beside it):")
+    for s in names:
+        if s in owned:
+            old = operating[names[s]] * MM_PER_IN
+            print(f"  {s:34} loop1 {old:7.0f} mm   {route} {result[s][0]:7.0f} mm   {result[s][0] - old:+6.0f}")
+    return set(names) if overwrite else set(names) - owned
+
+
+def main() -> None:
+    ap = _parser()
     a = ap.parse_args()
     route = a.route
     try:
@@ -332,14 +409,10 @@ def main():
     if a.pass_log:
         if not a.locate or route != "loop2":
             ap.error("--pass-log goes with --locate and --route loop2")
-        return report_passes(a.pass_log, route, pins)
-    if a.events is None:
-        if route != DEFAULT_ROUTE:
-            ap.error("--events is required for %s" % route)
-        a.events = EVENTS
-        a.date = a.date or EVENTS_DATE
-    if a.apply and not a.date:
-        ap.error("--apply with --events needs --date, the date of the run")
+        if not report_passes(a.pass_log, route, pins):
+            raise SystemExit("no usable pass in the logs")
+        return
+    _check_events(ap, a)
     names = route_rows(route)
     result = pinned(
         infer(
@@ -349,21 +422,8 @@ def main():
         pins,
         route_from_sw5(route),
     )
-    print(f"{route}: {'sensor':30} {'mm':>8} {'+-mm':>6} {'in':>7} {'laps':>5}")
-    for sensor in route_from_sw5(route):
-        mm, spread, n = result[sensor]
-        print(f"{sensor:36} {mm:8.0f} {spread:6.0f} {mm / MM_PER_IN:7.1f} {n:5d}")
-    print(f"{'total':36} {sum(v[0] for v in result.values()):8.0f}   (plan loop {loop_mm:.0f})")
-    only = None
-    if route != DEFAULT_ROUTE:
-        owned = set(SENSOR_ROWS)  # loop 1 owns its 17 rows
-        operating = block_lengths.operating_lengths()  # measured where there is one, else the plan length
-        print("rows on both routes (loop 1 value from the block lengths, this run beside it):")
-        for s in names:
-            if s in owned:
-                old = operating[names[s]] * MM_PER_IN
-                print(f"  {s:34} loop1 {old:7.0f} mm   {route} {result[s][0]:7.0f} mm   {result[s][0] - old:+6.0f}")
-        only = set(names) if a.overwrite else set(names) - owned
+    _print_lengths(route, result, loop_mm)
+    only = _rows_to_write(route, names, result, a.overwrite)
     if a.locate:
         for t, (pos, before) in locate(result, pins, route_from_sw5(route)).items():
             print(
