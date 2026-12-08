@@ -123,26 +123,26 @@ class Main(unittest.TestCase):
 
 class Steps(unittest.TestCase):
     def test_add_note_joins_with_a_semicolon(self):
-        row, _ = correct._anchor(1, 10, 4.5, None, None, 0.03, 1.0, 1.5)
+        row, _ = correct._anchor(1, 10, 4.5, correct.Speeds(None, None), correct.ONE_ROUND)
         correct._add_note(row, "x")
         self.assertEqual(row["note"], "no usable measurement (outside the measured steps or none); x")
-        blank, _ = correct._anchor(1, 10, 4.5, 100.0, 100.0, 0.03, 1.0, 1.5)
+        blank, _ = correct._anchor(1, 10, 4.5, correct.Speeds(100.0, 100.0), correct.ONE_ROUND)
         correct._add_note(blank, "x")
         self.assertEqual(blank["note"], "x")
 
     def test_anchor_raise_cut_and_keep(self):
-        raised, v = correct._anchor(1, 10, 4.5, 50.0, 100.0, 0.03, 1.0, 1.5)
+        raised, v = correct._anchor(1, 10, 4.5, correct.Speeds(50.0, 100.0), correct.ONE_ROUND)
         self.assertEqual((raised["kind"], v), ("raise", 15))
-        cut, v = correct._anchor(1, 10, 4.5, 200.0, 100.0, 0.03, 1.0, 1.5)
+        cut, v = correct._anchor(1, 10, 4.5, correct.Speeds(200.0, 100.0), correct.ONE_ROUND)
         self.assertEqual((cut["kind"], v), ("cut", 7))
-        floor, v = correct._anchor(1, 1, 4.5, 200.0, 100.0, 0.03, 1.0, 1.5)
+        floor, v = correct._anchor(1, 1, 4.5, correct.Speeds(200.0, 100.0), correct.ONE_ROUND)
         self.assertEqual((floor["kind"], v, floor["note"]), ("cut", 1, "already at the floor"))
-        kept, v = correct._anchor(1, 10, 4.5, 101.0, 100.0, 0.03, 1.0, 1.5)
+        kept, v = correct._anchor(1, 10, 4.5, correct.Speeds(101.0, 100.0), correct.ONE_ROUND)
         self.assertEqual((kept["kind"], v, kept["within"]), ("keep", 10, True))
 
     def test_start_low_raises_from_the_next_entry(self):
         rows = [
-            correct._anchor(k, 1 if k == 1 else 100, s, 50.0, 100.0, 0.03, 1.0, 1.5)[0]
+            correct._anchor(k, 1 if k == 1 else 100, s, correct.Speeds(50.0, 100.0), correct.ONE_ROUND)[0]
             for k, s in enumerate(correct.ANCHOR_STEPS, start=1)
         ]
         raw = [2] + [150] * 27

@@ -5,6 +5,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -172,6 +174,40 @@ class PiBundle(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"speed_table": None}):
             with self.assertRaisesRegex(SystemExit, "speed-by-step runs on the Mac"):
                 analyze.main(["speed-by-step", "--out", "x.csv"])
+
+    def bundle_import(self, *names: str) -> subprocess.CompletedProcess[str]:
+        d = tmpdir()
+        for name in names:
+            shutil.copy(SM / name, d / name)
+        return subprocess.run(
+            [sys.executable, "-c", "import analyze; print(sorted(analyze.ROUTES))"],
+            cwd=d,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_the_bundle_files_import_alone(self) -> None:
+        done = self.bundle_import("analyze.py", "analyze_records.py", "liverule.py", "routes.json")
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "['loop1', 'loop2']"), done.stderr)
+
+    def test_importing_without_routes_json_is_a_routes_error(self) -> None:
+        done = self.bundle_import("analyze.py", "analyze_records.py", "liverule.py")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertRegex(done.stderr, r"RoutesError: cannot read .*routes\.json .*run speedmatch/build_routes\.py")
+
+
+class Settings(unittest.TestCase):
+    def test_a_log_without_a_cfg_route_is_replayed_on_the_settings_route(self) -> None:
+        runs = analyze.parse_log(lap_log([]))
+        for run in runs:
+            run["cfg"] = {}
+        self.assertEqual([sm["route"] for sm in analyze.summarize_runs(runs, {})], ["loop1"])
+        loop2 = analyze.summarize_runs(runs, {}, analyze.ReplaySettings(route="loop2"))
+        self.assertEqual([sm["route"] for sm in loop2], ["loop2"])
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(analyze.summarize_runs(runs, {}, analyze.ReplaySettings(route="nowhere")), [])
+        self.assertIn("unknown route 'nowhere'", err.getvalue())
 
 
 class NamedErrors(unittest.TestCase):
