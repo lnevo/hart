@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clean merges and process breaks for the status portal: .claude/skills/dashboard/portal.md, "Clean merges"."""
+"""Clean merges on the portal: wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md"""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Clean merges: .claude/skills/dashboard/portal.md, "Clean merges"."""
+"""Clean merges on the portal: wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md"""
 
 import json
 import subprocess
