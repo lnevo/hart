@@ -36,6 +36,7 @@ def load(path: Path, name: str):
 
 
 WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_rules_test")
+mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 import worktree_rules as RULES  # noqa: E402  (worktrees.py put its folder on sys.path)
 
 HOUR = 3600
