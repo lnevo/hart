@@ -405,8 +405,8 @@ def apply_lane_prs(ln: Lane, found: list[dict[str, Any]]) -> bool:
         if pr["state"] == "MERGED":
             ln.updated = max(ln.updated, local(pr.get("mergedAt")))
     is_open = any(pr["state"] == "OPEN" for pr in branch_prs)
-    if ln.status in ("blocked", "failed", "done"):
-        return is_open
+    if ln.status in ("blocked", "failed") or (ln.status == "done" and not is_open):
+        return is_open  # why: a sweep logs "removed <worktree>" as done while the lane's PR still waits for review
     if is_open:
         ln.status = "review"  # one PR still waits, whatever the others did
     elif any(pr["state"] == "MERGED" for pr in branch_prs):
