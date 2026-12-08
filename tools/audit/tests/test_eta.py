@@ -66,7 +66,7 @@ class Reading(unittest.TestCase):
 
     def test_the_portal_keeps_a_projects_own_eta_and_shows_it_only_while_ahead(self) -> None:
         evs = [{**note("11:00"), "at": NOW.isoformat()}, {**note("12:30", "P-L1"), "at": NOW.isoformat()}]
-        (p,) = work.build_projects(evs, [], {}, NOW.date())
+        (p,) = work.build_projects(evs, [], {})
         self.assertEqual(("11:00", lanes.eta_at("11:00", NOW.isoformat())), (p.eta, p.eta_at))
         if not shutil.which("node"):
             self.skipTest("node not installed")
@@ -272,7 +272,7 @@ class Gate(Posting):
     def test_the_gates_eta_note_keeps_a_lanes_blocker_on_the_portal(self) -> None:
         self.write({**ev("note", 30, project="process-reset", lane="P-L1", text="blocked", blocker="owner")})
         eta.gate(self.LANE, "+30m", self.RERUN, NOW)
-        (p,) = work.build_projects(self.logged(), [], {}, NOW.date())
+        (p,) = work.build_projects(self.logged(), [], {})
         self.assertEqual(("blocked", "owner", "12:30"), (p.lanes[0].status, p.lanes[0].blocker, p.lanes[0].eta))
 
     def test_a_bad_eta_stops_and_writes_nothing(self) -> None:
