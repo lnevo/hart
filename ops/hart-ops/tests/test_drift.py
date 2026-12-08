@@ -205,7 +205,6 @@ class ReportTests(unittest.TestCase):
 
 class MakeTargetTests(unittest.TestCase):
     def test_recipe_is_silent_so_json_on_stdout_parses(self) -> None:
-        # make echoes an unsilenced recipe line to stdout, ahead of the JSON from JSON=-.
         root = next(p for p in Path(__file__).resolve().parents if (p / "Makefile").is_file())
         lines = (root / "Makefile").read_text(encoding="utf-8").splitlines()
         start = next(i for i, line in enumerate(lines) if line.startswith("drift:"))
