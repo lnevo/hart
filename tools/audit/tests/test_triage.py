@@ -192,6 +192,25 @@ class Concurrency(unittest.TestCase):
         self.assertEqual(peak[0], 3)
         self.assertEqual([r.finding.summary for r in results], [f"f{i}" for i in range(9)])
 
+    def test_a_second_run_waits_for_the_shared_start_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = Path(tmp) / "start.lock"
+            cap = triage.SessionCap(10, count=lambda: 0, waits=triage.CapWaits(settle=0), shared=lock)
+            ran: list[str] = []
+            with triage.held(lock):
+                other = threading.Thread(
+                    target=lambda: triage.run_all([finding("b")], lambda f: ran.append("b") or triage.Result(f, "WRONG"),
+                                                  jobs=1, cap=cap)
+                )
+                with contextlib.redirect_stdout(io.StringIO()):
+                    other.start()
+                    time.sleep(0.3)
+                    self.assertEqual(ran, [])  # held behind the other run's lock
+            other.join(5)
+            self.assertEqual(ran, ["b"])
+        with triage.held(None):  # no file: no lock
+            pass
+
     def test_waits_while_at_the_session_cap(self) -> None:
         counts, slept = iter([10, 11, 9]), list[float]()
         cap = triage.SessionCap(
