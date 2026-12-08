@@ -21,7 +21,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/audit/tests")
 
 from guards_case import BLOCK_LOG as TEST_LOG  # noqa: E402
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run  # noqa: E402
 
 HOOKS = ROOT / ".claude/hooks"
 MAIN_GUARD = load(HOOKS / "main_guard.py", "hart_main_guard_block_log_test")
@@ -273,6 +273,60 @@ class Rules(unittest.TestCase):
                 found = SUBAGENT_GUARD.find(command)
                 self.assertEqual((found or ("", ""))[0], rule)
                 self.assertIn(rule, SUBAGENT_GUARD.RULES)
+
+
+class DoInsteadNamesTheReplacement(unittest.TestCase):
+    def test_each_refusal_from_the_block_log_names_its_replacement(self) -> None:
+        for command, rule, wanted in (
+            (
+                "id=$(gh api repos/o/r/actions/runs/1/jobs --jq .jobs[0].id); gh api repos/o/r/actions/jobs/$id/logs",
+                "expansion-subcommand",
+                ("never resolves", "as its own command, then paste its literal value", "a literal id=123"),
+            ),
+            (
+                'H=$(gh pr view 5 --json headRefOid -q .headRefOid) && gh api "repos/o/r/contents/f?ref=$H"',
+                "expansion-subcommand",
+                ("never resolves", "as its own command, then paste its literal value"),
+            ),
+            (
+                "for s in a b; do python3 tools/audit/$s.py; done",
+                "expansion-program",
+                ("one python3 tools/audit/<name>.py per line", "as its own command"),
+            ),
+            ("git stash", "git-write", ("cp it, or write git diff to a scratch file", "git show <ref>:<path>")),
+            ("git checkout -- a.py", "git-write", ("git restore <path> passes in your own agent-<id> worktree",)),
+            ("git fetch origin pull/5/head:x", "git-fetch-form", ("gh pr diff N",)),
+            ("gh pr comment 5 -b x", "gh-write", ("for a comment, merge or rerun, report it to the main session",)),
+            ("HART_READY_ATTRIBUTION=/tmp/a make ready TITLE=t", "make-ready-options", ("no env prefix",)),
+            ("make -C /x ready TITLE=t", "make-ready-options", ("run from your worktree", "no -C <dir>")),
+            (
+                "python3 - <<'EOF'\nopen('x.py', 'w').write('import subprocess\\n')\nEOF",
+                "interpreter-code",
+                ("only in text the script writes into a file", "use the Edit or Write tool on that file"),
+            ),
+        ):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as cwd:
+                done = run(HOOKS / "subagent_guard.py", command, cwd)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn(f"BLOCKED [{rule}]", done.stderr)
+                for text in wanted:
+                    self.assertIn(text, done.stderr)
+
+    def test_the_named_replacements_pass(self) -> None:
+        for command in (
+            "id=123; gh api repos/o/r/actions/jobs/$id/logs",
+            "gh api repos/o/r/actions/jobs/123/logs",
+            "f=a; python3 tools/audit/$f.py",
+            "python3 tools/audit/a.py",
+            "gh pr diff 5",
+            "gh pr view 5",
+            "git show abc123:tools/x.py",
+            "git diff > /tmp/x.patch",
+            "git fetch origin",
+            'make ready TITLE="t" BODY_FILE=/tmp/b.md',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(SUBAGENT_GUARD.find(command))
 
 
 if __name__ == "__main__":
