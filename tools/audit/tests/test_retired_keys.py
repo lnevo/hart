@@ -1,0 +1,169 @@
+"""Tests of tools/ops/retired_keys.py (ADR-039 decision 4; docs/data/README.md, Retiring a key)."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/ops", "tools/audit")
+import ratchet_base  # noqa: E402
+import retired_keys as R  # noqa: E402
+
+ENTITIES = (
+    "kind,key,master,copies,outside_tools,wins_in_session\n"
+    "thing,thing_id,data/things.csv (the things),none,none,repo\n"
+    "part,thing_id + n,data/parts.csv,none,none,repo\n"
+    "retired key,kind + old_key,docs/data/retired_keys.csv,none,none,repo\n"
+)
+SIDECARS = {
+    "data/things.columns.csv": "column,description,key\nthing_id,id,yes\nname,name,\n",
+    "data/parts.columns.csv": "column,description,key\nthing_id,id,yes\nn,number,yes\n",
+    "docs/data/retired_keys.columns.csv": (
+        "column,description,key\nkind,k,yes\nold_key,o,yes\nnew_key,n,\ndate,d,\ncommit,c,\nnote,w,\n"
+    ),
+}
+RETIRED_HEAD = "kind,old_key,new_key,date,commit,note\n"
+
+
+class Scratch(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        env = {k: v for k, v in os.environ.items() if k != ratchet_base.ENV}
+        patch = mock.patch.dict(os.environ, env, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.write("docs/data/entities.csv", ENTITIES)
+        for path, text in SIDECARS.items():
+            self.write(path, text)
+        self.write("data/things.csv", "thing_id,name\nt:a,A\nt:b,B\n")
+        self.write("data/parts.csv", "thing_id,n\nt:a,1\nt:a,2\n")
+        self.retire("")
+
+    def write(self, path: str, text: str) -> None:
+        (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / path).write_text(text, encoding="utf-8")
+
+    def retire(self, rows: str) -> None:
+        self.write(R.RETIRED, RETIRED_HEAD + rows)
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    def commit_base(self) -> None:
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        os.environ[ratchet_base.ENV] = self.git("rev-parse", "HEAD")
+
+
+class Masters(Scratch):
+    def test_each_kind_maps_to_its_sidecar_and_the_retired_file_is_left_out(self) -> None:
+        masters = R.read_masters(self.root)
+        self.assertEqual(sorted(masters), ["data/parts.columns.csv", "data/things.columns.csv"])
+        self.assertEqual(masters["data/things.columns.csv"].kinds, ("thing",))
+
+    def test_a_pair_master_maps_to_the_pair_sidecar(self) -> None:
+        self.write("docs/data/entities.csv", ENTITIES + "dev,id,data/dev_field.csv (owner cells),none,none,repo\n")
+        self.write("data/dev.columns.csv", "column,description,key\nid,id,yes\n")
+        self.assertIn("data/dev.columns.csv", R.read_masters(self.root))
+
+    def test_the_entities_key_wins_over_the_sidecar_key_and_a_comment_is_dropped(self) -> None:
+        spec = [
+            {"column": "level", "key": "level=1;2"},
+            {"column": "id", "key": "level=1;2"},
+            {"column": "name", "key": "level="},
+        ]
+        self.assertEqual(R.key_columns(("occupancy (user name)", "id (block:...)"), spec), [("yes", ["id"])])
+        self.assertEqual(
+            R.key_columns(("no such column",), spec), [("level=1;2", ["level", "id"]), ("level=", ["name"])]
+        )
+
+    def test_a_key_of_several_columns_is_joined_with_a_slash(self) -> None:
+        rows = [{"a": "1", "b": "x"}, {"a": "", "b": ""}]
+        self.assertEqual(R.keys_of(rows, [("yes", ["a", "b"])], ["a", "b"]), {"1/x"})
+
+
+class Live(Scratch):
+    def test_a_retired_key_a_master_holds_again_fails(self) -> None:
+        self.retire("thing,t:b,,2026-12-08,abc,removed\nthing,t:z,t:a,2026-12-08,abc,renamed\n")
+        problems = R.live_problems(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("'t:b' is retired", problems[0])
+
+    def test_a_composite_key_is_matched_whole(self) -> None:
+        self.retire("part,t:a/2,,2026-12-08,,removed\npart,t:a/3,,2026-12-08,,removed\n")
+        self.assertEqual(len(R.live_problems(self.root)), 1)
+
+    def test_a_kind_with_no_master_fails(self) -> None:
+        self.retire("ghost,g:1,,2026-12-08,,removed\n")
+        self.assertIn("kind 'ghost' has no master", R.live_problems(self.root)[0])
+
+
+class History(Scratch):
+    def test_outside_git_the_history_part_is_skipped(self) -> None:
+        problems, note = R.history_problems(self.root)
+        self.assertEqual(problems, [])
+        self.assertIn("skipped", note)
+
+    def test_a_key_lost_since_the_base_needs_a_row(self) -> None:
+        self.commit_base()
+        self.write("data/things.csv", "thing_id,name\nt:a,A\nt:c,B\n")
+        problems, note = R.history_problems(self.root)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("'t:b' was there", problems[0])
+        self.assertIn("1 changed master", note)
+        self.retire("thing,t:b,t:c,2026-12-08,,renamed\n")
+        self.assertEqual(R.history_problems(self.root)[0], [])
+
+    def test_a_row_of_another_kind_does_not_cover_it(self) -> None:
+        self.commit_base()
+        self.write("data/parts.csv", "thing_id,n\nt:a,1\n")
+        self.retire("thing,t:a/2,,2026-12-08,,removed\n")
+        self.assertIn("'t:a/2' was there", R.history_problems(self.root)[0][0])
+        self.retire("part,t:a/2,,2026-12-08,,removed\n")
+        self.assertEqual(R.history_problems(self.root)[0], [])
+
+    def test_unchanged_masters_are_not_read(self) -> None:
+        self.commit_base()
+        self.assertEqual(
+            R.history_problems(self.root),
+            ([], f"history checked against {os.environ[ratchet_base.ENV][:12]}, 0 changed master(s)"),
+        )
+
+    def test_a_master_new_since_the_base_passes(self) -> None:
+        self.commit_base()
+        self.write("docs/data/entities.csv", ENTITIES + "fresh,id,data/fresh.csv,none,none,repo\n")
+        self.write("data/fresh.columns.csv", "column,description,key\nid,id,yes\n")
+        self.write("data/fresh.csv", "id\nf:1\n")
+        self.assertEqual(R.history_problems(self.root)[0], [])
+
+
+class TheRepo(unittest.TestCase):
+    def test_no_master_holds_a_retired_key(self) -> None:
+        self.assertEqual(R.live_problems(), [])
+
+    def test_every_kind_in_the_retired_file_has_a_master(self) -> None:
+        kinds = {k for m in R.read_masters().values() for k in m.kinds}
+        self.assertLessEqual({r["kind"] for r in R.read_retired()}, kinds)
+
+
+if __name__ == "__main__":
+    unittest.main()

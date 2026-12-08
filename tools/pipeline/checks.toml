@@ -661,7 +661,7 @@ group = "static"
 cmd = ["python3", "tools/ops/check_data.py"]
 domain = "layout"
 label = "check_data.py"
-desc = "Checks every master CSV against its <name>.columns.csv sidecar: types, enum values, required cells, unique keys and references into other masters (ADR-039)."
+desc = "Checks every master CSV against its <name>.columns.csv sidecar: types, enum values, required cells, unique keys and references into other masters, and that no master holds or drops a key without retired_keys.csv (ADR-039)."
 inputs = [
   { path = "jmri/layouts/hart/data/devices_field.csv", label = "rules", side = "check" },
   { path = "jmri/layouts/hart/data/devices_generated.csv", label = "rules", side = "check" },
@@ -705,6 +705,8 @@ inputs = [
   { path = "docs/wiring/lcos/lcos_signal_logic.csv", label = "rules", side = "check" },
   { path = "docs/wiring/lcos/lcos_signal_plan_notes.csv", label = "rules", side = "check" },
   { path = "docs/data/prototype_tracks.csv", label = "rules; refers to the device master and archive_catalogue.csv", side = "check" },
+  { path = "docs/data/retired_keys.csv", label = "rules; no master holds a retired key, and a key lost since the base has a row", side = "check" },
+  { path = "docs/data/entities.csv", label = "retired_keys.csv kind refers to it; each kind's master", side = "check" },
 ]
 # the sidecars it lists (check_data.SCAN_GLOBS)
 quiet_inputs = ["**/*.columns.csv"]

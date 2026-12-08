@@ -356,7 +356,23 @@ def main(argv: list[str] | None = None) -> int:
         for p in problems:
             print(f"check_data: {_rel(side)}: {p}", file=sys.stderr)
     print(f"check_data: {len(sidecars) - failed} of {len(sidecars)} sidecars pass")
+    if not args.sidecars:
+        failed += check_retired_keys()
     return 1 if failed else 0
+
+
+def check_retired_keys() -> int:
+    import retired_keys as R  # why: it imports this module, so it loads only once main runs
+
+    try:
+        live = R.live_problems()
+        history, note = R.history_problems()
+    except (DataError, R.C.DataError, OSError, KeyError) as exc:
+        live, history, note = [f"cannot check: {exc}"], [], "history not checked"
+    for p in live + history:
+        print(f"check_data: retired keys: {p}", file=sys.stderr)
+    print(f"check_data: retired keys: {len(live) + len(history)} problem(s); {note}")
+    return bool(live or history)
 
 
 if __name__ == "__main__":
