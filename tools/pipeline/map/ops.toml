@@ -987,6 +987,17 @@ kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/drift.py"
 desc = "make drift (ADR-039 phase 2, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters, and the car master image_metadata.csv against HART_MergedCarRoster.xml and both Operations Pro car rosters. Lists per copy the records missing there, the records not in the master and the identity fields that differ (road, number, type, DCC address); session state is not drift. Text, or a JSON summary with JSON=. Reads only."
+links = [
+  { to = "ops/hart-ops/card_pipeline/drift_kinds", label = "kinds (registry.py)" },
+]
+
+[[node]]
+id = "ops/hart-ops/card_pipeline/drift_kinds"
+label = "drift_kinds/"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/drift_kinds"
+desc = "The parts of make drift: core.py (Side, Kind, the missing, extra, field and duplicate comparison, COPY_NOTES), one module per kind (loco.py, car.py), sts.py (STS copies not compared), registry.py (KINDS in report order; a new kind is a module with a KIND and one line there) and output.py (text report, JSON summary, LIMIT)."
 
 [[node]]
 id = "ops/hart-ops/publications/crew_master.py"
