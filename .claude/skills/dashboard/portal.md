@@ -20,9 +20,9 @@ A break is the process failing so that someone had to do unexpected work; routin
 
 - **main broken:** main's `check` failed on a push, or a revert merged.
 - **collision:** another agent's merge got in the way: a land stopped on a conflict with main, or the head moved under `make land`.
-- **repeated check:** a long check ran again: a PR's CI `check` failed (one failure per commit, whether CI or `make land` saw it), a run was re-run, or `make remote` failed.
+- **repeated check:** a long check had to run again past the first try: a PR's second or later failed check (CI `check`, `make land`'s wait or `make remote`; one failure per commit), or a run re-run. `make ready` runs no unit tests, so CI is where they run first: a PR's first failure is the designed test loop and stays routine.
 - **tooling:** the tools broke: a GitHub error, a `check` that never registered, a land killed by a signal.
-- **stuck on guard:** one session hit the same guard rule 3 or more times in a row, 30 minutes or less apart.
+- **stuck on guard:** one session hit the same guard rule 3 or more times in a row, 30 minutes or less apart. The Activity chart lists these by rule, to show which guard messages do not steer.
 
 A merge is clean when no break names its PR, or its branch before it merged. Stuck and tooling breaks with no PR count in the day's breaks but mark no merge. Merges and check runs come from GitHub one day per call (its search returns at most 1000) through `~/.cache/hart/status/github-cache.json`: the first build reads 14 days, later builds today and yesterday. The merge counts (Merged today, in 14 days) come from the same reads, so they are no longer capped at the newest 100 PRs.
 

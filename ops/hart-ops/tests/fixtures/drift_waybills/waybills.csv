@@ -1,0 +1,8 @@
+card_id,industry_id,traffic,industry,card_kind,usage,spots,flow,commodity,load_summary,car_type,route_from,route_to,via,interchange_flow
+1,aristech,industry,Aristech Chemical Corp.,loaded,Pellet Unload,1-3,IN,Plastic Pellets,,Covered Hopper,"Dow Chemical (Midland, MI)",,CSX,
+2,aristech,industry,Aristech Chemical Corp.,loaded,Shipping Door,6,OUT,Plastic Resins,,Boxcar,,"Bemis Company (Flemington, NJ)",POHC,
+3,aristech,industry,Aristech Chemical Corp.,inbound_empty,Shipping Door,6,IN,EMPTY,,Boxcar,,,POHC,
+4,,interchange,INTERCHANGE,interchange,,—,,Plastic Pellets,,Covered Hopper,"BASF (Wyandotte, MI)","Owens-Illinois (Toledo, OH)",POHC,IN
+5,,interchange,INTERCHANGE,interchange,,—,,Plastic Pellets,,Covered Hopper,"BASF (Wyandotte, MI)","Owens-Illinois (Toledo, OH)",CSX,IN
+6,,interchange,INTERCHANGE,interchange,,—,,Steel Coils,General Freight,Coil Car,"Weirton Steel (Weirton, WV)","Ryerson Steel Service (Pittsburgh, PA)",CSX,IN
+7,,interchange,INTERCHANGE,interchange,,—,,Forged Components,,Flat Car,"Standard Forged Products (McKees Rocks, PA)","Caterpillar (Peoria, IL)",POHC,OUT

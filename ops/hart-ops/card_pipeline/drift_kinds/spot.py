@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from drift_kinds.core import Kind, Side, compare
+from drift_kinds.core import Kind, Side, compare, copy_path
 from drift_kinds.industry import INDUSTRY_MASTER, OPS_LOCATIONS, STS_LOCATIONS, noted, ops_locations
 
 import industry_facts
@@ -23,6 +23,7 @@ def spot_sides(
     sts_locations: Path = STS_LOCATIONS,
     ops: Path = OPS_LOCATIONS,
 ) -> list[Side]:
+    ops = copy_path(ops)
     _, found = ops_locations(master, sts_locations, ops)
     want = {f"{r['industry_id']}/{r['Usage']}": {"trackType": "Spur"} for r in industry_facts.assignments(spots)}
     tool = found[1] if found else None
