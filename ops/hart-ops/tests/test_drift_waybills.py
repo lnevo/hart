@@ -1,0 +1,162 @@
+import csv
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+use("ops/hart-ops/card_pipeline")
+
+import drift  # noqa: E402
+from drift_kinds import registry, waybill  # noqa: E402
+from drift_kinds.core import Kind  # noqa: E402
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures/drift_waybills"
+
+
+def rows(name: str) -> list[dict[str, object]]:
+    with (FIXTURES / name).open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+class WaybillDriftTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.snapshot = Path(tmp.name) / "sts_snapshot"
+        self.snapshot.mkdir()
+        locations = [{"id": n, **row} for n, row in enumerate(rows("locations.csv"), start=1)]
+        (self.snapshot / "locations.json").write_text(json.dumps(locations), encoding="utf-8")
+        # why: the snapshot lacks COKE-USS, lists the first shipment twice and holds numbers and nulls as STS gives them
+        ships = [dict(row, id=n, min_amount=1, remarks=None) for n, row in enumerate(rows("shipments.csv"), start=1)]
+        ships = [s for s in ships if s["code"] != "COKE-USS"] + [ships[0]]
+        (self.snapshot / "shipments.json").write_text(json.dumps(ships), encoding="utf-8")
+
+    def sides(self, **paths: Path) -> list[drift.Side]:
+        args = {
+            "master": FIXTURES / "waybills.csv",
+            "sts_shipments": FIXTURES / "shipments.csv",
+            "sts_locations": FIXTURES / "locations.csv",
+            "snapshot": self.snapshot,
+            "inventory": FIXTURES / "inventory.csv",
+        }
+        return waybill.waybill_sides(**(args | paths))
+
+    def test_cards_match_shipments_on_shipper_receiver_and_commodity(self) -> None:
+        side = self.sides()[0]
+        self.assertEqual(side.name, "STS shipments master")
+        self.assertEqual(side.count, 7)
+        self.assertEqual(side.missing, ["6"])
+        self.assertEqual(side.extra, ["COKE-USS", "IX-COILS-WEIRTON-RYERSON"])
+        self.assertEqual(side.duplicates, [])
+
+    def test_a_party_named_another_way_is_unmatched_not_guessed(self) -> None:
+        side = self.sides()[0]
+        self.assertIn("6", side.missing)
+        self.assertIn("IX-COILS-WEIRTON-RYERSON", side.extra)
+
+    def test_road_spots_and_party_text_are_compared(self) -> None:
+        diffs = {(d["car_id"], d["field"]): (d["repo"], d["tool"]) for d in self.sides()[0].mismatches}
+        self.assertEqual(
+            diffs,
+            {
+                ("2", "spots"): ("6", "5"),
+                ("7", "from"): (
+                    "Standard Forged Products (McKees Rocks, PA)",
+                    "Standard Forged Products (McKees Rocks-PA)",
+                ),
+            },
+        )
+
+    def test_two_shipments_on_one_route_pair_by_the_cards_road(self) -> None:
+        diffs = [d for d in self.sides()[0].mismatches if d["field"] == "via"]
+        self.assertEqual(diffs, [])
+
+    def test_a_card_on_the_wrong_road_does_not_take_a_later_cards_shipment(self) -> None:
+        card = {"traffic": "interchange", "card_kind": "interchange", "commodity": "Coal", "route_from": "A"}
+        cards = {"1": card | {"route_to": "B", "via": "POHC"}, "2": card | {"route_to": "B", "via": "CSX"}}
+        locations = {"A": {"rpt_station": "A", "station_name": "Mckeesport-PA"}, "B": {"rpt_station": "B"}}
+        ship = {"code": "S1", "commodity": "COAL", "loading_location": "A", "unloading_location": "B"}
+        expected, found, missing, extra = waybill.match(cards, [ship], locations)
+        self.assertEqual((list(found), missing, extra), (["2"], ["1"], []))
+
+    def test_empty_car_cards_are_left_out(self) -> None:
+        side = self.sides()[0]
+        self.assertNotIn("3", side.missing)
+        self.assertIn("the 1 empty-car cards have no shipment", side.note)
+
+    def test_the_snapshot_side_reads_the_json_and_lists_a_repeated_code(self) -> None:
+        side = self.sides()[1]
+        self.assertEqual(side.path, str(self.snapshot / "shipments.json"))
+        self.assertEqual(side.count, 7)
+        self.assertEqual(side.duplicates, ["ARIS-PELLETS-IN-DOW"])
+        self.assertEqual(side.missing, ["6"])
+        self.assertEqual(side.extra, ["IX-COILS-WEIRTON-RYERSON"])
+        self.assertEqual(len(side.mismatches), 2)
+
+    def test_a_missing_snapshot_is_not_compared(self) -> None:
+        (self.snapshot / "shipments.json").unlink()
+        side = self.sides()[1]
+        self.assertFalse(side.compared)
+        self.assertEqual(side.note, "file is missing")
+
+    def test_the_inventory_codes_against_the_sts_shipments(self) -> None:
+        side = self.sides()[2]
+        self.assertEqual(side.name, "CC waybill inventory")
+        self.assertEqual(side.missing, ["COKE-USS"])
+        self.assertEqual(side.extra, ["RETIRED-CODE"])
+        self.assertEqual(
+            side.mismatches,
+            [
+                {
+                    "car_id": "ARIS-PELLETS-IN-DOW",
+                    "field": "description",
+                    "repo": "Dow Chemical (Midland, MI) to Aristech Chemical Corp.",
+                    "tool": "Dow Chemical (Midland, MI) to Aristech Plastics",
+                }
+            ],
+        )
+
+    def test_inventory_counts_and_status_are_not_drift(self) -> None:
+        side = self.sides()[2]
+        self.assertEqual({d["field"] for d in side.mismatches}, {"description"})
+
+    def test_a_missing_inventory_is_not_compared(self) -> None:
+        side = self.sides(inventory=self.snapshot / "none.csv")[2]
+        self.assertFalse(side.compared)
+
+    def test_the_report_totals_the_waybills(self) -> None:
+        with (
+            mock.patch.object(registry, "KINDS", (Kind("waybill", self.sides),)),
+            mock.patch.object(registry, "sts_sides", return_value=[]),
+        ):
+            with redirect_stdout(StringIO()) as out:
+                self.assertEqual(drift.main([]), 0)
+        text = out.getvalue()
+        self.assertIn("waybill: CC waybill inventory", text)
+        self.assertIn("Total waybills: 3 missing, 4 not in the master, 5 field differences, 1 listed twice", text)
+
+
+class SquashTests(unittest.TestCase):
+    def test_squash_keeps_letters_and_digits(self) -> None:
+        self.assertEqual(waybill.squash("McKees Rocks-PA"), waybill.squash("McKees Rocks, PA"))
+
+
+class RealDataTests(unittest.TestCase):
+    def test_the_committed_masters_compare(self) -> None:
+        sides = waybill.waybill_sides()
+        self.assertEqual([s.name for s in sides], [s.name for s in sides if s.kind == "waybill"])
+        self.assertTrue(sides[0].compared)
+        self.assertGreater(sides[0].count, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
