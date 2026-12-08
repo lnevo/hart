@@ -29,13 +29,15 @@ import argparse
 import csv
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
 from hartlib import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -126,15 +128,20 @@ def dropped(rows: list[dict], item_id: str) -> list[dict]:
     return [r for r in rows if not (r["id"] == item_id and r["collection"] == "archive")]
 
 
-def sidecar_problems(staged: Path, master: Path = CATALOGUE) -> list[str]:
-    # why: check_data reads `staged` in place of the master, so the sidecar's rules run before the master is replaced
-    hartlib.root.use("tools/ops")
-    import check_data  # noqa: PLC0415
-
-    try:
-        return check_data.Checker({CATALOGUE: staged, master: staged}).check(SIDECAR)
-    except check_data.DataError as exc:
-        return [str(exc)]
+def sidecar_problems(staged: Path) -> list[str]:
+    # why: check_data runs as a program on copies side by side, as the site build imports nothing from tools/ops
+    with tempfile.TemporaryDirectory() as d:
+        shutil.copyfile(staged, Path(d) / CATALOGUE.name)
+        side = Path(d) / SIDECAR.name
+        shutil.copyfile(SIDECAR, side)
+        run = subprocess.run(
+            [sys.executable, str(ROOT / "tools/ops/check_data.py"), str(side)], capture_output=True, text=True
+        )
+    if run.returncode == 0:
+        return []
+    head = f"check_data: {side}: "
+    found = [line.removeprefix(head) for line in run.stderr.splitlines() if line.startswith(head)]
+    return found or [run.stderr.strip() or f"check_data exited {run.returncode}"]
 
 
 def save(
@@ -147,7 +154,7 @@ def save(
     # why: nothing is written unless both pass; the master is replaced before archive.json and `also` (ADR-039)
     staged = catalogue.with_suffix(".csv.tmp")
     _write_csv(rows, staged)
-    problems = sidecar_problems(staged, catalogue) + check_rows(rows) + check_archive(rows, data)
+    problems = sidecar_problems(staged) + check_rows(rows) + check_archive(rows, data)
     if problems:
         staged.unlink()
         return problems
