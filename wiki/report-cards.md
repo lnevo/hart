@@ -4,7 +4,7 @@ Five report cards in one place: the project as a whole, the code, the data, the 
 
 The owner monitors the project through these cards and asks for updates when things change or at intervals, to catch slippage (owner, 2026-11-28). A category is rescored at most monthly, or when the owner asks; not after every run or at the end of a wave (owner, 2026-11-29). Every score is also kept in [`docs/report-cards/scores.json`](../docs/report-cards/scores.json), and the status portal's Work page (www.hartrailroad.com/status/work/, ADR-040 amendment of 2026-11-30) shows each category's latest score, its change and its history within a minute of a merge. The [`dashboard`](../.claude/skills/dashboard/SKILL.md) skill ([`report-cards.md`](../.claude/skills/dashboard/report-cards.md)) says how to rescore and check for slippage; `tools/agent/report_cards_page.py check` validates the file.
 
-Every card shows its score as a letter with + or -, the number beside it (owner, 2026-11-28). A 4-point score (code quality) takes the grade-point cutoffs: A 4.0, A- 3.7, B+ 3.3, B 3.0, B- 2.7, C+ 2.3, C 2.0, C- 1.7, D+ 1.3, D 1.0, D- 0.7. A 10-point score takes the school percent cutoffs: A 9.3, A- 9.0, B+ 8.7, B 8.3, B- 8.0, C+ 7.7, C 7.3, C- 7.0, D+ 6.7, D 6.3, D- 6.0. A score under the lowest cutoff is F. `tools/agent/report_cards_page.py` holds the cutoffs; the page and the slippage lines take the letter from it.
+Every card shows its score as a letter with + or -, the number beside it (owner, 2026-11-28). Every card is on the 10-point scale and takes the school percent cutoffs: A+ 9.6, A 9.3, A- 9.0, B+ 8.7, B 8.3, B- 8.0, C+ 7.7, C 7.3, C- 7.0, D+ 6.7, D 6.3, D- 6.0 (A+ and the code card on 10 points: owner, 2026-12-08; R57). A score under the lowest cutoff is F. A file's grade point (4-point) takes the same cutoffs as a share of 4: A+ 3.84, A 3.72, A- 3.6, B+ 3.48, B 3.32, B- 3.2. `tools/agent/report_cards_page.py` holds the cutoffs; the page and the slippage lines take the letter from it.
 
 ## Project overall
 
@@ -52,22 +52,22 @@ Line-weighted average over the graded source files, parked code left out. Owner,
 
 The final card covers 534 source files and 123,997 lines; the margin over B+ is 117 grade-point-lines. A cleanup must not lower the card: check fix PRs against the grade habits in `AGENTS.md` before merge (copied helpers, dates in comments, `from None`, `sys.exit` in library code), or have the files graded before merge. On 2026-11-27 the loose-ends round took the average from 3.301 to 3.298, and the fixes after it (#1361 pipefail, #1362 deploy gate) ended at 3.297, because each added copied shell blocks, dated text and long history comments and the regrade ran only after the merge. The owner stopped it: "we're backtracking now." The leftovers round regraded at 3.298, a B, 0.002 under B+ (the automatic grader gives 3.349, B+, at both commits). Do not open a fix-the-fix round just to recover grade points without asking the owner first.
 
-No adjustment, by the owner on 2026-12-08 (R57): the code score is the automatic grader's number as measured; the +0.051 bias correction used on 12-07 and 12-08 is removed, and nothing is added to or taken off a code score again. The series in `scores.json` was moved onto the grader's scale the same day: each point from 11-26 to 11-27 is the grader at the commit graded by hand (`make report-cards CALIBRATE=1`; the hand grade stays in the label and in the row above), 12-07 is 3.493 (B+, was 3.44) and 12-08 is 3.765 (A-, was 3.714). On the grader the 11-27 card ends at B+, 3.349, not B.
+No adjustment, by the owner on 2026-12-08 (R57): the code score is the automatic grader's number as measured; the +0.051 bias correction used on 12-07 and 12-08 is removed, and nothing is added to or taken off a code score again. The same day the card moved to the 10-point scale: the score is the grade point times 2.5 (3.765 is 9.41, A), and the earlier points were converted the same way, so the climb reads C- (7.04) at the start, B (8.37) at the end of 11-27, B+ (8.73) on 12-07 and A (9.41) on 12-08. The grade points below stay as measured. The series in `scores.json` was moved onto the grader's scale the same day: each point from 11-26 to 11-27 is the grader at the commit graded by hand (`make report-cards CALIBRATE=1`; the hand grade stays in the label and in the row above), 12-07 is 3.493 (B+, was 3.44) and 12-08 is 3.765 (A-, was 3.714). On the grader the 11-27 card ends at B+, 3.349, not B.
 
-Rescored on 2026-12-08: A-, 3.765, after the [code-quality-a](projects/code-quality-a.md) project (CQ-L0 to CQ-L9, #1886 to #1922): the grader on the 534 files graded by hand on 11-27, at `d57132b29`. No file was graded by hand. (First published as 3.714, with the bias taken off.)
+Rescored on 2026-12-08: A, 9.41 (grade point 3.765), after the [code-quality-a](projects/code-quality-a.md) project (CQ-L0 to CQ-L9, #1886 to #1922): the grader on the 534 files graded by hand on 11-27, at `d57132b29`. No file was graded by hand. (First published as 3.714, with the bias taken off.)
 
 One scope change, by the owner on 2026-12-08: "Ignore the vendor code." Vendored folders (`vendor/`, `node_modules/`) are not graded, by the size check or the grader (#1886); `www/remote/vendor/qrcode.js` and `nacl-fast.min.js` were the only ones. None of the 534 files is vendored, so the estimate is the same with or without the change; on all graded files it moved the start of the project (`1eb17a777`) from 3.486 to 3.499.
 
 | Area | 12-07 | 12-08 | Measured on 2026-12-08 at `d57132b29` |
 |---|---|---|---|
-| Line-weighted grade over the 534 hand-graded files | 3.493 | 3.765 | Automatic grader on the same 534 files, as measured. Not a hand grade. |
-| All graded files, automatic grader (not comparable) | 3.479 | 3.771 | 694 graded files and 172,763 lines; 571 A-range files, 7 C and D files (32 on 12-07); 5 parked files listed, not graded; vendored folders left out. Lowest: `infer_block_lengths.py` 2.30, `sts_push.py` 2.58, `speedmatch/analyze.py` 2.58, `sml_events.py` 2.58, `build_device_map.py` 2.60. |
+| Line-weighted grade over the 534 hand-graded files | 3.493 (8.73) | 3.765 (9.41) | Automatic grader on the same 534 files, as measured; the 10-point score in brackets. Not a hand grade. |
+| All graded files, automatic grader (not comparable) | 3.479 | 3.771 (9.43) | 694 graded files and 172,763 lines; on the new cutoffs 596 files at A- or better and 31 under B- (on the old ones 571 A-range and 7 C and D, 32 on 12-07); 5 parked files listed, not graded; vendored folders left out. Lowest: `infer_block_lengths.py` 2.30, `sts_push.py` 2.58, `speedmatch/analyze.py` 2.58, `sml_events.py` 2.58, `build_device_map.py` 2.60. |
 
 How the fixes were kept real (the project page has the rules): no `noqa`, rubric or ruff rule change; arguments grouped into named domain types and long functions split into named steps; every output byte-identical (panels, approval fingerprints, inventory workbook, JSON checks); every review finding checked by a verifier before any fix. Files run from a copied tree kept their path setup.
 
 Held back on 2026-12-08:
 - The grader's number, not a hand grade.
-- The margin over A- (3.7) is 0.065, about 8,800 grade-point-lines: a cleanup that lowers the grade can take the card back to B+, so check fix PRs with `python3 tools/agent/report_cards.py files <paths>` before merge.
+- The margin over A (9.3, grade point 3.72) is 0.11, a grade point of 0.045 or about 6,100 grade-point-lines: a cleanup that lowers the grade can take the card back to A-, so check fix PRs with `python3 tools/agent/report_cards.py files <paths>` before merge.
 
 Rescored on 2026-12-07: B+, 3.493, on the 534 files graded by hand on 11-27 (the owner chose this series on 2026-12-07 over a new series or a regrade). No file was graded by hand. `make report-cards` grades with `tools/agent/report_cards_rubric.toml`. (First published as 3.44, with the +0.051 bias at `75d10992a` taken off.)
 
@@ -87,7 +87,7 @@ Held back on 2026-12-07:
 How to measure again:
 - `make report-cards COMMIT=origin/main`: the automatic grader (`tools/agent/report_cards_rubric.toml`) over every graded file, parked files left out. Record the line-weighted average, the graded files and lines, the A-range and the C and D counts, the parked files listed and the five lowest files.
 - `make report-cards CALIBRATE=1`: the grader against the hand grades at each `[[calibration]]` commit, for reference only.
-- The score: the grader's line-weighted average over the 534 files graded by hand on 11-27, taken at the commit measured, as it comes out. Nothing is added or taken off (owner, 2026-12-08; R57).
+- The score: the grader's line-weighted average over the 534 files graded by hand on 11-27, taken at the commit measured, times 2.5 for the 10-point scale (`make report-cards` prints both). Nothing is added or taken off (owner, 2026-12-08; R57).
 
 ## Data
 

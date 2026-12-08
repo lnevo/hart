@@ -161,7 +161,13 @@ class CodeCard(unittest.TestCase):
         self.assertEqual(card["measurements"]["files_graded"], 2)
         self.assertEqual(card["measurements"]["parked_not_graded"], [parked])
         bad = 4.0 - 2 * RUBRIC["code"]["file"]["weights"]["habit"]
-        self.assertAlmostEqual(card["value"], round((4.0 * 300 + bad * 100) / 400, 3))
+        self.assertAlmostEqual(card["grade_point"], round((4.0 * 300 + bad * 100) / 400, 3))
+
+    def test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off(self) -> None:
+        meas = {"tools/a/lib.py": {**CLEAN, "lines": 300, "habits": {"dated-note": 1}}}
+        card = rc.code_card(meas, RUBRIC)
+        self.assertEqual(card["scale"], 10)
+        self.assertEqual(card["value"], round(card["grade_point"] * 2.5, 2))
 
     def test_judgment_areas_keep_their_last_hand_score(self) -> None:
         scores = {
