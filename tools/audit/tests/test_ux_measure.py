@@ -102,6 +102,27 @@ FIXTURES = {
         " for (let y = 1900; y < 1912; y++) { const b = document.createElement('button'); b.textContent = y;"
         " b.style.cssText = 'width:52px;height:28px;margin:2px'; pick.append(b) } }, 300)</script></main>"
     ),
+    # why: Chrome gives links in a closed details a box; only the summaries and the open details are seen
+    "details.html": page(
+        "<style>summary,a{display:block;height:44px;width:200px}</style><main>"
+        '<details><summary>More</summary><a href="/in">In</a><details><summary>Inner</summary></details></details>'
+        '<details open><summary>Open</summary><a href="/shown">Shown</a></details>'
+        '<a href="/none" style="display:none">None</a><a href="/vis" style="visibility:hidden">Vis</a>'
+        '<a href="/zero" style="height:0;width:0;overflow:hidden">Zero</a></main>'
+    ),
+    # why: the reversed list makes the probe scroll up the page, which leaves targets under the sticky header
+    "sticky.html": page(
+        '<header style="position:sticky;top:0;height:56px;background:#fff"><a href="/" '
+        'style="display:inline-block;width:48px;height:48px">H</a></header><main><ul style="display:flex;'
+        'flex-direction:column-reverse;list-style:none;margin:0;padding:0">'
+        + "".join(f'<li><a href="/s{i}" style="display:block;width:200px;height:44px;margin:12px 0">S{i}</a></li>' for i in range(30))
+        + "</ul></main>"
+    ),
+    "fixed.html": page(
+        '<header style="position:fixed;top:0;left:0;right:0;height:56px;background:#fff"><a href="/" '
+        'style="display:inline-block;width:48px;height:48px">H</a></header><main><a href="/under" '
+        'style="display:block;width:200px;height:44px">Under</a><div style="height:2000px"></div></main>'
+    ),
     "a11y.html": page('<main><h1>Pic</h1><img src="/none.png" width="40" height="40"></main>'),
 }
 
@@ -586,6 +607,19 @@ class Chrome(unittest.TestCase):
         got = self.probe("running.html", "taps")
         self.assertEqual(1, got["targets"])
         self.assertEqual([], got["fails"])
+
+    def test_only_the_summary_of_a_closed_details_is_a_target(self) -> None:
+        got = self.probe("details.html", "taps")
+        self.assertEqual(3, got["targets"])
+        self.assertEqual([], got["fails"])
+
+    def test_a_target_is_measured_clear_of_a_sticky_header(self) -> None:
+        self.assertEqual({"targets": 31, "fails": []}, self.probe("sticky.html", "taps"))
+
+    def test_a_fixed_header_covers_only_what_no_scroll_brings_out_from_under_it(self) -> None:
+        got = self.probe("fixed.html", "taps")
+        self.assertEqual(2, got["targets"])
+        self.assertEqual([('a "Under"', True, False)], [(f["target"], f["covered"], f["overlaps"]) for f in got["fails"]])
 
     def test_the_plants_like_page_counts_the_same_each_time(self) -> None:
         runs = [self.probe("plants.html", "taps", wait=1) for _ in range(2)]
