@@ -638,3 +638,14 @@ enforcer = [
 ]
 motive = "owner"
 gap = "the test holds the grader's output; no check compares a score in scores.json with the grader at its commit"
+
+[[ruling]]
+id = "R58"
+date = "2026-12-08"
+kind = "owner"
+text = "A session that takes a hand-off starts the project's lanes that are ready without waiting for a go, unless the owner says to wait."
+scope = "all"
+enforcer = ["judgment"]
+why = "the hand-off, or the owner's heads-up before it, is the go; waiting for a second go after make takeover only stalls the project. The session-lifecycle skill's take-the-hand-off step says so"
+motive = "owner"
+gap = "nothing checks that lanes start after a takeover"
