@@ -91,9 +91,10 @@
       "name": "Shenango Coke Works",
       "blurb": "Coke for steel customers. On HART, the black destination — CK1 works the pickup, the weigh, and the reload when hoppers fail the scale.",
       "commodities": [
+        "Coal",
         "Coke"
       ],
-      "waybill_count": 0,
+      "waybill_count": 7,
       "logo": "../ops/hart-ops/operator_logos/shenango.png",
       "spot": "shenango",
       "stripes": [

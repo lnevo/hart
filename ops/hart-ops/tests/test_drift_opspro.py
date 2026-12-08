@@ -15,7 +15,7 @@ use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications", "cats/scripts")
 import build_hart_trains  # noqa: E402
 import industry_facts  # noqa: E402
 from drift_kinds import registry  # noqa: E402
-from drift_kinds.industry import industry_sides  # noqa: E402
+from drift_kinds.industry import industry_sides, staging_towns, town  # noqa: E402
 from drift_kinds.output import report  # noqa: E402
 from drift_kinds.spot import spot_sides  # noqa: E402
 from drift_kinds.train import train_sides  # noqa: E402
@@ -183,7 +183,7 @@ class IndustryDriftTests(Fixture):
 
     def test_a_location_matches_by_name_public_name_or_block_colour_and_its_name_is_compared(self) -> None:
         [side] = industry_sides(self.master, self.sts, self.opspro)
-        self.assertEqual((side.count, side.missing, side.extra), (4, [], ["McKeesport"]))
+        self.assertEqual((side.count, side.missing, side.extra), (3, [], []))
         self.assertEqual(
             [(d["car_id"], d["field"], d["repo"], d["tool"]) for d in side.mismatches],
             [("aristech", "name", "Aristech Chemical", "Aristech Plastics")],
@@ -226,7 +226,7 @@ class IndustryDriftTests(Fixture):
     def test_each_usage_is_one_spur_and_unmatched_tracks_are_listed(self) -> None:
         [side] = spot_sides(self.spots, self.master, self.sts, self.opspro)
         self.assertEqual(side.missing, ["ferrellgas/Loading"])
-        self.assertEqual(side.extra, ["McKeesport/CSX Offline", "shenango/K-1"])
+        self.assertEqual(side.extra, ["shenango/K-1"])
         self.assertEqual(
             [(d["car_id"], d["field"], d["repo"], d["tool"]) for d in side.mismatches],
             [("ferrellgas/Storage", "trackType", "Spur", "Yard")],
@@ -235,13 +235,45 @@ class IndustryDriftTests(Fixture):
     def test_a_spot_whose_usage_is_the_track_name_matches_it(self) -> None:
         shenango = self.write("shenango.csv", SPOTS + "shenango,Shenango Inc.,1,K-1,Coke Hopper\n")
         [side] = spot_sides(shenango, self.master, self.sts, self.opspro)
-        self.assertEqual(side.extra, ["McKeesport/CSX Offline"])
+        self.assertEqual(side.extra, [])
 
     def test_the_repo_shenango_spots_are_its_operations_pro_tracks(self) -> None:
         rows = [r for r in industry_facts.assignments() if r["industry_id"] == "shenango"]
         self.assertEqual([(r["Spot #"], r["Usage"]) for r in rows], [("1", "K-1"), ("2", "K-2")])
         [side] = spot_sides()
         self.assertEqual([k for k in side.missing + side.extra if k.startswith("shenango/")], [])
+
+    def test_a_staging_town_and_its_tracks_are_left_out_and_named_in_the_note(self) -> None:
+        """Mckeesport-PA holds only Staging locations in the fixture, so McKeesport is the offline parties' staging."""
+        [industry] = industry_sides(self.master, self.sts, self.opspro)
+        [spot] = spot_sides(self.spots, self.master, self.sts, self.opspro)
+        self.assertNotIn("McKeesport", industry.extra)
+        self.assertNotIn("McKeesport/CSX Offline", spot.extra)
+        for side in (industry, spot):
+            self.assertTrue(
+                side.note.endswith("left out as staging (their STS town holds only Staging locations): McKeesport")
+            )
+
+    def test_a_town_with_a_location_that_is_not_staging_is_compared(self) -> None:
+        sts = self.write("mixed.csv", STS_LOCATIONS + "MCK-TEAM,Mckeesport-PA,INBOUND,1,Team Track,,Team Track\n")
+        [industry] = industry_sides(self.master, sts, self.opspro)
+        self.assertEqual(industry.extra, ["McKeesport"])
+        self.assertNotIn("staging", industry.note)
+
+    def test_an_industry_location_in_a_staging_town_is_kept(self) -> None:
+        loc = location("6", "Ferrellgas", "STS Mckeesport-PA", track("6s1", "LPG Unload"))
+        [industry] = industry_sides(self.master, self.sts, self.ops("kept.xml", "locations", loc))
+        self.assertNotIn("ferrellgas", industry.missing)
+
+    def test_a_town_is_the_name_with_case_and_the_state_suffix_dropped(self) -> None:
+        self.assertEqual(town("Mckeesport-PA"), town("McKeesport"))
+        self.assertEqual(town("McKees Rocks-PA"), "mckees rocks")
+        self.assertEqual(staging_towns(self.sts), {"mckeesport"})
+
+    def test_the_repo_staging_towns_are_the_offline_parties(self) -> None:
+        self.assertEqual(staging_towns(operations.STS_LOCATIONS), {"mckees rocks", "mckeesport"})
+        [industry] = industry_sides()
+        self.assertTrue(industry.note.endswith(": McKees Rocks, McKeesport"))
 
     def test_a_missing_location_roster_is_not_compared(self) -> None:
         none = self.dir / "none.xml"

@@ -26,11 +26,15 @@ def squash(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def card_ends(card: Mapping[str, str]) -> tuple[str, str]:
+def card_ends(card: Mapping[str, str], usage: bool = True) -> tuple[str, str]:
     if card["traffic"] == "interchange":
         return card["route_from"], card["route_to"]
-    spot = f"{card['industry']}, {card['usage']}"
+    spot = f"{card['industry']}, {card['usage']}" if usage else card["industry"]
     return (card["route_from"], spot) if card["flow"] == "IN" else (spot, card["route_to"])
+
+
+def ends_key(start: str, end: str, commodity: str) -> Key:
+    return squash(start), squash(end), squash(commodity)
 
 
 def card_want(card: Mapping[str, str]) -> tuple[Key, dict[str, str]]:
@@ -38,7 +42,12 @@ def card_want(card: Mapping[str, str]) -> tuple[Key, dict[str, str]]:
     want = {"via": card["via"], "from": start, "to": end, "car_type": card["car_type"]}
     if card["traffic"] == "industry":
         want["spots"] = card["spots"]
-    return (squash(start), squash(end), squash(card["commodity"])), want
+    return ends_key(start, end, card["commodity"]), want
+
+
+def industry_key(card: Mapping[str, str]) -> Key:
+    """The card's key with its industry end named by the industry alone, as STS names a location it keeps whole."""
+    return ends_key(*card_ends(card, usage=False), card["commodity"])
 
 
 def shipment_has(
@@ -55,7 +64,7 @@ def shipment_has(
         "spots": island.get("spot", ""),
         "car_type": car_types.get(ship.get("car_code", ""), ""),
     }
-    return (squash(has["from"]), squash(has["to"]), squash(ship["commodity"])), has
+    return ends_key(has["from"], has["to"], ship["commodity"]), has
 
 
 def match(
@@ -70,19 +79,27 @@ def match(
         pool.setdefault(key, []).append((ship["code"], has))
     expected: dict[str, dict[str, str]] = {}
     found: dict[str, dict[str, str]] = {}
-    loads = {card_id: card_want(card) for card_id, card in cards.items() if card["card_kind"] in LOADS}
+    loads = {card_id: card for card_id, card in cards.items() if card["card_kind"] in LOADS}
+    wants = {card_id: card_want(card) for card_id, card in loads.items()}
+    # why: STS keeps Shenango as one location named for the industry (SHEN-COKE-SHIPPING), with no usage, so a card
+    # no location matches by its usage is matched on the industry's name; its from or to then differs and is listed
+    keys = (
+        {card_id: key for card_id, (key, _) in wants.items()},
+        {card_id: industry_key(card) for card_id, card in loads.items()},
+    )
     # why: a card on the wrong road must not take the shipment a later card on the right road matches
-    for same_road in (True, False):
-        for card_id, (key, want) in loads.items():
-            options = pool.get(key, [])
-            pick = next((o for o in options if not same_road or o[1]["via"] == want["via"]), None)
-            if card_id in expected or pick is None:
-                continue
-            options.remove(pick)
-            expected[card_id], found[card_id] = dict(want), pick[1]
-            # why: a car code with no car_type in sts_car_codes.csv (the MOW codes) is not compared
-            if not pick[1]["car_type"]:
-                expected[card_id].pop("car_type")
+    for by_key in keys:
+        for same_road in (True, False):
+            for card_id, (_, want) in wants.items():
+                options = pool.get(by_key[card_id], [])
+                pick = next((o for o in options if not same_road or o[1]["via"] == want["via"]), None)
+                if card_id in expected or pick is None:
+                    continue
+                options.remove(pick)
+                expected[card_id], found[card_id] = dict(want), pick[1]
+                # why: a car code with no car_type in sts_car_codes.csv (the MOW codes) is not compared
+                if not pick[1]["car_type"]:
+                    expected[card_id].pop("car_type")
     missing = [card_id for card_id in loads if card_id not in expected]
     extra = sorted(code for options in pool.values() for code, _ in options)
     return expected, found, missing, extra
@@ -133,10 +150,13 @@ def text_rows(rows: Mapping[str, object]) -> dict[str, dict[str, str]]:
 
 def inventory_side(path: Path, shipments: Mapping[str, Mapping[str, str]]) -> Side:
     found: Found | None = (waybill_inventory.read(path), []) if path.is_file() else None
-    want = {code: {"description": ship["description"]} for code, ship in shipments.items()}
-    side = compare("waybill", "CC waybill inventory", path, want, found, {"description": "description"})
+    # why: the description is the text on labels already printed, which the owner will not reprint (2026-12-08)
+    side = compare("waybill", "CC waybill inventory", path, {code: {} for code in shipments}, found, {})
     if side.compared:
-        side.note = "shipment codes against sts_shipments.csv; pairs, needs, status and sessions are not drift"
+        side.note = (
+            "shipment codes against sts_shipments.csv, both ways; the description is the text of labels already "
+            "printed and is not compared; pairs, needs, status and sessions are not drift"
+        )
     return side
 
 
