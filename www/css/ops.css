@@ -4946,6 +4946,12 @@ html.zoomer-open body {
     padding-block: 0.5rem;
   }
 
+  /* A short word ("article", 36px wide) grows to 40px sideways; the equal negative margin keeps the text where it was. */
+  small a {
+    padding-inline: 0.25rem;
+    margin-inline: -0.25rem;
+  }
+
   .feature-toc a {
     display: flex;
     align-items: center;
