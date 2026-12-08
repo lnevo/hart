@@ -508,6 +508,7 @@ inputs = [
 # (hartlib.hand_tables.master_files; tools/audit/tests/test_check_hand_tables.py keeps the two equal)
 quiet_inputs = ["**/*.py", "www/**/*.js",
   "docs/data/prototype_tracks.csv",
+  "docs/data/retired_keys.csv",
   "docs/wiring/lcos/lcos_signal_logic.csv",
   "docs/wiring/lcos/lcos_signal_plan_notes.csv",
   "jmri/layouts/hart/data/block_lengths.csv",
