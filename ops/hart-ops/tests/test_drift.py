@@ -1,6 +1,9 @@
 """Tests of make drift (docs/data/drift.md)."""
 
 import json
+import shlex
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -243,6 +246,19 @@ class MakeTargetTests(unittest.TestCase):
         self.assertTrue(recipe)
         for line in recipe:
             self.assertTrue(line.startswith("\t@"), line)
+
+    @unittest.skipUnless(shutil.which("make"), "make is not installed")
+    def test_a_json_path_reaches_drift_py_as_one_argument(self) -> None:
+        root = next(p for p in Path(__file__).resolve().parents if (p / "Makefile").is_file())
+        for path in ("out.json", "-", "it's here.json", "a $(shell echo X) b.json"):
+            with self.subTest(path=path):
+                out = subprocess.run(
+                    ["make", "--no-print-directory", "-n", "-C", str(root), "drift", f"JSON={path}"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout
+                self.assertEqual(shlex.split(out)[-2:], ["--json", path])
 
 
 if __name__ == "__main__":
