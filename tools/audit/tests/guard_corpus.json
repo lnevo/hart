@@ -1,5 +1,6 @@
 {
 "pass": [
+"make triage PR=12 FINDINGS=/tmp/f.json",
 "for f in $(git ls-files '*.py'); do python3 -m py_compile \"$f\"; done",
 "gh run list --limit 5",
 "git -C \"$HOME/dev/x\" status",
@@ -315,7 +316,6 @@
 "make takeover PROJECT=process-reset",
 "python3 tools/agent/lanes.py takeover process-reset",
 "python3 tools/agent/takeover_ship.py run --project p --name n --at x",
-"make triage PR=12",
 "make deploy-site",
 "make deploy-layout",
 "make ops-pull",

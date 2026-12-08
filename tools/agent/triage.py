@@ -3,7 +3,7 @@
 
     triage.py PR --findings FILE [--out DIR] [--jobs N] [--timeout S]
 
-`make triage PR=N FINDINGS=<file>` is the coordinator's way to verify review findings. FILE holds the findings as a
+`make triage PR=N FINDINGS=<file>` is how a lane or the coordinator verifies review findings. FILE holds the findings as a
 JSON list of {file, line, summary, failure_scenario, severity}. The run:
 
 1. Reads the PR's head branch and full SHA (`gh pr view`), fetches that branch once (`git fetch origin <branch>`),
@@ -25,8 +25,8 @@ There is no option to run the review itself: `claude -p "/code-review low <PR>"`
 no findings list, so the review stays a session's step and its findings JSON is saved by hand.
 
 Exit 0 when every finding got a verdict, 1 when one or more are not verified, 2 for a bad call or when the PR, the
-fetch, the head SHA, the verifier worktree or the findings cannot be read. It starts Claude processes, so it is the
-coordinator's: subagent_guard.py blocks it and `make triage` for subagents.
+fetch, the head SHA, the verifier worktree or the findings cannot be read. It starts Claude processes, so it waits for
+a free slot (step 2); a lane agent may run it, since lane agents cannot launch finding-verifier themselves.
 """
 
 from __future__ import annotations
