@@ -12,6 +12,7 @@ reader still makes its own deeper checks (an XML snippet that parses, a track ID
     jmri/layouts/hart/data/schematic/panel_items.json      hartlib.hand_lists.read_panel_items, panel_items.load
     www/scripts/published-files.json                       portal_common, make_share_cards, serve_portal,
                                                            prepare_github_pages, tools/audit/portal_inputs
+    gallery.json, invites.json, share-cards.json, provenance.json, party_logo_map.json: the hand-kept site and logo maps
 
 A schema node is a dict with a `type`:
   object  keys {name: node}; required (names); other (the node of every key not in keys, or None: none allowed);
@@ -537,6 +538,180 @@ def _repo_path(rel: str) -> str | None:
 PUBLISHED_FILES = obj(other=text(file=True, check=_repo_path), key=text(nonempty=True, check=_site_path))
 
 
+def _file_under(folder: str) -> Rule:
+    return lambda rel: None if (ROOT / folder / rel).is_file() else f"{rel} is not a file under {folder}/"
+
+
+DATE = r"\d{4}-\d{2}-\d{2}"
+SLUG = r"[a-z0-9]+(-[a-z0-9]+)*"
+
+
+def _twice(values: list, what: str) -> str | None:
+    seen, twice = set(), []
+    for v in values:
+        if v in seen:
+            twice.append(v)
+        seen.add(v)
+    return f"{what} given twice: {', '.join(map(str, twice))}" if twice else None
+
+
+def _gallery_albums(g: dict) -> str | None:
+    counts = {a["id"]: 0 for a in g["albums"]}
+    for it in g["items"]:
+        if it["album"] not in counts:
+            return f"item {it['id']!r} is in album {it['album']!r}, which albums does not list"
+        counts[it["album"]] += 1
+    wrong = [f"{a['id']} {a['count']} (has {counts[a['id']]})" for a in g["albums"] if a["count"] != counts[a["id"]]]
+    return f"album count is not its items: {', '.join(wrong)}" if wrong else None
+
+
+GALLERY_ALBUM = obj(
+    {"id": text(nonempty=True), "label": text(nonempty=True), "count": whole(0)},
+    required=("id", "label", "count"),
+    closed=True,
+)
+GALLERY = obj(
+    {
+        "title": text(nonempty=True),
+        "lede": text(),
+        "albums": arr(GALLERY_ALBUM, unique="id"),
+        "items": arr(
+            obj(
+                {
+                    "id": text(pattern=SLUG),
+                    "album": text(nonempty=True),
+                    "src": text(nonempty=True),
+                    "title": text(),
+                    "caption": text(),
+                    "credit": text(),
+                    "date": text(pattern=DATE),
+                },
+                required=("id", "album", "src", "title", "caption"),
+                closed=True,
+            ),
+            unique="id",
+            check=lambda items: _twice([it["src"] for it in items], "src"),
+        ),
+    },
+    required=("title", "albums", "items"),
+    closed=True,
+    check=_gallery_albums,
+)
+
+
+TEXTS = arr(text(nonempty=True), min=1)
+INVITES = obj(
+    {
+        "title": text(nonempty=True),
+        "lede": text(),
+        "sessions": arr(
+            obj(
+                {
+                    "id": text(nonempty=True),
+                    "title": text(nonempty=True),
+                    "when": text(nonempty=True),
+                    "body": TEXTS,
+                    "jobs": TEXTS,
+                },
+                required=("id", "title", "when", "body", "jobs"),
+                closed=True,
+            ),
+            min=1,
+            unique="id",
+        ),
+    },
+    required=("title", "sessions"),
+    closed=True,
+)
+
+
+SHARE_IMAGE = text(pattern=r"assets/.+\.(jpg|png)", check=_file_under("www"))
+SHARE_LINK = obj(
+    {"image": SHARE_IMAGE, "alt": text(nonempty=True), "from": text(nonempty=True)},
+    required=("image", "alt", "from"),
+    closed=True,
+)
+SHARE_CARDS = obj(
+    {
+        "cards": obj(
+            other=obj(
+                {
+                    **SHARE_LINK["keys"],
+                    "shared": BOOL,
+                    "rows": arr(
+                        obj({"kind": text(nonempty=True), "name": text(nonempty=True)}, ("kind", "name"), closed=True),
+                        min=1,
+                    ),
+                },
+                required=("image", "alt", "from"),
+                closed=True,
+            ),
+            key=text(check=_site_path),
+        ),
+        "links": obj(other=SHARE_LINK, key=text(nonempty=True)),
+    },
+    required=("cards",),
+    closed=True,
+)
+
+
+PAGE_CLASSES = ("prototype", "fiction", "hobby")
+PROVENANCE = obj(
+    {
+        "site": obj(
+            {
+                "name": text(nonempty=True),
+                "summary": text(nonempty=True),
+                "notes": arr(text()),
+                "setting": obj(other=ANY),
+            },
+            required=("name", "summary", "notes", "setting"),
+            other=ANY,
+        ),
+        "classes": obj(
+            {c: text(nonempty=True) for c in (*PAGE_CLASSES, "mixed")},
+            required=(*PAGE_CLASSES, "mixed"),
+            closed=True,
+        ),
+        "rules": obj(
+            other=obj(
+                {
+                    "class": text((*PAGE_CLASSES, "mixed")),
+                    "note": text(nonempty=True),
+                    "parts": arr(
+                        obj(
+                            {"section": text(nonempty=True), "class": text(PAGE_CLASSES)},
+                            required=("section", "class"),
+                            closed=True,
+                        ),
+                        min=1,
+                    ),
+                    "citation": arr(text(nonempty=True), min=1),
+                },
+                required=("class",),
+                closed=True,
+                check=lambda r: "a mixed rule names its parts" if r["class"] == "mixed" and "parts" not in r else None,
+            ),
+            key=text(nonempty=True),
+        ),
+    },
+    required=("site", "classes", "rules"),
+    closed=True,
+)
+
+
+PARTY_LOGO = text(pattern=r"operator_logos/.+\.(png|jpg|svg)", check=_file_under("ops/hart-ops"))
+PARTY_LOGO_MAP = obj(
+    {
+        "by_party": obj(other=PARTY_LOGO, key=text(nonempty=True)),
+        "by_slug": obj(other=PARTY_LOGO, key=text(pattern=r"[a-z0-9_]+")),
+        "count": whole(0),
+    },
+    required=("by_party",),
+    closed=True,
+)
+
+
 def _rel(path: Path) -> str:
     return Path(path).resolve().relative_to(ROOT).as_posix()
 
@@ -549,6 +724,11 @@ SCHEMAS: dict[str, Schema] = {
     PREFERENCES_FILE: PREFERENCES,
     PANEL_ITEMS_FILE: PANEL_ITEMS,
     "www/scripts/published-files.json": PUBLISHED_FILES,
+    "www/data/gallery.json": GALLERY,
+    "www/data/invites.json": INVITES,
+    "www/scripts/share-cards.json": SHARE_CARDS,
+    "www/scripts/provenance.json": PROVENANCE,
+    "ops/hart-ops/operator_logos/party_logo_map.json": PARTY_LOGO_MAP,
 }
 
 

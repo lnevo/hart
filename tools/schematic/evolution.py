@@ -276,11 +276,11 @@ def site(frames, todo, out=SITE, page=PAGE):
     """The site's film and poster from the finished frames, and the page text. Stops without ffmpeg."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
-        sys.exit("ffmpeg not found: install it (brew install ffmpeg), --site makes the mp4 with it")
+        raise EvolutionError("ffmpeg not found: install it (brew install ffmpeg), --site makes the mp4 with it")
     if frames[0].height % 2 or frames[0].width % 2:
-        sys.exit(f"frame size {frames[0].width}x{frames[0].height} is odd, yuv420p needs even sides")
+        raise EvolutionError(f"frame size {frames[0].width}x{frames[0].height} is odd, yuv420p needs even sides")
     if not out.is_dir():
-        sys.exit(f"{out} not found")
+        raise EvolutionError(f"{out} not found")
     with tempfile.TemporaryDirectory() as tmp:
         lines = []
         secs = film_pace.durations(len(frames))
@@ -323,7 +323,7 @@ def site(frames, todo, out=SITE, page=PAGE):
             text=True,
         )
         if run.returncode or not film.exists():
-            sys.exit(f"ffmpeg failed: {run.stderr.strip()}")
+            raise EvolutionError(f"ffmpeg failed: {run.stderr.strip()}")
         shutil.copyfile(film, out / MP4)
     frames[-1].save(out / POSTER, quality=85, optimize=True)
     page.write_text(page_text(page.read_text(), page_values(todo), frames[-1].size, page))
@@ -334,11 +334,11 @@ def main(folder, with_site=False):
     from PIL import Image  # noqa: F401  stops before the slow renders when Pillow is missing
 
     if with_site and not shutil.which("ffmpeg"):  # before the slow renders
-        sys.exit("ffmpeg not found: install it (brew install ffmpeg), --site makes the mp4 with it")
+        raise EvolutionError("ffmpeg not found: install it (brew install ffmpeg), --site makes the mp4 with it")
     folder.mkdir(parents=True, exist_ok=True)
     todo = versions()
     if not todo:
-        sys.exit("no committed drawings found")
+        raise EvolutionError("no committed drawings found")
     frames = []
     for i, (h, when, subject, name) in enumerate(todo, 1):
         svg, png = folder / f"{i:03d}_{h}.svg", folder / f"{i:03d}_{h}.png"
@@ -370,7 +370,7 @@ def default_folder():
     """<repo>/media/schematic-evolution; stops when media/ is missing rather than making a stray folder."""
     media = REPO / "media"
     if not media.is_dir():
-        sys.exit(
+        raise EvolutionError(
             f"{media} is missing. In a worktree link the main checkout's media/ (what make wt does: ln -s <main checkout>/media {media}); "
             "in a fresh clone make the gitignored folder; or name an output folder"
         )

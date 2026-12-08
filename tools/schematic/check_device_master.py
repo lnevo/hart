@@ -52,6 +52,7 @@ import argparse
 import os
 import sys
 from collections import defaultdict
+from typing import NamedTuple
 from pathlib import Path
 
 sys.path[:0] = [
@@ -157,17 +158,7 @@ def block_end_switches(lines: list[tuple[int, dict]], drawing=None) -> dict[str,
     import build_device_map as bdm  # the drawing's tracks and their end switches (needs the plugin)
 
     bands, joined, runs = bdm.solve()[:3] if drawing is None else drawing
-    found = bdm.named_tracks(bands, joined, runs)
-    refs = {}
-    ends = {}
-    try:
-        for t in found:
-            if t["band"] not in refs:
-                refs[t["band"]] = sdm.band_refs(bands, joined, t["band"])
-            for sid in t["strands"]:
-                ends[refs[t["band"]][sid][0]] = {v for k, v in t["ends"] if k == "sw"}
-    except sdm.StagingMapError as exc:
-        raise DeviceMasterError(str(exc)) from exc
+    ends = _strand_end_switches(bands, joined, bdm.named_tracks(bands, joined, runs))
     out = defaultdict(set)
     for _n, r in lines:
         if r["layer"] != "block":
@@ -180,17 +171,35 @@ def block_end_switches(lines: list[tuple[int, dict]], drawing=None) -> dict[str,
             except sdm.StagingMapError as exc:
                 raise DeviceMasterError(f"block {r['user_name']}: {exc}") from exc
             out[r["user_name"]] |= set(got or ())
-    # staging's blocks are named by the one block process over its band (build_device_map.staging_layer): their
-    # tracks and parts by block name
+    for name, sws in _staging_end_switches(lines, (bands, joined, runs)).items():
+        out[name] |= sws
+    return dict(out)
+
+
+def _strand_end_switches(bands, joined, found) -> dict[str, set[str]]:
+    refs = {}
+    ends = {}
     try:
-        lay, _bi, _found = bdm.staging_layer(bands, joined, runs)
+        for t in found:
+            if t["band"] not in refs:
+                refs[t["band"]] = sdm.band_refs(bands, joined, t["band"])
+            for sid in t["strands"]:
+                ends[refs[t["band"]][sid][0]] = {v for k, v in t["ends"] if k == "sw"}
+    except sdm.StagingMapError as exc:
+        raise DeviceMasterError(str(exc)) from exc
+    return ends
+
+
+def _staging_end_switches(lines: list[tuple[int, dict]], drawing) -> dict[str, set[str]]:
+    import build_device_map as bdm
+
+    try:
+        lay, _bi, _found = bdm.staging_layer(*drawing)
     except bdm.MapError as exc:
         raise DeviceMasterError(f"staging's blocks: {exc}") from exc
     staging = {r["user_name"] for _n, r in lines if r["level"] == str(sdm.LEVEL) and r["layer"] == "block"}
     tracks = {name: t for name, (t, _h) in lay.tracks.items()} | {name: p["track"] for name, p in lay.parts.items()}
-    for name in staging & set(tracks):
-        out[name] |= {v for k, v in tracks[name]["ends"] if k == "sw"}
-    return dict(out)
+    return {name: {v for k, v in tracks[name]["ends"] if k == "sw"} for name in staging & set(tracks)}
 
 
 def block_end_cps(
@@ -226,53 +235,30 @@ def line_block_places(ends: dict[str, set[str]]) -> dict[str, set[str]]:
     return dict(out)
 
 
+class CpRules(NamedTuple):
+    ends_cps: dict[str, set[str]] | None = None
+    places: set[str] | None = None
+    line_places: dict[str, set[str]] | None = None
+
+
 def row_problems(
-    lines: list[tuple[int, dict]],
-    cps: dict[str, set[str]],
-    where: str = DEVICE_MAP.name,
-    ends_cps: dict[str, set[str]] | None = None,
-    places: set[str] | None = None,
-    line_places: dict[str, set[str]] | None = None,
+    lines: list[tuple[int, dict]], cps: dict[str, set[str]], where: str = DEVICE_MAP.name, rules: CpRules = CpRules()
 ) -> list[str]:
-    """Each row's own rules (the module text), as problems naming its line, level, layer and user name. `ends_cps`
-    (block_end_cps) lets a block or occupancy row name the control point of an end switch of its block on another
+    """Each row's own rules (the module text), as problems naming its line, level, layer and user name. `rules`:
+    `ends_cps` (block_end_cps) lets a block or occupancy row name the control point of an end switch of its block on another
     level; None (no drawing read) leaves such a row unchecked, {} refuses it. A line block's cp (devices.LINE_ROLES,
     and its sensor's) is a list each of whose places is in `places` (known_places; None: every level's `cps`) and,
     when `line_places` is given (line_block_places; None: the drawing is not read), one the rule can give it: at an
     end switch of its block, or a station whose tracks name it."""
     bad, trial = [], {}
-    places = set().union(*cps.values()) if places is None else places
+    places = set().union(*cps.values()) if rules.places is None else rules.places
     for n, r in lines:
         at, level, layer = _at(n, r, where), r["level"], r["layer"]
         if layer not in sdm.LAYERS:
             bad.append(f"{at}: a device map holds no {layer} rows (layers {', '.join(sdm.LAYERS)})")
             continue
         bad += [f"{at}: {p}" for p in railroad.device_facts(r)]
-        if r["role"] in devices.LINE_ROLES:
-            unknown = [p for p in devices.cp_list(r) if p not in places]
-            if unknown:
-                bad.append(
-                    f"{at}: cp names {', '.join(unknown)}, no station of {STATIONS.name} or control point of "
-                    "interlockings.csv"
-                )
-            elif line_places is not None:
-                blocks = [r["user_name"]] if layer == "block" else sdm.occupancy_blocks(r)
-                allowed = set().union(*(line_places.get(b, set()) for b in blocks))
-                off = [p for p in devices.cp_list(r) if p not in allowed]
-                if off:
-                    bad.append(
-                        f"{at}: cp names {', '.join(off)}, at no end switch of {', '.join(blocks)} and named "
-                        f"by no station's tracks in {STATIONS.name}"
-                    )
-        elif r["cp"] and r["cp"] not in cps.get(level, ()):
-            blocks = [r["user_name"]] if layer == "block" else sdm.occupancy_blocks(r) if layer == "occupancy" else []
-            if ends_cps is None and blocks:
-                pass  # the drawing is not read: check_device_master main says SKIPPED
-            elif not any(r["cp"] in (ends_cps or {}).get(b, ()) for b in blocks):
-                bad.append(
-                    f"{at}: cp {r['cp']!r} is no level {level} control point ({STATIONS.name} desk areas, interlockings.csv)"
-                    + (" and no control point of an end switch of its blocks" if blocks else "")
-                )
+        bad += _cp_problems(at, r, cps, rules, places)
         phs = sdm.split_names(r["trial_name"])
         if phs and layer not in TRIAL_LAYERS:
             bad.append(f"{at}: a {layer} row has a trial_name")
@@ -284,6 +270,37 @@ def row_problems(
             bad.append(
                 f"{at}: assignment {r['assignment']} with detector {r['detector']!r}: a detector is wired "
                 "exactly when the row is a field device"
+            )
+    return bad
+
+
+def _cp_problems(at: str, r: dict, cps: dict[str, set[str]], rules: CpRules, places: set[str]) -> list[str]:
+    bad: list[str] = []
+    level, layer, line_places, ends_cps = r["level"], r["layer"], rules.line_places, rules.ends_cps
+    if r["role"] in devices.LINE_ROLES:
+        unknown = [p for p in devices.cp_list(r) if p not in places]
+        if unknown:
+            bad.append(
+                f"{at}: cp names {', '.join(unknown)}, no station of {STATIONS.name} or control point of "
+                "interlockings.csv"
+            )
+        elif line_places is not None:
+            blocks = [r["user_name"]] if layer == "block" else sdm.occupancy_blocks(r)
+            allowed = set().union(*(line_places.get(b, set()) for b in blocks))
+            off = [p for p in devices.cp_list(r) if p not in allowed]
+            if off:
+                bad.append(
+                    f"{at}: cp names {', '.join(off)}, at no end switch of {', '.join(blocks)} and named "
+                    f"by no station's tracks in {STATIONS.name}"
+                )
+    elif r["cp"] and r["cp"] not in cps.get(level, ()):
+        blocks = [r["user_name"]] if layer == "block" else sdm.occupancy_blocks(r) if layer == "occupancy" else []
+        if ends_cps is None and blocks:
+            pass  # the drawing is not read: check_device_master main says SKIPPED
+        elif not any(r["cp"] in (ends_cps or {}).get(b, ()) for b in blocks):
+            bad.append(
+                f"{at}: cp {r['cp']!r} is no level {level} control point ({STATIONS.name} desk areas, interlockings.csv)"
+                + (" and no control point of an end switch of its blocks" if blocks else "")
             )
     return bad
 
@@ -304,85 +321,123 @@ def check_tables(rows: list[dict], rr: railroad.Railroad) -> list[str]:
     (a helix block's, one per level) agree on its stop, and a block's comment marks a station exactly when its stop
     is yes. While the Dispatcher stations are parked the master's stop is empty, so a comment that
     marks one is reported."""
+    beans = _table_beans(rows, rr)
+    bad = [
+        f"block {b}: its rows disagree on stop ({', '.join(sorted(s or 'empty' for s in v))})"
+        for b, v in sorted(beans.stops.items())
+        if len(v) > 1
+    ]
+    for r in rows:
+        if r["layer"] == "block":
+            bad += _block_bean_problems(r, beans)
+        else:
+            bad += _device_bean_problems(r, beans)
+    return bad
+
+
+class _TableBeans(NamedTuple):
+    heads: dict[str, str]
+    blocks: dict
+    layout_blocks: dict
+    turnout_els: dict
+    by_layer: dict[str, dict[str, str]]
+    serves: dict[str, dict]
+    fb: set[str]
+    head_names: set[str]
+    head_planned: set[str]
+    stops: dict[str, set[str]]
+
+
+def _table_beans(rows: list[dict], rr: railroad.Railroad) -> _TableBeans:
     t = rr.tables
-    heads = {tables.system_name(h): tables.user_name(h) for h in tables.signal_heads(t.root)}
-    blocks = {tables.user_name(b): b for b in tables.blocks(t.root)}
-    layout_blocks = {tables.user_name(b): b for b in tables.layout_blocks(t.root)}
-    turnout_els = tables.by_any_name(tables.turnouts(t.root))
-    by_layer = {"turnout": t.turnouts, "fb": t.sensors, "occupancy": t.sensors, "mast": t.masts}
-    serves = {b: r for r in rows if r["layer"] == "occupancy" for b in sdm.occupancy_blocks(r)}
-    fb = {r["user_name"] for r in rows if r["layer"] == "fb" and r["assignment"] != "none"}
-    head_names = {r["jmri_name"] for r in rows if r["layer"] == "head"}
-    head_planned = {r["system_name"] for r in rows if r["layer"] == "head" and r["system_name"]}
     stops = defaultdict(set)
     for r in rows:
         if r["layer"] == "block":
             stops[r["user_name"]].add(r["stop"])
-    bad = [
-        f"block {b}: its rows disagree on stop ({', '.join(sorted(s or 'empty' for s in v))})"
-        for b, v in sorted(stops.items())
-        if len(v) > 1
-    ]
-    for r in rows:
-        user, layer, bound = r["user_name"], r["layer"], bound_name(r)
-        if layer == "block":
-            # the block bean its row names: a field block's system name, a virtual one's jmri_name (a main or upper
-            # block's, which build_device_map.py copies from block_numbering.csv)
-            b, want = blocks.get(user), bound or r["system_name"]
-            if b is None or (want and tables.system_name(b) != want):
-                bad.append(
-                    f"block {user}: tables.xml has {tables.system_name(b) if b is not None else 'none'}, "
-                    f"not {want or 'a block of that name'}"
-                )
-                continue
-            lb = layout_blocks.get(user)
-            if r["layout_block"] and (lb is None or tables.system_name(lb) != r["layout_block"]):
-                bad.append(
-                    f"block {user}: tables.xml's layout block is "
-                    f"{tables.system_name(lb) if lb is not None else 'none'}, not {r['layout_block']}"
-                )
-            stop = "yes" if "yes" in stops[user] else ""  # a block's rows that disagree: reported above
-            if stop_token(b.findtext("comment")) != (stop == "yes"):
-                bad.append(
-                    f"block {user}: stop is {stop or 'empty'}, but its comment in tables.xml "
-                    f"{'does not mark' if stop == 'yes' else 'marks'} a station"
-                )
-            occ = (b.findtext("occupancysensor") or "").strip()
-            row = serves.get(user)
-            if row is None or occ not in (row["user_name"], row["jmri_name"]):
-                bad.append(
-                    f"block {user}: its detector in tables.xml is {occ!r}, the device map's "
-                    f"{row['user_name'] if row else 'none'}"
-                )
-            continue
-        if layer not in by_layer and layer != "head":
-            bad.append(f"{layer} {user}: a device map holds no {layer} rows")
-            continue
-        if r["assignment"] == "none" or (r["role"] == "lcc_alias" and r["assignment"] == "virtual"):
-            continue  # no JMRI name of its own: none gives none, a virtual alias stands on its turnout
-        if layer == "head":
-            if heads.get(bound) != user:
-                bad.append(f"head {bound}: tables.xml names it {heads.get(bound)!r}, not {user!r}")
-            continue
-        if by_layer[layer].get(user) != bound:
-            bad.append(f"{layer} {user}: tables.xml has {by_layer[layer].get(user)!r}, not {bound}")
-            continue
-        if r["role"] == "turnout":
-            el = turnout_els.get(r["jmri_name"])
-            if el is None or tables.system_name(el) != bound:
-                bad.append(f"turnout {user}: jmri_name {r['jmri_name']} is not that turnout in tables.xml")
-                continue
-            sensors = {el.get("sensor1"), el.get("sensor2")}
-            if sensors - {None} - fb or (r["assignment"] == "field" and None in sensors):
-                bad.append(f"turnout {user}: feedback {el.get('sensor1')}, {el.get('sensor2')} have no fb rows")
-        if layer == "mast":
-            missing = set(level_masts.mast_heads(r["jmri_name"])) - head_names
-            if missing:
-                bad.append(f"mast {user}: heads {sorted(missing)} have no head rows")
-            if r["system_name"] and r["system_name"] != r["jmri_name"]:
-                planned = set(level_masts.mast_heads(r["system_name"])) - head_planned
-                if planned:
-                    bad.append(f"mast {user}: planned heads {sorted(planned)} are no head row's system name")
+    return _TableBeans(
+        heads={tables.system_name(h): tables.user_name(h) for h in tables.signal_heads(t.root)},
+        blocks={tables.user_name(b): b for b in tables.blocks(t.root)},
+        layout_blocks={tables.user_name(b): b for b in tables.layout_blocks(t.root)},
+        turnout_els=tables.by_any_name(tables.turnouts(t.root)),
+        by_layer={"turnout": t.turnouts, "fb": t.sensors, "occupancy": t.sensors, "mast": t.masts},
+        serves={b: r for r in rows if r["layer"] == "occupancy" for b in sdm.occupancy_blocks(r)},
+        fb={r["user_name"] for r in rows if r["layer"] == "fb" and r["assignment"] != "none"},
+        head_names={r["jmri_name"] for r in rows if r["layer"] == "head"},
+        head_planned={r["system_name"] for r in rows if r["layer"] == "head" and r["system_name"]},
+        stops=stops,
+    )
+
+
+def _block_bean_problems(r: dict, beans: _TableBeans) -> list[str]:
+    user, bound = r["user_name"], bound_name(r)
+    b, want = beans.blocks.get(user), bound or r["system_name"]
+    if b is None or (want and tables.system_name(b) != want):
+        return [
+            f"block {user}: tables.xml has {tables.system_name(b) if b is not None else 'none'}, "
+            f"not {want or 'a block of that name'}"
+        ]
+    bad = []
+    lb = beans.layout_blocks.get(user)
+    if r["layout_block"] and (lb is None or tables.system_name(lb) != r["layout_block"]):
+        bad.append(
+            f"block {user}: tables.xml's layout block is "
+            f"{tables.system_name(lb) if lb is not None else 'none'}, not {r['layout_block']}"
+        )
+    stop = "yes" if "yes" in beans.stops[user] else ""  # a block's rows that disagree: reported above
+    if stop_token(b.findtext("comment")) != (stop == "yes"):
+        bad.append(
+            f"block {user}: stop is {stop or 'empty'}, but its comment in tables.xml "
+            f"{'does not mark' if stop == 'yes' else 'marks'} a station"
+        )
+    occ = (b.findtext("occupancysensor") or "").strip()
+    row = beans.serves.get(user)
+    if row is None or occ not in (row["user_name"], row["jmri_name"]):
+        bad.append(
+            f"block {user}: its detector in tables.xml is {occ!r}, the device map's "
+            f"{row['user_name'] if row else 'none'}"
+        )
+    return bad
+
+
+def _device_bean_problems(r: dict, beans: _TableBeans) -> list[str]:
+    user, layer, bound = r["user_name"], r["layer"], bound_name(r)
+    if layer not in beans.by_layer and layer != "head":
+        return [f"{layer} {user}: a device map holds no {layer} rows"]
+    if r["assignment"] == "none" or (r["role"] == "lcc_alias" and r["assignment"] == "virtual"):
+        return []  # no JMRI name of its own: none gives none, a virtual alias stands on its turnout
+    if layer == "head":
+        if beans.heads.get(bound) != user:
+            return [f"head {bound}: tables.xml names it {beans.heads.get(bound)!r}, not {user!r}"]
+        return []
+    if beans.by_layer[layer].get(user) != bound:
+        return [f"{layer} {user}: tables.xml has {beans.by_layer[layer].get(user)!r}, not {bound}"]
+    bad = []
+    if r["role"] == "turnout":
+        el = beans.turnout_els.get(r["jmri_name"])
+        if el is None or tables.system_name(el) != bound:
+            return [f"turnout {user}: jmri_name {r['jmri_name']} is not that turnout in tables.xml"]
+        bad += _feedback_problems(r, el, beans)
+    if layer == "mast":
+        bad += _mast_head_problems(r, beans)
+    return bad
+
+
+def _feedback_problems(r: dict, el, beans: _TableBeans) -> list[str]:
+    sensors = {el.get("sensor1"), el.get("sensor2")}
+    if sensors - {None} - beans.fb or (r["assignment"] == "field" and None in sensors):
+        return [f"turnout {r['user_name']}: feedback {el.get('sensor1')}, {el.get('sensor2')} have no fb rows"]
+    return []
+
+
+def _mast_head_problems(r: dict, beans: _TableBeans) -> list[str]:
+    user, bad = r["user_name"], []
+    missing = set(level_masts.mast_heads(r["jmri_name"])) - beans.head_names
+    if missing:
+        bad.append(f"mast {user}: heads {sorted(missing)} have no head rows")
+    if r["system_name"] and r["system_name"] != r["jmri_name"]:
+        planned = set(level_masts.mast_heads(r["system_name"])) - beans.head_planned
+        if planned:
+            bad.append(f"mast {user}: planned heads {sorted(planned)} are no head row's system name")
     return bad
 
 
@@ -497,7 +552,7 @@ def check(band=None) -> list[str]:
         by_level[r["level"]].append((n, r))
     staging_bad = False
     for level, mine in sorted(by_level.items()):
-        got = row_problems(mine, cps, ends_cps=ends, places=places, line_places=line_places)
+        got = row_problems(mine, cps, rules=CpRules(ends, places, line_places))
         staging_bad = staging_bad or (level == str(sdm.LEVEL) and bool(got))
         bad += got
     _part(bad, lambda: check_rows(lines, {h.block for h in rr.helix_tracks.values()}))
