@@ -206,13 +206,6 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn("more", "\n".join(drift.report(self.sides(), show_all=True)))
         self.assertIn("Not compared: no locos", "\n".join(drift.report(self.sides())))
 
-    def test_sts_without_car_or_loco_files_is_not_compared(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "shipments.json").write_text("[]", encoding="utf-8")
-            sides = drift.sts_sides(Path(tmp))
-        self.assertEqual([(s.kind, s.compared) for s in sides], [("loco", False), ("car", False)])
-        self.assertIn("shipments", sides[0].note)
-
     def test_json_dash_prints_only_the_summary(self) -> None:
         with (
             mock.patch.object(drift, "collect", return_value=self.sides()),

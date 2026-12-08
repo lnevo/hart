@@ -60,6 +60,7 @@ class FakeApi:
             "/stations": [dict(s) for s in self.stations],
             "/commodities": [{"id": 3, "code": "COKE"}, {"id": 1, "code": "COAL"}],
             "/car-codes": [{"id": 1, "code": "HT"}],
+            "/cars": [],
         }[path]
 
 
