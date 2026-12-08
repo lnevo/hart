@@ -177,6 +177,11 @@ class LaneLine(unittest.TestCase):
             self.assertIsNone(lanes.pr_lane(pr(1, body)), body)
         table = "## Lanes\n\n| Lane | What |\n|---|---|\n| G1 | a |\n| G6b | b |\n| CQ-L2 | c |\n| Done | d |\n"
         self.assertEqual(lanes.page_lane_ids(table), {"g1", "g6b", "cq-l2"})
+        titled = (
+            "## Lanes\n\n| Lane | Job |\n|---|---|\n| G1 Catalogue fix | a |\n| G2c Engine snapshot retired | b |\n"
+            "| G6a Stable node ids: master | c |\n| P-L16 Retire it | d |\n| Lane changes | e |\n| Gx Thing 2 | f |\n"
+        )
+        self.assertEqual(lanes.page_lane_ids(titled), {"g1", "g2c", "g6a", "p-l16"})
 
     def test_prose_is_no_lane_line(self) -> None:
         self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset (draft of 2: x)")))
