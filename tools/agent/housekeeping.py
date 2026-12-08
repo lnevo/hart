@@ -64,6 +64,7 @@ AGENTS = Path.home() / "Library/LaunchAgents"
 SWEEP_TIMEOUT = 600
 PRUNE_TIMEOUT = 120
 NOTIFY_TIMEOUT = 180
+BATCH_TIMEOUT = 600  # why: up to a dozen land.py starts, each reading the PR (dependabot_batch.LAND_TIMEOUT)
 GIT_TIMEOUT = 120
 BASE = "main"
 
@@ -361,10 +362,16 @@ def run_all(
         ok, lines = tidy(root, dry_run, run)
         ok_f, ff_lines = fast_forward_main(root, dry_run, run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
+        ok_d, batch_lines = step("dependabot batch", batch_command(root, dry_run), root, BATCH_TIMEOUT, run)
         ok_n, notice_lines = step("owner notices", notify_command(root, dry_run), root, NOTIFY_TIMEOUT, run)
-    for line in lines + ff_lines + branch_lines + notice_lines:
+    for line in lines + ff_lines + branch_lines + batch_lines + notice_lines:
         print(line)
-    return 0 if ok and ok_f and ok_b and ok_n else 1
+    return 0 if ok and ok_f and ok_b and ok_d and ok_n else 1
+
+
+def batch_command(root: Path, dry_run: bool) -> list[str]:
+    script = str(root / "tools/agent/dependabot_batch.py")
+    return [sys.executable, script, "--due", *([] if dry_run else ["--land", "--log"])]
 
 
 def notify_command(root: Path, dry_run: bool) -> list[str]:

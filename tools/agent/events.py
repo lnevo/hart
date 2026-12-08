@@ -6,13 +6,13 @@ nobody types a time. One file per local day: ~/.cache/hart/events/YYYY-MM-DD.jso
 
 A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields}. Kinds and their usual fields:
   project   project, status (running | done), text          a project starts or ends
-  lane      project, lane, status, text [pr, branch]        a lane starts, changes state or ends
-  worktree  branch, topic [project, lane] | branch, status  make wt made a worktree (maps the branch to its lane); the sweep removed it (status done)
+  lane      project, lane, status, text [pr, branch, what]  a lane starts, changes state or ends
+  worktree  branch, topic [project, lane, what] | branch, status  make wt made a worktree (maps the branch to its lane); the sweep removed it (status done)
   merge     pr, commit, text                                a PR merged through make land
   land      pr, exit, text                                  a land job ended without a merge
   deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
   remote    branch, exit, text                              a make remote run ended
-  note      text [project, lane, eta, blocker]              make note: an ETA, a blocker, an owner ruling
+  note      text [project, lane, eta, blocker, what]        make note: an ETA, a blocker, an owner ruling
   sample    mac_load1, mac_cpus, win_load1, ...             host load, written by the status build
 
 Shell: python3 tools/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit must be integers; the rest stays text)

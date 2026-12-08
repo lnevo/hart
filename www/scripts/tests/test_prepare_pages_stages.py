@@ -467,19 +467,9 @@ class PhotoStages(_Repo):
         )
         build._vendor_archive_images(path, dest)
         items = json.loads(path.read_text())["items"]
-        self.assertEqual(
-            items,
-            [
-                {
-                    "id": "h1",
-                    "bucket": "curated",
-                    "src": "assets/archive/h1.jpg",
-                    "thumb": "assets/archive/thumbs/h1.jpg",
-                    "width": 300,
-                    "height": 200,
-                }
-            ],
-        )
+        thumbs = {"thumb": "assets/archive/thumbs/h1.jpg", "thumb_webp": "assets/archive/thumbs/h1.webp"}
+        first = {"id": "h1", "bucket": "curated", "src": "assets/archive/h1.jpg", "width": 300, "height": 200}
+        self.assertEqual(items, [first | thumbs])
         self.assertTrue((dest / "assets/archive/h1.jpg").is_file())
         self.assertFalse((dest / "assets/archive/h2.jpg").exists())
 
@@ -671,8 +661,10 @@ class FullBuild(_Repo):
         "about/index.html",
         "assets/archive/h1.jpg",
         "assets/archive/thumbs/h1.jpg",
+        "assets/archive/thumbs/h1.webp",
         "assets/gallery/night/p1.jpg",
         "assets/gallery/thumbs/night/p1.jpg",
+        "assets/gallery/thumbs/night/p1.webp",
         "assets/logos/a.png",
         "assets/search/assets-archive-thumbs-h1.jpg",
         "data/archive.json",

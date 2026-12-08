@@ -26,6 +26,7 @@ class StubEl {
     this.found = {};
     this.all = {}; // selector -> the elements querySelectorAll hands back, set by a test
     this.children = [];
+    this.nextElementSibling = null;
     const cls = new Set();
     this.classList = {
       add: (...c) => c.forEach((x) => cls.add(x)),
@@ -39,6 +40,7 @@ class StubEl {
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
   removeAttribute(k) { delete this.attrs[k]; }
+  insertAdjacentElement(_where, el) { this.nextElementSibling = el; return el; }
   appendChild(c) { this.children.push(c); return c; }
   querySelector(sel) { return (this.found[sel] = this.found[sel] || new StubEl("div", "")); }
   querySelectorAll(sel) { return this.all[sel] || []; }

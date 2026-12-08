@@ -25,6 +25,8 @@
     .helix-wrap code { font-size: 0.86em; overflow-wrap: anywhere; }
     .helix-wrap ul, .helix-wrap ol { padding-left: 1.3rem; }
     .stl-index td:nth-child(2) { white-space: nowrap; }
+    /* File names stay on one line; the table scrolls inside its wrapper, so the links are wide enough to tap. */
+    .stl-index td:first-child code { overflow-wrap: normal; white-space: nowrap; }
   </style>
 </head>
 <body>

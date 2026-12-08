@@ -22,12 +22,14 @@
 
     <noscript>
       <style>.wr-controls, .wr-source { display: none; }</style>
-      <section class="panel">
-        <h2>Needs JavaScript</h2>
+      <section class="panel" id="wr-static">
+        <h2>Zones and devices</h2>
         <p>
-          The viewer reads the wiring model in the browser and lists each radio node pin by pin, with its signal,
-          switch and block wires. Without JavaScript it shows nothing here. Other pages carry the same layout data:
+          Each radio node by zone and level, with the switches, signals and blocks wired to it. The pin by pin port
+          maps and the search are in the viewer when scripts run.
         </p>
+        <!--wiring-zones-->
+        <p>Other pages carry the same layout data:</p>
         <ul>
           <li><a href="../layout/index.html">Layout Explorer</a>: the board with its switches and masts</li>
           <li><a href="../roster/index.html">Device viewer</a>: JMRI names and control points</li>
