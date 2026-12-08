@@ -164,7 +164,7 @@ def spots(industry_id: str) -> list[Spot]:
     """The industry's spot table, by first spot number. A FactsError names a location whose spot disagrees with
     spot_assignments.csv, a usage either file gives that the other has no spot for, two locations of one usage, or a
     blank or non-numeric spot cell in either file. An industry with no row in spot_assignments.csv has no numbered
-    spots and no spot table (Shenango loads at Shipping 1 and 2); its FactsError names the industry and its locations."""
+    spots and no spot table; its FactsError names the industry and its locations."""
     assigned: dict[str, list[dict[str, str]]] = {}
     for row in _tables()[3]:
         if row["industry_id"] == industry_id:

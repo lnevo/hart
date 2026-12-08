@@ -16,8 +16,6 @@ OPS_TRAINS = operations.ROSTERS["trains"]
 CATS_TRAINS = HART_ROOT / "cats/data/hart_trains.csv"
 OPS_TRAIN_FIELDS = {"engine road": "engineRoad", "engine model": "engineModel"}
 CATS_TRAIN_FIELDS = {c: c for c in ("train_name", "engine", "font", "runs_job", "notes")}
-# why: trains.csv has no column that says which trains run in Operations Pro, so every train is expected there
-OPS_NOTE = "trains.csv does not say which trains run in Operations Pro: a train missing here may be a CATS-only train"
 
 
 def keyed(rows: list[dict[str, str]], key: str, by_name: dict[str, str] | None = None) -> Found:
@@ -52,17 +50,21 @@ def train_sides(
     ops: Path = OPS_TRAINS,
     cats: Path = CATS_TRAINS,
 ) -> list[Side]:
-    trains = operations.read_trains(master, need=("engine", "font", "runs_job", "opspro_name"))
+    trains = operations.read_trains(master, need=("engine", "font", "runs_job", "opspro_name", "opspro"))
     locos = operations.read_locos(locos_csv)
     # why: an Operations Pro train is named by the master's opspro_name, else by its train_symbol
     by_name = {t.opspro_name or t.symbol: t.symbol for t in trains.values()}
+    found = ops_trains(ops, by_name)
+    ops_rows = found[0] if found else {}
     engines = {}
     for symbol, t in trains.items():
+        if t.opspro != "yes":  # why: opspro no, the train runs on the CATS desks only (R23A, R23P, OCS1)
+            continue
         loco = locos.get(t.engine)
-        engines[symbol] = {"engineRoad": loco.road_name, "engineModel": loco.model} if loco else {}
-    ops_side = compare("train", "Operations Pro trains", ops, engines, ops_trains(ops, by_name), OPS_TRAIN_FIELDS)
-    if ops_side.compared:
-        ops_side.note = OPS_NOTE
+        # why: a blank engineRoad in Operations Pro is power assigned on the day (CK1, by the Yardmaster)
+        assigned = symbol in ops_rows and not ops_rows[symbol].get("engineRoad", "").strip()
+        engines[symbol] = {"engineRoad": loco.road_name, "engineModel": loco.model} if loco and not assigned else {}
+    ops_side = compare("train", "Operations Pro trains", ops, engines, found, OPS_TRAIN_FIELDS)
     # why: the rows cats/scripts/build_hart_trains.py writes, so the built copy is checked against its builder
     built = {
         s: {

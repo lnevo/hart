@@ -10,9 +10,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
-use("ops/hart-ops/card_pipeline", "cats/scripts")
+use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications", "cats/scripts")
 
 import build_hart_trains  # noqa: E402
+import industry_facts  # noqa: E402
 from drift_kinds import registry  # noqa: E402
 from drift_kinds.industry import industry_sides  # noqa: E402
 from drift_kinds.output import report  # noqa: E402
@@ -20,12 +21,12 @@ from drift_kinds.spot import spot_sides  # noqa: E402
 from drift_kinds.train import train_sides  # noqa: E402
 from hartlib import operations  # noqa: E402
 
-TRAINS = """train_symbol,train_name,road_name,card_number,engine,font,runs_job,on_desks,opspro_name,notes
-D749,D749,CSX,D749,CR 1993,East,true,yes,,CSX turn
-D749R,D749 Return,CSX,,CR 1993,West,true,yes,D749 Return,return leg
-CK1,CK1,HART,CK1,BO 2235,FONT_TRAIN,true,yes,,coke
-R23A,Route 23 AM,PRC,Route 23,,East,true,yes,,CATS only
-STG-X,,,,,,,no,,staging
+TRAINS = """train_symbol,train_name,road_name,card_number,engine,font,runs_job,on_desks,opspro,opspro_name,notes
+D749,D749,CSX,D749,CR 1993,East,true,yes,yes,,CSX turn
+D749R,D749 Return,CSX,,CR 1993,West,true,yes,yes,D749 Return,return leg
+CK1,CK1,HART,CK1,BO 2235,FONT_TRAIN,true,yes,yes,,coke
+R23A,Route 23 AM,PRC,Route 23,,East,true,yes,no,,CATS only
+STG-X,,,,,,,no,yes,,staging
 """
 LOCOS = {"CR 1993": ("CR", "1993", "B23-7"), "BO 2235": ("BO", "2235", "SW1200")}
 OPS_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n<operations-config>\n'
@@ -110,13 +111,36 @@ class TrainDriftTests(Fixture):
         return train_sides(self.master, self.locos, self.opspro, self.cats)
 
     def test_an_opspro_name_maps_to_its_symbol_and_engine_road_and_model_are_compared(self) -> None:
+        renamed = OPS_TRAINS.replace('name="D749 Return" engineRoad="CR"', 'name="D749 Return" engineRoad="CSX"')
+        self.opspro = self.ops("renamed.xml", "trains", renamed)
         ops = self.sides()[0]
-        self.assertEqual((ops.count, ops.missing, ops.extra), (5, ["R23A"], ["X99"]))
+        self.assertEqual((ops.count, ops.missing, ops.extra), (5, [], ["X99"]))
         self.assertEqual(
             [(d["car_id"], d["field"], d["repo"], d["tool"]) for d in ops.mismatches],
-            [("CK1", "engineRoad", "BO", ""), ("CK1", "engineModel", "SW1200", "")],
+            [("D749R", "engineRoad", "CR", "CSX")],
         )
-        self.assertIn("CATS-only", ops.note)
+
+    def test_only_the_opspro_yes_trains_are_expected_in_operations_pro(self) -> None:
+        # why: R23A is opspro no, so it is not missing while absent, and not the master's when Operations Pro has it
+        self.assertEqual(self.sides()[0].missing, [])
+        self.opspro = self.ops("r23a.xml", "trains", OPS_TRAINS, '<train id="6" name="R23A" engineRoad="PRC"/>')
+        self.assertEqual(self.sides()[0].extra, ["R23A", "X99"])
+        self.master.write_text(TRAINS.replace(",yes,no,,CATS only", ",yes,yes,,CATS only"), encoding="utf-8")
+        self.opspro = self.ops("yes.xml", "trains", OPS_TRAINS)
+        self.assertEqual(self.sides()[0].missing, ["R23A"])
+
+    def test_a_blank_engine_road_there_skips_engine_road_and_model(self) -> None:
+        # why: the Yardmaster assigns CK1's power, so Operations Pro leaves it blank; the CATS list keeps its engine
+        ops, cats = self.sides()
+        self.assertNotIn("CK1", {d["car_id"] for d in ops.mismatches})
+        self.assertIn("CK1,2235,FONT_TRAIN", self.cats.read_text(encoding="utf-8"))
+        self.assertEqual(cats.drift, 0)
+        road = OPS_TRAINS.replace('name="CK1" engineRoad=""', 'name="CK1" engineRoad="BO"')
+        self.opspro = self.ops("road.xml", "trains", road)
+        self.assertEqual(
+            [(d["car_id"], d["field"], d["repo"], d["tool"]) for d in self.sides()[0].mismatches],
+            [("CK1", "engineModel", "SW1200", "")],
+        )
 
     def test_session_state_of_a_train_is_not_drift(self) -> None:
         fields = {d["field"] for d in self.sides()[0].mismatches}
@@ -200,6 +224,17 @@ class IndustryDriftTests(Fixture):
             [(d["car_id"], d["field"], d["repo"], d["tool"]) for d in side.mismatches],
             [("ferrellgas/Storage", "trackType", "Spur", "Yard")],
         )
+
+    def test_a_spot_whose_usage_is_the_track_name_matches_it(self) -> None:
+        shenango = self.write("shenango.csv", SPOTS + "shenango,Shenango Inc.,1,K-1,Coke Hopper\n")
+        [side] = spot_sides(shenango, self.master, self.sts, self.opspro)
+        self.assertEqual(side.extra, ["McKeesport/CSX Offline"])
+
+    def test_the_repo_shenango_spots_are_its_operations_pro_tracks(self) -> None:
+        rows = [r for r in industry_facts.assignments() if r["industry_id"] == "shenango"]
+        self.assertEqual([(r["Spot #"], r["Usage"]) for r in rows], [("1", "K-1"), ("2", "K-2")])
+        [side] = spot_sides()
+        self.assertEqual([k for k in side.missing + side.extra if k.startswith("shenango/")], [])
 
     def test_a_missing_location_roster_is_not_compared(self) -> None:
         none = self.dir / "none.xml"

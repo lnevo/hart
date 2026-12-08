@@ -733,7 +733,7 @@ label = "trains.csv"
 kind = "structured"
 status = "live"
 path = "ops/hart-ops/data/trains.csv"
-desc = "Train master keyed on train_symbol (ADR-039): CATS name, the road and card number of the train cards, engine, font, runs_job, on_desks (no for the Operations Pro staging trains), the Operations Pro name when it differs; column rules in trains.columns.csv."
+desc = "Train master keyed on train_symbol (ADR-039): CATS name, the road and card number of the train cards, engine, font, runs_job, on_desks (no for the Operations Pro staging trains), opspro (yes for the trains in Operations Pro), the Operations Pro name when it differs; column rules in trains.columns.csv."
 links = [
   { to = "ops/hart-ops/card_pipeline/train_cards.py", label = "road, card number" },
   { to = "ops/hart-ops/card_pipeline/drift.py", label = "train master (make drift)" },
