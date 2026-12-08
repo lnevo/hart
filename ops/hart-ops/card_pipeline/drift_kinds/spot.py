@@ -27,7 +27,9 @@ def spot_sides(
     _, found = ops_locations(master, sts_locations, ops)
     want = {f"{r['industry_id']}/{r['Usage']}": {"trackType": "Spur"} for r in industry_facts.assignments(spots)}
     tool = found[1] if found else None
-    return noted(compare("spot", "Operations Pro tracks", ops, want, tool, SPOT_FIELDS), SPOT_NOTE)
+    return noted(
+        compare("spot", "Operations Pro tracks", ops, want, tool, SPOT_FIELDS), SPOT_NOTE, found[2] if found else None
+    )
 
 
 KIND = Kind("spot", spot_sides)
