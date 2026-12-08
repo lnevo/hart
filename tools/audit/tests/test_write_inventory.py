@@ -176,16 +176,21 @@ class Inventory(unittest.TestCase):
 
     def test_two_wired_masts_in_one_role_of_one_half_stop(self):
         place = {}
-        WI.take_role(place, "23", "Normal Exit", "24L", ["a", "b", "c"], "OS Switch 23a")
+        half_a, half_b, five = (
+            WI.SwitchSlot(False, "23", "OS Switch 23a"),
+            WI.SwitchSlot(False, "23", "OS Switch 23b"),
+            WI.SwitchSlot(False, "5"),
+        )
+        WI.take_role(place, half_a, "Normal Exit", "24L", ["a", "b", "c"])
         with self.assertRaisesRegex(
             WI.FactsError, r"Switch 23 \(OS Switch 23a\): masts 24L and 24RB are both wired.*Normal Exit"
         ):
-            WI.take_role(place, "23", "Normal Exit", "24RB", ["d", "e", "f"], "OS Switch 23a")
-        WI.take_role(place, "23", "Entry", "24RA", ["g", "h", "i"], "OS Switch 23a")  # another role is free
-        WI.take_role(place, "23", "Normal Exit", "24RB", ["d", "e", "f"], "OS Switch 23b")  # the other half is free
-        WI.take_role(place, "5", "Normal Exit", "A", [])
+            WI.take_role(place, half_a, "Normal Exit", "24RB", ["d", "e", "f"])
+        WI.take_role(place, half_a, "Entry", "24RA", ["g", "h", "i"])  # another role is free
+        WI.take_role(place, half_b, "Normal Exit", "24RB", ["d", "e", "f"])  # the other half is free
+        WI.take_role(place, five, "Normal Exit", "A", [])
         with self.assertRaisesRegex(WI.FactsError, "Switch 5: masts A and B .*one Normal Exit slot per switch"):
-            WI.take_role(place, "5", "Normal Exit", "B", [])
+            WI.take_role(place, five, "Normal Exit", "B", [])
 
     def test_a_crossover_mast_goes_to_the_half_it_faces_into(self):
         legs = WI.staging_legs()
@@ -199,8 +204,8 @@ class Inventory(unittest.TestCase):
 
     def test_a_main_or_upper_mast_never_lands_in_a_staging_slot(self):
         place = {}
-        WI.take_role(place, "5", "Entry", "6LB", ["a", "b", "c"])
-        WI.take_role(place, "5", "Entry", "M5", ["d", "e", "f"], design=True)  # same number, other level kind
+        WI.take_role(place, WI.SwitchSlot(False, "5"), "Entry", "6LB", ["a", "b", "c"])
+        WI.take_role(place, WI.SwitchSlot(True, "5"), "Entry", "M5", ["d", "e", "f"])  # same number, other level kind
         self.assertEqual((place[(False, "5", None)]["Entry"][0], place[(True, "5", None)]["Entry"][0]), ("6LB", "M5"))
         rows = [dict(zip(WI.TURNOUT_COLUMNS, r)) for r in V86["TurnoutSummary"][1:]]
         self.assertTrue(all(r["JMRI Turnout"] and r["Turnout"].startswith(r["JMRI Turnout"]) for r in rows))
@@ -352,6 +357,20 @@ class Inventory(unittest.TestCase):
         row = dict(next(x for x in MAP if x["layer"] == "fb" and x["node"]), comment="")
         with self.assertRaisesRegex(WI.FactsError, "is on node .* but its wiring '' gives no port"):
             WI.gather([row], WI.read_node_rows())
+
+    def test_wiring_port_is_none_for_a_head_with_no_wiring(self):
+        head = dict(next(x for x in MAP if x["layer"] == "head" and x["node"]), comment="Node: 4 Signal: 0")
+        self.assertIsNone(WI.wiring_port(head))
+        self.assertEqual(WI.gather([head], WI.read_node_rows())[4].heads, [])
+
+    def test_digicon_row_of_a_not_placed_head_on_no_node(self):
+        row = WI.digicon_row(WI.HeadLamp("Mast 6R", "T", 99, "R"), "", notes=WI.NOT_PLACED)
+        self.assertEqual(
+            (row["user_name"], row["parent_node_id"], row["board_location"], row["packed"], row["system_name"]),
+            ("Head 6R T R", "C99", "", "", ""),
+        )
+        single = WI.digicon_row(WI.HeadLamp("Mast 6LB", "S", 4, "G"), "Yard", "C4-OU2-3", 432)
+        self.assertEqual((single["user_name"], single["system_name"], single["packed"]), ("Head 6LB G", "IH432", "432"))
 
     def test_a_device_on_an_unlisted_node_stops(self):
         row = dict(
