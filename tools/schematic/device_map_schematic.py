@@ -129,7 +129,9 @@ def named_tracks(bands=None, joined=None, runs=None, overrides=None, helix=None,
         bands, joined, runs, _corners = bdm.solve()
     if overrides is None:
         overrides = layer_files.read("plan_overrides", bdm.SHEET, bdm.OVERRIDES.parent)
-    found = block_layer.tracks(bands, runs, joined, band_levels(overrides), bdm.OVERRIDES.parent, owner)
+    found = block_layer.tracks(
+        bands, runs, joined, band_levels(overrides), block_layer.NameSource(bdm.OVERRIDES.parent, owner)
+    )
     block_layer.name_tracks(found, helix_tracks() if helix is None else helix)
     return found
 
@@ -192,17 +194,14 @@ def main_upper_layer(
     block; an OS block counts 0 cm (the boundary is at the switch's leg). `overrides`: block_overrides.csv's path
     (default block_overrides()), the file `split_map` was read from too."""
     bdm = builder()
-    return block_layer.layer(
-        bands,
-        runs,
-        found,
-        bdm.LEVELS,
+    given = block_layer.Given(
         {bdm.SHEET: split_map},
         block_layer.read_exceptions(found, bands, bdm.LEVELS, overrides or block_overrides()),
         corners=corner_blocks,
         posts=posts,
         data=bdm.OVERRIDES.parent,
     )
+    return block_layer.layer(bands, runs, found, bdm.LEVELS, given)
 
 
 def home_and_posts(
@@ -219,15 +218,9 @@ def home_and_posts(
     them, before any block is known, and the block layer reads where they stand (a link a mast faces from its own
     switch joins the OS block at its other end). `no_train`: mast_plan.home_masts'. One step for every level."""
     home = mast_plan.home_masts(
-        bands,
-        joined,
-        found,
-        cp_of,
+        mast_plan.Drawn(bands, joined, found, levels),
+        mast_plan.HomeRules(cp_of, corner_blocks, split, no_train),
         mast_rule.running_tracks(bands, found, cp_of),
-        levels=levels,
-        corner_blocks=corner_blocks,
-        split=split,
-        no_train=no_train,
     )
     return home, mast_plan.home_posts(home)
 

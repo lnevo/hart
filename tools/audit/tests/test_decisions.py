@@ -231,7 +231,9 @@ class Portal(Folders):
         self.ask("Rename the Secret Words page?")
         plain = self.ask("Plain?", at=AT + timedelta(minutes=1))["id"]
         with contextlib.redirect_stderr(io.StringIO()):
-            data = work.build(self.logged(), [], {}, [], AT + timedelta(minutes=3), name_check=private_if_secret)
+            data = work.build(
+                work.Logs(self.logged(), [], {}, []), AT + timedelta(minutes=3), name_check=private_if_secret
+            )
         self.assertEqual([e.get("id") for e in data["events"]], [plain])
         self.assertNotIn("Secret Words", json.dumps(data))
 
@@ -241,14 +243,14 @@ class Portal(Folders):
         asked = list(events.read((AT - timedelta(days=decisions.LOOKBACK_DAYS)).date()))
         recent = list(events.read((AT - timedelta(days=work.DAYS)).date()))
         self.assertEqual(recent, [])
-        data = work.build(recent, [], {}, [], AT, name_check=never_private, asked=asked)
+        data = work.build(work.Logs(recent, [], {}, [], asked=asked), AT, name_check=never_private)
         self.assertEqual([d["id"] for d in data["decisions"]], [did])
         self.assertEqual(decisions.answer(did, "A", now=AT)["id"], did)
 
     def test_work_json_and_summary_json_carry_the_decisions(self) -> None:
         did = self.ask()["id"]
         evs = self.logged()
-        data = work.build(evs, [], {}, [], AT + timedelta(minutes=3), name_check=never_private)
+        data = work.build(work.Logs(evs, [], {}, []), AT + timedelta(minutes=3), name_check=never_private)
         self.assertEqual([d["id"] for d in data["decisions"]], [did])
         data["projects"] = [{"id": "process-reset", "title": "Process reset", "status": "proposed", "lanes": []}]
         [shown] = summary.build(data, None, AT)["decisions"]

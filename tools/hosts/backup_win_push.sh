@@ -10,7 +10,9 @@
 # also be one file, copied into $BACKUP_WIN_DIR/<name>/. Entries named secrets-* (owner,
 # 2026-11-25) are copied with owner-only permissions (folders 700, files 600) and their
 # replaced copies are tightened the same way; their contents are never printed.
-# $HART_BACKUP_DIR/win-last-ok holds the time of the last run in which every folder copied.
+# $HART_BACKUP_DIR/win-last-ok holds the start time of the last run in which every folder copied, and
+# win-last-counts the number of regular files each folder held as that run began copying it ("name count" lines);
+# make data-backups compares both with the folders now.
 #
 #   BACKUP_WIN_HOST  ssh target (default $HART_WIN_SSH, which must then be set); empty copies to a local folder (tests)
 #   BACKUP_WIN_DIR   target folder (default ~/backups/mac inside WSL)
@@ -29,6 +31,7 @@ KEEP_DAYS="${BACKUP_WIN_KEEP_DAYS:-90}"
 [[ "$KEEP_DAYS" =~ ^[1-9][0-9]*$ ]] || { echo "backup_win_push: BACKUP_WIN_KEEP_DAYS must be a whole number above 0, got $KEEP_DAYS" >&2; exit 2; }
 MAIN="$(dirname "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir)")"
 STAMP="$(date +%Y%m%d-%H%M%S)"
+STARTED="$(date '+%Y-%m-%d %H:%M:%S')"  # for win-last-ok: a file changed during the run is newer than this
 
 # name|folder on the Mac. Names are the folders on the Windows side, with no spaces: the
 # remote command line goes through Windows' sshd and wsl.exe, which split it on spaces.
@@ -79,6 +82,7 @@ remote <<< "mkdir -p '$TARGET'"
 
 echo "backup_win_push: start $STAMP to ${HOST:-local}:$TARGET"
 failed=0
+counts=""
 for entry in "${FOLDERS[@]}"; do
   name="${entry%%|*}" from="${entry#*|}"
   if [[ "$name" == *[[:space:]]* ]]; then
@@ -112,13 +116,17 @@ for entry in "${FOLDERS[@]}"; do
     fi
     extra+=("--chmod=Dgo-rwx,Fgo-rwx")  # one argument: rsync takes a comma list
   fi
+  # Counted before the copy, links not followed, as gitignored_data_status.py counts.
+  count="$(find "$src" -type f | wc -l | tr -d ' ')"
   # --backup-dir is read on the receiving side, relative to the target folder.
   rc=0
   rsync "${opts[@]}" ${extra[@]+"${extra[@]}"} --backup-dir="../replaced/$STAMP/$name" "$src" "$dest" < /dev/null || rc=$?
   if [[ "$rc" == 0 ]]; then
     echo "backup_win_push: $name ok"
+    counts+="$name $count"$'\n'
   elif [[ "$rc" == 24 ]]; then  # a file vanished while it was read; the rest copied
     echo "backup_win_push: $name ok, but some files changed while copying (rsync 24)" >&2
+    counts+="$name $count"$'\n'
   else
     echo "backup_win_push: $name FAILED (rsync exit $rc)" >&2
     failed=1
@@ -147,7 +155,8 @@ fi
 
 if [[ "$failed" == 0 ]]; then
   mkdir -p "$ROOT"
-  date '+%Y-%m-%d %H:%M:%S' > "$ROOT/win-last-ok"
+  printf '%s' "$counts" > "$ROOT/win-last-counts.tmp" && mv "$ROOT/win-last-counts.tmp" "$ROOT/win-last-counts"
+  echo "$STARTED" > "$ROOT/win-last-ok"
   echo "backup_win_push: done"
 else
   echo "backup_win_push: finished with failures; win-last-ok not updated" >&2

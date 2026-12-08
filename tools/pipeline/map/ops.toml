@@ -243,6 +243,7 @@ links = [
   { to = "ops/hart-ops/bin/cars", label = "compare, sync read" },
   { to = "tools/hosts/deploy/stage.sh", label = "operations/*.xml" },
   { to = "tools/hosts/deploy/ship_mac.sh", label = "install_ops_files.sh" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car and engine rosters (make drift)" },
 ]
 
 [[node]]
@@ -602,6 +603,7 @@ desc = "Merged car roster rebuilt from repository (build_merged_car_roster.py); 
 links = [
   { to = "external/sts-helpers/seed/inputs", label = "copy at publish" },
   { to = "ops/hart-ops/card_pipeline/generate_all_cards.py" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "built roster (make drift)" },
 ]
 
 [[node]]
@@ -624,6 +626,7 @@ path = "ops/hart-ops/data/OperationsCarRoster.xml"
 desc = "Operations car roster snapshot used by card builders and compare."
 links = [
   { to = "ops/hart-ops/card_pipeline/build_merged_car_roster.py" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "snapshot cars (make drift)" },
 ]
 
 [[node]]
@@ -635,6 +638,7 @@ path = "ops/hart-ops/data/OperationsEngineRoster.xml"
 desc = "Operations engine roster snapshot used for engine lookup on cards."
 links = [
   { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "engine lookup" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "snapshot engines (make drift)" },
 ]
 
 [[node]]
@@ -661,6 +665,7 @@ links = [
   { to = "ops/hart-ops/card_pipeline/build_merged_car_roster.py" },
   { to = "ops/hart-ops/card_pipeline/generate_all_cards.py" },
   { to = "ops/hart-ops/card_pipeline/site_gallery.py" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car master (make drift)" },
 ]
 
 [[node]]
@@ -685,6 +690,7 @@ links = [
   { to = "ops/car-cards/print", label = "loco cards" },
   { to = "ops/hart-ops/bin/cars", label = "locos publish" },
   { to = "ops/hart-ops/card_pipeline/site_gallery.py" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "loco master (make drift)" },
 ]
 
 [[node]]
@@ -975,6 +981,14 @@ links = [
 ]
 
 [[node]]
+id = "ops/hart-ops/card_pipeline/drift.py"
+label = "drift.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/card_pipeline/drift.py"
+desc = "make drift (ADR-039 phase 2, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters, and the car master image_metadata.csv against HART_MergedCarRoster.xml and both Operations Pro car rosters. Lists per copy the records missing there, the records not in the master and the identity fields that differ (road, number, type, DCC address); session state is not drift. Text, or a JSON summary with JSON=. Reads only."
+
+[[node]]
 id = "ops/hart-ops/publications/crew_master.py"
 label = "crew_master.py"
 kind = "generator"
@@ -992,6 +1006,18 @@ desc = "Installs and checks the Mac LaunchAgents that run the daily Pi pull and 
 links = [
   { to = "tools/hosts/backup_pi_pull.sh", label = "daily" },
   { to = "tools/hosts/backup_win_push.sh", label = "weekly" },
+]
+
+[[node]]
+id = "tools/hosts/gitignored_data_status.py"
+label = "gitignored_data_status.py (make data-backups)"
+kind = "generator"
+status = "live"
+path = "tools/hosts/gitignored_data_status.py"
+desc = "Read-only report of media/, ops/car-cards/, docs/wiring/bench/ and the STS data: size, newest file and the newest backup the Mac can see (the backup jobs' last-ok stamps, the Pi STS dumps, the Mac STS backups); flags a set changed since its backup (newer files or a file count other than at the Windows push), empty, or with none. Contacts no host."
+links = [
+  { to = "tools/hosts/backup_win_push.sh", label = "reads win-last-ok and win-last-counts" },
+  { to = "tools/hosts/pi_sts_pull_backups.sh", label = "reads its dumps" },
 ]
 
 [[node]]
@@ -1080,6 +1106,7 @@ desc = "roster.xml and the 17 entry files it names; repo master (ADR-039 amendme
 links = [
   { to = "tools/hosts/sync_hart_package.sh", label = "repo master (ADR-039)" },
   { to = "tools/hosts/pi/install_roster.sh", label = "roster.xml and entries" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "DecoderPro roster (make drift)" },
 ]
 
 [[node]]
@@ -1183,6 +1210,7 @@ links = [
   { to = "ops/hart-ops/card_pipeline", label = "STS commodity names, commodities.json (industry_facts)" },
   { to = "ops/hart-ops/publications", label = "STS commodity names, commodities.json (industry_facts.py)" },
   { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "no cars or locos yet (make drift)" },
 ]
 
 [[node]]
