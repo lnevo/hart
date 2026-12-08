@@ -178,7 +178,7 @@ def main() -> None:
     p.add_argument(
         "--static-dbfs",
         type=float,
-        default=-54.0,
+        default=-50.0,
         help="static under a transmission that holds the cable keyed; -120 for none",
     )
     p.add_argument("--voice-gain-db", type=float, default=-10.0, help="gain on a dispatcher's audio before the cable")
