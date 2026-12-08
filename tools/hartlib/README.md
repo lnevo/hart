@@ -579,6 +579,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.switch_rows` | `switches.csv`'s rows read and checked, one step per concern (`railroad_facts.read_switch_rows` calls it) |
 | `hartlib.device_rows` | the device master's row as a record: `MasterRow` (any row of the merged view) and `DeviceRow` (a row with a level) |
 | `hartlib.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
+| `hartlib.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
 | `hartlib.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
 | `hartlib.device_changes` | what a write of the device master changes, by device ID (ADR-033) |
 | `hartlib.block_lengths` | each block's plan length from the AnyRail plan and the length speed matching measured; `operating_lengths` gives the build its lengths |
