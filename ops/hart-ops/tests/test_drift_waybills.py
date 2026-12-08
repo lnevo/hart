@@ -140,7 +140,8 @@ class WaybillDriftTests(unittest.TestCase):
 
 class CarCodeTests(unittest.TestCase):
     def test_every_car_type_of_the_master_has_a_car_code(self) -> None:
-        sidecar = FIXTURES.parents[2] / "data/HART_Spot_Waybills.columns.csv"
+        master = waybill.spot_waybills.path()
+        sidecar = master.with_name(master.stem + ".columns.csv")
         with sidecar.open(newline="", encoding="utf-8") as f:
             types = next(r["values"] for r in csv.DictReader(f) if r["column"] == "car_type").split(";")
         self.assertEqual(sorted(set(waybill.CAR_TYPES.values())), sorted(types))
