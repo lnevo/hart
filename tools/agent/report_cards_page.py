@@ -32,8 +32,8 @@ CATEGORY_KEYS = {"id", "title", "scale", "what", "wiki", "scores"}
 DASHBOARD_KEYS = {"id", "title", "start", "store", "link", "wiki", "summary"}
 BUILD_KEYS = DASHBOARD_KEYS - {"store"} | {"end"}
 LETTERS = ("A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-")
-TEN_POINT = (9.6, 9.3, 9.0, 8.7, 8.3, 8.0, 7.7, 7.3, 7.0, 6.7, 6.3, 6.0)
-CUTOFFS = {10: TEN_POINT, 4: tuple(round(cut * 0.4, 2) for cut in TEN_POINT)}
+CUTOFFS = {10: (9.6, 9.3, 9.0, 8.7, 8.3, 8.0, 7.7, 7.3, 7.0, 6.7, 6.3, 6.0)}
+CUTOFFS[4] = tuple(round(cut * 0.4, 2) for cut in CUTOFFS[10])
 
 
 class CardsError(Exception):
