@@ -98,8 +98,7 @@ class LocoDriftTests(unittest.TestCase):
 
     def test_a_padded_roster_address_matches_the_number(self) -> None:
         self.roster.write_text(
-            '<roster-config><locomotive id="NWR 06" roadName="NWR" roadNumber="06" dccAddress=" 06"/>'
-            "</roster-config>",
+            '<roster-config><locomotive id="NWR 06" roadName="NWR" roadNumber="06" dccAddress=" 06"/></roster-config>',
             encoding="utf-8",
         )
         self.assertEqual(drift.loco_sides(self.master, self.roster, ())[0].mismatches, [])
