@@ -144,6 +144,8 @@ MANIFEST_LANE = _load("map_lane", ROOT / "tools" / "pipeline" / "map_lane.py")
 SOURCES = _load("map_sources", ROOT / "tools" / "pipeline" / "map_sources.py")
 # what the page shows beside the graph: how each step runs, writers per output, lane summaries, step times
 EFF = _load("pipeline_map_eff", Path(__file__).resolve().with_name("pipeline_map_eff.py"))
+PRESETS = _load("pipeline_map_presets", Path(__file__).resolve().with_name("pipeline_map_presets.py"))
+presets_problems, line_problems, also_problems = PRESETS.presets_problems, PRESETS.line_problems, PRESETS.also_problems
 # the graph's record types and fixed sets live in map_lane.py
 if TYPE_CHECKING:
     from tools.ops.pipeline_map_eff import StepRef
@@ -297,12 +299,24 @@ def validate(data: Graph) -> Graph:
     domains = [d["id"] for d in data["domains"]]
     if len(set(domains)) != len(domains):
         raise GraphError("a domain id is repeated")
-    ids: set[str] = set()
-    problems = []
     if not data.get("nodes"):
         raise GraphError("the graph has no nodes")
+    problems, ids = node_problems(data["nodes"], domains)
+    edge_list, seen_edges, linked = edge_problems(data["edges"], ids)
+    problems += edge_list
+    for nid in sorted(ids - linked):
+        problems.append(f"node {nid!r} has no links; link it or remove it")
+    problems += presets_problems(data.get("presets", []), ids, seen_edges)  # the page's start-here buttons
+    if problems:
+        raise GraphError("\n".join(problems))
+    return data
+
+
+def node_problems(nodes: list[dict], domains: list[str]) -> tuple[list[str], set[str]]:
+    problems: list[str] = []
+    ids: set[str] = set()
     paths: dict[str, str] = {}
-    for n in data["nodes"]:
+    for n in nodes:
         if not n.get("id"):
             problems.append(f"a node has no id: {n}")
             continue
@@ -318,16 +332,26 @@ def validate(data: Graph) -> Graph:
             problems.append(f"node {nid!r}: status {n.get('status')!r} is not one of {', '.join(STATUSES)}")
         if n.get("domain") not in domains:
             problems.append(f"node {nid!r}: domain {n.get('domain')!r} is not a listed domain")
-        p = n.get("path", "")
-        if p and (Path(p).is_absolute() or ".." in Path(p).parts):
-            problems.append(f"node {nid!r}: path {p} is outside the repo")
-        if p and p.rstrip("/") in paths:
-            problems.append(f"node {nid!r}: path {p} is already node {paths[p.rstrip('/')]!r}")
-        if p:
-            paths[p.rstrip("/")] = nid
+        problems += node_path_problems(nid, n.get("path", ""), paths)
+    return problems, ids
+
+
+def node_path_problems(nid: str, p: str, paths: dict[str, str]) -> list[str]:
+    problems = []
+    if p and (Path(p).is_absolute() or ".." in Path(p).parts):
+        problems.append(f"node {nid!r}: path {p} is outside the repo")
+    if p and p.rstrip("/") in paths:
+        problems.append(f"node {nid!r}: path {p} is already node {paths[p.rstrip('/')]!r}")
+    if p:
+        paths[p.rstrip("/")] = nid
+    return problems
+
+
+def edge_problems(edges: list[dict], ids: set[str]) -> tuple[list[str], set[tuple[str, str]], set[str]]:
+    problems = []
     seen_edges = set()
     linked: set[str] = set()
-    for e in data["edges"]:
+    for e in edges:
         if not e.get("from") or not e.get("to"):
             problems.append(f"an edge lacks a from or to end: {e}")
             continue
@@ -343,83 +367,7 @@ def validate(data: Graph) -> Graph:
             problems.append(f"edge {e['from']} points at itself")
         if "side" in e and e["side"] not in SIDES:
             problems.append(f"edge {e['from']} -> {e['to']}: side {e['side']!r} is not one of {', '.join(SIDES)}")
-    for nid in sorted(ids - linked):
-        problems.append(f"node {nid!r} has no links; link it or remove it")
-    presets = data.get("presets", [])  # the page's start-here buttons
-    if not isinstance(presets, list):
-        problems.append("presets must be a list")
-        presets = []
-    lined: dict[str, str] = {}  # the page finds a preset's line by its focus, so two lines may not share one
-    for i, pr in enumerate(presets):
-        focus = pr.get("focus") if isinstance(pr, dict) else None
-        if isinstance(pr, dict) and "line" in pr and isinstance(focus, str):
-            if focus in lined:
-                problems.append(
-                    f"preset {pr.get('label')!r}: focus {focus!r} already has a line in preset {lined[focus]!r}"
-                )
-            lined.setdefault(focus, str(pr.get("label")))
-        if not isinstance(pr, dict):
-            problems.append(f"preset {i + 1} must be an object: {pr!r}")
-            continue
-        if (
-            not isinstance(pr.get("label"), str)
-            or not pr["label"]
-            or not isinstance(pr.get("focus"), str)
-            or pr["focus"] not in ids
-        ):
-            problems.append(f"preset {i + 1} needs a label and a focus that is a node: {pr}")
-        for side in ("up", "down"):
-            v = pr.get(side)
-            if not (v == "all" or (isinstance(v, int) and not isinstance(v, bool) and v >= 0)):
-                problems.append(f'preset {pr.get("label")!r}: {side} must be a step count or "all"')
-        if "line" in pr:
-            problems.extend(
-                f"preset {pr.get('label')!r}: {p}" for p in line_problems(pr["line"], pr.get("focus"), ids, seen_edges)
-            )
-        if "also" in pr:
-            problems.extend(
-                f"preset {pr.get('label')!r}: {p}" for p in also_problems(pr["also"], pr.get("line"), ids, seen_edges)
-            )
-    if problems:
-        raise GraphError("\n".join(problems))
-    return data
-
-
-def line_problems(line: object, focus: object, ids: set[str], edges: set[tuple[str, str]]) -> list[str]:
-    """What is wrong with a preset's main line ("line": the box ids in order, which a Start button lights): each id a
-    node, the focus among them, no id twice, and each id linked to the next by an edge in that direction (any kind,
-    side links included)."""
-    if not isinstance(line, list) or not line or not all(isinstance(v, str) for v in line):
-        return ["line must be a list of node ids"]
-    problems = [f"line: {v!r} is not a node" for v in line if v not in ids]
-    if focus not in line:
-        problems.append(f"line does not hold the focus {focus!r}")
-    problems.extend(f"line: {v!r} is listed twice" for v in sorted({v for v in line if line.count(v) > 1}))
-    problems.extend(
-        f"line: no link from {a!r} to {b!r}"
-        for a, b in zip(line, line[1:])
-        if a in ids and b in ids and (a, b) not in edges
-    )
-    return problems
-
-
-def also_problems(also: object, line: object, ids: set[str], edges: set[tuple[str, str]]) -> list[str]:
-    """What is wrong with the boxes a preset lights beside its line ("also"): a line to sit beside, each id a node, not
-    on the line, not listed twice, and linked to or from a line box."""
-    if not isinstance(also, list) or not all(isinstance(v, str) for v in also):
-        return ["also must be a list of node ids"]
-    if not isinstance(line, list) or not line:
-        return ["also needs a line"]
-    on = set(line)
-    problems = [f"also: {v!r} is not a node" for v in also if v not in ids]
-    problems.extend(f"also: {v!r} is on the line" for v in also if v in on)
-    problems.extend(f"also: {v!r} is listed twice" for v in sorted({v for v in also if also.count(v) > 1}))
-    problems.extend(
-        f"also: {v!r} has no link to or from the line"
-        for v in also
-        if v in ids and v not in on and not any((v, w) in edges or (w, v) in edges for w in on)
-    )
-    return problems
+    return problems, seen_edges, linked
 
 
 def esc(s: str) -> str:
@@ -670,6 +618,19 @@ def check_page(page: str, data: Graph, site: bool) -> None:
         shown = json.loads(found.group(1))
     except json.JSONDecodeError as err:
         raise GraphError(f"the page's graph data is not valid JSON: {err}") from err
+    check_page_data(shown, data)
+    missing = [name for name, text in script_parts() if text not in page]
+    if missing:
+        raise GraphError(f"the page does not inline {', '.join(missing)}")
+    if script_text() not in page:
+        raise GraphError(
+            f"the page does not inline {', '.join(name for name, _ in script_parts())} in order, as one script"
+        )
+    if site and SITE_HEADER not in page:
+        raise GraphError("the website copy has no site header")
+
+
+def check_page_data(shown: Any, data: Graph) -> None:
     try:
         keys: dict[Literal["nodes", "edges"], Callable[[Any], Hashable]] = {
             "nodes": lambda e: e["id"],
@@ -692,15 +653,6 @@ def check_page(page: str, data: Graph, site: bool) -> None:
             )
     except (KeyError, TypeError) as err:
         raise GraphError(f"the page's graph data has a malformed entry ({err!r})") from err
-    missing = [name for name, text in script_parts() if text not in page]
-    if missing:
-        raise GraphError(f"the page does not inline {', '.join(missing)}")
-    if script_text() not in page:
-        raise GraphError(
-            f"the page does not inline {', '.join(name for name, _ in script_parts())} in order, as one script"
-        )
-    if site and SITE_HEADER not in page:
-        raise GraphError("the website copy has no site header")
 
 
 def build(data: Graph, public: bool, back: str = "") -> str:
@@ -754,6 +706,17 @@ def shown(path: Path) -> str:
     return str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(path)
 
 
+def refuse_mixed_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if (args.check or args.json) and (args.out or args.public or args.back):
+        ap.error("--check and --json write no page; they take no --out, --public or --back")
+    if args.check and args.json:
+        ap.error("--check and --json are two questions; ask one")
+    if args.public and not args.out:
+        ap.error("--public writes the website copy; give it --out")
+    if not (args.check or args.json) and not args.out and args.graph.resolve() != GRAPH.resolve():
+        ap.error("another --graph writes no local page in its place; give it --out")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[2])
     ap.add_argument(
@@ -772,14 +735,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--public", action="store_true", help="the website copy (mirror paths renamed); needs --out")
     ap.add_argument("--back", default="", help="link at the top left of the page, back to the page that links to it")
     args = ap.parse_args(argv)
-    if (args.check or args.json) and (args.out or args.public or args.back):
-        ap.error("--check and --json write no page; they take no --out, --public or --back")
-    if args.check and args.json:
-        ap.error("--check and --json are two questions; ask one")
-    if args.public and not args.out:
-        ap.error("--public writes the website copy; give it --out")
-    if not (args.check or args.json) and not args.out and args.graph.resolve() != GRAPH.resolve():
-        ap.error("another --graph writes no local page in its place; give it --out")
+    refuse_mixed_args(ap, args)
     try:
         # a JSON graph (--graph FILE) gets its lanes rebuilt in memory, as a declarations folder does in read()
         data = load(args.graph) if args.graph.is_dir() else validate(regenerate(read(args.graph)))

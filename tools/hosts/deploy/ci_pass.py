@@ -57,7 +57,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.find_root(__file__)  # why: land.py loads this file from another checkout; the root is this file's
 WORKFLOW = ".github/workflows/check.yml"
 JOB = "check"
 # check.yml's check.sh shards: "check shard <i>/<n>", with ": <label>" when its plan job gave one (the matrix job's name)
@@ -462,6 +467,26 @@ def _tables_ran(job: list[str], pin: str) -> None:
 def check_log(text: str, shard: str) -> list[str]:
     """One shard's check.sh step log shows a full run of that shard that passed (the module docstring, 5); its
     output lines, for the tables check across the shards."""
+    step = check_step(text)
+    try:
+        env_at, end_at = step.index("env:"), step.index("##[endgroup]")
+    except ValueError as e:
+        raise Unreadable("the check.sh step's log has no env block") from e
+    if env_at > end_at:
+        raise Unreadable("the check.sh step's env block is out of order")
+    check_env(step[env_at + 1 : end_at], shard)
+    out = [line for line in without_command_stops(step[end_at + 1 :]) if line.strip() and not JOB_FOLD.fullmatch(line)]
+    said = [line for line in out if line != FOLD_END]
+    if not said or said[-1] != "ALL PASSED":
+        raise NoPass(
+            f"its check.sh log of shard {shard} does not end ALL PASSED (last line {said[-1] if said else 'none'!r})"
+        )
+    while out[-1] == FOLD_END:
+        out.pop()
+    return out
+
+
+def check_step(text: str) -> list[str]:
     lines = [ANSI.sub("", LOG_TIME.sub("", raw)).rstrip("\r") for raw in text.splitlines()]
     starts = [i for i, line in enumerate(lines) if line == f"##[group]{CHECK_STEP}"]
     if len(starts) != 1:
@@ -477,14 +502,12 @@ def check_log(text: str, shard: str) -> list[str]:
         elif resume is None and line.startswith("##[group]") and not JOB_FOLD.fullmatch(line):
             break
         step.append(line)
-    try:
-        env_at, end_at = step.index("env:"), step.index("##[endgroup]")
-    except ValueError as e:
-        raise Unreadable("the check.sh step's log has no env block") from e
-    if env_at > end_at:
-        raise Unreadable("the check.sh step's env block is out of order")
+    return step
+
+
+def check_env(block: list[str], shard: str) -> None:
     env = {}
-    for line in step[env_at + 1 : end_at]:
+    for line in block:
         k, sep, v = line.strip().partition(":")
         if sep:
             env[k] = v.strip()
@@ -497,15 +520,6 @@ def check_log(text: str, shard: str) -> list[str]:
             f"its check.sh run had SCHEMATIC_REQUIRED {env.get('SCHEMATIC_REQUIRED')!r}, not 1 as G4 runs: a "
             "missing plugin could have passed as SKIPPED"
         )
-    out = [line for line in without_command_stops(step[end_at + 1 :]) if line.strip() and not JOB_FOLD.fullmatch(line)]
-    said = [line for line in out if line != FOLD_END]
-    if not said or said[-1] != "ALL PASSED":
-        raise NoPass(
-            f"its check.sh log of shard {shard} does not end ALL PASSED (last line {said[-1] if said else 'none'!r})"
-        )
-    while out[-1] == FOLD_END:
-        out.pop()
-    return out
 
 
 def check_logs(outs: list[list[str]], pin: str) -> None:

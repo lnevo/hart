@@ -216,8 +216,36 @@ def _status(level: int, kind: Kind) -> Status:
     return "ruled" if level == STAGING or kind == "pick" else "proposed"
 
 
+@dataclass(frozen=True)
+class HeadSeat:
+    mast: str
+    role: str
+    name: str
+    level: int
+    node: str | None
+
+
+@dataclass(frozen=True)
+class Pick:
+    switch: str
+    side: Need
+
+
+def _both_ways(cross: Sequence[Route], name: str) -> tuple[Need, Kind] | str:
+    legs: dict[Need, list[Route]] = {x: [r for r in cross if r.need[name] == x] for x in ("N", "R")}
+    bumpers = {x: all(r.bumper for r in legs[x]) for x in legs}
+    if bumpers["N"] and bumpers["R"]:
+        return "both legs end at bumpers"
+    if bumpers["N"] or bumpers["R"]:
+        return ("R" if bumpers["N"] else "N"), "yard"
+    xover = {x: any(len(r.halves.get(name, ())) > 1 for r in legs[x]) for x in legs}
+    if xover["N"] != xover["R"]:
+        return ("N" if xover["R"] else "R"), "change_of_line"
+    return "both legs reach masts"
+
+
 def _classify(
-    routes: Sequence[Route], pick: str | None, side: Need | None, level: int, ctx: Context
+    routes: Sequence[Route], pick: Pick | None, level: int, ctx: Context
 ) -> tuple[list[SwitchCall], list[Unchecked], set[str]]:
     """(checked, unchecked, the yard switches checked) for a head's routes."""
     order: list[str] = []
@@ -237,9 +265,8 @@ def _classify(
     for name in order:
         cross = [r for r in routes if name in r.need]
         needs = {r.need[name] for r in cross}
-        if name == pick:
-            assert side is not None
-            call(name, side, "Stop", "pick")
+        if pick is not None and name == pick.switch:
+            call(name, pick.side, "Stop", "pick")
             continue
         if len(needs) == 1:
             if len(cross) == len(routes):
@@ -248,19 +275,13 @@ def _classify(
             else:
                 skip(name, "not_every_route")
             continue
-        legs: dict[Need, list[Route]] = {x: [r for r in cross if r.need[name] == x] for x in ("N", "R")}
-        bumpers = {x: all(r.bumper for r in legs[x]) for x in legs}
-        if bumpers["N"] and bumpers["R"]:
-            skip(name, "track_pick", "both legs end at bumpers")
-        elif bumpers["N"] or bumpers["R"]:
-            call(name, "R" if bumpers["N"] else "N", "Approach", "yard")
+        found = _both_ways(cross, name)
+        if isinstance(found, str):
+            skip(name, "track_pick", found)
+            continue
+        call(name, found[0], "Approach", found[1])
+        if found[1] == "yard":
             yard.add(name)
-        else:
-            xover = {x: any(len(r.halves.get(name, ())) > 1 for r in legs[x]) for x in legs}
-            if xover["N"] != xover["R"]:
-                call(name, "N" if xover["R"] else "R", "Approach", "change_of_line")
-            else:
-                skip(name, "track_pick", "both legs reach masts")
     return checked, unchecked, yard
 
 
@@ -269,18 +290,58 @@ def _first_sensor(dest: str, ctx: Context) -> str | None:
     return pairs[0].blocks[0].sensor if pairs and pairs[0].blocks else None
 
 
-def _blocks(
-    routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: Sequence[Unchecked], yard: set[str], ctx: Context
-) -> tuple[list[HeadBlock], list[str]]:
+def _past_stop(r: Route, n_stop: int, yard: set[str], ctx: Context) -> tuple[str | None, BlockClass, list[str]]:
+    rest = list(r.sensors[n_stop:])
+    if not rest:
+        return (None if r.bumper else _first_sensor(r.dest, ctx)), "A-next", []
+    first, more = rest[0], rest[1:]
+    cut = [r.os_at[n] for n in r.switches if n in yard and r.os_at[n] >= n_stop]
+    if cut:
+        more = [x for x in more if r.sensors.index(x) <= min(cut)]
+    return first, "A-own", more
+
+
+def _off_stop(r: Route, stop: list[str], yard: set[str]) -> list[str]:
+    k = 0
+    while k < len(r.sensors) and k < len(stop) and r.sensors[k] == stop[k]:
+        k += 1
+    more = list(r.sensors[k:])
+    cut = [r.os_at[n] for n in r.switches if n in yard]
+    if cut:
+        more = [x for x in more if r.sensors.index(x) < min(cut)]
+    return more
+
+
+def _stop_sensors(
+    routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: Sequence[Unchecked]
+) -> list[str] | None:
     clear = {c.name: c.clear for c in checked}
     skipped = {u.name for u in unchecked}
     lined = [r for r in routes if all(r.need[n] == clear[n] for n in r.switches if n in clear)]
     if not lined:
-        return [], ["no route agrees with every check: no blocks"]
+        return None
     r0 = lined[0]
     first_unchecked = next((n for n in r0.switches if n in skipped), None)
     end = r0.os_at[first_unchecked] if first_unchecked else len(r0.sensors) - 1
-    stop = list(r0.sensors[: end + 1])
+    return list(r0.sensors[: end + 1])
+
+
+def _add_loop_halves(approach: dict[str, BlockClass], stop: list[str], ctx: Context) -> list[tuple[str, str]]:
+    added = []
+    for a in list(approach):
+        other = ctx.loop_half.get(a)
+        if other and other not in approach and other not in stop:
+            approach[other] = approach[a]
+            added.append((a, other))
+    return added
+
+
+def _blocks(
+    routes: Sequence[Route], checked: Sequence[SwitchCall], unchecked: Sequence[Unchecked], yard: set[str], ctx: Context
+) -> tuple[list[HeadBlock], list[str]]:
+    stop = _stop_sensors(routes, checked, unchecked)
+    if stop is None:
+        return [], ["no route agrees with every check: no blocks"]
     dist: dict[str, int] = {s: i for i, s in enumerate(stop)}
     approach: dict[str, BlockClass] = {}
     optional: list[str] = []
@@ -291,41 +352,20 @@ def _blocks(
 
     for r in routes:
         if r.sensors[: len(stop)] == tuple(stop):
-            rest = list(r.sensors[len(stop) :])
-            first: str | None
-            cls: BlockClass = "A-own"
-            if rest:
-                first, more = rest[0], rest[1:]
-                cut = [r.os_at[n] for n in r.switches if n in yard and r.os_at[n] >= len(stop)]
-                if cut:
-                    more = [x for x in more if r.sensors.index(x) <= min(cut)]
-                at(first, len(stop))
-            else:
-                first = None if r.bumper else _first_sensor(r.dest, ctx)
-                cls = "A-next"
-                more = []
-                if first:
-                    at(first, len(r.sensors))
+            first, cls, more = _past_stop(r, len(stop), yard, ctx)
+            if first:
+                at(first, len(stop) if cls == "A-own" else len(r.sensors))
             if first and approach.get(first) != "A-own":
                 approach[first] = cls
         else:
-            k = 0
-            while k < len(r.sensors) and k < len(stop) and r.sensors[k] == stop[k]:
-                k += 1
-            more = list(r.sensors[k:])
-            cut = [r.os_at[n] for n in r.switches if n in yard]
-            if cut:
-                more = [x for x in more if r.sensors.index(x) < min(cut)]
+            more = _off_stop(r, stop, yard)
         for x in more:
             at(x, r.sensors.index(x))
             if x not in optional and x not in stop:
                 optional.append(x)
-    for a in list(approach):
-        other = ctx.loop_half.get(a)
-        if other and other not in approach and other not in stop:
-            approach[other] = approach[a]
-            at(other, dist[a])
-            notes.append(f"{other}: the other half of {a}'s loop block")
+    for a, other in _add_loop_halves(approach, stop, ctx):
+        at(other, dist[a])
+        notes.append(f"{other}: the other half of {a}'s loop block")
     optional = [x for x in optional if x not in approach and x not in stop]
     out = (
         [HeadBlock(s, "Stop", False, dist[s], "S") for s in stop]
@@ -335,27 +375,17 @@ def _blocks(
     return out, notes
 
 
-def head(
-    mast: str,
-    role: str,
-    name: str,
-    level: int,
-    node: str | None,
-    routes: Sequence[Route],
-    pick: str | None,
-    side: Need | None,
-    ctx: Context,
-) -> HeadStandard:
+def head(seat: HeadSeat, routes: Sequence[Route], pick: Pick | None, ctx: Context) -> HeadStandard:
     """One head's settings under the standard, for the routes it lights."""
-    checked, unchecked, yard = _classify(routes, pick, side, level, ctx)
+    checked, unchecked, yard = _classify(routes, pick, seat.level, ctx)
     blocks, notes = _blocks(routes, checked, unchecked, yard, ctx)
     return HeadStandard(
-        mast,
-        role,
-        name,
-        level,
-        node,
-        pick,
+        seat.mast,
+        seat.role,
+        seat.name,
+        seat.level,
+        seat.node,
+        pick.switch if pick else None,
         tuple(r.dest for r in routes),
         tuple(checked),
         tuple(unchecked),
@@ -377,14 +407,14 @@ def mast_heads(
         return [], [f"{name}: no routes in the snapshot"]
     if mast_type(dict(mast)) not in TWO_HEAD:
         role = next(iter(heads))
-        return [head(name, role, heads[role].name, level, nodes.get(role), routes, None, None, ctx)], []
+        return [head(HeadSeat(name, role, heads[role].name, level, nodes.get(role)), routes, None, ctx)], []
     missing = [r for r in ("T", "B") if r not in heads]
     if missing:
         return [], [f"{name}: a two-head type without a {' or '.join(missing)} head in masts.csv; not built"]
     pick = picking(routes)
     if pick is None:
         notes = [f"{name}: its routes part in their switch order before any switch picks a head; top head only"]
-        return [head(name, "T", heads["T"].name, level, nodes.get("T"), routes, None, None, ctx)], notes
+        return [head(HeadSeat(name, "T", heads["T"].name, level, nodes.get("T")), routes, None, ctx)], notes
     out: list[HeadStandard] = []
     notes = []
     sides: tuple[tuple[str, Need], ...] = (("T", "N"), ("B", "R"))
@@ -393,7 +423,7 @@ def mast_heads(
         if not mine:
             notes.append(f"{name} {role}: no route on the {side} side of {pick}")
             continue
-        out.append(head(name, role, heads[role].name, level, nodes.get(role), mine, pick, side, ctx))
+        out.append(head(HeadSeat(name, role, heads[role].name, level, nodes.get(role)), mine, Pick(pick, side), ctx))
     return out, notes
 
 

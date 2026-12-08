@@ -79,8 +79,9 @@ from build_lcos_node_pages import (  # noqa: E402
     heads_of,
     mast_type,
 )
-from build_lcos_signal_manager_plan import port_index  # noqa: E402
 from head_plan import PlanHead, read as read_head_plan  # noqa: E402
+from lcos_compare import RANK, Compare, compare  # noqa: E402
+from lcos_head_ports import head_ports  # noqa: E402
 from lcos_setup import (  # noqa: E402,F401
     COLOR,
     LCOS_ASPECT,
@@ -96,7 +97,6 @@ OUT = PORTAL / "data" / "lcos-sheets.json"
 OUT_REL = OUT.relative_to(PORTAL).as_posix()  # its path in the site (site_views.VIEWS)
 LEVEL_NAME = {1: "Staging", 2: "Main", 3: "Upper"}
 NODE_RE = re.compile(r"^C(\d+)$")
-RANK = {"Clear": 0, "Approach": 1, "Stop": 2}
 CONDITION = {"next_clear": "the next signal clear", "next_stop": "the next signal at Stop"}
 RULE_SOURCE = "rule (old Legend), vendor mapping not documented"
 # Staging heads exempt from having a node, while a head is restored before its board plan places it (Masts 2R and 6R
@@ -499,41 +499,6 @@ def bumper_side_checks(
     return out, diffs
 
 
-@dataclass(frozen=True)
-class Compare:
-    """How a head's LCOS lamps compare with JMRI's over its routes' conditions: cases with a JMRI lamp, those LCOS
-    matches, those where LCOS shows a less restrictive lamp, and those where it is more cautious."""
-
-    cases: int = 0
-    match: int = 0
-    less_restrictive: int = 0
-    more_cautious: int = 0
-
-    def __add__(self, o: Compare) -> Compare:
-        return Compare(
-            self.cases + o.cases,
-            self.match + o.match,
-            self.less_restrictive + o.less_restrictive,
-            self.more_cautious + o.more_cautious,
-        )
-
-    def json(self) -> dict[str, int]:
-        return {
-            "cases": self.cases,
-            "match": self.match,
-            "less_restrictive": self.less_restrictive,
-            "more_cautious": self.more_cautious,
-        }
-
-
-def compare(pairs: Iterable[tuple[str, str]]) -> Compare:
-    """Compare from (JMRI lamp, LCOS lamp) pairs, each as the LCOS aspect that lights it."""
-    out = Compare()
-    for jmri, lcos in pairs:
-        out += Compare(1, int(lcos == jmri), int(RANK[lcos] < RANK[jmri]), int(RANK[lcos] > RANK[jmri]))
-    return out
-
-
 def lcos_outcome(route: Route, occupied: Iterable[str], turnouts: list[Check], blocks: Mapping[str, Aspect]) -> Aspect:
     """What the head shows with `route`'s turnouts and its destination's fixed turnouts set and the sensors
     `occupied`: it starts at Clear, each checked turnout away from its safe alignment and each occupied checked block
@@ -563,6 +528,167 @@ def _checkbox(at: tuple[int, int] | None, node: str | None, local_offset: int) -
     return {"checkbox": checkbox(at[0], at[1] + 1 + local_offset, int(n.group(1))), "rule_source": RULE_SOURCE}
 
 
+def watched_blocks(split: Split | None, kept: list[Route], r: Route) -> tuple[tuple[Watch, ...], tuple[Watch, ...]]:
+    # why: a split head watches its own blocks up to the split (ruling 11), next signals Approach (rulings 6, 13)
+    return (split.before + (split.os,), r.approach) if split and r in kept else (r.stop, r.approach)
+
+
+@dataclass(frozen=True)
+class HeadView:
+    mtype: str
+    head: Head
+    lit: list[Route]
+    kept: list[Route]
+    split: Split | None
+    turnouts: list[Check]
+    blocks: dict[str, Aspect]
+    setup: Setup
+
+    def watched(self, r: Route) -> tuple[tuple[Watch, ...], tuple[Watch, ...]]:
+        return watched_blocks(self.split, self.kept, r)
+
+
+@dataclass
+class Watched:
+    stop_at: dict[str, list[str]] = field(default_factory=dict)
+    appr_at: dict[str, list[str]] = field(default_factory=dict)
+    names: dict[str, list[str]] = field(default_factory=dict)
+
+
+def watch_sets(kept: list[Route], split: Split | None) -> Watched:
+    # blocks: each kept route's own blocks Stop, the next signal's blocks Approach; Stop overrides Approach
+    w = Watched()
+    for r in kept:
+        st, ap = watched_blocks(split, kept, r)
+        for b, at in [(b, w.stop_at) for b in st] + [(b, w.appr_at) for b in ap]:
+            at.setdefault(b.sensor, []).append(r.dest)
+            w.names.setdefault(b.sensor, [])
+            w.names[b.sensor] += [n for n in b.blocks if n not in w.names[b.sensor]]
+    return w
+
+
+def route_entry(view: HeadView, r: Route, diffs: list[dict[str, str]]) -> tuple[dict[str, Any], list[tuple[str, str]]]:
+    mtype, head, lit, kept = view.mtype, view.head, view.lit, view.kept
+    jmri = {"next_clear": lamp(mtype, r.next_clear, head), "next_stop": lamp(mtype, r.next_stop, head)}
+    # the LCOS aspect from the head's settings (a head no route lights has none: it stays at its start, Clear),
+    # and the lamp that aspect lights under the head's mapping (ruling 12), as the LCOS aspect of that lamp
+    aspect: dict[str, Aspect | None] = {
+        "next_clear": lcos_outcome(r, (), view.turnouts, view.blocks) if r.next_clear else None,
+        "next_stop": lcos_outcome(r, (w.sensor for w in view.watched(r)[1]), view.turnouts, view.blocks)
+        if r.next_stop
+        else None,
+    }
+    lcos = {c: view.setup.shows(a) if a else None for c, a in aspect.items()}
+    row = {
+        "dest": r.dest,
+        "lit": r in lit,
+        "kept": r in kept,
+        "dropped": r in lit and r not in kept,
+        "turnouts": [{"name": t.name, "need": t.need} for t in r.turnouts],
+        "stop_blocks": [w.json() for w in r.stop],
+        "approach_blocks": [w.json() for w in r.approach],
+        "next_turnouts": [{"name": t.name, "need": t.need} for t in r.next_turnouts],
+        "lcos_blocks": {
+            "stop": [w.sensor for w in view.watched(r)[0]],
+            "approach": [w.sensor for w in view.watched(r)[1]],
+        },
+        "jmri": {
+            c: {"aspect": a, "head": jmri[c]} if a else None
+            for c, a in (("next_clear", r.next_clear), ("next_stop", r.next_stop))
+        },
+        "lcos": lcos,
+        "lcos_aspect": aspect,
+        "twin_aspect": r.twin_aspect,
+        "aspect_source": "twin" if r.twin_aspect else "rule",
+        "digicon": r.digicon,
+    }
+    cases = [(j, x) for c in ("next_clear", "next_stop") for j, x in [(jmri[c], lcos[c])] if j and x]
+    wrong = [c for c in ("next_clear", "next_stop") if jmri[c] and lcos[c] != jmri[c]]
+    if wrong:
+        said = "; ".join(f"with {CONDITION[c]} it shows {lcos[c]}, JMRI {jmri[c]}" for c in wrong)
+        diffs.append({"kind": route_difference(view, r), "text": f"LCOS: this head toward {r.dest}: {said}."})
+    if r.twin_aspect and r.twin_aspect not in (r.next_clear, r.next_stop):
+        diffs.append(
+            {
+                "kind": "twin_aspect",
+                "text": f"Toward {r.dest}: the twin showed {r.twin_aspect}, not {r.next_clear} or "
+                f"{r.next_stop} as the basic rule gives.",
+            }
+        )
+    return row, cases
+
+
+def route_difference(view: HeadView, r: Route) -> str:
+    if r in view.lit and r not in view.kept:
+        return "dropped_route"
+    if r.dest_stop and r in view.kept:
+        return "bumper" if r.dest.startswith("Bumper") else "dest_no_logic"
+    if r not in view.lit:
+        return "proceeds_off_route"
+    return "aspect"
+
+
+def block_entries(view: HeadView, w: Watched, inp: Inputs, node: str | None) -> list[dict[str, Any]]:
+    rows = []
+    for sensor, layout_blocks in w.names.items():
+        entry: dict[str, Any] = {"sensor": sensor, "set": view.blocks[sensor], "blocks": layout_blocks}
+        det = inp.detectors.get(sensor)
+        if det:
+            entry["detector"] = f"Node: {det[0]} Block: {det[1]}"
+            entry.update(_checkbox(det, node, -1))
+        rows.append(entry)
+    return rows
+
+
+def block_differences(kept: list[Route], w: Watched) -> list[dict[str, str]]:
+    diffs = []
+    for sensor in w.names:
+        stop, appr = w.stop_at.get(sensor, []), w.appr_at.get(sensor, [])
+        if stop and len(stop) < len(kept):
+            text = f"LCOS: {sensor} stops this head on every route; JMRI only toward {_names(stop)}."
+            diffs.append({"kind": "stop_every_route", "text": text})
+        elif appr and not stop and len(appr) < len(kept):
+            text = f"LCOS: {sensor} drops this head to Approach on every route; JMRI only toward {_names(appr)}."
+            diffs.append({"kind": "approach_every_route", "text": text})
+    return diffs
+
+
+def split_difference(split: Split, kept: list[Route], w: Watched) -> dict[str, str]:
+    seen = {b.sensor for b in split.before} | {split.os.sensor}
+    past = list(dict.fromkeys(b.sensor for r in kept for b in r.stop if b.sensor not in seen))
+    clear = "Normal" if split.clear == "N" else "Reverse"
+    return {
+        "kind": "split",
+        "text": f"LCOS watches this head's own blocks only up to {split.switch}, which its routes need both "
+        "ways: Stop on "
+        + _names([b.sensor for b in split.before] + [split.os.sensor])
+        + f", Approach when {split.switch} is not {clear}"
+        + (", and Approach on the next signals' blocks." if w.appr_at else ".")
+        + (f" JMRI also watches {_names(past)} past it." if past else ""),
+    }
+
+
+def occupancy_differences(kept: list[Route]) -> list[dict[str, str]]:
+    diffs = []
+    for r in kept:
+        ahead = [t.name for t in r.next_turnouts] + list(r.next_varies)
+        if not r.dest_stop and ahead:
+            text = (
+                f"LCOS drops to Approach only on {r.dest}'s blocks; JMRI also when none "
+                f"of {r.dest}'s routes is set ({_names(ahead)} not lined for one)."
+            )
+            diffs.append({"kind": "approach_occupancy_only", "text": text})
+    return diffs
+
+
+def placed(inp: Inputs, node: str | None, name: str, row: dict[str, Any]) -> dict[str, Any]:
+    place = inp.turnout_wiring.get(name)
+    if place:
+        row["wiring"] = f"Node: {place[0]} Turnout: {place[1]}"
+        row.update(_checkbox(place, node, 0))
+    return row
+
+
 def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: Inputs) -> dict[str, Any]:
     mtype = mast_type(mast)
     key = (mast["mast"], head.role)
@@ -579,130 +705,24 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     turnouts += extra + side
     skipped = [k for k in skipped if k.name not in {c.name for c in extra + side}]
     diffs += extra_diffs + side_diffs
-
-    def diff(kind: str, text: str) -> None:
-        diffs.append({"kind": kind, "text": text})
-
-    def watched(r: Route) -> tuple[tuple[Watch, ...], tuple[Watch, ...]]:
-        """(Stop, Approach) blocks LCOS watches for route r: its own up to the split on a split head's kept route
-        (ruling 11), and the next signal's blocks Approach on every route (rulings 6, 13)."""
-        return (split.before + (split.os,), r.approach) if split and r in kept else (r.stop, r.approach)
-
-    # blocks: each kept route's own blocks Stop, the next signal's blocks Approach; Stop overrides Approach
-    stop_at: dict[str, list[str]] = {}
-    appr_at: dict[str, list[str]] = {}
-    names: dict[str, list[str]] = {}
-    for r in kept:
-        st, ap = watched(r)
-        for w, at in [(w, stop_at) for w in st] + [(w, appr_at) for w in ap]:
-            at.setdefault(w.sensor, []).append(r.dest)
-            names.setdefault(w.sensor, [])
-            names[w.sensor] += [b for b in w.blocks if b not in names[w.sensor]]
-    blocks: dict[str, Aspect] = {s: "Stop" if s in stop_at else "Approach" for s in names}
-
+    w = watch_sets(kept, split)
+    blocks: dict[str, Aspect] = {s: "Stop" if s in w.stop_at else "Approach" for s in w.names}
+    view = HeadView(mtype, head, lit, kept, split, turnouts, blocks, setup)
     route_rows = []
     cases: list[tuple[str, str]] = []  # (JMRI lamp, LCOS lamp) wherever JMRI lights one
     for r in routes:
-        jmri = {"next_clear": lamp(mtype, r.next_clear, head), "next_stop": lamp(mtype, r.next_stop, head)}
-        # the LCOS aspect from the head's settings (a head no route lights has none: it stays at its start, Clear),
-        # and the lamp that aspect lights under the head's mapping (ruling 12), as the LCOS aspect of that lamp
-        aspect: dict[str, Aspect | None] = {
-            "next_clear": lcos_outcome(r, (), turnouts, blocks) if r.next_clear else None,
-            "next_stop": lcos_outcome(r, (w.sensor for w in watched(r)[1]), turnouts, blocks) if r.next_stop else None,
-        }
-        lcos = {c: setup.shows(a) if a else None for c, a in aspect.items()}
-        route_rows.append(
-            {
-                "dest": r.dest,
-                "lit": r in lit,
-                "kept": r in kept,
-                "dropped": r in lit and r not in kept,
-                "turnouts": [{"name": t.name, "need": t.need} for t in r.turnouts],
-                "stop_blocks": [w.json() for w in r.stop],
-                "approach_blocks": [w.json() for w in r.approach],
-                "next_turnouts": [{"name": t.name, "need": t.need} for t in r.next_turnouts],
-                "lcos_blocks": {
-                    "stop": [w.sensor for w in watched(r)[0]],
-                    "approach": [w.sensor for w in watched(r)[1]],
-                },
-                "jmri": {
-                    c: {"aspect": a, "head": jmri[c]} if a else None
-                    for c, a in (("next_clear", r.next_clear), ("next_stop", r.next_stop))
-                },
-                "lcos": lcos,
-                "lcos_aspect": aspect,
-                "twin_aspect": r.twin_aspect,
-                "aspect_source": "twin" if r.twin_aspect else "rule",
-                "digicon": r.digicon,
-            }
-        )
-        cases += [(j, x) for c in ("next_clear", "next_stop") for j, x in [(jmri[c], lcos[c])] if j and x]
-        wrong = [c for c in ("next_clear", "next_stop") if jmri[c] and lcos[c] != jmri[c]]
-        if wrong:
-            said = "; ".join(f"with {CONDITION[c]} it shows {lcos[c]}, JMRI {jmri[c]}" for c in wrong)
-            if r in lit and r not in kept:
-                kind = "dropped_route"
-            elif r.dest_stop and r in kept:
-                kind = "bumper" if r.dest.startswith("Bumper") else "dest_no_logic"
-            elif r not in lit:
-                kind = "proceeds_off_route"
-            else:
-                kind = "aspect"
-            diff(kind, f"LCOS: this head toward {r.dest}: {said}.")
-        if r.twin_aspect and r.twin_aspect not in (r.next_clear, r.next_stop):
-            diff(
-                "twin_aspect",
-                f"Toward {r.dest}: the twin showed {r.twin_aspect}, not {r.next_clear} or "
-                f"{r.next_stop} as the basic rule gives.",
-            )
-
-    block_rows = []
-    for sensor, layout_blocks in names.items():
-        stop, appr = stop_at.get(sensor, []), appr_at.get(sensor, [])
-        entry: dict[str, Any] = {"sensor": sensor, "set": blocks[sensor], "blocks": layout_blocks}
-        det = inp.detectors.get(sensor)
-        if det:
-            entry["detector"] = f"Node: {det[0]} Block: {det[1]}"
-            entry.update(_checkbox(det, node, -1))
-        block_rows.append(entry)
-        if stop and len(stop) < len(kept):
-            diff("stop_every_route", f"LCOS: {sensor} stops this head on every route; JMRI only toward {_names(stop)}.")
-        elif appr and not stop and len(appr) < len(kept):
-            diff(
-                "approach_every_route",
-                f"LCOS: {sensor} drops this head to Approach on every route; JMRI only toward {_names(appr)}.",
-            )
+        row, found = route_entry(view, r, diffs)
+        route_rows.append(row)
+        cases += found
+    block_rows = block_entries(view, w, inp, node)
+    diffs += block_differences(kept, w)
     if split:
-        seen = {w.sensor for w in split.before} | {split.os.sensor}
-        past = list(dict.fromkeys(w.sensor for r in kept for w in r.stop if w.sensor not in seen))
-        clear = "Normal" if split.clear == "N" else "Reverse"
-        diff(
-            "split",
-            f"LCOS watches this head's own blocks only up to {split.switch}, which its routes need both "
-            "ways: Stop on "
-            + _names([w.sensor for w in split.before] + [split.os.sensor])
-            + f", Approach when {split.switch} is not {clear}"
-            + (", and Approach on the next signals' blocks." if appr_at else ".")
-            + (f" JMRI also watches {_names(past)} past it." if past else ""),
-        )
-    for r in kept:
-        ahead = [t.name for t in r.next_turnouts] + list(r.next_varies)
-        if not r.dest_stop and ahead:
-            diff(
-                "approach_occupancy_only",
-                f"LCOS drops to Approach only on {r.dest}'s blocks; JMRI also when none "
-                f"of {r.dest}'s routes is set ({_names(ahead)} not lined for one).",
-            )
-
-    def placed(name: str, row: dict[str, Any]) -> dict[str, Any]:
-        place = inp.turnout_wiring.get(name)
-        if place:
-            row["wiring"] = f"Node: {place[0]} Turnout: {place[1]}"
-            row.update(_checkbox(place, node, 0))
-        return row
-
+        diffs.append(split_difference(split, kept, w))
+    diffs += occupancy_differences(kept)
     turnout_rows = [
         placed(
+            inp,
+            node,
             c.name,
             {
                 "name": c.name,
@@ -714,7 +734,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
         )
         for c in turnouts
     ]
-    unchecked_rows = [placed(k.name, {"name": k.name, "reason": k.reason}) for k in skipped]
+    unchecked_rows = [placed(inp, node, k.name, {"name": k.name, "reason": k.reason}) for k in skipped]
     return {
         "id": f"{mast['mast']} {head.role}",
         "mast": mast["mast"],
@@ -745,44 +765,60 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     }
 
 
-def head_ports(key: tuple[str, str], name: str, inp: Inputs) -> tuple[str | None, dict[str, Any] | None]:
-    """(node, ports) of a head: wiring.csv's, else the README plan's marked "plan", else the device master's head
-    wiring text (main and upper, a draft) marked "device map", else the README's not-placed node with no ports, else
-    (None, None)."""
-    wired, plan, dev = inp.wired.get(key), inp.plan.get(key), inp.device_heads.get(name)
-    if wired:
-        lamps = wired["lamps"]
-        return wired["parent_node_id"], {
-            "from": "wired",
-            "signal": int(wired["signal_index"]),
-            "uid": int(wired["uid"]),
-            "packed": int(wired["packed"]),
-            **{port: {"pin": lamps[c], "port": port_index(lamps[c])} for port, c in zip("ABC", "RYG")},
-        }
-    if plan:
-        node = f"C{plan.node}"
-        return node, {
-            "from": "plan",
-            "signal": plan.signal_index,
-            "uid": plan.signal_index + wiring.LCOS["head"].uid,
-            "packed": plan.packed,
-            **{
-                port: {"pin": f"{node}-{ou}", "port": port_index(f"{node}-{ou}")} for port, ou in zip("ABC", plan.ports)
-            },
-        }
-    if dev and len(dev.pins) == 3:
-        node = f"C{dev.node}"
-        uid = dev.signal + wiring.LCOS["head"].uid
-        return node, {
-            "from": "device map",
-            "signal": dev.signal,
-            "uid": uid,
-            "packed": dev.node * 100 + uid,
-            **{port: {"pin": f"{node}-{ou}", "port": port_index(f"{node}-{ou}")} for port, ou in zip("ABC", dev.pins)},
-        }
-    if key in inp.unplaced:
-        return f"C{inp.unplaced[key]}", None
-    return None, None
+def check_heads(mast: Mapping[str, Any], heads: list[Head], inp: Inputs) -> None:
+    try:
+        for h in heads:
+            check_head(mast, h, inp.wired.get((mast["mast"], h.role)))
+    except PageError as exc:
+        raise LcosRulesError(str(exc)) from exc
+
+
+def mast_entry(
+    mast: Mapping[str, Any], heads: list[Head], routes: list[Route], entries: list[dict[str, Any]]
+) -> dict[str, Any]:
+    mtype = mast_type(mast)
+    notes = [
+        f"Toward {r.dest}: the twin has no clear case, so which head it lights is unknown."
+        for r in routes
+        if r.diverging is None
+    ]
+    notes += [
+        f"Toward {r.dest}: JMRI runs this pair through signal_coordinator (Digicon), not ABS."
+        for r in routes
+        if r.digicon
+    ]
+    return {
+        "mast": mast["mast"],
+        "level": int(mast["level"]),
+        "node": next((e["node"] for e in entries if e["node"]), None),
+        "type": mtype,
+        "facing": mast["facing"],
+        "protects": mast["protects"],
+        "switch": mast["switch"],
+        "heads": [e["id"] for e in entries],
+        "all": [
+            {
+                "dest": r.dest,
+                "turnouts": [{"name": t.name, "need": t.need} for t in r.turnouts],
+                "next_clear": r.next_clear,
+                "next_stop": r.next_stop,
+                "twin_aspect": r.twin_aspect,
+                "aspect_source": "twin" if r.twin_aspect else "rule",
+                "digicon": r.digicon,
+                "lamps": {
+                    h.role: {
+                        "next_clear": lamp(mtype, r.next_clear, h),
+                        "next_stop": lamp(mtype, r.next_stop, h),
+                    }
+                    for h in heads
+                },
+                "lcos": {e["role"]: e["routes"][i]["lcos"] for e in entries},
+                "heads": [h.role for h in heads if lights(mtype, r, h)],
+            }
+            for i, r in enumerate(routes)
+        ],
+        "notes": notes,
+    }
 
 
 def build(inp: Inputs) -> dict[str, Any]:
@@ -797,61 +833,13 @@ def build(inp: Inputs) -> dict[str, Any]:
         heads = heads_of(mast)
         if not heads:
             continue  # a bumper: a destination only
-        mtype = mast_type(mast)
-        try:
-            for h in heads:
-                check_head(mast, h, inp.wired.get((mast["mast"], h.role)))
-        except PageError as exc:
-            raise LcosRulesError(str(exc)) from exc
+        check_heads(mast, heads, inp)
         routes = mast_routes(mast, by_source)
         entries = [head_entry(mast, h, routes, inp) for h in heads]
         heads_out += entries
-        node = next((e["node"] for e in entries if e["node"]), None)
-        level = int(mast["level"])
-        notes = [
-            f"Toward {r.dest}: the twin has no clear case, so which head it lights is unknown."
-            for r in routes
-            if r.diverging is None
-        ]
-        notes += [
-            f"Toward {r.dest}: JMRI runs this pair through signal_coordinator (Digicon), not ABS."
-            for r in routes
-            if r.digicon
-        ]
-        masts_out.append(
-            {
-                "mast": mast["mast"],
-                "level": level,
-                "node": node,
-                "type": mtype,
-                "facing": mast["facing"],
-                "protects": mast["protects"],
-                "switch": mast["switch"],
-                "heads": [e["id"] for e in entries],
-                "all": [
-                    {
-                        "dest": r.dest,
-                        "turnouts": [{"name": t.name, "need": t.need} for t in r.turnouts],
-                        "next_clear": r.next_clear,
-                        "next_stop": r.next_stop,
-                        "twin_aspect": r.twin_aspect,
-                        "aspect_source": "twin" if r.twin_aspect else "rule",
-                        "digicon": r.digicon,
-                        "lamps": {
-                            h.role: {
-                                "next_clear": lamp(mtype, r.next_clear, h),
-                                "next_stop": lamp(mtype, r.next_stop, h),
-                            }
-                            for h in heads
-                        },
-                        "lcos": {e["role"]: e["routes"][i]["lcos"] for e in entries},
-                        "heads": [h.role for h in heads if lights(mtype, r, h)],
-                    }
-                    for i, r in enumerate(routes)
-                ],
-                "notes": notes,
-            }
-        )
+        entry = mast_entry(mast, heads, routes, entries)
+        masts_out.append(entry)
+        node, level = entry["node"], entry["level"]
         place = node if node else (f"{LEVEL_NAME[level]}, no node" if level == 1 else LEVEL_NAME[level])
         picker.setdefault((level, place), []).append(mast["mast"])
     switch_of = {m["mast"]: m["switch"] for m in masts_out}

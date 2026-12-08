@@ -33,7 +33,6 @@ from test_workflows import HARNESS  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=TZ)  # why: 2026-12-07 is a Monday, the batch day
-SINCE = date(2026, 11, 16)
 
 
 def at(hhmm: str) -> str:
@@ -71,7 +70,7 @@ class ItemOneDone(unittest.TestCase):
             lane_ev("08:01", "L2", "running", branch="b2"),
             {"at": at("08:02"), "kind": "note", "project": "p", "text": "eta", "eta": "13:00"},
         ]
-        (p,) = work.build_projects(evs, [pr(2, "b2")], {"p": page("done (2026-12-07)", "hart-1")}, SINCE)
+        (p,) = work.build_projects(evs, [pr(2, "b2")], {"p": page("done (2026-12-07)", "hart-1")})
         self.assertEqual((p.coordinator, p.eta, p.eta_at), ("", "", ""))
         self.assertEqual({ln.id: ln.status for ln in p.lanes}, {"L1": "closed", "L2": "review"})
 
@@ -83,7 +82,7 @@ class ItemOneDone(unittest.TestCase):
             {"at": at("08:03"), "kind": "note", "project": "p", "lane": "L2", "text": "x", "blocker": "waits on owner"},
         ]
         for status, to in (("done (2026-12-07)", "closed"), ("paused (2026-12-07)", "paused")):
-            (p,) = work.build_projects(evs, [pr(1, "b1")], {"p": page(status)}, SINCE)
+            (p,) = work.build_projects(evs, [pr(1, "b1")], {"p": page(status)})
             got = {ln.id: (ln.status, ln.blocker) for ln in p.lanes}
             self.assertEqual(got["L1"], ("blocked", "waits on CI"), status)
             self.assertEqual(got["L2"][0], to, "a blocked lane with no open PR closes by the page")
@@ -96,7 +95,7 @@ class ItemOneDone(unittest.TestCase):
             {"at": at("08:03"), "kind": "note", "project": "p", "lane": "L2", "text": "x", "blocker": "waits on owner"},
         ]
         for status in ("done (2026-12-07)", "paused (2026-12-07)"):
-            data = work.build(evs, [pr(1, "b1")], {"p": page(status)}, [], NOW, name_check=lambda _t: None)
+            data = work.build(work.Logs(evs, [pr(1, "b1")], {"p": page(status)}, []), NOW, name_check=lambda _t: None)
             data = json.loads(json.dumps(data))
             found = work_check.gaps(data)
             self.assertEqual((found["done_shows"], found["paused_runs"]), ([], []), status)
@@ -138,13 +137,13 @@ class ItemTwoWaitsAndPaused(unittest.TestCase):
 
     def test_a_waiting_on_the_owner_list_is_what_a_project_waits_on(self) -> None:
         text = page("active", rest="\nThe owner asked for it.\n\n## Waiting on the owner\n\n- Pick A or B\n")
-        (p,) = work.build_projects([], [], {"p": text}, SINCE)
+        (p,) = work.build_projects([], [], {"p": text})
         self.assertEqual(p.waits, "Waits on the owner: Pick A or B")
         self.assertEqual(close_rules.waits_on("x waits on y.\n", ["Pick"]), "x waits on y.", "a sentence comes first")
 
     def test_a_project_with_no_lanes_carries_what_it_waits_on(self) -> None:
         text = page("active", rest="\nStage 1 waits on the radio hardware.\n")
-        (p,) = work.build_projects([], [], {"p": text}, SINCE)
+        (p,) = work.build_projects([], [], {"p": text})
         self.assertEqual(p.waits, "Stage 1 waits on the radio hardware.")
         self.assertEqual(work_check.gaps({"projects": [json.loads(json.dumps(work.asdict(p)))]})["no_waits"], [])
         self.assertEqual(
@@ -154,7 +153,7 @@ class ItemTwoWaitsAndPaused(unittest.TestCase):
     def test_a_paused_project_pauses_its_lanes_and_their_etas(self) -> None:
         evs = [lane_ev("08:00", "S-L0", "running"), lane_ev("08:01", "S-L1", "done")]
         evs.append({"at": at("08:02"), "kind": "note", "project": "p", "lane": "S-L0", "text": "e", "eta": "13:00"})
-        (p,) = work.build_projects(evs, [], {"p": page("paused (2026-12-05)")}, SINCE)
+        (p,) = work.build_projects(evs, [], {"p": page("paused (2026-12-05)")})
         self.assertEqual({ln.id: (ln.status, ln.eta) for ln in p.lanes}, {"S-L0": ("paused", ""), "S-L1": ("done", "")})
         running = {"id": "p", "status": "paused", "lanes": [{"id": "S-L0", "status": "running"}]}
         self.assertEqual(work_check.gaps({"projects": [running]})["paused_runs"], ["p/S-L0"])
@@ -172,7 +171,7 @@ class ItemThreeEventLanes(unittest.TestCase):
             pr(6, "b-38", "MERGED", body="Lane P-L38a of wiki/projects/p.md"),
             pr(7, "b-take", "MERGED", body="Lane Takeover-20261207093233 of wiki/projects/p.md"),
         ]
-        (p,) = work.build_projects(evs, prs, {"p": page("active")}, SINCE)
+        (p,) = work.build_projects(evs, prs, {"p": page("active")})
         self.assertEqual([ln.id for ln in p.lanes], ["P-L38a"])
         self.assertEqual(len(p.timeline), 3, "the events stay on the timeline")
 
@@ -204,7 +203,7 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
 
     def test_dependabot_prs_go_to_the_weekly_lane_and_the_rest_to_unowned(self) -> None:
         prs = [pr(1, "dependabot/pip/x"), pr(2, "someone/else"), pr(3, "dependabot/pip/y", "MERGED")]
-        data = work.build([], prs, {}, [], NOW, name_check=lambda _t: None)
+        data = work.build(work.Logs([], prs, {}, []), NOW, name_check=lambda _t: None)
         (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
         (lane,) = dep["lanes"]
         self.assertEqual((lane["id"], lane["status"], lane["prs"]), ("weekly", "queued", [1]))
@@ -214,19 +213,21 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         self.assertEqual(work_check.gaps(data | {"unowned": []})["unowned"], ["#2"])
 
     def test_no_dependabot_pr_and_no_batch_run_shows_no_batch_project(self) -> None:
-        data = work.build([], [pr(2, "someone/else")], {}, [], NOW, name_check=lambda _t: None)
+        data = work.build(work.Logs([], [pr(2, "someone/else")], {}, []), NOW, name_check=lambda _t: None)
         self.assertEqual([p["id"] for p in data["projects"]], [])
         self.assertEqual(data["unowned"], [2])
 
     def test_a_running_batch_with_no_eta_note_ends_by_the_next_batch(self) -> None:
         evs = [{"at": at("08:00"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "running"}]
-        data = work.build(evs, [pr(1, "dependabot/pip/x")], {}, [], NOW, name_check=lambda _t: None)
+        data = work.build(work.Logs(evs, [pr(1, "dependabot/pip/x")], {}, []), NOW, name_check=lambda _t: None)
         (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
         self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("running", "Mon 09:00"))
 
     def test_a_running_batch_ends_once_no_dependabot_pr_is_open(self) -> None:
         evs = [{"at": at("08:00"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "running"}]
-        data = work.build(evs, [pr(1, "dependabot/pip/x", "MERGED")], {}, [], NOW, name_check=lambda _t: None)
+        data = work.build(
+            work.Logs(evs, [pr(1, "dependabot/pip/x", "MERGED")], {}, []), NOW, name_check=lambda _t: None
+        )
         (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
         self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("done", ""))
         self.assertEqual(dep["status"], "done", "every lane finished with no PR open closes the batch project")
@@ -235,15 +236,15 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
 
     def test_with_no_dependabot_pr_the_batch_keeps_its_own_status(self) -> None:
         evs = [{"at": at("08:00"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "blocked"}]
-        data = work.build(evs, [], {}, [], NOW, name_check=lambda _t: None)
+        data = work.build(work.Logs(evs, [], {}, []), NOW, name_check=lambda _t: None)
         (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
         self.assertEqual((dep["status"], dep["lanes"][0]["status"]), ("running", "blocked"))
         evs.append({"at": at("08:01"), "kind": "project", "project": "dependabot", "status": "done"})
-        data = work.build(evs, [], {}, [], NOW, name_check=lambda _t: None)
+        data = work.build(work.Logs(evs, [], {}, []), NOW, name_check=lambda _t: None)
         (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
         self.assertEqual((dep["status"], dep["lanes"][0]["status"]), ("done", "closed"))
         self.assertEqual(work_check.gaps(data)["done_shows"], [])
-        data = work.build(evs, [pr(4, "dependabot/pip/z")], {}, [], NOW, name_check=lambda _t: None)
+        data = work.build(work.Logs(evs, [pr(4, "dependabot/pip/z")], {}, []), NOW, name_check=lambda _t: None)
         (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
         self.assertEqual(
             (dep["status"], dep["lanes"][0]["status"]), ("running", "queued"), "a new PR opens the next batch"
@@ -420,21 +421,25 @@ class ItemSixPortalNotice(unittest.TestCase):
     def test_the_count_reads_every_event_not_the_shown_window(self) -> None:
         notice = {"kind": "notice", "at": at("08:00"), "trigger": "portal-github", "key": self.KEY, "portal": "shown"}
         later = [{"kind": "note", "at": at("09:00"), "text": f"n{i}"} for i in range(work.EVENTS_SHOWN + 50)]
-        data = work.build([notice, *later], None, {}, [], NOW, name_check=lambda _t: None)
+        data = work.build(work.Logs([notice, *later], None, {}, []), NOW, name_check=lambda _t: None)
         self.assertNotIn("notice", [e["kind"] for e in data["events"]], "the morning notice left the shown window")
         self.assertEqual(data["github_notice"], self.KEY)
         self.assertEqual(work_check.gaps(data)["github_notice"], [])
         yesterday = dict(notice, key="portal-github:2026-12-06")
-        self.assertEqual(work.build([yesterday], None, {}, [], NOW, name_check=lambda _t: None)["github_notice"], "")
+        self.assertEqual(
+            work.build(work.Logs([yesterday], None, {}, []), NOW, name_check=lambda _t: None)["github_notice"], ""
+        )
 
     def test_the_count_reads_only_a_delivered_notice(self) -> None:
         base = {"kind": "notice", "at": at("08:00"), "trigger": "portal-github", "key": self.KEY}
         for field, value, want in (("github", "failed", ""), ("portal", "failed", ""), ("github", "sent", self.KEY),
                                    ("portal", "shown", self.KEY)):  # fmt: skip
-            data = work.build([base | {field: value}], None, {}, [], NOW, name_check=lambda _t: None)
+            data = work.build(work.Logs([base | {field: value}], None, {}, []), NOW, name_check=lambda _t: None)
             self.assertEqual(data["github_notice"], want, f"{field}={value}")
             self.assertEqual(work_check.gaps(data)["github_notice"], [] if want else ["work.json"])
-        self.assertEqual(work.build([base], None, {}, [], NOW, name_check=lambda _t: None)["github_notice"], "")
+        self.assertEqual(
+            work.build(work.Logs([base], None, {}, []), NOW, name_check=lambda _t: None)["github_notice"], ""
+        )
 
     def test_the_count_flags_github_down_with_no_notice(self) -> None:
         self.assertEqual(work_check.gaps({"github": False, "github_notice": ""})["github_notice"], ["work.json"])
