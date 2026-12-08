@@ -1,0 +1,12 @@
+column,description,type,required,key,refs,values
+shipment_code,"The STS shipment code the CC waybill label pairs print. One row per code.",str,yes,yes,ops/hart-ops/data/sts_shipments.csv:code,
+first_seen_session,"The number of the first archived operating session with a car on this shipment. Empty when no archived session had one.",int,,,,
+on_hand_pairs,"Label pairs on hand (an empty label and a freight label for one shipment copy). generate_cc_waybill_labels.py --to-print reads it; --record adds the pairs it printed.",int,yes,,,
+need_through_s4,"The most cars at one time on this shipment in any archived session from 2 to 4.",int,yes,,,
+need_through_s5,"The most cars at one time on this shipment in any archived session from 2 to 5.",int,yes,,,
+need_peak_s1_s20,"The most cars at one time on this shipment in any archived session from 1 to 20.",int,yes,,,
+short_through_s5,"need_through_s5 less on_hand_pairs, never below 0 (cc_waybill_api.inventory_rule; --record recomputes it).",int,yes,,,
+short_peak_s20,"need_peak_s1_s20 less on_hand_pairs, never below 0 (cc_waybill_api.inventory_rule; --record recomputes it).",int,yes,,,
+status,"not_printed with none on hand, fully_covered_s20 at need_peak_s1_s20, ok_s5_short_later at need_through_s5, else short_s5 (cc_waybill_api.inventory_rule).",enum,yes,,,not_printed;short_s5;ok_s5_short_later;fully_covered_s20
+consignment,The commodity's name in STS.,str,yes,,,
+description,The shipment's description in STS.,str,yes,,,
