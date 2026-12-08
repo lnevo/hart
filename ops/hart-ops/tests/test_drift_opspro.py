@@ -125,7 +125,7 @@ class TrainDriftTests(Fixture):
         self.assertEqual(self.sides()[0].missing, [])
         self.opspro = self.ops("r23a.xml", "trains", OPS_TRAINS, '<train id="6" name="R23A" engineRoad="PRC"/>')
         self.assertEqual(self.sides()[0].extra, ["R23A", "X99"])
-        self.master.write_text(TRAINS.replace(",yes,no,,CATS only", ",yes,yes,,CATS only"), encoding="utf-8")
+        self.master = self.write("trains.csv", TRAINS.replace(",yes,no,,CATS only", ",yes,yes,,CATS only"))
         self.opspro = self.ops("yes.xml", "trains", OPS_TRAINS)
         self.assertEqual(self.sides()[0].missing, ["R23A"])
 
