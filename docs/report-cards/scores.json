@@ -75,23 +75,24 @@
         {"date": "2026-11-25", "value": 4, "label": "estimate before ADR-039, given on 11-27"},
         {"date": "2026-11-27", "value": 8, "label": "rescored at c948929a"},
         {"date": "2026-12-07", "value": 8.5, "label": "after the process reset (P-L0 to P-L51)"},
-        {"date": "2026-12-08", "value": 8.7, "label": "after data phase 2 (ADR-039 phase 2 lanes G1-G10)"}
+        {"date": "2026-12-08", "value": 8.7, "label": "after data phase 2 (ADR-039 phase 2 lanes G1-G10)"},
+        {"date": "2026-12-08", "value": 9.1, "label": "after data phase 3 (drift for every kind and the live mode, H0-H5)"}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 8 Dec at 600adf58"],
+        "columns": ["Area", "Score", "Measured on 8 Dec at 8c72fd80"],
         "rows": [
-          ["1 Catalogue by kind of record", 9.5, "docs/data/entities.csv has 49 kinds (47 on 12-07). Columns: kind, key, master, copies, outside_tools, wins_in_session; there is no refs column."],
-          ["2 Column sidecars, validated", 9.5, "48 tracked sidecars (44), 4 of them under archive/; check_data.py 44 of 44 pass, retired keys 0 problems. Every CSV master has a sidecar (masts.csv and HART_CC_Waybill_Inventory.csv now do); check_json.py 9 of 9. Only gap: sts_jmri_ops_settings.json (a restore-backup copy) has no check."],
-          ["3 Stable keys", 9.5, "A key for every kind in entities.csv. New: docs/data/retired_keys.csv with a check in check_data.py (0 changed masters at 600adf582d8b) and node_id keys for lcos_nodes. Not re-audited in depth."],
-          ["4 Drift reports", 6, "make drift (ops/hart-ops/card_pipeline/drift.py, docs/data/drift.md, tests): locos against the DecoderPro roster and Operations Pro engines, cars against the merged and Operations Pro car rosters, read-only, from repo snapshots. Nothing for STS, trains, industries or waybills."],
-          ["5 No spreadsheet as an input", 8.5, "One counting reader, as on 12-07: node_grid_svg.py (the owner's grid workbook, a drawing input). write_inventory.py reads back only its own output and does not count."],
-          ["6 Read-only SQLite from the masters", 9, "No builder in the tree. The owner dropped the SQLite on 2026-12-08 (data-phase2.md); scored 9, as area 7 is, because it is not done by decision."],
-          ["7 Database only when several edit at once", 9, "No database, as intended. check_json.py now has schemas for gallery.json, invites.json and others behind the portal edit API (G5 #1898); the portal's save check was not read."]
+          ["1 Catalogue by kind of record", 9.5, "docs/data/entities.csv has 50 kinds (49 earlier on 12-08); columns kind, key, master, copies, outside_tools, wins_in_session; no refs column."],
+          ["2 Column sidecars for every master, validated", 9.5, "49 tracked *.columns.csv, 4 under archive/, so 45; check_data.py: 45 of 45 pass, retired keys 0 problems; check_json.py 9 of 9 pass. Every CSV master has a sidecar; crew.json by crew_schema.py. Gap: sts_jmri_ops_settings.json (restore-backup copy) has no check (no mention in check_json.py)."],
+          ["3 Stable keys, assigned once", 9.5, "Every kind has a key; retired_keys.csv check passes against 8c72fd801194 with 0 changed masters. Key assignment not audited in depth."],
+          ["4 Drift reports", 8.5, "make drift runs: totals printed for locos, cars, trains, industries, spots, waybills and STS locations, shipments, stations and jobs, plus a LIVE=1 mode (drift.md). Result: trains 0 diffs, industries 2 and spots 2 not in master, waybills 14 not in master and 42 field differences. Gaps: STS reference data, decoders beyond roster, default mode reads repo snapshots only (live not run)."],
+          ["5 No spreadsheet as an input", 8.5, "git grep for load_workbook|read_excel outside archive and tests: tools/wiring/node_grid_svg.py (counts, owner's grid workbook), tools/wiring/write_inventory.py (reads back its own output, does not count), wiki/report-cards.md (text only). One counting reader, unchanged."],
+          ["6 Read-only SQLite from the masters", 9, "No builder; owner dropped it on 2026-12-08 (data-phase2), so scored as intended, same as area 7."],
+          ["7 Database as master only when several edit", 9, "No database, as intended; check_json.py schemas cover the portal-edited JSON files (9 of 9 pass). Portal save check not read."]
         ]
       },
       "notes": [
-        "8.7 (B+) on 2026-12-08 is a judgment: the mean of the seven areas is 8.7 (61.0/7 = 8.71), and the card stays on it because the two areas left undone on purpose (6, dropped by the owner on 12-08, and 7) already carry their as-intended 9 in that mean, and drift (4) is part done and still open.",
-        "All area scores are judgments from measurements; the proposal file had measurements only. Keys, the serve_portal save check and the JSON masters' contents were not audited in depth; no drift was checked against the live hosts."
+        "9.1 (A-) on 2026-12-08 at 8c72fd80 is the mean of the seven areas (63.5/7 = 9.07), a judgment; drift (4) rose from 6 to 8.5 with phase 3 (H0-H5).",
+        "All area scores are judgments from measurements; the proposal file gave no measurements or proposed scores for data. Only the totals of make drift were read and LIVE=1 was not run. Keys, the portal save check and the JSON masters' contents were not audited in depth."
       ]
     },
     {

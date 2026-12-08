@@ -89,23 +89,29 @@ How to measure again:
 
 ## Data
 
-The data review of 2026-11-25 set seven priorities for a long-term data plan; [ADR-039](decisions/ADR-039-data-masters-in-git.md) took them on, and the [data-masters](projects/data-masters.md) lanes did phase 1. Rescored on 2026-11-27 at `c948929a`: about 8 of 10 (B-), against roughly 4 (F) before ADR-039 (the first review gave no number). Rescored on 2026-12-07 at `05b351e0`, after the process reset (P-L0 to P-L51): B, 8.5, a judgment above the 7.4 mean of the seven areas. Rescored on 2026-12-08 at `600adf58`, after data phase 2 ([data-phase2](projects/data-phase2.md), lanes G1 to G10): B+, 8.7. The mean of the seven areas is 8.7 (61.0 / 7); the card stays on it because the two areas left undone on purpose (6, dropped by the owner on 12-08, and 7) already carry their as-intended 9 in that mean, and drift (4) is part done and still open.
+The data review of 2026-11-25 set seven priorities for a long-term data plan; [ADR-039](decisions/ADR-039-data-masters-in-git.md) took them on, and the [data-masters](projects/data-masters.md) lanes did phase 1. Rescored on 2026-11-27 at `c948929a`: about 8 of 10 (B-), against roughly 4 (F) before ADR-039 (the first review gave no number). Rescored on 2026-12-07 at `05b351e0`, after the process reset (P-L0 to P-L51): B, 8.5, a judgment above the 7.4 mean of the seven areas. Rescored on 2026-12-08 at `600adf58`, after data phase 2 ([data-phase2](projects/data-phase2.md), lanes G1 to G10): B+, 8.7. Rescored again on 2026-12-08 at `8c72fd80`, after data phase 3 (drift for every kind and the live mode, H0 to H5): A-, 9.1, the mean of the seven areas (63.5 / 7 = 9.07). Drift (4) rose from 6 to 8.5; no other area moved.
 
-`report_cards_page.py slippage` prints no SLIP line for this card. The area mean rose from 7.4 to 8.7 and no area went down.
+`report_cards_page.py slippage` prints no SLIP line for this card (B+ 8.7 to A- 9.1, +0.4).
 
-| # | Area | 12-07 | 12-08 | Measured on 2026-12-08 at `600adf58` |
+| # | Area | 12-08 at `600adf58` | 12-08 at `8c72fd80` | Measured on 2026-12-08 at `8c72fd80` |
 |---|---|---|---|---|
-| 1 | A catalogue by kind of record: key, master, copies, outside tools | 9.5 | 9.5 | `docs/data/entities.csv` has 49 kinds (47 on 12-07). Columns: `kind`, `key`, `master`, `copies`, `outside_tools`, `wins_in_session`. There is no `refs` column, so rows with a refs value could not be counted. |
-| 2 | Column sidecars for every master, validated in `check.sh` | 9 | 9.5 | 48 tracked `*.columns.csv` (44), 4 of them under `archive/`; `check_data.py` passes 44 of 44, retired keys 0 problems. Every CSV master in `entities.csv` has a sidecar: `masts.csv` and `HART_CC_Waybill_Inventory.csv` now do; `devices_field.csv` and `devices_generated.csv` share `devices.columns.csv`. JSON masters: `crew.json` by `crew_schema.py`, `check_json.py` 9 of 9. Only gap: `sts_jmri_ops_settings.json`, a restore-backup copy, has no check. |
-| 3 | Stable keys, assigned once, not tied to row order or public names | 9.5 | 9.5 | A key for every kind in `entities.csv`. New since 12-07: `docs/data/retired_keys.csv` with a check in `check_data.py` (history checked against `600adf582d8b`, 0 changed masters) and `node_id` keys for `lcos_nodes`. Key assignment not re-audited in depth. |
-| 4 | Drift reports: repo masters against STS, Operations Pro and JMRI | 4 | 6 | `make drift` (`ops/hart-ops/card_pipeline/drift.py`, `docs/data/drift.md`, `tests/test_drift.py`): locos against the DecoderPro roster and Operations Pro engines, cars against the merged and Operations Pro car rosters, read-only. It reads repo snapshots, not live STS, Operations Pro or JMRI. Nothing for STS, trains, industries or waybills. |
-| 5 | No spreadsheet as an input | 8.5 | 8.5 | One counting reader outside archive and tests, as on 12-07: `tools/wiring/node_grid_svg.py` reads the owner's grid workbook (a drawing input). `write_inventory.py` reads back only its own output (line 752), which does not count. |
-| 6 | A read-only SQLite built from the masters | 3 | 9 | No builder in the tree (`sqlite3` in `tools` is only `crew_call_backup.sh`). The owner dropped the SQLite on 2026-12-08 ([data-phase2](projects/data-phase2.md)), so it is no longer a gap to close. Scored 9, as area 7 is, because it is not done by decision. |
-| 7 | A database as master only when several people edit at once | 9 | 9 | No database, as intended. `check_json.py` now has schemas for `gallery.json`, `invites.json` and others behind the portal edit API (G5, #1898). The portal's save check itself was not read. |
+| 1 | A catalogue by kind of record: key, master, copies, outside tools | 9.5 | 9.5 | `docs/data/entities.csv` has 50 kinds (49 at `600adf58`). Columns: `kind`, `key`, `master`, `copies`, `outside_tools`, `wins_in_session`; no `refs` column. |
+| 2 | Column sidecars for every master, validated in `check.sh` | 9.5 | 9.5 | 49 tracked `*.columns.csv`, 4 under `archive/`, so 45; `check_data.py` passes 45 of 45, retired keys 0 problems; `check_json.py` 9 of 9. Every CSV master has a sidecar; `crew.json` is checked by `crew_schema.py`. Gap: `sts_jmri_ops_settings.json` (a restore-backup copy) has no check; `check_json.py` does not name it. |
+| 3 | Stable keys, assigned once, not tied to row order or public names | 9.5 | 9.5 | Every kind has a key; the `retired_keys.csv` check passes against `8c72fd801194` with 0 changed masters. Key assignment not audited in depth. |
+| 4 | Drift reports: repo masters against STS, Operations Pro and JMRI | 6 | 8.5 | `make drift` prints totals for locos, cars, trains, industries, spots, waybills and STS locations, shipments, stations and jobs, and has a `LIVE=1` mode (`docs/data/drift.md`). Result: trains 0 differences; industries 2 and spots 2 not in the master; waybills 14 not in the master and 42 field differences. Gaps: STS reference data, decoders beyond the roster; the default mode reads repo snapshots only, and the live mode was not run. |
+| 5 | No spreadsheet as an input | 8.5 | 8.5 | `git grep` for `load_workbook\|read_excel` outside archive and tests: `tools/wiring/node_grid_svg.py` (counts; the owner's grid workbook), `tools/wiring/write_inventory.py` (reads back its own output, does not count), `wiki/report-cards.md` (text only). One counting reader, unchanged. |
+| 6 | A read-only SQLite built from the masters | 9 | 9 | No builder; the owner dropped it on 2026-12-08 ([data-phase2](projects/data-phase2.md)), so it is scored as intended, as area 7 is. |
+| 7 | A database as master only when several people edit at once | 9 | 9 | No database, as intended; `check_json.py` schemas cover the portal-edited JSON files (9 of 9 pass). The portal's save check was not read. |
 
 Beyond the seven: the DecoderPro roster became a repo master (N8, #1220), and the places and devices follow-ups merged (N1, #1216).
 
-Held back on 2026-12-08:
+Held back on 2026-12-08 at `8c72fd80`:
+- The proposal file (`proposed-8c72fd801194.json`) gave only a judgment note for data, with no measurements or proposed scores, so every area score is a judgment from the measurements above; the 9.1 mean (63.5 / 7 = 9.07) and the scores for areas 4 and 5 are judgment.
+- The entity count came from parsing the CSV (50 rows). The sidecar or schema for each master was read from `entities.csv` and the `check_data.py` and `check_json.py` output, not by a script per master.
+- Only the totals at the end of the `make drift` output were read, and `LIVE=1` was not run.
+- Key stability (3), the portal save check (7) and the JSON masters' contents were not audited. The "Pages that describe the repo" check from `www/README.md` was not run.
+
+Held back on 2026-12-08 at `600adf58`:
 - The proposal file for `600adf582d8b` had measurements only (49 kinds, 48 sidecars) and no proposed data scores, so every area score is a judgment from the measurements above.
 - `entities.csv` has no `refs` column, so the refs count was not made.
 - Each master was checked for a sidecar or schema by hand, reading the `master` column against `git ls-files` and the names in `check_json.py`.
@@ -122,7 +128,7 @@ Held back on 2026-11-27 (the four sidecars are done since):
 - Phase 2 has not started. The checks prove the masters agree with each other, not with what STS, Operations Pro and JMRI hold, which is where a session's data goes wrong.
 
 If the data card is revisited, in this order:
-1. Drift reports for the rest: STS, trains, industries and waybills, and against live Operations Pro and JMRI rather than repo snapshots.
+1. Drift: STS reference data and decoders beyond the roster, a `LIVE=1` run against the hosts, and the differences found (industries 2, spots 2, waybills 14 not in the master and 42 field differences).
 2. A check for `sts_jmri_ops_settings.json`.
 3. An in-depth audit of key assignment and of the portal's save check.
 
