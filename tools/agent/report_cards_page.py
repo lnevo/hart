@@ -7,9 +7,10 @@
 `check` validates docs/report-cards/scores.json. `slippage` prints each category's latest score
 against the one before it and exits 1 when any category went down.
 
-Every score shows as a letter with + or -. A 4-point score takes the grade-point
-cutoffs (A 4.0, A- 3.7, B+ 3.3, B 3.0 ...); a 10-point score takes the school percent cutoffs
-(A 9.3, A- 9.0, B+ 8.7, B 8.3 ...). Under the lowest cutoff is F. LETTERS and CUTOFFS are the one copy:
+Every score shows as a letter with + or -, on the school percent cutoffs (A+ 9.6, A 9.3, A- 9.0,
+B+ 8.7, B 8.3 ...). Every card is on the 10-point scale; a 4-point score, such as one file's grade point,
+takes the same cutoffs as a share of 4 (A+ 3.84, A 3.72, A- 3.6 ...). Under the lowest cutoff is F.
+LETTERS and CUTOFFS are the one copy:
 the status portal's build (tools/status/build.py) puts them into its cards.json.
 
 `dashboards` in the master keeps the claude.ai wave dashboards from before 2026-11-30 (the status portal
@@ -32,11 +33,9 @@ STAMP = re.compile(r"^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$")
 CATEGORY_KEYS = {"id", "title", "scale", "what", "wiki", "scores"}
 DASHBOARD_KEYS = {"id", "title", "start", "store", "link", "wiki", "summary"}
 BUILD_KEYS = DASHBOARD_KEYS - {"store"} | {"end"}
-LETTERS = ("A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-")
-CUTOFFS = {
-    4: (4.0, 3.7, 3.3, 3.0, 2.7, 2.3, 2.0, 1.7, 1.3, 1.0, 0.7),
-    10: (9.3, 9.0, 8.7, 8.3, 8.0, 7.7, 7.3, 7.0, 6.7, 6.3, 6.0),
-}
+LETTERS = ("A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-")
+TEN_POINT = (9.6, 9.3, 9.0, 8.7, 8.3, 8.0, 7.7, 7.3, 7.0, 6.7, 6.3, 6.0)
+CUTOFFS = {10: TEN_POINT, 4: tuple(round(cut * 0.4, 2) for cut in TEN_POINT)}
 
 
 class CardsError(Exception):

@@ -630,9 +630,11 @@ gap = "a PR with no Lane line is not checked; a lane merged outside make land co
 id = "R57"
 date = "2026-12-08"
 kind = "owner"
-text = "A code quality score is the automatic grader's number as measured: no bias correction or other adjustment is added to it or taken off it."
+text = "A code quality score is the automatic grader's grade point as measured, put on the 10-point scale and nothing else: no bias correction or other adjustment is added to it or taken off it."
 scope = "docs/report-cards/**"
-enforcer = ["judgment"]
-why = "a score in scores.json does not show how it was reached; the code card's 'How to measure again' and the dashboard skill's rescore steps say to take the grader's number as it comes out"
+enforcer = [
+  "tool:tools/agent/report_cards.py",
+  "test:tools/audit/tests/test_report_cards.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
+]
 motive = "owner"
-gap = "no check compares a code score with the grader's output at its commit"
+gap = "the test holds the grader's output; no check compares a score in scores.json with the grader at its commit"

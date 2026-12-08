@@ -26,12 +26,12 @@ def master(**over: Any) -> dict[str, Any]:
             {
                 "id": "code",
                 "title": "Code",
-                "scale": 4,
+                "scale": 10,
                 "what": "w",
                 "wiki": "wiki/x.md",
                 "scores": [
-                    {"date": "2026-11-26", "value": 3.0, "label": "a"},
-                    {"date": "2026-11-27", "value": 3.2, "label": "b"},
+                    {"date": "2026-11-26", "value": 7.5, "label": "a"},
+                    {"date": "2026-11-27", "value": 8.0, "label": "b"},
                 ],
                 "table": {"columns": ["A", "B"], "rows": [["x", 1]]},
             }
@@ -74,8 +74,8 @@ class ValidateTest(Case):
 
     def test_score_off_scale_is_refused(self) -> None:
         data = master()
-        data["categories"][0]["scores"][1]["value"] = 4.5
-        with self.assertRaisesRegex(rc.CardsError, "not on 0..4"):
+        data["categories"][0]["scores"][1]["value"] = 10.5
+        with self.assertRaisesRegex(rc.CardsError, "not on 0..10"):
             rc.validate(data)
 
     def test_scores_out_of_date_order_are_refused(self) -> None:
@@ -108,9 +108,9 @@ class ValidateTest(Case):
 class SlippageTest(unittest.TestCase):
     def test_drop_is_marked(self) -> None:
         data = master()
-        data["categories"][0]["scores"][1]["value"] = 2.9
+        data["categories"][0]["scores"][1]["value"] = 7.4
         lines = rc.slippage(data)
-        self.assertTrue(lines[0].startswith("SLIP Code: B- (2.9)"), lines)
+        self.assertTrue(lines[0].startswith("SLIP Code: C (7.4)"), lines)
         self.assertIn("(-0.1)", lines[0])
 
     def test_rise_and_first_score(self) -> None:
@@ -126,29 +126,32 @@ class SlippageTest(unittest.TestCase):
             }
         )
         lines = rc.slippage(data)
-        self.assertEqual(lines[0], "Code: B (3.2) on 2026-11-27, B (3.0) on 2026-11-26 (+0.2)")
+        self.assertEqual(lines[0], "Code: B- (8.0) on 2026-11-27, C (7.5) on 2026-11-26 (+0.5)")
         self.assertEqual(lines[1], "UX: D+ (6.8) on 2026-11-28 (first score)")
 
 
 class LetterTest(unittest.TestCase):
-    def test_grade_point_cutoffs(self) -> None:
+    def test_grade_point_cutoffs_are_the_ten_point_ones_as_a_share_of_four(self) -> None:
         cases = [
-            (4.0, "A"),
-            (3.7, "A-"),
-            (3.301, "B+"),
-            (3.298, "B"),
-            (2.868, "B-"),
-            (2.3, "C+"),
-            (1.0, "D"),
-            (0.7, "D-"),
-            (0.69, "F"),
+            (4.0, "A+"),
+            (3.84, "A+"),
+            (3.83, "A"),
+            (3.72, "A"),
+            (3.6, "A-"),
+            (3.48, "B+"),
+            (3.47, "B"),
+            (3.2, "B-"),
+            (2.4, "D-"),
+            (2.39, "F"),
         ]
         for value, grade in cases:
             self.assertEqual(rc.letter(value, 4), grade, value)
 
     def test_ten_point_cutoffs(self) -> None:
         cases = [
-            (10, "A"),
+            (10, "A+"),
+            (9.6, "A+"),
+            (9.59, "A"),
             (9.3, "A"),
             (9, "A-"),
             (8.7, "B+"),

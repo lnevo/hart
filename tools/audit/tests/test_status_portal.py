@@ -774,7 +774,7 @@ class CardsTest(unittest.TestCase):
         got = build.cards(
             json.dumps({"categories": [{"id": "code", "scale": 10, "scores": []}]}), "2026-11-30T12:00:00-05:00"
         )
-        self.assertEqual(got["grades"]["letters"][0], "A")
+        self.assertEqual(got["grades"]["letters"][0], "A+")
         self.assertEqual(set(got["grades"]["cutoffs"]), {"4", "10"})
         self.assertEqual(got["built"], "2026-11-30T12:00:00-05:00")
 
