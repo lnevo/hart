@@ -38,10 +38,12 @@ import sys
 import tempfile
 from collections import defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.worksheet import Worksheet
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -196,7 +198,7 @@ def read_node_rows(path: Path = NODES) -> list[dict]:
     ]
 
 
-def natural(s: str):
+def natural(s: str) -> list[int | str]:
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", s)]
 
 
@@ -218,6 +220,27 @@ class Node:
     def twelve(self) -> set[int]:
         """The OU boards that carry turnouts (12V), on every level from where the turnouts are."""
         return {int(p.split("-OU")[1].split("-")[0]) for _t, ps, _r in self.turnouts for p in ps}
+
+    def add_turnout(self, r: dict, port: re.Match) -> None:
+        board, pins = int(port.group(2)), [int(p) for p in port.group(3).split(",")]
+        for pin, nr in zip(pins, "NR"):
+            note = f"{r['system_name']} / DCC{r['dcc']}"
+            self.ou[board][pin] = (f"{r['user_name']} {nr}", "Turnout Motor", "12V", note)
+        self.turnouts.append((r["user_name"], [f"{self.id}-OU{board}-{p}" for p in pins], r))
+
+    def add_feedback(self, r: dict, port: re.Match) -> None:
+        board, pin = int(port.group(2)), int(port.group(3))
+        self.inp[board][pin] = (r["user_name"].removeprefix("FB ") + " FB", "Turnout Feedback", r["system_name"])
+        self.feedback.append((r["user_name"], f"{self.id}-IN{board}-{pin}"))
+
+    def add_head(self, r: dict, lamps: dict[str, str]) -> None:
+        spread = [(int(b), int(p)) for _k, b, ps in GROUPS.findall(r["comment"]) for p in ps.split(",")]
+        kind = "Signal LED" if self.design else "Searchlight Signal Head"  # staging's are Digicon searchlights
+        for (board, pin), lamp in zip(spread, "RYG"):  # a head's pins may span two boards
+            name = lamps.get(f"{self.id}-OU{board}-{pin}") if not self.design else None
+            note = f"{r['system_name']}; STOP/APPROACH/CLEAR; lamp {lamp}"
+            self.ou[board][pin] = (name or f"{r['user_name']} {lamp}", kind, "5V", note)
+        self.heads.append((r["user_name"], spread))
 
 
 def spare_rows(path: Path | None = None) -> list[dict]:
@@ -246,9 +269,7 @@ def lamp_names(wired: list[dict]) -> dict[str, str]:
     return {r["port_id"]: r["user_name"] for r in wired if r.get("port_id") and r.get("user_name")}
 
 
-def gather(rows, node_rows, lamps: dict | None = None) -> dict[int, Node]:
-    """{node number: Node} of every node in lcos_nodes.csv, with every port the master gives (`rows`, with
-    spare_rows). InventoryError on a row on a node the node file does not list."""
+def new_nodes(node_rows: list[dict]) -> dict[int, Node]:
     nodes = {}
     for r in node_rows:
         source = r.get("source") or ""
@@ -260,52 +281,36 @@ def gather(rows, node_rows, lamps: dict | None = None) -> dict[int, Node]:
             legacy.group(1) if legacy else "",
             ident.group(1) if ident else "",
         )
+    return nodes
 
-    def get(num: int) -> Node:
-        if num not in nodes:
-            raise InventoryError(f"node {num} is in {DEVICE_MAP.name} but not in {NODES.name}")
-        return nodes[num]
 
+def wiring_port(r: dict) -> re.Match | None:
+    m = PORT.search(r["comment"])
+    if (r["layer"] in ("turnout", "fb") and not m) or (r["layer"] == "occupancy" and not NODE_K.match(r["comment"])):
+        raise FactsError(
+            f"{DEVICE_MAP.name}: {r['layer']} {r['user_name']} is on node {r['node']} but its wiring "
+            f"{r['comment']!r} gives no port"
+        )
+    return m
+
+
+def gather(rows: list[dict], node_rows: list[dict], lamps: dict[str, str] | None = None) -> dict[int, Node]:
+    """{node number: Node} of every node in lcos_nodes.csv, with every port the master gives (`rows`, with
+    spare_rows). InventoryError on a row on a node the node file does not list."""
+    nodes = new_nodes(node_rows)
     for r in rows:
         if not r["node"] or r["system_name"].startswith("MTT"):
             continue
-        n = get(int(r["node"]))
-        m = PORT.search(r["comment"])
-        if (r["layer"] in ("turnout", "fb") and not m) or (
-            r["layer"] == "occupancy" and not NODE_K.match(r["comment"])
-        ):
-            raise FactsError(
-                f"{DEVICE_MAP.name}: {r['layer']} {r['user_name']} is on node {r['node']} but its wiring "
-                f"{r['comment']!r} gives no port"
-            )
+        n = nodes.get(int(r["node"]))
+        if n is None:
+            raise InventoryError(f"node {int(r['node'])} is in {DEVICE_MAP.name} but not in {NODES.name}")
+        m = wiring_port(r)
         if r["layer"] == "turnout":
-            board, pins = int(m.group(2)), [int(p) for p in m.group(3).split(",")]
-            for pin, nr in zip(pins, "NR"):
-                n.ou[board][pin] = (
-                    f"{r['user_name']} {nr}",
-                    "Turnout Motor",
-                    "12V",
-                    f"{r['system_name']} / DCC{r['dcc']}",
-                )
-            n.turnouts.append((r["user_name"], [f"{n.id}-OU{board}-{p}" for p in pins], r))
+            n.add_turnout(r, m)
         elif r["layer"] == "fb":
-            board, pin = int(m.group(2)), int(m.group(3))
-            n.inp[board][pin] = (r["user_name"].removeprefix("FB ") + " FB", "Turnout Feedback", r["system_name"])
-            n.feedback.append((r["user_name"], f"{n.id}-IN{board}-{pin}"))
-        elif r["layer"] == "head":
-            if not m:
-                continue  # a mast's node with no head wiring of its own
-            spread = [(int(b), int(p)) for _k, b, ps in GROUPS.findall(r["comment"]) for p in ps.split(",")]
-            kind = "Signal LED" if n.design else "Searchlight Signal Head"  # staging's are Digicon searchlights
-            for (board, pin), lamp in zip(spread, "RYG"):  # a head's pins may span two boards
-                name = (lamps or {}).get(f"{n.id}-OU{board}-{pin}") if not n.design else None
-                n.ou[board][pin] = (
-                    name or f"{r['user_name']} {lamp}",
-                    kind,
-                    "5V",
-                    f"{r['system_name']}; STOP/APPROACH/CLEAR; lamp {lamp}",
-                )
-            n.heads.append((r["user_name"], spread))
+            n.add_feedback(r, m)
+        elif r["layer"] == "head" and m:  # a mast's node may have no head wiring of its own
+            n.add_head(r, lamps or {})
         elif r["layer"] == "mast":
             n.masts.append(r["user_name"].removeprefix("Mast "))
         elif r["layer"] == "occupancy":
@@ -355,19 +360,11 @@ def add_local(nodes: dict[int, Node], path: Path | None = None) -> None:
         planned = "planned, not connected" if w.status == "planned" and w.kind != "calibration" else ""
         if w.kind == "button":
             n.inp[board][pin] = (w.device, "Button", "; ".join(x for x in (planned, w.notes) if x) or None)
-            n.buttons.append(
-                (
-                    w.device + (" (planned)" if planned else ""),
-                    f"{n.id}-IN{board}-{pin}" + (" (planned)" if planned else ""),
-                )
-            )
+            mark = " (planned)" if planned else ""
+            n.buttons.append((w.device + mark, f"{n.id}-IN{board}-{pin}{mark}"))
         elif w.kind == "calibration":
-            n.ou[board][pin] = (
-                w.device,
-                CAL,
-                "5V",
-                "; ".join(x for x in (CAL_NOTE, w.notes, "reserved" if w.status == "planned" else "") if x),
-            )
+            note = "; ".join(x for x in (CAL_NOTE, w.notes, "reserved" if w.status == "planned" else "") if x)
+            n.ou[board][pin] = (w.device, CAL, "5V", note)
         else:
             n.ou[board][pin] = (w.device, "Relay", "5V", "; ".join(x for x in (planned, w.notes) if x) or None)
 
@@ -377,35 +374,77 @@ MAX_BOARDS = 5  # DNOU8 boards a node may carry (C4 has five, OU5: README)
 NOT_PLACED = "not placed: no free pins on its node yet"
 
 
-def add_planned(nodes: dict[int, Node], wired: list[dict], plan=None) -> list[dict]:
+class HeadLamp(NamedTuple):
+    mast: str
+    role: str
+    node: int
+    lamp: str
+
+
+Plan = tuple[dict[tuple[str, str], head_plan.PlanHead], dict[tuple[str, str], int]]
+
+
+def digicon_row(head: HeadLamp, location: str, port_id: str = "", packed: int | None = None, notes: str = "") -> dict:
+    key = head.mast.removeprefix("Mast ")
+    name = f"Head {key} {head.role}" if head.role != "S" else f"Head {key}"
+    return dict(
+        port_id=port_id,
+        parent_node_id=f"C{head.node}",
+        mqtt_node=str(head.node),
+        board_location=location,
+        signal_index="",
+        packed=str(packed or ""),
+        system_name=f"IH{packed}" if packed else "",
+        user_name=f"{name} {head.lamp}",
+        mast_user_name=head.mast,
+        disc_role=head.role,
+        head_role=head.role,
+        lamp_color=head.lamp,
+        topic="",
+        notes=notes,
+    )
+
+
+def place_planned(n: Node, mast: str, role: str, ph: head_plan.PlanHead) -> list[dict]:
+    # a head has only the pins it lights (README): R pinned red, R and Y with Clear on yellow, or RYG
+    kind = {1: "STOP/CLEAR, pinned red", 2: "STOP/APPROACH/CLEAR, Clear on yellow"}.get(
+        len(ph.ports), "STOP/APPROACH/CLEAR"
+    )
+    rows = []
+    for ou, lamp in zip(ph.ports, "RYG"):
+        board, pin = (int(x) for x in ou.removeprefix("OU").split("-"))
+        r = digicon_row(
+            HeadLamp(mast, role, ph.node, lamp),
+            n.location,
+            f"{n.id}-{ou}",
+            ph.packed,
+            f"{PLANNED}; LCOS Signal {ph.signal_index}; {kind}; lamp {lamp}",
+        )
+        if not (1 <= board <= MAX_BOARDS and 1 <= pin <= 8):
+            raise InventoryError(
+                f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
+                f"which is no DNOU8 pin (OU1 to OU{MAX_BOARDS}, pins 1 to 8)"
+            )
+        if pin in n.ou.get(board, {}):
+            raise InventoryError(
+                f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
+                f"which {n.ou[board][pin][0]} has"
+            )
+        # a lamp on a turnout board takes the 12V rail through a dropping resistor (the owner allows it)
+        twelve = board in n.twelve
+        note = f"IH{ph.packed}; {r['notes']}" + ("; 12V board: dropping resistor" if twelve else "")
+        n.ou[board][pin] = (r["user_name"], "Searchlight Signal Head", "12V" if twelve else "5V", note)
+        rows.append(r)
+    return rows
+
+
+def add_planned(nodes: dict[int, Node], wired: list[dict], plan: Plan | None = None) -> list[dict]:
     """The README's planned Digicon heads that wired does not hold, put on their nodes' DNOU8 pins and marked planned;
     returns their DigiconSignals rows, then a row with no port for each "not placed" head. plan is
     head_plan.read()'s pair (the repo's README by default). InventoryError on a planned pin something else holds."""
     planned, unplaced = plan if plan is not None else head_plan.read()
     have = {(r["mast_user_name"], r["disc_role"]) for r in wired}
     rows = []
-
-    def row(mast: str, role: str, node: int, lamp: str, port_id: str = "", packed: int | None = None, notes=""):
-        key = mast.removeprefix("Mast ")
-        n = nodes.get(node)
-        name = f"Head {key} {role}" if role != "S" else f"Head {key}"
-        return dict(
-            port_id=port_id,
-            parent_node_id=f"C{node}",
-            mqtt_node=str(node),
-            board_location=n.location if n else "",
-            signal_index="",
-            packed=str(packed or ""),
-            system_name=f"IH{packed}" if packed else "",
-            user_name=f"{name} {lamp}",
-            mast_user_name=mast,
-            disc_role=role,
-            head_role=role,
-            lamp_color=lamp,
-            topic="",
-            notes=notes,
-        )
-
     for (mast, role), ph in sorted(planned.items(), key=lambda kv: (kv[1].node, natural(kv[0][0]), kv[0][1])):
         if (mast, role) in have:
             continue
@@ -414,40 +453,11 @@ def add_planned(nodes: dict[int, Node], wired: list[dict], plan=None) -> list[di
                 f"{head_plan.WIRING_README.name}: {mast} {role} is planned on C{ph.node}, which "
                 f"{NODES.name} does not list"
             )
-        n = nodes[ph.node]
-        # a head has only the pins it lights (README): R pinned red, R and Y with Clear on yellow, or RYG
-        kind = {1: "STOP/CLEAR, pinned red", 2: "STOP/APPROACH/CLEAR, Clear on yellow"}.get(
-            len(ph.ports), "STOP/APPROACH/CLEAR"
-        )
-        for ou, lamp in zip(ph.ports, "RYG"):
-            board, pin = (int(x) for x in ou.removeprefix("OU").split("-"))
-            r = row(
-                mast,
-                role,
-                ph.node,
-                lamp,
-                f"{n.id}-{ou}",
-                ph.packed,
-                f"{PLANNED}; LCOS Signal {ph.signal_index}; {kind}; lamp {lamp}",
-            )
-            if not (1 <= board <= MAX_BOARDS and 1 <= pin <= 8):
-                raise InventoryError(
-                    f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
-                    f"which is no DNOU8 pin (OU1 to OU{MAX_BOARDS}, pins 1 to 8)"
-                )
-            if pin in n.ou.get(board, {}):
-                raise InventoryError(
-                    f"{head_plan.WIRING_README.name}: {r['user_name']} is planned on {n.id}-{ou}, "
-                    f"which {n.ou[board][pin][0]} has"
-                )
-            # a lamp on a turnout board takes the 12V rail through a dropping resistor (the owner allows it)
-            twelve = board in n.twelve
-            note = f"IH{ph.packed}; {r['notes']}" + ("; 12V board: dropping resistor" if twelve else "")
-            n.ou[board][pin] = (r["user_name"], "Searchlight Signal Head", "12V" if twelve else "5V", note)
-            rows.append(r)
+        rows += place_planned(nodes[ph.node], mast, role, ph)
     for (mast, role), node in sorted(unplaced.items(), key=lambda kv: (kv[1], natural(kv[0][0]), kv[0][1])):
         if (mast, role) not in have:
-            rows.append(row(mast, role, node, "R", notes=NOT_PLACED))
+            n = nodes.get(node)
+            rows.append(digicon_row(HeadLamp(mast, role, node, "R"), n.location if n else "", notes=NOT_PLACED))
     return rows
 
 
@@ -475,7 +485,7 @@ def block_name(occ: dict, by_name: dict) -> str | None:
     return name
 
 
-def sheet(wb, title: str, columns: list[str], at: int | None = None):
+def sheet(wb: Workbook, title: str, columns: list[str], at: int | None = None) -> Worksheet:
     ws = wb.create_sheet(title, at) if at is not None else wb.create_sheet(title)
     ws.append(columns)
     for cell in ws[1]:
@@ -483,7 +493,7 @@ def sheet(wb, title: str, columns: list[str], at: int | None = None):
     return ws
 
 
-def append(ws, values, shade: bool) -> None:
+def append(ws: Worksheet, values: list, shade: bool) -> None:
     """Add a row; a main or upper level row is shaded so it stands apart from the staging rows."""
     ws.append(values)
     if shade:
@@ -491,7 +501,7 @@ def append(ws, values, shade: bool) -> None:
             cell.fill = SHADE
 
 
-def nodes_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
+def nodes_sheet(wb: Workbook, nodes: dict[int, Node], by_name: dict) -> None:
     ws = sheet(wb, "Nodes", NODE_COLUMNS)
     for num in sorted(nodes, key=lambda k: (nodes[k].level, k)):
         n = nodes[num]
@@ -541,7 +551,7 @@ def nodes_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
         append(ws, [vals.get(name) for name in NODE_COLUMNS], n.design)
 
 
-def port_sheets(wb, nodes: dict[int, Node]) -> None:
+def port_sheets(wb: Workbook, nodes: dict[int, Node]) -> None:
     ou = sheet(wb, "DNOU8", OU_COLUMNS)
     inp = sheet(wb, "DNIN8", IN_COLUMNS)
     for num in sorted(nodes, key=lambda k: (nodes[k].level, k)):
@@ -588,23 +598,30 @@ def mast_half(rows: list, sw: str, mast: str, protects: str, where: str = device
     )
 
 
-def take_role(
-    place: dict, sw: str, role: str, mast: str, ports: list, half: str | None = None, design: bool = False
-) -> None:
+class SwitchSlot(NamedTuple):  # a TurnoutSummary row: main or upper (design), switch, a staging crossover's half
+    design: bool
+    switch: str
+    half: str | None = None
+
+
+Places = dict[SwitchSlot, dict[str, tuple[str, list[str]]]]
+
+
+def take_role(place: Places, slot: SwitchSlot, role: str, mast: str, ports: list[str]) -> None:
     """Put a wired mast in its role slot of its switch (of its half, on a crossover); two in one slot stop. Slots are
     per level kind (staging, or main and upper), so a main or upper mast never lands on a staging switch's row."""
-    slots = place.setdefault((design, sw, half), {})
+    slots = place.setdefault(slot, {})
     held = slots.get(role)
     if held:
-        where = f"Switch {sw}" + (f" ({half})" if half else "")
+        where = f"Switch {slot.switch}" + (f" ({slot.half})" if slot.half else "")
         raise FactsError(
             f"{where}: masts {held[0]} and {mast} are both wired as its {role} signal; "
-            f"TurnoutSummary has one {role} slot per {'crossover half' if half else 'switch'}"
+            f"TurnoutSummary has one {role} slot per {'crossover half' if slot.half else 'switch'}"
         )
     slots[role] = (mast, ports)
 
 
-def turnout_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
+def turnout_sheet(wb: Workbook, nodes: dict[int, Node], by_name: dict) -> None:
     """One row per turnout, but a staging crossover (Switch 7, 23, 35: one turnout, two OS blocks) has one row per
     half, each with its own entry and exit slots; the turnout, DCC and button facts repeat."""
     ws = sheet(wb, "TurnoutSummary", TURNOUT_COLUMNS)
@@ -614,7 +631,7 @@ def turnout_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
     }
     legs = staging_legs()
     devices_index = devices.index(DEVICE_MAP)
-    place: dict = {}  # (main or upper, switch, half or None) -> {"Entry" | "Normal Exit" | "Reverse Exit": (mast, its head's pins)}
+    place: Places = {}
     for n in nodes.values():
         for head, spread in n.heads:
             ports = [f"{n.id}-OU{board}-{p}" for board, p in spread]
@@ -626,9 +643,9 @@ def turnout_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
                 mine = [r for r in legs[sw] if half in (None, r.os_block)]
                 role = mast_role(mine, mast["facing"])
                 if not head.endswith(" Bottom"):
-                    take_role(place, sw, role, key, ports, half, n.design)
+                    take_role(place, SwitchSlot(n.design, sw, half), role, key, ports)
             elif head.endswith(" Top"):  # main and upper: a two-head mast's top head is the entry
-                place.setdefault((n.design, sw, None), {}).setdefault("Entry", (key, ports))
+                place.setdefault(SwitchSlot(n.design, sw), {}).setdefault("Entry", (key, ports))
     for n in sorted(nodes.values(), key=lambda n: (n.level, n.num)):
         for name, _, r in n.turnouts:
             sw = name.removeprefix("Switch ")
@@ -644,14 +661,14 @@ def turnout_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
                     "Feedback N": fb.get(f"FB {name} N"),
                     "Feedback R": fb.get(f"FB {name} R"),
                 }
-                for role, (mast, pins) in place.get((n.design, sw, half), {}).items():
+                for role, (mast, pins) in place.get(SwitchSlot(n.design, sw, half), {}).items():
                     cols = "Entry Signal" if role == "Entry" else role  # the sheet's column names
                     lit = dict(zip("RYG", pins))  # a head has only the pins it lights: R, then Y, then G
                     vals.update({f"{role} Signal": mast, **{f"{cols} {c} Port": lit.get(c) for c in "RYG"}})
                 append(ws, [vals.get(c) for c in TURNOUT_COLUMNS], n.design)
 
 
-def block_sheet(wb, nodes: dict[int, Node], by_name: dict) -> None:
+def block_sheet(wb: Workbook, nodes: dict[int, Node], by_name: dict) -> None:
     ws = sheet(wb, "BlockSensors", BLOCK_COLUMNS)
     for num in sorted(nodes, key=lambda k: (nodes[k].level, k)):
         n = nodes[num]
@@ -680,7 +697,7 @@ def load_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(fh))
 
 
-def digicon_sheet(wb, wired: list[dict], heads: list[dict]) -> None:
+def digicon_sheet(wb: Workbook, wired: list[dict], heads: list[dict]) -> None:
     """The Digicon searchlight heads as wired (wiring.csv's heads, three pins per disc), then the README's planned
     and not placed heads (add_planned, their notes say which), and the mast plan (signal_head_plan.csv), first in the
     workbook as it always was."""
@@ -742,7 +759,7 @@ def values(path: Path) -> dict:
     }
 
 
-def main(argv=None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="exit 1 if v86 differs from what the sources give")
     args = ap.parse_args(argv)

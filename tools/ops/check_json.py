@@ -22,7 +22,7 @@ A schema node is a dict with a `type`:
   array   items (the node of each item); prefix (nodes of the first items, in order); min and max (its length).
   str     values (the allowed ones); pattern (a regex the whole value matches); file (yes: a file under the repo root).
   int, number (int or float, never bool), bool, any, const (`value`).
-Every node may have `check`: fn(value) -> a problem or None, for a rule between fields.
+Any node may carry `check`, fn(value) -> a problem or None, for a rule between fields: with_rule(node, fn).
 
 Each problem names the file and the key path (main_upper.host_screen.size[1]).
 
@@ -38,7 +38,7 @@ import re
 import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, Literal, TypedDict, Union
+from typing import Any, Literal, TypedDict, TypeVar, Union
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -111,6 +111,7 @@ class ConstNode(_Node):
 
 
 Schema = Union[ObjectNode, ArrayNode, StrNode, IntNode, NumberNode, BoolNode, AnyNode, ConstNode]
+N = TypeVar("N", ObjectNode, ArrayNode, StrNode, IntNode, NumberNode, BoolNode, AnyNode, ConstNode)
 
 
 # ---------------------------------------------------------------- schema nodes
@@ -122,7 +123,6 @@ def obj(
     other: Schema | None = None,
     closed: bool = False,
     key: Schema | None = None,
-    check: Rule | None = None,
 ) -> ObjectNode:
     return {
         "type": "object",
@@ -131,7 +131,7 @@ def obj(
         "other": other,
         "closed": closed,
         "key": key,
-        "check": check,
+        "check": None,
     }
 
 
@@ -141,7 +141,6 @@ def arr(
     min: int = 0,
     max: int | None = None,  # noqa: A002
     unique: str | None = None,
-    check: Rule | None = None,
 ) -> ArrayNode:
     return {
         "type": "array",
@@ -150,7 +149,7 @@ def arr(
         "min": min,
         "max": max,
         "unique": unique,
-        "check": check,
+        "check": None,
     }
 
 
@@ -159,7 +158,6 @@ def text(
     pattern: str | None = None,
     file: bool = False,
     nonempty: bool = False,
-    check: Rule | None = None,
 ) -> StrNode:
     return {
         "type": "str",
@@ -167,7 +165,7 @@ def text(
         "pattern": pattern,
         "file": file,
         "nonempty": nonempty,
-        "check": check,
+        "check": None,
     }
 
 
@@ -185,6 +183,12 @@ ANY: AnyNode = {"type": "any"}
 
 def const(value: object) -> ConstNode:
     return {"type": "const", "value": value}
+
+
+def with_rule(node: N, rule: Rule) -> N:
+    ruled = node.copy()
+    ruled["check"] = rule
+    return ruled
 
 
 # ---------------------------------------------------------------- the checker
@@ -345,7 +349,9 @@ def _relabel_map(edit: dict) -> str | None:
     return None
 
 
-PLAN_EDIT = obj({"op": text(nonempty=True), "map": obj(other=text())}, required=("op",), other=ANY, check=_relabel_map)
+PLAN_EDIT = with_rule(
+    obj({"op": text(nonempty=True), "map": obj(other=text())}, required=("op",), other=ANY), _relabel_map
+)
 BAND = obj(
     {"name": text(nonempty=True), "level": whole(1, 3), "below": number(above=0)}, required=("name", "level"), other=ANY
 )
@@ -394,45 +400,47 @@ PREF_SECTION_KEYS: dict[str, Schema] = {
     "le_labels": obj(other=ANY),
     "le_band_labels": obj(other=obj(other=ANY)),
 }
-HOST_SCREEN = obj(
-    {"size": arr(whole(1), min=2, max=2), "taskbar": whole(0)},
-    required=("size", "taskbar"),
-    closed=True,
-    check=_taskbar_below_height,
+HOST_SCREEN = with_rule(
+    obj({"size": arr(whole(1), min=2, max=2), "taskbar": whole(0)}, required=("size", "taskbar"), closed=True),
+    _taskbar_below_height,
 )
 PREFERENCES = obj(
     {
         "_sections": const(True),
         "_note": text(),
         # build_staging_sets.py writes staging's detail_sheets to preferences_generated.json: a hand one would win
-        "staging": obj(
-            {
-                **PREF_SECTION_KEYS,
-                "detail_sheets": AnyNode(
-                    type="any",
-                    check=lambda v: (
-                        "staging's detail_sheets is generated (preferences_generated.json); a hand value would hide it"
+        "staging": with_rule(
+            obj(
+                {
+                    **PREF_SECTION_KEYS,
+                    "detail_sheets": with_rule(
+                        ANY,
+                        lambda v: (
+                            "staging's detail_sheets is generated (preferences_generated.json); a hand value would hide it"
+                        ),
                     ),
-                ),
-            },
-            other=ANY,
-            check=_no_window_keys,
+                },
+                other=ANY,
+            ),
+            _no_window_keys,
         ),
-        "main_upper": obj(
-            {
-                **PREF_SECTION_KEYS,
-                "revision": whole(0),  # map_revision.fields: the title block
-                "date": text(pattern=r"\d{4}-\d{2}-\d{2}"),
-                "host_screen": HOST_SCREEN,  # host_screen.window
-                "detail_sheets": obj(other=arr(text(nonempty=True))),
-            },
-            required=("revision", "date", "host_screen"),
-            other=ANY,
-            check=_no_window_keys,
+        "main_upper": with_rule(
+            obj(
+                {
+                    **PREF_SECTION_KEYS,
+                    "revision": whole(0),  # map_revision.fields: the title block
+                    "date": text(pattern=r"\d{4}-\d{2}-\d{2}"),
+                    "host_screen": HOST_SCREEN,  # host_screen.window
+                    "detail_sheets": obj(other=arr(text(nonempty=True))),
+                },
+                required=("revision", "date", "host_screen"),
+                other=ANY,
+            ),
+            _no_window_keys,
         ),
     },
     required=("_sections", "staging", "main_upper"),
-    other=obj(other=ANY, check=_no_window_keys),
+    other=with_rule(obj(other=ANY), _no_window_keys),
 )
 
 
@@ -474,41 +482,47 @@ def _no_build_attributes(attrs: dict) -> str | None:
     return f"{', '.join(own)} are the build's to set" if own else None
 
 
-ANCHOR = obj(
-    {
-        "to": text(("origin", "drawing", "block")),
-        "at": text(POINTS),
-        "block": text(nonempty=True),
-        "dx": number(),
-        "dy": number(),
-    },
-    required=("to",),
-    closed=True,
-    check=_anchor_rule,
+ANCHOR = with_rule(
+    obj(
+        {
+            "to": text(("origin", "drawing", "block")),
+            "at": text(POINTS),
+            "block": text(nonempty=True),
+            "dx": number(),
+            "dy": number(),
+        },
+        required=("to",),
+        closed=True,
+    ),
+    _anchor_rule,
 )
-MEMBER = obj(
-    {"dx": number(), "dy": number(), "xml": text(nonempty=True), "size": SIZE, "right": number()},
-    required=("xml",),
-    closed=True,
-    check=_member_rule,
+MEMBER = with_rule(
+    obj(
+        {"dx": number(), "dy": number(), "xml": text(nonempty=True), "size": SIZE, "right": number()},
+        required=("xml",),
+        closed=True,
+    ),
+    _member_rule,
 )
-ITEM = obj(
-    {
-        "id": text(nonempty=True),
-        "anchor": ANCHOR,
-        "xml": text(nonempty=True),
-        "size": SIZE,
-        "members": arr(MEMBER, min=1),
-        "note": text(),
-    },
-    required=("id", "anchor"),
-    closed=True,
-    check=_item_rule,
+ITEM = with_rule(
+    obj(
+        {
+            "id": text(nonempty=True),
+            "anchor": ANCHOR,
+            "xml": text(nonempty=True),
+            "size": SIZE,
+            "members": arr(MEMBER, min=1),
+            "note": text(),
+        },
+        required=("id", "anchor"),
+        closed=True,
+    ),
+    _item_rule,
 )
 PANEL_ITEMS = obj(
     {
         "_note": text(),
-        "attributes": obj(other=text(), check=_no_build_attributes),
+        "attributes": with_rule(obj(other=text()), _no_build_attributes),
         "drawing_options": text(pattern=r"(?s)\s*<layoutTrackDrawingOptions\b.*"),
         "items": arr(ITEM, min=1, unique="id"),
     },
@@ -535,7 +549,7 @@ def _repo_path(rel: str) -> str | None:
 
 
 # {site path: the one repo file the build copies there}; prepare_github_pages stops on a missing source
-PUBLISHED_FILES = obj(other=text(file=True, check=_repo_path), key=text(nonempty=True, check=_site_path))
+PUBLISHED_FILES = obj(other=with_rule(text(file=True), _repo_path), key=with_rule(text(nonempty=True), _site_path))
 
 
 def _file_under(folder: str) -> Rule:
@@ -570,32 +584,36 @@ GALLERY_ALBUM = obj(
     required=("id", "label", "count"),
     closed=True,
 )
-GALLERY = obj(
-    {
-        "title": text(nonempty=True),
-        "lede": text(),
-        "albums": arr(GALLERY_ALBUM, unique="id"),
-        "items": arr(
-            obj(
-                {
-                    "id": text(pattern=SLUG),
-                    "album": text(nonempty=True),
-                    "src": text(nonempty=True),
-                    "title": text(),
-                    "caption": text(),
-                    "credit": text(),
-                    "date": text(pattern=DATE),
-                },
-                required=("id", "album", "src", "title", "caption"),
-                closed=True,
+GALLERY = with_rule(
+    obj(
+        {
+            "title": text(nonempty=True),
+            "lede": text(),
+            "albums": arr(GALLERY_ALBUM, unique="id"),
+            "items": with_rule(
+                arr(
+                    obj(
+                        {
+                            "id": text(pattern=SLUG),
+                            "album": text(nonempty=True),
+                            "src": text(nonempty=True),
+                            "title": text(),
+                            "caption": text(),
+                            "credit": text(),
+                            "date": text(pattern=DATE),
+                        },
+                        required=("id", "album", "src", "title", "caption"),
+                        closed=True,
+                    ),
+                    unique="id",
+                ),
+                lambda items: _twice([it["src"] for it in items], "src"),
             ),
-            unique="id",
-            check=lambda items: _twice([it["src"] for it in items], "src"),
-        ),
-    },
-    required=("title", "albums", "items"),
-    closed=True,
-    check=_gallery_albums,
+        },
+        required=("title", "albums", "items"),
+        closed=True,
+    ),
+    _gallery_albums,
 )
 
 
@@ -625,7 +643,7 @@ INVITES = obj(
 )
 
 
-SHARE_IMAGE = text(pattern=r"assets/.+\.(jpg|png)", check=_file_under("www"))
+SHARE_IMAGE = with_rule(text(pattern=r"assets/.+\.(jpg|png)"), _file_under("www"))
 SHARE_LINK = obj(
     {"image": SHARE_IMAGE, "alt": text(nonempty=True), "from": text(nonempty=True)},
     required=("image", "alt", "from"),
@@ -646,7 +664,7 @@ SHARE_CARDS = obj(
                 required=("image", "alt", "from"),
                 closed=True,
             ),
-            key=text(check=_site_path),
+            key=with_rule(text(), _site_path),
         ),
         "links": obj(other=SHARE_LINK, key=text(nonempty=True)),
     },
@@ -674,23 +692,25 @@ PROVENANCE = obj(
             closed=True,
         ),
         "rules": obj(
-            other=obj(
-                {
-                    "class": text((*PAGE_CLASSES, "mixed")),
-                    "note": text(nonempty=True),
-                    "parts": arr(
-                        obj(
-                            {"section": text(nonempty=True), "class": text(PAGE_CLASSES)},
-                            required=("section", "class"),
-                            closed=True,
+            other=with_rule(
+                obj(
+                    {
+                        "class": text((*PAGE_CLASSES, "mixed")),
+                        "note": text(nonempty=True),
+                        "parts": arr(
+                            obj(
+                                {"section": text(nonempty=True), "class": text(PAGE_CLASSES)},
+                                required=("section", "class"),
+                                closed=True,
+                            ),
+                            min=1,
                         ),
-                        min=1,
-                    ),
-                    "citation": arr(text(nonempty=True), min=1),
-                },
-                required=("class",),
-                closed=True,
-                check=lambda r: "a mixed rule names its parts" if r["class"] == "mixed" and "parts" not in r else None,
+                        "citation": arr(text(nonempty=True), min=1),
+                    },
+                    required=("class",),
+                    closed=True,
+                ),
+                lambda r: "a mixed rule names its parts" if r["class"] == "mixed" and "parts" not in r else None,
             ),
             key=text(nonempty=True),
         ),
@@ -700,7 +720,7 @@ PROVENANCE = obj(
 )
 
 
-PARTY_LOGO = text(pattern=r"operator_logos/.+\.(png|jpg|svg)", check=_file_under("ops/hart-ops"))
+PARTY_LOGO = with_rule(text(pattern=r"operator_logos/.+\.(png|jpg|svg)"), _file_under("ops/hart-ops"))
 PARTY_LOGO_MAP = obj(
     {
         "by_party": obj(other=PARTY_LOGO, key=text(nonempty=True)),
