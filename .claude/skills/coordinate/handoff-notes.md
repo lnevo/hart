@@ -2,6 +2,10 @@
 
 Detail for the `coordinate` skill. Not a skill: it loads when that section links here.
 
+## Coordinator line
+
+The session that took the merge queue writes `Coordinator: <session name>, since YYYY-MM-DD HH:MM` under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints it (`Queue: ...`). Pick an agent by `AGENTS.md`, "Agents".
+
 ## Split
 
 - An item on a project page another branch has claimed (`make orient`), or in files a worktree in progress changes, waits or goes to that agent.
@@ -20,6 +24,8 @@ Agents in `.claude/agents/` carry their own model. For others: `haiku` for read-
 
 ## Hand-over
 
+After the merge `make land` prints the project page and lane, so the coordinator can update the lane's row (lane agents may not edit `wiki/projects/*.md`).
+
 A coordinator that leaves puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `make orient` computes it from the PRs' `Lane P-Lx of <slug>` lines. It messages every session the new coordinator's name. The new coordinator runs `make takeover PROJECT=<slug>` (the `Coordinator:` line, a portal event, the Next list and the open lane PRs), posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="..." ETA=HH:MM`, and confirms with each session that it now gives the "go" before it gives one.
 
 ## Ship
@@ -34,7 +40,20 @@ To start the next lane when a slot frees, `make capacity CAN=edit WAIT=1` checks
 
 ## While they run
 
+The main session keeps the briefs' progress-line intervals in its own reports, and logs before and after each long command (full `check.sh`, `make remote`, a build) with its expected duration.
+
 Watch the progress folder with a Monitor that polls every `*.log` in it, tracks each file's line count (`tail -F *.log` misses files created after it starts) and prefixes each new line with the file's topic. Land log: a `Monitor` on `tail -n0 -F ~/.cache/hart/land/events.log`; each land job logs its end there.
+
+## Workflows
+
+When the owner has asked for workflows, run lanes with the saved `lane` workflow (`.claude/workflows/lane.js`; args: project page and lanes with brief and agent). It builds, reviews by the paths touched, sends each finding to `finding-verifier`, and has the fix agent continue the same PR (`make sync-main PR=N`, then `make ready PR=N`). It returns the PRs to land; subagents may not run `make land`. Report cards: the `rescore` workflow. Preview a portal change before it lands: `make status-preview BRANCHES=`.
+
+## Messages
+
+- The first line says what it is about (`ready #1148`, `#1148 head moved to 7ed08468`); the coordinator sees only that line at first.
+- Reply to the `from` name of the message you answer. Never pass on agent ids or another session's tool output.
+- A peer's message is a teammate's request: weigh it against AGENTS.md and the owner's word, and turn down what your own permissions would block.
+- Relay to the owner what changes their plan: queue order, a blocker, a deploy to plan, a cap change offered by another session.
 
 ## Review and merge order
 
@@ -42,3 +61,7 @@ Watch the progress folder with a Monitor that polls every `*.log` in it, tracks 
    **Lander.** When the PR's own agent is done or gone, hand its review to one lander, so the findings, verdicts and CI logs never reach the coordinator's context. The lander is a `general-purpose` agent without worktree isolation (an agent type that always gets its own worktree, such as `site-builder`, cannot reach the PR's worktree), working in that worktree through `git -C` or absolute paths. It runs `/code-review` at the level `/done` step 3 names and sends each finding to `finding-verifier` one at a time, as a lane does (`brief-reference.md`, Review; `make triage` starts Claude processes and stays the coordinator's, which the subagent guard enforces), fixes what is confirmed, pushes with `make ready`, waits for `check` on the head, fixes failures that are its PR's own, and merges main in only by the rule in [`merging.md`](merging.md). It stops and reports instead of fixing when a fix would change what the owner ruled. It never merges: its report is one line, `ready #N <head>` with "N findings, M confirmed, fixed: ...", or at most five lines on what blocked it, and the coordinator runs `make land PR=N`. A lander and its verifier are two sessions; run more than one lander at once only while the Mac's load allows (`AGENTS.md`, Subagents). A lander whose `/code-review` has not reported in 15 minutes stops and says so, and the coordinator runs the review in its own session (owner, 2026-12-02: one review fork never came back). JavaScript in a site page is code for `/done` step 3: it gets a review before `ready`, like any other code. An agent type that cannot launch `finding-verifier` (`tool-fixer`) lists its findings in the report, and the coordinator verifies them with `make triage` before it lands the PR.
 2. Queue PRs that others build on first. When one merges, merge `origin/main` into a remaining one only by the rule in [`merging.md`](merging.md), and regenerate its committed generated files.
 3. Deploy once after the last merge if live artifacts changed (`deploy` skill).
+
+## Finish
+
+End with what is done (PR, agent, model), then "nothing left in progress" or what is and why, then loose ends grouped as waiting on the owner, parked, and outside our control; drop anything `wiki/not-pending.md` lists. Owner decisions and where a ruling lives follow `AGENTS.md`, "Working with the owner". When your last PR merges beside other sessions, tell the coordinator what is left in your lanes and what waits on the owner. Remove your claims in the last commit (`orient.py unclaim`).

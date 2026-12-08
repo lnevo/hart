@@ -1,0 +1,28 @@
+# The status portal: how it works
+
+Detail for the `dashboard` skill; not a skill. The skill says what a coordinator does; this page says how the portal builds lanes, ETAs and pages.
+
+## Why
+
+The owner's reasons: the claude.ai dashboards were "a lot of overhead for the coordinator", and the pages should generate "without the coordinator having to do very much" (owner, 2026-11-30). This project's own timeline was the first one shown (owner, 2026-11-30).
+
+## Lane descriptions
+
+A lane's description on the portal is the first `what` logged for it, else the first sentence of its What or Work cell in the project page's Lanes table (any table whose first column is Lane); a part such as `P-L23b` uses `P-L23`'s row when it has none. The lane workflow logs each lane's title (else its `what`, else its brief's first sentence) with the build's first `make note ... WHAT="..."`, and does not build a lane that has none of them. `make wt PROJECT= LANE=` stops, making no worktree, when the page on origin/main has no row for the lane and no `WHAT="<one line>"` is given; `WHAT=` is logged on the worktree event.
+
+The minute portal build counts the lanes missing data (`tools/status/work_check.py`: no description, running with no ETA, an unknown status; projects running with every lane merged) and shows "lanes missing data: N" under "Agents are handling". `python3 tools/status/work_check.py <scratchpad>/st/data/work.json --list` names them.
+
+## ETAs
+
+An `ETA` is placed from the note that gives it: `HH:MM` is the first such time from an hour before the note on, so `ETA=00:15` noted at 22:44 is tonight and `ETA=23:50` noted at 00:05 is 15 minutes late, not tomorrow; `ETA="Thu 14:00"` is the first such Thursday by the same rule; `ETA="2026-12-05 08:15"` is that day, for anything further off; `ETA=+35m` is 35 minutes from the note.
+
+## How it is built and deployed
+
+- `tools/agent/events.py`: the log, `~/.cache/hart/events/YYYY-MM-DD.jsonl`, one JSON line per event, the time stamped by the helper. Shell: `python3 tools/agent/events.py KIND "TEXT" key=value ...`.
+- `build.py` runs its data code (`tools/status`, `tools/agent`) from origin/main, extracted to `~/.cache/hart/status-code/<sha>`, so the pages and their data are always from one commit; cron's main checkout need not be pulled. A failure there builds with the checkout's code and says so on stderr.
+- `tools/status/work.py` writes `data/work.json`; `tools/status/build.py OUT` builds the folder (pages from origin/main's `tools/status/site/`, `work.json`, `cards.json`, `history.json`, `layout.json` from `tools/status/layout.py`, the network project's `netdata.json`, `shelf.json`).
+- `www/scripts/deploy_hartrailroad.sh --portal` builds and copies only `status/` to the web server; cron runs it every minute from the main checkout, under its own lock, and copies nothing unless `/status/` asks for a login. A site deploy never deletes `status/`.
+- Cron reads GitHub with `gh`'s file login (`~/.config/gh/hosts.yml`), not the keychain, which cron cannot open (owner, 2026-11-30). With the login back in the keychain, PRs vanish from the portal: `gh auth token | gh auth login --with-token --insecure-storage`, run by the owner.
+- `/status/` is behind HTTP basic auth and `noindex`: the network page shows LAN addresses and device names. Its data is never committed.
+- The network data is the network project's (`~/dev/net`, `out/netdata.json`, `schema` 1). Its field names are a contract with `site/net/index.html`; that project raises `schema` for a rename and says which fields changed. HART never edits that project's files, and it never builds pages.
+- Change a page: edit `tools/status/site/`, preview with `python3 tools/status/build.py <scratchpad>/st/out --from-checkout --no-sample` served on 127.0.0.1, and show the owner on the real page after the merge.
