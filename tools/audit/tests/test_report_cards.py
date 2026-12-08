@@ -277,10 +277,6 @@ def commit_repo(tmp: Path, files: dict[str, str]) -> Path:
     return root
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class GradeFiles(unittest.TestCase):
     def grade(self, files: dict[str, str], edits: dict[str, str | None], named: list[str]) -> dict[str, Any]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -330,3 +326,24 @@ class GradeFiles(unittest.TestCase):
     def test_files_needs_paths_and_measure_takes_none(self) -> None:
         self.assertEqual(rc.main(["files"]), 2)
         self.assertEqual(rc.main(["check", "tools/a.py"]), 2)
+
+    def test_dot_and_absolute_paths_name_the_same_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = commit_repo(Path(tmp), {"tools/a/lib.py": "x = 1\n"})
+            for given in ("./tools/a/lib.py", str(root / "tools/a/lib.py")):
+                with self.subTest(given=given), mock.patch.object(Path, "cwd", return_value=root):
+                    got = rc.grade_files(root, [given], "HEAD", RUBRIC, None, Path(tmp) / "cache")
+                    self.assertEqual(got["files"][0]["path"], "tools/a/lib.py")
+                    self.assertIn("before", got["files"][0])
+            with self.assertRaises(rc.CardError):
+                rc.grade_files(root, [str(Path(tmp) / "elsewhere.py")], "HEAD", RUBRIC, None, Path(tmp) / "cache")
+
+    def test_deleting_dead_code_is_no_drop(self) -> None:
+        got = self.grade({"tools/a/old.py": "x = 1\n"}, {"tools/a/old.py": None}, ["tools/a/old.py"])
+        self.assertIsNone(got["set"]["after"]["grade"])
+        self.assertFalse(got["set_dropped"])
+        self.assertEqual(got["dropped"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

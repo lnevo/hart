@@ -319,6 +319,16 @@ def calibrate(root: Path, rubric: Mapping[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def repo_path(root: Path, path: str) -> str:
+    top = root.resolve()
+    here = Path.cwd().resolve()
+    full = ((here if here.is_relative_to(top) else top) / path).resolve()
+    try:
+        return full.relative_to(top).as_posix()
+    except ValueError as err:
+        raise CardError(f"{path} is outside {root}") from err
+
+
 def grade_files(
     root: Path,
     paths: Sequence[str],
@@ -327,6 +337,7 @@ def grade_files(
     ruff: Path | None,
     cache: Path = rm.CACHE,
 ) -> dict[str, Any]:
+    paths = [repo_path(root, p) for p in paths]
     commit = rm.resolve(root, base)
     version = rm.check_ruff.version_of(ruff) if ruff else "none"
     with warnings.catch_warnings():
@@ -357,7 +368,11 @@ def grade_files(
         points = sum(g["grade"] * max(g["lines"], 1) for g in graded)
         sets[side] = {"grade": round(points / lines, 3) if lines else None, "lines": lines}
     dropped = [r["path"] for r in rows if "before" in r and "after" in r and r["after"]["grade"] < r["before"]["grade"]]
-    worse = sets["before"]["grade"] is not None and (sets["after"]["grade"] or 0) < sets["before"]["grade"]
+    # why: a file deleted outright leaves no lines after, and removing dead code is no drop
+    worse = (
+        None not in (sets["before"]["grade"], sets["after"]["grade"])
+        and sets["after"]["grade"] < sets["before"]["grade"]
+    )
     return {"base": commit, "files": rows, "set": sets, "dropped": dropped, "set_dropped": worse}
 
 
