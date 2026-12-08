@@ -245,6 +245,9 @@
 "make panels BG=1 CHECK=1; make panels-wait"
 ],
 "block": [
+"git checkout -- a.txt",
+"git checkout HEAD -- tools/x.py",
+"cd /tmp/x && git restore a.txt",
 "f=a.py; make ready FILES=$f MSG_FILE=/tmp/m; echo ${f%.py}",
 "HART_READY_ATTRIBUTION=/tmp/a.json make ready BG=1 TITLE=t",
 "python3 tools/agent/bgjob.py start ready --title t; git push origin HEAD",
