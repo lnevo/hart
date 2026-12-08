@@ -39,10 +39,14 @@ import os
 import re
 import shlex
 import sys
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:  # loaded by path from the tests
-    sys.path.insert(0, HERE)
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use(".claude/hooks")  # loaded by path from the tests
 import shell_parse  # noqa: E402
 import subagent_allow  # noqa: E402
 import subagent_edit  # noqa: E402
@@ -57,7 +61,7 @@ from subagent_git import (  # noqa: E402
     git_subcommand,
     git_subcommand_at,
 )
-from block_log import Rule, refuse  # noqa: E402
+from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
 
 BLOCKED_PROGRAMS = {
@@ -296,6 +300,7 @@ RULES = {
     ),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
 }
+GUARD = Guard("subagent_guard", {**RULES, **subagent_edit.RULES})
 Found = tuple[str, str]
 
 
@@ -423,22 +428,26 @@ def read_only_problem(remote: str) -> str:
         return "only letters, digits, spaces and / . _ - ~ : , @ + * ; | are allowed"
     for part in re.split(r"[;|]", remote):
         words = part.split()
-        if not words:
-            continue
-        program, args = words[0], words[1:]
-        if program in READ_ONLY_SUB:
-            rest = args[2:] if program == "git" and args[:1] == ["-C"] else args
-            if not rest or rest[0] not in READ_ONLY_SUB[program]:
-                return f"{program} {' '.join(rest[:1])}".strip()
-        elif program not in READ_ONLY:
-            return program
-        if program in ("tail", "journalctl", "docker") and any(FOLLOW.fullmatch(w) for w in args):
-            return f"{program} following output"
-        if program == "git" and git_runs(args):
-            return f"git {git_runs(args)}"
-        for opt in WRITING_OPTIONS.get(program, ()):
-            if any(w == opt or w.startswith(opt) for w in args):
-                return f"{program} {opt}"
+        found = remote_part_problem(words[0], words[1:]) if words else ""
+        if found:
+            return found
+    return ""
+
+
+def remote_part_problem(program: str, args: list[str]) -> str:
+    if program in READ_ONLY_SUB:
+        rest = args[2:] if program == "git" and args[:1] == ["-C"] else args
+        if not rest or rest[0] not in READ_ONLY_SUB[program]:
+            return f"{program} {' '.join(rest[:1])}".strip()
+    elif program not in READ_ONLY:
+        return program
+    if program in ("tail", "journalctl", "docker") and any(FOLLOW.fullmatch(w) for w in args):
+        return f"{program} following output"
+    if program == "git" and git_runs(args):
+        return f"git {git_runs(args)}"
+    for opt in WRITING_OPTIONS.get(program, ()):
+        if any(w == opt or w.startswith(opt) for w in args):
+            return f"{program} {opt}"
     return ""
 
 
@@ -497,12 +506,8 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
     if expands(marked[0]) and ("/" not in marked[0] or UNSEEN.search(marked[0].rsplit("/", 1)[1])):
         return "expansion-program", f"An expansion stands in the program word: {plain(marked[0])}."
     args, plain_args = marked[1:], [plain(w) for w in marked[1:]]
-    if program == "git":
-        sub, at = git_subcommand(plain_args), git_subcommand_at(plain_args)
-        if (args[at : at + 1] and expands(args[at])) or (
-            (sub in GIT_WRITING or sub == "stash") and any(map(expands, args[at:]))
-        ):
-            return "expansion-subcommand", ""
+    if program == "git" and git_expands(args, plain_args):
+        return "expansion-subcommand", ""
     if program == "gh" and (
         any(expands(w) for w in gh_words(args)) or (gh_words(plain_args, 1) == ["api"] and any(map(expands, args)))
     ):
@@ -515,10 +520,22 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
         if any(expands(w) for w in shell_parse.operands(args)[0] if "=" not in w and not w.startswith("-")):
             return "expansion-subcommand", ""
     if program in SOURCES or (INTERPRETER.fullmatch(program) and program not in SHELLS):
-        ops = shell_parse.operands(args)[0]
-        script = 0 if program in SOURCES else script_index(program, [plain(w) for w in ops])
-        if script is not None and script >= 0 and ops[script : script + 1] and expands(ops[script]):
-            return "expansion-program", f"An expansion names the script {program} runs: {plain(ops[script])}."
+        return script_expansion(program, args)
+    return None
+
+
+def git_expands(args: list[str], plain_args: list[str]) -> bool:
+    sub, at = git_subcommand(plain_args), git_subcommand_at(plain_args)
+    return bool(args[at : at + 1] and expands(args[at])) or (
+        (sub in GIT_WRITING or sub == "stash") and any(map(expands, args[at:]))
+    )
+
+
+def script_expansion(program: str, args: list[str]) -> Found | None:
+    ops = shell_parse.operands(args)[0]
+    script = 0 if program in SOURCES else script_index(program, [plain(w) for w in ops])
+    if script is not None and script >= 0 and ops[script : script + 1] and expands(ops[script]):
+        return "expansion-program", f"An expansion names the script {program} runs: {plain(ops[script])}."
     return None
 
 
@@ -656,7 +673,7 @@ def main() -> int:
     except Exception as exc:  # a broken guard must block, not wave the command through
         found = ("guard-error", f"The guard failed ({exc!r}).")
     if found:
-        return refuse(payload, "subagent_guard", {**RULES, **subagent_edit.RULES}, found[0], command, found[1])
+        return refuse(payload, GUARD, found[0], command, found[1])
     return 0
 
 
