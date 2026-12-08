@@ -446,10 +446,15 @@ class Lane(unittest.TestCase):
             "read": [{"file": f, "verdict": "helps", "example": "e"} for f in ("MEMORY.md", "a.md")],
         },
         "skills": [{"skill": s, "words": 900, "verdict": "helps", "example": "e"} for s in ("x", "y", "z")],
-        "guard_split": {"real": 91, "false": 63, "unsorted": 362},
+        "guard_split": {"real": 91, "false": 63, "unsorted": 362, "test": 25},
     }
     CARDS: dict[str, Any] = {
         "measures": {"data": ["Run check_data.py."], "ax": ["Run the agent audit."], "ux": []},
+        "ax": {
+            "memory_dir": "/home/u/.claude/projects/-r/memory",
+            "memory_files": ["MEMORY.md", "a.md"],
+            "skills": ["x", "y", "z"],
+        },
         "ux": {
             "slices": [
                 {"n": 1, "name": "hubs", "count": 2, "pages": "about, history", "also": []},

@@ -64,7 +64,7 @@ class RescoreAx(unittest.TestCase):
         self.assertIn("named exactly: " + ", ".join(self.AX_AREAS) + ".", prompt)
         self.assertIn("the ax table in docs/report-cards/scores.json", prompt)
         self.assertIn("- m1: Run the agent audit.", prompt)
-        self.assertIn("read every file with the Read tool, MEMORY.md first", prompt)
+        self.assertIn("with the Read tool, MEMORY.md first", prompt)
         self.assertIn("the three largest .claude/skills/*/SKILL.md by wc -w", prompt)
         self.assertIn("cards.ax.outcomes.blocks", prompt)
         self.assertIn("never carry a last score forward", prompt)
@@ -86,9 +86,12 @@ class RescoreAx(unittest.TestCase):
             "two skills": (changed("skills", test_workflows.Lane.AX["skills"][:2]), "not three skill reads"),
             "skill words": (changed("skills.0.words", 0), "a skill read with no skill"),
             "same skill": (changed("skills.1.skill", "x"), "a skill read with no skill"),
-            "guard split": (changed("guard_split", DROP), "no guard-block real, false and unsorted counts"),
-            "unsorted": (changed("guard_split.unsorted", None), "no guard-block real, false and unsorted counts"),
+            "guard split": (changed("guard_split", DROP), "no guard-block real, false, unsorted and test counts"),
+            "unsorted": (changed("guard_split.unsorted", None), "no guard-block real, false, unsorted and test counts"),
             "areas": (changed("areas", test_workflows.Lane.AX["areas"][:5]), "areas Instructions"),
+            "test count": (changed("guard_split.test", DROP), "no guard-block real, false, unsorted and test counts"),
+            "other memory files": (changed("memory.read.1.file", "b.md"), "are not the folder's (MEMORY.md, a.md)"),
+            "smaller skills": (changed("skills.2.skill", "w"), "are not the three largest (x, y, z)"),
             "not run": (changed("not_run", [{"measure": "m1", "why": "no memory folder"}]), "did not run: m1"),
         }
         for name, (answer, why) in cases.items():
@@ -98,6 +101,38 @@ class RescoreAx(unittest.TestCase):
                 self.assertIsNone(out["result"]["written"])
                 self.assertIn(why, out["result"]["not_measured"]["ax"])
                 self.assertIn("its score stays as it is", out["logs"][0])
+
+    def test_ax_reads_are_checked_against_a_list_the_read_step_made(self) -> None:
+        out = self.flow(self.AX)
+        read = out["calls"][0]["prompt"]
+        self.assertIn("Also return ax: memory_dir", read)
+        self.assertIn("three largest .claude/skills/*/SKILL.md by wc -w at origin/main", read)
+        audit = next(c["prompt"] for c in out["calls"] if c["label"] == "measure ax")
+        self.assertIn("/home/u/.claude/projects/-r/memory with the Read tool", audit)
+        self.assertIn(": MEMORY.md, a.md.", audit)
+        self.assertIn("by wc -w at the commit, x, y, z, each read whole", audit)
+        cards = {**self.CARDS}
+        for facts in (None, {**self.CARDS["ax"], "skills": ["x", "y"]}, {**self.CARDS["ax"], "memory_dir": "~/m"}):
+            with self.subTest(facts=facts):
+                cards["ax"] = facts
+                out = self.run_flow("rescore", {"read cards": cards, "measure ax": self.AX}, ARGS)
+                self.assertEqual(["ax"], out["result"]["missing"])
+                self.assertIn("did not list the memory files", out["result"]["not_measured"]["ax"])
+                self.assertNotIn("measure ax", [c["label"] for c in out["calls"]])
+        self.assertNotIn(
+            "Also return ax", self.run_flow("rescore", {}, {**ARGS, "categories": ["data"]})["calls"][0]["prompt"]
+        )
+
+    def test_ax_memory_examples_never_reach_the_write_step(self) -> None:
+        secret = {**copy.deepcopy(self.AX)}
+        secret["memory"]["read"][1]["example"] = "PRIVATE-FACT-123"
+        out = self.flow(secret)
+        audit = next(c["prompt"] for c in out["calls"] if c["label"] == "measure ax")
+        self.assertIn("never quotes or names such a fact", audit)
+        write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
+        self.assertNotIn("PRIVATE-FACT-123", write)
+        self.assertIn('"verdict": "helps"', write)
+        self.assertIn("the files by name only", write)
 
     def test_ax_missing_reads_leave_other_categories_measured(self) -> None:
         args = {"categories": ["data", "ax"], "date": "2026-12-08"}
