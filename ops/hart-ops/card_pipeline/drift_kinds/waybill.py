@@ -80,7 +80,7 @@ def match(
                 continue
             options.remove(pick)
             expected[card_id], found[card_id] = dict(want), pick[1]
-            # why: a car code with no car_type in sts_car_codes.csv is not compared (owner, 2026-12-08)
+            # why: a car code with no car_type in sts_car_codes.csv (the MOW codes) is not compared
             if not pick[1]["car_type"]:
                 expected[card_id].pop("car_type")
     missing = [card_id for card_id in loads if card_id not in expected]

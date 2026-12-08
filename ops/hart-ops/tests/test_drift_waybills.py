@@ -78,8 +78,7 @@ class WaybillDriftTests(unittest.TestCase):
             },
         )
 
-    def test_a_car_code_with_no_car_type_is_not_compared(self) -> None:
-        """Card 7 is a Flat Car; its shipment's FM has an empty car_type in the fixture."""
+    def test_card_7_on_fm_with_no_car_type_compares_only_its_party(self) -> None:
         fields = {d["field"] for d in self.sides()[0].mismatches if d["car_id"] == "7"}
         self.assertEqual(fields, {"from"})
 
