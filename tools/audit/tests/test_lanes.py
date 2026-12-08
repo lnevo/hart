@@ -238,6 +238,29 @@ class States(unittest.TestCase):
         ]
         self.assertEqual({}, lanes.lane_states([], evs, NOW))
 
+    def test_a_build_notes_lane_ends_when_its_eta_passes_or_it_merges(self) -> None:
+        evs = [
+            ev("note", 120, project="code-sweep", lane="S9", eta="19:30"),
+            ev("worktree", 100, branch="worktree-wf_1-1", status="done"),  # why: the sweep, unmapped
+            ev("note", 90, project="code-sweep", lane="S8", eta="21:00"),
+            ev("merge", 60, project="code-sweep", lane="S8", pr=41),
+            ev("note", 30, project="code-sweep", lane="S8", eta="21:30", text="review done"),
+            ev("note", 90, project="code-sweep", lane="S7", eta="21:00"),
+            ev("merge", 60, project="code-sweep", lane="S7", pr=42, lane_open="#43"),
+            ev("note", 90, project="code-sweep", lane="S6", eta="21:00"),
+            ev("worktree", 120, project="code-sweep", lane="S5"),
+            ev("note", 110, project="code-sweep", lane="S5", eta="19:30"),
+        ]
+        found = {ln.id: (ln.state, ln.eta) for ln in lanes.lane_states([], evs, NOW)["code-sweep"]}
+        # why: S5 has a make wt event, so its passed ETA shows it late; S7's merge names another open PR
+        self.assertEqual(found, {"S5": ("running", "19:30"), "S6": ("running", "21:00"), "S7": ("running", "21:00")})
+
+    def test_a_merge_event_leaves_a_lane_the_pr_list_shows(self) -> None:
+        prs = [pr(41, "Lane S8 of code-sweep")]
+        evs = [ev("merge", 5, project="code-sweep", lane="S8", pr=41)]
+        found = {ln.id: ln.state for ln in lanes.lane_states(prs, evs, NOW)["code-sweep"]}
+        self.assertEqual(found, {"S8": "in review"})
+
     def test_a_lane_id_with_a_space_is_no_lane(self) -> None:
         evs = [ev("note", 5, project="process-reset", lane="S1b 2", eta="21:00")]
         self.assertEqual({}, lanes.lane_states([], evs, NOW))

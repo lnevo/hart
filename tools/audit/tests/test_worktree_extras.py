@@ -6,6 +6,7 @@ Temporary repos stand in for hart, origin/main is a local ref, and GitHub is a d
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -17,6 +18,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 from unittest import mock
+from contextlib import redirect_stderr, redirect_stdout
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -176,6 +178,28 @@ class DetachedWait(unittest.TestCase):
         self.assertEqual(WT.idle_limit("/r/.claude/worktrees/review-1787"), timedelta(hours=1))
         self.assertEqual(WT.idle_limit("/tmp/scratch/wt2"), timedelta(hours=6))
         self.assertIsInstance(WT.Waiting("locked"), str)
+
+
+class NewChecksTheLane(unittest.TestCase):  # why: a lane events.append refuses would crash make wt after new()
+
+    def test_a_lane_with_a_slash_stops_before_the_worktree(self) -> None:
+        err = io.StringIO()
+        with mock.patch.object(WT, "new") as made, mock.patch.object(WT, "record_new") as logged, redirect_stderr(err):
+            self.assertEqual(WT.main(["new", "t", "--project", "code-sweep", "--lane", "S6/x"]), 1)
+        made.assert_not_called()
+        logged.assert_not_called()
+        self.assertEqual(err.getvalue(), "error: lane must be a plain id such as P-L16 or S1b, not 'S6/x'\n")
+
+    def test_a_plain_lane_makes_the_worktree(self) -> None:
+        with (
+            mock.patch.object(WT, "new", return_value="/x/t") as made,
+            mock.patch.object(WT, "record_new") as logged,
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            self.assertEqual(WT.main(["new", "t", "--project", "code-sweep", "--lane", "S6"]), 0)
+        made.assert_called_once_with("t", "claude")
+        logged.assert_called_once_with("t", "agent/claude/t", "code-sweep", "S6", "")
+        self.assertEqual(out.getvalue(), "/x/t\n")
 
 
 if __name__ == "__main__":
