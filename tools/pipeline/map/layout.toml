@@ -726,6 +726,40 @@ links = [
 ]
 
 [[node]]
+id = "jmri/layouts/hart/scripts/ctc_plan_xml.py"
+label = "ctc_plan_xml.py"
+kind = "generator"
+status = "parked"
+path = "jmri/layouts/hart/scripts/ctc_plan_xml.py"
+desc = "The panel XML templates (one str.format template per icon kind) and icon URL prefixes of gen_ctc_track_plan.py, which re-exports them; parked with the USS CTC machine."
+links = [
+  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "imports" },
+  { to = "jmri/layouts/hart/scripts/ctc_plan_edit.py", label = "imports" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/ctc_plan_edit.py"
+label = "ctc_plan_edit.py"
+kind = "generator"
+status = "parked"
+path = "jmri/layouts/hart/scripts/ctc_plan_edit.py"
+desc = "The panel text edits of gen_ctc_track_plan.py: lever groups slid onto their slots, the Brick signal levers and SIDI lists, the Store form of the panel; gen_ctc_track_plan.py re-exports them. Parked with the USS CTC machine."
+links = [
+  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "imports" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/ctc_plan_icons.py"
+label = "ctc_plan_icons.py"
+kind = "generator"
+status = "parked"
+path = "jmri/layouts/hart/scripts/ctc_plan_icons.py"
+desc = "The cell and points GIFs, the PNG preview and the profile copy of gen_ctc_track_plan.py, which passes in its folders and sizes; parked with the USS CTC machine."
+links = [
+  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "imports" },
+]
+
+[[node]]
 id = "jmri/layouts/hart/scripts/hide_cats_desk_windows.py"
 label = "hide_cats_desk_windows.py"
 kind = "generator"
@@ -1269,6 +1303,30 @@ kind = "generator"
 status = "live"
 path = "jmri/layouts/hart/scripts/speedmatch/analyze_records.py"
 desc = "The records (TypedDict, NamedTuple) and named errors of analyze.py: runs, steps, profile rows, passes, block events. Shipped in the Pi publisher with analyze.py."
+links = [
+  { to = "jmri/layouts/hart/scripts/speedmatch/analyze.py", label = "imports" },
+  { to = "tools/hosts/deploy/stage.sh", label = "publisher files" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/speedmatch/analyze_log.py"
+label = "analyze_log.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/speedmatch/analyze_log.py"
+desc = "The runner log readers of analyze.py (a step-run log's runs and steps, a pass-job log's passes), re-exported as analyze.<name>. Standard library only; shipped in the Pi publisher with analyze.py."
+links = [
+  { to = "jmri/layouts/hart/scripts/speedmatch/analyze.py", label = "imports" },
+  { to = "tools/hosts/deploy/stage.sh", label = "publisher files" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/speedmatch/analyze_report.py"
+label = "analyze_report.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/speedmatch/analyze_report.py"
+desc = "The outputs of analyze.py (profile.csv, drift.csv, compare.csv, block events CSV) and the run picks, drift and comparisons in them, re-exported as analyze.<name>. Standard library only; shipped in the Pi publisher with analyze.py."
 links = [
   { to = "jmri/layouts/hart/scripts/speedmatch/analyze.py", label = "imports" },
   { to = "tools/hosts/deploy/stage.sh", label = "publisher files" },
