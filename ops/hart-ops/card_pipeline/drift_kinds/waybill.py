@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
 
@@ -72,7 +72,7 @@ def shipment_has(ship: Mapping[str, str], locations: Mapping[str, Mapping[str, s
 
 def match(
     cards: Mapping[str, Mapping[str, str]],
-    shipments: list[Mapping[str, str]],
+    shipments: Sequence[Mapping[str, str]],
     locations: Mapping[str, Mapping[str, str]],
 ) -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]], list[str], list[str]]:
     pool: dict[Key, list[tuple[str, dict[str, str]]]] = {}
@@ -101,7 +101,7 @@ def shipment_side(
     name: str,
     path: Path,
     cards: Mapping[str, Mapping[str, str]],
-    shipments: list[Mapping[str, str]] | None,
+    shipments: Sequence[Mapping[str, str]] | None,
     locations: Mapping[str, Mapping[str, str]],
 ) -> Side:
     side = Side("waybill", name, rel(path))
