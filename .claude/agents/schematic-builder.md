@@ -20,6 +20,7 @@ Load the model-railroad-skills plugin skills with the Skill tool before the work
 Scope: `tools/schematic/`, `tools/hartlib/` (see `tools/hartlib/README.md`) and the Layout Editor scripts, with their tests. Stay inside the paths your brief names; another agent may be working at the same time. Do not edit `jmri/scripts/` or vendor source unless the brief says so.
 
 Rules:
+- Edit files with the Edit or Write tool. The subagent guard reads a `python3 -` or `-c` script's whole text, so a word such as `subprocess`, `exec(` or a git write in a string the script writes refuses it.
 - Geometry is 1:1. New JMRI track is `mainline="yes"`.
 - Approved track geometry (grid, rows, cuts, anchors) is fixed. Labels adapt: change the label method or report that they do not fit; never move track to make room.
 - Before a geometry build, check facts against the source: the AnyRail plan, `jmri/layouts/hart/data/switches.csv` and the other data CSVs. Do not guess a switch or crossover fact.
