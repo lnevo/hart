@@ -202,6 +202,17 @@ class Plan:
         return out
 
 
+def loop_steps(plan: Plan, row: dict, end: str) -> list[tuple[str, dict, str]]:
+    loop = [plan.node(s) for s in split(row["loop"])]
+    steps: list[tuple[str, dict, str]] = []
+    if loop:
+        ring = [end, *loop, end]
+        for a, b in zip(ring, ring[1:]):
+            near = plan.between(a, b)
+            steps += [(a, e, b) for e in near[:1]] if near else plan.shortest(a, b)
+    return steps
+
+
 def line_hops(plan: Plan, row: dict, exact: bool = False) -> list[tuple[str, str, list[dict]]]:
     """[(from node, to node, [edges marked between them])] for one main line, in running order. `exact`: the line
     names every junction it passes, each next to the one before (staging's loop has shorter ways round than the main
@@ -220,12 +231,7 @@ def line_hops(plan: Plan, row: dict, exact: bool = False) -> list[tuple[str, str
                 f"{row['line']}: no track joins {plan.name(a)} and {plan.name(b)}; name the junctions between them"
             )
         steps += [(a, e, b) for e in near]  # two or more: the hops below stop unless `double` names the pair
-    loop = [plan.node(s) for s in split(row["loop"])]
-    if loop:
-        ring = [nodes[-1], *loop, nodes[-1]]
-        for a, b in zip(ring, ring[1:]):
-            near = plan.between(a, b)
-            steps += [(a, e, b) for e in near[:1]] if near else plan.shortest(a, b)
+    steps += loop_steps(plan, row, nodes[-1])
     hops, used = [], {}
     for a, e, b in steps:
         key = (a, b)

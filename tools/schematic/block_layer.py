@@ -70,7 +70,7 @@ from hartlib import layer_files, railroad
 from map_error import MapError
 from plan_bands import Band, Bands, Levels
 from plan_tracks import Joined, Runs, Track, edge_key
-from block_pieces import LINK_CM, Ends, OsGift, end_blocks, exception_pieces, is_link, masted_block
+from block_pieces import LINK_CM, Ends, OsGift, Problems, end_blocks, exception_pieces, is_link, masted_block
 from block_pieces import link_block as link_block  # tests/test_block_layer.py reads it here
 
 OVERRIDES_NAME = (
@@ -606,7 +606,9 @@ def _track_strand(
     out.tracks[name] = (t, h)
     out.cm[name] = round(t["cm"] / 2, 1) if h else t["cm"]
     ex = b.exceptions.tracks.get(plan_tracks.entry_key(t))
-    on_track = _OnTrack(st, t, h, name, end_blocks(t, on.nodes, on.os_, b.corners, level, b.bad))
+    on_track = _OnTrack(
+        st, t, h, name, end_blocks(t, on.nodes, on.os_, b.corners, Problems(level, b.overrides_file, b.bad))
+    )
     if ex:
         return _given_pieces(b, on_track, ex, level)
     if is_link(t):
@@ -628,7 +630,7 @@ def _given_pieces(
             f"{b.overrides_file} (lines {lines}): one or the other"
         )
         return None
-    pieces = exception_pieces(t, ex, name, ends, b.overrides_file, b.bad)  # from switch_a's end
+    pieces = exception_pieces(t, ex, name, ends, Problems(level, b.overrides_file, b.bad))  # from switch_a's end
     if pieces is None:
         return None
     at_end = {v: node for (node, _p), (k, v) in zip(t["legs"], t["ends"]) if k == "sw"}
@@ -662,7 +664,7 @@ def _link_part(b: _Build, on: _OnBand, on_track: _OnTrack) -> tuple[list[str], l
         for (node, port), (k, v) in zip(t["legs"], t["ends"])
         if k == "sw" and (bi, node, port) in b.posts
     }
-    block, why = masted_block(t, ends, masts, level, b.overrides_file, b.bad)
+    block, why = masted_block(t, ends, masts, Problems(level, b.overrides_file, b.bad))
     if why is None:
         return None
     if block is None:

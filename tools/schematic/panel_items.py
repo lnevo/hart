@@ -37,6 +37,8 @@ import math
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from types import ModuleType
+from typing import NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -147,52 +149,60 @@ def load(path: Path | None = None) -> dict:
         raise ItemsError(str(exc)) from exc
     if not isinstance(data, dict) or not isinstance(data.get("items"), list) or not data["items"]:
         raise ItemsError(f"{path.name}: needs a non-empty items list")
-    if set(data) - FILE_FIELDS:
-        raise ItemsError(f"{path.name}: unknown keys {sorted(set(data) - FILE_FIELDS)}")
-    attrs = data.get("attributes")
-    if attrs is not None and (
-        not isinstance(attrs, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in attrs.items())
-    ):
-        raise ItemsError(f"{path.name}: attributes must be an object of text values")
-    if attrs is not None and set(attrs) & SET_BY_BUILD:
-        raise ItemsError(f"{path.name}: attributes {sorted(set(attrs) & SET_BY_BUILD)} are the build's to set")
-    if data.get("drawing_options") is not None:
-        try:
-            el = ET.fromstring(data["drawing_options"])
-        except (TypeError, ET.ParseError) as exc:
-            raise ItemsError(f"{path.name}: drawing_options does not parse ({exc})") from exc
-        if el.tag != "layoutTrackDrawingOptions":
-            raise ItemsError(f"{path.name}: drawing_options is <{el.tag}>, not <layoutTrackDrawingOptions>")
+    _check_file(data, path.name)
     seen = set()
     for it in data["items"]:
         what = f"{path.name} item {it.get('id') if isinstance(it, dict) else it!r}"
         if not isinstance(it, dict) or not isinstance(it.get("id"), str) or it["id"] in seen:
             raise ItemsError(f"{what}: needs an id of its own")
         seen.add(it["id"])
-        if set(it) - ITEM_FIELDS:
-            raise ItemsError(f"{what}: unknown fields {sorted(set(it) - ITEM_FIELDS)}")
-        a = it.get("anchor")
-        if not isinstance(a, dict) or set(a) - ANCHOR_FIELDS or a.get("to") not in ("origin", "drawing", "block"):
-            raise ItemsError(f"{what}: anchor must be {{to: origin, drawing or block, at, block, dx, dy}}")
-        if a["to"] != "origin" and a.get("at") not in POINTS:
-            raise ItemsError(f"{what}: anchor at must be one of {', '.join(POINTS)}")
-        if (a["to"] == "block") != isinstance(a.get("block"), str):
-            raise ItemsError(f"{what}: a block anchor names its block, no other does")
-        for k in ("dx", "dy"):
-            _number(a.get(k, 0), f"{what} anchor {k}")
-        if ("members" in it) == ("xml" in it):
-            raise ItemsError(f"{what}: give xml and size, or members")
-        members = it.get("members") or [dict(dx=0, dy=0, xml=it.get("xml"), size=it.get("size"))]
-        if not isinstance(members, list) or not members:
-            raise ItemsError(f"{what}: members must be a non-empty list")
-        for k, m in enumerate(members):
-            mw = f"{what} member {k}"
-            if not isinstance(m, dict) or set(m) - MEMBER_FIELDS:
-                raise ItemsError(f"{mw}: fields are dx, dy, xml, size (or right in place of dx and size)")
-            _number(m.get("dy", 0), mw)
-            _element(m.get("xml"), mw)
-            member_box(m, mw)
+        _check_item(it, what)
     return data
+
+
+def _check_file(data: dict, name: str) -> None:
+    if set(data) - FILE_FIELDS:
+        raise ItemsError(f"{name}: unknown keys {sorted(set(data) - FILE_FIELDS)}")
+    attrs = data.get("attributes")
+    if attrs is not None and (
+        not isinstance(attrs, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in attrs.items())
+    ):
+        raise ItemsError(f"{name}: attributes must be an object of text values")
+    if attrs is not None and set(attrs) & SET_BY_BUILD:
+        raise ItemsError(f"{name}: attributes {sorted(set(attrs) & SET_BY_BUILD)} are the build's to set")
+    if data.get("drawing_options") is not None:
+        try:
+            el = ET.fromstring(data["drawing_options"])
+        except (TypeError, ET.ParseError) as exc:
+            raise ItemsError(f"{name}: drawing_options does not parse ({exc})") from exc
+        if el.tag != "layoutTrackDrawingOptions":
+            raise ItemsError(f"{name}: drawing_options is <{el.tag}>, not <layoutTrackDrawingOptions>")
+
+
+def _check_item(it: dict, what: str) -> None:
+    if set(it) - ITEM_FIELDS:
+        raise ItemsError(f"{what}: unknown fields {sorted(set(it) - ITEM_FIELDS)}")
+    a = it.get("anchor")
+    if not isinstance(a, dict) or set(a) - ANCHOR_FIELDS or a.get("to") not in ("origin", "drawing", "block"):
+        raise ItemsError(f"{what}: anchor must be {{to: origin, drawing or block, at, block, dx, dy}}")
+    if a["to"] != "origin" and a.get("at") not in POINTS:
+        raise ItemsError(f"{what}: anchor at must be one of {', '.join(POINTS)}")
+    if (a["to"] == "block") != isinstance(a.get("block"), str):
+        raise ItemsError(f"{what}: a block anchor names its block, no other does")
+    for k in ("dx", "dy"):
+        _number(a.get(k, 0), f"{what} anchor {k}")
+    if ("members" in it) == ("xml" in it):
+        raise ItemsError(f"{what}: give xml and size, or members")
+    members = it.get("members") or [dict(dx=0, dy=0, xml=it.get("xml"), size=it.get("size"))]
+    if not isinstance(members, list) or not members:
+        raise ItemsError(f"{what}: members must be a non-empty list")
+    for k, m in enumerate(members):
+        mw = f"{what} member {k}"
+        if not isinstance(m, dict) or set(m) - MEMBER_FIELDS:
+            raise ItemsError(f"{mw}: fields are dx, dy, xml, size (or right in place of dx and size)")
+        _number(m.get("dy", 0), mw)
+        _element(m.get("xml"), mw)
+        member_box(m, mw)
 
 
 def drawn_boxes(panel: ET.Element, le_mod, slots_mod, frame_idents=None) -> tuple[tuple, dict]:
@@ -233,12 +243,12 @@ def drawn_boxes(panel: ET.Element, le_mod, slots_mod, frame_idents=None) -> tupl
             f"panel {panel.get('name')!r}: nothing drawn"
             + (" of the frame's track" if frame_idents is not None else "")
         )
+    return _box(allp), {b: _box(p) for b, p in by_block.items() if b}
 
-    def box(pts):
-        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        return (min(xs), min(ys), max(xs), max(ys))
 
-    return box(allp), {b: box(p) for b, p in by_block.items() if b}
+def _box(pts: list) -> tuple:
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return (min(xs), min(ys), max(xs), max(ys))
 
 
 def anchor_point(anchor: dict, whole: tuple, blocks: dict, what: str) -> tuple[float, float]:
@@ -253,14 +263,23 @@ def anchor_point(anchor: dict, whole: tuple, blocks: dict, what: str) -> tuple[f
     return base[0] + anchor.get("dx", 0), base[1] + anchor.get("dy", 0)
 
 
-def place(
-    panel: ET.Element, data: dict, le_mod, slots_mod, fit: tuple[int, int], chrome: tuple[int, int], frame_idents=None
-) -> dict:
+class Readers(NamedTuple):
+    le: ModuleType | None
+    slots: ModuleType | None
+
+
+class Window(NamedTuple):
+    fit: tuple[int, int]
+    chrome: tuple[int, int]
+
+
+def place(panel: ET.Element, data: dict, readers: Readers, window: Window, frame_idents=None) -> dict:
     """Put every item of `data` (load()) on `panel`, at its place, after the panel's own elements; grow the panel to
-    hold them (EDGE px beyond the furthest, the window at most `fit`). `frame_idents`: as drawn_boxes. Stops on an
-    item outside the panel's top or left. Returns {count: elements put on, size: (panel w, h), bottom: the lowest
-    sized item's bottom, or None}."""
-    whole, blocks = drawn_boxes(panel, le_mod, slots_mod, frame_idents)
+    hold them (EDGE px beyond the furthest, the window at most the `window`'s fit). `frame_idents`: as drawn_boxes.
+    Stops on an item outside the panel's top or left. Returns {count: elements put on, size: (panel w, h), bottom:
+    the lowest sized item's bottom, or None}."""
+    fit, chrome = window
+    whole, blocks = drawn_boxes(panel, readers.le, readers.slots, frame_idents)
     right, bottom, n = float(panel.get("panelwidth")), float(panel.get("panelheight")), 0
     lowest = None
     for it in data["items"]:

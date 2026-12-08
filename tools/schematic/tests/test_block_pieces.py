@@ -48,11 +48,12 @@ class Links(unittest.TestCase):
     def test_a_home_mast_facing_the_link_sends_it_to_the_other_end(self) -> None:
         bad: list[str] = []
         ends = {"1": "OS Switch 1", "3": "OS Switch 3"}
-        block, why = BP.masted_block(track("1", "3", 20.0), ends, {"1": "2L"}, 2, "o.csv", bad)
+        block, why = BP.masted_block(track("1", "3", 20.0), ends, {"1": "2L"}, BP.Problems(2, "o.csv", bad))
         self.assertEqual("OS Switch 3", block)
         self.assertIn("Mast 2L stands at Switch 1", why or "")
         self.assertEqual(
-            (None, None), BP.masted_block(track("1", "3", 20.0), ends, {"1": "2L", "3": "4R"}, 2, "o.csv", bad)
+            (None, None),
+            BP.masted_block(track("1", "3", 20.0), ends, {"1": "2L", "3": "4R"}, BP.Problems(2, "o.csv", bad)),
         )
         self.assertIn("a home mast facing it at both ends", bad[0])
 
@@ -62,9 +63,10 @@ class Links(unittest.TestCase):
         os_ = {"n5": "OS Switch 5", "n7": "OS Switch 7"}
         bad: list[str] = []
         self.assertEqual(
-            {"5": "OS 5 A", "7": "OS Switch 7"}, BP.end_blocks(t, nodes, os_, {"5": {"A": "OS 5 A"}}, 2, bad)
+            {"5": "OS 5 A", "7": "OS Switch 7"},
+            BP.end_blocks(t, nodes, os_, {"5": {"A": "OS 5 A"}}, BP.Problems(2, "", bad)),
         )
-        self.assertEqual({"5": None, "7": "OS Switch 7"}, BP.end_blocks(t, nodes, os_, {}, 2, bad))
+        self.assertEqual({"5": None, "7": "OS Switch 7"}, BP.end_blocks(t, nodes, os_, {}, BP.Problems(2, "", bad)))
         self.assertIn("double crossover 5 at leg A, which has no corner block", bad[0])
 
 
@@ -73,7 +75,7 @@ class Pieces(unittest.TestCase):
 
     def pieces(self, ex: dict[str, BP.OsGift], cm: float = 40.0) -> tuple[list[BP.Piece] | None, list[str]]:
         bad: list[str] = []
-        return BP.exception_pieces(track("1", "3", cm), ex, "Track 1-3", self.ENDS, "o.csv", bad), bad
+        return BP.exception_pieces(track("1", "3", cm), ex, "Track 1-3", self.ENDS, BP.Problems(0, "o.csv", bad)), bad
 
     def test_the_whole_track_is_one_part(self) -> None:
         got, _ = self.pieces({"": ("OS Switch 3", 4, None)})
