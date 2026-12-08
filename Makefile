@@ -205,7 +205,7 @@ sts-review:  ## After a session: a fresh snapshot of the live STS (GET only), th
 	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" python3 ops/hart-ops/sts/sts_push.py review
 
 drift:  ## The masters (locos, cars, trains, industries, spots, STS masters) against their copies in the repo, read only; LIVE=1 against copies fetched read only from the Pi and the STS now (STS_API_URL overrides the Pi; refused while operating) (JSON=- or JSON=<file>, ALL=1; docs/data/drift.md)
-	@$(if $(LIVE),STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" )ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/drift.py $(if $(LIVE),--live) $(if $(value JSON),--json $(call whois_quote,$(value JSON))) $(if $(ALL),--all)
+	@$(if $(filter 1 yes true,$(LIVE)),STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" )ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/drift.py $(if $(filter 1 yes true,$(LIVE)),--live) $(if $(value JSON),--json $(call whois_quote,$(value JSON))) $(if $(ALL),--all)
 
 publications:  ## Regenerate docs/ops from hart-ops
 	./tools/ops/rebuild_publications.sh

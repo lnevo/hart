@@ -290,6 +290,13 @@ class MainTests(unittest.TestCase):
         ).stdout
         self.assertNotIn("--live", plain)
         self.assertNotIn("STS_API_URL", plain)
+        off = subprocess.run(
+            ["make", "--no-print-directory", "-n", "-C", str(root), "drift", "LIVE=0"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        self.assertNotIn("--live", off)
 
 
 if __name__ == "__main__":
