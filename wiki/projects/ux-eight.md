@@ -1,11 +1,12 @@
 # UX eight (2026-12-07)
 
-Status: active
-Coordinator: hart-24, since 2026-12-07 15:13
+Status: done (2026-12-07)
 
 Goal: Every website UX area at 8 or more, measured by a script with fixed rules instead of by agents choosing their own, and the close-out gaps and the follow-ups left by [scores uplift](scores-uplift.md) cleared.
 
 The 2026-12-07 rescore (#1839) published UX at 8.0 with four areas under 8: Mobile 7, Weight 7, Clarity 7.5, Content 7.5. Its three slice agents each measured their own way (tap targets by height on two slices and by height or width on the third; weight summed three ways), so twice a score moved because the counting changed. The advisor (Fable, 2026-12-07) found that part of the Weight and Clarity gap is that counting: /photos/ loads 0.49 MB on arrival and is not empty with JS off; pipeline-map is 170 KB on the wire. Its report is in the session's progress note `advisor-ux-uplift.md`.
+
+**Result (2026-12-07, #1867):** Website UX 9.4 (A), up from 8.0 (B-); every area at 8 or more, measured by `make ux-measure` on the live site at `9df3a8b9` (Navigation, Layout, Mobile, Accessibility, Consistency and Links 10, Clarity 9, Weight 8, Content 8). Part of the rise is the change of method: the script measures what a phone shows, where the agents had each counted their own way.
 
 ## Owner decisions (2026-12-07)
 
@@ -63,9 +64,20 @@ Measured on a build from origin/main at 15:45 on 2026-12-07. Each fix is a rule 
 5. The lane workflow moves a lane's ETA itself at each step (review start, fix round, CI wait, land), so hand notes are left for real blockers (73 hand notes against 97 worktree events).
 6. The minute build raises one notice to the owner when the build is stale or GitHub is unreachable, through the existing notification path if there is one.
 
+## Retro
+
+- What worked: the scoring script came first, and after it every lane had one number to move. A full measure costs minutes, so the site was measured after each deploy and drops showed at once. Lanes ran five at a time with no merge conflict.
+- Measuring rules were wrong three times before the site was (fragments a page resolves in script, links inside closed details, targets under a sticky bar). Each was fixed in the probe with a test, never in the thresholds.
+- Two lane reports were wrong: U-L13 called three failing tests pre-existing (they passed on main), and a lane's 375 px screenshots were cropped by desktop Chrome. Check failures against main and trust the script's phone emulation over desktop screenshots.
+- A shared-selector CSS change (`td a`) reached running text on other pages and needed U-L1d. CSS on shared selectors takes a high review and a look at other pages.
+- The guard loosening in U-L9 drew three important findings; the two-failed-reviews rule stopped it and the owner dropped it.
+- Page-only PRs named a lane in their body (#1842, #1848, #1849), so the portal tied them to lanes they did not build. A PR that only edits the project page names no lane.
+
 ## Next
 
-1. Wave A, now: U-L0, U-L4 (research first), U-L5, U-L7, U-L8.
-2. U-L12 once #1845 merges, then U-L13.
-3. Wave B, once U-L0's rules are frozen and its baseline is in: U-L1, U-L2, U-L3, U-L6, U-L9. U-L2's image work waits for U-L8.
-4. Wave C: one site deploy shown live, the script on the full site, U-L10, then U-L11.
+Follow-ups for a later wave:
+
+1. Clarity 9: behind/wiring and pipeline-map show little with JS off.
+2. Weight 8: seven pages over 500 KB after a full scroll (behind/layout-docs 1.5 MB, /build/, /behind/, briefing and others), mostly many photos; a show-more like /photos/ would be a new look.
+3. Review nits not yet verified: owner_notify's DRY run writes the stale reading; build warnings carry a delivered notice; next_batch across a DST change; land.py's log_merge catches too little; dependabot_batch's log append outside its try; waits_on matches any "waits on" sentence; a paused page's dated Status note read as its wait.
+4. Preview servers left by lanes on ports 8777 and 8791 to 8798 (the kill guard refused the session).
