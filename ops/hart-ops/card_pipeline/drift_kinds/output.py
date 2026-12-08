@@ -21,8 +21,12 @@ def totals(sides: list[Side], kind: str) -> dict[str, int]:
     }
 
 
+def kinds(sides: list[Side]) -> list[str]:
+    return list(dict.fromkeys([*registry.names(), *(side.kind for side in sides)]))
+
+
 def summary(sides: list[Side]) -> dict[str, object]:
-    out: dict[str, object] = {kind: totals(sides, kind) for kind in registry.names()}
+    out: dict[str, object] = {kind: totals(sides, kind) for kind in kinds(sides)}
     out["sides"] = [asdict(s) | {"drift": s.drift} for s in sides]
     return out
 
@@ -34,7 +38,7 @@ def listed(values: list[str], show_all: bool) -> str:
 
 
 def report(sides: list[Side], show_all: bool = False) -> list[str]:
-    lines = ["Drift of the loco and car masters (identity fields only; session state is not drift)"]
+    lines = ["Drift of the masters against their copies (identity fields only; session state is not drift)"]
     for side in sides:
         lines.append(f"\n{side.kind}: {side.name} ({side.path})")
         if not side.compared:
@@ -52,7 +56,7 @@ def report(sides: list[Side], show_all: bool = False) -> list[str]:
         lines += [f"    {d['car_id']} {d['field']}: master={d['repo']!r} there={d['tool']!r}" for d in shown]
         if len(side.mismatches) > len(shown):
             lines.append(f"    +{len(side.mismatches) - len(shown)} more (--all)")
-    for kind in registry.names():
+    for kind in kinds(sides):
         t = totals(sides, kind)
         lines.append(
             f"\nTotal {kind}s: {t['missing']} missing, {t['extra']} not in the master, {t['mismatches']} field differences, "
