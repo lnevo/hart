@@ -193,7 +193,7 @@ class PhotoSkip(base.FullBuild):
         # The key hashes whole files, so a helper the group calls (portal_common._source, _archive_px) counts too.
         self.assertEqual(
             {p.name for p in photos.PHOTO_CODE_FILES},
-            {"portal_photos.py", "portal_common.py", "share_cards.py", "portal_thumb_webp.py"},
+            {"portal_photos.py", "portal_common.py", "share_cards.py", "portal_thumb_webp.py", "portal_webp.py"},
         )
         copies = []
         for path in photos.PHOTO_CODE_FILES:
