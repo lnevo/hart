@@ -186,7 +186,7 @@ label = "block_log.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/block_log.py"
-desc = "Shared by main_guard, edit_guard and subagent_guard: the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 300 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl."
+desc = "Shared by main_guard, edit_guard and subagent_guard: the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl."
 links = [
   { to = ".claude/hooks/main_guard.py", label = "imports" },
   { to = ".claude/hooks/edit_guard.py", label = "imports" },
