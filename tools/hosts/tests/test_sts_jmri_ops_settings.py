@@ -1,0 +1,59 @@
+"""Restore and save of the STS jmri_ops settings copy (docs/ops/STS_TO_JMRI.md, ruling R26)."""
+
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/hosts")
+import sts_jmri_ops_settings as tool  # noqa: E402
+
+TRACKED = "http://RPi-JMRI.local:12080"
+LIVE = "http://10.1.2.3:12080"
+
+
+def settings(url: str) -> str:
+    return tool.dump({"version": 1, "connection": {"url": url, "timeout": 30}, "map": {"locations": {"Ä": {}}}})
+
+
+class StsJmriOpsSettingsTest(unittest.TestCase):
+    def test_the_repo_copy_holds_the_tracked_url(self) -> None:
+        text = tool.SETTINGS.read_text(encoding="utf-8")
+        self.assertEqual(tool.tracked_url(), TRACKED)
+        self.assertEqual(json.loads(text)["connection"]["url"], TRACKED)
+        self.assertEqual(tool.dump(json.loads(text)), text, "save would reformat the repo copy")
+
+    def test_live_url_takes_the_environment_then_hart_env_without_json(self) -> None:
+        self.assertEqual(tool.live_url({"HART_JMRI_JSON": LIVE + "/json/"}, {}), LIVE)
+        self.assertEqual(tool.live_url({}, {"JMRI_JSON": LIVE + "/json"}), LIVE)
+        self.assertEqual(tool.live_url({"HART_JMRI_JSON": LIVE}, {"HART_JMRI_JSON": TRACKED}), LIVE)
+
+    def test_live_url_stops_when_nothing_sets_it(self) -> None:
+        with self.assertRaises(SystemExit) as stop:
+            tool.live_url({}, {})
+        self.assertIn("tools/env/hart.env", str(stop.exception))
+
+    def test_restore_then_save_gives_back_the_repo_copy(self) -> None:
+        tracked = settings(TRACKED)
+        pasted = tool.restore(tracked, LIVE)
+        self.assertEqual(json.loads(pasted)["connection"], {"url": LIVE, "timeout": 30})
+        self.assertEqual(tool.save(pasted, TRACKED), tracked)
+
+    def test_save_refuses_another_port_or_no_url(self) -> None:
+        with self.assertRaises(SystemExit):
+            tool.save(settings("http://10.1.2.3:8080"), TRACKED)
+        with self.assertRaises(SystemExit):
+            tool.save('{"connection": {}}', TRACKED)
+        with self.assertRaises(SystemExit):
+            tool.save("not json", TRACKED)
+
+
+if __name__ == "__main__":
+    unittest.main()
