@@ -1,5 +1,3 @@
-"""lcos_nodes.csv, the LCOS node master: each node's stable id, level, area and radio address."""
-
 from __future__ import annotations
 
 import re
@@ -13,9 +11,6 @@ from .railroad_facts import _int, _where, read_rows
 
 @dataclass(frozen=True)
 class LcosNode:
-    """An LCOS node (lcos_nodes.csv, every level): node_id is its stable key (node:west-main-a); node, also .address,
-    is its radio address. Staging's rows are as built (inventory v86); main and upper's build_device_map.py hands out."""
-
     line: int
     level: Level
     area: str

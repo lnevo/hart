@@ -1,5 +1,3 @@
-"""hartlib.lcos_nodes on small fixtures: lcos_nodes.csv's node_id, level, area and address."""
-
 from __future__ import annotations
 
 import sys
