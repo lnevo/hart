@@ -243,7 +243,7 @@ links = [
   { to = "ops/hart-ops/bin/cars", label = "compare, sync read" },
   { to = "tools/hosts/deploy/stage.sh", label = "operations/*.xml" },
   { to = "tools/hosts/deploy/ship_mac.sh", label = "install_ops_files.sh" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car and engine rosters (make drift)" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car, engine, train and location rosters (make drift)" },
 ]
 
 [[node]]
@@ -736,6 +736,7 @@ path = "ops/hart-ops/data/trains.csv"
 desc = "Train master keyed on train_symbol (ADR-039): CATS name, the road and card number of the train cards, engine, font, runs_job, on_desks (no for the Operations Pro staging trains), the Operations Pro name when it differs; column rules in trains.columns.csv."
 links = [
   { to = "ops/hart-ops/card_pipeline/train_cards.py", label = "road, card number" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "train master (make drift)" },
 ]
 
 [[node]]
@@ -764,6 +765,7 @@ links = [
   { to = "www/data/industries.json", label = "industry_id", side = "check" },
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet industries" },
   { to = "tools/hartlib/src/hartlib/map_revision.py", label = "spot sheet names, via crew_master.build" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "industry master (make drift)" },
 ]
 
 [[node]]
@@ -777,6 +779,7 @@ links = [
   { to = "external/sts-helpers/seed/inputs", label = "copy" },
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet spot cars (industry_facts)" },
   { to = "ops/hart-ops/publications", label = "spot sheet spot cars (industry_facts.py)" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "spot master, via industry_facts (make drift)" },
 ]
 
 [[node]]
@@ -986,7 +989,7 @@ label = "drift.py"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/drift.py"
-desc = "make drift (ADR-039 phase 2, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters, and the car master image_metadata.csv against HART_MergedCarRoster.xml and both Operations Pro car rosters. Lists per copy the records missing there, the records not in the master and the identity fields that differ (road, number, type, DCC address); session state is not drift. Text, or a JSON summary with JSON=. Reads only."
+desc = "make drift (ADR-039 phases 2 and 3, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters; the car master image_metadata.csv against HART_MergedCarRoster.xml and both Operations Pro car rosters; the train master trains.csv against OperationsTrainRoster.xml (lead engine road and model) and the built CATS list hart_trains.csv; the industry master industries.csv and spot_assignments.csv against the locations and tracks of OperationsLocationRoster.xml. Lists per copy the records missing there, the records not in the master and the identity fields that differ; session state is not drift. Text, or a JSON summary with JSON=. Reads only."
 links = [
   { to = "ops/hart-ops/card_pipeline/drift_kinds", label = "kinds (registry.py)" },
 ]
@@ -997,7 +1000,7 @@ label = "drift_kinds/"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/drift_kinds"
-desc = "The parts of make drift: core.py (Side, Kind, the missing, extra, field and duplicate comparison, COPY_NOTES), one module per kind (loco.py, car.py), sts.py (STS copies not compared), registry.py (KINDS in report order; a new kind is a module with a KIND and one line there) and output.py (text report, JSON summary, LIMIT)."
+desc = "The parts of make drift: core.py (Side, Kind, the missing, extra, field and duplicate comparison, COPY_NOTES), one module per kind (loco.py, car.py, train.py, industry.py, spot.py; an Operations Pro location is an industry's by name, public_name or the block colour of its comment against sts_locations.csv, and a track is a spot by its Usage), sts.py (STS copies not compared), registry.py (KINDS in report order; a new kind is a module with a KIND and one line there) and output.py (text report, JSON summary, LIMIT)."
 
 [[node]]
 id = "ops/hart-ops/publications/crew_master.py"
@@ -1236,6 +1239,7 @@ links = [
   { to = "ops/hart-ops/publications", label = "spot sheet spots and parties (industry_facts.py)" },
   { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
   { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "industry colours (make drift)" },
 ]
 
 [[node]]

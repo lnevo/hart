@@ -8,6 +8,7 @@ from drift_kinds import registry
 from drift_kinds.core import Side
 
 LIMIT = 20
+PLURAL = {"industry": "industries"}
 
 
 def totals(sides: list[Side], kind: str) -> dict[str, int]:
@@ -34,7 +35,7 @@ def listed(values: list[str], show_all: bool) -> str:
 
 
 def report(sides: list[Side], show_all: bool = False) -> list[str]:
-    lines = ["Drift of the loco and car masters (identity fields only; session state is not drift)"]
+    lines = ["Drift of the masters (identity fields only; session state is not drift)"]
     for side in sides:
         lines.append(f"\n{side.kind}: {side.name} ({side.path})")
         if not side.compared:
@@ -53,9 +54,9 @@ def report(sides: list[Side], show_all: bool = False) -> list[str]:
         if len(side.mismatches) > len(shown):
             lines.append(f"    +{len(side.mismatches) - len(shown)} more (--all)")
     for kind in registry.names():
-        t = totals(sides, kind)
+        t, plural = totals(sides, kind), PLURAL.get(kind, kind + "s")
         lines.append(
-            f"\nTotal {kind}s: {t['missing']} missing, {t['extra']} not in the master, {t['mismatches']} field differences, "
+            f"\nTotal {plural}: {t['missing']} missing, {t['extra']} not in the master, {t['mismatches']} field differences, "
             f"{t['duplicates']} listed twice, {t['not_compared']} copies not compared"
         )
     return lines
