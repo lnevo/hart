@@ -34,7 +34,7 @@ LANE_LINE = re.compile(
     r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
 )
 LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+(" + ID + r")\b(?!-)")
-LANE_ID = re.compile(r"^[A-Za-z0-9][\w.-]*$")
+LANE_ID = events.LANE_ID
 ETA = re.compile(r"^(?:([A-Za-z]{3,9}) |(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):?(\d{2})$")
 RELATIVE = re.compile(r"^\+(\d{1,4})m$")
 MERGED_NOTE = re.compile(r"merged #\d+", re.I)  # why: tools/status/work.py ends a lane on such a note too
@@ -464,7 +464,8 @@ def pr_lanes(prs: list[dict[str, Any]]) -> dict[tuple[str, str], Lane]:
 
 
 def event_key(ev: dict[str, Any], branches: dict[str, tuple[str, str]]) -> tuple[str, str] | None:
-    named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
+    lane = str(ev.get("lane") or "")
+    named = (str(ev.get("project") or ""), lane if events.plain_lane(lane) else "")  # why: an old "S1b 2" is no lane
     branch = str(ev.get("branch") or "")
     kind = ev.get("kind")
     if all(named):
@@ -485,7 +486,7 @@ def apply_lane_event(lanes: dict[tuple[str, str], Lane], key: tuple[str, str], e
         return
     if status in ENDED:
         lanes.pop(key, None)
-    elif status in ("running", "blocked") and all(named):
+    elif status in ("running", "blocked") and all(named) and events.plain_lane(named[1]):
         lanes.setdefault(key, Lane(*named)).state = "blocked" if status == "blocked" else "running"
 
 
@@ -496,6 +497,7 @@ def lane_states(
     lanes = pr_lanes(prs)
     etas: dict[tuple[str, str], str] = {}
     branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a removal by branch only
+    ended: set[tuple[str, str]] = set()
     timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
     for _, ev in sorted(timed, key=lambda t: t[0]):
         key = event_key(ev, branches)
@@ -504,8 +506,13 @@ def lane_states(
         kind = ev.get("kind")
         if kind == "note" and ev.get("eta"):
             etas[key] = str(ev["eta"])  # why: a note may come before the lane's first event
+            # why: a lane workflow agent's harness worktree logs no make wt event; its first ETA note starts the lane
+            if key not in lanes and key not in ended and not ev.get("blocker") and not ev.get("source"):
+                lanes[key] = Lane(str(ev["project"]), str(ev["lane"]))
         if kind in ("worktree", "lane"):
             apply_lane_event(lanes, key, ev)
+            if str(ev.get("status") or "") in ENDED:
+                ended.add(key)
     for key, eta in etas.items():
         if key in lanes:
             lanes[key].eta = eta
@@ -737,6 +744,8 @@ def post_note(note: Note) -> list[str]:
     text, project, lane, eta, blocker, what = note
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
+    if lane.strip() and not LANE_ID.match(lane.strip()):
+        raise LaneError(f"LANE={lane.strip()!r} is not a lane id: one word such as P-L16, G7 or S1b, no spaces")
     slug = require_project(project) if project.strip() else ""
     when = resolve_eta(eta) if eta.strip() else ""
     try:

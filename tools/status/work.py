@@ -389,6 +389,8 @@ def apply_lane_note(ln: Lane, ev: dict[str, Any]) -> None:
     ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
     if ev.get("blocker"):
         ln.status = "blocked"
+    elif ln.status == "queued" and ev.get("eta") and "source" not in ev:
+        ln.status = "running"  # why: as lanes.lane_states; a workflow agent's worktree logs no make wt event
     if MERGED_NOTE.match(ev.get("text", "")):
         ln.status, ln.blocker = "merged", ""
     elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
@@ -463,7 +465,8 @@ class ProjectBuilder:
         if ev.get("project"):  # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
             branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
             lid = ev.get("lane") or branch_lane_id
-            return ev["project"], "" if close_rules.event_lane(lid) else lid
+            # why: an old event with lane "S1b 2" (a shell word-split) counts for its project, never as a lane
+            return ev["project"], "" if close_rules.event_lane(lid) or not events.plain_lane(lid) else lid
         return by_branch
 
     def add_event(self, ev: dict[str, Any]) -> None:

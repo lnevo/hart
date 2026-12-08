@@ -222,7 +222,27 @@ class States(unittest.TestCase):
             ev("note", 30, project="process-reset", lane="P-L5", eta="22:00"),
         ]
         found = {ln.id: ln for ln in lanes.lane_states([], evs, NOW)["process-reset"]}
-        self.assertEqual([(k, v.eta) for k, v in found.items()], [("P-L9", "21:00")])
+        # why: P-L5's ETA note with no worktree event is a lane workflow's build, so it runs
+        self.assertEqual(
+            [(k, v.state, v.eta) for k, v in found.items()],
+            [("P-L5", "running", "22:00"), ("P-L9", "running", "21:00")],
+        )
+
+    def test_a_build_note_starts_a_lane_but_not_after_it_ended_or_as_a_blocker(self) -> None:
+        evs = [
+            ev("worktree", 50, project="process-reset", lane="P-L1", branch="b1"),
+            ev("worktree", 40, branch="b1", status="done"),
+            ev("note", 30, project="process-reset", lane="P-L1", eta="21:00"),
+            ev("note", 20, project="process-reset", lane="P-L2", eta="21:00", blocker="waits on #1"),
+            ev("note", 10, project="process-reset", lane="P-L3", eta="21:00", source="eta"),
+        ]
+        self.assertEqual({}, lanes.lane_states([], evs, NOW))
+
+    def test_a_lane_id_with_a_space_is_no_lane(self) -> None:
+        evs = [ev("note", 5, project="process-reset", lane="S1b 2", eta="21:00")]
+        self.assertEqual({}, lanes.lane_states([], evs, NOW))
+        with self.assertRaises(lanes.LaneError):
+            lanes.post_note(lanes.Note("build started", "process-reset", "S1b 2", "+5m"))
 
     def test_a_lane_event_ends_or_blocks_a_lane_with_no_pr(self) -> None:
         evs = [

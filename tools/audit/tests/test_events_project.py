@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from datetime import date
 from pathlib import Path
 
@@ -43,6 +47,29 @@ class ProjectSlug(unittest.TestCase):
             got = [e["project"] for e in events.read(date(2026, 12, 5), folder)]
             self.assertIn("y", got)
             self.assertNotIn("x/y.md", got)
+
+
+class LaneId(unittest.TestCase):
+    def test_a_lane_note_or_worktree_event_refuses_a_lane_that_is_not_one_word(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for kind in ("lane", "note", "worktree"):
+                for lane in ("S1b 2", " S1b", "S1b\n", "S1b;x", "-S1"):
+                    with self.subTest(kind=kind, lane=lane), self.assertRaises(ValueError):
+                        events.append(kind, "t", folder=folder, project="code-sweep", lane=lane)
+            self.assertEqual([], list(folder.glob("*.jsonl")))
+            for lane in ("S1b", "P-L3b-docs", "G7", "Takeover-20261208"):
+                events.append("note", "t", folder=folder, project="code-sweep", lane=lane)
+            events.append("notice", "t", folder=folder, lane="S1b 2")  # why: owner_notify copies a lane it read
+            self.assertEqual(5, len(next(folder.glob("*.jsonl")).read_text().splitlines()))
+
+    def test_the_shell_command_exits_2_on_such_a_lane(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": tmp}):
+            with self.assertRaises(SystemExit) as end, contextlib.redirect_stderr(io.StringIO()) as err:
+                events.main(["lane", "x", "project=code-sweep", "lane=S1b 2", "status=running"])
+            self.assertEqual(2, end.exception.code)
+            self.assertIn("plain id", err.getvalue())
+            self.assertEqual([], list(Path(tmp).glob("*.jsonl")))
 
 
 if __name__ == "__main__":
