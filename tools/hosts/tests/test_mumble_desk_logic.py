@@ -160,7 +160,6 @@ class StaticBed(unittest.TestCase):
     def test_bed_has_no_dc_or_hum_below_the_voice_band(self) -> None:
         bed = static_bed(1000, -30.0)
         self.assertLess(abs(sum(bed) / len(bed)), 5)
-        # a 50 ms average stands in for content under 20 Hz
         step = RATE // 20
         means = [sum(bed[i : i + step]) / step for i in range(0, len(bed), step)]
         self.assertLess(max(abs(m) for m in means), 32768 * 10 ** (-30 / 20) / 10)

@@ -138,11 +138,6 @@ def should_send(gate: VoiceGate, tx: Transmitter, level_dbfs: float, playing: bo
 
 
 def static_bed(ms: int, level_dbfs: float, seed: int = 1, low_hz: float = 300.0, high_hz: float = 3000.0) -> list[int]:
-    """Soft static at an RMS level, kept to the voice band.
-
-    The radio cable keys on sound and drops in the pauses of speech; a faint bed under the
-    dispatcher's voice holds it keyed (stage 1 test, 2026-12-08).
-    """
     n = RATE * ms // 1000
     rng = random.Random(seed)
     hp = math.exp(-2 * math.pi * low_hz / RATE)
@@ -163,7 +158,6 @@ def static_bed(ms: int, level_dbfs: float, seed: int = 1, low_hz: float = 300.0,
 
 
 def voice_level(samples: list[int], gain_db: float, ceiling_dbfs: float) -> list[int]:
-    """A dispatcher's audio turned down and held under a ceiling: louder audio overdrives the cable."""
     gain = 10 ** (gain_db / 20)
     top = int(32767 * 10 ** (ceiling_dbfs / 20))
     return [max(-top, min(top, round(s * gain))) for s in samples]
