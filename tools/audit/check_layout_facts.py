@@ -104,7 +104,7 @@ from layout_facts_levels import (  # noqa: E402,F401
     staging_mast_rows,
 )
 from layout_facts_tables import Tables, check_tables, desk_leg, part_map  # noqa: E402,F401
-from layout_facts_uss import check_ctc_buttons, check_uss_panel, occupancy_sensors, uss_panel  # noqa: E402
+from layout_facts_uss import UssPanel, check_ctc_buttons, check_uss_panel, occupancy_sensors, uss_panel  # noqa: E402
 from layout_facts_xml import LayoutFactsError, parse  # noqa: E402,F401
 
 # Differences already reported to the owner and accepted, each by its exact message.
@@ -161,7 +161,7 @@ def run(
     cells = facts.load_uss_cells(data)  # the board's grid, frozen from the hand-wired desk (uss_board_cells.csv)
     gui_text = Path(gui).read_text(encoding="utf-8")
     for label, text in (("GUIObjects.xml", gui_text), ("tables.xml USS panel", uss_text)):
-        check_uss_panel(label, uss_panel(text), switches, gen, cells, r)
+        check_uss_panel(UssPanel(label, uss_panel(text)), switches, gen, cells, r)
     return r
 
 

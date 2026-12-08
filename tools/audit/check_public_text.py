@@ -130,6 +130,54 @@ def rewrite_core(path: Path) -> None:
     shutil.move(tmp_path, path)
 
 
+def _name_problems(text: str, rel: str) -> list[str]:
+    out = []
+    if contains_private_name(text):
+        out.append(f"private name in {rel}")
+    if personal_email(text):
+        out.append(f"personal email address in {rel}")
+    return out
+
+
+def _office_problems(path: Path, rel: str, fix: bool) -> list[str]:
+    try:
+        with zipfile.ZipFile(path) as z:
+            core = z.read("docProps/core.xml").decode("utf-8", "ignore") if "docProps/core.xml" in z.namelist() else ""
+        text = office_text(path)
+    except zipfile.BadZipFile as exc:  # a damaged file should not hide the others
+        return [f"cannot read {rel}: {exc}"]
+    out = []
+    people = {t: v for t, v in authors(core).items() if v not in TOOL_AUTHORS}
+    if people and fix:
+        rewrite_core(path)
+        print(f"fixed author fields: {rel}")
+    elif people:
+        out.append(f"author name in {rel} ({', '.join(people)}); run with --fix")
+    return out + _name_problems(text, rel)
+
+
+def _pdf_problems(path: Path, rel: str) -> list[str] | None:
+    try:
+        pdf = pdf_text(path)
+    except Exception as exc:  # a damaged PDF should not hide the others
+        return [f"cannot read {rel}: {exc}"]
+    if pdf is None:
+        return None
+    return _name_problems(pdf, rel)
+
+
+def _text_problems(path: Path, rel: str) -> list[str]:
+    size = path.stat().st_size
+    with path.open("rb") as fh:
+        head = fh.read(8000)
+    if b"\0" in head:
+        return []  # binary
+    if size > MAX_TEXT:
+        return [f"cannot check {rel}: {size} bytes of text, over the {MAX_TEXT}-byte limit"]
+    data = path.read_bytes()
+    return _name_problems(data.decode("utf-8", "ignore"), rel)
+
+
 def problems(files: list[str], fix: bool = False) -> list[str]:
     out = []
     pdf_skipped = 0
@@ -138,56 +186,15 @@ def problems(files: list[str], fix: bool = False) -> list[str]:
         if not path.is_file() or path.is_symlink():
             continue
         if path.suffix.lower() in OFFICE:
-            try:
-                with zipfile.ZipFile(path) as z:
-                    core = (
-                        z.read("docProps/core.xml").decode("utf-8", "ignore")
-                        if "docProps/core.xml" in z.namelist()
-                        else ""
-                    )
-                text = office_text(path)
-            except zipfile.BadZipFile as exc:  # a damaged file should not hide the others
-                out.append(f"cannot read {rel}: {exc}")
-                continue
-            people = {t: v for t, v in authors(core).items() if v not in TOOL_AUTHORS}
-            if people and fix:
-                rewrite_core(path)
-                print(f"fixed author fields: {rel}")
-            elif people:
-                out.append(f"author name in {rel} ({', '.join(people)}); run with --fix")
-            if contains_private_name(text):
-                out.append(f"private name in {rel}")
-            if personal_email(text):
-                out.append(f"personal email address in {rel}")
-            continue
-        if path.suffix.lower() == ".pdf":
-            try:
-                pdf = pdf_text(path)
-            except Exception as exc:  # a damaged PDF should not hide the others
-                out.append(f"cannot read {rel}: {exc}")
-                continue
-            if pdf is None:
+            out += _office_problems(path, rel, fix)
+        elif path.suffix.lower() == ".pdf":
+            found = _pdf_problems(path, rel)
+            if found is None:
                 pdf_skipped += 1
-                continue
-            if contains_private_name(pdf):
-                out.append(f"private name in {rel}")
-            if personal_email(pdf):
-                out.append(f"personal email address in {rel}")
-            continue
-        size = path.stat().st_size
-        with path.open("rb") as fh:
-            head = fh.read(8000)
-        if b"\0" in head:
-            continue  # binary
-        if size > MAX_TEXT:
-            out.append(f"cannot check {rel}: {size} bytes of text, over the {MAX_TEXT}-byte limit")
-            continue
-        data = path.read_bytes()
-        text = data.decode("utf-8", "ignore")
-        if contains_private_name(text):
-            out.append(f"private name in {rel}")
-        if personal_email(text):
-            out.append(f"personal email address in {rel}")
+            else:
+                out += found
+        else:
+            out += _text_problems(path, rel)
     if pdf_skipped:
         if os.environ.get("CI"):
             out.append(f"pypdf not installed: {pdf_skipped} PDFs unchecked")
