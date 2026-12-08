@@ -260,7 +260,12 @@ def stale_reading(
 ) -> list[Notice]:
     stamp, seen = read_stamp(path), read_seen(seen_path)
     found = portal_stale(stamp, now, seen)
-    if not dry_run and stamp is not None and stale(stamp, now) and (seen is None or seen.get("built") != stamp["built"]):
+    if (
+        not dry_run
+        and stamp is not None
+        and stale(stamp, now)
+        and (seen is None or seen.get("built") != stamp["built"])
+    ):
         tmp = seen_path.with_suffix(".tmp")
         tmp.write_text(json.dumps({"built": stamp["built"], "at": now.isoformat(timespec="seconds")}), encoding="utf-8")
         os.replace(tmp, seen_path)
