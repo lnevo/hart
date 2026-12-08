@@ -258,11 +258,13 @@ class IgnoredBoxTest(unittest.TestCase):
         nodes = {p: p for p in (*files, "tools/audit/check_agent_docs.py")}
         edges = GEN.doc_edges(
             nodes,
-            frozenset({"AGENTS.md", "wiki/AGENTS_GIT.md"}),
-            files.__getitem__,
+            GEN.DocSource(
+                frozenset({"AGENTS.md", "wiki/AGENTS_GIT.md"}),
+                files.__getitem__,
+                ignored=lambda p: p == "wiki/STATUS.md",
+            ),
             ["AGENTS.md"],
             "tools/audit/check_agent_docs.py",
-            ignored=lambda p: p == "wiki/STATUS.md",
         )
         pairs = {(e["from"], e["to"]) for e in edges}
         self.assertIn(("wiki/new.md", "wiki/AGENTS_GIT.md"), pairs)

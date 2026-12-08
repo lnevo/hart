@@ -16,8 +16,8 @@ Two files copy it, and this check holds them to it:
 - the lineage charts (``www/data/*-lineage.json``, read by ``www/js/lineage.js``): each card with a logo
   cites a catalogue row of collection ``logo`` in ``logo_id``, and its ``logo`` is that row's ``path``.
 
-``serve_portal.py`` edits through ``sync_item`` and ``drop_item``, so a title, caption or credit fixed on the
-local Photos page changes the catalogue too.
+``serve_portal.py`` edits through ``synced``, ``dropped`` and ``save`` (checks both, writes the catalogue first),
+so a title, caption or credit fixed on the local Photos page changes the catalogue too.
 
     python3 www/scripts/archive_catalogue.py           # check; exit 1 on a difference
     python3 www/scripts/archive_catalogue.py --write   # set each lineage card's logo from its logo_id
@@ -29,7 +29,10 @@ import argparse
 import csv
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path[:0] = [
@@ -40,6 +43,7 @@ from hartlib import paths  # noqa: E402
 ROOT = paths.REPO_ROOT
 WWW = ROOT / "www"
 CATALOGUE = Path(__file__).resolve().parent / "archive_catalogue.csv"
+SIDECAR = CATALOGUE.with_name("archive_catalogue.columns.csv")
 ARCHIVE = WWW / "data" / "archive.json"
 LINEAGE_GLOB = "*-lineage.json"
 
@@ -77,12 +81,16 @@ def read(path: Path = CATALOGUE) -> list[dict]:
         return list(csv.DictReader(fh))
 
 
-def write(rows: list[dict], path: Path = CATALOGUE) -> None:
-    tmp = path.with_suffix(".csv.tmp")
-    with tmp.open("w", newline="", encoding="utf-8") as fh:
+def _write_csv(rows: list[dict], path: Path) -> None:
+    with path.open("w", newline="", encoding="utf-8") as fh:
         out = csv.DictWriter(fh, COLUMNS, lineterminator="\n")
         out.writeheader()
         out.writerows({c: row.get(c, "") for c in COLUMNS} for row in rows)
+
+
+def write(rows: list[dict], path: Path = CATALOGUE) -> None:
+    tmp = path.with_suffix(".csv.tmp")
+    _write_csv(rows, tmp)
     os.replace(tmp, path)
 
 
@@ -97,23 +105,71 @@ def row_for(item: dict, collection: str = "archive") -> dict:
     return {**dict.fromkeys(COLUMNS, ""), **row, "collection": collection}
 
 
-def sync_item(item: dict, path: Path = CATALOGUE) -> None:
-    """Write an archive item's catalogue fields into its row, adding the row when it is new."""
-    rows = read(path)
+class IdClash(ValueError):
+    pass
+
+
+# why: a new archive id that is a logo row's id must not overwrite that row (synced raises IdClash)
+def synced(rows: list[dict], item: dict) -> list[dict]:
     new = row_for(item)
-    for row in rows:
+    out = [dict(r) for r in rows]
+    for row in out:
         if row["id"] == new["id"]:
+            if row["collection"] != "archive":
+                raise IdClash(f"id {new['id']!r} is a {row['collection']} row of the catalogue")
             row.update({c: new[c] for c in ARCHIVE_FIELDS})
             break
     else:
-        rows.append(new)
-    write(rows, path)
+        out.append(new)
+    return out
 
 
-def drop_item(item_id: str, path: Path = CATALOGUE) -> None:
-    """Remove an archive item's row (it left the archive, as when it moves to the layout photos)."""
-    rows = read(path)
-    write([r for r in rows if not (r["id"] == item_id and r["collection"] == "archive")], path)
+def dropped(rows: list[dict], item_id: str) -> list[dict]:
+    return [r for r in rows if not (r["id"] == item_id and r["collection"] == "archive")]
+
+
+def sidecar_problems(staged: Path) -> list[str]:
+    # why: check_data runs as a program on copies side by side, as the site build imports nothing from tools/ops
+    with tempfile.TemporaryDirectory() as d:
+        shutil.copyfile(staged, Path(d) / CATALOGUE.name)
+        side = Path(d) / SIDECAR.name
+        shutil.copyfile(SIDECAR, side)
+        run = subprocess.run(
+            [sys.executable, str(ROOT / "tools/ops/check_data.py"), str(side)], capture_output=True, text=True
+        )
+    if run.returncode == 0:
+        return []
+    head = f"check_data: {side}: "
+    found = [line.removeprefix(head) for line in run.stderr.splitlines() if line.startswith(head)]
+    return found or [run.stderr.strip() or f"check_data exited {run.returncode}"]
+
+
+def save(
+    rows: list[dict],
+    data: dict,
+    catalogue: Path = CATALOGUE,
+    archive: Path = ARCHIVE,
+    also: dict[Path, object] | None = None,
+) -> list[str]:
+    # why: nothing is written unless both pass; the master is replaced before archive.json and `also` (ADR-039)
+    staged = catalogue.with_suffix(".csv.tmp")
+    _write_csv(rows, staged)
+    try:
+        problems = sidecar_problems(staged) + check_rows(rows) + check_archive(rows, data)
+    except BaseException:
+        staged.unlink()
+        raise
+    if problems:
+        staged.unlink()
+        return problems
+    temps = [(staged, catalogue)]
+    for path, value in [(archive, data), *(also or {}).items()]:
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temps.append((tmp, path))
+    for tmp, path in temps:
+        os.replace(tmp, path)
+    return []
 
 
 def _cards(node):
