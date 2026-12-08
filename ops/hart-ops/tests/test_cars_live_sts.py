@@ -164,6 +164,8 @@ class OperatingReasonTests(unittest.TestCase):
     def test_clear_set_and_unreadable(self):
         self.assertIsNone(self.run_status(1, "not operating"))
         self.assertEqual(self.run_status(0, "operating: by=o since=t reason=speed run"), "speed run")
+        self.assertEqual(self.run_status(0, "operating: by=o since=t reason="), "set, no reason given")
+        self.assertEqual(self.run_status(0, ""), "set, no reason given")
         with self.assertRaises(car_live_sts.LiveStsError):
             self.run_status(2, "usage")
 

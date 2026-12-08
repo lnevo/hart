@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 
-from drift_kinds.core import Found, Kind, Side, attrs_by_id, compare
+from drift_kinds.core import Found, Kind, Side, attrs_by_id, compare, copy_path
 
 from car_repo import HART_ROOT
 from hartlib import operations
@@ -41,12 +41,13 @@ def roster_want(row: Mapping[str, str]) -> dict[str, str]:
 def loco_sides(
     master: Path = LOCO_MASTER, decoderpro: Path = DECODERPRO, engine_rosters: tuple[Path, ...] = ENGINE_ROSTERS
 ) -> list[Side]:
+    decoderpro = copy_path(decoderpro)
     rows = [asdict(loco) for loco in operations.read_locos(master).values()]
     by_roster = {row["roster_id"]: roster_want(row) for row in rows}
     roster_fields = {a: a for a in ROSTER_LOCO_FIELDS.values()}
     sides = [compare("loco", "DecoderPro roster", decoderpro, by_roster, roster_attrs(decoderpro), roster_fields)]
     engines = {attrs["id"]: attrs for attrs in map(engine_element, rows)}
-    for path in engine_rosters:
+    for path in map(copy_path, engine_rosters):
         tool = attrs_by_id(path, "engine")
         sides.append(compare("loco", "Operations Pro engines", path, engines, tool, ENGINE_FIELDS))
     return sides
