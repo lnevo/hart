@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import sys
 import unittest
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +20,6 @@ hartlib.root.use("tools/status", "tools/agent")
 import summary  # noqa: E402
 import work  # noqa: E402
 
-SINCE = date(2026, 11, 16)
 DONE = "# Mast sheets\n\nStatus: done (2026-12-07)\n"
 ACTIVE = "# Mast sheets\n\nStatus: active\n"
 
@@ -65,7 +63,7 @@ PRS = [pr(6, "b6", "MERGED"), pr(7, "b7", "OPEN")]
 
 class ClosedLanes(unittest.TestCase):
     def states(self, pages: dict[str, str], archived: dict[str, str] | None = None) -> dict[str, str]:
-        (p,) = work.build_projects(EVS, PRS, pages, SINCE, archived)
+        (p,) = work.build_projects(EVS, PRS, pages, archived)
         return {ln.id: ln.status for ln in p.lanes}
 
     def test_a_done_page_closes_every_lane_not_merged_done_failed_or_with_an_open_pr(self) -> None:
@@ -100,7 +98,7 @@ class ClosedLanes(unittest.TestCase):
         )
 
     def test_a_closed_lane_keeps_no_eta_or_blocker_and_the_events_stay(self) -> None:
-        (p,) = work.build_projects(EVS, PRS, {"p": DONE}, SINCE)
+        (p,) = work.build_projects(EVS, PRS, {"p": DONE})
         l1 = next(ln for ln in p.lanes if ln.id == "L1")
         self.assertEqual((l1.eta, l1.eta_at, l1.blocker), ("", "", ""))
         self.assertEqual(len(p.timeline), len(EVS), "the timeline keeps every event")

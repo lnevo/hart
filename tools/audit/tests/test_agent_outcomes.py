@@ -20,6 +20,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent")
 
 import agent_outcomes as ao  # noqa: E402
+import friction  # noqa: E402
 import report_cards as rc  # noqa: E402
 
 TODAY = datetime.date(2026, 12, 6)
@@ -202,17 +203,31 @@ class Collect(unittest.TestCase):
             blocks["split_by_rule"],
             {"subagent_guard: git-write": {"real": 1, "false": 1}, "main_guard: main-checkout": {"test": 1}},
         )
-        self.assertEqual(got["unreadable"], {"blocks": 1, "turn_limits": 0})
+        self.assertEqual(got["unreadable"], {"blocks": 1, "block_sorting": 0, "turn_limits": 0})
         self.assertEqual(got["turn_limits"], {"total": 1, "by_agent": {"P-L18 build (80 turns)": 1}})
         self.assertEqual(got["not_measured"], {})
         self.assertEqual(got["row"][:2], ["Outcomes (7 days to 06 Dec)", ""])
         self.assertEqual(
             got["row"][2],
             "1 lane PRs closed: 1 merged (0 re-landed), 0 closed unmerged; first-time share 1.0; "
-            "3 guard blocks (subagent_guard: git-write 2, main_guard: main-checkout 1): 1 real, 1 false, "
+            "3 guard blocks (subagent_guard: git-write 2, main_guard: main-checkout 1): 1 real, 1 false (0.1 a day), "
             "0 not sorted, 1 from tests; "
             "2 review findings, 1 confirmed by finding-verifier (share 0.5); 1 turn-limit stops.",
         )
+
+    def test_what_the_agent_did_next_outranks_the_command_shape(self) -> None:
+        at = datetime.datetime.fromisoformat("2026-12-05T11:00:00-05:00")
+        seen = friction.Sorted(at, UUID, "git checkout -- a.py", "git-write", "real")
+        rows = [
+            {"at": at.isoformat(), "hook": "subagent_guard", "rule": "git-write", "session": UUID, "command": c}
+            for c in ("git checkout -- a.py", "git stash list")
+        ]
+        got = ao.split_blocks(rows, SINCE, {UUID: [seen]})
+        self.assertEqual(got.by_rule, {"subagent_guard: git-write": {"real": 2}})
+        self.assertEqual(got.false_by_day, {"2026-12-05": 0})
+        got = ao.split_blocks(rows, SINCE, {})
+        self.assertEqual(got.by_rule, {"subagent_guard: git-write": {"false": 1, "real": 1}})
+        self.assertEqual(got.false_by_day, {"2026-12-05": 1})
 
     def test_a_source_that_fails_is_named_not_counted(self) -> None:
         def fetch(since: str) -> list[dict[str, Any]]:
