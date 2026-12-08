@@ -965,3 +965,25 @@ links = [
   { to = "tools/status/build.py", label = "data/layout.json" },
 ]
 
+[[node]]
+id = "tools/ops/orient_deploy.py"
+label = "orient_deploy.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/orient_deploy.py"
+desc = "orient.py's deploy lines: per host a head line (commit, date, source) and its other lines from deploy_status.sh, a list of paths after a line ending in ':' counted on that line; first_line, the first non-blank line of a message."
+links = [
+  { to = "tools/ops/orient.py", label = "summarize_deploy, first_line" },
+]
+
+[[node]]
+id = "tools/status/work_load.py"
+label = "work_load.py"
+kind = "generator"
+status = "live"
+path = "tools/status/work_load.py"
+desc = "work.py's host-load sample: this Mac's load, CPUs, Claude sessions and subagents, and every 5 minutes the Windows box's load, CPUs and remote runs over ssh."
+links = [
+  { to = "tools/status/work.py", label = "sample()" },
+]
+

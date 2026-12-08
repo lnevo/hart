@@ -8,7 +8,7 @@ import time
 import unittest
 import unittest.mock
 from contextlib import redirect_stderr
-from datetime import date, datetime, timedelta, timezone, UTC
+from datetime import datetime, timedelta, timezone, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -290,9 +290,9 @@ class CoordinatorTest(NewYorkClock):
     def test_a_takeover_event_newer_than_the_page_line_names_the_coordinator(self):
         page = PAGE.replace("Status: active\n", "Status: active\nCoordinator: hart-43, since 2026-12-05 08:00\n")
         evs = [{"at": at("09:00"), "kind": "coordinator", "project": "process-reset", "name": "hart-a7"}]
-        (p,) = work.build_projects(evs, [], {"process-reset": page}, date(2026, 11, 21))
+        (p,) = work.build_projects(evs, [], {"process-reset": page})
         self.assertEqual(p.coordinator, "hart-a7, since 2026-12-05 09:00")
-        (p,) = work.build_projects([], [], {"process-reset": page}, date(2026, 11, 21))
+        (p,) = work.build_projects([], [], {"process-reset": page})
         self.assertEqual(p.coordinator, "hart-43, since 2026-12-05 08:00")
 
 
@@ -305,7 +305,7 @@ class PrLanesInProjectsTest(NewYorkClock):
             pr(13, "agent/claude/a4", "MERGED", lane_body("P-L9"), merged=utc("15:30")),
             pr(14, "agent/claude/a5", "OPEN", lane_body("X-L1", "no-such-page")),
         ]
-        projects = work.build_projects([], prs, {"process-reset": PAGE}, date(2026, 11, 21))
+        projects = work.build_projects([], prs, {"process-reset": PAGE})
         (p,) = projects
         lanes = {ln.id: (ln.status, ln.prs) for ln in p.lanes}
         self.assertEqual(lanes, {"P-L32": ("review", [10]), "P-L7": ("review", [11, 12]), "P-L9": ("merged", [13])})
@@ -323,9 +323,7 @@ class PrLanesInProjectsTest(NewYorkClock):
                 "lane": "P-L3",
             }
         ]
-        (p,) = work.build_projects(
-            evs, [pr(1, "b1", "OPEN", lane_body("P-L99"))], {"process-reset": PAGE}, date(2026, 11, 21)
-        )
+        (p,) = work.build_projects(evs, [pr(1, "b1", "OPEN", lane_body("P-L99"))], {"process-reset": PAGE})
         self.assertEqual([ln.id for ln in p.lanes], ["P-L3"])
 
 
@@ -369,7 +367,7 @@ class AttentionChecksTest(NewYorkClock):
             pr(3, "b3", "CLOSED", checks=[run_check("FAILURE")]),
             pr(4, "b4", "OPEN", checks=[run_check("SUCCESS")]),
         ]
-        w = work.build([], prs, {}, [], NOW, None, {})
+        w = work.build(work.Logs([], prs, {}, [], main=None, archived={}), NOW)
         got = summary.build(w, None, NOW)
         self.assertEqual([a["text"][:2] for a in got["handling"]], ["#1"])
         self.assertEqual(got["attention"], [])
@@ -379,7 +377,7 @@ class AttentionChecksTest(NewYorkClock):
             pr(5, "dependabot/pip/x", "OPEN", checks=[run_check("SUCCESS"), run_check("FAILURE", name=ORDER)]),
             pr(6, "b6", "OPEN", checks=[run_check("FAILURE"), run_check("FAILURE", name=ORDER)]),
         ]
-        w = work.build([], prs, {}, [], NOW, None, {})
+        w = work.build(work.Logs([], prs, {}, [], main=None, archived={}), NOW)
         rows = {p["number"]: (p["checks"], p["warned"]) for p in w["open_prs"]}
         self.assertEqual(rows, {5: ("pass", [ORDER]), 6: ("fail", [ORDER])})
         self.assertEqual([a["url"][-2:] for a in summary.build(w, None, NOW)["handling"]], ["/6"])
@@ -394,7 +392,7 @@ class AttentionChecksTest(NewYorkClock):
 class LaneNotesTest(NewYorkClock):
     def lane_status(self, notes):
         evs = [{"at": at(t), "kind": "note", "project": "process-reset", "lane": "L1", **n} for t, n in notes]
-        (p,) = work.build_projects(evs, [], {"process-reset": PAGE}, date(2026, 11, 21))
+        (p,) = work.build_projects(evs, [], {"process-reset": PAGE})
         return next(ln for ln in p.lanes if ln.id == "L1")
 
     def test_a_blocker_stays_until_a_later_note_or_a_merge(self):
@@ -431,7 +429,7 @@ class SummaryTest(NewYorkClock):
         ]
         pages = {"process-reset": PAGE, "old": DONE_PAGE}
         main = {"status": "completed", "done_conclusion": "failure", "done_at": at("11:00"), "done_url": "run-url"}
-        data = json.loads(json.dumps(work.build(evs, prs, pages, [], NOW, main)))
+        data = json.loads(json.dumps(work.build(work.Logs(evs, prs, pages, [], main=main), NOW)))
         got = summary.build(data, SCORES, NOW)
         (line,) = got["projects"]
         self.assertEqual(line["lanes"], {"running": ["P-L40"], "review": ["P-L4", "P-L2"], "merged": ["P-L1", "P-L3"]})
@@ -453,7 +451,7 @@ class SummaryTest(NewYorkClock):
 
     def test_nothing_needs_attention_on_a_quiet_day(self):
         main = {"status": "completed", "done_conclusion": "success", "done_at": at("11:00"), "done_url": "u"}
-        data = json.loads(json.dumps(work.build([], [], {"process-reset": PAGE}, [], NOW, main)))
+        data = json.loads(json.dumps(work.build(work.Logs([], [], {"process-reset": PAGE}, [], main=main), NOW)))
         got = summary.build(data, None, NOW)
         self.assertEqual((got["attention"], got["handling"], got["main"]["state"], got["cards"]), ([], [], "green", []))
         self.assertEqual(got["totals"], {"running": 0, "review": 0, "blocked": 0, "merged_today": 0})
@@ -553,7 +551,7 @@ class LaneWhatTest(NewYorkClock):
             note("12:02", "P-L23", "Note what."),
             worktree_ev("12:03", "P-L16", "b16"),
         ]
-        (p,) = work.build_projects(evs, [], {"process-reset": LANES_PAGE}, date(2026, 11, 20))
+        (p,) = work.build_projects(evs, [], {"process-reset": LANES_PAGE})
         got = {ln.id: ln.what for ln in p.lanes}
         self.assertEqual((got["P-L5"], got["P-L23"]), ("Logged first.", "Note what."))
         self.assertTrue(got["P-L16"].startswith("Review where risk is"))
@@ -580,7 +578,7 @@ class LaneWhatTest(NewYorkClock):
             worktree_ev("12:06", "P-L23b", "b23"),
             worktree_ev("12:10", "X-1", "bx"),
         ]
-        (p,) = work.build_projects(evs, [], {"process-reset": LANES_PAGE}, date(2026, 11, 20))
+        (p,) = work.build_projects(evs, [], {"process-reset": LANES_PAGE})
         got = {ln.id: (ln.what, ln.text, ln.branch) for ln in p.lanes}
         self.assertEqual(got["P-L16"][1:], ("worktree p-l16", "b16"))
         self.assertTrue(got["P-L16"][0].startswith("Review where risk is"))
