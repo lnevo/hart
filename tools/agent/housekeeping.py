@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Housekeeping between session starts: worktree sweep, progress prune, branch prune, the weekly Dependabot batch
-when due (dependabot_batch.py --due --land --log), then owner_notify.py check.
+"""Housekeeping between session starts: worktree sweep, progress prune, branch prune, then owner_notify.py check.
 
   housekeeping.py run [--dry-run]       the three below, then the notices (make housekeeping; the launchd agent runs it hourly)
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
@@ -371,7 +370,6 @@ def run_all(
 
 
 def batch_command(root: Path, dry_run: bool) -> list[str]:
-    """The weekly Dependabot batch, due from Monday 09:00 (dependabot_batch.py); a dry run only lists it."""
     script = str(root / "tools/agent/dependabot_batch.py")
     return [sys.executable, script, "--due", *([] if dry_run else ["--land", "--log"])]
 

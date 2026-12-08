@@ -70,7 +70,6 @@ def lines(p: Plan) -> list[str]:
 
 
 def last_due(now: datetime) -> datetime:
-    """The latest batch start (Monday 09:00) at or before now."""
     start = now.replace(hour=close_rules.BATCH_HOUR, minute=0, second=0, microsecond=0)
     start -= timedelta(days=(now.weekday() - close_rules.BATCH_DAY) % 7)
     return start if start <= now else start - timedelta(days=7)
@@ -85,7 +84,6 @@ def is_batch(ev: dict[str, Any]) -> bool:
 
 
 def due(now: datetime, folder: Path | None = None) -> bool:
-    """True when no batch was logged since the last batch start."""
     start = last_due(now)
     for ev in events.read(start.date(), folder, kinds=("lane",)):
         try:
@@ -98,7 +96,6 @@ def due(now: datetime, folder: Path | None = None) -> bool:
 
 
 def land(p: Plan, root: Path, run: Run = run_cmd) -> list[str]:
-    """Start land.py's background job for each PR to land; one line each."""
     out = []
     for pr in p.land:
         n = str(pr["number"])
@@ -112,7 +109,6 @@ def land(p: Plan, root: Path, run: Run = run_cmd) -> list[str]:
 
 
 def status(p: Plan, landed: list[str] | None) -> str:
-    """review when something needs a look or a land did not start; running while lands go; done with no PR."""
     failed = landed is not None and any(not ln.endswith("land started") for ln in landed)
     if p.report or failed:
         return "review"
