@@ -1,9 +1,4 @@
-"""Stage 7b: the wiring viewer's zones and devices as a plain table for visitors without JavaScript.
-
-behind/wiring.html holds a <noscript> section with a marker comment where the table goes. The table lists each radio
-node of data/wiring-inventory.json (the data js/wiring.js reads) under its zone and level, with the switches, signals
-and blocks wired to it. With JavaScript the <noscript> is never parsed, so the page is unchanged.
-"""
+"""Stage 7b: the zones-and-devices table in behind/wiring.html's <noscript> (README, Without JavaScript)."""
 
 from __future__ import annotations
 
@@ -16,12 +11,11 @@ from portal_nojs_pages import _read
 WIRING_REL = Path("behind/wiring.html")
 DATA_REL = "data/wiring-inventory.json"
 MARKER = "<!--wiring-zones-->"
-LEVEL_ORDER = ["Staging", "Main", "Upper"]  # js/wiring.js LEVEL_ORDER
+LEVEL_ORDER = ["Staging", "Main", "Upper"]
 COLUMNS = ("Zone", "Level", "Node", "Switches", "Signals", "Blocks")
 
 
 def place_of(node: dict) -> tuple[str, str]:
-    """A node's zone and level from its location ("West - Staging"), as js/wiring.js placeOf reads it."""
     parts = str(node.get("location") or "").split(" - ")
     return parts[0], parts[1] if len(parts) > 1 else ""
 
@@ -31,7 +25,6 @@ def _level_rank(level: str) -> int:
 
 
 def zone_rows(inv: dict) -> list[tuple[str, str, dict]]:
-    """(zone, level, node) for every node, by zone, then level, then the inventory's own node order."""
     rows = [(*place_of(n), n) for n in inv["nodes"]]
     return [r for _, r in sorted(enumerate(rows), key=lambda ir: (ir[1][0], _level_rank(ir[1][1]), ir[0]))]
 
@@ -41,8 +34,6 @@ def _cell(items: list[str]) -> str:
 
 
 def zones_table(inv: dict) -> str:
-    """The table: one row per node, its switches (the "Switch " prefix dropped, as the viewer's node card does),
-    signals and blocks."""
     body = "".join(
         f'<tr><th scope="row" data-label="Zone">{esc(zone)}</th>'
         f'<td data-label="Level">{esc(level)}</td><td data-label="Node">{esc(n["id"])}</td>'
@@ -59,7 +50,6 @@ def zones_table(inv: dict) -> str:
 
 
 def render(text: str, inv: dict) -> str | None:
-    """The page with the table at its marker; None when the marker has moved or is already filled."""
     if text.count(MARKER) != 1:
         return None
     return text.replace(MARKER, zones_table(inv), 1)
