@@ -11,14 +11,14 @@ from pathlib import Path
 from drift_kinds.core import Found, Kind, Side, compare, rel
 
 from car_fields import field_diffs
-from hartlib import operations, spot_waybills, waybill_inventory
+from hartlib import operations, spot_waybills, sts_car_codes, waybill_inventory
 
 SNAPSHOT = operations.HART_OPS_DATA / "sts_snapshot"
 # why: an STS shipment stands for a load; STS routes the empties itself, so empty-car cards have no shipment
 LOADS = ("loaded", "interchange")
 # why: the card's via is the road of the offline party; each party station is staged by one road (sts_stations.csv)
 ROADS = {"McKees Rocks-PA": "POHC", "Mckeesport-PA": "CSX"}
-FIELDS = ("via", "from", "to", "spots")
+FIELDS = ("via", "from", "to", "spots", "car_type")
 Key = tuple[str, str, str]
 
 
@@ -35,13 +35,15 @@ def card_ends(card: Mapping[str, str]) -> tuple[str, str]:
 
 def card_want(card: Mapping[str, str]) -> tuple[Key, dict[str, str]]:
     start, end = card_ends(card)
-    want = {"via": card["via"], "from": start, "to": end}
+    want = {"via": card["via"], "from": start, "to": end, "car_type": card["car_type"]}
     if card["traffic"] == "industry":
         want["spots"] = card["spots"]
     return (squash(start), squash(end), squash(card["commodity"])), want
 
 
-def shipment_has(ship: Mapping[str, str], locations: Mapping[str, Mapping[str, str]]) -> tuple[Key, dict[str, str]]:
+def shipment_has(
+    ship: Mapping[str, str], locations: Mapping[str, Mapping[str, str]], car_types: Mapping[str, str]
+) -> tuple[Key, dict[str, str]]:
     start = locations.get(ship["loading_location"], {})
     end = locations.get(ship["unloading_location"], {})
     party = end if end.get("station_name") in ROADS and start.get("station_name") not in ROADS else start
@@ -51,6 +53,7 @@ def shipment_has(ship: Mapping[str, str], locations: Mapping[str, Mapping[str, s
         "from": start.get("rpt_station", ""),
         "to": end.get("rpt_station", ""),
         "spots": island.get("spot", ""),
+        "car_type": car_types.get(ship.get("car_code", ""), ""),
     }
     return (squash(has["from"]), squash(has["to"]), squash(ship["commodity"])), has
 
@@ -59,10 +62,11 @@ def match(
     cards: Mapping[str, Mapping[str, str]],
     shipments: Sequence[Mapping[str, str]],
     locations: Mapping[str, Mapping[str, str]],
+    car_types: Mapping[str, str],
 ) -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]], list[str], list[str]]:
     pool: dict[Key, list[tuple[str, dict[str, str]]]] = {}
     for ship in shipments:
-        key, has = shipment_has(ship, locations)
+        key, has = shipment_has(ship, locations, car_types)
         pool.setdefault(key, []).append((ship["code"], has))
     expected: dict[str, dict[str, str]] = {}
     found: dict[str, dict[str, str]] = {}
@@ -75,7 +79,10 @@ def match(
             if card_id in expected or pick is None:
                 continue
             options.remove(pick)
-            expected[card_id], found[card_id] = want, pick[1]
+            expected[card_id], found[card_id] = dict(want), pick[1]
+            # why: a car code with no car_type in sts_car_codes.csv is not compared (owner, 2026-12-08)
+            if not pick[1]["car_type"]:
+                expected[card_id].pop("car_type")
     missing = [card_id for card_id in loads if card_id not in expected]
     extra = sorted(code for options in pool.values() for code, _ in options)
     return expected, found, missing, extra
@@ -87,6 +94,7 @@ def shipment_side(
     cards: Mapping[str, Mapping[str, str]],
     shipments: Sequence[Mapping[str, str]] | None,
     locations: Mapping[str, Mapping[str, str]],
+    car_types: Mapping[str, str],
 ) -> Side:
     side = Side("waybill", name, rel(path))
     if shipments is None:
@@ -96,7 +104,7 @@ def shipment_side(
     empties = sum(1 for c in cards.values() if c["card_kind"] not in LOADS)
     side.note = (
         f"each load card matched to a shipment on shipper, receiver and commodity; the {empties} empty-car cards "
-        "have no shipment and are left out; car type is not compared (no map from STS car codes yet)"
+        "have no shipment and are left out; car type through sts_car_codes.csv"
     )
     first: dict[str, Mapping[str, str]] = {}
     for ship in shipments:
@@ -105,7 +113,7 @@ def shipment_side(
         first.setdefault(ship["code"], ship)
     side.count = len(shipments)
     side.duplicates.sort()
-    expected, found, side.missing, side.extra = match(cards, list(first.values()), locations)
+    expected, found, side.missing, side.extra = match(cards, list(first.values()), locations, car_types)
     side.mismatches = [d._asdict() for d in field_diffs(expected, found, {f: f for f in FIELDS})]
     return side
 
@@ -138,15 +146,17 @@ def waybill_sides(
     sts_locations: Path = operations.STS_LOCATIONS,
     snapshot: Path = SNAPSHOT,
     inventory: Path = waybill_inventory.PATH,
+    car_codes: Path = sts_car_codes.PATH,
 ) -> list[Side]:
     cards = spot_waybills.read(master)
+    car_types = sts_car_codes.car_types(car_codes)
     shipments = text_rows(operations.read_sts_shipments(sts_shipments))
     locations = text_rows(operations.read_sts_locations(sts_locations))
     snap_shipments = read_json(snapshot / "shipments.json")
     snap_locations = {r["code"]: r for r in read_json(snapshot / "locations.json") or []}
     return [
-        shipment_side("STS shipments master", sts_shipments, cards, list(shipments.values()), locations),
-        shipment_side("STS shipments (snapshot)", snapshot / "shipments.json", cards, snap_shipments, snap_locations),
+        shipment_side("STS shipments master", sts_shipments, cards, list(shipments.values()), locations, car_types),
+        shipment_side("STS shipments (snapshot)", snapshot / "shipments.json", cards, snap_shipments, snap_locations, car_types),
         inventory_side(inventory, shipments),
     ]
 

@@ -988,7 +988,7 @@ label = "drift.py"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/drift.py"
-desc = "make drift (ADR-039 phase 2, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters, the car master image_metadata.csv against HART_MergedCarRoster.xml and both Operations Pro car rosters, and the waybill master HART_Spot_Waybills.csv against the STS shipments (sts_shipments.csv and the snapshot) and the CC waybill inventory's shipment codes. Lists per copy the records missing there, the records not in the master and the identity fields that differ (road, number, type, DCC address; a waybill's road, spots and party names); session state is not drift. Text, or a JSON summary with JSON=. Reads only."
+desc = "make drift (ADR-039 phase 2, docs/data/drift.md): the loco master locos.csv against the DecoderPro roster and both Operations Pro engine rosters, the car master image_metadata.csv against HART_MergedCarRoster.xml and both Operations Pro car rosters, and the waybill master HART_Spot_Waybills.csv against the STS shipments (sts_shipments.csv and the snapshot) and the CC waybill inventory's shipment codes. Lists per copy the records missing there, the records not in the master and the identity fields that differ (road, number, type, DCC address; a waybill's road, spots, party names and car type through sts_car_codes.csv); session state is not drift. Text, or a JSON summary with JSON=. Reads only."
 links = [
   { to = "ops/hart-ops/card_pipeline/drift_kinds", label = "kinds (registry.py)" },
 ]
@@ -1239,6 +1239,17 @@ links = [
   { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
   { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
   { to = "ops/hart-ops/card_pipeline/drift.py", label = "shipment locations (make drift)" },
+]
+
+[[node]]
+id = "ops/hart-ops/data/sts_car_codes.csv"
+label = "sts_car_codes.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/data/sts_car_codes.csv"
+desc = "Master of the STS car codes: STS's code and description (seeded from the snapshot) and the car type of HART_Spot_Waybills.csv each stands for; read through hartlib.sts_car_codes."
+links = [
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car type of a shipment's car code (make drift)" },
 ]
 
 [[node]]
