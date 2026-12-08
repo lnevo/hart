@@ -129,5 +129,26 @@ class ClosedOnThePage(unittest.TestCase):
         self.assertEqual(got, [0, 1, 2, '<span class="pill closed">closed</span>'])
 
 
+class LaneIds(unittest.TestCase):
+    def test_a_lane_id_with_no_hyphen_links_its_pr_and_a_removed_worktree_waits_on_it(self) -> None:
+        evs = [
+            {"at": "2026-12-07T12:00:00-05:00", "kind": "note", "project": "p", "lane": "G7", "text": "build started"},
+            {
+                "at": "2026-12-07T12:30:00-05:00",
+                "kind": "worktree",
+                "branch": "agent/claude/g7",
+                "text": "removed wf_1",
+                "status": "done",
+            },
+        ]
+        prs = [
+            {**pr(7, "agent/claude/g7", "OPEN"), "body": "Lane G7 of wiki/projects/p.md\n\nBody"},
+            {**pr(8, "agent/claude/x", "MERGED"), "body": "Lane G6b of wiki/projects/p.md"},
+        ]
+        (p,) = work.build_projects(evs, prs, {"p": ACTIVE})
+        got = {ln.id: (ln.status, ln.prs) for ln in p.lanes}
+        self.assertEqual(got, {"G7": ("review", [7]), "G6b": ("merged", [8])})
+
+
 if __name__ == "__main__":
     unittest.main()
