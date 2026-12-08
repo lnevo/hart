@@ -100,6 +100,73 @@ class WaybillDriftTests(unittest.TestCase):
         expected, found, missing, extra = waybill.match(cards, [ship], locations, {})
         self.assertEqual((list(found), missing, extra), (["2"], ["1"], []))
 
+    SHENANGO = {
+        "traffic": "industry",
+        "card_kind": "loaded",
+        "industry": "Shenango Inc.",
+        "usage": "K-2",
+        "spots": "2",
+        "flow": "OUT",
+        "commodity": "Coke",
+        "car_type": "Hopper",
+        "route_from": "",
+        "route_to": "U.S. Steel",
+        "via": "CSX",
+    }
+    USS = {"rpt_station": "U.S. Steel", "station_name": "Mckeesport-PA"}
+    COKE_USS = {
+        "code": "COKE-USS",
+        "commodity": "COKE",
+        "car_code": "HM",
+        "loading_location": "SHEN",
+        "unloading_location": "USS",
+    }
+
+    def test_a_card_whose_usage_has_no_sts_location_matches_at_industry_level(self) -> None:
+        locations = {"SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"}, "USS": self.USS}
+        expected, found, missing, extra = waybill.match(
+            {"89": self.SHENANGO}, [self.COKE_USS], locations, {"HM": "Hopper"}
+        )
+        self.assertEqual((missing, extra, list(found)), ([], [], ["89"]))
+        self.assertEqual(sorted(expected["89"]), ["car_type", "to", "via"])
+        diffs = waybill.field_diffs(expected, found, {f: f for f in waybill.FIELDS})
+        self.assertEqual(diffs, [])
+
+    def test_a_card_whose_usage_has_its_own_sts_location_compares_the_end_and_spots(self) -> None:
+        locations = {"SHEN": {"rpt_station": "Shenango Inc., K-2", "spot": "3"}, "USS": self.USS}
+        expected, found, missing, extra = waybill.match({"89": self.SHENANGO}, [self.COKE_USS], locations, {})
+        self.assertEqual((missing, extra), ([], []))
+        diffs = {
+            (d.car_id, d.field): (d.repo, d.tool) for d in waybill.field_diffs(expected, found, {"spots": "spots"})
+        }
+        self.assertEqual(diffs, {("89", "spots"): ("2", "3")})
+        self.assertEqual(expected["89"]["from"], "Shenango Inc., K-2")
+
+    def test_a_card_with_its_own_location_does_not_match_the_industry_alone(self) -> None:
+        locations = {
+            "SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"},
+            "K2": {"rpt_station": "Shenango Inc., K-2", "spot": "2"},
+            "USS": self.USS,
+        }
+        _, _, missing, extra = waybill.match({"89": self.SHENANGO}, [self.COKE_USS], locations, {})
+        self.assertEqual((missing, extra), (["89"], ["COKE-USS"]))
+
+    def test_a_blank_via_is_not_compared(self) -> None:
+        card = self.SHENANGO | {"via": "", "flow": "IN", "route_from": "", "route_to": ""}
+        locations = {
+            "SHEN": {"rpt_station": "Shenango Inc.", "spot": "OUT"},
+            "SCALE": {"rpt_station": "", "station_name": "South Yard"},
+        }
+        ship = {
+            "code": "COKE-RELOAD-SHEN",
+            "commodity": "COKE",
+            "loading_location": "SCALE",
+            "unloading_location": "SHEN",
+        }
+        expected, found, missing, extra = waybill.match({"95": card}, [ship], locations, {})
+        self.assertEqual((missing, extra), ([], []))
+        self.assertEqual(waybill.field_diffs(expected, found, {f: f for f in waybill.FIELDS}), [])
+
     def test_empty_car_cards_are_left_out(self) -> None:
         side = self.sides()[0]
         self.assertNotIn("3", side.missing)
@@ -125,21 +192,11 @@ class WaybillDriftTests(unittest.TestCase):
         self.assertEqual(side.name, "CC waybill inventory")
         self.assertEqual(side.missing, ["COKE-USS"])
         self.assertEqual(side.extra, ["RETIRED-CODE"])
-        self.assertEqual(
-            side.mismatches,
-            [
-                {
-                    "car_id": "ARIS-PELLETS-IN-DOW",
-                    "field": "description",
-                    "repo": "Dow Chemical (Midland, MI) to Aristech Chemical Corp.",
-                    "tool": "Dow Chemical (Midland, MI) to Aristech Plastics",
-                }
-            ],
-        )
 
-    def test_inventory_counts_and_status_are_not_drift(self) -> None:
+    def test_the_printed_description_counts_and_status_are_not_drift(self) -> None:
         side = self.sides()[2]
-        self.assertEqual({d["field"] for d in side.mismatches}, {"description"})
+        self.assertEqual(side.mismatches, [])
+        self.assertIn("the description is the text of labels already printed and is not compared", side.note)
 
     def test_a_missing_inventory_is_not_compared(self) -> None:
         side = self.sides(inventory=self.snapshot / "none.csv")[2]
@@ -154,7 +211,7 @@ class WaybillDriftTests(unittest.TestCase):
             self.assertEqual(drift.main([]), 0)
         text = out.getvalue()
         self.assertIn("waybill: CC waybill inventory", text)
-        self.assertIn("Total waybills: 3 missing, 4 not in the master, 7 field differences, 1 listed twice", text)
+        self.assertIn("Total waybills: 3 missing, 4 not in the master, 6 field differences, 1 listed twice", text)
 
 
 class SquashTests(unittest.TestCase):
