@@ -75,8 +75,8 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unit-guards test_docs_index": ((), (ENTITIES,)),
     "unit-guards test_name_copies": ((), (ENTITIES, LCOS_LOGIC, TRAINS, f"{PROFILE_13}/profile.csv")),
     "unit-guards test_check_data": (
-        (LCOS_LOGIC, "docs/wiring/lcos/lcos_signal_logic.columns.csv", TRAINS),
-        (ENTITIES, "ops/packages/README.md"),
+        (LCOS_LOGIC, "docs/wiring/lcos/lcos_signal_logic.columns.csv", TRAINS, ENTITIES),
+        ("docs/data/README.md", "ops/packages/README.md"),
     ),
     "unit-guards test_check_hand_tables": (
         (ENTITIES, LCOS_LOGIC, "ops/hart-ops/data/image_metadata.csv"),
@@ -85,7 +85,20 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unit-guards test_check_fleet_gallery": ((LOCOS, "ops/hart-ops/data/image_metadata.csv"), (TRAINS,)),
     "unit-guards test_check_locos": ((LOCOS, "ops/hart-ops/data/loco_queue.csv"), (TRAINS,)),
     "unit-guards test_check_roster": ((LOCOS,), ("ops/hart-ops/data/loco_queue.csv",)),
-    "unit-guards test_check_json": (("www/scripts/published-files.json",), ("www/scripts/share-cards.json",)),
+    "unit-guards test_check_json": (
+        (
+            "jmri/layouts/hart/data/schematic/panel_items.json",
+            "jmri/layouts/hart/data/schematic/plan_overrides.json",
+            "jmri/layouts/hart/data/schematic/preferences.json",
+            "ops/hart-ops/operator_logos/party_logo_map.json",
+            "www/data/gallery.json",
+            "www/data/invites.json",
+            "www/scripts/provenance.json",
+            "www/scripts/published-files.json",
+            "www/scripts/share-cards.json",
+        ),
+        ("www/data/site.json", "ops/hart-ops/data/crew.json"),
+    ),
     "unit-hosts test_live_paths": ((), (ENTITIES,)),
     "unit-hosts test_host_copies": (("ops/packages/README.md",), (TRAINS,)),
     "unit-hosts test_pull_tables": ((), (TRAINS,)),
@@ -228,6 +241,11 @@ class MasterLists(unittest.TestCase):
 
     def test_the_entity_masters_are_entities_csv_s(self) -> None:
         self.assertEqual(self.outside_code([ENTITIES, *hand_tables.master_files()]), sorted(unit_decls.ENTITY_MASTERS))
+
+    def test_the_json_files_are_check_json_s(self) -> None:
+        check_json = load("check_json_for_declarations", "tools/ops/check_json.py")
+        declared = unit_decls.EXTRA["unit-guards test_check_json"]
+        self.assertEqual(self.outside_code(list(check_json.SCHEMAS)), sorted(declared))
 
 
 if __name__ == "__main__":

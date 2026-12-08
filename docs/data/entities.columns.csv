@@ -1,0 +1,7 @@
+column,description,type,required,key,refs,values
+kind,"The kind of record, such as loco, industry or block. One row per kind.",str,yes,yes,,
+key,"The column whose value names one record: assigned once, never reused, independent of row order and of a public name. A cell may name several columns (industry_id + spot number) and explain them in brackets; hartlib.hand_tables reads the first word of each + part before any ( or ; as a column name.",str,yes,,,
+master,"The one repo file that owns the records, its path first; text in brackets may follow. hartlib.hand_tables reads the path before the first space and takes every master that is a CSV file.",str,yes,,,
+copies,"Other repo files that hold the same records, ';' between them, each built from the master or checked against it. Empty or none when there is none.",str,,,,
+outside_tools,"Programs that keep their own copy of the records (STS, Operations Pro, JMRI, DecoderPro, CATS, the website), ';' between them. Empty or none when there is none.",str,,,,
+wins_in_session,Which side is right while the layout is operating: the repo for identity and design data; the tool that records it for state the layout creates.,str,yes,,,

@@ -4,14 +4,9 @@
 
 ## Columns of `entities.csv`
 
-- `kind`: the kind of record, such as loco, industry or block.
-- `key`: the column whose value names one record. It is assigned once and never reused, and it does not depend on row order or on a public name.
-- `master`: the one repo file that owns the records. A change to a record is made here first.
-- `copies`: other repo files that hold the same records, such as a column in another file or a file built from the master. Each copy is built from the master or checked against it.
-- `outside_tools`: programs that keep their own copy of the records, such as STS, Operations Pro, JMRI, DecoderPro, CATS and the website.
-- `wins_in_session`: which side is right while the layout is operating. Identity and design data come from the repo. State that the layout creates, such as where a car is, comes from the tool that records it.
+The sidecar [`entities.columns.csv`](entities.columns.csv) describes the six columns (`kind`, `key`, `master`, `copies`, `outside_tools`, `wins_in_session`) and gives their rules, which `tools/ops/check_data.py` checks ([sidecars.md](sidecars.md)). A change to a record is made in its master first.
 
-Items inside a cell are separated by `;`. A cell that holds a comma is in double quotes, so every row keeps its six columns.
+Items inside a cell are separated by `;`. A cell that holds a comma is in double quotes, so every row keeps its six columns; a row with another number of fields fails the check.
 
 ## Master and copy
 

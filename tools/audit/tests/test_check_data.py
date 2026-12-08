@@ -167,6 +167,21 @@ class Sidecars(Base):
             'a,b\n1,"2,3"\n1,2,3\n',
         )
 
+    def test_an_entities_row_with_a_wrong_column_count_fails_main(self) -> None:
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+
+        side = self.write("entities.columns.csv", (ROOT / "docs/data/entities.columns.csv").read_text("utf-8"))
+        rows = (ROOT / "docs/data/entities.csv").read_text("utf-8").splitlines(keepends=True)
+        with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+            self.write("entities.csv", "".join(rows))
+            self.assertEqual(C.main([str(side)]), 0)
+            self.write("entities.csv", "".join([*rows, "extra kind,id,x.csv,,,repo,one too many\n"]))
+            err = io.StringIO()
+            with redirect_stderr(err):
+                self.assertEqual(C.main([str(side)]), 1)
+        self.assertRegex(err.getvalue(), rf"entities\.csv line {len(rows) + 1}: 7 fields, expected 6")
+
     def test_no_master(self) -> None:
         side = self.write("lone.columns.csv", HEAD + "a,x,,,,,\n")
         self.assertRaisesRegex(C.DataError, "no master", C.Checker().check, side)
