@@ -123,6 +123,27 @@ class ApplyLane(unittest.TestCase):
                 self.assertIn(f"Head {OLD} is the head this run started from", result["left"])
                 self.assertIn("unchanged in this run (head as given, nothing pushed): D-L3 PR #7", out["logs"][-1])
 
+    def test_a_pr_lane_given_no_head_is_not_called_unchanged_after_a_fix_push(self) -> None:
+        lane = {**APPLY, "apply": None, "head": ""}
+        answers = {"review": {"findings": [FINDING]}, "verify": {"verdict": "CONFIRMED", "evidence": "x.csv:2"}}
+        out = self.run_lane({**answers, "fix": pr(NEW)}, lane)
+        self.assertEqual(["review", "verify", "fix"], self.labels(out))
+        result = out["result"][0]
+        self.assertEqual((True, NEW, False), (result["ready"], result["head"], result["unchanged"]))
+        self.assertNotIn("started from", result["left"])
+        self.assertFalse(any("unchanged in this run" in line for line in out["logs"]))
+
+    def test_the_apply_rounds_second_review_is_high_on_low_risk_paths(self) -> None:
+        out = self.run_lane({"review": {"findings": []}, "apply": pr(NEW), "re-review": {"findings": []}}, APPLY)
+        self.assertIn("Low-risk paths", out["calls"][0]["prompt"])
+        again = out["calls"][2]
+        self.assertEqual("high", again["effort"])
+        self.assertIn("read the changed functions whole and their callers", again["prompt"])
+        self.assertNotIn("Low-risk paths", again["prompt"])
+        lane = out["result"][0]
+        self.assertEqual("high", lane["review"])
+        self.assertIn("Reviewed: high review", lane["reviewed"])
+
     def test_apply_on_a_lane_without_a_pr_builds_as_before(self) -> None:
         lane = {**LANE, "apply": True}
         out = self.run_lane({"build": pr(NEW), "review": {"findings": []}}, lane)

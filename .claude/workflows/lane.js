@@ -213,14 +213,15 @@ const checkApplied = ' This round also applied the lane\'s brief, which no revie
 // The lane's result. `left` on an apply lane that stopped before its head moved starts with the brief not applied; a
 // pr lane that is ready with the head it started from says nothing was pushed, so a coordinator sees no change.
 const notApplied = (s) => applies(s.l) && !s.applied ? `The brief's work was not applied to PR #${s.l.pr} (${s.stop}).` : ''
-const sameAsStart = (s) => !!s.l.pr && sameHead(s.r.head, s.start)
+// A start head that is not a SHA (a pr lane given no head is not read from GitHub) proves nothing, so it is not unchanged.
+const sameAsStart = (s) => !!s.l.pr && isSha(s.start) && isSha(s.r.head) && sameHead(s.r.head, s.start)
 const laneResult = (s) => {
   if (s.stop) {
     const left = [notApplied(s), (s.r && s.r.left) || ''].filter(Boolean).join(' ')
     return { lane: s.l.id, pr: s.r && s.r.pr, ready: false, stop: s.stop, open: s.open || [], left }
   }
   const unchanged = sameAsStart(s)
-  const said = unchanged ? `Head ${s.r.head || '(not given)'} is the head this run started from: nothing was pushed to PR #${s.r.pr} in this run.` : ''
+  const said = unchanged ? `Head ${s.r.head} is the head this run started from: nothing was pushed to PR #${s.r.pr} in this run.` : ''
   return {
     lane: s.l.id, pr: s.r.pr, head: s.r.head, ready: true, unchanged, review: s.deep ? 'high' : 'low',
     findings: s.findings.length, fixed: (s.real || []).length, dropped: s.dropped || 0,
@@ -268,11 +269,13 @@ const results = await pipeline(
     if (out.stop) return { ...s, stop: out.stop }
     const r2 = out.r
     if (!s.deep && !out.fromGithub && !apply) return { ...s, r: r2 }
-    const again = await agent(reviewPrompt(s.l, r2, s.deep, true) + ' This is a second review after fixes; report only important findings.' +
+    // The brief's work is unreviewed, so an apply round's second review is the high one, on any paths.
+    const deep = s.deep || apply
+    const again = await agent(reviewPrompt(s.l, r2, deep, true) + ' This is a second review after fixes; report only important findings.' +
       (apply ? checkApplied : '') + (out.fromGithub && s.real.length ? checkFixed(s.real) : ''), {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
-    const s2 = { ...s, r: r2, applied: apply }
+    const s2 = { ...s, r: r2, deep, applied: apply }
     if (!reviewed(again)) return { ...s2, stop: 'second review returned nothing' }
     const open = again.findings.filter((f) => f.severity === 'important')
     return open.length ? { ...s2, stop: `second review: ${open.length} important findings`, open } : s2
