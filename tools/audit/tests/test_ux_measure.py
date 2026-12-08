@@ -115,7 +115,10 @@ FIXTURES = {
         '<header style="position:sticky;top:0;height:56px;background:#fff"><a href="/" '
         'style="display:inline-block;width:48px;height:48px">H</a></header><main><ul style="display:flex;'
         'flex-direction:column-reverse;list-style:none;margin:0;padding:0">'
-        + "".join(f'<li><a href="/s{i}" style="display:block;width:200px;height:44px;margin:12px 0">S{i}</a></li>' for i in range(30))
+        + "".join(
+            f'<li><a href="/s{i}" style="display:block;width:200px;height:44px;margin:12px 0">S{i}</a></li>'
+            for i in range(30)
+        )
         + "</ul></main>"
     ),
     "fixed.html": page(
@@ -382,7 +385,7 @@ class Runs(unittest.TestCase):
 
         def render(pairs: list[tuple[str, str]], run_cfg: Any, workers: int) -> dict[tuple[str, str], Any]:
             loaded.append(pairs)
-            return {p: made_up for p in pairs}
+            return dict.fromkeys(pairs, made_up)
 
         with (
             mock.patch.object(ux_measure, "head", side_effect=heads) as h,
@@ -619,7 +622,9 @@ class Chrome(unittest.TestCase):
     def test_a_fixed_header_covers_only_what_no_scroll_brings_out_from_under_it(self) -> None:
         got = self.probe("fixed.html", "taps")
         self.assertEqual(2, got["targets"])
-        self.assertEqual([('a "Under"', True, False)], [(f["target"], f["covered"], f["overlaps"]) for f in got["fails"]])
+        self.assertEqual(
+            [('a "Under"', True, False)], [(f["target"], f["covered"], f["overlaps"]) for f in got["fails"]]
+        )
 
     def test_the_plants_like_page_counts_the_same_each_time(self) -> None:
         runs = [self.probe("plants.html", "taps", wait=1) for _ in range(2)]
