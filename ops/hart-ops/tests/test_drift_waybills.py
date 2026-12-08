@@ -101,7 +101,6 @@ class WaybillDriftTests(unittest.TestCase):
         self.assertEqual((list(found), missing, extra), (["2"], ["1"], []))
 
     def test_a_card_matches_a_location_sts_keeps_whole_by_the_industry_name(self) -> None:
-        """STS names Shenango's one location "Shenango Inc." with no usage; the card's K-1 end is then a difference."""
         card = {
             "traffic": "industry",
             "card_kind": "loaded",
@@ -178,7 +177,6 @@ class WaybillDriftTests(unittest.TestCase):
         self.assertEqual(side.extra, ["RETIRED-CODE"])
 
     def test_the_printed_description_counts_and_status_are_not_drift(self) -> None:
-        """The fixture's ARIS-PELLETS-IN-DOW description is an older party name, as on the printed labels."""
         side = self.sides()[2]
         self.assertEqual(side.mismatches, [])
         self.assertIn("the description is the text of labels already printed and is not compared", side.note)

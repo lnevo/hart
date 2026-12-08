@@ -46,7 +46,6 @@ def card_want(card: Mapping[str, str]) -> tuple[Key, dict[str, str]]:
 
 
 def industry_key(card: Mapping[str, str]) -> Key:
-    """The card's key with its industry end named by the industry alone, as STS names a location it keeps whole."""
     return ends_key(*card_ends(card, usage=False), card["commodity"])
 
 
@@ -81,8 +80,7 @@ def match(
     found: dict[str, dict[str, str]] = {}
     loads = {card_id: card for card_id, card in cards.items() if card["card_kind"] in LOADS}
     wants = {card_id: card_want(card) for card_id, card in loads.items()}
-    # why: STS keeps Shenango as one location named for the industry (SHEN-COKE-SHIPPING), with no usage, so a card
-    # no location matches by its usage is matched on the industry's name; its from or to then differs and is listed
+    # why: STS keeps Shenango as one location named for the industry (SHEN-COKE-SHIPPING), with no usage
     keys = (
         {card_id: key for card_id, (key, _) in wants.items()},
         {card_id: industry_key(card) for card_id, card in loads.items()},

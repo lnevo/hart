@@ -38,13 +38,8 @@ def seed_passenger_types() -> tuple[frozenset[str] | None, str]:
     return (None, why or "") if gen is None else (frozenset(gen.PASSENGER_TYPES), "")
 
 
+# why: cars not ready for STS stay out of it (owner); the seed and bin/cars publish decide which go there
 def seed_ready_ids() -> tuple[frozenset[str] | None, str]:
-    """The roster ids that go to STS (owner, 2026-12-08: cars not ready for STS stay out of it).
-
-    The seed's add_cars takes a freight car whose image_metadata.csv row names a CarImagesFinal photo that exists,
-    and the cars of sts_added_cars.csv; bin/cars publish sends the car_queue.csv rows with no sts date through
-    add_hart_cars.py, which adds them to sts_added_cars.csv.
-    """
     gen, why = seed_helpers()
     if gen is None:
         return None, why or ""

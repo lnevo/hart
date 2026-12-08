@@ -25,13 +25,12 @@ INDUSTRY_NOTE = (
 STAGING_NOTE = "; left out as staging (their STS town holds only Staging locations): "
 
 
+# why: Operations Pro names the town McKeesport, STS names it Mckeesport-PA
 def town(name: str) -> str:
-    """An STS station or Operations Pro location name as a town: case ignored, a state suffix (-PA) dropped."""
     return STATE.sub("", name.strip()).strip().lower()
 
 
 def staging_towns(sts_locations: Path) -> set[str]:
-    """The STS towns whose locations are all Staging: the offline parties' staging (McKees Rocks-PA, Mckeesport-PA)."""
     tracks: dict[str, set[str]] = {}
     for loc in operations.read_sts_locations(sts_locations).values():
         tracks.setdefault(town(loc.station_name), set()).add(loc.track)

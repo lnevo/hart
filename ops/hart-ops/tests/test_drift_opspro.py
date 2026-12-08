@@ -244,7 +244,6 @@ class IndustryDriftTests(Fixture):
         self.assertEqual([k for k in side.missing + side.extra if k.startswith("shenango/")], [])
 
     def test_a_staging_town_and_its_tracks_are_left_out_and_named_in_the_note(self) -> None:
-        """Mckeesport-PA holds only Staging locations in the fixture, so McKeesport is the offline parties' staging."""
         [industry] = industry_sides(self.master, self.sts, self.opspro)
         [spot] = spot_sides(self.spots, self.master, self.sts, self.opspro)
         self.assertNotIn("McKeesport", industry.extra)
