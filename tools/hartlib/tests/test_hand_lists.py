@@ -55,6 +55,80 @@ class BlockOverrides(Temp):
         with self.assertRaisesRegex(ValueError, "no kind nope"):
             hand_lists.read_block_overrides(OVERRIDES, ("nope",))
 
+    def rows(self, *rows: str) -> Path:
+        path = self.tmp / hand_lists.OVERRIDES_NAME
+        path.write_text(",".join(hand_lists.OVERRIDE_COLUMNS) + "\n" + "".join(r + "\n" for r in rows), "utf-8")
+        return path
+
+    def test_each_kind_of_row_comes_back_in_its_shape(self):
+        got = hand_lists.read_block_overrides(
+            self.rows(
+                "1,split,1,3,,,,,,",
+                "1,crossover_half,7,13,2,,os:7:A-13C,,,",
+                "2,crossover_half,119,,1,,os:119:A,,,",
+                "1,track,5,7,,7,os:7:A-13C,12.5,yes,",
+                "1,track,13,15,,,os:15",
+            )
+        )
+        self.assertEqual([r["line"] for r in got], [2, 3, 4, 5, 6])
+        self.assertEqual(
+            [(r["id"], r["half"], r["block"]) for r in got[1:3]],
+            [
+                ("os:7:A-13C", "b", "OS Switch 7b"),
+                ("os:119:A", "a", "OS Switch 119a"),
+            ],
+        )
+        self.assertEqual(
+            (got[3]["id"], got[3]["block"], got[3]["cm"], got[3]["inside"]), ("os:7:A-13C", "OS Switch 7b", 12.5, "yes")
+        )
+        self.assertEqual((got[4]["block"], got[4]["cm"], got[4]["notes"]), ("OS Switch 15", None, ""))
+        self.assertEqual(got[0]["cm"], None)
+
+    def test_a_row_not_in_its_kinds_shape_stops(self):
+        for row, msg in (
+            ("4,track,1,3,,,os:1,,,", r"line 2 \(level 4, kind track\): level is 1, 2 or 3 and kind one of"),
+            ("1,lamp,1,3,,,,,,", "level is 1, 2 or 3 and kind one of split, track, crossover_half"),
+            ("1,split,1,3,,,os:1,,,", "a split is a track's switch_a, switch_b and parallel, with no end"),
+            ("1,split,3,1,,,,,,", "switch_a 3 and switch_b 1 are in number order"),
+            ("1,split,x,1,,,,,,", "switch_a 'x' and switch_b '1' are switch numbers"),
+            ("1,split,1,3,5,,,,,", "parallel '5' is blank or the track's place"),
+            ("1,track,1,3,,,os:1,0,,", "cm '0' is a length in cm, more than 0"),
+            ("1,track,1,3,,,os:1,long,,", "cm 'long' is a length in cm"),
+            ("1,track,1,3,,,os:1,,no,", "inside is yes or empty, not 'no'"),
+            ("1,track,1,,,,os:1,,,", "a track between two switches, its end empty or one of them"),
+            ("1,track,1,3,,5,os:1,,,", "a track between two switches, its end empty or one of them"),
+            ("1,crossover_half,7,13,1,,os:7,,,", "block 'os:7' is no crossover half's OS block ID"),
+            ("1,crossover_half,7,5,1,,os:7:A-13C,,,", "a crossover half is switch_a .* and switch_b"),
+            ("1,crossover_half,7,13,3,,os:7:A-13C,,,", "and parallel 1 or 2 .its letter a or b."),
+            ("1,crossover_half,7,13,1,,os:7:A-13C,,yes,", "with no end, cm or inside"),
+            ("2,crossover_half,119,,1,,os:119:B,,,", "a main or upper crossover half is switch_a"),
+            ("2,crossover_half,119,121,1,,os:119:A,,,", "a main or upper crossover half is switch_a"),
+            ("3,crossover_half,119,,x,,os:119:A,,,", "a main or upper crossover half is switch_a"),
+            ("1,split,1,3,,,,,,,extra", "line 2: more fields than the header's 10"),
+        ):
+            with self.subTest(row), self.assertRaisesRegex(hand_lists.HandListError, "block_overrides.csv: .*" + msg):
+                hand_lists.read_block_overrides(self.rows(row))
+
+    def test_every_bad_row_is_named_and_a_half_letter_is_given_once(self):
+        half = "1,crossover_half,7,{},1,,os:7:A-{},,,"
+        with self.assertRaisesRegex(
+            hand_lists.HandListError,
+            r"csv: line 2 \(level 1, kind lamp\): level .*; line 4: Switch 7's half a is given on line 3 too$",
+        ):
+            hand_lists.read_block_overrides(self.rows("1,lamp,,,,,,,,", half.format(13, "13C"), half.format(5, "5B")))
+
+    def test_a_track_row_is_named_only_when_every_row_is_in_shape(self):
+        track = "1,track,5,7,,,os:7:A-13C,,,"
+        with self.assertRaisesRegex(hand_lists.HandListError, "csv: line 2: block os:7:A-13C: no crossover_half row"):
+            hand_lists.read_block_overrides(self.rows(track))
+        with self.assertRaisesRegex(hand_lists.HandListError, r"csv: line 3 \(level 1, kind lamp\): level [^;]*$"):
+            hand_lists.read_block_overrides(self.rows(track, "1,lamp,,,,,,,,"))
+        with self.assertRaisesRegex(hand_lists.HandListError, "line 2: block os:225:D: no level 2 OS block"):
+            hand_lists.read_block_overrides(self.rows("2,track,225,227,,,os:225:D,,,"), names={})
+        self.assertEqual(
+            hand_lists.read_block_overrides(self.rows(track, "1,split,1,3,,,,,,"), ("split",))[0]["line"], 3
+        )
+
     def test_block_override_rows_wraps_it_with_its_own_error(self):
         import block_override_rows as bor
 
@@ -92,6 +166,34 @@ class MainLines(Temp):
         for stop, msg in (("35@East Lead", "names a track by its name"), ("block:9X-9Y", "no block of the device")):
             with self.subTest(stop), self.assertRaisesRegex(hand_lists.HandListError, msg):
                 hand_lists.read_main_lines("staging", self.lines(f"staging,A,1,{stop},5,,,,"), self.NAMES)
+
+    def test_a_line_not_in_its_shape_stops_naming_the_file_and_line(self):
+        for rows, msg in (
+            (["staging,A,1,,5,,,"], r"main_lines.csv line 2: expected 9 cells \(sheet, line, from"),
+            (["staging,A,1,,5,,,,,x"], "main_lines.csv line 2: expected 9 cells"),
+            (["yard,A,1,,5,,,,"], "main_lines.csv line 2: sheet 'yard' is not one of staging, main_upper"),
+            (["staging,,1,,5,,,,"], "main_lines.csv line 2: line name '' is empty or repeated on sheet staging"),
+            (["staging,A,1,,5,,,,", "staging,A,1,,5,,,,"], "line 3: line name 'A' is empty or repeated"),
+            (["staging,A,,,5,,,,"], r"main_lines.csv line 2 \(A\): from and to are both needed"),
+            (["staging,A,1,,5,,,no,"], r"line 2 \(A\): count is yes or blank, not 'no'"),
+            (["staging,A,1,,5,,,,", "main_upper,B,1,,5,,,yes,"], r"line 3 \(B\): count is only read on the staging"),
+            (["staging,A,1,,5,7,,,"], r"line 2 \(A\): loop and double are only read on the main_upper sheet"),
+            (["staging,A,1,,5,,yes,,"], r"line 2 \(A\): loop and double are only read on the main_upper sheet"),
+            (["main_upper,A,1,,5,,,,"], "main_lines.csv has no main line on sheet staging"),
+        ):
+            with self.subTest(msg), self.assertRaisesRegex(hand_lists.HandListError, msg):
+                hand_lists.read_main_lines("staging", self.lines(*rows), self.NAMES)
+        with self.assertRaisesRegex(hand_lists.HandListError, "expected the columns sheet, line, .*, got"):
+            hand_lists.read_main_lines("staging", self.copy(OVERRIDES))
+        with self.assertRaisesRegex(hand_lists.HandListError, "cannot read main_lines.csv"):
+            hand_lists.read_main_lines("staging", self.tmp / "none" / hand_lists.MAIN_LINES_NAME)
+
+    def test_a_line_of_another_sheet_is_checked_and_left_as_written(self):
+        path = self.lines("staging,A,1,7;9,5,,,yes,", "main_upper,A,1,,block:9X-9Y,3;4,yes,,")
+        (row,) = hand_lists.read_main_lines("staging", path, self.NAMES)
+        self.assertEqual((row["from"], row["via"], row["to"]), ("1", "7;9", "5"))
+        with self.assertRaisesRegex(hand_lists.HandListError, r"line 3 \(A\), to: stop 'block:9X-9Y'"):
+            hand_lists.read_main_lines("main_upper", path, self.NAMES)
 
     def test_build_main_route_wraps_it_with_its_own_error(self):
         import build_main_route
@@ -135,6 +237,22 @@ class UssBoard(Temp):
         ):
             with self.subTest(msg), self.assertRaisesRegex(hand_lists.HandListError, msg):
                 hand_lists.read_mast_cells(self.folder(edit))
+
+    def test_a_mast_cell_not_in_its_shape_stops(self):
+        for row, msg in (
+            ("Mast 4RA,1,1,LEFT,W,h2,,,,", r"mast_cells.csv lines 2 and \d+: same mast Mast 4RA"),
+            ("Mast 99L,6,10,RIGHT,W,h2,,,,", r"mast_cells.csv lines 2 and \d+: same cell and edge \(6, 10, 'RIGHT'\)"),
+            ("Mast 99L,1,1,SIDE,W,h2,,,,", r"\(Mast 99L\): edge .*, uss_facing E/W, uss_kind h2/d1"),
+            ("Mast 99L,1,1,LEFT,N,h2,,,,", r"\(Mast 99L\): edge .*, uss_facing E/W, uss_kind h2/d1"),
+            ("Mast 99L,1,1,LEFT,W,h3,,,,", r"\(Mast 99L\): edge .*, uss_facing E/W, uss_kind h2/d1"),
+            ("Mast 99L,1,1,LEFT,W,h2,IH1,,,", r"\(Mast 99L\): uss_head is the head for d1 and blank for h2"),
+            ("Mast 99L,1,1,LEFT,W,h2,,LEFT,,", r"\(Mast 99L\): sig_location and sig_orient go together"),
+            ("Mast 4RA,1,1,SIDE,W,h2,,,,", "same mast Mast 4RA"),
+        ):
+            with self.subTest(row), self.assertRaisesRegex(hand_lists.HandListError, msg):
+                hand_lists.read_mast_cells(self.folder(lambda t, row=row: t + row + "\n"))
+        cell = hand_lists.read_mast_cells(self.folder(lambda t: t + "Mast 99L, 1 ,1,LEFT,W,d1,IH1,L,R,\n"))[-1]
+        self.assertEqual((cell.x, cell.y, cell.uss_head, cell.sig_location, cell.sig_orient), (1, 1, "IH1", "L", "R"))
 
     def test_layout_facts_reads_through_it(self):
         import layout_facts
