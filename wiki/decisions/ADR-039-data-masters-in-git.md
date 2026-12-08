@@ -68,3 +68,7 @@ The owner decided on 2026-11-26 that the DecoderPro roster is a repo master, as 
 5. `locos.csv`'s `dcc_address` and `long_address` are the roster's for every loco the roster has. `check_roster.py --write` writes them (the pull runs it); the check fails a roster id that is not a `locos.csv` `roster_id`, or a row whose address differs. A loco not yet in the roster keeps the address typed for `bin/cars locos publish`.
 
 Consequences: a programming session on the Pi needs `make roster-pull` and a merge before the next Pi deploy. A JMRI left running keeps its loaded roster and can write it back over the installed files, so restart DecoderPro or PanelPro after a deploy that changed the roster. `sync_roster_from_pi.sh`, which copied the Pi's roster to the Mac and Windows, is retired to `archive/code/roster-sync/`.
+
+## Amendment 2026-12-08: SQLite dropped, phase 2 is drift reports
+
+The owner dropped the read-only SQLite of item 6 on 2026-12-08; it is not deferred. Phase 2 restarts with drift reports only, planned in [data phase 2](../projects/data-phase2.md). A database as master stays conditional on several people editing records at once.
