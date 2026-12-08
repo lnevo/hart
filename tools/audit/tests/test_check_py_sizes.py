@@ -202,12 +202,19 @@ class Scratch(ScratchRepo):
             "tools/a.bash",
             "www/node_modules/pkg/index.js",
             "node_modules/x/y.sh",
+            "www/remote/vendor/qrcode.js",
+            "vendor/lib.py",
             "a/notes.txt",
         ):
             self.put(rel, 2000)
         rc, out, _ = self.run_main()
         self.assertEqual(rc, 0, out)
         self.assertNotIn("WARNING", out)
+
+    def test_vendor_is_left_out_only_as_a_folder(self) -> None:
+        self.assertFalse(CPS.in_scope("www/remote/vendor/qrcode.js"))
+        self.assertTrue(CPS.in_scope("tools/vendor.py"))
+        self.assertTrue(CPS.in_scope("tools/vendored/x.py"))
 
     def test_each_kind_has_its_limit_and_its_globs(self) -> None:
         self.assertEqual(CPS.LIMITS, {".py": 800, ".js": 800, ".sh": 500})

@@ -127,32 +127,37 @@ def is_graded(path: str, rubric: Mapping[str, Any]) -> bool:
     return not check_habits.is_test(path) and path not in rubric["code"]["parked_files"]
 
 
-def file_grade(path: str, m: Mapping[str, Any], seen: Mapping[str, set[str]], rubric: Mapping[str, Any]) -> float:
+def file_penalties(
+    path: str, m: Mapping[str, Any], seen: Mapping[str, set[str]], rubric: Mapping[str, Any]
+) -> dict[str, float]:
     spec = rubric["code"]["file"]
     tables = spec["penalty_tables"]
     weights = spec["weights"]
-    share = m["lines"] / check_py_sizes.line_limit(path)
-    points = 4.0 + interp(share, tables["size_share"])
+    out = {"size": -interp(m["lines"] / check_py_sizes.line_limit(path), tables["size_share"])}
     if m["kind"] != "py":
-        return max(points, 0.0)
-    stem = Path(path).stem
+        return out
     habits = dict(m.get("habits", {}))
-    if stem not in seen["imported"]:
+    if Path(path).stem not in seen["imported"]:
         habits.pop("import-exit", None)
-    points -= min(weights["habit"] * sum(habits.values()), weights["habit_cap"])
-    if stem not in seen["tested"]:
-        points -= weights["untested"]
+    out["habits"] = min(weights["habit"] * sum(habits.values()), weights["habit_cap"])
+    out["untested"] = weights["untested"] if Path(path).stem not in seen["tested"] else 0.0
     if m.get("parsed"):
-        points += interp(m.get("longest_def", 0), tables["longest_def"])
-        if m.get("defs"):
-            points -= weights["untyped_share"] * m["untyped"] / m["defs"]
+        out["longest_def"] = -interp(m.get("longest_def", 0), tables["longest_def"])
+        out["untyped"] = weights["untyped_share"] * m["untyped"] / m["defs"] if m.get("defs") else 0.0
         ruff = m.get("ruff", {})
-        complexity = sum(ruff.get(c, 0) for c in ("C901", "PLR0912", "PLR0915"))
-        swallowed = sum(ruff.get(c, 0) for c in ("BLE001", "E722", "S110"))
-        lint = weights["complex"] * complexity + weights["args"] * ruff.get("PLR0913", 0)
-        lint += weights["swallowed"] * swallowed
-        points -= min(lint, weights["lint_cap"])
-    return max(points, 0.0)
+        lint = {
+            "complex": weights["complex"] * sum(ruff.get(c, 0) for c in ("C901", "PLR0912", "PLR0915")),
+            "args": weights["args"] * ruff.get("PLR0913", 0),
+            "swallowed": weights["swallowed"] * sum(ruff.get(c, 0) for c in ("BLE001", "E722", "S110")),
+        }
+        total = sum(lint.values())
+        share = min(total, weights["lint_cap"]) / total if total else 0.0
+        out.update({k: v * share for k, v in lint.items()})
+    return out
+
+
+def file_grade(path: str, m: Mapping[str, Any], seen: Mapping[str, set[str]], rubric: Mapping[str, Any]) -> float:
+    return max(4.0 - sum(file_penalties(path, m, seen, rubric).values()), 0.0)
 
 
 def stems_seen(meas: Mapping[str, Mapping[str, Any]]) -> dict[str, set[str]]:
@@ -314,6 +319,84 @@ def calibrate(root: Path, rubric: Mapping[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def repo_path(root: Path, path: str) -> str:
+    top = root.resolve()
+    here = Path.cwd().resolve()
+    full = ((here if here.is_relative_to(top) else top) / path).resolve()
+    try:
+        return full.relative_to(top).as_posix()
+    except ValueError as err:
+        raise CardError(f"{path} is outside {root}") from err
+
+
+def grade_files(
+    root: Path,
+    paths: Sequence[str],
+    base: str,
+    rubric: Mapping[str, Any],
+    ruff: Path | None,
+    cache: Path = rm.CACHE,
+) -> dict[str, Any]:
+    paths = [repo_path(root, p) for p in paths]
+    commit = rm.resolve(root, base)
+    version = rm.check_ruff.version_of(ruff) if ruff else "none"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        before, _ = rm.measure_tree(root, rm.tree(root, commit), ruff, rm.cache_dir(version, cache))
+        texts = {p: (root / p).read_text(encoding="utf-8") for p in paths if (root / p).is_file()}
+        now = {p: rm.measure_text(p, text) for p, text in texts.items() if rm.in_scope(p)}
+    lintable = {p: texts[p] for p, m in now.items() if m.get("parsed") and not m["jython"]}
+    if ruff is not None:
+        for p, found in rm.ruff_counts(ruff, lintable).items():
+            now[p]["ruff"] = found
+    after = {k: v for k, v in before.items() if k not in paths} | now
+    seen = {"before": stems_seen(before), "after": stems_seen(after)}
+    rows = []
+    for p in paths:
+        row: dict[str, Any] = {"path": p}
+        for side, meas in (("before", before), ("after", after)):
+            if p in meas and is_graded(p, rubric):
+                pen = file_penalties(p, meas[p], seen[side], rubric)
+                row[side] = {"grade": round(file_grade(p, meas[p], seen[side], rubric), 3), "lines": meas[p]["lines"]}
+                row[side]["penalties"] = {k: round(v, 3) for k, v in pen.items() if v > 0}
+        rows.append(row)
+    # why: a split file is gone after and its parts are new, so the set's line-weighted grade judges it
+    sets = {}
+    for side in ("before", "after"):
+        graded = [r[side] for r in rows if side in r]
+        lines = sum(max(g["lines"], 1) for g in graded)
+        points = sum(g["grade"] * max(g["lines"], 1) for g in graded)
+        sets[side] = {"grade": round(points / lines, 3) if lines else None, "lines": lines}
+    dropped = [r["path"] for r in rows if "before" in r and "after" in r and r["after"]["grade"] < r["before"]["grade"]]
+    # why: a file deleted outright leaves no lines after, and removing dead code is no drop
+    worse = (
+        None not in (sets["before"]["grade"], sets["after"]["grade"])
+        and sets["after"]["grade"] < sets["before"]["grade"]
+    )
+    return {"base": commit, "files": rows, "set": sets, "dropped": dropped, "set_dropped": worse}
+
+
+def print_files(got: Mapping[str, Any]) -> None:
+    print(f"grades at {got['base'][:9]} -> working tree")
+    for r in got["files"]:
+        b, a = r.get("before"), r.get("after")
+        if not b and not a:
+            print(f"  {r['path']}: not graded (parked, a test, vendored, gone, or not a graded kind)")
+            continue
+        was = f"{b['grade']:.2f} ({b['lines']})" if b else "new"
+        now = f"{a['grade']:.2f} ({a['lines']})" if a else "gone"
+        left = ", ".join(f"{k} {v}" for k, v in (a or {}).get("penalties", {}).items())
+        print(f"  {r['path']}: {was} -> {now}" + (f"; still off: {left}" if left else ""))
+    s = got["set"]
+    print(
+        f"  set: {s['before']['grade']} over {s['before']['lines']} lines -> {s['after']['grade']} over {s['after']['lines']}"
+    )
+    for p in got["dropped"]:
+        print(f"report_cards: {p} grades lower than at base", file=sys.stderr)
+    if got["set_dropped"]:
+        print("report_cards: the files named grade lower together than at base", file=sys.stderr)
+
+
 def proposal_path(commit: str, cache: Path = rm.CACHE) -> Path:
     return cache / f"proposed-{commit[:12]}.json"
 
@@ -333,9 +416,12 @@ def write_atomic(path: Path, text: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Measure the report cards from code and propose scores.")
-    ap.add_argument("command", nargs="?", default="measure", choices=("measure", "calibrate", "check"))
+    ap.add_argument("command", nargs="?", default="measure", choices=("measure", "calibrate", "check", "files"))
+    ap.add_argument("paths", nargs="*", help="files: the files to grade, as they are in the working tree")
     ap.add_argument(
-        "--commit", default="HEAD", help="the commit to measure (default HEAD; a rescore passes origin/main)"
+        "--commit",
+        default=None,
+        help="the commit to measure (default HEAD; a rescore passes origin/main); files: the base (default origin/main)",
     )
     ap.add_argument(
         "--out", type=Path, help=f"where the proposal goes (default {rm.CACHE}/proposed-<commit>.json, one per commit)"
@@ -343,16 +429,24 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         rubric = load_rubric()
+        if args.paths and args.command != "files":
+            raise CardError(f"{args.command} takes no paths")
         bad = monotone_problems(rubric)
         if bad or args.command == "check":
             print("\n".join(bad) or "rubric OK")
             return 1 if bad else 0
+        if args.command == "files":
+            if not args.paths:
+                raise CardError("files needs the paths to grade")
+            got_files = grade_files(ROOT, args.paths, args.commit or "origin/main", rubric, rm.ruff_binary(ROOT))
+            print_files(got_files)
+            return 1 if got_files["dropped"] or got_files["set_dropped"] else 0
         if args.command == "calibrate":
             for r in calibrate(ROOT, rubric):
                 where = r["category"] + (f" / {r['area']}" if "area" in r else "")
                 print(f"{r['commit'][:9]}  {where:40} hand {r['hand']:<6} computed {r['computed']:<6} ({r['label']})")
             return 0
-        got = measure(ROOT, args.commit, rubric, outcomes=agent_outcomes.collect)
+        got = measure(ROOT, args.commit or "HEAD", rubric, outcomes=agent_outcomes.collect)
     except (CardError, rm.MeasureError) as err:
         print(f"report_cards: {err}", file=sys.stderr)
         return 2
