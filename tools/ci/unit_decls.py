@@ -143,6 +143,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
 # (tools/ops/check_data.py master_files), and docs/data/entities.csv with the CSV masters it names
 # (hartlib.hand_tables.master_files). tests/test_unit_declarations.py checks each list against its source.
 SIDECAR_MASTERS = (
+    "docs/data/entities.csv",
     "docs/data/prototype_tracks.csv",
     "docs/data/retired_keys.csv",
     "docs/wiring/lcos/lcos_signal_logic.csv",
@@ -299,7 +300,14 @@ EXTRA: dict[str, tuple[str, ...]] = {
         "ops/hart-ops/data/loco_queue.csv",
     ),
     "unit-guards test_check_roster": ("ops/hart-ops/data/locos.csv",),
-    "unit-guards test_check_json": ("www/scripts/published-files.json",),
+    "unit-guards test_check_json": (
+        "ops/hart-ops/operator_logos/party_logo_map.json",
+        "www/data/gallery.json",
+        "www/data/invites.json",
+        "www/scripts/provenance.json",
+        "www/scripts/published-files.json",
+        "www/scripts/share-cards.json",
+    ),
     # the step manifest's writers against the map's boxes (manifest.repo())
     "unit-guards test_manifest_writers": ("tools/pipeline/map/**/*",),
     # the map's lines, facets and step times on the committed map and docs/pipeline-map/timings.json
