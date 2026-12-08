@@ -154,7 +154,11 @@ def save(
     # why: nothing is written unless both pass; the master is replaced before archive.json and `also` (ADR-039)
     staged = catalogue.with_suffix(".csv.tmp")
     _write_csv(rows, staged)
-    problems = sidecar_problems(staged) + check_rows(rows) + check_archive(rows, data)
+    try:
+        problems = sidecar_problems(staged) + check_rows(rows) + check_archive(rows, data)
+    except BaseException:
+        staged.unlink()
+        raise
     if problems:
         staged.unlink()
         return problems

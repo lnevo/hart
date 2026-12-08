@@ -215,11 +215,7 @@ class Broken(unittest.TestCase):
         self.assertNamed(found, GALLERY, "top level", "which albums does not list")
 
     def test_gallery_item_id_src_and_keys(self):
-        def edit(d):
-            d["items"][0]["colour"] = "red"
-            d["items"].append(dict(d["items"][1], id="new-one"))
-
-        found = self.broken(GALLERY, edit)
+        found = self.broken(GALLERY, lambda d: d["items"][0].update(colour="red"))
         self.assertNamed(found, GALLERY, "items[0].colour", "is not a key here")
         found = self.broken(GALLERY, lambda d: d["items"].append(dict(d["items"][1], id="new-one")))
         self.assertNamed(found, GALLERY, "items", "src given twice")
