@@ -1,5 +1,4 @@
-"""WebP companions of the built site's pictures: a <picture> around each static <img> over 20 KB, width variants, the WebP a
-<video poster> and the crew data name. Part of the photo group (portal_photos.py), which re-exports these names."""
+"""WebP companions of the built site's pictures (the photo group, portal_photos.py)."""
 
 from __future__ import annotations
 
@@ -128,10 +127,7 @@ def _json_img_webp(node: object, dest_root: Path) -> bool:
 
 
 def _webp_companions(dest_root: Path) -> int:
-    """Serve large JPEGs (and PNGs, losslessly) as WebP where the page names them in a static <img>: write <name>.webp beside the original
-    and wrap the tag in <picture> with the original as the fallback. Images a script builds, animated or 16-bit PNGs, tags already inside a
-    <picture> and photos where WebP is not at least 15% smaller are left alone. Returns the bytes saved.
-    Raises PillowMissing without Pillow."""
+    # why: WebP beside each static <img> over 20 KB inside a <picture>, the original as fallback; raises PillowMissing without Pillow
     from portal_photos import _require_pillow
 
     _require_pillow("WebP companions")
