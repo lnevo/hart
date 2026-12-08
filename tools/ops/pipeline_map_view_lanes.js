@@ -51,15 +51,19 @@
       const st = Object.entries(l.status).filter(([k]) => k !== "live");
       const head = `${plural(l.n, "box", "boxes")}: ${Object.entries(l.kinds).map(([k, n]) => plural(n, ...(KIND_WORD[k] || [k]))).join(", ")}` +
         (st.length ? `; ${st.map(([k, n]) => `${n} ${k}`).join(", ")}` : "");
-      texts[l.id] = [...wrap(head, wrapAt), ...wrap(stepLine(l), wrapAt)];
+      // a phone: the steps line is left off, so the seven cards fit the screen (a card taller than the room under it
+      // would be cut off; the lane's own view has the steps)
+      texts[l.id] = innerWidth <= 600 ? wrap(head, wrapAt) : [...wrap(head, wrapAt), ...wrap(stepLine(l), wrapAt)];
     });
     const lines = Math.max(...Object.values(texts).map(t => t.length)) + (view.eff ? 1 : 0);  // and the overlay's writer line
     const o = laneOverview(DATA.domains, DATA.bundles, cw, 50 + lines * 18, narrow ? 14 : 16, narrow ? 22 : 34);
     const name = id => domainLabel[id] || id, p = [];
-    p.push(`<text class="ovhint" x="${cw / 2}" y="-14" text-anchor="middle">Click a lane to open it, or an arrow to open the two lanes it joins${DATA.timed ? "" : ". No step times are logged yet"}</text>`);
+    // a phone: the arrows are 20-50 px wide and cross each other, so they are not offered as buttons (a tap on one still opens its lanes)
+    const phone = innerWidth <= 600, arcRole = phone ? "" : ` tabindex="0" role="button" aria-label="@@"`;
+    p.push(`<text class="ovhint" x="${cw / 2}" y="-14" text-anchor="middle">${phone ? "Click a lane to open it" : "Click a lane to open it, or an arrow to open the two lanes it joins"}${DATA.timed ? "" : ". No step times are logged yet"}</text>`);
     o.arcs.slice().sort((a, b) => b.n - a.n).forEach(a => {  // the thickest first, so thin arcs stay on top to click
       const side = a.side ? `, ${a.side} of them side links that carry nothing on` : "", c = esc(DATA.domainColor[a.from]);
-      p.push(`<g class="bundle" data-from="${esc(a.from)}" data-to="${esc(a.to)}" tabindex="0" role="button" aria-label="${esc(`${name(a.from)} to ${name(a.to)}: ${a.n} links. Open both lanes`)}">`,
+      p.push(`<g class="bundle" data-from="${esc(a.from)}" data-to="${esc(a.to)}"${arcRole.replace("@@", esc(`${name(a.from)} to ${name(a.to)}: ${a.n} links. Open both lanes`))}>`,
         `<title>${esc(`${name(a.from)} → ${name(a.to)}: ${plural(a.n, "link")}${side}. Click to open both lanes.`)}</title>`,
         `<path class="bh" d="${a.d}"/><path class="bl" d="${a.d}" stroke="${c}" style="stroke-width:${a.w.toFixed(1)}px"/><path class="ah" d="${a.head}" fill="${c}"/>`,
         `<text class="bn" x="${a.lx.toFixed(1)}" y="${(a.ly + 4).toFixed(1)}" text-anchor="middle">${a.n}</text></g>`);

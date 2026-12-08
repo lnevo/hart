@@ -445,6 +445,10 @@ html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;font:14px/1.4 var(--font-body);background:var(--paper)}
 main#main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
 .site-footer{margin:0;padding:.35rem 1.25rem}
+/* this page's root font is 13px, so the header's rem sizes come out under 40px: the logo link grows by padding and an
+   equal negative margin, the three header buttons to 40px */
+.site-header .brand{padding-block:4px;margin-block:-4px}
+.site-header .nav-toggle,.site-header .theme-toggle,.site-header .search-toggle{width:40px;height:40px}
 #stage{position:relative;inset:auto;flex:1;min-height:0;background:var(--paper-2)}
 .panel{background:var(--card);border:1px solid var(--rule);border-radius:6px;box-shadow:var(--shadow);color:var(--ink)}
 #bar h1{font:700 1.35rem/1 var(--font-display);letter-spacing:.04em;color:var(--brand);margin:0 8px 0 0}

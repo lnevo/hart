@@ -402,3 +402,13 @@
   font-weight: 700;
   color: var(--brand);
 }
+
+/* The recorded-runs viewer on a phone: its run picker, replay speed and replay slider are 40px tall to tap
+   (the viewer's own style sheet is copied from the dashboard, so the rule is here). */
+@media (max-width: 640px) {
+  .sm-wrap #runpick,
+  .sm-wrap #rp-rate,
+  .sm-wrap #rp-seek {
+    min-height: 2.5rem;
+  }
+}

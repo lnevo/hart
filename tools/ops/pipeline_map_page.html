@@ -292,6 +292,10 @@ html.dark .effb .tt{stroke:var(--pm-slate-900);fill:var(--pm-slate-200)}
  #rail .fv,#viewlist label,#rail .hr{min-height:40px;box-sizing:border-box;display:flex;align-items:center;gap:6px;margin:0}
  #rail .fv label,#viewlist label,#rail .hr{display:flex;align-items:center}
  #legend>summary{display:flex;align-items:center;min-height:40px}
+ /* the back arrow: 16 x 22 drawn, 40 x 40 to tap (padding and an equal negative margin keep the bar's size); the legend
+    is left off the lane overview, where it would sit over the cards (the lane view has it) */
+ #back{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;padding:9px 12px;margin:-9px -12px}
+ #stage:has(#wrap.ov) #legend{display:none}
  #rail .only{min-width:40px;min-height:40px;padding:0 8px}
  #bar #tree summary{display:flex;align-items:center;min-height:40px;padding-block:0;margin-block:0}
  #tree a{min-height:40px;display:flex;align-items:center}
