@@ -205,7 +205,7 @@ sts-review:  ## After a session: a fresh snapshot of the live STS (GET only), th
 	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" python3 ops/hart-ops/sts/sts_push.py review
 
 drift:  ## The loco and car masters against the DecoderPro roster and the Operations Pro rosters in the repo, read only (JSON=- or JSON=<file>, ALL=1; docs/data/drift.md)
-	ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/drift.py $(if $(JSON),--json '$(JSON)') $(if $(ALL),--all)
+	@ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/drift.py $(if $(JSON),--json '$(JSON)') $(if $(ALL),--all)
 
 publications:  ## Regenerate docs/ops from hart-ops
 	./tools/ops/rebuild_publications.sh

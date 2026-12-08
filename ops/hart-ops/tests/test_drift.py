@@ -203,5 +203,20 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(car_compare.id_drift({"A", "L"}, {"L"}, {"B"}), (["A"], ["B"]))
 
 
+class MakeTargetTests(unittest.TestCase):
+    def test_recipe_is_silent_so_json_on_stdout_parses(self) -> None:
+        root = next(p for p in Path(__file__).resolve().parents if (p / "Makefile").is_file())
+        lines = (root / "Makefile").read_text(encoding="utf-8").splitlines()
+        start = next(i for i, line in enumerate(lines) if line.startswith("drift:"))
+        recipe = []
+        for line in lines[start + 1 :]:
+            if not line.startswith("\t"):
+                break
+            recipe.append(line)
+        self.assertTrue(recipe)
+        for line in recipe:
+            self.assertTrue(line.startswith("\t@"), line)
+
+
 if __name__ == "__main__":
     unittest.main()
