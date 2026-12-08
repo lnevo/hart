@@ -424,6 +424,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/ops/pipeline_map_presets.py"
+label = "pipeline_map_presets.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/pipeline_map_presets.py"
+desc = "The checks of the map's start-here presets: a label and a focus that is a node, step counts, a main line (node ids in order, the focus among them, no id twice, each linked to the next) and the boxes lit beside it (each a node off the line, linked to or from a line box); one line per preset focus."
+links = [
+  { to = "tools/ops/build_pipeline_map.py", label = "presets_problems" },
+]
+
+[[node]]
 id = "tools/ops/pipeline_map_eff.py"
 label = "pipeline_map_eff.py"
 kind = "generator"
