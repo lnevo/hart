@@ -550,9 +550,9 @@ class ReachesSignal(unittest.TestCase):
 
     @staticmethod
     def reaches(b, node, leg, posts, joined=None, bands=None):
-        import mast_routes
+        import mast_routes as routes
 
-        return mast_routes.reaches_signal(bands or [("Main level", b, {})], 0, node, leg, {0: set(posts)}, joined or {})
+        return routes.reaches_signal(bands or [("Main level", b, {})], (0, node, leg), {0: set(posts)}, joined or {})
 
     def test_a_mast_into_dark_spurs_is_not_kept(self):
         # entering 1 at A: on to 3 and its two spurs, or 1's own spur; no mast faces on anywhere
@@ -587,8 +587,8 @@ class ReachesSignal(unittest.TestCase):
         import mast_routes
 
         joined = {(0, "Z"): (1, "L"), (1, "L"): (0, "Z")}
-        self.assertTrue(mast_routes.reaches_signal(bands, 0, "S1", "A", {0: {("S1", "A")}, 1: {("S5", "A")}}, joined))
-        self.assertFalse(mast_routes.reaches_signal(bands, 0, "S1", "A", {0: {("S1", "A")}, 1: set()}, joined))
+        self.assertTrue(mast_routes.reaches_signal(bands, (0, "S1", "A"), {0: {("S1", "A")}, 1: {("S5", "A")}}, joined))
+        self.assertFalse(mast_routes.reaches_signal(bands, (0, "S1", "A"), {0: {("S1", "A")}, 1: set()}, joined))
 
     def test_a_turnback_is_followed(self):
         b = self.band()
@@ -644,8 +644,8 @@ class MastsLeaveOutDarkMasts(unittest.TestCase):
     def masts(self, tracks, cp_of, ends=None):
         import mast_rule as mr
 
-        bands, found = self.build(tracks, ends)
-        return sorted((m["node"], m["leg"]) for m in mr.masts(bands, found, cp_of, joined={}, levels={"Main level": 2}))
+        (bands, found), rule = self.build(tracks, ends), mr.MastInputs(cp_of, {}, set(), set(), set())
+        return sorted((m["node"], m["leg"]) for m in mr.masts(bands, found, rule, joined={}, levels={"Main level": 2}))
 
     def test_two_masts_in_a_row_into_dark_track_both_go(self):
         # X (200 cm) - 1 - (200 cm) - 3, 1's C and 3's B and C short spurs to bumpers: 1's mast at A sees 3's mast

@@ -356,6 +356,18 @@ links = [
 ]
 
 [[node]]
+id = "tools/hosts/sts_jmri_ops_settings.py"
+label = "sts_jmri_ops_settings.py"
+kind = "generator"
+status = "live"
+path = "tools/hosts/sts_jmri_ops_settings.py"
+desc = "restore prints the STS jmri_ops settings copy with HART_JMRI_JSON from tools/env/hart.env, to paste into the plugin's Settings file box; save writes the copy from the box with RPi-JMRI.local again (ruling R26)."
+links = [
+  { to = "jmri/layouts/hart/data/sts_jmri_ops_settings.json", label = "reads, and writes on save" },
+  { to = "external/sts-plugins", label = "settings to paste" },
+]
+
+[[node]]
 id = "tools/hosts/operating.sh"
 label = "operating.sh"
 kind = "generator"

@@ -1125,9 +1125,8 @@ class Header(unittest.TestCase):
         return root
 
     def test_the_frozen_header_in_the_live_order_and_the_abs_plate(self):
-        cats = plugin_cats()
-        header, plate = B.frozen_header()
-        out = ET.fromstring(B.dress(cats, self.doc((2, "STAGING")), header, plate, "ABS", fit()).split("\n", 1)[1])
+        grid, frozen = B.Grid(plugin_cats(), fit()), B.frozen_header()
+        out = ET.fromstring(B.dress(grid, self.doc((2, "STAGING")), frozen, "ABS").split("\n", 1)[1])
         tags = [el.tag for el in out]
         self.assertEqual(sorted(set(tags), key=tags.index), [t for t in B.ORDER if t in tags])
         fonts = {el.get("FONTKEY"): el.get("FONTSIZE") for el in out.findall("FONTDEFINITION")}
@@ -1139,19 +1138,19 @@ class Header(unittest.TestCase):
         self.assertEqual(out.find("OPERATIONS").get("CONNECT"), "false")
 
     def test_header_tags_replace_the_plugins_only_when_the_header_has_them(self):
-        cats = plugin_cats()
+        grid = B.Grid(plugin_cats(), fit())
         header, plate = B.frozen_header()
         doc = self.doc((2, "STAGING"))
         doc.insert(1, ET.Element("COLORDEFINITION", COLORKEY="PLUGIN"))
         no_colours = [el for el in header if el.tag != "COLORDEFINITION"]
-        out = ET.fromstring(B.dress(cats, doc, no_colours, plate, "CTC", fit()).split("\n", 1)[1])
+        out = ET.fromstring(B.dress(grid, doc, B.Frozen(no_colours, plate), "CTC").split("\n", 1)[1])
         self.assertEqual([c.get("COLORKEY") for c in out.findall("COLORDEFINITION")], ["PLUGIN"])
-        out = ET.fromstring(B.dress(cats, self.doc((2, "S")), header, plate, "CTC", fit()).split("\n", 1)[1])
+        out = ET.fromstring(B.dress(grid, self.doc((2, "S")), B.Frozen(header, plate), "CTC").split("\n", 1)[1])
         self.assertNotIn("PLUGIN", [c.get("COLORKEY") for c in out.findall("COLORDEFINITION")])
         odd = self.doc((2, "STAGING"))
         odd.insert(1, ET.Element("MYSTERY"))
         with self.assertRaisesRegex(B.CatsPanelError, "elements MYSTERY, which ORDER does not place"):
-            B.dress(cats, odd, header, plate, "CTC", fit())
+            B.dress(grid, odd, B.Frozen(header, plate), "CTC")
 
     def test_a_header_without_signal_templates_or_jmri_names_stops(self):
         tmp = Path(tempfile.mkdtemp())
@@ -1167,11 +1166,11 @@ class Header(unittest.TestCase):
 
     def test_a_plate_label_on_a_used_cell_or_over_another_label_stops(self):
         cats = plugin_cats()
-        header, plate = B.frozen_header()
+        frozen = B.frozen_header()
         with self.assertRaisesRegex(B.CatsPanelError, "a cell the desk uses"):
-            B.dress(cats, self.doc((15, "X")), header, plate, "CTC", fit())
+            B.dress(B.Grid(cats, fit()), self.doc((15, "X")), frozen, "CTC")
         with self.assertRaisesRegex(B.CatsPanelError, "runs into the label"):
-            B.dress(cats, self.doc((2, "A VERY LONG TITLE THAT RUNS FAR TO THE RIGHT")), header, plate, "CTC", fit())
+            B.dress(B.Grid(cats, fit()), self.doc((2, "A VERY LONG TITLE THAT RUNS FAR TO THE RIGHT")), frozen, "CTC")
 
 
 class Arguments(unittest.TestCase):

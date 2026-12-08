@@ -998,3 +998,14 @@ links = [
   { to = "tools/status/work.py", label = "sample()" },
 ]
 
+[[node]]
+id = ".claude/hooks/cd_places.py"
+label = "cd_places.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/cd_places.py"
+desc = "main_guard.py's word helpers for where a line's commands run: a command's words without redirections or a trailing comment, the directory a cd, pushd or popd moves to (None when the text does not show it), and the places a later command may run from, by the subshell and substitution scopes shell_parse.py gives each command."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "imports" },
+]
+

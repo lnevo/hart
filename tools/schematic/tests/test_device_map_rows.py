@@ -48,9 +48,8 @@ def row(**cells: str) -> dict[str, str]:
 
 class DeviceRow(unittest.TestCase):
     def test_every_column_of_the_record_and_the_facts_given(self) -> None:
-        got = rows.device_row(
-            2, "CP 107", "mast", "Mast 108L", role="home", ident="mast:107:A:west", dir="west", facing="Track 107-109"
-        )
+        mast = rows.Device(2, "CP 107", "mast", "Mast 108L", "home", "mast:107:A:west")
+        got = rows.device_row(mast, dir="west", facing="Track 107-109")
         self.assertEqual(set(got), set(DeviceMapRow.__annotations__))
         self.assertEqual(
             {c: got[c] for c in railroad.DEVICE_FACTS},
@@ -77,7 +76,7 @@ class DeviceRow(unittest.TestCase):
 
     def test_a_column_that_is_no_fact_stops(self) -> None:
         with self.assertRaisesRegex(MapError, r"mast Mast 108L: unknown fact columns \['colour'\]"):
-            rows.device_row(2, "", "mast", "Mast 108L", role="home", ident="m", colour="red")
+            rows.device_row(rows.Device(2, "", "mast", "Mast 108L", "home", "m"), colour="red")
 
 
 class BeanCells(unittest.TestCase):
