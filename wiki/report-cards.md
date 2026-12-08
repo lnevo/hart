@@ -74,19 +74,28 @@ How to measure again:
 
 ## Data
 
-The data review of 2026-11-25 set seven priorities for a long-term data plan; [ADR-039](decisions/ADR-039-data-masters-in-git.md) took them on, and the [data-masters](projects/data-masters.md) lanes did phase 1. Rescored on 2026-11-27 at `c948929a`: about 8 of 10 (B-), against roughly 4 (F) before ADR-039 (the first review gave no number). Rescored on 2026-12-07 at `05b351e0`, after the process reset (P-L0 to P-L51): B, 8.5, with each area scored for the first time. The mean of the seven areas is 7.4; the card is moved up to 8.5 because the two phase 2 areas are parked on purpose and every phase 1 gap named on 11-27 is closed.
+The data review of 2026-11-25 set seven priorities for a long-term data plan; [ADR-039](decisions/ADR-039-data-masters-in-git.md) took them on, and the [data-masters](projects/data-masters.md) lanes did phase 1. Rescored on 2026-11-27 at `c948929a`: about 8 of 10 (B-), against roughly 4 (F) before ADR-039 (the first review gave no number). Rescored on 2026-12-07 at `05b351e0`, after the process reset (P-L0 to P-L51): B, 8.5, a judgment above the 7.4 mean of the seven areas. Rescored on 2026-12-08 at `600adf58`, after data phase 2 ([data-phase2](projects/data-phase2.md), lanes G1 to G10): B-, 8.1, the plain mean of the seven areas (57.0/7 = 8.14) with no judgment uplift.
 
-| # | Recommendation (2026-11-25) | 12-07 | Measured on 2026-12-07 at `05b351e0` |
-|---|---|---|---|
-| 1 | A catalogue by kind of record: key, master, copies, outside tools | 9.5 | `docs/data/entities.csv` has 47 kinds (43 on 11-27); each row has key, master, copies, outside tools and which side wins. |
-| 2 | Column sidecars for every master, validated in `check.sh` | 9 | 44 `*.columns.csv` (29); `check_data.py` passes 40 of 40. The car master, `wiring.csv`, `lcos_nodes.csv` and `sheets.csv` now have sidecars. Still none for the generated `schematic/masts.csv` and the hand-kept `HART_CC_Waybill_Inventory.csv`. `devices_field.csv` and `devices_generated.csv` share `devices.columns.csv`. Hand-kept JSON masters have schema checks. |
-| 3 | Stable keys, assigned once, not tied to row order or public names | 9.5 | Unchanged from 11-27: `industry_id` and spots, train symbols, station and control point ids, block `id`, `roster_id`. Not re-audited in depth; `entities.csv` lists a key for every kind. |
-| 4 | Drift reports: repo masters against STS, Operations Pro and JMRI | 4 | Not started; phase 2 is parked ([data-masters](projects/data-masters.md)). The only compare tools are `card_pipeline/car_compare.py` (cars) and the speedmatch compare scripts. |
-| 5 | No spreadsheet as an input | 8.5 | Two readers outside archive and tests: `tools/wiring/node_grid_svg.py` reads the owner's grid workbook (a drawing input, not records); `write_inventory.py` reads back only its own output for `--check`, which does not count. |
-| 6 | A read-only SQLite built from the masters | 3 | Not started; no builder in the tree. Phase 2. |
-| 7 | A database as master only when several people edit at once | 9 | Not done, as intended. `serve_portal.py`'s edit API for `archive.json` and `gallery.json` was not re-checked. |
+Slippage on 2026-12-08: `SLIP Data: B- (8.1) on 2026-12-08, B (8.5) on 2026-12-07 (-0.4)`. Not a regression: the area mean rose from 7.4 to 8.1 and no area went down. The drop is a stricter look, as this rescore takes the plain mean without the uplift the 12-07 score used.
+
+| # | Area | 12-07 | 12-08 | Measured on 2026-12-08 at `600adf58` |
+|---|---|---|---|---|
+| 1 | A catalogue by kind of record: key, master, copies, outside tools | 9.5 | 9.5 | `docs/data/entities.csv` has 49 kinds (47 on 12-07). Columns: `kind`, `key`, `master`, `copies`, `outside_tools`, `wins_in_session`. There is no `refs` column, so rows with a refs value could not be counted. |
+| 2 | Column sidecars for every master, validated in `check.sh` | 9 | 9.5 | 48 tracked `*.columns.csv` (44), 4 of them under `archive/`; `check_data.py` passes 44 of 44, retired keys 0 problems. Every CSV master in `entities.csv` has a sidecar: `masts.csv` and `HART_CC_Waybill_Inventory.csv` now do; `devices_field.csv` and `devices_generated.csv` share `devices.columns.csv`. JSON masters: `crew.json` by `crew_schema.py`, `check_json.py` 9 of 9. Only gap: `sts_jmri_ops_settings.json`, a restore-backup copy, has no check. |
+| 3 | Stable keys, assigned once, not tied to row order or public names | 9.5 | 9.5 | A key for every kind in `entities.csv`. New since 12-07: `docs/data/retired_keys.csv` with a check in `check_data.py` (history checked against `600adf582d8b`, 0 changed masters) and `node_id` keys for `lcos_nodes`. Key assignment not re-audited in depth. |
+| 4 | Drift reports: repo masters against STS, Operations Pro and JMRI | 4 | 6 | `make drift` (`ops/hart-ops/card_pipeline/drift.py`, `docs/data/drift.md`, `tests/test_drift.py`): locos against the DecoderPro roster and Operations Pro engines, cars against the merged and Operations Pro car rosters, read-only. It reads repo snapshots, not live STS, Operations Pro or JMRI. Nothing for STS, trains, industries or waybills. |
+| 5 | No spreadsheet as an input | 8.5 | 8.5 | One counting reader outside archive and tests, as on 12-07: `tools/wiring/node_grid_svg.py` reads the owner's grid workbook (a drawing input). `write_inventory.py` reads back only its own output (line 752), which does not count. |
+| 6 | A read-only SQLite built from the masters | 3 | 5 | No builder in the tree (`sqlite3` in `tools` is only `crew_call_backup.sh`). The owner dropped the SQLite on 2026-12-08 ([data-phase2](projects/data-phase2.md)), so it is no longer a gap to close. Scored 5, above the 3 of not started, because the drop is a decision; a judgment. |
+| 7 | A database as master only when several people edit at once | 9 | 9 | No database, as intended. `check_json.py` now has schemas for `gallery.json`, `invites.json` and others behind the portal edit API (G5, #1898). The portal's save check itself was not read. |
 
 Beyond the seven: the DecoderPro roster became a repo master (N8, #1220), and the places and devices follow-ups merged (N1, #1216).
+
+Held back on 2026-12-08:
+- The proposal file for `600adf582d8b` had measurements only (49 kinds, 48 sidecars) and no proposed data scores, so every area score is a judgment from the measurements above.
+- `entities.csv` has no `refs` column, so the refs count was not made.
+- Each master was checked for a sidecar or schema by hand, reading the `master` column against `git ls-files` and the names in `check_json.py`.
+- Key stability (3), the `serve_portal.py` save check (7) and the JSON masters' contents were not audited in depth. No drift or outside-tool state was checked against the live hosts.
+- The 48 sidecars include the four under `archive/`; without them the count is 44, which matches `check_data.py`.
 
 Held back on 2026-12-07:
 - `check_data.py` ran in a checkout 3 commits behind `05b351e0`; `git diff` showed no change to the checker, `docs/data` or the sidecars.
@@ -98,15 +107,16 @@ Held back on 2026-11-27 (the four sidecars are done since):
 - Phase 2 has not started. The checks prove the masters agree with each other, not with what STS, Operations Pro and JMRI hold, which is where a session's data goes wrong.
 
 If the data card is revisited, in this order:
-1. Sidecars for `schematic/masts.csv` and `HART_CC_Waybill_Inventory.csv`.
-2. Phase 2 drift reports per kind of record, starting with cars (`bin/cars compare` exists) and locos, then the direction each field flows.
-3. The read-only SQLite from the masters, for questions across files and the site build (built, not committed: ADR-036).
+1. Drift reports for the rest: STS, trains, industries and waybills, and against live Operations Pro and JMRI rather than repo snapshots.
+2. A check for `sts_jmri_ops_settings.json`.
+3. An in-depth audit of key assignment and of the portal's save check.
 
 How to measure again:
-- Rows in `docs/data/entities.csv`; sidecars with `git ls-files '*.columns.csv'`, and the rows with a `refs` value.
-- `python3 tools/ops/check_data.py`.
+- Rows in `docs/data/entities.csv`; sidecars with `git ls-files '*.columns.csv'` (count those under `archive/` apart).
+- `python3 tools/ops/check_data.py` and `python3 tools/ops/check_json.py`.
 - Spreadsheet readers with `git grep -l -E 'load_workbook|read_excel' -- ':!archive' ':!*test*'`; a reader that only compares its own output (`write_inventory.py --check`) does not count.
 - Each `entities.csv` master checked for a sidecar or a schema check.
+- `make drift` for what the drift reports cover.
 
 ## Website UX
 

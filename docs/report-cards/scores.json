@@ -72,23 +72,25 @@
       "scores": [
         {"date": "2026-11-25", "value": 4, "label": "estimate before ADR-039, given on 11-27"},
         {"date": "2026-11-27", "value": 8, "label": "rescored at c948929a"},
-        {"date": "2026-12-07", "value": 8.5, "label": "after the process reset (P-L0 to P-L51)"}
+        {"date": "2026-12-07", "value": 8.5, "label": "after the process reset (P-L0 to P-L51)"},
+        {"date": "2026-12-08", "value": 8.1, "label": "after data phase 2 (ADR-039 phase 2 lanes G1-G10)"}
       ],
       "table": {
-        "columns": ["Recommendation (25 Nov)", "Score", "Measured on 7 Dec at 05b351e0"],
+        "columns": ["Area", "Score", "Measured on 8 Dec at 600adf58"],
         "rows": [
-          ["A catalogue by kind of record", 9.5, "docs/data/entities.csv has 47 kinds (43 on 11-27), each with key, master, copies, outside tools and which side wins."],
-          ["Column sidecars for every master", 9, "44 sidecars (29); check_data.py 40 of 40 pass. The car master, wiring.csv, lcos_nodes.csv and sheets.csv now have one; schematic/masts.csv and HART_CC_Waybill_Inventory.csv still have none."],
-          ["Stable keys, assigned once", 9.5, "Unchanged from 11-27; entities.csv lists a key for every kind. Not re-audited in depth."],
-          ["Drift reports against STS, Operations Pro and JMRI", 4, "Phase 2, parked. Only car_compare.py (cars) and the speedmatch compare scripts."],
-          ["No spreadsheet as an input", 8.5, "Two readers: node_grid_svg.py (the owner's grid workbook, a drawing input) and write_inventory.py --check (its own output, does not count)."],
-          ["A read-only SQLite built from the masters", 3, "Phase 2, not started; no builder in the tree."],
-          ["A database as master only when several people edit at once", 9, "Not done, as intended. serve_portal.py's edit API not re-checked."]
+          ["1 Catalogue by kind of record", 9.5, "docs/data/entities.csv has 49 kinds (47 on 12-07). Columns: kind, key, master, copies, outside_tools, wins_in_session; there is no refs column."],
+          ["2 Column sidecars, validated", 9.5, "48 tracked sidecars (44), 4 of them under archive/; check_data.py 44 of 44 pass, retired keys 0 problems. Every CSV master has a sidecar (masts.csv and HART_CC_Waybill_Inventory.csv now do); check_json.py 9 of 9. Only gap: sts_jmri_ops_settings.json (a restore-backup copy) has no check."],
+          ["3 Stable keys", 9.5, "A key for every kind in entities.csv. New: docs/data/retired_keys.csv with a check in check_data.py (0 changed masters at 600adf582d8b) and node_id keys for lcos_nodes. Not re-audited in depth."],
+          ["4 Drift reports", 6, "make drift (ops/hart-ops/card_pipeline/drift.py, docs/data/drift.md, tests): locos against the DecoderPro roster and Operations Pro engines, cars against the merged and Operations Pro car rosters, read-only, from repo snapshots. Nothing for STS, trains, industries or waybills."],
+          ["5 No spreadsheet as an input", 8.5, "One counting reader, as on 12-07: node_grid_svg.py (the owner's grid workbook, a drawing input). write_inventory.py reads back only its own output and does not count."],
+          ["6 Read-only SQLite from the masters", 5, "No builder in the tree. The owner dropped the SQLite on 2026-12-08 (data-phase2.md); scored 5, above the 3 of not started, because the drop is a decision."],
+          ["7 Database only when several edit at once", 9, "No database, as intended. check_json.py now has schemas for gallery.json, invites.json and others behind the portal edit API (G5 #1898); the portal's save check was not read."]
         ]
       },
       "notes": [
-        "8.5 (B) on 2026-12-07 is a judgment: the mean of the seven areas is 7.4, moved up because the two phase 2 areas are parked on purpose and every phase 1 gap named on 11-27 is closed.",
-        "check_data.py ran in a checkout 3 commits behind 05b351e0 with no change to the checker, docs/data or the sidecars. Keys, the serve_portal edit API and the JSON masters were not re-audited."
+        "SLIP Data: B- (8.1) on 2026-12-08, B (8.5) on 2026-12-07 (-0.4). Not a regression: the area mean rose from 7.4 to 8.1 (sidecars, keys, drift and SQLite up, none down); the drop is a stricter look, as this rescore takes the plain mean without the judgment uplift the 12-07 score used.",
+        "8.1 (B-) on 2026-12-08 is the plain mean of the seven areas (57.0/7 = 8.14), with no judgment uplift; the 12-07 8.5 was a judgment above a 7.4 mean.",
+        "All area scores are judgments from measurements; the proposal file had measurements only. Keys, the serve_portal save check and the JSON masters' contents were not audited in depth; no drift was checked against the live hosts."
       ]
     },
     {
