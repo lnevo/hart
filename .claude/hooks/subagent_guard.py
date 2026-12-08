@@ -234,25 +234,35 @@ INTERPRETER_VALUES = {
 INTERPRETER_ATTACHED = {"python": "WX", "node": "r", "perl": "IMmilx0CdD", "ruby": "IrECxi0TWKF"}
 INTERPRETER_CODE_LETTERS = {"python": "cmVh", "node": "ceph", "perl": "eEVh", "ruby": "eh"}
 INTERPRETER_CODE = {"--eval", "--print", "--version", "--help", "--test", "--check"}
-READY = 'make ready FILES="<files>" MSG="<message>"'
+READY = 'make ready TITLE="<title>" BODY_FILE=<file>'
 TO_MAIN = "report it to the main session, which runs it"
+UNRESOLVED = "A value from $(...), a loop or a read never resolves here; a literal NAME=value earlier in the line does."
+LOOKUP_FIRST = (
+    "run the lookup ($(...) or the loop) as its own command, then paste its literal value into the next one:"
+    " gh api repos/o/r/actions/jobs/123/logs; a literal id=123; ... $id passes"
+)
 RULES = {
     "make-ready-options": Rule(
-        f"make ready takes only {', '.join(sorted(READY_VARS))}, output to /tmp or /dev/null, and nothing in front.",
-        READY,
+        f"make ready takes only {', '.join(sorted(READY_VARS))}, output to /tmp or /dev/null, and nothing in front:"
+        " no NAME=value prefix, no make -C.",
+        f"{READY} run from your worktree, each word from that list: no env prefix (NAME=value in front), no -C"
+        " <dir>, no other variable. A missing attribution file is the main session's to write: report it",
     ),
     "make-sync-main-options": Rule(
         "make sync-main takes CONTINUE=1 or ABORT=1 at most.",
         "make sync-main, then make sync-main CONTINUE=1 (or ABORT=1)",
     ),
     "git-write": Rule(
-        "A subagent commits, pushes and merges only through make ready and make sync-main.",
-        f"{READY}; make sync-main merges origin/main",
+        "A subagent commits, pushes and merges only through make ready and make sync-main; stash, worktree,"
+        " submodule, apply and other index writes are blocked too.",
+        f"{READY}; make sync-main merges origin/main. To read another commit or PR: git show <ref>:<path> or"
+        " gh pr diff N. To set a file aside or undo it: cp it, or write git diff to a scratch file, not stash or"
+        " checkout; git restore <path> passes in your own agent-<id> worktree with no cd (wiki/AGENTS_GIT.md)",
     ),
     "git-fetch-form": Rule(
         "git fetch passes only with -q, --prune, --tags, --no-tags or --depth N, and refspecs "
         "with no ':' and no leading '+'.",
-        "git fetch origin (or git fetch --prune origin main)",
+        "git fetch origin (or git fetch --prune origin main); to read a PR: gh pr diff N or git show <ref>:<path>",
     ),
     "git-runs-program": Rule(
         "This git option or config key writes a file or runs a program.", "the same git command without that option"
@@ -262,7 +272,7 @@ RULES = {
     ),
     "gh-write": Rule(
         "A subagent's gh only reads; merges, edits, comments and reruns are the main session's.",
-        f"gh pr view N or gh run view ID to read; {TO_MAIN}",
+        f"gh pr view N, gh pr diff N or gh run view ID to read; for a comment, merge or rerun, {TO_MAIN}",
     ),
     "make-target": Rule("This make target deploys, merges, pulls from a host or publishes to the broker.", TO_MAIN),
     "host-program": Rule("This program deploys, publishes, reaches a host or merges.", TO_MAIN),
@@ -271,9 +281,10 @@ RULES = {
         "ssh <host> tail -n 50 <file> (one read-only command, no quotes or $)",
     ),
     "interpreter-code": Rule(
-        "The interpreter's code names a command that acts (ssh, subprocess, a git write, a deploy), strings included.",
-        f"to edit a file, use the Edit or Write tool, not an interpreter script; run the read-only part as its own"
-        f" shell command; {TO_MAIN}",
+        "The interpreter's code names a command that acts (ssh, subprocess, exec(, a git write, a deploy). The whole"
+        " text is read, strings included, so a word that is only in text the script writes into a file matches too.",
+        f"to edit a file, use the Edit or Write tool on that file, not an interpreter script; run the read-only part"
+        f" as its own shell command; for a script that must act, {TO_MAIN}",
     ),
     "stdin-code": Rule(
         "The shell or interpreter reads code from a pipe, file or stdin the guard cannot see.",
@@ -281,11 +292,13 @@ RULES = {
     ),
     "hash-program": Rule("hash gives a program a name the guard cannot follow.", "call the program by its name"),
     "expansion-program": Rule(
-        "An expansion decides which program runs.", "the program written out: git log -1, not $G log -1"
+        f"An expansion decides which program or script runs. {UNRESOLVED}",
+        f"name the program and script on each line: one python3 tools/audit/<name>.py per line, not"
+        f" python3 $dir/$f.py in a loop; {LOOKUP_FIRST}",
     ),
     "expansion-subcommand": Rule(
-        "An expansion decides the git, gh or make subcommand.",
-        "the subcommand written out: git log $REF passes, git $SUB does not; in gh api, set Q='<filter or query>' "
+        f"An expansion decides the git, gh or make subcommand, or a gh api argument. {UNRESOLVED}",
+        f"{LOOKUP_FIRST}; git log $REF passes, git $SUB does not; in gh api, set Q='<filter or query>' "
         'at the line\'s start, then --jq "$Q" or (graphql) -f query="$Q"',
     ),
     "make-split": Rule(
