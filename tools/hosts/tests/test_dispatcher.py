@@ -158,17 +158,23 @@ class Decide(unittest.TestCase):
             return moves_from(PANEL, p, d)  # type: ignore[arg-type]
 
         decide(understand("NVL is clear at Barn", CREWS, PLACES), desk, live, {}, lambda b: False, {})
-        call = understand("Dispatcher, we're still at Barn. We need to head west onto Main East Extension.", CREWS, PLACES)
+        call = understand(
+            "Dispatcher, we're still at Barn. We need to head west onto Main East Extension.", CREWS, PLACES
+        )
         self.assertEqual((call.place, call.direction, call.destination), ("Track Barn", "west", "Track East Ext"))
-        call = understand("This is NVL. We need to head west onto the main to East Main Extension to continue to K-2.", CREWS, PLACES)
+        call = understand(
+            "This is NVL. We need to head west onto the main to East Main Extension to continue to K-2.", CREWS, PLACES
+        )
         self.assertEqual((call.place, call.direction, call.destination), (None, "west", "Track K-2"))
         r = decide(call, desk, live, {}, lambda b: False, {})
-        self.assertIn("Your route to K-2: westbound to East Ext, reverse, eastbound to K-2 via Main East and East Lead", r.text)
+        self.assertIn(
+            "Your route to K-2: westbound to East Ext, reverse, eastbound to K-2 via Main East and East Lead", r.text
+        )
         self.assertIn("authorized westbound, Barn to East Ext, on the signal. Report clear at East Ext", r.text)
 
     def test_a_through_route_stays_out_of_the_yard(self) -> None:
         cps = {"1": "Brick Plane", "3": "Brick Plane", "5": "Brick Plane", "7": "Barn"}
-        cps |= {n: "East End" for n in ("23", "31", "33")} | {n: "Princess" for n in ("35", "37", "39")}
+        cps |= dict.fromkeys(("23", "31", "33"), "East End") | dict.fromkeys(("35", "37", "39"), "Princess")
 
         def live(p: str, d: str) -> list[Move]:
             return moves_from(PANEL, p, d)  # type: ignore[arg-type]
@@ -191,7 +197,9 @@ class Decide(unittest.TestCase):
     def test_a_wrong_read_back_is_corrected(self) -> None:
         desk = Desk()
         self.call("NVL at Barn headed to K-2", desk)
-        self.assertIn("Negative. Your authority is westbound, Barn to East Ext", self.call("roger, NVL to Main East", desk))
+        self.assertIn(
+            "Negative. Your authority is westbound, Barn to East Ext", self.call("roger, NVL to Main East", desk)
+        )
         self.assertIn("Read back correct", self.call("roger, NVL Barn to East Ext", desk))
 
     def test_track_under_another_crews_authority_holds_the_train(self) -> None:

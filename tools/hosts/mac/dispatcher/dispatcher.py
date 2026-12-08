@@ -170,7 +170,9 @@ class Dispatcher:
             audio = self.listen()
             self.keep("crew", audio)
             t0 = time.monotonic()
-            heard = mlx_whisper.transcribe(to_16k(audio), path_or_hf_repo=MODEL, language="en", initial_prompt=self.prompt)
+            heard = mlx_whisper.transcribe(
+                to_16k(audio), path_or_hf_repo=MODEL, language="en", initial_prompt=self.prompt
+            )
             text = str(heard["text"]).strip()
             t1 = time.monotonic()
             call = understand(text, self.crews, self.places)
@@ -213,7 +215,9 @@ def main() -> None:
     p.add_argument("--voice-peak-dbfs", type=float, default=-13.0)
     p.add_argument("--log", type=Path, default=LOG_FILE)
     p.add_argument("--record-dir", type=Path, help="keep each call heard and each reply sent as a wav file here")
-    p.add_argument("--state", type=Path, default=STATE_FILE, help="the desk's crews and authorities, kept across restarts")
+    p.add_argument(
+        "--state", type=Path, default=STATE_FILE, help="the desk's crews and authorities, kept across restarts"
+    )
     p.add_argument("--dry-run", action="store_true", help="print the replies, transmit nothing")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     Dispatcher(p.parse_args()).run()
