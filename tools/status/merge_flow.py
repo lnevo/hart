@@ -8,7 +8,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, TypedDict
@@ -19,6 +19,7 @@ KINDS: tuple[Kind, ...] = ("main", "collision", "repeat", "tooling", "stuck")
 CACHE = Path.home() / ".cache" / "hart" / "status" / "github-cache.json"
 REPO_SLUG = "lnevo/hart"
 STUCK_RUN = 3
+REAL_SESSION = 8
 STUCK_GAP = timedelta(minutes=30)
 BREAKS_SHOWN = 60
 REFRESH_DAYS = 1  # why: a PR merged just before midnight, or a run finished late, is read again the next day
@@ -51,6 +52,8 @@ class Break:
     branch: str = ""
     url: str = ""
     key: str = ""  # why: the same failed check seen by CI and by make land is one break
+    failure: bool = False  # why: a PR's first failed check is the designed test loop, not a break
+    rule: str = ""
 
 
 def _gh(run: Run, args: list[str]) -> list[dict[str, Any]] | None:
@@ -145,14 +148,16 @@ def land_breaks(evs: Iterable[dict[str, Any]]) -> list[Break]:
             m = pat.search(text)
             if m:
                 key = f"repeat:{m.group(1)[:12]}" if kind == "repeat" else ""
-                out.append(Break(e["at"], kind, text[:200], pr=e.get("pr"), key=key))
+                out.append(Break(e["at"], kind, text[:200], pr=e.get("pr"), key=key, failure=kind == "repeat"))
                 break
     return out
 
 
 def remote_breaks(evs: Iterable[dict[str, Any]]) -> list[Break]:
     return [
-        Break(e["at"], "repeat", str(e.get("text", "make remote failed")), branch=str(e.get("branch", "")))
+        Break(
+            e["at"], "repeat", str(e.get("text", "make remote failed")), branch=str(e.get("branch", "")), failure=True
+        )
         for e in evs
         if e.get("kind") == "remote" and e.get("exit") not in (0, None)
     ]
@@ -174,7 +179,7 @@ def run_breaks(runs: Iterable[dict[str, Any]], merged: Iterable[dict[str, Any]])
             continue
         if failed:
             out.append(Break(at, "repeat", f"CI check failed on {sha[:7]}", branch=branch, url=r.get("url", ""),
-                             key=f"repeat:{sha[:12]}"))  # fmt: skip
+                             key=f"repeat:{sha[:12]}", failure=True))  # fmt: skip
         elif (r.get("attempt") or 1) > 1:
             out.append(Break(at, "repeat", f"CI check run again on {sha[:7]}", branch=branch, url=r.get("url", "")))
     return out
@@ -198,7 +203,9 @@ def read_blocks(path: Path, since: datetime) -> list[dict[str, Any]]:
                 b = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(b, dict) and b.get("at") and datetime.fromisoformat(b["at"]) >= since:
+            # why: guard tests wrote fake sessions (s1) to the real log until 652e1bc48; real ids are UUIDs
+            real = len(str(b.get("session", ""))) >= REAL_SESSION if isinstance(b, dict) else False
+            if real and b.get("at") and datetime.fromisoformat(b["at"]) >= since:
                 out.append(b)
     return out
 
@@ -219,9 +226,8 @@ def stuck_breaks(blocks: Iterable[dict[str, Any]]) -> list[Break]:
             )
             n = n + 1 if same else 1
             if n == STUCK_RUN:
-                out.append(
-                    Break(b["at"], "stuck", f"{b.get('hook', '')} {b.get('rule', '')}: {STUCK_RUN}+ blocks in a row")
-                )
+                rule = f"{b.get('hook', '')} {b.get('rule', '')}"
+                out.append(Break(b["at"], "stuck", f"{rule}: {STUCK_RUN}+ blocks in a row", rule=rule))
             prev = b
     return out
 
@@ -254,10 +260,29 @@ def attach(breaks: list[Break], merged: list[dict[str, Any]]) -> list[Break]:
     out = []
     for b in breaks:
         after = sorted((p for p in by_branch.get(b.branch, []) if p["at"] >= b.at), key=lambda p: p["at"])
-        out.append(
-            Break(b.at, b.kind, b.text, after[0]["number"], b.branch, b.url, b.key) if b.pr is None and after else b
-        )
+        out.append(replace(b, pr=after[0]["number"]) if b.pr is None and after else b)
     return out
+
+
+def past_first_failure(breaks: list[Break]) -> list[Break]:
+    seen: set[str] = set()
+    out = []
+    for b in sorted(breaks, key=lambda b: datetime.fromisoformat(b.at)):
+        if b.failure:
+            owner = f"pr:{b.pr}" if b.pr is not None else f"branch:{b.branch}"
+            if owner not in seen:
+                seen.add(owner)
+                continue
+        out.append(b)
+    return out
+
+
+def stuck_rules(breaks: Iterable[Break]) -> list[dict[str, Any]]:
+    counts: dict[str, int] = {}
+    for b in breaks:
+        if b.kind == "stuck":
+            counts[b.rule] = counts.get(b.rule, 0) + 1
+    return [{"rule": r, "n": n} for r, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))]
 
 
 def summarize(merged: list[dict[str, Any]], breaks: list[Break], today: date, days: int) -> dict[str, Any]:
@@ -277,6 +302,7 @@ def summarize(merged: list[dict[str, Any]], breaks: list[Break], today: date, da
         "rate_today": round(100 * t["clean"] / t["merges"]) if t["merges"] else None,
         "rate_week": round(100 * wc / wm) if wm else None,
         "breaks": [asdict(b) for b in sorted(breaks, key=lambda b: b.at, reverse=True)[:BREAKS_SHOWN]],
+        "stuck_rules": stuck_rules(breaks),
     }
 
 
@@ -296,7 +322,7 @@ def build(
         *revert_breaks(merged_raw),
         *stuck_breaks(blocks),
     ]
-    breaks = attach(dedupe(found), merged)
+    breaks = past_first_failure(attach(dedupe(found), merged))
     since = (today - timedelta(days=days - 1)).isoformat()
     breaks = [b for b in breaks if b.at[:10] >= since]
     return merged, summarize(merged, breaks, today, days)
