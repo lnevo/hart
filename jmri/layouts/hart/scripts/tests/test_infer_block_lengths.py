@@ -1,9 +1,12 @@
 """infer_block_lengths: lap shares, the missing reference block, and the 2026-11-08 data."""
 
 import csv
+import io
 import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -113,6 +116,25 @@ class RecordedRuns(unittest.TestCase):
         # the barn crossover: Switch 7b's section centre about 4.15 m from Switch 5's points
         c7 = start + sum(out[s][0] for s in m.ROUTE_FROM_SW5[:2]) + out["Switch 7b"][0] / 2
         self.assertAlmostEqual(c7, 4146, delta=30)
+
+
+class PassOptions(unittest.TestCase):
+    PINS = {"Switch 5": 0.0, "Switch 15": 1000.0}
+
+    def test_an_unknown_keyword_is_refused(self):
+        with self.assertRaises(TypeError):
+            m.pass_centres([], "loop2", self.PINS, form="Switch 5")
+
+    def test_the_ends_take_the_bs_prefix_and_must_be_pins(self):
+        with self.assertRaisesRegex(ValueError, "the pass never lit BS Switch 5"):
+            m.pass_centres([], "loop2", self.PINS, frm="BS Switch 5", to="BS Switch 15")
+        with self.assertRaisesRegex(ValueError, "Scale is not a pin on the loop2 plan"):
+            m.pass_centres([], "loop2", self.PINS, frm="BS Scale")
+
+    def test_logs_with_no_usable_pass_report_none(self):
+        with mock.patch.object(m.analyze, "parse_pass_log", return_value=[]), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(m.report_passes([Path(__file__)], "loop2", self.PINS), 0)
+        self.assertEqual(out.getvalue(), "")
 
 
 if __name__ == "__main__":

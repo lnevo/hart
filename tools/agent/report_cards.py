@@ -178,15 +178,17 @@ def code_card(meas: Mapping[str, Mapping[str, Any]], rubric: Mapping[str, Any]) 
     total = sum(lines.values())
     value = sum(grades[p] * lines[p] for p in grades) / total if total else 0.0
     low = sorted(grades.items(), key=lambda kv: (kv[1], kv[0]))
+    a_minus, b_minus = (report_cards_page.CUTOFFS[4][report_cards_page.LETTERS.index(g)] for g in ("A-", "B-"))
     return {
-        "scale": 4,
-        "value": round(value, 3),
-        "letter": report_cards_page.letter(round(value, 3), 4),
+        "scale": 10,
+        "value": round(value * 2.5, 2),
+        "grade_point": round(value, 3),
+        "letter": report_cards_page.letter(round(value * 2.5, 2), 10),
         "measurements": {
             "files_graded": len(grades),
             "lines_graded": total,
-            "c_and_d_files": sum(1 for g in grades.values() if g < 2.7),
-            "a_range_files": sum(1 for g in grades.values() if g >= 3.7),
+            "c_and_d_files": sum(1 for g in grades.values() if g < b_minus),
+            "a_range_files": sum(1 for g in grades.values() if g >= a_minus),
             "parked_not_graded": sorted(p for p in meas if p in rubric["code"]["parked_files"]),
         },
         "lowest_files": [{"path": p, "grade": round(g, 2), "lines": lines[p]} for p, g in low[:15]],
@@ -314,7 +316,7 @@ def calibrate(root: Path, rubric: Mapping[str, Any]) -> list[dict[str, Any]]:
         if "area" in row:
             value = next(a["score"] for a in card["areas"] if a["area"] == row["area"])
         else:
-            value = card["value"]
+            value = card.get("grade_point", card["value"])  # why: the hand grades of the code card are grade points
         rows.append({**row, "computed": value, "difference": round(value - row["hand"], 3)})
     return rows
 
@@ -463,7 +465,10 @@ def files_command(paths: Sequence[str], base: str, rubric: Mapping[str, Any]) ->
 
 def print_measure(got: Mapping[str, Any], out: Path) -> None:
     code = got["cards"]["code"]
-    print(f"{got['commit'][:9]}: code {code['value']} ({code['letter']}), {got['files_measured_now']} files measured")
+    print(
+        f"{got['commit'][:9]}: code {code['value']} ({code['letter']}, grade point {code['grade_point']}), "
+        f"{got['files_measured_now']} files measured"
+    )
     for cat, card in got["cards"].items():
         for a in card.get("areas", []):
             print(f"  {cat} / {a['area']}: {a['score']} ({a['measured']})")

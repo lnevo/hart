@@ -1,7 +1,7 @@
 # Data masters: phase 3, drift for the rest (2026-12-08)
 
 Status: done (2026-12-08)
-Coordinator: hart-0a, 2026-12-08
+Coordinator: hart-0a, since 2026-12-08
 
 Goal: bring the data card's drift area (area 4, scored 6 on 2026-12-08) to an A. [Data phase 2](data-phase2.md) gave `make drift` locos and cars against the repo's copies. This phase adds STS, trains, industries, spots and waybills, and a live mode that compares the masters with what the Pi and STS hold now. The owner asked for it on 2026-12-08.
 
