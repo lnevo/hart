@@ -110,6 +110,27 @@ class LocoDriftTests(unittest.TestCase):
         )
         self.assertEqual(drift.loco_sides(self.master, self.roster, (ops,))[1].mismatches, [])
 
+    def test_type_is_the_engine_type_attribute_and_the_model_is_not_compared(self) -> None:
+        ops = engines_xml(
+            self.dir / "eng.xml",
+            '<engine id="BO2235" roadName="BO" roadNumber="2235" type="Diesel" model="AS-16"/>',
+            '<engine id="CR1993" roadName="CR" roadNumber="1993" type="Engine" model="Diesel"/>',
+        )
+        side = drift.loco_sides(self.master, self.roster, (ops,))[1]
+        self.assertEqual(side.mismatches, [{"car_id": "CR1993", "field": "type", "repo": "Diesel", "tool": "Engine"}])
+
+    def test_a_copy_with_a_note_prints_it_above_its_counts(self) -> None:
+        ops = engines_xml(self.dir / "eng.xml", '<engine id="BO2235" roadName="BO" roadNumber="2235" type="Diesel"/>')
+        with mock.patch.dict(drift.COPY_NOTES, {drift.rel(ops): "a snapshot no step writes"}):
+            side = drift.loco_sides(self.master, self.roster, (ops,))[1]
+        self.assertEqual(side.note, "a snapshot no step writes")
+        lines = drift.report([side])
+        self.assertEqual(lines[2:4], ["  About this copy: a snapshot no step writes", "  Records there: 1"])
+
+    def test_both_snapshots_in_the_repo_have_a_note(self) -> None:
+        for path in (drift.ENGINE_ROSTERS[1], drift.CAR_ROSTERS[1]):
+            self.assertIn(drift.rel(path), drift.COPY_NOTES)
+
     def test_a_missing_copy_is_listed_as_not_compared(self) -> None:
         side = drift.loco_sides(self.master, self.dir / "none.xml", ())[0]
         self.assertFalse(side.compared)

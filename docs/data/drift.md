@@ -24,7 +24,16 @@ A copy whose file is missing is listed as not compared, and the totals count it.
 
 The expected value of a field is the value the copy's writer makes from the master row: `locos.engine_element` for the engine rosters and `car_fields.expected_cars` (the merged roster build) for the cars. A field left blank in the master is not compared. A DCC address is compared as a number on both sides, so `06` in `locos.csv` matches `6` in the roster.
 
+Operations Pro's engine `type` attribute is the engine type, one of the names in the roster's `<types>` list (Diesel, Steam, Electric and others); the model is a separate `model` attribute. `locos.engine_element` writes `loco_type` there, so `type` is compared with `loco_type`. All 12 engines of the layout roster `jmri/layouts/hart/operations/OperationsEngineRoster.xml` say Diesel, as the master does. `Engine` is a name in the same list that only the snapshot uses, on 7 placeholder entries (length 50, hp 2000); those 7 are real differences of a stale file.
+
 Operations Pro's car type is not compared, because it follows the STS car code and not `car_type` (see `car_fields.py`). Rows of `image_metadata.csv` with car type Locomotive or Streetcar are not cars and are left out, as `bin/cars compare` does.
+
+## The two snapshots in `ops/hart-ops/data/`
+
+The report prints a line "About this copy" for each of them.
+
+- `OperationsEngineRoster.xml` has no writer. It was last changed when hart-ops moved into the repo (2026-11-09) and still has CWRY2091, which the owner renamed POHC 2091 (2026-11-25). Its readers are `engine_lookup.py` (the maker, model and length on loco cards, for `generate_all_cards.py`, `bin/cars` card printing and `site_gallery.py`), `tools/ops/check_locos.py` (step `loco-refs`) and this report.
+- `OperationsCarRoster.xml` is written by `export_operations_roster.py`, which `build_car_roster_sor.py` runs in `bin/cars publish`; it is then the merged roster with a different comment line. Its readers are `build_merged_car_roster.py` (it fills color and the caboose and passenger flags of cars from it), `car_compare.py` (`bin/cars compare`, "Roster export"), `bin/cars import-legacy` (`car_intake.py`), `process_car_images.py` and this report.
 
 ## What is not drift
 
