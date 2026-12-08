@@ -76,7 +76,7 @@
         {"date": "2026-11-27", "value": 8, "label": "rescored at c948929a"},
         {"date": "2026-12-07", "value": 8.5, "label": "after the process reset (P-L0 to P-L51)"},
         {"date": "2026-12-08", "value": 8.7, "label": "after data phase 2 (ADR-039 phase 2 lanes G1-G10)"},
-        {"date": "2026-12-08", "value": 9, "label": "after data phase 3 (drift for every kind and the live mode, owner decisions applied, H0-H7)"}
+        {"date": "2026-12-08", "value": 9.1, "label": "after data phase 3 (drift for every kind and the live mode, owner decisions applied, H0-H7)"}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 8 Dec at afa746da"],
@@ -84,16 +84,16 @@
           ["1 Catalogue by kind of record", 9.5, "docs/data/entities.csv has 50 kinds (49 on 12-08); new row 'STS car code', STS reference data row trimmed. Still no refs column. Proposal file gave no data scores (judgment only)."],
           ["2 Column sidecars for every master, validated", 9.5, "49 tracked *.columns.csv, 4 under archive/ (45 outside). check_data.py: 45 of 45 sidecars pass, retired keys 0 problems, 0 changed masters (checked against afa746da7145). check_json.py: 9 of 9 pass. Every CSV master has a sidecar, including new sts_car_codes.csv and the sts_locations/shipments/stations/jobs ones. Only gap: sts_jmri_ops_settings.json (hand restore copy) has no check; grep of check_json.py found no mention."],
           ["3 Stable keys", 9.5, "Every kind has a key; retired_keys.csv check passes with 0 problems. Key assignment not audited in depth."],
-          ["4 Drift reports", 8, "make drift ran, read-only, and left git status clean. It reports 10 kinds: locos, cars, trains, industries, spots, waybills, STS locations, STS shipments, STS stations, STS jobs; all show 0 missing, 0 not in master, 0 field differences. Up from 6 (locos and cars only) on 12-08. Still repo snapshots, not live STS, Operations Pro or JMRI; no check of the JSON snapshots (commodities, car codes, settings)."],
+          ["4 Drift reports", 9, "make drift LIVE=1 ALL=1 ran with the operating flag clear and copied, read-only into a temporary folder, the Pi's DecoderPro roster and Operations Pro engine, car, train and location rosters and the live STS snapshot (locations, shipments, stations, jobs). Live: DecoderPro roster 17 locos, Operations Pro engines 17, cars 109, trains 6, industries 6, spots 18; STS locations 116, shipments 72, stations 10, jobs 5; each 0 missing, 0 not in master, 0 field differences. The live STS car side was not compared in this run (the sts-helpers submodule is not checked out in the worktree, so its seed did not load); the STS holds no locos. Without LIVE=1 the same 10 kinds read the repo copies, also 0 drift. Still no check of the JSON snapshots (commodities, car codes, settings). git status stayed clean."],
           ["5 No spreadsheet as an input", 8.5, "git grep for load_workbook|read_excel outside archive and tests: tools/wiring/node_grid_svg.py (counts, a drawing input) and tools/wiring/write_inventory.py:752 (reads back its own output, does not count; wiki/report-cards.md also matches as text). One counting reader, unchanged."],
           ["6 Read-only SQLite from the masters", 9, "No builder; owner dropped it on 2026-12-08 (data-phase2), so scored as intended, as on 12-08. Judgment from the recorded ruling; not re-read in the project page."],
           ["7 Database only when several people edit", 9, "No database, as intended. check_json.py has schemas for the portal-edited JSON files. The serve_portal.py save check was not read."]
         ]
       },
       "notes": [
-        "9.0 (A-) on 2026-12-08 at afa746da, after data phase 3 (H0-H7): the mean of the seven areas (63.0/7 = 9.0). Area 4 (drift) rose from 6 to 8 because make drift now covers 10 kinds, not 2; it still reads repo snapshots, not live STS, Operations Pro or JMRI. The other six areas are unchanged.",
-        "All area scores are judgments from measurements; the proposal file proposed-afa746da7145.json had measurements only (entity_kinds 50, column_sidecars 49). Sidecar and schema coverage was checked by reading entities.csv against git ls-files and check_json.py, not by a tool. Keys, the serve_portal save check and the JSON masters' contents were not audited in depth; no live STS, Operations Pro or JMRI state was compared.",
-        "report_cards_page.py slippage on 2026-12-08: no SLIP line; Data A- 9 against B+ 8.7 (+0.3)."
+        "9.1 (A-) on 2026-12-08 at afa746da, after data phase 3 (H0-H7): the mean of the seven areas (64.0/7 = 9.14). Area 4 (drift) rose from 6 to 9: make drift covers 10 kinds, not 2, and make drift LIVE=1 compared the live Pi rosters and the live STS with 0 drift. A first pass scored area 4 at 8 on the belief that drift read only repo snapshots; docs/data/drift.md documents the live mode, so area 4 was measured again live. The other six areas are unchanged.",
+        "All area scores are judgments from measurements; the proposal file proposed-afa746da7145.json had measurements only (entity_kinds 50, column_sidecars 49). Sidecar and schema coverage was checked by reading entities.csv against git ls-files and check_json.py, not by a tool. Keys, the serve_portal save check and the JSON masters' contents were not audited in depth. Live state was compared for area 4 only (make drift LIVE=1 ALL=1).",
+        "report_cards_page.py slippage on 2026-12-08: no SLIP line; Data A- 9.1 against B+ 8.7 (+0.4)."
       ]
     },
     {
