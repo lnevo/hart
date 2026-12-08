@@ -11,6 +11,9 @@ kind = "output"
 status = "live"
 path = "cats/data/hart_trains.csv"
 desc = "The CATS train list as a flat CSV (name, symbol, engine, font, runs_job, notes), written from the on_desks rows of trains.csv by build_hart_trains.py; never edited by hand."
+links = [
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "built train list (make drift)" },
+]
 
 [[node]]
 id = "cats/data/generated_desk_header.xml"

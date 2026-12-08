@@ -292,7 +292,7 @@ def read_spot_usages(path: Path = SPOT_USAGES) -> dict[str, str]:
 
 TRAINS_CSV = HART_OPS_DATA / "trains.csv"
 TRAIN_COLUMNS = ["train_symbol", "train_name", "road_name", "card_number", "on_desks"]
-TRAIN_MORE = ("engine", "font", "runs_job", "opspro_name")  # "" when the header has none, unless a caller needs them
+TRAIN_MORE = ("engine", "font", "runs_job", "opspro_name", "opspro")  # "" when the header has none, unless needed
 
 
 @dataclass(frozen=True)
@@ -308,13 +308,13 @@ class Train:
     font: str = ""  # the CATS label font: East, West or FONT_TRAIN
     runs_job: str = ""  # true or false, as CATS writes it
     opspro_name: str = ""  # the Operations Pro name when it is not the symbol
+    opspro: str = ""
     notes: str = ""
 
 
 def read_trains(path: Path = TRAINS_CSV, need: tuple[str, ...] = ()) -> dict[str, Train]:
-    """{train_symbol: Train} of trains.csv in file order. Stops on an empty or repeated symbol, an on_desks that is not
-    yes or no, a train on the desks with no road_name, and a card_number given to two trains. `need`: the columns of
-    TRAIN_MORE the caller needs, which the header must then hold."""
+    """{train_symbol: Train} of trains.csv in file order. Stops on an empty or repeated symbol, on_desks not yes or no,
+    a desks train with no road_name, a card_number of two trains, or a `need` column (TRAIN_MORE) not in the header."""
     out: dict[str, Train] = {}
     cards: dict[str, str] = {}
     for line, row in _rows(

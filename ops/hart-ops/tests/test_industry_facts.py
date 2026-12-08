@@ -33,16 +33,6 @@ class RealMasters(unittest.TestCase):
         self.assertEqual(rows[2].outbound, ("Plastic Resins",))
         self.assertEqual(rows[3].idle, "off spot")
 
-    def test_an_industry_with_no_numbered_spots_has_no_spot_table(self):
-        with f.SPOTS.open(newline="", encoding="utf-8") as fh:
-            self.assertNotIn("shenango", {r["industry_id"] for r in csv.DictReader(fh)})
-        with self.assertRaises(f.FactsError) as caught:
-            f.spots("shenango")
-        name = f._industry("shenango").name
-        self.assertIn(f"spot_assignments.csv: shenango ({name}) has no row", str(caught.exception))
-        for loc in f.locations("shenango"):
-            self.assertIn(f"{loc['code']} (spot {loc['spot']!r})", str(caught.exception))
-
     def test_every_industry_has_an_sts_location_by_its_name(self):
         # locations() matches sts_locations.csv remarks to industries.csv name; a rename of one alone empties it
         for industry in f._tables()[0]:
@@ -103,6 +93,15 @@ class Mismatch(unittest.TestCase):
             w = csv.DictWriter(fh, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(rows)
+
+    def test_an_industry_with_no_numbered_spots_has_no_spot_table(self):
+        self.rewrite(lambda rows: [r for r in rows if r["industry_id"] != "shenango"])
+        with mock.patch.object(f, "SPOTS", self.spots), self.assertRaises(f.FactsError) as caught:
+            f.spots("shenango")
+        name = f._industry("shenango").name
+        self.assertIn(f"spot_assignments.csv: shenango ({name}) has no row", str(caught.exception))
+        for loc in f.locations("shenango"):
+            self.assertIn(f"{loc['code']} (spot {loc['spot']!r})", str(caught.exception))
 
     def test_a_spot_missing_from_spot_assignments(self):
         self.rewrite(lambda rows: [r for r in rows if not (r["industry_id"] == "aristech" and r["Spot #"] == "3")])

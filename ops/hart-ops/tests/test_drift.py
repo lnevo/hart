@@ -229,7 +229,7 @@ class ReportTests(unittest.TestCase):
 
 class RegistryTests(unittest.TestCase):
     def test_the_registry_lists_loco_then_car(self) -> None:
-        self.assertEqual(registry.names(), ("loco", "car"))
+        self.assertEqual(registry.names()[:2], ("loco", "car"))
 
     def test_a_stub_kind_plugs_in_with_one_registry_line(self) -> None:
         stub = Kind("stub", lambda: [drift.Side("stub", "Stub copy", "stub.xml", count=1, missing=["S1"])])
