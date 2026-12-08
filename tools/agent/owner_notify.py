@@ -255,10 +255,12 @@ def portal_stale(stamp: Mapping[str, Any] | None, now: datetime, seen: Mapping[s
                    "Check the cron line for deploy_hartrailroad.sh --portal on the Mac.")]  # fmt: skip
 
 
-def stale_reading(now: datetime, path: Path = PORTAL_STAMP, seen_path: Path = PORTAL_SEEN) -> list[Notice]:
+def stale_reading(
+    now: datetime, path: Path = PORTAL_STAMP, seen_path: Path = PORTAL_SEEN, dry_run: bool = False
+) -> list[Notice]:
     stamp, seen = read_stamp(path), read_seen(seen_path)
     found = portal_stale(stamp, now, seen)
-    if stamp is not None and stale(stamp, now) and (seen is None or seen.get("built") != stamp["built"]):
+    if not dry_run and stamp is not None and stale(stamp, now) and (seen is None or seen.get("built") != stamp["built"]):
         tmp = seen_path.with_suffix(".tmp")
         tmp.write_text(json.dumps({"built": stamp["built"], "at": now.isoformat(timespec="seconds")}), encoding="utf-8")
         os.replace(tmp, seen_path)
@@ -475,7 +477,7 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd, repo: str = "") -> l
     found += decisions_waiting(decisions)
     found += guard_repeats(block_rows(), now)
     try:
-        found += stale_reading(now)
+        found += stale_reading(now, dry_run=dry_run)
     except OSError as err:
         lines.append(f"owner notices: portal stamp not checked: {err}")
     try:

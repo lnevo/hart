@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 from datetime import date, datetime, timedelta, timezone
@@ -121,6 +123,19 @@ class ItemTwoWaitsAndPaused(unittest.TestCase):
         )
         self.assertEqual(close_rules.waits_on("| a waits on b. |\n"), "")
 
+    def test_a_past_sentence_under_a_later_heading_is_not_what_it_waits_on(self) -> None:
+        text = page(
+            "active",
+            rest="\nGoal: A goal.\n\n## Lanes\n\nAn old lane was blocked on X, merged.\n\n## Next\n\n1. Do Y.\n",
+        )
+        self.assertEqual(close_rules.waits_on(text), "Next: Do Y.")
+        real = (ROOT / "wiki/projects/remote-dispatch.md").read_text(encoding="utf-8")
+        self.assertEqual(close_rules.waits_on(real), "Stage 1 waits on the radio hardware; the rest can go ahead.")
+
+    def test_a_dated_paused_note_leaves_the_date_out(self) -> None:
+        text = "Status: paused (2026-12-05, by the owner; back when ready)\n"
+        self.assertEqual(close_rules.waits_on(text), "by the owner; back when ready")
+
     def test_a_waiting_on_the_owner_list_is_what_a_project_waits_on(self) -> None:
         text = page("active", rest="\nThe owner asked for it.\n\n## Waiting on the owner\n\n- Pick A or B\n")
         (p,) = work.build_projects([], [], {"p": text}, SINCE)
@@ -172,7 +187,21 @@ class ItemThreeEventLanes(unittest.TestCase):
         self.assertEqual(work_check.gaps({"projects": [p]})["event_lane"], ["p/Takeover-20261207093233", "p/p-done"])
 
 
+def local_zone(case: unittest.TestCase, zone: str) -> None:
+    case.addCleanup(time.tzset)  # why: next_batch reads the local clock; NOW is New York's, CI is UTC
+    case.enterContext(unittest.mock.patch.dict(os.environ, {"TZ": zone}))
+    time.tzset()
+
+
 class ItemFourDependabotAndUnowned(unittest.TestCase):
+    def setUp(self) -> None:
+        local_zone(self, "America/New_York")
+
+    def test_next_batch_keeps_9_local_across_a_dst_change(self) -> None:
+        local_zone(self, "America/Chicago")
+        due = close_rules.next_batch(datetime(2027, 3, 10, 12).astimezone()).astimezone()  # why: DST from 03-14
+        self.assertEqual((due.date(), due.hour), (date(2027, 3, 15), 9))
+
     def test_dependabot_prs_go_to_the_weekly_lane_and_the_rest_to_unowned(self) -> None:
         prs = [pr(1, "dependabot/pip/x"), pr(2, "someone/else"), pr(3, "dependabot/pip/y", "MERGED")]
         data = work.build([], prs, {}, [], NOW, name_check=lambda _t: None)
@@ -341,6 +370,13 @@ class ItemSixPortalNotice(unittest.TestCase):
         self.assertEqual(self.check_stale(NOW + timedelta(hours=1, minutes=5)), [], "a second reading inside ten min")
         self.assertEqual(self.check_stale(NOW + timedelta(hours=2)), [f"portal-stale:{NOW.isoformat()}"])
         self.assertIsNone(owner_notify.read_stamp(self.dir / "missing.json"))
+
+    def test_a_dry_run_writes_no_reading(self) -> None:
+        self.stamp.write_text(json.dumps({"built": NOW.isoformat()}))
+        seen = self.dir / "seen.json"
+        found = owner_notify.stale_reading(NOW + timedelta(hours=1), self.stamp, seen, dry_run=True)
+        self.assertEqual((found, seen.exists()), ([], False), "make notify DRY=1 changes nothing")
+        self.assertEqual(self.check_stale(NOW + timedelta(hours=1, minutes=11)), [], "the real first reading")
 
     def test_a_check_after_a_wake_that_cron_then_answers_raises_nothing(self) -> None:
         self.stamp.write_text(json.dumps({"built": NOW.isoformat()}))

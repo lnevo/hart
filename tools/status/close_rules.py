@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Any, Protocol
 
 ENDED = ("merged", "done", "failed")
@@ -14,7 +14,8 @@ TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
 WAITS = re.compile(r"\b(?:waits?|waiting|blocked)\s+(?:on|for)\b", re.I)
 SENTENCE = re.compile(r"[^.!?]*[.!?](?=\s|\Z)")
 NOT_PROSE = re.compile(r"\s*(?:#|\||-|\*|>|\d+\.|Status:|Coordinator:|Claimed:|ETA:|Goal:)")
-STATUS_REST = re.compile(r"^Status:\s*\w+\s*\((.+)\)\s*$", re.M)
+STATUS_REST = re.compile(r"^Status:\s*\w+\s*\((?:\d{4}-\d{2}-\d{2},\s*)?(.+)\)\s*$", re.M)
+HEADING = re.compile(r"^##\s", re.M)
 NEXT_ITEM = re.compile(r"^##\s+Next\s*\n+\s*(?:\d+\.|-)\s+(.+)$", re.M)
 WAITS_CHARS = 200
 
@@ -70,7 +71,8 @@ def first_line(text: str, limit: int = WAITS_CHARS) -> str:
 
 
 def waits_on(text: str, questions: Sequence[str] = ()) -> str:
-    for line in text.splitlines():
+    head = HEADING.search(text)  # why: a sentence under a later heading can be an old lane's past state
+    for line in text[: head.start() if head else len(text)].splitlines():
         if not line.strip() or NOT_PROSE.match(line):
             continue
         for sentence in SENTENCE.findall(line):
@@ -86,10 +88,11 @@ def waits_on(text: str, questions: Sequence[str] = ()) -> str:
 
 
 def next_batch(now: datetime) -> datetime:
-    day = now.replace(hour=BATCH_HOUR, minute=0, second=0, microsecond=0) + timedelta(
-        days=(BATCH_DAY - now.weekday()) % 7
-    )
-    return day if day > now else day + timedelta(days=7)
+    # why: now carries a fixed offset; the date sum runs on the local date so a DST change keeps 09:00 local
+    local = now.astimezone()
+    date = local.date() + timedelta(days=(BATCH_DAY - local.weekday()) % 7)
+    day = datetime.combine(date, time(BATCH_HOUR)).astimezone()
+    return day if day > now else datetime.combine(date + timedelta(days=7), time(BATCH_HOUR)).astimezone()
 
 
 def dependabot_prs(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:

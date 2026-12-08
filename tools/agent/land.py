@@ -646,7 +646,7 @@ class Lander:
                     **lane,
                 )
                 self.merge_logged = True
-        except (OSError, ValueError, ImportError) as e:
+        except Exception as e:  # noqa: BLE001  # why: best effort; main's watch runs after it whatever it raises
             self.say(f"status event not written: {e}")
 
 

@@ -11,8 +11,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -100,6 +101,26 @@ class MergeEvent(unittest.TestCase):
         gh, seen = self.lane_pr(other)
         self.run_job(gh)
         self.assertEqual(seen[0][0].get("lane_open"), "#13")
+
+    def test_a_merge_event_that_raises_still_watches_main(self) -> None:
+        real = LAND.load_tool
+
+        def broken(*_a: Any, **_kw: Any) -> None:
+            raise RuntimeError("events broke")
+
+        def loads(path: Path, name: str) -> Any:
+            return SimpleNamespace(append=broken) if name == "events" else real(path, name)
+
+        lnd = BASE.lander(BASE.FakeGitHub(), events=True, events_folder=self.tmp / "events")
+        with (
+            mock.patch.object(LAND, "load_tool", side_effect=loads),
+            mock.patch.object(lnd, "watch_main", return_value=0) as watched,
+            contextlib.redirect_stdout(io.StringIO()) as buf,
+        ):
+            code = lnd.land(12)
+        self.assertEqual(code, 0, buf.getvalue())
+        watched.assert_called_once_with(BASE.MERGE)
+        self.assertIn("status event not written: events broke", buf.getvalue())
 
 
 if __name__ == "__main__":

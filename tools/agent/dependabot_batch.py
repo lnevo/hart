@@ -145,13 +145,17 @@ def main(argv: list[str] | None = None) -> int:
     landed = land(p, hartlib.root.REPO_ROOT) if args.land else []
     print("\n".join(landed))
     if args.log:
-        events.append(
-            "lane",
-            log_text(p, landed) if args.land else f"batch: {len(p.land)} green to land, {len(p.report)} to report",
-            project=close_rules.DEPENDABOT_ID,
-            lane=close_rules.DEPENDABOT_LANE,
-            status=status(p, landed if args.land else None),
-        )
+        try:
+            events.append(
+                "lane",
+                log_text(p, landed) if args.land else f"batch: {len(p.land)} green to land, {len(p.report)} to report",
+                project=close_rules.DEPENDABOT_ID,
+                lane=close_rules.DEPENDABOT_LANE,
+                status=status(p, landed if args.land else None),
+            )
+        except (OSError, ValueError) as err:
+            print(f"dependabot batch: log: {err}", file=sys.stderr)
+            return 2
     return 0
 
 
