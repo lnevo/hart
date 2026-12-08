@@ -1237,9 +1237,8 @@ links = [
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet spots, parties and colours (industry_facts)" },
   { to = "ops/hart-ops/publications", label = "spot sheet spots and parties (industry_facts.py)" },
   { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS master (make drift)" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS master; shipment locations for the waybills (make drift)" },
   { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "shipment locations (make drift)" },
 ]
 
 [[node]]
@@ -1264,9 +1263,8 @@ links = [
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet traffic and parties (industry_facts)" },
   { to = "ops/hart-ops/publications", label = "spot sheet traffic and parties (industry_facts.py)" },
   { to = "ops/hart-ops/sts/sts_snapshot.py", label = "compare" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS master (make drift)" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS master; the shipments the waybill cards match (make drift)" },
   { to = "ops/hart-ops/sts/sts_push.py", label = "master" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "STS shipments master (make drift)" },
 ]
 
 [[node]]
