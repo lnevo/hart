@@ -4,6 +4,8 @@ import importlib.util
 import sys
 import unittest
 from pathlib import Path
+from types import ModuleType
+from typing import ClassVar
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -16,6 +18,8 @@ HAS_AUDIO = all(importlib.util.find_spec(m) is not None for m in ("numpy", "scip
 
 @unittest.skipUnless(HAS_AUDIO, "numpy and scipy are not installed (requirements.txt)")
 class Arranger(unittest.TestCase):
+    S: ClassVar[ModuleType]
+
     @classmethod
     def setUpClass(cls) -> None:
         spec = importlib.util.spec_from_file_location("soundtrack_test", ROOT / "tools/promo/soundtrack.py")
@@ -36,7 +40,7 @@ class Arranger(unittest.TestCase):
         return self.S.Kit(*(np.ones(10) for _ in range(4)))
 
     def beat(self, kind: str, pos: int = 0, hit: bool = False):
-        return self.S.Beat(index=4 + pos, t=1.0, length=0.6, kind=kind, pos=pos, chord=1, hit=hit)
+        return self.S.Beat(number=4 + pos, t=1.0, length=0.6, kind=kind, pos=pos, chord=1, hit=hit)
 
     def test_a_render_is_the_same_every_time_and_as_long_as_the_cue(self) -> None:
         cue = self.S.CUES["site"]
@@ -46,7 +50,8 @@ class Arranger(unittest.TestCase):
 
     def test_drums_kick_on_rise_and_full_beats_only(self) -> None:
         for kind, kicked in (("intro", False), ("rise", True), ("full", True)):
-            tr, kicks = self.tracks(), []
+            tr = self.tracks()
+            kicks: list[float] = []
             self.S._drums(tr, self.kit(), self.beat(kind), kicks)
             self.assertEqual(kicks, [1.0] if kicked else [], kind)
 

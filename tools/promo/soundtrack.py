@@ -218,7 +218,7 @@ class Kit:
 
 
 class Beat(NamedTuple):
-    index: int
+    number: int
     t: float
     length: float
     kind: str
@@ -267,7 +267,7 @@ def _pad(tr: Tracks, at: Beat) -> None:
 
 def _arp(tr: Tracks, cue: Cue, at: Beat) -> None:
     # arp, 16ths
-    b, beat, kind = at.index, at.length, at.kind
+    b, beat, kind = at.number, at.length, at.kind
     if kind in ("intro", "rise", "full"):
         notes = PADS[at.chord]
         cutoff = 3800
