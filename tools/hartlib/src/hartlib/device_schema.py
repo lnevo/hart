@@ -1,4 +1,4 @@
-"""The device master's files, column values, row keys and roles; hartlib.devices re-exports every name here."""
+"""Device master files, column values, row keys and roles (wiki/decisions/ADR-033-generated-then-owner.md)."""
 
 from __future__ import annotations
 
@@ -174,9 +174,6 @@ def places_of(source: Files | Path | str | None = None) -> places.Table:
     """The places a master's cp cells are read and written by: those of the stations.csv and interlockings.csv beside
     `source` (places.lists_beside: a copy's own lists), else the repo's."""
     return places.table(places.lists_beside(source))
-
-
-# ---------------------------------------------------------------- a row's key and place
 
 
 def key_of(row: MasterRow | Mapping[str, str]) -> RowKey:

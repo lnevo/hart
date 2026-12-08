@@ -1,4 +1,4 @@
-"""The device master's two files held to their own rules and merged into one view; hartlib.devices re-exports it."""
+"""Device master: each file's own rules and the merged view (wiki/decisions/ADR-033-generated-then-owner.md)."""
 
 from __future__ import annotations
 

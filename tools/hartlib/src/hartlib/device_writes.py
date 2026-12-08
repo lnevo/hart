@@ -1,4 +1,4 @@
-"""The device master's rows in the old device-map form and back, and every write of its files; via hartlib.devices."""
+"""Device master: device-map rows and every write (wiki/decisions/ADR-033-generated-then-owner.md)."""
 
 from __future__ import annotations
 

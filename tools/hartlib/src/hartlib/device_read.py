@@ -1,4 +1,4 @@
-"""The device master's files read, checked and merged (load, parse); hartlib.devices re-exports every name here."""
+"""Device master: its files read and merged, load and parse (wiki/decisions/ADR-033-generated-then-owner.md)."""
 
 from __future__ import annotations
 
