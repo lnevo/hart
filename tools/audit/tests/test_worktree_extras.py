@@ -37,6 +37,7 @@ def _load(name: str, path: Path) -> ModuleType:
 
 
 WT = _load("hart_worktrees_extras_test", ROOT / "tools/agent/worktrees.py")
+WT.PrSearch = mock.Mock(return_value=mock.Mock(result=mock.Mock(return_value=None)))  # why: GitHub is the mocked lists
 MERGED_AT = "2026-01-01T12:00:00Z"
 
 

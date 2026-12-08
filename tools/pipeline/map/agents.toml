@@ -356,6 +356,7 @@ links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
   { to = "tools/agent/worktree_closed.py", label = "imports" },
+  { to = "tools/agent/worktree_batch.py", label = "imports" },
   { to = "tools/agent/progress_keep.py", label = "imports" },
   { to = "tools/agent/worktree_events.py", label = "imports" },
   { to = "tools/agent/worktree_submodule.py", label = "imports" },
@@ -413,6 +414,14 @@ kind = "generator"
 status = "live"
 path = "tools/agent/worktree_busy.py"
 desc = "The sweep's busy rules: a worktree a live process uses is kept; a merged, clean agent-* worktree goes despite its session's lock."
+
+[[node]]
+id = "tools/agent/worktree_batch.py"
+label = "worktree_batch.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_batch.py"
+desc = "Batched reads that keep the worktree sweep fast at session start: one gh pr list --search with every swept branch as head: (prefix matches dropped), started before the fetch and split into merged, closed-unmerged and open PRs; one git rev-list each for 'commit on the default branch' and 'commit on a remote branch' over every worktree; a worktree's git folder read from its .git file. Each answers None when unsure (gh failed or timed out, a full list, a branch name outside [A-Za-z0-9._/-], a short commit id), and the sweep then asks one at a time as before."
 
 [[node]]
 id = "tools/agent/worktree_closed.py"

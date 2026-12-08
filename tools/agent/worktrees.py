@@ -69,6 +69,7 @@ from worktree_rules import (
 )
 from worktree_busy import RELEASED, Busy, Waiting, agent_lock_released
 import worktree_closed
+from worktree_batch import PrSearch, git_dir, warm
 import progress_keep
 from worktree_events import record_new, record_removed
 from worktree_submodule import init_submodule
@@ -215,10 +216,7 @@ def worktrees(cwd: str | Path | None = None) -> list[Worktree]:
 
 def last_touched(path: str) -> datetime:
     """When the worktree was last used: its index file's time (checkout, add, status refresh), else the folder's."""
-    try:
-        index = git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=path)
-    except GitCommandError:
-        index = ""
+    index = os.path.join(gitdir, "index") if (gitdir := git_dir(path)) else ""
     target = index if index and os.path.exists(index) else path
     return datetime.fromtimestamp(os.path.getmtime(target), timezone.utc)
 
@@ -254,10 +252,7 @@ def pushed(tree: Worktree, main: str, base: str | None) -> bool:
 
 def in_progress(path: str) -> bool:
     """True when a rebase, bisect, merge, cherry-pick, revert or am is stopped part way in this worktree."""
-    try:
-        gitdir = git("rev-parse", "--path-format=absolute", "--git-dir", cwd=path)
-    except GitCommandError:
-        return False
+    gitdir = git_dir(path)
     return bool(gitdir) and any(os.path.exists(os.path.join(gitdir, name)) for name in IN_PROGRESS)
 
 
@@ -480,7 +475,7 @@ def sweep(
                     keep,
                     budget,
                     clock,
-                    default_branch(sub),
+                    functools.partial(default_branch, sub),
                     os.path.join(sub, ".claude", "worktrees"),
                     SUBMODULE_BRANCH_PREFIX,
                     busy,
@@ -500,7 +495,7 @@ def sweep_repo(
     keep: list[str],
     budget: float | None,
     clock: Clock,
-    branch: str | None,
+    branch: str | None | functools.partial,
     home: str | None,
     prefix: str | None,
     busy: Busy | None = None,
@@ -522,14 +517,19 @@ def sweep_repo(
     ]
     if not candidates:
         return []
+    branch = branch() if callable(branch) else branch  # why: a submodule with nothing to sweep asks git nothing
+    search = PrSearch(main, [t.branch for t in candidates])  # why: gh runs while git fetches
     try:
         git("fetch", "-q", "origin", *([branch] if branch else []), cwd=main)
     except GitCommandError:
         pass  # offline: the sweep works from the remote refs as last fetched
-    by_branch = merged_by_branch(main)
-    base = f"origin/{branch}" if branch else None
-    opened, now = functools.cache(lambda: open_branches(main)), datetime.now(timezone.utc)
-    closed, idle, verdicts = functools.cache(lambda: worktree_closed.closed_by_branch(main)), {}, {}
+    lists, base, now = search.result(), f"origin/{branch}" if branch else None, datetime.now(timezone.utc)
+    by_branch = lists.merged if lists else merged_by_branch(main)  # why: no search answer, ask the old way
+    if landed and lists:  # why: a just-merged PR may be missing from GitHub's search index for a while
+        by_branch[landed] = merged_prs(landed, main) or by_branch.get(landed, [])
+    warm(main, [t.head for t in candidates], base, _ON_BASE, _ON_REMOTE)
+    opened, idle, verdicts = functools.cache(lambda: lists.opened if lists else open_branches(main)), {}, {}
+    closed = functools.cache(lambda: lists.closed if lists else worktree_closed.closed_by_branch(main))
 
     def merged(t: Worktree) -> datetime | None:  # with no batch (GitHub refused it) merged_at asks per branch
         prs = None if by_branch is None else by_branch.get(t.branch or "", [])
