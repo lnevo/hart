@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from drift_kinds.core import Side, compare, rel
+from drift_kinds.core import Side, compare, copy_path, rel
 
 from car_fields import seed_helpers
 from car_live_sts import LiveCar, LiveStsError, sts_cars_want
@@ -100,6 +100,7 @@ def sts_sides(
     car_rows: Callable[[], list[CarRow]] = lambda: read_rows()[0],
     passenger_types: PassengerTypes = seed_passenger_types,
 ) -> list[Side]:
+    snapshot = copy_path(snapshot)
     if not (snapshot / "meta.json").is_file():
         note = f"no {rel(snapshot / 'meta.json')}: run make sts-snapshot"
         kinds = ["loco", "car", *(side_kind(kind) for kind, _, _ in sts_snapshot.master_kinds())]

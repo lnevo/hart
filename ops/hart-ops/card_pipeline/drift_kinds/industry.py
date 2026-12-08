@@ -6,7 +6,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from drift_kinds.core import Found, Kind, Side, compare
+from drift_kinds.core import Found, Kind, Side, compare, copy_path
 
 from hartlib import operations
 
@@ -90,6 +90,7 @@ def noted(side: Side, note: str) -> list[Side]:
 def industry_sides(
     master: Path = INDUSTRY_MASTER, sts_locations: Path = STS_LOCATIONS, ops: Path = OPS_LOCATIONS
 ) -> list[Side]:
+    ops = copy_path(ops)
     industries, found = ops_locations(master, sts_locations, ops)
     want = {i.industry_id: {"name": i.public_name or i.name} for i in industries}
     tool = found[0] if found else None
