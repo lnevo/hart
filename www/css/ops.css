@@ -4899,9 +4899,12 @@ html.zoomer-open body {
 }
 
 /* Table links on a phone: the padded boxes of neighbouring links ("p.71, p.87, ...") and of rows 30px apart
-   overlap, so each link is its own 40px box and a row with a link is at least 40px tall. */
+   overlap, so each link is its own 40px box and a row with a link is at least 40px tall. Only cells that are
+   nothing but links (td.refs, or a lone link) get the box; a link inside a sentence stays inline, wraps and
+   keeps the padding and margin set above. */
 @media screen and (max-width: 640px) {
-  td a {
+  td.refs a,
+  td > a:only-child {
     display: inline-flex;
     align-items: center;
     justify-content: center;
