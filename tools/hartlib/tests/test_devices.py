@@ -13,8 +13,7 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import device_schema  # noqa: E402
-from hartlib import devices as D  # noqa: E402
+from hartlib import device_schema, devices as D  # noqa: E402
 from master_edit import fixture_id  # noqa: E402
 
 REAL = D.Files.here()
@@ -35,8 +34,7 @@ def setUpModule():
 def tearDownModule():
     global _WRITERS
     if _WRITERS is not None:
-        D.WRITERS = device_schema.WRITERS = _WRITERS
-        _WRITERS = None
+        D.WRITERS, device_schema.WRITERS, _WRITERS = _WRITERS, _WRITERS, None
 
 
 def blank(**cells) -> dict:
