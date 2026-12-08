@@ -1,6 +1,7 @@
 # UX follow-ups (2026-12-07)
 
 Status: active
+Coordinator: hart-0a, since 2026-12-07 22:20
 
 Goal: Clears what [UX eight](ux-eight.md) left: the seven review nits in the portal, notification and land code, and the two pages that show little with JS off. Weight is left out on the owner's word (2026-12-07).
 
