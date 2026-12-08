@@ -308,7 +308,7 @@ class Train:
     font: str = ""  # the CATS label font: East, West or FONT_TRAIN
     runs_job: str = ""  # true or false, as CATS writes it
     opspro_name: str = ""  # the Operations Pro name when it is not the symbol
-    opspro: str = ""  # yes: the train runs in Operations Pro (check_data holds it to yes or no)
+    opspro: str = ""
     notes: str = ""
 
 
