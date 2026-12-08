@@ -421,14 +421,13 @@ TWELVE = "12V"
 
 class MastNode(NamedTuple):
     level: int
-    node: int  # the node's LCOS radio address (the row's node_id resolved in lcos_nodes.csv)
+    node: int
     twelve: bool
     notes: str = ""
-    node_id: str = ""  # the row's node cell
+    node_id: str = ""
 
 
 def _node_address(nodes: Mapping[str, int], node_id: str, where: str) -> int:
-    """The address of the row's node_id; HandListError naming the file and line when lcos_nodes.csv has no such id."""
     try:
         return lcos_nodes.address_of(nodes, node_id, where)
     except FactsError as exc:
@@ -436,10 +435,6 @@ def _node_address(nodes: Mapping[str, int], node_id: str, where: str) -> int:
 
 
 def read_mast_nodes(path: Path = MAST_NODES, nodes: Mapping[str, int] | None = None) -> dict[str, MastNode]:
-    """{mast ID: MastNode} of mast_nodes.csv. Each row names its node by node_id; MastNode.node is the node's address
-    from `nodes` ({node_id: address}, default the lcos_nodes.csv beside `path`, else the repo's). HandListError
-    naming the file and line on a level not main or upper, a mast listed twice, an unknown node_id or a supply not
-    empty or 12V."""
     out: dict[str, MastNode] = {}
     nodes = lcos_nodes.addresses_in(Path(path).parent) if nodes is None else nodes
     for line, r in read_rows(Path(path), MAST_NODE_COLUMNS, optional=("notes",)):
@@ -461,16 +456,12 @@ SWITCH_NODE_COLUMNS = ("level", "switch", "node")
 
 class SwitchNode(NamedTuple):
     level: int
-    node: int  # the node's LCOS radio address (the row's node_id resolved in lcos_nodes.csv)
+    node: int
     notes: str = ""
-    node_id: str = ""  # the row's node cell
+    node_id: str = ""
 
 
 def read_switch_nodes(path: Path = SWITCH_NODES, nodes: Mapping[str, int] | None = None) -> dict[str, SwitchNode]:
-    """{switch number: SwitchNode} of switch_nodes.csv. Each row names its node by node_id; SwitchNode.node is the
-    node's address from `nodes` ({node_id: address}, default the lcos_nodes.csv beside `path`, else the repo's).
-    HandListError naming the file and line on a level not main or upper, a switch empty or listed twice, or an
-    unknown node_id."""
     out: dict[str, SwitchNode] = {}
     nodes = lcos_nodes.addresses_in(Path(path).parent) if nodes is None else nodes
     for line, r in read_rows(Path(path), SWITCH_NODE_COLUMNS, optional=("notes",)):

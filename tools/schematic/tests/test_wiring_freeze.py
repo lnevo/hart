@@ -289,7 +289,6 @@ class TheNodes(unittest.TestCase):
             hand_lists.read_switch_nodes(p)
 
     def test_a_copy_s_lcos_nodes_csv_beside_the_list_is_read(self):
-        """A test copy's lcos_nodes.csv in the list's folder gives the addresses; with none, the repo's does."""
         d = Path(tempfile.mkdtemp())
         (d / "lcos_nodes.csv").write_text("node_id,level,area,address,source\nnode:north-main-a,2,North,77,\n")
         (d / "switch_nodes.csv").write_text("level,switch,node,notes\n2,123,node:north-main-a,\n")

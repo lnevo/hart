@@ -17,8 +17,7 @@ status wired:
     by its end switches (switch_a, switch_b, parallel, half) as build_device_map.read_pins keys them. A detector the
     owner had placed (planned) turns wired.
 tools/schematic/build_device_map.py then gives those devices the same values on every build (Nodes.freeze,
-read_pins), and hands nothing else their node numbers or pins. A row names its node by node_id (lcos_nodes.csv): the
-device master's wiring text gives the address, and the freeze looks its id up. Freezing changes no JMRI name: the devices stay
+read_pins), and hands nothing else their node numbers or pins. Freezing changes no JMRI name: the devices stay
 virtual in JMRI until the device map swaps the physical ones in. A device frozen already is left as it is.
 Stops (exit 2, naming the cause) on an unknown control point, a staging one, a head not placed, or a wiring.csv
 that cannot be read or written.
@@ -164,13 +163,10 @@ def detector_row(
 
 
 def node_ids(path: Path | None = None) -> dict[str, str]:
-    """{address: node_id} of lcos_nodes.csv (`path`, default the repo's), the address as a wiring text gives it."""
     return {str(address): node_id for node_id, address in lcos_nodes.addresses(path).items()}
 
 
 def with_node_id(row: WiringRow, ids: Mapping[str, str]) -> WiringRow:
-    """`row` with its node, an address from the wiring text, as the node's node_id. Skip when lcos_nodes.csv has no
-    node of that address."""
     if row["node"] not in ids:
         raise Skip(f"{row['id'] or row['kind']}: node {row['node']} is no address of lcos_nodes.csv")
     return row | dict(node=ids[row["node"]])
@@ -185,8 +181,7 @@ def freeze_rows(
     ids: Mapping[str, str] | None = None,
 ) -> list[WiringRow]:
     """The wiring.csv rows (wiring.COLUMNS, status wired) of control point `cp`'s devices on a node, in the device
-    master's order, each naming its node by node_id (`ids`: {address: node_id}, default node_ids()). FreezeError on
-    no such control point, or naming every device of it that cannot be frozen."""
+    master's order, its node by node_id. FreezeError on no such control point, or naming every device of it that cannot be frozen."""
     rows = list(rows)
     ids = node_ids() if ids is None else ids
     mine = [r for r in rows if cp_of(r) == cp]

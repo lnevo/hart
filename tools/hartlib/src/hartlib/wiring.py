@@ -18,8 +18,7 @@ Columns (COLUMNS):
   (det:block:17C-29C, det:os:19). A row with no device of the master holds an id of its own (own_id), which is no
   device's: a button's button:<switch n> (button:35), a relay's relay:<words>, a calibration relay's
   calibration:<node slug> (calibration:north-staging-b), a main or upper track detector's its key (track_detector_id:
-  det:track:227-241#1), and a staging spare input's det:spare:<node slug>-<index> (spare_detector_id:
-  det:spare:north-staging-a-2). The node slug is the row's node_id less node: (lcos_nodes.slug).
+  det:track:227-241#1), and a staging spare input's det:spare:<node slug>-<index> (det:spare:north-staging-a-2).
   Wire.id is the device's ID and is empty on such a row; Wire.row_id is the cell. The row holds no
   name: `read` gives each Wire the device's user name from the name store (hartlib.devices.user_names; a detector's
   is its block's), so a rename in devices_field.csv changes no row here and the frozen pins stay as they are. A main
@@ -27,8 +26,7 @@ Columns (COLUMNS):
   number first), a key from the plan as well. A staging detector with neither is a spare input.
 - device: a button's, relay's or calibration relay's label (Switch 1 BTN, C4 calibration relay): they have no JMRI
   device, so no ID. Empty on every other row.
-- node: the node's node_id in lcos_nodes.csv (node:west-main-a); read gives each Wire the node's LCOS radio address
-  (Wire.node) and keeps the id (Wire.node_id). Every other file and output names the node by its address. index: the LCOS number in the device's wiring text, "Turnout: <i>", "Sensor: <i>",
+- node: a node_id of lcos_nodes.csv (Wire.node: its address). index: the LCOS number, "Turnout: <i>", "Sensor: <i>",
   "Signal: <i>" from 0, "Block: <i>" from 1 (1 to 8). board (OU<n> or IN<n>) and ports: where a turnout, feedback or
   head lands; a detector has neither (its input is the index). A head is on one node, but its three pins may span
   two OU boards: a port that is on another board than `board` names it, "OU<n>-<pin>"
@@ -59,7 +57,7 @@ if TYPE_CHECKING:
     from . import devices as devices_mod
 
 PATH = paths.WIRING
-NODES = lcos_nodes.PATH  # each node's node_id, address, level and area (board_location)
+NODES = lcos_nodes.PATH  # each node's level and area (board_location)
 COLUMNS = [
     "level",
     "kind",
@@ -117,7 +115,7 @@ class Wire(NamedTuple):
     switch_b: str
     parallel: str
     half: str
-    node: int  # the node's LCOS radio address (the row's node_id resolved in lcos_nodes.csv)
+    node: int
     index: int | None  # type: ignore[assignment]  # a field named index hides tuple.index; callers read w.index
     board: str
     ports: tuple[int, ...]
@@ -127,7 +125,7 @@ class Wire(NamedTuple):
     id: str = ""  # the device's ID (a detector's det:<block id>); empty on a row with an own id
     mast: str = ""  # a head's mast's user name (the name store's of its id less the place)
     row_id: str = ""  # the row's id cell: the device's ID, or the row's own id (own_id)
-    node_id: str = ""  # the row's node cell: the node's node_id (lcos_nodes.csv)
+    node_id: str = ""
 
     @property
     def place(self) -> str:
@@ -200,8 +198,7 @@ def track_detector_id(switch_a: str, switch_b: str, parallel: str = "", half: st
 
 
 def spare_detector_id(node_id: str, index: int) -> str:
-    """The own id of a staging detector input with no block: det:spare:<node slug>-<index>
-    (det:spare:west-staging-a-8 for node:west-staging-a)."""
+    """The own id of a staging detector input with no block: det:spare:<node slug>-<index> (det:spare:west-staging-a-8)."""
     return f"{SPARE_DETECTOR}{lcos_nodes.slug(node_id)}-{index}"
 
 
@@ -343,8 +340,7 @@ def _check_words(r: Mapping[str, str], at: str) -> None:
 
 
 def _numbers(r: Mapping[str, str], kind: Kind, at: str, nodes: Mapping[str, int]) -> _Numbers:
-    """The row's node address (its node_id looked up in `nodes`, lcos_nodes.addresses), index and pins, each a
-    number in its kind's range."""
+    """The row's node address (its node_id in `nodes`), index and pins, each a number in its kind's range."""
     try:
         node = lcos_nodes.address_of(nodes, r["node"], at)
     except FactsError as exc:
@@ -373,9 +369,8 @@ def _numbers(r: Mapping[str, str], kind: Kind, at: str, nodes: Mapping[str, int]
 
 def own_id(r: Mapping[str, str], kind: Kind, keyed: bool, node_id: str, index: int | None, at: str = "") -> str:
     """The row's device ID: its id cell, or "" when the cell is the row's own id (a button's, relay's or calibration
-    relay's, a main or upper track detector's, a staging spare input's; the module text). `node_id` is the row's
-    node (a calibration relay's and a spare input's own id carry its slug). ValueError naming `at` on an empty id or
-    an own id not in its form."""
+    relay's, a main or upper track detector's, a staging spare input's; the module text). ValueError naming `at` on
+    an empty id or an own id not in its form."""
     ident = r["id"]
     if not ident:
         raise ValueError(
@@ -585,15 +580,14 @@ def read(
     nodes: Mapping[str, int] | None = None,
 ) -> list[Wire]:
     """The rows of wiring.csv, each checked. Stops (FactsError, naming the file and line) on a file not in COLUMNS, an
-    unknown level, kind or status, a node that is no node_id of lcos_nodes.csv, a number that is not one, an index past its kind's range, a board or ports that do
+    unknown level, kind or status, an unknown node_id, a number that is not one, an index past its kind's range, a board or ports that do
     not fit the kind, a device given twice on its level, two devices on one LCOS number or on one port of a board, or
     an id the device master does not have. Each Wire's `device` is its id's user name in `names` ({(level, id): user
     name}, hartlib.devices.user_names; default a staging device's field row, any other's the merged view: _Names), a
     detector's its block's, so the wiring follows a rename with no row changed. `levels` (default every level): the
     levels whose rows are named; a row of another level keeps its id and an empty `device`, so a staging builder that
     reads only staging's names never opens the generated file. `files` (a hartlib.devices.Files): the device master
-    a copy's builder names its rows from. `nodes` ({node_id: address}, lcos_nodes.addresses): default the
-    lcos_nodes.csv in the schematic folder beside the wiring file (a test's copy), else the repo's."""
+    a copy's builder names its rows from. `nodes`: {node_id: address}, default lcos_nodes.csv beside it, else the repo's."""
     path = path or PATH
     nodes = lcos_nodes.addresses_in(Path(path).parent / "schematic") if nodes is None else nodes
     store_name = _Names(path, names, files)

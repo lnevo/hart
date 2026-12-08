@@ -54,20 +54,15 @@ def read_lcos_nodes(path: Path) -> list[LcosNode]:
 
 
 def addresses(path: Path | None = None) -> dict[str, int]:
-    """{node_id: address} of lcos_nodes.csv (`path`, default the repo's). The hand-kept files name a node by its
-    node_id (wiring.csv, mast_nodes.csv, switch_nodes.csv); their readers give the address on from here."""
     return {n.node_id: n.node for n in read_lcos_nodes(path or PATH)}
 
 
 def addresses_in(folder: Path) -> dict[str, int]:
-    """addresses() of the lcos_nodes.csv in `folder` (a test's copy), else of the repo's."""
     beside = Path(folder) / FILE
     return addresses(beside if beside.is_file() else PATH)
 
 
 def address_of(table: Mapping[str, int], node_id: str, where: str) -> int:
-    """The address of `node_id` in `table` (addresses()); FactsError naming `where` (file and line) when the id is no
-    node of lcos_nodes.csv."""
     try:
         return table[node_id]
     except KeyError:
@@ -77,5 +72,4 @@ def address_of(table: Mapping[str, int], node_id: str, where: str) -> int:
 
 
 def slug(node_id: str) -> str:
-    """The node_id less its node: prefix (west-main-a): the part an own id of a row on the node carries."""
     return node_id.removeprefix("node:")
