@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gitignored data, its size and newest file, and the newest local backup of it, read-only (ADR-035)."""
+"""Gitignored data and its newest local backup, read-only: wiki/decisions/ADR-035-backups.md."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""gitignored_data_status.py: size, newest file and newest backup per data set (ADR-035)."""
+"""gitignored_data_status.py: wiki/decisions/ADR-035-backups.md."""
 
 from __future__ import annotations
 
