@@ -24,7 +24,7 @@ use("ops/hart-ops/card_pipeline")
 
 import drift  # noqa: E402
 from drift_kinds import live, registry  # noqa: E402
-from drift_kinds.core import HART_ROOT, Kind, Side  # noqa: E402
+from drift_kinds.core import HART_ROOT, REDIRECTS, Side, copy_path  # noqa: E402
 from drift_kinds.sts import STS_SNAPSHOT, sts_sides  # noqa: E402
 
 HOST = "fakepi.invalid"
@@ -143,7 +143,7 @@ class LiveReportTests(unittest.TestCase):
         _, sources = run()
         text = "\n".join(live.header(sources))
         self.assertIn(
-            f"Pi Operations Pro engines ({HOST}:{USERFILES}/operations/OperationsEngineRoster.xml): fetched {WHEN}",
+            f"Pi OperationsEngineRoster.xml ({HOST}:{USERFILES}/operations/OperationsEngineRoster.xml): fetched {WHEN}",
             text,
         )
         meta = json.loads((STS_SNAPSHOT / "meta.json").read_text(encoding="utf-8"))
@@ -206,18 +206,24 @@ class HostDownTests(unittest.TestCase):
 
 
 class KindsTests(unittest.TestCase):
-    def test_the_kinds_with_a_host_copy_have_a_live_source(self) -> None:
-        self.assertEqual(sorted(live.LIVE_KINDS), ["car", "industry", "loco", "spot", "train"])
-        self.assertLessEqual(set(live.LIVE_KINDS), set(registry.names()))
+    def test_the_pi_files_are_the_five_host_copies_at_their_pi_paths(self) -> None:
+        self.assertEqual(sorted(live.pi_path(copy, USERFILES) for copy in live.PI_COPIES), sorted(REPO_FILES))
 
-    def test_a_kind_with_no_live_source_keeps_its_repo_copies_and_the_header_names_it(self) -> None:
-        stub = Kind("stub", lambda: [Side("stub", "Stub copy", "stub.xml")])
-        sides, sources = run(kinds=(stub,), live_kinds={})
-        self.assertEqual(sides[0].path, "stub.xml")
-        self.assertIn("no live source yet for: stub", "\n".join(live.header(sources, (stub,))))
+    def test_a_copy_with_no_host_original_stays_the_repo_file(self) -> None:
+        def stub() -> list[Side]:
+            return [Side("stub", "Stub copy", str(copy_path(HART_ROOT / "stub.xml")))]
+
+        sides, sources = run(sides_of=stub)
+        self.assertEqual(sides[0].path, str(HART_ROOT / "stub.xml"))
+        self.assertIn("Every other copy below is the repo's file.", live.header(sources))
+
+    def test_the_redirects_end_with_the_report(self) -> None:
+        run()
+        self.assertEqual(REDIRECTS, {})
+        self.assertEqual(copy_path(STS_SNAPSHOT), STS_SNAPSHOT)
 
     def test_the_sts_sides_read_the_fetched_snapshot(self) -> None:
-        sides, _ = run(kinds=())
+        sides, _ = run(sides_of=sts_sides)
         self.assertEqual([numbers(s) for s in sides], [numbers(s) for s in sts_sides()])
 
 

@@ -7,45 +7,32 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from drift_kinds import car, industry, loco, registry, spot, train
-from drift_kinds.core import HART_ROOT, Kind, Side
-from drift_kinds.sts import sts_sides
+from drift_kinds import industry, loco, registry, train
+from drift_kinds.core import HART_ROOT, Side, redirected
+from drift_kinds.sts import STS_SNAPSHOT
 
-from car_repo import OPS_MERGED, read_rows
+from car_repo import OPS_MERGED
 from hartlib.root import use
 
 use("ops/hart-ops/sts")
 import sts_snapshot  # noqa: E402
 
-PI_FILES = {
-    "engines": ("operations/OperationsEngineRoster.xml", "Operations Pro engines"),
-    "cars": ("operations/OperationsCarRoster.xml", "Operations Pro cars"),
-    "trains": ("operations/OperationsTrainRoster.xml", "Operations Pro trains"),
-    "locations": ("operations/OperationsLocationRoster.xml", "Operations Pro locations"),
-    "decoderpro": ("roster.xml", "DecoderPro roster"),
-}
+# why: the repo copies whose originals are on the Pi; pull_ops.sh and pull_roster.sh bring the same files back
+PI_COPIES = tuple(
+    dict.fromkeys((loco.DECODERPRO, *loco.ENGINE_ROSTERS, OPS_MERGED, train.OPS_TRAINS, industry.OPS_LOCATIONS))
+)
+# why: pull_roster.sh copies JMRI_UserFiles/roster.xml to roster/, pull_ops.sh JMRI_UserFiles/operations/ to operations/
+PI_FOLDERS = (loco.DECODERPRO.parent, OPS_MERGED.parent.parent)
 # why: the ssh settings of tools/hosts/deploy/common.sh: no password prompt, and a host that is down fails in 15 s
 SSH_OPTS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=15")
 FETCH_TIMEOUT = 180
 STS_SNAPSHOT_PY = Path(sts_snapshot.__file__).resolve()
-
-Copies = Mapping[str, Path]
-# why: one function per kind that has a copy on a host; a kind not listed here keeps its repo copies
-LIVE_KINDS: dict[str, Callable[[Copies], list[Side]]] = {
-    "loco": lambda c: loco.loco_sides(decoderpro=c["decoderpro"], engine_rosters=(c["engines"],)),
-    "car": lambda c: car.car_sides(
-        read_rows()[0], rosters=(c["cars"], *(p for p in car.CAR_ROSTERS if p != OPS_MERGED))
-    ),
-    "train": lambda c: train.train_sides(ops=c["trains"]),
-    "industry": lambda c: industry.industry_sides(ops=c["locations"]),
-    "spot": lambda c: spot.spot_sides(ops=c["locations"]),
-}
 
 
 class LiveError(Exception):
@@ -84,6 +71,11 @@ def pi_settings() -> tuple[str, str]:
     return lines[0].strip(), lines[1].strip().rstrip("/")
 
 
+def pi_path(copy: Path, userfiles: str) -> str:
+    folder = next(f for f in PI_FOLDERS if copy.is_relative_to(f))
+    return f"{userfiles}/{copy.relative_to(folder).as_posix()}"
+
+
 def scp_fetch(host: str, remote: list[str], dest: Path) -> str:
     cmd = ["scp", "-q", *SSH_OPTS, *(f"{host}:{path}" for path in remote), f"{dest}/"]
     try:
@@ -119,16 +111,16 @@ def fetch_pi(
     settings: Callable[[], tuple[str, str]] = pi_settings,
     fetch: Callable[[str, list[str], Path], str] = scp_fetch,
     now: Callable[[], str] = now_utc,
-) -> dict[str, Source]:
+) -> dict[Path, Source]:
     host, userfiles = settings()
     folder.mkdir()
-    remote = {name: f"{userfiles}/{sub}" for name, (sub, _) in PI_FILES.items()}
+    remote = {copy: pi_path(copy, userfiles) for copy in PI_COPIES}
     error = fetch(host, list(remote.values()), folder)
     when = now()
     sources = {}
-    for name, (sub, what) in PI_FILES.items():
-        path = folder / Path(sub).name
-        source = Source(f"Pi {what}", f"{host}:{remote[name]}", path)
+    for copy, there in remote.items():
+        path = folder / copy.name
+        source = Source(f"Pi {copy.name}", f"{host}:{there}", path)
         if not path.is_file():
             source.error = f"not fetched from the Pi: {error or 'no file came'}"
         elif problem := readable(path):
@@ -137,7 +129,7 @@ def fetch_pi(
             path.unlink()
         else:
             source.fetched_at = when
-        sources[name] = source
+        sources[copy] = source
     return sources
 
 
@@ -156,16 +148,6 @@ def fetch_sts(folder: Path, pull: Callable[[Path], str] = sts_pull) -> Source:
     return source
 
 
-def live_sides(
-    copies: Copies, sts: Path, kinds: tuple[Kind, ...] | None = None, live_kinds: Mapping[str, Callable] | None = None
-) -> list[Side]:
-    table = LIVE_KINDS if live_kinds is None else live_kinds
-    sides: list[Side] = []
-    for kind in registry.KINDS if kinds is None else kinds:
-        sides += table[kind.name](copies) if kind.name in table else kind.sides()
-    return sides + sts_sides(snapshot=sts)
-
-
 def relabel(sides: list[Side], sources: list[Source], tmp: Path) -> None:
     for side in sides:
         for source in sources:
@@ -180,15 +162,10 @@ def relabel(sides: list[Side], sources: list[Source], tmp: Path) -> None:
             side.path = "(live copy)" + side.path[len(str(tmp)) :]
 
 
-def header(sources: list[Source], kinds: tuple[Kind, ...] | None = None) -> list[str]:
-    repo_only = [k.name for k in (registry.KINDS if kinds is None else kinds) if k.name not in LIVE_KINDS]
+def header(sources: list[Source]) -> list[str]:
     lines = ["Live copies, read only into a temporary folder that is deleted after this report:"]
     lines += [source.line() for source in sources]
-    lines.append(
-        "Every other copy below is the repo's file"
-        + (f" (no live source yet for: {', '.join(repo_only)})" if repo_only else "")
-        + "."
-    )
+    lines.append("Every other copy below is the repo's file.")
     return lines
 
 
@@ -208,8 +185,7 @@ def collect(
     pull: Callable[[Path], str] = sts_pull,
     now: Callable[[], str] = now_utc,
     parent: Path | None = None,
-    kinds: tuple[Kind, ...] | None = None,
-    live_kinds: Mapping[str, Callable] | None = None,
+    sides_of: Callable[[], list[Side]] = registry.collect,
 ) -> tuple[list[Side], list[Source]]:
     reason = operating()
     if reason:
@@ -217,8 +193,8 @@ def collect(
     with temporary_folder(parent) as tmp:
         pi = fetch_pi(tmp / "pi", settings, fetch, now)
         sts = fetch_sts(tmp / "sts", pull)
-        copies = {name: source.path for name, source in pi.items()}
         sources = [*pi.values(), sts]
-        sides = live_sides(copies, sts.path, kinds, live_kinds)
+        with redirected({copy: source.path for copy, source in pi.items()} | {STS_SNAPSHOT: sts.path}):
+            sides = sides_of()
         relabel(sides, sources, tmp)
     return sides, sources

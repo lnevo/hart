@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from drift_kinds.core import Found, Kind, Side, compare
+from drift_kinds.core import Found, Kind, Side, compare, copy_path
 
 from car_repo import HART_ROOT
 from hartlib import operations
@@ -50,6 +50,7 @@ def train_sides(
     ops: Path = OPS_TRAINS,
     cats: Path = CATS_TRAINS,
 ) -> list[Side]:
+    ops, cats = copy_path(ops), copy_path(cats)
     trains = operations.read_trains(master, need=("engine", "font", "runs_job", "opspro_name", "opspro"))
     locos = operations.read_locos(locos_csv)
     # why: an Operations Pro train is named by the master's opspro_name, else by its train_symbol
