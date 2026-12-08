@@ -269,8 +269,7 @@ class CapWaits(NamedTuple):
 
 class SessionCap:
     """Waits before each start while the count of Claude processes is at or above the cap, for at most max_wait
-    seconds. The lock makes the check and the start one step, so two workers never both take the last place; the
-    file lock `shared` does the same across triage runs, since lanes run their own."""
+    seconds. The locks (thread, and the file `shared` across runs) make the check and the start one step."""
 
     def __init__(
         self,
@@ -301,7 +300,6 @@ class SessionCap:
 
 @contextmanager
 def held(path: Path | None) -> Iterator[None]:
-    """An exclusive flock on `path` for the block; none when path is None or cannot be opened."""
     try:
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -207,10 +207,10 @@ class Concurrency(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()):
                     other.start()
                     time.sleep(0.3)
-                    self.assertEqual(ran, [])  # held behind the other run's lock
+                    self.assertEqual(ran, [])
             other.join(5)
             self.assertEqual(ran, ["b"])
-        with triage.held(None):  # no file: no lock
+        with triage.held(None):
             pass
 
     def test_waits_while_at_the_session_cap(self) -> None:
