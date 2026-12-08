@@ -124,12 +124,12 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         try:  # one file for every kind of its rows: the splits and the track pieces alike
             split, corners = bdm.split_edges(p, found=found), bdm.corner_blocks_of(self.bands, self.corners)
             _home, posts = bdm.home_and_posts(
-                self.bands, self.joined, found, bdm.LEVELS, cp_of, corners, set(split.values())
+                bdm.mast_plan.Drawn(self.bands, self.joined, found, bdm.LEVELS),
+                bdm.mast_plan.HomeRules(cp_of, corners, set(split.values())),
             )
             self.last_posts, self.mu_found = posts, found
-            return bdm.main_upper_layer(
-                self.bands, self.runs, found, split, corners, posts if self.posts is None else self.posts, overrides=p
-            )
+            marks = bdm.LayerMarks(split, corners, posts if self.posts is None else self.posts)
+            return bdm.main_upper_layer(self.bands, self.runs, found, marks, overrides=p)
         finally:
             if text is not None:
                 remove(p)
@@ -365,7 +365,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         for sid, name in names.items():
             owner[("1", device_ids.block_id([device_ids.strand_key(refs[sid][0])]))] = name
         over = bdm.layer_files.read("plan_overrides", bdm.STAGING_SHEET, bdm.OVERRIDES.parent)
-        return self.bands, bdm.named_tracks(self.bands, self.joined, self.runs, over, owner=owner)
+        return self.bands, bdm.named_tracks(self.bands, self.joined, self.runs, over, bdm.TrackNaming(owner=owner))
 
     def test_a_track_is_named_by_its_id_not_by_the_drawing(self):
         """The drawn strand names are not read: a strand renamed on the drawing keeps the store's name, and a rename

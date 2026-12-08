@@ -61,11 +61,12 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         import build_masts as bm
 
         try:
-            cls.bands, cls.joined, runs, corners = bdm.solve()
+            drawing = bdm.solve()
         except bl.BuildError as exc:
             skip_or_fail(exc)
+        cls.bands, cls.joined, _runs, _corners = drawing
         rr = railroad.Railroad(bdm.sources(), upto="inputs")
-        _cp, main_rows, parts = bdm.build(cls.bands, cls.joined, runs, bdm.MapInputs.of(rr), corners)
+        out = bdm.build(drawing, bdm.MapInputs.of(rr))
         cls.before = {devices.key_of(r): r.cells() for r in devices.load()}
         cls.files = devices.pair_copy(cls.tmp / "data")
         cls.files.field.write_text(
@@ -73,7 +74,7 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         )
         devices.write_all(
             cls.files,
-            bdm.master_outputs(cls.bands, cls.joined, runs, main_rows, parts, cls.files, warn=lambda line: None),
+            bdm.master_outputs(drawing, out, cls.files, warn=lambda line: None),
         )
         cls.rows = [r.cells() for r in devices.load(cls.files)]
         cls.after = {devices.key_of(r): dict(r) for r in cls.rows}

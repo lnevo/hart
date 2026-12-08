@@ -360,9 +360,7 @@ class TheBuild(unittest.TestCase):
         cls.rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
 
     def build(self, frozen, pins=None):
-        bands, joined, runs, corners = self.solved
-        rr = self.rr
-        _cp, rows, _parts = bdm.build(bands, joined, runs, bdm.MapInputs.of(rr), corners, frozen=frozen, pins=pins)
+        _cp, rows, _parts = bdm.build(self.solved, bdm.MapInputs.of(self.rr), bdm.Supplied(frozen=frozen, pins=pins))
         return {(r["layer"], r["user_name"]): r for r in rows}
 
     def freeze(self, cp, today="2026-11-21"):

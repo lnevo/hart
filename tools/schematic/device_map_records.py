@@ -17,7 +17,8 @@ hartlib.root.use("tools/schematic")
 import block_layer  # noqa: E402  the block layer
 from device_map_inputs import Places  # noqa: E402
 from device_map_nodes import Nodes  # noqa: E402
-from hartlib import railroad  # noqa: E402
+from hartlib import railroad, wiring  # noqa: E402
+from hartlib.hand_lists import MastNode  # noqa: E402
 from mast_plan import Intermediate, VirtualMast  # noqa: E402  the plan's masts
 from plan_bands import Bands  # noqa: E402  the plugin's solved bands
 from mast_rule import HomeMast  # noqa: E402
@@ -141,6 +142,19 @@ class MapInputs(NamedTuple):
     def of(cls, rr: railroad.Railroad) -> MapInputs:
         """The inputs from `rr`'s sources. railroad.FactsError when one does not read."""
         return cls(rr.plan_overrides.data, rr.level_control_points, rr.lcos_nodes, rr.local_switches)
+
+
+class Supplied(NamedTuple):
+    """What a caller gives build() in place of a file it reads; each None reads the repo's (build() says which)."""
+
+    helix: Mapping[str, Mapping[str, str]] | None = None
+    pins: dict[str, tuple[int, int]] | None = None
+    places: Places | None = None
+    virtual_names: VirtualNames | None = None
+    frozen: list[wiring.Wire] | None = None
+    owner: Mapping[str, str] | None = None
+    snapshot: Mapping[str, Any] | None = None
+    masts: Mapping[str, MastNode] | None = None
 
 
 class MapOutput(NamedTuple):
