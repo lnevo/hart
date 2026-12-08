@@ -14,7 +14,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import sts_settings as tool  # noqa: E402
+from hartlib import hosts  # noqa: E402
 
 hartlib.root.use("tools/hosts")
 import sts_jmri_ops_settings as cli  # noqa: E402
@@ -24,39 +24,39 @@ LIVE = "http://10.1.2.3:12080"
 
 
 def settings(url: str) -> str:
-    return tool.dump({"version": 1, "connection": {"url": url, "timeout": 30}, "map": {"locations": {"Ä": {}}}})
+    return hosts.sts_dump({"version": 1, "connection": {"url": url, "timeout": 30}, "map": {"locations": {"Ä": {}}}})
 
 
 class StsJmriOpsSettingsTest(unittest.TestCase):
     def test_the_repo_copy_holds_the_tracked_url(self) -> None:
-        text = tool.SETTINGS.read_text(encoding="utf-8")
-        self.assertEqual(tool.tracked_url(), TRACKED)
+        text = hosts.read_sts_settings()
+        self.assertEqual(hosts.sts_tracked_url(), TRACKED)
         self.assertEqual(json.loads(text)["connection"]["url"], TRACKED)
-        self.assertEqual(tool.dump(json.loads(text)), text, "save would reformat the repo copy")
+        self.assertEqual(hosts.sts_dump(json.loads(text)), text, "save would reformat the repo copy")
 
     def test_live_url_takes_the_environment_then_hart_env_without_json(self) -> None:
-        self.assertEqual(tool.live_url({"HART_JMRI_JSON": LIVE + "/json/"}, {}), LIVE)
-        self.assertEqual(tool.live_url({}, {"JMRI_JSON": LIVE + "/json"}), LIVE)
-        self.assertEqual(tool.live_url({"HART_JMRI_JSON": LIVE}, {"HART_JMRI_JSON": TRACKED}), LIVE)
+        self.assertEqual(hosts.sts_live_url({"HART_JMRI_JSON": LIVE + "/json/"}, {}), LIVE)
+        self.assertEqual(hosts.sts_live_url({}, {"JMRI_JSON": LIVE + "/json"}), LIVE)
+        self.assertEqual(hosts.sts_live_url({"HART_JMRI_JSON": LIVE}, {"HART_JMRI_JSON": TRACKED}), LIVE)
 
     def test_live_url_stops_when_nothing_sets_it(self) -> None:
-        with self.assertRaises(tool.SettingsError) as stop:
-            tool.live_url({}, {})
+        with self.assertRaises(hosts.StsSettingsError) as stop:
+            hosts.sts_live_url({}, {})
         self.assertIn("tools/env/hart.env", str(stop.exception))
 
     def test_restore_then_save_gives_back_the_repo_copy(self) -> None:
         tracked = settings(TRACKED)
-        pasted = tool.restore(tracked, LIVE)
+        pasted = hosts.sts_restore(tracked, LIVE)
         self.assertEqual(json.loads(pasted)["connection"], {"url": LIVE, "timeout": 30})
-        self.assertEqual(tool.save(pasted, TRACKED), tracked)
+        self.assertEqual(hosts.sts_save(pasted, TRACKED), tracked)
 
     def test_save_refuses_another_port_or_no_url(self) -> None:
-        with self.assertRaises(tool.SettingsError):
-            tool.save(settings("http://10.1.2.3:8080"), TRACKED)
-        with self.assertRaises(tool.SettingsError):
-            tool.save('{"connection": {}}', TRACKED)
-        with self.assertRaises(tool.SettingsError):
-            tool.save("not json", TRACKED)
+        with self.assertRaises(hosts.StsSettingsError):
+            hosts.sts_save(settings("http://10.1.2.3:8080"), TRACKED)
+        with self.assertRaises(hosts.StsSettingsError):
+            hosts.sts_save('{"connection": {}}', TRACKED)
+        with self.assertRaises(hosts.StsSettingsError):
+            hosts.sts_save("not json", TRACKED)
 
     def test_the_command_reports_a_settings_error_and_exits_1(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

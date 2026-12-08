@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import root, sts_settings  # noqa: E402
+from hartlib import hosts, root  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,14 +22,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "restore":
-            sys.stdout.write(sts_settings.restore(sts_settings.read_settings(), sts_settings.live_url()))
+            sys.stdout.write(hosts.sts_restore(hosts.read_sts_settings(), hosts.sts_live_url()))
             return 0
         pasted = Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
-        sts_settings.write_settings(sts_settings.save(pasted, sts_settings.tracked_url()))
-    except sts_settings.SettingsError as exc:
+        hosts.write_sts_settings(hosts.sts_save(pasted, hosts.sts_tracked_url()))
+    except hosts.StsSettingsError as exc:
         print(f"sts_jmri_ops_settings.py: {exc}", file=sys.stderr)
         return 1
-    print(f"wrote {sts_settings.SETTINGS.relative_to(root.REPO_ROOT)}")
+    print(f"wrote {hosts.sts_settings_path().relative_to(root.REPO_ROOT)}")
     return 0
 
 

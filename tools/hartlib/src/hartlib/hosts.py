@@ -18,9 +18,12 @@ from __future__ import annotations
 
 import functools
 import os
+import json
 import re
 from pathlib import Path
 from collections.abc import Mapping
+from typing import Any
+from urllib.parse import urlsplit
 
 DEFAULTS_FILE = Path(__file__).resolve().parent.parent.parent.parent / "env" / "defaults.env"
 
@@ -146,3 +149,72 @@ def mqtt_port(env: Mapping[str, str] | None = None, file_values: Mapping[str, st
 def jmri_json_url(env: Mapping[str, str] | None = None, file_values: Mapping[str, str] | None = None) -> str:
     """JMRI JSON base URL without a trailing slash, e.g. http://<pi>:12080/json."""
     return _lookup(JMRI_JSON_VARS, "HART_JMRI_JSON", env, file_values).rstrip("/")
+
+
+# why: the STS jmri_ops settings copy (docs/ops/STS_TO_JMRI.md) keeps RPi-JMRI.local, the paste gets HART_JMRI_JSON.
+class StsSettingsError(ValueError):
+    pass
+
+
+def jmri_base_url(json_url: str) -> str:
+    url = json_url.strip().rstrip("/")
+    return url[: -len("/json")] if url.endswith("/json") else url
+
+
+def sts_tracked_url() -> str:
+    return jmri_base_url(default("HART_JMRI_JSON"))
+
+
+def sts_live_url(env: Mapping[str, str] | None = None, file_values: Mapping[str, str] | None = None) -> str:
+    env = os.environ if env is None else env
+    file_values = read_env_file() if file_values is None else file_values
+    for source in (env, file_values):
+        for name in JMRI_JSON_VARS:
+            value = (source.get(name) or "").strip()
+            if value:
+                return jmri_base_url(value)
+    raise StsSettingsError(
+        "HART_JMRI_JSON is not set on this machine: set it in tools/env/hart.env (hart.env.example lists it). "
+        "The STS container on the Pi reaches JMRI at the Pi's address, not RPi-JMRI.local."
+    )
+
+
+def sts_dump(settings: dict[str, Any]) -> str:
+    return json.dumps(settings, indent=4, ensure_ascii=False) + "\n"
+
+
+def _with_url(settings: dict[str, Any], url: str) -> dict[str, Any]:
+    connection = settings.get("connection")
+    if not isinstance(connection, dict) or "url" not in connection:
+        raise StsSettingsError("the settings have no connection.url")
+    return {**settings, "connection": {**connection, "url": url}}
+
+
+def sts_restore(text: str, url: str) -> str:
+    return sts_dump(_with_url(json.loads(text), url))
+
+
+def sts_save(pasted: str, url: str) -> str:
+    try:
+        settings = json.loads(pasted)
+    except json.JSONDecodeError as exc:
+        raise StsSettingsError(f"the pasted settings are not JSON: {exc}") from exc
+    got = _with_url(settings, url)
+    old = urlsplit(str(settings["connection"]["url"]))
+    if old.port != urlsplit(url).port:
+        raise StsSettingsError(f"the pasted JMRI port {old.port} is not the port in {url}; check the page's address")
+    return sts_dump(got)
+
+
+def sts_settings_path() -> Path:
+    from hartlib import root  # why: hosts imports without a full checkout; only this reader needs the repo root
+
+    return root.REPO_ROOT / "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
+
+
+def read_sts_settings() -> str:
+    return sts_settings_path().read_text(encoding="utf-8")
+
+
+def write_sts_settings(text: str) -> None:
+    sts_settings_path().write_text(text, encoding="utf-8")
