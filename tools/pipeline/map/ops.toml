@@ -815,6 +815,17 @@ links = [
 ]
 
 [[node]]
+id = "ops/hart-ops/operator_logos/party_logo_map.json"
+label = "party_logo_map.json"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/operator_logos/party_logo_map.json"
+desc = "Hand-kept map of an STS party name (by_party) to its logo file under ops/hart-ops; schema-checked by check_json.py."
+links = [
+  { to = "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py", label = "by_party" },
+]
+
+[[node]]
 id = "ops/hart-ops/publications"
 label = "publications/ rebuild_*.py"
 kind = "generator"
@@ -1006,6 +1017,18 @@ desc = "Installs and checks the Mac LaunchAgents that run the daily Pi pull and 
 links = [
   { to = "tools/hosts/backup_pi_pull.sh", label = "daily" },
   { to = "tools/hosts/backup_win_push.sh", label = "weekly" },
+]
+
+[[node]]
+id = "tools/hosts/gitignored_data_status.py"
+label = "gitignored_data_status.py (make data-backups)"
+kind = "generator"
+status = "live"
+path = "tools/hosts/gitignored_data_status.py"
+desc = "Read-only report of media/, ops/car-cards/, docs/wiring/bench/ and the STS data: size, newest file and the newest backup the Mac can see (the backup jobs' last-ok stamps, the Pi STS dumps, the Mac STS backups); flags a set changed since its backup (newer files or a file count other than at the Windows push), empty, or with none. Contacts no host."
+links = [
+  { to = "tools/hosts/backup_win_push.sh", label = "reads win-last-ok and win-last-counts" },
+  { to = "tools/hosts/pi_sts_pull_backups.sh", label = "reads its dumps" },
 ]
 
 [[node]]

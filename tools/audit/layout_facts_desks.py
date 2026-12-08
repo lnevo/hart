@@ -24,6 +24,13 @@ class DeskPlants(NamedTuple):
     plants: dict[str, tuple[int, int]]
 
 
+class DeskCheck(NamedTuple):
+    desk: str
+    cells: Cells
+    t: Tables
+    r: Report
+
+
 class BlockRow(NamedTuple):
     """A block row of the device master and its line number."""
 
@@ -153,15 +160,16 @@ def check_level_sensors(desk: str, root: ET.Element, t: Tables, r: Report) -> No
             )
 
 
-def _check_plant_routes(desk: str, sw: facts.Switch, leg: facts.Leg, dp: DeskPlants, t: Tables, r: Report) -> None:
+def _check_plant_routes(chk: DeskCheck, sw: facts.Switch, leg: facts.Leg, plants: dict[str, tuple[int, int]]) -> None:
     """The routes of the staging plant in `leg`'s OS block: each commands and reports the switch's turnout, leads to
     the leg switches.csv gives its command, and NORMAL is on the closed leg (thrown when CATS-inverted)."""
+    desk, cells, t, r = chk
     n = f"Switch {sw.number}"
-    xy = dp.plants.get(leg.os_block)
+    xy = plants.get(leg.os_block)
     if xy is None:
         r.add(f"cats:{n}", f"{n}: {desk} has no plant in {leg.os_block}")
         return
-    for ri in dp.cells[xy].iter("ROUTEINFO"):
+    for ri in cells[xy].iter("ROUTEINFO"):
         edge = ri.get("ROUTEID")
         ios = ri.find("ROUTECOMMAND/IOSPEC")
         rep = ri.find("SELECTEDREPORT/IOSPEC")
@@ -181,7 +189,7 @@ def _check_plant_routes(desk: str, sw: facts.Switch, leg: facts.Leg, dp: DeskPla
                 f"{n}: {desk} {leg.os_block} leg {edge} reports "
                 f"{(rep.text or '').strip() if rep is not None else '-'} but commands {cmd}",
             )
-        dest = desk_leg(t, dp.cells, xy, need(ri, "ROUTEID"), leg.os_block)
+        dest = desk_leg(t, cells, xy, need(ri, "ROUTEID"), leg.os_block)
         want = {"close": leg.closed, "throw": leg.thrown}.get(cmd)
         if dest != want:
             r.add(
@@ -226,7 +234,7 @@ def check_desk(path: Path, switches: dict[int, facts.Switch], t: Tables, r: Repo
             for want in (leg.closed, leg.thrown):
                 if want not in names:
                     r.add(f"cats:{n}", f"{n}: switches.csv leg {want} is not a block on {desk}")
-            _check_plant_routes(desk, sw, leg, dp, t, r)
+            _check_plant_routes(DeskCheck(desk, dp.cells, t, r), sw, leg, dp.plants)
 
 
 def desk_block_of(name: str, blocks: set[str]) -> str:
@@ -250,11 +258,12 @@ def same_place(desk: str | None, le: str | None) -> bool:
 
 
 def _check_level_plant(
-    desk: str, cells: Cells, os_name: str, xy: tuple[int, int], points: str, level: dict[str, str], t: Tables, r: Report
+    chk: DeskCheck, os_name: str, xy: tuple[int, int], points: str, level: dict[str, str]
 ) -> str | None:
     """One main or upper plant: one internal turnout of tables.xml commanded and reported, close and throw, NORMAL on
     close, and the legs not the Layout Editor's swapped. The turnout's user name, or None (reported) when the plant
     does not command one turnout both ways."""
+    desk, cells, t, r = chk
     cmds: dict[str, str | None] = {}
     users: set[str | None] = set()
     for ri in cells[xy].findall(f"SEC_EDGE[@EDGE='{points}']/SWITCHPOINTS/ROUTEINFO"):
@@ -350,10 +359,11 @@ def check_level_desk(path: Path, t: Tables, r: Report) -> None:
                 "and upper turnouts for the desk's main and upper plants to command",
             )
         return  # a staging-only candidate (test_le_cutover): tables with no main or upper level to check
+    chk = DeskCheck(desk, cells, t, r)
     commanded = {
         user
         for os_name, xy, points in plants
-        if (user := _check_level_plant(desk, cells, os_name, xy, points, level, t, r)) is not None
+        if (user := _check_level_plant(chk, os_name, xy, points, level)) is not None
     }
     for user in sorted(set(level) - commanded):
         r.add(f"cats:{user}", f"{desk}: no plant commands main or upper turnout {user}")

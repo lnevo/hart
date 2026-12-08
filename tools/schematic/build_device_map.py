@@ -159,6 +159,7 @@ from plan_bands import Bands, band_levels, read_helix_tracks  # noqa: E402,F401 
 from plan_tracks import Joined, Track  # noqa: E402  the plugin's connector partners; a named track
 from hartlib import (  # noqa: E402,F401  facts, the master
     block_numbering,
+    device_changes,
     devices,
     head_lamps,
     layer_files,
@@ -576,8 +577,8 @@ def master_outputs(
     heads from those rows, device_map_masts.staging_masts), all generated from the plan with the owner's values over
     them, in `files` (default device_files()). The cells that name a block the
     owner renamed (a part's part_of, a detector's blocks, a mast's facing and protects) follow the new name on every
-    level at once (hartlib.devices.follow_renames: a main mast facing a renamed staging helix block too). `warn` and
-    `check`: hartlib.devices.outputs_after's. `held` gets why staging's masts were not placed again (a block with
+    level at once (hartlib.devices.follow_renames: a main mast facing a renamed staging helix block too). `warn`:
+    hartlib.devices.outputs_after's, each line marked check-only when `check` (device_changes.check_only). `held` gets why staging's masts were not placed again (a block with
     no plan length: its last mast rows are kept, and main stops after the write). MapError, DevicesError (a
     FactsError) as those stop."""
     held = [] if held is None else held
@@ -604,9 +605,8 @@ def master_outputs(
         every += last_staging_masts(f)
         held.append(str(exc))
     # what a main or upper bean takes from its row: its start and bean comment
-    return devices.outputs_after(
-        WRITER, [], f, master_rows=bean_cells(every, startup_thrown(bands)), warn=warn, check=check
-    )
+    said = device_changes.check_only(warn) if check else warn
+    return devices.outputs_after(WRITER, [], f, master_rows=bean_cells(every, startup_thrown(bands)), warn=said)
 
 
 def last_staging_masts(files: devices.Files) -> list[MasterCells]:

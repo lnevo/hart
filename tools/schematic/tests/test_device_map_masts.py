@@ -166,14 +166,14 @@ class Generate(unittest.TestCase):
             patch(mast_plan, "run_blocks", lambda band, names: list(self.RUNS if runs is None else runs)),
             patch(dmm, "run_strands", lambda band: dict(self.CHAINS)),
         ):
-            return dmm.generate(
+            layer = dmm.StagingLayer(
                 self.BAND,
                 self.NAMES,
-                {"home": [dict(m) for m in homes], "intermediates": [dict(m) for m in inter]},
                 dict(self.CM if cm is None else cm),
                 dict(parts or {}),
                 {sid: s["name"] for sid, s in self.BAND["strands"].items() if s["name"]},
             )
+            return dmm.generate(layer, {"home": [dict(m) for m in homes], "intermediates": [dict(m) for m in inter]})
 
     def one(self, m, **kw):
         (got,) = self.generate([m], **kw)

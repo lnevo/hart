@@ -74,6 +74,48 @@ def parse(path: Path) -> ET.Element:
         raise RosterError(f"{rel(path)}: does not parse ({exc})") from exc
 
 
+def _index_problem(index: Path, rid: str, fname: str, addr: str) -> str | None:
+    if not rid or not fname:
+        return f"{rel(index)}: a <locomotive> without id or fileName ({rid or fname or 'neither'})"
+    if not addr:
+        return f"{rel(index)}: {rid}: no dccAddress"
+    if not addr.isdigit():
+        return f"{rel(index)}: {rid}: dccAddress {addr!r} is not a whole number"
+    return None
+
+
+def _read_entry(entry_path: Path, rid: str, fname: str, addr: str) -> tuple[Entry | None, list[str]]:
+    try:
+        eroot = parse(entry_path)
+    except RosterError as exc:
+        return None, [f"{exc} (named by {rid} in roster.xml)"]
+    eloco = eroot.find("locomotive")
+    if eloco is None:
+        return None, [f"{rel(entry_path)}: no <locomotive>"]
+    problems = []
+    if eloco.get("id") != rid:
+        problems.append(f"{rel(entry_path)}: id {eloco.get('id')!r}, but roster.xml names it for {rid}")
+    if eloco.get("dccAddress") != addr:
+        problems.append(f"{rel(entry_path)}: dccAddress {eloco.get('dccAddress')!r}, roster.xml {addr!r} ({rid})")
+    dcc = eloco.find("locoaddress/dcclocoaddress")
+    long_address = None if dcc is None else dcc.get("longaddress")
+    if dcc is None or dcc.get("number") != addr or long_address not in ("yes", "no"):
+        got = "none" if dcc is None else f"number {dcc.get('number')!r}, longaddress {dcc.get('longaddress')!r}"
+        problems.append(f"{rel(entry_path)}: <dcclocoaddress> {got}, want number {addr!r} and longaddress yes or no")
+        return None, problems
+    return Entry(rid, fname, addr, "yes" if long_address == "yes" else "no"), problems
+
+
+def _stray_files(folder: Path, named_files: set[str]) -> list[str]:
+    named = {"roster.xml"} | {f"roster/{f}" for f in named_files}
+    return [
+        f"{rel(path)}: not named by roster.xml (the master holds no JMRI backups or old entry "
+        "files; make roster-pull copies only what roster.xml names)"
+        for path in sorted(p for p in folder.rglob("*") if p.is_file())
+        if path.relative_to(folder).as_posix() not in named
+    ]
+
+
 def read_roster(folder: Path = ROSTER) -> tuple[list[Entry], list[str]]:
     """The roster's entries and every problem found in the folder itself (not against locos.csv)."""
     index = folder / "roster.xml"
@@ -87,14 +129,9 @@ def read_roster(folder: Path = ROSTER) -> tuple[list[Entry], list[str]]:
         rid, fname, addr = (loco.get(k, "").strip() for k in ("id", "fileName", "dccAddress"))
         if fname:
             named_files.add(fname)  # named, even when the entry fails a check below: the file is not a stray
-        if not rid or not fname:
-            problems.append(f"{rel(index)}: a <locomotive> without id or fileName ({rid or fname or 'neither'})")
-            continue
-        if not addr:
-            problems.append(f"{rel(index)}: {rid}: no dccAddress")
-            continue
-        if not addr.isdigit():
-            problems.append(f"{rel(index)}: {rid}: dccAddress {addr!r} is not a whole number")
+        bad = _index_problem(index, rid, fname, addr)
+        if bad:
+            problems.append(bad)
             continue
         if rid in seen_ids:
             problems.append(f"{rel(index)}: {rid}: the id is given twice")
@@ -105,36 +142,11 @@ def read_roster(folder: Path = ROSTER) -> tuple[list[Entry], list[str]]:
         if "/" in fname or fname.startswith(".") or not fname.endswith(".xml"):
             problems.append(f"{rel(index)}: {rid}: fileName {fname!r} is not a plain roster/*.xml name")
             continue
-        entry_path = folder / "roster" / fname
-        try:
-            eroot = parse(entry_path)
-        except RosterError as exc:
-            problems.append(f"{exc} (named by {rid} in roster.xml)")
-            continue
-        eloco = eroot.find("locomotive")
-        if eloco is None:
-            problems.append(f"{rel(entry_path)}: no <locomotive>")
-            continue
-        if eloco.get("id") != rid:
-            problems.append(f"{rel(entry_path)}: id {eloco.get('id')!r}, but roster.xml names it for {rid}")
-        if eloco.get("dccAddress") != addr:
-            problems.append(f"{rel(entry_path)}: dccAddress {eloco.get('dccAddress')!r}, roster.xml {addr!r} ({rid})")
-        dcc = eloco.find("locoaddress/dcclocoaddress")
-        long_address = None if dcc is None else dcc.get("longaddress")
-        if dcc is None or dcc.get("number") != addr or long_address not in ("yes", "no"):
-            got = "none" if dcc is None else f"number {dcc.get('number')!r}, longaddress {dcc.get('longaddress')!r}"
-            problems.append(
-                f"{rel(entry_path)}: <dcclocoaddress> {got}, want number {addr!r} and longaddress yes or no"
-            )
-            continue
-        entries.append(Entry(rid, fname, addr, "yes" if long_address == "yes" else "no"))
-    named = {"roster.xml"} | {f"roster/{f}" for f in named_files}
-    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
-        if path.relative_to(folder).as_posix() not in named:
-            problems.append(
-                f"{rel(path)}: not named by roster.xml (the master holds no JMRI backups or old entry "
-                "files; make roster-pull copies only what roster.xml names)"
-            )
+        entry, found = _read_entry(folder / "roster" / fname, rid, fname, addr)
+        problems += found
+        if entry is not None:
+            entries.append(entry)
+    problems += _stray_files(folder, named_files)
     if not entries and not problems:
         problems.append(f"{rel(index)}: no <locomotive> entries")
     return entries, problems

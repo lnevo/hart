@@ -128,7 +128,7 @@ class StampTest(unittest.TestCase):
         return log
 
     def record(self, code: str | None = None, name: str = "head-plan", **kw) -> str | None:
-        return ps.record(name, self.run_step(code, **kw), self.cmd, self.root, self.store)
+        return ps.record(name, self.run_step(code, **kw), self.cmd, ps.Place(self.root, self.store))
 
     def current(self, name="head-plan", cmd=None) -> bool:
         return ps.is_current(name, self.cmd if cmd is None else cmd, self.root, self.store)
@@ -181,7 +181,7 @@ class StampTest(unittest.TestCase):
         self.record()
         log = self.tmp / "empty.log"
         log.write_text("0\tb\n")
-        self.assertIn("did not load", ps.record("head-plan", log, self.cmd, self.root, self.store))
+        self.assertIn("did not load", ps.record("head-plan", log, self.cmd, ps.Place(self.root, self.store)))
         self.assertFalse(self.current(), "the old stamp is dropped")
         self.assertIn("1 of the 2", self.record(roots=2))
         self.assertFalse(self.current())
@@ -234,8 +234,12 @@ class StampTest(unittest.TestCase):
 
     def test_git_or_plugin_state_that_changed_while_the_step_ran_records_nothing(self) -> None:
         before = ps.snapshot(self.root)
-        self.assertIsNone(ps.record("head-plan", self.run_step(), self.cmd, self.root, self.store, before=before))
-        reason = ps.record("head-plan", self.run_step(), self.cmd, self.root, self.store, before="other " + before)
+        self.assertIsNone(
+            ps.record("head-plan", self.run_step(), self.cmd, ps.Place(self.root, self.store), before=before)
+        )
+        reason = ps.record(
+            "head-plan", self.run_step(), self.cmd, ps.Place(self.root, self.store), before="other " + before
+        )
         self.assertIn("changed while the step ran", reason)
         self.assertFalse(self.current())
 
@@ -251,7 +255,7 @@ class UnstampableTest(unittest.TestCase):
             self.assertIn("HART_TABLES", ps.unstampable())
             tmp = Path(tempfile.mkdtemp())
             self.addCleanup(shutil.rmtree, tmp)
-            self.assertIn("HART_TABLES", ps.record("hands", tmp / "no.log", (), REPO, tmp))
+            self.assertIn("HART_TABLES", ps.record("hands", tmp / "no.log", (), ps.Place(REPO, tmp)))
             self.assertEqual(list(tmp.iterdir()), [])
             self.assertFalse(ps.is_current("hands", (), REPO, tmp))
 

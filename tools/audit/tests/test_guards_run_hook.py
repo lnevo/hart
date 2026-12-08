@@ -15,6 +15,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("tools/audit/tests")
+
+import guards_case  # noqa: E402,F401  # why: points the hooks' block log at a temporary file
+
 ROOT = hartlib.root.REPO_ROOT
 LAUNCHER = ROOT / ".claude/hooks/run_hook.sh"
 COMMAND = re.compile(r'"\$CLAUDE_PROJECT_DIR/\.claude/hooks/run_hook\.sh" [a-z_]+\.py')

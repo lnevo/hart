@@ -134,6 +134,15 @@ class WinPush(Base):
         self.assertEqual((self.target / "NMRA-AP/form.pdf").read_text(), "form")
         self.assertTrue((self.backups / "win-last-ok").exists())
 
+    def test_each_folder_s_regular_file_count_is_recorded_links_not_counted(self) -> None:
+        write(self.a / "sub/second.jpg", "two")
+        (self.a / "link.jpg").symlink_to(self.a / "photo.jpg")
+        (self.a / "linked-dir").symlink_to(self.b)
+        r = self.push()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.backups / "win-last-counts").read_text(), "media 2\nNMRA-AP 1\n")
+        self.assertRegex((self.backups / "win-last-ok").read_text(), r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\n$")
+
     def test_a_changed_or_deleted_file_is_kept_under_replaced(self) -> None:
         self.assertEqual(self.push().returncode, 0)
         write(self.a / "photo.jpg", "two!")
@@ -156,6 +165,7 @@ class WinPush(Base):
         self.assertTrue((self.target / "media/photo.jpg").exists())
         self.assertFalse((self.target / "gone").exists())
         self.assertFalse((self.backups / "win-last-ok").exists())
+        self.assertFalse((self.backups / "win-last-counts").exists())
 
     def test_a_windows_name_with_a_space_is_refused(self) -> None:
         r = self.run_script(

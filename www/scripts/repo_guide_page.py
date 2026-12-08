@@ -120,6 +120,7 @@ HARTLIB_PARTS = {
     "railroad_facts": "railroad",
     "railroad_invariants": "railroad",
     "device_rows": "railroad",
+    "device_describe": "devices",
     "lcos_routes": "railroad",
     "lcos_nodes": "railroad",
     "store_items": "store_split",

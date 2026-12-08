@@ -100,6 +100,17 @@ path = ".claude/hooks/subagent_guard.py"
 desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad, by program name; resolves no variables (an expansion blocks only in the program word or the git, gh or make subcommand). Read-only gh run and git fetch pass. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
 
 [[node]]
+id = ".claude/hooks/subagent_git.py"
+label = "subagent_git.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_git.py"
+desc = "subagent_guard.py's git and gh rules. Git: the writing subcommands block; `git stash list` and `git stash show` pass with git log's option checks (no --output, --ext-diff, --textconv, -O); `-c` keys outside GIT_SAFE_KEY block. gh api passes with no method, no --input and no field, or for `graphql` with one `query=` field that holds no mutation or subscription and no -F field read from a file. A double-quoted \"$NAME\" that is the whole --jq or --template value, or a field's `query=` value, is spelled out when NAME holds a single-quoted literal set at the line's start (shell_parse.lead_values with quoted=True); any other expansion in gh api blocks."
+links = [
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/subagent_allow.py"
 label = "subagent_allow.py"
 kind = "generator"
@@ -583,7 +594,7 @@ label = "friction.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/friction.py"
-desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill."
+desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill. Each block is sorted from the transcripts: false when, among its next 10 calls within 15 minutes, the same agent ran every part of the blocked command in a call the hooks let through (each word of the part, and no more words than its $ or backtick words can fill) or edited the blocked file, so the block stopped nothing; real when a part never ran (the agent dropped or replaced it, or stopped); unknown when no transcript holds the call."
 links = [
   { to = "tools/agent/agent_outcomes.py", label = "block log and turn-limit readers" },
 ]
@@ -594,7 +605,7 @@ label = "agent_outcomes.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/agent_outcomes.py"
-desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log, each sorted real, false, not sorted or from a test by block_split.py; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
+desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log, each sorted real or false by what the agent did next (friction.py, from the transcripts), else by its command's shape (block_split.py), else not sorted, or from a test, with false blocks per day; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
 links = [
   { to = "tools/agent/report_cards.py", label = "cards.ax.outcomes" },
 ]

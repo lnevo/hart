@@ -22,6 +22,7 @@ from manifest_base import (
     _edges,
     _entries,
     _path_list_problems,
+    field_problems,
     glob_regex,
     is_glob,
     path_problem,
@@ -107,16 +108,7 @@ def parse(data: dict, shown: str, where: Repo) -> tuple[Step, ...]:
 
 
 def _step_problems(entry: dict, where: Repo) -> list[str]:
-    out = [f"{key}: not a field (fields: {', '.join(FIELDS)})" for key in sorted(set(entry) - set(FIELDS))]
-    for key, (kind, required) in FIELDS.items():
-        if key not in entry:
-            if required:
-                out.append(f"{key}: missing")
-        elif not isinstance(entry[key], kind) or (kind is str and not entry[key].strip()):
-            out.append(
-                f"{key}: must be {'true or false' if kind is bool else 'a ' + kind.__name__}"
-                f"{'' if kind is not str else ' with text'}, not {entry[key]!r}"
-            )
+    out = field_problems(entry, FIELDS)
     if out:
         return out
     if not NAME_RE.fullmatch(entry["name"]):
@@ -136,6 +128,11 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
     ]
     for key in EDGE_KEYS:
         out += [f"{key}: {msg}" for msg in _edge_problems(entry.get(key, []), EDGE_KEYS[key], where)]
+    return out + _quiet_problems(entry, where) + _programs_problems(entry, where)
+
+
+def _quiet_problems(entry: dict, where: Repo) -> list[str]:
+    out = []
     quiet = entry.get("quiet_inputs", [])
     if not all(isinstance(p, str) for p in quiet):
         out.append("quiet_inputs: must be a list of paths (no label or side: they are not drawn)")
@@ -151,6 +148,11 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
         both = sorted(set(quiet) & drawn)
         if both:
             out.append(f"quiet_inputs: {', '.join(both)} also in inputs; a read is drawn or quiet, not both")
+    return out
+
+
+def _programs_problems(entry: dict, where: Repo) -> list[str]:
+    out = []
     for prog, globs in entry.get("programs", {}).items():
         if not PROGRAM_RE.fullmatch(prog):
             out.append(f"programs: {prog!r} is not a program name")
@@ -221,61 +223,90 @@ def _split_env(cmd: tuple[str, ...] | list[str]) -> tuple[list[tuple[str, str]],
     return env, rest
 
 
+def _env_problem(cmd: list, assigned: list[tuple[str, str]], words: list[str]) -> str | None:
+    if cmd[0] == "env" and not assigned:
+        return "env sets nothing; drop it or give PYTHONPATH=dir"
+    if [var for var, _ in assigned] not in ([], ["PYTHONPATH"]):
+        return (
+            f"env sets {', '.join(v for v, _ in assigned)}; only one PYTHONPATH=dir is taken (check.sh keeps "
+            f"the caller's after it)"
+        )
+    if not words:
+        return "no program after env"
+    return None
+
+
+def _program_problem(prog: str, has_env: bool, grouped: bool, after_edit: bool) -> str | None:
+    if prog == PYTHON and grouped:
+        return (
+            f"{PYTHON} ($HOPS_PY) is for a step in no group; check.sh's run_check runs a static check with "
+            f"python3 or bash"
+        )
+    if prog == PYTHON and after_edit:
+        return f"after_edit: the after-edit hook runs the command as written, so it cannot hold {PYTHON!r}"
+    if prog == "bash" and has_env:
+        return "env ... bash: check.sh's run_check takes env only before python3"
+    if prog not in ("python3", PYTHON, "bash"):
+        return f"runs {prog}; check.sh takes python3, {PYTHON}, env PYTHONPATH=dir python3 or bash"
+    return None
+
+
+def _pythonpath_problems(pp: str, where: Repo) -> list[str]:
+    why = path_problem(pp)
+    if why or not PLAIN_DIR_RE.fullmatch(pp):
+        return [f"PYTHONPATH: {why or f'{pp} must be one folder, plain letters, digits, . _ / -'}"]
+    if pp not in where.folders:
+        return [f"PYTHONPATH: {pp} is not a tracked folder"]
+    return []
+
+
+def _module_problem(mod: str, pp: str | None) -> str | None:
+    if not MODULE_RE.fullmatch(mod):
+        return f"-m {mod!r} is not a module name"
+    if pp is None:
+        return f"-m {mod} needs env PYTHONPATH=dir to say where the module is"
+    return None
+
+
+def _script_problems(prog: str, script: str, where: Repo) -> list[str]:
+    suffix = ".sh" if prog == "bash" else ".py"
+    why = path_problem(script)
+    if why:
+        return [why]
+    if not script.endswith(suffix):
+        return [f"{prog} runs {script}, not a {suffix} file"]
+    if script not in where.files:
+        return [f"{script} is not a tracked file (a new script needs git add; a deleted one is gone)"]
+    return []
+
+
 def _cmd_problems(cmd: list, grouped: bool, where: Repo, after_edit: bool = False) -> list[str]:
     """Why `cmd` is not a command check.sh can run as this step, or []. grouped: a static check, which check.sh's
     run_check runs. after_edit: .claude/hooks/check_after_edit.py also runs it, as written."""
     if not cmd or not all(isinstance(w, str) and w.strip() for w in cmd):
         return [f"{cmd!r} must be a list of words, none empty"]
     assigned, words = _split_env(cmd)
-    if cmd[0] == "env" and not assigned:
-        return ["env sets nothing; drop it or give PYTHONPATH=dir"]
-    if [var for var, _ in assigned] not in ([], ["PYTHONPATH"]):
-        return [
-            f"env sets {', '.join(v for v, _ in assigned)}; only one PYTHONPATH=dir is taken (check.sh keeps "
-            f"the caller's after it)"
-        ]
+    refused = _env_problem(cmd, assigned, words)
+    if refused:
+        return [refused]
     env = dict(assigned)
-    if not words:
-        return ["no program after env"]
     prog, rest = words[0], words[1:]
-    if prog == PYTHON and grouped:
-        return [
-            f"{PYTHON} ($HOPS_PY) is for a step in no group; check.sh's run_check runs a static check with "
-            f"python3 or bash"
-        ]
-    if prog == PYTHON and after_edit:
-        return [f"after_edit: the after-edit hook runs the command as written, so it cannot hold {PYTHON!r}"]
-    if prog == "bash" and env:
-        return ["env ... bash: check.sh's run_check takes env only before python3"]
-    if prog not in ("python3", PYTHON, "bash"):
-        return [f"runs {prog}; check.sh takes python3, {PYTHON}, env PYTHONPATH=dir python3 or bash"]
-    out = []
+    refused = _program_problem(prog, bool(env), grouped, after_edit)
+    if refused:
+        return [refused]
     pp = env.get("PYTHONPATH")
-    if pp is not None:
-        why = path_problem(pp)
-        if why or not PLAIN_DIR_RE.fullmatch(pp):
-            out.append(f"PYTHONPATH: {why or f'{pp} must be one folder, plain letters, digits, . _ / -'}")
-        elif pp not in where.folders:
-            out.append(f"PYTHONPATH: {pp} is not a tracked folder")
+    out = [] if pp is None else _pythonpath_problems(pp, where)
     if not rest:
         return [*out, f"{prog} runs nothing (no script or -m module)"]
     if prog != "bash" and rest[0] == "-m":
         mod = rest[1] if len(rest) > 1 else ""
-        if not MODULE_RE.fullmatch(mod):
-            return [*out, f"-m {mod!r} is not a module name"]
-        if pp is None:
-            return [*out, f"-m {mod} needs env PYTHONPATH=dir to say where the module is"]
+        refused = _module_problem(mod, pp)
+        if refused:
+            return [*out, refused]
         if not out and f"{pp}/{mod.replace('.', '/')}.py" not in where.files:
             out.append(f"-m {mod}: {pp}/{mod.replace('.', '/')}.py is not a tracked file")
     else:
-        script, suffix = rest[0], ".sh" if prog == "bash" else ".py"
-        why = path_problem(script)
-        if why:
-            out.append(why)
-        elif not script.endswith(suffix):
-            out.append(f"{prog} runs {script}, not a {suffix} file")
-        elif script not in where.files:
-            out.append(f"{script} is not a tracked file (a new script needs git add; a deleted one is gone)")
+        out += _script_problems(prog, rest[0], where)
     stray = [w for w in rest if w.startswith("{") and w.endswith("}")]
     if stray:
         out.append(f"{', '.join(stray)}: only {PYTHON} is a placeholder, and only as the program")

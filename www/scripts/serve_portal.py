@@ -200,15 +200,27 @@ def _update_archive_item(body: dict) -> tuple[int, dict]:
         return 404, {"error": f"no archive item {item_id}"}
     before = {k: item.get(k) for k in changes}
     item.update(changes)
-    tmp = ARCHIVE_PATH.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, ARCHIVE_PATH)
-    archive_catalogue.sync_item(item, CATALOGUE_PATH)  # a credit, link or rights fix belongs to the catalogue
+    # a credit, link or rights fix belongs to the catalogue: both are checked, then written master first
+    refused = _save_archive(lambda rows: archive_catalogue.synced(rows, item), data)
+    if refused:
+        return refused
     ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
         entry = {"ts": datetime.now(UTC).isoformat(), "id": item_id, "before": before, "after": changes}
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return 200, {"item": item}
+
+
+def _save_archive(change, data: dict, also: dict[Path, object] | None = None) -> tuple[int, dict] | None:
+    """archive_catalogue.save of `change`(catalogue rows), `data` and `also`: None when saved, else a 409 refusal."""
+    try:
+        rows = change(archive_catalogue.read(CATALOGUE_PATH))
+    except archive_catalogue.IdClash as exc:
+        return 409, {"error": f"not saved: {exc}"}
+    problems = archive_catalogue.save(rows, data, CATALOGUE_PATH, ARCHIVE_PATH, also)
+    if problems:
+        return 409, {"error": "not saved: the catalogue check failed", "problems": problems}
+    return None
 
 
 def _write_json_atomic(path: Path, data: dict) -> None:
@@ -253,9 +265,9 @@ def _move_archive_item_to_layout(body: dict) -> tuple[int, dict]:
     for album in gallery.get("albums", []):
         album["count"] = sum(1 for g in g_items if g.get("album") == album.get("id"))
     data["items"] = [it for it in items if it.get("id") != item_id]
-    _write_json_atomic(GALLERY_PATH, gallery)
-    _write_json_atomic(ARCHIVE_PATH, data)
-    archive_catalogue.drop_item(item_id, CATALOGUE_PATH)
+    refused = _save_archive(lambda rows: archive_catalogue.dropped(rows, item_id), data, {GALLERY_PATH: gallery})
+    if refused:
+        return refused
     ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
         entry = {
@@ -285,7 +297,8 @@ def _update_gallery_item(body: dict) -> tuple[int, dict]:
     if body.get("to_archive"):
         # Back to the Photos archive's To review tab, where it can be curated or discarded.
         data = json.loads(ARCHIVE_PATH.read_text(encoding="utf-8"))
-        ids = {it.get("id") for it in data.get("items", [])}
+        # why: the id must be new to the catalogue too, where logo rows share the id space with archive items
+        ids = {it.get("id") for it in data.get("items", [])} | {r["id"] for r in archive_catalogue.read(CATALOGUE_PATH)}
         base = "layout-" + "".join(c if c.isalnum() else "-" for c in Path(src).stem.lower()).strip("-")
         new_id, n = base, 2
         while new_id in ids:
@@ -309,8 +322,6 @@ def _update_gallery_item(body: dict) -> tuple[int, dict]:
         )
         del items[idx]
         after = {"moved_to": "photos-review", "id": new_id}
-        _write_json_atomic(ARCHIVE_PATH, data)
-        archive_catalogue.sync_item(data["items"][-1], CATALOGUE_PATH)
     else:
         albums = {a.get("id") for a in gallery.get("albums", [])}
         if "album" in body:
@@ -335,7 +346,13 @@ def _update_gallery_item(body: dict) -> tuple[int, dict]:
 
     for album in gallery.get("albums", []):
         album["count"] = sum(1 for g in items if g.get("album") == album.get("id"))
-    _write_json_atomic(GALLERY_PATH, gallery)
+    if body.get("to_archive"):
+        new_item = data["items"][-1]
+        refused = _save_archive(lambda rows: archive_catalogue.synced(rows, new_item), data, {GALLERY_PATH: gallery})
+        if refused:
+            return refused
+    else:
+        _write_json_atomic(GALLERY_PATH, gallery)
     ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
         entry = {"ts": datetime.now(UTC).isoformat(), "gallery_src": src, "before": before, "after": after}

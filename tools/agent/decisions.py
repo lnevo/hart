@@ -14,7 +14,7 @@ import sys
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, NamedTuple, TypedDict
 
 import events
 
@@ -136,22 +136,27 @@ def split_options(raw: str) -> list[str]:
     return [o.strip() for o in raw.split("|")]
 
 
+class Question(NamedTuple):
+    project: str
+    text: str
+    options: list[str]
+    lane: str = ""
+    session: str = ""
+    branch: str = ""
+
+
 def ask(
-    project: str,
-    question: str,
-    options: list[str],
+    asked: Question,
     *,
-    lane: str = "",
-    session: str = "",
-    branch: str = "",
     at: datetime | None = None,
     folder: Path | None = None,
     check: NameCheck | None = None,
     repo: Path | None = None,
 ) -> dict[str, Any]:
-    project = str(events.project_slug(project or "")).strip()
-    question = " ".join(question.split())
-    options = [" ".join(o.split()) for o in options]
+    project = str(events.project_slug(asked.project or "")).strip()
+    question = " ".join(asked.text.split())
+    options = [" ".join(o.split()) for o in asked.options]
+    lane, session, branch = asked.lane, asked.session, asked.branch
     if not project:
         raise DecisionError("PROJECT= is needed: the slug of the wiki/projects page the decision belongs to")
     if project_page(project, repo) is None:
@@ -229,15 +234,20 @@ def waiting(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> li
     return sorted(out, key=lambda d: d["at"])
 
 
+class Pick(NamedTuple):
+    id: str
+    letter: str
+    note: str = ""
+
+
 def answer(
-    did: str,
-    letter: str,
-    note: str = "",
+    pick: Pick,
     *,
     folder: Path | None = None,
     path: Path | None = None,
     now: datetime | None = None,
 ) -> Answer:
+    did, letter, note = pick
     letter = letter.strip().upper()
     if not ID.fullmatch(did):
         raise DecisionError(f"ID={did!r} is not a decision id (D<MMDD>-<4 hex>)")
@@ -369,10 +379,10 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         if args.cmd == "ask":
-            ev = ask(
-                args.project, args.question, split_options(args.options), lane=args.lane, session=args.session,
-                branch=current_branch(),
-            )  # fmt: skip
+            asked = Question(
+                args.project, args.question, split_options(args.options), args.lane, args.session, current_branch()
+            )
+            ev = ask(asked)
             print(f"Asked {ev['id']}; the status portal lists it at its next build. Answer blocks:")
             for i, option in enumerate(ev["options"]):
                 print("\n" + block(ev["id"], ev["project"], ev.get("lane", ""), LETTERS[i], option))
@@ -383,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(orient_lines(branch=current_branch())) or f"no answers in the last {ANSWER_DAYS} days")
         elif args.cmd == "answer":
             did, pick = parse_block(args.block) if args.block else (args.id.strip(), args.pick)
-            rec = answer(did, pick, args.note)
+            rec = answer(Pick(did, pick, args.note))
             print(f"Recorded in {answers_file()}:")
             print(block(rec["id"], rec["project"], rec["lane"], rec["pick"], rec["option"]))
             print(tell_line(rec))

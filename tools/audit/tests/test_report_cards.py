@@ -287,7 +287,7 @@ class GradeFiles(unittest.TestCase):
                 else:
                     (root / rel).parent.mkdir(parents=True, exist_ok=True)
                     (root / rel).write_text(text)
-            return rc.grade_files(root, named, "HEAD", RUBRIC, None, Path(tmp) / "cache")
+            return rc.grade_files(root, named, "HEAD", RUBRIC, rc.MeasureSetup(None, Path(tmp) / "cache"))
 
     def test_a_working_tree_edit_is_graded_against_the_base(self) -> None:
         long_def = "def f() -> int:\n" + "    x = 1\n" * 120 + "    return x\n"
@@ -332,11 +332,13 @@ class GradeFiles(unittest.TestCase):
             root = commit_repo(Path(tmp), {"tools/a/lib.py": "x = 1\n"})
             for given in ("./tools/a/lib.py", str(root / "tools/a/lib.py")):
                 with self.subTest(given=given), mock.patch.object(Path, "cwd", return_value=root):
-                    got = rc.grade_files(root, [given], "HEAD", RUBRIC, None, Path(tmp) / "cache")
+                    got = rc.grade_files(root, [given], "HEAD", RUBRIC, rc.MeasureSetup(None, Path(tmp) / "cache"))
                     self.assertEqual(got["files"][0]["path"], "tools/a/lib.py")
                     self.assertIn("before", got["files"][0])
             with self.assertRaises(rc.CardError):
-                rc.grade_files(root, [str(Path(tmp) / "elsewhere.py")], "HEAD", RUBRIC, None, Path(tmp) / "cache")
+                rc.grade_files(
+                    root, [str(Path(tmp) / "elsewhere.py")], "HEAD", RUBRIC, rc.MeasureSetup(None, Path(tmp) / "cache")
+                )
 
     def test_deleting_dead_code_is_no_drop(self) -> None:
         got = self.grade({"tools/a/old.py": "x = 1\n"}, {"tools/a/old.py": None}, ["tools/a/old.py"])

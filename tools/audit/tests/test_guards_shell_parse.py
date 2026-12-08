@@ -270,5 +270,58 @@ class SubagentGuardThroughTheParser(unittest.TestCase):
                 self.assertEqual(done.returncode, 0, done.stderr)
 
 
+class SpelledCommands(unittest.TestCase):
+    def spelled(self, text: str) -> list[tuple[str, ...]]:
+        found = shell_parse.spelled_commands(text)
+        return [tuple(w.translate(shell_parse.UNMARK) for w in c.words) for c in found if c.words]
+
+    def test_a_literal_set_at_the_start_is_written_out(self) -> None:
+        self.assertEqual(self.spelled("R=/v/ruff; $R check ${R}x"), [("/v/ruff", "check", "/v/ruffx")])
+        self.assertEqual(self.spelled("cd /w && S=/s && python3 $S/a.py"), [("cd", "/w"), ("python3", "/s/a.py")])
+        self.assertEqual(self.spelled("C='/a b'; \"$C\" -x"), [("/a b", "-x")])
+        self.assertEqual(self.spelled('H=f00; gh api "a?ref=$H" -H x'), [("gh", "api", "a?ref=f00", "-H", "x")])
+        self.assertEqual(self.spelled("R=/v; echo $(ls $R)"), [("ls", "/v"), ("echo", "$(ls /v)")])
+
+    def test_a_value_the_line_may_change_or_cannot_show_stays(self) -> None:
+        for text in (
+            "R=/v; unset R; $R x",
+            "R=/v; printf -vR y; $R x",
+            "R=/v; R+=y; $R x",
+            "R=/v; read R; $R x",
+            "R=/v; source f; $R x",
+            "R=/v; . f; $R x",
+            "R=/v; eval y; $R x",
+            "R=$(ls); $R x",
+            "true; R=/v; $R x",
+            "(R=/v); $R x",
+            "R=/v; ${R:-y} x",
+            "R=/v; $RX x",
+            "R=/v; read -raR y; $R x",
+            "X=; $X git stash",
+            "X=; $X make deploy-site",
+            "E=; git $E stash",
+            "REPLY=/v; read; $REPLY x",
+            "BASH_X=/v; $BASH_X x",
+            "c=/v; $c[2,-1] x",
+            "c=/v; $c:h x",
+        ):
+            with self.subTest(text=text):
+                self.assertIn("$", "".join(w for c in self.spelled(text) for w in c))
+
+    def test_quoted_text_and_text_a_shell_reads_again_keep_the_name(self) -> None:
+        self.assertEqual(self.spelled("R=/v; echo '$R' \\$R"), [("echo", "$R", "$R")])
+        self.assertEqual(self.spelled("R=/v; bash -c '$R x'"), [("$R", "x")])
+        self.assertEqual(self.spelled("C='/a b'; $C x"), [("$C", "x")])
+
+    def test_any_single_quoted_lead_value_is_read_only_when_asked_and_never_spelled(self) -> None:
+        text = 'cd /w; Q=\'.[] | "\\(.a) $b"\'; R=/v; gh api x --jq "$Q"'
+        self.assertEqual(shell_parse.lead_values(text), {})
+        self.assertEqual(shell_parse.lead_values(text, quoted=True), {"Q": '.[] | "\\(.a) $b"', "R": "/v"})
+        self.assertIn(("gh", "api", "x", "--jq", "$Q"), self.spelled(text))
+        for changed in ("Q='.x'; z; Q=y", "Q='.x'; unset Q", "Q='.x'; eval z", "Q='.x'; for Q in a; do z; done"):
+            with self.subTest(text=changed):
+                self.assertNotIn("Q", shell_parse.lead_values(changed, quoted=True))
+
+
 if __name__ == "__main__":
     unittest.main()

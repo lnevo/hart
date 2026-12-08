@@ -63,7 +63,8 @@ class BuildSteps(unittest.TestCase):
     def test_a_page_wide_band_align_stops_the_three_level_drawing(self) -> None:
         alone = staging_alone().panel
         with self.assertRaisesRegex(B.BuildError, "le_band_align"):
-            B._draw_three_levels([], {}, "staging", alone, {"band_align": {"1": "left"}}, 1, B.plugin()[1])
+            d = B._Drawing(B.plugin()[1], None, {"band_align": {"1": "left"}}, None, 1)
+            B._draw_three_levels([], {}, "staging", alone, d)
 
 
 if __name__ == "__main__":

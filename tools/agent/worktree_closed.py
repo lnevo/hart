@@ -7,6 +7,7 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Protocol
 
 GH_TIMEOUT = 60
 GIT_TIMEOUT = 60
@@ -80,11 +81,19 @@ class Verdict:
 NONE = Verdict()
 
 
+class Probe(Protocol):
+    def on_base(self) -> bool: ...
+
+    def stopped(self) -> bool: ...
+
+    def dirty(self) -> bool: ...
+
+
 def judge(
     main: str,
     branch: str | None,
     head: str,
-    probe,
+    probe: Probe,
     closed: Callable[[], dict[str, list[dict]] | None],
     opened: Callable[[], frozenset[str] | None],
 ) -> Verdict:
@@ -106,6 +115,10 @@ def judge(
         return Verdict(why=f"{tag}, and a rebase, bisect or merge is stopped part way in it")
     if probe.dirty():
         return Verdict(why=f"{tag}, and it has uncommitted or untracked changes")
+    return remote_verdict(main, branch, head, pr, tag)
+
+
+def remote_verdict(main: str, branch: str, head: str, pr: dict, tag: str) -> Verdict:
     refs = origin_refs(main, branch, pr["number"])
     if refs is None:
         return Verdict(why=f"{tag}; origin could not be read", wait=True)

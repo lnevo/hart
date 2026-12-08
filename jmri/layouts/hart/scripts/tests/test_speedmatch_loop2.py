@@ -262,7 +262,7 @@ class RunsAndLocate(unittest.TestCase):
         runs = analyze.parse_log(synthetic_log(lengths))
         self.assertEqual(runs[0]["cfg"]["route"], "loop2")
         mm = {"BS " + n: v for n, v in lengths.items()}
-        res = analyze.summarize_runs(runs, mm, use_logged=True)
+        res = analyze.summarize_runs(runs, mm, analyze.ReplaySettings(use_logged=True))
         self.assertEqual(res[0]["route"], "loop2")
         row = res[0]["rows"][0]
         self.assertGreater(row["n"], 0)

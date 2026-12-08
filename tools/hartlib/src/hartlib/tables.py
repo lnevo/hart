@@ -583,6 +583,31 @@ def same_number(stored: str | None, wanted: int) -> bool:
         return False
 
 
+def _block_contents_wrong(icon: ET.Element, spot: tuple[int, int] | None) -> list[tuple[str, dict[str, str | None]]]:
+    name = icon.get("blockcontents") or "?"
+    wrong: list[tuple[str, dict[str, str | None]]] = []
+    if icon.get("level") != BCI_LEVEL:
+        wrong.append(
+            (f"BlockContentsIcon {name!r} level={icon.get('level')!r}, expected {BCI_LEVEL}", {"level": BCI_LEVEL})
+        )
+    for attr, value in zip(("red", "green", "blue"), BCI_COLOR, strict=True):
+        if icon.get(attr) != value:
+            wrong.append((f"BlockContentsIcon {name!r} {attr}={icon.get(attr)!r}, expected {value!r}", {attr: value}))
+    for attr in BCI_DROP_FONT_ATTRS:
+        if attr in icon.attrib and icon.get(attr) != GENERATED_BCI_FONT:
+            wrong.append((f"BlockContentsIcon {name!r} still has {attr}", {attr: None}))
+    if spot is not None:
+        x, y = spot
+        if not (same_number(icon.get("x"), x) and same_number(icon.get("y"), y)):
+            wrong.append(
+                (
+                    f"BlockContentsIcon {name!r} at ({icon.get('x')}, {icon.get('y')}), expected ({x}, {y})",
+                    {"x": str(x), "y": str(y)},
+                )
+            )
+    return wrong
+
+
 def ensure_block_contents_visible(
     le: ET.Element, *, check: bool, spots: dict[str, tuple[int, int]] | None = None
 ) -> tuple[int, list[str]]:
@@ -593,40 +618,16 @@ def ensure_block_contents_visible(
     errors: list[str] = []
     spots = spots or {}
     for icon in le.findall("BlockContentsIcon"):
-        name = icon.get("blockcontents") or "?"
-        if icon.get("level") != BCI_LEVEL:
+        for said, attrs in _block_contents_wrong(icon, spots.get(icon.get("blockcontents") or "?")):
             if check:
-                errors.append(f"BlockContentsIcon {name!r} level={icon.get('level')!r}, expected {BCI_LEVEL}")
-            else:
-                icon.set("level", BCI_LEVEL)
-                changes += 1
-        for attr, value in zip(("red", "green", "blue"), BCI_COLOR, strict=True):
-            if icon.get(attr) == value:
+                errors.append(said)
                 continue
-            if check:
-                errors.append(f"BlockContentsIcon {name!r} {attr}={icon.get(attr)!r}, expected {value!r}")
-            else:
-                icon.set(attr, value)
-                changes += 1
-        for attr in BCI_DROP_FONT_ATTRS:
-            if attr not in icon.attrib or icon.get(attr) == GENERATED_BCI_FONT:
-                continue
-            if check:
-                errors.append(f"BlockContentsIcon {name!r} still has {attr}")
-            else:
-                del icon.attrib[attr]
-                changes += 1
-        if name in spots:
-            x, y = spots[name]
-            if not (same_number(icon.get("x"), x) and same_number(icon.get("y"), y)):
-                if check:
-                    errors.append(
-                        f"BlockContentsIcon {name!r} at ({icon.get('x')}, {icon.get('y')}), expected ({x}, {y})"
-                    )
+            for attr, value in attrs.items():
+                if value is None:
+                    del icon.attrib[attr]
                 else:
-                    icon.set("x", str(x))
-                    icon.set("y", str(y))
-                    changes += 1
+                    icon.set(attr, value)
+            changes += 1
     return changes, errors
 
 
