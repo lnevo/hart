@@ -314,7 +314,9 @@ def held_to_head(root: Path, path: str) -> list[str]:
         return []
     try:
         risen = lint_ratchet.held(root, find_ruff(pinned_version(root), candidates(root)), "HEAD", [rel])
-    except (lint_ratchet.LintError, ratchet_base.BaseError) as err:
+    except lint_ratchet.LintError as err:
+        raise RuffSetupError(f"lint ratchet: {err}") from err
+    except ratchet_base.BaseError as err:
         raise RuffError(str(err)) from err
     return [r.message() for r in risen]
 
