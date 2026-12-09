@@ -13,22 +13,24 @@
         {"date": "2026-10-31", "value": 8, "label": "after the gates"},
         {"date": "2026-11-22", "value": 8.5, "label": "rescore"},
         {"date": "2026-11-27", "value": 9, "label": "after the six code-quality waves"},
-        {"date": "2026-12-07", "value": 9.2, "label": "after the process reset (P-L0 to P-L51)"}
+        {"date": "2026-12-07", "value": 9.2, "label": "after the process reset (P-L0 to P-L51)"},
+        {"date": "2026-12-08", "value": 9.2, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)"}
       ],
       "table": {
-        "columns": ["Area", "27 Nov", "7 Dec", "Measured on 7 Dec at 05b351e0"],
+        "columns": ["Area", "7 Dec", "8 Dec", "Measured on 8 Dec at 0956d3fd9"],
         "rows": [
-          ["Knowledge and decisions", 9.5, 9.4, "39 ADRs (40 on 11-27)."],
-          ["AI instructions", 9.5, 9.7, "Root AGENTS.md 43 lines and 500 words; 13 skills (8,479 words, largest 1,329) and 13 named agents."],
-          ["Workflow", 9, 9.2, "2,274 commits, 1,046 merges and 1 revert since 11-27; median green CI run about 3.9 min (6 on 11-27); last 100 runs 46 passed, 0 failed, 3 cancelled, 49 skipped; 4 of 21 lane PRs re-landed."],
-          ["Verification", 9, 9.3, "8,897 test functions in 529 test files (about 7,000 in 416 on 11-27); code card 3.479; 0 failed CI runs in the last 100."],
-          ["Organization", 8.5, 8.4, "4 Python files over 1,000 lines (3 on 11-27), the largest railroad_facts.py at 1,508; 32 C and D files of 656 in the code card."],
-          ["Subagents", 8.5, 9, "general-purpose 180 of 1,087 chosen launches (16.6%, 27% on 11-27); leaders finding-verifier 573, general-purpose 180, tool-fixer 126; 18 turn-limit stops last week."]
+          ["Knowledge and decisions", 9.4, 9.4, "39 ADRs (same as 12-07, 40 on 11-27). Computed proposal kept."],
+          ["AI instructions", 9.7, 9.7, "Root AGENTS.md 43 lines and 500 words. Computed proposal kept."],
+          ["Workflow", 9.2, 9, "Judged. 2,616 commits and 1,130 merges since 11-27 (513 and 236 since 12-07). 3 commit subjects match 'revert' since 11-27: 1 real revert (cc7887fd2), 1 'revert the cancel probe' review commit and 1 TEMPORARY probe commit. Last 100 gh runs: 48 success, 2 failure, 1 cancelled, 49 skipped (0 failed on 12-07). Median green run about 4.6 min (3.9 on 12-07, 6 on 11-27). Moved down from 9.2 for the 2 failures and the slower median. Outcomes from the ax proposal: 27 lane PRs, all merged, 2 re-landed."],
+          ["Verification", 9.3, 9.5, "Computed proposal kept: 9,722 test functions per the rubric; git grep -c 'def test_' outside archive, external and reference gave 9,754 in 631 files (8,897 in 529 on 12-07). Code card 9.5 (A, grade point 3.8) in the proposal. 2 failed runs in the last 100."],
+          ["Organization", 8.4, 8.6, "Computed proposal kept: 0 Python files over 1,000 lines (4 on 12-07, vendored qrcode.js now excluded)."],
+          ["Subagents", 9, 9.1, "Judged. agent_launch_count.py 11-27 to 12-08, first count: general-purpose 181 of 1,184 chosen launches (15.3%, 16.6% on 12-07, target under 50%); 469 of 1,472 with skill forks (31.9%). Leaders: finding-verifier 624, general-purpose 181, tool-fixer 132. 17 turn-limit stops last 7 days (18 before). Up 0.1 for the lower share and one fewer stop."]
         ]
       },
       "notes": [
-        "9.2 (A-) on 2026-12-07 at 05b351e0, the mean of the six areas (9.17). Workflow and Subagents are judged from git, gh and agent_launch_count.py; the other four are the computed proposal.",
-        "The CI median rests on the 46 green runs of the last 100 (49 were skipped). The 4 re-landed PRs and the 18 turn-limit stops were not looked into."
+        "9.2 (A-) on 2026-12-08 at 0956d3fd9, the mean of the six areas (55.3 / 6 = 9.22); the proposal's value with the last judgment was 9.23. Workflow and Subagents are judged fresh from that day's counts; the other four are the computed proposal.",
+        "The CI median rests on the 48 green runs of the last 100 (49 were skipped), from createdAt to updatedAt, so it is approximate. Why the 2 CI runs failed, why 2 lane PRs were re-landed and the 17 turn-limit stops were not looked into.",
+        "Slippage on 2026-12-08: no SLIP line; 9.2 on 12-08 against 9.2 on 12-07 (+0)."
       ]
     },
     {
@@ -49,20 +51,23 @@
         {"date": "2026-11-27", "value": 8.37, "label": "after the loose ends (grade point 3.349, hand 3.297)"},
         {"date": "2026-11-27", "value": 8.37, "label": "after the leftovers (grade point 3.349, hand 3.298)"},
         {"date": "2026-12-07", "value": 8.73, "label": "automatic grader on the 534 files graded by hand on 11-27 (grade point 3.493)"},
-        {"date": "2026-12-08", "value": 9.41, "label": "after code-quality-a (CQ-L0 to CQ-L9): automatic grader on the 534 files (grade point 3.765)"}
+        {"date": "2026-12-08", "value": 9.41, "label": "after code-quality-a (CQ-L0 to CQ-L9): automatic grader on the 534 files (grade point 3.765)"},
+        {"date": "2026-12-08", "value": 9.5, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)"}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 8 Dec"],
+        "columns": ["Area", "Score", "Measured on 8 Dec at 0956d3fd9"],
         "rows": [
-          ["Line-weighted grade over the 534 files graded by hand on 11-27, automatic grader", 9.41, "Automatic grader on the same 534 files at d57132b29: grade point 3.765, times 2.5, with nothing else added or taken off (owner, 2026-12-08; R57). The earlier points of this series are the grader at each hand-graded commit (make report-cards CALIBRATE=1); the hand grades stay in their labels."],
-          ["All graded files, automatic grader (not comparable)", 9.43, "Grade point 3.771. 694 graded files and 172,763 lines at d57132b29; 596 files at A- or better (3.6 and up) and 31 under B- (below 3.2) on the new cutoffs (571 and 7 on the old ones); 5 parked files listed, not graded; vendored folders left out (#1886). Lowest: infer_block_lengths.py 2.30, sts_push.py 2.58, speedmatch/analyze.py 2.58, sml_events.py 2.58, build_device_map.py 2.60."]
+          ["Line-weighted grade over the 534 files graded by hand on 11-27, automatic grader", 9.5, "Grader at 0956d3fd9 on the 534 files: grade point 3.798 (9.495, rounds to 9.50, A) over 135,706 lines. Nothing added or taken off (R57)."],
+          ["All graded files, automatic grader (not comparable)", 9.5, "make report-cards: grade point 3.8, A, 9.5. 731 graded files and 176,175 lines; 632 in the A range; 26 C and D files; 8 parked files listed, not graded. Lowest five: tools/status/work.py 2.18 (794 lines), tools/ci/changed_kind.py 2.75 (547), jmri/layouts/hart/scripts/speedmatch/pom_guard.py 2.76 (549), ops/hart-ops/publications/hart_pub_helpers.py 2.78 (516), ops/hart-ops/card_pipeline/crop_span.py 2.79 (437)."]
         ]
       },
       "notes": [
         "Owner, 2026-12-08 (R57): the card is on the 10-point scale like the others, the grade point times 2.5, and every card takes the same cutoffs with A+ at 9.6. Earlier points were converted the same way and keep their grade point in the label; the letters on the climb moved with the cutoffs (start C-, 11-27 B, 12-07 B+, 12-08 A).",
         "Owner, 2026-12-08 (R57): the grader's +0.051 bias correction is removed, and no adjustment is added to or taken off a code score again. Every point of the series is now the automatic grader's number: 11-26 to 11-27 are the grader at each hand-graded commit (2.815 to 3.349, hand 2.868 to 3.298, in the labels), 12-07 is 3.493 (was 3.44 after the correction) and 12-08 is 3.765 (was 3.714). On the new series 11-27 ends at B+ (3.349), not B, and 12-07 is B+ either way.",
         "The automatic grader's 3.479 on all 656 files (12-07) and 3.771 on all 694 (12-08) cover more files than the 534 of the series, so they are not set beside it.",
-        "One scope change on 12-08: vendored folders (vendor/, node_modules/) are not graded (#1886). None of the 534 files is vendored, so the series is the same either way."
+        "One scope change on 12-08: vendored folders (vendor/, node_modules/) are not graded (#1886). None of the 534 files is vendored, so the series is the same either way.",
+        "Rescored later on 2026-12-08 at 0956d3fd9, after the code sweep: grade point 3.798 on the 534 files (9.495, 9.5). The 534-file figure is not printed by make report-cards; it was computed with report_cards.py over the files graded at 75d10992a (551, 3.349, matching the series) that still exist (534; 17 deleted or renamed). No list of the hand-graded files exists in the repo to check the set against. Parked files went from 5 to 8.",
+        "Slippage on 2026-12-08: no SLIP line; 9.5 against 9.41 earlier the same day (+0.09)."
       ]
     },
     {
