@@ -14,7 +14,7 @@ The scores are a reviewer's judgment, and each one rests on the measurements in 
 |---|---|---|---|---|---|---|
 | Knowledge and decisions | 9 | 9 | 9.5 | 9.4 | 9.4 | 39 ADRs (same as 12-07, 40 on 11-27). The computed proposal is kept. |
 | AI instructions | 9 | 9 | 9.5 | 9.7 | 9.7 | Root `AGENTS.md` 43 lines and 500 words. The computed proposal is kept. |
-| Workflow | 8 | 9 | 9 | 9.2 | 9 | Judged. 2,616 commits and 1,130 merges since 11-27 (513 and 236 since 12-07). 3 commit subjects match "revert" since 11-27: 1 real revert (`cc7887fd2`), 1 "revert the cancel probe" review commit and 1 TEMPORARY probe commit. The last 100 runs: 48 passed, 2 failed, 1 cancelled, 49 skipped (0 failed on 12-07). Median green CI run about 4.6 minutes (3.9 on 12-07, 6 on 11-27). Down from 9.2 for the 2 failures and the slower median. From the agent experience proposal: 27 lane PRs, all merged, 2 re-landed. |
+| Workflow | 8 | 9 | 9 | 9.2 | 9 | Judged. 2,616 commits and 1,130 merges since 11-27 (513 and 236 since 12-07); 1 real revert (list below). The last 100 runs: 48 passed, 2 failed, 1 cancelled, 49 skipped (0 failed on 12-07). Median green CI run about 4.6 minutes (3.9 on 12-07, 6 on 11-27). Down from 9.2 for the 2 failures and the slower median. 27 lane PRs, all merged, 2 re-landed. |
 | Verification | 7 | 8.5 | 9 | 9.3 | 9.5 | 9,722 test functions by the rubric; `git grep -c "def test_"` outside `archive/`, `external/` and `reference/` gives 9,754 in 631 files (8,897 in 529 on 12-07). Code card 9.5 (A, grade point 3.8). 2 failed CI runs in the last 100. The computed proposal is kept. |
 | Organization | 8 | 8 | 8.5 | 8.4 | 8.6 | 0 Python files over 1,000 lines (4 on 12-07; the vendored `qrcode.js` is now left out). The computed proposal is kept. |
 | Subagents | 6.5 | 7.5 | 8.5 | 9 | 9.1 | Judged. `general-purpose` was 181 of 1,184 chosen launches for 11-27 to 12-08 (15.3%, 16.6% on 12-07, target under 50%), and 469 of 1,472 with skill forks (31.9%). Leaders: `finding-verifier` 624, `general-purpose` 181, `tool-fixer` 132. 17 turn-limit stops in the last 7 days (18 before). Up 0.1 for the lower share and one fewer stop. |
@@ -23,7 +23,7 @@ Held back on 2026-12-08:
 - Knowledge and decisions, AI instructions, Verification and Organization are scored from the computed proposal (`make report-cards COMMIT=0956d3fd9…`); Workflow and Subagents are judged fresh from that day's counts. The proposal's value with the last judgment was 9.23.
 - The CI median rests on the 48 green runs of the last 100 (49 were skipped) and runs from createdAt to updatedAt, so it is approximate.
 - Why the 2 CI runs failed, why 2 lane PRs were re-landed and the 17 turn-limit stops were not looked into.
-- The revert count is a grep of commit subjects, not a count of revert commits.
+- Workflow: 3 commit subjects match "revert" since 11-27: 1 real revert (`cc7887fd2`), 1 "revert the cancel probe" review commit and 1 TEMPORARY probe commit. The count is a grep of commit subjects. The lane PR counts come from the agent experience proposal.
 - The test count of 9,754 is a `git grep` sum and differs from the rubric's 9,722; the score uses the rubric's figure. The 0 files over 1,000 lines was not re-checked by hand, nor were the Python file count and the 11-27 baselines.
 - `agent_launch_count.py` is at `tools/ops/agent_launch_count.py`; it read 4,119 transcripts in 5 project folders.
 - The "Pages that describe the repo" check from `www/README.md` was not run.
