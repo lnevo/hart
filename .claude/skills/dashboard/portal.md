@@ -55,3 +55,9 @@ The project timeline cuts out any gap of more than 90 minutes with no lane on it
 - "What to fix" with bullets that each name a lane id (such as `P-L45`), a PR (`#N`) or `none`. A lesson becomes work, not a new prose rule (R42).
 
 Without them it changes nothing. It prints the agent outcomes from `tools/agent/agent_outcomes.py` (land success, guard blocks by rule, review findings confirmed by finding-verifier, turn-limit stops) for the project's span, from the day git added the page to today, or the last 7 days when git cannot say. The tool counts by time, not by project. It then prints a template to paste at the end of the page. A page already done is left as it is. The retros in `wiki/projects/process-reset.md` and `ux-eight.md` show the form.
+
+## When the page is wrong or stale
+
+- "Old data" on a page: the Mac is asleep, or a cron line stopped. Check `crontab -l` for the `--portal` line and the network project's netmon line, and the cron log.
+- A lane missing: its worktree was made without `PROJECT` and `LANE`. Add a lane event for it, naming its branch: `python3 tools/agent/events.py lane "..." project=<page> lane=<id> branch=<branch> status=running`.
+- A wrong state: find the event in the day's file, then fix the tool that wrote it. Never edit or delete lines in the log by hand, except lines a test wrote by mistake.

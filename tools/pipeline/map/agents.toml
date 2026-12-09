@@ -846,6 +846,14 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/report_cards_v2_measures.py"
+label = "report_cards_v2_measures.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/report_cards_v2_measures.py"
+desc = "The v2 report cards' measures (wiki/projects/kpi-v2.md), each a count or share a script takes. Its words() is the one skill word count: the ax card's skills_over_1000_words and check_agent_docs' skill limit both use it."
+
+[[node]]
 id = "tools/agent/report_cards_rubric.toml"
 label = "report card rubric"
 kind = "structured"
