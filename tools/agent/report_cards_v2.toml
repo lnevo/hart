@@ -104,5 +104,6 @@ progress_older_than_a_day = [[0, 10], [3, 9], [10, 7]]
 
 [options]
 window_days = 7
-# why: write_inventory.py reads back the workbook it writes, so it is no input; the 12-08 data card says the same
-spreadsheet_readers_left_out = ["tools/wiring/write_inventory.py"]
+# why: write_inventory.py reads back the workbook it writes, so it is no input (the 12-08 data card says the same);
+# report_cards_v2_measures.py holds the search pattern itself
+spreadsheet_readers_left_out = ["tools/wiring/write_inventory.py", "tools/agent/report_cards_v2_measures.py"]

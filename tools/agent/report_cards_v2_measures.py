@@ -119,7 +119,7 @@ def tested_share(root: Path) -> float:
     return sum(1 for p in graded if Path(p).stem in seen["tested"]) / max(len(graded), 1)
 
 
-def data(root: Path, venv: Path) -> dict[str, float]:
+def data(root: Path) -> dict[str, float]:
     rows = list(csv.DictReader((root / "docs/data/entities.csv").open(encoding="utf-8")))
     paths = [m.split(" ")[0] for m in (r["master"] for r in rows)]
     in_repo = [p for p in paths if "/" in p and not p.startswith("the ")]
@@ -147,28 +147,30 @@ def data(root: Path, venv: Path) -> dict[str, float]:
         "spreadsheet_readers": len(readers),
         **({"sidecars_pass_share": int(passed[1]) / int(passed[2])} if passed else {}),
         **({"retired_key_problems": int(retired[1])} if retired else {}),
-        **drift(root, venv),
+        **drift(root),
     }
 
 
-def drift(root: Path, venv: Path) -> dict[str, float]:
-    if not venv.is_file():
+def drift(root: Path) -> dict[str, float]:
+    main = Path(run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root).strip()).parent
+    # why: only the live run compares the Pi and STS sides; while operating the card is left incomplete (R3)
+    if run(["bash", "tools/hosts/operating.sh", "status"], main).strip() != "not operating":
         return {}
-    raw = run([str(venv), "ops/hart-ops/card_pipeline/drift.py", "--all", "--json", "-"], root)
+    raw = run(["make", "-s", "drift", "LIVE=1", "ALL=1", "JSON=-"], main)
     try:
         got = json.loads(raw[raw.index("{") :])
     except ValueError:
         return {}
-    kinds = {k: v for k, v in (got.get("kinds") or got).items() if isinstance(v, dict) and "missing" in v}
-    if not kinds:
+    return drift_clean(got)
+
+
+def drift_clean(got: Mapping[str, Any]) -> dict[str, float]:
+    kinds = {k: v for k, v in got.items() if isinstance(v, dict) and "missing" in v}
+    if not kinds or not got.get("live"):
         return {}
-    clean = sum(1 for k in kinds.values() if isinstance(k, dict) and not any(_counts(k)))
-    return {"drift_kinds": len(kinds), "drift_clean_share": clean / max(len(kinds), 1)}
-
-
-def _counts(kind: Mapping[str, Any]) -> list[int]:
-    keys = ("not_compared", "duplicates", "missing", "extra", "mismatches")
-    return [len(v) if isinstance(v, list) else int(v) for k, v in kind.items() if k in keys and v]
+    keys = ("duplicates", "missing", "extra", "mismatches")
+    clean = sum(1 for v in kinds.values() if not any(int(v.get(key, 0)) for key in keys))
+    return {"drift_kinds": len(kinds), "drift_clean_share": clean / len(kinds)}
 
 
 def ci(root: Path) -> dict[str, float]:

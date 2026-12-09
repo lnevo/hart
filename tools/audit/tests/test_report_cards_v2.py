@@ -14,6 +14,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent", "tools/audit")
 
 import report_cards_v2 as v2  # noqa: E402
+import report_cards_v2_measures as m2  # noqa: E402
 
 RUBRIC = {
     "data": {
@@ -50,6 +51,21 @@ class Score(unittest.TestCase):
     def test_the_same_measures_give_the_same_provenance(self) -> None:
         got = {"commit": "a" * 40, "measures": {"tree": {"x": 1.0}, "window": {}, "machine": {}}}
         self.assertEqual(v2.provenance(got, "r"), v2.provenance(dict(got), "r"))
+
+
+class Drift(unittest.TestCase):
+    CLEAN = {"not_compared": 0, "duplicates": 0, "missing": 0, "extra": 0, "mismatches": 0}
+
+    def test_a_kind_with_extra_rows_is_not_clean(self) -> None:
+        got = {"loco": self.CLEAN, "car": {**self.CLEAN, "extra": 4}, "live": [{"name": "STS"}]}
+        self.assertEqual(m2.drift_clean(got), {"drift_kinds": 2, "drift_clean_share": 0.5})
+
+    def test_a_side_that_cannot_hold_the_kind_is_not_a_gap(self) -> None:
+        got = {"loco": {**self.CLEAN, "not_compared": 1}, "live": [{"name": "Pi roster.xml"}]}
+        self.assertEqual(m2.drift_clean(got)["drift_clean_share"], 1.0)
+
+    def test_a_run_without_the_live_copies_is_no_measure(self) -> None:
+        self.assertEqual(m2.drift_clean({"loco": self.CLEAN, "live": []}), {})
 
 
 if __name__ == "__main__":
