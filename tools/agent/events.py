@@ -15,14 +15,14 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
   note      text [project, lane, eta, blocker, what]        make note: an ETA, a blocker, an owner ruling
   sample    mac_load1, mac_cpus, win_load1, ...             host load, written by the status build
 
-Shell: python3 tools/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit must be integers; the rest stays text)
-"""
+Shell: python3 tools/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit must be integers; the rest stays text)"""
 
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -61,6 +61,31 @@ def project_slug(value: Any) -> Any:
     return name[:-3] if name.endswith(".md") else name
 
 
+# why: lane S6 of code-sweep: a shell word-split gave lane="S1b 2" and the portal drew it as a lane
+LANE_ID = re.compile(r"\A[A-Za-z0-9][\w.-]*\Z", re.ASCII)
+LANE_KINDS = ("lane", "worktree", "note")  # why: the kinds that make a lane row on the portal and in make orient
+
+
+def plain_lane(value: Any) -> bool:
+    return isinstance(value, str) and bool(LANE_ID.match(value))
+
+
+def lane_worktree(cwd: Path | None = None) -> str:
+    # why: the coordinator works in the main checkout ('' here); a lane agent in .claude/worktrees/<folder>
+    parts = (cwd or Path.cwd()).parts
+    return next((parts[i + 2] for i in range(len(parts) - 2) if parts[i : i + 2] == (".claude", "worktrees")), "")
+
+
+def note_starts_lane(ev: dict[str, Any]) -> bool:
+    # why: a lane agent's note from its worktree starts a lane; a planning ETA (make lanes) names no worktree
+    return bool(ev.get("eta") and ev.get("worktree")) and not ev.get("blocker") and not ev.get("source")
+
+
+def noted_lane_over(due: str, now: datetime) -> bool:
+    # why: a lane only a note started has no end event; once its last ETA (lanes.eta_at) passed it is not running
+    return bool(due) and datetime.fromisoformat(due) < now
+
+
 def append(
     kind: str, text: str = "", *, at: datetime | None = None, folder: Path | None = None, **fields: Any
 ) -> dict[str, Any]:
@@ -68,6 +93,9 @@ def append(
     HART_EVENTS_DIR=off writes nothing: tests of the tools that log set it."""
     if kind not in KINDS:
         raise ValueError(f"unknown event kind {kind!r}; one of {', '.join(KINDS)}")
+    lane = fields.get("lane")
+    if kind in LANE_KINDS and lane not in (None, "") and not plain_lane(lane):
+        raise ValueError(f"lane must be a plain id such as P-L16 or S1b, not {lane!r}")
     for key in NUMBERS:
         if fields.get(key) is not None and type(fields[key]) is not int:
             raise ValueError(f"{key} must be an integer, not {fields[key]!r}")
@@ -147,6 +175,8 @@ def main(argv: list[str] | None = None) -> int:
             ap.error(str(e))
     try:
         append(args.kind, args.text, **fields)
+    except ValueError as e:
+        ap.error(str(e))
     except OSError as e:  # the log is a record, never a reason for the calling tool to fail
         print(f"events: not written: {e}", file=sys.stderr)
     return 0
