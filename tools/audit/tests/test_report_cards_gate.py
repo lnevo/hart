@@ -184,16 +184,34 @@ class Gate(unittest.TestCase):
         self.assertEqual(2, code, out)
         self.assertIn("could not run", out)
 
+    def test_a_side_that_times_out_cannot_run_and_is_no_refusal(self) -> None:
+        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
+
+        def slow(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
+            raise subprocess.TimeoutExpired(["python3", "tools/ops/check_data.py"], 600)
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = gate.main([], root=self.repo.dir, measurer=slow)
+        self.assertEqual(2, code, out.getvalue())
+        self.assertIn("could not run, so it refuses: TimeoutExpired", out.getvalue())
+
+    def test_a_measure_error_cannot_run(self) -> None:
+        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
+
+        def no_ruff(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
+            raise gate.rm.MeasureError("no ruff at the pinned version")
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(2, gate.main([], root=self.repo.dir, measurer=no_ruff))
+
     def agree(self, measures: dict[str, float]) -> int:
-        # why: make ready's step runs the gate with no arguments, CI's job with the workflow's; one change, one verdict
-        workflow = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
-        ci = re.search(r"run: python3 (tools/agent/report_cards_gate\.py) (.+)", workflow)
-        assert ci is not None
-        self.assertEqual(ready_tools.REPORT_CARDS.argv, ("python3", ci.group(1)))
+        # why: make ready's step runs the gate with no arguments, check.yml's job with --ci; one change, one verdict
+        self.assertEqual(ready_tools.REPORT_CARDS.argv, ("python3", "tools/agent/report_cards_gate.py"))
         self.assertEqual(ready_tools.REPORT_CARDS, ready_tools.Tools().report_cards)
         self.head(measures)
         ready_code, ready_out = self.run_gate(*ready_tools.REPORT_CARDS.argv[2:])
-        ci_code, ci_out = self.run_gate(*ci.group(2).split())
+        ci_code, ci_out = self.run_gate("--ci")
         self.assertEqual(ready_code, ci_code)
         timeless = lambda text: re.sub(r", \d+ s\)", ")", text)  # noqa: E731
         self.assertEqual(timeless(ready_out), timeless(ci_out))

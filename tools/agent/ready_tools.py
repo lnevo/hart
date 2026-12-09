@@ -42,7 +42,7 @@ CHECKS = (
     Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
 )
-# why: R59; CI's report-cards job runs the same script with --base HEAD^1 --head HEAD
+# why: R59; CI's report-cards job runs the same script with --ci
 REPORT_CARDS = Step("report cards gate", ("python3", "tools/agent/report_cards_gate.py"), show_output=True)
 DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
 UX_CHANGED = Step(

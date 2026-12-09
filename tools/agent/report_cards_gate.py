@@ -26,10 +26,14 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent", "tools/audit")
 
+import report_cards as rc  # noqa: E402
+import report_cards_measure as rm  # noqa: E402
 import report_cards_ratchet as ratchet  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+# why: check.yml's job runs `--ci`: a PR's merge commit against main, its first parent
+CI_ARGS = ("--base", "HEAD^1", "--head", "HEAD")
 RUBRIC = "tools/agent/report_cards_v2.toml"
 SCORES = "docs/report-cards/scores.json"
 DROPS = "docs/report-cards/drops.csv"
@@ -39,6 +43,19 @@ ADVISOR = ".claude/skills/advisor"
 
 class GateError(RuntimeError):
     pass
+
+
+# why: every failure to read or measure a side (a git error, a timed-out check, ruff missing) exits 2, never 1
+CANNOT_RUN = (
+    GateError,
+    ratchet.DropsError,
+    rc.CardError,
+    rm.MeasureError,
+    subprocess.SubprocessError,
+    OSError,
+    ValueError,
+    KeyError,
+)
 
 
 @dataclass(frozen=True)
@@ -254,15 +271,18 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", help="the base commit (default: the merge base of --head and origin/main)")
     ap.add_argument("--head", default="HEAD")
+    ap.add_argument("--ci", action="store_true", help=f"CI's pull request run: {' '.join(CI_ARGS)}")
     args = ap.parse_args(argv)
+    if args.ci:
+        args = ap.parse_args([*CI_ARGS])
     started = time.monotonic()
     try:
         head = git(root, "rev-parse", "--verify", f"{args.head}^{{commit}}").strip()
         base_ref = args.base or git(root, "merge-base", head, "origin/main").strip()
         base = git(root, "rev-parse", "--verify", f"{base_ref}^{{commit}}").strip()
         result = gate(root, base, head, measurer)
-    except (GateError, ratchet.DropsError, OSError, ValueError, KeyError) as err:
-        print(f"report cards gate: could not run, so it refuses: {err}")
+    except CANNOT_RUN as err:
+        print(f"report cards gate: could not run, so it refuses: {type(err).__name__}: {err}")
         return 2
     print(report(result, time.monotonic() - started, date.today()))
     return 0 if result.passed else 1

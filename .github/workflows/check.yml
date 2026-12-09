@@ -19,10 +19,11 @@ permissions:
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('check-pr-{0}', github.event.pull_request.number) || format('check-push-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# Four jobs: `guards` runs the cheap static checks (tools/ci/guards.sh) beside `plan` and cancels a pull request's run
+# Five jobs: `guards` runs the cheap static checks (tools/ci/guards.sh) beside `plan` and cancels a pull request's run
 # when one fails; `plan` says which path the change takes; on the full path `shard` runs tools/check.sh on three runners,
 # each with CHECK_SHARD=<i>/3 (tools/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
-# balanced by their measured seconds); `check`, the required status check, passes only when the guards and every shard passed. A
+# balanced by their measured seconds); `report-cards` runs the report cards gate on a pull request (R59); `check`, the
+# required status check, passes only when the guards, every shard and (on a pull request) report-cards passed. A
 # docs-only or light change starts no shard: `check` runs its quick checks itself. One check.sh run took 306 s of
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
 # The random-order run and its changed-line coverage are in nightly.yml, once a night on main.
@@ -109,6 +110,7 @@ jobs:
   report-cards:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15     # a cold run took 98 s
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,11 +122,22 @@ jobs:
           cache-dependency-path: ops/hart-ops/requirements-test.txt
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for the code card's per-file measures, at the version requirements.txt pins
-      - run: |
+      - id: ruff
+        run: |
           set -euo pipefail
           pin="$(python3 tools/audit/check_ruff.py --pin)"
           pip install "$pin"
-      - run: python3 tools/agent/report_cards_gate.py --base HEAD^1 --head HEAD
+          echo "pin=$pin" >> "$GITHUB_OUTPUT"
+      # the per-file measures, keyed by blob; each entry is a measurement under one ruff version, so the key is the pin
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/report-cards
+          key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}
+          restore-keys: report-cards-${{ steps.ruff.outputs.pin }}-
+      # --ci: the merge commit (HEAD) against main (HEAD^1), report_cards_gate.CI_ARGS
+      - run: python3 tools/agent/report_cards_gate.py --ci
+        env:
+          HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards
   shard:
     # "check shard <i>/3", then ": <label>" when plan gave one; tools/hosts/deploy/ci_pass.py matches the prefix
     name: "${{ matrix.label && format('check shard {0}/3: {1}', matrix.shard, matrix.label) || format('check shard {0}/3', matrix.shard) }}"
