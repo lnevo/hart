@@ -273,6 +273,32 @@ class SnapshotTest(unittest.TestCase):
             S.snapshot(self.repo, two, steps=steps_ok, outputs=lambda copy: ["out"])
         self.assertEqual(S.compare(one, two), [])
 
+    def test_the_machines_settings_reach_the_copy_and_never_the_snapshot(self) -> None:
+        (self.repo / "tools/env").mkdir(parents=True)
+        (self.repo / S.HART_ENV).write_text("HART_MQTT_BROKER=secret-broker\n")
+        steps = (S.BuildStep("package", ("grep", "-q", "HART_MQTT_BROKER", S.HART_ENV)),)
+        dest = self.tmp / "snap"
+        with contextlib.redirect_stdout(io.StringIO()):
+            shot = S.snapshot(self.repo, dest, steps=steps, outputs=lambda copy: ["out", "tools"])
+        self.assertEqual([(s.name, s.status) for s in shot.steps], [("package", "ok")])
+        self.assertNotIn(f"{S.OUTPUTS}/{S.HART_ENV}", shot.files)
+        for f in dest.rglob("*"):
+            if f.is_file():
+                self.assertNotIn("secret-broker", f.read_text(errors="replace"), f)
+
+    def test_a_worktree_with_no_settings_uses_the_main_checkouts(self) -> None:
+        (self.repo / "tools/env").mkdir(parents=True)
+        (self.repo / S.HART_ENV).write_text("HART_MQTT_BROKER=b\n")
+        tree = self.tmp / "tree"
+        git(self.repo, "worktree", "add", "--quiet", "--detach", str(tree))
+        self.assertEqual(S.machine_settings(tree), self.repo / S.HART_ENV)
+
+    def test_with_no_settings_the_step_fails_as_before(self) -> None:
+        steps = (S.BuildStep("package", ("test", "-f", S.HART_ENV)),)
+        with contextlib.redirect_stdout(io.StringIO()):
+            shot = S.snapshot(self.repo, self.tmp / "snap", steps=steps, outputs=lambda copy: ["out"])
+        self.assertEqual([(s.name, s.status) for s in shot.steps], [("package", "failed")])
+
     def test_plugin_step_skipped_without_the_plugin(self) -> None:
         steps = (S.BuildStep("panels", ("true",), needs_plugin=True),)
         with contextlib.redirect_stdout(io.StringIO()):

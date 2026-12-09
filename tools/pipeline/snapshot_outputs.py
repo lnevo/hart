@@ -33,6 +33,7 @@ OUTPUTS = "outputs"
 PACKAGE = "package"
 PLUGIN = "external/model-railroad-skills"
 VENV = "ops/hart-ops/.venv"
+HART_ENV = "tools/env/hart.env"
 PANELS_TOML = "tools/pipeline/panels.toml"
 SITE_VIEWS = "www/scripts/site_views.py"
 # why: the map boxes that write the publications: make publications' script, its scripts folder, the crew.json writer
@@ -255,7 +256,26 @@ def make_copy(source: Path, commit: str, where: Path) -> tuple[Path, list[str]]:
     if (source / VENV).is_dir() and not (copy / VENV).exists():
         (copy / VENV).symlink_to(source / VENV)
         made.append(VENV)
+    settings = machine_settings(source)
+    if settings and not (copy / HART_ENV).exists():
+        # why: gitignored, so the clone lacks it, and sync_hart_package.sh stops without this machine's settings
+        (copy / HART_ENV).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(settings, copy / HART_ENV)
+        made.append(HART_ENV)
     return copy, made
+
+
+def machine_settings(source: Path) -> Path | None:
+    own = source / HART_ENV
+    if own.is_file():
+        return own
+    # why: a worktree with none reads the main checkout's, as tools/env/load_env.sh does
+    try:
+        common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=source).strip())
+    except SnapshotError:
+        return None
+    main = common.parent / HART_ENV
+    return main if main.is_file() else None
 
 
 def plugin_source(source: Path) -> Path | None:
@@ -300,7 +320,7 @@ def keep(copy: Path, paths: Iterable[str], dest: Path) -> dict[str, tuple[int, s
     for rel in paths:
         for f in files_under(copy, rel):
             name = f"{OUTPUTS}/{f}"
-            if name in files:
+            if name in files or f == HART_ENV:
                 continue
             target = dest / name
             target.parent.mkdir(parents=True, exist_ok=True)
