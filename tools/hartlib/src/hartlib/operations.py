@@ -46,6 +46,7 @@ from pathlib import Path
 
 from . import paths
 from .errors import HartlibError
+from .sts_rows import StsJob, StsLocation, StsMasters, StsShipment, StsStation
 
 OPERATIONS_DIR = paths.REPO_ROOT / "jmri" / "layouts" / "hart" / "operations"
 HART_OPS_DATA = paths.REPO_ROOT / "ops" / "hart-ops" / "data"
@@ -684,54 +685,12 @@ STS_SHIPMENT_COLUMNS = [
 STS_JOB_COLUMNS = ["name", "description"]
 SHIPMENT_WHOLE = ("min_amount", "max_amount", "consignment_id")
 SHIPMENT_TIMES = ("min_load_time", "max_load_time", "min_unload_time", "max_unload_time")  # blank: STS holds none
-
-
-@dataclass(frozen=True)
-class StsStation:
-    name: str  # the key (South Yard, Mckeesport-PA)
-    station_nbr: int  # two stations may share one
-    sort_seq: int
-    color1: int
-    color2: int
-    instructions: str  # may run over several lines
-
-
-@dataclass(frozen=True)
-class StsLocation:
-    code: str  # the key (ARIS-PELLETS)
-    station_name: str  # an sts_stations.csv name
-    track: str
-    spot: str
-    rpt_station: str  # the shipper or receiver STS prints on a waybill
-    color: str  # a CSS colour name, or ""
-    remarks: str
-
-
-@dataclass(frozen=True)
-class StsShipment:
-    code: str  # the key; interchange shipments start IX-
-    description: str
-    commodity: str
-    car_code: str
-    loading_location: str  # an sts_locations.csv code
-    unloading_location: str  # an sts_locations.csv code
-    min_interval: float
-    max_interval: float
-    min_amount: int
-    max_amount: int
-    min_load_time: int | None  # None: STS holds none
-    max_load_time: int | None
-    min_unload_time: int | None
-    max_unload_time: int | None
-    special_instructions: str
-    remarks: str
-    consignment_id: int
-
-
-@dataclass(frozen=True)
-class StsJob:
-    name: str  # the key, a trains.csv train_symbol
-    description: str  # may run over several lines
+# The rows (hartlib.sts_rows). StsStation: name is the key (South Yard, Mckeesport-PA), two stations may share a
+# station_nbr, instructions may run over several lines. StsLocation: code is the key (ARIS-PELLETS), station_name an
+# sts_stations.csv name, rpt_station the shipper or receiver STS prints on a waybill, color a CSS colour name or "".
+# StsShipment: code is the key (interchange shipments start IX-), the two locations are sts_locations.csv codes, a
+# time is None when STS holds none. StsJob: name is the key, a trains.csv train_symbol; description may run over
+# several lines.
 
 
 def _keyed(path: Path, cols: list[str], needed: list[str]) -> list[tuple[int, dict[str, str]]]:
@@ -781,14 +740,6 @@ def read_sts_jobs(path: Path = STS_JOBS) -> dict[str, StsJob]:
     """{name: StsJob} of sts_jobs.csv in file order. Stops on a blank name or description and a repeated name;
     read_sts_masters checks each name against trains.csv."""
     return {row["name"]: StsJob(**row) for _, row in _keyed(path, STS_JOB_COLUMNS, STS_JOB_COLUMNS)}
-
-
-@dataclass(frozen=True)
-class StsMasters:
-    stations: dict[str, StsStation]
-    locations: dict[str, StsLocation]
-    shipments: dict[str, StsShipment]
-    jobs: dict[str, StsJob]
 
 
 def read_sts_masters(data: Path = HART_OPS_DATA) -> StsMasters:
