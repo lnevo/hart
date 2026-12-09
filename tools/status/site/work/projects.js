@@ -136,6 +136,20 @@ function lanesTable(p){
     p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${pill(l.status)}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
+/** The lane states that are still open: tools/status/unowned.py OPEN, the set lane_waits.py writes `waits` for. */
+const OPEN=['queued','running','remote','review','ci','blocked'];
+/** Waits-on text shown in the warning colour: a blocker, or a failed check (lane_waits.CI_FAILED). */
+const waitsCls=l=>l.status==='blocked'||l.waits==='CI check failed'?' class="warn-t"':'';
+/** The project's open lanes as a table (the Open now panel): lane, what it is, state, PRs, what it waits on (work.json's
+    `waits`, from tools/status/lane_waits.py), ETA and the time since its last update; "Nothing open." when none is. */
+function openTable(p, built){
+  const L=p.lanes.filter(l=>OPEN.includes(l.status));
+  if(!L.length) return '<p class="note">Nothing open.</p>';
+  const ago=l=>l.updated&&built?`${dur(Math.max(0,ms(built)-ms(l.updated))/60000)} ago`:'—';
+  return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>What</th><th>State</th><th>PRs</th><th>Waits on</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
+    L.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${esc(l.what||l.text||'')}</td><td>${pill(l.status)}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td${waitsCls(l)}>${esc(l.waits||'')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(ago(l))}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
 /** One project's numbers, built once for every place that shows them: start and end times, duration (min),
     lanes and lanes done, merges, the blocked lanes, and the project's ETA: its own (`eta_at`, a note with no lane)
     while that is ahead, else the latest ETA among its unfinished lanes, else its own ("" when none was logged).
@@ -148,6 +162,8 @@ function runSummary(p, built){
     blocked:open.filter(l=>['blocked','failed'].includes(l.status)).map(l=>l.name||l.id), eta:p.eta_at&&ms(p.eta_at)>=ms(built)?p.eta_at:(etas[etas.length-1]||p.eta_at||'')};
 }
 
+/** Projects with no ETA by design: one-off work (tools/status/work_check.py NO_ETA_PROJECTS). */
+const NO_ETA=['unowned'];
 /** The project in one line: state, lanes done, blockers and ETA. HTML, escaped. */
 function statusLine(p, built){
   const s=runSummary(p,built), parts=[esc(p.status.charAt(0).toUpperCase()+p.status.slice(1))];
@@ -158,7 +174,7 @@ function statusLine(p, built){
   parts.push(s.blocked.length?`<span class="warn-t">blocked: ${esc(s.blocked.join(', '))}</span>`:'no blockers');
   if(s.lanes&&!s.open) parts.push('closing out');
   else if(s.eta) parts.push(`ETA ${esc(hm(s.eta))}${ms(s.eta)<ms(built)?' <span class="warn-t">(passed)</span>':''}`);
-  else parts.push('<span class="warn-t">no ETA logged</span>');
+  else parts.push(NO_ETA.includes(p.id)?'no ETA logged':'<span class="warn-t">no ETA logged</span>');
   return parts.join(' · ');
 }
 
@@ -178,5 +194,5 @@ function flow(D){
 
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
-window.Work={flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat};
+window.Work={flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();
