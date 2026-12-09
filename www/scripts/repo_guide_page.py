@@ -139,6 +139,7 @@ HARTLIB_PARTS = {
     "startup_logixng": "tables_build",
     "tables_sml": "tables_build",
     "tables_roundtrip": "tables_build",
+    "sts_rows": "operations",
 }
 HARTLIB_OTHER = {
     "names": "the DCC group of a JMRI comment",
