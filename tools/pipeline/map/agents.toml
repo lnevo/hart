@@ -758,6 +758,18 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/ux_remote.py"
+label = "ux_remote.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_remote.py"
+desc = "make ux-measure [LOCAL=1]: runs ux_measure.py on the Mac, or, without BASE, on the Windows box (win_run.sh) when `capacity.py heavy --remote-ok`'s choice finds no heavy room on the Mac, a free Windows slot and a pushed branch; --here (what the box runs) prints the written result as one gzip base64 line, which the Mac writes into ~/.cache/hart/ux-measure/ under the same ux2-<commit>-<key>.json name."
+links = [
+  { to = "tools/agent/capacity.py", label = "heavy room or Windows" },
+  { to = "tools/agent/ux_measure.py", label = "runs it" },
+]
+
+[[node]]
 id = "docs/report-cards/scores.json"
 label = "report card scores"
 kind = "structured"

@@ -1,0 +1,150 @@
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from collections.abc import Sequence
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent")
+import capacity  # noqa: E402
+import ux_remote  # noqa: E402
+
+ARGS = ["--commit", "HEAD", "--pages", "/", "/about/"]
+NAME = "ux2-0123456789ab-0123456789.json"
+
+
+def mac(load1: float) -> capacity.Snapshot:
+    return capacity.Snapshot(cores=8, load1=load1, load5=load1, claude=0, max_agents=8, heavy_slots=1, heavy_busy=0)
+
+
+def box(state: str = "up", busy: int = 0) -> capacity.Remote:
+    return capacity.Remote(state, 2, busy, 8, "box")  # type: ignore[arg-type]
+
+
+def printer(lines: Sequence[str], code: int) -> list[str]:
+    # why: a stand-in for win_run.sh: prints these lines, exits with code
+    script = "import sys\nfor line in sys.argv[2:]:\n    print(line)\nsys.exit(int(sys.argv[1]))\n"
+    return [sys.executable, "-c", script, str(code), *lines]
+
+
+class Route(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.cache = self.tmp / "cache"
+        self.remote: list[list[str]] = []
+        self.local: list[list[str]] = []
+        self.said: list[str] = []
+        self.box_asked = 0
+        self.box_lines: list[str] = ["measuring 2 pages", f"wrote /home/u/.cache/hart/ux-measure/{NAME}"]
+        self.box_code = 0
+
+    def result(self, data: dict[str, object]) -> str:
+        src = self.tmp / NAME
+        src.write_text(json.dumps(data), encoding="utf-8")
+        return ux_remote.result_line(src)
+
+    def route(
+        self, load1: float, args: Sequence[str] = ARGS, local: bool = False, remote: capacity.Remote | None = None
+    ) -> int:
+        def probe_box() -> capacity.Remote:
+            self.box_asked += 1
+            return remote or box()
+
+        def run(argv: list[str]) -> int:
+            self.remote.append(argv)
+            return ux_remote.fetch_run(self.said.append, self.cache)(printer(self.box_lines, self.box_code))
+
+        def on_mac(a: Sequence[str]) -> int:
+            self.local.append(list(a))
+            return 0
+
+        probes = capacity.HeavyProbes(lambda: mac(load1), probe_box, lambda: "")
+        return ux_remote.route(args, local, self.said.append, probes, run=run, on_mac=on_mac, cache=self.cache)
+
+    def test_mac_room_runs_it_on_the_mac(self) -> None:
+        self.assertEqual(self.route(0.5), 0)
+        self.assertEqual((self.local, self.remote), ([ARGS], []))
+
+    def test_no_mac_room_and_a_free_windows_slot_runs_it_on_the_box_and_copies_the_result_back(self) -> None:
+        self.box_lines.append(self.result({"commit": "abc", "areas": []}))
+        self.assertEqual(self.route(7.5), 0)
+        self.assertEqual(self.remote, [capacity.make_remote_argv(ux_remote.slot_command(ARGS))])
+        self.assertEqual(
+            self.remote[0][-1], "python3 tools/agent/ux_remote.py --here -- " + " ".join(ARGS)
+        )
+        self.assertEqual(self.local, [])
+        self.assertEqual(json.loads((self.cache / NAME).read_text(encoding="utf-8")), {"commit": "abc", "areas": []})
+        self.assertEqual([p.name for p in self.cache.iterdir()], [NAME])
+
+    def test_base_set_runs_on_the_mac_and_never_asks_the_box(self) -> None:
+        for args in ([*ARGS, "--base", "http://127.0.0.1:8000"], [*ARGS, "--base=http://127.0.0.1:8000"]):
+            self.local.clear()
+            self.assertEqual(self.route(7.5, args), 0)
+            self.assertEqual(self.local, [args])
+        self.assertEqual((self.remote, self.box_asked), ([], 0))
+
+    def test_local_runs_on_the_mac_and_never_asks_the_box(self) -> None:
+        self.assertEqual(self.route(7.5, local=True), 0)
+        self.assertEqual((self.local, self.remote, self.box_asked), ([ARGS], [], 0))
+
+    def test_no_windows_slot_runs_it_on_the_mac(self) -> None:
+        self.assertEqual(self.route(7.5, remote=box(busy=2)), 0)
+        self.assertEqual((self.local, self.remote), ([ARGS], []))
+
+    def test_a_remote_failure_reports_the_failure_and_copies_nothing(self) -> None:
+        self.box_code = 1
+        self.assertEqual(self.route(7.5), 1)
+        self.assertFalse(self.cache.exists())
+        self.assertIn("the Windows run failed (exit 1)", self.said[-1])
+
+    def test_a_remote_exit_0_without_a_result_is_a_failure(self) -> None:
+        self.assertEqual(self.route(7.5), 1)
+        self.assertFalse(self.cache.exists())
+        self.assertIn("sent no result", self.said[-1])
+
+    def test_a_box_that_cannot_take_it_falls_back_to_the_mac(self) -> None:
+        self.box_code = capacity.EXIT_BOX_DOWN
+        self.assertEqual(self.route(7.5), 0)
+        self.assertEqual((len(self.remote), self.local), (1, [ARGS]))
+
+
+class Result(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def test_the_last_line_names_the_written_file(self) -> None:
+        self.assertEqual(ux_remote.wrote_path(["x", f"wrote /c/{NAME}", ""]), Path(f"/c/{NAME}"))
+        self.assertIsNone(ux_remote.wrote_path([f"wrote /c/{NAME}", "not cached: a page was not measured"]))
+
+    def test_a_result_line_round_trips_byte_for_byte(self) -> None:
+        src = self.tmp / NAME
+        src.write_text('{"a": 1}\n', encoding="utf-8")
+        out = ux_remote.save_result(ux_remote.result_line(src), self.tmp / "cache")
+        self.assertEqual((out.name, out.read_bytes()), (NAME, src.read_bytes()))
+
+    def test_a_name_that_is_not_a_cache_name_or_a_body_that_is_not_json_is_refused(self) -> None:
+        src = self.tmp / NAME
+        src.write_text("{}", encoding="utf-8")
+        good = ux_remote.result_line(src)
+        for bad in (good.replace(NAME, "../x.json"), good.replace(NAME, "ux2-x.json")):
+            with self.assertRaises(ValueError):
+                ux_remote.save_result(bad, self.tmp / "cache")
+        src.write_text("not json", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            ux_remote.save_result(ux_remote.result_line(src), self.tmp / "cache")
+        self.assertFalse((self.tmp / "cache").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
