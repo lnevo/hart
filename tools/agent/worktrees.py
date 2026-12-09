@@ -361,13 +361,32 @@ def plan(
     return remove, kept
 
 
+# why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; the PR body holds its text
+LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
+
+
+def leftovers(path: str) -> list[str] | None:
+    lines = git("--no-optional-locks", "status", "--porcelain", "--untracked-files=normal", cwd=path).splitlines()
+    names = [m.group(1) for line in lines if (m := LEFTOVER.fullmatch(line))]
+    return names if len(names) == len(lines) else None
+
+
 def is_dirty(path: str) -> bool:
     if not os.path.isdir(path):
         return False
     try:
-        return bool(git("--no-optional-locks", "status", "--porcelain", cwd=path))
+        return leftovers(path) is None
     except GitCommandError:
         return True  # a checkout git cannot read may hold work: keep it
+
+
+def drop_leftovers(path: str) -> None:
+    try:
+        names = leftovers(path) or []
+    except GitCommandError:
+        return
+    for name in names:
+        Path(path, name).unlink(missing_ok=True)
 
 
 # Submodules the sweep never enters: vendor source (AGENTS.md: external/lcos-bridge is not ours to change).
@@ -621,6 +640,7 @@ def remove_worktree(path: str, main: str) -> str | None:
     worktree. Only that refusal is forced, and only when the worktree is still clean and no
     submodule holds work that exists nowhere else.
     """
+    drop_leftovers(path)  # why: git worktree remove refuses any untracked file
     done = git_run("worktree", "remove", path, cwd=main)
     if done.returncode == 0:
         return None
