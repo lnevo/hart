@@ -18,6 +18,7 @@ hartlib.root.use("tools/agent", "tools/audit")
 
 import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
+import report_cards_v2_table as tables  # noqa: E402
 
 RUBRIC = {
     "data": {
@@ -222,14 +223,14 @@ class AreaTables(unittest.TestCase):
             self.point("2026-12-09"),
         ]
         cards = {"2026-12-08": self.OLD, "2026-12-09": self.CARD}
-        t = v2.tables.table("p", points, lambda p: ({"x_share": 0.25, "n": 3}, cards[p["date"]]))
+        t = tables.table("p", points, lambda p: ({"x_share": 0.25, "n": 3}, cards[p["date"]]))
         assert t is not None
         self.assertEqual(["Area", "8 Dec", "9 Dec", "Measured at 20261209a"], t["columns"])
         self.assertEqual(["A", 9.0, 9.5, "x_share 25.0% (9.5)"], t["rows"][0])
         self.assertEqual(["New", "", 8.0, "n 3 (8.0)"], t["rows"][1])
 
     def test_no_v2_point_gives_no_table(self) -> None:
-        self.assertIsNone(v2.tables.table("p", [{"date": "2026-12-01", "value": 8}], lambda p: ({}, {})))
+        self.assertIsNone(tables.table("p", [{"date": "2026-12-01", "value": 8}], lambda p: ({}, {})))
 
     def test_a_table_is_replaced_in_place_and_the_rest_of_the_file_is_untouched(self) -> None:
         text = (
@@ -238,7 +239,7 @@ class AreaTables(unittest.TestCase):
             '    {\n      "id": "b",\n      "scores": [\n        {"v": 2}\n      ],\n      "z": 2\n    }\n  ]\n}\n'
         )
         new = {"columns": ["Area"], "rows": [["A"]]}
-        out = v2.tables.put(v2.tables.put(text, "a", new), "b", new)
+        out = tables.put(tables.put(text, "a", new), "b", new)
         d = json.loads(out)
         self.assertEqual([new, new], [c["table"] for c in d["categories"]])
         self.assertEqual((1, 2), (d["categories"][0]["after"], d["categories"][1]["z"]))
