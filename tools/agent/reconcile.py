@@ -257,8 +257,8 @@ def add_row(
     if v.clear_eta:
         out.passed_etas += 1
         text = f"ETA {row.eta} cleared: over {lane_truth.hours(lane_truth.ETA_GRACE)} past, session gone"
-        fields = (("project", row.project), ("lane", row.lane), ("eta_cleared", row.eta), ("source", SOURCE))
-        out.writes.append(Write("note", text, fields))
+        cleared = (("project", row.project), ("lane", row.lane), ("eta_cleared", row.eta), ("source", SOURCE))
+        out.writes.append(Write("note", text, cleared))
         out.lines.append(f"cleared {row.project} {row.lane}: {text}")
 
 
