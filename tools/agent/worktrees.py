@@ -295,6 +295,12 @@ def merged_at(
 
 DIRTY = "merged, but has uncommitted or untracked changes"
 STRAY = "not a worktree git knows; look at it, then delete it by hand"
+# why: a sweep line that starts with one of these left worktrees unlooked-at, so its entries are not the whole count
+PARTIAL = ("worktree sweep skipped", "left the submodules", "left the remaining submodules", "left this submodule")
+
+
+def complete(lines: list[str]) -> bool:
+    return not any(line.startswith(PARTIAL) for line in lines)
 
 
 def plan(
@@ -741,7 +747,11 @@ def main(argv: list[str] | None = None) -> int:
     p_sweep.add_argument("--budget", type=float, help="seconds after which no further removal starts")
     p_sweep.add_argument("--keep", action="append", default=[], help="never remove the worktree holding this directory")
     p_sweep.add_argument("--landed", default="", help="the branch make land just merged (main green): no grace wait")
-    p_sweep.add_argument("--json", action="store_true", help="print the lines and one entry per worktree as JSON")
+    p_sweep.add_argument(
+        "--json",
+        action="store_true",
+        help="print the lines, the entries and complete (no worktree left unread) as JSON",
+    )
     args = parser.parse_args(argv)
     try:
         return run(args)
@@ -772,7 +782,11 @@ def run(args: argparse.Namespace) -> int:
     else:
         report: list[dict] = []
         lines = sweep(args.dry_run, args.keep, args.budget, args.landed, report) or ["no merged worktrees"]
-        print(json.dumps({"lines": lines, "entries": report}) if args.json else "\n".join(lines))
+        print(
+            json.dumps({"lines": lines, "entries": report, "complete": complete(lines)})
+            if args.json
+            else "\n".join(lines)
+        )
     return 0
 
 
