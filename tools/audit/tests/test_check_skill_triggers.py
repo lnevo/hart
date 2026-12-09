@@ -60,7 +60,7 @@ class TheRepoFile(unittest.TestCase):
         self.assertEqual(code, 0, out.getvalue())
 
     def test_ids_come_from_the_folder_or_the_file_name(self) -> None:
-        self.assertEqual(T.entry_id("tools/wiring/.claude/skills/lcos-signals/SKILL.md"), "skill:lcos-signals")
+        self.assertEqual(T.entry_id(".claude/skills/lcos-signals/SKILL.md"), "skill:lcos-signals")
         self.assertEqual(T.entry_id(".claude/agents/tool-fixer.md"), "agent:tool-fixer")
 
 

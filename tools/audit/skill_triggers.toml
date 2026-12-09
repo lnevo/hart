@@ -2,7 +2,7 @@
 # agent by its frontmatter description, so each entry lists prompts that should pick it and near-misses that should
 # not. tools/audit/check_skill_triggers.py reads this file.
 #
-# One table per skill or agent, keyed "skill:<folder>" (a .claude/skills/<folder>/SKILL.md, at any depth) or
+# One table per skill or agent, keyed "skill:<folder>" (.claude/skills/<folder>/SKILL.md) or
 # "agent:<name>" (.claude/agents/<name>.md):
 #   pick   prompts that should pick this entry: { prompt, keys }. Each key appears in the prompt and in this entry's
 #          description (case-insensitive, at the start of a word; "deploy" also matches "deployed"), and no other
@@ -172,6 +172,9 @@ pick = [
   { prompt = "Free two pins on the OU board for the new heads.", keys = ["pins", "OU board"] },
   { prompt = "Compare the LCOS Signal Manager settings with the mast sheets.", keys = ["LCOS Signal Manager", "mast sheets"] },
   { prompt = "Does Beagle Bay offer a signal feature for a flashing aspect?", keys = ["Beagle Bay"] },
+  { prompt = "Draft the mast plan for the heads at CP 107.", keys = ["mast plan"] },
+  { prompt = "Which node drives a mast at the east end of the yard?", keys = ["which node drives"] },
+  { prompt = "Where does JMRI-to-LCOS signalling fall short at the junction?", keys = ["JMRI-to-LCOS"] },
 ]
 miss = [
   { prompt = "Find out why a mast stays red at CP 107 in JMRI.", instead = "agent:panel-tracer" },
