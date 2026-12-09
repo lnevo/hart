@@ -130,7 +130,7 @@ def shown(score: dict[str, Any], cat: dict[str, Any]) -> str:
     return f"{letter(score['value'], cat['scale'])} ({score['value']})"
 
 
-def slippage(data: dict[str, Any]) -> list[str]:
+def slippage(data: dict[str, Any], kept: Path | None = None) -> list[str]:
     """One line per category: latest score, the one before and the change; a drop starts with SLIP."""
     lines = []
     for cat in data["categories"]:
@@ -141,12 +141,36 @@ def slippage(data: dict[str, Any]) -> list[str]:
             continue
         before = scores[-2]
         delta = round(now["value"] - before["value"], 3)
-        mark = "SLIP " if delta < 0 else ""
+        change = rubric_change(cat, before, now, kept)
+        if change is not None:
+            delta, why = change
+        mark = "SLIP " if delta is not None and delta < 0 else ""
         lines.append(
             f"{mark}{cat['title']}: {shown(now, cat)} on {now['date']}, "
-            f"{shown(before, cat)} on {before['date']} ({delta:+g})"
+            f"{shown(before, cat)} on {before['date']} "
+            + (f"({delta:+g})" if change is None else f"({round(now['value'] - before['value'], 3):+g}; {why})")
         )
     return lines
+
+
+def rubric_change(
+    cat: dict[str, Any], before: dict[str, Any], now: dict[str, Any], kept: Path | None
+) -> tuple[float | None, str] | None:
+    rubrics = [(s.get("provenance") or {}).get("rubric") for s in (before, now)]
+    if before.get("method") != "v2" or now.get("method") != "v2" or rubrics[0] == rubrics[1]:
+        return None
+    if "scaled" in before or "scaled" in now:  # why: a scaled point is already on the newer scale (Website UX, ux-2)
+        return None
+    import report_cards_v2
+
+    try:
+        got = report_cards_v2.shared_areas(cat["id"], before, now, kept or report_cards_v2.KEPT)
+    except (KeyError, OSError, ValueError) as err:
+        return None, f"rubric {rubrics[0]} to {rubrics[1]}, not compared: {err}"
+    if not got["areas"]:
+        return None, f"rubric {rubrics[0]} to {rubrics[1]}, no area scored by both"
+    delta = round(got["now"] - got["before"], 3)
+    return delta, f"rubric {rubrics[0]} to {rubrics[1]}; the {len(got['areas'])} areas both score: {delta:+g}"
 
 
 def main(argv: list[str] | None = None) -> int:
