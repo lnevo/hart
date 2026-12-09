@@ -2,7 +2,7 @@
 name: data-lane
 description: Builds one ADR-039 data-masters lane (a master file, its sidecar, its readers and checks) outside tools/schematic/ and tools/hartlib/. Use for data-masters work on ops/, cats/data/, www/data/ and docs/data/. Give it one lane; it always runs in a worktree.
 model: opus
-maxTurns: 300
+maxTurns: 200
 isolation: worktree
 disallowedTools: Agent, Workflow
 hooks:

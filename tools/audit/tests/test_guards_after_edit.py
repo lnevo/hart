@@ -442,7 +442,7 @@ class AfterEditMarkdownTests(unittest.TestCase):
             "tools/AGENTS.md",
             ".claude/agents/advisor.md",
             ".claude/skills/deploy/SKILL.md",
-            ".claude/skills/lcos-signals/SKILL.md",
+            ".claude/skills/signals/SKILL.md",
             ".claude/skills/deploy/reference.md",
             "README.md",
             "wiki/home.md",
