@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+import os
+import subprocess
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+import events
+
+ID = events.UNOWNED
+TITLE = "Unowned"
+GOAL = (
+    "Agent work no project page takes: one-off requests, audits, reviews and fixes. "
+    "Shown while any of it is open; review one with the lane workflow (lane U-<pr>)."
+)
+# why: the sweep's rule (tools/agent/worktrees.py): only agent/* is agent work; harness worktrees add their own two
+AGENT_BRANCHES = ("agent/", "worktree-agent-", "worktree-wf_")
+OPEN = ("queued", "running", "remote", "review", "ci", "blocked")
+Run = Callable[..., Any]
+
+
+@dataclass(frozen=True)
+class Tree:
+    folder: str
+    branch: str
+
+
+class LaneLike(Protocol):
+    id: str
+    status: str
+    what: str
+    text: str
+    branch: str
+    prs: list[int]
+
+
+class ProjectLike(Protocol):
+    id: str
+    title: str
+    status: str
+    page: str
+    goal: str
+    coordinator: str
+    claims: list[str]
+    questions: list[str]
+    waits: str
+    lanes: Any
+
+
+def agent_branch(branch: str) -> bool:
+    return branch.startswith(AGENT_BRANCHES)
+
+
+def parse_trees(porcelain: str) -> list[Tree]:
+    out = []
+    for block in porcelain.strip().split("\n\n")[1:]:  # why: the first entry is the main checkout
+        fields = dict(line.split(" ", 1) for line in block.splitlines() if " " in line)
+        branch = fields.get("branch", "").removeprefix("refs/heads/")
+        if branch:  # why: a detached worktree names no branch to match a PR or event against
+            out.append(Tree(os.path.basename(fields.get("worktree", "").rstrip("/")), branch))
+    return out
+
+
+def live_trees(repo: Path, run: Run = subprocess.run) -> list[Tree] | None:
+    try:
+        out = run(
+            ["git", "-C", str(repo), "worktree", "list", "--porcelain"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=20,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return parse_trees(out)
+
+
+def named_places(evs: Iterable[Mapping[str, Any]]) -> set[str]:
+    # why: a lane workflow agent's build note names its project and its harness worktree folder, but no branch
+    return {str(e[k]) for e in evs if e.get("project") for k in ("branch", "worktree") if e.get(k)}
+
+
+def claim(
+    branch_lane: dict[str, tuple[str, str]],
+    prs: Iterable[Mapping[str, Any]],
+    evs: Iterable[Mapping[str, Any]],
+    trees: Iterable[Tree] | None,
+    lane_line: Callable[[dict[str, Any]], tuple[str, str] | None],
+) -> dict[str, Tree]:
+    named = named_places(evs)
+    for pr in prs:
+        branch = str(pr.get("headRefName", ""))
+        if pr.get("state") != "OPEN" or not agent_branch(branch) or branch in branch_lane or branch in named:
+            continue
+        if lane_line(dict(pr)) is None:
+            branch_lane[branch] = (ID, f"U-{pr['number']}")
+    live: dict[str, Tree] = {}  # why: by lane id, for finish() to fill the lanes no event or PR describes
+    for t in trees or ():
+        if not agent_branch(t.branch) or t.folder in named or t.branch in named:
+            continue
+        key = branch_lane.setdefault(t.branch, (ID, f"U-{t.folder}"))
+        if key[0] == ID:
+            live[key[1]] = t
+    return live
+
+
+def lane_what(ln: LaneLike, titles: Mapping[int, str]) -> str:
+    title = next((titles[n] for n in reversed(ln.prs) if titles.get(n)), "")
+    return ln.what or title or ln.text or ln.branch or ln.id
+
+
+def finish(
+    projects: list[Any],
+    live: Mapping[str, Tree],
+    prs: Iterable[Mapping[str, Any]],
+    new_project: Callable[..., ProjectLike],
+    new_lane: Callable[..., LaneLike],
+) -> None:
+    p = next((x for x in projects if x.id == ID), None)
+    if p is None and live:
+        p = new_project(ID, TITLE, "running", "")
+        projects.append(p)
+    if p is None:
+        return
+    for lid, tree in live.items():
+        ln = next((x for x in p.lanes if x.id == lid), None)
+        if ln is None:
+            ln = new_lane(lid, status="running")
+            p.lanes.append(ln)
+        if ln.status == "queued":  # why: a live worktree with no open or merged PR is work under way
+            ln.status = "running"
+        ln.branch = ln.branch or tree.branch
+        ln.text = ln.text or f"worktree {tree.folder}, no PR yet"
+    titles = {int(pr["number"]): str(pr.get("title", "")) for pr in prs if "number" in pr}
+    for ln in p.lanes:
+        ln.what = lane_what(ln, titles)
+    if not any(ln.status in OPEN for ln in p.lanes):
+        projects.remove(p)  # why: the owner watches it only while it has open work; it is never shown as done
+        return
+    p.title, p.page, p.goal, p.status = TITLE, "", GOAL, "running"
+    p.coordinator, p.claims, p.questions, p.waits = "", [], [], ""

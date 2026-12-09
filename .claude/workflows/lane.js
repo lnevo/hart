@@ -1,7 +1,7 @@
 export const meta = {
   name: 'lane',
-  description: 'Run project lanes: build in a worktree, review by risk, verify each finding, fix on the same PR; returns the PRs to land',
-  whenToUse: 'One or more lanes of a wiki/projects page, each with a written brief (args.lanes); the coordinator runs make land on each PR it returns ready. A lane with pr is reviewed as it stands; add apply: true when its brief is work to do on that PR (owner decisions, data edits): an agent then applies the brief with any verified findings, and the lane is ready only if the head moved',
+  description: 'Run lanes: build in a worktree, review by risk, verify each finding, fix on the same PR; returns the PRs to land. Also the way to review, verify and fix any open PR, project or not',
+  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the coordinator runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved',
   phases: [
     { title: 'Build', detail: 'the named agent ships a PR with make ready' },
     { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches' },
@@ -11,6 +11,8 @@ export const meta = {
 }
 
 // args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply? }] }
+// With no project the lanes are one-off work: the project is unowned (the status page's Unowned group, make note
+// PROJECT=unowned), each PR body starts "Lane <id> of unowned" and a lane's id is U-<pr number>.
 // A lane with `pr` skips Build and is reviewed as it stands (a PR built by hand or by an earlier run).
 // A lane with `pr` and `apply: true` is a fix round whose brief is work to do (lane data-phase3, PRs #1930-#1932: the
 // brief's owner decisions were never applied when every finding was dropped). After review and verify, the Fix phase
@@ -74,7 +76,8 @@ const CHECK_MIN = 15
 const SMALL = 'sonnet'
 const LARGE = 'opus'
 
-const project = (args && args.project) || 'the project page'
+const UNOWNED = 'unowned'
+const project = (args && args.project) || UNOWNED
 const slug = String(project).replace(/^.*\//, '').replace(/\.md$/, '')
 const etaNote = (l, minutes, text, what = '') => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"${what ? ` WHAT="${what}"` : ''}`
 // A lane's one line on the status portal (lane U-L12): the build's first note logs it, ahead of the page's Lanes table
@@ -283,7 +286,8 @@ const results = await pipeline(
   laneResult,
 )
 const ready = results.filter((x) => x && x.ready)
-if (ready.length) log(`land: ${ready.map((x) => `make land PR=${x.pr}`).join('; ')}; once the project's last lane lands and its page lists nothing left: make close-project PROJECT=${slug} in a worktree, shipped with make ready`)
+const closeHint = slug === UNOWNED ? '' : `; once the project's last lane lands and its page lists nothing left: make close-project PROJECT=${slug} in a worktree, shipped with make ready`
+if (ready.length) log(`land: ${ready.map((x) => `make land PR=${x.pr}`).join('; ')}${closeHint}`)
 const same = ready.filter((x) => x.unchanged)
 if (same.length) log(`unchanged in this run (head as given, nothing pushed): ${same.map((x) => `${x.lane} PR #${x.pr}`).join('; ')}`)
 return results

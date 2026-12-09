@@ -38,6 +38,7 @@ import decisions
 import events
 import merge_flow
 import summary
+import unowned
 import work_load
 
 SCHEMA = 1
@@ -359,7 +360,7 @@ def lane_branches(
                 project_work[ev["branch"]] = (ev["project"], "")
     for pr in prs:
         named = pr_lane(pr)
-        if named and named[0] in pages and not close_rules.event_lane(named[1]):
+        if named and (named[0] in pages or named[0] == unowned.ID) and not close_rules.event_lane(named[1]):
             branch_lane.setdefault(pr.get("headRefName", ""), named)
     for branch, key in project_work.items():
         branch_lane.setdefault(branch, key)
@@ -549,12 +550,16 @@ def build_projects(
     archived: dict[str, str] | None = None,
     coordinators: list[dict[str, Any]] | None = None,
     now: datetime | None = None,
+    trees: list[unowned.Tree] | None = None,
 ) -> list[Project]:
     """Every project with an event, plus every page whose Status is active; an archived page is done."""
     builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
+    live = unowned.claim(builder.branch_lane, prs, evs, trees, pr_lane)
     for ev in evs:
         builder.add_event(ev)
-    return builder.finish(builder.add_prs(), now or events.now())
+    projects = builder.finish(builder.add_prs(), now or events.now())
+    unowned.finish(projects, live, prs, Project, Lane)
+    return projects
 
 
 def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
@@ -685,6 +690,7 @@ class Logs:
     asked: list[dict[str, Any]] | None = None
     coordinators: list[dict[str, Any]] | None = None
     flow: Flow | None = None
+    trees: list[unowned.Tree] | None = None  # why: live worktrees, for the Unowned project's worktree-only lanes
 
 
 def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = None) -> dict[str, Any]:
@@ -703,7 +709,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
     unsampled = [e for e in evs if e["kind"] != "sample"]
-    projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators, now)
+    projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators, now, logs.trees)
     batch_lane(projects, prs, now)
     for p in projects:
         p.samples = project_samples(p, samples, now)
@@ -780,7 +786,7 @@ def main(argv: list[str] | None = None) -> int:
         evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), main_ci(now=now), archived,
         asked=asked,
         coordinators=list(events.read(date.min, kinds=("coordinator",))),  # why: a takeover holds at any age
-        flow=read_flow(now),
+        flow=read_flow(now), trees=unowned.live_trees(REPO),
     )  # fmt: skip
     data = build(logs, now)
     tmp = args.out + ".tmp"
