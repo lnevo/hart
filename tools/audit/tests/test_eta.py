@@ -324,6 +324,8 @@ class Gate(Posting):
         ):
             self.assertEqual("", eta.lane_line_problem(body), body)
         self.assertIn("names no project page", eta.lane_line_problem("Lane G7 tests fixed\n"))
+        self.assertIn("'Lane U-fix-forward tests'", eta.lane_line_problem("Lane U-fix-forward tests\n"))
+        self.assertEqual("", eta.lane_line_problem("Lane U-fix-forward of wiki/projects/unowned.md\n"))
         self.assertIn("'Lane: P-L44'", eta.lane_line_problem("  Lane: P-L44\n\nbody"))
         self.assertIn("names no project page", eta.lane_line_problem("Lane: see P-L1 for details\n"))
 
