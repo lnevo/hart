@@ -594,12 +594,22 @@ def update_body(repo: Path, tools: Tools, text: PrText, found: PrView) -> None:
     tools.say(f"PR #{found.number}: description {'added to' if kept else 'replaced'} with BODY/BODY_FILE")
 
 
-def open_pr(repo: Path, tools: Tools, text: PrText, branch: str, draft: bool = False) -> tuple[int, str, bool]:
+def edit_open_pr(repo: Path, tools: Tools, text: PrText, branch: str) -> bool:
+    found = open_pr_of(repo, tools, branch)
+    if not found or not text.req.body.strip():
+        return False
+    update_body(repo, tools, text, found)
+    return True
+
+
+def open_pr(
+    repo: Path, tools: Tools, text: PrText, branch: str, draft: bool = False, edited: bool = False
+) -> tuple[int, str, bool]:
     """(number, url, whether BODY or BODY_FILE went into an open PR's description)."""
     found = open_pr_of(repo, tools, branch)
     if found:
         tools.say(f"PR #{found.number} is already open: {found.url}")
-        if text.req.body.strip():
+        if text.req.body.strip() and not edited:
             update_body(repo, tools, text, found)
         return found.number, found.url, bool(text.req.body.strip())
     title, body = pr_text(text.req, text.kind, text.attribution, draft)
@@ -685,7 +695,6 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     # why: the checks read BODY_ENV; an open PR's kept description counts too, as CI reads the whole body
     os.environ[BODY_ENV] = check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))
     touched = commit_and_check(repo, tools, req, branch, attribution)
-    push(repo, branch)
     head = git(repo, "rev-parse", "HEAD")
     kind = tools.pr_kind(repo)
     tools.say(f"make pr-kind: {kind}")
@@ -699,8 +708,11 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     section = body_section(found)
     if section and req.body.strip() and not name_check(section):
         req = replace(req, body=f"{req.body.rstrip()}\n\n{section}")
+    text = PrText(req, kind, attribution, name_check)
+    edited = edit_open_pr(repo, tools, text, branch)
+    push(repo, branch)
     log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
-    number, url, updated = open_pr(repo, tools, PrText(req, kind, attribution, name_check), branch, draft)
+    number, url, updated = open_pr(repo, tools, text, branch, draft, edited)
     tracked = lambda file: bool(git_paths(repo, "ls-files", "--", str(file)))  # noqa: E731
     if dropped := drop_body_file(repo, req.notes[0] if req.notes else "", tracked):
         tools.say(dropped)
