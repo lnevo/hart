@@ -39,7 +39,7 @@ def fix_forward(body: str, slug: str, main: str, ci: ModuleType, gh: Callable[[l
         raise Refusal(f"Its 'Fixes main red:' line names {named}, not the red run: expected {expected}")
     return (
         f"main is red ({main[:12]}, run {run.id}); the PR's description says 'Fixes main red: {run.id}', so this "
-        "fix-forward PR may land (owner, 2026-12-09)"
+        "fix-forward PR may land"
     )
 
 
