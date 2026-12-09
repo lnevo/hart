@@ -41,6 +41,7 @@ def load(path: Path, name: str):
 WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_rules_test")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 import worktree_rules as RULES  # noqa: E402  (worktrees.py put its folder on sys.path)
+import worktree_closed  # noqa: E402
 
 HOUR = 3600
 
@@ -358,6 +359,29 @@ class Rule(unittest.TestCase):
             self.assertEqual(
                 RULES.nothing_unique_since(path, "b", on_remote, opened, self.NOW), self.NOW - timedelta(hours=2)
             )
+
+    def test_no_pr_verdicts_carry_their_reason_code(self) -> None:
+        self.assertEqual(worktree_closed.NONE.code, "closed")
+        with tempfile.TemporaryDirectory() as tmp:
+            codes = {
+                state: RULES.no_pr(tmp, "origin/main", state, self.probe(), self.NOW).code
+                for state in (None, "open", "earlier", "none")
+            }
+            self.assertEqual(codes, {None: "unknown", "open": "open-pr", "earlier": "idle", "none": "no-pr"})
+            gone = RULES.no_pr(tmp, "origin/main", "none", self.probe(), self.NOW)
+            self.assertEqual(gone.when, self.NOW - timedelta(hours=2))
+            fresh = RULES.no_pr(tmp, "origin/main", "none", self.probe(idle=timedelta(minutes=20)), self.NOW)
+            self.assertEqual((fresh.when, fresh.wait, fresh.code), (None, True, "fresh"))
+        self.assertEqual(RULES.no_pr("/no/such/dir", "origin/main", "none", self.probe(), self.NOW).why, "")
+
+    def test_pr_state_reads_the_three_lists(self) -> None:
+        closed = {"b": [{"number": 1}]}
+        self.assertEqual(RULES.pr_state("b", [], {}, frozenset({"b"})), "open")
+        self.assertEqual(RULES.pr_state("b", [], closed, frozenset()), "earlier")
+        self.assertEqual(RULES.pr_state("b", [{"x": 1}], {}, frozenset()), "earlier")
+        self.assertEqual(RULES.pr_state("b", [], {}, frozenset()), "none")
+        for merged, shut, opened in ((None, {}, frozenset()), ([], None, frozenset()), ([], {}, None)):
+            self.assertIsNone(RULES.pr_state("b", merged, shut, opened))
 
     def test_idle_limit_and_words(self) -> None:
         self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/agent-abc/"), RULES.IDLE_AGENT)
