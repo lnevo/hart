@@ -39,6 +39,10 @@ PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it 
 PRUNE_SCRIPT = "tools/agent/progress_prune.py"
 LANES_TIMEOUT = 25
 LANES_SCRIPT = "tools/agent/lanes.py"
+RECONCILE_SCRIPT = "tools/agent/reconcile.py"
+RECONCILE_TIMEOUT = 25  # why: it runs beside the sweep, so the hook's total stays under 60 s
+RECONCILE_GH_TIMEOUT = 8  # why: a slow GitHub means no PR list, and the reconcile then closes nothing
+RECONCILE_WORDS = ("closed ", "cleared ", "unowned project ")
 INFLIGHT_SCRIPT = "tools/agent/inflight.py"
 MIRROR_SCRIPT = "tools/agent/worktree_mirrors.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
@@ -107,9 +111,12 @@ def main() -> int:
     orient = start_orient(project, cwd) if event == "SessionStart" else None
     prune = start_prune(project) if event == "SessionStart" else None
     lanes = start_lanes(project) if event == "SessionStart" else None
+    reconciled = start_reconcile(project) if event == "SessionStart" else None
     context += start_inflight(project) if event == "SessionStart" else []
     swept = sweep_lines(project, cwd)
     pruned = prune_lines(*prune) if prune is not None else Lines([], [])
+    if reconciled is not None:
+        context += reconcile_lines(*reconciled)
     if lanes is not None:
         context = lanes_lines(*lanes) + context
     if orient is not None:
@@ -267,6 +274,50 @@ def lanes_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
         errors = [l.strip() for l in err.splitlines() if l.strip()]
         return [f"Lanes not read: {errors[-1] if errors else f'exit {proc.returncode}'}; run make orient"]
     return out.splitlines()
+
+
+def start_reconcile(project: str) -> tuple[subprocess.Popen | str, float] | None:
+    script = Path(project) / RECONCILE_SCRIPT
+    if not script.exists():
+        return None
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, str(script), "--gh-timeout", str(RECONCILE_GH_TIMEOUT)],
+            cwd=project,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,  # why: a timeout kills the group, so the gh and lsof it started go too
+        )
+    except OSError as err:
+        return f"Lane rows not reconciled ({err}); run make reconcile", time.monotonic()
+    return proc, time.monotonic()
+
+
+def reconcile_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
+    if isinstance(proc, str):
+        return [proc]
+    try:
+        out, err = proc.communicate(timeout=max(0.1, RECONCILE_TIMEOUT - (time.monotonic() - started)))
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+        proc.communicate()
+        return [f"Reconcile took over {RECONCILE_TIMEOUT} s and was stopped; run make reconcile"]
+    if proc.returncode != 0:
+        errors = [l.strip() for l in err.splitlines() if l.strip()]
+        return [f"Lane rows not reconciled: {errors[-1] if errors else f'exit {proc.returncode}'}; run make reconcile"]
+    lines = [l for l in out.splitlines() if l.startswith(RECONCILE_WORDS)]
+    if not lines:
+        return []
+    closed = sum(l.startswith("closed ") for l in lines)
+    cleared = sum(l.startswith("cleared ") for l in lines)
+    project = [l for l in lines if l.startswith("unowned project ")]
+    text = f"Reconcile: closed {closed} lane row(s) with no carrier, cleared {cleared} passed ETA(s)"
+    return [text + (f"; {project[-1].split(':', 1)[0]}" if project else "")]
 
 
 class Lines(NamedTuple):
