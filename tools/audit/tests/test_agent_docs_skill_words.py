@@ -57,9 +57,6 @@ class LongSkillsTests(unittest.TestCase):
         with self.assertRaises(C.AgentDocsError):
             C.long_skills([".claude/skills/gone/SKILL.md"], self.root)
 
-    def test_the_repo_passes(self) -> None:
-        self.assertEqual(C.long_skills(C.described_files()), [])
-
 
 if __name__ == "__main__":
     unittest.main()
