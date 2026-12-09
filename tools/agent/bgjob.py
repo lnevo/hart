@@ -36,12 +36,16 @@ class Job(NamedTuple):
     flags: set[str]
     takes_value: set[str]
     parser: str = ""  # why: its build_parser() names the options, so no second hand-kept list drifts from it
+    remote_if: str = ""  # why: with this flag the job writes nothing back, so the Windows box may run it
 
 
 JOBS: dict[str, Job] = {
     "ready": Job([READY], set(), set(), READY),  # why: BG=1 takes what ready.py takes, --eta included (P-L45)
     "panels": Job(
-        ["tools/agent/capacity.py", "heavy", "--", "./tools/schematic/build_panels.sh"], {"--check", "--full"}, set()
+        ["tools/agent/capacity.py", "heavy", "--", "./tools/schematic/build_panels.sh"],
+        {"--check", "--full"},
+        set(),
+        remote_if="--check",
     ),
 }
 WAIT_HINT = {"ready": "make ready-wait", "panels": "make panels-wait"}
@@ -84,7 +88,7 @@ def parser_options(script: Path) -> tuple[set[str], set[str]]:
 def command(job: str, args: list[str]) -> list[str]:
     if job not in JOBS:
         raise JobError(f"unknown job {job!r}: one of {', '.join(sorted(JOBS))}")
-    script, flags, valued, parser = JOBS[job]
+    script, flags, valued, parser, remote_if = JOBS[job]
     if parser:
         flags, valued = parser_options(ROOT / parser)
     rest = iter(args)
@@ -101,6 +105,8 @@ def command(job: str, args: list[str]) -> list[str]:
         raise JobError(
             f"{job} does not take {arg}" if arg.startswith("-") else f"{job} takes only options, not {arg!r}"
         )
+    if remote_if and remote_if in args and script[1:3] == ["heavy", "--"]:
+        script = [script[0], "heavy", "--remote-ok", *script[2:]]
     return [sys.executable, *script, *args]
 
 

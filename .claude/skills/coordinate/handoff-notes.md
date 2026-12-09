@@ -38,6 +38,8 @@ Every editing agent, named ones in `.claude/agents/` included, ships with `make 
 
 To start the next lane when a slot frees, `make capacity CAN=edit WAIT=1` checks every 30 s and exits 0 on go, or 1 with the last hold line after `TIMEOUT` (default 30m). The Bash tool stops a foreground command after 2 minutes (10 at most), so run the wait with `run_in_background`, or give `TIMEOUT=9m` and a 600 s tool timeout.
 
+Heavy work goes to the Windows box when the Mac is full: test folders with `make test TESTS="<folder or file> ..."`, a panel check with `make panels CHECK=1`, any other job with `python3 tools/agent/capacity.py heavy --remote-ok -- CMD`. Each runs on the Mac when it has heavy room, on the box when it has none, a Windows slot is free and the branch is pushed with nothing uncommitted, and otherwise waits for the Mac.
+
 ## While they run
 
 The main session keeps the briefs' progress-line intervals in its own reports, and logs before and after each long command (full `check.sh`, `make remote`, a build) with its expected duration.
