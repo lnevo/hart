@@ -299,6 +299,24 @@ class Sweep(Repo):
         self.assertFalse(os.path.exists(self.wt))
         self.assertEqual(sh("git", "branch", "--list", "agent/claude/x", cwd=self.main), "")
 
+    def test_a_pr_body_file_alone_does_not_keep_a_merged_worktree(self) -> None:
+        Path(self.wt, "pr-body.md").write_text("body\n")
+        Path(self.wt, "pr-body-u-l10.md").write_text("body\n")
+        lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+        self.assertTrue(lines and lines[0].startswith("removed"), lines)
+        self.assertFalse(os.path.exists(self.wt))
+
+    def test_any_other_untracked_file_still_keeps_it(self) -> None:
+        os.makedirs(Path(self.wt, "notes"))
+        for extra in ("notes.md", "notes/pr-body.md", "pr-body.txt"):
+            with self.subTest(extra):
+                Path(self.wt, "pr-body.md").write_text("body\n")
+                Path(self.wt, extra).write_text("work\n")
+                lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+                self.assertTrue(any("untracked" in line for line in lines), lines)
+                self.assertTrue(Path(self.wt, "pr-body.md").exists())
+                os.remove(Path(self.wt, extra))
+
     def lock(self, reason: str) -> None:
         sh("git", "worktree", "lock", "--reason", reason, self.wt, cwd=self.main)
 
