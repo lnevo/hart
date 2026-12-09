@@ -39,7 +39,7 @@ def sh(*args: str, cwd: Path) -> str:
 
 
 class FakeGitHub:
-    """Answers gh pr view, gh pr create and gh pr edit; records every call and each body file's text."""
+    """Answers gh pr view, pr create, pr edit and pr list (`prs`; None fails); records each call and body file's text."""
 
     def __init__(self, open_pr: bool = False) -> None:
         self.calls: list[list[str]] = []
@@ -49,9 +49,14 @@ class FakeGitHub:
         self.head = "agent/claude/topic"
         self.draft = False
         self.description = ""
+        self.prs: list[dict[str, Any]] | None = []
 
     def __call__(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
         self.calls.append(list(args))
+        if args[:2] == ["pr", "list"]:
+            if self.prs is None:
+                return subprocess.CompletedProcess(args, 1, "", "gh: could not reach GitHub")
+            return subprocess.CompletedProcess(args, 0, json.dumps(self.prs), "")
         if args[:2] == ["pr", "create"]:
             self.bodies.append(Path(args[args.index("--body-file") + 1]).read_text())
             self.made, self.description = True, self.bodies[-1]
