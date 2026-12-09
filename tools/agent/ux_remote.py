@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import sys
+import zlib
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -24,6 +25,8 @@ ROOT = hartlib.root.REPO_ROOT
 SCRIPT = "tools/agent/ux_remote.py"
 MEASURE = "tools/agent/ux_measure.py"
 MARK = "ux_remote: result "
+# why: ux_measure ends "not cached: ..." when it declines to cache a run; exit 0 there is not a lost result
+NOT_CACHED = "ux_remote: not cached"
 # why: the name comes from the box; only ux_measure's own cache names are written on the Mac
 NAME = re.compile(r"ux2?-[0-9a-f]{12}-[0-9a-f]{10}\.json")
 USAGE = (
@@ -31,7 +34,7 @@ USAGE = (
     "`capacity.py heavy --remote-ok`'s choice: Mac heavy room runs it here; no room, a free Windows slot and a pushed "
     "branch with no uncommitted or untracked files runs it on the box (win_run.sh) and writes the result JSON into "
     "the Mac's cache under the box's file name; else it runs on the Mac. The last line names the file. Exit: "
-    "ux_measure.py's code, or 1 when the box run gave no result."
+    "ux_measure.py's code, or 1 when the box run gave no result and did not end 'not cached'."
 )
 
 
@@ -43,8 +46,12 @@ def run_measure(args: Sequence[str], python: str = sys.executable) -> int:
     return subprocess.run([python, MEASURE, *args], cwd=ROOT).returncode
 
 
+def last_line(lines: Sequence[str]) -> str:
+    return next((line for line in reversed(lines) if line.strip()), "")
+
+
 def wrote_path(lines: Sequence[str]) -> Path | None:
-    last = next((line for line in reversed(lines) if line.strip()), "")
+    last = last_line(lines)
     return Path(last[len("wrote ") :].strip()) if last.startswith("wrote ") else None
 
 
@@ -64,6 +71,8 @@ def run_here(args: Sequence[str], python: str = sys.executable) -> int:
     path = wrote_path(lines)
     if path is not None and path.is_file():
         print(result_line(path), flush=True)
+    elif last_line(lines).startswith("not cached"):
+        print(NOT_CACHED, flush=True)
     return code
 
 
@@ -87,7 +96,7 @@ def fetch_run(say: Callable[[str], None], cache: Path) -> Callable[[list[str]], 
         with subprocess.Popen(argv, stdout=subprocess.PIPE, text=True) as proc:
             assert proc.stdout is not None
             for line in proc.stdout:
-                if line.startswith(MARK):
+                if line.startswith(MARK) or line.rstrip("\n") == NOT_CACHED:
                     result = line.rstrip("\n")
                 else:
                     print(line, end="", flush=True)
@@ -99,6 +108,9 @@ def fetch_run(say: Callable[[str], None], cache: Path) -> Callable[[list[str]], 
 def finish(code: int, result: str, say: Callable[[str], None], cache: Path) -> int:
     if code == capacity.EXIT_BOX_DOWN:
         return code
+    if result == NOT_CACHED:
+        say("ux_remote: the Windows run cached no result (ux_measure: not cached); nothing copied")
+        return code
     if not result:
         if code == 0:
             say("ux_remote: the Windows run exited 0 but sent no result; nothing copied")
@@ -107,7 +119,8 @@ def finish(code: int, result: str, say: Callable[[str], None], cache: Path) -> i
         return code
     try:
         path = save_result(result, cache)
-    except (ValueError, OSError) as err:
+    # why: a cut line ends the gzip stream early (EOFError); a corrupt body fails in zlib (zlib.error)
+    except (ValueError, OSError, EOFError, zlib.error) as err:
         say(f"ux_remote: the Windows result could not be written: {err}")
         return 1
     if code != 0:

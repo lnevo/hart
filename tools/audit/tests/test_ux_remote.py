@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import base64
+import contextlib
+import io
 import json
 import sys
 import tempfile
 import unittest
 from collections.abc import Sequence
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -109,6 +113,26 @@ class Route(unittest.TestCase):
         self.assertFalse(self.cache.exists())
         self.assertIn("sent no result", self.said[-1])
 
+    def test_a_remote_not_cached_run_exits_with_its_own_code_and_copies_nothing(self) -> None:
+        self.box_lines = ["measuring 2 pages", "not cached: a page was not measured", ux_remote.NOT_CACHED]
+        self.assertEqual(self.route(7.5), 0)
+        self.assertFalse(self.cache.exists())
+        self.assertIn("cached no result", self.said[-1])
+
+    def test_a_cut_or_corrupt_result_line_is_reported_with_exit_1(self) -> None:
+        line = self.result({"commit": "abc", "areas": [1] * 200})
+        name, _, packed = line[len(ux_remote.MARK) :].partition(" ")
+        cut = f"{ux_remote.MARK}{name} {packed[: (len(packed) // 2) // 4 * 4]}"
+        raw = bytearray(base64.b64decode(packed))
+        raw[12:20] = b"\xff" * 8
+        corrupt = f"{ux_remote.MARK}{name} {base64.b64encode(bytes(raw)).decode('ascii')}"
+        for bad in (cut, corrupt):
+            self.said.clear()
+            self.box_lines = ["measuring 2 pages", bad]
+            self.assertEqual(self.route(7.5), 1)
+            self.assertIn("could not be written", self.said[-1])
+        self.assertFalse((self.cache / NAME).exists())
+
     def test_a_box_that_cannot_take_it_falls_back_to_the_mac(self) -> None:
         self.box_code = capacity.EXIT_BOX_DOWN
         self.assertEqual(self.route(7.5), 0)
@@ -142,6 +166,24 @@ class Result(unittest.TestCase):
         with self.assertRaises(ValueError):
             ux_remote.save_result(ux_remote.result_line(src), self.tmp / "cache")
         self.assertFalse((self.tmp / "cache").exists())
+
+
+class Here(unittest.TestCase):
+    def run_here(self, last: str) -> list[str]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fake = Path(tmp.name) / "fake.py"
+        fake.write_text(f"print('measuring 2 pages')\nprint({last!r})\n", encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(ux_remote, "MEASURE", str(fake)), contextlib.redirect_stdout(out):
+            self.assertEqual(ux_remote.run_here([]), 0)
+        return out.getvalue().splitlines()
+
+    def test_a_not_cached_run_on_the_box_prints_the_not_cached_marker(self) -> None:
+        self.assertEqual(self.run_here("not cached: a link not reached")[-1], ux_remote.NOT_CACHED)
+
+    def test_any_other_last_line_prints_no_marker(self) -> None:
+        self.assertEqual(self.run_here("done")[-1], "done")
 
 
 if __name__ == "__main__":
