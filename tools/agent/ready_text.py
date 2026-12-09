@@ -88,6 +88,21 @@ def read_body_file(repo: Path, path: str, what: str = "BODY_FILE") -> str:
         raise ReadyError(f"{what} {path}: cannot read: {exc}") from exc
 
 
+def drop_body_file(repo: Path, path: str, tracked: Callable[[Path], bool]) -> str:
+    if not path:
+        return ""
+    file = (repo / path).expanduser().resolve()
+    if not file.is_file() or not file.is_relative_to(repo.resolve()):
+        return ""
+    try:
+        if tracked(file):
+            return ""
+        file.unlink()
+    except Exception as exc:  # why: the PR is open; a body file left behind is a note, never a stop
+        return f"BODY_FILE {path} left in place ({exc})"
+    return f"BODY_FILE {path} removed: untracked in the worktree, and the PR holds its text"
+
+
 def with_session(attribution: Attribution, path: Path, env_session: str) -> Attribution:
     """Every session_<id> set to `env_session` (CLAUDE_CODE_BRIDGE_SESSION_ID) when it is one, whatever the file names;
     else the file's, and `source` asks to check it. `source` says which session the lines name and where from."""
