@@ -44,6 +44,7 @@ class Notice(NamedTuple):
     trigger: str
     key: str
     text: str
+    where: str = ""  # why: a kept worktree's path relative to the main checkout, so the show-time recheck can stat it
 
 
 def run_cmd(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
@@ -144,8 +145,17 @@ def read_report(path: Path, now: datetime) -> list[Any]:
     return entries if isinstance(entries, list) else []
 
 
-def worktrees_kept(entries: Iterable[Any], now: datetime) -> list[Notice]:
+def under(path: str, checkout: Path) -> str:
+    # why: the sweep also keeps submodule worktrees and worktrees outside .claude/worktrees; outside the checkout is ""
+    try:
+        return Path(path).relative_to(checkout).as_posix()
+    except ValueError:
+        return ""
+
+
+def worktrees_kept(entries: Iterable[Any], now: datetime, checkout: Path | None = None) -> list[Notice]:
     found = []
+    base = checkout or main_checkout()
     for e in entries:
         if not isinstance(e, Mapping) or e.get("action") != "kept":
             continue
@@ -157,7 +167,8 @@ def worktrees_kept(entries: Iterable[Any], now: datetime) -> list[Notice]:
         if late:
             name = os.path.basename(str(e.get("path", "")).rstrip("/"))  # why: the event log is read on the portal
             text = f"Worktree {name} has been kept over 24 hours ({e.get('reason')}); the sweep's kept line says why."
-            found.append(Notice("worktree-kept", f"worktree-kept:{name}:{e.get('since')}", text))
+            where = under(str(e.get("path", "")), base)
+            found.append(Notice("worktree-kept", f"worktree-kept:{name}:{e.get('since')}", text, where))
     return found
 
 
@@ -180,7 +191,7 @@ def raise_new(found: list[Notice], evs: Iterable[Mapping[str, Any]], dry_run: bo
     lines = [f"{'would raise' if dry_run else 'raised'}: {n.trigger}: {n.text}" for n in new]
     if not dry_run:
         for n in new:
-            events.append("notice", n.text, trigger=n.trigger, key=n.key)
+            events.append("notice", n.text, trigger=n.trigger, key=n.key, where=n.where)
     return lines or ["owner alarms: none new"]
 
 
@@ -225,8 +236,12 @@ def still_holds(ev: Mapping[str, Any], where: Recheck, now: datetime) -> bool:
     checkout, stamp = where
     key, trigger = str(ev.get("key") or ""), ev.get("trigger")
     if trigger == "worktree-kept":
-        name = key.split(":", 2)[1] if key.count(":") >= 2 else ""
-        return name not in ("", ".", "..") and os.path.lexists(checkout / ".claude" / "worktrees" / name)
+        rel = str(ev.get("where") or "")
+        parts = Path(rel).parts
+        # why: with no path under the checkout (an older event, a worktree elsewhere) the alarm is shown, not dropped
+        if not parts or Path(rel).is_absolute() or any(p in (".", "..") for p in parts):
+            return True
+        return os.path.lexists(checkout / rel)
     if trigger == "portal-stale":
         built = key.split(":", 1)[1] if ":" in key else ""
         now_stamp = read_stamp(stamp)
@@ -250,7 +265,8 @@ def read_keys(path: Path) -> set[str]:
 
 def write_keys(path: Path, keys: set[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".part")
+    # why: the resolved file is shared by every session; a temp name per process keeps two writers apart
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.part")
     tmp.write_text("".join(f"{k}\n" for k in sorted(keys)), encoding="utf-8")
     os.replace(tmp, path)
 
