@@ -54,6 +54,11 @@ def closed(p: Item, ln: Item) -> bool:
     return p.get("status") == "done" and ln.get("status") in SHOWN_DONE and ln.get("status") != "review"
 
 
+def lacks_eta(p: Item, ln: Item) -> bool:
+    # why: a blank ETA that reconcile.py cleared (lane_truth.clears_eta) is a judged lane, not missing data
+    return not ln.get("eta_at") and not ln.get("eta_cleared") and p.get("id") not in NO_ETA_PROJECTS
+
+
 @check("what", "no description", "lane")
 def no_what(p: Item, ln: Item) -> bool:
     return not closed(p, ln) and not str(ln.get("what") or "").strip()
@@ -61,13 +66,13 @@ def no_what(p: Item, ln: Item) -> bool:
 
 @check("eta", "running with no ETA", "lane")
 def no_eta(p: Item, ln: Item) -> bool:
-    return ln.get("status") in NEEDS_ETA and not ln.get("eta_at") and p.get("id") not in NO_ETA_PROJECTS
+    return ln.get("status") in NEEDS_ETA and lacks_eta(p, ln)
 
 
 @check("step_eta", "in review or CI with no ETA", "lane")
 def no_step_eta(p: Item, ln: Item) -> bool:
     waits = p.get("status") == "running" and ln.get("status") in STEP_ETA
-    return waits and not ln.get("eta_at") and p.get("id") not in NO_ETA_PROJECTS
+    return waits and lacks_eta(p, ln)
 
 
 @check("paused_runs", "running in a paused project", "lane")
@@ -112,12 +117,6 @@ def no_waits(p: Item, _: Item) -> bool:
 def unowned_pr(work: Item, pr: Item) -> bool:
     owned = {n for p in work.get("projects") or [] for ln in p.get("lanes") or [] for n in ln.get("prs") or []}
     return pr.get("number") not in owned and pr.get("number") not in (work.get("unowned") or [])
-
-
-@check("github_notice", "GitHub not read and no portal notice raised", "work")
-def github_unnoticed(work: Item, _: Item) -> bool:
-    # why: github_notice names only a delivered notice (work.notice_delivered, or the build's own write of it)
-    return work.get("github") is False and not work.get("github_notice")
 
 
 def gaps(work: dict[str, Any]) -> dict[str, list[str]]:

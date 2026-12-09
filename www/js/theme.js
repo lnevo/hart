@@ -3,10 +3,10 @@
 // Light is the default (owner, 2026-12-05): dark never comes from the device alone. A visitor's choice is kept in
 // localStorage under "hart-theme": "light", "dark", or "device" (follow the device's setting, the prefers-color-scheme
 // rules in css/ops.css). It sets data-theme on <html>, which css/ops.css obeys. The header button in js/nav.js switches
-// light and dark; the menu's Colours row offers all three.
+// light and dark; the menu's Colors row offers all three.
 //
 // LIVE is the one switch for visitors. While it is false any stored choice is ignored and the header button and the
-// Colours row are not drawn. ?theme=dark, ?theme=light or ?theme=device (kept for the browser tab only) still turns it
+// Colors row are not drawn. ?theme=dark, ?theme=light or ?theme=device (kept for the browser tab only) still turns it
 // on for testing.
 //
 // A page can default to dark with <html data-theme-default="dark"> (the approved LCOS mast sheets). It is dark unless the

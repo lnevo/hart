@@ -4,6 +4,7 @@ Chat is a scratchpad. Decisions that count live here.
 
 | Area | Path |
 |------|------|
+| The platform's seven domains and what each publishes (ADR-044) | [`platform.md`](platform.md) |
 | Projects | [`projects/`](projects/) |
 | Decisions (ADRs) | [`decisions/README.md`](decisions/README.md) |
 | Agent / git conventions | [`AGENTS_GIT.md`](AGENTS_GIT.md) |
@@ -14,9 +15,10 @@ Chat is a scratchpad. Decisions that count live here.
 | Report cards (project, code, data, website UX, agent experience); the status portal shows them (ADR-040 amendment of 2026-11-30) | [`report-cards.md`](report-cards.md) |
 | Pipeline map | `python3 tools/ops/pipeline_query.py`; declarations in [`../tools/pipeline/map/`](../tools/pipeline/map/) |
 
-**Active projects:** [Report cards v2](projects/kpi-v2.md) · [LCOS standard as code](projects/lcos-standard-build.md)  
+**Active projects:** [Platform modularity](projects/platform-modularity.md) · [LCOS standard as code](projects/lcos-standard-build.md) · [Housekeeping put to rest](projects/housekeeping-rest.md)  
 **Open work** (one line each; history is in `git log` and the PRs; the owner's items first):
 - Main and upper station maps (owner): name the stations in PanelPro, add their rows to `stations.csv` and `sheets.csv`, drop the hand-kept sheet lists in `preferences.json`'s `main_upper` section, then a map per control point at minimum. Level unification step 7 ([hand-off](../archive/history/wiki/projects/level-unification-handoff.md)).
+- Platform modularity: Phase 1 (W0 snapshot command, W1 domain manifest and platform page, W2 boundary check), then `hartlib` subpackages, then the moves as a dedicated wave ([ADR-044](decisions/ADR-044-platform-domains.md), [project](projects/platform-modularity.md)).
 - LCOS standard as code: rulings 15 and 16 as code, staging first against the reviewed plan, then main and upper calls proposed for the owner's review table, then the Switch 1, 33, 227 and 229 swap ([project](projects/lcos-standard-build.md)).
 - Clean merges (2026-12-08, #1978, #1979, #1981, #1982): 10 of the 12 land conflicts on Dec 5-8 were two lanes editing neighbouring lines of hand-written shared files (a project page's lane table, `wiki/rulings.toml`, `tools/pipeline/map/*.toml`, `wiki/home.md`). Left: lanes stop editing the lane table themselves, and one file per entry for rulings and map nodes. Parallel subagents share their session's scratchpad, so a BODY_FILE there can be overwritten: give each agent its own folder. Guard hint nits left from the #1979 reviews: `switch`/`checkout <branch>`, `rm --cached` and attached `-bfoo` hints, `gh api` comment and review reads (`gh pr view --json`), runner arguments and long options before `python3 -m`.
 - `make land` stops a PR when GitHub has not registered its `check` within 600 s, but `check` appears only after the shards finish; on 2026-12-03 four tickets stopped that way with their runs still going. Count a started run (plan or shards) as progress.

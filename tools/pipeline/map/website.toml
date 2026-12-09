@@ -1,4 +1,4 @@
-# Pipeline map declarations, lane 'website': Website (www.hartrailroad.com).
+# Pipeline map declarations, lane 'website': Site: www.hartrailroad.com.
 # Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
 # is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
 # Keep the file order: the layout breaks cycles in it. tools/ops/build_pipeline_map.py derives the graph from
@@ -1265,6 +1265,17 @@ path = "www/remote/api.php"
 desc = "The remote dispatcher invite portal's API on the web server: the owner's signed invites (admin page behind the status login, every admin request signed by the owner's browser key), the guest's public key and claim, and the home network agent's polls and results (bearer token), in SQLite outside the docroot; tested in tools/audit/tests/test_remote_portal.py."
 links = [
   { to = "www/remote/index.html", label = "guest page calls" },
+  { to = "host:web-server", label = "runs on" },
+]
+
+[[node]]
+id = "www/device-login/device.php"
+label = "remembered-device login"
+kind = "generator"
+status = "live"
+path = "www/device-login/device.php"
+desc = "Remembered devices for the status login: nginx asks for the password only at /device-login/ (rate-limited); this script then sets a 90-day hart_device cookie whose SHA-256 it keeps in SQLite outside the docroot, and nginx's auth_request checks it on /status/, /remote/admin/ and /sessions/admin/. /device-login/devices signs out this device or all; tested in tools/audit/tests/test_device_login.py."
+links = [
   { to = "host:web-server", label = "runs on" },
 ]
 

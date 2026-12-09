@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import os
 import re
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -49,11 +52,20 @@ def record(run: int, number: int, path: Path | None = None) -> str:
     path = path or uses_file()
     text = f"fix-forward PR #{number} armed while main was red (run {run})"
     try:
-        uses = {**read_uses(path), str(run): number}
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(uses, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(path)
+        # why: land jobs run in the background; the lock keeps two records from losing each other's entry
+        with open(path.with_suffix(".lock"), "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            uses = {**read_uses(path), str(run): number}
+            fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as out:
+                    out.write(json.dumps(uses, indent=1, sort_keys=True) + "\n")
+                os.replace(tmp, path)
+            except BaseException:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp)
+                raise
     except (OSError, Refusal) as e:
         return f"{text}; its use was not recorded in {path}: {e}"
     return text

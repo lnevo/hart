@@ -3,11 +3,13 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import multiprocessing
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -24,6 +26,11 @@ import land_main_red  # noqa: E402
 
 setUpModule, tearDownModule = land_case.setUpModule, land_case.tearDownModule
 REVIEWED = "Reviewed: /code-review high, 1 finding, 1 fixed after finding-verifier"
+
+
+def record_together(start: Any, run: int, number: int, path: Path) -> None:
+    start.wait(30)
+    land_main_red.record(run, number, path)
 
 
 def red(body: str) -> FakeGitHub:
@@ -103,6 +110,22 @@ class RedMain(LogFolder):
         code, out = land(red("Fixes main red: 1"), watch_main=False)
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(self.uses.read_text(encoding="utf-8")), {"1": 12, "5": 11})
+
+    def test_records_made_at_once_keep_every_entry(self) -> None:
+        ctx = multiprocessing.get_context("spawn")
+        start = ctx.Barrier(12)  # why: all twelve read the record together, so a missing lock loses entries every run
+        jobs = [ctx.Process(target=record_together, args=(start, r, 100 + r, self.uses)) for r in range(1, 13)]
+        for job in jobs:
+            job.start()
+        for job in jobs:
+            job.join(60)
+        for job in jobs:
+            if job.is_alive():
+                job.terminate()
+                job.join()
+        self.assertEqual([job.exitcode for job in jobs], [0] * 12)
+        self.assertEqual(json.loads(self.uses.read_text(encoding="utf-8")), {str(r): 100 + r for r in range(1, 13)})
+        self.assertEqual(sorted(p.name for p in self.uses.parent.iterdir()), ["fix_forward.json", "fix_forward.lock"])
 
     def test_an_unreadable_record_is_refused(self) -> None:
         self.uses.write_text("not json", encoding="utf-8")

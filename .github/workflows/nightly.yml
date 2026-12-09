@@ -121,3 +121,25 @@ jobs:
           base="$(git rev-list -1 --first-parent --before='24 hours ago' HEAD)"
           if [ -z "$base" ]; then echo "no commit of 24 hours before: no changed-line coverage"; exit 0; fi
           python3 tools/ci/changed_coverage.py --data "$RUNNER_TEMP/coverage" --base "$base"
+  # The v2 report cards' tree measures (wiki/projects/kpi-v2.md, Strategy step 6): no logs, no live hosts, no agent.
+  # The cards stay incomplete here (window and machine measures need the Mac); a measure that crashes fails the job.
+  cards:
+    name: report cards, tree measures
+    needs: due
+    if: needs.due.outputs.due == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0        # stale project pages are dated by git log
+          filter: blob:none
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install "$(python3 tools/audit/check_ruff.py --pin)"
+      - name: Tree measures and scores
+        run: |
+          set -euo pipefail
+          python3 tools/agent/report_cards_v2.py measure --skip-window --skip-machine | tee "$RUNNER_TEMP/cards.txt"
+          { echo '### Report cards v2, tree measures'; echo '```'; cat "$RUNNER_TEMP/cards.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
