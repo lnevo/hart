@@ -1,6 +1,6 @@
 # Report cards only go up (2026-12-09)
 
-Status: in progress (RC-L1 and RC-L3 merged, RC-L2 in progress)
+Status: in progress (all three lanes merged; waits on the first unattended daily run to record and land its own PR)
 
 Goal: a report card records each improvement and no drop goes unseen. A drop is fixed, or accepted or rejected with a recorded verdict, so a PR cannot lower a score unnoticed.
 
@@ -20,7 +20,7 @@ The ruling (R59): "If the score improves it should be recorded. If the score dro
 
 - Retired: "rescore at most monthly" (`wiki/report-cards.md`, the dashboard skill's `report-cards.md`) and "the daily run records nothing" (kpi-v2, step 6).
 - Kept: the monthly hand check, which changes the rubric and never a score. Slippage becomes the report of accepted drops.
-- Standing ruling: R59 in [`rulings.toml`](../rulings.toml), enforcer pending until RC-L2.
+- Standing ruling: R59 in [`rulings.toml`](../rulings.toml), enforced by `tools/agent/report_cards_gate.py` in `make ready` and CI's `report-cards` job (#2066).
 
 ## Lanes
 
@@ -29,5 +29,5 @@ The main session coordinates the lanes.
 | Lane | What | Status |
 |---|---|---|
 | RC-L1 | Recorder and daily ship (`process-engineer`) | merged #2061 |
-| RC-L2 | PR gate in `tools/agent/ready.py` and `.github/workflows/check.yml`: one clock for both sides, a pass that reads `drops.csv` | in progress |
+| RC-L2 | PR gate in `tools/agent/ready.py` and `.github/workflows/check.yml`: one clock for both sides, a pass that reads `drops.csv` | merged #2066 |
 | RC-L3 | These docs: this page, R59, `wiki/report-cards.md`, the dashboard skill | merged #2060 |
