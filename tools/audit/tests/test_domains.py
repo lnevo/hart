@@ -1,6 +1,3 @@
-"""tools/pipeline/domains.py: the ADR-044 domain manifest (tools/pipeline/map/domains.toml) holds for this checkout,
-and its problems name the path and the domains on a small fixture."""
-
 from __future__ import annotations
 
 import importlib.util

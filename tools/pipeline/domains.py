@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
-"""domains.py
-
-The platform's domain manifest (ADR-044): tools/pipeline/map/domains.toml names the seven domains, the tracked paths
-each owns (`paths`, globs) and the files each publishes for other domains to read (`publishes`). The same file lists
-the pipeline map's lanes, which tools/pipeline/map_sources.py reads; a domain with `lane = false` (Core) is no lane,
-and a lane with `paths = []` (extras) owns no path. Tracked paths in no domain are listed in the top-level
-`no_domain`.
-
-problems() is what tools/audit/tests/test_domains.py holds the repo to: every tracked path matches exactly one
-domain's paths or no_domain, every published entry is a tracked file or folder its own domain owns, every glob
-matches a tracked path, and the ids are unique.
-
-    python3 tools/pipeline/domains.py      the tracked paths per domain, then every problem (exit 1 on a problem)
-"""
+"""The domain manifest and its check against git: wiki/decisions/ADR-044-platform-domains.md."""
 
 from __future__ import annotations
 
@@ -28,7 +15,7 @@ sys.path[:0] = [
 import hartlib.root
 
 hartlib.root.use("tools/pipeline")
-import manifest_base  # noqa: E402
+import manifest_base
 
 ROOT = hartlib.root.REPO_ROOT
 MANIFEST = ROOT / "tools" / "pipeline" / "map" / "domains.toml"
@@ -36,7 +23,7 @@ NO_DOMAIN = "no_domain"
 
 
 class DomainsError(Exception):
-    """The manifest cannot be read or has the wrong shape; the message names the file and the entry."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -54,8 +41,6 @@ class Manifest:
     no_domain: tuple[str, ...]
 
     def owners(self, path: str) -> list[tuple[str, str]]:
-        """(domain id, the first of its globs that matches) for each domain whose paths match `path`, and
-        (NO_DOMAIN, glob) when no_domain does, in the manifest's order."""
         out = []
         for owner, globs in [(d.id, d.paths) for d in self.domains] + [(NO_DOMAIN, self.no_domain)]:
             hit = next((g for g in globs if manifest_base.glob_regex(g).fullmatch(path)), None)
@@ -64,7 +49,6 @@ class Manifest:
         return out
 
     def owner(self, path: str) -> str | None:
-        """The one domain id (or NO_DOMAIN) that owns `path`, or None when none or several do."""
         found = self.owners(path)
         return found[0][0] if len(found) == 1 else None
 
@@ -77,8 +61,6 @@ def _strings(entry: dict, key: str, where: str) -> tuple[str, ...]:
 
 
 def load(path: Path = MANIFEST) -> Manifest:
-    """The manifest in `path`; DomainsError when it cannot be read or a [[domain]] lacks id, label, paths or
-    publishes."""
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except OSError as err:
@@ -102,8 +84,12 @@ def load(path: Path = MANIFEST) -> Manifest:
 
 
 def problems(tracked: frozenset[str], manifest: Manifest) -> list[str]:
-    """One line per problem of `manifest` against the tracked file paths; empty when it holds."""
     out = [f"domain id {i!r} is repeated" for i, n in Counter(d.id for d in manifest.domains).items() if n > 1]
+    return out + _ownership(tracked, manifest) + _published(tracked, manifest) + _unmatched(tracked, manifest)
+
+
+def _ownership(tracked: frozenset[str], manifest: Manifest) -> list[str]:
+    out = []
     for path in sorted(tracked):
         found = manifest.owners(path)
         if not found:
@@ -111,18 +97,27 @@ def problems(tracked: frozenset[str], manifest: Manifest) -> list[str]:
         elif len(found) > 1:
             both = " and ".join(f"{owner} ({glob})" for owner, glob in found)
             out.append(f"{path}: in more than one domain: {both}; keep it in one")
+    return out
+
+
+def _published(tracked: frozenset[str], manifest: Manifest) -> list[str]:
+    out = []
     folders = {p.rsplit("/", k)[0] for p in tracked for k in range(1, p.count("/") + 1)}
     for d in manifest.domains:
         for entry in d.publishes:
             if entry not in tracked and entry not in folders:
                 out.append(f"domain {d.id!r} publishes {entry}, which git does not track")
                 continue
-            # a folder is owned by the domain that owns its files
             inside = [entry] if entry in tracked else [p for p in tracked if p.startswith(entry + "/")]
-            # why: a file in no domain or in two is reported above; naming it here again would print "?"
+            # why: a file in no domain or in two is reported by _ownership; naming it here again would print "?"
             others = sorted({o for p in inside if (o := manifest.owner(p)) is not None} - {d.id})
             if others:
                 out.append(f"domain {d.id!r} publishes {entry}, which domain {', '.join(others)} owns")
+    return out
+
+
+def _unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:
+    out = []
     for owner, globs in [(d.id, d.paths) for d in manifest.domains] + [(NO_DOMAIN, manifest.no_domain)]:
         for glob in globs:
             rx = manifest_base.glob_regex(glob)

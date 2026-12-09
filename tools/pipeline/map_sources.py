@@ -5,9 +5,7 @@ The hand-kept part of the pipeline map, read from its declarations in tools/pipe
 amendment): no graph file is committed. tools/ops/build_pipeline_map.py adds the generated lanes and derives the
 graph at run time.
 
-    domains.toml        the lanes, top to bottom ([[domain]]: id, label, color); it is also the ADR-044 domain
-                        manifest (paths, publishes, lane, no_domain), which tools/pipeline/domains.py reads. A
-                        domain with lane = false is no lane, and the graph's domains carry only id, label, color
+    domains.toml        the lanes, top to bottom ([[domain]]: id, label, color); also ADR-044's manifest (domains.py)
     presets.toml        the page's Start presets ([[preset]]); only the map pages read them
     <domain id>.toml    one file per lane: its hand-kept boxes ([[node]]: id, label, kind, status, path, local,
                         runner, desc, and `links`, the links out of the box: to, label, side) and the hand-kept
@@ -40,7 +38,7 @@ LINK_KEYS = ("to", "label", "side")
 EDGE_KEYS = ("from", "to", "label", "side")
 DOMAINS_FILE_KEYS = ("domain", "no_domain")
 DOMAIN_KEYS = ("id", "label", "color", "lane", "paths", "publishes")
-LANE_KEYS = ("id", "label", "color")  # what the graph keeps of a lane's [[domain]]
+LANE_KEYS = ("id", "label", "color")
 # the generated lanes' marks, in the order their entries follow the hand-kept ones (order())
 LANE_RANK = {None: 0, "manifest": 1, "agent-docs": 2}
 
@@ -76,20 +74,25 @@ def _unknown(entry: dict[str, Any], keys: tuple[str, ...], what: str, where: Pat
         raise SourcesError(f"{_shown(where)}: {what} has unknown keys {', '.join(extra)} (known: {', '.join(keys)})")
 
 
+def _lanes(data: dict[str, Any], where: Path) -> list[dict[str, Any]]:
+    domains = []
+    for d in _table_list(data, "domain", where):
+        _unknown(d, DOMAIN_KEYS, f"domain {d.get('id')!r}", where)
+        if not (isinstance(d.get("id"), str) and d["id"]):
+            raise SourcesError(f"{_shown(where)}: every [[domain]] needs an id")
+        if not isinstance(d.get("lane", True), bool):
+            raise SourcesError(f"{_shown(where)}: domain {d['id']!r}: lane must be true or false")
+        if d.get("lane", True):
+            domains.append({k: d[k] for k in LANE_KEYS if k in d})
+    return domains
+
+
 def read_sources(folder: Path = SOURCES, updated: str = "") -> dict[str, Any]:
     """The hand-kept graph (updated, domains, presets, nodes, edges) from the declarations in `folder`, in order()'s
     order. SourcesError when a file cannot be read, a table has an unknown key, or a lane file is missing or extra."""
     data = _read(folder / DOMAINS)
     _unknown(data, DOMAINS_FILE_KEYS, "the file", folder / DOMAINS)
-    domains = []
-    for d in _table_list(data, "domain", folder / DOMAINS):
-        _unknown(d, DOMAIN_KEYS, f"domain {d.get('id')!r}", folder / DOMAINS)
-        if not (isinstance(d.get("id"), str) and d["id"]):
-            raise SourcesError(f"{_shown(folder / DOMAINS)}: every [[domain]] needs an id")
-        if not isinstance(d.get("lane", True), bool):
-            raise SourcesError(f"{_shown(folder / DOMAINS)}: domain {d['id']!r}: lane must be true or false")
-        if d.get("lane", True):
-            domains.append({k: d[k] for k in LANE_KEYS if k in d})
+    domains = _lanes(data, folder / DOMAINS)
     presets_data = _read(folder / PRESETS) if (folder / PRESETS).exists() else {}
     _unknown(presets_data, ("preset",), "the file", folder / PRESETS)
     presets = _table_list(presets_data, "preset", folder / PRESETS)
