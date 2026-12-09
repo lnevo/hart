@@ -11,6 +11,8 @@ import zlib
 from collections.abc import Iterable
 from typing import Any
 
+import ux_timing
+
 # why: a larger box is drawn at a smaller clip scale, which averages a smooth background and keeps the decode fast
 MAX_PIXELS = 4096
 PERCENTILE = 0.05
@@ -124,8 +126,16 @@ def clip(box: dict[str, Any]) -> dict[str, float]:
     return {"x": box["x"], "y": box["y"], "width": box["w"], "height": box["h"], "scale": scale}
 
 
-def sample(tab: Any, targets: list[Any]) -> dict[str, Any]:
+def flat_rgb(box: dict[str, Any]) -> tuple[int, int, int] | None:
+    got = parse_color(box.get("flat") or "")
+    return None if got is None else (round(got[0]), round(got[1]), round(got[2]))
+
+
+def sample(tab: Any, targets: list[Any], reuse: bool = True) -> dict[str, Any]:
     out: dict[str, Any] = {"judged": [], "undecided": {}}
+    # why: a key's verdict (ux_probe.js flatBehind) is kept once a drawn node showed only that flat colour behind it
+
+    known: dict[str, float] = {}
 
     def undecided(why: str) -> None:
         out["undecided"][why] = out["undecided"].get(why, 0) + 1
@@ -134,29 +144,45 @@ def sample(tab: Any, targets: list[Any]) -> dict[str, Any]:
         if not (isinstance(target, list) and len(target) == 1 and isinstance(target[0], str)):
             undecided("in a frame or shadow root")
             continue
+        hidden = True
         try:
-            box = tab.eval(f"__ux.textBox({json.dumps(target[0])})")
+            with ux_timing.phase("contrast text box"):
+                box = tab.eval(f"__ux.textBox({json.dumps(target[0])}, {json.dumps(sorted(known))})")
+            hidden = not box.get("known")
             if box.get("why"):
                 undecided(box["why"])
                 continue
-            shot = tab.send(
-                "Page.captureScreenshot", {"format": "png", "clip": clip(box), "captureBeyondViewport": False}
-            )
+            if not hidden:
+                judged = {"target": target[0], "ratio": known[box["key"]], "large": large(box["size"], box["weight"])}
+                out["judged"].append({**judged, "color": box["color"]})
+                continue
+            with ux_timing.phase("contrast screenshot"):
+                shot = tab.send(
+                    "Page.captureScreenshot", {"format": "png", "clip": clip(box), "captureBeyondViewport": False}
+                )
         finally:
-            tab.eval("__ux.showText()")
+            if hidden:
+                with ux_timing.phase("contrast show text"):
+                    tab.eval("__ux.showText()")
         fg = parse_color(box["color"])
         if fg is None:
             undecided("colour not rgb")
             continue
         try:
-            pixels = decode_png(base64.b64decode(shot.get("data", "")))[2]
+            with ux_timing.phase("contrast decode"):
+                pixels = decode_png(base64.b64decode(shot.get("data", "")))[2]
         except (PngError, zlib.error, ValueError, struct.error) as err:
             undecided(f"screenshot: {err}")
             continue
         if not pixels:
             undecided("no pixels")
             continue
-        judged = {"target": target[0], "ratio": round(judge(fg, pixels), 2), "large": large(box["size"], box["weight"])}
+        with ux_timing.phase("contrast judge"):
+            kept_ratio = round(judge(fg, pixels), 2)
+        flat = flat_rgb(box)
+        if reuse and box.get("key") and flat is not None and all(p == flat for p in pixels):
+            known[box["key"]] = kept_ratio
+        judged = {"target": target[0], "ratio": kept_ratio, "large": large(box["size"], box["weight"])}
         out["judged"].append({**judged, "color": box["color"]})
     return out
 

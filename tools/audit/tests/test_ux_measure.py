@@ -283,12 +283,12 @@ class Runs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with (
                 mock.patch.object(ux_measure, "CACHE", Path(tmp)),
-                mock.patch.object(ux_measure, "site_digest", return_value=site),
+                mock.patch.object(ux_measure.ux_page_cache, "html_digests", return_value={"/a/": site}),
                 mock.patch.object(ux_measure, "measure", return_value=pages),
                 mock.patch.object(ux_measure, "check_links", return_value={"status": status, "ids": {}}),
             ):
                 path, result = ux_measure.run(self.args(), lambda m: None)
-            return path, result, sorted(Path(tmp).iterdir())
+            return path, result, sorted(Path(tmp).glob("*.json"))
 
     def test_a_page_not_measured_is_not_cached(self) -> None:
         path, result, files = self.run_with({"/a/": {"error": "no load event"}}, {})
@@ -325,7 +325,7 @@ class Runs(unittest.TestCase):
             def go(site: str, status: int) -> dict[str, Any]:
                 with (
                     mock.patch.object(ux_measure, "CACHE", Path(tmp)),
-                    mock.patch.object(ux_measure, "site_digest", return_value=site),
+                    mock.patch.object(ux_measure.ux_page_cache, "html_digests", return_value={"/a/": site}),
                     mock.patch.object(ux_measure, "measure", return_value={"/a/": good}) as m,
                     mock.patch.object(
                         ux_measure, "check_links", return_value={"status": {"http://site/b/": status}, "ids": {}}
@@ -354,24 +354,6 @@ class Runs(unittest.TestCase):
         got = ux_measure.faults("/a/", pages["/a/"], linked, RUBRIC)
         self.assertEqual(["broken link http://site/gone.html"], got["links"])
         self.assertEqual(["broken link http://site/gone.html"], got["navigation"])
-
-    def test_the_site_digest_follows_the_served_pages(self) -> None:
-        bodies = {"/a/": b"one", "/b/": b"two"}
-
-        def serve(req: Any, timeout: float) -> Any:
-            path = req.full_url.removeprefix("http://site")
-            if path not in bodies:
-                raise ConnectionRefusedError("refused")
-            r = mock.MagicMock()
-            r.__enter__.return_value.read.return_value = bodies[path]
-            return r
-
-        with mock.patch.object(ux_measure.urllib.request, "urlopen", side_effect=serve):
-            first = ux_measure.site_digest("http://site", ["/b/", "/a/"], 2)
-            self.assertEqual(first, ux_measure.site_digest("http://site", ["/a/", "/b/"], 2))
-            bodies["/b/"] = b"deployed"
-            self.assertNotEqual(first, ux_measure.site_digest("http://site", ["/a/", "/b/"], 2))
-            self.assertIsNone(ux_measure.site_digest("http://site", ["/a/", "/c/"], 2))
 
     def test_a_page_not_measured_exits_2(self) -> None:
         for errors, code in (({"/a/": "no load event"}, 2), ({}, 0)):
