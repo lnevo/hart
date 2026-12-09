@@ -335,7 +335,10 @@ class DocsChecksShTest(unittest.TestCase):
                 '  [[ -z "${STUB_UNITS_FAIL:-}" ]] || { echo "docs_unit_tests.py: stub error" >&2; exit 1; }\n'
                 '  printf %s "${STUB_UNITS-unit-x python3 -m unittest discover -s t -p test_x.py}"; exit 0\n'
                 "fi\n"
-                '[[ "$1" != tools/ci/unit_env.py ]] || { echo GITHUB_EVENT_NAME; exit 0; }\n'
+                'if [[ "$1" == tools/ci/unit_env.py ]]; then\n'
+                '  [[ -z "${STUB_UNIT_ENV_FAIL:-}" ]] || { echo "unit_env.py: stub error" >&2; exit 1; }\n'
+                "  echo GITHUB_EVENT_NAME; exit 0\n"
+                "fi\n"
                 '[[ "$1" != tools/eat.py ]] || cat >/dev/null\n'  # a check that reads its stdin to the end
                 'echo "ran $*"\n'
             )
@@ -364,6 +367,7 @@ class DocsChecksShTest(unittest.TestCase):
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNITS": ""}, "listed no unit test"),
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNITS": " \n"}, "listed no unit test"),
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNITS_FAIL": "1"}, "docs_unit_tests.py failed"),
+            ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNIT_ENV_FAIL": "1"}, "unit_env.py listed no variable"),
         ):
             with self.subTest(env=env):
                 done = self.run_docs(**env)
