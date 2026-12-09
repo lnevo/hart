@@ -507,8 +507,9 @@ def lane_states(
             apply_lane_event(lanes, key, ev)
             if str(ev.get("status") or "") in ENDED:
                 ended.add(key)
-        elif kind == "merge" and not ev.get("lane_open") and not (key in lanes and lanes[key].prs):
-            lanes.pop(key, None)  # why: land.py's merge event ends a lane whose PR the PR list does not show
+        elif kind in ("merge", "note") and lane_truth.ends(ev) and not (key in lanes and lanes[key].prs):
+            # why: land.py's merge event or a "merged #N" note ends a lane whose PR the PR list does not show
+            lanes.pop(key, None)
             ended.add(key)
     # why: a lane only a build note started ends by reconcile.py's lane event (lane_truth.judge), not at its ETA
     for key, (eta, _) in etas.items():

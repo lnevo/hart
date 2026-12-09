@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 import unittest
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -19,6 +19,8 @@ import lane_truth  # noqa: E402
 import lanes  # noqa: E402
 import reconcile  # noqa: E402
 import unowned  # noqa: E402
+import work  # noqa: E402
+import work_check  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 9, 15, 0, tzinfo=TZ)
@@ -83,6 +85,70 @@ class ClearsEta(unittest.TestCase):
         ]
         found = {ln.id: ln.eta for ln in lanes.lane_states([], evs, NOW)["p"]}
         self.assertEqual(found, {"P-L1": "16:00"})
+
+
+class MergedNoteReaders(unittest.TestCase):
+    NOTE = {
+        "at": at("14:00"),
+        "kind": "note",
+        "project": "p",
+        "lane": "P-L1",
+        "text": "docs merged #19; rescore running",
+    }
+
+    def test_lane_states_ends_a_lane_on_a_merged_note_anywhere_in_the_text(self) -> None:
+        start = {"at": at("12:00"), "kind": "worktree", "project": "p", "lane": "P-L1", "branch": "agent/claude/p-l1"}
+        self.assertIn("p", lanes.lane_states([], [start], NOW))
+        self.assertNotIn("p", lanes.lane_states([], [start, self.NOTE], NOW))
+
+    def test_lane_states_keeps_a_lane_whose_pr_is_still_open(self) -> None:
+        pr = {"number": 7, "state": "OPEN", "body": "Lane P-L1 of p\n\npart 2", "headRefName": "agent/claude/p-l1"}
+        found = lanes.lane_states([pr], [{**self.NOTE, "text": "part 1 merged #6"}], NOW)
+        self.assertEqual([(ln.id, ln.prs) for ln in found["p"]], [("P-L1", [7])])
+
+    def test_work_marks_the_lane_merged_on_the_same_note(self) -> None:
+        ln = work.Lane("P-L1", status="running")
+        work.apply_lane_note(ln, dict(self.NOTE))
+        self.assertEqual(ln.status, "merged")
+        other = work.Lane("P-L1", status="running")
+        work.apply_lane_note(other, {**self.NOTE, "text": "merges next"})
+        self.assertEqual(other.status, "running")
+
+
+class ClearedEtaNoGap(unittest.TestCase):
+    CLEAR = {
+        "at": at("14:00"),
+        "kind": "note",
+        "project": "p",
+        "lane": "P-L1",
+        "eta_cleared": "13:00",
+        "source": "reconcile",
+    }
+
+    def gaps(self, ln: work.Lane, status: str) -> list[str]:
+        p, row = {"id": "p", "status": "running"}, {**asdict(ln), "status": status}
+        return [c.name for c in work_check.CHECKS if c.scope == "lane" and c.gap(p, row)]
+
+    def test_a_cleared_eta_is_not_a_data_gap(self) -> None:
+        ln = work.Lane("P-L1", status="running", what="x")
+        work.apply_lane_note(ln, {"at": at("12:00"), "kind": "note", "eta": "13:00"})
+        work.apply_lane_note(ln, dict(self.CLEAR))
+        self.assertEqual((ln.eta, ln.eta_at, ln.eta_cleared), ("", "", True))
+        for status in ("running", "review", "ci"):
+            with self.subTest(status=status):
+                self.assertEqual([g for g in self.gaps(ln, status) if "eta" in g], [])
+
+    def test_a_lane_that_never_had_an_eta_is_still_a_gap(self) -> None:
+        ln = work.Lane("P-L1", status="running", what="x")
+        self.assertIn("eta", self.gaps(ln, "running"))
+        self.assertIn("step_eta", self.gaps(ln, "review"))
+
+    def test_a_new_eta_after_the_clear_resets_the_mark(self) -> None:
+        ln = work.Lane("P-L1", status="running", what="x")
+        work.apply_lane_note(ln, dict(self.CLEAR))
+        work.apply_lane_note(ln, {"at": at("14:30"), "kind": "note", "eta": "16:00"})
+        self.assertFalse(ln.eta_cleared)
+        self.assertTrue(ln.eta_at)
 
 
 class Known(unittest.TestCase):

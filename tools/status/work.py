@@ -78,6 +78,7 @@ class Lane:
     prs: list[int] = field(default_factory=list)
     eta: str = ""
     eta_at: str = ""  # the ETA as a full time: its next HH:MM after the note that gave it
+    eta_cleared: bool = False  # why: reconcile.py cleared a passed ETA; work_check does not count the blank as a gap
     blocker: str = ""
     started: str = ""
     updated: str = ""
@@ -386,12 +387,13 @@ def apply_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
 def apply_lane_note(ln: Lane, ev: dict[str, Any]) -> None:
     if "eta" in ev or lane_truth.clears_eta(ev):  # why: reconcile.py clears a passed ETA whose session is gone
         ln.eta, ln.eta_at = ev.get("eta", ""), eta_at(ev["eta"], ev["at"]) if ev.get("eta") else ""
+        ln.eta_cleared = lane_truth.clears_eta(ev)
     ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
     if ev.get("blocker"):
         ln.status = "blocked"
     elif ln.status == "queued" and events.note_starts_lane(ev):
         ln.status = "running"  # why: as lanes.lane_states; a workflow agent's worktree logs no make wt event
-    if lane_truth.MERGED_NOTE.match(ev.get("text", "")):
+    if lane_truth.ends(ev):
         ln.status, ln.blocker = "merged", ""
     elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
         ln.status, ln.blocker = "running", ""
