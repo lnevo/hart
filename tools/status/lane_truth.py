@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -12,16 +12,44 @@ FRESH = timedelta(hours=1)
 ETA_GRACE = timedelta(minutes=30)
 OPEN, MERGED, DONE = "open", "merged", "done"
 ENDED = (DONE, MERGED, "failed")
-MERGED_NOTE = re.compile(r"merged #\d+", re.I)  # why: a hand note "merged #N" ends its lane
+MERGED_NOTE = re.compile(r"merged #(\d+)", re.I)  # why: a hand note "merged #N" may end its lane (note_ends)
 
 
-def ends(ev: Mapping[str, Any]) -> bool:
+def note_ends(ev: Mapping[str, Any], own: Iterable[Pr] | None) -> bool:
+    # why: "part 1 merged #1910" or a note naming another lane's PR ended lanes still at work (HK-L7)
+    if own is None:
+        return False  # why: GitHub not read: a note alone closes nothing
+    own = tuple(own)
+    named = {int(n) for n in MERGED_NOTE.findall(str(ev.get("text") or ""))}
+    merged = any(pr.number in named and pr.state == "MERGED" for pr in own)
+    return merged and not any(pr.state == "OPEN" for pr in own)
+
+
+def gh_own(
+    prs: Iterable[Mapping[str, Any]],
+    key: tuple[str, str],
+    branches: Mapping[str, tuple[str, str]],
+    numbers: Collection[int],
+    lane_of: Callable[[Mapping[str, Any]], tuple[str, str] | None],
+) -> list[Pr]:
+    # why: lanes.py and work.py hold gh pr list rows; a lane's own PRs are on its branches, logged for it or name it
+    out = []
+    for pr in prs:
+        named = lane_of(pr) if pr.get("state") in ("OPEN", "MERGED") else None
+        branch = str(pr.get("headRefName") or "")
+        on = [k for k in (named, branches.get(branch)) if k is not None and same_lane(k, key)]
+        if on or pr["number"] in numbers:
+            out.append(Pr(pr["number"], str(pr.get("state") or ""), branch, named))
+    return out
+
+
+def ends(ev: Mapping[str, Any], own: Iterable[Pr] | None = None) -> bool:
     # why: the one end rule reconcile.py, lanes.py and work.py read, so the portal and orient agree with the reconciler
     kind, status = ev.get("kind"), str(ev.get("status") or "")
     return (
         (kind in ("lane", "worktree") and status in ENDED)
         or (kind == "merge" and not ev.get("lane_open"))
-        or (kind == "note" and bool(MERGED_NOTE.search(str(ev.get("text") or ""))))
+        or (kind == "note" and note_ends(ev, own))
     )
 
 

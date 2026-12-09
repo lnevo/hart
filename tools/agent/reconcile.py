@@ -147,7 +147,7 @@ def add_places(rp: Replay, d: Draft, key: tuple[str, str], ev: Mapping[str, Any]
     d.worktree = str(ev.get("worktree") or (ev.get("topic") if ev.get("kind") == "worktree" else "") or d.worktree)
 
 
-def add_event(rp: Replay, ev: Mapping[str, Any], at: datetime) -> None:
+def add_event(rp: Replay, ev: Mapping[str, Any], at: datetime, prs: Iterable[lane_truth.Pr] | None = None) -> None:
     if ev.get("kind") == "project":
         add_project(rp, ev)
         return
@@ -157,7 +157,8 @@ def add_event(rp: Replay, ev: Mapping[str, Any], at: datetime) -> None:
     d = rp.drafts.setdefault(key, Draft(key[0], str(ev.get("lane") or key[1])))
     d.last = at
     add_places(rp, d, key, ev)
-    if lane_truth.ends(ev):
+    own = lane_truth.row_prs(d.row(), prs) if prs is not None and ev.get("kind") == "note" else None
+    if lane_truth.ends(ev, own):
         d.open, d.eta, d.blocked = False, "", ""
         return
     d.blocked = blocked_by(ev, d.blocked)
@@ -168,11 +169,11 @@ def add_event(rp: Replay, ev: Mapping[str, Any], at: datetime) -> None:
     d.open = starts(ev) or (d.open and ev.get("kind") != "lane")
 
 
-def replay(evs: Iterable[Mapping[str, Any]], now: datetime) -> Replay:
-    rp = Replay()
+def replay(evs: Iterable[Mapping[str, Any]], now: datetime, prs: Iterable[lane_truth.Pr] | None = None) -> Replay:
+    rp, prs = Replay(), None if prs is None else list(prs)
     timed = [(at, ev) for ev in evs if (at := when(ev)) is not None and now - at <= timedelta(days=DAYS)]
     for at, ev in sorted(timed, key=lambda t: t[0]):
-        add_event(rp, ev, at)
+        add_event(rp, ev, at, prs)
     return rp
 
 
@@ -225,7 +226,7 @@ def plan(
 ) -> Plan:
     if prs is None:
         return Plan(False, lines=["GitHub not read: nothing closed"])
-    rp, out = replay(evs, now), Plan(True)
+    rp, out = replay(evs, now, prs), Plan(True)
     for d in rp.drafts.values():
         # why: the dependabot lane opens and ends by its own weekly rule (close_rules.dependabot)
         if d.open and d.project != close_rules.DEPENDABOT_ID:
