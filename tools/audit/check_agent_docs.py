@@ -57,6 +57,9 @@ ROOT_SKILL = re.compile(r"\.claude/skills/[^/]+/SKILL\.md")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.S)
 DESCRIPTION = re.compile(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", re.M)
 MAX_DESCRIPTION_WORDS = 60
+ROOT_AGENTS = "AGENTS.md"
+BODY_ENV = "HART_PR_BODY"
+GROWS = re.compile(r"^[ \t]*AGENTS\.md grows:[ \t]*\S", re.M)
 ROSTER = "wiki/AGENTS_GIT.md"
 ROSTER_HEADING = "## Claude subagents"
 ROSTER_ROW = re.compile(r"^\|\s*`([\w-]+)`\s*\|", re.M)
@@ -368,6 +371,35 @@ def long_descriptions(rels: list[str]) -> list[str]:
     return out
 
 
+def agents_grown(before: str | None, now: str | None, reasons: str) -> list[str]:
+    was, words = len((before or "").split()), len((now or "").split())
+    if words <= was or GROWS.search(reasons):
+        return []
+    return [
+        f"{ROOT_AGENTS}: {was} words at the base, {words} now (the ax card's root_agents_words); move the new text "
+        f"to the folder AGENTS.md, skill or check that holds it, or give the reason on a line starting "
+        f"`AGENTS.md grows:` in the PR body (make ready's BODY_FILE) or a commit message"
+    ]
+
+
+def agents_growth() -> list[str]:
+    if os.environ.get("GITHUB_EVENT_NAME", "pull_request") != "pull_request":
+        return []
+    try:
+        base = ratchet_base.resolve(ROOT)
+        before = ratchet_base.texts(ROOT, base, [ROOT_AGENTS])[ROOT_AGENTS]
+        path = ROOT / ROOT_AGENTS
+        now = path.read_text(encoding="utf-8") if path.is_file() else None
+    except ratchet_base.BaseError as err:
+        raise AgentDocsError(f"{ROOT_AGENTS} not compared: {err}") from err
+    except (OSError, UnicodeDecodeError) as err:
+        raise AgentDocsError(f"cannot read {ROOT_AGENTS}: {err}") from err
+    if len((now or "").split()) <= len((before or "").split()):
+        return []
+    log = "\n".join(_git("log", "-z", "--format=%B", f"{base}..HEAD"))
+    return agents_grown(before, now, os.environ.get(BODY_ENV, "") + "\n" + log)
+
+
 def nested_skills(rels: list[str]) -> list[str]:
     return [
         f"{rel}: a skill in a folder's own .claude/skills/ is offered only after the session reads or edits a file in "
@@ -459,6 +491,7 @@ def main() -> int:
         problems += nested_skills(described)
         problems += long_descriptions(described)
         problems += roster_gaps(roster_agents())
+        problems += agents_growth()
     except AgentDocsError as err:
         print(f"FAIL {err}")
         return 1

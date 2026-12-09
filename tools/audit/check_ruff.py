@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ruff over the repo's Python: the lint rules ruff.toml selects, and `ruff format --check` on the CPython files.
 
-    python3 tools/audit/check_ruff.py               every .py file ruff.toml does not exclude
+    python3 tools/audit/check_ruff.py               every .py file ruff.toml does not exclude, and lint_ratchet.py
     python3 tools/audit/check_ruff.py FILE...       those files (.claude/hooks/check_after_edit.py names the edited one)
     python3 tools/audit/check_ruff.py --fix FILE... ruff format, the safe fixes of FIX_RULES, ruff format, on them
 
@@ -30,7 +30,9 @@ from hartlib import paths  # noqa: E402
 
 hartlib.root.use("tools/audit")
 import noqa_hold  # noqa: E402
+import lint_ratchet  # noqa: E402
 import python_scope  # noqa: E402
+import ratchet_base  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 CONFIG = "ruff.toml"
@@ -305,6 +307,31 @@ def fix(
     return names
 
 
+def held_to_head(root: Path, path: str) -> list[str]:
+    root = Path(os.path.realpath(root))
+    rel = os.path.relpath(os.path.realpath(path), root)
+    if rel.startswith("..") or not (root / ".git").exists() or str(root / rel) in git_ignored(root, [str(root / rel)]):
+        return []
+    try:
+        risen = lint_ratchet.held(root, find_ruff(pinned_version(root), candidates(root)), "HEAD", [rel])
+    except (lint_ratchet.LintError, ratchet_base.BaseError) as err:
+        raise RuffError(str(err)) from err
+    return [r.message() for r in risen]
+
+
+def held_to_base(root: Path) -> list[lint_ratchet.Rise]:
+    found: list[lint_ratchet.Rise] = lint_ratchet.check(root, find_ruff(pinned_version(root), candidates(root)))
+    return found
+
+
+def say_risen(risen: list[lint_ratchet.Rise]) -> None:
+    if risen:
+        print("\n".join(r.message() for r in risen))
+        print(
+            f"check_ruff: {len(risen)} lint count(s) rose against the base (the code card's complex, args, swallowed)"
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("files", nargs="*", help="files to check (default: the whole repo)")
@@ -332,9 +359,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         count, out = run(ROOT, args.files or None)
         unformatted, listed = format_check(ROOT, args.files or None)
-    except (RuffSetupError, RuffError) as err:
+        risen = [] if args.files or not (ROOT / ".git").exists() else held_to_base(ROOT)
+    except (RuffSetupError, RuffError, lint_ratchet.LintError, ratchet_base.BaseError) as err:
         print(f"check_ruff: {err}", file=sys.stderr)
         return 2
+    say_risen(risen)
     if count:
         print(out)
         print(f"check_ruff: {count} finding(s). Fix them; ruff.toml says what is ignored and why.")
@@ -344,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
             f"check_ruff: {unformatted} file(s) not as ruff format writes them. "
             "Run: python3 tools/audit/check_ruff.py --fix FILE..."
         )
-    if count or unformatted:
+    if count or unformatted or risen:
         return 1
     print("check_ruff: no findings, and every CPython file is formatted")
     return 0

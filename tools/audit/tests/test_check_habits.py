@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/audit")
 import check_habits as H  # noqa: E402
+import tests_held  # noqa: E402
 
 
 def counts(text: str, rel: str = "tools/x.py", imported: bool = True) -> dict[str, int]:
@@ -230,6 +231,7 @@ class Ratchet(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, env, clear=True))
         (self.root / "tools").mkdir()
         git(self.root, "init", "-q")
+        self.enterContext(mock.patch.object(tests_held, "untested", return_value=[]))
 
     def put(self, rel: str, text: str) -> None:
         (self.root / rel).write_text(text, encoding="utf-8")

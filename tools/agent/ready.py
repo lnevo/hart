@@ -127,6 +127,7 @@ CHECKS = (
     Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
 )
+BODY_ENV = "HART_PR_BODY"
 DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
 
 
@@ -657,6 +658,7 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
     if not touched:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
+    os.environ[BODY_ENV] = req.body
     outputs = run_steps(repo, tools.regenerate, touched, tools.say)
     run_steps(repo, tools.checks, touched, tools.say)
     run_steps(repo, tools.data_tests, touched, tools.say)
