@@ -1,6 +1,7 @@
 # Report cards only go up (2026-12-09)
 
 Status: in progress (RC-L1 in progress, RC-L2 to do after RC-L1, RC-L3 this page)
+Coordinator: the main session
 
 Goal: a report card records each improvement and no drop goes unseen. A drop is fixed, or accepted or rejected with a recorded verdict, so a PR cannot lower a score unnoticed.
 
@@ -22,8 +23,6 @@ The ruling (R59): "If the score improves it should be recorded. If the score dro
 - Standing ruling: R59 in [`rulings.toml`](../rulings.toml), enforcer pending until RC-L2.
 
 ## Lanes
-
-Coordinator: the main session.
 
 | Lane | What | Status |
 |---|---|---|
