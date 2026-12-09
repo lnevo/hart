@@ -3,16 +3,24 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/ops")
+hartlib.root.use("tools/ops", "tools/audit")
 import orient_pages  # noqa: E402
+from ratchet_base import BaseError, changed, resolve  # noqa: E402
 
-PROJECTS = hartlib.root.REPO_ROOT / "wiki" / "projects"
+ROOT = hartlib.root.REPO_ROOT
+PROJECTS = ROOT / "wiki" / "projects"
+
+
+class Finding(NamedTuple):
+    page: str
+    text: str
 
 
 def fix_hint(page: orient_pages.Page, slug: str) -> str:
@@ -23,27 +31,38 @@ def fix_hint(page: orient_pages.Page, slug: str) -> str:
     return f"the form is: {orient_pages.COORDINATOR_FORMAT}"
 
 
-def findings(projects: Path = PROJECTS) -> list[str]:
+def findings(projects: Path = PROJECTS) -> list[Finding]:
     out = []
     for path in sorted(projects.glob("*.md")):
         rel = f"wiki/projects/{path.name}"
         try:
             page = orient_pages.parse_page(path.name, path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError) as exc:
-            out.append(f"{rel}: cannot read the page: {exc}")
+            out.append(Finding(rel, f"{rel}: cannot read the page: {exc}"))
             continue
         hint = fix_hint(page, path.stem)
         for no, msg in page.queue_problems:
-            out.append(f"{rel}:{no}: {msg}; {hint}" if hint not in msg else f"{rel}:{no}: {msg}")
+            out.append(Finding(rel, f"{rel}:{no}: {msg}; {hint}" if hint not in msg else f"{rel}:{no}: {msg}"))
     return out
 
 
-def main() -> int:
-    found = findings()
-    for line in found:
-        print(line, file=sys.stderr)
-    print(f"check_coordinator_lines: {len(found)} problem(s)")
-    return 1 if found else 0
+def report(found: list[Finding], touched: set[str]) -> int:
+    # why: a bad page already on main warns only, so it cannot stop every other branch's checks at once
+    failed = [f for f in found if f.page in touched]
+    for f in found:
+        print(f"FAIL {f.text}" if f in failed else f"warning: {f.text}", file=sys.stderr)
+    print(f"check_coordinator_lines: {len(failed)} problem(s) on changed pages, {len(found) - len(failed)} warning(s)")
+    return 1 if failed else 0
+
+
+def main(root: Path = ROOT) -> int:
+    found = findings(root / "wiki" / "projects")
+    try:
+        touched = set(changed(root, resolve(root), "wiki/projects")) if found else set()
+    except BaseError as err:
+        print(f"FAIL {err}", file=sys.stderr)
+        return 2
+    return report(found, touched)
 
 
 if __name__ == "__main__":

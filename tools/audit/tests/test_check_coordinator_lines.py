@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -35,7 +37,7 @@ class CoordinatorLinesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for slug, text in pages.items():
                 Path(tmp, f"{slug.replace('_', '-')}.md").write_text(text, encoding="utf-8")
-            return CHECK.findings(Path(tmp))
+            return [f.text for f in CHECK.findings(Path(tmp))]
 
     def test_an_active_page_with_a_good_line_passes(self):
         self.assertEqual([], self.found(live="# L\n\nStatus: active\nCoordinator: hart-9f, since 2026-12-08 22:40\n"))
@@ -62,16 +64,69 @@ class CoordinatorLinesTest(unittest.TestCase):
                 self.assertIn(f"the form is: {CHECK.orient_pages.COORDINATOR_FORMAT}", got[0])
                 self.assertEqual(1, got[0].count("the form is"), got)
 
-    def test_main_fails_on_a_finding_and_passes_without(self):
-        for found, code in ((["wiki/projects/p.md:4: x"], 1), ([], 0)):
-            with (
-                self.subTest(found),
-                mock.patch.object(CHECK, "findings", return_value=found),
-                redirect_stdout(io.StringIO()),
-                redirect_stderr(io.StringIO()) as err,
-            ):
-                self.assertEqual(code, CHECK.main())
-                self.assertEqual("".join(f"{line}\n" for line in found), err.getvalue())
+
+DONE = "# D\n\nStatus: done (2026-12-08)\nCoordinator: hart-0a, since 2026-12-08 21:00\n"
+ACTIVE = "# A\n\nStatus: active\n"
+
+
+def git(cwd: str, *args: str) -> None:
+    subprocess.run(["git", "-C", cwd, *IDENT, *args], check=True, capture_output=True)
+
+
+IDENT = ("-c", "user.email=t@example.invalid", "-c", "user.name=t")
+
+
+class ChangedPagesTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "wiki/projects").mkdir(parents=True)
+        self.write("old.md", DONE)
+        self.write("new.md", ACTIVE)
+        git(tmp.name, "init", "-q", "-b", "main")
+        git(tmp.name, "add", ".")
+        git(tmp.name, "commit", "-q", "-m", "base")
+        self.enterContext(mock.patch.dict(os.environ, {"CHECK_BASE": "main"}))
+
+    def write(self, name: str, text: str) -> None:
+        (self.root / "wiki/projects" / name).write_text(text, encoding="utf-8")
+
+    def run_main(self) -> tuple[int, str]:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+            return CHECK.main(self.root), err.getvalue()
+
+    def test_an_untouched_bad_page_only_warns(self):
+        code, err = self.run_main()
+        self.assertEqual(0, code, err)
+        self.assertEqual(
+            "warning: wiki/projects/old.md:4: Coordinator hart-0a on a page whose Status is done, not active: it "
+            "holds no queue; remove it; run make close-project PROJECT=old\n",
+            err,
+        )
+
+    def test_a_changed_bad_page_fails(self):
+        self.write("new.md", DONE.replace("# D", "# N"))
+        code, err = self.run_main()
+        self.assertEqual(1, code, err)
+        self.assertIn("FAIL wiki/projects/new.md:4: ", err)
+        self.assertIn("run make close-project PROJECT=new", err)
+        self.assertIn("warning: wiki/projects/old.md:4: ", err)
+
+    def test_a_committed_change_on_the_branch_fails_too(self):
+        git(str(self.root), "checkout", "-q", "-b", "agent/claude/x")
+        self.write("old.md", DONE + "\nMore.\n")
+        git(str(self.root), "commit", "-q", "-am", "edit")
+        code, err = self.run_main()
+        self.assertEqual(1, code, err)
+        self.assertIn("FAIL wiki/projects/old.md:4: ", err)
+
+    def test_no_base_fails_closed(self):
+        self.write("new.md", DONE)
+        with mock.patch.dict(os.environ, {"CHECK_BASE": "no-such-ref"}):
+            code, err = self.run_main()
+        self.assertEqual(2, code)
+        self.assertIn("CHECK_BASE=no-such-ref is not a commit", err)
 
 
 if __name__ == "__main__":
