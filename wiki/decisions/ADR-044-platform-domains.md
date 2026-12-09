@@ -1,0 +1,57 @@
+# ADR-044 — The platform is seven domains with one home each
+
+- **Status:** Accepted 2026-12-09
+- **Date:** 2026-12-09
+- **Deciders:** lnevo
+- **Related:** amends [ADR-007](ADR-007-repository-layout.md) (target root) and [ADR-021](ADR-021-shared-library-and-switch-facts.md) (shape of `hartlib`); project [platform-modularity](../projects/platform-modularity.md)
+
+## Context
+
+A review on 2026-12-09, at `cda684b`, asked whether HART has the right architecture and modularity to keep growing as one repository. It found that one repository is not the problem. The internal layout is:
+
+- **About 201,000 lines of non-test Python (358,000 with tests) and no named products.** The README lists ten folders. It does not say that they make up a layout control system, an operations system, a public website, documents, and the process tooling that runs the agents.
+- **No domain has one home.** Code is grouped by kind of file, so `tools/` holds most of it. Operations code is in `ops/hart-ops` and `tools/ops`; CATS code in `cats/scripts` and `tools/cats`; JMRI code in `jmri/scripts`, `jmri/layouts/hart/scripts` (174 Python files) and `tools/jmri`; wiring in `docs/wiring` and `tools/wiring`.
+- **`hartlib` is a loop, not a base.** 27 components import it. Its 66 modules sit in one flat package that mixes layout, operations, wiring and host logic, and several read other domains' files directly (`sts_car_codes.py` reads `ops/hart-ops/data`; `coordinator.py` reads a JMRI script; `paths.py` points into `cats/`, `external/lcos-bridge` and `ops/car-cards`).
+- **The process tooling is the size of a product.** `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status` and `.claude/` hold about 36,500 lines of non-test Python beside the railroad code. The slim-down and process-reset waves cut rules and checks but kept this structure.
+
+| Domain | Non-test Python, lines (2026-12-09) |
+|---|---|
+| Layout | 50,800 |
+| Factory | 36,500 |
+| Operations | 25,900 |
+| `hartlib` | 17,000 |
+| Site | 12,700 |
+| Wiring and control | 10,100 |
+
+Splitting into more repositories was considered and not chosen: ADR-019 brought hart-ops back in because the coordination cost of a separate repository was higher than its benefit, and the genuinely separate pieces are already submodules under `external/`.
+
+## Decision
+
+1. **Seven domains.** Each has one home, a list of the files it publishes, and a rule for what it may use.
+
+   | Domain | Home | Publishes | May use |
+   |---|---|---|---|
+   | Core | `hartlib.core`: paths, root, files, errors, XML round-trip, host settings; `tools/env` | the library | nothing of HART |
+   | Layout | `jmri/`, `cats/`, `tools/schematic`, `tools/anyrail`, `tools/signal_twin`; `hartlib.layout` | `tables.xml`, panels, the device and switch masters, signal plans | Core |
+   | Control | `tools/hosts`, `tools/mqtt`, `tools/mqtt-mimic`, `external/lcos-bridge`; `hartlib.control` | the deploy package and stamp | Core; Layout's published files |
+   | Operations | `ops/` (it takes in `tools/ops`), `external/sts-*`, `external/crew-call`; `hartlib.ops` | car inventory, waybills, publications, STS data | Core; Layout's published files |
+   | Wiring and docs | `docs/`, `tools/wiring`; `hartlib.wiring` | wiring documents | Core; Layout's published files |
+   | Site | `www/`, `tools/promo`, `tools/ctc_history` | the public website | any domain's published files; nothing imports from it |
+   | Factory | `factory/` (from `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status`), `.claude/`, `.cursor/`, `.github/`, `wiki/` | checks, the PR flow, dashboards | Core; may read anything; no product code imports it |
+
+   `archive/` belongs to no domain: nothing in it runs. A manifest, `domains.toml`, maps every tracked path to exactly one domain and lists each domain's published files. Where it and this table differ, the manifest wins and this table is corrected.
+2. **Map first, move second.** The domains are declared over today's folders before any file moves. Then the scattered pieces move into their domain's existing folder, one domain per PR: `tools/ops` into `ops/`, `tools/cats` into `cats/`, `tools/jmri` into `jmri/`, `tools/wiring` beside `docs/wiring`, the layout generators last. `jmri/` and `cats/` keep their names.
+3. **Imports point down.** Core imports nothing of HART. A domain's library imports Core and nothing sideways. Product code never imports Factory code. Jython scripts that run inside JMRI still never import `hartlib` (ADR-021).
+4. **Domains meet at published files.** A domain reads another's file only when the owner lists it as published in `domains.toml`. The declarations in `tools/pipeline/map/` record most of these edges today.
+5. **`hartlib` becomes subpackages:** `hartlib.core`, `hartlib.layout`, `hartlib.ops`, `hartlib.wiring` and `hartlib.control`. Callers move one at a time behind re-export shims, which are removed when the last caller has moved. The two-line bootstrap stays.
+6. **The factory gets one top-level folder, `factory/`**, so product and process changes separate in `git log` and in review. `.claude/`, `.cursor/` and `.github/` stay where their tools expect them. Whether parts of it become a plugin repository, as `model-railroad-skills` is, is decided later, once it changes less than weekly.
+7. **One boundary check** reads `domains.toml` and checks Python imports and repo path strings. It fails a PR only for a crossing that PR adds. Today's crossings start in a list that may only shrink.
+8. **Runtime paths do not change.** The deploy package, the JMRI user files and the CATS files on the Pi and Windows hosts keep their layout (ADR-007 amendment of 2026-11-12). Every move shows that the generated outputs and a `tools/hosts/sync_hart_package.sh --stage-only` package are byte-identical before and after.
+
+## Consequences
+
+- The README and `wiki/platform.md` name the seven domains first; a newcomer sees the products before the folders.
+- A new cross-domain dependency is a choice made in `domains.toml`, visible in review, not an accident in a script.
+- Moving a script still needs no edit to its bootstrap lines (they walk up to `tools/hartlib/src`). Old script paths keep thin wrappers for one release, as `cats/scripts/sync_hart_package.sh` does.
+- ADR-007's target root gains `factory/`. ADR-021's "CPython tools use `hartlib`" holds; its modules now sit in subpackages.
+- The work, its lanes and its gates are in [platform-modularity](../projects/platform-modularity.md).
