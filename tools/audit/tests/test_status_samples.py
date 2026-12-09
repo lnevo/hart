@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Host load samples on the status portal's project pages (tools/status/work.py)."""
 
 import sys
 import unittest
