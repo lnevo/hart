@@ -22,15 +22,14 @@ On "go" for a hand-off, run its independent items as parallel agents without bei
 - Copy the [brief template](brief-reference.md#brief-template) and fill it in; keep every line. Write the attribution file first (`handoff-notes.md`, Ship), or `make ready` stops.
 - Every editing agent ships with `make ready`, its only checkpoint; the coordinator lands every PR, after the lane's report. Say which agent and model got each item.
 - Lane agents do not edit `wiki/projects/*.md` (the edit guard refuses it); they put what was built in the PR body, and the coordinator updates the lane's row when it lands the PR. A coordinator that leaves follows [`handoff-notes.md`](handoff-notes.md), "Hand-over".
-- When the owner has asked for workflows, run lanes with the saved `lane` workflow; report cards with `rescore` ([`handoff-notes.md`](handoff-notes.md), "Workflows"). Start one `lane` run per lane, not several lanes in one run: a run returns its PRs only when every lane in it ends, so a ready PR waits on the slowest lane and its ETA passes (code-sweep S4, 2026-12-08).
-- Review a one-off PR (no project) with `lane`, not by hand: `{lanes:[{id:'U-<n>', pr, head, files, brief, agentType}]}` with no project. It reviews, sends each finding to `finding-verifier` and fixes on the same PR, and the PR shows in the status page's Unowned group. Run `/code-review` and `make triage` by hand only on a diff that has no PR yet.
-- A single one-off request stays Unowned. When requests start to batch into several related changes, suggest a project page to the owner once and carry on either way: a project is offered, never required. Work for a project that already has a page names it (`make wt PROJECT= LANE=`).
+- When the owner has asked for workflows, run lanes with the saved `lane` workflow; report cards with `rescore` ([`handoff-notes.md`](handoff-notes.md), "Workflows"). One `lane` run per lane ([`one-off.md`](one-off.md)).
+- One-off requests and PRs with no project: review them with `lane` as lane `U-<pr>`; a project is suggested only when work batches ([`one-off.md`](one-off.md)).
 
 ## While they run
 
 Set each brief's interval by the job's expected length: under about 10 minutes, start and end lines only; 10 to 30 minutes, a line at least every 3 minutes; longer, every 5. The main session keeps the same intervals and logs around each long command. Watch the progress folder (Monitor recipe and logging: [`handoff-notes.md`](handoff-notes.md), "While they run"). Tell the owner only blockers, decisions and merges. Never report a pending agent's result before it arrives.
 
-The coordinator names each lane once with `make wt PROJECT= LANE=` and types only ETAs, blockers and rulings with `make note` ([`dashboard`](../dashboard/SKILL.md) skill). The portal builds itself from logs. A lane session tells the coordinator its plan and each change.
+The coordinator names each lane once with `make wt PROJECT= LANE=` and types only ETAs, blockers and rulings with `make note` ([`dashboard`](../dashboard/SKILL.md) skill). A lane session tells the coordinator its plan and each change.
 
 ## Files other sessions own
 
@@ -38,7 +37,7 @@ The coordinator names each lane once with `make wt PROJECT= LANE=` and types onl
 - Some files are shared by every lane (`tools/pipeline/checks.toml`, `tools/check.sh`, `tools/ci/unit_decls.py`); the coordinator names the session that owns them. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
 - A large diff to a file many branches touch (`checks.toml`, a lane file of `tools/pipeline/map/`) goes after the other open PRs that touch it, never between them.
 - Put each lane's exclusions in its brief, with the reason.
-- Every hand-written brief carries the template's "In flight" line (R54, `make inflight` before the first edit). The `lane` workflow adds it itself. The edit guard warns once per file an agent edits there.
+- Every hand-written brief carries the template's "In flight" line (R54, `make inflight` before the first edit). ([`brief-reference.md`](brief-reference.md), "In flight").
 
 ## Merging
 
@@ -49,7 +48,7 @@ GitHub's auto-merge does the merges; several may land at once, and main's up-to-
 3. Send the coordinator `ready #N`, giving the head commit, what the PR touches and that its review is done.
 4. Wait for `go #N`. If you push again (a fix, an owner's choice, a merge of main by step 2's rule), tell the coordinator the new head and why.
 5. On go: `make land PR=N` (how it runs and its exit codes: [`merging.md`](merging.md)). Send back the merge commit and how main's push run ended. If it ends red, Main red applies (`merging.md`).
-6. In the same message, name what the PR ships: its paths in `tools/hosts/live_paths.txt` (layout hosts) and under `www/` (website). The coordinator runs both deploys, one at a time, and plans the layout deploy with the owner; a lane session does not deploy while others run.
+6. In the same message, name what the PR ships to the layout hosts and the website ([`merging.md`](merging.md), "What a PR ships").
 
 **A merge without a go:** tell the coordinator at once, giving the merge commit, what the PR changed and whether it ships.
 
