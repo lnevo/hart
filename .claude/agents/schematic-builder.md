@@ -2,7 +2,7 @@
 name: schematic-builder
 description: Edits the schematic and panel build code under tools/schematic/, tools/hartlib/ and the Layout Editor scripts. Use for schematic, Layout Editor, panel and device-map changes. Give it one bounded job; it always runs in a worktree.
 model: opus
-maxTurns: 300
+maxTurns: 200
 isolation: worktree
 disallowedTools: Agent, Workflow
 hooks:
