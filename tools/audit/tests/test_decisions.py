@@ -124,6 +124,14 @@ class Ask(Folders):
             self.assertEqual(decisions.project_page("old-job", Path(repo)), page)
             self.assertIsNone(decisions.project_page("process-reset", Path(repo)))
 
+    def test_unowned_work_asks_without_a_page(self) -> None:
+        ev = decisions.ask(
+            decisions.Question("unowned", "Keep the one-off?", ["Yes", "No"]), at=AT, check=never_private
+        )
+        self.assertEqual(ev["project"], "unowned")
+        [listed] = decisions.questions(self.logged(), never_private)
+        self.assertEqual((listed["id"], listed["project"]), (ev["id"], "unowned"))
+
     def test_options_must_be_two_to_six_and_not_empty(self) -> None:
         for options in (("only one",), ("A", ""), tuple("ABCDEFG")):
             with self.subTest(options=options), self.assertRaises(decisions.DecisionError):
@@ -221,11 +229,18 @@ class Portal(Folders):
         self.assertEqual([d["id"] for d in got], [second])
         self.assertEqual(got[0]["options"], ["Yes, one file", "One per project"])
 
-    def test_waiting_leaves_out_an_ask_that_fails_the_public_checks_now(self) -> None:
-        self.ask("Rename the Secret Words page?")
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            self.assertEqual(decisions.waiting(self.logged(), private_if_secret), [])
-        self.assertIn("not shown on the portal", err.getvalue())
+    def test_an_ask_that_fails_the_public_checks_now_is_kept_and_flagged_with_its_text_held_back(self) -> None:
+        did = self.ask("Rename the Secret Words page?")["id"]
+        [shown] = decisions.waiting(self.logged(), private_if_secret)
+        self.assertEqual((shown["id"], shown["flag"]), (did, "it holds the private name"))
+        self.assertEqual(shown["options"], ["Option A", "Option B"])
+        self.assertNotIn("Secret Words", json.dumps(shown))
+        self.assertEqual(decisions.waiting_questions(AT, check=private_if_secret), [shown])
+        [real] = decisions.questions(self.logged(), private_if_secret)
+        self.assertEqual((real["text"], real["flag"]), ("Rename the Secret Words page?", "it holds the private name"))
+        lines = decisions.question_lines([real], decisions.ASK_HEAD)
+        self.assertIn(f"{did} (process-reset P-L27): Rename the Secret Words page? [flagged", lines[1])
+        self.assertEqual(lines[2], "    A. Yes, one file | B. One per project")
 
     def test_the_feed_leaves_out_an_ask_that_fails_the_public_checks_now(self) -> None:
         self.ask("Rename the Secret Words page?")
@@ -296,6 +311,80 @@ class Orient(Folders):
         self.answers.write_text("".join(json.dumps(r) + "\n" for r in lines))
         self.assertEqual([r["id"] for r in decisions.recorded()], ["D1205-0001"])
         self.assertEqual(decisions.orient_lines(now=AT + timedelta(hours=1))[1], "  D1205-0001: A. x")
+
+
+ACTIVE_PAGE = """# Paint job
+
+Status: active
+
+## Waiting on the owner
+
+- Pick the fascia colour? Options: grey | green
+- Move the yard lights before the open house
+- ~~Order the decals~~ done
+"""
+
+
+class Pages(Folders):
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo = Path(self.answers).parent.parent / "repo"
+        (self.repo / "wiki/projects").mkdir(parents=True)
+        (self.repo / "wiki/projects/paint-job.md").write_text(ACTIVE_PAGE)
+        (self.repo / "wiki/projects/old-job.md").write_text(ACTIVE_PAGE.replace("active", "done (2026-12-01)"))
+
+    def test_each_waiting_item_of_an_active_page_becomes_one_ask(self) -> None:
+        added = decisions.sync_pages(repo=self.repo, now=AT)
+        self.assertEqual(len(added), 2)
+        self.assertEqual(decisions.sync_pages(repo=self.repo, now=AT + timedelta(hours=1)), [])
+        got = decisions.questions(self.logged(), never_private)
+        self.assertEqual([q["id"] for q in got], added)
+        self.assertEqual((got[0]["project"], got[0]["text"]), ("paint-job", "Pick the fascia colour?"))
+        self.assertEqual(got[0]["options"], ["grey", "green"])
+        self.assertEqual(got[1]["options"], decisions.PAGE_DEFAULT)
+
+    def test_an_answered_page_item_is_not_asked_again_and_closes_a_twin_ask(self) -> None:
+        first, _ = decisions.sync_pages(repo=self.repo, now=AT)
+        [twin] = [e for e in self.logged() if e["id"] == first]
+        events.append(
+            "ask", twin["text"], at=AT, id="D1205-0bad", **{k: twin[k] for k in ("project", "options", "key")}
+        )
+        self.assertEqual(len(decisions.questions(self.logged(), never_private)), 2)
+        decisions.answer(decisions.Pick(first, "A"), now=AT + timedelta(minutes=1))
+        self.assertEqual(decisions.sync_pages(repo=self.repo, now=AT + timedelta(minutes=2)), [])
+        left = decisions.questions(self.logged(), never_private)
+        self.assertEqual([q["text"] for q in left], ["Move the yard lights before the open house"])
+
+
+class Nudge(Pages):
+    def test_the_session_gets_each_waiting_question_once_and_an_answered_one_drops(self) -> None:
+        did = self.ask("Keep one answers file?")["id"]
+        first = decisions.nudge("session-1", now=AT, repo=self.repo)
+        self.assertIn("AskUserQuestion", first[0])
+        self.assertEqual(sum(ln.startswith("  D") for ln in first), 3)
+        self.assertEqual(decisions.nudge("session-1", now=AT + timedelta(minutes=1), repo=self.repo), [])
+        decisions.answer(decisions.Pick(did, "A"), now=AT + timedelta(minutes=2))
+        other = decisions.nudge("session-2", now=AT + timedelta(minutes=3), repo=self.repo)
+        self.assertEqual(sum(ln.startswith("  D") for ln in other), 2)
+        self.assertFalse(any(did in ln for ln in other), other)
+
+    def test_orient_lists_the_waiting_questions_and_not_an_answered_one(self) -> None:
+        did = self.ask("Keep one answers file?")["id"]
+        lines = decisions.orient_lines(now=AT + timedelta(minutes=1))
+        self.assertTrue(lines[0].startswith("Owner questions waiting (1;"), lines)
+        self.assertIn(f"  {did} (process-reset P-L27): Keep one answers file?", lines)
+        decisions.answer(decisions.Pick(did, "B"), now=AT + timedelta(minutes=2))
+        lines = decisions.orient_lines(now=AT + timedelta(minutes=3))
+        self.assertTrue(lines[0].startswith("Owner answers"), lines)
+
+    def test_the_hook_payload_names_the_session_and_a_bad_payload_still_lists(self) -> None:
+        self.ask("Keep one answers file?")
+        with mock.patch.dict(os.environ, {"HART_REPO": str(self.repo)}):
+            for raw in ('{"session_id": "abc/../x"}', "not json"):
+                with self.subTest(raw=raw), contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(decisions.hook(raw), 0)
+                self.assertIn("AskUserQuestion", out.getvalue())
+        self.assertEqual(sorted(p.name for p in (self.answers.parent / "shown").iterdir()), ["abc_.._x", "unknown"])
 
 
 if __name__ == "__main__":
