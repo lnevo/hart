@@ -32,8 +32,6 @@ def words(path: Path) -> int:
     return len(path.read_text(encoding="utf-8", errors="replace").split()) if path.is_file() else 0
 
 
-
-
 def broken_md_links(root: Path) -> int:
     bad = 0
     for rel in tracked(root, "wiki/**/*.md", "wiki/*.md", "docs/**/*.md", "docs/*.md", "AGENTS.md", "*/AGENTS.md"):
@@ -173,8 +171,6 @@ def _counts(kind: Mapping[str, Any]) -> list[int]:
     return [len(v) if isinstance(v, list) else int(v) for k, v in kind.items() if k in keys and v]
 
 
-
-
 def ci(root: Path) -> dict[str, float]:
     fields = "conclusion,createdAt,updatedAt,status"
     raw = run(["gh", "run", "list", "--limit", "100", "--workflow", "check", "--json", fields], root)
@@ -221,8 +217,6 @@ def outcomes(root: Path, since: date) -> dict[str, float]:
         "general_purpose_share": launches["chosen"]["general_purpose"] / total,
         "stops_per_100_launches": 100 * stops / total,
     }
-
-
 
 
 def machine(root: Path) -> dict[str, float]:
