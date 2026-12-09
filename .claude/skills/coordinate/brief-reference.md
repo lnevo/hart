@@ -26,7 +26,7 @@ A subagent stops at its turn limit, `maxTurns` in its `.claude/agents/*.md` fron
 
 A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-11-28).
 
-**Every brief carries the Run budget line**, a read-only one too (advisor, repo-auditor, a review): 17 of the 18 turn-limit stops from 2026-12-01 to 12-07 came from briefs with none, five of them read-only surveys. A survey of "every" rule, check or file names how many it reads, or splits by area. A stopped lane is launched again with only what its report says is left, never the same brief: one generator lane stopped twice on one brief (AX-L2).
+**Every brief carries the Run budget line**, a read-only one too (advisor, repo-auditor, a review): 17 of the 18 turn-limit stops from 2026-12-01 to 12-07 came from briefs with none, five of them read-only surveys. A survey of "every" rule, check or file names how many it reads, or splits by area. A stopped lane is launched again with only what its report says is left, never the same brief: one generator lane stopped twice on one brief (AX-L2). Launch that rest as a new agent, not by messaging the stopped one: a resumed agent re-reads its whole context every turn, and the long runs are where the tokens go (the four building agents' limit went from 300 to 200 on 2026-12-09, after six code-sweep lanes of 140 to 360 turns took about two thirds of schematic-builder's tokens).
 
 A lane that runs `make panels` or SML discovery and also reviews its PR is two lanes: one builds and stops at `make ready`, then a lander runs the remote check and the review. The brief states the lane's estimate.
 

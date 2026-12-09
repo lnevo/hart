@@ -2,7 +2,7 @@
 name: process-engineer
 description: Changes the agent and CI process under tools/agent/, tools/ci/, .claude/hooks/, .github/ and the Makefile (make ready, land, wt, capacity, guards, CI jobs), with their tests (tools/audit/tests/test_guards*.py, tools/ci/tests/). Use for a process, guard or CI fix instead of general-purpose. A guard change takes a test and a high review. Give it one bounded job; it always runs in a worktree.
 model: opus
-maxTurns: 300
+maxTurns: 200
 isolation: worktree
 disallowedTools: Agent, Workflow
 hooks:

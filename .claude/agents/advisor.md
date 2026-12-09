@@ -2,7 +2,7 @@
 name: advisor
 description: Read-only second opinion from Fable on one small, hard problem (a signalling rule, a data-model choice, an edge case). Give it the problem, the facts and files, the rulings it must keep, and the options already tried. It returns a recommendation with its reasoning and the cases it checked; it does not edit.
 model: fable
-maxTurns: 150
+maxTurns: 80
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow
 hooks:
   PreToolUse:
