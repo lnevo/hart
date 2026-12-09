@@ -38,3 +38,11 @@ A merge is clean when no break names its PR, or its branch before it merged. Stu
 - `/status/` is behind HTTP basic auth and `noindex`: the network page shows LAN addresses and device names. Its data is never committed.
 - The network data is the network project's (`~/dev/net`, `out/netdata.json`, `schema` 1). Its field names are a contract with `site/net/index.html`; that project raises `schema` for a rename and says which fields changed. HART never edits that project's files, and it never builds pages.
 - Change a page: edit `tools/status/site/`, preview with `python3 tools/status/build.py <scratchpad>/st/out --from-checkout --no-sample` served on 127.0.0.1, and show the owner on the real page after the merge.
+
+## Unowned
+
+Agent work no project takes (an open `agent/*` PR with no Lane line, a live agent worktree no project event names, a `lane` run with no project) shows as the Unowned project while any of it is open; its notes use `make note PROJECT=unowned LANE=U-<pr>`.
+
+## Timeline gaps
+
+The project timeline cuts out any gap of more than 90 minutes with no lane on it and labels the break with its length, so a run of a day or more stays readable (2026-12-01).
