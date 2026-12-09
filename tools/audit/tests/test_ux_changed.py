@@ -36,7 +36,12 @@ def tree(head: dict[str, str], base: dict[str, str]) -> ux_changed.Show:
 
 def run(head: dict[str, str], base: dict[str, str], changed: list[str]) -> tuple[list[str], list[str]]:
     return ux_changed.check(
-        changed, "base", tree(head, base), lambda: sorted(p for p in head if p.endswith(".html")), AREAS
+        changed,
+        "base",
+        tree(head, base),
+        lambda: sorted(p for p in head if p.endswith(".html")),
+        AREAS,
+        disk=lambda f: None,
     )
 
 
@@ -63,9 +68,7 @@ class Faults(unittest.TestCase):
         self.assertEqual(
             ["broken link ../maps/index.html#yard"], self.faults(GOOD, {"www/maps/index.html": None})["navigation"]
         )
-        self.assertEqual(
-            ["no id for ../maps/index.html#nvl"], self.faults(GOOD.replace("#yard", "#nvl"))["navigation"]
-        )
+        self.assertEqual(["no id for ../maps/index.html#nvl"], self.faults(GOOD.replace("#yard", "#nvl"))["navigation"])
 
     def test_three_h2s_need_a_jump_list(self) -> None:
         three = GOOD.replace("</main>", "<h2>A</h2><h2>B</h2><h2>C</h2></main>")
@@ -115,6 +118,12 @@ class Ratchet(unittest.TestCase):
 
 
 class Skip(unittest.TestCase):
+    def test_a_link_to_a_file_the_build_writes_is_not_broken(self) -> None:
+        page = GOOD.replace("../maps/index.html#yard", "../library/pipeline-map.html")
+        disk = {"www/library/pipeline-map.html": "<html></html>"}.get
+        got = ux_changed.check(["www/crew/index.html"], "b", tree({"www/crew/index.html": page}, {}), list, AREAS, disk)
+        self.assertEqual([], got[0])
+
     def test_a_branch_with_no_www_change_skips_in_milliseconds(self) -> None:
         out = io.StringIO()
         start = time.perf_counter()

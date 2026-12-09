@@ -180,17 +180,22 @@ def page_of(html: str) -> Page:
 
 def git_show(commit: str, path: str) -> str | None:
     done = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{path}"], capture_output=True, check=False)
-    if done.returncode == 0:
-        return done.stdout.decode("utf-8", "replace")
-    # why: the site build writes some link targets (library/pipeline-map.html, media); one on disk is not broken
-    on_disk = ROOT / path
-    return on_disk.read_text(encoding="utf-8", errors="replace") if on_disk.is_file() else None
+    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+
+
+def on_disk(path: str) -> str | None:
+    file = ROOT / path
+    return file.read_text(encoding="utf-8", errors="replace") if file.is_file() else None
+
+
+class GitError(Exception):
+    pass
 
 
 def git_lines(*args: str) -> list[str]:
     done = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=False)
     if done.returncode != 0:
-        raise SystemExit(f"ux-changed: git {' '.join(args)}: {done.stderr.strip()[:200]}")
+        raise GitError(f"git {' '.join(args)}: {done.stderr.strip()[:200]}")
     return done.stdout.split()
 
 
@@ -204,8 +209,17 @@ def pages_loading(assets: set[str], pages: Iterable[str], show: Callable[[str], 
 
 
 def check(
-    changed: Iterable[str], base: str, show: Show, all_pages: Callable[[], list[str]], areas: Mapping[str, Any]
+    changed: Iterable[str],
+    base: str,
+    show: Show,
+    all_pages: Callable[[], list[str]],
+    areas: Mapping[str, Any],
+    disk: Callable[[str], str | None] = on_disk,
 ) -> tuple[list[str], list[str]]:
+    # why: the build writes some link targets (pipeline-map.html, media); a page is read from git only, so a new one has no base
+    def target_of(commit: str) -> Callable[[str], str | None]:
+        return lambda f: show(commit, f) or disk(f)
+
     www = [p for p in changed if p.startswith(WWW)]
     pages = {p for p in www if PAGE.search(p)}
     assets = {p for p in www if ASSET.search(p)}
@@ -223,9 +237,9 @@ def check(
         now = show("HEAD", page)
         if now is None:
             continue  # why: a deleted page has nothing to measure
-        head = faults(page, now, lambda f: show("HEAD", f), areas)
+        head = faults(page, now, target_of("HEAD"), areas)
         was = show(base, page)
-        before = faults(page, was, lambda f: show(base, f), areas) if was is not None else None
+        before = faults(page, was, target_of(base), areas) if was is not None else None
         for area in AREAS:
             if before is None and head[area]:
                 failures.append(f"{page}: new page, {area}: " + "; ".join(head[area][:4]))
@@ -242,15 +256,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--base", help="the commit to compare with (default: the merge base with origin/main)")
     ap.add_argument("paths", nargs="*", help="changed paths (default: the branch's changes since the base)")
     a = ap.parse_args(argv)
-    base = a.base or git_lines("merge-base", "HEAD", "origin/main")[0]
-    changed = a.paths or git_lines("diff", "--name-only", base, "HEAD")
-    if not any(p.startswith(WWW) and (PAGE.search(p) or ASSET.search(p)) for p in changed):
-        print("ux-changed: no www/ page, CSS or JS changed; skipped")
-        return 0
-    areas = tomllib.loads(RUBRIC.read_text(encoding="utf-8"))["areas"]
-    failures, notes = check(
-        changed, base, git_show, lambda: git_lines("ls-files", "www/*.html", "www/**/*.html"), areas
-    )
+    try:
+        base = a.base or git_lines("merge-base", "HEAD", "origin/main")[0]
+        changed = a.paths or git_lines("diff", "--name-only", base, "HEAD")
+        if not any(p.startswith(WWW) and (PAGE.search(p) or ASSET.search(p)) for p in changed):
+            print("ux-changed: no www/ page, CSS or JS changed; skipped")
+            return 0
+        areas = tomllib.loads(RUBRIC.read_text(encoding="utf-8"))["areas"]
+        failures, notes = check(
+            changed, base, git_show, lambda: git_lines("ls-files", "www/*.html", "www/**/*.html"), areas
+        )
+    except (GitError, OSError, tomllib.TOMLDecodeError, KeyError, IndexError) as err:
+        print(f"ux-changed: {err}", file=sys.stderr)
+        return 2
     for line in notes:
         print(f"ux-changed: {line}")
     if failures:
