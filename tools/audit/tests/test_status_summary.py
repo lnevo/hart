@@ -181,6 +181,20 @@ class CardGradesTest(unittest.TestCase):
     def test_no_scores_is_no_cards(self):
         self.assertEqual(summary.card_grades(None), [])
 
+    def test_the_days_measure_is_the_headline(self):
+        # why: 2026-12-09: the home page chips kept the recorded score after the Work page moved to the day's measure
+        daily = {
+            "at": "2026-12-03T12:00:00-05:00",
+            "cards": {"ux": {"value": 8.4567}, "code": {"value": 2.0, "incomplete": ["x"]}},
+        }
+        got = {c["id"]: (c["value"], c["trend"]) for c in summary.card_grades(SCORES, daily)}
+        self.assertEqual(got["ux"], (8.457, "up"))  # why: compared with the last recorded day before the measure
+        self.assertEqual(got["code"], (3.3, "up"))  # why: an incomplete measure falls back to the recorded score
+        self.assertEqual(
+            summary.card_now(SCORES["categories"][1], daily), {"value": 8.457, "date": "2026-12-03", "measured": True}
+        )
+        self.assertEqual(summary.card_now(SCORES["categories"][1], None)["measured"], False)
+
 
 class MainStateTest(unittest.TestCase):
     def test_green_red_running_and_unknown(self):
