@@ -64,8 +64,9 @@ def _in_absent_submodule(root: Path, full: Path) -> bool:
     return len(top) == 2 and top[0] == "external" and not any((root / top[0] / top[1]).iterdir())
 
 
-def stale_project_pages(root: Path, days: int = 14) -> int:
-    head = int(run(["git", "log", "-1", "--format=%ct"], root).strip() or 0)
+def stale_project_pages(root: Path, days: int = 14, clock: int | None = None) -> int:
+    # why: the PR gate passes one clock (head's commit time) to both sides, so base and head age pages alike
+    head = clock if clock is not None else int(run(["git", "log", "-1", "--format=%ct"], root).strip() or 0)
     stale = 0
     for rel in tracked(root, "wiki/projects/*.md"):
         if rel.endswith("README.md"):
@@ -127,8 +128,8 @@ def tested_share(root: Path) -> float:
     return sum(1 for p in graded if Path(p).stem in seen["tested"]) / max(len(graded), 1)
 
 
-def data(root: Path) -> dict[str, float]:
-    rows = list(csv.DictReader((root / "docs/data/entities.csv").open(encoding="utf-8")))
+def data(root: Path, live: bool = True) -> dict[str, float]:
+    rows = list(csv.DictReader(io.StringIO((root / "docs/data/entities.csv").read_text(encoding="utf-8"))))
     paths = [m.split(" ")[0] for m in (r["master"] for r in rows)]
     in_repo = [p for p in paths if "/" in p and not p.startswith("the ")]
     exists = [p for p in in_repo if (root / p).exists()]
@@ -155,7 +156,7 @@ def data(root: Path) -> dict[str, float]:
         "spreadsheet_readers": len(readers),
         **({"sidecars_pass_share": int(passed[1]) / int(passed[2])} if passed else {}),
         **({"retired_key_problems": int(retired[1])} if retired else {}),
-        **drift(root),
+        **(drift(root) if live else {}),
     }
 
 

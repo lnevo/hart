@@ -94,6 +94,7 @@ from ready_tools import (  # noqa: E402,F401
     LOG_DIR,
     PRIVATE_GATE,
     REGENERATE,
+    REPORT_CARDS,
     UX_CHANGED,
     GhRun,
     Step,
@@ -437,6 +438,8 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     run_steps(repo, tools.checks, touched, tools.say)
     if tools.ux_changed:
         run_steps(repo, [tools.ux_changed], touched, tools.say)
+    if tools.report_cards:
+        run_steps(repo, [tools.report_cards], touched, tools.say)
     run_steps(repo, tools.data_tests, touched, tools.say)
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
