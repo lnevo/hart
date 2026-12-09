@@ -1,7 +1,7 @@
 """sml_handoff.py (part of signal_coordinator.py): mast Holds that fail, and the Disable worker's busy flag.
 
 Run against an in-memory JMRI (jmri_fake), with the Hold wait and worker threads of
-test_signal_coordinator_behaviour.Sequences; nothing reaches a broker.
+sigcoord_fixture.SequencesBase; nothing reaches a broker.
 """
 
 from __future__ import annotations
@@ -17,15 +17,15 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
 import jmri_fake as jf  # noqa: E402
-import test_signal_coordinator_behaviour as base  # noqa: E402
+import sigcoord_fixture as base  # noqa: E402
 
 
 class HeldMasts(unittest.TestCase):
-    setUp = base.Sequences.setUp
-    own = base.Sequences.own
-    enroll = base.Sequences.enroll
-    sent = base.Sequences.sent
-    run_disable = base.Sequences.run_disable
+    setUp = base.SequencesBase.setUp
+    own = base.SequencesBase.own
+    enroll = base.SequencesBase.enroll
+    sent = base.SequencesBase.sent
+    run_disable = base.SequencesBase.run_disable
 
     def add_stuck_mast(self) -> jf.FakeMast:
         """A second Digicon mast, listed first, whose setHeld always raises."""
