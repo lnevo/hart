@@ -53,6 +53,7 @@ MAX_CELL_WORDS = 80
 DESCRIBED = ("**/.claude/skills/*/SKILL.md", ".claude/agents/*.md")
 # why: a skill in a folder's own .claude/skills/ is offered only after that folder is touched (checks-and-remote.md)
 ROOT_SKILLS = ".claude/skills/"
+ROOT_SKILL = re.compile(r"\.claude/skills/[^/]+/SKILL\.md")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.S)
 DESCRIPTION = re.compile(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", re.M)
 MAX_DESCRIPTION_WORDS = 60
@@ -372,7 +373,7 @@ def nested_skills(rels: list[str]) -> list[str]:
         f"{rel}: a skill in a folder's own .claude/skills/ is offered only after the session reads or edits a file in "
         f"that folder, so work that starts elsewhere never sees it; move it to {ROOT_SKILLS}<name>/SKILL.md"
         for rel in rels
-        if rel.endswith("/SKILL.md") and not rel.startswith(ROOT_SKILLS)
+        if rel.endswith("/SKILL.md") and not ROOT_SKILL.fullmatch(rel)
     ]
 
 

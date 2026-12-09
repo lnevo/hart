@@ -94,6 +94,12 @@ class NestedSkills(unittest.TestCase):
         self.assertIn("move it to .claude/skills/", found[0])
         self.assertIn("offered only after the session reads or edits a file in that folder", found[0])
 
+    def test_a_skill_nested_under_a_root_skill_fails(self) -> None:
+        nested = ".claude/skills/foo/.claude/skills/bar/SKILL.md"
+        found = DOCS.nested_skills([nested, REL])
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].startswith(nested))
+
     def test_root_skills_and_agents_pass(self) -> None:
         self.assertEqual(DOCS.nested_skills([REL, ".claude/agents/advisor.md"]), [])
 
