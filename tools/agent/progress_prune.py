@@ -3,14 +3,14 @@
 
   progress_prune.py [--dry-run]   move each done lane's file to .claude/progress/archive/<date>/ (its last change)
 
-A progress file is any file (no folder or link) directly in .claude/progress/ whose name does not start with ".";
-its topic is its name without .dash.jsonl, or else without its last extension. One untouched for WEEK is archived
-whatever uses its topic. Another is archived when it is untouched for STALE (LONG_STALE for a dashboard, .dash.jsonl,
-or a name that holds one of LONG_WORDS, which a later session reads back) and no name in use matches its topic. The
-names in use are each worktree's folder name and branch (last part after /), each open PR's head branch (last
-part), each page in wiki/projects/ whose Status is active (the main checkout's and every worktree's copy) and the
-branch of each Claimed line on one. A name matches a topic when they are equal, or one is the other followed by "-"
-and more (the active page data-masters keeps data-masters-L3.md).
+A progress file is any file or folder (no link, not archive/) in .claude/progress/ not named ".*"; its topic is a
+folder's name, or a file's without .dash.jsonl or else its last extension. A folder's last change is the newest of
+it and all inside it; it never goes early (TOUCHED). One untouched for WEEK goes whatever uses its topic. Another
+goes when untouched for STALE (LONG_STALE for a dashboard, .dash.jsonl, or a name holding one of LONG_WORDS, which a
+later session reads back) and no name in use matches its topic. The names in use are each worktree's folder name and
+branch (last part after /), each open PR's head branch (last part), each page in wiki/projects/ whose Status is
+active (the main checkout's and every worktree's copy) and the branch of each Claimed line on one. A name matches a
+topic when they are equal, or one is the other followed by "-" and more (active data-masters keeps data-masters-L3).
 
 An active page keeps a lane's file (its topic is the page's name, "-" and the lane, such as data-masters-L3) only
 until that lane merged: a merged PR's head branch ends in the topic (agent/claude/data-masters-l3, any case), or a
@@ -79,20 +79,39 @@ class PruneError(RuntimeError):
 class ProgressFile:
     path: Path
     topic: str
-    changed: datetime  # the file's last change, UTC
+    changed: datetime  # the file's last change (a folder's: the newest of it and anything inside it), UTC
+    folder: bool = False
 
 
 def progress_files(folder: Path) -> list[ProgressFile]:
-    """The progress files directly in `folder`, sorted by name; folders and links are left alone."""
+    """The progress files and folders directly in `folder`, sorted by name; links and ARCHIVE are left alone."""
     if not folder.is_dir():
         return []
     found = []
     for path in sorted(folder.iterdir()):
-        if path.name.startswith(".") or path.is_symlink() or not path.is_file():
+        if path.name.startswith(".") or path.is_symlink():
             continue
-        changed = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
-        found.append(ProgressFile(path, split_name(path.name)[0], changed))
+        if path.is_file():
+            changed = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+            found.append(ProgressFile(path, split_name(path.name)[0], changed))
+        elif path.is_dir() and path.name != ARCHIVE:
+            newest = newest_change(path)
+            if newest is not None:
+                found.append(ProgressFile(path, path.name, datetime.fromtimestamp(newest, timezone.utc), True))
     return found
+
+
+def newest_change(folder: Path) -> float | None:
+    # why: a folder is in use while anything inside it changes; None (a part cannot be read) keeps the folder
+    errors: list[OSError] = []
+    try:
+        newest = folder.lstat().st_mtime
+        for top, dirs, names in os.walk(folder, onerror=errors.append):
+            for name in dirs + names:
+                newest = max(newest, os.lstat(os.path.join(top, name)).st_mtime)
+    except OSError:
+        return None
+    return None if errors else newest
 
 
 def split_name(name: str) -> tuple[str, str]:
@@ -296,6 +315,15 @@ def move(path: Path, day: Path) -> Path:
     while True:
         target = free_name(day, path.name, n)
         try:
+            if path.is_dir() and not path.is_symlink():
+                # why: mkdir claims the name or fails; rename then replaces only the empty folder this call made
+                os.mkdir(target)
+                try:
+                    os.rename(path, target)
+                except OSError:
+                    os.rmdir(target)
+                    raise
+                return target
             os.link(path, target)
         except FileExistsError:
             n += 1
@@ -325,7 +353,9 @@ def prune_recent(files: list[ProgressFile], trees: list[Worktree], now: datetime
     main = trees[0].path
     folder = Path(main) / PROGRESS
     stale = done(files, set(), now)
-    fresh = [f for f in files if f not in stale and stale_after(f) == STALE]
+    fresh = [
+        f for f in files if f not in stale and stale_after(f) == STALE and not f.folder
+    ]  # why: a folder waits STALE
     recent = merged_prs(main, limit=RECENT_MERGED, state="closed") if fresh else None
     heads = recent.heads if recent is not None else frozenset()
     agents = KnownAgents(agent_names(Path(main)), read_only_agents(Path(main)))
@@ -438,7 +468,7 @@ def finished_run(agent: str, transcript: str, folders: list[Path], since: float 
         f
         for folder in dict.fromkeys(folders)
         for f in progress_files(folder / PROGRESS)
-        if f.path.name.lower() in named and (since is None or f.path.stat().st_mtime >= since)
+        if not f.folder and f.path.name.lower() in named and (since is None or f.path.stat().st_mtime >= since)
     ]
     return archive(files, folders[0] / PROGRESS, dry_run=False)
 
