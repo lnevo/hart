@@ -40,3 +40,7 @@ A branch becomes a PR only after these pass on it, in order. A lane runs steps 1
 The remote box holds private files GitHub CI lacks (the AnyRail plan), so a remote pass does not prove CI will pass: run plan-reading tests without the plan too.
 
 The owner's decisions on the gates (docs-only and light PRs, when the full remote run applies, batching lanes into fewer PRs) are in [`pr-gates.md`](pr-gates.md).
+
+## What a PR ships
+
+In the same message, name what the PR ships: its paths in `tools/hosts/live_paths.txt` (layout hosts) and under `www/` (website). The coordinator runs both deploys, one at a time, and plans the layout deploy with the owner; a lane session does not deploy while others run.
