@@ -8,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import types
 import unittest
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -23,8 +22,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent")
 import events  # noqa: E402
 import owner_notify as N  # noqa: E402
-
-REAL_LOAD_DECISIONS = N.load_decisions
 
 NOW = datetime.fromisoformat("2026-12-05T22:00:00-05:00")
 
@@ -44,48 +41,6 @@ class Recorder:
             if part in " ".join(args):
                 return answer
         return done()
-
-
-class Decisions(unittest.TestCase):
-    def test_no_list_gives_nothing(self) -> None:
-        self.assertEqual(N.decisions_waiting(None), [])
-
-    def test_each_waiting_decision_is_one_notice(self) -> None:
-        found = N.decisions_waiting([{"id": "d1"}, "d2", {"question": "no id"}])
-        self.assertEqual([n.key for n in found], ["decision:d1", "decision:d2"])
-        self.assertTrue(all(n.trigger == "decision" for n in found))
-
-    def test_the_p_l27_module_is_read_when_present_and_skipped_when_absent(self) -> None:
-        with mock.patch.dict(sys.modules, {"decisions": None}):
-            self.assertIsNone(N.load_decisions(NOW))
-        fake = types.ModuleType("decisions")
-        fake.waiting = lambda evs: [{"id": "d9", "seen": len(evs)}]  # type: ignore[attr-defined]
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_EVENTS_DIR": tmp}):
-            with mock.patch.dict(sys.modules, {"decisions": fake}):
-                self.assertEqual(N.load_decisions(NOW), [{"id": "d9", "seen": 0}])
-
-    def test_the_real_module_gets_the_event_log_and_lists_an_open_ask(self) -> None:
-        import decisions
-
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_EVENTS_DIR": tmp}):
-            with mock.patch.object(decisions, "name_check", return_value=lambda text: False):
-                ask = {"id": "D1203-abcd", "project": "process-reset", "options": ["Yes", "No"]}
-                events.append("ask", "Keep one answers file?", at=NOW - timedelta(days=2), **ask)
-                old = {**ask, "id": "D1026-0000"}
-                events.append("ask", "Older than the lookback", at=NOW - timedelta(days=40), **old)
-                found = N.decisions_waiting(N.load_decisions(NOW))
-                self.assertEqual([n.key for n in found], ["decision:D1203-abcd"])
-                events.append("answer", "A", at=NOW - timedelta(days=1), id="D1203-abcd")
-                self.assertEqual(N.load_decisions(NOW), [])
-
-    def test_a_missing_import_inside_the_module_is_an_error_not_an_absent_list(self) -> None:
-        inner = ModuleNotFoundError("No module named 'yaml'", name="yaml")
-        with mock.patch.object(N.importlib, "import_module", side_effect=inner):
-            with self.assertRaises(ModuleNotFoundError):
-                N.load_decisions(NOW)
-        with mock.patch.object(N.importlib, "import_module", side_effect=ImportError("cannot import name x")):
-            with self.assertRaises(ImportError):
-                N.load_decisions(NOW)
 
 
 def run_of(ident: int, conclusion: str, event: str = "push") -> dict[str, Any]:
@@ -297,11 +252,11 @@ class Deliver(unittest.TestCase):
 
     def test_a_key_with_spaces_travels_as_one_key(self) -> None:
         run = Recorder()
-        N.deliver(N.decisions_waiting(["pick a\tcolour <x>"]), set(), False, run)
+        N.deliver([N.Notice("decision", "decision:pick a\tcolour <x>", "x")], set(), False, run)
         self.assertIn("keys=decision:pick_a_colour_x_", run.calls[0])
         self.assertEqual(N.given(self.logged()), {"decision:pick_a_colour_x_"})
         again = Recorder()
-        N.deliver(N.decisions_waiting(["pick a\tcolour <x>"]), N.given(self.logged()), False, again)
+        N.deliver([N.Notice("decision", "decision:pick a\tcolour <x>", "x")], N.given(self.logged()), False, again)
         self.assertEqual(again.calls, [])
 
     def test_a_failed_workflow_run_is_tried_again_next_time(self) -> None:
@@ -351,7 +306,7 @@ class Check(unittest.TestCase):
         for patch in (
             mock.patch.dict(os.environ, env),
             mock.patch.object(N, "running_projects", return_value=set()),
-            mock.patch.object(N, "load_decisions", return_value=[{"id": "d1"}]),
+            mock.patch.object(N, "guard_repeats", return_value=[N.Notice("guard-repeat", "guard:d1", "x")]),
         ):
             patch.start()
             self.addCleanup(patch.stop)
@@ -372,46 +327,35 @@ class Check(unittest.TestCase):
         return any(c[:3] == ["gh", "workflow", "run"] for c in run.calls)
 
     def test_a_dispatch_the_workflow_dropped_is_sent_again(self) -> None:
-        events.append("notice", "x", at=NOW - timedelta(hours=2), key="decision:d1", github="sent")
+        events.append("notice", "x", at=NOW - timedelta(hours=2), key="guard:d1", github="sent")
         self.assertTrue(self.dispatched(self.run_check("")))
 
     def test_a_notice_on_the_issue_is_not_sent_again_after_the_window(self) -> None:
-        run = self.run_check("<!-- owner-notice key=decision:d1 -->")
+        run = self.run_check("<!-- owner-notice key=guard:d1 -->")
         self.assertFalse(self.dispatched(run))
 
-    def test_an_open_ask_in_the_event_log_reaches_the_owner(self) -> None:
-        import decisions
-
+    def test_an_open_ask_is_not_sent_through_github(self) -> None:
+        # why: decision 4 of wiki/projects/housekeeping-rest.md: the session the owner talks to asks it instead
         events.append("ask", "Keep one answers file?", at=NOW - timedelta(days=1), id="D1204-beef", options=["A", "B"])
-        with (
-            mock.patch.object(N, "load_decisions", REAL_LOAD_DECISIONS),
-            mock.patch.object(decisions, "name_check", return_value=lambda text: False),
-        ):
+        with mock.patch.object(N, "guard_repeats", return_value=[]):
             lines = N.check(True, NOW, Recorder({"pr list": done("[]"), "run list": done("[]")}), "o/r")
-        self.assertFalse(any("decisions not read" in ln for ln in lines), lines)
-        self.assertTrue(any("D1204-beef" in ln for ln in lines), lines)
-
-    def test_a_broken_decisions_module_is_reported(self) -> None:
-        with mock.patch.object(N, "load_decisions", side_effect=ModuleNotFoundError("yaml", name="yaml")):
-            lines = N.check(True, NOW, Recorder({"pr list": done("[]"), "run list": done("[]")}), "o/r")
-        self.assertTrue(any("decisions not read" in ln for ln in lines), lines)
-        self.assertFalse(any("no decision list" in ln for ln in lines), lines)
+        self.assertFalse(any("D1204-beef" in ln or "decision" in ln for ln in lines), lines)
 
     def test_an_unreadable_issue_keeps_sent_keys_delivered(self) -> None:
-        events.append("notice", "x", at=NOW - timedelta(hours=2), key="decision:d1", github="sent")
+        events.append("notice", "x", at=NOW - timedelta(hours=2), key="guard:d1", github="sent")
         run = Recorder({"state=all": done(code=1, stderr="403"), "pr list": done("[]"), "run list": done("[]")})
         lines = N.check(False, NOW, run, "o/r")
         self.assertFalse(self.dispatched(run))
         self.assertTrue(any("issue not read" in ln for ln in lines), lines)
 
     def test_a_closed_issue_still_counts_its_keys(self) -> None:
-        events.append("notice", "x", at=NOW - timedelta(hours=2), key="decision:d1", github="sent")
-        run = self.run_check("<!-- owner-notice key=decision:d1 -->")
+        events.append("notice", "x", at=NOW - timedelta(hours=2), key="guard:d1", github="sent")
+        run = self.run_check("<!-- owner-notice key=guard:d1 -->")
         self.assertTrue(any("issues?state=all" in " ".join(c) for c in run.calls), run.calls)
         self.assertFalse(self.dispatched(run))
 
     def test_without_any_issue_sent_keys_are_not_sent_again(self) -> None:
-        events.append("notice", "x", at=NOW - timedelta(hours=2), key="decision:d1", github="sent")
+        events.append("notice", "x", at=NOW - timedelta(hours=2), key="guard:d1", github="sent")
         run = Recorder({"state=all": done(""), "pr list": done("[]"), "run list": done("[]")})
         N.check(False, NOW, run, "o/r")
         self.assertFalse(self.dispatched(run))
