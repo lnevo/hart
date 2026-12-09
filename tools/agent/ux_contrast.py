@@ -131,58 +131,59 @@ def flat_rgb(box: dict[str, Any]) -> tuple[int, int, int] | None:
     return None if got is None else (round(got[0]), round(got[1]), round(got[2]))
 
 
+def look(tab: Any, sel: str, known: dict[str, float]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    # why: a node with a known key is returned undrawn (shot None) and nothing on the page was hidden for it
+    hidden = True
+    try:
+        with ux_timing.phase("contrast text box"):
+            box = tab.eval(f"__ux.textBox({json.dumps(sel)}, {json.dumps(sorted(known))})")
+        hidden = not box.get("known")
+        if box.get("why") or not hidden:
+            return box, None
+        with ux_timing.phase("contrast screenshot"):
+            shot = tab.send(
+                "Page.captureScreenshot", {"format": "png", "clip": clip(box), "captureBeyondViewport": False}
+            )
+        return box, shot
+    finally:
+        if hidden:
+            with ux_timing.phase("contrast show text"):
+                tab.eval("__ux.showText()")
+
+
+def verdict(box: dict[str, Any], shot: dict[str, Any]) -> tuple[float, list[tuple[int, int, int]]] | str:
+    fg = parse_color(box["color"])
+    if fg is None:
+        return "colour not rgb"
+    try:
+        with ux_timing.phase("contrast decode"):
+            pixels = decode_png(base64.b64decode(shot.get("data", "")))[2]
+    except (PngError, zlib.error, ValueError, struct.error) as err:
+        return f"screenshot: {err}"
+    if not pixels:
+        return "no pixels"
+    with ux_timing.phase("contrast judge"):
+        return round(judge(fg, pixels), 2), pixels
+
+
 def sample(tab: Any, targets: list[Any], reuse: bool = True) -> dict[str, Any]:
     out: dict[str, Any] = {"judged": [], "undecided": {}}
     # why: a key's verdict (ux_probe.js flatBehind) is kept once a drawn node showed only that flat colour behind it
-
     known: dict[str, float] = {}
-
-    def undecided(why: str) -> None:
-        out["undecided"][why] = out["undecided"].get(why, 0) + 1
-
     for target in targets:
-        if not (isinstance(target, list) and len(target) == 1 and isinstance(target[0], str)):
-            undecided("in a frame or shadow root")
+        got: tuple[float, list[tuple[int, int, int]]] | str = "in a frame or shadow root"
+        box: dict[str, Any] = {}
+        if isinstance(target, list) and len(target) == 1 and isinstance(target[0], str):
+            box, shot = look(tab, target[0], known)
+            got = (known[box["key"]], []) if box.get("known") else str(box.get("why") or "") or verdict(box, shot or {})
+        if isinstance(got, str):
+            out["undecided"][got] = out["undecided"].get(got, 0) + 1
             continue
-        hidden = True
-        try:
-            with ux_timing.phase("contrast text box"):
-                box = tab.eval(f"__ux.textBox({json.dumps(target[0])}, {json.dumps(sorted(known))})")
-            hidden = not box.get("known")
-            if box.get("why"):
-                undecided(box["why"])
-                continue
-            if not hidden:
-                judged = {"target": target[0], "ratio": known[box["key"]], "large": large(box["size"], box["weight"])}
-                out["judged"].append({**judged, "color": box["color"]})
-                continue
-            with ux_timing.phase("contrast screenshot"):
-                shot = tab.send(
-                    "Page.captureScreenshot", {"format": "png", "clip": clip(box), "captureBeyondViewport": False}
-                )
-        finally:
-            if hidden:
-                with ux_timing.phase("contrast show text"):
-                    tab.eval("__ux.showText()")
-        fg = parse_color(box["color"])
-        if fg is None:
-            undecided("colour not rgb")
-            continue
-        try:
-            with ux_timing.phase("contrast decode"):
-                pixels = decode_png(base64.b64decode(shot.get("data", "")))[2]
-        except (PngError, zlib.error, ValueError, struct.error) as err:
-            undecided(f"screenshot: {err}")
-            continue
-        if not pixels:
-            undecided("no pixels")
-            continue
-        with ux_timing.phase("contrast judge"):
-            kept_ratio = round(judge(fg, pixels), 2)
+        ratio_, pixels = got
         flat = flat_rgb(box)
-        if reuse and box.get("key") and flat is not None and all(p == flat for p in pixels):
-            known[box["key"]] = kept_ratio
-        judged = {"target": target[0], "ratio": kept_ratio, "large": large(box["size"], box["weight"])}
+        if reuse and pixels and box.get("key") and flat is not None and all(p == flat for p in pixels):
+            known[box["key"]] = ratio_
+        judged = {"target": target[0], "ratio": ratio_, "large": large(box["size"], box["weight"])}
         out["judged"].append({**judged, "color": box["color"]})
     return out
 
