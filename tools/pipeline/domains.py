@@ -34,7 +34,7 @@ class Domain:
     paths: tuple[str, ...]
     publishes: tuple[str, ...]
     lane: bool = True
-    reads_all: tuple[str, ...] | None = None
+    free_reads: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -89,7 +89,7 @@ def _domain(d: dict, name: str) -> Domain:
     lane = d.get("lane", True)
     if not isinstance(lane, bool):
         raise DomainsError(f"{where}: lane must be true or false")
-    free = _strings(d, "reads_all", where) if "reads_all" in d else None
+    free = _strings(d, "free_reads", where) if "free_reads" in d else None
     return Domain(did, d["label"], _strings(d, "paths", where), _strings(d, "publishes", where), lane, free)
 
 
@@ -138,7 +138,7 @@ def _unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:
 
 
 def free_readers(tracked: Iterable[str], manifest: Manifest) -> frozenset[str]:
-    return frozenset(p for d in manifest.domains for p in _owned_matches(tracked, manifest, d, d.reads_all or ()))
+    return frozenset(p for d in manifest.domains for p in _owned_matches(tracked, manifest, d, d.free_reads or ()))
 
 
 def _owned_matches(tracked: Iterable[str], manifest: Manifest, d: Domain, globs: Iterable[str]) -> list[str]:
@@ -148,9 +148,9 @@ def _owned_matches(tracked: Iterable[str], manifest: Manifest, d: Domain, globs:
 
 def _free_unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:
     return [
-        f"{d.id}: reads_all {glob} matches no tracked path {d.id} owns; drop it"
+        f"{d.id}: free_reads {glob} matches no tracked path {d.id} owns; drop it"
         for d in manifest.domains
-        for glob in d.reads_all or ()
+        for glob in d.free_reads or ()
         if not _owned_matches(tracked, manifest, d, [glob])
     ]
 

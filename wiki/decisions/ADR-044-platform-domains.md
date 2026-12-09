@@ -1,6 +1,6 @@
 # ADR-044 — The platform is seven domains, each with its own home
 
-- **Status:** Accepted 2026-12-09
+- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads)
 - **Date:** 2026-12-09
 - **Deciders:** lnevo
 - **Related:** amends [ADR-007](ADR-007-repository-layout.md) (target root) and [ADR-021](ADR-021-shared-library-and-switch-facts.md) (shape of `hartlib`); project [platform-modularity](../projects/platform-modularity.md)
@@ -41,7 +41,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
    | Operations | `ops/` (it takes in `tools/ops`), `external/sts-*`, `external/crew-call`; `hartlib.ops` | car inventory, waybills, publications, STS data | Core; Layout's published files |
    | Wiring and docs | `docs/`, `tools/wiring`; `hartlib.wiring` | wiring documents | Core; Layout's published files |
    | Site | `www/`, `tools/promo`, `tools/ctc_history` | the public website | any domain's published files; nothing imports from it |
-   | Factory | `factory/` (from `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status`), `.claude/`, `.cursor/`, `.github/`, `wiki/` | checks, the PR flow, dashboards | Core; may read anything; no product code imports it |
+   | Factory | `factory/` (from `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status`), `.claude/`, `.cursor/`, `.github/`, `wiki/` | checks, the PR flow, dashboards | Core; its checks and tests (the `free_reads` globs) may read anything, its other files are judged like any domain's (amendment 2026-12-09); no product code imports it |
 
    `archive/` belongs to no domain: nothing in it runs. `tools/pipeline/map/domains.toml`, which already names the pipeline map's lanes, becomes the manifest: it maps every tracked path to exactly one domain and lists each domain's published files. Its ids stay as they are (`hosts` is Control, `website` is Site, `agents` is Factory, `wiring` is Wiring and docs) and Core is added. Where it and this table differ, the manifest wins and this table is corrected.
 2. **Map first, move second.** The domains are declared over today's folders before any file moves. Then the scattered pieces move into their domain's existing folder, one domain per PR: `tools/ops` into `ops/`, `tools/cats` into `cats/`, `tools/jmri` into `jmri/`, `tools/wiring` beside `docs/wiring`, the layout generators last. `jmri/` and `cats/` keep their names. The moves land as one dedicated wave: other code lanes pause while they land back to back.
@@ -61,3 +61,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
 - Moving a script still needs no edit to its bootstrap lines (they walk up to `tools/hartlib/src`). Old script paths keep thin wrappers for one release, as `cats/scripts/sync_hart_package.sh` does.
 - ADR-007's target root gains `factory/`. ADR-021's "CPython tools use `hartlib`" holds; its modules now sit in subpackages.
 - The work, its lanes and its gates are in [platform-modularity](../projects/platform-modularity.md).
+
+## Amendment 2026-12-09: Factory's free reads
+
+The owner chose that only Factory's checks and tests read any domain's files freely: they must look at everything to check it. Factory's other files, such as `tools/agent`, `tools/ops`, `tools/pipeline`, `tools/status` and the hooks, act on the repo and are judged like any domain's. `domains.toml` states this as the `free_reads` globs of the `agents` domain, and the boundary check reads them there. The crossings this added went into the starting list. The check lets a new row in when the base commit's copy of the file already made the reach and only the change to `domains.toml` made it a crossing.

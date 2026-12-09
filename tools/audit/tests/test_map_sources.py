@@ -112,7 +112,7 @@ class ReadTest(Fixture):
         manifest = (
             'no_domain = ["archive/**"]\n\n'
             + FILES["domains.toml"].replace(
-                'color = "#000"', 'color = "#000"\npaths = ["a/**"]\npublishes = []\nreads_all = ["a/t/**"]'
+                'color = "#000"', 'color = "#000"\npaths = ["a/**"]\npublishes = []\nfree_reads = ["a/t/**"]'
             )
             + '\n[[domain]]\nid = "core"\nlabel = "Core"\ncolor = "#222"\nlane = false\npaths = ["lib/**"]\n'
             "publishes = []\n"

@@ -10,8 +10,9 @@ import io
 import re
 import sys
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
 from pathlib import Path
 
 sys.path[:0] = [
@@ -30,7 +31,7 @@ MANIFEST = "tools/pipeline/map/domains.toml"
 FIELDS = ["from", "to", "kind"]
 KINDS = ("import", "path")
 CORE = "core"
-# why: a base domains.toml from before reads_all let all of Factory read freely, as the check's code then did
+# why: a base domains.toml from before free_reads let all of Factory read freely, as the check's code then did
 FACTORY = "agents"
 HARTLIB_SRC = "tools/hartlib/src"
 JYTHON = frozenset({"jmri", "java"})
@@ -345,8 +346,9 @@ def message(c: Crossing) -> str:
 
 
 def compare(
-    found: list[Crossing], listed: list[Key], base: frozenset[Key] | None, ruled: frozenset[Key] = frozenset()
+    found: list[Crossing], listed: list[Key], base: frozenset[Key] | None, allowance: Allowance | None = None
 ) -> list[str]:
+    allowance = allowance or Allowance()
     first: dict[Key, Crossing] = {}
     for c in sorted(found, key=lambda c: c.reach.line):
         first.setdefault(c.key, c)
@@ -358,41 +360,85 @@ def compare(
     ]
     out += [
         f"{BASELINE} lists {src} -> {dst} ({kind}), which its copy at the base commit does not, and no allowance "
-        "applies: it is no renamed file's row (git diff -M against the base), and the base commit's domains.toml "
-        "makes it a crossing too, so no change to the domain rules explains it. The list only shrinks: a new "
+        f"applies: it is no renamed file's row (git diff -M against the base), and "
+        f"{allowance.why.get((src, dst, kind), 'the domain rules were not compared')}. The list only shrinks: a new "
         "crossing goes through a published file"
         for src, dst, kind in listed
-        if base is not None and (src, dst, kind) not in base and (src, dst, kind) not in ruled
+        if base is not None and (src, dst, kind) not in base and (src, dst, kind) not in allowance.passed
     ]
     return out
 
 
+@dataclass(frozen=True)
+class Before:
+    rules: str | None
+    copies: Mapping[str, str | None]
+
+
+@dataclass(frozen=True)
+class Allowance:
+    passed: frozenset[Key] = frozenset()
+    why: Mapping[Key, str] = dataclass_field(default_factory=dict)
+
+
 def _stated(manifest: domains.Manifest) -> domains.Manifest:
-    if any(d.reads_all is not None for d in manifest.domains):
+    if any(d.free_reads is not None for d in manifest.domains):
         return manifest
-    free = tuple(replace(d, reads_all=("**",)) if d.id == FACTORY else d for d in manifest.domains)
+    free = tuple(replace(d, free_reads=("**",)) if d.id == FACTORY else d for d in manifest.domains)
     return replace(manifest, domains=free)
 
 
-def rule_changes(new: list[Key], tracked: Iterable[str], texts: dict[str, str], rules: str | None) -> frozenset[Key]:
-    if not new or rules is None:
-        return frozenset()
-    repo = build(tracked, _stated(domains.parse(rules, f"{MANIFEST} at the base commit")))
-    still, _ = crossings(repo, {k[0]: texts[k[0]] for k in new if k[0] in texts})
-    keys = {c.key for c in still}
-    return frozenset(k for k in new if k not in keys and k[0] in repo.owner and k[1] in repo.owner)
+def _base_repo(tracked: Iterable[str], rules: str | None) -> Repo | str:
+    if rules is None:
+        return f"the base commit has no {MANIFEST}, so no change to the domain rules can explain it"
+    try:
+        return build(tracked, _stated(domains.parse(rules, f"{MANIFEST} at the base commit")))
+    except domains.DomainsError as err:
+        return f"the base commit's {MANIFEST} does not load ({err}), so no change to the domain rules can be judged"
 
 
-def base_rules() -> str | None:
-    text: str | None = ratchet_base.texts(ROOT, ratchet_base.resolve(ROOT), [MANIFEST])[MANIFEST]
-    return text
+def _keys(repo: Repo, src: str, text: str | None) -> set[Key]:
+    return {c.key for c in crossings(repo, {src: text})[0]} if text is not None else set()
+
+
+def _why_not(k: Key, rules: Repo | str, made: set[Key], flagged: set[Key]) -> str:
+    if isinstance(rules, str):
+        return rules
+    unowned = [p for p in k[:2] if p not in rules.owner]
+    if unowned:
+        return f"{unowned[0]} is in no domain under the base commit's {MANIFEST}"
+    if k not in made:
+        return (
+            f"the base commit's copy of {k[0]} does not make this reach (a new file or a new reach gets no allowance)"
+        )
+    if k in flagged:
+        return f"the base commit's {MANIFEST} makes it a crossing too, so no change to the domain rules explains it"
+    return ""
+
+
+def rule_changes(new: list[Key], tracked: Iterable[str], head: Repo, was: Before) -> Allowance:
+    rules = _base_repo(tracked, was.rules)
+    srcs = {k[0] for k in new}
+    made = {s: _keys(head, s, was.copies.get(s)) for s in srcs}
+    flagged = {s: _keys(rules, s, was.copies.get(s)) if isinstance(rules, Repo) else set() for s in srcs}
+    why = {k: _why_not(k, rules, made[k[0]], flagged[k[0]]) for k in new}
+    return Allowance(frozenset(k for k, w in why.items() if not w), {k: w for k, w in why.items() if w})
+
+
+def before(new: list[Key]) -> Before:
+    base = ratchet_base.resolve(ROOT)
+    old = ratchet_base.sources(ROOT, base)
+    files = {k[0]: old.get(k[0], k[0]) for k in new}
+    got = ratchet_base.texts(ROOT, base, [MANIFEST, *files.values()])
+    return Before(got[MANIFEST], {p: got[o] for p, o in files.items()})
 
 
 def allowed(ruled: frozenset[Key]) -> str:
     files = sorted({k[0] for k in ruled})
     return (
-        f"{len(ruled)} row(s) new against the base commit pass: each is a crossing under this PR's {MANIFEST} and "
-        f"not under the base commit's, so the change to the domain rules made it one ({len(files)} file(s): "
+        f"{len(ruled)} row(s) new against the base commit pass: the base commit's copy of each file already made "
+        f"the reach, and it is a crossing under this PR's {MANIFEST} and not under the base commit's, so the "
+        f"change to the domain rules made it one ({len(files)} file(s): "
         f"{', '.join(files[:3])}{', ...' if len(files) > 3 else ''})"
     )
 
@@ -421,12 +467,13 @@ def base_keys(listed: list[Key]) -> frozenset[Key] | None:
 def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int, frozenset[Key]]:
     manifest = domains.load()
     tracked = manifest_base.tracked_files()
-    texts = sources(tracked)
-    found, refused = crossings(build(tracked, manifest), texts)
+    head = build(tracked, manifest)
+    found, refused = crossings(head, sources(tracked))
     new = [k for k in listed if base is not None and k not in base]
-    ruled = rule_changes(new, tracked, texts, base_rules()) if new else frozenset()
+    allowance = rule_changes(new, tracked, head, before(new)) if new else Allowance()
     owned = [f"domains: {p}" for p in domains.problems(tracked, manifest)]
-    return owned + refused + compare(found, listed, base, ruled), len({c.key for c in found}), ruled
+    bad = owned + refused + compare(found, listed, base, allowance)
+    return bad, len({c.key for c in found}), allowance.passed
 
 
 def main(argv: list[str] | None = None) -> int:

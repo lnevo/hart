@@ -8,7 +8,7 @@
 #   paths      globs of the tracked paths the domain owns (** crosses folders, * and ? stay within one); every
 #              tracked path matches exactly one domain's paths or no_domain
 #   publishes  the tracked files and folders of the domain that other domains may read (ADR-044, decision 4)
-#   reads_all  optional globs of the domain's own files that may name any repo path without it being a crossing
+#   free_reads optional globs of the domain's own files that may name any repo path without it being a crossing
 #              (check_boundaries); imports are judged all the same. Each glob must match a file of the domain
 #
 # extras is a map lane only: its boxes stay on the map and its paths are owned by the ADR-044 domains.
@@ -205,7 +205,7 @@ paths = [
 ]
 publishes = []
 # Factory's checks and tests read freely; its acting tools (tools/agent, tools/ops, tools/pipeline, hooks, ...) do not.
-reads_all = [
+free_reads = [
     "tools/audit/**",
     "tools/ci/**",
     "**/tests/**",

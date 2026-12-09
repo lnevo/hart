@@ -3,7 +3,9 @@ from __future__ import annotations
 import importlib.util
 import sys
 import unittest
+from collections.abc import Mapping
 from dataclasses import replace
+from typing import Any
 from unittest import mock
 from pathlib import Path
 
@@ -41,7 +43,7 @@ MANIFEST = D.Manifest(
     (
         D.Domain("a", "A", ("a/**", "s/t/one.py"), ()),
         D.Domain("b", "B", ("b/**", "s/t/two.py"), ("b/pub.py",)),
-        D.Domain("agents", "Factory", ("agents/**",), (), reads_all=("agents/check.py", "**/tests/**")),
+        D.Domain("agents", "Factory", ("agents/**",), (), free_reads=("agents/check.py", "**/tests/**")),
         D.Domain("core", "Core", ("tools/hartlib/**",), ()),
     ),
     ("archive/**",),
@@ -89,7 +91,7 @@ class Reaches(unittest.TestCase):
     def test_a_factory_acting_file_naming_another_domains_file_is_a_crossing(self) -> None:
         self.assertEqual(found('P = "b/data.csv"\n', "agents/act.py"), [("b/data.csv", "path", "b")])
 
-    def test_reads_all_frees_only_its_own_domains_files(self) -> None:
+    def test_free_reads_frees_only_its_own_domains_files(self) -> None:
         self.assertEqual(found('P = "b/data.csv"\n', "a/tests/test_x.py"), [("b/data.csv", "path", "b")])
         self.assertEqual(REPO.free, frozenset({"agents/check.py", "agents/tests/test_act.py"}))
 
@@ -151,6 +153,12 @@ def crossing(source: str, target: str, kind: str = "path") -> object:
 
 
 ACT = {"agents/act.py": 'P = "b/data.csv"\n'}
+ROW = ("agents/act.py", "b/data.csv", "path")
+MAP = "tools/pipeline/map/domains.toml"
+
+
+def judged(rules: str | None, copies: Mapping[str, str | None] = ACT, row: tuple[str, str, str] = ROW) -> Any:
+    return CB.rule_changes([row], TRACKED, REPO, CB.Before(rules, copies))
 
 
 def rules_text(agents_extra: str) -> str:
@@ -189,33 +197,50 @@ class StartingList(unittest.TestCase):
         self.assertIn("its copy at the base commit does not", out[0])
         self.assertEqual(CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old, new})), [])
 
-    def test_a_new_row_made_by_narrowing_reads_all_passes(self) -> None:
-        row = ("agents/act.py", "b/data.csv", "path")
-        for rules in (rules_text('reads_all = ["agents/**"]\n'), rules_text("")):
+    def test_a_new_row_made_by_narrowing_free_reads_passes(self) -> None:
+        for rules in (rules_text('free_reads = ["agents/**"]\n'), rules_text("")):
             with self.subTest(rules=rules):
-                self.assertEqual(CB.rule_changes([row], TRACKED, ACT, rules), frozenset({row}))
-        self.assertEqual(CB.compare([crossing(*row[:2])], [row], frozenset(), frozenset({row})), [])
-        self.assertIn("1 row(s) new against the base commit pass", CB.allowed(frozenset({row})))
+                self.assertEqual(judged(rules), CB.Allowance(frozenset({ROW}), {}))
+        self.assertEqual(CB.compare([crossing(*ROW[:2])], [ROW], frozenset(), judged(rules_text(""))), [])
+        self.assertIn("1 row(s) new against the base commit pass", CB.allowed(frozenset({ROW})))
 
     def test_a_new_row_under_unchanged_rules_still_fails(self) -> None:
-        row = ("agents/act.py", "b/data.csv", "path")
-        same = rules_text('reads_all = ["agents/check.py", "**/tests/**"]\n')
-        self.assertEqual(CB.rule_changes([row], TRACKED, ACT, same), frozenset())
-        self.assertEqual(CB.rule_changes([row], TRACKED, ACT, None), frozenset())
-        out = CB.compare([crossing(*row[:2])], [row], frozenset(), frozenset())
+        allowance = judged(rules_text('free_reads = ["agents/check.py", "**/tests/**"]\n'))
+        self.assertEqual(allowance.passed, frozenset())
+        out = CB.compare([crossing(*ROW[:2])], [ROW], frozenset(), allowance)
         self.assertEqual(len(out), 1)
         self.assertIn("no allowance applies", out[0])
-        self.assertIn("the base commit's domains.toml makes it a crossing too", out[0])
+        self.assertIn("the base commit's tools/pipeline/map/domains.toml makes it a crossing too", out[0])
 
-    def test_a_new_file_outside_the_base_rules_gets_no_allowance(self) -> None:
-        row = ("agents/act.py", "b/data.csv", "path")
-        unmapped = rules_text('reads_all = ["agents/check.py"]\n').replace('"agents/**"', '"agents/check.py"')
-        self.assertEqual(CB.rule_changes([row], TRACKED, ACT, unmapped), frozenset())
+    def test_a_new_file_gets_no_allowance(self) -> None:
+        allowance = judged(rules_text('free_reads = ["agents/**"]\n'), {"agents/act.py": None})
+        self.assertEqual(allowance.passed, frozenset())
+        self.assertIn("the base commit's copy of agents/act.py does not make this reach", allowance.why[ROW])
+
+    def test_a_new_reach_beside_a_narrowed_publishes_gets_no_allowance(self) -> None:
+        row = ("a/x.py", "b/data.csv", "path")
+        wider = rules_text("").replace('publishes = ["b/pub.py"]', 'publishes = ["b/pub.py", "b/data.csv"]')
+        added = judged(wider, {"a/x.py": "P = 1\n"}, row)
+        self.assertEqual(added.passed, frozenset())
+        out = CB.compare([crossing(*row[:2])], [row], frozenset(), added)
+        self.assertIn("the base commit's copy of a/x.py does not make this reach", out[0])
+        self.assertEqual(judged(wider, {"a/x.py": 'P = "b/data.csv"\n'}, row).passed, frozenset({row}))
+
+    def test_a_source_in_no_base_domain_gets_no_allowance(self) -> None:
+        unmapped = rules_text('free_reads = ["agents/check.py"]\n').replace('"agents/**"', '"agents/check.py"')
+        self.assertEqual(judged(unmapped).why[ROW], "agents/act.py is in no domain under the base commit's " + MAP)
+
+    def test_base_rules_that_are_missing_or_do_not_load_give_no_allowance(self) -> None:
+        self.assertIn("the base commit has no " + MAP, judged(None).why[ROW])
+        broken = judged('domain = "x"\n')
+        self.assertEqual(broken.passed, frozenset())
+        self.assertIn(f"the base commit's {MAP} does not load (", broken.why[ROW])
+        self.assertIn("does not load", CB.compare([crossing(*ROW[:2])], [ROW], frozenset(), broken)[0])
 
     def test_widening_rules_drops_rows_and_passes(self) -> None:
-        row = ("agents/act.py", "b/data.csv", "path")
+        row = ROW
         wide = D.Manifest(
-            tuple(replace(d, reads_all=("agents/**",)) if d.id == "agents" else d for d in MANIFEST.domains),
+            tuple(replace(d, free_reads=("agents/**",)) if d.id == "agents" else d for d in MANIFEST.domains),
             MANIFEST.no_domain,
         )
         self.assertEqual(CB.crossings(CB.build(TRACKED, wide), ACT)[0], [])
