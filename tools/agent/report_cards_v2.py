@@ -168,7 +168,10 @@ def record_points(
         if c["value"] is None:
             continue
         fell = fallen(card, last[card], got, rubric) if round(c["value"], 3) < last[card]["value"] else ()
-        code = not fell or any(k in got["measures"].get("tree", {}) for k in fell)
+        # why: owner ruling: a UX drop counts as caused by code, so the 7-day rule never records one
+        code = (
+            card == "ux" or not fell or any(k in got["measures"].get("tree", {}) or k.startswith("ux_") for k in fell)
+        )
         verdict = ratchet.decide(ratchet.Measured(card, c["value"], fell, code), last[card], ledger, label)
         if isinstance(verdict, ratchet.Drop):
             drops.append(verdict)

@@ -1,4 +1,4 @@
-"""Report cards v2 recorded on improvement, a drop fixed or decided: wiki/projects/kpi-v2.md."""
+"""Report cards v2 recorded on improvement, a drop fixed or decided: wiki/projects/report-card-ratchet.md."""
 
 from __future__ import annotations
 
@@ -25,13 +25,21 @@ import report_cards_v2 as v2  # noqa: E402
 TODAY = date(2026, 12, 9)
 RUBRIC = (
     "[data.Drift]\ndrift_clean_share = [[1, 10], [0.5, 5]]\n[data.Keys]\nretired_key_problems = [[0, 10], [5, 5]]\n"
+    "[ux.Links]\nux_links = [[10, 10], [0, 0]]\n"
 )
 
 
-def got(drift: float, retired: float = 0) -> dict:
-    # why: drift is a window measure (not code), retired_key_problems a tree measure (code)
+def got(drift: float, retired: float = 0, ux: float = 10) -> dict:
+    # why: drift is a window measure (not code), retired_key_problems a tree measure (code), ux_links a machine one
     return {"commit": "c" * 40, "window": None,
-            "measures": {"tree": {"retired_key_problems": retired}, "window": {"drift_clean_share": drift}}}  # fmt: skip
+            "measures": {"tree": {"retired_key_problems": retired}, "window": {"drift_clean_share": drift},
+                         "machine": {"ux_links": ux}}}  # fmt: skip
+
+
+def category(card: str, point: dict) -> str:
+    return (
+        f'    {{\n      "id": "{card}",\n      "scores": [\n        {json.dumps(point)}\n      ],\n      "x": 1\n    }}'
+    )
 
 
 class Record(unittest.TestCase):
@@ -48,12 +56,9 @@ class Record(unittest.TestCase):
         v2.keep(base, self.rubric_file, prov, self.kept)
         last = {"date": "2026-12-08", "value": 9.0, "label": "start", "method": "v2", "provenance": prov}
         self.scores = self.dir / "scores.json"
-        self.scores.write_text(
-            '{\n  "categories": [\n    {\n      "id": "data",\n      "scores": [\n        '
-            + json.dumps(last)
-            + '\n      ],\n      "x": 1\n    }\n  ]\n}\n',
-            encoding="utf-8",
-        )
+        ux_last = {**last, "value": 10.0}
+        cats = category("data", last) + ",\n" + category("ux", ux_last)
+        self.scores.write_text('{\n  "categories": [\n' + cats + "\n  ]\n}\n", encoding="utf-8")
         self.base = ratchet.baseline(last)
         for name, value in (
             ("SCORES", self.scores),
@@ -129,6 +134,12 @@ class Record(unittest.TestCase):
             ([], True, ("retired_key_problems",)), (done.points, done.drops[0].code, done.drops[0].measures_fell)
         )
 
+    def test_a_ux_drop_counts_as_caused_by_code_and_is_never_recorded_by_the_7_day_rule(self) -> None:
+        self.record(got(0.8, ux=9))
+        done = self.record(got(0.8, ux=9), TODAY + timedelta(days=30))
+        self.assertEqual([], done.points)
+        self.assertEqual([("ux", True, ("ux_links",))], [(d.card, d.code, d.measures_fell) for d in done.drops])
+
     def test_an_incomplete_card_is_skipped(self) -> None:
         measured = got(0.9)
         del measured["measures"]["tree"]["retired_key_problems"]
@@ -174,9 +185,13 @@ class Ship(unittest.TestCase):
         self.out.mkdir(parents=True)
         self.calls: list[list[str]] = []
 
-    def fake(self, points: list[str]):  # noqa: ANN201
+    def fake(self, points: list[str], land_fails: bool = False, state: str = "OPEN"):  # noqa: ANN201
         def run(cmd: list[str], cwd: Path, **_kw: object) -> subprocess.CompletedProcess[str]:
             self.calls.append(cmd)
+            if cmd[:2] == ["make", "land"] and land_fails:
+                return subprocess.CompletedProcess(cmd, 1, "", "refused")
+            if cmd[:3] == ["gh", "pr", "view"]:
+                return subprocess.CompletedProcess(cmd, 0, state + "\n", "")
             if cmd[:2] == ["python3", "tools/agent/worktrees.py"]:
                 (self.main / ".claude/worktrees" / cmd[3]).mkdir(parents=True)
             if "--result" in cmd:
@@ -194,6 +209,22 @@ class Ship(unittest.TestCase):
         self.assertEqual([["make", "ready"], ["make", "land"]], made)
         self.assertIn("PR=42", self.calls[-1])
         self.assertFalse(any(c[:3] == ["git", "worktree", "remove"] for c in self.calls))
+
+    def test_a_retry_after_make_land_failed_lands_the_same_pr_and_opens_no_second(self) -> None:
+        with self.assertRaises(cadence.ShipError):
+            cadence.measure_and_ship(self.main, self.out, [], self.fake(["data 9.5"], land_fails=True))
+        self.calls.clear()
+        rec = cadence.measure_and_ship(self.main, self.out, [], self.fake(["data 9.5"]))
+        self.assertEqual((42, ["data 9.5"]), (rec["pr"], rec["points"]))
+        self.assertEqual([["gh", "pr", "view"], ["make", "land", "PR=42"]], [c[:3] for c in self.calls])
+        self.assertFalse((self.out / cadence.PENDING).exists())
+
+    def test_a_pending_pr_that_merged_or_closed_is_dropped_and_the_run_measures_again(self) -> None:
+        (self.out / cadence.PENDING).write_text(json.dumps({"pr": 41, "rec": {}}))
+        rec = cadence.measure_and_ship(self.main, self.out, [], self.fake([], state="MERGED"))
+        self.assertNotIn("pr", rec)
+        self.assertFalse(any(c[:2] == ["make", "land"] for c in self.calls))
+        self.assertFalse((self.out / cadence.PENDING).exists())
 
     def test_no_points_open_no_pr_and_remove_the_worktree(self) -> None:
         rec = cadence.measure_and_ship(self.main, self.out, [], self.fake([]))

@@ -1,4 +1,4 @@
-"""Report cards v2 recorded on improvement, a drop fixed or decided: wiki/projects/kpi-v2.md."""
+"""Report cards v2 recorded on improvement, a drop fixed or decided: wiki/projects/report-card-ratchet.md."""
 
 from __future__ import annotations
 

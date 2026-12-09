@@ -20,6 +20,7 @@ import report_cards_ratchet as ratchet
 Run = Callable[..., subprocess.CompletedProcess[str]]
 
 CACHE = Path.home() / ".cache/hart/report-cards"
+PENDING = "daily-pr.json"  # why: the PR the daily run opened and has not yet handed to make land
 RETRY_S = 3 * 3600  # why: a failed daily run is tried again after 3 hours, not every minute of the cron
 HAND_EVERY_DAYS = 31
 HAND_FILES = 10
@@ -122,8 +123,25 @@ def ship_body(rec: Mapping[str, Any]) -> str:
     )
 
 
+def land_pending(main: Path, out: Path, run: Run) -> dict[str, Any] | None:
+    # why: a retry after make land failed lands the PR it opened, never a second PR with the same points
+    try:
+        pending = json.loads((out / PENDING).read_text(encoding="utf-8"))
+        pr = int(pending["pr"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    state = sh(["gh", "pr", "view", str(pr), "--json", "state", "--jq", ".state"], main, run).strip()
+    if state == "OPEN":
+        sh(["make", "land", f"PR={pr}"], main, run)
+    (out / PENDING).unlink()
+    return {**pending.get("rec", {}), "pr": pr} if state == "OPEN" else None
+
+
 def measure_and_ship(main: Path, out: Path, flags: Sequence[str], run: Run = subprocess.run) -> dict[str, Any]:
     # why: the points the ratchet adds ship unattended, measured on a fresh worktree of origin/main (report-card-ratchet)
+    landed = land_pending(main, out, run)
+    if landed is not None:
+        return landed
     topic = f"cards-daily-{datetime.now():%Y%m%d-%H%M%S}"
     sh(["python3", "tools/agent/worktrees.py", "new", topic, "--what", "daily report-card points"], main, run)
     tree, result, pr = main / ".claude" / "worktrees" / topic, out / "daily-record.json", None
@@ -148,7 +166,9 @@ def measure_and_ship(main: Path, out: Path, flags: Sequence[str], run: Run = sub
             if not found:
                 raise ShipError(f"make ready printed no PR number: {said.strip()[-300:]}")
             pr = int(found.group(1))
+            (out / PENDING).write_text(json.dumps({"pr": pr, "rec": rec}), encoding="utf-8")
             sh(["make", "land", f"PR={pr}"], tree, run)
+            (out / PENDING).unlink()
             rec["pr"] = pr
         return rec
     finally:
