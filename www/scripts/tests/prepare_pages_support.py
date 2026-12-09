@@ -49,12 +49,12 @@ def _png(path: Path, colour=(200, 120, 40), size=(300, 200)) -> Path:
 
 
 def _clean_env() -> dict:
-    """The environment without any GIT_* variable (a hook or worktree sets GIT_DIR and friends)."""
+    # why: the environment without any GIT_* variable (a hook or worktree sets GIT_DIR and friends)
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
 class _Repo(unittest.TestCase):
-    """A throwaway git repo holding a www/ tree; PORTAL points at it."""
+    # why: a throwaway git repo holding a www/ tree; PORTAL points at it
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

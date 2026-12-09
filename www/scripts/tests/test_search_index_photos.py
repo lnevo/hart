@@ -1,5 +1,3 @@
-"""search-index.json: the fleet, archive and photo records, their thumbnails and the build check's photo tests."""
-
 import contextlib
 import io
 import json
@@ -23,7 +21,7 @@ PHOTOS_CATS = '<script>var CATS = { "rolling-stock": { chips: "#album-bar", attr
 
 
 def _fleet_site(items: list[dict]) -> Path:
-    """A built tree holding data/fleet-gallery.json (as the build leaves it) and the Photos page."""
+    # why: a built tree holding data/fleet-gallery.json (as the build leaves it) and the Photos page
     root = _site(
         {"photos/index.html": _page(title="Photos — HART", body=f"<h1>Photos</h1><p>{INTRO}</p>" + PHOTOS_CATS)}
     )
@@ -139,9 +137,8 @@ class FleetIdGuards(unittest.TestCase):
         self.assertEqual(len(check.fleet_id_problems(root)), 1)
 
 
+# why: behaviour changed after the PR #392 review
 class ReviewFixesStage2(unittest.TestCase):
-    """Behaviour changed after the PR #392 review."""
-
     def test_album_slugs_come_from_the_photos_page(self):
         root = _site({"photos/index.html": _page(body=PHOTOS_CATS)})
         self.assertEqual(check.fleet_album_slugs(root), {"locomotives", "freight", "mow"})
@@ -180,7 +177,7 @@ ALL_CATS = (
 
 
 def _photos_site(archive=None, gallery=None, fleet=None, files=()) -> Path:
-    """A built tree with the Photos page, any of the three data files, and small files at the given paths."""
+    # why: a built tree with the Photos page, any of the three data files, and small files at the given paths
     root = _site({"photos/index.html": _page(title="Photos — HART", body=f"<h1>Photos</h1><p>{INTRO}</p>" + ALL_CATS)})
     (root / "data").mkdir(exist_ok=True)
     for name, items, extra in (
@@ -406,9 +403,8 @@ class SourceDataIds(unittest.TestCase):
         self.assertEqual(serve_portal._gallery_id("layout", "", set()), "layout")
 
 
+# why: behaviour changed after the PR #396 review
 class ReviewFixesStage3(unittest.TestCase):
-    """Behaviour changed after the PR #396 review."""
-
     def test_photo_outside_the_layout_tab_albums_gets_no_record_or_id(self):
         root = _photos_site(gallery=[_pic(), _pic("events-picnic", album="events")])
         self.assertEqual(

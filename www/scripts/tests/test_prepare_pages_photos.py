@@ -1,5 +1,3 @@
-"""prepare_github_pages.py, photo and page stages: photos, the no-Pillow fallback, built pages, refill failures."""
-
 import contextlib
 import io
 import json
@@ -149,9 +147,8 @@ class PhotoStages(_Repo):
         self.assertFalse((dest / "assets/archive/h2.jpg").exists())
 
 
+# why: every photo step raises PillowMissing, naming the step, instead of returning quietly
 class WithoutPillow(unittest.TestCase):
-    """Every photo step raises PillowMissing, naming the step, instead of returning quietly."""
-
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
@@ -211,9 +208,8 @@ class WithoutPillow(unittest.TestCase):
         self.assertEqual(json.loads((self.dest / "data/gallery.json").read_text())["items"], [])
 
 
+# why: _build_pages (stage 1b) builds pages at deploy instead of committing them (ADR-036)
 class BuiltPages(unittest.TestCase):
-    """_build_pages (stage 1b): the pages built at deploy instead of committed (ADR-036)."""
-
     def run_stage(self, pages, existing=()):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -276,9 +272,8 @@ class BuiltPages(unittest.TestCase):
         self.assertNotIn("Traceback", err.getvalue())
 
 
+# why: _refresh_tables_page treats some failed refills as warnings and stops the build on others
 class RefillFailures(unittest.TestCase):
-    """_refresh_tables_page: which failed refills are warnings and which stop the build."""
-
     PAGES = (build.build_tables_browser.PAGE_REL, build.repo_guide_page.PAGE_REL, build.jmri_additions_page.PAGE_REL)
 
     def run_refresh(self, **failing):
@@ -325,8 +320,6 @@ class RefillFailures(unittest.TestCase):
             self.run_refresh(guide=KeyError("x"))
         with self.assertRaises(KeyError):
             self.run_refresh(jmri=KeyError("x"))
-
-
 
 
 if __name__ == "__main__":
