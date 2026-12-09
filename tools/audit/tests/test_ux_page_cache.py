@@ -164,6 +164,14 @@ class LoadFailure(unittest.TestCase):
         )
         self.assertIn("DOMContentLoaded fired; 0 open: none", ux_measure.ux_cdp.load_failure("u", 45, True, []))
 
+    def test_the_page_says_how_far_it_parsed_or_that_it_did_not_answer(self) -> None:
+        cdp = ux_measure.ux_cdp
+        tab = cdp.Tab.__new__(cdp.Tab)
+        with mock.patch.object(cdp.Tab, "send", return_value={"result": {"value": "loading, 2 scripts, last x.js"}}):
+            self.assertEqual("page says loading, 2 scripts, last x.js", tab.page_state())
+        with mock.patch.object(cdp.Tab, "send", side_effect=cdp.CdpError("Runtime.evaluate: no answer in 5 s")):
+            self.assertIn("did not answer in 5 s", tab.page_state())
+
 
 class Timing(unittest.TestCase):
     def test_each_phase_is_summed_per_page_and_printed_with_its_count(self) -> None:

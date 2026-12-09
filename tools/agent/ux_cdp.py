@@ -313,7 +313,16 @@ class Tab:
             if held is not None:
                 self.held = held
                 return
-        raise CdpError(load_failure(url, timeout, parsed, self.open_requests()))
+        raise CdpError(load_failure(url, timeout, parsed, self.open_requests()) + "; " + self.page_state())
+
+    def page_state(self) -> str:
+        # why: a page whose script never returns cannot answer; one that answers names how far it parsed
+        expr = "document.readyState + ', ' + document.scripts.length + ' scripts, last ' + (document.scripts[document.scripts.length - 1] || {}).src"
+        try:
+            done = self.send("Runtime.evaluate", {"expression": expr, "returnByValue": True}, 5)
+        except CdpError:
+            return "the page did not answer in 5 s (its main thread is busy)"
+        return "page says " + str(done.get("result", {}).get("value"))
 
     def open_requests(self) -> list[str]:
         sent: dict[str, str] = {}
