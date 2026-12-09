@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,15 @@ AGENT = "hart-ux-measure"
 
 class UxError(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class Job:
+    url: str
+    probe: str
+    axe: str
+    rubric: Mapping[str, Any]
+    out: dict[str, Any]
 
 
 def axe_source(rubric: Mapping[str, Any], cache: Path = CACHE) -> str:
@@ -104,66 +114,77 @@ def requests_of(events: list[dict[str, Any]], url: str) -> dict[str, str]:
     return out
 
 
+def _mobile(tab: ux_cdp.Tab, job: Job) -> None:
+    url, probe, axe, rubric, out = job.url, job.probe, job.axe, job.rubric, job.out
+    run, phase, width = rubric["run"], ux_timing.phase, str(rubric["run"]["mobile_width"])
+    with phase("mobile load"):
+        tab.goto(url)
+    held(out, width, tab)
+    out["status"] = doc_status(tab)
+    with phase("mobile settle (sleep)"):
+        time.sleep(run["settle_s"])
+    arrival = ux_cdp.transferred(tab.network())
+    with phase("mobile probe"):
+        tab.eval(probe)
+        out["vitals"] = tab.eval("__ux.vitals()", wait=True)
+    with phase("mobile scroll-through"):
+        tab.eval("__ux.scrollThrough()", wait=True)
+    with phase("mobile after-scroll (sleep)"):
+        time.sleep(run["after_scroll_settle_s"])
+    out["weight"] = {"arrival": arrival, "after_scroll": ux_cdp.transferred(tab.network())}
+    out["bad_requests"] = [[u, s] for u, s, _ in ux_cdp.responses(tab.network()) if s >= 400]
+    with phase("mobile probe rules"):
+        for rule in ("layout", "nav", "links", "consistency", "keyboard", "taps", "opening", "images", "outbound"):
+            out[rule] = tab.eval(f"__ux.{rule}()")
+    with phase("mobile axe"):
+        out["axe"] = {width: run_axe(tab, axe, rubric["axe"]["tags"])}
+    with phase("mobile contrast"):
+        out["contrast"] = {width: contrast(tab, out["axe"][width])}
+    out["requests"] = requests_of(tab.network(), url)
+
+
+def _desktop(tab: ux_cdp.Tab, job: Job) -> None:
+    url, probe, axe, rubric, out = job.url, job.probe, job.axe, job.rubric, job.out
+    phase, width = ux_timing.phase, str(rubric["run"]["desktop_width"])
+    with phase("desktop load"):
+        tab.goto(url)
+    held(out, width, tab)
+    with phase("desktop settle (sleep)"):
+        time.sleep(rubric["run"]["desktop_settle_s"])
+    with phase("desktop probe"):
+        tab.eval(probe)
+        out["keyboard_desktop"] = tab.eval("__ux.keyboard()")
+    with phase("desktop axe"):
+        out["axe"][width] = run_axe(tab, axe, rubric["axe"]["tags"])
+    with phase("desktop contrast"):
+        out["contrast"][width] = contrast(tab, out["axe"][width])
+    out["requests"].update(requests_of(tab.network(), url))
+
+
+def _no_script(tab: ux_cdp.Tab, job: Job) -> None:
+    url, probe, out = job.url, job.probe, job.out
+    with ux_timing.phase("no-script load"):
+        tab.goto(url)
+    held(out, "no script", tab)
+    with ux_timing.phase("no-script probe"):
+        tab.eval(probe)
+        out["clarity"] = tab.eval("__ux.clarity()")
+    out["requests"].update(requests_of(tab.network(), url))
+
+
 def measure_page(browser: ux_cdp.Browser, url: str, probe: str, axe: str, rubric: Mapping[str, Any]) -> dict[str, Any]:
-    run, tags = rubric["run"], rubric["axe"]["tags"]
+    run = rubric["run"]
     out: dict[str, Any] = {}
-    phase = ux_timing.phase
-    with phase("mobile open"):
-        tab = browser.tab(run["mobile_width"], True)
-    try:
-        with phase("mobile load"):
-            tab.goto(url)
-        held(out, str(run["mobile_width"]), tab)
-        out["status"] = doc_status(tab)
-        with phase("mobile settle (sleep)"):
-            time.sleep(run["settle_s"])
-        arrival = ux_cdp.transferred(tab.network())
-        with phase("mobile probe"):
-            tab.eval(probe)
-            out["vitals"] = tab.eval("__ux.vitals()", wait=True)
-        with phase("mobile scroll-through"):
-            tab.eval("__ux.scrollThrough()", wait=True)
-        with phase("mobile after-scroll (sleep)"):
-            time.sleep(run["after_scroll_settle_s"])
-        out["weight"] = {"arrival": arrival, "after_scroll": ux_cdp.transferred(tab.network())}
-        out["bad_requests"] = [[u, s] for u, s, _ in ux_cdp.responses(tab.network()) if s >= 400]
-        with phase("mobile probe rules"):
-            for rule in ("layout", "nav", "links", "consistency", "keyboard", "taps", "opening", "images", "outbound"):
-                out[rule] = tab.eval(f"__ux.{rule}()")
-        with phase("mobile axe"):
-            out["axe"] = {str(run["mobile_width"]): run_axe(tab, axe, tags)}
-        with phase("mobile contrast"):
-            out["contrast"] = {str(run["mobile_width"]): contrast(tab, out["axe"][str(run["mobile_width"])])}
-        out["requests"] = requests_of(tab.network(), url)
-    finally:
-        tab.close()
-    with phase("desktop open"):
-        tab = browser.tab(run["desktop_width"], False)
-    try:
-        with phase("desktop load"):
-            tab.goto(url)
-        held(out, str(run["desktop_width"]), tab)
-        with phase("desktop settle (sleep)"):
-            time.sleep(run["desktop_settle_s"])
-        with phase("desktop probe"):
-            tab.eval(probe)
-            out["keyboard_desktop"] = tab.eval("__ux.keyboard()")
-        with phase("desktop axe"):
-            out["axe"][str(run["desktop_width"])] = run_axe(tab, axe, tags)
-        with phase("desktop contrast"):
-            out["contrast"][str(run["desktop_width"])] = contrast(tab, out["axe"][str(run["desktop_width"])])
-        out["requests"].update(requests_of(tab.network(), url))
-    finally:
-        tab.close()
-    tab = browser.tab(run["mobile_width"], True, scripts=False)
-    try:
-        with phase("no-script load"):
-            tab.goto(url)
-        held(out, "no script", tab)
-        with phase("no-script probe"):
-            tab.eval(probe)
-            out["clarity"] = tab.eval("__ux.clarity()")
-        out["requests"].update(requests_of(tab.network(), url))
-    finally:
-        tab.close()
+    tabs = (
+        ("mobile", _mobile, (run["mobile_width"], True, True)),
+        ("desktop", _desktop, (run["desktop_width"], False, True)),
+        ("no-script", _no_script, (run["mobile_width"], True, False)),
+    )
+    for name, step, (width, mobile, scripts) in tabs:
+        with ux_timing.phase(f"{name} open"):
+            tab = browser.tab(width, mobile, scripts)
+        try:
+            step(tab, Job(url, probe, axe, rubric, out))
+        finally:
+            tab.close()
     return out
