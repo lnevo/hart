@@ -818,7 +818,7 @@ label = "ux_measure.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ux_measure.py"
-desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. --rubric ux-2 scores the same measurements by ux_rubric_2.toml (ux_strict.py, ux_contrast.py) and writes ux2-*.json, so report_cards_v2_measures.py, which reads ux-*.json, keeps ux-1; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, cached by commit; the rescore workflow copies its scores."
+desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-2 scores the same measurements by ux_rubric_2.toml (ux_strict.py, ux_contrast.py) and writes ux2-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, cached by commit; the rescore workflow copies its scores."
 links = [
   { to = "docs/report-cards/scores.json", label = "UX area scores, through the rescore workflow" },
 ]
@@ -862,7 +862,7 @@ label = "UX rubric"
 kind = "structured"
 status = "live"
 path = "tools/agent/ux_rubric.toml"
-desc = "Hand-kept rules for make ux-measure (rubric ux-1): the ladders from share failing to an area score, each area's thresholds with the reason for each, the pinned axe-core with its hashes, the colour-contrast treatment and the run timings. Frozen for the ux-eight wave."
+desc = "Hand-kept rules for make ux-measure (rubric ux-1): the ladders from share failing to an area score, each area's thresholds with the reason for each, the pinned axe-core with its hashes, the colour-contrast treatment and the run timings. Frozen for the ux-eight wave; ux-2 keeps its run settings, axe pin and aliases, and make ux-measure RUBRIC=ux-1 still scores by it."
 links = [
   { to = "tools/agent/ux_measure.py" },
 ]
@@ -873,7 +873,7 @@ label = "UX rubric ux-2"
 kind = "structured"
 status = "live"
 path = "tools/agent/ux_rubric_2.toml"
-desc = "Rubric ux-2, the stricter UX rules (make ux-measure RUBRIC=ux-2): its own ladders and areas, keeping ux_rubric.toml's run settings, axe pin and aliases. Adds arrival weight, LCP and CLS, a jump list at 3 h2s, 44 px targets 8 px apart, contrast from pixels where axe cannot decide, an opening paragraph, external links, redirect chains and alt text."
+desc = "Rubric ux-2, the stricter UX rules and the Website UX card's rubric (make ux-measure's default): its own ladders and areas, keeping ux_rubric.toml's run settings, axe pin and aliases. Adds arrival weight, LCP and CLS, a jump list at 3 h2s, 44 px targets 8 px apart, contrast from pixels where axe cannot decide, an opening paragraph, external links, redirect chains and alt text."
 links = [
   { to = "tools/agent/ux_measure.py" },
 ]

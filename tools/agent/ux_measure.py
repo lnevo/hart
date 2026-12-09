@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in tools/agent/ux_rubric.toml."""
+"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in tools/agent/ux_rubric_2.toml."""
 
 from __future__ import annotations
 
@@ -39,6 +39,8 @@ HERE = REPO / "tools/agent"
 RUBRIC = HERE / "ux_rubric.toml"
 VERSIONS = {"ux-1": RUBRIC, "ux-2": HERE / "ux_rubric_2.toml"}
 PREFIX = {"ux-1": "ux", "ux-2": "ux2"}
+# why: the Website UX card is scored with ux-2 (wiki/report-cards.md); ux-1 stays runnable for its history
+DEFAULT = "ux-2"
 HTTP_WORKERS = 8  # why: link checks are HTTP only; --workers sizes the Chrome tabs
 PROBE = HERE / "ux_probe.js"
 CACHE = Path(os.environ.get("HART_UX_CACHE") or Path.home() / ".cache" / "hart" / "ux-measure")
@@ -463,7 +465,7 @@ def measure(
 
 
 def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | None, dict[str, Any]]:
-    version = getattr(args, "rubric", "ux-1")
+    version = getattr(args, "rubric", DEFAULT)
     rubric = rubric_for(version)
     commit = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "--verify", f"{args.commit}^{{commit}}"],
@@ -478,7 +480,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
     # why: a deploy changes the site, not the commit; the key holds the served pages so a cached run is of this site
     site = site_digest(args.base, every, args.workers)
     key = hashlib.sha1(json.dumps([code_version(), args.base, every, site]).encode()).hexdigest()[:10]
-    # why: report_cards_v2_measures.ux reads the newest ux-*.json, so a run under another rubric has its own prefix
+    # why: report_cards_v2_measures.ux reads the newest run of the card's rubric by its prefix, so each rubric has its own
     names = {v: CACHE / f"{PREFIX[v]}-{commit[:12]}-{key}.json" for v in VERSIONS}
     out_path = names[version]
     # why: every rubric scores the same page measurements, so a run under one rubric serves the others
@@ -528,7 +530,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (tools/agent/ux_rubric.toml)")
+    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (tools/agent/ux_rubric_2.toml)")
     ap.add_argument("--commit", default="HEAD", help="read the slice lists from this commit (default HEAD)")
     ap.add_argument("--base", default=BASE, help=f"site to measure (default {BASE})")
     ap.add_argument("--pages", nargs="*", help="measure these paths instead of the slices")
@@ -536,7 +538,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fresh", action="store_true", help="measure again even when this commit is cached")
     ap.add_argument("--keep", type=Path, help="also write the whole result here, cached or not")
     ap.add_argument("--json", action="store_true", help="print the areas as JSON")
-    ap.add_argument("--rubric", choices=sorted(VERSIONS), default="ux-1", help="score by this rubric (default ux-1)")
+    ap.add_argument(
+        "--rubric", choices=sorted(VERSIONS), default=DEFAULT, help=f"score by this rubric (default {DEFAULT})"
+    )
     a = ap.parse_args(argv)
     try:
         path, result = run(a, lambda m: print(m, file=sys.stderr, flush=True))
