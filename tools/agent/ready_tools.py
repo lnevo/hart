@@ -1,0 +1,163 @@
+"""make ready's Tools and git helpers (wiki/projects/unowned.md, U-split-ready-land); what it does is in the map node."""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+import shlex
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import ModuleType
+
+from ready_overlap import PR_LIST
+from ready_text import ReadyError
+
+BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
+LOG_DIR = Path("/tmp/hart-ready")
+BASE_KEY = "hart-ready-base"
+GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
+PRIVATE_GATE = ("tools/ci/changed_kind.py", "--git", "--private")
+
+
+@dataclass(frozen=True)
+class Step:
+    """One command the run makes; `outputs` are the files it may rewrite, staged by name when they change."""
+
+    name: str
+    argv: tuple[str, ...]
+    outputs: tuple[str, ...] = ()
+    only_if_changed: str = ""  # run only when the branch changes a path under this prefix
+    show_output: bool = False  # why: a passing step's notes (ux_changed's make ux-measure line) reach the author
+
+
+REGENERATE: tuple[Step, ...] = ()
+CHECKS = (
+    Step("manifest", ("python3", "tools/pipeline/manifest.py", "check")),
+    Step("pipeline map check", ("python3", "tools/ops/build_pipeline_map.py", "--check")),
+    Step("mypy ratchet", ("python3", "tools/audit/check_mypy.py")),
+    Step("habits ratchet", ("python3", "tools/audit/check_habits.py")),
+    Step("py sizes", ("python3", "tools/audit/check_py_sizes.py")),
+    Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
+    Step("make static", ("make", "static")),
+)
+DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
+UX_CHANGED = Step(
+    "ux changed pages", ("python3", "tools/agent/ux_changed.py"), only_if_changed="www/", show_output=True
+)
+
+
+GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
+
+
+def default_remote(repo: Path, log: Path) -> int:
+    """`make remote CMD="./tools/check.sh"`, its output streamed to the terminal and saved whole in `log`."""
+    with (
+        log.open("w", encoding="utf-8") as out,
+        subprocess.Popen(
+            ["make", "remote", "CMD=./tools/check.sh"],
+            cwd=repo,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        ) as proc,
+    ):
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            sys.stdout.write(line)
+            out.write(line)
+        return proc.wait()
+
+
+def default_gh(repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True)
+
+
+def default_pr_kind(repo: Path) -> str:
+    return run(repo, "make", "-s", "pr-kind").strip()
+
+
+def default_private_gate(repo: Path) -> str:
+    """changed_kind.py's "remote: <why>" or "github: <why>" line; "remote: ..." when it fails (fail toward the
+    remote run, which covers every check)."""
+    try:
+        line = run(repo, "python3", *PRIVATE_GATE).strip()
+    except ReadyError as exc:
+        return f"remote: changed_kind.py --private failed ({str(exc).splitlines()[0]})"
+    return line or "remote: changed_kind.py --private printed nothing"
+
+
+def say_line(text: str) -> None:
+    print(text, flush=True)
+
+
+def load(path: str | Path) -> ModuleType:
+    path = Path(__file__).with_name(path) if isinstance(path, str) else path
+    spec = importlib.util.spec_from_file_location(f"hart_{path.stem}_ready", path)
+    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    return module
+
+
+@dataclass
+class Tools:
+    """The parts the tests replace: GitHub, the remote run, the check commands and where logs go."""
+
+    remote: Callable[[Path, Path], int] = default_remote
+    gh_run: GhRun = default_gh
+    pr_kind: Callable[[Path], str] = default_pr_kind
+    private_gate: Callable[[Path], str] = default_private_gate
+    regenerate: Sequence[Step] = REGENERATE
+    checks: Sequence[Step] = CHECKS
+    ux_changed: Step | None = UX_CHANGED
+    data_tests: Sequence[Step] = (DATA_TESTS, Step("github parity", ("python3", "tools/ci/github_parity.py", "--git")))
+    log_dir: Path = LOG_DIR
+    say: Callable[[str], None] = field(default=say_line)
+    clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
+    eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))
+
+    def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        """gh `pr view`, `pr create`, `pr list` as PR_LIST and `pr edit <own PR number> --body-file <file>` only."""
+        if tuple(args[:2]) not in GH_ALLOWED:
+            raise ReadyError(f"make ready does not run gh {shlex.join(args[:2])}")
+        if tuple(args[:2]) == ("pr", "edit") and not (
+            len(args) == 5 and args[2].isdigit() and args[3] == "--body-file"
+        ):
+            raise ReadyError(
+                f"make ready runs gh pr edit only as `pr edit <number> --body-file <file>`: {shlex.join(args)}"
+            )
+        if tuple(args[:2]) == ("pr", "list") and tuple(args) != PR_LIST:
+            raise ReadyError(f"make ready runs gh pr list only as `{shlex.join(PR_LIST)}`: {shlex.join(args)}")
+        return self.gh_run(repo, args)
+
+
+def run(repo: Path, *argv: str, env: dict[str, str] | None = None) -> str:
+    """The command's stdout; a failure raises ReadyError with its output."""
+    done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=env)
+    if done.returncode != 0:
+        raise ReadyError(f"{shlex.join(argv)} failed ({done.returncode}):\n{(done.stdout + done.stderr).strip()}")
+    return done.stdout
+
+
+def git(repo: Path, *args: str) -> str:
+    return run(repo, "git", *args).strip()
+
+
+def lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line]
+
+
+def git_paths(repo: Path, command: str, *args: str) -> list[str]:
+    """The paths a git listing prints, read NUL-separated (-z): without it git quotes a name with a byte outside
+    printable ASCII (core.quotePath), and the quoted name is not the file's."""
+    return [p for p in run(repo, "git", command, "-z", *args).split("\0") if p]
+
+
+def is_ancestor(repo: Path, older: str, newer: str) -> bool:
+    return (
+        subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=repo, capture_output=True).returncode
+        == 0
+    )
