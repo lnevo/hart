@@ -649,3 +649,14 @@ enforcer = ["judgment"]
 why = "the hand-off, or the owner's heads-up before it, is the go; waiting for a second go after make takeover only stalls the project. The session-lifecycle skill's take-the-hand-off step says so"
 motive = "owner"
 gap = "nothing checks that lanes start after a takeover"
+
+[[ruling]]
+id = "R59"
+date = "2026-12-09"
+kind = "owner"
+text = "A report card gets a new point only when it is higher than its last recorded point, and a lower tree score is fixed, or accepted or rejected with the advisor, never left."
+scope = "docs/report-cards/**"
+enforcer = ["judgment"]
+why = "the RC-L2 gate in tools/agent/ready.py and .github/workflows/check.yml will refuse a PR that lowers a card at three decimals; it is pending until RC-L2 lands, and this row then takes tool and test enforcers (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\""
+motive = "owner"
+gap = "no gate yet: RC-L1 records improvements, RC-L2 refuses drops; until then a drop is caught only by the slippage report"

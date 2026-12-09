@@ -6,13 +6,21 @@ import csv
 import json
 import os
 import random
+import re
 import shutil
+import subprocess
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
+import report_cards_ratchet as ratchet
+
+Run = Callable[..., subprocess.CompletedProcess[str]]
+
+CACHE = Path.home() / ".cache/hart/report-cards"
+PENDING = "daily-pr.json"  # why: the PR the daily run opened and has not yet handed to make land
 RETRY_S = 3 * 3600  # why: a failed daily run is tried again after 3 hours, not every minute of the cron
 HAND_EVERY_DAYS = 31
 HAND_FILES = 10
@@ -66,12 +74,16 @@ def daily(out: Path, run: Callable[[], Mapping[str, Any]], today: date | None = 
                 card: {"value": c["value"], "letter": c["letter"], "incomplete": c["incomplete"]}
                 for card, c in rec["cards"].items()
             },
+            "points": rec.get("points", []),
+            "drops": rec.get("drops", []),
+            "pr": rec.get("pr"),
         }
         tmp = out / "daily.json.tmp"
         tmp.write_text(json.dumps(summary, indent=1, sort_keys=True), encoding="utf-8")
         os.replace(tmp, out / "daily.json")
         ok = True
-        return f"daily: measured {summary['commit']}"
+        shipped = f"; PR #{summary['pr']} ({', '.join(summary['points'])})" if summary["pr"] else ""
+        return f"daily: measured {summary['commit']}{shipped}"
     finally:
         stamp.write_text(json.dumps({"date": today.isoformat(), "ok": ok, "at": time.time()}), encoding="utf-8")
         shutil.rmtree(lock, ignore_errors=True)
@@ -83,6 +95,92 @@ def daily_cards(out: Path) -> dict[str, Any] | None:
     except (OSError, ValueError):
         return None
     return got if isinstance(got, dict) and isinstance(got.get("cards"), dict) else None
+
+
+def drop_lines(out: Path = CACHE) -> list[str]:
+    got = daily_cards(out) or {}
+    return [ratchet.drop_line(d) for d in got.get("drops") or [] if isinstance(d, dict)]
+
+
+class ShipError(RuntimeError):
+    pass
+
+
+def sh(cmd: Sequence[str], cwd: Path, run: Run) -> str:
+    done = run(list(cmd), cwd=cwd, capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        tail = (done.stderr or done.stdout or "").strip()[-600:]
+        raise ShipError(f"{' '.join(cmd[:3])} in {cwd} exited {done.returncode}: {tail}")
+    return done.stdout or ""
+
+
+def ship_body(rec: Mapping[str, Any]) -> str:
+    return (
+        "Recorded by the daily report-card run (report_cards_cadence.measure_and_ship) from origin/main at "
+        f"{rec['provenance']['commit']}: {', '.join(rec['points'])}.\n\n"
+        "A card gets a point when it improves, or when a drop is accepted in docs/report-cards/drops.csv "
+        "(tools/agent/report_cards_ratchet.py). The kept measures let `report_cards_page.py check` recompute each one.\n"
+    )
+
+
+def land_pending(main: Path, out: Path, run: Run) -> dict[str, Any] | None:
+    # why: a retry after make land failed lands the PR it opened, never a second PR with the same points
+    try:
+        pending = json.loads((out / PENDING).read_text(encoding="utf-8"))
+        pr = int(pending["pr"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    state = sh(["gh", "pr", "view", str(pr), "--json", "state", "--jq", ".state"], main, run).strip()
+    if state == "OPEN":
+        sh(["make", "land", f"PR={pr}"], main, run)
+    (out / PENDING).unlink()
+    return {**pending.get("rec", {}), "pr": pr} if state == "OPEN" else None
+
+
+def measure_and_ship(main: Path, out: Path, flags: Sequence[str], run: Run = subprocess.run) -> dict[str, Any]:
+    # why: the points the ratchet adds ship unattended, measured on a fresh worktree of origin/main (report-card-ratchet)
+    landed = land_pending(main, out, run)
+    if landed is not None:
+        return landed
+    topic = f"cards-daily-{datetime.now():%Y%m%d-%H%M%S}"
+    sh(["python3", "tools/agent/worktrees.py", "new", topic, "--what", "daily report-card points"], main, run)
+    tree, result, pr = main / ".claude" / "worktrees" / topic, out / "daily-record.json", None
+    try:
+        record = [
+            "python3",
+            "tools/agent/report_cards_v2.py",
+            "record",
+            "--label",
+            "daily run",
+            "--result",
+            str(result),
+        ]
+        sh([*record, *flags], tree, run)
+        rec = json.loads(result.read_text(encoding="utf-8"))
+        if rec["points"]:
+            body = tree / "cards-daily-body.md"
+            body.write_text(ship_body(rec), encoding="utf-8")
+            title = f"Report cards: daily points ({', '.join(rec['points'])})"
+            said = sh(["make", "ready", f"TITLE={title}", f"BODY_FILE={body}"], tree, run)
+            found = re.search(r"^PR #(\d+)", said, re.M)
+            if not found:
+                raise ShipError(f"make ready printed no PR number: {said.strip()[-300:]}")
+            pr = int(found.group(1))
+            (out / PENDING).write_text(json.dumps({"pr": pr, "rec": rec}), encoding="utf-8")
+            sh(["make", "land", f"PR={pr}"], tree, run)
+            (out / PENDING).unlink()
+            rec["pr"] = pr
+        return rec
+    finally:
+        if pr is None:  # why: with no PR the worktree holds nothing to keep; with one, the sweep removes it once landed
+            run(
+                ["git", "worktree", "remove", "--force", str(tree)],
+                cwd=main,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            run(["git", "branch", "-D", f"agent/claude/{topic}"], cwd=main, capture_output=True, text=True, check=False)
 
 
 def hand_sample(grades: Mapping[str, float], seed: str, n: int = HAND_FILES) -> list[tuple[str, float]]:
