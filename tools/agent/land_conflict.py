@@ -56,7 +56,9 @@ def conflicted(git: Git, head: str) -> tuple[str, list[str]] | None:
 
 def explain(branch: str, head: str, number: int, git: Git) -> str:
     try:
-        git(["fetch", "--quiet", "origin", "main", branch])
+        if git(["fetch", "--quiet", "origin", "main"]).returncode != 0:
+            return ""
+        git(["fetch", "--quiet", "origin", branch])  # why: a gone branch still leaves the head, if git has it
         found = conflicted(git, head)
         where = worktree_of(git, branch)
     except (OSError, subprocess.SubprocessError):

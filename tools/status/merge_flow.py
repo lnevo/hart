@@ -158,9 +158,9 @@ def land_breaks(evs: Iterable[dict[str, Any]]) -> list[Break]:
             if not m:
                 continue
             if kind == "collision":
-                prev, last[e.get("pr")] = last.get(e.get("pr")), e
-                if same_stop(e, prev):
+                if same_stop(e, last.get(e.get("pr"))):
                     break
+                last[e.get("pr")] = e
             key = f"repeat:{m.group(1)[:12]}" if kind == "repeat" else ""
             out.append(Break(e["at"], kind, text[:200], pr=e.get("pr"), key=key, failure=kind == "repeat"))
             break

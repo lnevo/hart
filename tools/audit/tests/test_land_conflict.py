@@ -116,6 +116,21 @@ class Explain(unittest.TestCase):
         self.assertIn("8 file(s) conflict", got)
         self.assertIn("f0.txt, f1.txt, f2.txt, f3.txt, f4.txt, f5.txt and 2 more.", got)
 
+    def test_a_branch_gone_from_origin_still_reads_the_new_main(self) -> None:
+        head = self.change(BRANCH, range(1), "branch")
+        sh("git", "fetch", "-q", "origin", cwd=self.repo)
+        sh("git", "push", "-q", "origin", "--delete", BRANCH, cwd=self.up)
+        self.change("main", range(1), "main")
+        got = self.explain(head)
+        self.assertIn("1 file(s) conflict with origin/main", got)
+        self.assertNotIn("is clean", got)
+
+    def test_a_main_fetch_that_fails_gives_no_text(self) -> None:
+        head = self.change(BRANCH, range(1), "branch")
+        sh("git", "fetch", "-q", "origin", cwd=self.repo)
+        sh("git", "remote", "set-url", "origin", str(self.tmp / "gone.git"), cwd=self.repo)
+        self.assertEqual(self.explain(head), "")
+
     def test_a_head_git_does_not_have_gives_no_text(self) -> None:
         self.change(BRANCH, range(1), "branch")
         self.assertEqual(self.explain("f" * 40), "")
