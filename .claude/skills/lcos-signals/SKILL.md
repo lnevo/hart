@@ -1,6 +1,6 @@
 ---
 name: lcos-signals
-description: Use when a task sets up, plans, compares or wires LCOS signal heads: the LCOS Signal Manager settings, the LCOS mast sheets, signal types and pin mapping, signal numbers and UIDs, placing heads on OU boards, freeing pins or boards, how close LCOS comes to the JMRI signal mast logic, or a vendor (Beagle Bay) signal feature.
+description: Use when a task plans, sets up, compares or wires LCOS signals: a mast plan, JMRI-to-LCOS signalling (gaps from the mast logic), which node drives a mast, the LCOS Signal Manager settings, the LCOS mast sheets, signal types, pins, signal numbers and UIDs, heads on OU boards, freeing pins or boards, or a vendor (Beagle Bay) signal feature.
 ---
 
 # LCOS signal heads
@@ -9,8 +9,8 @@ JMRI drives the field heads and its signal mast logic is the reference. Each hea
 
 ## Where the rules are
 
-- How a head works, its settings and each head's plant switch: [`docs/wiring/README.md`](../../../../../docs/wiring/README.md), "LCOS Signal Manager (Unheld)"; board and pin rules under "Digicon heads and OU boards".
-- Owner rulings 1 to 14, the bench results and the pin-mapping decisions: [LCOS mast sheets](../../../../../archive/history/wiki/projects/lcos-mast-sheets.md) (archived). The rulings index, rulings 15 and 16 in full, and any new ruling (numbered and dated): [LCOS standard as code](../../../../../wiki/projects/lcos-standard-build.md). When that project closes, the rulings move to the wiring README, and this skill's links move with them.
+- How a head works, its settings and each head's plant switch: [`docs/wiring/README.md`](../../../docs/wiring/README.md), "LCOS Signal Manager (Unheld)"; board and pin rules under "Digicon heads and OU boards".
+- Owner rulings 1 to 14, the bench results and the pin-mapping decisions: [LCOS mast sheets](../../../archive/history/wiki/projects/lcos-mast-sheets.md) (archived). The rulings index, rulings 15 and 16 in full, and any new ruling (numbered and dated): [LCOS standard as code](../../../wiki/projects/lcos-standard-build.md). When that project closes, the rulings move to the wiring README, and this skill's links move with them.
 
 ## The rules in short
 

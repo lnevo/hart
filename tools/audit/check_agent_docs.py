@@ -14,6 +14,9 @@ keywords (LAND_STEP_WORDS: land-wait, auto-merge, match-head-commit). The histor
 exempts are exempt here too.
 A fourth rule fails a skill or agent whose frontmatter description differs from the base (ratchet_base.resolve) and is
 over MAX_DESCRIPTION_WORDS words; an unchanged description passes whatever its length.
+A fifth rule fails a SKILL.md in a folder's own .claude/skills/ (any but the root ROOT_SKILLS): Claude Code offers such
+a skill only after the session reads or edits a file in that folder, mid-session, so work that runs elsewhere never
+sees it (lcos-signals, 2026-12-08: listed late in 6 of about 30 LCOS sessions, loaded in none).
 
 `references()` is the one parser for what an agent doc points at; the pipeline
 map (tools/ops/agent_docs_map.py) draws its "points to" links from it too.
@@ -50,7 +53,8 @@ LINK = re.compile(r"\]\(\s*(?:<(?P<angled>[^>#]*)[^>]*>|(?P<bare>[^)#\s]+))")
 CODE = re.compile(r"`([^`\s]+)`")
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 MAX_CELL_WORDS = 80
-DESCRIBED = ("**/.claude/skills/*/SKILL.md", ".claude/agents/*.md")
+DESCRIBED = ("**/.claude/skills/*/SKILL.md", ".claude/agents/*.md")   # nested skills are found to be failed
+ROOT_SKILLS = ".claude/skills/"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.S)
 DESCRIPTION = re.compile(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", re.M)
 MAX_DESCRIPTION_WORDS = 60
@@ -365,6 +369,16 @@ def long_descriptions(rels: list[str]) -> list[str]:
     return out
 
 
+def nested_skills(rels: list[str]) -> list[str]:
+    """One FAIL line for each skill outside the root .claude/skills/."""
+    return [
+        f"{rel}: a skill in a folder's own .claude/skills/ is offered only after the session reads or edits a file in "
+        f"that folder, so work that starts elsewhere never sees it; move it to {ROOT_SKILLS}<name>/SKILL.md"
+        for rel in rels
+        if rel.endswith("/SKILL.md") and not rel.startswith(ROOT_SKILLS)
+    ]
+
+
 def roster_gaps(agents: list[str], text: str | None = None) -> list[str]:
     if text is None:
         try:
@@ -443,7 +457,9 @@ def main() -> int:
         problems = [p for rel in agent_files() for p in problems_in(rel)]
         problems += [p for rel in cell_files() for p in long_cells(rel)]
         problems += [p for rel in land_doc_files() for p in land_copies(rel)]
-        problems += long_descriptions(described_files())
+        described = described_files()
+        problems += nested_skills(described)
+        problems += long_descriptions(described)
         problems += roster_gaps(roster_agents())
     except AgentDocsError as err:
         print(f"FAIL {err}")

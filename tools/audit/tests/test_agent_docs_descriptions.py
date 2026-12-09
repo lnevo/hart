@@ -85,5 +85,33 @@ class DescriptionsAgainstTheBase(unittest.TestCase):
                 DOCS.long_descriptions([REL])
 
 
+class NestedSkills(unittest.TestCase):
+    def test_a_skill_in_a_folder_skills_dir_fails(self) -> None:
+        nested = "tools/wiring/.claude/skills/lcos-signals/SKILL.md"
+        found = DOCS.nested_skills([nested, REL, ".claude/agents/advisor.md"])
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].startswith(nested))
+        self.assertIn("move it to .claude/skills/", found[0])
+        self.assertIn("offered only after the session reads or edits a file in that folder", found[0])
+
+    def test_root_skills_and_agents_pass(self) -> None:
+        self.assertEqual(DOCS.nested_skills([REL, ".claude/agents/advisor.md"]), [])
+
+    def test_the_described_files_find_a_nested_skill(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(os.path.realpath(tmp))
+            git(root, "init", "-q", "-b", "main")
+            for rel in (REL, "jmri/.claude/skills/demo2/SKILL.md"):
+                (root / rel).parent.mkdir(parents=True)
+                (root / rel).write_text(skill(5), encoding="utf-8")
+            git(root, "add", ".")
+            with mock.patch.object(DOCS, "ROOT", root):
+                found = DOCS.nested_skills(DOCS.described_files())
+        self.assertEqual([f.split(":")[0] for f in found], ["jmri/.claude/skills/demo2/SKILL.md"])
+
+    def test_the_repo_has_no_nested_skill(self) -> None:
+        self.assertEqual(DOCS.nested_skills(DOCS.described_files()), [])
+
+
 if __name__ == "__main__":
     unittest.main()
