@@ -1,7 +1,7 @@
 # Platform modularity (2026-12-09)
 
 Status: active
-Coordinator: hart-61, since 2026-12-09 14:05
+Coordinator: Make takeover for platform-modularity, since 2026-12-09 17:20
 
 Goal: give each of the seven domains of [ADR-044](../decisions/ADR-044-platform-domains.md) (Core, Layout, Control, Operations, Wiring and docs, Site, Factory) its own home, a published interface and a check on its boundaries, inside this repository. The layout hosts are unchanged, and each move shows byte-identical outputs.
 
