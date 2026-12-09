@@ -34,4 +34,9 @@ S1 to S4 landed in 13 PRs (#1955, #1956, #1958, #1959, #1960, #1961, #1962, #196
 
 Learned: one lane workflow per lane. With five lanes in one run, four ready PRs waited about 40 minutes for the fifth, and their ETAs passed.
 
-Left, not in this project: the rescore did not look into 2 failed CI runs, 2 re-landed PRs and 17 turn-limit stops; `docs/jmri/speedmatching/POM_GUARD.md` still names only `test_pom_guard.py` (docs-keeper).
+Loose ends, looked into on 2026-12-08:
+
+- The 2 failed CI runs were on lane branches and were fixed in the same PRs before they merged: S6 (#1957), a test that expected a same-day ETA and failed when +50 minutes crossed midnight (the test now accepts a date); S4b (#1964), `test_eta_ship` read `SLUG` from the split `test_land` (it now imports `land_case`). `make ready` ran neither on the Mac, since it runs only the tests that match the changed files; `tools/ci/github_parity.py` keeps what only GitHub caught.
+- The 2 "re-landed" lane PRs are second PRs of a lane, not failed lands: #1761 (SH-L3, the crew-call bump after #1758) and #1804 (the process-reset rescore under `Lane: process-reset P-L53`). `agent_outcomes.py` counts any second merged PR with the same Lane line.
+- The 17 turn-limit stops are 12-02 to 12-05; the 11 of 12-04 hit limits of 30 to 80 turns, since raised to 150 and 300. None since 12-06.
+- `POM_GUARD.md` now lists the four split test files and the coordinate skill says to start one `lane` run per lane.
