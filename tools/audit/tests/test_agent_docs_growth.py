@@ -81,7 +81,11 @@ class GrowthTests(unittest.TestCase):
             self.assertEqual(len(C.agents_growth()), 1)
 
     def test_no_base_cannot_pass(self) -> None:
-        with mock.patch.object(C.ratchet_base, "resolve", side_effect=C.ratchet_base.BaseError("no base")):
+        # why: on main's push run GITHUB_EVENT_NAME is "push" and agents_growth returns before resolve()
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}),
+            mock.patch.object(C.ratchet_base, "resolve", side_effect=C.ratchet_base.BaseError("no base")),
+        ):
             with self.assertRaises(C.AgentDocsError):
                 C.agents_growth()
 
