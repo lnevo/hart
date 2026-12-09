@@ -14,3 +14,5 @@ www/scripts/deploy,the site deploy scripts
 wiki/rulings.toml,the owner's standing rulings and their enforcers
 jmri/,JMRI panels and tables the layout runs
 cats/,CATS panels the dispatcher runs
+tools/audit/check_,the checks that gate every PR
+tools/status/,the status portal build and pages the owner watches

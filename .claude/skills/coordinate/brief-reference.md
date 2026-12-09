@@ -100,3 +100,7 @@ Report: PR number, full head SHA, remote log path, files changed, checks and whe
   findings as counts ("N findings, M confirmed, fixed: ..."), never their text; long
   output goes in a file named in the report.
 ```
+
+## In flight
+
+The `lane` workflow adds the brief's "In flight" line itself. The edit guard warns once per file an agent edits there.
