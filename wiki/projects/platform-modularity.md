@@ -1,10 +1,15 @@
-# Platform modularity: seven domains, one home each (2026-12-09)
+# Platform modularity (2026-12-09)
 
-Status: active (2026-12-09: Phase 1 open)
+Status: active
+Coordinator: hart-61, since 2026-12-09 14:05
 
-Goal: Gives each of the seven domains of [ADR-044](../decisions/ADR-044-platform-domains.md) one home, a published interface and a check that holds its boundaries, inside this one repository. Nothing changes on the layout hosts, and every move shows byte-identical outputs.
+Goal: give each of the seven domains of [ADR-044](../decisions/ADR-044-platform-domains.md) (Core, Layout, Control, Operations, Wiring and docs, Site, Factory) its own home, a published interface and a check on its boundaries, inside this repository. The layout hosts are unchanged, and each move shows byte-identical outputs.
 
-Proposal and review: https://claude.ai/artifact/EDTjzksGJkV7qhYjPkPppf (the measurements, the target architecture and the six decisions below).
+## Why
+
+A review on 2026-12-09, at `cda684b`, measured about 201,000 lines of non-test Python with no named products. Code is grouped by kind of file. Operations code sits in `ops/hart-ops` and `tools/ops`, CATS code in `cats/scripts` and `tools/cats`, and JMRI code in `jmri/scripts`, `jmri/layouts/hart/scripts` and `tools/jmri`. `tools/hartlib` is imported by 27 components, mixes layout, operations, wiring and host logic in 66 flat modules, and reads other domains' files directly (`sts_car_codes.py`, `coordinator.py`, `paths.py`). The process tooling (`tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status`) and `.claude/` are about 36,500 lines beside the railroad code.
+
+A split into more repositories was considered and not chosen: ADR-019 brought hart-ops back in, and the separable pieces are already submodules. The measurements and the reasons are in ADR-044.
 
 ## Decisions (2026-12-09)
 
@@ -12,39 +17,47 @@ Proposal and review: https://claude.ai/artifact/EDTjzksGJkV7qhYjPkPppf (the meas
 |---|---|---|
 | D1 | How far the reorganisation goes | Map first, then move the scattered pieces into existing folders; `jmri/` and `cats/` keep their names |
 | D2 | Where the factory lives | One top-level `factory/` folder |
-| D3 | Shape of the domain libraries | Subpackages inside `hartlib` |
+| D3 | Shape of the domain libraries | Subpackages inside `hartlib` (`core`, `layout`, `ops`, `wiring`, `control`) |
 | D4 | Domain list | Core, Layout, Control, Operations, Wiring and docs, Site, Factory |
 | D5 | Packaging spike | Run it after Phase 1 |
 | D6 | Pace | Phase 3 is a dedicated wave: other code lanes pause while its moves land back to back |
 
 ## Phases and gates
 
-1. **Foundations** (W0, W1, W2): no behaviour change, runs beside other work. Gate: the snapshot command and the boundary check are green on main.
+1. **Foundations** (W0, W1, W2): no behaviour change, beside other work. Gate: the snapshot command and the boundary check green on main.
 2. **Layer `hartlib`** (W3), one PR at a time. Gate: `hartlib.core` names no domain folder.
 3. **Move code** (W4, W5), a dedicated wave. Gate: every move byte-identical (W0).
-4. **Optional** (W6 after Phase 1; W7 later): decisions only.
+4. **Packaging spike** (W6), after the Phase 1 gate and independent of Phases 2 and 3: a decision only.
+
+Phases 2 and 3 start only on the owner's go, through the coordinator.
 
 ## Lanes
 
-| Lane | Job | Owns | Starts after | Agent, review |
-|---|---|---|---|---|
-| W0 Safety net | One command (`make snapshot`, or a mode of an existing one) that writes every generated output (`tables.xml`, both CATS desks, the USS panel, `GUIObjects.xml`, site data, publications) and a `tools/hosts/sync_hart_package.sh --stage-only` package to a folder, and compares two such folders byte for byte, naming each file that differs. Its tests. | the new command, its Makefile target, its tests | this page | `tool-fixer`; medium review |
-| W1 Platform map | `domains.toml` (every tracked path to exactly one domain; each domain's published files), a test that every tracked path maps once, `wiki/platform.md`, the README rewritten around the domains, a "Platform" line in `wiki/home.md`. ADR-044's table corrected where the manifest differs. | `domains.toml`, its test, `wiki/platform.md`, `README.md` | this page | `docs-keeper` for the pages, `tool-fixer` for the manifest test; low review |
-| W2 Boundary check | One check over Python imports and repo path strings that reads `domains.toml`, fails a PR only for a crossing it adds, and starts from a list of today's crossings that may only shrink (count in the PR). Also refuses a `hartlib` import in a script that imports `jmri` or `java`. Review `check_data_readers.py`, `check_devices_one_path.py` and the `path-edit` rule of `check_habits.py`; fold in what the new check duplicates, listing each with its catch count. Added to `tools/pipeline/checks.toml`. | the new check, its tests, its starting list, the checks it folds in | W1 | `process-engineer`; high review |
-| W3 Layer `hartlib` | `hartlib.core` first; then the 66 modules into `core`, `layout`, `ops`, `wiring`, `control` subpackages, one subpackage per PR, re-export shims at the old names; callers moved; shims removed last. Core loses every path into another domain. | `tools/hartlib/src/hartlib/`, callers' import lines | Phase 1 gate | `schematic-builder` for `layout`, `tool-fixer` for the rest; high review |
-| W4 Co-locate domains | `tools/ops` into `ops/`, `tools/cats` into `cats/`, `tools/jmri` into `jmri/`, `tools/wiring` beside `docs/wiring`, the layout generators last. One domain per PR, `git mv` only, `.git-blame-ignore-revs` updated, thin wrappers at old script paths for one release. W0 shows outputs and the stage-only package byte-identical. | the moved folders, `domains.toml` rows, Makefile targets, links | Phase 2 gate | `tool-fixer`; `schematic-builder` for the layout move; medium review |
-| W5 Separate the factory | `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status` under `factory/`; hooks, Makefile, CI workflows, skills and `.cursor/` mirror updated. | the moved folders and every reference to them | W4 | `process-engineer`; high review |
-| W6 Packaging spike | Try a uv workspace with one `.venv` per worktree against the reasons in `tools/hartlib/README.md` ("Why not `pip install -e`"). A yes or no with evidence; nothing merges unless yes. | a spike branch only | Phase 1 gate | `tool-fixer`; `advisor` second opinion |
-| W7 Extraction review | Whether the general parts of `factory/` (worktrees, landing, capacity, report cards) become a plugin repository. Decision only. | none | W5, and `factory/` changing less than weekly | none yet |
+Each lane is a draft PR from a cloud session, on its own `agent/claude/<topic>` branch from `origin/main`; the coordinator lands it. ETAs are from the go.
+
+| Lane | Work and files | Agent | ETA | PR | State |
+|---|---|---|---|---|---|
+| L0 | ADR-044, the decision. Files: new `wiki/decisions/ADR-044-platform-domains.md`, one row in `wiki/decisions/README.md`, the Active projects link and one Open work line in `wiki/home.md`. This page lands with it | docs-keeper | 20 min | #2039 | draft |
+| W0 | Snapshot of every generated output (`tables.xml`, both CATS desks, the USS panel, `GUIObjects.xml`, site data, publications) and a `tools/hosts/sync_hart_package.sh --stage-only` package into a folder, and a byte-for-byte compare of two such folders naming each file that differs. Files: new `tools/pipeline/snapshot_outputs.py`, new `tools/pipeline/tests/test_snapshot_outputs.py`. The Makefile target follows after #2035 merges, on the coordinator's word. Needs the Mac: one stage-only run to confirm the package snapshot | tool-fixer | 3 h | | |
+| W1 | Domain map: every tracked path to exactly one domain, and each domain's published files. Files: new `tools/pipeline/domains.toml`, new `tools/pipeline/tests/test_domains.py`, new `wiki/platform.md`, `README.md` rewritten around the domains, one line in `wiki/home.md` | docs-keeper (pages), tool-fixer (manifest, test) | 2 h | | |
+| W2 | Boundary check over imports and repo path strings against `domains.toml`; folds in what it duplicates ([detail](#w2)). Files: new `tools/audit/check_boundaries.py`, its starting list and tests, one step in `tools/pipeline/checks.toml`, the folded checks. After W1 lands, with the coordinator's go | process-engineer, high review | 4 h | | |
+| W3 | `hartlib.core` first, then the modules into `core`, `layout`, `ops`, `wiring` and `control` subpackages, one subpackage per PR, with re-export shims; callers moved; shims removed last. Files: `tools/hartlib/src/hartlib/`, callers' import lines. Phase 2 | schematic-builder (`layout`), tool-fixer (the rest), high review | 4 to 6 PRs, about 2 days | | |
+| W4 | Moves, one domain per PR with `git mv` and thin wrappers at old script paths: `tools/ops` into `ops/`, `tools/cats` into `cats/`, `tools/jmri` into `jmri/`, `tools/wiring` beside `docs/wiring`, layout generators last; `.git-blame-ignore-revs`, `domains.toml`, Makefile targets and links updated. Phase 3 wave | tool-fixer, schematic-builder (layout) | 4 to 5 PRs, about 1 day | | |
+| W5 | `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline` and `tools/status` under `factory/`; hooks, Makefile, CI workflows, skills and the `.cursor/` mirror updated. Phase 3 wave, after W4 | process-engineer, high review | 1 to 2 PRs, about half a day | | |
+| W6 | Packaging spike: a uv workspace with one `.venv` per worktree, tried against `tools/hartlib/README.md` ("Why not `pip install -e`"). A yes or no with evidence; nothing merges unless yes. After the Phase 1 gate | tool-fixer, advisor | 2 h | | |
+
+Later, not a lane yet: whether the general parts of `factory/` become a plugin repository, once it changes less than weekly.
+
+## Lane detail
+
+### W2
+
+Boundary check: Python imports and repo path strings against `domains.toml`; fails a PR only for a crossing it adds; starts from today's crossings, a list that may only shrink; refuses a `hartlib` import in a script that imports `jmri` or `java`. Folds in what it duplicates of `check_data_readers.py`, `check_devices_one_path.py` and the `path-edit` rule of `check_habits.py`, each listed with its catch count. The `checks.toml` change is one step, on top of #2019's change. Tests: new `tools/audit/tests/test_check_boundaries.py`.
 
 ## Rules for the lanes
 
-- No lane deploys, acts on a layout host, publishes to MQTT or pushes to STS (R1, R2, R3). The stage-only package is built, never sent.
-- A move changes no behaviour. Every Phase 2 and 3 PR shows W0's comparison (no file differs) in its body.
-- During the Phase 3 wave no other code lane opens; docs-only and owner work go on. Each move lands before the next one starts.
+- No lane deploys, acts on a layout host, publishes to MQTT or pushes to STS (R1, R2, R3). The stage-only package is built and not sent.
+- A move changes no behaviour. Every Phase 2 and 3 PR shows W0's compare (no file differs) in its body.
 - Host paths stay: the package still carries `cats/scripts/pi` and `cats/scripts/windows`, and `tools/hosts/tests/test_host_copies.py` keeps passing.
-- A lane edits only the files in its row and opens its own PR from its own worktree (`make wt`). The lane table here is updated by the coordinating session, not by the lanes.
-
-## Result
-
-Filled in as lanes land: lane, PR, merge commit, what was learned.
+- A lane edits the files in its row. The coordinator edits this table.
+- Each PR body starts "Lane <id> of wiki/projects/platform-modularity.md", lists what needs the Mac under "Needs the Mac", and ends "Ready: <head sha>, review done" when it is ready.
