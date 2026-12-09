@@ -20,11 +20,23 @@ use("ops/hart-ops/card_pipeline", "ops/hart-ops/sts")
 import drift  # noqa: E402
 import sts_snapshot  # noqa: E402
 from car_live_sts import LiveCar, live_sts_diffs  # noqa: E402
-from car_records import CarRow  # noqa: E402
-from car_repo import row_id  # noqa: E402
+from car_records import CarRow, QueueItem  # noqa: E402
 from drift_kinds import sts  # noqa: E402
 
-PASSENGERS = frozenset({"Caboose", "Coach"})
+
+def queued(roster_id: str, reason: str = "new car", sts: str = "") -> QueueItem:
+    return cast(
+        QueueItem,
+        {
+            "roster_id": roster_id,
+            "reason": reason,
+            "queued": "d",
+            "card_built": "",
+            "card_printed": "",
+            "sts": sts,
+            "ops": "",
+        },
+    )
 
 
 def car_row(road: str, number: str, car_type: str = "Boxcar", length: str = "40") -> CarRow:
@@ -120,7 +132,7 @@ class MasterSideTests(Fixture):
 
     def test_the_kinds_and_totals_reach_the_json_summary(self) -> None:
         masters = [("locations", self.master, "code")]
-        sides = sts.sts_sides(self.snap, masters, car_rows=list, passenger_types=lambda: (PASSENGERS, ""))
+        sides = sts.sts_sides(self.snap, masters, car_rows=list, queue=list)
         summary = drift.summary(sides)
         self.assertEqual(
             summary["STS location"], {"not_compared": 0, "duplicates": 2, "missing": 1, "extra": 1, "mismatches": 1}
@@ -138,7 +150,7 @@ class MasterSideTests(Fixture):
 
     def test_the_default_masters_are_the_ones_sts_compare_reads(self) -> None:
         with unittest.mock.patch.object(sts, "master_side", lambda snap, kind, master, key: (kind, master)):
-            sides = sts.sts_sides(self.snap, car_rows=list, passenger_types=lambda: (PASSENGERS, ""))
+            sides = sts.sts_sides(self.snap, car_rows=list, queue=list)
         self.assertEqual(sides[2:], [(kind, master) for kind, master, _ in sts_snapshot.master_kinds()])
 
 
@@ -153,21 +165,11 @@ class CarSideTests(Fixture):
             car_row("BO", "2235", "Locomotive"),
         ]
 
-    def side(
-        self,
-        cars: list[dict[str, Any]] | None,
-        passengers: frozenset[str] | None = PASSENGERS,
-        ready: frozenset[str] | None = None,
-    ) -> drift.Side:
+    def side(self, cars: list[dict[str, Any]] | None, queue: list[QueueItem] | None = None) -> drift.Side:
         if cars is not None:
             write_json(self.snap / "cars.json", cars)
-        everyone = frozenset(row_id(r) for r in self.rows)
-        return sts.car_side(
-            self.snap,
-            self.rows,
-            lambda: (passengers, "no seed here"),
-            lambda: (everyone if ready is None else ready, ""),
-        )
+        sent = [queued("NW123"), queued("PRR5"), queued("WM7")] if queue is None else queue
+        return sts.car_side(self.snap, self.rows, lambda: sent)
 
     def test_identity_drift_and_session_state_left_out(self) -> None:
         side = self.side(
@@ -193,49 +195,67 @@ class CarSideTests(Fixture):
         )
         self.assertEqual(side.duplicates, ["(no id)", "LV1"])
         self.assertIn("car code is not compared", side.note)
+        self.assertIn("not through the STS seed", side.note)
 
-    def test_passenger_cars_and_locomotives_are_not_expected_in_sts(self) -> None:
-        side = self.side([])
-        self.assertNotIn("RDG92800", side.missing)
-        self.assertNotIn("BO2235", side.missing)
-        self.assertIn("RDG92800", self.side([], frozenset()).missing)
+    def test_any_master_car_may_be_in_sts_whatever_its_type(self) -> None:
+        mow = [{"id": 1, "reporting_marks": "RDG92800", "remarks": "Caboose 40ft"}]
+        self.assertEqual(self.side(mow).extra, [])
+        self.assertNotIn("RDG92800", self.side([]).missing)
+
+    def test_a_locomotive_row_in_sts_is_not_in_the_car_master(self) -> None:
+        side = self.side([{"id": 1, "reporting_marks": "BO2235", "remarks": "Locomotive 40ft"}])
+        self.assertEqual(side.extra, ["BO2235"])
+
+    def test_a_master_car_is_missing_only_when_the_queue_sends_it_to_sts(self) -> None:
+        self.assertEqual(self.side([], queue=[]).missing, [])
+        self.assertEqual(self.side([], queue=[queued("RDG92800")]).missing, ["RDG92800"])
+
+    def test_a_sent_new_car_stays_expected_and_a_dated_photo_row_sends_nothing(self) -> None:
+        sent = queued("NW123", sts="2026-11-08")
+        photo = queued("PRR5", reason="photo added", sts="2026-11-08")
+        requeued = queued("WM7", reason="photo added")
+        self.assertEqual(self.side([], queue=[sent, photo, requeued]).missing, ["NW123", "WM7"])
+
+    def test_a_queue_row_for_a_car_not_in_the_master_is_ignored(self) -> None:
+        self.assertEqual(self.side([], queue=[queued("XX1")]).missing, [])
+
+    def test_a_remark_not_in_publish_form_is_named_and_not_compared(self) -> None:
+        cars = [{"id": 80, "reporting_marks": "PRR5", "remarks": "MOW crane car"}]
+        side = self.side(cars)
+        self.assertEqual(side.mismatches, [])
+        self.assertIn("another form, not compared: PRR5", side.note)
+
+    def test_mow0017_reads_as_a_tank_car_40_ft_as_sts_writes_it(self) -> None:
+        cars = [{"id": 50, "reporting_marks": "MOW0017", "remarks": "Tank 40ft"}]
+        self.rows.append(car_row("MOW", "0017", "Tank", "40"))
+        self.assertEqual((self.side(cars).extra, self.side(cars).mismatches), ([], []))
+        self.rows[-1] = car_row("MOW", "0017", "MOW", "40")
+        self.assertEqual(self.side(cars).mismatches[0]["repo"], "MOW 40ft")
 
     def test_the_same_remarks_rule_as_compare_live_sts(self) -> None:
-        cars = [{"id": 2, "reporting_marks": "PRR5", "remarks": "Gondola 50ft"}]
+        cars = [
+            {"id": 2, "reporting_marks": "PRR5", "remarks": "Gondola 50ft"},
+            {"id": 3, "reporting_marks": "NW123", "remarks": "Scale test car"},
+        ]
         live = [LiveCar.from_api(c, "x") for c in cars]
-        diffs = [d._asdict() for d in live_sts_diffs(self.rows, live, PASSENGERS)]
+        diffs = [d._asdict() for d in live_sts_diffs(self.rows, live)]
         self.assertEqual(self.side(cars).mismatches, diffs)
-
-    def test_a_master_car_not_ready_for_sts_is_not_expected_there(self) -> None:
-        side = self.side([], ready=frozenset({"PRR5", "WM7"}))
-        self.assertEqual(sorted(side.missing), ["PRR5", "WM7"])
-        self.assertIn("master cars not ready for STS and left out: 1", side.note)
-
-    def test_a_car_in_sts_that_is_not_ready_is_still_listed(self) -> None:
-        side = self.side([{"id": 1, "reporting_marks": "NW123", "remarks": "Boxcar 40ft"}], ready=frozenset())
-        self.assertEqual(side.extra, ["NW123"])
-
-    def test_no_rule_for_which_cars_go_to_sts_is_not_compared(self) -> None:
-        write_json(self.snap / "cars.json", [])
-        side = sts.car_side(self.snap, self.rows, lambda: (PASSENGERS, ""), lambda: (None, "no photos here"))
-        self.assertFalse(side.compared)
-        self.assertIn("no photos here", side.note)
+        self.assertEqual(len(diffs), 1)
 
     def test_no_cars_json_is_not_compared(self) -> None:
         side = self.side(None)
         self.assertFalse(side.compared)
         self.assertIn("make sts-snapshot", side.note)
 
-    def test_no_seed_helpers_is_not_compared(self) -> None:
-        side = self.side([], None)
-        self.assertFalse(side.compared)
-        self.assertIn("no seed here", side.note)
+    def test_the_car_side_is_compared_without_loading_the_sts_seed(self) -> None:
+        self.assertTrue(self.side([]).compared)
+        self.assertNotIn("generate_hart_seed", sys.modules)
 
     def test_a_cars_file_that_is_not_a_list_is_not_compared(self) -> None:
         self.assertFalse(self.side(cast(Any, {"data": []})).compared)
 
     def test_locos_stay_not_compared(self) -> None:
-        sides = sts.sts_sides(self.snap, [], car_rows=lambda: self.rows, passenger_types=lambda: (PASSENGERS, ""))
+        sides = sts.sts_sides(self.snap, [], car_rows=lambda: self.rows, queue=list)
         self.assertEqual([(s.kind, s.compared) for s in sides], [("loco", False), ("car", False)])
         self.assertEqual(sides[0].note, "STS holds no locos")
 

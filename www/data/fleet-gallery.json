@@ -10,12 +10,12 @@
     {
       "id": "freight",
       "label": "Freight cars",
-      "count": 77
+      "count": 78
     },
     {
       "id": "mow",
       "label": "MOW & other",
-      "count": 5
+      "count": 4
     }
   ],
   "items": [
@@ -868,14 +868,14 @@
     },
     {
       "id": "mow-0017",
-      "album": "mow",
+      "album": "freight",
       "src": "../ops/car-cards/car-images/CarImagesFinal/IMG_9134.png",
       "title": "MOW 0017",
-      "caption": "MOW · MOW · Maintenance of Way weed sprayer tank",
+      "caption": "MOW · Tank · Maintenance of Way weed sprayer tank",
       "credit": "HART car roster",
       "road": "MOW",
       "number": "0017",
-      "type": "MOW"
+      "type": "Tank"
     },
     {
       "id": "c-o-st1",

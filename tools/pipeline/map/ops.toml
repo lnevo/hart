@@ -108,10 +108,9 @@ kind = "generator"
 status = "live"
 path = "external/sts-helpers/seed/generate_hart_seed.py"
 local = true
-desc = "generate_hart_seed.py, balance_shipment_yards, job matrix import; run via apply_hart_seed.sh, apply_warm_start.sh, begin_session.sh."
+desc = "generate_hart_seed.py, balance_shipment_yards, job matrix import; run via the sts-helpers bin/apply_hart_seed.sh, apply_warm_start.sh, begin_session.sh. Retired in the hart repo (2026-12-09): nothing in hart reads it, and the hart-ops wrapper is in archive/code/sts-seed/."
 links = [
   { to = "external/sts-docker", label = "hart_seed DB" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "which master cars go to STS (make drift)" },
 ]
 
 [[node]]
@@ -133,12 +132,10 @@ kind = "structured"
 status = "live"
 path = "external/sts-helpers/seed/inputs"
 local = true
-desc = "Roster XML, waybill CSV, spot assignments, image_metadata, sts_added_cars.csv, shipping map proposals copied from hart-ops at publish."
+desc = "Roster XML, waybill CSV, spot assignments, image_metadata, sts_added_cars.csv, shipping map proposals copied from hart-ops at publish. The STS seed is retired in the hart repo (2026-12-09): nothing in hart reads these copies; publish still writes the car files because add_hart_cars.py and sync_hart_status.py read them."
 links = [
   { to = "external/sts-helpers/seed/generate_hart_seed.py" },
   { to = "external/sts-helpers/tools/add_hart_cars.py" },
-  { to = "ops/hart-ops/bin/cars", label = "compare reads seed copies", side = "check" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "sts_added_cars.csv (make drift)" },
 ]
 
 [[node]]
@@ -401,23 +398,12 @@ links = [
 ]
 
 [[node]]
-id = "ops/hart-ops/bin/apply_hart_seed.sh"
-label = "apply_hart_seed.sh (wrapper)"
-kind = "generator"
-status = "live"
-path = "ops/hart-ops/bin/apply_hart_seed.sh"
-desc = "hart-ops wrapper (with sts_helpers_root.sh) running sts-helpers apply_hart_seed.sh to generate seed DB."
-links = [
-  { to = "external/sts-helpers/seed/generate_hart_seed.py", label = "wraps" },
-]
-
-[[node]]
 id = "ops/hart-ops/bin/cars"
 label = "bin/cars"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/bin/cars"
-desc = "Car workflow CLI (ADR-013/018): review, approve, records, publish, locos, cards, site, compare, fix-ops, service, seed-copy, sync. Wraps card_pipeline/cars.py. compare reports field differences against Operations Pro, the STS seed copies and (--live-sts) the live STS over GET; sync (dry run unless --apply) writes the identity fields into the Operations roster, the seed copies and (--live-sts --sts-url) the live STS by PATCH."
+desc = "Car workflow CLI (ADR-013/018): review, approve, records, publish, locos, cards, site, compare, fix-ops, service, sync. Wraps card_pipeline/cars.py. compare reports field differences against Operations Pro and (--live-sts) the live STS over GET; sync (dry run unless --apply) writes the identity fields into the Operations roster and (--live-sts --sts-url) the live STS remarks by PATCH. The STS seed is not read; publish copies the car files to the seed inputs only for add_hart_cars.py and sync_hart_status.py."
 links = [
   { to = "external/sts-helpers/tools/add_hart_cars.py", label = "publish" },
   { to = "jmri/layouts/hart/data/new_locos.json", label = "locos publish" },
@@ -425,7 +411,7 @@ links = [
   { to = "ops/hart-ops/card_pipeline", label = "wraps" },
   { to = "ops/hart-ops/data/loco_queue.csv", label = "review, mark-printed" },
   { to = "jmri/layouts/hart/operations", label = "publish: add cars, out-of-service; sync --apply: identity fields" },
-  { to = "external/sts-helpers/seed/inputs", label = "seed-copy, sync --apply: seed copies" },
+  { to = "external/sts-helpers/seed/inputs", label = "publish: car files for add_hart_cars.py" },
   { to = "ext:sts-live", label = "compare/sync --live-sts: GET, PATCH" },
 ]
 
@@ -984,7 +970,7 @@ label = "cars.py"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/cars.py"
-desc = "Python behind bin/cars: review, approve, records, publish, cards, site, compare, seed-copy, sync and the other steps."
+desc = "Python behind bin/cars: review, approve, records, publish, cards, site, compare, sync and the other steps."
 links = [
   { to = "ops/hart-ops/card_pipeline/build_car_roster_sor.py", label = "publish" },
 ]
@@ -1006,7 +992,7 @@ label = "drift_kinds/"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/drift_kinds"
-desc = "The parts of make drift: core.py (Side, Kind, the missing, extra, field and duplicate comparison, COPY_NOTES), one module per kind (loco.py, car.py, train.py, industry.py, spot.py, waybill.py; an Operations Pro location is an industry's by name, public_name or the block colour of its comment against sts_locations.csv, and a track is a spot by its Usage; a location of no industry in an STS town whose locations are all Staging is left out with its tracks), sts.py (the STS snapshot: cars by reporting marks, only the master cars the seed or bin/cars publish sends to STS, through generate_hart_seed.roster_ids_with_final_images and load_added_cars and car_queue.csv; and the STS masters through sts_snapshot.py compare_kind; locos not compared), registry.py (KINDS in report order; a new kind is a module with a KIND and one line there) and output.py (text report, JSON summary, LIMIT); live.py is make drift LIVE=1 (drift.py --live): refused with exit 2 while the operating flag is set, before any host is read; otherwise one scp, read only, of the Pi's OperationsEngineRoster.xml, OperationsCarRoster.xml, OperationsTrainRoster.xml, OperationsLocationRoster.xml and DecoderPro roster.xml (HART_PI_SSH and HART_PI_USERFILES through tools/env/load_env.sh, as pull_ops.sh and pull_roster.sh read them) and sts_snapshot.py pull --out (GET only) into a temporary folder outside the repo, deleted after; the kinds run on those copies (core.redirected: each kind reads its copy paths through core.copy_path; a copy with no host original stays the repo's), a copy that did not come is not compared, and the report starts with each live copy's source and fetch time."
+desc = "The parts of make drift: core.py (Side, Kind, the missing, extra, field and duplicate comparison, COPY_NOTES), one module per kind (loco.py, car.py, train.py, industry.py, spot.py, waybill.py; an Operations Pro location is an industry's by name, public_name or the block colour of its comment against sts_locations.csv, and a track is a spot by its Usage; a location of no industry in an STS town whose locations are all Staging is left out with its tracks), sts.py (the STS snapshot: cars by reporting marks against the car master directly, with no STS seed: any master car may be in STS, a master car is missing only when car_queue.csv sends it, remarks compared in publish's <Type> <length>ft form; and the STS masters through sts_snapshot.py compare_kind; locos not compared), registry.py (KINDS in report order; a new kind is a module with a KIND and one line there) and output.py (text report, JSON summary, LIMIT); live.py is make drift LIVE=1 (drift.py --live): refused with exit 2 while the operating flag is set, before any host is read; otherwise one scp, read only, of the Pi's OperationsEngineRoster.xml, OperationsCarRoster.xml, OperationsTrainRoster.xml, OperationsLocationRoster.xml and DecoderPro roster.xml (HART_PI_SSH and HART_PI_USERFILES through tools/env/load_env.sh, as pull_ops.sh and pull_roster.sh read them) and sts_snapshot.py pull --out (GET only) into a temporary folder outside the repo, deleted after; the kinds run on those copies (core.redirected: each kind reads its copy paths through core.copy_path; a copy with no host original stays the repo's), a copy that did not come is not compared, and the report starts with each live copy's source and fetch time."
 
 [[node]]
 id = "ops/hart-ops/publications/crew_master.py"
@@ -1103,17 +1089,6 @@ path = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
 desc = "Jython: gives every roster entry without one the synthetic speed profile the Dispatcher System uses; parked with it."
 links = [
   { to = "ext:decoderpro-roster", label = "speed profiles" },
-]
-
-[[node]]
-id = "ops/hart-ops/bin/sts_helpers_root.sh"
-label = "sts_helpers_root.sh"
-kind = "generator"
-status = "live"
-path = "ops/hart-ops/bin/sts_helpers_root.sh"
-desc = "Prints the sts-helpers checkout apply_hart_seed.sh uses (HART_STS_HELPERS or the submodule)."
-links = [
-  { to = "ops/hart-ops/bin/apply_hart_seed.sh", label = "sts-helpers folder" },
 ]
 
 [[node]]

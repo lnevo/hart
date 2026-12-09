@@ -22,11 +22,11 @@ For a batch of new photos (cars and locomotives) use the staged flow in [intake-
 
 Run `bin/cars publish`. It:
 
-1. Rebuilds the rosters from the repository and copies them to the STS seed inputs. `bin/cars seed-copy` refreshes the STS seed copies alone; publish does it as step 1 of its run.
-2. Adds new cars to `hart_seed`, and to the running STS database if it is up. The car joins at South Yard, Empty, with the pools of another car of the same code.
+1. Rebuilds the rosters from the repository and copies `image_metadata.csv` and the merged roster into `external/sts-helpers/seed/inputs/`, which the sts-helpers tools of step 2 read. The STS seed itself is retired (2026-12-09); nothing else reads those copies.
+2. Adds new cars to the running STS database (`add_hart_cars.py`), and sets the out-of-service flags there (`sync_hart_status.py`). The car joins at South Yard, Empty, with the pools of another car of the same code, as `<Type> <length>ft` in its remarks.
 3. Writes new cars and out-of-service flags to the Operations Pro roster in `jmri/layouts/hart/operations/` (ADR-015).
 
-If STS was down, the seed still has the car but the running database does not. A restore from the seed brings it in.
+If STS was down, `add_hart_cars.py` writes only its own seed files and the running database does not get the car, though `car_queue.csv` records the `sts` date. `make drift` then lists the car as missing from STS, because a new car's queue row says it belongs there.
 
 ## Install in Operations Pro
 
@@ -41,19 +41,18 @@ The repo roster is the master ([ADR-015](../decisions/ADR-015-operations-files-i
 Change it in the repository, not in STS or JMRI. The next publish overwrites a change made there.
 
 1. `bin/cars service out <id>...` or `bin/cars service in <id>...`.
-2. `bin/cars publish`. STS updates at once: seed and running database, with cars in use listed to check by hand.
+2. `bin/cars publish`. The running STS updates at once, with cars in use listed to check by hand.
 3. Commit and deploy the Operations Pro roster with the steps above.
 
 ## Compare
 
-`bin/cars compare` lists differences between the repository, the Operations Pro roster and the STS seed, including out-of-service flags. It reports only.
+`bin/cars compare` lists differences between the repository and the Operations Pro roster, including out-of-service flags, and with `--live-sts` the live STS cars. It reports only. The STS seed is not read.
 
-`bin/cars sync` sends the repository's identity fields (road, number, length, colour, type, class, notes, as `compare` maps them) for cars both sides hold. It is a dry run by default; `--apply` writes the Operations Pro roster in the repo (refused when the Pi's Operations files differ) and the STS seed copies, which it replaces wholesale as `seed-copy` does (the dry run lists any cars added or removed and out-of-service changes beyond the fields). With `--live-sts --sts-url URL` it also patches the live STS `remarks` (`PATCH /cars/{id}`, one car at a time, each read back) after a backup, and refuses while the operating flag is set. Position, load and destination are never sent (ADR-016).
+`bin/cars sync` sends the repository's identity fields (road, number, length and colour, as `compare` maps them) for cars both sides hold. It is a dry run by default; `--apply` writes the Operations Pro roster in the repo (refused when the Pi's Operations files differ). With `--live-sts --sts-url URL` it also patches the live STS `remarks` (`PATCH /cars/{id}`, one car at a time, each read back) after a backup, and refuses while the operating flag is set. Only remarks in the `<Type> <length>ft` form that publish writes are compared and sent; a remark in another form (`MOW crane car`) has no master column and is left as it is. Position, load and destination are never sent (ADR-016).
 
 `bin/cars fix-ops` brings the Operations Pro roster up to the repository: missing cars are added and out-of-service flags set to match. It renames no car: the ten misread ids it once corrected were fixed in the master and every copy (ADR-039 lane L7, 2026-11-25), and it lists, without changing them, the cars whose id the repository lacks (`compare` shows them under "Not in repository"). It leaves STS and the queue alone. Commit and deploy the result as in the steps above.
 
 ## Do not
 
 - Run `process_car_images.py`. It rewrites the repository from `Images/`.
-- Restore or generate with `apply_hart_seed.sh --merge-fleet`. It takes the fleet from a backup and drops added cars.
-- Regenerate the seed in the middle of a run of sessions. Ids stay fixed, but home yards rebalance across the fleet.
+- Regenerate or restore the retired STS seed (`archive/history/wiki/pipelines/sts-seed.md`). It drops the cars added since, and the live STS backups are the restore path.

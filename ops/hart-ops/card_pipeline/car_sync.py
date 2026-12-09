@@ -9,13 +9,12 @@ be a new reporting mark, which sync leaves to a person. Every refusal comes befo
 from __future__ import annotations
 
 import argparse
-import csv
 import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from car_fields import SeedHelpers, field_targets, seed_helpers
+from car_fields import field_targets
 from car_live_sts import (
     LiveCar,
     LiveStsError,
@@ -34,32 +33,15 @@ from car_ops_roster import update_ops_fields
 from car_records import CarRow, FieldDiff
 from car_repo import (
     DEPLOY_NOTE,
-    METADATA,
-    NO_SEED_DIR,
     OPS_MERGED,
     PI_HOST,
     PI_OPS_DIR,
-    SEED_COPIES,
-    SEED_INPUTS,
     read_rows,
-    row_id,
-    sync_seed_copies,
 )
-from hartlib import operations
 
 OPS_TARGET = "Operations Pro"
-SEED_ROSTER_TARGET = "STS seed roster copy"
-SEED_META_TARGET = "STS seed metadata copy"
 LIVE_TARGET = "Live STS"
-SYNC_TARGETS = {
-    "ops": OPS_TARGET,
-    "seed_roster": SEED_ROSTER_TARGET,
-    "seed_meta": SEED_META_TARGET,
-}
-SEED_WHOLESALE = (
-    "  --apply replaces both STS seed copies wholesale, as seed-copy does "
-    "(the roster is rebuilt first), not just the fields listed."
-)
+SYNC_TARGETS = {"ops": OPS_TARGET}
 
 
 @dataclass(frozen=True)
@@ -101,10 +83,6 @@ class SyncPlan:
         return self.diffs.get(OPS_TARGET, [])
 
     @property
-    def seed(self) -> list[FieldDiff]:
-        return self.diffs.get(SEED_ROSTER_TARGET, []) + self.diffs.get(SEED_META_TARGET, [])
-
-    @property
     def live(self) -> list[FieldDiff]:
         return self.diffs.get(LIVE_TARGET, [])
 
@@ -112,59 +90,15 @@ class SyncPlan:
         return sum(len(d) for d in self.diffs.values())
 
 
-def sync_plan(
-    rows: list[CarRow], ops_path: Path, live: list[LiveCar] | None, gen: SeedHelpers | None
-) -> dict[str, list[FieldDiff]]:
+def sync_plan(rows: list[CarRow], ops_path: Path, live: list[LiveCar] | None) -> dict[str, list[FieldDiff]]:
     """Field differences per target, from the same field_targets compare prints."""
     plan: dict[str, list[FieldDiff]] = {}
-    for key, _heading, path, make_diffs in field_targets(rows, ops_path, gen, SEED_INPUTS):
+    for key, _heading, path, make_diffs in field_targets(rows, ops_path):
         if key in SYNC_TARGETS and path.is_file():
             plan[SYNC_TARGETS[key]] = make_diffs()
-    if live is not None and gen is not None:
-        plan[LIVE_TARGET] = live_sts_diffs(rows, live, set(gen.PASSENGER_TYPES))
+    if live is not None:
+        plan[LIVE_TARGET] = live_sts_diffs(rows, live)
     return plan
-
-
-def out_of_service_flags(path: Path) -> dict[str, str]:
-    """Roster id -> out-of-service value, from a repository CSV or a roster XML."""
-    if path.suffix == ".csv":
-        with path.open(newline="", encoding="utf-8") as fh:
-            return {row_id(r): r.get("out_of_service") or "" for r in csv.DictReader(fh) if row_id(r)}
-    return {c.get("id", ""): c.get("outOfService") or "" for c in operations.cars(path)}
-
-
-def seed_extra_changes() -> list[str]:
-    """What replacing the seed copies would change beyond the listed fields: cars added or
-    removed, and out-of-service flags (the roster as last built; seed-copy rebuilds it first)."""
-    lines = []
-    for master in SEED_COPIES:
-        copy = SEED_INPUTS / master.name
-        if not master.is_file():
-            continue
-        if not copy.is_file():
-            lines.append(f"{master.name}: the copy is missing and would be created")
-            continue
-        want, have = out_of_service_flags(master), out_of_service_flags(copy)
-        for label, ids in (
-            ("added", sorted(want.keys() - have.keys())),
-            ("removed", sorted(have.keys() - want.keys())),
-            ("out_of_service changed", sorted(i for i in want.keys() & have.keys() if want[i] != have[i])),
-        ):
-            if ids:
-                lines.append(f"{master.name}: cars {label}: {' '.join(ids)}")
-    return lines
-
-
-def seed_preflight() -> None:
-    """Everything the seed refresh needs, checked before the first write of a sync."""
-    if not SEED_INPUTS.is_dir():
-        raise LiveStsError(NO_SEED_DIR.format(path=SEED_INPUTS))
-    if not METADATA.is_file():
-        raise LiveStsError(f"Master file is missing: {METADATA}")
-    try:
-        import build_car_roster_sor  # noqa: F401
-    except ImportError as err:
-        raise LiveStsError(f"the roster build cannot run ({err})") from err
 
 
 def read_live(request: SyncRequest) -> list[LiveCar] | None:
@@ -180,10 +114,6 @@ def print_plan(plan: SyncPlan, request: SyncRequest) -> None:
         print(f"{target}: {len(diffs)} change(s)")
         for cid, field, want, have in diffs:
             print(f"    {cid} {field}: {have!r} -> {want!r}")
-    if plan.seed:
-        print(SEED_WHOLESALE)
-        for line in seed_extra_changes():
-            print(f"    also changes: {line}")
     if not request.use_live:
         print("Live STS: not checked (add --live-sts --sts-url URL)")
 
@@ -198,8 +128,6 @@ def preflight(plan: SyncPlan, request: SyncRequest) -> StsApi | None:
         problems = gate.pi_out_of_step(OPS_MERGED.parent, PI_HOST, PI_OPS_DIR)
         if problems:
             raise LiveStsError("; ".join(problems))
-    if plan.seed:
-        seed_preflight()
     if not plan.live:
         return None
     sts_api = load_sts_api()
@@ -209,11 +137,6 @@ def preflight(plan: SyncPlan, request: SyncRequest) -> StsApi | None:
 
 
 def apply_plan(plan: SyncPlan, request: SyncRequest, live: list[LiveCar] | None, sts_api: StsApi | None) -> int:
-    if plan.seed:
-        from build_car_roster_sor import main as build_roster
-
-        build_roster()
-        sync_seed_copies(SEED_INPUTS, SEED_COPIES)
     if plan.ops:
         update_ops_fields(request.ops_path, plan.ops)
         print(f"Updated {len(plan.ops)} attribute(s) in {request.ops_path}. {DEPLOY_NOTE}")
@@ -230,8 +153,7 @@ def apply_plan(plan: SyncPlan, request: SyncRequest, live: list[LiveCar] | None,
 
 
 def cmd_sync(args: argparse.Namespace) -> int:
-    """Dry run by default. --apply writes Operations Pro, replaces the STS seed copies and,
-    with --live-sts --sts-url, patches the STS."""
+    """Dry run by default. --apply writes Operations Pro and, with --live-sts --sts-url, patches the STS."""
     try:
         request = SyncRequest.from_args(args)
     except SyncRefused as err:
@@ -240,15 +162,12 @@ def cmd_sync(args: argparse.Namespace) -> int:
     if request.url:
         os.environ["STS_API_URL"] = request.url  # this run only
     rows, _ = read_rows()
-    gen, why = seed_helpers()
-    if gen is None:
-        print(f"Cannot check the STS targets: {why}")
     try:
         live = read_live(request)
     except LiveStsError as err:
         print(f"Cannot use the live STS: {err}", file=sys.stderr)
         return 2
-    plan = SyncPlan(sync_plan(rows, request.ops_path, live, gen))
+    plan = SyncPlan(sync_plan(rows, request.ops_path, live))
     print_plan(plan, request)
     if not plan.total():
         print("Nothing to do: the repository and the tools agree.")

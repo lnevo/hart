@@ -121,37 +121,6 @@ class SeedCopyTests(unittest.TestCase):
             m.write_text("master " + m.name)
             (self.inputs / m.name).write_text("master " + m.name)
 
-    def test_same(self):
-        lines = car_compare.seed_copy_report(self.inputs, self.masters)
-        self.assertEqual(lines, ["  a.csv: same", "  b.xml: same"])
-
-    def test_differs_names_the_fix(self):
-        (self.inputs / "b.xml").write_text("old")
-        lines = car_compare.seed_copy_report(self.inputs, self.masters)
-        self.assertEqual(lines[0], "  a.csv: same")
-        self.assertEqual(lines[1], "  b.xml: differs")
-        self.assertIn("bin/cars seed-copy", lines[-1])
-
-    def test_missing_copy_differs(self):
-        (self.inputs / "a.csv").unlink()
-        lines = car_compare.seed_copy_report(self.inputs, self.masters)
-        self.assertIn("differs", lines[0])
-
-    def test_submodule_missing_is_said(self):
-        lines = car_compare.seed_copy_report(self.inputs / "nope", self.masters)
-        self.assertEqual(len(lines), 1)
-        self.assertIn("submodule", lines[0])
-
-    def test_missing_master_is_reported_and_compare_continues(self):
-        self.masters[0].unlink()
-        lines = car_compare.seed_copy_report(self.inputs, self.masters)
-        self.assertEqual(lines[0], "  a.csv: master is missing")
-        self.assertEqual(lines[1], "  b.xml: same")
-
-    def test_hint_names_the_narrow_command(self):
-        (self.inputs / "b.xml").write_text("old")
-        self.assertIn("bin/cars seed-copy", car_compare.seed_copy_report(self.inputs, self.masters)[-1])
-
     def test_sync_copies_only_the_masters(self):
         (self.inputs / "b.xml").write_text("old")
         (self.inputs / "other.txt").write_text("keep")
@@ -243,49 +212,8 @@ class FieldDifferenceTests(unittest.TestCase):
         self.assertIn("Cannot check: /nonexistent/ops.xml is missing", out.getvalue())
         self.assertNotIn("Field differences", out.getvalue())
 
-    def test_seed_metadata_copy(self):
-        gen, reason = car_fields.seed_helpers()
-        if gen is None:
-            self.skipTest(reason)
-        header = "roster_id,road_name,road_number,car_type,car_class,notes\n"
-        repo = [
-            {"roster_id": "NW1", "car_type": "Coal", "car_class": "HM", "notes": "CarImagesFinal/a"},
-            {"roster_id": "NW2", "car_type": "Boxcar", "car_class": "XM", "notes": "CarImagesFinal/b"},
-            {"roster_id": "NW3", "car_type": "Coach", "car_class": "", "notes": "CarImagesFinal/c"},
-            {"roster_id": "NW4", "car_type": "Boxcar", "car_class": "XM", "notes": "no photo"},
-        ]
-        with tempfile.TemporaryDirectory() as tmp:
-            copy = Path(tmp) / "m.csv"
-            copy.write_text(
-                header
-                + "NW1,,,Hopper,HM,CarImagesFinal/a\n"  # Coal reads as Hopper: same
-                + "NW2,,,Flatcar,XI,CarImagesFinal/x\n"  # type, class and notes differ
-                + "NW3,,,Boxcar,,CarImagesFinal/c\n"  # passenger car: skipped
-                + "NW4,,,Flatcar,XM,other\n"  # no photo: skipped
-            )
-            diffs = car_fields.seed_meta_diffs(repo, copy, gen)
-        self.assertEqual(
-            diffs,
-            [
-                ("NW2", "car_class", "XM", "XI"),
-                ("NW2", "car_type", "Boxcar", "Flatcar"),
-                ("NW2", "notes", "CarImagesFinal/b", "CarImagesFinal/x"),
-            ],
-        )
-
-    def test_added_cars_marks_and_remarks(self):
-        gen, reason = car_fields.seed_helpers()
-        if gen is None:
-            self.skipTest(reason)
-        rows = [self.row("NW2", car_type="Hopper"), self.row("NW3", car_type="Caboose")]
-        added = {
-            "NW2": {"reporting_marks": "NW2", "remarks": "Hopper 50ft"},
-            "NW3": {"reporting_marks": "XX", "remarks": "x"},  # caboose: not an STS freight car
-        }
-        self.assertEqual(
-            car_fields.added_cars_diffs(rows, added, gen),
-            [("NW2", "remarks", "Hopper 52ft", "Hopper 50ft")],
-        )
+    def test_compare_has_only_the_operations_pro_field_target(self):
+        self.assertEqual([t.key for t in car_fields.field_targets([], Path("ops.xml"))], ["ops"])
 
     def test_limit_and_all(self):
         diffs = [(f"NW{i}", "length", "52", "50") for i in range(25)]

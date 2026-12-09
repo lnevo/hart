@@ -1024,6 +1024,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/status/unowned.py"
+label = "unowned.py"
+kind = "generator"
+status = "live"
+path = "tools/status/unowned.py"
+desc = "The work page's Unowned project, so one-off work shows on the dashboard without a project page, applied by work.py. Agent work no wiki/projects page or lane takes becomes its lanes: an open agent PR with no Lane line (lane U-<pr>); a live worktree, from git worktree list in the main checkout, that no project event names by branch or worktree folder (lane U-<folder>); a lane whose PR body says 'Lane <id> of unowned' (the lane workflow run with no project, lane U-<pr>), with its make note PROJECT=unowned ETAs. Agent work is a branch named agent/* or a harness worktree's worktree-agent-* or worktree-wf_* branch; the owner's own branches, Dependabot's and the STS and vendor repos stay out. The project shows only while a lane is open and is left out of work.json otherwise, never shown as done; it has no wiki page. work_check.py asks its lanes for no ETA."
+links = [
+  { to = "tools/status/work.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/agent/dependabot_batch.py"
 label = "dependabot_batch.py"
 kind = "generator"

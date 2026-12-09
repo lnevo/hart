@@ -51,6 +51,9 @@ CODE = re.compile(r"`([^`\s]+)`")
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 MAX_CELL_WORDS = 80
 DESCRIBED = ("**/.claude/skills/*/SKILL.md", ".claude/agents/*.md")
+# why: a skill in a folder's own .claude/skills/ is offered only after that folder is touched (checks-and-remote.md)
+ROOT_SKILLS = ".claude/skills/"
+ROOT_SKILL = re.compile(r"\.claude/skills/[^/]+/SKILL\.md")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.S)
 DESCRIPTION = re.compile(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", re.M)
 MAX_DESCRIPTION_WORDS = 60
@@ -365,6 +368,15 @@ def long_descriptions(rels: list[str]) -> list[str]:
     return out
 
 
+def nested_skills(rels: list[str]) -> list[str]:
+    return [
+        f"{rel}: a skill in a folder's own .claude/skills/ is offered only after the session reads or edits a file in "
+        f"that folder, so work that starts elsewhere never sees it; move it to {ROOT_SKILLS}<name>/SKILL.md"
+        for rel in rels
+        if rel.endswith("/SKILL.md") and not ROOT_SKILL.fullmatch(rel)
+    ]
+
+
 def roster_gaps(agents: list[str], text: str | None = None) -> list[str]:
     if text is None:
         try:
@@ -443,7 +455,9 @@ def main() -> int:
         problems = [p for rel in agent_files() for p in problems_in(rel)]
         problems += [p for rel in cell_files() for p in long_cells(rel)]
         problems += [p for rel in land_doc_files() for p in land_copies(rel)]
-        problems += long_descriptions(described_files())
+        described = described_files()
+        problems += nested_skills(described)
+        problems += long_descriptions(described)
         problems += roster_gaps(roster_agents())
     except AgentDocsError as err:
         print(f"FAIL {err}")

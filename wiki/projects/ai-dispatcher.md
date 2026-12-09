@@ -1,7 +1,7 @@
 # AI dispatcher
 
 Status: paused (2026-12-08: practice paused after the first live run; the next build is under Next build, picked back up when the owner is ready)
-Goal: A dispatcher on the desk radio that answers crews by itself: it hears a call, plans the route on the staging level, grants authority one piece at a time and says which switches it would line. It reads the layout over MQTT and sends nothing.
+Goal: A dispatcher on the desk radio that answers crews by itself: it hears a call, plans the route on the staging level, grants authority as far toward the destination as the track allows and says which switches it would line. It reads the layout over MQTT and sends nothing.
 
 Opened 2026-12-08 from [plan F](../../archive/history/wiki/projects/future-directions.md#f-an-ai-dispatcher-on-the-frs-radios). It shares the desk radio cable and its audio settings with the [remote dispatcher](remote-dispatch.md); only one of the two runs at a time.
 
@@ -26,7 +26,7 @@ A full run by radio: NVL Scale → Barn → reverse → East Ext → reverse →
 | 1 | Manual exchange: an agent answers by hand, recorded | done 2026-12-08 | the owner hears a whole exchange |
 | 2 | Always-on service: route table, planner, dispatching rules, saved desk, read-only MQTT | built 2026-12-08 | a full multi-piece run by radio |
 | 3 | Live layout: run with the layout on; warn when MQTT state is stale; control points (East End, Princess) as destinations | half a day | a run where the switch states it reads are live |
-| 4 | A fast Claude model to read calls in place of word rules; the route table still decides | a day | free phrasing parses as well as the test calls |
+| 4 | A fast Claude model to read calls in place of word rules; it fills the form only, the route table and desk still decide | a day | free phrasing parses as well as the test calls |
 | 5 | Throwing switches: needs the owner's change to R2 in `wiki/rulings.toml` | owner | a ruling and a guard for what it may send |
 | 6 | Main and upper levels: their switches are not on MQTT yet | open | |
 
@@ -36,7 +36,9 @@ Agreed after the first live run, before the next practice session:
 
 - **Desk journal:** one plain line per event (call-in, grant, read-back, clear, hold) replaces the saved snapshot. A restart replays it; a new session archives the old journal and starts empty.
 - **Route helper:** a script works out every legal route between every pair of places from the panel and writes a route file the owner can read and mark (wrong, avoid). The dispatcher only looks routes up; a test fails when the file and the panel disagree.
+- **Clearance to the destination:** one authority covers the whole route to the destination, reversals named in it, not one move at a time as in the first run. It stops short only where another train's authority, an occupied block or a held track stands; when that clears, the desk extends the authority to the next stop short of the destination or to the destination itself. Track behind the train is released when the crew reports clear at the limit; the desk goes by the engineer's reports, not block sensors. The desk may also ask the crew to report clear of a control point on the way, when another train may need it or the route crosses many control points, so it can release them behind the train.
 - **Two layers:** hearing fills a fixed form (crew, kind, place, direction, destination), possibly with a model; deciding is fixed rules only, a per-crew state machine (requested, granted, read back, clear) with a test per rule. Other trains, superiority and more operators are added there.
+- **Few tokens:** the model, if any, only fills the form from one call. It never sees the desk: every train's position, route and authority, conflicts between trains and which train goes first are tracked by the code and the route file. A call costs the same with one train or five.
 - **Spoken names:** every track has a spoken form ("East Extension", never "E X T"). Spelled out letter by letter: crew codes (N V L), letter-number tracks (K two, S one) and OS. Nothing else.
 - **First check each session:** a test phrase out the cable, since the transmit side has stopped keying twice.
 
