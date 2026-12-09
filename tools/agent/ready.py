@@ -637,14 +637,15 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     return continued or shipping_branch(repo, tools, req, branch)
 
 
-def check_text_first(repo: Path, tools: Tools, branch: str, text: PrText) -> None:
+def check_text_first(repo: Path, tools: Tools, branch: str, text: PrText) -> str:
     found = open_pr_of(repo, tools, branch)
     if not found:
         title, body = pr_text(text.req, text.kind, text.attribution)
         if text.name_check(title) or text.name_check(body):
             raise ReadyError("the PR title or body holds the private name")
-    elif text.req.body.strip():
-        check_update(text.req, found, text.attribution, text.name_check)
+        return text.req.body
+    kept = check_update(text.req, found, text.attribution, text.name_check) if text.req.body.strip() else found.body
+    return "\n\n".join(t for t in (kept, text.req.body) if t.strip())
 
 
 def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution) -> set[str]:
@@ -658,7 +659,6 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
     if not touched:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
-    os.environ[BODY_ENV] = req.body
     outputs = run_steps(repo, tools.regenerate, touched, tools.say)
     run_steps(repo, tools.checks, touched, tools.say)
     run_steps(repo, tools.data_tests, touched, tools.say)
@@ -682,7 +682,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     attribution = read_attribution(repo)
     tools.say(attribution.source)
     # the PR is opened, or its description updated, at the end: check the text before the long steps
-    check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))
+    # why: the checks read BODY_ENV; an open PR's kept description counts too, as CI reads the whole body
+    os.environ[BODY_ENV] = check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))
     touched = commit_and_check(repo, tools, req, branch, attribution)
     push(repo, branch)
     head = git(repo, "rev-parse", "HEAD")
