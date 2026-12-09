@@ -293,7 +293,12 @@ class RemoteHeavy(unittest.TestCase):
         self.assertIn("uncommitted", capacity.not_pushed(git(clean | {"status": (0, " M a.py")})))
         self.assertIn("untracked", capacity.not_pushed(git(clean | {"status": (0, "?? tests/test_new.py")})))
         asked: list[tuple[str, ...]] = []
-        capacity.not_pushed(lambda *args: asked.append(args) or clean[args[0]])
+
+        def recording(*args: str) -> tuple[int, str]:
+            asked.append(args)
+            return clean[args[0]]
+
+        capacity.not_pushed(recording)
         self.assertEqual(asked[-1], ("status", "--porcelain"))
 
     def test_the_cli_takes_remote_ok_before_the_command(self) -> None:
