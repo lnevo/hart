@@ -26,7 +26,7 @@ def load(path: Path, name: str) -> ModuleType:
     return module
 
 
-BASE = load(ROOT / "tools/audit/tests/test_land.py", "hart_land_retry_base")
+BASE = load(ROOT / "tools/audit/tests/land_case.py", "hart_land_retry_base")
 LAND, HEAD, NEW_HEAD, TIMEOUT = BASE.LAND, BASE.HEAD, BASE.NEW_HEAD, BASE.TIMEOUT
 FakeGitHub, Clock, land = BASE.FakeGitHub, BASE.Clock, BASE.land
 

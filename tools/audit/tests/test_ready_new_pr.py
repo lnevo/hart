@@ -23,7 +23,7 @@ def load(path: Path, name: str) -> Any:
     return module
 
 
-T = load(Path(__file__).with_name("test_ready.py"), "hart_test_ready_base")
+T = load(Path(__file__).with_name("ready_case.py"), "hart_test_ready_base")
 R, sh = T.R, T.sh
 ReadyCase: Any = T.ReadyCase
 ASK_NEW_PR = "this worktree's branch already has PR #7; to open another PR add NEW_PR=1 (stacked on #7)"
