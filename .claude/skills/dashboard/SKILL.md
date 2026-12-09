@@ -33,4 +33,4 @@ Rescore a category or answer a slippage check by [`report-cards.md`](report-card
 
 ## When the page is wrong or stale
 
-Old data, a missing lane or a wrong state: [`portal.md`](portal.md), "When the page is wrong or stale".
+Old data (the Mac asleep or a cron line stopped), a missing lane (add a lane event naming its branch) or a wrong state (fix the tool that wrote the event): [`portal.md`](portal.md), "When the page is wrong or stale". Never edit or delete event-log lines by hand.

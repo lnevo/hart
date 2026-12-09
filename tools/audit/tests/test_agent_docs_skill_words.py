@@ -12,8 +12,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/audit")
+hartlib.root.use("tools/audit", "tools/agent")
 import check_agent_docs as C  # noqa: E402
+import report_cards_v2_measures as card_measures  # noqa: E402
 
 FRONT = "---\nname: demo\ndescription: Use when testing.\n---\n"
 
@@ -30,7 +31,7 @@ class LongSkillsTests(unittest.TestCase):
         # why: words() splits the whole file, so the frontmatter counts here as it does on the card
         body = " ".join(["word"] * (words - len(FRONT.split())))
         path.write_text(FRONT + body + "\n", encoding="utf-8")
-        self.assertEqual(C.card_measures.words(path), words)
+        self.assertEqual(C.skill_words(path), words)
         return rel
 
     def test_a_skill_at_the_limit_passes(self) -> None:
@@ -56,6 +57,12 @@ class LongSkillsTests(unittest.TestCase):
     def test_a_missing_skill_fails_closed(self) -> None:
         with self.assertRaises(C.AgentDocsError):
             C.long_skills([".claude/skills/gone/SKILL.md"], self.root)
+
+
+class SameCountAsTheCardTests(unittest.TestCase):
+    def test_every_skill_counts_as_the_card_counts_it(self) -> None:
+        for path in sorted((C.ROOT / ".claude/skills").glob("*/SKILL.md")):
+            self.assertEqual(C.skill_words(path), card_measures.words(path), path)
 
 
 if __name__ == "__main__":

@@ -35,11 +35,17 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.files import GitError, tracked_files  # noqa: E402
 
-hartlib.root.use("tools/audit", "tools/agent")
+hartlib.root.use("tools/audit")
 import ratchet_base  # noqa: E402
-import report_cards_v2_measures as card_measures  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+
+
+def skill_words(path: Path) -> int:
+    # why: the same count as report_cards_v2_measures.words, without importing the agent tools; a test keeps them equal
+    return len(path.read_text(encoding="utf-8", errors="replace").split()) if path.is_file() else 0
+
+
 # The tracked files it reads, as git globs (** crosses folders, * does not): the agent docs (PATTERNS, less EXCLUDED)
 # and the Markdown files the cell rule covers (CELL_GLOBS, less the exempt history). The step's quiet_inputs in
 # tools/pipeline/checks.toml are these (tools/audit/tests/test_manifest_scans.py).
@@ -422,7 +428,7 @@ def long_skills(rels: list[str], root: Path = ROOT) -> list[str]:
         if not (root / rel).is_file():
             raise AgentDocsError(f"cannot read {rel}: no such file")
         try:
-            words = card_measures.words(root / rel)
+            words = skill_words(root / rel)
         except OSError as err:
             raise AgentDocsError(f"cannot read {rel}: {err}") from err
         if words > MAX_SKILL_WORDS:
