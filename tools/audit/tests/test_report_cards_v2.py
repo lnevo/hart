@@ -18,6 +18,7 @@ hartlib.root.use("tools/agent", "tools/audit")
 
 import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
+import report_cards_v2_table as tables  # noqa: E402
 
 RUBRIC = {
     "data": {
@@ -190,6 +191,69 @@ class Drift(unittest.TestCase):
 
     def test_a_run_without_the_live_copies_is_no_measure(self) -> None:
         self.assertEqual(m2.drift_clean({"loco": self.CLEAN, "live": []}), {})
+
+
+class AreaTables(unittest.TestCase):
+    CARD = {
+        "areas": [
+            {"area": "A", "score": 9.5, "parts": {"x_share": 9.5}, "not_measured": []},
+            {"area": "New", "score": 8.0, "parts": {"n": 8.0}, "not_measured": []},
+        ]
+    }
+    OLD = {"areas": [{"area": "A", "score": 9.0, "parts": {"x_share": 9.0}, "not_measured": []}]}
+
+    def point(self, day: str, **extra: object) -> dict:
+        return {
+            "date": day,
+            "value": 9,
+            "method": "v2",
+            "provenance": {"commit": day.replace("-", "") + "abc"},
+            **extra,
+        }
+
+    def test_the_newest_points_give_the_columns_and_an_area_new_in_the_rubric_is_blank_before(self) -> None:
+        points = [
+            {"date": "2026-12-01", "value": 8},
+            self.point("2026-12-08", scaled={"factor": 1, "from": 9}),
+            self.point("2026-12-08"),
+            self.point("2026-12-09"),
+        ]
+        cards = {"2026-12-08": self.OLD, "2026-12-09": self.CARD}
+        t = tables.table("p", points, lambda p: ({"x_share": 0.25, "n": 3}, cards[p["date"]]))
+        assert t is not None
+        self.assertEqual(["Area", "8 Dec", "9 Dec", "Measured at 20261209a"], t["columns"])
+        self.assertEqual(["A", 9.0, 9.5, "x_share 25.0% (9.5)"], t["rows"][0])
+        self.assertEqual(["New", "", 8.0, "n 3 (8.0)"], t["rows"][1])
+
+    def test_a_card_whose_kept_files_are_missing_keeps_its_old_table(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "scores.json"
+            p.write_text(
+                '{"categories": [{"id": "a", "scores": [{"date": "2026-12-09", "method": "v2", "provenance": {"commit": "c"}}]}]}'
+            )
+
+            def missing(card: str) -> object:
+                def scored(point: object) -> tuple[dict, dict]:
+                    raise FileNotFoundError("kept measures")
+
+                return scored
+
+            self.assertEqual([], tables.refresh(p, missing))
+
+    def test_no_v2_point_gives_no_table(self) -> None:
+        self.assertIsNone(tables.table("p", [{"date": "2026-12-01", "value": 8}], lambda p: ({}, {})))
+
+    def test_a_table_is_replaced_in_place_and_the_rest_of_the_file_is_untouched(self) -> None:
+        text = (
+            '{\n  "categories": [\n    {\n      "id": "a",\n      "scores": [\n        {"v": 1}\n      ],\n'
+            '      "table": {"columns": ["x"], "rows": [["y"]]},\n      "after": 1\n    },\n'
+            '    {\n      "id": "b",\n      "scores": [\n        {"v": 2}\n      ],\n      "z": 2\n    }\n  ]\n}\n'
+        )
+        new = {"columns": ["Area"], "rows": [["A"]]}
+        out = tables.put(tables.put(text, "a", new), "b", new)
+        d = json.loads(out)
+        self.assertEqual([new, new], [c["table"] for c in d["categories"]])
+        self.assertEqual((1, 2), (d["categories"][0]["after"], d["categories"][1]["z"]))
 
 
 if __name__ == "__main__":

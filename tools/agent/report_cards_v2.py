@@ -8,6 +8,7 @@ import hashlib
 import json
 import sys
 import tomllib
+import warnings
 from collections.abc import Mapping
 from datetime import date, timedelta
 from pathlib import Path
@@ -21,7 +22,9 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent", "tools/audit")
 
 import report_cards as rc  # noqa: E402
+import report_cards_cadence as cadence  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
+import report_cards_v2_table as tables  # noqa: E402
 import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -194,6 +197,31 @@ def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
     return problems
 
 
+def scored_for(card: str, kept: Path = KEPT) -> Any:
+    def scored(point: Mapping[str, Any]) -> tuple[dict[str, float], dict[str, Any]]:
+        prov = point["provenance"]
+        got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        rubric, _ = load(kept / "rubrics" / f"{prov['rubric']}.toml")
+        measures = flat(got)
+        return measures, score(measures, rubric)[card]
+
+    return scored
+
+
+def shared_areas(card: str, before: Mapping[str, Any], now: Mapping[str, Any], kept: Path = KEPT) -> dict[str, Any]:
+    # why: both points scored by the newer rubric, areas measured in full on both sides only: a rubric change is no slip
+    rubric, _ = load(kept / "rubrics" / f"{now['provenance']['rubric']}.toml")
+    sides = []
+    for point in (before, now):
+        prov = point["provenance"]
+        got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        areas = score(flat(got), rubric)[card]["areas"]
+        sides.append({a["area"]: a["score"] for a in areas if a["score"] is not None and not a["not_measured"]})
+    names = sorted(sides[0].keys() & sides[1].keys())
+    mean = [round(sum(s[n] for n in names) / len(names), 3) if names else None for s in sides]
+    return {"areas": names, "before": mean[0], "now": mean[1]}
+
+
 def show(cards: Mapping[str, Any]) -> None:
     for card, c in cards.items():
         value = "-" if c["value"] is None else f"{c['value']:.3f}"
@@ -206,21 +234,34 @@ def show(cards: Mapping[str, Any]) -> None:
             )
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=("measure", "score", "record", "verify"))
-    ap.add_argument("--label", help="record: what changed, for the score's label")
-    ap.add_argument("file", nargs="?")
-    ap.add_argument("--skip-window", action="store_true")
-    ap.add_argument("--skip-machine", action="store_true")
-    ap.add_argument("--content")
-    args = ap.parse_args(argv)
-    if args.command == "verify":
-        problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
-        print("\n".join(problems) or "v2 scores: each one matches its kept measures and rubric")
-        return 1 if problems else 0
-    if args.command == "record" and not args.label:
-        ap.error("record needs --label")
+def file_grades(root: Path) -> dict[str, tuple[float, dict[str, float]]]:
+    rubric = rc.load_rubric()
+    ruff = rc.rm.ruff_binary(root)
+    version = rc.rm.check_ruff.version_of(ruff) if ruff else "none"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        meas, _ = rc.rm.measure_tree(root, rc.rm.tree(root, rc.rm.resolve(root, "HEAD")), ruff,
+                                     rc.rm.cache_dir(version, rc.rm.CACHE))  # fmt: skip
+    seen = rc.stems_seen(meas)
+    return {
+        p: (rc.file_grade(p, m, seen, rubric), rc.file_penalties(p, m, seen, rubric))
+        for p, m in meas.items()
+        if rc.is_graded(p, rubric)
+    }
+
+
+def handcheck() -> None:
+    grades = file_grades(ROOT)
+    month = date.today().strftime("%Y-%m")
+    print(f"Monthly hand check, {month}: grade each file by hand on the 0-4 scale, then compare with the grader's.")
+    for path, grade in cadence.hand_sample({p: g for p, (g, _) in grades.items()}, month):
+        pen = {k: round(v, 2) for k, v in grades[path][1].items() if v > 0}
+        print(f"  {grade:.2f}  {path}  {pen or 'no penalties'}")
+    print("Then look at a few UX pages on a real phone. Add a row to " + cadence.HAND_LOG + " ("
+          + ",".join(cadence.HAND_COLUMNS) + "); a disagreement changes the rubric, never a score.")  # fmt: skip
+
+
+def measured(args: argparse.Namespace) -> dict[str, Any]:
     rubric, rubric_hash = load()
     if args.command == "score":
         got = json.loads(Path(args.file).read_text(encoding="utf-8"))
@@ -233,10 +274,41 @@ def main(argv: list[str] | None = None) -> int:
     path.write_text(json.dumps(rec, indent=1, sort_keys=True), encoding="utf-8")
     show(cards)
     print(f"wrote {path}; provenance {rec['provenance']}")
+    return rec
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("command", choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck"))
+    ap.add_argument("--label", help="record: what changed, for the score's label")
+    ap.add_argument("file", nargs="?")
+    ap.add_argument("--skip-window", action="store_true")
+    ap.add_argument("--skip-machine", action="store_true")
+    ap.add_argument("--content")
+    args = ap.parse_args(argv)
+    if args.command == "verify":
+        problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
+        print("\n".join(problems) or "v2 scores: each one matches its kept measures and rubric")
+        return 1 if problems else 0
+    if args.command == "tables":
+        done = tables.refresh(SCORES, scored_for)
+        print("area tables rebuilt: " + (", ".join(done) or "none changed"))
+        return 0
+    if args.command == "handcheck":
+        handcheck()
+        return 0
+    if args.command == "daily":
+        print(cadence.daily(OUT, lambda: measured(args)))
+        return 0
+    if args.command == "record" and not args.label:
+        ap.error("record needs --label")
+    rec = measured(args)
     if args.command == "record":
+        got, cards = {k: rec[k] for k in ("commit", "window", "measures")}, rec["cards"]
         done = record_points(got, cards, rec["provenance"], args.label)
         if done:
             keep(got, RUBRIC, rec["provenance"])
+            tables.refresh(SCORES, scored_for)
         print("recorded in scores.json: " + (", ".join(done) or "no point (none complete, or none higher today)"))
     return 0
 

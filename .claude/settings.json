@@ -90,6 +90,11 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" eta_nudge.py",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" owner_questions.py",
+            "timeout": 15
           }
         ]
       }

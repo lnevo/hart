@@ -78,6 +78,7 @@ NOTIFY_TIMEOUT = 180
 BATCH_TIMEOUT = 600  # why: up to a dozen land.py starts, each reading the PR (dependabot_batch.LAND_TIMEOUT)
 GIT_TIMEOUT = 120
 BASE = "main"
+SWEEP_REPORT = "sweep.json"  # why: beside the log, where owner_notify.SWEEP_REPORT reads it
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -130,7 +131,9 @@ def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tup
     return True, [f"{name}: {len(lines)} line(s)", *lines]
 
 
-def tidy(root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "") -> tuple[bool, list[str]]:
+def tidy(
+    root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "", entries: list[dict] | None = None
+) -> tuple[bool, list[str]]:
     """Steps 1 and 2 of `run`: the sweep (locked worktrees kept; `landed`: worktrees.py sweep --landed) and the
     progress prune."""
     try:
@@ -138,8 +141,11 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "") -> tup
     except GitCommandError as err:
         return False, [f"worktree sweep: not run, the worktrees cannot be listed: {err}"]
     extra = ["--dry-run"] if dry_run else []
-    landing = ["--landed", landed] if landed else []
+    landing = ["--landed", landed, "--json"] if landed else ["--json"]
     ok1, swept = step("worktree sweep", sweep_command(root, keep) + extra + landing, root, SWEEP_TIMEOUT, run)
+    swept = swept[:1] + unpack_sweep(swept[1:], [] if entries is None else entries)
+    if ok1:
+        swept[0] = f"worktree sweep: {len(swept) - 1} line(s)"
     if not dry_run:  # the claim lines of worktrees the sweep removed, or that were gone before
         swept += step(
             "stale claims", [sys.executable, str(root / "tools/ops/orient.py"), "drop-stale"], root, GIT_TIMEOUT, run
@@ -152,6 +158,33 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "") -> tup
         run,
     )
     return ok1 and ok2, swept + pruned
+
+
+def unpack_sweep(lines: list[str], entries: list[dict]) -> list[str]:
+    out: list[str] = []
+    for line in lines:
+        try:
+            data = json.loads(line) if line.startswith("{") else None
+        except ValueError:
+            data = None
+        if isinstance(data, dict) and isinstance(data.get("lines"), list):
+            out += [str(text) for text in data["lines"]]
+            entries += [e for e in data.get("entries") or [] if isinstance(e, dict)]
+        else:
+            out.append(line)
+    return out
+
+
+def save_report(entries: Sequence[dict], path: Path) -> list[str]:
+    # why: owner_notify.py check reads it (worktrees_kept) and raises one notice per worktree kept over a day
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(path.name + ".part")
+        part.write_text(json.dumps(list(entries)), encoding="utf-8")
+        os.replace(part, path)
+    except OSError as err:
+        return [f"worktree sweep: report not saved for the owner notices: {err}"]
+    return []
 
 
 def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed: str = "") -> list[str]:
@@ -370,7 +403,9 @@ def run_all(
             print("housekeeping: another run holds the lock; nothing done")
             return 0
         trim(log)
-        ok, lines = tidy(root, dry_run, run)
+        entries: list[dict] = []
+        ok, lines = tidy(root, dry_run, run, entries=entries)
+        lines += [] if dry_run else save_report(entries, log.with_name(SWEEP_REPORT))
         ok_f, ff_lines = fast_forward_main(root, dry_run, run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
         ok_d, batch_lines = step("dependabot batch", batch_command(root, dry_run), root, BATCH_TIMEOUT, run)

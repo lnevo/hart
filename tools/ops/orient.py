@@ -71,6 +71,7 @@ from orient_deploy import first_line, summarize_deploy  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
 from housekeeping import main_state  # noqa: E402
 from eta import late_lines as eta_lines  # noqa: E402
+from report_cards_cadence import hand_check_line  # noqa: E402
 from progress_keep import notes as progress_notes  # noqa: E402
 
 from orient_claims import (  # noqa: E402,F401
@@ -623,6 +624,7 @@ def report(short: bool, here: str) -> list[str]:
     out += [note] if (note := main_job.result()) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
     out += eta_lines() + queue_lines(queue_trees(trees))
+    out += [line] if (line := hand_check_line(ROOT)) else []
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
         out.append(f"Dashboards missing from the master page ({len(unlisted)}):")

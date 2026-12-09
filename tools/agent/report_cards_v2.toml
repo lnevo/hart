@@ -108,8 +108,13 @@ false_block_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
 findings_confirmed_share = [[0.9, 10], [0.75, 9], [0.5, 7.5]]
 
 [ax.Housekeeping]
-worktrees = [[5, 10], [10, 9], [20, 8], [40, 6]]
-progress_older_than_a_day = [[0, 10], [3, 9], [10, 7]]
+# why: only leftovers score (decision 2 of wiki/projects/housekeeping-rest.md); the live worktree count is recorded
+# as worktrees_live with no table, since many running lanes are no mess
+worktree_leftovers = [[0, 10], [1, 9], [3, 7], [6, 5]]
+progress_leftovers = [[0, 10], [3, 9], [10, 7]]
+stale_rows = [[0, 10], [1, 9], [3, 7], [6, 5]]
+passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
+questions_unprompted = [[0, 10], [1, 8], [3, 5]]
 
 [options]
 window_days = 7

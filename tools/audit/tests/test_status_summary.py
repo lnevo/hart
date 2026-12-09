@@ -654,6 +654,10 @@ class LaneWhatTest(NewYorkClock):
         self.assertEqual(lane_row.problem("process-reset", "P-L99", pages, what="Does a thing."), "")
         self.assertIn("is not on origin/main", lane_row.problem("gone", "G-1", pages))
         self.assertEqual(lane_row.problem("process-reset", "", pages), "")
+        unowned_lane = lane_row.problem("unowned", "U-1", pages)  # why: lane HK-L5: one-off work has no page to name
+        self.assertIn('LANE=U-1 WHAT="..."', unowned_lane)
+        self.assertNotIn("wiki/projects/unowned.md", unowned_lane)
+        self.assertEqual(lane_row.problem("unowned", "U-1", pages, what="One line."), "")
         err = io.StringIO()
         with unittest.mock.patch.object(work, "read_pages", return_value=pages), redirect_stderr(err):
             self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 1)

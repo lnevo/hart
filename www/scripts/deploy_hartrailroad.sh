@@ -95,13 +95,26 @@ cleanup() {
 trap cleanup EXIT
 
 if [[ -n "$PORTAL" ]]; then
+  # The v2 report cards' daily run (wiki/projects/kpi-v2.md, Strategy step 6), in the background: once a day it
+  # measures and scores, and the portal shows the result beside the recorded scores.
+  if [[ -f "$REPO/tools/agent/report_cards_v2.py" ]]; then
+    mkdir -p "$HOME/.cache/hart/report-cards"
+    nohup python3 "$REPO/tools/agent/report_cards_v2.py" daily >>"$HOME/.cache/hart/report-cards/daily.log" 2>&1 </dev/null &
+  fi
   WORK="$(mktemp -d)"
   python3 "$REPO/tools/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
   # The portal shows LAN addresses and device names: copy nothing unless the server asks for the login there.
-  code="$(curl -s -o /dev/null -m 15 -w '%{http_code}' "${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}" || true)"
+  # A remembered-device login sends a visitor without its cookie to /device-login/, which must ask for the password.
+  portal="${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}"
+  login="${portal%/status/}/device-login/"
+  answer="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "$portal" || true)"
+  code="${answer%% *}"
+  if [[ "$code" == 302 && "$answer" == "302 $login?next=/status/"* ]]; then
+    code="$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$login" || true)"
+  fi
   if [[ "$code" != 401 ]]; then
-    echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 (its login is missing)." >&2
+    echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 or a redirect to /device-login/ (its login is missing)." >&2
     exit 1
   fi
   "$RSYNC" -az --delete "$WORK/status/" "${DEST}status/"

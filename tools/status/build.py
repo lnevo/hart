@@ -38,6 +38,7 @@ sys.path.insert(0, str(CODE / "tools" / "status"))
 sys.path.insert(0, str(CODE / "tools" / "agent"))
 import history
 import layout
+import report_cards_cadence
 import report_cards_page
 import summary
 import work
@@ -47,6 +48,7 @@ FETCH_EVERY = 10 * 60
 SITE = "tools/status/site"
 SHELF = "tools/status/shelf.json"
 SCORES = "docs/report-cards/scores.json"
+DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "hart" / "report-cards")
 CODE_PATHS = (
     "tools/status",
     "tools/agent",
@@ -90,14 +92,15 @@ def read(path: str, from_checkout: bool) -> str:
     return (REPO / path).read_text(encoding="utf-8") if from_checkout else git("show", f"{REF}:{path}")
 
 
-def cards(scores_text: str, built: str) -> dict[str, Any]:
-    """scores.json as is, with `grades` (one copy of the cutoffs, report_cards_page.py's) and the build time."""
+def cards(scores_text: str, built: str, daily: Path = DAILY) -> dict[str, Any]:
+    """scores.json as is, with `grades` (report_cards_page.py's cutoffs), the build time and the last `daily` v2 run."""
     data = json.loads(scores_text)
     data["grades"] = {
         "letters": list(report_cards_page.LETTERS),
         "cutoffs": {str(k): v for k, v in report_cards_page.CUTOFFS.items()},
     }
     data["built"] = built
+    data["daily"] = report_cards_cadence.daily_cards(daily)
     return data
 
 
@@ -110,14 +113,10 @@ def write(dest: Path, obj: Any) -> None:
 def portal_notice(work_json: Path) -> list[str]:
     try:
         data = json.loads(work_json.read_text(encoding="utf-8"))
-        now = work.events.now()
         import owner_notify
 
-        def show(notice: owner_notify.Notice) -> None:
-            # why: summary.json, built next from this file, puts it under Needs attention; no GitHub on the way
-            write(work_json, data | {"github_notice": notice.key})
-
-        return owner_notify.after_build(data.get("github") is True, now, show)
+        # why: the stamp owner_notify.py check reads to raise portal-stale
+        return owner_notify.after_build(data.get("github") is True, work.events.now())
     except (
         Exception,
         SystemExit,
