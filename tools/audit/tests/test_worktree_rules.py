@@ -265,21 +265,20 @@ class NoPr(Trees):
         self.assertFalse(os.path.isdir(path))
         self.assertIsNone(WT.branch_head("agent/claude/hk-merged-note", self.main))
 
-    def test_a_no_pr_branch_is_forced_only_when_its_commit_is_on_origin_main(self) -> None:
+    def test_a_no_pr_branch_is_forced_only_when_its_commit_is_on_a_remote_branch(self) -> None:
         tree = WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note(RULES.NO_PR))
         git = mock.Mock(return_value="")
         with (
             mock.patch.object(WT, "git", git),
             mock.patch.object(WT, "branch_head", return_value="abc"),
-            mock.patch.object(WT, "git_ok", side_effect=[True, False]),
+            mock.patch.object(WT, "on_remote", side_effect=[True, False]),
         ):
-            WT.after_removal(tree, "/repo", "origin/main")
-            WT.after_removal(tree, "/repo", "origin/main")
+            WT.after_removal(tree, "/repo")
             WT.after_removal(tree, "/repo")
             WT.after_removal(WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note("merged")), "/repo")
         self.assertEqual(
             [c.args for c in git.call_args_list if c.args[0] == "branch"],
-            [("branch", flag, "agent/claude/x") for flag in ("-D", "-d", "-d", "-D")],
+            [("branch", flag, "agent/claude/x") for flag in ("-D", "-d", "-D")],
         )
 
     def test_a_no_pr_branch_on_origin_main_goes_when_local_main_lags(self) -> None:
