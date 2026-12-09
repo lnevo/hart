@@ -679,7 +679,7 @@ def open_etas(
     noted_at: dict[tuple[str, str], datetime] = {}
     timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
     for at, ev in sorted(timed, key=lambda t: t[0]):
-        slug, lane = str(ev.get("project") or ""), str(ev.get("lane") or "")
+        slug, lane = events.eta_lane(ev)
         if not slug:
             continue
         p, key = out.setdefault(slug, ProjectEtas(slug)), lane.casefold()

@@ -57,6 +57,8 @@ def parse_trees(porcelain: str) -> list[Tree]:
     out = []
     for block in porcelain.strip().split("\n\n")[1:]:  # why: the first entry is the main checkout
         fields = dict(line.split(" ", 1) for line in block.splitlines() if " " in line)
+        if "prunable" in fields:  # why: its folder is gone (deleted by hand); git keeps the entry until a prune
+            continue
         branch = fields.get("branch", "").removeprefix("refs/heads/")
         if branch:  # why: a detached worktree names no branch to match a PR or event against
             out.append(Tree(os.path.basename(fields.get("worktree", "").rstrip("/")), branch))
@@ -89,13 +91,16 @@ def claim(
     trees: Iterable[Tree] | None,
     lane_line: Callable[[dict[str, Any]], tuple[str, str] | None],
 ) -> dict[str, Tree]:
+    evs = list(evs)
     named = named_places(evs)
+    noted = {str(e.get("lane", "")).casefold() for e in evs if e.get("project") == ID}
     for pr in prs:
-        branch = str(pr.get("headRefName", ""))
-        if pr.get("state") != "OPEN" or not agent_branch(branch) or branch in branch_lane or branch in named:
+        branch, lane = str(pr.get("headRefName", "")), f"U-{pr.get('number')}"
+        if not agent_branch(branch) or branch in branch_lane or branch in named:
             continue
-        if lane_line(dict(pr)) is None:
-            branch_lane[branch] = (ID, f"U-{pr['number']}")
+        # why: a merged or closed one-off PR ends the lane its review notes started; others stay out of the list
+        if (pr.get("state") == "OPEN" or lane.casefold() in noted) and lane_line(dict(pr)) is None:
+            branch_lane[branch] = (ID, lane)
     live: dict[str, Tree] = {}  # why: by lane id, for finish() to fill the lanes no event or PR describes
     for t in trees or ():
         if not agent_branch(t.branch) or t.folder in named or t.branch in named:
@@ -133,9 +138,13 @@ def finish(
             ln.status = "running"
         ln.branch = ln.branch or tree.branch
         ln.text = ln.text or f"worktree {tree.folder}, no PR yet"
+    prs = list(prs)
     titles = {int(pr["number"]): str(pr.get("title", "")) for pr in prs if "number" in pr}
+    shut = {int(pr["number"]) for pr in prs if "number" in pr and pr.get("state") == "CLOSED"}
     for ln in p.lanes:
         ln.what = lane_what(ln, titles)
+        if ln.status == "queued" and ln.prs and set(ln.prs) <= shut:
+            ln.status = "done"  # why: a one-off PR closed unmerged ends its lane; work.apply_lane_prs leaves it queued
     if not any(ln.status in OPEN for ln in p.lanes):
         projects.remove(p)  # why: the owner watches it only while it has open work; it is never shown as done
         return

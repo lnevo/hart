@@ -544,6 +544,19 @@ class UnownedProject(unittest.TestCase):
         got = {ln["id"]: (ln["status"], ln["eta"]) for ln in p["lanes"]}
         self.assertEqual(got, {"U-9": ("review", "13:00"), "U-4": ("merged", "")})
 
+    def test_a_reviewed_one_off_pr_that_merged_ends_its_lane_and_the_project(self) -> None:
+        # why: review agents note from the main checkout, so no worktree ties U-<pr> to the PR's branch
+        evs = [{"at": at("08:00"), "kind": "note", "project": "unowned", "lane": "U-9", "eta": "13:00", "text": "r"}]
+        prs = [pr(9, "agent/claude/x"), pr(5, "agent/claude/old", "MERGED")]
+        lanes = [
+            (ln["id"], ln["status"], ln["prs"]) for ln in self.unowned(self.built(work.Logs(evs, prs, {}, [])))["lanes"]
+        ]
+        self.assertEqual(lanes, [("U-9", "review", [9])])  # why: an un-noted merged PR is no lane
+        for state in ("MERGED", "CLOSED"):
+            with self.subTest(state=state):
+                data = self.built(work.Logs(evs, [pr(9, "agent/claude/x", state)], {}, []))
+                self.assertNotIn(unowned.ID, [p["id"] for p in data["projects"]])
+
     def test_a_project_lane_pr_stays_in_its_project(self) -> None:
         prs = [pr(3, "agent/claude/p-l1", body="Lane P-L1 of p\n\nx")]
         data = self.built(
@@ -553,8 +566,11 @@ class UnownedProject(unittest.TestCase):
         (p,) = data["projects"]
         self.assertEqual([(ln.get("id"), ln.get("prs")) for ln in p["lanes"]], [("P-L1", [3])])
 
-    def test_the_worktree_list_skips_the_main_checkout_and_detached_trees(self) -> None:
+    def test_the_worktree_list_skips_the_main_checkout_detached_and_prunable_trees(self) -> None:
         self.assertEqual(unowned.parse_trees(PORCELAIN), [unowned.Tree("agent-a1", "worktree-agent-a1")])
+        gone = "\nworktree /repo/.claude/worktrees/gone\nHEAD 4444\nbranch refs/heads/agent/claude/gone\n"
+        gone += "prunable gitdir file points to non-existent location\n"
+        self.assertEqual(unowned.parse_trees(PORCELAIN + gone), [unowned.Tree("agent-a1", "worktree-agent-a1")])
         ok = unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0, PORCELAIN, ""))
         self.assertEqual(len(unowned.live_trees(Path("/repo"), ok) or []), 1)
         failed = unittest.mock.Mock(side_effect=subprocess.CalledProcessError(128, ["git"]))

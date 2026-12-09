@@ -68,6 +68,14 @@ LANE_KINDS = ("lane", "worktree", "note")  # why: the kinds that make a lane row
 UNOWNED = "unowned"
 
 
+def eta_lane(ev: dict[str, Any]) -> tuple[str, str]:
+    slug, lane = str(ev.get("project") or ""), str(ev.get("lane") or "")
+    if not slug and ev.get("kind") == "merge" and isinstance(ev.get("pr"), int):
+        # why: make land logs a PR with no Lane line with no lane; its review notes call it U-<pr> of unowned
+        return UNOWNED, f"U-{ev['pr']}"
+    return slug, lane
+
+
 def plain_lane(value: Any) -> bool:
     return isinstance(value, str) and bool(LANE_ID.match(value))
 
