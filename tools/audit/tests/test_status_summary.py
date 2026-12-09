@@ -31,10 +31,25 @@ PAGE = (
 DONE_PAGE = "# Old project\n\nStatus: done (2026-11-30)\n\n## Waiting on the owner\n\n- stale question\n"
 SCORES = {
     "categories": [
-        {"id": "code", "title": "Code", "scale": 4, "scores": [{"value": 3.0}, {"value": 3.3}]},
-        {"id": "ux", "title": "UX", "scale": 10, "scores": [{"value": 8.0}, {"value": 7.2}]},
-        {"id": "ax", "title": "AX", "scale": 10, "scores": [{"value": 8.8}, {"value": 8.8}]},
-        {"id": "data", "title": "Data", "scale": 10, "scores": [{"value": 9.4}]},
+        {
+            "id": "code",
+            "title": "Code",
+            "scale": 4,
+            "scores": [{"date": "2026-12-01", "value": 3.0}, {"date": "2026-12-02", "value": 3.3}],
+        },
+        {
+            "id": "ux",
+            "title": "UX",
+            "scale": 10,
+            "scores": [{"date": "2026-12-01", "value": 8.0}, {"date": "2026-12-02", "value": 7.2}],
+        },
+        {
+            "id": "ax",
+            "title": "AX",
+            "scale": 10,
+            "scores": [{"date": "2026-12-01", "value": 8.8}, {"date": "2026-12-02", "value": 8.8}],
+        },
+        {"id": "data", "title": "Data", "scale": 10, "scores": [{"date": "2026-12-02", "value": 9.4}]},
     ]
 }
 
@@ -152,6 +167,16 @@ class CardGradesTest(unittest.TestCase):
                 "data": ("A", "first", ""),
             },
         )
+
+    def test_a_second_score_the_same_day_is_compared_with_the_day_before(self):
+        same_day = [{"date": "2026-12-07", "value": 9.0}, {"date": "2026-12-08", "value": 9.0},
+                    {"date": "2026-12-08", "value": 9.0}]  # fmt: skip
+        cats = {"categories": [{"id": "p", "title": "P", "scale": 10, "scores": same_day}]}
+        self.assertEqual(summary.card_grades(cats)[0]["trend"], "flat")
+        same_day[1]["value"] = 8.0
+        self.assertEqual(summary.card_grades(cats)[0]["trend"], "flat")
+        same_day[0]["value"] = 8.5
+        self.assertEqual(summary.card_grades(cats)[0]["trend"], "up")
 
     def test_no_scores_is_no_cards(self):
         self.assertEqual(summary.card_grades(None), [])
