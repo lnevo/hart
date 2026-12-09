@@ -1,6 +1,6 @@
 """Refusal and error paths of speedmatch/pom_guard_roster.py: roster parsing, address checks, consist state.
 
-test_pom_guard.py covers the guard as a whole; these cases pin each refusal in the roster module
+test_pom_guard_refusals.py covers the refusals through the guard; these cases pin each one in the roster module
 itself. In-process only: a fake roster in a temp folder and consist query logs as text.
 """
 
@@ -20,7 +20,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
-from test_pom_guard import DEFAULT, N06, N2121, N2738, long_cvs, loco_xml, make_roster, qlog  # noqa: E402
+from pom_guard_fixture import DEFAULT, N06, N2121, N2738, long_cvs, loco_xml, make_roster, qlog  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("pom_guard_roster", HERE.parent / "speedmatch" / "pom_guard_roster.py")
 r = importlib.util.module_from_spec(_spec)

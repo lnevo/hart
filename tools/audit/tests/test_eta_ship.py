@@ -21,11 +21,11 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent", "tools/audit/tests")
 import events  # noqa: E402
+import land_case  # noqa: E402
 import lanes  # noqa: E402
-import test_land  # noqa: E402
-import test_ready  # noqa: E402
+import ready_case  # noqa: E402
 
-R, LAND = test_ready.R, test_land.LAND
+R, LAND = ready_case.R, land_case.LAND
 LANE_BODY = "Lane P-L1 of wiki/projects/process-reset.md\n\nWhat changed.\n"
 NO_CACHE = mock.patch.dict(os.environ, {"HART_LANE_PRS": str(Path(tempfile.gettempdir()) / "hart-no-lane-prs.json")})
 
@@ -50,7 +50,7 @@ def logged(folder: Path) -> list[dict[str, Any]]:
     return list(events.read(date.min, folder))
 
 
-class LaneGitHub(test_land.FakeGitHub):
+class LaneGitHub(land_case.FakeGitHub):
     def __call__(self, args: list[str]) -> str:
         if args[:2] == ["pr", "list"]:
             self.calls.append(args)
@@ -58,7 +58,7 @@ class LaneGitHub(test_land.FakeGitHub):
         return super().__call__(args)
 
 
-class Ready(test_ready.ReadyCase):
+class Ready(ready_case.ReadyCase):
     def setUp(self) -> None:
         super().setUp()
         self.folder = self.tmp / "events"
@@ -79,23 +79,23 @@ class Ready(test_ready.ReadyCase):
             "make ready TITLE='fix: a' BODY_FILE=/tmp/b.md FILES=a.txt TOPIC=topic ETA=+30m", str(caught.exception)
         )
         self.assertEqual(
-            test_ready.sh("git", "rev-parse", "HEAD", cwd=self.wt),
-            test_ready.sh("git", "rev-parse", "origin/main", cwd=self.wt),
+            ready_case.sh("git", "rev-parse", "HEAD", cwd=self.wt),
+            ready_case.sh("git", "rev-parse", "origin/main", cwd=self.wt),
         )
         self.assertEqual([], self.gh.bodies)
 
     def test_a_passed_eta_stops_before_the_branch_is_renamed_or_switched(self) -> None:
-        test_ready.sh("git", "branch", "-m", "worktree-agent-abc123", cwd=self.wt)
+        ready_case.sh("git", "branch", "-m", "worktree-agent-abc123", cwd=self.wt)
         self.change()
         with self.assertRaises(R.ReadyError):
             self.ship_with(LANE_BODY)
-        self.assertEqual("worktree-agent-abc123", test_ready.sh("git", "branch", "--show-current", cwd=self.wt))
-        test_ready.sh("git", "branch", "-m", "agent/claude/topic", cwd=self.wt)
+        self.assertEqual("worktree-agent-abc123", ready_case.sh("git", "branch", "--show-current", cwd=self.wt))
+        ready_case.sh("git", "branch", "-m", "agent/claude/topic", cwd=self.wt)
         req = R.Request(("a.txt",), "fix: a", "fix: a", LANE_BODY, topic="next", notes=("/tmp/b.md", ""), new_pr=True)
         with self.assertRaisesRegex(R.ReadyError, "Nothing was done"):
             R.ready(self.wt, req, self.tools())
-        self.assertEqual("agent/claude/topic", test_ready.sh("git", "branch", "--show-current", cwd=self.wt))
-        self.assertEqual("", test_ready.sh("git", "branch", "--list", "agent/claude/next", cwd=self.wt))
+        self.assertEqual("agent/claude/topic", ready_case.sh("git", "branch", "--show-current", cwd=self.wt))
+        self.assertEqual("", ready_case.sh("git", "branch", "--list", "agent/claude/next", cwd=self.wt))
 
     def test_eta_on_the_same_command_posts_it_and_ships(self) -> None:
         self.change()
@@ -129,7 +129,7 @@ class Land(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
-        env = mock.patch.dict(os.environ, {"HART_CI_REPO": test_land.SLUG})
+        env = mock.patch.dict(os.environ, {"HART_CI_REPO": land_case.SLUG})
         env.start()
         self.addCleanup(env.stop)
         late_note(self.folder)
@@ -137,7 +137,7 @@ class Land(unittest.TestCase):
         self.gh.pr["body"] = LANE_BODY + "\nReviewed: /code-review high, 1 finding, 1 fixed after finding-verifier\n"
 
     def land(self, **kw: Any) -> tuple[int, str, Any]:
-        lnd = test_land.lander(self.gh, events=True, events_folder=self.folder, **kw)
+        lnd = land_case.lander(self.gh, events=True, events_folder=self.folder, **kw)
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             code = LAND.run_job(lnd, 12, watch_main=False, log_dir=self.folder / "land")

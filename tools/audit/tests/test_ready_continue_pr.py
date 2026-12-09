@@ -23,7 +23,7 @@ def load(path: Path, name: str) -> Any:
     return module
 
 
-T = load(Path(__file__).with_name("test_ready.py"), "hart_test_ready_base_continue")
+T = load(Path(__file__).with_name("ready_case.py"), "hart_test_ready_base_continue")
 R, sh = T.R, T.sh
 P = load(T.ROOT / "tools/agent/ready_pr.py", "hart_test_ready_pr_binding")
 ReadyCase: Any = T.ReadyCase
