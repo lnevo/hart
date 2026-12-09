@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Callable, Mapping
 from datetime import date
 from pathlib import Path
@@ -86,7 +87,12 @@ def refresh(scores: Path, scored_for: Callable[[str], Callable[[Mapping[str, Any
     text = scores.read_text(encoding="utf-8")
     done = []
     for cat in json.loads(text)["categories"]:
-        t = table(cat["id"], cat["scores"], scored_for(cat["id"]))
+        try:
+            t = table(cat["id"], cat["scores"], scored_for(cat["id"]))
+        except (OSError, KeyError, ValueError) as err:
+            # why: a table that cannot be rebuilt keeps its old rows; `verify` reports the missing kept files
+            print(f"{cat['id']}: area table not rebuilt: {err!r}", file=sys.stderr)
+            continue
         if t is not None and t != cat.get("table"):
             text = put(text, cat["id"], t)
             done.append(cat["id"])

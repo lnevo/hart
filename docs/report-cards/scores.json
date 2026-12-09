@@ -31,7 +31,7 @@
         ]
       },
       "notes": [
-        "9.2 (A-) on 2026-12-08 at 0956d3fd9, the mean of the six areas (55.3 / 6 = 9.22); the proposal's value with the last judgment was 9.23. Workflow and Subagents are judged fresh from that day's counts; the other four are the computed proposal.",
+        "Scored by script since 2026-12-08 (v2); the table shows its areas. Privacy and security is the seventh area from 2026-12-09. The 2026-12-08 v1 score (9.2, six judged areas) is in wiki/report-cards.md.",
         "The CI median rests on the 48 green runs of the last 100 (49 were skipped), from createdAt to updatedAt, so it is approximate. Why the 2 CI runs failed, why 2 lane PRs were re-landed and the 17 turn-limit stops were not looked into.",
         "Slippage on 2026-12-08: no SLIP line; 9.2 on 12-08 against 9.2 on 12-07 (+0)."
       ]
@@ -99,7 +99,7 @@
         ]
       },
       "notes": [
-        "9.1 (A-) on 2026-12-08 at afa746da, after data phase 3 (H0-H7): the mean of the seven areas (64.0/7 = 9.14). Area 4 (drift) rose from 6 to 9: make drift covers 10 kinds, not 2, and make drift LIVE=1 compared the live Pi rosters and the live STS with 0 drift. A first pass scored area 4 at 8 on the belief that drift read only repo snapshots; docs/data/drift.md documents the live mode, so area 4 was measured again live. The other six areas are unchanged.",
+        "Scored by script since 2026-12-08 (v2) over five areas; the table shows them. The 2026-12-08 v1 score (9.1, seven judged areas) is in wiki/report-cards.md.",
         "All area scores are judgments from measurements; the proposal file proposed-afa746da7145.json had measurements only (entity_kinds 50, column_sidecars 49). Sidecar and schema coverage was checked by reading entities.csv against git ls-files and check_json.py, not by a tool. Keys, the serve_portal save check and the JSON masters' contents were not audited in depth. Live state was compared for area 4 only (make drift LIVE=1 ALL=1).",
         "report_cards_page.py slippage on 2026-12-08: no SLIP line; Data A- 9.1 against B+ 8.7 (+0.4)."
       ]

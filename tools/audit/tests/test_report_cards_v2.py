@@ -193,10 +193,6 @@ class Drift(unittest.TestCase):
         self.assertEqual(m2.drift_clean({"loco": self.CLEAN, "live": []}), {})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class AreaTables(unittest.TestCase):
     CARD = {
         "areas": [
@@ -229,6 +225,21 @@ class AreaTables(unittest.TestCase):
         self.assertEqual(["A", 9.0, 9.5, "x_share 25.0% (9.5)"], t["rows"][0])
         self.assertEqual(["New", "", 8.0, "n 3 (8.0)"], t["rows"][1])
 
+    def test_a_card_whose_kept_files_are_missing_keeps_its_old_table(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "scores.json"
+            p.write_text(
+                '{"categories": [{"id": "a", "scores": [{"date": "2026-12-09", "method": "v2", "provenance": {"commit": "c"}}]}]}'
+            )
+
+            def missing(card: str) -> object:
+                def scored(point: object) -> tuple[dict, dict]:
+                    raise FileNotFoundError("kept measures")
+
+                return scored
+
+            self.assertEqual([], tables.refresh(p, missing))
+
     def test_no_v2_point_gives_no_table(self) -> None:
         self.assertIsNone(tables.table("p", [{"date": "2026-12-01", "value": 8}], lambda p: ({}, {})))
 
@@ -243,3 +254,7 @@ class AreaTables(unittest.TestCase):
         d = json.loads(out)
         self.assertEqual([new, new], [c["table"] for c in d["categories"]])
         self.assertEqual((1, 2), (d["categories"][0]["after"], d["categories"][1]["z"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
