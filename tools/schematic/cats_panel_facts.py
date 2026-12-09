@@ -19,7 +19,7 @@ from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
 import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the staging rows of the device master)
 from hartlib import hand_lists, paths, railroad  # noqa: E402
-from hartlib.errors import HartlibError  # noqa: E402
+from hartlib.core.errors import HartlibError  # noqa: E402
 from hartlib.cats import appearance_templates, mast_templates  # noqa: E402
 
 hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))

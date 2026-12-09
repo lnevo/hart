@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from .errors import FactsError
+from .core.errors import FactsError
 from .levels import MAIN_UPPER, Level, parse_level
 
 

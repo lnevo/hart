@@ -43,7 +43,7 @@ from typing import Any, Literal, NamedTuple, cast, get_args
 
 from . import lcos_nodes, level_masts, paths
 from .railroad_facts import natural, read_rows
-from .errors import FactsError, HartlibError
+from .core.errors import FactsError, HartlibError
 
 DATA = paths.LAYOUT_DATA
 SCHEMATIC = DATA / "schematic"

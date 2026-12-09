@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from .errors import HartlibError
+from .core.errors import HartlibError
 from .root import REPO_ROOT
 
 PATH = REPO_ROOT / "ops/hart-ops/data/sts_car_codes.csv"

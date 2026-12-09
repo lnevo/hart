@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from . import layer_files, track_names
-from .errors import FactsError
+from .core.errors import FactsError
 
 
 @dataclass(frozen=True)

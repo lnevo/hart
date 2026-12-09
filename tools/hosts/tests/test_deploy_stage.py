@@ -352,7 +352,7 @@ class StageOnly(unittest.TestCase):
         for host in ("pi", "win"):
             pkg = self.out / host
             staged = pkg / "tools/hartlib/src/hartlib"
-            self.assertEqual(tree(staged), sorted(HARTLIB_HOST_MODULES), host)
+            self.assertEqual([p for p in tree(staged) if (staged / p).is_file()], sorted(HARTLIB_HOST_MODULES), host)
             for name in HARTLIB_HOST_MODULES:
                 self.assertTrue(
                     filecmp.cmp(ROOT / "tools/hartlib/src/hartlib" / name, staged / name, shallow=False),

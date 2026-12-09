@@ -47,7 +47,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import film_pace, paths  # noqa: E402
-from hartlib.errors import HartlibError  # noqa: E402
+from hartlib.core.errors import HartlibError  # noqa: E402
 
 REPO = paths.REPO_ROOT  # this checkout (a worktree's own folder in a worktree)
 SPIKE = "tools/schematic/spike"
