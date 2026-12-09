@@ -1,5 +1,3 @@
-"""www/device-login/device.php under PHP."""
-
 from __future__ import annotations
 
 import hashlib
