@@ -36,13 +36,14 @@ def measure_version(rubric: Mapping[str, Any]) -> str:
     return digest.hexdigest()[:12]
 
 
-def _open(url: str, method: str) -> tuple[int, bytes, Mapping[str, str]] | None:
+def _open(url: str, method: str) -> tuple[int, bytes, dict[str, str]] | None:
     req = urllib.request.Request(url, method=method, headers={"User-Agent": ux_page.AGENT})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return int(r.status), r.read() if method == "GET" else b"", r.headers
+            heads = {k.lower(): v for k, v in r.headers.items()}
+            return int(r.status), r.read() if method == "GET" else b"", heads
     except urllib.error.HTTPError as err:
-        return int(err.code), b"", err.headers or {}
+        return int(err.code), b"", {k.lower(): v for k, v in (err.headers.items() if err.headers else [])}
     except (OSError, urllib.error.URLError, ValueError):
         return None
 
@@ -58,7 +59,7 @@ def token(url: str, kind: str) -> str | None:
     if kind in BY_HEAD:
         got = _open(url, "HEAD")
         if got is not None:
-            seen = [got[2].get(h) or "" for h in ("ETag", "Last-Modified", "Content-Length")]
+            seen = [got[2].get(h) or "" for h in ("etag", "last-modified", "content-length")]
             if seen[0] or (seen[1] and seen[2]):
                 return f"{got[0]} head {' '.join(seen)}"
     got = _open(url, "GET")
