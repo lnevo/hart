@@ -176,10 +176,17 @@ class DeviceLogin(unittest.TestCase):
         self.assertNotIn("Set-Cookie", headers)
 
     def test_a_sign_in_started_by_another_site_is_refused(self) -> None:
-        for extra in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "image"}):
+        for extra in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site", "Sec-Fetch-Dest": "image"}):
             code, headers, _ = self.call("/device-login/?next=/status/", user="owner", extra=extra)
             self.assertEqual(code, 403, extra)
             self.assertNotIn("Set-Cookie", headers)
+
+    def test_a_background_fetch_of_this_site_signs_in(self) -> None:
+        extra = {"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "empty"}
+        code, headers, _ = self.call("/device-login/?next=/status/data/work.json", user="owner", extra=extra)
+        self.assertEqual(code, 303)
+        self.assertEqual(headers["Location"], "/status/data/work.json")
+        self.assertIn("hart_device=", headers.get("Set-Cookie", ""))
 
     def test_a_year_after_sign_in_the_password_is_asked_again(self) -> None:
         token, _ = self.sign_in()
