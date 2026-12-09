@@ -19,6 +19,7 @@ hartlib.root.use("tools/status", "tools/agent")
 import lane_waits  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
+import work_check  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 
@@ -132,6 +133,14 @@ class Page(unittest.TestCase):
 
     def test_the_page_keeps_the_open_set_work_py_uses(self) -> None:
         self.assertEqual(self.run_js("window.Work.OPEN"), list(unowned.OPEN))
+
+    def test_the_page_keeps_the_no_eta_projects_work_check_uses(self) -> None:
+        self.assertEqual(self.run_js("window.Work.NO_ETA"), list(work_check.NO_ETA_PROJECTS))
+
+    def test_a_failed_check_shows_in_the_warning_colour(self) -> None:
+        p = {"id": "p", "lanes": [lane("L1", "review", prs=[7], waits=lane_waits.CI_FAILED)]}
+        html = self.run_js(f"window.Work.openTable({json.dumps(p)},'')")
+        self.assertIn(f'<td class="warn-t">{lane_waits.CI_FAILED}</td>', html)
 
     def test_the_panel_lists_open_lanes_with_what_they_wait_on(self) -> None:
         p = {
