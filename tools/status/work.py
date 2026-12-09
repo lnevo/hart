@@ -627,7 +627,8 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
     z = now.timestamp() if p.status == "running" or not p.timeline else ms(p.ended or p.timeline[-1]["at"])
     inside = [s for s in samples if a <= ms(s["at"]) <= z]
     step = -(-len(inside) // SAMPLES_SHOWN) or 1
-    return inside[::step]
+    # why: Windows is sampled about every fifth minute, so even thinning drops most of its points; they are all kept
+    return [s for i, s in enumerate(inside) if i % step == 0 or "win_load1" in s]
 
 
 def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime) -> None:
