@@ -590,7 +590,7 @@ label = "ready_tools.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ready_tools.py"
-desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log, make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them."
+desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log, make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59) and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them."
 links = [
   { to = "tools/agent/ready.py", label = "imports" },
 ]
@@ -896,6 +896,17 @@ kind = "generator"
 status = "live"
 path = "tools/agent/report_cards_v2_measures.py"
 desc = "The v2 report cards' measures (wiki/projects/kpi-v2.md), each a count or share a script takes. Its words() is the one skill word count: the ax card's skills_over_1000_words and check_agent_docs' skill limit both use it."
+
+[[node]]
+id = "tools/agent/report_cards_gate.py"
+label = "report_cards_gate.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/report_cards_gate.py"
+desc = "The report cards' PR gate (R59, wiki/projects/report-card-ratchet.md lane RC-L2). make ready runs it with no arguments (base: the merge base of HEAD and origin/main); check.yml's report-cards job with --ci (CI_ARGS: --base HEAD^1 --head HEAD). Each side is checked out in a temporary git worktree and its tree measures (report_cards_v2.tree_measures, live=False: no drift) are taken at once, with one clock, head's commit time, for stale_project_pages. Window, machine, UX and drift measures come on both sides from the last kept measures file, so they never decide. Both sides are scored by head's rubric. A card lower at three decimals is refused, naming the areas and measures that fell, unless head's docs/report-cards/drops.csv has an accept row the PR adds (the card's last point as baseline, every fallen measure in measures_fell); a reject row refuses; a tree measure the base has and the head lacks is refused. Exit 0 pass, 1 refused, 2 could not run (CANNOT_RUN: a git error, a timed-out check, ruff missing; fails closed)."
+links = [
+  { to = "tools/agent/ready_tools.py", label = "make ready step" },
+]
 
 [[node]]
 id = "tools/agent/report_cards_rubric.toml"
