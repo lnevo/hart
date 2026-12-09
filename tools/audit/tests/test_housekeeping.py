@@ -162,7 +162,8 @@ def module_files(folder: str, name: str) -> list[str]:
 def scripts_and_their_folders_modules(*rels: str) -> set[str]:
     # why: sys.path is one list for the process, so a folder any walked file passes to hartlib.root.use serves all
     path = [*(Path(r).parent.as_posix() for r in rels), ".", HARTLIB]
-    todo, found, waiting = list(rels), set(), []
+    todo, found = list(rels), set()
+    waiting: list[tuple[str, str]] = []
     while todo or waiting:
         if not todo:
             retry = [(rel, name, files) for rel, name in waiting if (files := resolve(rel, name, path))]
