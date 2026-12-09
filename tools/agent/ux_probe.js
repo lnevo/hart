@@ -307,7 +307,74 @@
   // For ux_contrast.py: the box of an element's text in page coordinates, its colour and font, with the text of it
   // and its descendants made transparent through the CSSOM until showText().
   const HIDDEN = []
-  const textBox = (sel) => {
+  const PLAIN = (s) => s.backgroundImage === 'none' && s.opacity === '1' && s.filter === 'none' &&
+    s.mixBlendMode === 'normal' && (s.backdropFilter || 'none') === 'none' && s.boxShadow === 'none'
+  const NO_PSEUDO = (e) => ['::before', '::after'].every((p) => /^(none|normal)$/.test(getComputedStyle(e, p).content))
+  const ALPHA = (c) => {
+    const m = /^rgba?\([^,]+,[^,]+,[^,)]+(?:,\s*([\d.]+))?\)$/.exec(c)
+    return m ? (m[1] === undefined ? 1 : Number(m[1])) : NaN
+  }
+  // The flat colour behind an element's text, or null when the page could paint anything else in its box: two nodes
+  // with the same text colour over the same flat colour have the same pixels behind them, so one verdict serves both.
+  // Flat means: not SVG; no descendant that paints (a background, border, outline, shadow, replaced content or a
+  // ::before/::after); the element and each ancestor up to the first opaque background colour have no background
+  // image, opacity, filter, blend or shadow, and no ancestor up to the root has ::before/::after content or a text
+  // decoration; every element at nine points of the box is the element, one of its descendants or ancestors; and
+  // the line height leaves no room for the next line's glyphs.
+  // elementsFromPoint skips pointer-events:none, the usual way to build a scrim or overlay, so those are listed once
+  // per page and checked by their boxes; a page with such a ::before or ::after placed out of flow reuses nothing.
+  let QUIET = null
+  const quiet = () => {
+    if (QUIET) return QUIET
+    QUIET = { els: [], pseudo: false }
+    for (const e of document.querySelectorAll('*')) {
+      if (getComputedStyle(e).pointerEvents === 'none') QUIET.els.push(e)
+      for (const p of ['::before', '::after']) {
+        const s = getComputedStyle(e, p)
+        if (!/^(none|normal)$/.test(s.content) && s.pointerEvents === 'none' && /^(absolute|fixed)$/.test(s.position)) QUIET.pseudo = true
+      }
+    }
+    return QUIET
+  }
+  const flatBehind = (el, r) => {
+    if (el instanceof SVGElement || quiet().pseudo) return null
+    for (const q of quiet().els) {
+      if (q === el || el.contains(q) || q.contains(el)) continue
+      const b = q.getBoundingClientRect()
+      if (b.width > 0 && b.height > 0 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top) return null
+    }
+    for (const d of el.querySelectorAll('*')) {
+      if (d instanceof SVGElement || /^(IMG|CANVAS|VIDEO|IFRAME|INPUT|SELECT|TEXTAREA|BUTTON|OBJECT|EMBED|PICTURE|HR)$/.test(d.tagName)) return null
+      const s = getComputedStyle(d)
+      if (!PLAIN(s) || ALPHA(s.backgroundColor) !== 0 || !NO_PSEUDO(d)) return null
+      if (['Top', 'Right', 'Bottom', 'Left'].some((k) => s[`border${k}Style`] !== 'none') || s.outlineStyle !== 'none') return null
+    }
+    const own = getComputedStyle(el)
+    if (own.lineHeight !== 'normal' && parseFloat(own.lineHeight) < r.height) return null
+    let bg = null
+    let back = null
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e)
+      if (!NO_PSEUDO(e) || (e !== el && s.textDecorationLine !== 'none')) return null
+      if (bg) continue
+      if (!PLAIN(s)) return null
+      const a = ALPHA(s.backgroundColor)
+      if (a === 1) { bg = s.backgroundColor; back = e } else if (a !== 0) return null
+    }
+    if (!bg) return null
+    for (const fx of [0.05, 0.5, 0.95]) {
+      for (const fy of [0.1, 0.5, 0.9]) {
+        const y = Math.max(r.top, 0) + fy * (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0))
+        for (const h of document.elementsFromPoint(r.left + fx * r.width, y)) {
+          if (h === back) break
+          if (!(h === el || el.contains(h) || h.contains(el))) return null
+        }
+      }
+    }
+    return bg
+  }
+  // known: the keys ux_contrast.py has a verdict for; a node with one of them is returned with its key and nothing hidden
+  const textBox = (sel, known = []) => {
     let el
     try { el = document.querySelector(sel) } catch (e) { return { why: 'selector' } }
     if (!el) return { why: 'not found' }
@@ -327,6 +394,9 @@
     const s = getComputedStyle(el)
     const svg = el instanceof SVGElement
     const text = { color: svg ? s.fill : s.color, size: parseFloat(s.fontSize), weight: Number(s.fontWeight) || 400 }
+    const flat = flatBehind(el, r)
+    const key = flat === null ? null : `${text.color} on ${flat}`
+    if (key !== null && known.includes(key)) return { ...text, key, flat, known: true }
     for (const e of [el, ...el.querySelectorAll('*')]) {
       if (e instanceof SVGElement && !/^(text|tspan|textPath)$/.test(e.tagName)) continue
       HIDDEN.push([e, e.getAttribute('style')])
@@ -337,7 +407,7 @@
     const top = Math.max(r.top, 0)
     const bottom = Math.min(r.bottom, innerHeight)
     return {
-      ...text, dpr: devicePixelRatio,
+      ...text, key, flat, dpr: devicePixelRatio,
       x: r.left + scrollX, y: top + scrollY, w: r.width, h: bottom - top,
     }
   }

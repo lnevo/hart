@@ -269,7 +269,7 @@ class Runs(unittest.TestCase):
         )
         with (
             mock.patch.object(ux_measure, "CACHE", Path(tmp)),
-            mock.patch.object(ux_measure, "site_digest", return_value="s1"),
+            mock.patch.object(ux_measure.ux_page_cache, "html_digests", return_value={"/a/": "s1"}),
             mock.patch.object(ux_measure, "measure", return_value={"/a/": page}),
             mock.patch.object(ux_measure, "check_links", return_value={"status": {}, "ids": {}}),
             mock.patch.object(ux_strict, "check_outbound", return_value={"external": external, "hops": {}}),
@@ -281,7 +281,7 @@ class Runs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path, result = self.run_with(page, {"https://e/": [0, 0]}, tmp)
             self.assertIsNone(path)
-            self.assertEqual([], list(Path(tmp).iterdir()))
+            self.assertEqual([], sorted(Path(tmp).glob("*.json")))
         self.assertEqual(["external no answer https://e/"], result["pages"]["/a/"]["faults"]["links"])
 
     def test_a_ux_2_run_writes_its_own_file_and_scores_ux_1_beside_it(self) -> None:
@@ -328,6 +328,16 @@ FIXTURES = {
     ),
     "under-bar.html": base.page(
         '<div style="position:fixed;inset:0;background:#000"></div><main><p id="under">Words under a bar.</p></main>'
+    ),
+    # why: f1-f3 share a colour on one flat card; g1, g2 sit on a gradient; c1 has a code box; o1 is under a scrim
+    "flat.html": base.page(
+        "<style>p{color:#777;font-size:15px}</style><main>"
+        '<div style="background:#fff;padding:8px"><p id="f1">One line.</p><p id="f2">Another line.</p>'
+        '<p id="f3" style="font-weight:700">A third.</p><p id="c1">Some <code style="background:#eee">code</code></p></div>'
+        '<div style="background:linear-gradient(#fff,#555);padding:8px"><p id="g1">Top.</p><p id="g2">Bottom.</p></div>'
+        '<div style="background:#fff;position:relative"><p id="o1">Under a scrim.</p>'
+        '<div style="position:absolute;inset:0;pointer-events:none;background:#0008"></div></div>'
+        "</main>"
     ),
 }
 
@@ -436,6 +446,31 @@ class Chrome(unittest.TestCase):
         finally:
             tab.close()
         self.assertEqual(({"covered": 1}, []), (got["undecided"], got["judged"]))
+
+    def test_one_screenshot_serves_a_colour_over_one_flat_background_with_the_same_verdicts(self) -> None:
+        targets = [[f"#{t}"] for t in ("f1", "f2", "f3", "c1", "g1", "g2", "o1")]
+        runs = {}
+        for reuse in (False, True):
+            tab = self.tab("flat.html")
+            shots: list[str] = []
+            send = tab.send
+
+            def counted(method: str, params: Any = None, timeout: float = 60, send: Any = send) -> Any:
+                shots.extend([method] if method == "Page.captureScreenshot" else [])
+                return send(method, params, timeout)
+
+            try:
+                with mock.patch.object(tab, "send", side_effect=counted):
+                    runs[reuse] = (ux_contrast.sample(tab, targets, reuse=reuse), len(shots))
+            finally:
+                tab.close()
+        (old, old_shots), (new, new_shots) = runs[False], runs[True]
+        self.assertEqual((7, 5), (old_shots, new_shots))
+        self.assertEqual(old, new)
+        self.assertEqual(
+            [f["target"] for f in ux_contrast.fails(old, 4.5, 3.0)],
+            [f["target"] for f in ux_contrast.fails(new, 4.5, 3.0)],
+        )
 
 
 if __name__ == "__main__":

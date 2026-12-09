@@ -854,7 +854,7 @@ label = "ux_measure.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ux_measure.py"
-desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-2 scores the same measurements by ux_rubric_2.toml (ux_strict.py, ux_contrast.py) and writes ux2-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, cached by commit; the rescore workflow copies its scores."
+desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-2 scores the same measurements by ux_rubric_2.toml (ux_strict.py, ux_contrast.py) and writes ux2-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, keyed by commit, code and the served pages; each page measurement is kept by ux_page_cache.py, so a run measures only the pages that changed; --timing prints seconds per phase (ux_timing.py); the rescore workflow copies its scores."
 links = [
   { to = "docs/report-cards/scores.json", label = "UX area scores, through the rescore workflow" },
 ]
@@ -934,6 +934,39 @@ path = "tools/agent/ux_contrast.py"
 desc = "Colour contrast for the nodes axe-core leaves undecided (rubric ux-2): the probe makes a node's text transparent, Chrome draws the box of its text, a small PNG decoder reads the pixels, and the WCAG ratio 95 percent of them meet against the text colour is kept with whether the text is large."
 links = [
   { to = "tools/agent/ux_strict.py" },
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_page.py"
+label = "ux_page.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_page.py"
+desc = "What Chrome measures on one page for ux_measure.py: three loads (375 px with the scroll-through, 1280 px, 375 px with script off), the probe's rules, axe-core at both widths with its pinned source, and contrast from pixels. Its code, with ux_cdp.py, ux_contrast.py, ux_probe.js and the rubric's run and axe settings, is the measuring version a cached page measurement is kept under."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_page_cache.py"
+label = "ux_page_cache.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_page_cache.py"
+desc = "ux_measure.py's per-page cache: one file per page under ~/.cache/hart/ux-measure/pages/<measuring version>/ with the digest of its served HTML, a token for each same-origin file it loaded (status and body digest; pictures, films and fonts by ETag or Last-Modified and Content-Length) and its measurement. A run measures again only the pages whose HTML or loaded files changed; a scoring change scores the kept measurements again."
+links = [
+  { to = "tools/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "tools/agent/ux_timing.py"
+label = "ux_timing.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_timing.py"
+desc = "Seconds per phase and page of a ux_measure.py run (tab loads, settles, probe, axe, contrast sampling, link and outbound checks), printed on stderr with --timing."
+links = [
   { to = "tools/agent/ux_measure.py" },
 ]
 

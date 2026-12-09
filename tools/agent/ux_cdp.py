@@ -27,6 +27,9 @@ CHROME_PATHS = (
 CHROME_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome")
 MOBILE_HEIGHT = 812
 DESKTOP_HEIGHT = 900
+QUIET_S = 2.0
+QUIET_MAX_S = 15.0
+QUIET_OPEN = 2
 
 
 class CdpError(Exception):
@@ -283,17 +286,50 @@ class Tab:
         if not scripts:
             self.send("Emulation.setScriptExecutionDisabled", {"value": True})
         self.start = 0
+        self.held: list[str] = []
 
     def send(self, method: str, params: dict[str, Any] | None = None, timeout: float = 60) -> Any:
         return self.b.send(method, params, self.session, timeout)
 
     def goto(self, url: str, timeout: float = 45) -> None:
         self.start = self.b.mark(self.session)
+        self.held = []
         done = self.send("Page.navigate", {"url": url}, timeout)
         if done.get("errorText"):
             raise CdpError(f"{url}: {done['errorText']}")
-        if self.b.wait_event(self.session, "Page.loadEventFired", self.start, timeout) is None:
-            raise CdpError(f"{url}: no load event in {timeout:g} s")
+        if self.b.wait_event(self.session, "Page.loadEventFired", self.start, timeout) is not None:
+            return
+        # why: a request a host cannot finish holds load; a parsed page on a quiet network is measured, held listed
+        if self.b.wait_event(self.session, "Page.domContentEventFired", self.start, 0) is not None:
+            held = self.quiet(QUIET_S, QUIET_MAX_S)
+            if held is not None:
+                self.held = held
+                return
+        raise CdpError(f"{url}: no load event in {timeout:g} s")
+
+    def open_requests(self) -> list[str]:
+        sent: dict[str, str] = {}
+        for ev in self.network():
+            p = ev.get("params", {})
+            if ev.get("method") == "Network.requestWillBeSent":
+                sent[p.get("requestId", "")] = p.get("request", {}).get("url", "")
+            elif ev.get("method") in ("Network.loadingFinished", "Network.loadingFailed"):
+                sent.pop(p.get("requestId", ""), None)
+        return sorted(sent.values())
+
+    def quiet(self, still_s: float, most_s: float) -> list[str] | None:
+        # why: quiet is at most QUIET_OPEN requests open, the same ones, for still_s; None when not quiet by most_s
+        end = time.monotonic() + most_s
+        last: list[str] | None = None
+        since = time.monotonic()
+        while time.monotonic() < end:
+            now = self.open_requests()
+            if now != last:
+                last, since = now, time.monotonic()
+            elif len(now) <= QUIET_OPEN and time.monotonic() - since >= still_s:
+                return now
+            time.sleep(0.25)
+        return None
 
     def eval(self, expr: str, wait: bool = False, timeout: float = 120) -> Any:
         params = {"expression": expr, "returnByValue": True, "awaitPromise": wait}
