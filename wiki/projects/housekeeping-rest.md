@@ -1,6 +1,6 @@
 # Housekeeping put to rest (2026-12-09)
 
-Status: active
+Status: watching (all lanes merged 2026-12-09; closes after 14 daily runs with no leftovers, about 2026-12-23)
 
 Goal: Housekeeping stops needing the owner or a cleanup round. Worktrees, dashboard rows, ETAs, owner questions and the unowned project all close from what is true (PR state, worktree, live session), not from an agent remembering to close them. The card scores what is left over, not work in flight.
 
@@ -39,8 +39,8 @@ Today's questions: `make ask` refuses a project without a page, so unowned work 
 | HK-L2 | Progress prune takes folders: archive a folder over a day old that no name in use protects, by the same move-never-delete rule as files. File: `tools/agent/progress_prune.py`; its test module | process-engineer | #2031 | merged: old folders in `.claude/progress` are archived |
 | HK-L4 | Reconciler: closes stale rows and passed ETAs, opens and closes the unowned project, from ground truth ([detail](#hk-l4)) | process-engineer | #2034 | merged: `make reconcile` runs hourly, after a land and at session start |
 | HK-L6 | Questions: `make ask` accepts unowned; a name-check failure is kept and flagged, not dropped; a page's "Waiting on the owner" items become asks; orient and a UserPromptSubmit hook list waiting questions to the session the owner is talking to, which asks them with AskUserQuestion (multiple choice, recommended first); the GitHub issue notice is no longer used for questions; Needs attention on the portal shows only waiting questions. Files: `tools/agent/decisions.py`, its orient caller, the hook, dashboard `SKILL.md` | process-engineer | #2035 | merged: questions are asked in the session; `make ask` takes unowned |
-| HK-L5 | Readers, after HK-L4 and HK-L1: `work.py`, `unowned.py`, `lanes.py` and `owner_notify.py` use `lane_truth` and drop their own copies; closed unowned shows done until end of day (decision 3); orient advice no longer names a missing `wiki/projects/unowned.md`; `make wt PROJECT=unowned` allowed; a lane workflow's worktree records its project lane at launch | process-engineer |  | building |
-| HK-L3 | Measure and rubric, last: score leftovers only ([detail](#hk-l3)) | process-engineer | | |
+| HK-L5 | Readers, after HK-L4 and HK-L1: `work.py`, `unowned.py`, `lanes.py` and `owner_notify.py` use `lane_truth` and drop their own copies; closed unowned shows done until end of day (decision 3); orient advice no longer names a missing `wiki/projects/unowned.md`; `make wt PROJECT=unowned` allowed; a lane workflow's worktree records its project lane at launch | process-engineer | #2042 | merged: the portal, orient and notices share one rule for when a row is done; unowned shows done until midnight; GitHub issue #1766 retired and closed; alarms come to the owner's session |
+| HK-L3 | Measure and rubric, last: score leftovers only ([detail](#hk-l3)) | process-engineer | #2045 | merged: Housekeeping scores worktree and progress leftovers, stale rows, passed ETAs and questions never shown; the live worktree count is recorded unscored. First count on 2026-12-09: all 0, 11 live worktrees |
 
 ## Lane detail
 
