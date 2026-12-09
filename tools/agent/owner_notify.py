@@ -204,22 +204,82 @@ def shown_file(session: str, folder: Path | None = None) -> Path:
     return base / (re.sub(r"[^\w.-]", "_", session)[:120].lstrip(".") or "unknown")
 
 
-def session_lines(session: str, now: datetime, folder: Path | None = None, shown: Path | None = None) -> list[str]:
-    place = shown_file(session, shown)
+def main_checkout(here: Path = Path(__file__).resolve().parents[2]) -> Path:
+    # why: the sweep lists the main checkout's .claude/worktrees/; this file may run from a worktree inside it
+    parts = here.parts
+    cut = next((i for i in range(len(parts) - 1) if parts[i : i + 2] == (".claude", "worktrees")), len(parts))
+    return Path(*parts[:cut])
+
+
+def resolved_file(shown: Path | None = None) -> Path:
+    return shown_file("x", shown).parent.with_name("resolved")
+
+
+class Recheck(NamedTuple):
+    # why: HK-L8: an alarm is read again at show time with a path stat or one small file read, no git or network
+    checkout: Path
+    stamp: Path
+
+
+def still_holds(ev: Mapping[str, Any], where: Recheck, now: datetime) -> bool:
+    checkout, stamp = where
+    key, trigger = str(ev.get("key") or ""), ev.get("trigger")
+    if trigger == "worktree-kept":
+        name = key.split(":", 2)[1] if key.count(":") >= 2 else ""
+        return name not in ("", ".", "..") and os.path.lexists(checkout / ".claude" / "worktrees" / name)
+    if trigger == "portal-stale":
+        built = key.split(":", 1)[1] if ":" in key else ""
+        now_stamp = read_stamp(stamp)
+        # why: an unreadable stamp cannot clear the alarm; a newer build or a fresh one does
+        return now_stamp is None or (now_stamp["built"] == built and stale(now_stamp, now))
+    # why: main-red needs GitHub to recheck; its text says when it was seen
+    return True
+
+
+def shown_text(ev: Mapping[str, Any], at: datetime) -> str:
+    text = str(ev.get("text") or "")
+    return f"{text} (seen {at:%Y-%m-%d %H:%M}, not rechecked)" if ev.get("trigger") == "main-red" else text
+
+
+def read_keys(path: Path) -> set[str]:
     try:
-        seen = set(place.read_text(encoding="utf-8").split())
+        return set(path.read_text(encoding="utf-8").split())
     except OSError:
-        seen = set()
+        return set()
+
+
+def write_keys(path: Path, keys: set[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text("".join(f"{k}\n" for k in sorted(keys)), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def session_lines(
+    session: str,
+    now: datetime,
+    folder: Path | None = None,
+    shown: Path | None = None,
+    where: Recheck | None = None,
+) -> list[str]:
+    place, done_place = shown_file(session, shown), resolved_file(shown)
+    seen, resolved = read_keys(place), read_keys(done_place)
     new: dict[str, str] = {}
+    gone: set[str] = set()
     for e in recent_events(now, folder):
         at = events_at(e)
         key = str(e.get("key") or "")
-        if e.get("trigger") in ALARMS and key and key not in seen and at is not None and now - at <= SHOW_FOR:
-            new[key] = str(e.get("text") or "")
+        if e.get("trigger") not in ALARMS or not key or key in seen | resolved or at is None or now - at > SHOW_FOR:
+            continue
+        if still_holds(e, where or Recheck(main_checkout(), PORTAL_STAMP), now):
+            new[key] = shown_text(e, at)
+        else:
+            gone.add(key)  # why: dropped silently; the resolved list keeps every later session from showing it
+    if gone:
+        write_keys(done_place, resolved | gone)
     if not new:
         return []
-    place.parent.mkdir(parents=True, exist_ok=True)
-    place.write_text("".join(f"{k}\n" for k in sorted(seen | set(new))), encoding="utf-8")
+    write_keys(place, seen | set(new))
     return [SHOWN_HEAD, *(f"  {text}" for text in new.values())]
 
 

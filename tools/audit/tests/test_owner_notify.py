@@ -168,9 +168,13 @@ class SessionLines(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name) / "events"
         self.shown = Path(tmp.name) / "shown"
+        self.trees = Path(tmp.name) / "repo" / ".claude" / "worktrees"
+        self.trees.mkdir(parents=True)
+        (self.trees / "x").mkdir()
+        self.where = N.Recheck(self.trees.parents[1], Path(tmp.name) / "last-build.json")
 
     def lines(self, session: str, now: datetime = NOW) -> list[str]:
-        return N.session_lines(session, now, self.folder, self.shown)
+        return N.session_lines(session, now, self.folder, self.shown, self.where)
 
     def raise_one(self, trigger: str, key: str, ago: timedelta = timedelta(hours=1)) -> None:
         events.append("notice", f"text of {key}", at=NOW - ago, folder=self.folder, trigger=trigger, key=key)
@@ -178,10 +182,48 @@ class SessionLines(unittest.TestCase):
     def test_an_alarm_is_shown_once_per_session_as_plain_lines(self) -> None:
         self.raise_one("main-red", "main-red:2")
         first = self.lines("s1")
-        self.assertEqual(first, [N.SHOWN_HEAD, "  text of main-red:2"])
+        seen = " (seen 2026-12-05 21:00, not rechecked)"
+        self.assertEqual(first, [N.SHOWN_HEAD, f"  text of main-red:2{seen}"])
         self.assertNotIn("AskUserQuestion", "\n".join(first))
         self.assertEqual(self.lines("s1"), [], "the same session is not told twice")
-        self.assertEqual(self.lines("s2")[1:], ["  text of main-red:2"], "another session is told once too")
+        self.assertEqual(self.lines("s2")[1:], [f"  text of main-red:2{seen}"], "another session is told once too")
+
+    def test_a_deleted_stray_is_not_shown_and_is_marked_resolved(self) -> None:
+        # why: 2026-12-09: le-l6-static.log was shown from the sweep's last report after it had been deleted
+        key = "worktree-kept:le-l6-static.log:2026-11-27T16:18:41+00:00"
+        self.raise_one("worktree-kept", key)
+        self.assertEqual(self.lines("s1"), [])
+        self.assertIn(key, N.read_keys(N.resolved_file(self.shown)))
+        (self.trees / "le-l6-static.log").write_text("back", encoding="utf-8")
+        self.assertEqual(self.lines("s2"), [], "a resolved alarm is not shown later")
+
+    def test_a_stray_still_present_is_shown_once(self) -> None:
+        (self.trees / "old.log").write_text("x", encoding="utf-8")
+        self.raise_one("worktree-kept", "worktree-kept:old.log:2026-12-01T00:00:00+00:00")
+        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, "  text of worktree-kept:old.log:2026-12-01T00:00:00+00:00"])
+        self.assertEqual(self.lines("s1"), [])
+        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), set())
+
+    def test_a_key_with_no_folder_name_never_holds(self) -> None:
+        self.raise_one("worktree-kept", "worktree-kept:..:t")
+        self.assertEqual(self.lines("s1"), [])
+
+    def test_a_fresh_portal_stamp_drops_the_portal_alarm(self) -> None:
+        built = (NOW - timedelta(hours=2)).isoformat()
+        self.raise_one("portal-stale", f"portal-stale:{built}")
+        self.where.stamp.write_text(json.dumps({"built": (NOW - timedelta(minutes=1)).isoformat()}), encoding="utf-8")
+        self.assertEqual(self.lines("s1"), [])
+        self.assertIn(f"portal-stale:{built}", N.read_keys(N.resolved_file(self.shown)))
+
+    def test_a_portal_stamp_still_stale_shows_the_alarm(self) -> None:
+        built = (NOW - timedelta(hours=2)).isoformat()
+        self.raise_one("portal-stale", f"portal-stale:{built}")
+        self.where.stamp.write_text(json.dumps({"built": built}), encoding="utf-8")
+        self.assertEqual(self.lines("s1")[1:], [f"  text of portal-stale:{built}"])
+
+    def test_the_main_checkout_is_found_from_a_worktree(self) -> None:
+        self.assertEqual(N.main_checkout(Path("/r/.claude/worktrees/w")), Path("/r"))
+        self.assertEqual(N.main_checkout(Path("/r")), Path("/r"))
 
     def test_a_new_alarm_is_shown_after_an_old_one(self) -> None:
         self.raise_one("portal-stale", "portal-stale:a")
