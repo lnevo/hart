@@ -6,13 +6,13 @@ Detail for the `dashboard` skill's "Report cards" section; not a skill. Scores: 
 
 Rescore at most monthly, or when the owner asks (owner, 2026-11-29); not at a wave's end.
 
-1. Measure the way the category's "How to measure again" says in `wiki/report-cards.md`. A review by agents goes to the named reviewer that fits (`repo-auditor`, `site-reviewer`), briefed with the files and the last card's measurements, not with a score to confirm. Read from `origin/main` and say which commit; an agent that cannot fetch reads a checkout that may be behind, so check what it missed.
-2. Append one score `{date, value, label}` to the category in `scores.json` (dates in order; the label says what changed: `after wave 6`, `after #1377`). A rescore that lands on a date the category already has adds a point only when it is higher than that date's last score, so improvements show as a curve; a lower or equal one adds no point and goes only into the wiki (owner, 2026-11-28). Replace its `table` with this rescore's areas and measurements; keep the earlier table only in the wiki. A new category gets an `id`, `title`, `scale` (10, or 4 for grade points), `what`, `wiki` and optional `target`, `link`, `notes`.
-3. Update the category's section in `wiki/report-cards.md` (score, date, the table, what was held back) in the same PR.
-4. Run `python3 tools/agent/report_cards_page.py slippage`. A line starting `SLIP` is a drop: say it to the owner with the reason (a real regression, or a wider or stricter look than last time) and note it in `notes`.
+1. Run `python3 tools/agent/report_cards_v2.py record --label "after <what changed>"` from an up-to-date worktree of `origin/main`, with the operating flag clear (the data card's drift is read live; while operating, data comes out incomplete and gets no point). It scores every card by script from `tools/agent/report_cards_v2.toml` (wiki/projects/kpi-v2.md), with no agent. It appends one point per complete card to `scores.json` (`method` v2, with its `provenance`), keeps the measures under `docs/report-cards/measures/` and the rubric under `docs/report-cards/rubrics/`, and adds no point that is lower than or equal to the same day's last one (owner, 2026-11-28). UX Content and value comes from `tools/agent/ux_content_answers.csv`; an agent checks again only the items whose page or source changed, and the eight measured UX areas from the last `make ux-measure`.
+2. `python3 tools/agent/report_cards_page.py check` scores every v2 point again from its kept measures and rubric and fails on any difference: never edit a v2 value by hand.
+3. Update the category's section in `wiki/report-cards.md` (score, date, what moved) in the same PR.
+4. Run `python3 tools/agent/report_cards_page.py slippage`. A line starting `SLIP` is a drop: say it to the owner with the area that fell.
 5. Merge the PR. The status portal shows the new score within a minute; there is no page to refresh (ADR-040 amendment of 2026-11-30).
 
-A score is a judgment resting on measurements; never raise or keep one without a measurement taken that day. The code card takes the automatic grader's grade point as measured, times 2.5 for the 10-point scale, with nothing else added or taken off (R57).
+Points without `method: v2` (everything before the switch on 2026-12-08) are v1, a reviewer's judgment on measurements; they stay as scored. The code card takes the automatic grader's grade point as measured, times 2.5 for the 10-point scale, with nothing else added or taken off (R57).
 
 ## The portal and the earlier dashboards
 
