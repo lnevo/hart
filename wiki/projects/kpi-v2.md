@@ -60,9 +60,9 @@ The backfill matches the direction of v1 at every step, and it shows two places 
    - `report_cards_page.py check` scores the committed measures again with the rubric of the recorded hash, and fails on any difference. This closes the gap in ruling R57 for every card.
    - The run itself is repeatable: tree measures from a commit, window measures from a recorded date range.
 6. **Cadence:**
-   - The status portal's cron on the Mac runs v2 once a day; the window measures need this Mac's logs.
-   - CI runs only the tree part, which needs no logs and no agent.
-   - A monthly check, the only planned AI use, hand-grades 10 random files against the code grader and looks at a few UX pages on a real phone. Its findings change the rubric, never a score.
+   - The status portal's cron on the Mac runs v2 once a day (`report_cards_v2.py daily`, started by `deploy_hartrailroad.sh --portal`; a failed run is tried again after 3 hours). The Work page shows the day's measure beside each recorded score; it records nothing.
+   - CI runs only the tree part, which needs no logs and no agent: the `cards` job of `nightly.yml`, which puts the cards in the job summary.
+   - A monthly check, the only planned AI use, hand-grades 10 random files against the code grader (`report_cards_v2.py handcheck` draws them, the same draw all month) and looks at a few UX pages on a real phone. Each check is a row in `docs/report-cards/hand-checks.csv`; `make orient` says when the last is 31 days old. Its findings change the rubric, never a score.
 
 ## What it does not yet do
 
@@ -95,6 +95,4 @@ What worked:
 
 What to fix, each a lane, a PR or none:
 
-The cadence in Strategy step 6 (a daily v2 run from the portal's cron, the tree part in CI, a monthly hand check) was never wired; rescores run v2 by hand through the dashboard skill.
-
-- Cadence, until the owner asks for it: none.
+- #2029: the cadence in Strategy step 6 (a daily v2 run from the portal's cron, the tree part in CI, a monthly hand check) was not wired when the project closed; this PR wires all three.

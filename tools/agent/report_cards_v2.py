@@ -8,6 +8,7 @@ import hashlib
 import json
 import sys
 import tomllib
+import warnings
 from collections.abc import Mapping
 from datetime import date, timedelta
 from pathlib import Path
@@ -21,6 +22,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent", "tools/audit")
 
 import report_cards as rc  # noqa: E402
+import report_cards_cadence as cadence  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 import report_cards_v2_table as tables  # noqa: E402
 import ux_measure  # noqa: E402
@@ -218,9 +220,52 @@ def show(cards: Mapping[str, Any]) -> None:
             )
 
 
+def file_grades(root: Path) -> dict[str, tuple[float, dict[str, float]]]:
+    rubric = rc.load_rubric()
+    ruff = rc.rm.ruff_binary(root)
+    version = rc.rm.check_ruff.version_of(ruff) if ruff else "none"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        meas, _ = rc.rm.measure_tree(root, rc.rm.tree(root, rc.rm.resolve(root, "HEAD")), ruff,
+                                     rc.rm.cache_dir(version, rc.rm.CACHE))  # fmt: skip
+    seen = rc.stems_seen(meas)
+    return {
+        p: (rc.file_grade(p, m, seen, rubric), rc.file_penalties(p, m, seen, rubric))
+        for p, m in meas.items()
+        if rc.is_graded(p, rubric)
+    }
+
+
+def handcheck() -> None:
+    grades = file_grades(ROOT)
+    month = date.today().strftime("%Y-%m")
+    print(f"Monthly hand check, {month}: grade each file by hand on the 0-4 scale, then compare with the grader's.")
+    for path, grade in cadence.hand_sample({p: g for p, (g, _) in grades.items()}, month):
+        pen = {k: round(v, 2) for k, v in grades[path][1].items() if v > 0}
+        print(f"  {grade:.2f}  {path}  {pen or 'no penalties'}")
+    print("Then look at a few UX pages on a real phone. Add a row to " + cadence.HAND_LOG + " ("
+          + ",".join(cadence.HAND_COLUMNS) + "); a disagreement changes the rubric, never a score.")  # fmt: skip
+
+
+def measured(args: argparse.Namespace) -> dict[str, Any]:
+    rubric, rubric_hash = load()
+    if args.command == "score":
+        got = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    else:
+        got = measure(args, rubric)
+    cards = score(flat(got), rubric)
+    rec = {**got, "provenance": provenance(got, rubric_hash), "cards": cards}
+    OUT.mkdir(parents=True, exist_ok=True)
+    path = OUT / f"v2-{rec['provenance']['commit']}-{rec['provenance']['measures']}.json"
+    path.write_text(json.dumps(rec, indent=1, sort_keys=True), encoding="utf-8")
+    show(cards)
+    print(f"wrote {path}; provenance {rec['provenance']}")
+    return rec
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=("measure", "score", "record", "verify", "tables"))
+    ap.add_argument("command", choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck"))
     ap.add_argument("--label", help="record: what changed, for the score's label")
     ap.add_argument("file", nargs="?")
     ap.add_argument("--skip-window", action="store_true")
@@ -235,21 +280,17 @@ def main(argv: list[str] | None = None) -> int:
         done = tables.refresh(SCORES, scored_for)
         print("area tables rebuilt: " + (", ".join(done) or "none changed"))
         return 0
+    if args.command == "handcheck":
+        handcheck()
+        return 0
+    if args.command == "daily":
+        print(cadence.daily(OUT, lambda: measured(args)))
+        return 0
     if args.command == "record" and not args.label:
         ap.error("record needs --label")
-    rubric, rubric_hash = load()
-    if args.command == "score":
-        got = json.loads(Path(args.file).read_text(encoding="utf-8"))
-    else:
-        got = measure(args, rubric)
-    cards = score(flat(got), rubric)
-    rec = {**got, "provenance": provenance(got, rubric_hash), "cards": cards}
-    OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / f"v2-{rec['provenance']['commit']}-{rec['provenance']['measures']}.json"
-    path.write_text(json.dumps(rec, indent=1, sort_keys=True), encoding="utf-8")
-    show(cards)
-    print(f"wrote {path}; provenance {rec['provenance']}")
+    rec = measured(args)
     if args.command == "record":
+        got, cards = {k: rec[k] for k in ("commit", "window", "measures")}, rec["cards"]
         done = record_points(got, cards, rec["provenance"], args.label)
         if done:
             keep(got, RUBRIC, rec["provenance"])
