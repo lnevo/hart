@@ -186,6 +186,27 @@ class RetroRequired(unittest.TestCase):
         page = PAGE + "\n## Retro\n\nWhat worked:\n\n- lanes\n\nWhat to fix:\n\n- P-L45.\n- Agents should ask sooner.\n"
         self.assertIn('names no lane id, PR (#N) or "none": Agents should ask sooner.', self.refused(page))
 
+    def test_the_unedited_template_is_refused(self) -> None:
+        got = self.refused(PAGE + "\n" + project_close.TEMPLATE)
+        self.assertIn("a bullet still holds a template placeholder: <what to keep doing>", got)
+        self.assertIn("placeholder: <lane id such as P-L52", got)
+
+    def test_none_or_a_pr_inside_a_sentence_is_not_a_fix_name(self) -> None:
+        fixes = ["None of the lanes was slow, but review lost two days", "none of these are tracked"]
+        for item in fixes:
+            page = PAGE + f"\n## Retro\n\nWhat worked:\n\n- lanes\n\nWhat to fix:\n\n- {item}\n"
+            self.assertEqual(
+                [f'"What to fix" names no lane id, PR (#N) or "none": {item}'], project_close.retro_problems(page)
+            )
+        for item in ["none", "None.", "Nothing else: none.", "review was slow: #5"]:
+            page = PAGE + f"\n## Retro\n\nWhat worked:\n\n- lanes\n\nWhat to fix:\n\n- {item}\n"
+            self.assertEqual([], project_close.retro_problems(page), item)
+
+    def test_parts_written_as_h2_headings_count(self) -> None:
+        retro = "## Retro\n\n## What worked:\n\n- lanes\n\n## What to fix:\n\n- P-L45\n\n## Next\n\n- x\n"
+        self.assertEqual({"worked": ["lanes"], "to fix": ["P-L45"]}, project_close.retro_parts(PAGE + retro))
+        self.assertEqual([], project_close.retro_problems(PAGE + retro))
+
     def test_bullets_after_the_retro_section_do_not_count(self) -> None:
         page = PAGE + "\n## Retro\n\nWhat worked:\n\n- lanes\n\n## Next\n\nWhat to fix:\n\n- P-L45\n"
         self.assertIn('"What to fix:" has no bullet', self.refused(page))

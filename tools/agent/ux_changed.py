@@ -199,6 +199,24 @@ def git_lines(*args: str) -> list[str]:
     return done.stdout.split()
 
 
+def name_status(tokens: list[str]) -> tuple[list[str], dict[str, str]]:
+    changed: list[str] = []
+    renamed: dict[str, str] = {}
+    i = 0
+    while i < len(tokens):
+        status = tokens[i]
+        if status[:1] in "RC":
+            old, new = tokens[i + 1], tokens[i + 2]
+            changed.append(new)
+            if status[0] == "R":
+                renamed[new] = old
+            i += 3
+        else:
+            changed.append(tokens[i + 1])
+            i += 2
+    return changed, renamed
+
+
 def pages_loading(assets: set[str], pages: Iterable[str], show: Callable[[str], str | None]) -> set[str]:
     out = set()
     for page in pages:
@@ -215,6 +233,7 @@ def check(
     all_pages: Callable[[], list[str]],
     areas: Mapping[str, Any],
     disk: Callable[[str], str | None] = on_disk,
+    renamed: Mapping[str, str] | None = None,
 ) -> tuple[list[str], list[str]]:
     # why: the build writes some link targets (pipeline-map.html, media); a page is read from git only, so a new one has no base
     def target_of(commit: str) -> Callable[[str], str | None]:
@@ -238,7 +257,8 @@ def check(
         if now is None:
             continue  # why: a deleted page has nothing to measure
         head = faults(page, now, target_of("HEAD"), areas)
-        was = show(base, page)
+        # why: a moved page is compared with its old path, so faults it already had do not count as new
+        was = show(base, (renamed or {}).get(page, page))
         before = faults(page, was, target_of(base), areas) if was is not None else None
         for area in AREAS:
             if before is None and head[area]:
@@ -258,13 +278,19 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         base = a.base or git_lines("merge-base", "HEAD", "origin/main")[0]
-        changed = a.paths or git_lines("diff", "--name-only", base, "HEAD")
+        diff = ("diff", "--name-status", "-M", base, "HEAD")
+        changed, renamed = (a.paths, {}) if a.paths else name_status(git_lines(*diff))
         if not any(p.startswith(WWW) and (PAGE.search(p) or ASSET.search(p)) for p in changed):
             print("ux-changed: no www/ page, CSS or JS changed; skipped")
             return 0
         areas = tomllib.loads(RUBRIC.read_text(encoding="utf-8"))["areas"]
         failures, notes = check(
-            changed, base, git_show, lambda: git_lines("ls-files", "www/*.html", "www/**/*.html"), areas
+            changed,
+            base,
+            git_show,
+            lambda: git_lines("ls-files", "www/*.html", "www/**/*.html"),
+            areas,
+            renamed=renamed,
         )
     except (GitError, OSError, tomllib.TOMLDecodeError, KeyError, IndexError) as err:
         print(f"ux-changed: {err}", file=sys.stderr)
