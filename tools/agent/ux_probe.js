@@ -100,10 +100,17 @@
       return { l: r.left + scrollX, t: r.top + scrollY, r: r.right + scrollX, b: r.bottom + scrollY, w: r.width, h: r.height }
     })
     const overlaps = new Array(els.length).fill(false)
+    // The edge-to-edge distance to the nearest other target (rubric ux-2): 0 when the boxes touch or overlap.
+    const gaps = new Array(els.length).fill(Infinity)
     for (let i = 0; i < els.length; i++) {
       for (let j = i + 1; j < els.length; j++) {
         const a = boxes[i]
         const b = boxes[j]
+        if (!(els[i].contains(els[j]) || els[j].contains(els[i])) && pinned[i] === pinned[j]) {
+          const gap = Math.hypot(Math.max(0, b.l - a.r, a.l - b.r), Math.max(0, b.t - a.b, a.t - b.b))
+          gaps[i] = Math.min(gaps[i], gap)
+          gaps[j] = Math.min(gaps[j], gap)
+        }
         // why: overlap under 0.5 px either way is sub-pixel rounding between neighbours, not a shared tap area
         if (Math.min(a.r, b.r) - Math.max(a.l, b.l) <= 0.5 || Math.min(a.b, b.b) - Math.max(a.t, b.t) <= 0.5) continue
         if (els[i].contains(els[j]) || els[j].contains(els[i])) continue
@@ -114,6 +121,8 @@
       }
     }
     const fails = []
+    const all = []
+    const tenth = (n) => Math.round(n * 10) / 10
     els.forEach((el, i) => {
       const small = boxes[i].w < 40 || boxes[i].h < 40
       const [x, y] = reach(el, pins)
@@ -122,9 +131,11 @@
       if (small || covered || overlaps[i]) {
         fails.push({ target: label(el), w: Math.round(boxes[i].w), h: Math.round(boxes[i].h), small, covered, overlaps: overlaps[i] })
       }
+      const gap = gaps[i] === Infinity ? null : tenth(gaps[i])
+      all.push({ target: label(el), w: tenth(boxes[i].w), h: tenth(boxes[i].h), covered, overlaps: overlaps[i], gap })
     })
     scrollTo(0, 0)
-    return { targets: els.length, fails }
+    return { targets: els.length, fails, all }
   }
 
   const layout = () => ({ scroll_width: document.documentElement.scrollWidth, viewport: innerWidth })
@@ -225,6 +236,122 @@
     return document.documentElement.scrollHeight
   }
 
-  window.__ux = { taps, layout, nav, links, reaction, consistency, keyboard, clarity, scrollThrough }
+  // Rubric ux-2. The prose a reader meets before the first h2 of main: visible p outside nav, footer and figure,
+  // without placeholder lines.
+  const opening = () => {
+    const main = root()
+    const h2 = [...main.querySelectorAll('h2')].find(shown)
+    const before = (p) => !h2 || Boolean(p.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const ps = [...main.querySelectorAll('p')].filter((p) => before(p) && shown(p) && !p.closest('nav, footer, figure'))
+    const text = squash(ps.map((p) => squash(p.innerText)).filter((t) => !(PLACEHOLDER.test(t) && t.length < 120)).join(' '))
+    return { chars: text.length, text: text.slice(0, 2000) }
+  }
+
+  // Alt text that tells a reader nothing: empty on an image not marked decorative (role presentation or none,
+  // aria-hidden, or inside a link with text of its own), the file name as written (IMG_1234, car_one.jpg), or a generic word. A missing alt is axe's image-alt.
+  const GENERIC = /^(image|img|photo|picture|graphic|icon|pic|thumbnail|untitled|alt)( \d+)?$/i
+  const FILE = /\.(jpe?g|png|gif|webp|avif|svg|bmp|tiff?)$/i
+  const images = () => {
+    const bad = []
+    const imgs = [...document.querySelectorAll('img')]
+    for (const img of imgs) {
+      if (!img.hasAttribute('alt')) continue
+      const alt = squash(img.getAttribute('alt'))
+      // why: an image in a link that has text of its own is named by that text (WCAG H67), so alt="" is right there
+      const link = img.closest('a')
+      const decorative = /^(presentation|none)$/.test(img.getAttribute('role') || '') || img.getAttribute('aria-hidden') === 'true'
+        || Boolean(link && squash(link.textContent))
+      const file = (img.getAttribute('src') || '').split(/[?#]/)[0].split('/').pop()
+      let stem = file.replace(/\.[^.]*$/, '')
+      try { stem = decodeURIComponent(stem) } catch (e) { /* a malformed escape: compare it as written */ }
+      let why = ''
+      if (!alt) why = decorative ? '' : 'empty'
+      else if (FILE.test(alt) || (stem && alt.toLowerCase() === stem.toLowerCase() && /[-_.]|\d{3}/.test(stem))) why = 'file name'
+      else if (GENERIC.test(alt)) why = 'generic'
+      if (why) bad.push({ src: file, alt, why })
+    }
+    return { images: imgs.length, bad }
+  }
+
+  // Links that leave the site, without their fragment.
+  const outbound = () => {
+    const out = new Set()
+    for (const a of document.querySelectorAll('a[href]')) {
+      let u
+      try { u = new URL(a.getAttribute('href'), location.href) } catch (e) { continue }
+      if (u.origin === location.origin || !/^https?:$/.test(u.protocol)) continue
+      u.hash = ''
+      out.add(u.href)
+    }
+    return [...out].sort()
+  }
+
+  // Chrome's own paint and layout-shift entries, read before any scroll: LCP, FCP and the sum of layout shifts
+  // not caused by input. null when Chrome reported none.
+  const vitals = () => new Promise((ok) => {
+    let lcp = null
+    let cls = null
+    const watch = (type, fn) => {
+      try { new PerformanceObserver((l) => l.getEntries().forEach(fn)).observe({ type, buffered: true }) } catch (e) { /* not supported */ }
+    }
+    watch('largest-contentful-paint', (e) => { lcp = e.renderTime || e.loadTime || e.startTime })
+    watch('layout-shift', (e) => { if (!e.hadRecentInput) cls = (cls || 0) + e.value })
+    const fcp = (performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime
+    setTimeout(() => ok({
+      lcp_ms: lcp === null ? null : Math.round(lcp),
+      cls: Math.round((cls || 0) * 1000) / 1000,
+      fcp_ms: fcp === undefined ? null : Math.round(fcp),
+    }), 100)
+  })
+
+  // For ux_contrast.py: the box of an element's text in page coordinates, its colour and font, with the text of it
+  // and its descendants made transparent through the CSSOM until showText().
+  const HIDDEN = []
+  const textBox = (sel) => {
+    let el
+    try { el = document.querySelector(sel) } catch (e) { return { why: 'selector' } }
+    if (!el) return { why: 'not found' }
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    // why: the bounding box of text that wraps spans whole lines, and the text of its neighbours on them stays shown
+    const rects = [...range.getClientRects()].filter((q) => q.width >= 1 && q.height >= 1)
+    const r = rects.reduce((m, q) => (q.width * q.height > m.width * m.height ? q : m), rects[0] || range.getBoundingClientRect())
+    if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= innerHeight) return { why: 'no box' }
+    // why: a fixed or sticky bar over the text would be drawn in place of its background
+    const hit = document.elementFromPoint(r.left + r.width / 2, Math.max(r.top, 0) / 2 + Math.min(r.bottom, innerHeight) / 2)
+    if (!hit || !(hit === el || el.contains(hit) || hit.contains(el))) return { why: 'covered' }
+    // why: a computed style is live, so it is read before the text is made transparent
+    // SVG text is painted by fill (and stroke), so its colour is the fill and only text elements are hidden: the
+    // shapes of a drawing are the background behind its labels.
+    const s = getComputedStyle(el)
+    const svg = el instanceof SVGElement
+    const text = { color: svg ? s.fill : s.color, size: parseFloat(s.fontSize), weight: Number(s.fontWeight) || 400 }
+    for (const e of [el, ...el.querySelectorAll('*')]) {
+      if (e instanceof SVGElement && !/^(text|tspan|textPath)$/.test(e.tagName)) continue
+      HIDDEN.push([e, e.getAttribute('style')])
+      const paint = e instanceof SVGElement ? ['fill', 'stroke'] : ['color', '-webkit-text-fill-color', 'text-decoration-color']
+      for (const p of paint) e.style.setProperty(p, 'transparent', 'important')
+      e.style.setProperty('text-shadow', 'none', 'important')
+    }
+    const top = Math.max(r.top, 0)
+    const bottom = Math.min(r.bottom, innerHeight)
+    return {
+      ...text, dpr: devicePixelRatio,
+      x: r.left + scrollX, y: top + scrollY, w: r.width, h: bottom - top,
+    }
+  }
+  const showText = () => {
+    for (const [e, style] of HIDDEN.splice(0).reverse()) {
+      if (style === null) e.removeAttribute('style')
+      else e.style.cssText = style
+    }
+    return true
+  }
+
+  window.__ux = {
+    taps, layout, nav, links, reaction, consistency, keyboard, clarity, scrollThrough,
+    opening, images, outbound, vitals, textBox, showText,
+  }
   return true
 })()

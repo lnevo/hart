@@ -1,6 +1,8 @@
 # How tools/agent/ux_measure.py turns what Chrome measures into the website UX card's area scores (lane U-L0 of
 # wiki/projects/ux-eight.md). The thresholds were set before any site lane of that wave merged and stay frozen for it;
 # a change here is a new rubric and is named in the rescore that uses it. Each `why` is the reason for the number.
+# Rubric ux-2 (ux_rubric_2.toml, `ux_measure.py --rubric ux-2`) replaces [ladders] and [areas] and keeps the rest.
+version = "ux-1"
 
 # A ladder maps a share in percent to a score: the first step whose limit the share is at or under gives the score.
 [ladders]
