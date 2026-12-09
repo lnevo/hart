@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import posixpath
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -19,7 +20,7 @@ import capacity  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = "tools/agent/run_tests.py"
 USAGE = (
-    "PATH is a tests folder (unittest discover -s PATH) or one test file. Without --local it goes through "
+    "PATH is a tests folder (unittest discover -s PATH) or one test file (discover -s its folder -p its name). Without --local it goes through "
     "`capacity.py heavy --remote-ok`: Mac heavy room runs it here; no room, a free Windows slot and a pushed branch "
     "with no uncommitted or untracked files runs it on the box (win_run.sh, log in remote-logs); otherwise it waits "
     "for room on the Mac. Exit: 0 passed, 1 a run failed, 2 a bad path, else the remote run's code."
@@ -48,7 +49,9 @@ def repo_paths(paths: Sequence[str], root: Path = ROOT, cwd: Path | None = None)
 def unittest_argv(path: str, python: str = sys.executable, root: Path = ROOT) -> list[str]:
     if (root / path).is_dir():
         return [python, "-m", "unittest", "discover", "-s", path, "-p", "test_*.py"]
-    return [python, "-m", "unittest", path]
+    # why: discover puts the file's folder on sys.path, so a test that imports a sibling helper runs
+    folder, name = posixpath.split(path)
+    return [python, "-m", "unittest", "discover", "-s", folder or ".", "-p", name]
 
 
 def run_here(paths: Sequence[str], run: Callable[[list[str]], int] | None = None, root: Path = ROOT) -> int:

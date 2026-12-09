@@ -94,21 +94,30 @@ class Paths(unittest.TestCase):
             with self.assertRaises(run_tests.PathError):
                 run_tests.repo_paths([bad], self.root, self.root)
 
-    def test_a_folder_is_discovered_and_a_file_is_run_by_path(self) -> None:
+    def test_a_folder_runs_every_test_and_a_file_is_discovered_in_its_folder(self) -> None:
         self.assertEqual(
             run_tests.unittest_argv("t/tests", "py", self.root),
             ["py", "-m", "unittest", "discover", "-s", "t/tests", "-p", "test_*.py"],
         )
         self.assertEqual(
-            run_tests.unittest_argv("t/tests/test_a.py", "py", self.root), ["py", "-m", "unittest", "t/tests/test_a.py"]
+            run_tests.unittest_argv("t/tests/test_a.py", "py", self.root),
+            ["py", "-m", "unittest", "discover", "-s", "t/tests", "-p", "test_a.py"],
         )
+
+    def test_a_file_that_imports_a_sibling_helper_passes(self) -> None:
+        (self.root / "t/tests/helper_b.py").write_text("VALUE = 2\n")
+        (self.root / "t/tests/test_b.py").write_text(
+            "import unittest\nfrom helper_b import VALUE\n\n\n"
+            "class B(unittest.TestCase):\n    def test_value(self):\n        self.assertEqual(VALUE, 2)\n"
+        )
+        self.assertEqual(run_tests.run_here(["t/tests/test_b.py"], root=self.root), 0)
 
     def test_run_here_runs_every_path_and_fails_when_one_fails(self) -> None:
         seen: list[list[str]] = []
 
         def run(argv: list[str]) -> int:
             seen.append(argv)
-            return 1 if argv[-1] == "t/tests/test_a.py" else 0
+            return 1 if argv[-1] == "test_a.py" else 0
 
         self.assertEqual(run_tests.run_here(["t/tests"], run, self.root), 0)
         self.assertEqual(run_tests.run_here(["t/tests", "t/tests/test_a.py"], run, self.root), 1)
