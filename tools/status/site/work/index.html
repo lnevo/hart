@@ -250,18 +250,20 @@ function cards(C){
   const spark=(c,W,H,r)=>{const s=c.scores, vs=s.map(x=>x.value), lo=Math.min(...vs), hi=Math.max(...vs);
     const X=i=>s.length<2?W/2:r+2+i*(W-2*r-4)/(s.length-1), Y=v=>hi===lo?H/2:H-r-2-(v-lo)/(hi-lo)*(H-2*r-4);
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(s[s.length-1].date)}"><path class="spark" d="${s.map((x,i)=>`${i?'L':'M'}${X(i)},${Y(x.value)}`).join(' ')}"/>${s.map((x,i)=>`<circle class="dot" cx="${X(i)}" cy="${Y(x.value)}" r="${r}"><title>${esc(x.date)}: ${esc(letter(x.value,c.scale))} ${esc(num(c,x.value))} · ${esc(x.label||'')}</title></circle>`).join('')}</svg>`};
-  const delta=c=>{const s=c.scores,l=s[s.length-1],p=s.filter(x=>x.date<l.date).pop();if(!p)return '<span class="d flat">first day</span>';const d=+(l.value-p.value).toFixed(3);
+  // why: the owner, 2026-12-09: the day's v2 measure is the headline; a recorded score shows only when there is no complete measure
+  const cur=c=>{const d=C.daily&&C.daily.cards&&C.daily.cards[c.id], s=c.scores[c.scores.length-1];
+    return d&&!(d.incomplete&&d.incomplete.length)&&C.daily.at?{value:+(+d.value).toFixed(3),date:C.daily.at.slice(0,10),measured:true}:{value:s.value,date:s.date,measured:false}};
+  const delta=c=>{const l=cur(c),p=c.scores.filter(x=>x.date<l.date).pop();if(!p)return '<span class="d flat">first day</span>';const d=+(l.value-p.value).toFixed(3);
     return `<span class="d ${d>0?'up':d<0?'down':'flat'}">${d>0?'+':''}${d||'no change'}${letter(p.value,c.scale)!==letter(l.value,c.scale)?' from '+esc(letter(p.value,c.scale)):''}</span>`};
-  const today=c=>{const d=C.daily&&C.daily.cards&&C.daily.cards[c.id];if(!d)return '';
-    return d.incomplete&&d.incomplete.length?` · today incomplete`:` · today ${esc(letter(d.value,c.scale)||'')} ${esc((+d.value).toFixed(2))}`};
+  const stamp=l=>`${l.measured?'Measured':'Scored'} ${esc(short(l.date))}`;
   const owed=c=>(c.notes||[]).filter(n=>/owed/i.test(n)).map(n=>`<span class="owed">${esc(n)}</span>`).join('');
-  $('#cattiles').innerHTML=C.categories.map(c=>{const l=c.scores[c.scores.length-1];return `<a class="cat" href="#card-${esc(c.id)}">
+  $('#cattiles').innerHTML=C.categories.map(c=>{const l=cur(c);return `<a class="cat" href="#card-${esc(c.id)}">
     <span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
-    ${delta(c)}${spark(c,200,34,3)}<span class="note">Scored ${esc(short(l.date))}${today(c)}</span>${owed(c)}</a>`}).join('');
-  $('#catpanels').innerHTML=C.categories.map(c=>{const l=c.scores[c.scores.length-1], t=c.table;
+    ${delta(c)}${spark(c,200,34,3)}<span class="note">${stamp(l)}</span>${owed(c)}</a>`}).join('');
+  $('#catpanels').innerHTML=C.categories.map(c=>{const l=cur(c), t=c.table;
     const isNum=i=>i&&t.rows.every(r=>typeof r[i]==='number'||r[i]==='');
     return `<section class="panel catpanel" id="card-${esc(c.id)}"><div class="cardhead"><div><div class="eyebrow">${esc(c.what||'')}</div><h2>${esc(c.title)}</h2></div>
-      <div class="big">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))} · ${esc(short(l.date))}</small></div></div>
+      <div class="big">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))} · ${stamp(l)}</small></div></div>
       <div class="hist">${spark(c,600,70,4)}</div>
       ${t?`<div class="tablewrap"><table><thead><tr>${t.columns.map((h,i)=>`<th${isNum(i)?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${typeof v==='number'?' class="num"':''}>${i?esc(v):'<b>'+esc(v)+'</b>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
       ${(c.notes||[]).map(n=>`<p class="note">${esc(n)}</p>`).join('')}
