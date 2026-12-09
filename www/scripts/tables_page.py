@@ -64,7 +64,7 @@ GROUPS = {
         "Memories",
         "Small stored values, such as the fast-clock time and the mimic page's requests.",
     ),
-    "signalheads": ("objects", "Signal heads", "Virtual heads that carry each lamp's colour."),
+    "signalheads": ("objects", "Signal heads", "Virtual heads that carry each lamp's color."),
     "signalmasts": ("objects", "Signal masts", "The signals, real and virtual, all stock Basic."),
     "blocks": ("objects", "Blocks", "Stretches of track, each with an occupancy sensor and paths to its neighbours."),
     "layoutblocks": ("objects", "Layout blocks", "The Layout Editor's view of each block."),
