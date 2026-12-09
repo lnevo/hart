@@ -5,7 +5,7 @@
       "id": "project",
       "title": "Project overall",
       "scale": 10,
-      "what": "Reviewer's judgment over six areas, each resting on a measurement.",
+      "what": "Mean of seven areas, each scored by script from its measurements.",
       "wiki": "wiki/report-cards.md#project-overall",
       "link": "https://claude.ai/artifact/Lm21WZByw2ztiwr54pXBLb",
       "scores": [
@@ -19,14 +19,15 @@
         {"date": "2026-12-09", "value": 9.399, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}}
       ],
       "table": {
-        "columns": ["Area", "7 Dec", "8 Dec", "Measured on 8 Dec at 0956d3fd9"],
+        "columns": ["Area", "8 Dec", "9 Dec", "Measured at 08f569383"],
         "rows": [
-          ["Knowledge and decisions", 9.4, 9.4, "39 ADRs (same as 12-07, 40 on 11-27). Computed proposal kept."],
-          ["AI instructions", 9.7, 9.7, "Root AGENTS.md 43 lines and 500 words. Computed proposal kept."],
-          ["Workflow", 9.2, 9, "Judged. 2,616 commits and 1,130 merges since 11-27 (513 and 236 since 12-07). 3 commit subjects match 'revert' since 11-27: 1 real revert (cc7887fd2), 1 'revert the cancel probe' review commit and 1 TEMPORARY probe commit. Last 100 gh runs: 48 success, 2 failure, 1 cancelled, 49 skipped (0 failed on 12-07). Median green run about 4.6 min (3.9 on 12-07, 6 on 11-27). Moved down from 9.2 for the 2 failures and the slower median. Outcomes from the ax proposal: 27 lane PRs, all merged, 2 re-landed."],
-          ["Verification", 9.3, 9.5, "Computed proposal kept: 9,722 test functions per the rubric; git grep -c 'def test_' outside archive, external and reference gave 9,754 in 631 files (8,897 in 529 on 12-07). Code card 9.5 (A, grade point 3.8) in the proposal. 2 failed runs in the last 100."],
-          ["Organization", 8.4, 8.6, "Computed proposal kept: 0 Python files over 1,000 lines (4 on 12-07, vendored qrcode.js now excluded)."],
-          ["Subagents", 9, 9.1, "Judged. agent_launch_count.py 11-27 to 12-08, first count: general-purpose 181 of 1,184 chosen launches (15.3%, 16.6% on 12-07, target under 50%); 469 of 1,472 with skill forks (31.9%). Leaders: finding-verifier 624, general-purpose 181, tool-fixer 132. 17 turn-limit stops last 7 days (18 before). Up 0.1 for the lower share and one fewer stop."]
+          ["Knowledge and decisions", 10.0, 10.0, "broken_md_links 0 (10.0), stale_project_pages 0 (10.0)"],
+          ["AI instructions", 9.34, 9.34, "root_agents_words 500 (9.5), rulings_judgment_share 36.4% (9.2)"],
+          ["Workflow", 9.56, 9.79, "ci_fail_share 0.0% (10.0), ci_median_green_minutes 4.3 (9.4), reverts_per_100_merges 0 (10.0)"],
+          ["Verification", 8.64, 8.66, "tested_share 65.6% (7.6), test_functions_per_kloc 55.4 (9.8)"],
+          ["Organization", 9.62, 9.62, "files_over_1000_lines 0 (10.0), c_and_d_share 3.5% (9.2)"],
+          ["Subagents", 8.67, 8.68, "general_purpose_share 4.2% (10.0), stops_per_100_launches 4.5 (7.4)"],
+          ["Privacy and security", "", 9.7, "dependabot_open_alerts 2 (8.5), secret_scanning_open_alerts 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"]
         ]
       },
       "notes": [
@@ -58,10 +59,9 @@
         {"date": "2026-12-09", "value": 9.495, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 8 Dec at 0956d3fd9"],
+        "columns": ["Area", "9 Dec", "Measured at 08f569383"],
         "rows": [
-          ["Line-weighted grade over the 534 files graded by hand on 11-27, automatic grader", 9.5, "Grader at 0956d3fd9 on the 534 files: grade point 3.798 (9.495, rounds to 9.50, A) over 135,706 lines. Nothing added or taken off (R57)."],
-          ["All graded files, automatic grader (not comparable)", 9.5, "make report-cards: grade point 3.8, A, 9.5. 731 graded files and 176,175 lines; 632 in the A range; 26 C and D files; 8 parked files listed, not graded. Lowest five: tools/status/work.py 2.18 (794 lines), tools/ci/changed_kind.py 2.75 (547), jmri/layouts/hart/scripts/speedmatch/pom_guard.py 2.76 (549), ops/hart-ops/publications/hart_pub_helpers.py 2.78 (516), ops/hart-ops/card_pipeline/crop_span.py 2.79 (437)."]
+          ["Line-weighted grade", 9.5, "code_grade_point 3.8 (9.5)"]
         ]
       },
       "notes": [
@@ -77,7 +77,7 @@
       "id": "data",
       "title": "Data",
       "scale": 10,
-      "what": "The seven priorities of the 2026-11-25 data review, taken on by ADR-039.",
+      "what": "Five of the priorities of the 2026-11-25 data review (ADR-039), scored by script.",
       "wiki": "wiki/report-cards.md#data",
       "scores": [
         {"date": "2026-11-25", "value": 4, "label": "estimate before ADR-039, given on 11-27"},
@@ -89,15 +89,13 @@
         {"date": "2026-12-09", "value": 9.728, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 8 Dec at afa746da"],
+        "columns": ["Area", "8 Dec", "9 Dec", "Measured at 08f569383"],
         "rows": [
-          ["1 Catalogue by kind of record", 9.5, "docs/data/entities.csv has 50 kinds (49 on 12-08); new row 'STS car code', STS reference data row trimmed. Still no refs column. Proposal file gave no data scores (judgment only)."],
-          ["2 Column sidecars for every master, validated", 9.5, "49 tracked *.columns.csv, 4 under archive/ (45 outside). check_data.py: 45 of 45 sidecars pass, retired keys 0 problems, 0 changed masters (checked against afa746da7145). check_json.py: 9 of 9 pass. Every CSV master has a sidecar, including new sts_car_codes.csv and the sts_locations/shipments/stations/jobs ones. Only gap: sts_jmri_ops_settings.json (hand restore copy) has no check; grep of check_json.py found no mention."],
-          ["3 Stable keys", 9.5, "Every kind has a key; retired_keys.csv check passes with 0 problems. Key assignment not audited in depth."],
-          ["4 Drift reports", 9, "make drift LIVE=1 ALL=1 ran with the operating flag clear and copied, read-only into a temporary folder, the Pi's DecoderPro roster and Operations Pro engine, car, train and location rosters and the live STS snapshot (locations, shipments, stations, jobs). Live: DecoderPro roster 17 locos, Operations Pro engines 17, cars 109, trains 6, industries 6, spots 18; STS locations 116, shipments 72, stations 10, jobs 5; each 0 missing, 0 not in master, 0 field differences. The live STS car side was not compared in this run (the sts-helpers submodule is not checked out in the worktree, so its seed did not load); the STS holds no locos. Without LIVE=1 the same 10 kinds read the repo copies, also 0 drift. Still no check of the JSON snapshots (commodities, car codes, settings). git status stayed clean."],
-          ["5 No spreadsheet as an input", 8.5, "git grep for load_workbook|read_excel outside archive and tests: tools/wiring/node_grid_svg.py (counts, a drawing input) and tools/wiring/write_inventory.py:752 (reads back its own output, does not count; wiki/report-cards.md also matches as text). One counting reader, unchanged."],
-          ["6 Read-only SQLite from the masters", 9, "No builder; owner dropped it on 2026-12-08 (data-phase2), so scored as intended, as on 12-08. Judgment from the recorded ruling; not re-read in the project page."],
-          ["7 Database only when several people edit", 9, "No database, as intended. check_json.py has schemas for the portal-edited JSON files. The serve_portal.py save check was not read."]
+          ["1 Catalogue", 10.0, 10.0, "catalogue_master_exists_share 100.0% (10.0)"],
+          ["2 Sidecars and schemas", 9.64, 9.64, "csv_masters_with_sidecar_share 94.6% (8.9), json_masters_checked_share 100.0% (10.0), sidecars_pass_share 100.0% (10.0)"],
+          ["3 Stable keys", 10.0, 10.0, "kinds_with_key_share 100.0% (10.0), retired_key_problems 0 (10.0)"],
+          ["4 Drift", 9.0, 10.0, "drift_clean_share 100.0% (10.0)"],
+          ["5 No spreadsheet as an input", 9.0, 9.0, "spreadsheet_readers 1 (9.0)"]
         ]
       },
       "notes": [
@@ -110,7 +108,7 @@
       "id": "ux",
       "title": "Website UX",
       "scale": 10,
-      "what": "Mean of nine areas: eight scored by three site-reviewer slices, and Content and value scored site-wide (owner, 2026-11-28).",
+      "what": "Mean of nine areas: eight scored by script from the site measure, and Content and value scored site-wide (owner, 2026-11-28).",
       "wiki": "wiki/report-cards.md#website-ux",
       "scores": [
         {"date": "2026-11-28", "value": 6.457, "scaled": {"factor": 0.9478, "from": 6.813}, "label": "first formal pass"},
@@ -124,17 +122,17 @@
         {"date": "2026-12-09", "value": 9.125, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 7 Dec at 2c0171a8 (live)"],
+        "columns": ["Area", "9 Dec", "Measured at 08f569383"],
         "rows": [
-          ["Navigation and wayfinding", 10, "0 of 98 pages fail"],
-          ["Layout and readability", 10, "0 of 98 pages fail"],
-          ["Mobile", 10, "0 of 2465 tap targets fail on 0 of 98 pages"],
-          ["Accessibility", 10, "0 of 98 pages fail"],
-          ["Clarity for a first-time reader", 10, "0 of 98 pages fail"],
-          ["Consistency across pages", 10, "0 of 98 pages fail"],
-          ["Weight and speed", 8, "7 of 98 pages over 500 KB after scroll: /behind/ (1: 863 KB after scroll (284 KB on arrival)); /behind/layout-docs.html (1: 1538 KB after scroll (126 KB on arrival)); /briefing/ (1: 584 KB after scroll (320 KB on arrival)); /build/ (1: 916 KB after scroll (236 KB on arrival)); /library/schematic-maps-article.html (1: 895 KB after scroll (224 KB on arrival)); /operators/cards/ (1: 535 KB after scroll (324 KB on arrival)); /photos/ (1: 1043 KB after scroll (400 KB on arrival))"],
-          ["Links and errors", 10, "0 of 98 pages fail"],
-          ["Content and value", 8, "Checklist tools/agent/ux_content.toml, answered by id on 2026-12-07 against live pages and www/ source. CONFLICTS (4 of 4 fixed, 0 between pages): pohc-1996 fixed (live library/chartiers-valley-railroads.html says PIR bought Dec 1996, sold Dec 2000 and renamed POHC; neville-island page says PIR 1996-2000, POHC from December 2000; Wikipedia PIR page: 1996-2000, successor POHC). era fixed (live / says 'between December 2000 and 2016'; neville-island page 'December 2000-2016'; /briefing/ and data/briefing.json state no start year). csx-ple fixed (live /railroads/ and the library article both say part in 1991, the rest Sept 1992; same wording). pcy-years fixed (live /railroads/ card data-from 1881, data-to 1892, shown 1881-1892; article gives 26 May 1892 for the P&LE half purchase). CLAIMS (9): confirmed 5: bo-1934 (Wikipedia P&LE raw text: B&O bought trackage rights over the P&LE from McKeesport to New Castle in 1934), bo-route (site says McKeesport-New Castle on the P&LE, matches Wikipedia; the McKees Rocks Ohio River main is a different CSX line the page also names, so no conflict), pir-1996 (the page cites Federal Register 27 Dec 1996, STB FD 33308/33309; Wikipedia PIR start_year 1996; the govinfo notice itself was not opened today, so this rests on Wikipedia plus the citation), masts-98 (tables.xml: 69 SignalHead masts plus 29 Virtual = 98; behind/signals says 98, 69 real and 29 hidden; ai/control says 98; behind/jmri-additions planned-masts marker says 98), sessions (ap/log: 34 sessions and 108 hours on other layouts, 4 hosted sessions with 18 attendees; ap/index says 108 hours; ap/opsig points to the hosted list and gives no count, so no disagreement). Partly 2: pohc-2000 (Wikipedia says POHC took over from RailAmerica in 2000, which fits; the month December 2000 rests on a RailAmerica 2000 annual report the page cites and I did not retrieve), csx-ple-date (Wikipedia P&LE says 1992 in the lead and 1993 for the purchase of the system; the site's 1991 and Sept 1992 rest on a Wikipedia CSX-predecessors list I did not open; no STB or ICC record found). Not found 2: shenango-dates (page cites EPA, DTE 8-K and Beaver County Times, none retrieved; the Wikipedia pages I tried gave nothing; 1962 purchase and 6 Jan 2016 closure stay unverified), pov-island (the 2.04 miles in 1923 and 'one of only two island railroads' rest on a Tumblr blog and a linked article on pittsburgh-ohio-valley-railway.html and chartiers-valley-railroads.html; no ICC valuation report or published history found that says either). PER AUDIENCE: first-time visitor 8.5 (home and briefing consistent on era; one home line states the setting plainly), crew member 8.5 (briefing, signals, control and AP counts agree with tables.xml), model railroader 8 (mast and SML counts agree except the one count conflict in held_back), local historian 7.5 (no date conflicts left, 2 claims partly and 2 not found). Area score 8 (mean 8.1, rounded to a half)."]
+          ["Navigation and wayfinding", 9.5, "ux_navigation 9.5 (9.5)"],
+          ["Layout and readability", 10.0, "ux_layout 10 (10.0)"],
+          ["Mobile", 8.0, "ux_mobile 8 (8.0)"],
+          ["Accessibility", 8.5, "ux_accessibility 8.5 (8.5)"],
+          ["Clarity for a first-time reader", 9.5, "ux_clarity 9.5 (9.5)"],
+          ["Consistency across pages", 10.0, "ux_consistency 10 (10.0)"],
+          ["Weight and speed", 9.0, "ux_weight 9 (9.0)"],
+          ["Links and errors", 9.5, "ux_links 9.5 (9.5)"],
+          ["Content and value", 8.13, "content_answered_share 76.9% (8.1)"]
         ]
       },
       "notes": [
@@ -162,14 +160,14 @@
         {"date": "2026-12-09", "value": 9.254, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}}
       ],
       "table": {
-        "columns": ["Area", "Score", "Measured on 8 Dec at 380f9857"],
+        "columns": ["Area", "8 Dec", "9 Dec", "Measured at 08f569383"],
         "rows": [
-          ["Instructions", 9.3, "Proposal kept (9.3). Root AGENTS.md 500 words, 43 lines; five folder AGENTS.md total 1,581 words (2,081 with the root); same as 12-07. Rules are one-line pointers to enforcers (hooks, rulings.toml)."],
-          ["Skills and agents", 9.5, "Proposal 9.6, moved down 0.1 after the reads. 13 project SKILL.md (8,464 words incl. tools/wiring lcos-signals; 7,811 in .claude/skills); largest coordinate 998, dashboard 985, deploy 980, all under 1,300 and shrinking from 1,329. 13 named agents, every one with maxTurns 150 or 300. Read whole: deploy's gate table (G0b, G0c, G2) says exactly what to do at each stop; coordinate's Merging steps (ready #N, wait for go #N, make land) are clear. Minus: coordinate leans on the notify_when_idle name found nowhere else in the repo, and dashboard step 2 packs ETA rules into very long lines."],
-          ["Memory", 9, "24 files (MEMORY.md plus 23), 4,549 words, same as 12-07. MEMORY.md is a one-line pointer per file. Read all 24: 23 helps, 0 misleads, 0 stale, 1 noise (stl-python-dev). Small stale details inside helpful files (a router trial date that has passed, a subagent count in claude-primary-tool) and a few private-host files that duplicate each other keep it from 9.5."],
-          ["Session start", 9, "orient --short took 1.12, 0.89 and 0.93 s on three runs (0.37 to 0.46 s on 12-07, so slower, still under the 10 s limit). Output is 8 lines now (3 in-progress worktrees, an 'and 6 more' line, an overlap line naming 6 shared files), because many lanes run. worktrees.py sweep --dry-run took 1.63 s (6.33 s on 12-07), a clear gain."],
-          ["Shipping and merging", 8.9, "898 tests in the 47 matching modules of tools/audit/tests pass (301 s; 831 on 12-07). friction.py 12-02 to 12-08: lands 23, 25, 45, 64, 68, 69, 20; refused 1, 8, 4, 1, 0, 0, 1 (15); main red 0 every day; unwatched 0 to 1. Turn-limit stops 1, 4, 11, 1, 0, 0, 0 (17). Owner decision applied: the 11 stops of 12-04 are left out of this area. I checked it: all 11 had limits of 30 to 80 turns; .claude/agents/*.md now carry maxTurns 150 (archive-researcher, advisor, panel-tracer, finding-verifier, repo-auditor, site-reviewer, voice-reviewer) and 300 (data-lane, docs-keeper, process-engineer, site-builder, tool-fixer, schematic-builder); friction.py shows 0 stops on 12-06, 12-07 and 12-08. Not fully clean: 12-05 had one stop at 300 turns (P-L5a), and 12-02 and 12-03 had 5 more at 30 to 80 turns; these still count (6 stops left). Outcomes row (unscored, weighs here): 26 of 26 lane PRs merged (2 re-landed, 1761 and 1804), 0 closed unmerged, first-time share 0.92; 664 guard blocks, all sorted: 570 real, 56 false (8.0 a day), 0 unsorted, 38 from tests (362 were unsorted on 12-07); 61 of 75 review findings confirmed by finding-verifier (0.81). Held below 9 by 15 refused lands, the 12-05 stop at 300 turns, 8 false blocks a day and 2 re-lands."],
-          ["Housekeeping", 8.3, "19 worktrees in git worktree list, 11 of them agent-a (0 on the 12-07 card), most locked by running lanes; several locked ones are already merged (cq-l5a is 0 ahead, ax-l1 and others). Sweep dry run: five wait on a lock, u-l5 is held by a stale python http.server (pid 37242), u-l10 is merged but has uncommitted changes. .claude/progress holds 8 files, 0 older than -mtime +1, 0 older than +0. Progress is clean; the worktree count is what holds it down."]
+          ["Instructions", 8.94, 8.92, "agents_md_words 2173 (8.9)"],
+          ["Skills and agents", 9.65, 9.42, "largest_skill_words 1148 (9.3), skills_over_1000_words 2 (9.0), agents_without_max_turns 0 (10.0)"],
+          ["Memory", 9.11, 9.11, "memory_dead_refs 2 (9.0), memory_words 4549 (9.2)"],
+          ["Session start", 9.97, 9.65, "orient_seconds 1.7 (9.6)"],
+          ["Shipping and merging", 8.92, 8.93, "lane_first_time_share 93.0% (9.3), refused_per_100_lands 3.5 (8.5), main_red_days 0 (10.0), false_block_share 8.3% (8.5), findings_confirmed_share 64.0% (8.3)"],
+          ["Housekeeping", 9.7, 9.5, "worktrees 10 (9.0), progress_older_than_a_day 0 (10.0)"]
         ]
       },
       "notes": [

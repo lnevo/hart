@@ -194,3 +194,51 @@ class Drift(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AreaTables(unittest.TestCase):
+    CARD = {
+        "areas": [
+            {"area": "A", "score": 9.5, "parts": {"x_share": 9.5}, "not_measured": []},
+            {"area": "New", "score": 8.0, "parts": {"n": 8.0}, "not_measured": []},
+        ]
+    }
+    OLD = {"areas": [{"area": "A", "score": 9.0, "parts": {"x_share": 9.0}, "not_measured": []}]}
+
+    def point(self, day: str, **extra: object) -> dict:
+        return {
+            "date": day,
+            "value": 9,
+            "method": "v2",
+            "provenance": {"commit": day.replace("-", "") + "abc"},
+            **extra,
+        }
+
+    def test_the_newest_points_give_the_columns_and_an_area_new_in_the_rubric_is_blank_before(self) -> None:
+        points = [
+            {"date": "2026-12-01", "value": 8},
+            self.point("2026-12-08", scaled={"factor": 1, "from": 9}),
+            self.point("2026-12-08"),
+            self.point("2026-12-09"),
+        ]
+        cards = {"2026-12-08": self.OLD, "2026-12-09": self.CARD}
+        t = v2.tables.table("p", points, lambda p: ({"x_share": 0.25, "n": 3}, cards[p["date"]]))
+        assert t is not None
+        self.assertEqual(["Area", "8 Dec", "9 Dec", "Measured at 20261209a"], t["columns"])
+        self.assertEqual(["A", 9.0, 9.5, "x_share 25.0% (9.5)"], t["rows"][0])
+        self.assertEqual(["New", "", 8.0, "n 3 (8.0)"], t["rows"][1])
+
+    def test_no_v2_point_gives_no_table(self) -> None:
+        self.assertIsNone(v2.tables.table("p", [{"date": "2026-12-01", "value": 8}], lambda p: ({}, {})))
+
+    def test_a_table_is_replaced_in_place_and_the_rest_of_the_file_is_untouched(self) -> None:
+        text = (
+            '{\n  "categories": [\n    {\n      "id": "a",\n      "scores": [\n        {"v": 1}\n      ],\n'
+            '      "table": {"columns": ["x"], "rows": [["y"]]},\n      "after": 1\n    },\n'
+            '    {\n      "id": "b",\n      "scores": [\n        {"v": 2}\n      ],\n      "z": 2\n    }\n  ]\n}\n'
+        )
+        new = {"columns": ["Area"], "rows": [["A"]]}
+        out = v2.tables.put(v2.tables.put(text, "a", new), "b", new)
+        d = json.loads(out)
+        self.assertEqual([new, new], [c["table"] for c in d["categories"]])
+        self.assertEqual((1, 2), (d["categories"][0]["after"], d["categories"][1]["z"]))
