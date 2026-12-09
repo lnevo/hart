@@ -81,9 +81,9 @@ def counts(ruff: Path, texts: Mapping[str, str], rules: Iterable[str] = RULES) -
             raise LintError(f"ruff answered {done.returncode}: {done.stderr.strip()[:400]}")
         for item in json.loads(done.stdout or "[]"):
             code = item.get("code")
-            key = names.get(item.get("filename", ""))
-            if code in rules and key is not None:
-                found[key][code] = found[key].get(code, 0) + 1
+            owner = names.get(item.get("filename", ""))
+            if code in rules and owner is not None:
+                found[owner][code] = found[owner].get(code, 0) + 1
     return found
 
 
