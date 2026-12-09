@@ -1,4 +1,4 @@
-# Pipeline map declarations, lane 'wiring': Wiring, LCOS and MQTT.
+# Pipeline map declarations, lane 'wiring': Wiring and docs: wiring, LCOS and MQTT.
 # Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
 # is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
 # Keep the file order: the layout breaks cycles in it. tools/ops/build_pipeline_map.py derives the graph from
