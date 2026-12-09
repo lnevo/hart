@@ -268,6 +268,13 @@ class Browser:
         self.close()
 
 
+def load_failure(url: str, timeout: float, parsed: bool, still_open: list[str]) -> str:
+    # why: a host where a page never loads needs to say whether it parsed and what it was still fetching
+    shown = ", ".join(still_open[:5]) + (f" and {len(still_open) - 5} more" if len(still_open) > 5 else "")
+    state = "DOMContentLoaded fired" if parsed else "DOMContentLoaded never fired"
+    return f"{url}: no load event in {timeout:g} s; {state}; {len(still_open)} open: {shown or 'none'}"
+
+
 class Tab:
     def __init__(self, browser: Browser, width: int, mobile: bool, scripts: bool) -> None:
         self.b = browser
@@ -300,12 +307,13 @@ class Tab:
         if self.b.wait_event(self.session, "Page.loadEventFired", self.start, timeout) is not None:
             return
         # why: a request a host cannot finish holds load; a parsed page on a quiet network is measured, held listed
-        if self.b.wait_event(self.session, "Page.domContentEventFired", self.start, 0) is not None:
+        parsed = self.b.wait_event(self.session, "Page.domContentEventFired", self.start, 0) is not None
+        if parsed:
             held = self.quiet(QUIET_S, QUIET_MAX_S)
             if held is not None:
                 self.held = held
                 return
-        raise CdpError(f"{url}: no load event in {timeout:g} s")
+        raise CdpError(load_failure(url, timeout, parsed, self.open_requests()))
 
     def open_requests(self) -> list[str]:
         sent: dict[str, str] = {}

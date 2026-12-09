@@ -156,6 +156,15 @@ class NoLoadEvent(unittest.TestCase):
             server.server_close()
 
 
+class LoadFailure(unittest.TestCase):
+    def test_the_error_says_whether_the_page_parsed_and_what_was_still_open(self) -> None:
+        got = ux_measure.ux_cdp.load_failure("u", 45, False, [f"r{i}" for i in range(7)])
+        self.assertEqual(
+            "u: no load event in 45 s; DOMContentLoaded never fired; 7 open: r0, r1, r2, r3, r4 and 2 more", got
+        )
+        self.assertIn("DOMContentLoaded fired; 0 open: none", ux_measure.ux_cdp.load_failure("u", 45, True, []))
+
+
 class Timing(unittest.TestCase):
     def test_each_phase_is_summed_per_page_and_printed_with_its_count(self) -> None:
         with mock.patch.dict(ux_timing.TOTALS, clear=True):
