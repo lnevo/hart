@@ -248,7 +248,7 @@
   }
 
   // Alt text that tells a reader nothing: empty on an image not marked decorative (role presentation or none,
-  // aria-hidden), the file name as written (IMG_1234, car_one.jpg), or a generic word. A missing alt is axe's image-alt.
+  // aria-hidden, or inside a link with text of its own), the file name as written (IMG_1234, car_one.jpg), or a generic word. A missing alt is axe's image-alt.
   const GENERIC = /^(image|img|photo|picture|graphic|icon|pic|thumbnail|untitled|alt)( \d+)?$/i
   const FILE = /\.(jpe?g|png|gif|webp|avif|svg|bmp|tiff?)$/i
   const images = () => {
@@ -257,7 +257,10 @@
     for (const img of imgs) {
       if (!img.hasAttribute('alt')) continue
       const alt = squash(img.getAttribute('alt'))
+      // why: an image in a link that has text of its own is named by that text (WCAG H67), so alt="" is right there
+      const link = img.closest('a')
       const decorative = /^(presentation|none)$/.test(img.getAttribute('role') || '') || img.getAttribute('aria-hidden') === 'true'
+        || Boolean(link && squash(link.textContent))
       const file = (img.getAttribute('src') || '').split(/[?#]/)[0].split('/').pop()
       let stem = file.replace(/\.[^.]*$/, '')
       try { stem = decodeURIComponent(stem) } catch (e) { /* a malformed escape: compare it as written */ }

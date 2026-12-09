@@ -312,7 +312,9 @@ FIXTURES = {
     "images.html": base.page(
         '<main><img src="x/car_one.jpg" alt="car_one"><img src="digicon-ctc.jpg" alt="Digicon CTC"><img src="b.png" alt=""><img src="c.png" alt="" role="presentation">'
         '<img src="d.png" alt="Photo"><img src="e.png" alt="e.png"><img src="f.png" alt="A tank car at the yard">'
-        '<a href="https://example.org/x#y">out</a><a href="/in">in</a></main>'
+        '<a href="https://example.org/x#y">out</a><a href="/in">in</a>'
+        '<a href="/card"><img src="card.jpg" alt=""><span>Build index</span></a>'
+        '<a href="/bare"><img src="bare.jpg" alt=""></a></main>'
     ),
     "contrast.html": base.page(
         f'<main style="{GRADIENT};padding:20px"><p id="pale" style="color:#c8c8c8">Pale grey words on the page.</p>'
@@ -377,9 +379,16 @@ class Chrome(unittest.TestCase):
 
     def test_alt_text_and_outbound_links(self) -> None:
         got = self.probe("images.html", "images")
-        self.assertEqual(7, got["images"])
+        self.assertEqual(9, got["images"])
+        # why: card.jpg sits in a link with text of its own (WCAG H67); bare.jpg is the link's only content
         self.assertEqual(
-            [("car_one.jpg", "file name"), ("b.png", "empty"), ("d.png", "generic"), ("e.png", "file name")],
+            [
+                ("car_one.jpg", "file name"),
+                ("b.png", "empty"),
+                ("d.png", "generic"),
+                ("e.png", "file name"),
+                ("bare.jpg", "empty"),
+            ],
             [(b["src"], b["why"]) for b in got["bad"]],
         )
         self.assertEqual(["https://example.org/x"], self.probe("images.html", "outbound"))

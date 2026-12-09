@@ -9,7 +9,7 @@ why = """Set from the first ux-2 run (98 pages, 2026-12-09) so that the site as 
 card (owner's aim for this rubric: A or A- with room to improve), and 10 still means no fault. The ux-2 rules find
 faults on many more pages than ux-1 did, so the same share is worth more here: a fault on one page in ten keeps 9.5,
 one in four 9, and the score falls a half point for each further 15 to 20 percent. Pages at that run: Navigation 7
-percent (9.5), Clarity 9 (9.5), Weight 20 (9), Accessibility 26 (8.5), Links 34 (8.5). Targets: at that run 78
+percent (9.5), Clarity 9 (9.5), Weight 20 (9), Accessibility 26 (8.5), Links 10 (9). Targets: at that run 78
 percent of tap targets failed the 44 px or 8 px rule, mostly the 40 to 43 px header buttons on every page and lists
 whose rows touch; 80 percent is 8, so raising those targets is the clearest gain on the card."""
 pages = [[0, 10], [10, 9.5], [25, 9], [40, 8.5], [60, 8], [80, 7], [100, 6]]
@@ -90,5 +90,6 @@ refused = [401, 403, 429, 999]
 why = """As ux-1, and: every external link is checked (HEAD, GET when HEAD is refused, redirects followed by hand,
 10 s timeout, one retry); one that answers 400 or more, or nothing, fails its page. 401, 403, 429 and 999 are a
 site refusing a script, not a broken link, and are reported only. A link, internal or external, that takes 2 or more
-redirects fails its page. An img whose alt is empty (and not marked decorative with role presentation or none or
-aria-hidden), the file name, or a word such as "image" or "photo" fails its page."""
+redirects fails its page. An img whose alt is empty, the file name as written, or a word such as "image" or "photo"
+fails its page. An empty alt passes on an image marked decorative (role presentation or none, aria-hidden) or inside
+a link with text of its own, which names the link (WCAG H67)."""
