@@ -253,8 +253,9 @@ label = "project_close.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/project_close.py"
-desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Coordinator line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done."
+desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Coordinator line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done. A page not yet done closes only with a ## Retro section: What worked with a bullet, and What to fix with bullets that each name a lane id, a PR (#N) or none (owner, 2026-12-09; R42). Without one it prints agent_outcomes for the project's span (from the day git added the page, or the last 7 days) and a template, and changes nothing."
 links = [
+  { to = "tools/agent/agent_outcomes.py", label = "outcomes for the retro" },
   { to = "tools/agent/events.py", label = "project done event" },
   { to = "tools/agent/lanes.py", label = "open_etas ends the ETAs" },
 ]
@@ -502,6 +503,18 @@ path = "tools/agent/ready.py"
 desc = "make ready: a lane ships its worktree: commits the named files, merges main when needed, regenerates and checks, pushes, runs make remote unless light, opens the PR; never merges or deploys. NEW_PR=1 TOPIC=<t> opens a second PR from the worktree on a new branch, based on the open PR's branch (kept in git config branch.<name>.hart-ready-base); TOPIC= for another topic without it stops while the branch's PR is open."
 links = [
   { to = "tools/hosts/win_run.sh", label = "make remote" },
+  { to = "tools/agent/ux_changed.py", label = "UX on changed www/ pages" },
+]
+
+[[node]]
+id = "tools/agent/ux_changed.py"
+label = "ux_changed.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ux_changed.py"
+desc = "make ready step 5 when the branch changes www/: the ux-2 rules the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
+links = [
+  { to = "tools/agent/ux_rubric_2.toml", label = "thresholds" },
 ]
 
 [[node]]
@@ -744,7 +757,18 @@ label = "capacity.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/capacity.py"
-desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes, and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok sends a pushed branch's job to make remote when the Mac has no heavy room. Replaces the fixed session cap."
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes, and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends a pushed branch's job with nothing uncommitted or untracked to make remote when the Mac has no heavy room; otherwise it waits on the Mac. Replaces the fixed session cap."
+
+[[node]]
+id = "tools/agent/run_tests.py"
+label = "run_tests.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/run_tests.py"
+desc = "make test TESTS=\"<folder or file> ...\" [LOCAL=1]: unit test folders (unittest discover) or files through `capacity.py heavy --remote-ok`, so they run on the Mac when it has heavy room and on the Windows box (win_run.sh) when it has none and the branch is pushed; --here runs them in place, which is what the slot or the box runs."
+links = [
+  { to = "tools/agent/capacity.py", label = "heavy slot or Windows" },
+]
 
 [[node]]
 id = "docs/report-cards/scores.json"

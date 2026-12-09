@@ -17,7 +17,7 @@ note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..
 takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree in place; from the main checkout a background job ships it in its own PR and lands it, log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
 	@python3 tools/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
 
-close-project:  ## Close a finished project, in a worktree: make close-project PROJECT=<slug>; sets the page's Status to done, removes its Coordinator line and its link on wiki/home.md's Active projects line (ships with the worktree's PR) and ends its ETAs on the portal and in orient
+close-project:  ## Close a finished project, in a worktree: make close-project PROJECT=<slug>; needs the page's ## Retro (What worked; What to fix, each naming a lane, a PR or none) and prints the agent outcomes and a template without one; sets the page's Status to done, removes its Coordinator line and its link on wiki/home.md's Active projects line (ships with the worktree's PR) and ends its ETAs on the portal and in orient
 	@python3 tools/agent/project_close.py "$$PROJECT"
 
 lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
@@ -96,6 +96,11 @@ check:  ## Run every repo check
 static:  ## Quick local checks before a push or make remote: check.sh's static group, less the panels-* jobs (about 20 s warm); TESTS=changed adds the unit tests that import or name a changed file
 	CHECK_ONLY="^($$(python3 tools/pipeline/manifest.py jobs check --group static | awk '{print $$1}' | grep -v '^panels-' | paste -sd'|' -))$$" ./tools/check.sh
 	$(if $(filter changed,$(TESTS)),python3 tools/ci/changed_tests.py)
+
+.PHONY: test
+test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests tools/audit/tests/test_x.py" [LOCAL=1]; when the Mac has no heavy room, a pushed branch with no uncommitted or untracked files runs them on the Windows box (make remote's path), else they wait for the Mac; LOCAL=1 keeps them on the Mac
+	@test -n "$(TESTS)" || { echo 'make test: set TESTS="<tests folder or file> ..."' >&2; exit 2; }
+	@python3 tools/agent/run_tests.py $(if $(filter 1 yes true,$(LOCAL)),--local) $(TESTS)
 
 pr-kind:  ## Does this branch need make remote? Prints docs, light (make static and the light checks, no make remote) or full, with the reason
 	@python3 tools/ci/changed_kind.py --git
