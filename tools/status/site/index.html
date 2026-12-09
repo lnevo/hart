@@ -160,7 +160,7 @@ function nextUp(W,nowMs){
   el.className='g wide '+(P.some(q=>q.t<nowMs)?'warn':'run');
 }
 function grades(){ if(!C) return; const G=C.grades, letter=(v,sc)=>{const c=G.cutoffs[sc];if(!c)return '';const i=c.findIndex(x=>v>=x-1e-9);return i<0?'F':G.letters[i]};
-  const cats=C.categories.map(c=>{const s=c.scores,l=s[s.length-1],p=s.filter(x=>x.date<l.date).pop();return {c,l,d:p?l.value-p.value:0}}).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
+  const cats=C.categories.map(c=>{const s=c.scores,l=c.current||s[s.length-1],p=s.filter(x=>x.date<l.date).pop();return {c,l,d:p?l.value-p.value:0}}).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
   $('#grades').innerHTML=cats.map(({c,l,d})=>`<a class="gchip ${d>0?'up':d<0?'down':''}" href="work/#card-${esc(c.id)}" title="${esc(c.title)}: ${esc(l.value)} on ${esc(l.date)}"><b>${esc(letter(l.value,c.scale))}</b><span>${esc(c.title)}</span></a>`).join('');}
 function net(){ if(!N) return; const n=N.now, st=k=>Portal.live(n.status[k],n.ts); Portal.freshness($('#fn'),n.ts,'Network');
   const day=ms(n.ts)-864e5, H=N.hourly.filter(h=>ms(h.t)>=day), a24=N.alerts.filter(a=>ms(a.t)>=day);
