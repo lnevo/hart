@@ -1046,6 +1046,7 @@ inputs = [
   { path = "ops/hart-ops/AGENTS.md", label = "check", side = "check" },
   { path = "wiki/AGENTS_GIT.md", label = "check", side = "check" },
   { path = "wiki/home.md", label = "check", side = "check" },
+  { path = "tools/agent/report_cards_v2_measures.py", label = "words()", side = "check" },
 ]
 # the agent docs and the wiki pages the cell rule covers (check_agent_docs.SCAN_GLOBS, less wiki/home.md and
 # wiki/AGENTS_GIT.md, drawn above with the boxes of the other agent docs). The script drops external/ (submodules,
