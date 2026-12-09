@@ -340,13 +340,15 @@ class RunnerContractTests(unittest.TestCase):
         import io
         import tempfile
         from contextlib import redirect_stdout
-        import test_speedmatch_distance as td
+        import speedmatch_distance_fixture as td
+        from test_speedmatch import make_job
+        from test_speedmatch_distance import FakeLayout
 
         tmp = Path(tempfile.mkdtemp())
         csvp, out, log = tmp / "bl.csv", tmp / "job.py", tmp / "run.log"
         td.loop_csv(csvp, td.analyze.LOOP)
         with redirect_stdout(io.StringIO()):
-            td.make_job.main(
+            make_job.main(
                 [
                     "steps",
                     "--loco",
@@ -371,7 +373,7 @@ class RunnerContractTests(unittest.TestCase):
                     str(csvp),
                 ]
             )
-        td.FakeLayout(td.ORDER1, td.LEN1, 2).run(out.read_text(), tmp)
+        FakeLayout(td.ORDER1, td.LEN1, 2).run(out.read_text(), tmp)
         lines = log.read_text().splitlines()
         run = st.Run("steprun_CSX_2121_forward_sim.log")
         feed(run, lines)
