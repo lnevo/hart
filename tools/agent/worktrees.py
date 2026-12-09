@@ -323,7 +323,7 @@ def plan(
 
 
 def merged_verdict(tree: Worktree, rules: Rules, keep: list[str], now: datetime, home: str | None) -> str | None:
-    when = tree.note.since
+    when = tree.note.since if tree.note and tree.note.since else now  # why: plan sets the merge time first
     code, why = "merged", None
     if home is not None and not under(tree.path, home):
         code, why = "outside", "outside, kept (not under .claude/worktrees/ of its repository)"
