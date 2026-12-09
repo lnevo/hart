@@ -40,7 +40,6 @@ private-name check on MSG, TITLE and the body.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import re
@@ -48,10 +47,8 @@ import shlex
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, replace
-from types import ModuleType
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 sys.path[:0] = [
@@ -87,17 +84,52 @@ from ready_text import (  # noqa: E402,F401
     with_session,
     without_trailers,
 )
-from ready_overlap import PR_LIST, body_section, overlap_lines  # noqa: E402
+from ready_overlap import body_section, overlap_lines  # noqa: E402
+from ready_tools import (  # noqa: E402,F401
+    BASE_KEY,
+    BRANCH,
+    CHECKS,
+    DATA_TESTS,
+    GH_ALLOWED,
+    LOG_DIR,
+    PRIVATE_GATE,
+    REGENERATE,
+    UX_CHANGED,
+    GhRun,
+    Step,
+    Tools,
+    default_gh,
+    default_pr_kind,
+    default_private_gate,
+    default_remote,
+    git,
+    git_paths,
+    is_ancestor,
+    lines,
+    load,
+    run,
+    say_line,
+)
+from ready_github import (  # noqa: E402,F401
+    PASS_LINE,
+    PROCESS_DIRS,
+    check_text_first,
+    choose_gate,
+    edit_open_pr,
+    gh_with_body,
+    kept_base,
+    open_pr,
+    open_pr_of,
+    pr_base,
+    pr_view,
+    remote_run,
+)
 
-BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)")  # Agent tool or workflow worktree
-LOG_DIR = Path("/tmp/hart-ready")
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
 ATTRIBUTION_FILE = ".claude/ready-attribution.json"
-BASE_KEY = "hart-ready-base"
 WORKTREES = ".claude/worktrees"
 NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
-PASS_LINE = "ALL PASSED"
 FORBIDDEN_PREFIX = "tools/cats/src-repo"
 CREDENTIAL_LIKE = re.compile(
     r"(^|/)(\.env[^/]*|[^/]*credential[^/]*|[^/]*secret[^/]*|id_(rsa|dsa|ecdsa|ed25519)[^/]*"
@@ -105,36 +137,7 @@ CREDENTIAL_LIKE = re.compile(
     r"|settings\.local\.json)$",
     re.I,
 )
-GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
-PRIVATE_GATE = ("tools/ci/changed_kind.py", "--git", "--private")
 TWIN_NOTE = ("python3", "tools/signal_twin/twin_warning.py", "--stdin")  # a note on the gate line, never a gate
-
-
-@dataclass(frozen=True)
-class Step:
-    """One command the run makes; `outputs` are the files it may rewrite, staged by name when they change."""
-
-    name: str
-    argv: tuple[str, ...]
-    outputs: tuple[str, ...] = ()
-    only_if_changed: str = ""  # run only when the branch changes a path under this prefix
-    show_output: bool = False  # why: a passing step's notes (ux_changed's make ux-measure line) reach the author
-
-
-REGENERATE: tuple[Step, ...] = ()
-CHECKS = (
-    Step("manifest", ("python3", "tools/pipeline/manifest.py", "check")),
-    Step("pipeline map check", ("python3", "tools/ops/build_pipeline_map.py", "--check")),
-    Step("mypy ratchet", ("python3", "tools/audit/check_mypy.py")),
-    Step("habits ratchet", ("python3", "tools/audit/check_habits.py")),
-    Step("py sizes", ("python3", "tools/audit/check_py_sizes.py")),
-    Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
-    Step("make static", ("make", "static")),
-)
-DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
-UX_CHANGED = Step(
-    "ux changed pages", ("python3", "tools/agent/ux_changed.py"), only_if_changed="www/", show_output=True
-)
 
 
 @dataclass(frozen=True)
@@ -146,114 +149,6 @@ class Shipped:
     gate: str = ""  # the gate's one line: why make remote ran or did not
     draft: bool = False
     body_updated: bool = False
-
-
-GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
-
-PROCESS_DIRS = ("tools/ops/", "tools/agent/", "tools/audit/", ".claude/hooks/")
-
-
-def default_remote(repo: Path, log: Path) -> int:
-    """`make remote CMD="./tools/check.sh"`, its output streamed to the terminal and saved whole in `log`."""
-    with (
-        log.open("w", encoding="utf-8") as out,
-        subprocess.Popen(
-            ["make", "remote", "CMD=./tools/check.sh"],
-            cwd=repo,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        ) as proc,
-    ):
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            sys.stdout.write(line)
-            out.write(line)
-        return proc.wait()
-
-
-def default_gh(repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True)
-
-
-def default_pr_kind(repo: Path) -> str:
-    return run(repo, "make", "-s", "pr-kind").strip()
-
-
-def default_private_gate(repo: Path) -> str:
-    """changed_kind.py's "remote: <why>" or "github: <why>" line; "remote: ..." when it fails (fail toward the
-    remote run, which covers every check)."""
-    try:
-        line = run(repo, "python3", *PRIVATE_GATE).strip()
-    except ReadyError as exc:
-        return f"remote: changed_kind.py --private failed ({str(exc).splitlines()[0]})"
-    return line or "remote: changed_kind.py --private printed nothing"
-
-
-def say_line(text: str) -> None:
-    print(text, flush=True)
-
-
-def load(path: str | Path) -> ModuleType:
-    path = Path(__file__).with_name(path) if isinstance(path, str) else path
-    spec = importlib.util.spec_from_file_location(f"hart_{path.stem}_ready", path)
-    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
-    spec.loader.exec_module(module)  # type: ignore[union-attr]
-    return module
-
-
-@dataclass
-class Tools:
-    """The parts the tests replace: GitHub, the remote run, the check commands and where logs go."""
-
-    remote: Callable[[Path, Path], int] = default_remote
-    gh_run: GhRun = default_gh
-    pr_kind: Callable[[Path], str] = default_pr_kind
-    private_gate: Callable[[Path], str] = default_private_gate
-    regenerate: Sequence[Step] = REGENERATE
-    checks: Sequence[Step] = CHECKS
-    ux_changed: Step | None = UX_CHANGED
-    data_tests: Sequence[Step] = (DATA_TESTS, Step("github parity", ("python3", "tools/ci/github_parity.py", "--git")))
-    log_dir: Path = LOG_DIR
-    say: Callable[[str], None] = field(default=say_line)
-    clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
-    eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))
-
-    def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
-        """gh `pr view`, `pr create`, `pr list` as PR_LIST and `pr edit <own PR number> --body-file <file>` only."""
-        if tuple(args[:2]) not in GH_ALLOWED:
-            raise ReadyError(f"make ready does not run gh {shlex.join(args[:2])}")
-        if tuple(args[:2]) == ("pr", "edit") and not (
-            len(args) == 5 and args[2].isdigit() and args[3] == "--body-file"
-        ):
-            raise ReadyError(
-                f"make ready runs gh pr edit only as `pr edit <number> --body-file <file>`: {shlex.join(args)}"
-            )
-        if tuple(args[:2]) == ("pr", "list") and tuple(args) != PR_LIST:
-            raise ReadyError(f"make ready runs gh pr list only as `{shlex.join(PR_LIST)}`: {shlex.join(args)}")
-        return self.gh_run(repo, args)
-
-
-def run(repo: Path, *argv: str, env: dict[str, str] | None = None) -> str:
-    """The command's stdout; a failure raises ReadyError with its output."""
-    done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=env)
-    if done.returncode != 0:
-        raise ReadyError(f"{shlex.join(argv)} failed ({done.returncode}):\n{(done.stdout + done.stderr).strip()}")
-    return done.stdout
-
-
-def git(repo: Path, *args: str) -> str:
-    return run(repo, "git", *args).strip()
-
-
-def lines(text: str) -> list[str]:
-    return [line for line in text.splitlines() if line]
-
-
-def git_paths(repo: Path, command: str, *args: str) -> list[str]:
-    """The paths a git listing prints, read NUL-separated (-z): without it git quotes a name with a byte outside
-    printable ASCII (core.quotePath), and the quoted name is not the file's."""
-    return [p for p in run(repo, "git", command, "-z", *args).split("\0") if p]
 
 
 def main_checkout(repo: Path) -> Path:
@@ -463,76 +358,6 @@ def push(repo: Path, branch: str) -> None:
         raise
 
 
-def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
-    tools.log_dir.mkdir(parents=True, exist_ok=True)
-    log = tools.log_dir / f"{branch.replace('/', '-')}-{head[:12]}.log"
-    tools.say(f"{time.strftime('%H:%M')} make remote CMD=./tools/check.sh (it waits for the remote lock; log: {log})")
-    code = tools.remote(repo, log)
-    text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-    if code != 0 or PASS_LINE not in (line.strip() for line in text.splitlines()):
-        failed = dict.fromkeys(m[1] for m in re.finditer(r"^--- (.+?) FAILED", text, re.M))
-        far = next((line[5:] for line in reversed(text.splitlines()) if line.startswith("log: ")), "(none printed)")
-        raise ReadyError(
-            f"the remote run did not end {PASS_LINE} (exit {code}); failed jobs: "
-            f"{', '.join(failed) or 'none named'}; log: {log}; remote log: {far}"
-        )
-    return log
-
-
-def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
-    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft,body,headRefOid"])
-    if view.returncode != 0:
-        return None
-    try:
-        data = json.loads(view.stdout)
-        return PrView(
-            int(data["number"]),
-            str(data["url"]),
-            str(data["state"]),
-            str(data.get("headRefName", "")),
-            bool(data.get("isDraft", False)),
-            str(data.get("body") or ""),
-            str(data.get("headRefOid") or ""),
-        )
-    except (ValueError, KeyError, TypeError) as exc:
-        raise ReadyError(f"gh pr view gave no number, url and state: {view.stdout.strip()}") from exc
-
-
-def open_pr_of(repo: Path, tools: Tools, branch: str) -> PrView | None:
-    """The branch's open PR, or None. ReadyError when gh names a PR whose head is another branch."""
-    found = pr_view(repo, tools, branch)
-    if not (found and found.state == "OPEN"):
-        return None
-    if found.head and found.head != branch:
-        raise ReadyError(f"gh pr view {branch} found PR #{found.number} for {found.head}; make ready leaves it alone")
-    return found
-
-
-def is_ancestor(repo: Path, older: str, newer: str) -> bool:
-    return (
-        subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=repo, capture_output=True).returncode
-        == 0
-    )
-
-
-def kept_base(repo: Path, branch: str) -> str:
-    return subprocess.run(
-        ["git", "config", "--get", f"branch.{branch}.{BASE_KEY}"], cwd=repo, capture_output=True, text=True
-    ).stdout.strip()
-
-
-def pr_base(repo: Path, branch: str, say: Callable[[str], None]) -> str:
-    kept = kept_base(repo, branch)
-    if not BRANCH.fullmatch(kept):
-        return "main"
-    tip = next(iter(git(repo, "ls-remote", "--heads", "origin", kept).split()), "")
-    if tip and not is_ancestor(repo, tip, "origin/main"):
-        return kept
-    say(f"the kept base {kept} is gone from origin or already in main; the PR's base is main")
-    git(repo, "config", f"branch.{branch}.{BASE_KEY}", "main")
-    return "main"
-
-
 def shipping_branch(repo: Path, tools: Tools, req: Request, branch: str) -> str:
     target = req.branch or (f"agent/claude/{req.topic}" if req.topic else "")
     if not target or target == branch:
@@ -580,56 +405,6 @@ def shipping_branch(repo: Path, tools: Tools, req: Request, branch: str) -> str:
     return target
 
 
-def gh_with_body(
-    repo: Path, tools: Tools, body: str, args: Sequence[str], after: Sequence[str] = ()
-) -> subprocess.CompletedProcess[str]:
-    """gh `args` --body-file <a temp file holding body> `after`."""
-    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
-        f.write(body)
-    try:
-        return tools.gh(repo, [*args, "--body-file", f.name, *after])
-    finally:
-        os.unlink(f.name)
-
-
-def edit_open_pr(repo: Path, tools: Tools, text: PrText, branch: str, head: str) -> bool:
-    found = open_pr_of(repo, tools, branch)
-    if not found or not text.req.body.strip():
-        return False
-    kept = without_unpushed_update(check_update(text.req, found, text.attribution, text.name_check), head, repo, branch)
-    before = f"{kept}\n\n## Update {tools.clock()} ({head[:12]})\n\n" if kept else ""
-    body = pr_body(text.req, text.kind, text.attribution, found.draft, before)
-    done = gh_with_body(repo, tools, body, ["pr", "edit", str(found.number)])
-    if done.returncode != 0:
-        raise ReadyError(f"gh pr edit failed:\n{done.stdout}{done.stderr}")
-    tools.say(f"PR #{found.number}: description {'added to' if kept else 'replaced'} with BODY/BODY_FILE")
-    return True
-
-
-def open_pr(repo: Path, tools: Tools, text: PrText, branch: str, draft: bool = False) -> tuple[int, str, bool]:
-    """(number, url, False): an open PR's description is edit_open_pr's, made before the push."""
-    found = open_pr_of(repo, tools, branch)
-    if found:
-        tools.say(f"PR #{found.number} is already open: {found.url}")
-        return found.number, found.url, False
-    title, body = pr_text(text.req, text.kind, text.attribution, draft)
-    if text.name_check(title) or text.name_check(body):
-        raise ReadyError("the PR title or body holds the private name")
-    made = gh_with_body(
-        repo,
-        tools,
-        body,
-        ["pr", "create", "--base", pr_base(repo, branch, tools.say), "--head", branch, "--title", title],
-        ["--draft"] if draft else [],
-    )
-    if made.returncode != 0:
-        raise ReadyError(f"gh pr create failed:\n{made.stdout}{made.stderr}")
-    created = pr_view(repo, tools, branch)
-    if not created:
-        raise ReadyError("the PR was created but gh pr view cannot find it")
-    return created.number, created.url, False
-
-
 def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     if req.pr and (req.new_pr or req.branch or req.topic):
         raise ReadyError("PR=N ships to that PR's branch; it takes no NEW_PR, BRANCH or TOPIC")
@@ -645,17 +420,6 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     except ValueError as exc:
         raise ReadyError(str(exc)) from exc
     return continued or shipping_branch(repo, tools, req, branch)
-
-
-def check_text_first(repo: Path, tools: Tools, branch: str, text: PrText) -> str:
-    found = open_pr_of(repo, tools, branch)
-    if not found:
-        title, body = pr_text(text.req, text.kind, text.attribution)
-        if text.name_check(title) or text.name_check(body):
-            raise ReadyError("the PR title or body holds the private name")
-        return text.req.body
-    kept = check_update(text.req, found, text.attribution, text.name_check) if text.req.body.strip() else found.body
-    return "\n\n".join(t for t in (kept, text.req.body) if t.strip())
 
 
 def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution) -> set[str]:
@@ -717,22 +481,6 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     if dropped := drop_body_file(repo, req.notes[0] if req.notes else "", tracked):
         tools.say(dropped)
     return Shipped(number, url, head, log, gate, draft, edited)
-
-
-def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[str]) -> tuple[str, bool]:
-    """(the gate's one line, whether the PR opens as a draft). The line starts "remote" when make remote runs."""
-    if req.remote:
-        return "remote: REMOTE=1 asks for it", False
-    process = sorted(p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt")))
-    if kind.startswith(("docs", "light")) and not process:
-        return f"no remote run: a {kind.split(':', 1)[0]} change (make pr-kind); GitHub's check runs on the PR", False
-    line = tools.private_gate(repo)
-    if line.startswith("github:"):
-        why = f"process code changed ({process[0]})" if process else line.removeprefix("github:").strip()  # why: #1600
-        return f"GitHub gate: {why}; no make remote, a draft make land readies once `check` passed", True
-    if not line.startswith("remote:"):
-        line = f"remote: the private-reads check printed no verdict ({line!r})"
-    return line, False
 
 
 def unescape(text: str) -> str:
