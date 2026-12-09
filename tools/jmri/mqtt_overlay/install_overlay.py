@@ -34,6 +34,10 @@ class UnknownConf(Exception):
     """jmri.conf sets default_options in a form this script does not rewrite safely."""
 
 
+class NoOverlayBaseError(Exception):
+    pass
+
+
 _NEW_CONF = (
     "# JMRI launcher options for this user. The --cp:p entry is HART's MQTT race overlay,\n"
     "# written by tools/jmri/mqtt_overlay/install_overlay.py; other options here are kept.\n"
@@ -59,7 +63,7 @@ def overlay_base(jar: Path) -> str:
     for line in manifest.splitlines():
         if line.startswith("HART-JMRI-Base:"):
             return line.split(":", 1)[1].strip()
-    raise SystemExit(f"{jar}: no HART-JMRI-Base in its manifest")
+    raise NoOverlayBaseError(f"{jar}: no HART-JMRI-Base in its manifest")
 
 
 def _is_ours_entry(entry: str) -> bool:
@@ -196,7 +200,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.jar is None or a.jmri_home is None:
         ap.error("--jar and --jmri-home are needed to install")
-    return install(a.jar, a.settings_dir, a.jmri_home)
+    try:
+        return install(a.jar, a.settings_dir, a.jmri_home)
+    except NoOverlayBaseError as e:
+        raise SystemExit(str(e)) from e
 
 
 if __name__ == "__main__":

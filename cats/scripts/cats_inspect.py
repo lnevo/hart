@@ -32,12 +32,16 @@ hartlib.root.use("cats/scripts")
 EDGES = ("LEFT", "RIGHT", "TOP", "BOTTOM")
 
 
+class NotAPanelError(Exception):
+    pass
+
+
 def load(path: Path) -> tuple[ET.Element, ET.Element]:
     """(root, TRACKPLAN) of a panel; a file with no TRACKPLAN (not a CATS panel) stops with exit 1."""
     root = ET.parse(path).getroot()
     tp = root.find("TRACKPLAN")
     if tp is None:
-        sys.exit(f"cats_inspect.py: no TRACKPLAN in {path}: not a CATS panel")
+        raise NotAPanelError(f"cats_inspect.py: no TRACKPLAN in {path}: not a CATS panel")
     return root, tp
 
 
@@ -260,7 +264,10 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.cmd == "trace" and (args.x is None) != (args.leg is None):
         ap.error("trace takes PANEL alone, or PANEL X Y LEG")
-    return args.func(args)
+    try:
+        return args.func(args)
+    except NotAPanelError as err:
+        sys.exit(str(err))
 
 
 if __name__ == "__main__":

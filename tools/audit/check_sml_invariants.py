@@ -20,7 +20,9 @@ if _HARTLIB is None:
         print(f"FAIL: no tools/hartlib/src above {__file__}", file=sys.stderr)
         raise SystemExit(2)
     raise SmlInvariantsError(f"no tools/hartlib/src above {__file__}")
-sys.path.insert(0, str(_HARTLIB))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import parked, paths, tables  # noqa: E402
 
 TABLES = paths.TABLES_XML
