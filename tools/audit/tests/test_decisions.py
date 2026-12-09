@@ -389,10 +389,10 @@ class Nudge(Pages):
         gone.write_text("D1101-0000\n")
         real_stat = Path.stat
 
-        def racing_stat(path: Path, *args: object, **kwargs: object) -> os.stat_result:
+        def racing_stat(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
             if path == gone:
                 path.unlink()  # why: stands in for another session's hook removing the same expired file
-            return real_stat(path, *args, **kwargs)
+            return real_stat(path, follow_symlinks=follow_symlinks)
 
         with mock.patch.object(Path, "stat", racing_stat):
             lines = decisions.nudge("session-1", now=AT, repo=self.repo)
