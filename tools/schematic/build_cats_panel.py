@@ -314,7 +314,8 @@ def check_desk_faults(cats: ModuleType, P: object, fit: Cells) -> None:
 def desk_plates() -> list[tuple[str, tuple[str, ...]]]:
     """[(station, its switches)] of stations.csv's desk_plate rows (hartlib.railroad_facts.read_stations): the control
     point plates both desks carry (Brick, Plane, Barn, East End, Princess, as the hand-built desk)."""
-    from hartlib import errors, railroad_facts
+    from hartlib import railroad_facts
+    from hartlib.core import errors
 
     try:
         rows = railroad_facts.read_stations(pd.DATA / "stations.csv")

@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import paths
-from .errors import HartlibError
+from .core.errors import HartlibError
 from .sts_rows import StsJob, StsLocation, StsMasters, StsShipment, StsStation
 
 OPERATIONS_DIR = paths.REPO_ROOT / "jmri" / "layouts" / "hart" / "operations"

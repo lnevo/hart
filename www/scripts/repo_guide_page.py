@@ -257,9 +257,9 @@ def facts(root: Path = ROOT) -> Facts:
     ops = [p for p in files if p.startswith("jmri/layouts/hart/operations/") and p.endswith(".xml")]
 
     lib = "tools/hartlib/src/hartlib/"
-    mods = {p[len(lib) : -3] for p in files if p.startswith(lib) and p.endswith(".py") and p.count("/") == 4} - {
-        "__init__"
-    }
+    mods = {
+        Path(p).stem for p in files if p.startswith(lib) and p.endswith(".py") and p[len(lib) :].count("/") <= 1
+    } - {"__init__"}
     covered = set(HARTLIB_MAIN) | set(HARTLIB_PARTS) | set(HARTLIB_OTHER)
     if mods != covered:
         raise PageError(

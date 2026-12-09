@@ -60,7 +60,7 @@ The backfill matches the direction of v1 at every step, and it shows two places 
    - `report_cards_page.py check` scores the committed measures again with the rubric of the recorded hash, and fails on any difference. This closes the gap in ruling R57 for every card.
    - The run itself is repeatable: tree measures from a commit, window measures from a recorded date range.
 6. **Cadence:**
-   - The status portal's cron on the Mac runs v2 once a day (`report_cards_v2.py daily`, started by `deploy_hartrailroad.sh --portal`; a failed run is tried again after 3 hours). The Work page shows the day's measure beside each recorded score; it records nothing.
+   - The status portal's cron on the Mac runs v2 once a day (`report_cards_v2.py daily`, started by `deploy_hartrailroad.sh --portal`; a failed run is tried again after 3 hours). The Work page shows the day's measure as each card's headline (#2058). Since 2026-12-09 the run also records an improvement ([report-card-ratchet](report-card-ratchet.md)).
    - CI runs only the tree part, which needs no logs and no agent: the `cards` job of `nightly.yml`, which puts the cards in the job summary.
    - A monthly check, the only planned AI use, hand-grades 10 random files against the code grader (`report_cards_v2.py handcheck` draws them, the same draw all month) and looks at a few UX pages on a real phone. Each check is a row in `docs/report-cards/hand-checks.csv`; `make orient` says when the last is 31 days old. Its findings change the rubric, never a score.
 

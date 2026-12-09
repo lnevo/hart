@@ -52,7 +52,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from . import paths
-from .errors import FactsError, HartlibError
+from .core.errors import FactsError, HartlibError
 
 # A plan override section and the plan graph are JSON read as is: Any is their values' type (json.loads).
 End = tuple[str, str, str]  # a plan run end: (junction, leg, end key)

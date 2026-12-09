@@ -143,7 +143,7 @@ from .device_writes import (  # noqa: F401  re-exported (device_map_masts reads 
     write_generated,
     write_one_file,
 )
-from .errors import HartlibError
+from .core.errors import HartlibError
 from .levels import LevelText  # noqa: F401  re-exported
 from .railroad_facts import (  # noqa: F401  re-exported
     DEVICE_COLUMNS,
