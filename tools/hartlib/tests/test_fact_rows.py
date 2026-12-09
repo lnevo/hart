@@ -8,7 +8,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import railroad_facts as rf  # noqa: E402
 import hartlib.fact_rows as fact_rows  # noqa: E402
-from hartlib.errors import FactsError  # noqa: E402
+from hartlib.core.errors import FactsError  # noqa: E402
 
 
 class ReadRows(unittest.TestCase):

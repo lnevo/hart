@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import track_names
-from .errors import FactsError
+from .core.errors import FactsError
 from .fact_rows import _where, read_rows
 from .levels import Level, parse_level
 from .switch_rows import HALF_OS_ID, OS_BLOCK, SwitchRow, read_switch_rows

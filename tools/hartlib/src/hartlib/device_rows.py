@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from typing import cast
 
-from .errors import FactsError
+from .core.errors import FactsError
 from .levels import Level, level_text, parse_level
 
 DEVICE_LIST = ";"  # the separator of a list column (blocks, protects, a line block's cp)

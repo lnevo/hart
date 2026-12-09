@@ -99,6 +99,11 @@ class WorktreesKept(unittest.TestCase):
         ]
         self.assertEqual(N.worktrees_kept(entries, NOW), [])
 
+    def test_an_open_pr_or_a_no_pr_branch_with_work_raises_no_notice(self) -> None:
+        # why: HK-L9 review: live work is no leftover, however long the PR waits for review
+        live = [dict(self.kept(timedelta(days=2)), reason=code) for code in ("open-pr", "no-pr-ahead", "no-pr-dirty")]
+        self.assertEqual(N.worktrees_kept(live, NOW), [])
+
     def test_a_report_older_than_a_few_hours_or_unreadable_is_empty(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sweep.json"

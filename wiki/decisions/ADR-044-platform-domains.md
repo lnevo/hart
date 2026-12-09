@@ -1,6 +1,6 @@
 # ADR-044 — The platform is seven domains, each with its own home
 
-- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads)
+- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy)
 - **Date:** 2026-12-09
 - **Deciders:** lnevo
 - **Related:** amends [ADR-007](ADR-007-repository-layout.md) (target root) and [ADR-021](ADR-021-shared-library-and-switch-facts.md) (shape of `hartlib`); project [platform-modularity](../projects/platform-modularity.md)
@@ -50,7 +50,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
 5. **`hartlib` becomes subpackages:** `hartlib.core`, `hartlib.layout`, `hartlib.ops`, `hartlib.wiring` and `hartlib.control`. Callers move one at a time behind re-export shims, which are removed when the last caller has moved. The two-line bootstrap stays.
 6. **The factory gets one top-level folder, `factory/`**, so product and process changes separate in `git log` and in review. `.claude/`, `.cursor/` and `.github/` stay where their tools expect them. Whether parts of it become a plugin repository, as `model-railroad-skills` is, is decided later, once it changes less than weekly.
 7. **One boundary check** reads `domains.toml` and checks Python imports and repo path strings. It fails a PR only for a crossing that PR adds. Today's crossings start in a list that may only shrink.
-8. **Runtime paths do not change.** The deploy package, the JMRI user files and the CATS files on the Pi and Windows hosts keep their layout (ADR-007 amendment of 2026-11-12). Every move shows that the generated outputs and a `tools/hosts/sync_hart_package.sh --stage-only` package are byte-identical before and after.
+8. **Runtime paths do not change.** The deploy package, the JMRI user files and the CATS files on the Pi and Windows hosts keep their layout (ADR-007 amendment of 2026-11-12). Every move shows that the generated outputs and a `tools/hosts/sync_hart_package.sh --stage-only` package are byte-identical before and after. Amended 2026-12-09: the package may differ inside its copy of `hartlib` (see the amendment below).
 
 9. **A packaging spike** (a uv workspace, one `.venv` per worktree) runs after the first phase and decides yes or no with evidence; nothing changes unless yes.
 
@@ -65,3 +65,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
 ## Amendment 2026-12-09: Factory's free reads
 
 The owner chose that only Factory's checks and tests read any domain's files freely: they must look at everything to check it. Factory's other files, such as `tools/agent`, `tools/ops`, `tools/pipeline`, `tools/status` and the hooks, act on the repo and are judged like any domain's. `domains.toml` states this as the `free_reads` globs of the `agents` domain, and the boundary check reads them there. The crossings this added went into the starting list. The check lets a new row in when the base commit's copy of the file already made the reach and only the change to `domains.toml` made it a crossing.
+
+## Amendment 2026-12-09: the package's `hartlib` copy
+
+The owner ruled that the outputs are what must not change, not the package's bytes. Every move still shows that every generated output is byte-identical before and after. The `--stage-only` package may differ only inside its copy of `hartlib`: a moved module must be byte-identical at its new path, and the host scripts must run from the staged package. The first `hartlib` subpackage PR (#2055) showed this: `errors.py` and `files.py` moved into `core/` unchanged, and the package's `__init__.py` and `jmri_profile.py` changed only to load them from there.

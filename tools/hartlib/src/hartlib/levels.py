@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Literal, cast
 
-from .errors import FactsError
+from .core.errors import FactsError
 
 Level = Literal[1, 2, 3]
 # A level as text: the device master's level column, and Switch.level, which callers compare with "1".

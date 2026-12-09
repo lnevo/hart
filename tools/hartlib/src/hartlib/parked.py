@@ -37,7 +37,7 @@ from typing import NamedTuple
 
 from . import paths
 from .tables import _serialize, remove_child
-from .errors import HartlibError
+from .core.errors import HartlibError
 
 PARKED: frozenset[str] = frozenset({"nx", "dispatcher", "uss"})
 FEATURES = {

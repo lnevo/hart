@@ -31,7 +31,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent")
 from friction import ROOT, local_day, transcript_files, transcript_folders  # noqa: E402
 
-from hartlib.files import tracked_files  # noqa: E402
+from hartlib.core.files import tracked_files  # noqa: E402
 
 DEFAULT_DAYS = 30
 SKILL_PATHS = (":(glob).claude/skills/*/SKILL.md", ":(glob)**/.claude/skills/*/SKILL.md")

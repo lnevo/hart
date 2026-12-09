@@ -27,7 +27,7 @@ from typing import NamedTuple
 
 from . import devices, paths
 from .device_rows import MasterRow
-from .errors import HartlibError
+from .core.errors import HartlibError
 from .levels import STAGING
 from .railroad_facts import FactsError, read_rows
 
