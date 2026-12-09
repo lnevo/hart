@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -128,6 +129,26 @@ class LaneLine(unittest.TestCase):
     def test_a_one_off_lane_line_names_unowned_and_a_u_pr_id(self) -> None:
         self.assertEqual(lanes.pr_lane(pr(1, "Lane U-1987 of unowned\n\nBody")), ("unowned", "U-1987"))
         self.assertTrue(lanes.LANE_ID.match("U-1987"))
+
+    def test_a_lane_id_with_several_hyphens_is_read_whole(self) -> None:
+        for body, want in (
+            ("Lane U-fix-forward of wiki/projects/unowned.md\n\nBody", ("unowned", "U-fix-forward")),
+            ("Lane U-growth-test-push of unowned: x", ("unowned", "U-growth-test-push")),
+            ("Lane U-lane-ids, of unowned", ("unowned", "U-lane-ids")),
+            ("Lane U-lane-ids: the fix of unowned", ("unowned", "U-lane-ids")),
+            ("Lane P-L2b of process-reset", ("process-reset", "P-L2b")),
+            ("Lane U-2004 of unowned", ("unowned", "U-2004")),
+            ("Lane U-fix- of unowned", ("unowned", "U-fix")),
+            ("Lane: process-reset P-L2b-c\n\nBody", ("process-reset", "P-L2b-c")),
+        ):
+            self.assertEqual(lanes.pr_lane(pr(1, body)), want, body)
+        self.assertIsNone(lanes.pr_lane(pr(1, "Lane-based routing of unowned")))
+
+    def test_every_lane_id_is_a_plain_lane_for_the_event_log(self) -> None:
+        # why: events.LANE_ID checks a stored lane name and also takes names make lanes logs (1-L4, guard-fp)
+        for lid in ("U-fix-forward", "U-growth-test-push", "P-L2b", "U-2004", "G6b"):
+            self.assertTrue(re.fullmatch(lanes.ID, lid), lid)
+            self.assertTrue(lanes.LANE_ID.match(lid), lid)
 
     def test_the_slug_and_the_page_path_forms(self) -> None:
         self.assertEqual(lanes.pr_lane(pr(1, "Lane P-L28 of process-reset\n\nBody")), ("process-reset", "P-L28"))

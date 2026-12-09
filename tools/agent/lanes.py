@@ -28,7 +28,8 @@ ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
 ARCHIVED = Path("archive/history/wiki/projects")
 # why: P-L16 and CQ-L2 have a hyphen; data-phase2's G7 and G6b have none but hold a digit, so "Lane changes" is prose
-ID = r"(?:[A-Z][A-Za-z0-9]*-[A-Za-z0-9]+|[A-Z](?=[A-Za-z]*\d)[A-Za-z0-9]+)"
+# why: one-off lanes are U-<topic> and a topic may hold hyphens (U-fix-forward), so a hyphen segment repeats
+ID = r"(?:[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z](?=[A-Za-z]*\d)[A-Za-z0-9]+)"
 LANE_LINE = re.compile(
     r"\ALane:?[ \t]+(" + ID + r")\b(?:(?!\bof\b)[^\n])*\bof "
     r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
