@@ -136,7 +136,7 @@ class Skip(unittest.TestCase):
         self.assertIn("skipped", out.getvalue())
 
     def test_make_ready_runs_the_check_only_when_www_changed(self) -> None:
-        step = next(s for s in ready.CHECKS if s.argv == ("python3", "tools/agent/ux_changed.py"))
+        step = ready.UX_CHANGED
         self.assertEqual("www/", step.only_if_changed)
         with mock.patch.object(ready.subprocess, "run", side_effect=AssertionError("ran")):
             self.assertEqual([], ready.run_steps(Path("."), [step], {"tools/agent/ready.py"}, lambda _: None))

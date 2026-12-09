@@ -512,7 +512,7 @@ label = "ux_changed.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ux_changed.py"
-desc = "make ready step 5 when the branch changes www/ (owner, 2026-12-09): the ux-2 rules the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
+desc = "make ready step 5 when the branch changes www/: the ux-2 rules the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
 links = [
   { to = "tools/agent/ux_rubric_2.toml", label = "thresholds" },
 ]
