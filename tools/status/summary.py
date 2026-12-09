@@ -144,7 +144,6 @@ def main_state(main: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def card_now(cat: dict[str, Any], daily: dict[str, Any] | None) -> dict[str, Any]:
-    """The card's headline: the day's complete v2 measure, else its last recorded score (owner, 2026-12-09)."""
     last = (cat.get("scores") or [{}])[-1]
     d = ((daily or {}).get("cards") or {}).get(cat.get("id"))
     at = str((daily or {}).get("at") or "")
