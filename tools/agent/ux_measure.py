@@ -348,6 +348,7 @@ def measure_changed(
 ) -> tuple[dict[str, dict[str, Any]], str | None]:
     # why: a page is measured again only when its HTML, a file it loaded or the measuring code changed (any rubric)
     store = ux_page_cache.Store(CACHE / "pages" / ux_page_cache.measure_version(rubric), args.base)
+    store.prune()
     with ux_timing.phase("page cache: html"):
         html = ux_page_cache.html_digests(args.base, every, HTTP_WORKERS)
     with ux_timing.phase("page cache: loaded files"):

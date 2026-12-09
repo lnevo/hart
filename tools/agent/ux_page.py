@@ -86,6 +86,12 @@ def doc_status(tab: ux_cdp.Tab) -> int:
     return next((s for _, s, kind in ux_cdp.responses(tab.network()) if kind == "Document"), 0)
 
 
+def held(out: dict[str, Any], load: str, tab: ux_cdp.Tab) -> None:
+    # why: a page measured with no load event (ux_cdp.Tab.goto) says so; the key is absent when load fired
+    if isinstance(tab.held, list) and tab.held:
+        out.setdefault("no_load_event", {})[load] = tab.held
+
+
 def requests_of(events: list[dict[str, Any]], url: str) -> dict[str, str]:
     # why: the per-page cache keys a measurement by the same-origin files the page loaded, by Chrome's resource type
     origin = urllib.parse.urlsplit(url)[:2]
@@ -107,6 +113,7 @@ def measure_page(browser: ux_cdp.Browser, url: str, probe: str, axe: str, rubric
     try:
         with phase("mobile load"):
             tab.goto(url)
+        held(out, str(run["mobile_width"]), tab)
         out["status"] = doc_status(tab)
         with phase("mobile settle (sleep)"):
             time.sleep(run["settle_s"])
@@ -135,6 +142,7 @@ def measure_page(browser: ux_cdp.Browser, url: str, probe: str, axe: str, rubric
     try:
         with phase("desktop load"):
             tab.goto(url)
+        held(out, str(run["desktop_width"]), tab)
         with phase("desktop settle (sleep)"):
             time.sleep(run["desktop_settle_s"])
         with phase("desktop probe"):
@@ -151,6 +159,7 @@ def measure_page(browser: ux_cdp.Browser, url: str, probe: str, axe: str, rubric
     try:
         with phase("no-script load"):
             tab.goto(url)
+        held(out, "no script", tab)
         with phase("no-script probe"):
             tab.eval(probe)
             out["clarity"] = tab.eval("__ux.clarity()")

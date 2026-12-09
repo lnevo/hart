@@ -6,10 +6,12 @@ import copy
 import functools
 import http.server
 import json
+import os
 import shutil
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from typing import Any
@@ -24,6 +26,7 @@ hartlib.root.use("tools/agent")
 hartlib.root.use("tools/audit/tests")
 import test_ux_measure as base  # noqa: E402
 import ux_measure  # noqa: E402
+import ux_page  # noqa: E402
 import ux_page_cache  # noqa: E402
 
 
@@ -112,6 +115,58 @@ class Site(unittest.TestCase):
         self.assertEqual(["/b/"], measured)
         self.assertIsNone(path)
         self.assertIsNone(result["site"])
+
+
+class Holding(http.server.BaseHTTPRequestHandler):
+    # why: /held.png answers only after the test, so the page's load event waits on it
+    def do_GET(self) -> None:
+        if self.path == "/held.png":
+            time.sleep(8)
+        body = b'<!doctype html><title>t</title><p>Text.</p><img src="/held.png">' if self.path == "/" else b""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+
+@unittest.skipUnless(base.chrome_found(), "no Chrome")
+class NoLoadEvent(unittest.TestCase):
+    def test_a_page_held_by_one_request_is_measured_with_that_request_named(self) -> None:
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Holding)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}/"
+        try:
+            with ux_measure.ux_cdp.Browser() as browser:
+                tab = browser.tab(375, True)
+                try:
+                    tab.goto(url, timeout=2)
+                    self.assertEqual([url + "held.png"], tab.held)
+                    out: dict[str, Any] = {}
+                    ux_page.held(out, "375", tab)
+                    self.assertEqual({"375": [url + "held.png"]}, out["no_load_event"])
+                finally:
+                    tab.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+class Prune(unittest.TestCase):
+    def test_only_another_version_folder_idle_past_the_limit_is_removed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pages = Path(tmp)
+            for name in ("now", "idle", "busy"):
+                (pages / name).mkdir()
+            old = 1_000_000.0
+            os.utime(pages / "idle", (old, old))
+            os.utime(pages / "now", (old, old))
+            got = ux_page_cache.Store(pages / "now", "http://site").prune()
+            self.assertEqual([pages / "idle"], got)
+            self.assertEqual(["busy", "now"], sorted(p.name for p in pages.iterdir()))
 
 
 class Measures(unittest.TestCase):

@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterable, Mapping
@@ -19,6 +21,7 @@ import ux_page
 # why: a picture, film or font is compared by HEAD validators, not downloaded; a same-size swap in one second is missed
 
 BY_HEAD = {"Image", "Media", "Font"}
+STALE_DAYS = 14
 
 
 class Entry(TypedDict):
@@ -107,6 +110,14 @@ class Store:
         if not (shape and isinstance(got.get("page"), dict) and isinstance(got.get("deps"), dict)):
             return None
         return got if all(isinstance(t, str) for t in got["deps"].values()) else None
+
+    def prune(self, days: float = STALE_DAYS) -> list[Path]:
+        # why: another worktree's code may still use another version's folder, so only one idle for `days` goes
+        end = time.time() - days * 86400
+        old = [d for d in self.folder.parent.glob("*") if d.is_dir() and d != self.folder and d.stat().st_mtime < end]
+        for d in old:
+            shutil.rmtree(d, ignore_errors=True)
+        return old
 
     def save(self, entry: Entry) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
