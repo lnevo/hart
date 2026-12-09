@@ -90,7 +90,7 @@ class NoFiles(ReadyCase):
         shown = sh("git", "show", "--name-status", "--format=%s", "HEAD~1", cwd=self.wt).splitlines()
         self.assertEqual("fix: every file", shown[0])
         self.assertEqual({"M\ta.txt", "D\tb.txt", "A\tnew/c.txt"}, {line for line in shown[1:] if line})
-        self.assertEqual("?? pr-body.md", sh("git", "status", "--porcelain", "--", "pr-body.md", cwd=self.wt))
+        self.assertFalse(body.exists())
 
     def test_a_credential_like_name_stops_before_any_commit(self) -> None:
         self.change()
@@ -122,6 +122,101 @@ class NoFiles(ReadyCase):
             R.ready(self.wt, R.Request(("a.txt",), "m", "", "B.", "agent/claude/taken"), self.tools())
         with self.assertRaisesRegex(R.ReadyError, "not agent/claude"):
             R.ready(self.wt, R.Request(("a.txt",), "m", "", "B.", "feature/x"), self.tools())
+
+
+class BodyFileKept(ReadyCase):
+    def ship_with(self, body: Path, **over: Any) -> None:
+        self.change()
+        req = R.Request(("a.txt",), "fix: a", "", "Body.", notes=(str(body), ""))
+        R.ready(self.wt, req, self.tools(**over))
+
+    def test_a_tracked_body_file_stays(self) -> None:
+        body = self.wt / "pr-body.md"
+        body.write_text("Body.")
+        sh("git", "add", "pr-body.md", cwd=self.wt)
+        sh("git", "commit", "-q", "-m", "body", cwd=self.wt)
+        self.ship_with(body)
+        self.assertTrue(body.exists())
+
+    def test_a_body_file_outside_the_worktree_stays(self) -> None:
+        body = self.tmp / "scratch-body.md"
+        body.write_text("Body.")
+        self.ship_with(body)
+        self.assertTrue(body.exists())
+
+    def test_a_body_file_stays_when_the_pr_step_fails(self) -> None:
+        body = self.wt / "pr-body.md"
+        body.write_text("Body.")
+
+        def failing(repo: Path, args: Any) -> subprocess.CompletedProcess[str]:
+            if list(args[:2]) == ["pr", "create"]:
+                return subprocess.CompletedProcess(args, 1, "", "boom")
+            return self.gh(repo, args)
+
+        with self.assertRaisesRegex(R.ReadyError, "gh pr create failed"):
+            self.ship_with(body, gh_run=failing)
+        self.assertTrue(body.exists())
+
+
+class Overlap(ReadyCase):
+    def said(self) -> tuple[Any, list[str]]:
+        out: list[str] = []
+        self.change()
+        req = R.Request(("a.txt",), "fix: a", "", "What changed.")
+        return R.ready(self.wt, req, self.tools(say=out.append)), out
+
+    def test_a_shared_path_is_printed_and_in_the_body(self) -> None:
+        other = self.main / ".claude/worktrees/other"
+        sh("git", "worktree", "add", "-q", "-b", "agent/claude/other", str(other), "origin/main", cwd=self.main)
+        (other / "a.txt").write_text("theirs\n")
+        self.gh.prs = [
+            {"number": 12, "headRefName": "agent/claude/far", "files": [{"path": "a.txt"}]},
+            {"number": 7, "headRefName": "agent/claude/topic", "files": [{"path": "a.txt"}]},
+        ]
+        _, out = self.said()
+        want = (
+            "Overlap: a.txt also changed in PR #12 (agent/claude/far), worktree agent/claude/other. Nothing to do "
+            "now; the one that lands second runs make ready again, which merges main."
+        )
+        self.assertIn(want, out)
+        self.assertIn("## Overlap\n\n- a.txt also changed in PR #12 (agent/claude/far), worktree", self.gh.bodies[0])
+        self.assertNotIn("PR #7", self.gh.bodies[0])
+
+    def test_no_shared_path_prints_and_adds_nothing(self) -> None:
+        self.gh.prs = [{"number": 12, "headRefName": "agent/claude/far", "files": [{"path": "b.txt"}]}]
+        _, out = self.said()
+        self.assertFalse([line for line in out if line.startswith("Overlap")])
+        self.assertNotIn("## Overlap", self.gh.bodies[0])
+
+    def test_gh_failing_is_one_line_and_ready_goes_on(self) -> None:
+        self.gh.prs = None
+        shipped, out = self.said()
+        self.assertEqual(7, shipped.pr)
+        self.assertEqual(
+            ["Overlap: open PRs not read (gh pr list: gh: could not reach GitHub); worktrees only"],
+            [line for line in out if line.startswith("Overlap")],
+        )
+        self.assertNotIn("## Overlap", self.gh.bodies[0])
+
+    def test_gh_pr_list_runs_only_in_its_one_form(self) -> None:
+        with self.assertRaisesRegex(R.ReadyError, "gh pr list only as"):
+            self.tools().gh(self.wt, ["pr", "list", "--state", "all"])
+
+    def test_reruns_with_no_body_leave_an_open_prs_description_alone(self) -> None:
+        other = self.main / ".claude/worktrees/other"
+        sh("git", "worktree", "add", "-q", "-b", "agent/claude/other", str(other), "origin/main", cwd=self.main)
+        (other / "a.txt").write_text("theirs\n")
+        self.said()
+        first = self.gh.description
+        self.assertIn("## Overlap", first)
+        for text in ("again\n", "and again\n"):
+            out: list[str] = []
+            self.change(text=text)
+            shipped = R.ready(self.wt, R.Request(("a.txt",), "fix: a"), self.tools(say=out.append))
+            self.assertFalse(shipped.body_updated)
+            self.assertTrue([line for line in out if line.startswith("Overlap: a.txt")])
+        self.assertEqual([], self.gh.edits)
+        self.assertEqual(first, self.gh.description)
 
 
 class Merges(ReadyCase):

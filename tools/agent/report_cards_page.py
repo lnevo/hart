@@ -158,8 +158,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "check":
             data = load_scores()
+            import report_cards_v2
+
+            problems = report_cards_v2.verify(data)
+            for p in problems:
+                print(f"report_cards_page: {p}", file=sys.stderr)
             print(f"scores.json: {len(data['categories'])} categories, {len(data.get('dashboards', []))} dashboards")
-            return 0
+            return 1 if problems else 0
         if args.cmd == "slippage":
             lines = slippage(load_scores())
             print("\n".join(lines))

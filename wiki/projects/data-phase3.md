@@ -1,7 +1,6 @@
 # Data masters: phase 3, drift for the rest (2026-12-08)
 
 Status: done (2026-12-08)
-Coordinator: hart-0a, since 2026-12-08
 
 Goal: bring the data card's drift area (area 4, scored 6 on 2026-12-08) to an A. [Data phase 2](data-phase2.md) gave `make drift` locos and cars against the repo's copies. This phase adds STS, trains, industries, spots and waybills, and a live mode that compares the masters with what the Pi and STS hold now. The owner asked for it on 2026-12-08.
 
@@ -45,7 +44,7 @@ Owner decisions on 2026-12-08: the Operations Pro names follow the public names;
 
 ## Left for later
 
-- The 4 cars in STS and not in the master: CO 377700, COST 1, COW 86, MOW 0017.
+- The 4 STS cars drift counts as not in the master: CO 377700, COST 1, COW 86, MOW 0017. All four are in the car master (2026-12-08). Drift counts them because `drift_kinds/sts.py` drops every MOW car from the cars it expects in STS, while the seed sends MOW equipment by `mow_equipment` (`external/sts-helpers/seed/hart_seed_config.json`); MOW 0017 is not in that list and STS codes it TA. Open: drift to expect the `mow_equipment` cars, and where MOW 0017 belongs.
 - Shenango's 7 waybills print at the next `make waybills`; 4 have never been printed. To print all 7: `generate_cc_waybill_labels.py --shipments COAL-SHEN-BAILEY,COAL-SHEN-CONSOL,COKE-CLEV,COKE-CLEV-BULK,COKE-RELOAD-SHEN,COKE-USS,COKE-USS-BULK --record`.
 - Cards 89 to 95 still need to reach the seed's frozen copy in `external/sts-helpers` (`docs/data/sidecars.md`).
 - STS car code HM is mapped to Hopper without confirmation (`sts_car_codes.csv`).

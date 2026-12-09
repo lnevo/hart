@@ -521,9 +521,21 @@ label = "ready_text.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ready_text.py"
-desc = "make ready's request and attribution types and its texts: BODY_FILE reading, the session in the attribution lines, trailers dropped from MSG, and the PR body with its footer and the kept description of an open PR."
+desc = "make ready's request and attribution types and its texts: BODY_FILE reading, the session in the attribution lines, trailers dropped from MSG, and the PR body with its footer and the kept description of an open PR. After the PR step it removes BODY_FILE when it is untracked and inside the worktree."
 links = [
   { to = "tools/agent/ready.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/agent/ready_overlap.py"
+label = "ready_overlap.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ready_overlap.py"
+desc = "make ready's overlap warning, which never stops a run: one gh pr list --state open --json number,headRefName,files (the branch's own PR left out) and orient_overlap.overlaps_for over the live worktrees give one line per changed path that another PR or worktree also changes. ready.py prints the lines and, when it creates the PR or BODY has text, puts them under an Overlap heading in the body. A gh failure or any error is one printed note."
+links = [
+  { to = "tools/agent/ready.py", label = "imports" },
+  { to = "tools/ops/orient_overlap.py", label = "overlaps_for, parse_prs" },
 ]
 
 [[node]]
@@ -576,6 +588,17 @@ desc = "make land PR=N: a background job arms GitHub's auto-merge on one PR, wai
 links = [
   { to = "tools/agent/friction.py", label = "land results" },
   { to = "tools/agent/housekeeping.py", label = "after the merge" },
+]
+
+[[node]]
+id = "tools/agent/land_conflict.py"
+label = "land_conflict.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/land_conflict.py"
+desc = "make land's conflict STOP text: when GitHub says a PR conflicts, it fetches main and the branch, merges the PR's head with origin/main in memory (git merge-tree --write-tree: no ref, no worktree touched) and names the conflicted files, or says the local merge is clean (GitHub's answer stale or main moved on), with the worktree that has the branch checked out and the commands to run there (make sync-main, CONTINUE=1, make ready). Never merges, commits or pushes; a git error leaves the plain STOP. land.py also logs the PR's head on the STOP event, so merge_flow.py counts one break per PR and head."
+links = [
+  { to = "tools/agent/land.py", label = "conflict STOP text" },
 ]
 
 [[node]]

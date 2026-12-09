@@ -150,7 +150,9 @@ def card_grades(scores: dict[str, Any] | None) -> list[Card]:
         if not s or scale not in report_cards_page.CUTOFFS:
             continue
         now = s[-1]["value"]
-        before = s[-2]["value"] if len(s) > 1 else None
+        # why: a change is counted over at least a day, so a second score the same day is not a trend of its own
+        earlier = [x["value"] for x in s if x.get("date", "") < s[-1].get("date", "")]
+        before = earlier[-1] if earlier else None
         d = 0.0 if before is None else round(now - before, 3)
         trend: Trend = "first" if before is None else "up" if d > 0 else "down" if d < 0 else "flat"
         out.append(
