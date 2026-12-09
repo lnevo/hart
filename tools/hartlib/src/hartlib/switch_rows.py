@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from .errors import FactsError
+from .core.errors import FactsError
 from .fact_rows import _int, _where, read_rows
 from .levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
 

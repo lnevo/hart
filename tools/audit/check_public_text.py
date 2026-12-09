@@ -33,7 +33,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import paths  # noqa: E402
-from hartlib.files import GitError, tracked_files  # noqa: E402
+from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 hartlib.root.use("ops/hart-ops/card_pipeline", root=ROOT)

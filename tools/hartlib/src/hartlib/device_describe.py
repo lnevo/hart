@@ -4,7 +4,7 @@ import re
 from collections.abc import Mapping
 
 from . import level_devices, places
-from .errors import FactsError
+from .core.errors import FactsError
 
 # internal names: a virtual device. level_devices.BLOCK_PREFIX: a main or upper block (hartlib.block_numbering)
 SOURCE_PREFIXES = ("IT:HART:", "IS:HART:", "IH:HART:", "IB:HART:", level_devices.BLOCK_PREFIX)

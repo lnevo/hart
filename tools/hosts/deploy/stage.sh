@@ -119,8 +119,11 @@ stage_host_scripts() {
     "$stage/cats/scripts/"
   # The part of hartlib the two profile scripts above import (hartlib.jmri_profile), where their own search for
   # tools/hartlib/src finds it. The rest of hartlib needs a checkout (hartlib.paths) and stays out.
-  mkdir -p "$stage/tools/hartlib/src/hartlib"
-  cp -f "${HARTLIB_HOST_MODULES[@]/#/$ROOT/tools/hartlib/src/hartlib/}" "$stage/tools/hartlib/src/hartlib/"
+  local module
+  for module in "${HARTLIB_HOST_MODULES[@]}"; do
+    mkdir -p "$(dirname "$stage/tools/hartlib/src/hartlib/$module")"
+    cp -f "$ROOT/tools/hartlib/src/hartlib/$module" "$stage/tools/hartlib/src/hartlib/$module"
+  done
   # JMRI's MQTT race overlay until JMRI/JMRI#16004 reaches a release the hosts run (ADR-034).
   mkdir -p "$stage/jmri/mqtt_overlay"
   cp -f "$ROOT/tools/jmri/mqtt_overlay/hart-mqtt-race-fix.jar" \

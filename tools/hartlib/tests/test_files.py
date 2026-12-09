@@ -1,4 +1,4 @@
-"""hartlib.files: the atomic write and the tracked-file list."""
+"""hartlib.core.files: the atomic write and the tracked-file list."""
 
 import os
 import subprocess
@@ -12,7 +12,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
-from hartlib import files, tables  # noqa: E402
+from hartlib import tables  # noqa: E402
+from hartlib.core import files  # noqa: E402
 
 
 class WriteAtomicTest(unittest.TestCase):
@@ -74,7 +75,7 @@ class WriteAtomicTest(unittest.TestCase):
     def test_failed_write_keeps_the_old_file_and_no_temp(self):
         target = self.dir / "t"
         target.write_text("old")
-        with mock.patch("hartlib.files.os.replace", side_effect=OSError("disk")), self.assertRaises(OSError):
+        with mock.patch("hartlib.core.files.os.replace", side_effect=OSError("disk")), self.assertRaises(OSError):
             files.write_atomic(target, "new")
         self.assertEqual(target.read_text(), "old")
         self.assertEqual(self.leftovers(), [])
@@ -115,7 +116,7 @@ class TrackedFilesTest(unittest.TestCase):
         self.assertIn("git ls-files failed", str(caught.exception))
 
     def test_no_git_is_a_git_error(self):
-        with mock.patch("hartlib.files.subprocess.run", side_effect=FileNotFoundError("git")):
+        with mock.patch("hartlib.core.files.subprocess.run", side_effect=FileNotFoundError("git")):
             with self.assertRaises(files.GitError):
                 files.tracked_files(self.repo)
 

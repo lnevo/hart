@@ -26,7 +26,7 @@ from pathlib import Path
 
 from . import devices
 from .railroad_facts import STAGING_LEVEL
-from .errors import HartlibError
+from .core.errors import HartlibError
 
 LAYERS = ("turnout", "block")  # the rows that hold pieces of the drawing
 LIST = ","  # between the keys of a trial_name cell

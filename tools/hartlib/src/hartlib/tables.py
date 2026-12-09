@@ -49,8 +49,9 @@ from collections.abc import Callable, Iterable, Iterator
 from enum import Enum
 from typing import Literal
 
-from . import files, paths
-from .errors import HartlibError
+from . import paths
+from .core import files
+from .core.errors import HartlibError
 
 # Names the main Layout Editor panel has had; the first is the live one.
 MAIN_PANEL_NAMES = ("HART Railroad", "HART", "My Layout")
@@ -209,7 +210,7 @@ def _override_protected(target: Path) -> bool:
     )
 
 
-_atomic_write = files.write_atomic  # the one atomic writer (hartlib.files)
+_atomic_write = files.write_atomic  # the one atomic writer (hartlib.core.files)
 
 
 # Character escapes, as JDOM (JMRI) and ElementTree write them.

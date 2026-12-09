@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from hartlib import files
+from hartlib.core import files
 
 RUFF_CONFIG = "ruff.toml"
 MYPY_CONFIG = "mypy.ini"
