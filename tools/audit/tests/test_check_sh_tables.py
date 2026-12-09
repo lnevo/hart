@@ -43,7 +43,11 @@ class CheckShTables(unittest.TestCase):
         self.assertTrue(steps)
         for line in steps:
             self.assertTrue(line.startswith("unit "), line)
-        self.assertIn('env -u HART_TABLES "$@"', text)
+        self.assertIn('env "${UNIT_UNSET[@]}" "$@"', text)
+        listed = subprocess.run(
+            [sys.executable, str(ROOT / "tools/ci/unit_env.py")], capture_output=True, text=True, check=True
+        )
+        self.assertIn("HART_TABLES", listed.stdout.split())
 
     def test_the_layout_editor_files_run_as_one_job(self) -> None:
         """One process, so test_build_layout_le.built() (cached per process) builds the candidate once: every test
