@@ -433,6 +433,7 @@ class ProjectBuilder:
         self.pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
         self.projects: dict[str, Project] = {}
         self.logged: dict[tuple[str, str], str] = {}
+        self.event_prs: dict[tuple[str, str], set[int]] = {}  # why: as lanes.lane_states; ln.prs fills later
 
     def project(self, pid: str) -> Project:
         if pid not in self.projects:
@@ -495,8 +496,10 @@ class ProjectBuilder:
             self.logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
         if ev["kind"] in ("lane", "worktree"):
             apply_lane_event(ln, ev)
+        logged = self.event_prs.setdefault((p.id, ln.id), set())
+        logged.update([ev["pr"]] if isinstance(ev.get("pr"), int) else [])
         if ev["kind"] == "note":
-            apply_lane_note(ln, ev, lane_truth.gh_own(self.prs, own, self.branch_lane, ln.prs, pr_lane))
+            apply_lane_note(ln, ev, lane_truth.gh_own(self.prs, own, self.branch_lane, logged, pr_lane))
         if ev["kind"] == "merge" and not ev.get("lane_open"):  # why: as lanes.lane_states; land.py's merge ends it
             ln.status, ln.blocker = "merged", ""
 

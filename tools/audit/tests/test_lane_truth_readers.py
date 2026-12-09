@@ -175,6 +175,14 @@ class MergedNoteReaders(unittest.TestCase):
             work.apply_lane_note(other, {**self.NOTE, "text": text}, prs)
             self.assertEqual(other.status, "running", text)
 
+    def test_work_ends_the_lane_on_a_note_naming_a_pr_only_an_event_logged(self) -> None:
+        logged = {**self.START, "kind": "lane", "status": "running", "pr": 19, "branch": ""}
+        prs = [self.pr(19, branch="agent/claude/elsewhere")]
+        for evs, status in (([self.START, logged, self.NOTE], "merged"), ([self.START, self.NOTE], "running")):
+            found = work.build_projects(evs, prs, {}, now=NOW)
+            lane = {ln.id: ln.status for p in found if p.id == "p" for ln in p.lanes}
+            self.assertEqual(lane.get("P-L1"), status, [e.get("kind") for e in evs])
+
 
 class ClearedEtaNoGap(unittest.TestCase):
     CLEAR = {
