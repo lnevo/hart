@@ -1,4 +1,4 @@
-"""compare --live-sts: GET only, same rules as the seed sections, no network."""
+"""compare --live-sts: GET only, the car master against the live STS with no seed, no network."""
 
 import contextlib
 import io
@@ -16,7 +16,6 @@ from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
 
-import car_fields  # noqa: E402
 import car_live_sts  # noqa: E402
 import car_repo  # noqa: E402
 
@@ -33,9 +32,8 @@ ROW = {
 
 class LiveStsTests(unittest.TestCase):
     def setUp(self):
-        gen, reason = car_fields.seed_helpers()
-        if gen is None or not (car_repo.STS_HELPERS / "lib/sts_api.py").is_file():
-            self.skipTest(reason or "sts-helpers lib missing")
+        if not (car_repo.STS_HELPERS / "lib/sts_api.py").is_file():
+            self.skipTest("sts-helpers lib missing")
         self.requests = []
 
     def fake_urlopen(self, body=None, error=None):
@@ -89,6 +87,12 @@ class LiveStsTests(unittest.TestCase):
         self.assertIn("NW2 remarks: repo='Flatcar 52ft' tool='Flatcar 50ft'", out)
         self.assertIn("Field differences: 1", out)
         self.assertIn("not in the repository: XX9", out)
+
+    def test_a_descriptive_remark_is_named_and_not_compared(self):
+        rc, out = self.run_section([{"reporting_marks": "NW2", "remarks": "MOW crane car"}])
+        self.assertEqual(rc, 0)
+        self.assertIn("Field differences: 0", out)
+        self.assertIn("not in the '<Type> <length>ft' form, not compared: NW2", out)
 
     def test_unreachable_says_so_without_a_traceback_or_fallback(self):
         rc, out = self.run_section(error=urllib.error.URLError("timed out"))

@@ -31,9 +31,9 @@ ops/hart-ops/bin/cars cards           # print cards for queued cars and locos
 
 `tools/env/load_env.sh` sets `HART_CAR_CARDS_ROOT` (`ops/car-cards`) and `HART_CAR_IMAGES_FINAL` (`ops/car-cards/car-images/CarImagesFinal`); override them in `tools/env/hart.env`. [`tools/ops/setup_car_cards_workspace.sh`](../../../tools/ops/setup_car_cards_workspace.sh) creates the folders and links above.
 
-## STS seed
+## STS photos
 
-Car photos for STS use `CarImagesFinal/` via `HART_CAR_IMAGES_FINAL` in hart-ops seed scripts.
+`bin/cars publish` sends a new car's photo from `CarImagesFinal/` to STS (`add_hart_cars.py`). The STS seed is retired (2026-12-09).
 
 ## Print artifacts (templates + generated)
 

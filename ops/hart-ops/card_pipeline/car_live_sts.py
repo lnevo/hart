@@ -1,14 +1,15 @@
-"""The live STS over its API, for compare --live-sts and sync --live-sts.
+"""The live STS over its API, for compare --live-sts and sync --live-sts, and the car rule make drift shares.
 
 Reads are GET /health and GET /cars; sync's only write is PATCH /cars/{id} with ``remarks``, after a
-backup (ADR-018). Every refusal raises LiveStsError, and nothing falls back to the seed. A non-local
-STS is not touched while the operating flag is set.
+backup (ADR-018). Every refusal raises LiveStsError. A non-local STS is not touched while the
+operating flag is set. The car master is compared with the STS directly; the STS seed is not read.
 """
 
 from __future__ import annotations
 
 import contextlib
 import os
+import re
 import subprocess
 import time
 import urllib.request
@@ -18,8 +19,8 @@ from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
-from car_fields import expected_cars, field_diffs, print_diffs, seed_helpers
-from car_records import CarRow, FieldDiff
+from car_fields import expected_cars, field_diffs, print_diffs
+from car_records import CarRow, FieldDiff, MergeOutcome, QueueItem
 from car_repo import HART_ROOT, NO_SEED_DIR, STS_HELPERS
 from hartlib.root import use
 
@@ -162,25 +163,50 @@ def fetch_live_cars() -> LiveCars:
     return LiveCars(url, str(health.get("stack", "unknown")), [LiveCar.from_api(c, url) for c in cars])
 
 
-def sts_cars_want(rows: list[CarRow], passenger_types: frozenset[str] | set[str]) -> dict[str, dict[str, str]]:
+# why: publish (add_hart_cars.py) writes "<Type> <length>ft"; other remarks ("MOW crane car") have no master column
+PUBLISH_REMARKS = re.compile(r"\S.* \d+(?:\.\d+)?ft")
+
+
+def sts_marks(attrs: dict[str, str]) -> str:
+    return f"{attrs['roadName']}{attrs['roadNumber']}"
+
+
+def sts_cars_want(rows: list[CarRow]) -> dict[str, dict[str, str]]:
     return {
-        f"{a['roadName']}{a['roadNumber']}": {
-            "remarks": f"{a['type']} {a['length']}ft" if a.get("type") and a.get("length") else ""
-        }
-        for a in expected_cars(rows, frozenset(passenger_types)).values()
+        sts_marks(a): {"remarks": f"{a['type']} {a['length']}ft" if a.get("type") and a.get("length") else ""}
+        for a in expected_cars(rows, frozenset()).values()
     }
 
 
-def live_sts_diffs(
-    rows: list[CarRow], live: Sequence[LiveCar], passenger_types: frozenset[str] | set[str]
-) -> list[FieldDiff]:
+def sent_to_sts(rows: list[CarRow], queue: Sequence[QueueItem]) -> set[str]:
+    marks = {a["id"]: sts_marks(a) for a in expected_cars(rows, frozenset()).values()}
+    return {
+        marks[q["roster_id"]]
+        for q in queue
+        if q["roster_id"] in marks and (not q["sts"] or q["reason"] == MergeOutcome.NEW_CAR.value)
+    }
+
+
+def compared_remarks(live: Sequence[LiveCar]) -> tuple[dict[str, dict[str, str]], list[str]]:
+    tool: dict[str, dict[str, str]] = {}
+    other: list[str] = []
+    for car in live:
+        if not car.reporting_marks:
+            continue
+        if PUBLISH_REMARKS.fullmatch(car.remarks.strip()):
+            tool.setdefault(car.reporting_marks, {"remarks": car.remarks})
+        else:
+            other.append(car.reporting_marks)
+    return tool, sorted(set(other) - tool.keys())
+
+
+def live_sts_diffs(rows: list[CarRow], live: Sequence[LiveCar]) -> list[FieldDiff]:
     """Differences between the repository and the live STS car list, keyed by reporting marks.
 
-    Compared: remarks ("{type} {length}ft"), as the seed builds it. Reporting marks are the key.
-    Not compared: position, load, status, job or destination (ADR-016).
+    Compared: remarks ("{type} {length}ft", as publish writes them), for the cars whose STS remarks
+    have that form. Not compared: position, load, status, job or destination (ADR-016).
     """
-    tool = {c.reporting_marks: {"remarks": c.remarks} for c in live if c.reporting_marks}
-    return field_diffs(sts_cars_want(rows, passenger_types), tool, {"remarks": "remarks"})
+    return field_diffs(sts_cars_want(rows), compared_remarks(live)[0], {"remarks": "remarks"})
 
 
 def print_live_sts(
@@ -193,9 +219,6 @@ def print_live_sts(
     print("\nSTS API fields (GET /cars, read only):")
     try:
         refuse_while_operating(operating, "read")
-        gen, why = seed_helpers()
-        if gen is None:
-            raise LiveStsError(f"cannot check: {why}")
         live = fetch()
     except LiveStsError as err:
         print(f"  Cannot check the STS API: {err}")
@@ -206,9 +229,10 @@ def print_live_sts(
     dups = sorted({m for m in seen if marks.count(m) > 1})
     if dups:
         print(f"  Duplicate reporting marks in the STS: {' '.join(dups)}")
-    print_diffs(live_sts_diffs(rows, live.cars, set(gen.PASSENGER_TYPES)), show_all)
-    repo_marks = {f"{a['roadName']}{a['roadNumber']}" for a in expected_cars(rows, frozenset()).values()}
-    extra = sorted(seen - repo_marks)
+    print_diffs(live_sts_diffs(rows, live.cars), show_all)
+    other = compared_remarks(live.cars)[1]
+    print(f"  Remarks not in the '<Type> <length>ft' form, not compared: {' '.join(other) or 'none'}")
+    extra = sorted(seen - sts_cars_want(rows).keys())
     print(f"  In the live STS, not in the repository: {' '.join(extra) or 'none'}")
     return 0
 

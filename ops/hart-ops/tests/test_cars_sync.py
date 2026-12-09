@@ -17,7 +17,6 @@ from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
 
-import car_repo  # noqa: E402
 import car_sync  # noqa: E402
 from car_live_sts import LiveCar, LiveCars  # noqa: E402
 
@@ -85,15 +84,12 @@ class SyncTests(unittest.TestCase):
         self.tmp = Path(tmp.name)
         self.ops = self.tmp / "ops.xml"
         self.ops.write_text(OPS_OLD)
-        self.gen = types.SimpleNamespace(PASSENGER_TYPES=set())
         (self.tmp / "backups").mkdir()
         self.api = FakeApi(self.tmp / "backups")
         self.stack = contextlib.ExitStack()
         self.addCleanup(self.stack.close)
         env = self.stack.enter_context(unittest.mock.patch.dict(os.environ, {}))
         self.stack.enter_context(unittest.mock.patch.object(car_sync, "read_rows", lambda: ([ROW], [])))
-        self.stack.enter_context(unittest.mock.patch.object(car_sync, "seed_helpers", lambda: (self.gen, None)))
-        self.stack.enter_context(unittest.mock.patch.object(car_sync, "SEED_INPUTS", self.tmp / "no-seed"))
         self.stack.enter_context(unittest.mock.patch.object(car_sync, "OPS_MERGED", self.tmp / "ops.xml"))
         self.pi_problems = []
         self.stack.enter_context(
@@ -175,22 +171,6 @@ class SyncTests(unittest.TestCase):
         self.assertIn("only edits the repo roster", err)
         self.assertEqual(other.read_text(), OPS_OLD)
 
-    def test_missing_seed_folder_refuses_before_the_ops_edit(self):
-        seed = self.tmp / "seed"
-        seed.mkdir()
-        (seed / car_repo.MERGED.name).write_text(
-            '<operations-config><cars><car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" '
-            'length="40" color="Black"/></cars></operations-config>'
-        )
-        row = dict(ROW, notes="CarImagesFinal/x.png")
-        self.stack.enter_context(unittest.mock.patch.object(car_sync, "read_rows", lambda: ([row], [])))
-        self.stack.enter_context(unittest.mock.patch.object(car_sync, "SEED_INPUTS", seed))
-        self.stack.enter_context(unittest.mock.patch.object(car_sync, "METADATA", self.tmp / "absent.csv"))
-        rc, _, err = self.run_sync(apply=True)
-        self.assertEqual(rc, 2)
-        self.assertIn("Master file is missing", err)
-        self.assertEqual(self.ops.read_text(), OPS_OLD)
-
     def test_operating_flag_refuses_before_any_write(self):
         self.operating = "owner is operating"
         rc, _, err = self.run_sync(apply=True, live_sts=True, sts_url=LIVE_URL)
@@ -227,25 +207,19 @@ class SyncTests(unittest.TestCase):
         self.assertIn("Nothing to do", out)
         self.assertEqual(self.api.calls, [])
 
-    def test_seed_copies_are_refreshed_through_the_seed_copy_functions(self):
-        seed = self.tmp / "seed"
-        seed.mkdir()
-        (seed / car_repo.MERGED.name).write_text(
-            '<operations-config><cars><car id="NW2" roadName="NW" roadNumber="2" type="Flatcar" '
-            'length="40" color="Black"/></cars></operations-config>'
-        )
-        row = dict(ROW, notes="CarImagesFinal/x.png")
-        self.stack.enter_context(unittest.mock.patch.object(car_sync, "read_rows", lambda: ([row], [])))
-        self.stack.enter_context(unittest.mock.patch.object(car_sync, "SEED_INPUTS", seed))
+    def test_the_sts_seed_copies_are_not_a_sync_target(self):
+        rc, out, _ = self.run_sync(live_sts=True, sts_url=LIVE_URL)
+        self.assertEqual(rc, 0)
+        self.assertNotIn("seed", out)
+        self.assertFalse(hasattr(car_sync, "SEED_INPUTS"))
+
+    def test_a_descriptive_live_remark_is_never_overwritten(self):
         self.ops.write_text(OPS_OLD.replace('length="50"', 'length="52"'))
-        with (
-            unittest.mock.patch("build_car_roster_sor.main") as build,
-            unittest.mock.patch.object(car_sync, "sync_seed_copies") as copy,
-        ):
-            rc, out, _ = self.run_sync(apply=True)
-        self.assertEqual(rc, 0, out)
-        build.assert_called_once()
-        copy.assert_called_once_with(seed, car_repo.SEED_COPIES)
+        self.live[0]["remarks"] = "MOW crane car"
+        rc, out, _ = self.run_sync(apply=True, live_sts=True, sts_url=LIVE_URL)
+        self.assertEqual(rc, 0)
+        self.assertIn("Nothing to do", out)
+        self.assertEqual(self.api.writes(), [])
 
 
 if __name__ == "__main__":
