@@ -22,6 +22,7 @@ hartlib.root.use("tools/agent", "tools/audit")
 
 import report_cards as rc  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
+import report_cards_v2_table as tables  # noqa: E402
 import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -194,6 +195,17 @@ def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
     return problems
 
 
+def scored_for(card: str, kept: Path = KEPT) -> Any:
+    def scored(point: Mapping[str, Any]) -> tuple[dict[str, float], dict[str, Any]]:
+        prov = point["provenance"]
+        got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        rubric, _ = load(kept / "rubrics" / f"{prov['rubric']}.toml")
+        measures = flat(got)
+        return measures, score(measures, rubric)[card]
+
+    return scored
+
+
 def show(cards: Mapping[str, Any]) -> None:
     for card, c in cards.items():
         value = "-" if c["value"] is None else f"{c['value']:.3f}"
@@ -208,7 +220,7 @@ def show(cards: Mapping[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=("measure", "score", "record", "verify"))
+    ap.add_argument("command", choices=("measure", "score", "record", "verify", "tables"))
     ap.add_argument("--label", help="record: what changed, for the score's label")
     ap.add_argument("file", nargs="?")
     ap.add_argument("--skip-window", action="store_true")
@@ -219,6 +231,10 @@ def main(argv: list[str] | None = None) -> int:
         problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
         print("\n".join(problems) or "v2 scores: each one matches its kept measures and rubric")
         return 1 if problems else 0
+    if args.command == "tables":
+        done = tables.refresh(SCORES, scored_for)
+        print("area tables rebuilt: " + (", ".join(done) or "none changed"))
+        return 0
     if args.command == "record" and not args.label:
         ap.error("record needs --label")
     rubric, rubric_hash = load()
@@ -237,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
         done = record_points(got, cards, rec["provenance"], args.label)
         if done:
             keep(got, RUBRIC, rec["provenance"])
+            tables.refresh(SCORES, scored_for)
         print("recorded in scores.json: " + (", ".join(done) or "no point (none complete, or none higher today)"))
     return 0
 

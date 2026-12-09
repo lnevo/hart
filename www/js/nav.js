@@ -85,7 +85,7 @@
   }
 
   // Light or dark (js/theme.js, loaded in <head>; without it the controls are left out). The header button switches
-  // between the two; the menu's Colours row adds Device, which follows the device's setting.
+  // between the two; the menu's Colors row adds Device, which follows the device's setting.
   function themeButtonHtml() {
     if (!window.HARTTheme || !window.HARTTheme.shown) return "";
     return (
@@ -100,8 +100,8 @@
   function themeChoiceHtml() {
     if (!window.HARTTheme || !window.HARTTheme.live) return "";
     return (
-      '<div class="theme-choice" role="group" aria-label="Colours">' +
-      '<span class="theme-choice-label" aria-hidden="true">Colours</span>' +
+      '<div class="theme-choice" role="group" aria-label="Colors">' +
+      '<span class="theme-choice-label" aria-hidden="true">Colors</span>' +
       '<button type="button" data-theme-choice="light" aria-pressed="false">Light</button>' +
       '<button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>' +
       '<button type="button" data-theme-choice="device" aria-pressed="false">Device</button></div>'
@@ -116,7 +116,7 @@
     function sync() {
       var dark = T.effective() === "dark";
       toggle.setAttribute("aria-pressed", dark ? "true" : "false");
-      toggle.title = dark ? "Dark colours on. Switch to light." : "Light colours on. Switch to dark.";
+      toggle.title = dark ? "Dark colors on. Switch to light." : "Light colors on. Switch to dark.";
       var chosen = T.choice();
       for (var i = 0; i < choices.length; i++) {
         choices[i].setAttribute("aria-pressed", choices[i].getAttribute("data-theme-choice") === chosen ? "true" : "false");
