@@ -16,6 +16,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent")
 import wt_place  # noqa: E402
 
+A1, B2, C3, D4, E5 = (f"agent-a{n}{'0' * 14}f" for n in range(5))
+
 
 class WtPlace(unittest.TestCase):
     def setUp(self) -> None:
@@ -39,27 +41,32 @@ class WtPlace(unittest.TestCase):
         self.assertEqual(wt_place.problem(self.main), "")
 
     def test_a_subagents_worktree_refuses_and_points_to_make_note(self) -> None:
-        for folder, branch in (("agent-a1", "worktree-agent-a1"), ("agent-b2", "agent/claude/agent-b2")):
-            found = wt_place.problem(self.tree(folder, branch))
+        for name, branch in ((A1, f"worktree-{A1}"), (B2, f"agent/claude/{B2}")):
+            found = wt_place.problem(self.tree(name, branch))
             self.assertIn("refused", found)
             self.assertIn("make note PROJECT=<p> LANE=<id>", found)
             self.assertIn("Lane <id> of wiki/projects/<p>.md", found)
 
     def test_a_subagents_folder_refuses_with_a_renamed_branch_or_a_detached_head(self) -> None:
-        renamed = self.tree("agent-c3", "agent/claude/report-card-ratchet-rc-l1")
+        renamed = self.tree(C3, "agent/claude/report-card-ratchet-rc-l1")
         self.assertIn("refused", wt_place.problem(renamed))
-        detached = self.main / ".claude/worktrees" / "agent-d4"
+        detached = self.main / ".claude/worktrees" / D4
         self.git("worktree", "add", "-q", "--detach", str(detached))
         found = wt_place.problem(detached)
         self.assertIn("refused", found)
         self.assertIn("detached HEAD", found)
 
     def test_an_agent_branch_refuses_in_any_folder(self) -> None:
-        self.assertIn("refused", wt_place.problem(self.tree("renamed-folder", "worktree-agent-e5")))
+        self.assertIn("refused", wt_place.problem(self.tree("renamed-folder", f"worktree-{E5}")))
 
     def test_a_named_lane_or_harness_worktree_passes(self) -> None:
         for folder, branch in (("hk-l10", "agent/claude/hk-l10"), ("wf_x-1", "worktree-wf_x-1")):
             self.assertEqual(wt_place.problem(self.tree(folder, branch)), "")
+
+    def test_a_make_wt_topic_that_starts_with_agent_passes(self) -> None:
+        # why: HK-L10 review finding 2: make wt made agent/claude/agent-docs-ratchet in folder agent-docs-ratchet
+        for topic in ("agent-docs-ratchet", "agent-a1", "agent-abcdef0123456789x"):
+            self.assertEqual(wt_place.problem(self.tree(topic, f"agent/claude/{topic}")), "")
 
     def test_a_folder_git_cannot_read_refuses(self) -> None:
         with tempfile.TemporaryDirectory() as bare:
