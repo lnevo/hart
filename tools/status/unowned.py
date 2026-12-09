@@ -4,6 +4,7 @@ import os
 import subprocess
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -145,8 +146,41 @@ def finish(
         ln.what = lane_what(ln, titles)
         if ln.status == "queued" and ln.prs and set(ln.prs) <= shut:
             ln.status = "done"  # why: a one-off PR closed unmerged ends its lane; work.apply_lane_prs leaves it queued
-    if not any(ln.status in OPEN for ln in p.lanes):
-        projects.remove(p)  # why: the owner watches it only while it has open work; it is never shown as done
+
+
+def settle(projects: list[Any], now: datetime) -> None:
+    # why: decision 3: running while a lane is open; done with that episode's lanes until the local day ends
+    p = next((x for x in projects if x.id == ID), None)
+    if p is None:
         return
-    p.title, p.page, p.goal, p.status = TITLE, "", GOAL, "running"
+    if any(ln.status in OPEN for ln in p.lanes):
+        p.status = "running"  # why: the next carrier reopens it (reconcile.py writes the project event too)
+    elif closed_today(p, now):
+        p.status, p.lanes = "done", episode_lanes(p)
+    else:
+        projects.remove(p)  # why: decision 3 of wiki/projects/housekeeping-rest.md: hidden after the day it closed
+        return
+    p.title, p.page, p.goal = TITLE, "", GOAL
     p.coordinator, p.claims, p.questions, p.waits = "", [], [], ""
+
+
+def when(ts: str) -> datetime | None:
+    try:
+        return datetime.fromisoformat(ts).astimezone()  # why: aware, so times with and without an offset compare
+    except (TypeError, ValueError):
+        return None
+
+
+def closed_today(p: Any, now: datetime) -> bool:
+    # why: reconcile.py writes "project unowned status=done" when the last lane loses its carrier
+    ended = when(p.ended) if p.status == "done" else None
+    return ended is not None and ended.astimezone(now.tzinfo).date() == now.date()
+
+
+def episode_lanes(p: Any) -> list[Any]:
+    # why: the lanes since the project last opened, the episode that closed; earlier ones are history
+    opened = [
+        at for e in p.timeline if e.get("kind") == "project" and e.get("status") == "running" if (at := when(e["at"]))
+    ]
+    start = max(opened, default=None)
+    return [ln for ln in p.lanes if start is None or ((at := when(ln.updated)) is not None and at >= start)]

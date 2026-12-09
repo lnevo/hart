@@ -159,15 +159,18 @@ class LaneRun(unittest.TestCase):
         self.assertEqual(("merged", "merged"), self.states(), "the sweep removed the harness worktree")
         self.assertTrue(out["result"][0]["ready"])
 
-    def test_a_build_note_with_no_pr_stops_running_once_its_eta_passed(self) -> None:
+    def test_a_build_note_with_no_pr_stops_running_when_the_reconciler_ends_it(self) -> None:
+        # why: lane HK-L5: portal and orient read lane_truth's rule through reconcile.py's events, not the ETA alone
         calls = {c["label"]: c["prompt"] for c in self.run_lane()["calls"]}
         self.note(calls["build S9"])
         self.assertEqual(("running", "running"), self.states())
         (build,) = self.read()
         due = datetime.fromisoformat(work.eta_at(build["eta"], build["at"]))
-        self.assertEqual(("running", "running"), self.states(due - timedelta(minutes=1)), "ETA not yet passed")
-        for later in (due + timedelta(minutes=1), events.now() + timedelta(days=3)):
-            self.assertEqual(("none", "none"), self.states(later), f"no PR, no end event, {later:%a %H:%M}")
+        self.assertEqual(("running", "running"), self.states(due + timedelta(minutes=1)), "ETA passed, no end event")
+        events.append(
+            "lane", "no PR, the worktree is gone", project=PROJECT, lane="S9", status="done", source="reconcile"
+        )
+        self.assertEqual(("done", "none"), self.states())
 
     def test_a_merge_event_ends_a_lane_only_a_build_note_started(self) -> None:
         calls = {c["label"]: c["prompt"] for c in self.run_lane()["calls"]}

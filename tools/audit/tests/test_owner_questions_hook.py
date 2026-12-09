@@ -67,7 +67,8 @@ class Hook(unittest.TestCase):
     def test_a_missing_tool_never_blocks_the_prompt(self) -> None:
         done = self.run_hook("s-1", {**self.env, "CLAUDE_PROJECT_DIR": str(self.folder)})
         self.assertEqual((done.returncode, done.stdout), (0, ""))
-        self.assertIn("owner_questions: no list", done.stderr)
+        self.assertIn("owner_questions: no decisions list", done.stderr)
+        self.assertIn("owner_questions: no owner_notify list", done.stderr)
 
 
 if __name__ == "__main__":

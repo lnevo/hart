@@ -113,14 +113,10 @@ def write(dest: Path, obj: Any) -> None:
 def portal_notice(work_json: Path) -> list[str]:
     try:
         data = json.loads(work_json.read_text(encoding="utf-8"))
-        now = work.events.now()
         import owner_notify
 
-        def show(notice: owner_notify.Notice) -> None:
-            # why: summary.json, built next from this file, puts it under Needs attention; no GitHub on the way
-            write(work_json, data | {"github_notice": notice.key})
-
-        return owner_notify.after_build(data.get("github") is True, now, show)
+        # why: the stamp owner_notify.py check reads to raise portal-stale
+        return owner_notify.after_build(data.get("github") is True, work.events.now())
     except (
         Exception,
         SystemExit,
