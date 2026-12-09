@@ -1,7 +1,3 @@
-"""tools/pipeline/snapshot_outputs.py: compare on snapshot folders (identical, changed, added, removed, step results),
-the manifest read back, the output list it derives from the manifests and the map, and a snapshot of a scratch repo
-that leaves the repo's git status as it was. Offline and fast: the build steps here are stubs."""
-
 from __future__ import annotations
 
 import contextlib
@@ -35,7 +31,6 @@ def write(root: Path, files: dict[str, bytes]) -> None:
 
 
 def git(cwd: Path, *args: str) -> str:
-    """git in a scratch repo, with no GIT_* variable from the caller (a hook's GIT_DIR would aim it elsewhere)."""
     done = subprocess.run(
         ["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
         cwd=cwd,
@@ -224,9 +219,6 @@ class OutputListTest(unittest.TestCase):
 
 
 class SnapshotTest(unittest.TestCase):
-    """A snapshot of a scratch repo with stub build steps: the outputs and changed files are kept, and the repo's
-    git status, its HEAD and its worktree list stay as they were."""
-
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -270,7 +262,7 @@ class SnapshotTest(unittest.TestCase):
         again = self.tmp / "again"
         with contextlib.redirect_stdout(io.StringIO()):
             S.snapshot(self.repo, again, steps=steps, outputs=lambda copy: ["out"])
-        # the same files, but the step that failed in both still makes the compare fail
+        # why: the same files, but the step that failed in both still makes the compare fail
         self.assertEqual(
             S.compare(dest, again), ["step broken: failed (exit 1) in both A and B, so neither holds what it builds"]
         )

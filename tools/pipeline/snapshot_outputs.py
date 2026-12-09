@@ -1,61 +1,5 @@
 #!/usr/bin/env python3
-"""snapshot_outputs.py
-
-Snapshot every generated output a code move could change, and compare two snapshots byte for byte (Lane W0 of
-wiki/projects/platform-modularity.md). A move PR shows the compare of a snapshot of its base and one of its head.
-
-    python3 tools/pipeline/snapshot_outputs.py snapshot DIR [--rev REV] [--package] [--keep]
-    python3 tools/pipeline/snapshot_outputs.py compare A B
-
-snapshot rebuilds the outputs of one commit (REV, default HEAD) in a temporary copy and keeps them in DIR, which
-must be empty or missing. It rebuilds rather than copies the checkout's files: a move that changes an output shows
-only when the output is built again, and the checkout's own files are whatever the last build left. The copy is a
-`git clone --shared` of the checkout in a temporary folder, at REV, so the checkout, its index, its worktree list and
-its files are never written; uncommitted changes are not in the snapshot (when REV is HEAD it says how many tracked
-paths are uncommitted, submodule pointers left out). Every git and step command runs with no GIT_* variable from the
-caller (clean_env: a hook's GIT_DIR would point it at another repo). In the copy:
-the schematic-maps plugin is a clone of the checkout's submodule at the commit's pin (no plugin there: the panels
-step is skipped, and the snapshot says so), refs/remotes/origin/main is the checkout's origin/main (the draft
-publish step reads main's published files), ops/hart-ops/.venv links to the checkout's when it has one, and the
-cache (.cache/hart in the copy, unless HART_CACHE_DIR is set) starts cold. The copy is removed afterwards; --keep
-leaves it and prints its path.
-
-The build steps (BUILD_STEPS), in this order, each in the copy:
-    panels         bash tools/schematic/build_panels.sh --full, what `make panels FULL=1` runs
-    publications   bash tools/ops/rebuild_publications.sh, what `make publications` runs
-    site-data      python3 www/scripts/site_views.py, what `make site-data` runs
-    package        with --package only: bash tools/hosts/sync_hart_package.sh --stage-only DIR/package, the host
-                   packages built and kept in DIR/package/pi and DIR/package/win; nothing is sent and no host is asked
-Every step runs, and one that fails is recorded with its exit code (DIR/logs/<step>.log holds its output); snapshot
-then exits 1, with what was built still kept. A step that is skipped (the panels step with no plugin) also makes it
-exit 1, naming why: the snapshot is incomplete. The output list is worked out before the steps; when it cannot be
-(the copy's map or site_views.py fails), an "outputs" step is recorded as failed, the files git status shows changed
-are still kept, snapshot.json is still written, and snapshot exits 1. The steps run with HART_SML_AUTO_DISCOVER=0 (the panels step never
-starts PanelPro), SCHEMATIC_REQUIRED=1, HART_TABLES and SCHEMATIC_PLUGIN unset, and fixed HART_DEPLOY_* facts, so
-the package's cats/deploy_stamp.txt names no commit, date or machine.
-
-What is kept, under DIR/outputs/<repo path> (output_paths; no list here names an output by hand except PARKED):
-    - every output of every step of tools/pipeline/panels.toml, the panels manifest build_panels.sh runs (globs
-      matched in the copy): tables.xml, both CATS desks, the schematic draft and station sheets, the layer files
-    - every box the copy's pipeline map (`python3 tools/ops/build_pipeline_map.py --json` run in the copy, so the
-      map is the commit's) draws a link to from the publications writers (PUBLICATION_WRITERS): docs/ops, the station map assets, www/data/crew.json
-    - every view `python3 www/scripts/site_views.py --list` names: the site's generated JSON and the map page
-    - PARKED: jmri/layouts/hart/ctc, the USS CTC machine's GUIObjects.xml and icons, kept as committed; its builder,
-      gen_ctc_track_plan.py, is parked with it and no step runs it
-    - any other file the steps changed or added in the copy (git status there), so an output no list names is
-      still kept
-DIR/snapshot.json lists each kept file (path under DIR, size, sha256), the commit, each step's result and any
-tracked file a step deleted, so a later compare needs neither a rebuild nor the files.
-
-compare takes two snapshot folders, or a folder and a snapshot.json, or two snapshot.json files: it exits 0 when both
-hold the same files with the same bytes, the same step results and the same deleted files, and 1 otherwise, naming
-each file added, removed or changed (2: a side is not a snapshot). A step that is not "ok" on either side is a
-difference too, even when both sides failed or skipped it alike: two incomplete snapshots prove nothing. logs/,
-snapshot.json and the files snapshot never keeps (SKIP_PARTS, .pyc) are not compared as files.
-
-A Makefile target is to follow (the coordinator adds it): `make snapshot DIR=<folder> [REV=<rev>] [PACKAGE=1]` and
-`make snapshot-compare A=<folder> B=<folder>`, the snapshot under a heavy slot (tools/agent/capacity.py heavy --).
-"""
+"""Snapshot and byte-compare every generated output: ADR-044, Lane W0 of wiki/projects/platform-modularity.md."""
 
 from __future__ import annotations
 
@@ -91,20 +35,19 @@ PLUGIN = "external/model-railroad-skills"
 VENV = "ops/hart-ops/.venv"
 PANELS_TOML = "tools/pipeline/panels.toml"
 SITE_VIEWS = "www/scripts/site_views.py"
-# the map boxes that write the publications: make publications' script, the folder of scripts it runs, and the
-# crew.json writer it runs last
+# why: the map boxes that write the publications: make publications' script, its scripts folder, the crew.json writer
 PUBLICATION_WRITERS = (
     "tools/ops/rebuild_publications.sh",
     "ops/hart-ops/publications",
     "ops/hart-ops/publications/build_crew_json.py",
 )
-# kept as committed: no step builds it while the USS CTC machine is parked (map box jmri/layouts/hart/ctc)
+# why: kept as committed: no step builds it while the USS CTC machine is parked (map box jmri/layouts/hart/ctc)
 PARKED = ("jmri/layouts/hart/ctc",)
 MAP_BUILDER = "tools/ops/build_pipeline_map.py"
 DESCRIPTION = "Snapshot every generated output of a commit into a folder, or compare two snapshots byte for byte."
-# never kept or compared: Python's caches, Finder's files, and a git folder a glob's walk would enter
+# why: never kept or compared: Python's caches, Finder's files, and a git folder a glob's walk would enter
 SKIP_PARTS = frozenset({"__pycache__", ".DS_Store", ".git"})
-# the facts the package's deploy stamp is written from (tools/hosts/deploy/common.sh deploy_facts), fixed
+# why: the facts the package's deploy stamp is written from (tools/hosts/deploy/common.sh deploy_facts), fixed
 DEPLOY_FACTS = {
     "HART_DEPLOY_COMMIT": "snapshot",
     "HART_DEPLOY_BRANCH": "snapshot",
@@ -118,13 +61,13 @@ DEPLOY_FACTS = {
 
 
 class SnapshotError(Exception):
-    """A snapshot that cannot be made or read; the message says why."""
+    pass
 
 
 @dataclass(frozen=True)
 class BuildStep:
     name: str
-    argv: tuple[str, ...]  # run in the copy; {package} is DIR/package
+    argv: tuple[str, ...]
     needs_plugin: bool = False
 
 
@@ -139,29 +82,25 @@ PACKAGE_STEP = BuildStep("package", ("bash", "tools/hosts/sync_hart_package.sh",
 @dataclass(frozen=True)
 class StepResult:
     name: str
-    status: str  # "ok", "failed" or "skipped"
+    status: str
     exit: int | None = None
     seconds: float = 0.0
     why: str = ""
 
     def outcome(self) -> tuple[str, int | None]:
-        """What compare compares: not the time a step took."""
         return self.status, self.exit
 
 
 @dataclass
 class Snapshot:
-    """What snapshot.json holds."""
-
     commit: str
-    files: dict[str, tuple[int, str]] = field(default_factory=dict)  # path under DIR -> (size, sha256)
+    files: dict[str, tuple[int, str]] = field(default_factory=dict)
     steps: list[StepResult] = field(default_factory=list)
-    deleted: list[str] = field(default_factory=list)  # tracked files a step deleted in the copy
-    uncommitted: int = 0  # uncommitted tracked paths in the checkout, not in the snapshot
+    deleted: list[str] = field(default_factory=list)
+    uncommitted: int = 0
 
 
 def clean_env() -> dict[str, str]:
-    """This process's environment without GIT_* variables, for every git and step command."""
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
@@ -185,8 +124,6 @@ def _kept(rel: str) -> bool:
 
 
 def files_under(root: Path, rel: str) -> list[str]:
-    """The files at repo path `rel` in `root`: the file itself, every file in a folder (sorted), or the files a
-    manifest glob matches; [] when nothing is there."""
     if manifest.is_glob(rel):
         head = rel[: min(rel.index(c) for c in "*?" if c in rel)].rpartition("/")[0]
         pattern = manifest.glob_regex(rel)
@@ -200,11 +137,7 @@ def files_under(root: Path, rel: str) -> list[str]:
     return sorted(p for p in found if _kept(p))
 
 
-# ---- the output list -------------------------------------------------------------------------------------------
-
-
 def panel_outputs(panels_toml: Path) -> list[str]:
-    """Every output path or glob of every step of a panels manifest, in file order (read as manifest.py reads it)."""
     try:
         data, _shown = manifest.read(panels_toml)
     except manifest.ManifestError as err:
@@ -219,8 +152,6 @@ def panel_outputs(panels_toml: Path) -> list[str]:
 
 
 def map_graph(copy: Path) -> dict[str, Any]:
-    """The copy's pipeline map as its own builder derives it (--json, run in the copy with the copy's hartlib): the
-    builder's root is fixed when it is imported, so it cannot be loaded here for another checkout."""
     done = subprocess.run(
         [sys.executable, MAP_BUILDER, "--json"], cwd=copy, env=clean_env(), capture_output=True, text=True, check=False
     )
@@ -236,8 +167,6 @@ def map_graph(copy: Path) -> dict[str, Any]:
 
 
 def written_by(graph: dict[str, Any], writers: Iterable[str]) -> list[str]:
-    """The paths of the boxes the map links to from the boxes at `writers`: links with no side (a side link carries
-    no content) to a box that is not itself a script."""
     nodes = {n["id"]: n for n in graph["nodes"]}
     ids = {n["id"] for n in graph["nodes"] if n.get("path") in set(writers)}
     out: list[str] = []
@@ -250,12 +179,10 @@ def written_by(graph: dict[str, Any], writers: Iterable[str]) -> list[str]:
 
 
 def publication_outputs(copy: Path) -> list[str]:
-    """The publications' outputs, from the copy's pipeline map."""
     return written_by(map_graph(copy), PUBLICATION_WRITERS)
 
 
 def site_view_outputs(copy: Path) -> list[str]:
-    """The site's generated views, as the copy's site_views.py lists them."""
     done = subprocess.run(
         [sys.executable, SITE_VIEWS, "--list"], cwd=copy, env=clean_env(), capture_output=True, text=True, check=False
     )
@@ -265,7 +192,6 @@ def site_view_outputs(copy: Path) -> list[str]:
 
 
 def output_paths(copy: Path) -> list[str]:
-    """Every output path or glob snapshot keeps for the commit checked out at `copy` (module docstring)."""
     paths: list[str] = []
     for group in (panel_outputs(copy / PANELS_TOML), publication_outputs(copy), site_view_outputs(copy), PARKED):
         paths += [p for p in group if p not in paths]
@@ -273,7 +199,6 @@ def output_paths(copy: Path) -> list[str]:
 
 
 def changed_in(copy: Path, ignore: Iterable[str] = ()) -> tuple[list[str], list[str]]:
-    """The files git status shows changed or added in `copy`, and those deleted; submodules and `ignore` left out."""
     text = git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=all", cwd=copy)
     words = text.split("\0")
     changed: list[str] = []
@@ -287,32 +212,24 @@ def changed_in(copy: Path, ignore: Iterable[str] = ()) -> tuple[list[str], list[
             continue
         code, path = entry[:2], entry[3:]
         if "R" in code or "C" in code:
-            i += 1  # the old path follows a rename or copy
+            i += 1  # why: the old path follows a rename or copy
         if path in skip or not _kept(path):
             continue
         (deleted if "D" in code else changed).append(path)
     return sorted(changed), sorted(deleted)
 
 
-# ---- the copy and the build ------------------------------------------------------------------------------------
-
-
 def resolve(source: Path, rev: str) -> str:
-    """The full commit id `rev` names in `source`."""
     return git("rev-parse", "--verify", f"{rev}^{{commit}}", cwd=source).strip()
 
 
 def uncommitted_paths(source: Path, commit: str) -> int:
-    """How many tracked paths in `source` differ from `commit`, when `commit` is its HEAD (else 0: the checkout's
-    edits say nothing about another commit); submodule pointers left out."""
     if commit != resolve(source, "HEAD"):
         return 0
     return len(git("status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all", cwd=source).splitlines())
 
 
 def make_copy(source: Path, commit: str, where: Path) -> tuple[Path, list[str]]:
-    """A clone of `source` at `commit` in `where`/repo, with the plugin, origin/main and the hart-ops venv as the module
-    docstring says. Returns the copy and the paths made in it that are not the commit's files."""
     copy = where / "repo"
     git("clone", "--quiet", "--shared", "--no-checkout", str(source), str(copy), cwd=where)
     git("-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", commit, cwd=copy)
@@ -342,7 +259,6 @@ def make_copy(source: Path, commit: str, where: Path) -> tuple[Path, list[str]]:
 
 
 def plugin_source(source: Path) -> Path | None:
-    """The git folder of the checkout's plugin submodule, or None when it is not checked out."""
     folder = source / PLUGIN
     if not (folder / ".git").exists():
         return None
@@ -380,7 +296,6 @@ def run_step(step: BuildStep, copy: Path, dest: Path) -> StepResult:
 
 
 def keep(copy: Path, paths: Iterable[str], dest: Path) -> dict[str, tuple[int, str]]:
-    """Copy each file at `paths` (repo paths or globs) from the copy to DEST/outputs; their entries for the manifest."""
     files: dict[str, tuple[int, str]] = {}
     for rel in paths:
         for f in files_under(copy, rel):
@@ -402,7 +317,6 @@ def snapshot(
     outputs: Callable[[Path], list[str]] = output_paths,
     keep_copy: bool = False,
 ) -> Snapshot:
-    """Build `steps` for `rev` of `source` in a temporary copy and keep `outputs` and every changed file in `dest`."""
     if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
         raise SnapshotError(f"{dest} is not an empty folder")
     commit = resolve(source, rev)
@@ -414,7 +328,7 @@ def snapshot(
     try:
         copy, made = make_copy(source, commit, where)
         shot = Snapshot(commit, uncommitted=uncommitted)
-        try:  # the list before the steps, from the commit's own files: a build that breaks it still keeps its files
+        try:  # why: the list before the steps, from the commit's own files: a build that breaks it still keeps its files
             paths = outputs(copy)
             listed = None
         except SnapshotError as err:
@@ -436,9 +350,6 @@ def snapshot(
             print(f"the copy is kept: {where / 'repo'}")
         else:
             shutil.rmtree(where, ignore_errors=True)
-
-
-# ---- the manifest and compare ----------------------------------------------------------------------------------
 
 
 def write_manifest(path: Path, shot: Snapshot) -> None:
@@ -473,8 +384,6 @@ def read_manifest(path: Path) -> Snapshot:
 
 
 def load_side(path: Path) -> tuple[Snapshot, Path | None]:
-    """A snapshot folder (its files read from disk, the steps from its manifest when it has one) or a snapshot.json;
-    the folder is returned for a byte compare."""
     if path.is_file():
         return read_manifest(path), None
     if not path.is_dir():
@@ -489,7 +398,6 @@ def load_side(path: Path) -> tuple[Snapshot, Path | None]:
 
 
 def compare(a: Path, b: Path) -> list[str]:
-    """One line per difference between snapshots `a` and `b`; [] when they are the same."""
     sa, da = load_side(a)
     sb, db = load_side(b)
     lines = [f"removed {p}" for p in sorted(sa.files.keys() - sb.files.keys())]
@@ -547,7 +455,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def snapshot_exit(shot: Snapshot, logs: Path) -> int:
-    """1, naming each step that failed or was skipped and why, when the snapshot is incomplete; else 0."""
     bad = [s for s in shot.steps if s.status != "ok"]
     for s in bad:
         why = s.why or f"its log is {logs / f'{s.name}.log'}"
