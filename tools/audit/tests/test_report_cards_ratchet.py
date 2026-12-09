@@ -1,0 +1,246 @@
+"""Report cards v2 recorded on improvement, a drop fixed or decided: wiki/projects/report-card-ratchet.md."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent", "tools/audit")
+
+import report_cards_cadence as cadence  # noqa: E402
+import report_cards_ratchet as ratchet  # noqa: E402
+import report_cards_v2 as v2  # noqa: E402
+
+TODAY = date(2026, 12, 9)
+RUBRIC = (
+    "[data.Drift]\ndrift_clean_share = [[1, 10], [0.5, 5]]\n[data.Keys]\nretired_key_problems = [[0, 10], [5, 5]]\n"
+    "[ux.Links]\nux_links = [[10, 10], [0, 0]]\n"
+)
+
+
+def got(drift: float, retired: float = 0, ux: float = 10) -> dict:
+    # why: drift is a window measure (not code), retired_key_problems a tree measure (code), ux_links a machine one
+    return {"commit": "c" * 40, "window": None,
+            "measures": {"tree": {"retired_key_problems": retired}, "window": {"drift_clean_share": drift},
+                         "machine": {"ux_links": ux}}}  # fmt: skip
+
+
+def category(card: str, point: dict) -> str:
+    return (
+        f'    {{\n      "id": "{card}",\n      "scores": [\n        {json.dumps(point)}\n      ],\n      "x": 1\n    }}'
+    )
+
+
+class Record(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.kept, self.out = self.dir / "kept", self.dir / "out"
+        self.rubric_file = self.dir / "r.toml"
+        self.rubric_file.write_text(RUBRIC, encoding="utf-8")
+        self.rubric, digest = v2.load(self.rubric_file)
+        base = got(0.8)  # why: Drift 8.0 and Keys 10.0 give the card 9.0
+        prov = v2.provenance(base, digest)
+        v2.keep(base, self.rubric_file, prov, self.kept)
+        last = {"date": "2026-12-08", "value": 9.0, "label": "start", "method": "v2", "provenance": prov}
+        self.scores = self.dir / "scores.json"
+        ux_last = {**last, "value": 10.0}
+        cats = category("data", last) + ",\n" + category("ux", ux_last)
+        self.scores.write_text('{\n  "categories": [\n' + cats + "\n  ]\n}\n", encoding="utf-8")
+        self.base = ratchet.baseline(last)
+        for name, value in (
+            ("SCORES", self.scores),
+            ("KEPT", self.kept),
+            ("OUT", self.out),
+            ("RUBRIC", self.rubric_file),
+        ):
+            patch = mock.patch.object(v2, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def record(self, measured: dict, day: date = TODAY, label: str = "test") -> v2.Recorded:
+        cards = v2.score(v2.flat(measured), self.rubric)
+        _, digest = v2.load(self.rubric_file)
+        return v2.record_points(measured, cards, v2.provenance(measured, digest), label, day)
+
+    def points(self) -> list[dict]:
+        return json.loads(self.scores.read_text())["categories"][0]["scores"][1:]
+
+    def test_a_higher_value_is_recorded(self) -> None:
+        self.assertEqual(["data 9.5"], self.record(got(0.9)).points)
+        self.assertEqual([(9.5, "test")], [(p["value"], p["label"]) for p in self.points()])
+
+    def test_an_equal_value_is_not_recorded(self) -> None:
+        done = self.record(got(0.8))
+        self.assertEqual(([], []), (done.points, done.drops))
+        self.assertEqual([], self.points())
+
+    def test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell(self) -> None:
+        done = self.record(got(0.7))
+        self.assertEqual([], done.points)
+        self.assertEqual([], self.points())
+        drop = done.drops[0]
+        want = ("data", 8.5, 9.0, ("drift_clean_share",), False)
+        self.assertEqual(want, (drop.card, drop.value, drop.last, drop.measures_fell, drop.code))
+        self.assertEqual("2026-12-09", drop.seen)
+
+    def test_a_drop_on_the_day_of_the_last_point_is_not_recorded(self) -> None:
+        self.record(got(0.9))
+        self.assertEqual([], self.record(got(0.899)).points)
+        self.assertEqual([9.5], [p["value"] for p in self.points()])
+
+    def test_an_accept_row_records_the_drop_with_its_reason_and_is_then_spent(self) -> None:
+        (self.kept / "drops.csv").write_text(
+            ",".join(ratchet.COLUMNS) + f"\n2026-12-09,data,drift_clean_share,{self.base},accept,data source retired\n"
+        )
+        self.assertEqual(["data 8.5"], self.record(got(0.7)).points)
+        self.assertEqual("data source retired", self.points()[-1]["label"])
+        done = self.record(got(0.6))  # why: the row's baseline is no longer the last point
+        self.assertEqual(([], 1), (done.points, len(done.drops)))
+
+    def test_a_fix_or_reject_row_records_nothing(self) -> None:
+        for verdict in ("fix", "reject"):
+            (self.kept / "drops.csv").write_text(
+                ",".join(ratchet.COLUMNS) + f"\n2026-12-09,data,drift_clean_share,{self.base},{verdict},why\n"
+            )
+            done = self.record(got(0.7))
+            self.assertEqual(([], verdict), (done.points, done.drops[0].verdict))
+
+    def test_a_drop_not_caused_by_code_is_recorded_7_days_after_it_was_first_seen(self) -> None:
+        self.record(got(0.7))
+        self.assertEqual([], self.record(got(0.7), TODAY + timedelta(days=6)).points)
+        self.assertEqual(["data 8.5"], self.record(got(0.7), TODAY + timedelta(days=7)).points)
+        self.assertIn("first seen on 2026-12-09", self.points()[-1]["label"])
+        rows = ratchet.read_rows(self.kept / "drops.csv")
+        self.assertEqual([("data", "drift_clean_share", self.base, "accept")],
+                         [(r.card, r.measures_fell, r.baseline, r.verdict) for r in rows])  # fmt: skip
+
+    def test_a_drop_caused_by_code_is_never_recorded_by_the_7_day_rule(self) -> None:
+        self.record(got(0.8, retired=1))
+        done = self.record(got(0.8, retired=1), TODAY + timedelta(days=30))
+        self.assertEqual(
+            ([], True, ("retired_key_problems",)), (done.points, done.drops[0].code, done.drops[0].measures_fell)
+        )
+
+    def test_a_ux_drop_counts_as_caused_by_code_and_is_never_recorded_by_the_7_day_rule(self) -> None:
+        self.record(got(0.8, ux=9))
+        done = self.record(got(0.8, ux=9), TODAY + timedelta(days=30))
+        self.assertEqual([], done.points)
+        self.assertEqual([("ux", True, ("ux_links",))], [(d.card, d.code, d.measures_fell) for d in done.drops])
+
+    def test_an_incomplete_card_is_skipped(self) -> None:
+        measured = got(0.9)
+        del measured["measures"]["tree"]["retired_key_problems"]
+        done = self.record(measured)
+        self.assertEqual(([], []), (done.points, done.drops))
+
+    def test_two_runs_on_one_day_record_one_point(self) -> None:
+        self.assertEqual(["data 9.5"], self.record(got(0.9)).points)
+        self.assertEqual([], self.record(got(0.9)).points)
+        self.assertEqual(1, len(self.points()))
+
+    def test_a_row_with_an_unknown_verdict_stops_the_run(self) -> None:
+        (self.kept / "drops.csv").write_text(",".join(ratchet.COLUMNS) + f"\n2026-12-09,data,x,{self.base},open,why\n")
+        with self.assertRaises(ratchet.DropsError):
+            self.record(got(0.7))
+
+    def test_record_writes_the_result_the_daily_run_reads_and_keeps_the_measures(self) -> None:
+        measured = got(0.9)
+        _, digest = v2.load(self.rubric_file)
+        rec = {
+            **measured,
+            "provenance": v2.provenance(measured, digest),
+            "cards": v2.score(v2.flat(measured), self.rubric),
+        }
+        result = self.dir / "result.json"
+        with mock.patch.object(v2.tables, "refresh", return_value=[]), mock.patch.object(v2, "date") as day:
+            day.today.return_value = TODAY
+            v2.record(rec, "daily run", result)
+        body = json.loads(result.read_text())
+        self.assertEqual((["data 9.5"], []), (body["points"], body["drops"]))
+        self.assertEqual(9.5, body["cards"]["data"]["value"])
+        self.assertEqual([], v2.verify(json.loads(self.scores.read_text()), self.kept))
+
+    def test_the_tracked_drops_file_has_its_columns(self) -> None:
+        self.assertEqual([], ratchet.read_rows(hartlib.root.REPO_ROOT / "docs/report-cards/drops.csv"))
+
+
+class Ship(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.main, self.out = Path(tmp.name) / "main", Path(tmp.name) / "out"
+        self.out.mkdir(parents=True)
+        self.calls: list[list[str]] = []
+
+    def fake(self, points: list[str], land_fails: bool = False, state: str = "OPEN"):  # noqa: ANN201
+        def run(cmd: list[str], cwd: Path, **_kw: object) -> subprocess.CompletedProcess[str]:
+            self.calls.append(cmd)
+            if cmd[:2] == ["make", "land"] and land_fails:
+                return subprocess.CompletedProcess(cmd, 1, "", "refused")
+            if cmd[:3] == ["gh", "pr", "view"]:
+                return subprocess.CompletedProcess(cmd, 0, state + "\n", "")
+            if cmd[:2] == ["python3", "tools/agent/worktrees.py"]:
+                (self.main / ".claude/worktrees" / cmd[3]).mkdir(parents=True)
+            if "--result" in cmd:
+                rec = {"provenance": {"commit": "abc"}, "cards": {}, "points": points, "drops": []}
+                Path(cmd[cmd.index("--result") + 1]).write_text(json.dumps(rec))
+            said = "PR #42 https://x (draft)\nhead 1\n" if cmd[:2] == ["make", "ready"] else ""
+            return subprocess.CompletedProcess(cmd, 0, said, "")
+
+        return run
+
+    def test_points_ship_with_make_ready_and_make_land(self) -> None:
+        rec = cadence.measure_and_ship(self.main, self.out, [], self.fake(["data 9.5"]))
+        self.assertEqual(42, rec["pr"])
+        made = [c[:2] for c in self.calls if c[0] == "make"]
+        self.assertEqual([["make", "ready"], ["make", "land"]], made)
+        self.assertIn("PR=42", self.calls[-1])
+        self.assertFalse(any(c[:3] == ["git", "worktree", "remove"] for c in self.calls))
+
+    def test_a_retry_after_make_land_failed_lands_the_same_pr_and_opens_no_second(self) -> None:
+        with self.assertRaises(cadence.ShipError):
+            cadence.measure_and_ship(self.main, self.out, [], self.fake(["data 9.5"], land_fails=True))
+        self.calls.clear()
+        rec = cadence.measure_and_ship(self.main, self.out, [], self.fake(["data 9.5"]))
+        self.assertEqual((42, ["data 9.5"]), (rec["pr"], rec["points"]))
+        self.assertEqual([["gh", "pr", "view"], ["make", "land", "PR=42"]], [c[:3] for c in self.calls])
+        self.assertFalse((self.out / cadence.PENDING).exists())
+
+    def test_a_pending_pr_that_merged_or_closed_is_dropped_and_the_run_measures_again(self) -> None:
+        (self.out / cadence.PENDING).write_text(json.dumps({"pr": 41, "rec": {}}))
+        rec = cadence.measure_and_ship(self.main, self.out, [], self.fake([], state="MERGED"))
+        self.assertNotIn("pr", rec)
+        self.assertFalse(any(c[:2] == ["make", "land"] for c in self.calls))
+        self.assertFalse((self.out / cadence.PENDING).exists())
+
+    def test_no_points_open_no_pr_and_remove_the_worktree(self) -> None:
+        rec = cadence.measure_and_ship(self.main, self.out, [], self.fake([]))
+        self.assertNotIn("pr", rec)
+        self.assertFalse(any(c[0] == "make" for c in self.calls))
+        self.assertTrue(any(c[:3] == ["git", "worktree", "remove"] for c in self.calls))
+
+    def test_the_daily_summary_carries_the_drops_for_make_orient(self) -> None:
+        drop = {"card": "code", "value": 9.495, "last": 9.5, "measures_fell": ["tested_share"], "code": True,
+                "baseline": "a/b/c", "seen": "2026-12-09", "verdict": ""}  # fmt: skip
+        rec = {"provenance": {"commit": "abc"}, "cards": {}, "points": [], "drops": [drop]}
+        cadence.daily(self.out, lambda: rec, TODAY)
+        lines = cadence.drop_lines(self.out)
+        self.assertEqual(1, len(lines))
+        self.assertIn("code fell 9.5 -> 9.495 against a/b/c (measures fell: tested_share; code", lines[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
