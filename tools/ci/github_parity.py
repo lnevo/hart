@@ -21,6 +21,7 @@ import hartlib.root
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/ci", "tools/audit")
 import data_tests
+from unit_env import unit_env
 from portal_inputs import ChangedFilesError, changed_files
 
 # why: test_check_ruff's hook test follows the imports of the hooks through these folders (#1762, #1767)
@@ -36,7 +37,7 @@ MAKE_ASSIGN = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=")
 def github_env(environ: Mapping[str, str], zone: str) -> dict[str, str]:
     words = re.split(r"(?<!\\)\s+", environ.get("MAKEFLAGS", ""))
     drop = set(MAKE_VARS) | {m.group(1) for w in words if (m := MAKE_ASSIGN.match(w))}
-    return {k: v for k, v in environ.items() if k not in drop} | ({"TZ": zone} if zone else {})
+    return {k: v for k, v in unit_env(environ).items() if k not in drop} | ({"TZ": zone} if zone else {})
 
 
 class Job(NamedTuple):

@@ -14,8 +14,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("tools/agent", "tools/ci")
 import capacity  # noqa: E402
+from unit_env import unit_env  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = "tools/agent/run_tests.py"
@@ -56,7 +57,7 @@ def unittest_argv(path: str, python: str = sys.executable, root: Path = ROOT) ->
 
 def run_here(paths: Sequence[str], run: Callable[[list[str]], int] | None = None, root: Path = ROOT) -> int:
     def default(argv: list[str]) -> int:
-        return subprocess.run(argv, cwd=root).returncode
+        return subprocess.run(argv, cwd=root, env=unit_env(os.environ)).returncode
 
     runner = run or default
     failed = [path for path in paths if runner(unittest_argv(path, root=root)) != 0]

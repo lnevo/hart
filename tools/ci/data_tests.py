@@ -33,8 +33,9 @@ sys.path[:0] = [
 import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/audit")
+hartlib.root.use("tools/audit", "tools/ci")
 from portal_inputs import ChangedFilesError, changed_files, git_lines
+from unit_env import unit_env
 
 MAP = "tools/pipeline/map"  # the map's declarations; load_graph derives the map from them
 
@@ -130,6 +131,7 @@ def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT, main: Path |
             capture_output=True,
             text=True,
             timeout=timeout,
+            env=unit_env(os.environ),
             check=False,
         )
     except subprocess.TimeoutExpired:

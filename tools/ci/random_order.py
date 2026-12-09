@@ -22,6 +22,9 @@ sys.path[:0] = [
 import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/ci")
+from unit_env import unit_env
+
 SUITES = (
     "jmri/layouts/hart/scripts/tests",
     "tools/hosts/tests",
@@ -143,7 +146,7 @@ def run_suite(suite: str, seed: int, rc: Path | None, root: Path = ROOT, timeout
     py = interpreter(suite, root)
     if py is None:
         return Outcome(suite, None, 0.0, f"skipped: no Python here has {HART_OPS_IMPORTS[7:]} (ops/hart-ops/.venv)\n")
-    env = {k: v for k, v in os.environ.items() if k != "HART_TABLES"}
+    env = unit_env(os.environ)
     env["JMRI_LAYOUT"] = "hart"
     start = time.monotonic()
     try:
