@@ -83,7 +83,7 @@ class Refusals(unittest.TestCase):
     def test_main_red_is_refused_before_arming(self) -> None:
         gh = FakeGitHub(main_conclusion="failure")
         gh.pr["isDraft"] = True
-        self.assert_refused(gh, f"main is red ({MAIN[:12]}): no merges. Main red: give no go")
+        self.assert_refused(gh, "main is red: no merges. Main red: give no go")
         self.assertFalse(any(c[:2] == ["pr", "ready"] for c in gh.calls), "a draft stays a draft")
 
     def test_main_green_is_a_line_and_the_land_goes_on(self) -> None:

@@ -50,6 +50,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
 import land_conflict  # noqa: E402
+import land_main_red  # noqa: E402
 import land_queue  # noqa: E402
 import pr_mix  # noqa: E402
 
@@ -206,6 +207,7 @@ class Lander:
     moves: int = 0
     fails: int = 0
     slug: str = ""
+    fixes: str = ""
     clean_since: float | None = None
     warned: list[str] = field(default_factory=list)
 
@@ -340,6 +342,9 @@ class Lander:
 
     def warn(self, number: int, text: str) -> None:
         self.say(f"WARNING: {text}; it lands anyway (a review line looks like '{REVIEWED_EXAMPLE}')")
+        self.note(number, text)
+
+    def note(self, number: int, text: str) -> None:
         try:
             events = load_tool(self.root / "tools/agent/events.py", "events") if self.events else None
             if events is not None:
@@ -347,25 +352,16 @@ class Lander:
         except (OSError, ValueError, ImportError) as e:
             self.say(f"status event not written: {e}")
 
-    def check_main(self) -> None:
+    def check_main(self, pr: dict[str, Any]) -> None:
         ci = load_tool(self.root / "tools/hosts/deploy/ci_pass.py", "ci_pass")
         if ci is None:
             raise LandError(f"tools/hosts/deploy/ci_pass.py is missing in {self.root}")
-
-        def gh(args: list[str], _timeout: int) -> str:
-            try:
-                return self.gh(args)
-            except LandError as e:
-                raise ci.Unreadable(str(e)) from e
-
         try:
-            self.slug = ci.repo_slug(self.root)
-            main = json.loads(self.gh(["api", f"repos/{self.slug}/commits/main"])).get("sha", "")
-        except ci.CiPassError as e:
-            raise LandError(f"cannot name the GitHub repository: {e}") from e
-        red, line = ci.main_red(str(main), self.root, gh)
-        if red:
-            raise Refused(f"main is red ({str(main)[:12]}): no merges. {MAIN_RED_RULE}")
+            self.slug, line, self.fixes = land_main_red.gate(
+                ci, self.root, self.gh, LandError, str(pr.get("body") or "")
+            )
+        except land_main_red.Refusal as e:
+            raise Refused(f"main is red: no merges. {MAIN_RED_RULE} {e}") from e
         self.say(line)
 
     def check_strict(self) -> None:
@@ -594,12 +590,12 @@ class Lander:
             self.check_reviewed(number, pr)
             self.branch, self.method = str(pr.get("headRefName", "")), "--squash" if squash else "--merge"
             self.check_eta(number, pr)
-            self.check_main()
+            self.check_main(pr)
             self.check_strict()
             if self.wait_turn(number):  # why: main and the PR moved while it waited
                 pr = self.open_pr(number)
                 self.check_reviewed(number, pr)
-                self.check_main()
+                self.check_main(pr)
             if pr.get("isDraft") is True:
                 self.gh(["pr", "ready", str(number)])
                 self.say(f"PR #{number} marked ready")
@@ -618,6 +614,9 @@ class Lander:
         self.say(f"Merged #{number}: {self.merged_sha}")
         # why: the merge event ends the lane's ETA; after main's run it came minutes late (S-L17, #1838)
         self.log_merge(number, f"merged {self.merged_sha}, main's push run not yet read")
+        if self.fixes:  # why: a PR landed on red main is on record (merging.md, Main red)
+            self.say(f"fix-forward PR #{number} landed on red main: {self.fixes}")
+            self.note(number, f"fix-forward PR #{number} landed on red main: {self.fixes}")
         code = self.watch_main(self.merged_sha) if watch_main else 0
         self.say(self.ships([str(f.get("path")) for f in pr.get("files") or [] if isinstance(f, dict)]))
         return code
