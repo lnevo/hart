@@ -355,6 +355,20 @@ class Pages(Folders):
         left = decisions.questions(self.logged(), never_private)
         self.assertEqual([q["text"] for q in left], ["Move the yard lights before the open house"])
 
+    def test_two_bullets_with_the_same_text_and_other_options_get_two_ids(self) -> None:
+        long = "Keep the old fascia " * 30
+        page = ACTIVE_PAGE.replace(
+            "- Move the yard lights",
+            f"- Pick the fascia colour? Options: red | blue\n- {long}one\n- {long}two\n- Move the yard lights",
+        )
+        (self.repo / "wiki/projects/paint-job.md").write_text(page)
+        added = decisions.sync_pages(repo=self.repo, now=AT)
+        self.assertEqual(len(set(added)), 5, added)
+        got = decisions.questions(self.logged(), never_private)
+        self.assertEqual(sorted(q["id"] for q in got), sorted(added))
+        options = [q["options"] for q in got if q["text"] == "Pick the fascia colour?"]
+        self.assertEqual(sorted(options), [["grey", "green"], ["red", "blue"]])
+
 
 class Nudge(Pages):
     def test_the_session_gets_each_waiting_question_once_and_an_answered_one_drops(self) -> None:
@@ -367,6 +381,23 @@ class Nudge(Pages):
         other = decisions.nudge("session-2", now=AT + timedelta(minutes=3), repo=self.repo)
         self.assertEqual(sum(ln.startswith("  D") for ln in other), 2)
         self.assertFalse(any(did in ln for ln in other), other)
+
+    def test_a_shown_file_another_session_removes_mid_cleanup_still_prints_the_questions(self) -> None:
+        shown = self.answers.parent / "shown"
+        shown.mkdir(parents=True)
+        gone = shown / "old-session"
+        gone.write_text("D1101-0000\n")
+        real_stat = Path.stat
+
+        def racing_stat(path: Path, *args: object, **kwargs: object) -> os.stat_result:
+            if path == gone:
+                path.unlink()  # why: stands in for another session's hook removing the same expired file
+            return real_stat(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "stat", racing_stat):
+            lines = decisions.nudge("session-1", now=AT, repo=self.repo)
+        self.assertEqual(sum(ln.startswith("  D") for ln in lines), 2, lines)
+        self.assertFalse(gone.exists())
 
     def test_orient_lists_the_waiting_questions_and_not_an_answered_one(self) -> None:
         did = self.ask("Keep one answers file?")["id"]

@@ -337,7 +337,8 @@ def sync_pages(*, repo: Path | None = None, now: datetime | None = None, folder:
         if item.key in seen:
             continue
         seen.add(item.key)
-        did = decision_id(when.isoformat(), item.project, item.text)
+        # why: two bullets that differ only in options or past the length cut share text, so the key goes in too
+        did = decision_id(when.isoformat(), item.project, f"{item.key}\n{item.text}")
         events.append(
             "ask", item.text, at=when, folder=folder, id=did, project=item.project, options=item.options, key=item.key
         )
@@ -505,8 +506,11 @@ def nudge(
         place.write_text("".join(f"{d}\n" for d in sorted(seen | {q["id"] for q in new})), encoding="utf-8")
         cutoff = (when - timedelta(days=LOOKBACK_DAYS)).timestamp()
         for old in place.parent.iterdir():  # why: one small file per session; the ones past the answer window go
-            if old.stat().st_mtime < cutoff:
-                old.unlink(missing_ok=True)
+            try:
+                if old.stat().st_mtime < cutoff:
+                    old.unlink(missing_ok=True)
+            except OSError:  # why: another session's hook may remove the file first; the ids above still print
+                continue
     return question_lines(new, ASK_HEAD)
 
 
