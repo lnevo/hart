@@ -115,6 +115,7 @@ class Step:
     argv: tuple[str, ...]
     outputs: tuple[str, ...] = ()
     only_if_changed: str = ""  # run only when the branch changes a path under this prefix
+    show_output: bool = False  # why: a passing step's notes (ux_changed's make ux-measure line) reach the author
 
 
 REGENERATE: tuple[Step, ...] = ()
@@ -128,6 +129,9 @@ CHECKS = (
     Step("make static", ("make", "static")),
 )
 DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
+UX_CHANGED = Step(
+    "ux changed pages", ("python3", "tools/agent/ux_changed.py"), only_if_changed="www/", show_output=True
+)
 
 
 @dataclass(frozen=True)
@@ -205,6 +209,7 @@ class Tools:
     private_gate: Callable[[Path], str] = default_private_gate
     regenerate: Sequence[Step] = REGENERATE
     checks: Sequence[Step] = CHECKS
+    ux_changed: Step | None = UX_CHANGED
     data_tests: Sequence[Step] = (DATA_TESTS, Step("github parity", ("python3", "tools/ci/github_parity.py", "--git")))
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
@@ -438,6 +443,8 @@ def run_steps(repo: Path, steps: Sequence[Step], touched: set[str], say: Callabl
         if done.returncode != 0:
             tail = (done.stdout + done.stderr).strip()[-4000:]
             raise ReadyError(f"{step.name} failed ({done.returncode}):\n{tail}")
+        if step.show_output and done.stdout.strip():
+            say(done.stdout.strip())
         outputs.extend(step.outputs)
     return outputs
 
@@ -659,6 +666,8 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
     outputs = run_steps(repo, tools.regenerate, touched, tools.say)
     run_steps(repo, tools.checks, touched, tools.say)
+    if tools.ux_changed:
+        run_steps(repo, [tools.ux_changed], touched, tools.say)
     run_steps(repo, tools.data_tests, touched, tools.say)
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
