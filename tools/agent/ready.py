@@ -596,7 +596,7 @@ def edit_open_pr(repo: Path, tools: Tools, text: PrText, branch: str, head: str)
     found = open_pr_of(repo, tools, branch)
     if not found or not text.req.body.strip():
         return False
-    kept = without_unpushed_update(check_update(text.req, found, text.attribution, text.name_check), head, found.oid)
+    kept = without_unpushed_update(check_update(text.req, found, text.attribution, text.name_check), head, repo, branch)
     before = f"{kept}\n\n## Update {tools.clock()} ({head[:12]})\n\n" if kept else ""
     body = pr_body(text.req, text.kind, text.attribution, found.draft, before)
     done = gh_with_body(repo, tools, body, ["pr", "edit", str(found.number)])

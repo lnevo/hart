@@ -396,6 +396,9 @@ def agents_growth() -> list[str]:
         raise AgentDocsError(f"cannot read {ROOT_AGENTS}: {err}") from err
     if len((now or "").split()) <= len((before or "").split()):
         return []
+    if BODY_ENV not in os.environ and "GITHUB_ACTIONS" not in os.environ:
+        print(f"{ROOT_AGENTS} grew; growth not checked here: no PR body ({BODY_ENV} unset; make ready and CI set it)")
+        return []
     # why: the PR body only; CI's depth-2 checkout holds no PR commit but the tip, so a commit message is not read
     return agents_grown(before, now, os.environ.get(BODY_ENV, ""))
 

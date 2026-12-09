@@ -112,6 +112,15 @@ class HeldTests(Ruff):
         self.assertEqual(len(got), 1)
         self.assertIn("C901 findings rose from 0 at the base to 1", got[0])
 
+    def test_a_git_failure_in_the_hook_is_a_setup_error_so_the_edit_is_not_blocked(self) -> None:
+        (self.root / "requirements.txt").write_text(
+            (ROOT / "requirements.txt").read_text(encoding="utf-8"), encoding="utf-8"
+        )
+        failing = mock.patch.object(lr, "held", side_effect=lr.ratchet_base.BaseError("git timed out"))
+        with mock.patch.object(cr, "candidates", lambda root: [self.ruff]), failing:
+            with self.assertRaisesRegex(cr.RuffSetupError, "lint ratchet: git timed out"):
+                cr.held_to_head(self.root, str(self.root / "tools/a.py"))
+
 
 class MainTests(unittest.TestCase):
     def test_a_rise_fails_the_whole_repo_run_and_a_base_error_cannot_run(self) -> None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -55,17 +56,36 @@ class UnpushedUpdateTest(unittest.TestCase):
     KEPT = "First.\n\n## Update 01:00 (aaaaaaaaaaaa)\n\nSecond."
 
     def test_a_retry_of_the_same_head_replaces_its_section(self) -> None:
-        self.assertEqual("First.", RT.without_unpushed_update(self.KEPT, "aaaaaaaaaaaa" + "0" * 28, "b" * 40))
+        self.assertEqual("First.", RT.drop_unpushed(self.KEPT, "aaaaaaaaaaaa" + "0" * 28, lambda sha: True))
 
     def test_a_section_whose_head_never_reached_the_pr_is_dropped(self) -> None:
-        self.assertEqual("First.", RT.without_unpushed_update(self.KEPT, "c" * 40, "b" * 40))
+        self.assertEqual("First.", RT.drop_unpushed(self.KEPT, "c" * 40, lambda sha: False))
 
-    def test_a_pushed_section_or_an_unknown_pr_head_stays(self) -> None:
-        self.assertEqual(self.KEPT, RT.without_unpushed_update(self.KEPT, "c" * 40, "aaaaaaaaaaaa" + "1" * 28))
-        self.assertEqual(self.KEPT, RT.without_unpushed_update(self.KEPT, "c" * 40, ""))
-        self.assertEqual(
-            "Old.\n\n## Update 01:00\n\nx", RT.without_unpushed_update("Old.\n\n## Update 01:00\n\nx", "c", "")
-        )
+    def test_a_pushed_section_stays_and_one_with_no_head_stays(self) -> None:
+        self.assertEqual(self.KEPT, RT.drop_unpushed(self.KEPT, "c" * 40, lambda sha: sha == "aaaaaaaaaaaa"))
+        old = "Old.\n\n## Update 01:00\n\nx"
+        self.assertEqual(old, RT.drop_unpushed(old, "c", lambda sha: False))
+
+
+class OnBranchTest(unittest.TestCase):
+    def git(self, cwd: Path, *args: str) -> str:
+        ident = ("-c", "user.email=t@t", "-c", "user.name=t")
+        return subprocess.run(["git", *ident, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+    def test_a_head_behind_the_pushed_tip_counts_as_pushed_and_a_later_or_unknown_one_does_not(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            origin, work = Path(tmp) / "origin.git", Path(tmp) / "work"
+            self.git(Path(tmp), "init", "-q", "--bare", str(origin))
+            self.git(Path(tmp), "clone", "-q", str(origin), str(work))
+            self.git(work, "commit", "-q", "--allow-empty", "-m", "a")
+            first = self.git(work, "rev-parse", "HEAD").strip()
+            self.git(work, "commit", "-q", "--allow-empty", "-m", "a2")
+            self.git(work, "push", "-q", "origin", "HEAD:refs/heads/topic")
+            self.git(work, "commit", "-q", "--allow-empty", "-m", "local")
+            local = self.git(work, "rev-parse", "HEAD").strip()
+            self.assertTrue(RT.on_branch(work, "topic", first[:12]))
+            self.assertFalse(RT.on_branch(work, "topic", local[:12]))
+            self.assertFalse(RT.on_branch(work, "topic", "abcdefabcdef"))
 
 
 if __name__ == "__main__":

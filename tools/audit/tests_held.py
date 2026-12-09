@@ -67,6 +67,8 @@ def fewer_tests(now: Mapping[str, str], was: Mapping[str, str], renamed: Iterabl
 
 
 def problems(
-    now: Mapping[str, str], was: Mapping[str, str], changed: Iterable[str], renamed: Iterable[str] = ()
+    now: Mapping[str, str], was: Mapping[str, str], changed: Iterable[str], source: Mapping[str, str] | None = None
 ) -> list[str]:
-    return untested(now, changed) + fewer_tests(now, was, renamed)
+    source = source or {}
+    moved_only = {p for p, old in source.items() if p in now and was.get(old) == now[p]}
+    return untested(now, [p for p in changed if p not in moved_only]) + fewer_tests(now, was, source.values())

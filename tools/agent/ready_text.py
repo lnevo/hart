@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import subprocess
 import tempfile
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -171,14 +172,26 @@ def body_env(body: str) -> Iterator[None]:
             os.environ[BODY_ENV] = saved
 
 
-def without_unpushed_update(kept: str, head: str, pushed: str) -> str:
+def drop_unpushed(kept: str, head: str, pushed: Callable[[str], bool]) -> str:
     found = list(UPDATE_HEAD.finditer(kept))
     if not found:
         return kept
     sha = found[-1].group(1)
-    if sha == head[:12] or (pushed and not pushed.startswith(sha)):
+    if sha == head[:12] or not pushed(sha):
         return kept[: found[-1].start()].rstrip()
     return kept
+
+
+def on_branch(repo: Path, branch: str, sha: str) -> bool:
+    fetched = subprocess.run(["git", "fetch", "-q", "origin", f"refs/heads/{branch}"], cwd=repo, capture_output=True)
+    if fetched.returncode != 0:
+        return True
+    probe = ["git", "merge-base", "--is-ancestor", sha, "FETCH_HEAD"]
+    return subprocess.run(probe, cwd=repo, capture_output=True).returncode == 0
+
+
+def without_unpushed_update(kept: str, head: str, repo: Path, branch: str) -> str:
+    return drop_unpushed(kept, head, lambda sha: on_branch(repo, branch, sha))
 
 
 def check_update(req: Request, found: PrView, attribution: Attribution, name_check: Callable[[str], bool]) -> str:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import sys
 import unittest
@@ -63,6 +65,20 @@ class GrowthTests(unittest.TestCase):
 
     def test_a_push_run_on_main_is_not_held_since_its_pr_was(self) -> None:
         self.assertEqual(self.run_growth("x", "", event="push"), [])
+
+    def test_with_no_pr_body_known_off_ci_it_says_so_and_passes(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k not in (C.BODY_ENV, "GITHUB_ACTIONS", "GITHUB_EVENT_NAME")}
+        out = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch.object(C.ratchet_base, "resolve", return_value="b" * 40),
+            mock.patch.object(C.ratchet_base, "texts", return_value={"AGENTS.md": "x"}),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(C.agents_growth(), [])
+            self.assertIn("growth not checked here", out.getvalue())
+            os.environ["GITHUB_ACTIONS"] = "true"
+            self.assertEqual(len(C.agents_growth()), 1)
 
     def test_no_base_cannot_pass(self) -> None:
         with mock.patch.object(C.ratchet_base, "resolve", side_effect=C.ratchet_base.BaseError("no base")):

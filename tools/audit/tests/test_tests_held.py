@@ -82,6 +82,14 @@ class ReviewRoundTests(unittest.TestCase):
         self.assertEqual(th.untested(now, ["tools/hartlib/src/hartlib/__init__.py"]), [])
         self.assertEqual(len(th.untested({"pkg/__init__.py": ""}, ["pkg/__init__.py"])), 1)
 
+    def test_a_pure_rename_of_an_untested_script_passes_and_an_edited_rename_does_not(self) -> None:
+        was = {"tools/old.py": "x = 1\n"}
+        self.assertEqual(
+            th.problems({"tools/new.py": "x = 1\n"}, was, ["tools/new.py"], {"tools/new.py": "tools/old.py"}), []
+        )
+        got = th.problems({"tools/new.py": "x = 2\n"}, was, ["tools/new.py"], {"tools/new.py": "tools/old.py"})
+        self.assertEqual(len(got), 1)
+
     def test_a_renamed_script_does_not_excuse_its_deleted_test(self) -> None:
         was = {"tools/a.py": "x = 1\n", "tools/tests/test_a.py": TEST_A}
         now = {"tools/b.py": "x = 1\n"}
