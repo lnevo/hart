@@ -14,7 +14,8 @@
         {"date": "2026-11-22", "value": 8.5, "label": "rescore"},
         {"date": "2026-11-27", "value": 9, "label": "after the six code-quality waves"},
         {"date": "2026-12-07", "value": 9.167, "label": "after the process reset (P-L0 to P-L51)"},
-        {"date": "2026-12-08", "value": 9.217, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)"}
+        {"date": "2026-12-08", "value": 9.217, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)"},
+        {"date": "2026-12-08", "value": 9.305, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}}
       ],
       "table": {
         "columns": ["Area", "7 Dec", "8 Dec", "Measured on 8 Dec at 0956d3fd9"],
@@ -81,7 +82,8 @@
         {"date": "2026-11-27", "value": 8, "label": "rescored at c948929a"},
         {"date": "2026-12-07", "value": 8.5, "label": "after the process reset (P-L0 to P-L51)"},
         {"date": "2026-12-08", "value": 8.714, "label": "after data phase 2 (ADR-039 phase 2 lanes G1-G10)"},
-        {"date": "2026-12-08", "value": 9.143, "label": "after data phase 3 (drift for every kind and the live mode, owner decisions applied, H0-H7)"}
+        {"date": "2026-12-08", "value": 9.143, "label": "after data phase 3 (drift for every kind and the live mode, owner decisions applied, H0-H7)"},
+        {"date": "2026-12-08", "value": 9.528, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 8 Dec at afa746da"],
@@ -114,7 +116,8 @@
         {"date": "2026-11-28", "value": 7.833, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea"},
         {"date": "2026-12-07", "value": 8.0, "label": "after the scores uplift (S-L1 to S-L17)"},
         {"date": "2026-12-07", "value": 9.444, "label": "after UX eight (U-L0 to U-L13)"},
-        {"date": "2026-12-07", "value": 9.556, "label": "after UX follow-ups (F-L2 #1872, F-L3 #1873)"}
+        {"date": "2026-12-07", "value": 9.556, "label": "after UX follow-ups (F-L2 #1872, F-L3 #1873)"},
+        {"date": "2026-12-08", "value": 9.57, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 7 Dec at 2c0171a8 (live)"],
@@ -150,7 +153,8 @@
         {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
         {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"},
         {"date": "2026-12-07", "value": 8.9, "label": "after the scores uplift (S-L1 to S-L17)"},
-        {"date": "2026-12-08", "value": 9, "label": "after the AX uplift (AX-L1 to AX-L5)"}
+        {"date": "2026-12-08", "value": 9, "label": "after the AX uplift (AX-L1 to AX-L5)"},
+        {"date": "2026-12-08", "value": 9.381, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 8 Dec at 380f9857"],
