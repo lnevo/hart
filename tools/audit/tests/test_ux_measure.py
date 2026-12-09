@@ -262,7 +262,22 @@ class Rules(unittest.TestCase):
 
 class Runs(unittest.TestCase):
     def args(self, fresh: bool = False) -> Any:
-        return ux_measure.argparse.Namespace(commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=fresh)
+        return ux_measure.argparse.Namespace(
+            commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=fresh, rubric="ux-1"
+        )
+
+    def test_the_card_rubric_ux2_is_the_default_and_ux1_still_runs(self) -> None:
+        self.assertEqual("ux-2", ux_measure.DEFAULT)
+        with mock.patch.object(
+            ux_measure,
+            "run",
+            return_value=(None, {"areas": [], "errors": {}, "mean_of_eight": 0, "contrast_incomplete": {}}),
+        ) as run:
+            with mock.patch("sys.stdout"):
+                ux_measure.main(["--pages", "/a/"])
+                ux_measure.main(["--pages", "/a/", "--rubric", "ux-1"])
+        self.assertEqual(["ux-2", "ux-1"], [c.args[0].rubric for c in run.call_args_list])
+        self.assertEqual("ux-1", ux_measure.rubric_for("ux-1")["version"])
 
     def run_with(self, pages: dict, status: dict[str, int], site: str | None = "s1") -> tuple[Any, dict, list[Path]]:
         with tempfile.TemporaryDirectory() as tmp:
