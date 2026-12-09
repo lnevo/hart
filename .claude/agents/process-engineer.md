@@ -29,7 +29,7 @@ Rules for every change:
 - `tools/pipeline/checks.toml`, `tools/check.sh` and `tools/ci/unit_decls.py` are shared by every lane: a change to them follows the `coordinate` skill, "Files other sessions own"; say so in the report.
 - A `.github/` workflow runs only on GitHub. Check what you can locally (the YAML parses, the scripts it calls pass their tests) and say in the report what only the PR's run will show.
 - A change to the hooks in `.claude/settings.json`, to `.claude/commands/` or to `.claude/agents/` changes `.cursor/`: run `python3 tools/agent/cursor_mirror.py --check`, and `python3 tools/agent/cursor_mirror.py` when it reports a difference.
-- Never publish to MQTT, command field turnouts, run PanelPro, or touch a host. Not even a grep pattern holds an MQTT publish string. Heavy checks (the full `./tools/check.sh`, `make remote`) run only if the brief says so; otherwise name the command for the main session.
+- Never publish to MQTT, command field turnouts, run PanelPro, or touch a host. Not even a grep pattern holds an MQTT publish string. Test folders run with `make test TESTS="<folder or file> ..."` (the Windows box takes them when the Mac is full and the branch is pushed). Heavy checks (the full `./tools/check.sh`, `make remote`) run only if the brief says so; otherwise name the command for the main session.
 - Write comments and docs as plain facts. Run `python3 tools/audit/check_ai_speak.py` on text you add.
 - Edit files with the Edit or Write tool. The subagent guard reads a `python3 -` or `-c` script's whole text, so a word such as `subprocess`, `exec(` or a git write in a string the script writes refuses it.
 

@@ -50,9 +50,17 @@ class Command(unittest.TestCase):
         self.assertEqual(argv[1:], ["tools/agent/ready.py", "--escaped", "--title", "t", "--files", "a b", "--remote"])
 
     def test_panels_runs_build_panels_in_a_heavy_slot(self) -> None:
+        for args in ([], ["--full"]):
+            argv = bgjob.command("panels", args)
+            self.assertEqual(
+                argv[1:], ["tools/agent/capacity.py", "heavy", "--", "./tools/schematic/build_panels.sh", *args]
+            )
+
+    def test_panels_check_may_go_to_the_windows_box_since_it_writes_nothing_back(self) -> None:
         argv = bgjob.command("panels", ["--check"])
         self.assertEqual(
-            argv[1:], ["tools/agent/capacity.py", "heavy", "--", "./tools/schematic/build_panels.sh", "--check"]
+            argv[1:],
+            ["tools/agent/capacity.py", "heavy", "--remote-ok", "--", "./tools/schematic/build_panels.sh", "--check"],
         )
 
     def test_unknown_job_or_option_is_refused(self) -> None:

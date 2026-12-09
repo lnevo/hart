@@ -262,10 +262,10 @@ class RemoteHeavy(unittest.TestCase):
         self.assertEqual(self.ran, [capacity.make_remote_argv(["./tools/check.sh"])])
         self.assertEqual(self.local, [])
 
-    def test_an_unpushed_branch_is_refused_with_the_reason(self) -> None:
-        self.assertEqual(self.route(snap(load1=7.0), box(), pushed="abc is not on origin"), capacity.EXIT_USAGE)
-        self.assertEqual((self.ran, self.local), ([], []))
-        self.assertIn("not sent to Windows: abc is not on origin", self.lines[-1])
+    def test_an_unpushed_branch_waits_on_the_mac_with_the_reason(self) -> None:
+        self.assertEqual(self.route(snap(load1=7.0), box(), pushed="abc is not on origin"), 7)
+        self.assertEqual((self.ran, self.local), ([], [["./tools/check.sh"]]))
+        self.assertIn("not sent to Windows: abc is not on origin; waiting on the Mac", self.lines[-1])
 
     def test_no_free_remote_slot_waits_on_the_mac(self) -> None:
         for remote in (box(busy=2), box("unreachable"), box("operating")):
@@ -291,6 +291,10 @@ class RemoteHeavy(unittest.TestCase):
         self.assertEqual(capacity.not_pushed(git(clean)), "")
         self.assertIn("not on origin", capacity.not_pushed(git(clean | {"branch": (0, "")})))
         self.assertIn("uncommitted", capacity.not_pushed(git(clean | {"status": (0, " M a.py")})))
+        self.assertIn("untracked", capacity.not_pushed(git(clean | {"status": (0, "?? tests/test_new.py")})))
+        asked: list[tuple[str, ...]] = []
+        capacity.not_pushed(lambda *args: asked.append(args) or clean[args[0]])
+        self.assertEqual(asked[-1], ("status", "--porcelain"))
 
     def test_the_cli_takes_remote_ok_before_the_command(self) -> None:
         with mock.patch.object(capacity, "run_heavy_or_remote", return_value=5) as routed:
