@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from test_ci_pass import SHARD_IDS, SLUG, FakeGitHub, GhRepoCase
+from ci_pass_fixtures import SHARD_IDS, SLUG, FakeGitHub, GhRepoCase
 
 
 class ShardNameTest(GhRepoCase):

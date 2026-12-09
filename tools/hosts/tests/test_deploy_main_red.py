@@ -3,7 +3,7 @@ before any ssh when main's push run of check.yml for the commit finished red; ev
 
 The harness is test_deploy_gates.GateHarness: sync_hart_package.sh runs on this checkout with ssh, scp, rsync to a host
 and tar as recorders, and gh is a stand-in, so nothing reaches a host or GitHub and nothing publishes MQTT. The
-ci_pass.py decision itself is tested in test_ci_pass.py (MainRedTest).
+ci_pass.py decision itself is tested in test_ci_pass_main_red.py.
 """
 
 from __future__ import annotations

@@ -66,17 +66,17 @@ agent-docs	0
 rulings	0
 docs-index	0
 unit-jmri	30
-unit-hosts test_deploy_gates.EveryCheckRunsBeforeAnythingShips	15
 unit-hosts test_deploy_gates.EveryGateStopsBeforeAnythingShips	22
 unit-hosts test_deploy_gates.G4TrustsCiPass	8
 unit-hosts test_deploy_gates.OnlyMergedCommitsShip	11
-unit-hosts test_deploy_gates.OperatingFlagRefusal	7
-unit-hosts test_deploy_gates.ParkedFeaturesAreNotInstalled	3
 unit-hosts test_deploy_gates.PiChangedSinceLastDeploy	15
 unit-hosts test_deploy_gates.PiChangesAreSavedByTheGate	40
 unit-hosts test_deploy_gates.ReusableOpsPullWorktree	3
-unit-hosts test_deploy_gates.StepsRunAlone	11
-unit-hosts test_deploy_gates.WhatShipsWhere	15
+unit-hosts test_deploy_gates_ship.EveryCheckRunsBeforeAnythingShips	15
+unit-hosts test_deploy_gates_ship.OperatingFlagRefusal	7
+unit-hosts test_deploy_gates_ship.ParkedFeaturesAreNotInstalled	3
+unit-hosts test_deploy_gates_ship.StepsRunAlone	11
+unit-hosts test_deploy_gates_ship.WhatShipsWhere	15
 unit-hosts test_deploy_preflight.CheckoutGuardTest	1
 unit-hosts test_deploy_preflight.PreflightTest	52
 unit-hosts test_deploy_preflight.SshReuseTest	34
@@ -113,7 +113,8 @@ unit-schematic test_panel_stamps.StampTest	1
 unit-schematic test_panel_stamps.UnstampableTest	0
 unit-hosts test_apply_no_retired_names	0
 unit-hosts test_backups	4
-unit-hosts test_ci_pass	3
+unit-hosts test_ci_pass	2
+unit-hosts test_ci_pass_main_red	1
 unit-hosts test_coordinator_shipping	2
 unit-hosts test_cs105_cli	1
 unit-hosts test_deploy_main_red	27
@@ -217,8 +218,10 @@ unit-guards test_pipeline_manifest_refusals	0
 unit-guards test_pipeline_map	49
 unit-guards test_pipeline_map_eff	2
 unit-guards test_pipeline_map_facets	2
+unit-guards test_pipeline_map_layout	1
 unit-guards test_pipeline_map_line	1
 unit-guards test_pipeline_map_parts	0
+unit-guards test_pipeline_map_view	1
 unit-guards test_pipeline_query	0
 unit-guards test_portal_inputs	1
 unit-guards test_private_reads	0
