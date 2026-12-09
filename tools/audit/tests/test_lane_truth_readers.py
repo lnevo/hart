@@ -45,14 +45,41 @@ class Ends(unittest.TestCase):
         self.assertTrue(lane_truth.ends({"kind": "merge", "pr": 4}))
         self.assertFalse(lane_truth.ends({"kind": "merge", "pr": 4, "lane_open": "#5"}))
 
-    def test_a_hand_note_merged_ends_it_anywhere_in_the_text(self) -> None:
-        self.assertTrue(lane_truth.ends({"kind": "note", "text": "MERGED #12"}))
-        self.assertTrue(lane_truth.ends({"kind": "note", "text": "landed: merged #12 after review"}))
-        self.assertFalse(lane_truth.ends({"kind": "note", "text": "merges next"}))
+    def test_a_note_naming_the_lanes_own_merged_pr_ends_it_anywhere_in_the_text(self) -> None:
+        own = [lane_truth.Pr(12, "MERGED", "b")]
+        self.assertTrue(lane_truth.ends({"kind": "note", "text": "MERGED #12"}, own))
+        self.assertTrue(lane_truth.ends({"kind": "note", "text": "landed: merged #12 after review"}, own))
+        self.assertFalse(lane_truth.ends({"kind": "note", "text": "merges next"}, own))
+
+    def test_a_note_naming_another_pr_does_not_end_it(self) -> None:
+        own = [lane_truth.Pr(12, "MERGED", "b")]
+        self.assertFalse(lane_truth.ends({"kind": "note", "text": "merged #13"}, own))
+
+    def test_part_1_merged_does_not_end_a_lane_whose_pr_is_still_open(self) -> None:
+        note = {"kind": "note", "text": "part 1 merged #1910"}
+        self.assertFalse(lane_truth.ends(note, [lane_truth.Pr(1910, "OPEN", "b")]), "#1910 itself still open")
+        two = [lane_truth.Pr(1910, "MERGED", "b"), lane_truth.Pr(1911, "OPEN", "b")]
+        self.assertFalse(lane_truth.ends(note, two), "part 2's PR is still open")
+        self.assertFalse(lane_truth.ends(note, [lane_truth.Pr(1910, "CLOSED", "b")]), "closed unmerged")
+
+    def test_gh_own_finds_the_lanes_prs_by_branch_logged_number_or_lane_line(self) -> None:
+        rows = [
+            {"number": 1, "state": "MERGED", "headRefName": "a"},
+            {"number": 2, "state": "OPEN", "headRefName": "x"},
+            {"number": 3, "state": "MERGED", "headRefName": "y", "lane": ("p", "P-L1")},
+            {"number": 4, "state": "MERGED", "headRefName": "z"},
+        ]
+        own = lane_truth.gh_own(rows, ("p", "p-l1"), {"a": ("p", "P-L1")}, {2}, lambda pr: pr.get("lane"))
+        self.assertEqual([pr.number for pr in own], [1, 2, 3])
+
+    def test_nothing_ends_on_a_note_when_github_was_not_read(self) -> None:
+        self.assertFalse(lane_truth.ends({"kind": "note", "text": "merged #12"}))
+        self.assertFalse(lane_truth.ends({"kind": "note", "text": "merged #12"}, None))
 
     def test_other_kinds_never_end_a_lane(self) -> None:
+        own = [lane_truth.Pr(3, "MERGED", "b")]
         for kind in ("project", "ask", "deploy", "notice", "sample"):
-            self.assertFalse(lane_truth.ends({"kind": kind, "status": "done", "text": "merged #3"}), kind)
+            self.assertFalse(lane_truth.ends({"kind": kind, "status": "done", "text": "merged #3"}, own), kind)
 
     def test_the_reconciler_and_lanes_share_the_ended_statuses(self) -> None:
         self.assertIs(lanes.ENDED, lane_truth.ENDED)
@@ -96,10 +123,42 @@ class MergedNoteReaders(unittest.TestCase):
         "text": "docs merged #19; rescore running",
     }
 
-    def test_lane_states_ends_a_lane_on_a_merged_note_anywhere_in_the_text(self) -> None:
-        start = {"at": at("12:00"), "kind": "worktree", "project": "p", "lane": "P-L1", "branch": "agent/claude/p-l1"}
-        self.assertIn("p", lanes.lane_states([], [start], NOW))
-        self.assertNotIn("p", lanes.lane_states([], [start, self.NOTE], NOW))
+    START = {"at": at("12:00"), "kind": "worktree", "project": "p", "lane": "P-L1", "branch": "agent/claude/p-l1"}
+
+    @staticmethod
+    def pr(number: int, state: str = "MERGED", branch: str = "agent/claude/p-l1") -> dict[str, Any]:
+        return {"number": number, "state": state, "body": "", "headRefName": branch, "mergedAt": at("13:00")}
+
+    def test_lane_states_ends_a_lane_on_a_note_naming_its_own_merged_pr(self) -> None:
+        self.assertIn("p", lanes.lane_states([self.pr(19)], [self.START], NOW))
+        self.assertNotIn("p", lanes.lane_states([self.pr(19)], [self.START, self.NOTE], NOW))
+        logged = {**self.START, "kind": "lane", "status": "running", "pr": 19, "branch": ""}
+        other_branch = [self.pr(19, branch="agent/claude/elsewhere")]
+        self.assertNotIn("p", lanes.lane_states(other_branch, [self.START, logged, self.NOTE], NOW), "recorded pr")
+
+    def test_lane_states_keeps_a_lane_on_a_note_naming_another_pr(self) -> None:
+        other = [self.pr(19, branch="agent/claude/elsewhere")]
+        self.assertIn("p", lanes.lane_states(other, [self.START, self.NOTE], NOW))
+
+    def test_lane_states_keeps_a_lane_when_github_lists_no_pr_of_it(self) -> None:
+        self.assertIn("p", lanes.lane_states([], [self.START, self.NOTE], NOW))
+
+    def test_reconcile_keeps_a_row_on_a_note_naming_another_merged_pr(self) -> None:
+        evs = [self.START, {**self.NOTE, "text": "part 1 merged #19"}]
+        prs = [lane_truth.Pr(19, "MERGED", "agent/claude/other"), lane_truth.Pr(20, "OPEN", "agent/claude/p-l1")]
+        self.assertTrue(reconcile.replay(evs, NOW, prs).drafts[("p", "p-l1")].open)
+        self.assertTrue(reconcile.replay(evs, NOW, prs[:1]).drafts[("p", "p-l1")].open, "#19 is another lane's")
+        own_open = [lane_truth.Pr(19, "OPEN", "agent/claude/p-l1")]
+        self.assertTrue(reconcile.replay(evs, NOW, own_open).drafts[("p", "p-l1")].open, "its own PR still open")
+
+    def test_reconcile_ends_a_row_on_a_note_naming_its_own_merged_pr(self) -> None:
+        evs = [self.START, self.NOTE]
+        self.assertFalse(
+            reconcile.replay(evs, NOW, [lane_truth.Pr(19, "MERGED", "agent/claude/p-l1")]).drafts[("p", "p-l1")].open
+        )
+        self.assertTrue(
+            reconcile.replay(evs, NOW).drafts[("p", "p-l1")].open, "GitHub not read: the note closes nothing"
+        )
 
     def test_lane_states_keeps_a_lane_whose_pr_is_still_open(self) -> None:
         pr = {"number": 7, "state": "OPEN", "body": "Lane P-L1 of p\n\npart 2", "headRefName": "agent/claude/p-l1"}
@@ -107,12 +166,22 @@ class MergedNoteReaders(unittest.TestCase):
         self.assertEqual([(ln.id, ln.prs) for ln in found["p"]], [("P-L1", [7])])
 
     def test_work_marks_the_lane_merged_on_the_same_note(self) -> None:
+        own = [lane_truth.Pr(19, "MERGED", "agent/claude/p-l1")]
         ln = work.Lane("P-L1", status="running")
-        work.apply_lane_note(ln, dict(self.NOTE))
+        work.apply_lane_note(ln, dict(self.NOTE), own)
         self.assertEqual(ln.status, "merged")
-        other = work.Lane("P-L1", status="running")
-        work.apply_lane_note(other, {**self.NOTE, "text": "merges next"})
-        self.assertEqual(other.status, "running")
+        for text, prs in (("merges next", own), ("merged #18", own), (self.NOTE["text"], None)):
+            other = work.Lane("P-L1", status="running")
+            work.apply_lane_note(other, {**self.NOTE, "text": text}, prs)
+            self.assertEqual(other.status, "running", text)
+
+    def test_work_ends_the_lane_on_a_note_naming_a_pr_only_an_event_logged(self) -> None:
+        logged = {**self.START, "kind": "lane", "status": "running", "pr": 19, "branch": ""}
+        prs = [self.pr(19, branch="agent/claude/elsewhere")]
+        for evs, status in (([self.START, logged, self.NOTE], "merged"), ([self.START, self.NOTE], "running")):
+            found = work.build_projects(evs, prs, {}, now=NOW)
+            lane = {ln.id: ln.status for p in found if p.id == "p" for ln in p.lanes}
+            self.assertEqual(lane.get("P-L1"), status, f"{len(evs)} events")
 
 
 class ClearedEtaNoGap(unittest.TestCase):

@@ -415,10 +415,24 @@ class AttentionChecksTest(NewYorkClock):
 
 
 class LaneNotesTest(NewYorkClock):
-    def lane_status(self, notes):
-        evs = [{"at": at(t), "kind": "note", "project": "process-reset", "lane": "L1", **n} for t, n in notes]
-        (p,) = work.build_projects(evs, [], {"process-reset": PAGE})
+    BRANCH = "agent/claude/l1"
+
+    def lane_status(self, notes, prs=()):
+        start = {"at": at("07:00"), "kind": "worktree", "project": "process-reset", "lane": "L1", "branch": self.BRANCH}
+        evs = [start] + [{"at": at(t), "kind": "note", "project": "process-reset", "lane": "L1", **n} for t, n in notes]
+        (p,) = work.build_projects(evs, list(prs), {"process-reset": PAGE})
         return next(ln for ln in p.lanes if ln.id == "L1")
+
+    def merged_pr(self, number=5):
+        return {
+            "number": number,
+            "state": "MERGED",
+            "headRefName": self.BRANCH,
+            "title": "x",
+            "body": "",
+            "createdAt": at("07:30"),
+            "mergedAt": at("08:30"),
+        }
 
     def test_a_blocker_stays_until_a_later_note_or_a_merge(self):
         self.assertEqual(self.lane_status([("08:00", {"text": "q", "blocker": "x"})]).status, "blocked")
@@ -426,10 +440,18 @@ class LaneNotesTest(NewYorkClock):
             [("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "going", "eta": "10:00"})]
         )
         self.assertEqual((later.status, later.blocker), ("running", ""))
-        done = self.lane_status([("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "merged #5"})])
-        self.assertEqual(done.status, "merged")
-        both = self.lane_status([("09:00", {"text": "merged #5; waiting", "blocker": "owner"})])
+        notes = [("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "merged #5"})]
+        self.assertEqual(self.lane_status(notes, [self.merged_pr()]).status, "merged")
+        both = self.lane_status([("09:00", {"text": "merged #5; waiting", "blocker": "owner"})], [self.merged_pr()])
         self.assertEqual((both.status, both.blocker), ("merged", ""))
+
+    def test_a_merged_note_without_its_own_merged_pr_does_not_merge_the_lane(self):
+        notes = [("09:00", {"text": "part 1 merged #5"})]
+        self.assertEqual(self.lane_status(notes).status, "running", "GitHub lists no PR of the lane")
+        still_open = {**self.merged_pr(), "state": "OPEN", "mergedAt": None}
+        self.assertEqual(self.lane_status(notes, [still_open]).status, "review", "#5 is still open")
+        other = {**self.merged_pr(6), "headRefName": "agent/claude/other"}
+        self.assertEqual(self.lane_status(notes, [other]).status, "running", "#6 merged on another lane's branch")
 
 
 class SummaryTest(NewYorkClock):
