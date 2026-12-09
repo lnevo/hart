@@ -1,0 +1,95 @@
+# Rubric ux-2: the stricter rules of the UX rubric lane (wiki/projects/kpi-v2.md), chosen with
+# `ux_measure.py --rubric ux-2`. The run settings, the pinned axe-core and the page aliases stay in ux_rubric.toml
+# ([run], [axe], [aliases]); this file holds the ladders and areas that replace that file's. A change here is a new
+# rubric and is named in the rescore that uses it. Each `why` is the reason for the number.
+version = "ux-2"
+
+[ladders]
+why = """Set from the first ux-2 run (98 pages, 2026-12-09) so that the site as it was then scores about A- on the
+card (owner's aim for this rubric: A or A- with room to improve), and 10 still means no fault. The ux-2 rules find
+faults on many more pages than ux-1 did, so the same share is worth more here: a fault on one page in ten keeps 9.5,
+one in four 9, and the score falls a half point for each further 15 to 20 percent. Pages at that run: Navigation 7
+percent (9.5), Clarity 9 (9.5), Weight 20 (9), Accessibility 26 (8.5), Links 10 (9). Targets: at that run 78
+percent of tap targets failed the 44 px or 8 px rule, mostly the 40 to 43 px header buttons on every page and lists
+whose rows touch; 80 percent is 8, so raising those targets is the clearest gain on the card."""
+pages = [[0, 10], [10, 9.5], [25, 9], [40, 8.5], [60, 8], [80, 7], [100, 6]]
+targets = [[0, 10], [10, 9.5], [25, 9], [50, 8.5], [80, 8], [100, 7]]
+
+[areas.navigation]
+name = "Navigation and wayfinding"
+ladder = "pages"
+jump_h2 = 3
+why = """As ux-1, with a jump list needed at 3 visible h2s, not 4: a phone screen at 375 px shows about one section,
+so a reader of a page with three sections cannot see the third from the top."""
+
+[areas.layout]
+name = "Layout and readability"
+ladder = "pages"
+why = "As ux-1: a page fails when documentElement.scrollWidth is over 375 at 375 px after the scroll-through."
+
+[areas.mobile]
+name = "Mobile"
+ladder = "targets"
+min_px = 44
+gap_px = 8
+why = """Share of tap targets that fail, over all pages, with targets found as in ux-1. A target fails when its box is
+under 44 px either way (WCAG 2.5.5, Apple's minimum), when it is covered or overlaps another as in ux-1, or when the
+edge-to-edge distance to the nearest other target is under 8 px (an ancestor or descendant target, or one in a
+different fixed or sticky bar, does not count). 8 px is the spacing Material Design asks between touch targets."""
+
+[areas.accessibility]
+name = "Accessibility"
+ladder = "pages"
+contrast = 4.5
+contrast_large = 3.0
+why = """As ux-1 (axe violations and keyboard reach of scrollers and tablists at 375 and 1280 px; the scroller rule
+already needs tabIndex 0 or more on the scroller or a visible descendant). Added: each colour-contrast node axe
+returns incomplete is judged from Chrome's own pixels (ux_contrast.py): its text made transparent, its text box drawn,
+and each pixel's WCAG ratio to the text colour computed. A node fails when the ratio 95 percent of its pixels meet is
+under 4.5:1, or 3:1 for large text (24 px, or 18.66 px at weight 700). The 95th percentile drops a few pixels of an
+edge or an image highlight that a reader does not read against. Nodes that stay undecided are counted by reason."""
+
+[areas.clarity]
+name = "Clarity for a first-time reader"
+ladder = "pages"
+min_chars = 400
+placeholder_min_chars = 1000
+opening_chars = 120
+why = """As ux-1 (text with script off), and the page must say what it is before its first section: 120 or more
+characters of prose (visible p in main before the first visible h2, outside nav, footer and figure, without loading
+lines). 120 characters is one sentence that names the page and its subject. The Flesch reading ease of that prose is
+reported for each page and as a median, never scored."""
+
+[areas.consistency]
+name = "Consistency across pages"
+ladder = "pages"
+why = """As ux-1: a page fails when it lacks a meta description, a meta viewport, html lang or a canonical link, or
+does not have exactly one h1 both with script and without."""
+
+[areas.weight]
+name = "Weight and speed"
+ladder = "pages"
+budget_kb = 500
+heavy_kb = 2000
+arrival_kb = 300
+lcp_ms = 2500
+cls = 0.1
+why = """Each fault counts once and the share is of all pages (capped at 100): over 300 KB on arrival, over 500 KB
+after the scroll-through, over 2000 KB after it (counted again), LCP over 2500 ms, CLS over 0.1. 300 KB on arrival is
+about the worst tenth of 12-07 (median 188 KB, 90th percentile 312 KB). LCP and CLS are Chrome's own entries on the
+375 px tab before the scroll, cache off, no network or CPU throttling, so LCP is a floor; 2500 ms and 0.1 are the
+Core Web Vitals lines for good. No Lighthouse CLI is in the repo or the npm cache, so no performance score."""
+
+[areas.links]
+name = "Links and errors"
+ladder = "pages"
+timeout_s = 10
+tries = 2
+chain_hops = 2
+refused = [401, 403, 429, 999]
+why = """As ux-1, and: every external link is checked (HEAD, GET when HEAD is refused, redirects followed by hand,
+10 s timeout, one retry); one that answers 400 or more, or nothing, fails its page. 401, 403, 429 and 999 are a
+site refusing a script, not a broken link, and are reported only. A link, internal or external, that takes 2 or more
+redirects fails its page. An img whose alt is empty, the file name as written, or a word such as "image" or "photo"
+fails its page. An empty alt passes on an image marked decorative (role presentation or none, aria-hidden) or inside
+a link with text of its own, which names the link (WCAG H67)."""
