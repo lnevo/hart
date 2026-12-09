@@ -21,6 +21,7 @@ REPO_SLUG = "lnevo/hart"
 STUCK_RUN = 3
 REAL_SESSION = 8
 STUCK_GAP = timedelta(minutes=30)
+REPEAT_STOP_GAP = timedelta(minutes=15)  # why: land events before the head was logged; a fix takes longer than this
 BREAKS_SHOWN = 60
 REFRESH_DAYS = 1  # why: a PR merged just before midnight, or a run finished late, is read again the next day
 
@@ -138,18 +139,31 @@ def local(ts: str) -> str:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().isoformat(timespec="seconds")
 
 
+def same_stop(e: dict[str, Any], prev: dict[str, Any] | None) -> bool:
+    if prev is None or e.get("head") != prev.get("head"):
+        return False
+    gap = datetime.fromisoformat(e["at"]) - datetime.fromisoformat(prev["at"])
+    return bool(e.get("head")) or gap <= REPEAT_STOP_GAP
+
+
 def land_breaks(evs: Iterable[dict[str, Any]]) -> list[Break]:
     out = []
-    for e in evs:
+    last: dict[Any, dict[str, Any]] = {}
+    for e in sorted(evs, key=lambda e: datetime.fromisoformat(e["at"])):
         text = str(e.get("text", ""))
         if e.get("kind") not in ("land", "merge") or not text.startswith("STOP"):
             continue
         for kind, pat in LAND_KINDS:
             m = pat.search(text)
-            if m:
-                key = f"repeat:{m.group(1)[:12]}" if kind == "repeat" else ""
-                out.append(Break(e["at"], kind, text[:200], pr=e.get("pr"), key=key, failure=kind == "repeat"))
-                break
+            if not m:
+                continue
+            if kind == "collision":
+                prev, last[e.get("pr")] = last.get(e.get("pr")), e
+                if same_stop(e, prev):
+                    break
+            key = f"repeat:{m.group(1)[:12]}" if kind == "repeat" else ""
+            out.append(Break(e["at"], kind, text[:200], pr=e.get("pr"), key=key, failure=kind == "repeat"))
+            break
     return out
 
 
