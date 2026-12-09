@@ -1,5 +1,5 @@
 <?php
-// Remembered devices for the password-protected pages: /status/, /remote/admin/ and /sessions/admin/ (owner, 2026-12-09).
+// Remembered devices for the password-protected pages: /status/, /remote/admin/ and /sessions/admin/.
 //
 // nginx keeps the password: only /device-login/ asks for it (HTTP basic auth, the status login, rate-limited there),
 // and this script runs after nginx has checked it. The three areas call the check mode through auth_request on
