@@ -72,7 +72,14 @@ The backfill matches the direction of v1 at every step, and it shows two places 
 - The UX areas at 10 stay at 10. A stricter measure (weight on arrival, axe incomplete counts) would need a new UX rubric, which `ux_rubric.toml` says is named in the rescore that uses it.
 - No v2 score is in `scores.json`, and the portal shows v1.
 
-## Decisions for the owner
+## Owner decisions (2026-12-08)
+
+- Rubric targets: as written.
+- Drift: check loco and car live. The drift measure now takes `make drift LIVE=1 ALL=1` when the operating flag is clear, and the data card is incomplete while operating. The live run on 2026-12-08: loco clean (DecoderPro and Operations Pro 17 of 17; the STS side holds no locos and is not a gap), car not clean, with 4 cars in the live STS that are not in the master (CO377700, COST1, COW86, MOW0017). The other 8 kinds are clean, so drift is 9 of 10.
+- Backfill: none. v2 starts at the switch; v1 keeps its history as scored.
+- Switch: open. The code-sweep project's S5 rescore can run v2 instead of the rescore workflow.
+
+## Decisions asked on 2026-12-08
 
 1. Switch: (a) switch now, v1 kept as the earlier series (recommended); (b) run both for one rescore and compare; (c) keep v1.
 2. Targets in `report_cards_v2.toml`: (a) as written (recommended); (b) stricter, so today lands nearer B+; (c) name the ones to change.

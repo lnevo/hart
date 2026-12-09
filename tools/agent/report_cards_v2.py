@@ -67,7 +67,7 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
         **m2.instructions(ROOT),
         **m2.code(ROOT, commit),
         "tested_share": m2.tested_share(ROOT),
-        **m2.data(ROOT, ROOT / "ops/hart-ops/.venv/bin/python"),
+        **m2.data(ROOT),
     }
     left_out = rubric["options"]["spreadsheet_readers_left_out"]
     tree["spreadsheet_readers"] -= sum(1 for p in left_out if (ROOT / p).is_file())
