@@ -7,11 +7,13 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -33,7 +35,16 @@ def write(root: Path, files: dict[str, bytes]) -> None:
 
 
 def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
+    """git in a scratch repo, with no GIT_* variable from the caller (a hook's GIT_DIR would aim it elsewhere)."""
+    done = subprocess.run(
+        ["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
+        cwd=cwd,
+        env=S.clean_env(),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return done.stdout
 
 
 class CompareTest(unittest.TestCase):
@@ -88,6 +99,18 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(S.compare(self.a / S.MANIFEST_NAME, self.b), [])
         write(self.b, {"outputs/y.json": b"{ }\n"})
         self.assertEqual(S.compare(self.a / S.MANIFEST_NAME, self.b), ["changed outputs/y.json"])
+
+    def test_skipped_on_both_sides_is_a_difference(self) -> None:
+        for side in (self.a, self.b):
+            S.write_manifest(side / S.MANIFEST_NAME, S.Snapshot("c", steps=[S.StepResult("panels", "skipped")]))
+        self.assertEqual(
+            S.compare(self.a, self.b), ["step panels: skipped in both A and B, so neither holds what it builds"]
+        )
+        self.assertEqual(self.run_main(str(self.a), str(self.b))[0], 1)
+
+    def test_caches_and_finder_files_are_not_compared(self) -> None:
+        write(self.b, {"outputs/.DS_Store": b"f", "outputs/x/__pycache__/m.pyc": b"p", "outputs/y.pyc": b"q"})
+        self.assertEqual(S.compare(self.a, self.b), [])
 
     def test_not_a_snapshot(self) -> None:
         out = io.StringIO()
@@ -147,7 +170,36 @@ class OutputListTest(unittest.TestCase):
         self.assertEqual(S.written_by(graph, ["tools/w.sh"]), ["docs/out"])
 
     def test_publications_from_the_map(self) -> None:
-        self.assertIn("docs/ops", S.publication_outputs())
+        self.assertIn("docs/ops", S.publication_outputs(ROOT))
+
+    def test_publications_come_from_the_copys_own_map(self) -> None:
+        graph = {
+            "nodes": [
+                {"id": "w", "kind": "generator", "path": "tools/ops/rebuild_publications.sh"},
+                {"id": "o", "kind": "output", "path": "docs/only-in-this-copy"},
+            ],
+            "edges": [{"from": "w", "to": "o"}],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp)
+            builder = f"import json, sys\nassert sys.argv[1:] == ['--json']\nprint(json.dumps({graph!r}))\n"
+            write(copy, {S.MAP_BUILDER: builder.encode()})
+            self.assertEqual(S.publication_outputs(copy), ["docs/only-in-this-copy"])
+            write(copy, {S.MAP_BUILDER: b"import sys\nsys.exit('no map')\n"})
+            with self.assertRaisesRegex(S.SnapshotError, "no map"):
+                S.publication_outputs(copy)
+
+    def test_a_glob_never_walks_into_git(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, {".git/config": b"c", "docs/config": b"d"})
+            self.assertEqual(S.files_under(root, "*/config"), ["docs/config"])
+
+    def test_description_is_whole_in_help(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            S.main(["--help"])
+        self.assertIn(S.DESCRIPTION, " ".join(out.getvalue().split()))
 
     def test_files_under_glob_folder_and_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -218,7 +270,16 @@ class SnapshotTest(unittest.TestCase):
         again = self.tmp / "again"
         with contextlib.redirect_stdout(io.StringIO()):
             S.snapshot(self.repo, again, steps=steps, outputs=lambda copy: ["out"])
-        self.assertEqual(S.compare(dest, again), [])
+        # the same files, but the step that failed in both still makes the compare fail
+        self.assertEqual(
+            S.compare(dest, again), ["step broken: failed (exit 1) in both A and B, so neither holds what it builds"]
+        )
+        steps_ok = steps[:1]
+        one, two = self.tmp / "one", self.tmp / "two"
+        with contextlib.redirect_stdout(io.StringIO()):
+            S.snapshot(self.repo, one, steps=steps_ok, outputs=lambda copy: ["out"])
+            S.snapshot(self.repo, two, steps=steps_ok, outputs=lambda copy: ["out"])
+        self.assertEqual(S.compare(one, two), [])
 
     def test_plugin_step_skipped_without_the_plugin(self) -> None:
         steps = (S.BuildStep("panels", ("true",), needs_plugin=True),)
@@ -226,6 +287,82 @@ class SnapshotTest(unittest.TestCase):
             shot = S.snapshot(self.repo, self.tmp / "snap", steps=steps, outputs=lambda copy: [])
         self.assertEqual(shot.steps[0].status, "skipped")
         self.assertIn("schematic-maps plugin", shot.steps[0].why)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(S.snapshot_exit(shot, self.tmp / "snap/logs"), 1)
+        self.assertIn("not built: panels, skipped: no schematic-maps plugin", out.getvalue())
+
+    def test_snapshot_exit_zero_only_when_every_step_is_ok(self) -> None:
+        shot = S.Snapshot("c", steps=[S.StepResult("panels", "ok", 0)])
+        self.assertEqual(S.snapshot_exit(shot, self.tmp), 0)
+        shot.steps.append(S.StepResult("publications", "failed", 1))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(S.snapshot_exit(shot, self.tmp / "logs"), 1)
+        self.assertIn(f"its log is {self.tmp / 'logs/publications.log'}", out.getvalue())
+
+    def test_an_output_list_that_fails_still_keeps_the_changed_files(self) -> None:
+        def broken(copy: Path) -> list[str]:
+            raise S.SnapshotError("the map did not build")
+
+        stub = "from pathlib import Path; Path('out/a.txt').write_text('new\\n')"
+        dest = self.tmp / "snap"
+        with contextlib.redirect_stdout(io.StringIO()):
+            shot = S.snapshot(
+                self.repo, dest, steps=(S.BuildStep("build", (sys.executable, "-c", stub)),), outputs=broken
+            )
+        self.assertEqual([(s.name, s.status) for s in shot.steps], [("outputs", "failed"), ("build", "ok")])
+        self.assertIn("the map did not build", shot.steps[0].why)
+        self.assertEqual(sorted(shot.files), ["outputs/out/a.txt"])
+        self.assertEqual(S.read_manifest(dest / S.MANIFEST_NAME), shot)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(S.snapshot_exit(shot, dest / "logs"), 1)
+
+    def test_uncommitted_counts_only_for_head_and_not_submodules(self) -> None:
+        first = git(self.repo, "rev-parse", "HEAD").strip()
+        write(self.repo, {"out/a.txt": b"second\n"})
+        git(self.repo, "commit", "-q", "-am", "second")
+        write(self.repo, {"src/in.txt": b"edited again\n"})
+        self.assertEqual(S.uncommitted_paths(self.repo, S.resolve(self.repo, "HEAD")), 1)
+        self.assertEqual(S.uncommitted_paths(self.repo, first), 0)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            shot = S.snapshot(self.repo, self.tmp / "old", rev=first, steps=(), outputs=lambda copy: ["out"])
+        self.assertEqual(shot.uncommitted, 0)
+        self.assertNotIn("uncommitted", out.getvalue())
+        self.assertEqual((self.tmp / "old/outputs/out/a.txt").read_text(), "old\n")
+
+    def test_a_moved_submodule_pointer_is_not_uncommitted(self) -> None:
+        sub = self.tmp / "sub"
+        sub.mkdir()
+        git(sub, "init", "-q", "-b", "main")
+        git(sub, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "a")
+        pin = git(sub, "rev-parse", "HEAD").strip()
+        git(self.repo, "checkout", "-q", "--", "src/in.txt")
+        git(self.repo, "update-index", "--add", "--cacheinfo", f"160000,{pin},ext/sub")
+        git(self.repo, "commit", "-q", "-m", "submodule")
+        git(self.repo, "clone", "-q", str(sub), "ext/sub")
+        git(sub, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "b")
+        git(self.repo / "ext/sub", "pull", "-q", "origin", "main")
+        self.assertIn("ext/sub", git(self.repo, "status", "--porcelain", "--untracked-files=no"))
+        self.assertEqual(S.uncommitted_paths(self.repo, S.resolve(self.repo, "HEAD")), 0)
+
+    def test_git_ignores_the_callers_git_variables(self) -> None:
+        other = self.tmp / "other"
+        other.mkdir()
+        git(other, "init", "-q")
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
+            top = S.git("rev-parse", "--show-toplevel", cwd=self.repo).strip()
+            self.assertFalse([k for k in S.step_env() if k.startswith("GIT_")])
+        self.assertEqual(Path(top).resolve(), self.repo.resolve())
+
+    def test_keep_names_no_copy_when_the_copy_failed(self) -> None:
+        out = io.StringIO()
+        with (
+            mock.patch.object(S, "make_copy", side_effect=S.SnapshotError("clone failed")),
+            contextlib.redirect_stdout(out),
+            self.assertRaisesRegex(S.SnapshotError, "clone failed"),
+        ):
+            S.snapshot(self.repo, self.tmp / "snap", steps=(), outputs=lambda copy: [], keep_copy=True)
+        self.assertNotIn("the copy is kept", out.getvalue())
 
     def test_refuses_a_folder_with_files(self) -> None:
         write(self.tmp, {"full/x": b"x"})
