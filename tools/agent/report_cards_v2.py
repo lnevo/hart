@@ -83,9 +83,10 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
             **m2.outcomes(ROOT, since),
             **m2.alerts(ROOT),
         }
-    ux_rubric = rubric["options"]["ux_rubric"]
-    ux_runs = m2.ux(ux_measure.CACHE, ux_measure.PREFIX[ux_rubric], ux_rubric)
-    machine = {} if args.skip_machine else {**m2.machine(ROOT), **ux_runs}
+    machine: dict[str, float] = {}
+    if not args.skip_machine:
+        ux_rubric = rubric["options"]["ux_rubric"]
+        machine = {**m2.machine(ROOT), **m2.ux(ux_measure.CACHE, ux_measure.PREFIX[ux_rubric], ux_rubric)}
     answers = m2.content(Path(args.content)) if args.content else m2.content(CONTENT)
     return {
         "commit": commit,

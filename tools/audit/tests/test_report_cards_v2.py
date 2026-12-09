@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -119,11 +120,25 @@ class UxRuns(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
             area = [{"key": "links", "score": 9.0}]
-            (cache / "ux-old.json").write_text(json.dumps({"areas": [{"key": "links", "score": 10.0}], "pages": {}}))
-            (cache / "ux2-new.json").write_text(json.dumps({"rubric": "ux-2", "areas": area, "pages": {"/a/": {}}}))
+            old = {"areas": [{"key": "links", "score": 10.0}], "pages": {}, "slices": {"1": []}}
+            (cache / "ux-old.json").write_text(json.dumps(old))
+            new = {"rubric": "ux-2", "areas": area, "pages": {"/a/": {}}, "slices": {"1": ["/a/"]}}
+            (cache / "ux2-new.json").write_text(json.dumps(new))
             self.assertEqual({"ux_links": 9.0, "ux_pages": 1}, m2.ux(cache, "ux2", "ux-2"))
             self.assertEqual({"ux_links": 10.0, "ux_pages": 0}, m2.ux(cache, "ux", "ux-1"))
             self.assertEqual({}, m2.ux(cache, "ux", "ux-2"))
+
+    def test_a_run_of_named_pages_only_is_passed_over_for_the_newest_full_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            full = {"rubric": "ux-2", "areas": [{"key": "links", "score": 9.0}], "pages": {}, "slices": {"1": []}}
+            part = {**full, "areas": [{"key": "links", "score": 10.0}], "slices": {"0": ["/a/"]}}
+            (cache / "ux2-full.json").write_text(json.dumps(full))
+            (cache / "ux2-part.json").write_text(json.dumps(part))
+            os.utime(cache / "ux2-full.json", (1, 1))
+            self.assertEqual(9.0, m2.ux(cache, "ux2", "ux-2")["ux_links"])
+            (cache / "ux2-full.json").unlink()
+            self.assertEqual({}, m2.ux(cache, "ux2", "ux-2"))
 
 
 class Security(unittest.TestCase):

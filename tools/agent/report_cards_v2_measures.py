@@ -332,10 +332,12 @@ def memory(root: Path) -> dict[str, float]:
 
 
 def ux(cache: Path, prefix: str, version: str) -> dict[str, float]:
-    runs = sorted(cache.glob(f"{prefix}-*.json"), key=lambda p: p.stat().st_mtime)
-    if not runs:
+    runs = sorted(cache.glob(f"{prefix}-*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    # why: a --pages run keeps its paths as slice "0" and measures only those pages, so it is no score for the card
+    full = (got for p in runs if "0" not in (got := json.loads(p.read_text(encoding="utf-8"))).get("slices", {"0": []}))
+    got = next(full, None)
+    if got is None:
         return {}
-    got = json.loads(runs[-1].read_text(encoding="utf-8"))
     # why: a run scored under another UX rubric is no measure for this card; ux-1 runs from before the field have none
     if got.get("rubric", "ux-1") != version:
         return {}
