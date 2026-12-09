@@ -157,4 +157,4 @@ def plugin_cats():
     try:
         return B.plugin_modules(B.pd.plugin())[0]
     except B.pd.PluginMissing as e:
-        raise unittest.SkipTest(f"no plugin: {e}") from None
+        raise unittest.SkipTest(f"no plugin: {e}") from e

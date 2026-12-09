@@ -11,7 +11,8 @@ from pathlib import Path
 
 from test_speedmatch import analyze, lr, make_job
 from lengths_fixture import LOOP2
-from speedmatch_distance_fixture import ORDER1, FakeLayout, loop_csv
+from speedmatch_distance_fixture import ORDER1, loop_csv
+from test_speedmatch_distance import FakeLayout
 
 import hartlib.root
 

@@ -1,6 +1,6 @@
-"""Tests for the programming-on-the-main guard (speedmatch/pom_guard.py): its address, consist and CV refusals.
+"""Tests for the programming-on-the-main guard (speedmatch/pom_guard.py): its Jython writer, pom_write.py.
 
-The ledger, dry run and apply: test_pom_guard_ledger.py; the Jython writer: test_pom_guard_writer.py. The fake
+The refusals: test_pom_guard_refusals.py; the ledger, dry run and apply: test_pom_guard_ledger.py. The fake
 roster, consist logs and jmri stand-in: pom_guard_fixture.py. In-process only: no hardware, no MQTT, no network.
 """
 
@@ -8,278 +8,200 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from pom_guard_fixture import CLEAR, CONSISTED, DEFAULT, N06, N572, N2121, N2738, GuardCase, cli, g, long_cvs
-from pom_guard_fixture import loco_xml, make_roster, proposal, qlog
+from pom_guard_fixture import CLEAR, CONSISTED, GUARD_PATH, N06, N2121, N2738, WRITER_PATH, GuardCase, fake_jmri
+from pom_guard_fixture import g, make_roster, proposal, qlog
 
 
-class AddressRefusals(GuardCase):
-    def test_address_zero(self):
-        self.refused("broadcast", g.check_address, 0, False)
-        self.refused("broadcast", g.check_address, 0, True)
-        r = self.roster(DEFAULT + [("ZERO", "0.xml", 0, "no", {})])
-        self.refused("broadcast", self.plan, [(67, 1)], roster=r, rid="ZERO")
-
-    def test_short_out_of_range(self):
-        self.refused("outside 1-127", g.check_address, 128, False)
-        r = self.roster(DEFAULT + [("BIG", "b.xml", 200, "no", {})])
-        self.refused("short address 200", self.plan, [(67, 1)], roster=r, rid="BIG")
-
-    def test_long_out_of_range(self):
-        self.refused("outside 1-10239", g.check_address, 10240, True)
-        g.check_address(10239, True)
-        g.check_address(127, False)
-
-    def test_flag_mismatch_between_index_and_file(self):
-        bad = loco_xml("CSX 2738", "2738.xml", 2738, "no", long_cvs(2738))
-        self.refused("roster.xml says 2738L", self.roster, file_overrides={"2738.xml": bad})
-
-    def test_flag_mismatch_with_protocol(self):
-        bad = loco_xml("CSX 2738", "2738.xml", 2738, "yes", long_cvs(2738), protocol="dcc_short")
-        self.refused("protocol dcc_short", self.roster, file_overrides={"2738.xml": bad})
-
-    def test_flag_mismatch_with_cv29(self):
-        r = self.roster(DEFAULT[:1] + [("CSX 2738", "2738.xml", 2738, "yes", long_cvs(2738, {29: 18}))])
-        self.refused("says short address", self.plan, [(67, 1)], roster=r)
-
-    def test_cv17_cv18_must_encode_the_address(self):
-        r = self.roster(DEFAULT[:1] + [("CSX 2738", "2738.xml", 2738, "yes", long_cvs(2738, {18: 1}))])
-        self.refused("do not encode long address 2738", self.plan, [(67, 1)], roster=r)
-
-    def test_shared_address(self):
-        r = self.roster(DEFAULT + [("COPY 2738", "c.xml", 2738, "yes", long_cvs(2738))])
-        self.refused("shares address 2738", self.plan, [(67, 1)], roster=r)
-
-    def test_shared_number_across_flags_is_refused(self):
-        r = self.roster(DEFAULT + [("SHORT 6", "s6.xml", 6, "no", {1: 6, 29: 2})])
-        self.refused("shares address 6", self.plan, [(67, 1)], roster=r, rid="NWR 06")
-
-    def test_unknown_roster_id(self):
-        self.refused("not in the roster", self.plan, [(67, 1)], rid="CSX 9999")
-
-    def test_roster_entry_without_id(self):
-        self.refused("locomotive with no id", self.roster, DEFAULT + [(None, "x.xml", 99, "yes", {})])
-
-    def test_roster_only_cv19_is_a_warning(self):
-        r = self.roster(DEFAULT[:1] + [("CSX 2738", "2738.xml", 2738, "yes", long_cvs(2738, {19: 20}))] + DEFAULT[2:])
-        plan = self.plan([(67, 1)], roster=r)
-        self.assertTrue(any(n.startswith("WARNING 'CSX 2738': roster CV19 = 20") for n in plan["notes"]))
-
-    def test_cv19_from_ledger_or_read_is_refused(self):
-        led = g.load_ledger(None, "CSX 2738")
-        g.ledger_mark(led, 19, 20, "read")
-        self.refused("CV19 = 20 (ledger)", self.plan, [(67, 1)], ledger=led)
-        self.refused("CV19 = 20 (read)", self.plan, [(67, 1)], reads={19: 20})
-        led = g.load_ledger(None, "CSX 2738")
-        g.ledger_mark(led, 19, 0, "read")
-        self.plan([(67, 1)], ledger=led)
-
-    def test_bo3545_shape_does_not_block_short_127(self):
-        # BO 3545 and BO 6944 record CV19 = 127 in the roster (likely a definition default)
-        r = self.roster(
-            DEFAULT
-            + [
-                ("BO 3545", "35450.xml", 3545, "yes", long_cvs(3545, {19: 127})),
-                ("S127", "s127.xml", 127, "no", {1: 127, 29: 2, 67: 5}),
-            ]
+class PomWriteScript(GuardCase):
+    def run_writer(
+        self,
+        apply,
+        consist_log=CLEAR,
+        guard_path=None,
+        roster_number=2738,
+        absent_ok=None,
+        mode=None,
+        writes=((67, 14), (68, 30)),
+        rollback="rollback.json",
+        consists_broken=True,
+        roster_old_ok=True,
+        ledger_dir=None,
+    ):
+        roster_dir = make_roster(os.path.join(self.dir, "u"))
+        prop = os.path.join(self.dir, "proposal.json")
+        Path(prop).write_text(json.dumps(proposal(list(writes))))
+        fake_query = os.path.join(self.dir, "fake_consist.py")
+        with open(fake_query, "w") as f:
+            f.write(
+                "import json\nwith open(LOGF + '.nodes', 'w') as q:\n    json.dump(NODES, q)\n"
+                "with open(LOGF, 'w') as q:\n    q.write(%r)\nRESULT = 'started'\n" % consist_log
+            )
+        logf = os.path.join(self.dir, "pom.log")
+        rb = os.path.join(self.dir, rollback)
+        calls = []
+        env = {
+            "__name__": "pom_write_test",
+            "PROPOSAL": prop,
+            "GUARD_PATH": guard_path or str(GUARD_PATH),
+            "CONSIST_SCRIPT": fake_query,
+            "LOGF": logf,
+            "ROLLBACK": rb,
+            "APPLY": apply,
+            "CONSISTS_BROKEN": consists_broken,
+            "ROSTER_OLD_OK": roster_old_ok,
+            "LEDGER_DIR": ledger_dir or os.path.join(self.dir, "ledger"),
+            "RUN_INLINE": True,
+            "OP_TIMEOUT": 0.05,
+            "CONSIST_TIMEOUT": 2.0,
+            "ACTIVE_FILE": os.path.join(self.dir, "speedrun.active"),
+            "execfile": lambda path, e: exec(Path(path).read_text(), e),
+        }
+        if absent_ok is not None:
+            env["ABSENT_OK"] = absent_ok
+        with mock.patch.dict(sys.modules, {"jmri": fake_jmri(roster_dir, calls, roster_number, mode)}):
+            exec(compile(WRITER_PATH.read_text(), str(WRITER_PATH), "exec"), env)
+        self.queried = (
+            json.loads(Path(logf + ".consist.nodes").read_text()) if os.path.exists(logf + ".consist.nodes") else None
         )
-        plan = self.plan([(67, 1)], roster=r, rid="S127", log="auto")
-        self.assertIn("WARNING short address 127 is the roster CV19 of 'BO 3545' (may be a default)", plan["notes"])
-        plan = self.plan([(67, 1)], roster=r, rid="BO 3545", log="auto")
-        self.assertTrue(any("roster CV19 = 127" in n for n in plan["notes"]))
+        return Path(logf).read_text().splitlines(), calls, rb
 
-    def test_train_node_matches_cs105(self):
-        self.assertEqual(g.train_node(2121, True), N2121)
-        self.assertEqual(g.train_node(2738, True), N2738)
-        self.assertEqual(g.train_node(572, True), N572)
-        self.assertEqual(g.train_node(20, False), "06.01.00.00.00.14")
+    def ledger(self):
+        return g.load_ledger(os.path.join(self.dir, "ledger", "CSX_2738.json"), "CSX 2738")
 
+    def test_dry_run_reads_but_does_not_write(self):
+        lines, calls, rb = self.run_writer(apply=False)
+        self.assertIn(("programmer", True, 2738), calls)
+        self.assertFalse([c for c in calls if c[0] == "write"])
+        self.assertIn("PLAN 2738L CV67 old=12 (roster (may be a default)) new=14", lines)
+        self.assertTrue(any(line.startswith("DRY RUN") for line in lines))
+        self.assertFalse(os.path.exists(rb))
+        self.assertTrue(os.path.exists(rb + ".dryrun"))
+        self.assertEqual(lines[-1], "END")
 
-class ConsistRefusals(GuardCase):
-    def test_query_nodes_is_every_roster_entry_target_first(self):
-        nodes = g.query_nodes(self.roster(), "CSX 2738")
-        self.assertEqual(nodes, [("CSX 2738", N2738), ("CSX 2121", N2121), ("NWR 06", N06)])
+    def test_queries_every_roster_node(self):
+        self.run_writer(apply=False)
+        self.assertEqual(self.queried, [N2738, N2121, N06])
 
-    def test_consist_active(self):
-        self.refused("is a listener of", self.plan, [(67, 1)], log=CONSISTED)
+    def test_apply_writes_through_the_addressed_programmer_and_records_the_ledger(self):
+        lines, calls, rb = self.run_writer(apply=True)
+        self.assertEqual([c for c in calls if c[0] == "write"], [("write", "67", 14), ("write", "68", 30)])
+        self.assertTrue(os.path.exists(rb))
+        self.assertIn("CONSISTS_BROKEN confirmed by the operator", lines)
+        self.assertIn("DONE 2 write(s)", lines)
+        led = self.ledger()
+        self.assertEqual((led["cvs"]["67"]["value"], led["cvs"]["68"]["value"]), (14, 30))
 
-    def test_target_with_listeners(self):
-        self.refused("has listener(s)", self.plan, [(67, 1)], rid="CSX 2121", log=CONSISTED)
+    def test_apply_without_consists_broken_refuses(self):
+        lines, calls, rb = self.run_writer(apply=True, consists_broken=None)
+        self.assertFalse([c for c in calls if c[0] == "write"])
+        self.assertTrue(any(line.startswith("REFUSED apply needs CONSISTS_BROKEN") for line in lines))
+        self.assertFalse(os.path.exists(rb))
 
-    def test_follower_of_a_lead_nobody_named_is_caught(self):
-        r = self.roster(DEFAULT + [("BO 572", "5720.xml", 572, "yes", long_cvs(572))])
-        log = qlog({N2738: [], N2121: [], N06: [], N572: [N2738]})
-        self.refused("listener of train node %s" % N572, self.plan, [(67, 1)], roster=r, log=log)
+    def test_dry_run_read_lands_in_the_ledger_and_is_used_by_the_apply(self):
+        lines, _, _ = self.run_writer(apply=False, mode={"read": "ok", "values": {67: 9, 68: 25}})
+        self.assertIn("PLAN 2738L CV67 old=9 (read) new=14", lines)
+        led = self.ledger()
+        self.assertEqual((led["cvs"]["67"]["value"], led["cvs"]["67"]["state"]), (9, "read"))
+        lines, calls, rb = self.run_writer(apply=True, rollback="rb2.json")  # reads fail this time
+        self.assertIn("PLAN 2738L CV67 old=9 (ledger) new=14", lines)
+        self.assertEqual(json.loads(Path(rb).read_text())["writes"][0]["value"], 9)
+        self.assertEqual(len([c for c in calls if c[0] == "write"]), 2)  # ledger values never skip
 
-    def test_other_consists_do_not_block(self):
-        r = self.roster(DEFAULT + [("BO 572", "5720.xml", 572, "yes", long_cvs(572))])
-        log = qlog({N2738: [], N2121: [N06], N06: [], N572: []})
-        self.assertEqual(len(self.plan([(67, 1)], roster=r, log=log)["rows"]), 1)
+    def test_read_timeout_aborts_before_any_write(self):
+        lines, calls, rb = self.run_writer(apply=True, mode={"read": "timeout"})
+        self.assertFalse([c for c in calls if c[0] == "write"])
+        self.assertTrue(any(line.startswith("ABORTED: read of CV67 timed out") for line in lines))
+        self.assertFalse(os.path.exists(rb))
 
-    def test_every_roster_node_must_be_queried(self):
-        self.refused("did not cover 'NWR 06'", self.plan, [(67, 1)], log=qlog({N2738: [], N2121: []}))
+    def test_write_timeout_marks_unknown_and_says_so(self):
+        lines, calls, rb = self.run_writer(apply=True, mode={"write_timeout": 67})
+        self.assertEqual([c for c in calls if c[0] == "write"], [("write", "67", 14)])
+        self.assertTrue(lines[-2].startswith("STOPPED at CV67 (timeout)"))
+        self.assertIn("clear-ledger", lines[-2])
+        self.assertEqual(self.ledger()["cvs"]["67"]["state"], "unknown")
+        lines, calls, _ = self.run_writer(apply=True, rollback="rb2.json")
+        self.assertTrue(any("CV67 is unknown in the ledger" in line for line in lines))
+        self.assertFalse([c for c in calls if c[0] == "write"])
 
-    def test_query_missing(self):
-        self.refused("no consist query result", self.plan, [(67, 1)], log=None)
+    def test_cv29_refused_before_anything_is_sent(self):
+        lines, calls, _ = self.run_writer(apply=True, writes=((67, 14), (29, 34)))
+        self.assertFalse([c for c in calls if c[0] in ("read", "write")])
+        self.assertTrue(any("programming track only" in line for line in lines))
 
-    def test_query_failed(self):
-        self.refused("consist query failed", self.plan, [(67, 1)], log="ERROR no memo\nEND\n")
+    def test_apply_with_roster_old_values_needs_roster_old_ok(self):
+        lines, calls, rb = self.run_writer(apply=True, roster_old_ok=False)
+        self.assertFalse([c for c in calls if c[0] == "write"])
+        self.assertTrue(any(l.startswith("REFUSED old values for CV 67, 68 would come from the roster") for l in lines))
 
-    def test_query_incomplete(self):
-        self.refused("incomplete", self.plan, [(67, 1)], log=qlog({N2738: [], N2121: [], N06: []}, end=False))
-
-    def test_decode_error(self):
-        self.refused(
-            "consist query failed", self.plan, [(67, 1)], log=CLEAR.replace("END", "  [0] decode error boom\nEND")
-        )
-
-    def test_absent_node_refused(self):
-        log = qlog({N2738: [], N2121: [], N06: None})
-        self.refused("'NWR 06' (train node %s) did not answer" % N06, self.plan, [(67, 1)], log=log)
-
-    def test_absent_ok_allows_and_logs(self):
-        log = qlog({N2738: [], N2121: [], N06: None})
-        plan = self.plan([(67, 1)], log=log, absent_ok=["NWR 06"])
-        self.assertEqual(plan["notes"], ["ABSENT_OK 'NWR 06' train node %s did not answer" % N06])
-        self.assertIn(plan["notes"][0], g.plan_lines(plan))
-
-    def test_target_must_answer_even_if_absent_ok(self):
-        log = qlog({N2738: None, N2121: [], N06: []})
-        self.refused("did not answer", self.plan, [(67, 1)], log=log)
-        self.refused("cannot be in ABSENT_OK", self.plan, [(67, 1)], log=log, absent_ok=["CSX 2738"])
-
-    def test_listener_indices_must_be_exactly_0_to_count(self):
-        dup = CLEAR.replace(
-            "%s listeners: 0" % N2121,
-            "%s listeners: 2\n  [0] flags 0x06 node %s\n  [0] flags 0x06 node %s" % (N2121, N06, N06),
-        )
-        self.refused("listed indices [0, 0]", self.plan, [(67, 1)], log=dup)
-        gap = CLEAR.replace(
-            "%s listeners: 0" % N2121,
-            "%s listeners: 2\n  [0] flags 0x06 node %s\n  [2] flags 0x06 node %s" % (N2121, N06, N06),
-        )
-        self.refused("listed indices [0, 2]", self.plan, [(67, 1)], log=gap)
-        ok = CLEAR.replace(
-            "%s listeners: 0" % N2121,
-            "%s listeners: 2\n  [1] flags 0x06 node %s\n  [0] flags 0x06 node %s" % (N2121, N06, "06.01.00.00.C0.07"),
-        )
-        self.plan([(67, 1)], log=ok)
-
-    def test_end_must_be_a_line_of_its_own(self):
-        self.refused("incomplete", self.plan, [(67, 1)], log=CLEAR.replace("END", "ENDING"))
-        self.refused("incomplete", self.plan, [(67, 1)], log=CLEAR.replace("END", "  [0] x END"))
-
-    def test_listener_count_mismatch_is_unknown(self):
-        log = CLEAR.replace("%s listeners: 0" % N2121, "%s listeners: 1" % N2121)
-        self.refused("state unknown", self.plan, [(67, 1)], log=log)
-
-
-class CvRefusals(GuardCase):
-    def test_named_cvs(self):
-        for cv, word in (
-            (1, "short address"),
-            (17, "long address"),
-            (18, "long address"),
-            (19, "consist"),
-            (8, "reset"),
-            (29, "programming track only"),
-        ):
-            self.refused(word, self.plan, [(cv, 3)])
-
-    def test_cv29_is_never_written_on_the_main(self):
-        for v in (50, 34, 16):
-            self.refused("CV29 is set on the programming track only", self.plan, [(29, v)])
-        self.assertNotIn(29, g.ALLOWED_CVS)
-
-    def test_cv_not_in_list(self):
-        for cv in (2, 5, 6, 7, 30, 96, 0, 1024):
-            self.refused("not in the allowed list", self.plan, [(cv, 3)])
-
-    def test_every_allowed_cv_passes(self):
-        writes = [(cv, 10) for cv in sorted(g.ALLOWED_CVS)]
-        self.assertEqual(sorted(g.ALLOWED_CVS), [3, 4, 25, 66] + list(range(67, 95)) + [95])
-        self.assertEqual(len(self.plan(writes)["rows"]), 33)
-
-    def test_value_out_of_range(self):
-        for v in (256, -1, "12", True, 12.0, None):
-            self.refused("not an integer 0-255", self.plan, [(67, v)])
-
-    def test_duplicate_cv(self):
-        self.refused("twice", self.plan, [(67, 1), (67, 2)])
-
-    def test_unknown_key_in_write(self):
-        p = {"roster_id": "CSX 2738", "writes": [{"cv": 67, "value": 1, "vale": 2}]}
-        self.refused("unknown keys", g.validate_proposal, p)
-
-    def test_extra_top_level_keys_are_ignored(self):
-        p = proposal([(67, 1)])
-        p.update({"round": 2, "source": "propose_table", "anchors": [1, 2]})
-        self.assertEqual(g.validate_proposal(p), ("CSX 2738", [(67, 1)]))
-
-    def test_empty_writes(self):
-        self.refused("no writes", g.validate_proposal, {"roster_id": "CSX 2738", "writes": []})
-
-    def test_no_old_value_no_write(self):
-        cvs = long_cvs(2738)
-        del cvs[94]
-        r = self.roster(DEFAULT[:1] + [("CSX 2738", "2738.xml", 2738, "yes", cvs)] + DEFAULT[2:])
-        self.refused("no rollback possible", self.plan, [(94, 1)], roster=r)
-
-    def test_bad_reads_values(self):
-        for bad in ({67: 256}, {67: -1}, {67: "12"}, {67: True}, {67: 1.5}, {"x": 1}, {True: 1}, [1]):
-            self.refused("", g.validate_reads, bad)
-        self.assertEqual(g.validate_reads({"67": 12, 68: 0, "CV69": 3}), {67: 12, 68: 0, 69: 3})
-        self.refused("not an integer 0-255", self.plan, [(67, 1)], reads={67: 300})
-
-    def test_cli_refuses_bad_inputs_without_a_traceback(self):
-        d = make_roster(os.path.join(self.dir, "u"))
-        prop, cl = os.path.join(self.dir, "p.json"), os.path.join(self.dir, "c.log")
-        Path(cl).write_text(CLEAR)
-        Path(prop).write_text("[1, 2]")
-        rc, out = cli([prop, "--roster-dir", d, "--consist-log", cl, "--ledger-dir", self.dir])
-        self.assertEqual((rc, out.startswith("REFUSED proposal")), (2, True), out)
-        Path(prop).write_text(json.dumps(proposal([(67, 14)])))
-        rc, out = cli(
-            [prop, "--roster-dir", d, "--consist-log", os.path.join(self.dir, "nope.log"), "--ledger-dir", self.dir]
-        )
-        self.assertEqual((rc, out.startswith("REFUSED consist log")), (2, True), out)
-
-    def test_cli_warns_when_no_ledger_and_defaults_to_the_pi_dir(self):
-        self.assertEqual(g.DEFAULT_LEDGER_DIR, os.path.expanduser("~/speedmatch/ledger"))
-        d = make_roster(os.path.join(self.dir, "u"))
-        prop, cl = os.path.join(self.dir, "p.json"), os.path.join(self.dir, "c.log")
-        Path(cl).write_text(CLEAR)
-        Path(prop).write_text(json.dumps(proposal([(67, 14)])))
+    def test_lock_held_during_run_and_stale_lock_refuses(self):
         ldir = os.path.join(self.dir, "ledger")
-        rc, out = cli([prop, "--roster-dir", d, "--consist-log", cl, "--ledger-dir", ldir])
-        self.assertEqual(rc, 0)
-        self.assertTrue(out.startswith("WARNING no ledger at %s" % os.path.join(ldir, "CSX_2738.json")))
-        led = g.load_ledger(None, "CSX 2738")
-        g.ledger_mark(led, 67, 20, "sent")
-        g._write_json(os.path.join(ldir, "CSX_2738.json"), led)
-        rc, out = cli([prop, "--roster-dir", d, "--consist-log", cl, "--ledger-dir", ldir])
-        self.assertNotIn("WARNING", out)
-        self.assertIn("CV67 old=20 (ledger)", out)
+        lock = g.lock_path(ldir, "CSX 2738")
+        self.run_writer(apply=True)
+        self.assertFalse(os.path.exists(lock))
+        g.acquire_lock(lock, "a crashed run")
+        lines, calls, _ = self.run_writer(apply=True, rollback="rb2.json")
+        self.assertFalse([c for c in calls if c[0] in ("read", "write")])
+        self.assertTrue(any("remove the lock by hand" in l for l in lines))
+        self.assertTrue(os.path.exists(lock))  # never removes a lock it did not take
 
-    def test_cli_bad_reads_file_is_a_refusal_not_a_traceback(self):
-        d = make_roster(os.path.join(self.dir, "u"))
-        prop, rd, cl = (os.path.join(self.dir, n) for n in ("p.json", "r.json", "c.log"))
-        Path(prop).write_text(json.dumps(proposal([(67, 14)])))
-        Path(rd).write_text(json.dumps({"67": 999}))
-        Path(cl).write_text(CLEAR)
-        rc, out = cli([prop, "--roster-dir", d, "--consist-log", cl, "--reads", rd, "--ledger-dir", self.dir])
-        self.assertEqual(rc, 2)
-        self.assertIn("REFUSED reads CV67 value 999", out)
-        Path(rd).write_text("{not json")
-        rc, out = cli([prop, "--roster-dir", d, "--consist-log", cl, "--reads", rd, "--ledger-dir", self.dir])
-        self.assertEqual(rc, 2)
-        self.assertIn("REFUSED reads", out)
-        Path(rd).write_text(json.dumps({"67": 12}))
-        rc, out = cli([prop, "--roster-dir", d, "--consist-log", cl, "--reads", rd, "--ledger-dir", self.dir])
-        self.assertEqual(rc, 0)
-        self.assertIn("PLAN 2738L CV67 old=12 (read) new=14", out)
+    def test_exception_during_read_aborts(self):
+        lines, calls, rb = self.run_writer(apply=True, mode={"read": "raise"})
+        self.assertFalse([c for c in calls if c[0] == "write"])
+        self.assertTrue(any(l.startswith("ABORTED: read of CV67 raised an exception") for l in lines))
+
+    def test_exception_during_write_marks_unknown_and_stops(self):
+        lines, calls, rb = self.run_writer(apply=True, mode={"write_raise": 67})
+        self.assertTrue(lines[-2].startswith("STOPPED at CV67 (exception)"))
+        self.assertEqual(self.ledger()["cvs"]["67"]["state"], "unknown")
+
+    def test_consist_query_without_end_refuses(self):
+        lines, calls, _ = self.run_writer(apply=True, consist_log=CLEAR.replace("END", "ENDX"))
+        self.assertEqual(calls, [])
+        self.assertTrue(any("consist query did not finish" in l and "thread may still be running" in l for l in lines))
+
+    def test_consist_present_refuses_before_any_programmer(self):
+        lines, calls, _ = self.run_writer(apply=True, consist_log=CONSISTED)
+        self.assertEqual(calls, [])
+        self.assertTrue(any(line.startswith("REFUSED") and "consist" in line for line in lines))
+
+    def test_absent_node_needs_absent_ok(self):
+        log = qlog({N2738: [], N2121: [], N06: None})
+        lines, calls, _ = self.run_writer(apply=False, consist_log=log)
+        self.assertEqual(calls, [])
+        self.assertTrue(any("'NWR 06'" in line and line.startswith("REFUSED") for line in lines))
+        lines, calls, _ = self.run_writer(apply=False, consist_log=log, absent_ok=["NWR 06"])
+        self.assertIn("ABSENT_OK 'NWR 06' train node %s did not answer" % N06, lines)
+
+    def test_missing_guard_refuses(self):
+        lines, calls, _ = self.run_writer(apply=True, guard_path=os.path.join(self.dir, "nope.py"))
+        self.assertEqual(calls, [])
+        self.assertTrue(lines[0].startswith("REFUSED guard module could not be loaded"))
+
+    def test_jmri_roster_disagreeing_with_file_refuses(self):
+        lines, calls, _ = self.run_writer(apply=True, roster_number=2739)
+        self.assertEqual(calls, [])
+        self.assertTrue(any("disagrees with roster file" in line for line in lines))
+
+
+class Jython27Syntax(unittest.TestCase):
+    """The guard and writer run in Jython 2.7: keep Python-3-only syntax out."""
+
+    def test_no_py3_only_syntax(self):
+        import re
+
+        for path in (GUARD_PATH, WRITER_PATH):
+            src = path.read_text()
+            self.assertNotRegex(src, r"(?m)^\s*from __future__ import [^\n]*print_function", path.name)
+            self.assertIsNone(re.search(r"""\bf["']""", src), "%s has an f-string" % path.name)
+            self.assertIsNone(re.search(r"(?m)^\s*(nonlocal|async |await )", src), path.name)
+            self.assertIsNone(re.search(r"(?m)def \w+\([^)]*:\s*\w", src), "%s has type hints" % path.name)
+            self.assertIsNone(re.search(r"(?m)^\s*def .*\)\s*->", src), "%s has a return annotation" % path.name)
+            self.assertNotIn("print(", src, path.name)
 
 
 if __name__ == "__main__":
