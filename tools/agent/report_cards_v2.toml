@@ -28,6 +28,15 @@ c_and_d_share = [[0, 10], [0.02, 9.5], [0.05, 9], [0.1, 8], [0.2, 6]]
 general_purpose_share = [[0.1, 10], [0.2, 9], [0.35, 8], [0.5, 7]]
 stops_per_100_launches = [[0, 10], [1, 9], [3, 8], [10, 5]]
 
+[project."Privacy and security"]
+# why: security and supply chain is an area of this card (wiki/projects/process-reset.md, report cards after P-L30),
+# with privacy beside it; a secret or a private name in the public repo is never fine, so one finding costs most.
+dependabot_open_alerts = [[0, 10], [1, 9], [3, 8], [8, 6]]
+secret_scanning_open_alerts = [[0, 10], [1, 6]]
+actions_unpinned = [[0, 10], [1, 8], [3, 6]]
+private_text_fails = [[0, 10], [1, 4]]
+private_hosts_fails = [[0, 10], [1, 4]]
+
 [code."Line-weighted grade"]
 code_grade_point = [[0, 0], [4, 10]]
 
