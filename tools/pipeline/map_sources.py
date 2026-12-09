@@ -84,7 +84,11 @@ def read_sources(folder: Path = SOURCES, updated: str = "") -> dict[str, Any]:
     domains = []
     for d in _table_list(data, "domain", folder / DOMAINS):
         _unknown(d, DOMAIN_KEYS, f"domain {d.get('id')!r}", folder / DOMAINS)
-        if d.get("lane", True) is not False:
+        if not (isinstance(d.get("id"), str) and d["id"]):
+            raise SourcesError(f"{_shown(folder / DOMAINS)}: every [[domain]] needs an id")
+        if not isinstance(d.get("lane", True), bool):
+            raise SourcesError(f"{_shown(folder / DOMAINS)}: domain {d['id']!r}: lane must be true or false")
+        if d.get("lane", True):
             domains.append({k: d[k] for k in LANE_KEYS if k in d})
     presets_data = _read(folder / PRESETS) if (folder / PRESETS).exists() else {}
     _unknown(presets_data, ("preset",), "the file", folder / PRESETS)

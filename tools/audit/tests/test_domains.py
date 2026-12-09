@@ -85,6 +85,16 @@ class ProblemTest(unittest.TestCase):
             ],
         )
 
+    def test_a_published_folder_with_an_unowned_file_is_reported_once(self) -> None:
+        m = manifest(("a", ("a/**",), ()), ("b", ("b/**", "lib/x.py"), ("lib",)))
+        self.assertEqual(
+            D.problems(TRACKED, m),
+            [
+                "lib/core.py: in no domain; add it to one domain's paths (or no_domain) in domains.toml",
+                "b: lib/x.py matches no tracked path; drop it",
+            ],
+        )
+
     def test_a_glob_that_matches_nothing_and_a_repeated_id_are_problems(self) -> None:
         m = manifest(("a", ("a/**", "c/**"), ()), ("b", ("b/**", "lib/**"), ()), ("a", (), ()))
         self.assertEqual(
@@ -110,6 +120,11 @@ class LoadTest(unittest.TestCase):
         )
         want = (D.Domain("a", "A", ("a/**",), ("a/x",)), D.Domain("core", "Core", (), (), lane=False))
         self.assertEqual(m, D.Manifest(want, ("archive/**",)))
+
+    def test_a_domain_table_that_is_not_a_list_of_tables_is_an_error(self) -> None:
+        for text in ('[domain]\nid = "a"\n', 'domain = "x"\n', 'domain = ["x"]\n'):
+            with self.subTest(text=text), self.assertRaisesRegex(D.DomainsError, r"domain must be a list of tables"):
+                D.load(self.write(text))
 
     def test_a_domain_without_paths_is_an_error(self) -> None:
         with self.assertRaisesRegex(D.DomainsError, r"domains\.toml: domain 'a': paths must be a list"):

@@ -85,8 +85,11 @@ def load(path: Path = MANIFEST) -> Manifest:
         raise DomainsError(f"cannot read {path}: {err.strerror}") from err
     except tomllib.TOMLDecodeError as err:
         raise DomainsError(f"{path} is not valid TOML: {err}") from err
+    items = data.get("domain", [])
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        raise DomainsError(f"{path.name}: domain must be a list of tables ([[domain]])")
     domains = []
-    for d in data.get("domain", []):
+    for d in items:
         did = d.get("id")
         if not isinstance(did, str) or not did or not isinstance(d.get("label"), str):
             raise DomainsError(f"{path.name}: every [[domain]] needs an id and a label: {d}")
@@ -116,7 +119,8 @@ def problems(tracked: frozenset[str], manifest: Manifest) -> list[str]:
                 continue
             # a folder is owned by the domain that owns its files
             inside = [entry] if entry in tracked else [p for p in tracked if p.startswith(entry + "/")]
-            others = sorted({manifest.owner(p) or "?" for p in inside} - {d.id})
+            # why: a file in no domain or in two is reported above; naming it here again would print "?"
+            others = sorted({o for p in inside if (o := manifest.owner(p)) is not None} - {d.id})
             if others:
                 out.append(f"domain {d.id!r} publishes {entry}, which domain {', '.join(others)} owns")
     for owner, globs in [(d.id, d.paths) for d in manifest.domains] + [(NO_DOMAIN, manifest.no_domain)]:

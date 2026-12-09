@@ -208,6 +208,9 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_helix_stl_index": ("www/scripts/*.py", "docs/benchwork/helix/stl/**/*"),
     # git ls-files "*.sh" "*.ps1" "*.py": those files anywhere in the checkout, nothing else
     "unit-guards test_jmri_process_patterns": ("**/*.sh", "**/*.ps1", "**/*.py"),
+    # every tracked path is in exactly one domain (ADR-044): a docs-only PR that adds a page can break it, so the
+    # docs path runs it; a light data PR is covered once the domain check is a static step (lane W2)
+    "unit-guards test_domains": ("**/*.md",),
     # the map build draws the agent-doc lane from the wiki and docs/INDEX.md too (tools/ops/agent_docs_map.py)
     # the map build also reads .gitmodules (the submodule nodes) and lists ops/hart-ops/card_pipeline (a folder node
     # of the map, declared in tools/pipeline/map/)
@@ -345,6 +348,7 @@ DOCS_K: dict[str, str] = {
     "unit-jmri test_speedmatch_distance": "RunnerSource.",
     "unit-guards test_check_docs_only": "DocsUnitTests.",
     "unit-guards test_agent_docs_map": "AgentFrontMatter.",
+    "unit-guards test_domains": "RepoTest.",
 }  # RUNBOOK.md's log tags
 
 
