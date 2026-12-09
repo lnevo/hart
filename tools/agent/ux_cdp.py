@@ -140,7 +140,14 @@ class WebSocket:
             pass
 
 
-def chrome_args(chrome: str, profile: str, platform: str) -> list[str]:
+def on_wsl() -> bool:
+    try:
+        return "microsoft" in Path("/proc/version").read_text(encoding="utf-8").lower()
+    except OSError:
+        return False
+
+
+def chrome_args(chrome: str, profile: str, platform: str, wsl: bool = False) -> list[str]:
     argv = [
         chrome,
         "--headless=new",
@@ -163,6 +170,7 @@ def chrome_args(chrome: str, profile: str, platform: str) -> list[str]:
     if platform.startswith("linux"):
         # why: Ubuntu 24.04 (CI, WSL) refuses Chrome's user-namespace sandbox; only the site under test loads
         argv.insert(1, "--no-sandbox")
+    if wsl:
         # why: headless Chrome on WSL hangs its renderer in software raster on a 2D canvas (the home page title art)
         argv.insert(1, "--disable-software-rasterizer")
     return argv
@@ -172,7 +180,7 @@ class Browser:
     def __init__(self, chrome: str | None = None, timeout: float = 30) -> None:
         self.chrome = chrome or find_chrome()
         self.profile = tempfile.mkdtemp(prefix="ux-chrome-")
-        argv = chrome_args(self.chrome, self.profile, sys.platform)
+        argv = chrome_args(self.chrome, self.profile, sys.platform, sys.platform.startswith("linux") and on_wsl())
         self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port_file = Path(self.profile) / "DevToolsActivePort"
         end = time.monotonic() + timeout
