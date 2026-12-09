@@ -8,7 +8,28 @@ Every card shows its score as a letter with + or -, the number beside it (owner,
 
 ## Project overall
 
-The scores are a reviewer's judgment, and each one rests on the measurements in the table. Overall: C, 7.5 (2026-10-31, first pass), B-, 8 (2026-10-31, after the gates), B, 8.5 (2026-11-22), A-, 9 (2026-11-27, after the six code-quality waves), A-, 9.2 (2026-12-07 at `05b351e0`, after the process reset, P-L0 to P-L51; the mean of the six areas, 9.17).
+The scores are a reviewer's judgment, and each one rests on the measurements in the table. Overall: C, 7.5 (2026-10-31, first pass), B-, 8 (2026-10-31, after the gates), B, 8.5 (2026-11-22), A-, 9 (2026-11-27, after the six code-quality waves), A-, 9.2 (2026-12-07 at `05b351e0`, after the process reset, P-L0 to P-L51; the mean of the six areas, 9.17), A-, 9.2 (2026-12-08 at `0956d3fd9`, after the code sweep, S1 to S4; the mean of the six areas, 55.3 / 6 = 9.22).
+
+| Area | 10-31 | 11-22 | 11-27 | 12-07 | 12-08 | Measured on 2026-12-08 at `0956d3fd9` |
+|---|---|---|---|---|---|---|
+| Knowledge and decisions | 9 | 9 | 9.5 | 9.4 | 9.4 | 39 ADRs (same as 12-07, 40 on 11-27). The computed proposal is kept. |
+| AI instructions | 9 | 9 | 9.5 | 9.7 | 9.7 | Root `AGENTS.md` 43 lines and 500 words. The computed proposal is kept. |
+| Workflow | 8 | 9 | 9 | 9.2 | 9 | Judged. 2,616 commits and 1,130 merges since 11-27 (513 and 236 since 12-07). 3 commit subjects match "revert" since 11-27: 1 real revert (`cc7887fd2`), 1 "revert the cancel probe" review commit and 1 TEMPORARY probe commit. The last 100 runs: 48 passed, 2 failed, 1 cancelled, 49 skipped (0 failed on 12-07). Median green CI run about 4.6 minutes (3.9 on 12-07, 6 on 11-27). Down from 9.2 for the 2 failures and the slower median. From the agent experience proposal: 27 lane PRs, all merged, 2 re-landed. |
+| Verification | 7 | 8.5 | 9 | 9.3 | 9.5 | 9,722 test functions by the rubric; `git grep -c "def test_"` outside `archive/`, `external/` and `reference/` gives 9,754 in 631 files (8,897 in 529 on 12-07). Code card 9.5 (A, grade point 3.8). 2 failed CI runs in the last 100. The computed proposal is kept. |
+| Organization | 8 | 8 | 8.5 | 8.4 | 8.6 | 0 Python files over 1,000 lines (4 on 12-07; the vendored `qrcode.js` is now left out). The computed proposal is kept. |
+| Subagents | 6.5 | 7.5 | 8.5 | 9 | 9.1 | Judged. `general-purpose` was 181 of 1,184 chosen launches for 11-27 to 12-08 (15.3%, 16.6% on 12-07, target under 50%), and 469 of 1,472 with skill forks (31.9%). Leaders: `finding-verifier` 624, `general-purpose` 181, `tool-fixer` 132. 17 turn-limit stops in the last 7 days (18 before). Up 0.1 for the lower share and one fewer stop. |
+
+Held back on 2026-12-08:
+- Knowledge and decisions, AI instructions, Verification and Organization are scored from the computed proposal (`make report-cards COMMIT=0956d3fd9…`); Workflow and Subagents are judged fresh from that day's counts. The proposal's value with the last judgment was 9.23.
+- The CI median rests on the 48 green runs of the last 100 (49 were skipped) and runs from createdAt to updatedAt, so it is approximate.
+- Why the 2 CI runs failed, why 2 lane PRs were re-landed and the 17 turn-limit stops were not looked into.
+- The revert count is a grep of commit subjects, not a count of revert commits.
+- The test count of 9,754 is a `git grep` sum and differs from the rubric's 9,722; the score uses the rubric's figure. The 0 files over 1,000 lines was not re-checked by hand, nor were the Python file count and the 11-27 baselines.
+- `agent_launch_count.py` is at `tools/ops/agent_launch_count.py`; it read 4,119 transcripts in 5 project folders.
+- The "Pages that describe the repo" check from `www/README.md` was not run.
+- Slippage: no SLIP line (9.2 against 9.2 on 12-07).
+
+Measured on 2026-12-07 at `05b351e0`:
 
 | Area | 10-31 | 11-22 | 11-27 | 12-07 | Measured on 2026-12-07 at `05b351e0` |
 |---|---|---|---|---|---|
@@ -53,6 +74,21 @@ Line-weighted average over the graded source files, parked code left out. Owner,
 The final card covers 534 source files and 123,997 lines; the margin over B+ is 117 grade-point-lines. A cleanup must not lower the card: check fix PRs against the grade habits in `AGENTS.md` before merge (copied helpers, dates in comments, `from None`, `sys.exit` in library code), or have the files graded before merge. On 2026-11-27 the loose-ends round took the average from 3.301 to 3.298, and the fixes after it (#1361 pipefail, #1362 deploy gate) ended at 3.297, because each added copied shell blocks, dated text and long history comments and the regrade ran only after the merge. The owner stopped it: "we're backtracking now." The leftovers round regraded at 3.298, a B, 0.002 under B+ (the automatic grader gives 3.349, B+, at both commits). Do not open a fix-the-fix round just to recover grade points without asking the owner first.
 
 No adjustment, by the owner on 2026-12-08 (R57): the code score is the automatic grader's number as measured; the +0.051 bias correction used on 12-07 and 12-08 is removed, and nothing is added to or taken off a code score again. The same day the card moved to the 10-point scale: the score is the grade point times 2.5 (3.765 is 9.41, A), and the earlier points were converted the same way, so the climb reads C- (7.04) at the start, B (8.37) at the end of 11-27, B+ (8.73) on 12-07 and A (9.41) on 12-08. The grade points below stay as measured. The series in `scores.json` was moved onto the grader's scale the same day: each point from 11-26 to 11-27 is the grader at the commit graded by hand (`make report-cards CALIBRATE=1`; the hand grade stays in the label and in the row above), 12-07 is 3.493 (B+, was 3.44) and 12-08 is 3.765 (A-, was 3.714). On the grader the 11-27 card ends at B+, 3.349, not B.
+
+Rescored again on 2026-12-08: A, 9.5 (grade point 3.798, 9.495), after the code sweep (S1 to S4: files over 1,000 and 800 lines split, C and D files raised, test files split): the grader on the 534 files graded by hand on 11-27, at `0956d3fd9`, over 135,706 lines. Nothing added or taken off (R57). No file was graded by hand.
+
+| Area | 12-08 (`d57132b29`) | 12-08 (`0956d3fd9`) | Measured on 2026-12-08 at `0956d3fd9` |
+|---|---|---|---|
+| Line-weighted grade over the 534 hand-graded files | 3.765 (9.41) | 3.798 (9.5) | Automatic grader on the same 534 files, 135,706 lines, as measured. Not a hand grade. |
+| All graded files, automatic grader (not comparable) | 3.771 (9.43) | 3.8 (9.5) | 731 graded files and 176,175 lines; 632 in the A range; 26 C and D files; 8 parked files listed, not graded. Lowest: `tools/status/work.py` 2.18 (794 lines), `tools/ci/changed_kind.py` 2.75 (547), `speedmatch/pom_guard.py` 2.76 (549), `hart_pub_helpers.py` 2.78 (516), `crop_span.py` 2.79 (437). |
+
+Held back on 2026-12-08 (`0956d3fd9`):
+- The score is the grader's number, and no file was graded by hand. All 1,419 measured files came from the grader's cache (none measured fresh). The proposal's code value is the all-files figure; the series value is the 534-file figure below.
+- `make report-cards` does not print the 534-file figure. It was computed with a scratch script importing `tools/agent/report_cards.py` over the files graded at `75d10992a`, the last hand-graded commit (551 files, 3.349, matching the series), that still exist at `0956d3fd9`: 534, with 17 deleted or renamed (such as the waybill card files and the stamp audit scripts). No list of the hand-graded files exists in the repo to check the set against.
+- Parked, not graded: `ctc_logic_smoke.py`, `ctc_plan_edit.py`, `ctc_plan_icons.py`, `ctc_plan_xml.py`, `gen_ctc_track_plan.py`, `nx_contract.py`, `reconcile_dispatcher_stations.py` and `uss_switch_only_columns.py`, all under `jmri/layouts/hart/scripts/`; 5 were listed earlier the same day, so 3 more are parked now.
+- Calibration (`CALIBRATE=1`), for reference only: grader against hand grade 2.815/2.868, 3.023/3.039, 3.120/3.130, 3.182/3.197, 3.218/3.224, 3.280/3.260, 3.337/3.301, 3.349/3.297 and 3.349/3.298. The grader runs 0.05 above the hand grades at the end; nothing is corrected for that (R57).
+- The "Pages that describe the repo" check from `www/README.md` was not run.
+- Slippage: no SLIP line (9.5 against 9.41 earlier the same day).
 
 Rescored on 2026-12-08: A, 9.41 (grade point 3.765), after the [code-quality-a](projects/code-quality-a.md) project (CQ-L0 to CQ-L9, #1886 to #1922): the grader on the 534 files graded by hand on 11-27, at `d57132b29`. No file was graded by hand. (First published as 3.714, with the bias taken off.)
 
