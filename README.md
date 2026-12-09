@@ -1,6 +1,18 @@
 # HART
 
-The Neville Island model railroad: JMRI tables and panels, a CATS CTC overlay, wiring and operations material, and the public website.
+The Neville Island model railroad. This repo builds and runs it as seven domains ([ADR-044](wiki/decisions/ADR-044-platform-domains.md), [`wiki/platform.md`](wiki/platform.md)):
+
+| Domain | What it is |
+|--------|------------|
+| Layout | JMRI tables and panels, the CATS CTC overlay, the schematic and the device and switch masters |
+| Control | Deploy to the layout hosts, the MQTT tools and the LCOS bridge |
+| Operations | Cars, car cards, STS, Operations Pro, the roster and the publications |
+| Wiring and docs | Wiring, benchwork, CTC and JMRI documents |
+| Site | The public website |
+| Core | `hartlib`, the shared library, and the environment settings |
+| Factory | The checks, agent tooling, CI and the wiki |
+
+[`tools/pipeline/map/domains.toml`](tools/pipeline/map/domains.toml) names the folders and files each domain owns and the files it publishes to the others.
 
 **Start here:** [`wiki/home.md`](wiki/home.md) · [`AGENTS.md`](AGENTS.md)
 
