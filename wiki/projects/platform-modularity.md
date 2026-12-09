@@ -21,6 +21,10 @@ A split into more repositories was considered and not chosen: ADR-019 brought ha
 | D4 | Domain list | Core, Layout, Control, Operations, Wiring and docs, Site, Factory |
 | D5 | Packaging spike | Run it after Phase 1 |
 | D6 | Pace | Phase 3 is a dedicated wave: other code lanes pause while its moves land back to back |
+| D7 | Host package under a move | Generated outputs stay byte-identical. The host package may differ only inside its hartlib copy, where moved files are byte-identical and host scripts run from the staged package (ADR-044 decision 8 as amended in #2055) |
+| D8 | Factory free reads | Only Factory's checks and tests read freely (`free_reads`, #2054), as a fallback. The owner prefers the strictest rule |
+| D9 | W6 timing | Run now, beside W3 |
+| D10 | Phase 3 go | Given: W4 starts when the last W3 PR (shim removal) lands |
 
 ## Phases and gates
 
@@ -29,7 +33,15 @@ A split into more repositories was considered and not chosen: ADR-019 brought ha
 3. **Move code** (W4, W5), a dedicated wave. Gate: every move byte-identical (W0).
 4. **Packaging spike** (W6), after the Phase 1 gate and independent of Phases 2 and 3: a decision only.
 
-Phases 2 and 3 start only on the owner's go, through the coordinator. Phase 1's gate was met on 2026-12-09 (#2051, main green). Phase 2: the owner's go, 2026-12-09. Phase 3: not yet.
+Phases 2 and 3 start only on the owner's go, through the coordinator. Phase 1's gate was met on 2026-12-09 (#2051, main green). Phase 2: the owner's go, 2026-12-09. Phase 3: the owner's go, 2026-12-09; it starts after W3's last PR lands.
+
+## Next
+
+- W3 PR 2, hartlib.ops: a nested-folder publish rule in tools/pipeline/domains.py. Its high review checks that the rule can't hide a crossing.
+- W3 PRs 3 to 6: wiring (untangle wiring↔layout through tables_sml first), control (hosts, jmri_profile), layout (split paths and tables first), then shim removal. Deferred to the shim-removal PR: render_le_geometry.py and render_le_layout.py still on hartlib.errors (needs a Mac re-render of the HART_le_schematic.png stamp), and repo_guide_page.py keyed by stem (changes the published guide page).
+- W6 spike running; its verdict goes to an advisor before the owner.
+- W4 question: operations.py (Ops) reads jmri/layouts/hart/operations (Layout's Operations Pro folder). That crossing stays in the baseline until W4 moves or publishes that folder.
+- The three checks W2 folded in stay. Removing any of them needs the owner.
 
 ## Lanes
 
@@ -41,12 +53,13 @@ Each lane is a draft PR from a cloud session, on its own `agent/claude/<topic>` 
 | W0 | Snapshot of every generated output (`tables.xml`, both CATS desks, the USS panel, `GUIObjects.xml`, site data, publications) and a `tools/hosts/sync_hart_package.sh --stage-only` package into a folder, and a byte-for-byte compare of two such folders naming each file that differs. Files: new `tools/pipeline/snapshot_outputs.py`, new `tools/pipeline/tests/test_snapshot_outputs.py`. The Makefile target follows after #2035 merges, on the coordinator's word. Needs the Mac: one stage-only run to confirm the package snapshot | tool-fixer | 3 h | #2043, #2049 (make targets) | merged 2026-12-09 (7c4e272, 8a77377) |
 | W1 | Domain map: every tracked path to exactly one domain, and each domain's published files. Extends the map's existing `tools/pipeline/map/domains.toml` (ids kept, Core added, labels led by the ADR names) instead of a new file. Files: `tools/pipeline/map/domains.toml`, its reader, new `tools/pipeline/tests/test_domains.py`, new `wiki/platform.md`, `README.md` rewritten around the domains, one line in `wiki/home.md` | docs-keeper (pages), tool-fixer (manifest, test) | 2 h | #2041 | merged 2026-12-09 (f286a15) |
 | W2 | Boundary check over imports and repo path strings against `domains.toml`; folds in what it duplicates ([detail](#w2)). Files: new `tools/audit/check_boundaries.py`, its starting list and tests, one step in `tools/pipeline/checks.toml`, the folded checks. After W1 lands, with the coordinator's go | process-engineer, high review | 4 h | #2051 | merged 2026-12-09 (35e077e) |
-| W3 | `hartlib.core` first, then the modules into `core`, `layout`, `ops`, `wiring` and `control` subpackages, one subpackage per PR, with re-export shims; callers moved; shims removed last. Files: `tools/hartlib/src/hartlib/`, callers' import lines. Phase 2 | schematic-builder (`layout`), tool-fixer (the rest), high review | 4 to 6 PRs, about 2 days | | |
+| W2b | Factory read rule (option 3): `free_reads` key in domains.toml, a ratchet allowance for rows that a rule change creates, ADR-044 Factory row amended | process-engineer, high review | | #2054 | merged 2026-12-09 (da68de4) |
+| W3 | `hartlib.core` first, then the modules into `core`, `layout`, `ops`, `wiring` and `control` subpackages, one subpackage per PR, with re-export shims. Order: core, ops, wiring, control, layout, then shim removal; callers moved; shims removed last. Files: `tools/hartlib/src/hartlib/`, callers' import lines. Phase 2 | schematic-builder (`layout`), tool-fixer (the rest), high review | 4 to 6 PRs, about 2 days | #2055 (core, merged f43857b); hartlib.ops in progress | PR 1 of about 6 merged |
 | W4 | Moves, one domain per PR with `git mv` and thin wrappers at old script paths: `tools/ops` into `ops/`, `tools/cats` into `cats/`, `tools/jmri` into `jmri/`, `tools/wiring` beside `docs/wiring`, layout generators last; `.git-blame-ignore-revs`, `domains.toml`, Makefile targets and links updated. Phase 3 wave | tool-fixer, schematic-builder (layout) | 4 to 5 PRs, about 1 day | | |
 | W5 | `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline` and `tools/status` under `factory/`; hooks, Makefile, CI workflows, skills and the `.cursor/` mirror updated. Phase 3 wave, after W4 | process-engineer, high review | 1 to 2 PRs, about half a day | | |
-| W6 | Packaging spike: a uv workspace with one `.venv` per worktree, tried against `tools/hartlib/README.md` ("Why not `pip install -e`"). A yes or no with evidence; nothing merges unless yes. After the Phase 1 gate | tool-fixer, advisor | 2 h | | |
+| W6 | Packaging spike: a uv workspace with one `.venv` per worktree, tried against `tools/hartlib/README.md` ("Why not `pip install -e`"). A yes or no with evidence; nothing merges unless yes. After the Phase 1 gate | tool-fixer, advisor | 2 h | | running |
 
-Later, not a lane yet: whether the general parts of `factory/` become a plugin repository, once it changes less than weekly.
+Later, not a lane yet: whether the general parts of `factory/` become a plugin repository, once it changes less than weekly. Factory's free reads move to the strictest rule: checks and tests declare the paths they read (the owner's preference, 2026-12-09).
 
 ## Lane detail
 
