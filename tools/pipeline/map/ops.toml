@@ -108,7 +108,7 @@ kind = "generator"
 status = "live"
 path = "external/sts-helpers/seed/generate_hart_seed.py"
 local = true
-desc = "generate_hart_seed.py, balance_shipment_yards, job matrix import; run via apply_hart_seed.sh, apply_warm_start.sh, begin_session.sh."
+desc = "generate_hart_seed.py, balance_shipment_yards, job matrix import; run via the sts-helpers bin/apply_hart_seed.sh, apply_warm_start.sh, begin_session.sh. Retired in the hart repo (2026-12-09): nothing in hart reads it, and the hart-ops wrapper is in archive/code/sts-seed/."
 links = [
   { to = "external/sts-docker", label = "hart_seed DB" },
 ]
