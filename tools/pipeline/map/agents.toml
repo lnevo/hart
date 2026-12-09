@@ -253,8 +253,9 @@ label = "project_close.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/project_close.py"
-desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Coordinator line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done."
+desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Coordinator line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done. A page not yet done closes only with a ## Retro section: What worked with a bullet, and What to fix with bullets that each name a lane id, a PR (#N) or none (owner, 2026-12-09; R42). Without one it prints agent_outcomes for the project's span (from the day git added the page, or the last 7 days) and a template, and changes nothing."
 links = [
+  { to = "tools/agent/agent_outcomes.py", label = "outcomes for the retro" },
   { to = "tools/agent/events.py", label = "project done event" },
   { to = "tools/agent/lanes.py", label = "open_etas ends the ETAs" },
 ]
