@@ -57,7 +57,8 @@ last caller has moved; new code imports `hartlib.core.<module>`.
 
 ### `hartlib.root`
 
-Reads no environment and runs nothing on import, so the CI, audit and pipeline tools that keep clear of
+Importing it reads no environment and runs no repo code (the package adds a small finder for the old module names
+until the last W3 PR), so the CI, audit and pipeline tools that keep clear of
 `hartlib.paths` (whose import checks `HART_TABLES`) can use it. `find_root(start)` is the nearest folder at or above
 `start` that holds `tools/hartlib/src`, else `LookupError`; a test that copies a script into a fake repo makes that
 folder there. `REPO_ROOT` is `find_root` of the module itself; a copy outside a checkout fails to import.

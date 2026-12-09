@@ -3,6 +3,7 @@
 import ast
 import importlib
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -19,8 +20,9 @@ import hartlib.root  # noqa: E402
 from hartlib import store_items  # noqa: E402
 
 CORE = Path(hartlib.core.__file__).parent
-# why: root.py stays at hartlib.root, the bootstrap's name, and is Core where it is
-CORE_FILES = [*sorted(CORE.rglob("*.py")), CORE.parent / "root.py"]
+SRC = CORE.parent.parent
+# why: root.py stays at hartlib.root, the bootstrap's name, and runs the package's __init__.py on every import
+CORE_FILES = [*sorted(CORE.rglob("*.py")), CORE.parent / "root.py", CORE.parent / "__init__.py"]
 CORE_NAMES = ("hartlib.core", "hartlib.root")
 CORE_FOLDERS = ("tools/hartlib/", "tools/env/")
 
@@ -32,6 +34,10 @@ def top_folders() -> set[str]:
 def domain_folders(text: str, tops: set[str]) -> list[str]:
     named = re.compile(r"(?<![\w.-])(?:" + "|".join(map(re.escape, sorted(tops))) + r")/[\w./-]*")
     return [m.group() for m in named.finditer(text) if not (m.group() + "/").startswith(CORE_FOLDERS)]
+
+
+def package_of(path: Path, src: Path = SRC) -> str:
+    return ".".join(path.relative_to(src).parent.parts)
 
 
 def hartlib_imports(text: str, package: str) -> list[str]:
@@ -58,8 +64,7 @@ class CoreGateTest(unittest.TestCase):
         tops = top_folders()
         found = {}
         for path in CORE_FILES:
-            package = "hartlib.core" if path.parent == CORE else "hartlib"
-            bad = outside_core(path.read_text(encoding="utf-8"), package, tops)
+            bad = outside_core(path.read_text(encoding="utf-8"), package_of(path), tops)
             if bad:
                 found[path.relative_to(CORE.parent).as_posix()] = bad
         self.assertEqual(found, {})
@@ -73,6 +78,13 @@ class CoreGateTest(unittest.TestCase):
         self.assertEqual(outside_core(text, "hartlib.core", tops), [f"{other}/x.csv", "hartlib.paths"])
         self.assertEqual(outside_core("from hartlib import tables\n", "hartlib", tops), ["hartlib.tables"])
 
+    def test_a_module_below_core_resolves_its_relative_imports_from_its_own_folder(self):
+        sub = SRC / "hartlib/core/sub/x.py"
+        self.assertEqual(package_of(sub), "hartlib.core.sub")
+        text = "from . import y\nfrom ... import paths\n"
+        self.assertEqual(outside_core(text, package_of(sub), top_folders()), ["hartlib.paths"])
+        self.assertEqual(package_of(CORE.parent / "__init__.py"), "hartlib")
+
 
 class OldNamesTest(unittest.TestCase):
     def test_an_old_name_is_the_core_module(self):
@@ -82,6 +94,22 @@ class OldNamesTest(unittest.TestCase):
             self.assertIs(getattr(hartlib, old.rpartition(".")[2]), new)
             self.assertEqual(new.__spec__.name, new.__name__)
         self.assertIs(importlib.import_module("hartlib.errors").FactsError, hartlib.core.errors.FactsError)
+
+    def test_a_second_import_of_the_package_adds_no_second_finder(self):
+        code = (
+            "import sys; sys.path.insert(0, sys.argv[1]); import hartlib\n"
+            "for name in [n for n in sys.modules if n == 'hartlib' or n.startswith('hartlib.')]:\n"
+            "    del sys.modules[name]\n"
+            "import hartlib, hartlib.files\n"
+            "print(sum(type(f).__name__ == '_OldNames' for f in sys.meta_path))\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", code, str(SRC)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "1"), done.stderr)
 
     def test_a_module_on_the_core_names_raises_core_errors(self):
         self.assertTrue(issubclass(store_items.SplitError, hartlib.core.errors.HartlibError))

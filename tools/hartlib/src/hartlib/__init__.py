@@ -14,7 +14,7 @@ import sys
 from collections.abc import Sequence
 from types import ModuleType
 
-__all__ = ["cats", "files", "hosts", "names", "operations", "parked", "paths", "railroad", "tables"]
+__all__ = ["cats", "core", "hosts", "names", "operations", "parked", "paths", "railroad", "tables"]
 
 MOVED = {"hartlib.errors": "hartlib.core.errors", "hartlib.files": "hartlib.core.files"}
 
@@ -38,4 +38,5 @@ class _OldNames(importlib.abc.MetaPathFinder, importlib.abc.Loader):
 
 
 # why: an old name loads as the moved module itself, so a mock.patch of it patches what the code uses (ADR-044)
-sys.meta_path.append(_OldNames())
+if not any(type(f).__module__ == __name__ and type(f).__name__ == _OldNames.__name__ for f in sys.meta_path):
+    sys.meta_path.append(_OldNames())
