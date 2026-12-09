@@ -9,6 +9,7 @@ import ast
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import plistlib
 import shutil
@@ -297,7 +298,8 @@ class AfterLand(unittest.TestCase):
     def test_a_landed_branch_goes_to_the_sweep_as_landed(self) -> None:
         HK.after_land(self.root, lock=self.lock, landed="agent/claude/x")
         self.assertEqual(
-            self.calls()[0], f"worktrees.py sweep --keep {self.root} --keep {self.locked} --landed agent/claude/x"
+            self.calls()[0],
+            f"worktrees.py sweep --keep {self.root} --keep {self.locked} --landed agent/claude/x --json",
         )
 
     def test_runs_the_sweep_keeping_locked_worktrees_then_the_prune(self) -> None:
@@ -305,7 +307,7 @@ class AfterLand(unittest.TestCase):
         self.assertEqual(
             self.calls(),
             [
-                f"worktrees.py sweep --keep {self.root} --keep {self.locked}",
+                f"worktrees.py sweep --keep {self.root} --keep {self.locked} --json",
                 "orient.py drop-stale",
                 "progress_prune.py ",
             ],
@@ -622,6 +624,32 @@ class BranchFailures(unittest.TestCase):
                 self.assertEqual(calls[-1][1:], [str(repo / "tools/agent/owner_notify.py"), "check", *tail])
                 batch = [] if dry else ["--land", "--log"]
                 self.assertEqual(calls[-2][1:], [str(repo / "tools/agent/dependabot_batch.py"), "--due", *batch])
+
+    def test_the_sweeps_json_prints_as_lines_and_its_entries_are_saved_for_the_notices(self) -> None:
+        entry = {"action": "kept", "path": "/w/x", "reason": "stray", "since": "2026-12-01T00:00:00+00:00"}
+        report = json.dumps({"lines": ["kept /w/x (stray): look", "removed /w/y (b, PR merged)"], "entries": [entry]})
+
+        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            if "--json" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, report + "\n", "")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(os.path.realpath(tmp))
+            repo = new_repo(base)
+            for dry in (True, False):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
+                lines = out.getvalue().splitlines()
+                self.assertEqual(lines[:3], ["worktree sweep: 2 line(s)", "kept /w/x (stray): look", lines[2]])
+                self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")
+            self.assertEqual(json.loads((base / "sweep.json").read_text(encoding="utf-8")), [entry])
+
+    def test_sweep_output_that_is_no_json_is_kept_as_lines(self) -> None:
+        entries: list[dict] = []
+        self.assertEqual(HK.unpack_sweep(["{broken", "plain line"], entries), ["{broken", "plain line"])
+        self.assertEqual(entries, [])
 
     def test_branches_subcommand_exits_1_when_git_cannot_run(self) -> None:
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:

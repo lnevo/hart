@@ -18,8 +18,8 @@ cannot be fetched is reported and the worktree is still made.
 
 `sweep` removes a worktree only when GitHub lists a merged PR for its branch whose head is the worktree's commit or a
 descendant of it (so nothing local is lost), or an ancestor of it whose later commits are all on the default branch
-already (extras_on_base), the merge (or that later commit) is at least GRACE old, and the worktree has no uncommitted
-or untracked changes. Its local branch goes with it. git refuses to remove a worktree with a submodule checked out;
+already (extras_on_base), the merge (or that later commit) is at least GRACE old, and it has no changes (a day after a
+merge, worktree_rules.rescue saves them first). Its branch goes with it. git refuses a worktree with a submodule out;
 the sweep then forces it only when no submodule holds work that exists nowhere else (see submodule_risk). A fresh
 worktree with no PR yet, one with work after the merge, and the ones holding a --keep directory (the caller's) are
 kept. A detached worktree, or any worktree with no merged PR of its own (the workflow harness's wf_*, review-<pr>, a
@@ -27,8 +27,8 @@ make wt topic whose PR went out under another branch), goes once its commit is o
 branch, it is clean, nothing is stopped part way in it, its branch has no open PR and it sat untouched for
 worktree_rules.idle_limit (an hour for those one-job folders, six hours for others). Every kept worktree except plain
 open work gets a line saying why: "waiting" when a later sweep removes it without anyone acting (a live session's
-lock, the grace period, the idle time), "kept" when it needs a look (uncommitted changes, commits on no remote
-branch, a refused removal). The grace period lets another session finish in a worktree it just merged. Remote
+lock, the grace period, the idle time), "kept" when it needs a look (changes, commits on no remote branch, a refused
+removal, a stray entry of .claude/worktrees/). The grace period lets another session finish in a worktree it just merged. Remote
 branches are left alone. The same rules apply to the worktrees of each checked-out submodule
 (external/model-railroad-skills keeps its own under its .claude/worktrees/), judged by that submodule's own GitHub
 PRs, with three limits: only branches named agent/* are swept (the owner keeps other lines, such as the STS ones,
@@ -47,13 +47,14 @@ from __future__ import annotations
 
 import argparse
 import functools
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -71,6 +72,21 @@ from worktree_rules import (
     merged_prs,
     nothing_unique_since,
     open_branches,
+)
+import worktree_rules
+import worktree_git
+from worktree_git import (
+    GitCommandError,
+    branch_head,
+    commit_time,
+    drop_leftovers,
+    extras_on_base,
+    git_ok,
+    git_run,
+    inside,
+    is_dirty,
+    submodule_risk,
+    under,
 )
 from worktree_busy import RELEASED, Busy, Waiting, agent_lock_released
 import worktree_closed
@@ -98,6 +114,7 @@ class Worktree:
     branch: str | None  # None when detached
     locked: bool = False
     lock_reason: str = ""  # git's lock text; Claude Code's agent locks name the session's "pid N"
+    note: worktree_rules.Note | None = field(default=None, compare=False)
 
 
 LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
@@ -178,28 +195,13 @@ def lock_held(tree: Worktree, now: datetime | None = None) -> bool:
     return last is None or now - last < LOCK_IDLE
 
 
-class GitCommandError(RuntimeError):
-    """A git command failed, could not run or timed out; the message names the command, the folder and git's stderr."""
-
-
 class WorktreeError(ValueError):
     """A worktree cannot be made as asked: a topic that is no branch word, or a folder already there."""
 
 
 def git(*args: str, cwd: str | Path | None = None) -> str:
-    """git's stripped output, run in `cwd` (default the repo). GitCommandError when it fails, cannot run or hangs;
-    a caller that expects a failure (an unset ref, an offline fetch) catches it."""
-    where = cwd or ROOT
-    command = f"git {' '.join(args)}"
-    try:
-        done = subprocess.run(["git", "-C", str(where), *args], capture_output=True, text=True, timeout=60)
-    except subprocess.TimeoutExpired as err:
-        raise GitCommandError(f"{command} took over 60 s in {where}") from err
-    except OSError as err:
-        raise GitCommandError(f"{command} could not run in {where}: {err}") from err
-    if done.returncode != 0:
-        raise GitCommandError(f"{command} failed in {where}: {done.stderr.strip() or f'exit {done.returncode}'}")
-    return done.stdout.strip()
+    """git's stripped output, run in `cwd` (default the repo); worktree_git.git says when it raises."""
+    return worktree_git.git(*args, cwd=cwd or ROOT)
 
 
 def worktrees(cwd: str | Path | None = None) -> list[Worktree]:
@@ -291,41 +293,8 @@ def merged_at(
     return max(times) if times else None
 
 
-def commit_time(commit: str, cwd: str) -> datetime:
-    return datetime.fromisoformat(git("log", "-1", "--format=%cI", commit, cwd=cwd))
-
-
-@functools.cache
-def extras_on_base(main: str, merged: str, head: str, base: str) -> int | None:
-    """How many commits after the merged PR head `merged` are not on `base`; None when `merged` is no ancestor of
-    `head` or git cannot say. A commit counts as on base when its patch is (git cherry marks it "-"); a merge
-    commit has no patch, so a range holding one counts in full unless merging `head` into base would change
-    nothing (git merge-tree gives base's own tree), which also covers a branch that merged base back in."""
-    if not git_ok("merge-base", "--is-ancestor", merged, head, cwd=main):
-        return None
-    try:
-        new = [m for m in git("cherry", base, head, merged, cwd=main).splitlines() if m.startswith("+")]
-        merges = git("rev-list", "--merges", head, f"^{merged}", f"^{base}", cwd=main).splitlines()
-        if not new and not merges:
-            return 0
-        same = git("merge-tree", "--write-tree", base, head, cwd=main) == git("rev-parse", f"{base}^{{tree}}", cwd=main)
-    except GitCommandError:
-        return None
-    return 0 if same else len(new) + len(merges)
-
-
-def inside(path: str, keep: list[str]) -> bool:
-    path = os.path.realpath(path)
-    for k in keep:
-        k = os.path.realpath(k)
-        if k == path or k.startswith(path + os.sep):
-            return True
-    return False
-
-
-def under(path: str, folder: str) -> bool:
-    folder = os.path.realpath(folder)
-    return os.path.realpath(path).startswith(folder + os.sep)
+DIRTY = "merged, but has uncommitted or untracked changes"
+STRAY = "not a worktree git knows; look at it, then delete it by hand"
 
 
 def plan(
@@ -342,51 +311,36 @@ def plan(
             reason = rules.why_open(tree) if rules.why_open else None
             if reason:
                 kept.append((tree, reason))
+                tree.note = worktree_rules.Note("open")
             continue  # open work or a fresh worktree
-        if home is not None and not under(tree.path, home):
-            kept.append((tree, "outside, kept (not under .claude/worktrees/ of its repository)"))
-        elif lock_held(tree, now) and not (rules.released and rules.released(tree, now - when)):
-            kept.append((tree, Waiting("locked")))
-        elif inside(tree.path, keep):
-            kept.append((tree, Waiting("in use by this session; a later sweep removes it")))
-        elif now - when < GRACE and not (rules.landed and rules.landed(tree)):
-            minutes = int(GRACE.total_seconds() // 60)
-            kept.append((tree, Waiting(f"merged under {minutes} minutes ago; a later sweep removes it")))
-        elif rules.dirty(tree.path):
-            kept.append((tree, "merged, but has uncommitted or untracked changes"))
-        elif rules.busy and (held := rules.busy(tree.path, now - when)):  # last: the scan runs once a removal is due
-            kept.append((tree, held))
+        tree.note = worktree_rules.Note("merged", when)
+        why = merged_verdict(tree, rules, keep, now, home)
+        if why:
+            kept.append((tree, why))
         else:
             remove.append(tree)
     return remove, kept
 
 
-# why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; the PR body holds its text
-LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
-
-
-def leftovers(path: str) -> list[str] | None:
-    lines = git("--no-optional-locks", "status", "--porcelain", "--untracked-files=normal", cwd=path).splitlines()
-    names = [m.group(1) for line in lines if (m := LEFTOVER.fullmatch(line))]
-    return names if len(names) == len(lines) else None
-
-
-def is_dirty(path: str) -> bool:
-    if not os.path.isdir(path):
-        return False
-    try:
-        return leftovers(path) is None
-    except GitCommandError:
-        return True  # a checkout git cannot read may hold work: keep it
-
-
-def drop_leftovers(path: str) -> None:
-    try:
-        names = leftovers(path) or []
-    except GitCommandError:
-        return
-    for name in names:
-        Path(path, name).unlink(missing_ok=True)
+def merged_verdict(tree: Worktree, rules: Rules, keep: list[str], now: datetime, home: str | None) -> str | None:
+    when = tree.note.since if tree.note and tree.note.since else now  # why: plan sets the merge time first
+    code, why = "merged", None
+    if home is not None and not under(tree.path, home):
+        code, why = "outside", "outside, kept (not under .claude/worktrees/ of its repository)"
+    elif lock_held(tree, now) and not (rules.released and rules.released(tree, now - when)):
+        code, why = "locked", Waiting("locked")
+    elif inside(tree.path, keep):
+        code, why = "in-use", Waiting("in use by this session; a later sweep removes it")
+    elif now - when < GRACE and not (rules.landed and rules.landed(tree)):
+        minutes = int(GRACE.total_seconds() // 60)
+        code, why = "grace", Waiting(f"merged under {minutes} minutes ago; a later sweep removes it")
+    elif rules.dirty(tree.path):  # why: rules.rescue says None once its changes may be saved and it removed
+        why = rules.rescue(tree, now - when) if rules.rescue else DIRTY
+        code = "dirty" if why else "rescue"
+    elif rules.busy and (held := rules.busy(tree.path, now - when)):  # last: the scan runs once a removal is due
+        code, why = "busy", held
+    tree.note = worktree_rules.Note(code, when)
+    return why
 
 
 # Submodules the sweep never enters: vendor source (AGENTS.md: external/lcos-bridge is not ours to change).
@@ -417,7 +371,11 @@ def default_branch(repo: str) -> str | None:
 
 
 def sweep(
-    dry_run: bool = False, keep: list[str] | None = None, budget: float | None = None, landed: str = ""
+    dry_run: bool = False,
+    keep: list[str] | None = None,
+    budget: float | None = None,
+    landed: str = "",
+    report: list[dict] | None = None,
 ) -> list[str]:
     """Remove merged worktrees of this repository and of its submodules; return one line per action.
 
@@ -436,8 +394,11 @@ def sweep(
     main = trees[0].path  # run from the main checkout, which is never removed
     if not shutil.which("gh"):
         return ["worktree sweep skipped: gh is not installed"]
-    run = SweepRun(dry_run, keep, budget, Clock(), Busy.scan())
+    run = SweepRun(dry_run, keep, budget, Clock(), Busy.scan(), [] if report is None else report)
     lines = sweep_repo(main, trees, run, Scope("main", landed=landed))
+    for path, since in worktree_rules.strays(os.path.join(main, ".claude", "worktrees"), [t.path for t in trees]):
+        lines.append(f"kept {path} (stray): {STRAY}")
+        run.report.append(worktree_rules.entry("kept", path, "", worktree_rules.Note("stray", since), STRAY))
     try:
         subs = submodule_repos(main)
     except subprocess.TimeoutExpired:
@@ -451,9 +412,11 @@ def sweep(
             )
             break
         try:
-            home = os.path.join(sub, ".claude", "worktrees")
+            home, start = os.path.join(sub, ".claude", "worktrees"), len(run.report)
             scope = Scope(functools.partial(default_branch, sub), home, SUBMODULE_BRANCH_PREFIX)
             lines += [line + tag for line in sweep_repo(sub, worktrees(sub), run, scope)]
+            for item in run.report[start:]:
+                item["repo"] = os.path.relpath(sub, main)
         except subprocess.TimeoutExpired:
             lines.append(f"left this submodule for the next sweep: a git call timed out{tag}")
         except GitCommandError as err:  # a hung or broken submodule: report it, sweep the others
@@ -477,10 +440,20 @@ def sweep_repo(main: str, trees: list[Worktree], run: SweepRun, scope: Scope) ->
     busy = run.busy or Busy.scan()
     remove, kept = plan([Worktree(main, "", None)] + candidates, judge.rules(busy), run.keep, home=scope.home)
     lines = removal_lines(remove, main, run, busy, judge.idle)
-    return lines + [
-        f"{'waiting' if isinstance(why, Waiting) else 'kept'} {tree.path} ({tree.branch or tree.head[:8]}): {why}"
-        for tree, why in kept
-    ]
+    for tree, why in kept:
+        action, label, note = "waiting" if isinstance(why, Waiting) else "kept", tree.branch or tree.head[:8], tree.note
+        if note is None or note.code == "open":
+            note = worktree_rules.Note(judge.codes.get(tree.path, "open"), touched_at(tree.path))
+        lines.append(f"{action} {tree.path} ({label}): {why}")
+        run.report.append(worktree_rules.entry(action, tree.path, label, note, str(why)))
+    return lines
+
+
+def touched_at(path: str) -> datetime | None:
+    try:
+        return last_touched(path)
+    except OSError:
+        return None
 
 
 class RepoJudge:
@@ -504,9 +477,27 @@ class RepoJudge:
         self.closed = functools.cache(lambda: lists.closed if lists else worktree_closed.closed_by_branch(main))
         self.idle: dict[str, str] = {}
         self.verdicts: dict[str, worktree_closed.Verdict] = {}
+        self.codes: dict[str, str] = {}
+        self.top = scope.home is None  # why: a submodule's changes stay kept; its archive would be untracked there
 
     def rules(self, busy: Busy) -> Rules:
-        return Rules(self.merged, is_dirty, self.why_open, busy.judge, self.released, self.landed)
+        rescue = functools.partial(self.rescuable, busy) if self.top else None
+        return Rules(self.merged, is_dirty, self.why_open, busy.judge, self.released, self.landed, rescue)
+
+    def rescuable(self, busy: Busy, t: Worktree, merged_for: timedelta) -> str | None:
+        if t.path in self.idle:  # why: owner decision 1 covers a worktree its PR merged, not one judged idle
+            return DIRTY
+        if merged_for < worktree_rules.RESCUE_AFTER:
+            return f"{DIRTY}; 24 hours after the merge they are saved to refs/rescue/ and it is removed"
+        changed = worktree_rules.last_change(t.path)
+        if changed is None or self.now - changed < worktree_rules.RESCUE_IDLE:
+            return f"{DIRTY}; not saved and removed while a change is under an hour old"
+        held = busy.why(t.path)
+        return f"{DIRTY}; not saved and removed while {held}" if held else None
+
+    def coded(self, tree: Worktree, code: str, why: str | None) -> str | None:
+        self.codes[tree.path] = code
+        return why
 
     def probe(self, t: Worktree) -> Probe:
         main, base = self.main, self.base
@@ -541,21 +532,26 @@ class RepoJudge:
             return None
         if not tree.branch:
             if not pushed(tree, main, base):
-                return f"detached, with commits on no remote branch (not on {base or 'the default branch'})"
+                why = f"detached, with commits on no remote branch (not on {base or 'the default branch'})"
+                return self.coded(tree, "unpushed", why)
             if in_progress(tree.path):
-                return "detached, with a rebase, bisect or merge stopped part way"
-            return Waiting(f"detached, its commit is on origin; removed once untouched for {idle_words(tree.path)}")
+                return self.coded(tree, "stopped", "detached, with a rebase, bisect or merge stopped part way")
+            why = Waiting(f"detached, its commit is on origin; removed once untouched for {idle_words(tree.path)}")
+            return self.coded(tree, "idle", why)
         by_branch = self.by_branch
         prs = by_branch.get(tree.branch, []) if by_branch is not None else (merged_prs(tree.branch, main) or [])
         # Commits after the merge: some merged head is an ancestor of this worktree's commit. A new worktree that
         # reuses an old topic name starts from main instead, and is plain open work.
         counts = [n for pr in prs if base and (n := extras_on_base(main, pr["headRefOid"], tree.head, base))]
         if counts:
-            return f"its PR is merged, but {min(counts)} commit(s) after the merged head are not on {base}"
+            why = f"its PR is merged, but {min(counts)} commit(s) after the merged head are not on {base}"
+            return self.coded(tree, "after-merge", why)
         if any(git_ok("merge-base", "--is-ancestor", pr["headRefOid"], tree.head, cwd=main) for pr in prs):
-            return "its PR is merged, but this worktree has commits after the merged head"
+            return self.coded(
+                tree, "after-merge", "its PR is merged, but this worktree has commits after the merged head"
+            )
         verdict = self.verdicts.get(tree.path, worktree_closed.NONE)
-        return (Waiting if verdict.wait else str)(verdict.why) if verdict.why else None
+        return self.coded(tree, "closed", (Waiting if verdict.wait else str)(verdict.why) if verdict.why else None)
 
     def released(self, t: Worktree, merged_for: timedelta) -> bool:  # merged by its PR long enough ago, on base, clean
         p, pr_merged = self.probe(t), t.path not in self.idle
@@ -577,21 +573,44 @@ def removal_lines(remove: list[Worktree], main: str, run: SweepRun, busy: Busy, 
                 "make wt-sweep removes them now)"
             )
             break
+        note = tree.note or worktree_rules.Note("merged")
         if run.dry_run:
             ends = "".join(f"; would end {h.words()}" for h in busy.to_end.get(tree.path, []))
+            ends += "; would save its changes to refs/rescue/ first" if note.code == "rescue" else ""
             lines.append(f"would remove {tree.path} ({label}){ends}")
+            run.report.append(worktree_rules.entry("would remove", tree.path, label, note, ends.lstrip("; ")))
             continue
-        refused, cleanup = remove_one(tree, main, busy, run.clock)
+        began = time.monotonic()
+        saved, refused = save_changes(tree, main) if note.code == "rescue" else (None, None)
+        run.clock.removing += time.monotonic() - began  # why: the budget counts the save; it can be slow on a big tree
+        if refused is None:
+            refused, cleanup = remove_one(tree, main, busy, run.clock, saved)
+        kept_too = f"; its changes are saved to {saved.ref} and {saved.patch}" if saved else ""
         if refused is not None:
-            lines.append(f"kept {tree.path}: {refused}")
+            lines.append(f"kept {tree.path}: {refused}{kept_too}")
+            note = worktree_rules.Note(
+                "rescue-failed" if saved is None and note.code == "rescue" else "refused", note.since
+            )
+            run.report.append(worktree_rules.entry("kept", tree.path, label, note, refused + kept_too))
             continue
         plain = "PR merged" if tree.branch else f"detached, commit on origin, untouched {idle_words(tree.path)}"
-        why = idle.get(tree.path, plain) + (RELEASED if tree.path in live_lock else "")
+        why = idle.get(tree.path, plain) + (RELEASED if tree.path in live_lock else "") + kept_too
         lines.append(f"removed {tree.path} ({label}, {why})" + "".join(f"; {c}" for c in cleanup))
+        run.report.append(worktree_rules.entry("removed", tree.path, label, note, why))
     return lines
 
 
-def remove_one(tree: Worktree, main: str, busy: Busy, clock: Clock) -> tuple[str | None, list[str]]:
+def save_changes(tree: Worktree, main: str) -> tuple[worktree_rules.Rescue | None, str | None]:
+    try:
+        when = tree.note.since if tree.note and tree.note.since else datetime.now(timezone.utc)
+        return worktree_rules.rescue(tree.path, main, when, datetime.now(timezone.utc)), None
+    except worktree_rules.RescueError as err:
+        return None, f"saving its uncommitted and untracked changes failed: {err}"
+
+
+def remove_one(
+    tree: Worktree, main: str, busy: Busy, clock: Clock, saved: worktree_rules.Rescue | None = None
+) -> tuple[str | None, list[str]]:
     """Remove one planned worktree, its time added to clock.removing: (None, notes) once gone, else (why kept, [])."""
     began = time.monotonic()
     try:
@@ -605,7 +624,8 @@ def remove_one(tree: Worktree, main: str, busy: Busy, clock: Clock) -> tuple[str
         except OSError as err:
             refused = f"copying its progress files failed: {err}"
         else:
-            refused = busy.end(tree.path) or (remove_worktree(tree.path, main) if os.path.isdir(tree.path) else None)
+            remover = functools.partial(remove_saved, saved=saved) if saved else remove_worktree
+            refused = busy.end(tree.path) or (remover(tree.path, main) if os.path.isdir(tree.path) else None)
         if refused:
             if tree.locked:  # put the lock back as it was, so the refusal changes nothing
                 git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
@@ -633,6 +653,19 @@ def after_removal(tree: Worktree, main: str) -> list[str]:
     return notes
 
 
+def remove_saved(path: str, main: str, saved: worktree_rules.Rescue) -> str | None:
+    try:
+        same = worktree_rules.working_tree(path) == saved.tree
+    except worktree_rules.RescueError as err:
+        return f"its changes could not be read again: {err}"
+    if not same:
+        return "changes appeared since they were saved"
+    if why := submodule_risk(path):
+        return f"not removed ({why})"
+    forced = git_run("worktree", "remove", "--force", path, cwd=main)
+    return None if forced.returncode == 0 else f"forced remove failed: {forced.stderr.strip()}"
+
+
 def remove_worktree(path: str, main: str) -> str | None:
     """Remove one planned worktree; None when it is gone, else why it was kept.
 
@@ -654,49 +687,6 @@ def remove_worktree(path: str, main: str) -> str | None:
         return f"git worktree remove refused ({why})"
     forced = git_run("worktree", "remove", "--force", path, cwd=main)
     return None if forced.returncode == 0 else f"forced remove failed: {forced.stderr.strip()}"
-
-
-def submodule_risk(path: str) -> str | None:
-    """Why a forced remove could lose work in this worktree's checked-out submodules, or None.
-
-    A forced remove deletes each submodule's git dir (under .git/worktrees/<wt>/modules/), so
-    besides its files it checks every local branch and HEAD are on a remote-tracking branch
-    and there is no stash. The remote refs are as last fetched; the sweep does not fetch them.
-    """
-    listed = git_run("submodule", "foreach", "--quiet", "--recursive", 'echo "$displaypath"', cwd=path)
-    if listed.returncode != 0:
-        return "submodule listing failed"
-    for rel in listed.stdout.splitlines():
-        sub = os.path.join(path, rel)
-        try:
-            if os.path.realpath(git("rev-parse", "--show-toplevel", cwd=sub)) != os.path.realpath(sub):
-                return f"submodule {rel} is not a readable checkout"
-            # The parent's status already shows submodule changes, unless submodule.<name>.ignore hides them.
-            if git("--no-optional-locks", "status", "--porcelain", cwd=sub):
-                return f"changes in submodule {rel}"
-            if git("rev-list", "-n1", "HEAD", "--branches", "--not", "--remotes", cwd=sub):
-                return f"submodule {rel} has commits on no remote branch"
-        except GitCommandError as err:
-            return f"submodule {rel} is not a readable checkout: {err}"
-        if git_ok("rev-parse", "-q", "--verify", "refs/stash", cwd=sub):
-            return f"submodule {rel} has a stash"
-    return None
-
-
-def branch_head(branch: str, cwd: str | Path) -> str | None:
-    """The commit a local branch points at, or None when there is no such branch."""
-    try:
-        return git("rev-parse", "--verify", "-q", f"refs/heads/{branch}", cwd=cwd)
-    except GitCommandError:
-        return None
-
-
-def git_run(*args: str, cwd: str | Path | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(cwd or ROOT), *args], capture_output=True, text=True, timeout=120)
-
-
-def git_ok(*args: str, cwd: str | Path | None = None) -> bool:
-    return subprocess.run(["git", "-C", str(cwd or ROOT), *args], capture_output=True, timeout=60).returncode == 0
 
 
 def new(topic: str, agent: str) -> Path:
@@ -751,6 +741,7 @@ def main(argv: list[str] | None = None) -> int:
     p_sweep.add_argument("--budget", type=float, help="seconds after which no further removal starts")
     p_sweep.add_argument("--keep", action="append", default=[], help="never remove the worktree holding this directory")
     p_sweep.add_argument("--landed", default="", help="the branch make land just merged (main green): no grace wait")
+    p_sweep.add_argument("--json", action="store_true", help="print the lines and one entry per worktree as JSON")
     args = parser.parse_args(argv)
     try:
         return run(args)
@@ -779,8 +770,9 @@ def run(args: argparse.Namespace) -> int:
         link_mirrors(Path(top), Path(found[0].path), Path(common))
         return 0 if init_check_submodules(Path(top), Path(found[0].path)) else 1
     else:
-        for line in sweep(args.dry_run, args.keep, args.budget, args.landed) or ["no merged worktrees"]:
-            print(line)
+        report: list[dict] = []
+        lines = sweep(args.dry_run, args.keep, args.budget, args.landed, report) or ["no merged worktrees"]
+        print(json.dumps({"lines": lines, "entries": report}) if args.json else "\n".join(lines))
     return 0
 
 
