@@ -521,9 +521,21 @@ label = "ready_text.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ready_text.py"
-desc = "make ready's request and attribution types and its texts: BODY_FILE reading, the session in the attribution lines, trailers dropped from MSG, and the PR body with its footer and the kept description of an open PR."
+desc = "make ready's request and attribution types and its texts: BODY_FILE reading, the session in the attribution lines, trailers dropped from MSG, and the PR body with its footer and the kept description of an open PR. After the PR step it removes BODY_FILE when it is untracked and inside the worktree."
 links = [
   { to = "tools/agent/ready.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/agent/ready_overlap.py"
+label = "ready_overlap.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ready_overlap.py"
+desc = "make ready's overlap warning, which never stops a run: one gh pr list --state open --json number,headRefName,files (the branch's own PR left out) and orient_overlap.overlaps_for over the live worktrees give one line per changed path that another PR or worktree also changes. ready.py prints the lines and, when it creates the PR or BODY has text, puts them under an Overlap heading in the body. A gh failure or any error is one printed note."
+links = [
+  { to = "tools/agent/ready.py", label = "imports" },
+  { to = "tools/ops/orient_overlap.py", label = "overlaps_for, parse_prs" },
 ]
 
 [[node]]

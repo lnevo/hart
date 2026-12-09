@@ -91,7 +91,7 @@ def read_body_file(repo: Path, path: str, what: str = "BODY_FILE") -> str:
 def drop_body_file(repo: Path, path: str, tracked: Callable[[Path], bool]) -> str:
     if not path:
         return ""
-    file = (repo / path).expanduser().resolve()
+    file = (repo / Path(path).expanduser()).resolve()
     if not file.is_file() or not file.is_relative_to(repo.resolve()):
         return ""
     try:

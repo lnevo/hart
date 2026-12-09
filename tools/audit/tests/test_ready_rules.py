@@ -92,6 +92,37 @@ class NoFiles(ReadyCase):
         self.assertEqual({"M\ta.txt", "D\tb.txt", "A\tnew/c.txt"}, {line for line in shown[1:] if line})
         self.assertFalse(body.exists())
 
+    def test_a_credential_like_name_stops_before_any_commit(self) -> None:
+        self.change()
+        for name in (".env.local", "deploy.pem", "aws_credentials.txt", "conf/api_token.json"):
+            with self.subTest(name=name):
+                path = self.wt / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("x\n")
+                head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+                with self.assertRaisesRegex(R.ReadyError, "look like credentials: " + name.replace(".", r"\.")):
+                    R.ready(self.wt, R.Request((), "fix: a", "", "Body."), self.tools())
+                self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
+                path.unlink()
+
+    def test_attribution_trailers_in_msg_are_not_doubled(self) -> None:
+        self.change()
+        msg = "fix: a\n\nWhy.\n\nCo-Authored-By: Test <t@example.invalid>\nco-authored-by: Other <o@example.invalid>"
+        self.ship(msg=msg)
+        text = sh("git", "log", "-1", "--format=%B", "HEAD~1", cwd=self.wt)
+        self.assertEqual("fix: a\n\nWhy.\n\nCo-Authored-By: Test <t@example.invalid>", text)
+
+    def test_branch_never_renames_another_branch_or_onto_one_that_exists(self) -> None:
+        self.change()
+        with self.assertRaisesRegex(R.ReadyError, "only an isolation worktree"):
+            R.ready(self.wt, R.Request(("a.txt",), "m", "", "B.", "agent/claude/x"), self.tools())
+        sh("git", "branch", "-m", "worktree-agent-abc123", cwd=self.wt)
+        sh("git", "branch", "agent/claude/taken", "origin/main", cwd=self.main)
+        with self.assertRaisesRegex(R.ReadyError, "already exists"):
+            R.ready(self.wt, R.Request(("a.txt",), "m", "", "B.", "agent/claude/taken"), self.tools())
+        with self.assertRaisesRegex(R.ReadyError, "not agent/claude"):
+            R.ready(self.wt, R.Request(("a.txt",), "m", "", "B.", "feature/x"), self.tools())
+
 
 class BodyFileKept(ReadyCase):
     def ship_with(self, body: Path, **over: Any) -> None:
@@ -171,36 +202,21 @@ class Overlap(ReadyCase):
         with self.assertRaisesRegex(R.ReadyError, "gh pr list only as"):
             self.tools().gh(self.wt, ["pr", "list", "--state", "all"])
 
-    def test_a_credential_like_name_stops_before_any_commit(self) -> None:
-        self.change()
-        for name in (".env.local", "deploy.pem", "aws_credentials.txt", "conf/api_token.json"):
-            with self.subTest(name=name):
-                path = self.wt / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("x\n")
-                head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
-                with self.assertRaisesRegex(R.ReadyError, "look like credentials: " + name.replace(".", r"\.")):
-                    R.ready(self.wt, R.Request((), "fix: a", "", "Body."), self.tools())
-                self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
-                path.unlink()
-
-    def test_attribution_trailers_in_msg_are_not_doubled(self) -> None:
-        self.change()
-        msg = "fix: a\n\nWhy.\n\nCo-Authored-By: Test <t@example.invalid>\nco-authored-by: Other <o@example.invalid>"
-        self.ship(msg=msg)
-        text = sh("git", "log", "-1", "--format=%B", "HEAD~1", cwd=self.wt)
-        self.assertEqual("fix: a\n\nWhy.\n\nCo-Authored-By: Test <t@example.invalid>", text)
-
-    def test_branch_never_renames_another_branch_or_onto_one_that_exists(self) -> None:
-        self.change()
-        with self.assertRaisesRegex(R.ReadyError, "only an isolation worktree"):
-            R.ready(self.wt, R.Request(("a.txt",), "m", "", "B.", "agent/claude/x"), self.tools())
-        sh("git", "branch", "-m", "worktree-agent-abc123", cwd=self.wt)
-        sh("git", "branch", "agent/claude/taken", "origin/main", cwd=self.main)
-        with self.assertRaisesRegex(R.ReadyError, "already exists"):
-            R.ready(self.wt, R.Request(("a.txt",), "m", "", "B.", "agent/claude/taken"), self.tools())
-        with self.assertRaisesRegex(R.ReadyError, "not agent/claude"):
-            R.ready(self.wt, R.Request(("a.txt",), "m", "", "B.", "feature/x"), self.tools())
+    def test_reruns_with_no_body_leave_an_open_prs_description_alone(self) -> None:
+        other = self.main / ".claude/worktrees/other"
+        sh("git", "worktree", "add", "-q", "-b", "agent/claude/other", str(other), "origin/main", cwd=self.main)
+        (other / "a.txt").write_text("theirs\n")
+        self.said()
+        first = self.gh.description
+        self.assertIn("## Overlap", first)
+        for text in ("again\n", "and again\n"):
+            out: list[str] = []
+            self.change(text=text)
+            shipped = R.ready(self.wt, R.Request(("a.txt",), "fix: a"), self.tools(say=out.append))
+            self.assertFalse(shipped.body_updated)
+            self.assertTrue([line for line in out if line.startswith("Overlap: a.txt")])
+        self.assertEqual([], self.gh.edits)
+        self.assertEqual(first, self.gh.description)
 
 
 class Merges(ReadyCase):

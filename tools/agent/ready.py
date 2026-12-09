@@ -212,7 +212,7 @@ class Tools:
     eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
-        """gh `pr view`, `pr create` and `pr edit <number of the branch's own PR> --body-file <file>` only."""
+        """gh `pr view`, `pr create`, `pr list` as PR_LIST and `pr edit <own PR number> --body-file <file>` only."""
         if tuple(args[:2]) not in GH_ALLOWED:
             raise ReadyError(f"make ready does not run gh {shlex.join(args[:2])}")
         if tuple(args[:2]) == ("pr", "edit") and not (
@@ -694,8 +694,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     for line in [*notes, *found]:
         tools.say(line)
     section = body_section(found)
-    if section and not name_check(section) and (req.body.strip() or not req.replace_body):
-        req = replace(req, body=f"{req.body.rstrip()}\n\n{section}".lstrip())
+    if section and req.body.strip() and not name_check(section):
+        req = replace(req, body=f"{req.body.rstrip()}\n\n{section}")
     log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
     number, url, updated = open_pr(repo, tools, PrText(req, kind, attribution, name_check), branch, draft)
     tracked = lambda file: bool(git_paths(repo, "ls-files", "--", str(file)))  # noqa: E731
