@@ -23,7 +23,7 @@ close-project:  ## Close a finished project, in a worktree: make close-project P
 lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
 	@python3 tools/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
 
-ask:  ## Put a decision waiting on the owner on the status portal: make ask PROJECT=<slug> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
+ask:  ## Ask the owner a decision (the session the owner talks to asks it; the portal lists it): make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
 	@python3 tools/agent/decisions.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION"
 
 answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<id> PICK=<letter> [NOTE="..."]; no ID: list the recent answers (PICK or NOTE without ID is refused)

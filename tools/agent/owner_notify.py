@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib
 import json
 import os
 import re
@@ -66,30 +65,6 @@ class Notice(NamedTuple):
 
 def run_cmd(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, capture_output=True, text=True, timeout=GH_TIMEOUT, check=False, **kw)
-
-
-def decisions_waiting(items: Iterable[Any] | None) -> list[Notice]:
-    found = []
-    for item in items or ():
-        ident = str(item.get("id") or item.get("key") or "") if isinstance(item, Mapping) else str(item)
-        if ident:
-            found.append(Notice("decision", f"decision:{ident}", f"An owner decision waits: {ident}."))
-    return found
-
-
-def load_decisions(now: datetime) -> list[Any] | None:
-    try:
-        module = importlib.import_module("decisions")
-    except ModuleNotFoundError as err:
-        if err.name != "decisions":
-            raise
-        return None
-    waiting = getattr(module, "waiting", None)
-    if not callable(waiting):
-        return None
-    # why: make answer takes a decision asked within LOOKBACK_DAYS, so it waits that long, as on the status portal
-    days = getattr(module, "LOOKBACK_DAYS", SEEN_DAYS)
-    return list(waiting(list(events.read((now - timedelta(days=days)).date()))))
 
 
 def main_red(runs: Iterable[Mapping[str, Any]]) -> list[Notice]:
@@ -484,15 +459,6 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd, repo: str = "") -> l
     except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:
         posted = None
         lines.append(f"owner notices: issue not read ({err}); a sent notice counts as delivered")
-    try:
-        decisions = load_decisions(now)
-        read = True
-    except Exception as err:  # noqa: BLE001 - another lane's module; its failure skips one trigger only
-        decisions, read = None, False
-        lines.append(f"owner notices: decisions not read: {err}")
-    if decisions is None and read:
-        lines.append("owner notices: no decision list (tools/agent/decisions.py waiting) yet; skipped")
-    found += decisions_waiting(decisions)
     found += guard_repeats(block_rows(), now)
     try:
         found += stale_reading(now, dry_run=dry_run)
