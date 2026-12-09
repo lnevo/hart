@@ -4,7 +4,7 @@ Status: in progress (RC-L1 in progress, RC-L2 to do after RC-L1, RC-L3 this page
 
 Goal: a report card records each improvement and no drop goes unseen. A drop is fixed, or accepted or rejected with a recorded verdict, so a PR cannot lower a score unnoticed.
 
-Owner, 2026-12-09: "If the score improves it should be recorded. If the score drops it should be corrected or the code rejected."
+The ruling (R59): "If the score improves it should be recorded. If the score drops it should be corrected or the code rejected."
 
 ## Rules
 
