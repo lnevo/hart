@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import multiprocessing
 import os
 import sys
 import tempfile
@@ -103,6 +104,16 @@ class RedMain(LogFolder):
         code, out = land(red("Fixes main red: 1"), watch_main=False)
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(self.uses.read_text(encoding="utf-8")), {"1": 12, "5": 11})
+
+    def test_records_made_at_once_keep_every_entry(self) -> None:
+        ctx = multiprocessing.get_context("spawn")
+        jobs = [ctx.Process(target=land_main_red.record, args=(run, 100 + run, self.uses)) for run in range(1, 13)]
+        for job in jobs:
+            job.start()
+        for job in jobs:
+            job.join(60)
+        self.assertEqual(json.loads(self.uses.read_text(encoding="utf-8")), {str(r): 100 + r for r in range(1, 13)})
+        self.assertEqual(sorted(p.name for p in self.uses.parent.iterdir()), ["fix_forward.json", "fix_forward.lock"])
 
     def test_an_unreadable_record_is_refused(self) -> None:
         self.uses.write_text("not json", encoding="utf-8")
