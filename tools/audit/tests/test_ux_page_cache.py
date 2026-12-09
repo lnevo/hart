@@ -172,10 +172,12 @@ class LoadFailure(unittest.TestCase):
         with mock.patch.object(cdp.Tab, "send", side_effect=cdp.CdpError("Runtime.evaluate: no answer in 5 s")):
             self.assertIn("did not answer in 5 s", tab.page_state())
 
-    def test_linux_chrome_runs_without_software_raster_and_the_mac_is_unchanged(self) -> None:
+    def test_only_wsl_chrome_runs_without_software_raster(self) -> None:
+        wsl = ux_measure.ux_cdp.chrome_args("chrome", "/p", "linux", wsl=True)
         linux = ux_measure.ux_cdp.chrome_args("chrome", "/p", "linux")
         mac = ux_measure.ux_cdp.chrome_args("chrome", "/p", "darwin")
-        self.assertIn("--disable-software-rasterizer", linux)
+        self.assertIn("--disable-software-rasterizer", wsl)
+        self.assertNotIn("--disable-software-rasterizer", linux)
         self.assertIn("--no-sandbox", linux)
         self.assertNotIn("--disable-software-rasterizer", mac)
         self.assertEqual("chrome", linux[0])
