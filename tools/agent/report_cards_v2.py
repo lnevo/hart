@@ -208,6 +208,20 @@ def scored_for(card: str, kept: Path = KEPT) -> Any:
     return scored
 
 
+def shared_areas(card: str, before: Mapping[str, Any], now: Mapping[str, Any], kept: Path = KEPT) -> dict[str, Any]:
+    # why: both points scored by the newer rubric, areas measured in full on both sides only: a rubric change is no slip
+    rubric, _ = load(kept / "rubrics" / f"{now['provenance']['rubric']}.toml")
+    sides = []
+    for point in (before, now):
+        prov = point["provenance"]
+        got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        areas = score(flat(got), rubric)[card]["areas"]
+        sides.append({a["area"]: a["score"] for a in areas if a["score"] is not None and not a["not_measured"]})
+    names = sorted(sides[0].keys() & sides[1].keys())
+    mean = [round(sum(s[n] for n in names) / len(names), 3) if names else None for s in sides]
+    return {"areas": names, "before": mean[0], "now": mean[1]}
+
+
 def show(cards: Mapping[str, Any]) -> None:
     for card, c in cards.items():
         value = "-" if c["value"] is None else f"{c['value']:.3f}"

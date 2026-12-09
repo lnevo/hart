@@ -16,9 +16,15 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import capacity
+import decisions
+import progress_prune
+
 LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)\s]*)?\)")
 READERS = re.compile(r"load_workbook|read_excel")
 MEMORY = Path.home() / ".claude/projects/-Users-lnevo-hart/memory"
+LEFTOVER_AFTER = timedelta(hours=24)
+UNPROMPTED_AFTER = timedelta(hours=1)
 
 
 def run(cmd: list[str], cwd: Path, timeout: int = 600) -> str:
@@ -303,16 +309,91 @@ def machine(root: Path) -> dict[str, float]:
         t = time.monotonic()
         run(["python3", "tools/ops/orient.py", "--short"], root, timeout=60)
         times.append(time.monotonic() - t)
-    trees = run(["git", "worktree", "list", "--porcelain"], root).count("worktree ")
     main = Path(run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root).strip()).parent
-    progress = list((main / ".claude/progress").glob("*.md"))
-    old = sum(1 for p in progress if time.time() - p.stat().st_mtime > 86400)
     return {
         "orient_seconds": statistics.median(times),
-        "worktrees": trees,
-        "progress_older_than_a_day": old,
+        # why: recorded unscored (decision 2 of wiki/projects/housekeeping-rest.md); many live lanes are no leftover
+        "worktrees_live": capacity.worktrees_live(lambda *a: (0, run(["git", *a], root))) or 0,
+        **housekeeping(root, main, datetime.now(UTC)),
         **memory(root),
     }
+
+
+def housekeeping(root: Path, main: Path, now: datetime) -> dict[str, float]:
+    # why: a read that fails leaves its measure out, so the card is incomplete rather than clean
+    got: dict[str, float] = {}
+    entries = sweep_entries(root)
+    if entries is not None:
+        got["worktree_leftovers"] = worktree_leftovers(entries, now)
+    got["progress_leftovers"] = progress_leftovers(main / ".claude/progress", now)
+    got.update(reconcile_counts(root))
+    got["questions_unprompted"] = questions_unprompted(now)
+    return got
+
+
+def sweep_entries(root: Path) -> list[Any] | None:
+    raw = run(["python3", "tools/agent/worktrees.py", "sweep", "--dry-run", "--json", "--keep", str(root)], root, 300)
+    try:
+        entries = json.loads(raw)["entries"]
+    except (ValueError, KeyError, TypeError):
+        entries = None
+    if not isinstance(entries, list):
+        print("worktree_leftovers: not measured: the sweep's --json report did not read", file=sys.stderr)
+        return None
+    return entries
+
+
+def worktree_leftovers(entries: list[Any], now: datetime) -> int:
+    count = 0
+    for e in entries:
+        if not isinstance(e, Mapping):
+            continue
+        if e.get("action") == "kept":
+            count += 1
+        elif e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER:
+            count += 1
+    return count
+
+
+def _when(raw: Any) -> datetime | None:
+    try:
+        got = datetime.fromisoformat(str(raw))
+    except ValueError:
+        return None
+    return got if got.tzinfo else got.replace(tzinfo=UTC)
+
+
+def progress_leftovers(folder: Path, now: datetime) -> int:
+    return sum(1 for f in progress_prune.progress_files(folder) if now - f.changed > progress_prune.STALE)
+
+
+def reconcile_counts(root: Path) -> dict[str, float]:
+    raw = run(["python3", "tools/agent/reconcile.py", "--dry-run", "--json"], root, 300)
+    try:
+        counts = json.loads(raw)
+    except ValueError:
+        counts = {}
+    got: dict[str, float] = {}
+    for key in ("stale_rows", "passed_etas"):
+        value = counts.get(key) if isinstance(counts, Mapping) else None
+        if isinstance(value, int):
+            got[key] = value
+        else:
+            print(f"{key}: not measured: the reconciler's dry run gave no count (GitHub not read?)", file=sys.stderr)
+    return got
+
+
+def questions_unprompted(now: datetime, folder: Path | None = None, shown: Path | None = None) -> int:
+    # why: decisions.nudge writes each id it shows a session into that session's shown file
+    place = shown or decisions.shown_file("any").parent
+    seen: set[str] = set()
+    for f in place.iterdir() if place.is_dir() else []:
+        try:
+            seen.update(f.read_text(encoding="utf-8").split())
+        except OSError:
+            continue
+    late = (q for q in decisions.recent_questions(now, folder) if q["id"] not in seen)
+    return sum(1 for q in late if (at := _when(q["at"])) and now - at > UNPROMPTED_AFTER)
 
 
 def memory(root: Path) -> dict[str, float]:

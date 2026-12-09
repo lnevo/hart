@@ -309,19 +309,22 @@ class RemoteHeavy(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
-    def test_the_report_has_a_mac_line_a_windows_line_and_json(self) -> None:
+    def test_the_report_has_a_mac_line_a_windows_line_a_worktrees_line_and_json(self) -> None:
         with (
             mock.patch.object(capacity, "snapshot", return_value=snap(load1=2.0)),
             mock.patch.object(capacity, "remote_snapshot", return_value=box(busy=1)),
+            mock.patch.object(capacity, "worktrees_live", return_value=4),
         ):
             out = io.StringIO()
             self.assertEqual(capacity.main([], out), 0)
-            mac, windows = out.getvalue().splitlines()
+            mac, windows, trees = out.getvalue().splitlines()
             self.assertTrue(mac.startswith("mac: ") and "6 editing free" in mac, mac)
             self.assertTrue(windows.startswith("windows: 1 of 2 remote slot(s) free"), windows)
+            self.assertEqual(trees, "worktrees: 4 live besides the main checkout (unscored)")
             out = io.StringIO()
             capacity.main(["--json"], out)
             self.assertIn('"free_edit": 6', out.getvalue())
+            self.assertIn('"worktrees_live": 4', out.getvalue())
             self.assertNotIn('"remote"', out.getvalue())
             out = io.StringIO()
             capacity.main(["--json", "--remote"], out)
