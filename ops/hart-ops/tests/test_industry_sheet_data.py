@@ -17,7 +17,7 @@ sys.path[:0] = [
 from hartlib.root import REPO_ROOT  # noqa: E402
 
 REPO = REPO_ROOT
-from hartlib import operations  # noqa: E402
+from hartlib.ops import operations  # noqa: E402
 
 SPOTS = operations.HART_OPS_DATA / "spot_assignments.csv"
 # why: industries.columns.csv's waybill_order: Shenango Coke Works has no waybills; its spots are its tracks K-1 and K-2

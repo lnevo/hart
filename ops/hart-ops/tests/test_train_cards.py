@@ -14,7 +14,7 @@ from hartlib.root import use  # noqa: E402
 use("ops/hart-ops/card_pipeline")
 import train_cards  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402
-from hartlib import operations  # noqa: E402
+from hartlib.ops import operations  # noqa: E402
 
 HEADER = "train_symbol,train_name,road_name,card_number,on_desks\n"
 ROWS = (

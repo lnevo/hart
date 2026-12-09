@@ -100,9 +100,7 @@ tools/hartlib/src/hartlib/coordinator.py,jmri/scripts/signal_coordinator.py,path
 tools/hartlib/src/hartlib/device_changes.py,jmri/layouts/hart/scripts/run_sml_discover.sh,path
 tools/hartlib/src/hartlib/hand_tables.py,docs/data/entities.csv,path
 tools/hartlib/src/hartlib/level_masts.py,docs/jmri/MAST_NAMES.md,path
-tools/hartlib/src/hartlib/map_revision.py,ops/hart-ops/publications,path
-tools/hartlib/src/hartlib/operations.py,jmri/layouts/hart/operations,path
-tools/hartlib/src/hartlib/operations.py,ops/hart-ops/data,path
+tools/hartlib/src/hartlib/ops/operations.py,jmri/layouts/hart/operations,path
 tools/hartlib/src/hartlib/parked.py,jmri/layouts/hart/ctc,path
 tools/hartlib/src/hartlib/parked.py,jmri/layouts/hart/dispatcher,path
 tools/hartlib/src/hartlib/paths.py,external/lcos-bridge,path
@@ -110,9 +108,6 @@ tools/hartlib/src/hartlib/paths.py,jmri/layouts,path
 tools/hartlib/src/hartlib/railroad_facts.py,tools/schematic/build_device_map.py,path
 tools/hartlib/src/hartlib/railroad_facts.py,tools/schematic/build_hands.py,path
 tools/hartlib/src/hartlib/railroad_facts.py,tools/schematic/build_masts.py,path
-tools/hartlib/src/hartlib/spot_waybills.py,ops/hart-ops/data/HART_Spot_Waybills.csv,path
-tools/hartlib/src/hartlib/sts_car_codes.py,ops/hart-ops/data/sts_car_codes.csv,path
-tools/hartlib/src/hartlib/waybill_inventory.py,ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv,path
 tools/hartlib/tests/test_block_lengths.py,jmri/layouts/hart/scripts/export_track_lengths.py,path
 tools/hartlib/tests/test_block_lengths.py,jmri/layouts/hart/scripts/infer_block_lengths.py,path
 tools/hartlib/tests/test_block_lengths.py,tools/anyrail/levels_page.py,path

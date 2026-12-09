@@ -28,7 +28,7 @@ os.environ.setdefault("HART_CAR_CARDS_ROOT", str(HART_ROOT / "ops/car-cards"))
 
 from car_paths import DATA, ROOT, CardPipelineError  # noqa: E402
 from car_records import CarMerge, CarRow, MergeOutcome, QueueItem  # noqa: E402
-from hartlib import operations  # noqa: E402
+from hartlib.ops import operations  # noqa: E402
 
 METADATA = DATA / "image_metadata.csv"
 QUEUE = DATA / "car_queue.csv"
