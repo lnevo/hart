@@ -75,7 +75,10 @@ from ready_text import (  # noqa: E402,F401
     PrView,
     ReadyError,
     Request,
+    BODY_ENV,
+    body_env,
     check_update,
+    without_unpushed_update,
     drop_body_file,
     kept_description,
     pr_body,
@@ -477,7 +480,7 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
 
 
 def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
-    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft,body"])
+    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft,body,headRefOid"])
     if view.returncode != 0:
         return None
     try:
@@ -489,6 +492,7 @@ def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
             str(data.get("headRefName", "")),
             bool(data.get("isDraft", False)),
             str(data.get("body") or ""),
+            str(data.get("headRefOid") or ""),
         )
     except (ValueError, KeyError, TypeError) as exc:
         raise ReadyError(f"gh pr view gave no number, url and state: {view.stdout.strip()}") from exc
@@ -588,26 +592,26 @@ def gh_with_body(
         os.unlink(f.name)
 
 
-def update_body(repo: Path, tools: Tools, text: PrText, found: PrView) -> None:
-    """Add BODY or BODY_FILE to the description of `found` (the branch's open PR, from open_pr_of) under an Update
-    heading, or replace the description with it (REPLACE_BODY=1). The draft note stays while the PR is a draft."""
-    kept = check_update(text.req, found, text.attribution, text.name_check)
-    before = f"{kept}\n\n## Update {tools.clock()}\n\n" if kept else ""
+def edit_open_pr(repo: Path, tools: Tools, text: PrText, branch: str, head: str) -> bool:
+    found = open_pr_of(repo, tools, branch)
+    if not found or not text.req.body.strip():
+        return False
+    kept = without_unpushed_update(check_update(text.req, found, text.attribution, text.name_check), head, repo, branch)
+    before = f"{kept}\n\n## Update {tools.clock()} ({head[:12]})\n\n" if kept else ""
     body = pr_body(text.req, text.kind, text.attribution, found.draft, before)
     done = gh_with_body(repo, tools, body, ["pr", "edit", str(found.number)])
     if done.returncode != 0:
         raise ReadyError(f"gh pr edit failed:\n{done.stdout}{done.stderr}")
     tools.say(f"PR #{found.number}: description {'added to' if kept else 'replaced'} with BODY/BODY_FILE")
+    return True
 
 
 def open_pr(repo: Path, tools: Tools, text: PrText, branch: str, draft: bool = False) -> tuple[int, str, bool]:
-    """(number, url, whether BODY or BODY_FILE went into an open PR's description)."""
+    """(number, url, False): an open PR's description is edit_open_pr's, made before the push."""
     found = open_pr_of(repo, tools, branch)
     if found:
         tools.say(f"PR #{found.number} is already open: {found.url}")
-        if text.req.body.strip():
-            update_body(repo, tools, text, found)
-        return found.number, found.url, bool(text.req.body.strip())
+        return found.number, found.url, False
     title, body = pr_text(text.req, text.kind, text.attribution, draft)
     if text.name_check(title) or text.name_check(body):
         raise ReadyError("the PR title or body holds the private name")
@@ -643,14 +647,15 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     return continued or shipping_branch(repo, tools, req, branch)
 
 
-def check_text_first(repo: Path, tools: Tools, branch: str, text: PrText) -> None:
+def check_text_first(repo: Path, tools: Tools, branch: str, text: PrText) -> str:
     found = open_pr_of(repo, tools, branch)
     if not found:
         title, body = pr_text(text.req, text.kind, text.attribution)
         if text.name_check(title) or text.name_check(body):
             raise ReadyError("the PR title or body holds the private name")
-    elif text.req.body.strip():
-        check_update(text.req, found, text.attribution, text.name_check)
+        return text.req.body
+    kept = check_update(text.req, found, text.attribution, text.name_check) if text.req.body.strip() else found.body
+    return "\n\n".join(t for t in (kept, text.req.body) if t.strip())
 
 
 def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution) -> set[str]:
@@ -688,10 +693,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("MSG or TITLE holds the private name")
     attribution = read_attribution(repo)
     tools.say(attribution.source)
-    # the PR is opened, or its description updated, at the end: check the text before the long steps
-    check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))
-    touched = commit_and_check(repo, tools, req, branch, attribution)
-    push(repo, branch)
+    with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
+        touched = commit_and_check(repo, tools, req, branch, attribution)
     head = git(repo, "rev-parse", "HEAD")
     kind = tools.pr_kind(repo)
     tools.say(f"make pr-kind: {kind}")
@@ -705,12 +708,15 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     section = body_section(found)
     if section and req.body.strip() and not name_check(section):
         req = replace(req, body=f"{req.body.rstrip()}\n\n{section}")
+    text = PrText(req, kind, attribution, name_check)
+    edited = edit_open_pr(repo, tools, text, branch, head)
+    push(repo, branch)
     log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
-    number, url, updated = open_pr(repo, tools, PrText(req, kind, attribution, name_check), branch, draft)
+    number, url, _ = open_pr(repo, tools, text, branch, draft)
     tracked = lambda file: bool(git_paths(repo, "ls-files", "--", str(file)))  # noqa: E731
     if dropped := drop_body_file(repo, req.notes[0] if req.notes else "", tracked):
         tools.say(dropped)
-    return Shipped(number, url, head, log, gate, draft, updated)
+    return Shipped(number, url, head, log, gate, draft, edited)
 
 
 def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[str]) -> tuple[str, bool]:

@@ -180,6 +180,8 @@ class CheckShGuardsTest(unittest.TestCase):
                 (self.s.repo / "tools/new.txt").unlink()
             self.assertEqual(1, changed.returncode, changed.stdout + changed.stderr)
             self.assertIn("--- habits FAILED", changed.stdout)
+            other_body = self.run_check(**env, FAIL_GUARDS="habits", HART_PR_BODY="AGENTS.md grows: x")
+            self.assertIn("--- habits FAILED", other_body.stdout)
             in_ci = self.run_check(**env, CI="true", FAIL_GUARDS="habits")
             self.assertIn("--- habits FAILED", in_ci.stdout)
 

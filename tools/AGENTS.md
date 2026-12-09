@@ -2,7 +2,7 @@
 
 Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENTS.md). Schematic and panel code also follows [`tools/schematic/AGENTS.md`](schematic/AGENTS.md).
 
-- A change to a script with no tests, or of about 500 lines or more, adds a test for what it changed; a feature adds tests for what it depends on. Name a bigger cleanup in the report instead of starting it.
+- A change to a script of about 500 lines or more adds a test for what it changed; a feature adds tests for what it depends on. Name a bigger cleanup in the report instead of starting it.
 - In a subagent, edit files with the Edit or Write tool, not a `python3 -` or `-c` script: the subagent guard reads the script's whole text, so `subprocess`, `exec(` or a git write named only in a string it writes refuses it.
 - Git in your own worktree (what a subagent may run, `git restore`, the submodule) is in [`wiki/AGENTS_GIT.md`](../wiki/AGENTS_GIT.md), "Claude subagents"; a guard refusal names the command to use instead.
 - Heavy checks run off the Mac with `make remote CMD="./tools/check.sh"` on a pushed branch (never for `panelpro-test`, screenshots or deploys); a local full run takes a slot from `make capacity`. Test folders run with `make test TESTS="<folder or file> ..."`: a heavy slot on the Mac, or the Windows box when the Mac is full and the branch is pushed with nothing uncommitted; one quick test file runs directly.

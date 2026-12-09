@@ -349,6 +349,25 @@ class AfterEditRuffTests(unittest.TestCase):
         self.assertEqual(code, 2, err)
         self.assertIn("F401", err)
 
+    def test_ruff_json_that_cannot_be_read_does_not_block_and_the_comment_check_still_runs(self) -> None:
+        real = self.ruff
+        (self.root / ".venv/bin/ruff").unlink()
+        (self.root / ".venv/bin/ruff").write_text(
+            f'#!/bin/sh\ncase "$*" in *"--output-format json"*) echo "warning: not json"; exit 0;; esac\nexec "{real}" "$@"\n',
+            encoding="utf-8",
+        )
+        (self.root / ".venv/bin/ruff").chmod(0o755)
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "b"]):
+            self.write("tools/x.py", "x = 1\n")
+            subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+        code, err = self.hook(self.write("tools/x.py", "x = 1\n# new\n"))
+        self.assertEqual(code, 2, err)
+        self.assertIn("check_after_edit: ruff not run on x.py: lint ratchet: ruff's JSON could not be read", err)
+        self.assertIn("--- comments FAILED", err)
+        self.assertNotIn("--- ruff FAILED", err)
+        code, err = self.hook(self.write("tools/x.py", "x = 2\n"))
+        self.assertEqual(code, 0, err)
+
     def test_missing_ruff_says_so_on_one_line_and_does_not_block(self) -> None:
         (self.root / ".venv/bin/ruff").unlink()
         with mock.patch.dict(os.environ, {"PATH": str(self.root / "no-bin")}):

@@ -1,15 +1,20 @@
 from __future__ import annotations
 
+import contextlib
+import os
 import re
+import subprocess
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
 
+BODY_ENV = "HART_PR_BODY"
 BODY_SUFFIXES = (".md", ".txt")
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
+UPDATE_HEAD = re.compile(r"^## Update [^\n]*\(([0-9a-f]{12})\)[ \t]*$", re.M)
 SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"  # Claude Code's claude.ai session, inherited by subagents
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 DRAFT_NOTE = (
@@ -57,6 +62,7 @@ class PrView(NamedTuple):
     head: str = ""  # headRefName: the PR's branch
     draft: bool = False
     body: str = ""
+    oid: str = ""
 
 
 class PrText(NamedTuple):
@@ -151,6 +157,41 @@ def kept_description(description: str, attribution: Attribution) -> str:
     while lines and (not lines[-1].strip() or lines[-1].strip() in own or FOOTER_LINE.search(lines[-1].strip())):
         lines.pop()
     return "\n".join(lines).strip()
+
+
+@contextlib.contextmanager
+def body_env(body: str) -> Iterator[None]:
+    saved = os.environ.get(BODY_ENV)
+    os.environ[BODY_ENV] = body
+    try:
+        yield
+    finally:
+        if saved is None:
+            os.environ.pop(BODY_ENV, None)
+        else:
+            os.environ[BODY_ENV] = saved
+
+
+def drop_unpushed(kept: str, head: str, pushed: Callable[[str], bool]) -> str:
+    found = list(UPDATE_HEAD.finditer(kept))
+    if not found:
+        return kept
+    sha = found[-1].group(1)
+    if sha == head[:12] or not pushed(sha):
+        return kept[: found[-1].start()].rstrip()
+    return kept
+
+
+def on_branch(repo: Path, branch: str, sha: str) -> bool:
+    fetched = subprocess.run(["git", "fetch", "-q", "origin", f"refs/heads/{branch}"], cwd=repo, capture_output=True)
+    if fetched.returncode != 0:
+        return True
+    probe = ["git", "merge-base", "--is-ancestor", sha, "FETCH_HEAD"]
+    return subprocess.run(probe, cwd=repo, capture_output=True).returncode == 0
+
+
+def without_unpushed_update(kept: str, head: str, repo: Path, branch: str) -> str:
+    return drop_unpushed(kept, head, lambda sha: on_branch(repo, branch, sha))
 
 
 def check_update(req: Request, found: PrView, attribution: Attribution, name_check: Callable[[str], bool]) -> str:
