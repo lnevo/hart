@@ -32,9 +32,13 @@ answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<
 wt-sweep:  ## Remove agent worktrees whose PR is merged
 	python3 tools/agent/worktrees.py sweep
 
-.PHONY: housekeeping housekeeping-install housekeeping-uninstall
-housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d); DRY=1 names them only. The launchd agent runs it hourly
-	@python3 tools/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run)
+.PHONY: housekeeping housekeeping-install housekeeping-uninstall reconcile
+housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then make reconcile; DRY=1 names them only. The launchd agent runs it hourly
+	@rc=0; python3 tools/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run) || rc=$$?; \
+	python3 tools/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run) || rc=$$?; exit $$rc
+
+reconcile:  ## Close lane rows, passed ETAs and the unowned project from ground truth (PRs, worktrees, live sessions) with lane-end, ETA-clear and project events; DRY=1 prints what it would write and the stale_rows and passed_etas counts. Closes nothing when GitHub cannot be read
+	@python3 tools/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run)
 
 .PHONY: dependabot-batch
 dependabot-batch:  ## The weekly Dependabot batch lane: lists each open Dependabot PR, make land for the green ones, the rest to report; LOG=1 logs it on the status portal
@@ -61,9 +65,10 @@ triage:  ## Verify /code-review findings (lane or coordinator): make triage PR=N
 	@python3 tools/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
 
 .PHONY: land-wait
-land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it
+land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then runs make reconcile (its failure does not change the exit code)
 	@test -n "$(PR)" || { echo 'make land-wait: set PR=N' >&2; exit 2; }
-	@python3 tools/agent/land.py $(PR) --wait && python3 tools/agent/housekeeping.py landed $(PR)
+	@python3 tools/agent/land.py $(PR) --wait && { python3 tools/agent/housekeeping.py landed $(PR); rc=$$?; \
+	python3 tools/agent/reconcile.py || echo 'make land-wait: reconcile failed; run make reconcile' >&2; exit $$rc; }
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}

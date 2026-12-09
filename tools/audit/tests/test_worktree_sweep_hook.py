@@ -386,5 +386,47 @@ class LanesAtSessionStart(unittest.TestCase):
         self.assertEqual(context.splitlines(), ["Lanes (from the PRs' Lane lines):", "  p: P-L1 open #5"])
 
 
+class ReconcileAtSessionStart(unittest.TestCase):
+    def lines(self, body: str) -> list[str]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        script = Path(tmp.name) / HOOK.RECONCILE_SCRIPT
+        script.parent.mkdir(parents=True)
+        script.write_text(f"import sys, time\n{body}\n", encoding="utf-8")
+        started = HOOK.start_reconcile(tmp.name)
+        assert started is not None
+        return list(HOOK.reconcile_lines(*started))
+
+    def test_what_it_wrote_is_one_counted_line_and_gh_gets_a_short_timeout(self) -> None:
+        body = (
+            f'assert sys.argv[1:] == ["--gh-timeout", "{HOOK.RECONCILE_GH_TIMEOUT}"]\n'
+            'print("closed p L1 (merged): PR #5 merged"); print("closed p L2 (done): no PR")\n'
+            'print("cleared p L3: ETA 12:00 cleared"); print("unowned project done: the last unowned lane closed")'
+        )
+        self.assertEqual(
+            self.lines(body),
+            [
+                "Reconcile: closed 2 lane row(s) with no carrier, cleared 1 passed ETA(s); unowned project done",
+            ],
+        )
+
+    def test_a_quiet_run_and_github_down_say_nothing(self) -> None:
+        self.assertEqual(self.lines('print("GitHub not read: nothing closed")'), [])
+
+    def test_a_failure_and_a_timeout_are_one_line(self) -> None:
+        self.assertEqual(
+            self.lines('sys.stderr.write("reconcile: boom\\n"); sys.exit(1)'),
+            ["Lane rows not reconciled: reconcile: boom; run make reconcile"],
+        )
+        with mock.patch.object(HOOK, "RECONCILE_TIMEOUT", 0.5):
+            self.assertEqual(
+                self.lines("time.sleep(5)"), ["Reconcile took over 0.5 s and was stopped; run make reconcile"]
+            )
+
+    def test_a_checkout_without_the_script_starts_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(HOOK.start_reconcile(tmp))
+
+
 if __name__ == "__main__":
     unittest.main()
