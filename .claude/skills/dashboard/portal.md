@@ -46,3 +46,12 @@ Agent work no project takes (an open `agent/*` PR with no Lane line, a live agen
 ## Timeline gaps
 
 The project timeline cuts out any gap of more than 90 minutes with no lane on it and labels the break with its length, so a run of a day or more stays readable (2026-12-01).
+
+## Closing a project
+
+`make close-project PROJECT=<page>` (`tools/agent/project_close.py`) closes a page that is not yet done only when it has a `## Retro` section with two parts:
+
+- "What worked:" with at least one bullet.
+- "What to fix" with bullets that each name a lane id (such as `P-L45`), a PR (`#N`) or `none`. A lesson becomes work, not a new prose rule (R42).
+
+Without them it changes nothing. It prints the agent outcomes from `tools/agent/agent_outcomes.py` (land success, guard blocks by rule, review findings confirmed by finding-verifier, turn-limit stops) for the project's span, from the day git added the page to today, or the last 7 days when git cannot say. The tool counts by time, not by project. It then prints a template to paste at the end of the page. A page already done is left as it is. The retros in `wiki/projects/process-reset.md` and `ux-eight.md` show the form.
