@@ -198,7 +198,7 @@ def unpinned_actions(texts: list[str]) -> int:
 
 
 def alerts(root: Path) -> dict[str, float]:
-    got = {}
+    got: dict[str, float] = {}
     for name, path in (("dependabot", "dependabot"), ("secret_scanning", "secret-scanning")):
         raw = run(
             ["gh", "api", f"repos/{{owner}}/{{repo}}/{path}/alerts?state=open&per_page=100", "--jq", "length"], root
