@@ -331,11 +331,14 @@ def memory(root: Path) -> dict[str, float]:
     }
 
 
-def ux(cache: Path) -> dict[str, float]:
-    runs = sorted(cache.glob("ux-*.json"), key=lambda p: p.stat().st_mtime)
+def ux(cache: Path, prefix: str, version: str) -> dict[str, float]:
+    runs = sorted(cache.glob(f"{prefix}-*.json"), key=lambda p: p.stat().st_mtime)
     if not runs:
         return {}
     got = json.loads(runs[-1].read_text(encoding="utf-8"))
+    # why: a run scored under another UX rubric is no measure for this card; ux-1 runs from before the field have none
+    if got.get("rubric", "ux-1") != version:
+        return {}
     out = {f"ux_{a['key']}": float(a["score"]) for a in got["areas"]}
     out["ux_pages"] = len(got["pages"])
     return out

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -81,10 +82,48 @@ class Verify(unittest.TestCase):
         path.write_text(path.read_text().replace("0.9", "1.0"), encoding="utf-8")
         self.assertIn("do not match", v2.verify(self.scores(9.0), self.kept)[0])
 
+    def scaled(self, value: float, was: float, factor: float = 0.9478) -> dict:
+        got = self.scores(value)
+        got["categories"][0]["scores"][-1]["scaled"] = {"factor": factor, "from": was}
+        return got
+
+    def test_a_scaled_point_is_verified_from_its_kept_measures_times_its_factor(self) -> None:
+        self.assertEqual(v2.verify(self.scaled(8.53, 9.0), self.kept), [])
+
+    def test_a_scaled_point_whose_value_is_not_from_times_factor_fails(self) -> None:
+        self.assertIn("scaled from 9.0 by 0.9478 gives 8.53", v2.verify(self.scaled(8.6, 9.0), self.kept)[0])
+
+    def test_a_scaled_point_whose_from_the_kept_measures_do_not_give_fails(self) -> None:
+        self.assertIn("stored 9.1", v2.verify(self.scaled(8.625, 9.1), self.kept)[0])
+
+    def test_a_scaled_v1_point_is_checked_for_its_arithmetic_only(self) -> None:
+        good = {"date": "2026-12-07", "value": 7.582, "scaled": {"factor": 0.9478, "from": 8.0}}
+        bad = {**good, "value": 8.0}
+        no_factor = {"date": "2026-12-07", "value": 8.0, "scaled": {"from": 8.0}}
+        cats = [{"id": "ux", "scores": [good, bad, no_factor]}]
+        got = v2.verify({"categories": cats}, self.kept)
+        self.assertEqual(2, len(got))
+        self.assertIn("ux 2026-12-07: stored 8.0, scaled from 8.0", got[0])
+        self.assertIn("needs a factor", got[1])
+
     def test_a_point_is_added_at_the_end_of_its_card(self) -> None:
         text = '{"categories": [\n    {\n      "id": "data",\n      "scores": [\n        {"value": 1}\n      ],\n'
         got = v2.append(text, "data", {"value": 2})
         self.assertIn('{"value": 1},\n        {"value": 2}\n      ],', got)
+
+
+class UxRuns(unittest.TestCase):
+    def test_the_card_reads_the_newest_run_of_its_own_ux_rubric(self) -> None:
+        rubric, _ = v2.load()
+        self.assertEqual("ux-2", rubric["options"]["ux_rubric"])
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            area = [{"key": "links", "score": 9.0}]
+            (cache / "ux-old.json").write_text(json.dumps({"areas": [{"key": "links", "score": 10.0}], "pages": {}}))
+            (cache / "ux2-new.json").write_text(json.dumps({"rubric": "ux-2", "areas": area, "pages": {"/a/": {}}}))
+            self.assertEqual({"ux_links": 9.0, "ux_pages": 1}, m2.ux(cache, "ux2", "ux-2"))
+            self.assertEqual({"ux_links": 10.0, "ux_pages": 0}, m2.ux(cache, "ux", "ux-1"))
+            self.assertEqual({}, m2.ux(cache, "ux", "ux-2"))
 
 
 class Security(unittest.TestCase):

@@ -110,14 +110,14 @@
       "what": "Mean of nine areas: eight scored by three site-reviewer slices, and Content and value scored site-wide (owner, 2026-11-28).",
       "wiki": "wiki/report-cards.md#website-ux",
       "scores": [
-        {"date": "2026-11-28", "value": 6.813, "label": "first formal pass"},
-        {"date": "2026-11-28", "value": 7.25, "label": "after the UX round (#1380 to #1387)"},
-        {"date": "2026-11-28", "value": 7.611, "label": "after part 2 (#1394, #1395, #1398); nine areas"},
-        {"date": "2026-11-28", "value": 7.833, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea"},
-        {"date": "2026-12-07", "value": 8.0, "label": "after the scores uplift (S-L1 to S-L17)"},
-        {"date": "2026-12-07", "value": 9.444, "label": "after UX eight (U-L0 to U-L13)"},
-        {"date": "2026-12-07", "value": 9.556, "label": "after UX follow-ups (F-L2 #1872, F-L3 #1873)"},
-        {"date": "2026-12-08", "value": 9.57, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}}
+        {"date": "2026-11-28", "value": 6.457, "scaled": {"factor": 0.9478, "from": 6.813}, "label": "first formal pass"},
+        {"date": "2026-11-28", "value": 6.872, "scaled": {"factor": 0.9478, "from": 7.25}, "label": "after the UX round (#1380 to #1387)"},
+        {"date": "2026-11-28", "value": 7.214, "scaled": {"factor": 0.9478, "from": 7.611}, "label": "after part 2 (#1394, #1395, #1398); nine areas"},
+        {"date": "2026-11-28", "value": 7.424, "scaled": {"factor": 0.9478, "from": 7.833}, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea"},
+        {"date": "2026-12-07", "value": 7.582, "scaled": {"factor": 0.9478, "from": 8.0}, "label": "after the scores uplift (S-L1 to S-L17)"},
+        {"date": "2026-12-07", "value": 8.951, "scaled": {"factor": 0.9478, "from": 9.444}, "label": "after UX eight (U-L0 to U-L13)"},
+        {"date": "2026-12-07", "value": 9.057, "scaled": {"factor": 0.9478, "from": 9.556}, "label": "after UX follow-ups (F-L2 #1872, F-L3 #1873)"},
+        {"date": "2026-12-08", "value": 9.07, "scaled": {"factor": 0.9478, "from": 9.57}, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 7 Dec at 2c0171a8 (live)"],

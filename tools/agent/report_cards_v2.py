@@ -22,6 +22,7 @@ hartlib.root.use("tools/agent", "tools/audit")
 
 import report_cards as rc  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
+import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 RUBRIC = ROOT / "tools/agent/report_cards_v2.toml"
@@ -82,7 +83,9 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
             **m2.outcomes(ROOT, since),
             **m2.alerts(ROOT),
         }
-    machine = {} if args.skip_machine else {**m2.machine(ROOT), **m2.ux(Path.home() / ".cache/hart/ux-measure")}
+    ux_rubric = rubric["options"]["ux_rubric"]
+    ux_runs = m2.ux(ux_measure.CACHE, ux_measure.PREFIX[ux_rubric], ux_rubric)
+    machine = {} if args.skip_machine else {**m2.machine(ROOT), **ux_runs}
     answers = m2.content(Path(args.content)) if args.content else m2.content(CONTENT)
     return {
         "commit": commit,
@@ -146,14 +149,31 @@ def record_points(got: Mapping[str, Any], cards: Mapping[str, Any], prov: Mappin
     return done
 
 
+def unscaled(s: Mapping[str, Any], where: str) -> tuple[float | None, str | None]:
+    if "scaled" not in s:
+        return s["value"], None
+    try:
+        factor, was = float(s["scaled"]["factor"]), float(s["scaled"]["from"])
+    except (KeyError, TypeError, ValueError) as err:
+        return None, f"{where}: scaled needs a factor and a from value: {err}"
+    if round(was * factor, 3) != s["value"]:
+        return None, f"{where}: stored {s['value']}, scaled from {was} by {factor} gives {round(was * factor, 3)}"
+    return was, None
+
+
 def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
     problems = []
     for cat in scores.get("categories", []):
         for s in cat["scores"]:
+            where = f"{cat['id']} {s.get('date')}"
+            # why: a point scored under an earlier rubric is rescaled to the new one (Website UX, ux-1 to ux-2)
+            was, problem = unscaled(s, where)
+            if problem:
+                problems.append(problem)
+                continue
             if s.get("method") != "v2":
                 continue
             prov = s.get("provenance") or {}
-            where = f"{cat['id']} {s.get('date')}"
             try:
                 got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
                 rubric, digest = load(kept / "rubrics" / f"{prov['rubric']}.toml")
@@ -168,8 +188,8 @@ def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
                 problems.append(f"{where}: {cat['id']} is not one of the v2 cards {CARDS}")
                 continue
             value = card["value"]
-            if value is None or round(value, 3) != s["value"]:
-                problems.append(f"{where}: stored {s['value']}, the kept measures and rubric give {value}")
+            if value is None or round(value, 3) != was:
+                problems.append(f"{where}: stored {was}, the kept measures and rubric give {value}")
     return problems
 
 
