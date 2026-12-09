@@ -170,7 +170,7 @@ function net(){ if(!N) return; const n=N.now, st=k=>Portal.live(n.status[k],n.ts
   const U=(N.usage||[]).filter(u=>ms(u.t)>=day), uMax=Math.max(1,...U.map(u=>(u.down||0)+(u.up||0)));
   const ubars=`<svg viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true">${U.map((u,i)=>{const bw=200/24, x=i*bw+1, hd=(u.down||0)/uMax*32, hu=(u.up||0)/uMax*32;return `<rect class="ub" x="${x}" y="${34-hd-hu}" width="${bw-2}" height="${hd}"/><rect class="ub up" x="${x}" y="${34-hu}" width="${bw-2}" height="${hu}"/>`}).join('')}</svg>`;
   $('#netg').innerHTML=g(st('inet'),'Internet',f1(n.inet_ms),'ms',n.wan_ok?'WAN up':'WAN down',spark(H.map(h=>h.inet),H.map(h=>h.inet_loss>0)),'net/#latency')
-    +g('run','Usage today',Portal.mb(n.today_down_mb).replace(' ','<small>')+'</small>','',`down · ${Portal.mb(n.today_up_mb)} up`,ubars,'net/#latency')
+    +g('run','Usage today',Portal.mb(n.today_down_mb).replace(' ','<small>')+'</small>','',`${Portal.mb(n.today_down_mb)} down · ${Portal.mb(n.today_up_mb)} up`,ubars,'net/#latency')
     +g(piWorst>=50?'warn':st('pi'),'Train Pi',f1(n.pi_ms),'ms',`worst hour ${piWorst}% loss`,spark(H.map(h=>h.pi),H.map(h=>h.pi_loss>0)),'net/#status')
     +g(n.jmri_up?'good':'bad','JMRI',n.jmri_up?'up':'down','',lampRow(),'',JMRI_URL).replace('<span class="s">','<span class="s" style="flex:1"></span><span class="s">')
     .replace('</a>',`<span class="s">${tc.label==='live'?`${tc.clients.length} on RPi-JMRI`:'RPi-JMRI not read'}</span></a>`);
