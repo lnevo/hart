@@ -1,6 +1,6 @@
 # Report cards v2: scored by script, no agent in the scoring (2026-12-08)
 
-Status: active (v2 live since 2026-12-08; UX on ux-2 since 2026-12-09)
+Status: done (2026-12-09)
 
 Goal: every report card scored by a script from counts and shares, with a record of how each score was made, so a rescore costs no agent time and two runs at one commit give the same number. Asked by the owner on 2026-12-08: "the goal is for the tests not to be heavy on token and AI usage. We need programmatic checks that are objective as well as having good checks and controls."
 
@@ -82,3 +82,19 @@ The backfill matches the direction of v1 at every step, and it shows two places 
 - Area tables: from 2026-12-09 `record` rebuilds each card's area table in `scores.json` from its v2 points (before, the tables were the last hand-scored v1 ones, so the page showed six project areas).
 - Privacy and security: a seventh project area (the process reset placed security and supply chain on this card). It counts open Dependabot and secret-scanning alerts, workflow actions not pinned to a commit hash, and whether `check_public_text.py` (private name, personal email, document authors) and `test_private_hosts.py` (LAN addresses, R26) pass. It scored 9.7 at the first measure (2 open high alerts, both protobuf), which takes the project card from 9.305 to about 9.36. It counts from the next rescore; the rubric hash changes, and points already stored keep their own kept rubric.
 - The 4 STS cars: drift now compares the car master with live STS directly and the seed is retired here (#1986); live drift is clean on every kind.
+
+## Retro
+
+Agent outcomes: 7 lane PRs closed: 7 merged (0 re-landed), 0 closed unmerged; first-time share 1.0; 209 guard blocks (subagent_guard: git-write 51, subagent_guard: interpreter-code 47, subagent_guard: expansion-program 32): 192 real, 13 false (6.5 a day), 0 not sorted, 4 from tests; 61 review findings, 26 confirmed by finding-verifier (share 0.43), 2 lines with no count; 0 turn-limit stops.
+
+What worked:
+
+- Scoring by script: two runs at one commit give the same number, and `report_cards_page.py check` recomputes every stored v2 point from its kept measures and rubric.
+- Switching on a date with no backfill kept v1's history as scored and made slippage compare v2 only with v2.
+- Every lane landed the first time, with no turn-limit stops.
+
+What to fix, each a lane, a PR or none:
+
+The cadence in Strategy step 6 (a daily v2 run from the portal's cron, the tree part in CI, a monthly hand check) was never wired; rescores run v2 by hand through the dashboard skill.
+
+- Cadence, until the owner asks for it: none.
