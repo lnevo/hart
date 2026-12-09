@@ -28,6 +28,7 @@ import test_ux_measure as base  # noqa: E402
 import ux_measure  # noqa: E402
 import ux_page  # noqa: E402
 import ux_page_cache  # noqa: E402
+import ux_timing  # noqa: E402
 
 
 class Site(unittest.TestCase):
@@ -153,6 +154,22 @@ class NoLoadEvent(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class Timing(unittest.TestCase):
+    def test_each_phase_is_summed_per_page_and_printed_with_its_count(self) -> None:
+        with mock.patch.dict(ux_timing.TOTALS, clear=True):
+            ux_timing.page("/a/")
+            for _ in range(2):
+                with ux_timing.phase("load"):
+                    pass
+            ux_timing.page("")
+            with ux_timing.phase("links"):
+                pass
+            got = ux_timing.table().splitlines()
+        self.assertEqual("phase\t(run)\t/a/\tall", got[0])
+        self.assertTrue(got[1].startswith("links\t") and got[1].split("\t")[2] == "-")
+        self.assertTrue(got[2].startswith("load\t-\t") and got[2].split("\t")[2].endswith("s/2"))
 
 
 class Prune(unittest.TestCase):
