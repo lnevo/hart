@@ -351,14 +351,14 @@ def keep(copy: Path, paths: Iterable[str], dest: Path) -> dict[str, tuple[int, s
     return files
 
 
-def snapshot(
-    source: Path,
-    dest: Path,
-    rev: str = "HEAD",
-    steps: Sequence[BuildStep] = BUILD_STEPS,
-    outputs: Callable[[Path], list[str]] = output_paths,
-    keep_copy: bool = False,
-) -> Snapshot:
+@dataclass(frozen=True)
+class Build:
+    steps: Sequence[BuildStep] = BUILD_STEPS
+    outputs: Callable[[Path], list[str]] = output_paths
+
+
+def snapshot(source: Path, dest: Path, rev: str = "HEAD", build: Build = Build(), keep_copy: bool = False) -> Snapshot:
+    steps, outputs = build.steps, build.outputs
     if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
         raise SnapshotError(f"{dest} is not an empty folder")
     commit = resolve(source, rev)
@@ -501,7 +501,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if lines else 0
         steps = (*BUILD_STEPS, PACKAGE_STEP) if args.package else BUILD_STEPS
         start = time.monotonic()
-        shot = snapshot(ROOT, args.dir.resolve(), args.rev, steps, keep_copy=args.keep)
+        shot = snapshot(ROOT, args.dir.resolve(), args.rev, Build(steps), keep_copy=args.keep)
     except SnapshotError as err:
         print(f"snapshot_outputs.py: {err}", file=sys.stderr)
         return 2

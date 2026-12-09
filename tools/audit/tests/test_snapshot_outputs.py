@@ -289,7 +289,7 @@ class SnapshotTest(unittest.TestCase):
         before = self.state()
         dest = self.tmp / "snap"
         with contextlib.redirect_stdout(io.StringIO()):
-            shot = S.snapshot(self.repo, dest, steps=steps, outputs=lambda copy: ["out"])
+            shot = S.snapshot(self.repo, dest, build=S.Build(steps, lambda copy: ["out"]))
         self.assertEqual(self.state(), before)
         self.assertEqual(shot.commit, before[1].strip())
         self.assertEqual(shot.uncommitted, 1)
@@ -301,7 +301,7 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(S.read_manifest(dest / S.MANIFEST_NAME), shot)
         again = self.tmp / "again"
         with contextlib.redirect_stdout(io.StringIO()):
-            S.snapshot(self.repo, again, steps=steps, outputs=lambda copy: ["out"])
+            S.snapshot(self.repo, again, build=S.Build(steps, lambda copy: ["out"]))
         # why: the same files, but the step that failed in both still makes the compare fail
         self.assertEqual(
             S.compare(dest, again), ["step broken: failed (exit 1) in both A and B, so neither holds what it builds"]
@@ -309,8 +309,8 @@ class SnapshotTest(unittest.TestCase):
         steps_ok = steps[:1]
         one, two = self.tmp / "one", self.tmp / "two"
         with contextlib.redirect_stdout(io.StringIO()):
-            S.snapshot(self.repo, one, steps=steps_ok, outputs=lambda copy: ["out"])
-            S.snapshot(self.repo, two, steps=steps_ok, outputs=lambda copy: ["out"])
+            S.snapshot(self.repo, one, build=S.Build(steps_ok, lambda copy: ["out"]))
+            S.snapshot(self.repo, two, build=S.Build(steps_ok, lambda copy: ["out"]))
         self.assertEqual(S.compare(one, two), [])
 
     def test_the_machines_settings_reach_the_copy_and_never_the_snapshot(self) -> None:
@@ -319,7 +319,7 @@ class SnapshotTest(unittest.TestCase):
         steps = (S.BuildStep("package", ("grep", "-q", "HART_MQTT_BROKER", S.HART_ENV)),)
         dest = self.tmp / "snap"
         with contextlib.redirect_stdout(io.StringIO()):
-            shot = S.snapshot(self.repo, dest, steps=steps, outputs=lambda copy: ["out", "tools"])
+            shot = S.snapshot(self.repo, dest, build=S.Build(steps, lambda copy: ["out", "tools"]))
         self.assertEqual([(s.name, s.status) for s in shot.steps], [("package", "ok")])
         self.assertNotIn(f"{S.OUTPUTS}/{S.HART_ENV}", shot.files)
         for f in dest.rglob("*"):
@@ -336,13 +336,13 @@ class SnapshotTest(unittest.TestCase):
     def test_with_no_settings_the_step_fails_as_before(self) -> None:
         steps = (S.BuildStep("package", ("test", "-f", S.HART_ENV)),)
         with contextlib.redirect_stdout(io.StringIO()):
-            shot = S.snapshot(self.repo, self.tmp / "snap", steps=steps, outputs=lambda copy: ["out"])
+            shot = S.snapshot(self.repo, self.tmp / "snap", build=S.Build(steps, lambda copy: ["out"]))
         self.assertEqual([(s.name, s.status) for s in shot.steps], [("package", "failed")])
 
     def test_plugin_step_skipped_without_the_plugin(self) -> None:
         steps = (S.BuildStep("panels", ("true",), needs_plugin=True),)
         with contextlib.redirect_stdout(io.StringIO()):
-            shot = S.snapshot(self.repo, self.tmp / "snap", steps=steps, outputs=lambda copy: [])
+            shot = S.snapshot(self.repo, self.tmp / "snap", build=S.Build(steps, lambda copy: []))
         self.assertEqual(shot.steps[0].status, "skipped")
         self.assertIn("schematic-maps plugin", shot.steps[0].why)
         out = io.StringIO()
@@ -366,7 +366,7 @@ class SnapshotTest(unittest.TestCase):
         dest = self.tmp / "snap"
         with contextlib.redirect_stdout(io.StringIO()):
             shot = S.snapshot(
-                self.repo, dest, steps=(S.BuildStep("build", (sys.executable, "-c", stub)),), outputs=broken
+                self.repo, dest, build=S.Build((S.BuildStep("build", (sys.executable, "-c", stub)),), broken)
             )
         self.assertEqual([(s.name, s.status) for s in shot.steps], [("outputs", "failed"), ("build", "ok")])
         self.assertIn("the map did not build", shot.steps[0].why)
@@ -383,7 +383,7 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(S.uncommitted_paths(self.repo, S.resolve(self.repo, "HEAD")), 1)
         self.assertEqual(S.uncommitted_paths(self.repo, first), 0)
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            shot = S.snapshot(self.repo, self.tmp / "old", rev=first, steps=(), outputs=lambda copy: ["out"])
+            shot = S.snapshot(self.repo, self.tmp / "old", rev=first, build=S.Build((), lambda copy: ["out"]))
         self.assertEqual(shot.uncommitted, 0)
         self.assertNotIn("uncommitted", out.getvalue())
         self.assertEqual((self.tmp / "old/outputs/out/a.txt").read_text(), "old\n")
@@ -419,13 +419,13 @@ class SnapshotTest(unittest.TestCase):
             contextlib.redirect_stdout(out),
             self.assertRaisesRegex(S.SnapshotError, "clone failed"),
         ):
-            S.snapshot(self.repo, self.tmp / "snap", steps=(), outputs=lambda copy: [], keep_copy=True)
+            S.snapshot(self.repo, self.tmp / "snap", build=S.Build((), lambda copy: []), keep_copy=True)
         self.assertNotIn("the copy is kept", out.getvalue())
 
     def test_refuses_a_folder_with_files(self) -> None:
         write(self.tmp, {"full/x": b"x"})
         with self.assertRaisesRegex(S.SnapshotError, "not an empty folder"):
-            S.snapshot(self.repo, self.tmp / "full", steps=(), outputs=lambda copy: [])
+            S.snapshot(self.repo, self.tmp / "full", build=S.Build((), lambda copy: []))
 
 
 if __name__ == "__main__":
