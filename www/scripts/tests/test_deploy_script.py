@@ -211,7 +211,23 @@ exit 1
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
         done = self.deploy("--portal")
         self.assertEqual(done.returncode, 1)
-        self.assertIn("answered 200, not 401", done.stderr)
+        self.assertIn("answered 200, not 401 or a redirect to /device-login/", done.stderr)
+        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
+
+    def test_portal_copies_behind_the_device_login(self):
+        self.portal_stubs(status="'302 https://www.hartrailroad.com/device-login/?next=/status/'")
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(any(line.startswith("rsync") for line in self.network()))
+
+    def test_portal_copies_nothing_when_redirected_elsewhere(self):
+        self.portal_stubs(status="'302 https://www.hartrailroad.com/status/index.html'")
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 1)
         self.assertFalse(any(line.startswith("rsync") for line in self.network()))
 
     def test_the_site_copy_leaves_status_alone(self):

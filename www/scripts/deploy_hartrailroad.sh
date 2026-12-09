@@ -99,9 +99,11 @@ if [[ -n "$PORTAL" ]]; then
   python3 "$REPO/tools/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
   # The portal shows LAN addresses and device names: copy nothing unless the server asks for the login there.
-  code="$(curl -s -o /dev/null -m 15 -w '%{http_code}' "${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}" || true)"
-  if [[ "$code" != 401 ]]; then
-    echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 (its login is missing)." >&2
+  # A remembered-device login sends a visitor without its cookie to /device-login/ instead of answering 401.
+  answer="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}" || true)"
+  code="${answer%% *}"
+  if [[ "$code" != 401 && ! ( "$code" == 302 && "$answer" == *"/device-login/?next=/status/"* ) ]]; then
+    echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 or a redirect to /device-login/ (its login is missing)." >&2
     exit 1
   fi
   "$RSYNC" -az --delete "$WORK/status/" "${DEST}status/"
