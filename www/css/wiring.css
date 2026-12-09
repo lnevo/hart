@@ -15,14 +15,16 @@
   --pin-button: #f8f0dc;
   --pin-cal: #efecf4;
   --pin-relay: #f3ebe3;
+  --on-pale: var(--ink); /* letters on the light kinds: feedback, button, yellow lamp */
 }
-/* Dark: the pin tints become dark washes of the same kind colours. */
+/* Dark: the pin tints become dark washes of the same kind colours; --ink turns light, so the letters on the
+   light kind tiles switch to the fixed dark --on-accent. */
 :root[data-theme="dark"] .wiring-page, :root[data-theme="dark"] .wr-dialog {
-  --pin-motor: #12333d; --pin-feedback: #16303a; --pin-button: #3a2e0e; --pin-cal: #2a2438; --pin-relay: #33261a;
+  --pin-motor: #12333d; --pin-feedback: #16303a; --pin-button: #3a2e0e; --pin-cal: #2a2438; --pin-relay: #33261a; --on-pale: var(--on-accent);
 }
 @media screen and (prefers-color-scheme: dark) {
   :root[data-theme="device"] .wiring-page, :root[data-theme="device"] .wr-dialog {
-    --pin-motor: #12333d; --pin-feedback: #16303a; --pin-button: #3a2e0e; --pin-cal: #2a2438; --pin-relay: #33261a;
+    --pin-motor: #12333d; --pin-feedback: #16303a; --pin-button: #3a2e0e; --pin-cal: #2a2438; --pin-relay: #33261a; --on-pale: var(--on-accent);
   }
 }
 
@@ -225,8 +227,8 @@
 }
 
 .wr-cell.k-motor { background: var(--k-motor); }
-.wr-cell.k-feedback { background: var(--k-feedback); color: var(--ink); }
-.wr-cell.k-button { background: var(--k-button); color: var(--ink); }
+.wr-cell.k-feedback { background: var(--k-feedback); color: var(--on-pale); }
+.wr-cell.k-button { background: var(--k-button); color: var(--on-pale); }
 .wr-cell.k-cal { background: var(--k-cal); }
 .wr-cell.k-relay { background: var(--k-relay); }
 .wr-cell.k-other { background: var(--ink-soft); color: var(--surface-hover); }
@@ -241,7 +243,7 @@
   border: 1px dashed var(--rule);
 }
 .wr-cell.k-lamp.c-R { background: var(--lamp-r); }
-.wr-cell.k-lamp.c-Y { background: var(--lamp-y); color: var(--ink); }
+.wr-cell.k-lamp.c-Y { background: var(--lamp-y); color: var(--on-pale); }
 .wr-cell.k-lamp.c-G { background: var(--lamp-g); }
 
 .wr-cell.is-planned,
@@ -483,7 +485,7 @@
 }
 
 .wr-lamp.wr-R { background: var(--lamp-r); }
-.wr-lamp.wr-Y { background: var(--lamp-y); color: var(--ink); }
+.wr-lamp.wr-Y { background: var(--lamp-y); color: var(--on-pale); }
 .wr-lamp.wr-G { background: var(--lamp-g); }
 
 .wr-port {
