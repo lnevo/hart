@@ -181,7 +181,7 @@ class MergedNoteReaders(unittest.TestCase):
         for evs, status in (([self.START, logged, self.NOTE], "merged"), ([self.START, self.NOTE], "running")):
             found = work.build_projects(evs, prs, {}, now=NOW)
             lane = {ln.id: ln.status for p in found if p.id == "p" for ln in p.lanes}
-            self.assertEqual(lane.get("P-L1"), status, [e.get("kind") for e in evs])
+            self.assertEqual(lane.get("P-L1"), status, f"{len(evs)} events")
 
 
 class ClearedEtaNoGap(unittest.TestCase):
