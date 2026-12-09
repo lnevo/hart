@@ -602,16 +602,12 @@ def edit_open_pr(repo: Path, tools: Tools, text: PrText, branch: str) -> bool:
     return True
 
 
-def open_pr(
-    repo: Path, tools: Tools, text: PrText, branch: str, draft: bool = False, edited: bool = False
-) -> tuple[int, str, bool]:
-    """(number, url, whether BODY or BODY_FILE went into an open PR's description)."""
+def open_pr(repo: Path, tools: Tools, text: PrText, branch: str, draft: bool = False) -> tuple[int, str, bool]:
+    """(number, url, False): an open PR's description is edit_open_pr's, made before the push."""
     found = open_pr_of(repo, tools, branch)
     if found:
         tools.say(f"PR #{found.number} is already open: {found.url}")
-        if text.req.body.strip() and not edited:
-            update_body(repo, tools, text, found)
-        return found.number, found.url, bool(text.req.body.strip())
+        return found.number, found.url, False
     title, body = pr_text(text.req, text.kind, text.attribution, draft)
     if text.name_check(title) or text.name_check(body):
         raise ReadyError("the PR title or body holds the private name")
@@ -712,7 +708,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     edited = edit_open_pr(repo, tools, text, branch)
     push(repo, branch)
     log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
-    number, url, updated = open_pr(repo, tools, text, branch, draft, edited)
+    number, url, updated = open_pr(repo, tools, text, branch, draft)
+    updated = updated or edited
     tracked = lambda file: bool(git_paths(repo, "ls-files", "--", str(file)))  # noqa: E731
     if dropped := drop_body_file(repo, req.notes[0] if req.notes else "", tracked):
         tools.say(dropped)
