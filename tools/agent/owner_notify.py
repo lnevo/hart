@@ -34,6 +34,7 @@ PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp 
 PORTAL_STALE = timedelta(minutes=10)  # why: cron builds every minute; ten missed runs is a stopped build
 SWEEP_REPORT = Path.home() / ".cache" / "hart" / "housekeeping" / "sweep.json"  # why: housekeeping.save_report
 KEPT_AFTER = timedelta(hours=24)  # why: wiki/projects/housekeeping-rest.md: a leftover over a day raises a notice
+LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty"})  # why: worktree_rules.LIVE_WORK; a test matches them
 REPORT_FRESH = timedelta(hours=3)  # why: hourly runs; an older report names worktrees that may be gone
 SHOWN_HEAD = "Owner alarms (shown once in this session; tell the owner, they are not questions):"
 
@@ -157,7 +158,7 @@ def worktrees_kept(entries: Iterable[Any], now: datetime, checkout: Path | None 
     found = []
     base = checkout or main_checkout()
     for e in entries:
-        if not isinstance(e, Mapping) or e.get("action") != "kept":
+        if not isinstance(e, Mapping) or e.get("action") != "kept" or e.get("reason") in LIVE_WORK:
             continue
         try:
             since = datetime.fromisoformat(str(e.get("since")))

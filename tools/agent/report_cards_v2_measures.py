@@ -24,6 +24,7 @@ LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)\s]*)?\)")
 READERS = re.compile(r"load_workbook|read_excel")
 MEMORY = Path.home() / ".claude/projects/-Users-lnevo-hart/memory"
 LEFTOVER_AFTER = timedelta(hours=24)
+LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty"})  # why: worktree_rules.LIVE_WORK; a test matches them
 UNPROMPTED_AFTER = timedelta(hours=1)
 
 
@@ -352,7 +353,7 @@ def sweep_entries(root: Path) -> list[Any] | None:
 def worktree_leftovers(entries: list[Any], now: datetime) -> int:
     count = 0
     for e in entries:
-        if not isinstance(e, Mapping):
+        if not isinstance(e, Mapping) or e.get("reason") in LIVE_WORK:
             continue
         if e.get("action") == "kept":
             count += 1
