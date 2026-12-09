@@ -107,15 +107,6 @@ def event_key(ev: Mapping[str, Any], rp: Replay) -> tuple[str, str] | None:
     return rp.by_pr.get(pr) if isinstance(pr, int) else None
 
 
-def ends(ev: Mapping[str, Any]) -> bool:
-    kind, status = ev.get("kind"), str(ev.get("status") or "")
-    return (
-        (kind in ("lane", "worktree") and status in lanes.ENDED)
-        or (kind == "merge" and not ev.get("lane_open"))
-        or (kind == "note" and bool(lanes.MERGED_NOTE.search(str(ev.get("text") or ""))))
-    )
-
-
 def starts(ev: Mapping[str, Any]) -> bool:
     kind = ev.get("kind")
     if kind == "lane":
@@ -166,7 +157,7 @@ def add_event(rp: Replay, ev: Mapping[str, Any], at: datetime) -> None:
     d = rp.drafts.setdefault(key, Draft(key[0], str(ev.get("lane") or key[1])))
     d.last = at
     add_places(rp, d, key, ev)
-    if ends(ev):
+    if lane_truth.ends(ev):
         d.open, d.eta, d.blocked = False, "", ""
         return
     d.blocked = blocked_by(ev, d.blocked)

@@ -162,6 +162,14 @@ class Lane(unittest.TestCase):
                 build = self.run_flow("lane", {}, {"project": "wiki/projects/x.md", "lanes": [lane]})["calls"][0]
                 self.assertIn(f'TEXT="build started" {what} (the lane', build["prompt"])
 
+    def test_the_launch_note_comes_first_so_the_worktree_is_never_an_unowned_lane(self) -> None:
+        # why: lane HK-L5: U-wf_82e26a54-a79-1 was HK-L1's worktree; its build agent read the brief and posted no note
+        build = self.run_flow("lane", {}, {"project": "wiki/projects/x.md", "lanes": [self.LANE]})["calls"][0]
+        first = build["prompt"].splitlines()[0]
+        self.assertTrue(first.startswith("Before anything else, in the folder you start in, run make note PROJECT=x"))
+        self.assertIn(f"LANE={self.LANE['id']} ETA=+50m", first)
+        self.assertEqual(build["prompt"].count('TEXT="build started"'), 1, "one note, not a second in the standing")
+
     def test_a_lane_with_no_description_is_not_built(self) -> None:
         lane = {**self.LANE, "title": "", "brief": "  "}
         out = self.run_flow("lane", {"build": self.built(["x"])}, {"project": "wiki/projects/x.md", "lanes": [lane]})

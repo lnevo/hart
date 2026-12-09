@@ -2,13 +2,32 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 FRESH = timedelta(hours=1)
 ETA_GRACE = timedelta(minutes=30)
 OPEN, MERGED, DONE = "open", "merged", "done"
+ENDED = (DONE, MERGED, "failed")
+MERGED_NOTE = re.compile(r"merged #\d+", re.I)  # why: a hand note "merged #N" ends its lane
+
+
+def ends(ev: Mapping[str, Any]) -> bool:
+    # why: the one end rule reconcile.py, lanes.py and work.py read, so the portal and orient agree with the reconciler
+    kind, status = ev.get("kind"), str(ev.get("status") or "")
+    return (
+        (kind in ("lane", "worktree") and status in ENDED)
+        or (kind == "merge" and not ev.get("lane_open"))
+        or (kind == "note" and bool(MERGED_NOTE.search(str(ev.get("text") or ""))))
+    )
+
+
+def clears_eta(ev: Mapping[str, Any]) -> bool:
+    # why: reconcile.py writes a note with eta_cleared once an ETA is ETA_GRACE past and its session is gone
+    return ev.get("kind") == "note" and bool(ev.get("eta_cleared")) and not ev.get("eta")
 
 
 @dataclass(frozen=True)

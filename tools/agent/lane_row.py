@@ -22,6 +22,8 @@ FIX = 'add the row to the page on main first, or give the lane one line: make wt
 def problem(project: str, lane: str, pages: dict[str, str] | None, what: str = "") -> str:
     if not project or not lane or what.strip():
         return ""
+    if project == work.unowned.ID:  # why: one-off work has no page, so no Lanes table to read the line from
+        return f'unowned has no page and no Lanes table; give the lane one line: make wt ... LANE={lane} WHAT="..."'
     page = f"wiki/projects/{project}.md"
     if pages is None:
         return (
