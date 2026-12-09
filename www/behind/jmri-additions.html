@@ -136,7 +136,7 @@
         The device master plans <!--ja:planned-masts-->98<!--/ja--> signal masts: <!--ja:planned-mu-->68<!--/ja--> on the main and upper levels and <!--ja:planned-staging-->30<!--/ja--> in staging.
         <!--ja:planned-lit-->69<!--/ja--> of them get lamps; the other <!--ja:planned-hidden-->29<!--/ja--> are hidden staging masts that only JMRI sees. The lamps are driven by small field
         electronics (the nodes described on <a href="bridge.html">LCOS and the Arduino bridge</a>, and
-        listed in the <a href="../roster/index.html">device viewer</a>). Those electronics have signal logic of their own, and JMRI has Signal Mast Logic (SML). If both drove one lamp, they could disagree. And if a JMRI session crashed while it drove the lamps, they could freeze on whatever colour they last showed.
+        listed in the <a href="../roster/index.html">device viewer</a>). Those electronics have signal logic of their own, and JMRI has Signal Mast Logic (SML). If both drove one lamp, they could disagree. And if a JMRI session crashed while it drove the lamps, they could freeze on whatever color they last showed.
       </p>
       <p>
         So one switch decides whether JMRI's logic or the field logic is in charge. It ticks or unticks the stock Enabled checkbox that each source-to-destination pair in SML already has. Today <!--ja:wired-masts-->one<!--/ja--> <!--ja:wired-masts-noun-->mast<!--/ja--> in the tables is wired to field heads, with <!--ja:wired-dests-->one<!--/ja--> destination, all moved
@@ -145,14 +145,14 @@
       </p>
       <p>
         The join between the two worlds is JMRI's virtual signal heads. SML sets the mast and its heads,
-        and a script listens to the heads. A head only sends a colour once the field has reported that
+        and a script listens to the heads. A head only sends a color once the field has reported that
         head, so a node that has never reported is not sent a command. The sessions also share one
         small status word, kept on the broker so a newly started session can read it, that says whether
         JMRI currently has control.
       </p>
       <ul>
         <li><strong>Signals ON.</strong> JMRI's logic decides every aspect and the script sends each
-          virtual head's colour out to the field. The <a href="../guides/cats-ctc.html">CATS</a> desks only hold or
+          virtual head's color out to the field. The <a href="../guides/cats-ctc.html">CATS</a> desks only hold or
           release masts.</li>
         <li><strong>Signals OFF.</strong> The field logic decides. The script lets go of the heads and
           copies the field's status back onto the heads and masts, so the panels show what the lamps are
@@ -211,7 +211,7 @@
       <h2 id="handover">How the hand-over works</h2>
       <p>
         The hand-over is a short routine that holds the masts while control changes, so no lamp changes
-        colour under an approaching train. Switching on or off takes about four seconds.
+        color under an approaching train. Switching on or off takes about four seconds.
       </p>
       <p><strong>Switching JMRI on:</strong></p>
       <ol>
@@ -220,7 +220,7 @@
         <li>Tick the pairs.</li>
         <li>Release the holds.</li>
         <li>Announce that JMRI is in control.</li>
-        <li>Push the current colours out.</li>
+        <li>Push the current colors out.</li>
       </ol>
       <p><strong>Switching it off:</strong></p>
       <ol>
@@ -293,7 +293,7 @@
           <thead><tr><th>Topic</th><th>Direction</th><th>What it does</th></tr></thead>
           <tbody>
             <tr><td><code>track/bridge/sml_mode</code></td><td>Both ways</td><td>The shared status word. It is retained, so a new session can read it. Values: <code>enabled</code>, <code>enabling</code>, <code>aborting</code>, <code>aborted</code>, <code>disabling</code>, <code>disabled</code>, and <code>query</code> (not retained), which asks whether anyone is in control.</td></tr>
-            <tr><td><code>track/signalhead/&lt;n&gt;</code></td><td>JMRI to field</td><td>With Signals ON, the colour for one head, such as <code>Red</code>, <code>Yellow</code> or <code>Green</code>. Releasing a head back to the field goes this way too.</td></tr>
+            <tr><td><code>track/signalhead/&lt;n&gt;</code></td><td>JMRI to field</td><td>With Signals ON, the color for one head, such as <code>Red</code>, <code>Yellow</code> or <code>Green</code>. Releasing a head back to the field goes this way too.</td></tr>
             <tr><td><code>track/signalmast/&lt;n&gt;</code></td><td>Field to JMRI</td><td>What a signal is showing, such as <code>Stop; Lit; Unheld</code>. This is how a head gets enrolled, and with Signals OFF it is what the panels mirror.</td></tr>
             <tr><td><code>track/state</code></td><td>JMRI to bridge</td><td>JMRI's own online status. An offline report sets off the crash check.</td></tr>
             <tr><td><code>track/bridge/status</code></td><td>Bridge to all</td><td>Whether the bridge program is <code>online</code> or <code>offline</code>. Retained.</td></tr>
@@ -318,7 +318,7 @@
         <table class="roster jm-lamps">
           <thead><tr><th scope="col">Lamp</th><th scope="col">Green</th><th scope="col">Red</th><th scope="col">Amber</th><th scope="col">Click</th></tr></thead>
           <tbody>
-            <tr><td>LCOS</td><td>Bridge link established</td><td>Not established</td><td>Click pending, or no report from the bridge yet (shown as "?")</td><td>Asks the bridge to sign up with the nodes again. If nothing arrives, the old colour returns after 2 seconds.</td></tr>
+            <tr><td>LCOS</td><td>Bridge link established</td><td>Not established</td><td>Click pending, or no report from the bridge yet (shown as "?")</td><td>Asks the bridge to sign up with the nodes again. If nothing arrives, the old color returns after 2 seconds.</td></tr>
             <tr><td>Turnouts</td><td>All two-sensor switches use feedback</td><td>All in direct mode</td><td>Mixed, or a click pending</td><td>Flips all <!--ja:plant-turnouts-->40<!--/ja--> between feedback and direct. From mixed, goes to feedback.</td></tr>
             <tr><td>Signals</td><td>Signals on</td><td>Off, or this session does not own them</td><td>Hand-off under way</td><td>Same as the button. A watcher clears a stuck amber within about 20 seconds.</td></tr>
             <tr><td>Track Power</td><td>On</td><td>Off</td><td>Pending</td><td>Toggles the stock power manager. A listener keeps the lamp in step with the real power state.</td></tr>
