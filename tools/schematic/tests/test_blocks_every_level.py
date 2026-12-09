@@ -503,7 +503,7 @@ class Readers(RepoReadOnly, unittest.TestCase):
         except bl.BuildError as exc:
             skip_or_fail(exc, "the block pins")
         rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
-        _cp, rows, _parts = bdm.build(bands, joined, runs, bdm.MapInputs.of(rr), corners)
+        _cp, rows, _parts = bdm.build(bdm.Drawing(bands, joined, runs, corners), bdm.MapInputs.of(rr))
         mine = [
             (str(r["level"]), r["user_name"], r["trial_name"], r["notes"])
             for r in rows
@@ -519,7 +519,7 @@ class Readers(RepoReadOnly, unittest.TestCase):
     def build_rows(self, bands, joined, runs, corners):
         """(level, user name, trial name) of every block row (parts too) the builder writes for `bands`."""
         rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
-        _cp, rows, parts = bdm.build(bands, joined, runs, bdm.MapInputs.of(rr), corners)
+        _cp, rows, parts = bdm.build(bdm.Drawing(bands, joined, runs, corners), bdm.MapInputs.of(rr))
         staging = bdm.staging_rows(bands, joined, runs).rows
         return sorted(
             (str(r["level"]), r["user_name"], r["trial_name"]) for r in rows + parts + staging if r["layer"] == "block"

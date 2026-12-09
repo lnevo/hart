@@ -243,7 +243,7 @@ def main_upper_rule(no_pruning: bool = False) -> dict:
     with contextlib.ExitStack() as stack:
         if no_pruning:
             stack.enter_context(unittest.mock.patch.object(mast_rule, "reaches_signal", lambda *a, **k: True))
-        planned, _corners, _split, _layer = bdm.plan_masts(bands, joined, runs, found, cp_of, corners)
+        planned, _corners, _split, _layer = bdm.plan_masts(bdm.Drawing(bands, joined, runs, corners), found, cp_of)
     return planned
 
 

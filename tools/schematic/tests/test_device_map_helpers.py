@@ -544,6 +544,37 @@ class TheRun(TempFiles):
         status, _out, err = self.run_step(bdm._report_stale, [], ["no plan length"])
         self.assertEqual((status, err), (1, "build_device_map.py: staging's masts not placed again: no plan length\n"))
 
+    def wanted_with(self, check: bool) -> tuple[list[tuple], list[str]]:
+        drawing = bdm.Drawing([], {}, lambda band: [], {})
+        out = bdm.MapOutput({}, [{"layer": "turnout"}], [])
+        calls, said = [], []
+
+        def outputs(got_drawing, got_out, warn=None, held=None):
+            calls.append((got_drawing, got_out, held))
+            if warn:
+                with contextlib.redirect_stderr(io.StringIO()) as err:
+                    warn("a row moved")
+                said.append(err.getvalue())
+            return {}
+
+        with (
+            unittest.mock.patch.object(bdm, "build", side_effect=lambda d, i: calls.append((d, i)) or out),
+            unittest.mock.patch.object(bdm, "master_outputs", side_effect=outputs),
+            unittest.mock.patch.object(bdm, "generated_text", return_value="{}\n"),
+        ):
+            got = bdm.wanted(drawing, "the inputs", check=check)
+        self.assertEqual(calls, [(drawing, "the inputs"), (drawing, out, [])])
+        self.assertEqual(got.counts, Counter({"turnout": 1}))
+        return calls, said
+
+    def test_wanted_gives_build_and_master_outputs_the_one_drawing(self):
+        _calls, said = self.wanted_with(check=False)
+        self.assertEqual(said, [])
+
+    def test_wanted_under_check_marks_each_warning_check_only(self):
+        _calls, said = self.wanted_with(check=True)
+        self.assertEqual(said, [bdm.device_changes.CHECK_ONLY + "a row moved\n"])
+
     def test_a_fact_that_stops_the_build_is_named_and_exits_2(self):
         self.assertEqual(
             self.run_step(bdm._stopped, bdm.MapError("switch 9 is in no control point")),
@@ -561,13 +592,13 @@ class TheRun(TempFiles):
         self.assertIn("gone.csv", err)
 
     def test_held_wiring_reads_the_given_pins_and_frozen_wires(self):
-        held = bdm._held([], {}, [], found=[], split_names=set(), track_ids={})
+        held = bdm._held([], bdm.Supplied(pins={}, frozen=[]), [], set(), {})
         self.assertEqual((held.os_pin_level, held.cps, held.devices, held.blocks), ({}, frozenset(), set(), set()))
         self.assertIsInstance(held.nodes, bdm.Nodes)
 
     def test_a_pin_on_a_node_the_node_list_lacks_stops(self):
         with self.assertRaisesRegex(bdm.MapError, "Track 1-3 is pinned to node 4, which lcos_nodes.csv does not list"):
-            bdm._held([], {"Track 1-3": (4, 0)}, [], found=[], split_names=set(), track_ids={})
+            bdm._held([], bdm.Supplied(pins={"Track 1-3": (4, 0)}, frozen=[]), [], set(), {})
 
 
 class RowMakers(unittest.TestCase):

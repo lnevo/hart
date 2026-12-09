@@ -255,12 +255,13 @@ def main_upper_plan() -> MainUpperPlan:
     rule) and mast_plan.plan's masts (bdm.plan_masts)."""
     import build_device_map as bdm
 
-    bands, joined, runs, corners = bdm.solve()
+    drawing = bdm.solve()
+    bands, joined, runs, _corners = drawing
     found = bdm.named_tracks(bands, joined, runs)
     rr = railroad.Railroad(bdm.sources(), upto="inputs")
     sw = railroad.join_main_upper(rr.level_control_points, rr.local_switches, bdm.SWITCHES.name)
     cp_of = {s: v.cp for s, v in sw.items() if v.cp}
-    planned = bdm.plan_masts(bands, joined, runs, found, cp_of, corners).masts
+    planned = bdm.plan_masts(drawing, found, cp_of).masts
     dm_levels = {r.level for r in railroad.Railroad(bdm.sources(), upto="device_map").device_map.rows}
     return MainUpperPlan(
         bands,

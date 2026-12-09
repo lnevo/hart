@@ -40,6 +40,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402
+import mast_plan  # noqa: E402
 import staging_device_map as sdm  # noqa: E402  the placeholder grammar every level's trial keys follow
 from map_error import MapError  # noqa: E402
 from plan_bands import Band, Bands, HelixEntry, band_levels  # noqa: E402
@@ -217,14 +218,10 @@ def staging_layer(
         raise MapError(str(exc)) from exc
     cp_of = {s: r.name for r in cps for s in r.switches}
     _home, posts = home_and_posts(
-        bands,
-        joined,
-        found,
-        levels,
-        cp_of,
-        None,
-        block_override_rows.read_block_splits(exceptions, found, levels),
-        railroad.no_train_pairs(cps),
+        mast_plan.Drawn(bands, joined, found, levels),
+        mast_plan.HomeRules(
+            cp_of, None, block_override_rows.read_block_splits(exceptions, found, levels), railroad.no_train_pairs(cps)
+        ),
     )
     split = block_layer.split_edges(found, levels, exceptions, bdm.OVERRIDES.parent)
     given = block_layer.Given(

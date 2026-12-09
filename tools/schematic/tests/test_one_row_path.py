@@ -37,12 +37,14 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         import build_layout_le as bl
 
         try:
-            cls.bands, cls.joined, runs, corners = bdm.solve()
+            cls.drawing = bdm.solve()
         except bl.BuildError as exc:
             skip_or_fail(exc)
+        cls.bands, cls.joined, runs, _corners = cls.drawing
         cls.runs = staticmethod(runs)
         rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
-        _cp, cls.main_rows, cls.parts = bdm.build(cls.bands, cls.joined, runs, bdm.MapInputs.of(rr), corners)
+        cls.out = bdm.build(cls.drawing, bdm.MapInputs.of(rr))
+        _cp, cls.main_rows, cls.parts = cls.out
 
     def copy(self, edit=None) -> devices.Files:
         """A copy of the master's files in a temporary folder, its field rows passed through `edit` (written as
@@ -60,9 +62,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
     def write(self, files: devices.Files) -> dict[tuple[str, str], dict]:
         """master_outputs over `files`, written there; {(level, id): row} of the merged view read back."""
         said = []
-        out = bdm.master_outputs(
-            self.bands, self.joined, self.runs, self.main_rows, self.parts, files, warn=said.append
-        )
+        out = bdm.master_outputs(self.drawing, self.out, files, warn=said.append)
         devices.write_all(files, out)
         self.said = said
         return {devices.key_of(r): r.cells() for r in devices.load(files)}
@@ -72,9 +72,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
 
     def test_the_committed_files_come_back_byte_identical(self):
         files = self.copy()
-        out = bdm.master_outputs(
-            self.bands, self.joined, self.runs, self.main_rows, self.parts, files, warn=lambda line: None
-        )
+        out = bdm.master_outputs(self.drawing, self.out, files, warn=lambda line: None)
         # the generated file as it is, written again as hartlib.devices writes it
         self.assertEqual(out[files.master], devices.master_text(devices.generated_rows(files)))
 
@@ -90,9 +88,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         with unittest.mock.patch.object(dmm, "block_cm", short):
             with self.assertRaisesRegex(dmm.MissingLengths, r"no plan length for \['Track Barn'\]"):
                 dmm.staging_masts(self.bands, self.joined, self.runs, [r.cells() for r in devices.load(files)], files)
-            out = bdm.master_outputs(
-                self.bands, self.joined, self.runs, self.main_rows, self.parts, files, warn=lambda line: None, held=held
-            )
+            out = bdm.master_outputs(self.drawing, self.out, files, warn=lambda line: None, held=held)
         self.assertEqual(out[files.master], devices.master_text(devices.generated_rows(files)))
         self.assertEqual(len(held), 1)
         self.assertIn("Track Barn", held[0])
@@ -196,7 +192,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
 
         files = self.copy(name)
         main = [dict(r, facing="Track East Ext") if r["user_name"] == "Mast 132RA" else r for r in self.main_rows]
-        out = bdm.master_outputs(self.bands, self.joined, self.runs, main, self.parts, files, warn=lambda line: None)
+        out = bdm.master_outputs(self.drawing, self.out._replace(rows=main), files, warn=lambda line: None)
         devices.write_all(files, out)
         mast = next(r for r in devices.load(files) if r.level == 2 and r.user_name == "Mast 132RA")
         self.assertEqual(mast.facing, "Track East Spur")
