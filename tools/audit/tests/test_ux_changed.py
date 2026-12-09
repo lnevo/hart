@@ -41,8 +41,8 @@ def run(head: dict[str, str], base: dict[str, str], changed: list[str]) -> tuple
 
 
 class Faults(unittest.TestCase):
-    def faults(self, html: str, others: dict[str, str] | None = None) -> dict[str, list[str]]:
-        files = {"www/maps/index.html": MAPS, **(others or {})}
+    def faults(self, html: str, others: dict[str, str | None] | None = None) -> dict[str, list[str]]:
+        files: dict[str, str | None] = {"www/maps/index.html": MAPS, **(others or {})}
         return ux_changed.faults("www/crew/index.html", html, files.get, AREAS)
 
     def test_a_good_page_has_none(self) -> None:
@@ -62,7 +62,7 @@ class Faults(unittest.TestCase):
     def test_a_link_to_a_missing_page_or_id_fails(self) -> None:
         self.assertEqual(
             ["broken link ../maps/index.html#yard"], self.faults(GOOD, {"www/maps/index.html": None})["navigation"]
-        )  # type: ignore[dict-item]
+        )
         self.assertEqual(
             ["no id for ../maps/index.html#nvl"], self.faults(GOOD.replace("#yard", "#nvl"))["navigation"]
         )
