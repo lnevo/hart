@@ -5,9 +5,9 @@ the open PRs. nothing_unique_since is the second way a worktree goes: its commit
 (nothing is lost, PR or not, also when its PR closed unmerged or went out under another branch name), no rebase,
 bisect or merge is stopped in it, it is untouched for idle_limit (IDLE_AGENT for a SHORT_LIVED folder: Claude Code's
 agent-<id>, the workflow harness's wf_<run>-<n> and the lane reviews' review-<pr>; IDLE_OTHER for any other, such
-as make wt), its branch has no open PR, and it has no uncommitted or untracked changes. The sweep's plan then still
-keeps a worktree a live session holds, the caller's own and the main checkout. This module imports nothing of the
-repo; worktrees.py imports it from their shared folder and hands it the git reads as a Probe.
+as make wt), its branch has no open PR, and it has no uncommitted or untracked changes. no_pr is the third (map
+desc). The sweep's plan then still keeps a worktree a live session holds, the caller's own and the main checkout.
+worktrees.py hands this module the git reads as a Probe.
 """
 
 from __future__ import annotations
@@ -21,6 +21,9 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from lane_truth import FRESH  # why: the reconciler's fresh-worktree age (tools/status/lane_truth.py), reused here
+from worktree_closed import Verdict
 
 IDLE_AGENT = timedelta(hours=1)  # a SHORT_LIVED worktree: a subagent's or a workflow's; a live lock keeps it longer
 IDLE_OTHER = timedelta(hours=6)
@@ -151,6 +154,47 @@ def nothing_unique_since(
         if live is None or branch in live:
             return None
     return None if probe.dirty() else touched
+
+
+def pr_state(
+    branch: str, merged: list[dict] | None, closed: dict[str, list[dict]] | None, opened: frozenset[str] | None
+) -> str | None:
+    if opened is not None and branch in opened:
+        return "open"
+    if merged is None or closed is None or opened is None:
+        return None
+    return "earlier" if merged or closed.get(branch) else "none"
+
+
+def no_pr(path: str, base: str | None, state: str | None, probe: Probe, now: datetime) -> Verdict:
+    if not os.path.isdir(path):
+        return Verdict(code="open")  # why: a missing folder is git's to prune
+    if state is None:
+        return Verdict(why="GitHub did not say whether its branch has a PR", wait=True, code="unknown")
+    if state == "open":
+        return Verdict(why="its PR is open; it goes once the PR is merged", wait=True, code="open-pr")
+    if state == "earlier" and probe.on_base() and not probe.dirty():
+        why = f"its branch's earlier PR is closed or merged; it goes once untouched for {idle_words(path)}"
+        return Verdict(why=why, wait=True, code="idle")
+    if state == "earlier":
+        return Verdict(why="its branch's earlier PR did not take this work, and no PR is open", code="reused")
+    if not probe.on_base():
+        return Verdict(why=f"no PR yet, and commits not on {base or 'the default branch'}", code="no-pr-ahead")
+    if probe.stopped():
+        return Verdict(why="no PR yet, and a rebase, bisect or merge is stopped part way", code="stopped")
+    if probe.dirty():
+        return Verdict(why="no PR yet, and uncommitted or untracked changes", code="no-pr-dirty")
+    touched, words = probe.touched(), f"{int(FRESH.total_seconds() // 3600)} hour(s)"
+    if now - touched < FRESH:
+        return Verdict(why=f"fresh, no PR yet; removed once untouched for {words}", wait=True, code="fresh")
+    return Verdict(touched, f"no PR, nothing beyond {base}, untouched {words}", code=NO_PR)
+
+
+NO_PR = "no-pr"  # why: the removal deletes such a branch with git branch -d only, never -D
+
+
+def note_code(note: Note | None) -> str:
+    return NO_PR if note is not None and note.code == NO_PR else "merged"
 
 
 RESCUE_AFTER = timedelta(hours=24)  # why: owner decision 1 of wiki/projects/housekeeping-rest.md

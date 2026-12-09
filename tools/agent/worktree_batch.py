@@ -128,6 +128,15 @@ def git_dir(path: str) -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
+# why: each file in a worktree's git dir means an operation is stopped part way; such a worktree is never removed
+IN_PROGRESS = ("rebase-merge", "rebase-apply", "BISECT_LOG", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
+
+
+def in_progress(path: str) -> bool:
+    gitdir = git_dir(path)
+    return bool(gitdir) and any(os.path.exists(os.path.join(gitdir, name)) for name in IN_PROGRESS)
+
+
 def read_git_dir(path: str) -> str | None:
     dot = os.path.join(path, ".git")
     if os.path.isdir(dot):
