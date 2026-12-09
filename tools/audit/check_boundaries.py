@@ -10,8 +10,9 @@ import io
 import re
 import sys
 import time
-from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
 from pathlib import Path
 
 sys.path[:0] = [
@@ -30,8 +31,8 @@ MANIFEST = "tools/pipeline/map/domains.toml"
 FIELDS = ["from", "to", "kind"]
 KINDS = ("import", "path")
 CORE = "core"
-# why: ADR-044's domain table lets Factory read any domain's files; it still imports only Core
-READS_ALL = frozenset({"agents"})
+# why: a base domains.toml from before free_reads let all of Factory read freely, as the check's code then did
+FACTORY = "agents"
 HARTLIB_SRC = "tools/hartlib/src"
 JYTHON = frozenset({"jmri", "java"})
 GLOB_CHARS = re.compile(r"[*?\[]")
@@ -75,6 +76,7 @@ class Crossing:
 class Repo:
     owner: dict[str, str]
     publishes: dict[str, tuple[str, ...]]
+    free: frozenset[str] = frozenset()
 
     def path(self, text: str) -> str | None:
         cut = GLOB_CHARS.search(text)
@@ -98,7 +100,7 @@ class Repo:
         src, dst = self.owner.get(reach.source), self.owner.get(reach.target)
         if src is None or dst is None or src == domains.NO_DOMAIN or dst in (src, CORE):
             return None
-        if reach.kind == "path" and src in READS_ALL:
+        if reach.kind == "path" and reach.source in self.free:
             return None
         return None if self.published(reach.target, dst) else Crossing(reach, src, dst)
 
@@ -115,7 +117,7 @@ def build(tracked: Iterable[str], manifest: domains.Manifest) -> Repo:
             seen.setdefault(folder, set()).add(owner)
     owner = {p: o for p, o in files.items() if o}
     owner.update({f: next(iter(s)) for f, s in seen.items() if len(s) == 1 and "" not in s})
-    return Repo(owner, {d.id: d.publishes for d in manifest.domains})
+    return Repo(owner, {d.id: d.publishes for d in manifest.domains}, domains.free_readers(files, manifest))
 
 
 def _dotted(node: ast.AST) -> str:
@@ -343,7 +345,10 @@ def message(c: Crossing) -> str:
     )
 
 
-def compare(found: list[Crossing], listed: list[Key], base: frozenset[Key] | None) -> list[str]:
+def compare(
+    found: list[Crossing], listed: list[Key], base: frozenset[Key] | None, allowance: Allowance | None = None
+) -> list[str]:
+    allowance = allowance or Allowance()
     first: dict[Key, Crossing] = {}
     for c in sorted(found, key=lambda c: c.reach.line):
         first.setdefault(c.key, c)
@@ -354,13 +359,88 @@ def compare(found: list[Crossing], listed: list[Key], base: frozenset[Key] | Non
         if (src, dst, kind) not in first
     ]
     out += [
-        f"{BASELINE} lists {src} -> {dst} ({kind}), which its copy at the base commit does not: the list only "
-        "shrinks, so a new crossing goes through a published file; for a renamed file, the rename must show in "
-        "git diff -M against the base"
+        f"{BASELINE} lists {src} -> {dst} ({kind}), which its copy at the base commit does not, and no allowance "
+        f"applies: it is no renamed file's row (git diff -M against the base), and "
+        f"{allowance.why.get((src, dst, kind), 'the domain rules were not compared')}. The list only shrinks: a new "
+        "crossing goes through a published file"
         for src, dst, kind in listed
-        if base is not None and (src, dst, kind) not in base
+        if base is not None and (src, dst, kind) not in base and (src, dst, kind) not in allowance.passed
     ]
     return out
+
+
+@dataclass(frozen=True)
+class Before:
+    rules: str | None
+    copies: Mapping[str, str | None]
+
+
+@dataclass(frozen=True)
+class Allowance:
+    passed: frozenset[Key] = frozenset()
+    why: Mapping[Key, str] = dataclass_field(default_factory=dict)
+
+
+def _stated(manifest: domains.Manifest) -> domains.Manifest:
+    if any(d.free_reads is not None for d in manifest.domains):
+        return manifest
+    free = tuple(replace(d, free_reads=("**",)) if d.id == FACTORY else d for d in manifest.domains)
+    return replace(manifest, domains=free)
+
+
+def _base_repo(tracked: Iterable[str], rules: str | None) -> Repo | str:
+    if rules is None:
+        return f"the base commit has no {MANIFEST}, so no change to the domain rules can explain it"
+    try:
+        return build(tracked, _stated(domains.parse(rules, f"{MANIFEST} at the base commit")))
+    except domains.DomainsError as err:
+        return f"the base commit's {MANIFEST} does not load ({err}), so no change to the domain rules can be judged"
+
+
+def _keys(repo: Repo, src: str, text: str | None) -> set[Key]:
+    return {c.key for c in crossings(repo, {src: text})[0]} if text is not None else set()
+
+
+def _why_not(k: Key, rules: Repo | str, made: set[Key], flagged: set[Key]) -> str:
+    if isinstance(rules, str):
+        return rules
+    unowned = [p for p in k[:2] if p not in rules.owner]
+    if unowned:
+        return f"{unowned[0]} is in no domain under the base commit's {MANIFEST}"
+    if k not in made:
+        return (
+            f"the base commit's copy of {k[0]} does not make this reach (a new file or a new reach gets no allowance)"
+        )
+    if k in flagged:
+        return f"the base commit's {MANIFEST} makes it a crossing too, so no change to the domain rules explains it"
+    return ""
+
+
+def rule_changes(new: list[Key], tracked: Iterable[str], head: Repo, was: Before) -> Allowance:
+    rules = _base_repo(tracked, was.rules)
+    srcs = {k[0] for k in new}
+    made = {s: _keys(head, s, was.copies.get(s)) for s in srcs}
+    flagged = {s: _keys(rules, s, was.copies.get(s)) if isinstance(rules, Repo) else set() for s in srcs}
+    why = {k: _why_not(k, rules, made[k[0]], flagged[k[0]]) for k in new}
+    return Allowance(frozenset(k for k, w in why.items() if not w), {k: w for k, w in why.items() if w})
+
+
+def before(new: list[Key]) -> Before:
+    base = ratchet_base.resolve(ROOT)
+    old = ratchet_base.sources(ROOT, base)
+    files = {k[0]: old.get(k[0], k[0]) for k in new}
+    got = ratchet_base.texts(ROOT, base, [MANIFEST, *files.values()])
+    return Before(got[MANIFEST], {p: got[o] for p, o in files.items()})
+
+
+def allowed(ruled: frozenset[Key]) -> str:
+    files = sorted({k[0] for k in ruled})
+    return (
+        f"{len(ruled)} row(s) new against the base commit pass: the base commit's copy of each file already made "
+        f"the reach, and it is a crossing under this PR's {MANIFEST} and not under the base commit's, so the "
+        f"change to the domain rules made it one ({len(files)} file(s): "
+        f"{', '.join(files[:3])}{', ...' if len(files) > 3 else ''})"
+    )
 
 
 def sources(tracked: Iterable[str]) -> dict[str, str]:
@@ -384,12 +464,16 @@ def base_keys(listed: list[Key]) -> frozenset[Key] | None:
     return keys if keys.issuperset(listed) else renamed(listed, keys, ratchet_base.sources(ROOT, base))
 
 
-def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int]:
+def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int, frozenset[Key]]:
     manifest = domains.load()
     tracked = manifest_base.tracked_files()
-    found, refused = crossings(build(tracked, manifest), sources(tracked))
+    head = build(tracked, manifest)
+    found, refused = crossings(head, sources(tracked))
+    new = [k for k in listed if base is not None and k not in base]
+    allowance = rule_changes(new, tracked, head, before(new)) if new else Allowance()
     owned = [f"domains: {p}" for p in domains.problems(tracked, manifest)]
-    return owned + refused + compare(found, listed, base), len({c.key for c in found})
+    bad = owned + refused + compare(found, listed, base, allowance)
+    return bad, len({c.key for c in found}), allowance.passed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -404,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
             print(write_list(c.key for c in found), end="")
             return 0
         listed = read_list((ROOT / BASELINE).read_text(encoding="utf-8"))
-        bad, count = run(listed, base_keys(listed))
+        bad, count, ruled = run(listed, base_keys(listed))
     except (OSError, BoundariesError, domains.DomainsError, manifest_base.ManifestError, ratchet_base.BaseError) as err:
         print(f"boundaries: {err}", file=sys.stderr)
         return 2
@@ -413,6 +497,8 @@ def main(argv: list[str] | None = None) -> int:
     if bad:
         return 1
     print(f"OK: {count} crossing(s), each in {BASELINE} ({time.monotonic() - start:.1f} s)")
+    if ruled:
+        print(allowed(ruled))
     return 0
 
 
