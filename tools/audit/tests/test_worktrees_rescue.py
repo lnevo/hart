@@ -157,6 +157,50 @@ class Rescue(Merged):
         self.assertEqual(self.rescue_ref(), "")
         self.assertEqual([(e["action"], e["reason"]) for e in report], [("kept", "rescue-failed")])
 
+    def test_a_file_that_is_not_utf8_is_saved_byte_for_byte_then_it_is_removed(self) -> None:
+        self.leave_changes()
+        latin = Path(self.wt, "data.csv")
+        latin.write_bytes(b"caf\xe9\n")
+        old = (datetime.now(UTC) - timedelta(hours=2)).timestamp()
+        for touched in (latin, Path(self.wt)):
+            os.utime(touched, (old, old))
+        lines, report = self.sweep(timedelta(days=2))
+        self.assertFalse(os.path.exists(self.wt), lines)
+        self.assertEqual([(e["action"], e["reason"]) for e in report], [("removed", "rescue")])
+        (patch,) = Path(self.main, ".claude/progress/archive").glob("rescue-hk-x-*.patch")
+        self.assertIn(b"+caf\xe9\n", patch.read_bytes())
+        shown = WT.worktree_rules._git_bytes(["show", "refs/rescue/hk-x:data.csv"], self.main)
+        self.assertEqual(shown, b"caf\xe9\n")
+
+    def test_a_failure_reading_git_keeps_that_worktree_and_the_sweep_goes_on(self) -> None:
+        self.leave_changes()
+        other = f"{self.main}/.claude/worktrees/hk-y"
+        sh("git", "worktree", "add", "-q", "-b", "agent/claude/hk-y", other, self.head, cwd=self.main)
+        real = WT.worktree_rules.subprocess.run
+
+        def undecodable(cmd, **kw):
+            if "diff" in cmd:
+                raise UnicodeDecodeError("utf-8", b"\xe9", 0, 1, "invalid continuation byte")
+            return real(cmd, **kw)
+
+        merged = (datetime.now(UTC) - timedelta(days=2)).isoformat()
+        prs = {
+            BRANCH: [{"headRefOid": self.head, "mergedAt": merged}],
+            "agent/claude/hk-y": [{"headRefOid": self.head, "mergedAt": merged}],
+        }
+        run = WT.SweepRun(False, [], None, WT.Clock(), WT.Busy([]))
+        with (
+            mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: prs),
+            mock.patch.object(WT.worktree_rules.subprocess, "run", undecodable),
+        ):
+            lines = WT.sweep_repo(self.main, WT.worktrees(self.main), run, WT.Scope("main"))
+        self.assertTrue(os.path.isdir(self.wt))
+        self.assertFalse(os.path.exists(other), lines)
+        kept = next(line for line in lines if line.startswith(f"kept {self.wt}:"))
+        self.assertIn("saving its uncommitted and untracked changes failed: git diff:", kept)
+        by_path = {Path(e["path"]).name: (e["action"], e["reason"]) for e in run.report}
+        self.assertEqual(by_path, {"hk-x": ("kept", "rescue-failed"), "hk-y": ("removed", "merged")})
+
     def test_changes_made_after_the_save_keep_it(self) -> None:
         self.leave_changes()
         saved = WT.worktree_rules.Rescue("refs/rescue/hk-x", Path("/p"), WT.worktree_rules.working_tree(self.wt))

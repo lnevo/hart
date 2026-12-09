@@ -198,14 +198,20 @@ class Rescue:
     tree: str  # why: the removal checks the worktree still holds this saved state
 
 
-def _git(args: list[str], cwd: str, env: dict[str, str] | None = None) -> str:
-    try:
-        done = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=120, env=env)
-    except (OSError, subprocess.SubprocessError) as err:
+def _git_bytes(args: list[str], cwd: str, env: dict[str, str] | None = None) -> bytes:
+    try:  # why: any failure, a ValueError included, is a RescueError, so the sweep keeps the worktree and goes on
+        done = subprocess.run(["git", "-C", cwd, *args], capture_output=True, timeout=120, env=env)
+        if done.returncode != 0:
+            said = done.stderr.decode("utf-8", "replace").strip()
+            raise RescueError(f"git {args[0]}: {said or f'exit {done.returncode}'}")
+    except (OSError, subprocess.SubprocessError, ValueError) as err:
         raise RescueError(f"git {args[0]}: {err}") from err
-    if done.returncode != 0:
-        raise RescueError(f"git {args[0]}: {done.stderr.strip() or f'exit {done.returncode}'}")
-    return done.stdout.strip()
+    return done.stdout
+
+
+def _git(args: list[str], cwd: str, env: dict[str, str] | None = None) -> str:
+    # why: file names and commit text need not be UTF-8; surrogateescape keeps their bytes for os calls
+    return _git_bytes(args, cwd, env).decode("utf-8", "surrogateescape").strip()
 
 
 def last_change(path: str) -> datetime | None:
@@ -259,7 +265,7 @@ def rescue(path: str, main: str, merged: datetime, now: datetime) -> Rescue:
     patch = Path(main) / ARCHIVE / f"rescue-{topic}-{stamp}.patch"
     try:
         patch.parent.mkdir(parents=True, exist_ok=True)
-        patch.write_text(_git(["diff", "--binary", "HEAD", commit], path) + "\n", encoding="utf-8")
+        patch.write_bytes(_git_bytes(["diff", "--binary", "HEAD", commit], path))  # why: a patch keeps raw bytes
     except OSError as err:
         raise RescueError(f"writing {patch}: {err}") from err
     for ref in (f"refs/rescue/{topic}", f"refs/rescue/{topic}-{stamp}"):
