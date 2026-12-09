@@ -1,0 +1,158 @@
+from __future__ import annotations
+
+import re
+import tempfile
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import NamedTuple
+
+BODY_SUFFIXES = (".md", ".txt")
+FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
+TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
+SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"  # Claude Code's claude.ai session, inherited by subagents
+SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
+DRAFT_NOTE = (
+    "GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
+    "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` "
+    "passed."
+)
+
+
+class ReadyError(Exception):
+    """A step failed or a rule refused; the message says which and what to do."""
+
+
+@dataclass(frozen=True)
+class Request:
+    """What the lane asks for: the files to stage, the commit message, the PR title and body."""
+
+    files: tuple[str, ...]
+    msg: str
+    title: str = ""
+    body: str = ""
+    branch: str = ""  # BRANCH=agent/claude/<topic>: renames an isolation worktree's worktree-agent-* branch
+    remote: bool = False  # REMOTE=1: run make remote whatever the gate says
+    topic: str = ""
+    notes: tuple[str, ...] = ()
+    replace_body: bool = False
+    new_pr: bool = False
+    pr: int = 0
+    eta: str = ""
+
+
+@dataclass(frozen=True)
+class Attribution:
+    commit: tuple[str, ...]
+    pr: tuple[str, ...]
+    source: str = ""  # one line: the session the lines name and where it came from
+
+
+class PrView(NamedTuple):
+    """The open-or-not PR for the branch, from gh pr view."""
+
+    number: int
+    url: str
+    state: str
+    head: str = ""  # headRefName: the PR's branch
+    draft: bool = False
+    body: str = ""
+
+
+class PrText(NamedTuple):
+    req: Request
+    kind: str
+    attribution: Attribution
+    name_check: Callable[[str], bool]
+
+
+def without_trailers(message: str, attribution: Sequence[str]) -> str:
+    keys = {m.group(1).lower() for line in attribution if (m := TRAILER.match(line))}
+    kept = [line for line in message.splitlines() if not ((m := TRAILER.match(line)) and m.group(1).lower() in keys)]
+    return "\n".join(kept).rstrip()
+
+
+def read_body_file(repo: Path, path: str, what: str = "BODY_FILE") -> str:
+    """The text of BODY_FILE (the PR body) or MSG_FILE (the commit message): a .md or .txt file inside the worktree
+    or the temp folders, never a private file, since both are published."""
+    resolved = Path(path).expanduser().resolve()
+    roots = [repo.resolve(), *{Path(t).resolve() for t in (tempfile.gettempdir(), "/tmp", "/private/tmp")}]
+    if not any(resolved.is_relative_to(r) for r in roots):
+        raise ReadyError(f"{what} {path}: outside the worktree and the temp folders")
+    name = resolved.name
+    if resolved.suffix not in BODY_SUFFIXES or name in FORBIDDEN_NAMES or name.startswith(".env"):
+        raise ReadyError(f"{what} {path}: it is a {' or '.join(BODY_SUFFIXES)} file, never a private one")
+    try:
+        return resolved.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ReadyError(f"{what} {path}: cannot read: {exc}") from exc
+
+
+def with_session(attribution: Attribution, path: Path, env_session: str) -> Attribution:
+    """Every session_<id> set to `env_session` (CLAUDE_CODE_BRIDGE_SESSION_ID) when it is one, whatever the file names;
+    else the file's, and `source` asks to check it. `source` says which session the lines name and where from."""
+    if not SESSION_ID.fullmatch(env_session):
+        in_file = ", ".join(sorted(set(SESSION_ID.findall("\n".join(attribution.commit + attribution.pr)))))
+        note = f"{SESSION_ENV} holds no session id" if env_session else f"{SESSION_ENV} is not set"
+        source = f"attribution: {in_file or 'no session id'} from {path} ({note}; check it is this session's)"
+        return replace(attribution, source=source)
+
+    def fix(lines: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(SESSION_ID.sub(env_session, line) for line in lines)
+
+    source = f"attribution: {env_session} from {SESSION_ENV}, the other lines from {path}"
+    return Attribution(fix(attribution.commit), fix(attribution.pr), source)
+
+
+LIGHT_NOTE = "`make pr-kind` printed `light`."
+FOOTER_MARKER = "<!-- ready-footer -->"
+FOOTER_LINE = re.compile(
+    r"Generated with|^Co-Authored-By:|claude\.ai/code/session_|^"
+    + re.escape(LIGHT_NOTE)
+    + "$|^"
+    + re.escape(DRAFT_NOTE)
+    + "$"
+)
+
+
+def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False, before: str = "") -> str:
+    """The PR body as gh gets it: `before`, BODY or BODY_FILE, FOOTER_MARKER, the notes and the attribution."""
+    if not req.body.strip():
+        raise ReadyError('BODY="..." or BODY_FILE=path is needed to open the PR')
+    body = before + req.body.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
+    if kind.startswith("light"):
+        body += f"\n{LIGHT_NOTE}\n"
+    if draft:
+        body += f"\n{DRAFT_NOTE}\n"
+    return body + "\n" + "\n".join(attribution.pr) + "\n"
+
+
+def kept_description(description: str, attribution: Attribution) -> str:
+    text = description.replace("\r\n", "\n")
+    if FOOTER_MARKER in text:
+        return text[: text.rindex(FOOTER_MARKER)].strip()
+    own = {line.strip() for line in attribution.pr}
+    lines = text.rstrip().splitlines()
+    while lines and (not lines[-1].strip() or lines[-1].strip() in own or FOOTER_LINE.search(lines[-1].strip())):
+        lines.pop()
+    return "\n".join(lines).strip()
+
+
+def check_update(req: Request, found: PrView, attribution: Attribution, name_check: Callable[[str], bool]) -> str:
+    if name_check(req.body):
+        raise ReadyError("the PR body holds the private name")
+    kept = "" if req.replace_body else kept_description(found.body, attribution)
+    if name_check(kept):
+        raise ReadyError(
+            f"the description of open PR #{found.number} holds the private name; REPLACE_BODY=1 "
+            "replaces it with BODY or BODY_FILE"
+        )
+    return kept
+
+
+def pr_text(req: Request, kind: str, attribution: Attribution, draft: bool = False) -> tuple[str, str]:
+    """The PR title and body as gh pr create gets them; ReadyError when either is missing."""
+    title = req.title.strip() or next(iter(req.msg.strip().splitlines()), "")
+    if not title:
+        raise ReadyError('TITLE="..." (or MSG) is needed to open the PR')
+    return title, pr_body(req, kind, attribution, draft)

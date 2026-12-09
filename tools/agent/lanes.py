@@ -34,7 +34,7 @@ LANE_LINE = re.compile(
     r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
 )
 LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+(" + ID + r")\b(?!-)")
-LANE_ID = re.compile(r"^[A-Za-z0-9][\w.-]*$")
+LANE_ID = events.LANE_ID
 ETA = re.compile(r"^(?:([A-Za-z]{3,9}) |(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):?(\d{2})$")
 RELATIVE = re.compile(r"^\+(\d{1,4})m$")
 MERGED_NOTE = re.compile(r"merged #\d+", re.I)  # why: tools/status/work.py ends a lane on such a note too
@@ -42,9 +42,8 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
 LANES_HEADING = re.compile(r"^## Lanes\b")
-LANE_ROW = re.compile(
-    r"^\|\s*(" + ID + r")(?![\w-])[^|]*\|", re.I
-)  # why: a row may put a title after the id, "| G1 Catalogue fix |"
+# why: a row may put a title after the id, "| G1 Catalogue fix |"
+LANE_ROW = re.compile(r"^\|\s*(" + ID + r")(?![\w-])[^|]*\|", re.I)
 GH_TIMEOUT = 30
 OPEN_LIMIT = 1000  # why: every open PR, so an old open lane does not drop out
 MERGED_LIMIT = 200
@@ -53,7 +52,6 @@ RECENT = timedelta(days=1)
 NO_ETA = ("open", "running")
 ENDED = ("done", "merged", "failed")
 CLOSE_IDLE = timedelta(hours=6)  # why: an active page whose lanes all merged this long ago is a project left open
-LANE_KINDS = ("lane", "worktree", "note")
 
 
 class LaneError(Exception):
@@ -119,28 +117,24 @@ def page_text(slug: str, root: Path = ROOT) -> str:
     return (root / PROJECTS / f"{slug}.md").read_text(encoding="utf-8")
 
 
-def active(root: Path = ROOT) -> dict[str, str]:
+def pages_with_status(status: str, root: Path = ROOT) -> dict[str, str]:
     out = {}
     for slug in slugs(root):
         try:
             text = page_text(slug, root)
         except (OSError, UnicodeDecodeError):
             continue
-        if orient_pages.parse_page(f"{slug}.md", text).status == "active":
+        if orient_pages.parse_page(f"{slug}.md", text).status == status:
             out[slug] = text
     return out
 
 
+def active(root: Path = ROOT) -> dict[str, str]:
+    return pages_with_status("active", root)
+
+
 def done_slugs(root: Path = ROOT) -> set[str]:
-    out = set()
-    for slug in slugs(root):
-        try:
-            text = page_text(slug, root)
-        except (OSError, UnicodeDecodeError):
-            continue
-        if orient_pages.parse_page(f"{slug}.md", text).status == "done":
-            out.add(slug)
-    return out
+    return set(pages_with_status("done", root))
 
 
 def next_items(text: str) -> list[str]:
@@ -172,9 +166,7 @@ def sessions_dir() -> Path:
 def alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
+    except PermissionError:  # why: before OSError; ProcessLookupError, an OSError, means no such process
         return True
     except (OSError, OverflowError, ValueError):
         return False
@@ -464,7 +456,8 @@ def pr_lanes(prs: list[dict[str, Any]]) -> dict[tuple[str, str], Lane]:
 
 
 def event_key(ev: dict[str, Any], branches: dict[str, tuple[str, str]]) -> tuple[str, str] | None:
-    named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
+    lane = str(ev.get("lane") or "")
+    named = (str(ev.get("project") or ""), lane if events.plain_lane(lane) else "")  # why: an old "S1b 2" is no lane
     branch = str(ev.get("branch") or "")
     kind = ev.get("kind")
     if all(named):
@@ -485,7 +478,7 @@ def apply_lane_event(lanes: dict[tuple[str, str], Lane], key: tuple[str, str], e
         return
     if status in ENDED:
         lanes.pop(key, None)
-    elif status in ("running", "blocked") and all(named):
+    elif status in ("running", "blocked") and all(named) and events.plain_lane(named[1]):
         lanes.setdefault(key, Lane(*named)).state = "blocked" if status == "blocked" else "running"
 
 
@@ -494,8 +487,9 @@ def lane_states(
 ) -> dict[str, list[Lane]]:
     now = now or events.now()
     lanes = pr_lanes(prs)
-    etas: dict[tuple[str, str], str] = {}
+    etas: dict[tuple[str, str], tuple[str, str]] = {}  # why: the ETA and the time of its note
     branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a removal by branch only
+    ended, noted = set[tuple[str, str]](), set[tuple[str, str]]()  # why: noted: lanes only a build note started
     timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
     for _, ev in sorted(timed, key=lambda t: t[0]):
         key = event_key(ev, branches)
@@ -503,11 +497,23 @@ def lane_states(
             continue
         kind = ev.get("kind")
         if kind == "note" and ev.get("eta"):
-            etas[key] = str(ev["eta"])  # why: a note may come before the lane's first event
+            etas[key] = (str(ev["eta"]), str(ev["at"]))  # why: a note may come before the lane's first event
+            # why: a lane workflow agent's harness worktree logs no make wt event; its build note starts the lane
+            if key not in lanes and key not in ended and events.note_starts_lane(ev):
+                lanes[key] = Lane(str(ev["project"]), str(ev["lane"]))
+                noted.add(key)
         if kind in ("worktree", "lane"):
             apply_lane_event(lanes, key, ev)
-    for key, eta in etas.items():
-        if key in lanes:
+            noted.discard(key)
+            if str(ev.get("status") or "") in ENDED:
+                ended.add(key)
+        elif kind == "merge" and not ev.get("lane_open") and not (key in lanes and lanes[key].prs):
+            lanes.pop(key, None)  # why: land.py's merge event ends a lane whose PR the PR list does not show
+            ended.add(key)
+    for key, (eta, given) in etas.items():
+        if key in noted and events.noted_lane_over(eta_at(eta, given), now):
+            lanes.pop(key, None)
+        elif key in lanes:
             lanes[key].eta = eta
     out: dict[str, list[Lane]] = {}
     for ln in lanes.values():
@@ -572,7 +578,7 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
 
 
 def last_activity(slug: str, lanes: list[Lane], evs: list[dict[str, Any]]) -> datetime:
-    times = [at for ev in evs if ev.get("project") == slug and ev.get("kind") in LANE_KINDS and (at := _at(ev))]
+    times = [at for ev in evs if ev.get("project") == slug and ev.get("kind") in events.LANE_KINDS and (at := _at(ev))]
     for ln in lanes:
         try:
             times.append(datetime.fromisoformat(ln.merged_at.replace("Z", "+00:00")))
@@ -735,17 +741,21 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
 
 def post_note(note: Note) -> list[str]:
     text, project, lane, eta, blocker, what = note
+    lane = lane.strip()
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
+    if lane and not LANE_ID.match(lane):
+        raise LaneError(f"LANE={lane!r} is not a lane id: one word such as P-L16, G7 or S1b, no spaces")
     slug = require_project(project) if project.strip() else ""
     when = resolve_eta(eta) if eta.strip() else ""
+    where = events.lane_worktree() if lane else ""  # why: events.note_starts_lane reads it
     try:
-        events.append("note", text, project=slug, lane=lane.strip(), eta=when, blocker=blocker, what=what.strip())
+        events.append(
+            "note", text, project=slug, lane=lane, eta=when, blocker=blocker, what=what.strip(), worktree=where
+        )
     except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
         return [f"note not written: {err}"]
-    return (
-        [f"noted{f' {slug}' if slug else ''}{f' {lane.strip()}' if lane.strip() else ''}: ETA {when}"] if when else []
-    )
+    return [f"noted{f' {slug}' if slug else ''}{f' {lane}' if lane else ''}: ETA {when}"] if when else []
 
 
 def main(argv: list[str] | None = None) -> int:

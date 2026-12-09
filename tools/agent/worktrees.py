@@ -76,6 +76,7 @@ from worktree_busy import RELEASED, Busy, Waiting, agent_lock_released
 import worktree_closed
 from worktree_batch import PrSearch, git_dir, warm
 import progress_keep
+import events
 from worktree_events import record_new, record_removed
 from worktree_sweep_types import Clock, Rules, Scope, SweepRun, spent
 from worktree_submodule import init_submodule
@@ -740,6 +741,8 @@ def main(argv: list[str] | None = None) -> int:
 
 def run(args: argparse.Namespace) -> int:
     if args.cmd == "new":
+        if args.lane and not events.plain_lane(args.lane):  # why: checked before new(), so no worktree is left behind
+            raise WorktreeError(f"lane must be a plain id such as P-L16 or S1b, not {args.lane!r}")
         path = new(args.topic, args.agent)
         record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane, args.what)
         print(path)

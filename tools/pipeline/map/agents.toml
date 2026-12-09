@@ -466,6 +466,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/ops/orient_claims.py"
+label = "orient_claims.py"
+kind = "generator"
+status = "live"
+path = "tools/ops/orient_claims.py"
+desc = "orient.py's claim and unclaim writes to a project page, the page lookup, and the active pages' Dashboard links that scores.json does not list."
+links = [
+  { to = "tools/ops/orient.py", label = "re-exported" },
+]
+
+[[node]]
 id = "tools/ops/screenshot.py"
 label = "screenshot.py"
 kind = "generator"
@@ -502,6 +513,17 @@ path = "tools/agent/style_merge.py"
 desc = "Merges origin/main into a branch across style(ruff) commits. A branch older than one merges the commit before it, gets the same check_ruff fixes on its own files in a commit, then merges the style commit with -X ours; a branch holding one takes main's text in a file only its style commits changed and fixes it again. Any other conflict aborts. make ready's merge runs it; an older branch runs the main checkout's copy in its worktree."
 links = [
   { to = "tools/agent/ready.py", label = "merges main for" },
+]
+
+[[node]]
+id = "tools/agent/ready_text.py"
+label = "ready_text.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ready_text.py"
+desc = "make ready's request and attribution types and its texts: BODY_FILE reading, the session in the attribution lines, trailers dropped from MSG, and the PR body with its footer and the kept description of an open PR."
+links = [
+  { to = "tools/agent/ready.py", label = "imports" },
 ]
 
 [[node]]

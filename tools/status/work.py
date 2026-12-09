@@ -352,7 +352,8 @@ def lane_branches(
     project_work: dict[str, tuple[str, str]] = {}  # why: make wt PROJECT= with no LANE= is project work, no lane row
     for ev in evs:
         if ev["kind"] in ("worktree", "lane") and ev.get("project") and ev.get("branch"):
-            if ev.get("lane"):
+            # why: an old "S1b 2" or "CQ-L1a cq-l1a" (a shell word-split) is project work, as in owner()
+            if events.plain_lane(ev.get("lane")) and not close_rules.event_lane(ev["lane"]):
                 branch_lane[ev["branch"]] = (ev["project"], ev["lane"])
             else:
                 project_work[ev["branch"]] = (ev["project"], "")
@@ -389,6 +390,8 @@ def apply_lane_note(ln: Lane, ev: dict[str, Any]) -> None:
     ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
     if ev.get("blocker"):
         ln.status = "blocked"
+    elif ln.status == "queued" and events.note_starts_lane(ev):
+        ln.status = "running"  # why: as lanes.lane_states; a workflow agent's worktree logs no make wt event
     if MERGED_NOTE.match(ev.get("text", "")):
         ln.status, ln.blocker = "merged", ""
     elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
@@ -429,6 +432,7 @@ class ProjectBuilder:
         self.pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
         self.projects: dict[str, Project] = {}
         self.logged: dict[tuple[str, str], str] = {}
+        self.noted: set[tuple[str, str]] = set()  # why: lanes only a build note started, as in lanes.lane_states
 
     def project(self, pid: str) -> Project:
         if pid not in self.projects:
@@ -463,7 +467,8 @@ class ProjectBuilder:
         if ev.get("project"):  # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
             branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
             lid = ev.get("lane") or branch_lane_id
-            return ev["project"], "" if close_rules.event_lane(lid) else lid
+            # why: an old event with lane "S1b 2" (a shell word-split) counts for its project, never as a lane
+            return ev["project"], "" if close_rules.event_lane(lid) or not events.plain_lane(lid) else lid
         return by_branch
 
     def add_event(self, ev: dict[str, Any]) -> None:
@@ -490,8 +495,15 @@ class ProjectBuilder:
             self.logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
         if ev["kind"] in ("lane", "worktree"):
             apply_lane_event(ln, ev)
+            self.noted.discard((p.id, ln.id))
         if ev["kind"] == "note":
+            was = ln.status
             apply_lane_note(ln, ev)
+            if was == "queued" and ln.status == "running":
+                self.noted.add((p.id, ln.id))
+        if ev["kind"] == "merge" and not ev.get("lane_open"):  # why: as lanes.lane_states; land.py's merge ends it
+            ln.status, ln.blocker = "merged", ""
+            self.noted.discard((p.id, ln.id))
 
     def add_prs(self) -> dict[str, set[str]]:
         by_branch: dict[str, list[dict[str, Any]]] = {}
@@ -506,7 +518,11 @@ class ProjectBuilder:
                 open_pr.setdefault(pid, set()).add(lid)
         return open_pr
 
-    def finish(self, open_pr: dict[str, set[str]]) -> list[Project]:
+    def finish(self, open_pr: dict[str, set[str]], now: datetime) -> list[Project]:
+        for pid, lid in self.noted:  # why: as lanes.lane_states, a lane only a build note started ends at its ETA
+            over = [ln for ln in self.projects[pid].lanes if ln.id == lid and ln.status in ("running", "blocked")]
+            if over and not over[0].prs and events.noted_lane_over(over[0].eta_at, now):
+                self.projects[pid].lanes.remove(over[0])
         for pid, text in self.pages.items():
             if wiki_status(text)[1] == "running":
                 self.project(pid)
@@ -532,12 +548,13 @@ def build_projects(
     pages: dict[str, str],
     archived: dict[str, str] | None = None,
     coordinators: list[dict[str, Any]] | None = None,
+    now: datetime | None = None,
 ) -> list[Project]:
     """Every project with an event, plus every page whose Status is active; an archived page is done."""
     builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
     for ev in evs:
         builder.add_event(ev)
-    return builder.finish(builder.add_prs())
+    return builder.finish(builder.add_prs(), now or events.now())
 
 
 def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
@@ -686,7 +703,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
     unsampled = [e for e in evs if e["kind"] != "sample"]
-    projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators)
+    projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators, now)
     batch_lane(projects, prs, now)
     for p in projects:
         p.samples = project_samples(p, samples, now)
