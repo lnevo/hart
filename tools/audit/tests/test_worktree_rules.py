@@ -266,15 +266,12 @@ class NoPr(Trees):
 
     def test_the_branch_is_deleted_with_d_only(self) -> None:
         tree = WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note(RULES.NO_PR))
-        calls: list[tuple[str, ...]] = []
-        with (
-            mock.patch.object(WT, "git", side_effect=lambda *a, cwd=None: calls.append(a) or ""),
-            mock.patch.object(WT, "branch_head", return_value="abc"),
-        ):
+        git = mock.Mock(return_value="")
+        with mock.patch.object(WT, "git", git), mock.patch.object(WT, "branch_head", return_value="abc"):
             WT.after_removal(tree, "/repo")
             WT.after_removal(WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note("merged")), "/repo")
         self.assertEqual(
-            [c for c in calls if c[0] == "branch"],
+            [c.args for c in git.call_args_list if c.args[0] == "branch"],
             [("branch", "-d", "agent/claude/x"), ("branch", "-D", "agent/claude/x")],
         )
 
