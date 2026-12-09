@@ -4,6 +4,7 @@ Chat is a scratchpad. Decisions that count live here.
 
 | Area | Path |
 |------|------|
+| The platform's seven domains and what each publishes (ADR-044) | [`platform.md`](platform.md) |
 | Projects | [`projects/`](projects/) |
 | Decisions (ADRs) | [`decisions/README.md`](decisions/README.md) |
 | Agent / git conventions | [`AGENTS_GIT.md`](AGENTS_GIT.md) |
