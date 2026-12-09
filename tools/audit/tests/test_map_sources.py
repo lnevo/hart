@@ -111,7 +111,9 @@ class ReadTest(Fixture):
     def test_the_domain_manifest_keys_stay_out_of_the_graph(self) -> None:
         manifest = (
             'no_domain = ["archive/**"]\n\n'
-            + FILES["domains.toml"].replace('color = "#000"', 'color = "#000"\npaths = ["a/**"]\npublishes = []')
+            + FILES["domains.toml"].replace(
+                'color = "#000"', 'color = "#000"\npaths = ["a/**"]\npublishes = []\nreads_all = ["a/t/**"]'
+            )
             + '\n[[domain]]\nid = "core"\nlabel = "Core"\ncolor = "#222"\nlane = false\npaths = ["lib/**"]\n'
             "publishes = []\n"
         )

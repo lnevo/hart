@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 import unittest
+from dataclasses import replace
 from unittest import mock
 from pathlib import Path
 
@@ -27,6 +28,9 @@ TRACKED = (
     "b/data.csv",
     "b/sub/one.csv",
     "agents/check.py",
+    "agents/act.py",
+    "agents/tests/test_act.py",
+    "a/tests/test_x.py",
     "tools/hartlib/src/hartlib/__init__.py",
     "tools/hartlib/src/hartlib/files.py",
     "archive/old.py",
@@ -37,7 +41,7 @@ MANIFEST = D.Manifest(
     (
         D.Domain("a", "A", ("a/**", "s/t/one.py"), ()),
         D.Domain("b", "B", ("b/**", "s/t/two.py"), ("b/pub.py",)),
-        D.Domain("agents", "Factory", ("agents/**",), ()),
+        D.Domain("agents", "Factory", ("agents/**",), (), reads_all=("agents/check.py", "**/tests/**")),
         D.Domain("core", "Core", ("tools/hartlib/**",), ()),
     ),
     ("archive/**",),
@@ -75,11 +79,19 @@ class Reaches(unittest.TestCase):
         self.assertEqual(REPO.path("s/t/two.py"), "s/t/two.py")
         self.assertIsNone(REPO.path("b/missing.csv"))
 
-    def test_factory_may_read_any_file_but_imports_only_core(self) -> None:
+    def test_a_factory_check_or_test_may_read_any_file_but_imports_only_core(self) -> None:
         text = 'P = "b/data.csv"\nimport hartlib.root\nhartlib.root.use("b")\nimport mod\n'
         self.assertEqual(found(text, "agents/check.py"), [("b/mod.py", "import", "b")])
+        self.assertEqual(found('P = "b/data.csv"\n', "agents/tests/test_act.py"), [])
         self.assertEqual(found("import check\n"), [])
         self.assertEqual(found('hartlib.root.use("agents")\nimport check\n'), [("agents/check.py", "import", "agents")])
+
+    def test_a_factory_acting_file_naming_another_domains_file_is_a_crossing(self) -> None:
+        self.assertEqual(found('P = "b/data.csv"\n', "agents/act.py"), [("b/data.csv", "path", "b")])
+
+    def test_reads_all_frees_only_its_own_domains_files(self) -> None:
+        self.assertEqual(found('P = "b/data.csv"\n', "a/tests/test_x.py"), [("b/data.csv", "path", "b")])
+        self.assertEqual(REPO.free, frozenset({"agents/check.py", "agents/tests/test_act.py"}))
 
     def test_archive_files_are_not_checked(self) -> None:
         self.assertEqual(found('P = "b/data.csv"\n', "archive/old.py"), [])
@@ -138,6 +150,22 @@ def crossing(source: str, target: str, kind: str = "path") -> object:
     return CB.Crossing(CB.Reach(source, 3, target, kind), "a", "b")
 
 
+ACT = {"agents/act.py": 'P = "b/data.csv"\n'}
+
+
+def rules_text(agents_extra: str) -> str:
+    def domain(did: str, paths: str, publishes: str = "", extra: str = "") -> str:
+        return f'\n[[domain]]\nid = "{did}"\nlabel = "{did}"\npaths = [{paths}]\npublishes = [{publishes}]\n{extra}'
+
+    return (
+        'no_domain = ["archive/**"]\n'
+        + domain("a", '"a/**", "s/t/one.py"')
+        + domain("b", '"b/**", "s/t/two.py"', '"b/pub.py"')
+        + domain("agents", '"agents/**"', extra=agents_extra)
+        + domain("core", '"tools/hartlib/**"')
+    )
+
+
 class StartingList(unittest.TestCase):
     def test_a_new_crossing_fails_and_names_the_fix(self) -> None:
         out = CB.compare([crossing("a/x.py", "b/data.csv")], [], None)
@@ -160,6 +188,38 @@ class StartingList(unittest.TestCase):
         self.assertEqual(len(out), 1)
         self.assertIn("its copy at the base commit does not", out[0])
         self.assertEqual(CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old, new})), [])
+
+    def test_a_new_row_made_by_narrowing_reads_all_passes(self) -> None:
+        row = ("agents/act.py", "b/data.csv", "path")
+        for rules in (rules_text('reads_all = ["agents/**"]\n'), rules_text("")):
+            with self.subTest(rules=rules):
+                self.assertEqual(CB.rule_changes([row], TRACKED, ACT, rules), frozenset({row}))
+        self.assertEqual(CB.compare([crossing(*row[:2])], [row], frozenset(), frozenset({row})), [])
+        self.assertIn("1 row(s) new against the base commit pass", CB.allowed(frozenset({row})))
+
+    def test_a_new_row_under_unchanged_rules_still_fails(self) -> None:
+        row = ("agents/act.py", "b/data.csv", "path")
+        same = rules_text('reads_all = ["agents/check.py", "**/tests/**"]\n')
+        self.assertEqual(CB.rule_changes([row], TRACKED, ACT, same), frozenset())
+        self.assertEqual(CB.rule_changes([row], TRACKED, ACT, None), frozenset())
+        out = CB.compare([crossing(*row[:2])], [row], frozenset(), frozenset())
+        self.assertEqual(len(out), 1)
+        self.assertIn("no allowance applies", out[0])
+        self.assertIn("the base commit's domains.toml makes it a crossing too", out[0])
+
+    def test_a_new_file_outside_the_base_rules_gets_no_allowance(self) -> None:
+        row = ("agents/act.py", "b/data.csv", "path")
+        unmapped = rules_text('reads_all = ["agents/check.py"]\n').replace('"agents/**"', '"agents/check.py"')
+        self.assertEqual(CB.rule_changes([row], TRACKED, ACT, unmapped), frozenset())
+
+    def test_widening_rules_drops_rows_and_passes(self) -> None:
+        row = ("agents/act.py", "b/data.csv", "path")
+        wide = D.Manifest(
+            tuple(replace(d, reads_all=("agents/**",)) if d.id == "agents" else d for d in MANIFEST.domains),
+            MANIFEST.no_domain,
+        )
+        self.assertEqual(CB.crossings(CB.build(TRACKED, wide), ACT)[0], [])
+        self.assertEqual(CB.compare([], [], frozenset({row})), [])
 
     def test_a_row_of_a_renamed_file_matches_its_base_row(self) -> None:
         old, new = ("a/old.py", "b/data.csv", "path"), ("a/x.py", "b/data.csv", "path")
@@ -191,7 +251,7 @@ class StartingList(unittest.TestCase):
 class Checkout(unittest.TestCase):
     def test_the_checkout_passes_against_its_starting_list(self) -> None:
         listed = CB.read_list((ROOT / CB.BASELINE).read_text(encoding="utf-8"))
-        bad, count = CB.run(listed, None)
+        bad, count, _ = CB.run(listed, None)
         self.assertEqual(bad, [], "\n".join(bad))
         self.assertEqual(count, len(listed))
 

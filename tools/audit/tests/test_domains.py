@@ -41,6 +41,7 @@ class RepoTest(unittest.TestCase):
         self.assertEqual([d.id for d in m.domains if not d.lane], ["core"])
         self.assertEqual([d.paths for d in m.domains if d.id == "extras"], [()])
         self.assertEqual(m.no_domain, ("archive/**",))
+        self.assertEqual([d.id for d in m.domains if d.reads_all], ["agents"])
 
 
 class ProblemTest(unittest.TestCase):
@@ -98,6 +99,18 @@ class ProblemTest(unittest.TestCase):
             D.problems(TRACKED, m), ["domain id 'a' is repeated", "a: c/** matches no tracked path; drop it"]
         )
 
+    def test_a_reads_all_glob_must_match_a_file_of_its_own_domain(self) -> None:
+        a = D.Domain("a", "A", ("a/**",), (), reads_all=("a/data/**", "c/**", "b/**"))
+        m = D.Manifest((a, D.Domain("b", "B", ("b/**", "lib/**"), ())), ("archive/**",))
+        self.assertEqual(
+            D.problems(TRACKED, m),
+            [
+                "a: reads_all c/** matches no tracked path a owns; drop it",
+                "a: reads_all b/** matches no tracked path a owns; drop it",
+            ],
+        )
+        self.assertEqual(D.free_readers(TRACKED, m), frozenset({"a/data/x.csv"}))
+
 
 class LoadTest(unittest.TestCase):
     def write(self, text: str) -> Path:
@@ -117,6 +130,15 @@ class LoadTest(unittest.TestCase):
         )
         want = (D.Domain("a", "A", ("a/**",), ("a/x",)), D.Domain("core", "Core", (), (), lane=False))
         self.assertEqual(m, D.Manifest(want, ("archive/**",)))
+
+    def test_load_reads_reads_all_and_an_absent_key_is_none(self) -> None:
+        text = 'no_domain = []\n\n[[domain]]\nid = "a"\nlabel = "A"\npaths = ["a/**"]\npublishes = []\n'
+        m = D.load(self.write(text + 'reads_all = ["a/t/**"]\n'))
+        self.assertEqual(m.domains[0].reads_all, ("a/t/**",))
+        self.assertIsNone(D.parse(text, "domains.toml").domains[0].reads_all)
+        for bad in ('reads_all = "a/**"\n', "reads_all = [1]\n", 'reads_all = [""]\n'):
+            with self.subTest(bad=bad), self.assertRaisesRegex(D.DomainsError, r"domain 'a': reads_all must be a list"):
+                D.load(self.write(text + bad))
 
     def test_a_domain_table_that_is_not_a_list_of_tables_is_an_error(self) -> None:
         for text in ('[domain]\nid = "a"\n', 'domain = "x"\n', 'domain = ["x"]\n'):

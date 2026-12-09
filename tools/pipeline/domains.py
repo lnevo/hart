@@ -6,6 +6,7 @@ from __future__ import annotations
 import sys
 import tomllib
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,6 +34,7 @@ class Domain:
     paths: tuple[str, ...]
     publishes: tuple[str, ...]
     lane: bool = True
+    reads_all: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -62,30 +64,39 @@ def _strings(entry: dict, key: str, where: str) -> tuple[str, ...]:
 
 def load(path: Path = MANIFEST) -> Manifest:
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except OSError as err:
         raise DomainsError(f"cannot read {path}: {err.strerror}") from err
+    return parse(text, path.name, path)
+
+
+def parse(text: str, name: str, shown: Path | str = "") -> Manifest:
+    try:
+        data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
-        raise DomainsError(f"{path} is not valid TOML: {err}") from err
+        raise DomainsError(f"{shown or name} is not valid TOML: {err}") from err
     items = data.get("domain", [])
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
-        raise DomainsError(f"{path.name}: domain must be a list of tables ([[domain]])")
-    domains = []
-    for d in items:
-        did = d.get("id")
-        if not isinstance(did, str) or not did or not isinstance(d.get("label"), str):
-            raise DomainsError(f"{path.name}: every [[domain]] needs an id and a label: {d}")
-        where = f"{path.name}: domain {did!r}"
-        lane = d.get("lane", True)
-        if not isinstance(lane, bool):
-            raise DomainsError(f"{where}: lane must be true or false")
-        domains.append(Domain(did, d["label"], _strings(d, "paths", where), _strings(d, "publishes", where), lane))
-    return Manifest(tuple(domains), _strings(data, NO_DOMAIN, path.name))
+        raise DomainsError(f"{name}: domain must be a list of tables ([[domain]])")
+    return Manifest(tuple(_domain(d, name) for d in items), _strings(data, NO_DOMAIN, name))
+
+
+def _domain(d: dict, name: str) -> Domain:
+    did = d.get("id")
+    if not isinstance(did, str) or not did or not isinstance(d.get("label"), str):
+        raise DomainsError(f"{name}: every [[domain]] needs an id and a label: {d}")
+    where = f"{name}: domain {did!r}"
+    lane = d.get("lane", True)
+    if not isinstance(lane, bool):
+        raise DomainsError(f"{where}: lane must be true or false")
+    free = _strings(d, "reads_all", where) if "reads_all" in d else None
+    return Domain(did, d["label"], _strings(d, "paths", where), _strings(d, "publishes", where), lane, free)
 
 
 def problems(tracked: frozenset[str], manifest: Manifest) -> list[str]:
     out = [f"domain id {i!r} is repeated" for i, n in Counter(d.id for d in manifest.domains).items() if n > 1]
-    return out + _ownership(tracked, manifest) + _published(tracked, manifest) + _unmatched(tracked, manifest)
+    out += _ownership(tracked, manifest) + _published(tracked, manifest) + _unmatched(tracked, manifest)
+    return out + _free_unmatched(tracked, manifest)
 
 
 def _ownership(tracked: frozenset[str], manifest: Manifest) -> list[str]:
@@ -124,6 +135,24 @@ def _unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:
             if not any(rx.fullmatch(p) for p in tracked):
                 out.append(f"{owner}: {glob} matches no tracked path; drop it")
     return out
+
+
+def free_readers(tracked: Iterable[str], manifest: Manifest) -> frozenset[str]:
+    return frozenset(p for d in manifest.domains for p in _owned_matches(tracked, manifest, d, d.reads_all or ()))
+
+
+def _owned_matches(tracked: Iterable[str], manifest: Manifest, d: Domain, globs: Iterable[str]) -> list[str]:
+    rxs = [manifest_base.glob_regex(g) for g in globs]
+    return [p for p in tracked if any(rx.fullmatch(p) for rx in rxs) and manifest.owner(p) == d.id] if rxs else []
+
+
+def _free_unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:
+    return [
+        f"{d.id}: reads_all {glob} matches no tracked path {d.id} owns; drop it"
+        for d in manifest.domains
+        for glob in d.reads_all or ()
+        if not _owned_matches(tracked, manifest, d, [glob])
+    ]
 
 
 def main() -> int:
