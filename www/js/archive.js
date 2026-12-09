@@ -313,7 +313,7 @@
 
   // The lightbox's card (js/photo-viewer.js draws the dialog round it): the photo, a link to its full copy, and the
   // text beside it.
-  var LIGHTBOX_CARD = '<a class="lb-full" target="_blank" rel="noopener"><img alt=""></a><div class="meta"></div>';
+  var LIGHTBOX_CARD = '<a class="lb-full" target="_blank" rel="noopener"><img alt="" aria-hidden="true"></a><div class="meta"></div>';
 
   // The page's elements by id; a missing one is an error naming it.
   function pageElements() {
@@ -514,6 +514,7 @@
     var img = lb.querySelector("img");
     img.src = src;
     img.alt = it.title || "";
+    img.removeAttribute("aria-hidden"); // the card starts as a hidden placeholder
     lb.querySelector(".lb-full").href = it.full ? resolveSrc(it.full) : src;
     var meta = lb.querySelector(".meta");
     meta.innerHTML = lightboxMetaHtml(it, pg.look);
