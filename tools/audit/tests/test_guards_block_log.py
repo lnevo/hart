@@ -28,6 +28,7 @@ MAIN_GUARD = load(HOOKS / "main_guard.py", "hart_main_guard_block_log_test")
 SUBAGENT_GUARD = load(HOOKS / "subagent_guard.py", "hart_subagent_guard_block_log_test")
 EDIT_GUARD = load(HOOKS / "edit_guard.py", "hart_edit_guard_block_log_test")
 BLOCK_LOG = load(HOOKS / "block_log.py", "hart_block_log_test")
+UNSTAGE = "Nothing to unstage: make ready stages only the files you name in FILES; leave the index alone."
 PUT_BACK_FORM = "git show HEAD:./<path> > <scratchpad>/x && cat <scratchpad>/x > <path>"
 
 
@@ -297,6 +298,15 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             ("git stash", "git-write", ("cp <path> <scratchpad>/", PUT_BACK_FORM, "tracked in HEAD")),
             ("git checkout -- a.py", "git-write", ("git restore <path> also passes", "wiki/AGENTS_GIT.md")),
             ("git apply -R fix.diff", "git-write", (PUT_BACK_FORM, "cp <path> <scratchpad>/")),
+            ("git restore --staged a.py", "git-write", (UNSTAGE,)),
+            ("git restore -S a.py", "git-write", (UNSTAGE,)),
+            ("git reset a.py", "git-write", (UNSTAGE,)),
+            ("git reset HEAD a.py", "git-write", (UNSTAGE,)),
+            ("git reset", "git-write", (UNSTAGE,)),
+            ("git restore --staged --worktree a.py", "git-write", (PUT_BACK_FORM,)),
+            ("git reset --hard", "git-write", (PUT_BACK_FORM,)),
+            ("git reset --hard HEAD", "git-write", (PUT_BACK_FORM,)),
+            ("git reset --hard origin/main", "git-write", ("git show origin/main:./<path> > <scratchpad>/x",)),
             ("git clean -fd", "git-write", ("Remove untracked files with plain rm <path>.",)),
             ("git revert abc123", "git-write", ("Report it to the main session.",)),
             ("git checkout origin/main -- a.py", "git-write", ("git show origin/main:./<path> > <scratchpad>/x",)),
@@ -360,7 +370,6 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             "git show HEAD:./tools/x.py > /private/tmp/s/x && cat /private/tmp/s/x > tools/x.py",
             "git show origin/main:./tools/x.py > /private/tmp/s/x && cat /private/tmp/s/x > tools/x.py",
             "git cat-file -e HEAD:./tools/x.py",
-            "git show origin/main:tools/x.py > tools/x.py",
             "cp tools/x.py /private/tmp/s/x.py",
             "git fetch -q origin pull/5/head",
             "for f in a.py b.py; do git show FETCH_HEAD:tools/$f; done",

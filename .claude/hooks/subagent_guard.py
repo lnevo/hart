@@ -260,7 +260,7 @@ RULES = {
     ),
     "git-write": Rule(
         "A subagent commits, pushes and merges only through make ready and make sync-main; stash, worktree,"
-        " submodule, apply and other index writes are blocked too.",
+        " submodule, apply (except --check, --stat, --numstat, --summary) and other index writes are blocked too.",
         f"{READY} to ship; make sync-main to merge origin/main. Put back a file tracked in HEAD with git show"
         " HEAD:./<path> > <scratchpad>/x && cat <scratchpad>/x > <path> (git restore <path> also passes in your own"
         " agent-<id> worktree with no cd: each call already starts there; wiki/AGENTS_GIT.md). Read a PR: gh pr"

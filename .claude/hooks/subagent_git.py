@@ -83,6 +83,7 @@ GIT_WRITE_HINTS = {
     "put-back-ref": "To take a file as <ref> has it: git show <ref>:./<path> > <scratchpad>/x && cat <scratchpad>/x"
     " > <path> (git cat-file -e <ref>:./<path> first says whether <ref> has it).",
     "clean": "Remove untracked files with plain rm <path>.",
+    "unstage": "Nothing to unstage: make ready stages only the files you name in FILES; leave the index alone.",
     "files": "make ready stages its FILES by name, new and deleted files too, then runs manifest.py check and"
     " build_pipeline_map.py --check; delete or move with plain rm or mv.",
     "ship": "make ready commits the FILES you name and pushes the branch.",
@@ -319,6 +320,10 @@ def git_write_hint(args: list[str]) -> str:
         group = "branch"
     elif sub == "apply":
         group = "put-back" if REVERSE & set(rest) else "apply"
+    elif sub == "reset":
+        group = "put-back" if "--hard" in rest else "unstage"
+    elif sub == "restore" and unstages(rest):
+        group = "unstage"
     else:
         group = GIT_WRITE_GROUP.get(sub, "other")
     ref = source_ref(sub, rest) if group == "put-back" else ""
@@ -327,7 +332,16 @@ def git_write_hint(args: list[str]) -> str:
     return GIT_WRITE_HINTS[group]
 
 
+def unstages(rest: list[str]) -> bool:
+    clusters = [w[1:] for w in rest if w.startswith("-") and not w.startswith("--")]
+    staged = "--staged" in rest or any("S" in c for c in clusters)
+    return staged and "--worktree" not in rest and not any("W" in c for c in clusters)
+
+
 def source_ref(sub: str, rest: list[str]) -> str:
+    if sub == "reset":
+        revs = [w for w in (rest[: rest.index("--")] if "--" in rest else rest) if not w.startswith("-")]
+        return revs[0] if revs else ""
     if sub == "checkout" and "--" in rest:
         revs = [w for w in rest[: rest.index("--")] if not w.startswith("-")]
         return revs[0] if len(revs) == 1 else ""
