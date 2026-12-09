@@ -4,7 +4,7 @@
 .wr-dialog {
   --lamp-r: #c0392b;
   --lamp-y: #e0a400;
-  --lamp-g: #2e8b57;
+  --lamp-g: #237047;
   --k-motor: #146377;
   --k-feedback: #7fb2c0;
   --k-button: #c99212;
@@ -246,8 +246,12 @@
 
 .wr-cell.is-planned,
 .wr-pin.is-planned {
-  opacity: 0.6;
   border: 2px dashed var(--ink);
+}
+/* Planned keeps the full colour (contrast): the dashed frame plus dark stripes (light ones take the white
+   letters under 4.5:1). The pin rows set their own background later, so they keep the frame only. */
+.wr-cell.is-planned {
+  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.14) 0 3px, transparent 3px 7px); /* colour-ok: stripes */
 }
 
 .wr-cell.is-hit {

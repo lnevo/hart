@@ -8,7 +8,7 @@ A load is a Skill tool call in an assistant message, or a /<name> command the us
 starts with the command tags; stored request copies and tool output that quote one are not loads). Lines dated
 before the window are left out; a line with no date counts. The skills are the tracked SKILL.md files under a
 .claude/skills/ folder of the repo (top-level ones and a folder's own); a folder skill may be called with its folder
-as a prefix (`tools/wiring:lcos-signals`), and only the last part is matched. A skill with no load is listed as
+as a prefix (`tools/wiring:signals`), and only the last part is matched. A skill with no load is listed as
 such: going unused is no fault on its own (the agent-docs check catches one whose paths moved). Read-only.
 """
 

@@ -599,7 +599,8 @@ class Chrome(unittest.TestCase):
         self.assertEqual(6, got["targets"])
         self.assertEqual(6, len(got["fails"]))
         self.assertTrue(all(f["overlaps"] and not f["small"] for f in got["fails"]))
-        self.assertEqual({"targets": 6, "fails": []}, self.probe("spaced.html", "taps"))
+        spaced = self.probe("spaced.html", "taps")
+        self.assertEqual((6, []), (spaced["targets"], spaced["fails"]))
 
     def test_a_covered_target_fails_and_a_wrapped_link_is_hit_on_its_line(self) -> None:
         got = self.probe("covered.html", "taps")["fails"]
@@ -617,7 +618,8 @@ class Chrome(unittest.TestCase):
         self.assertEqual([], got["fails"])
 
     def test_a_target_is_measured_clear_of_a_sticky_header(self) -> None:
-        self.assertEqual({"targets": 31, "fails": []}, self.probe("sticky.html", "taps"))
+        got = self.probe("sticky.html", "taps")
+        self.assertEqual((31, []), (got["targets"], got["fails"]))
 
     def test_a_fixed_header_covers_only_what_no_scroll_brings_out_from_under_it(self) -> None:
         got = self.probe("fixed.html", "taps")

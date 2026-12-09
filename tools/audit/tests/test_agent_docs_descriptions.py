@@ -87,7 +87,7 @@ class DescriptionsAgainstTheBase(unittest.TestCase):
 
 class NestedSkills(unittest.TestCase):
     def test_a_skill_in_a_folder_skills_dir_fails(self) -> None:
-        nested = "tools/wiring/.claude/skills/lcos-signals/SKILL.md"
+        nested = "tools/wiring/.claude/skills/signals/SKILL.md"
         found = DOCS.nested_skills([nested, REL, ".claude/agents/advisor.md"])
         self.assertEqual(len(found), 1)
         self.assertTrue(found[0].startswith(nested))
