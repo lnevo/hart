@@ -248,6 +248,7 @@ def ruff_problem(root: str, path: str) -> str:
     format_failed, format_skipped = ruff_format(ruff, root, full, os.path.basename(path))
     try:
         count, out = ruff.run(root, [full])
+        risen = [] if count else ruff.held_to_head(root, full)
     except ruff.RuffSetupError as err:
         print(f"check_after_edit: ruff not run on {os.path.basename(path)}: {err}", file=sys.stderr)
         return format_failed
@@ -257,6 +258,8 @@ def ruff_problem(root: str, path: str) -> str:
         print(format_skipped, file=sys.stderr)
     if count:
         return f"--- ruff FAILED ({count} pyflakes finding(s); ruff.toml says what is ignored)\n{out}"
+    if risen:
+        return "--- lint ratchet FAILED (against HEAD; check_ruff.py holds it to the base)\n" + "\n".join(risen)
     return format_failed
 
 

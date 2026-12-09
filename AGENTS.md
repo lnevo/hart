@@ -36,7 +36,7 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 
 - Pick the named agent whose description fits; editing agents run in a worktree. Launch on `make capacity CAN=light|edit` (R23).
 - A `/code-review` finding goes through `finding-verifier` before it is fixed.
-- Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md); a change to an untested script adds a test for what it changed.
+- Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md).
 
 ## Where things are
 

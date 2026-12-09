@@ -7,8 +7,8 @@
 # habits 23; one 4-CPU GitHub runner (tools/ci/shard_weights.tsv) habits 13, the rest 0-2. mypy (13 s on the runner,
 # 17 s cold on the Mac) and public-text (16 s) stay check.sh pool jobs.
 # Off CI a guard that passed on this same tree is not run again ("<name>: current, skipped"). Its key: HEAD, the
-# ratchets' base (CHECK_BASE, else the merge base with origin/main), the uncommitted and untracked files' bytes, the
-# submodule pins, python3's version, this file and the guard's line. Passes are files under HART_CACHE_DIR, else
+# ratchets' base (CHECK_BASE, else the merge base with origin/main), HART_PR_BODY (agent-docs reads it), the
+# uncommitted and untracked files' bytes, the submodule pins, python3's version, this file and the guard's line. Passes are files under HART_CACHE_DIR, else
 # <main checkout>/.cache/hart, in guards/. CI (CI set) and GUARD_STAMPS=0 run every guard.
 #   bash tools/ci/guards.sh           run every guard side by side; print each one's log in list order
 #   bash tools/ci/guards.sh --names [HOW]
@@ -66,7 +66,8 @@ trap 'rm -rf "$OUT"' EXIT
 STAMPS="" tree=""
 if [[ -z "${CI:-}" && "${GUARD_STAMPS:-1}" == 1 ]] && common="$(git rev-parse --path-format=absolute --git-common-dir)" \
     && base="$(git rev-parse -q --verify "${CHECK_BASE:-$(git merge-base HEAD origin/main)}^{commit}")" \
-    && tree="$( { git rev-parse HEAD; echo "$base"; git diff HEAD --binary; git submodule status; python3 --version
+    && tree="$( { git rev-parse HEAD; echo "$base"; printf '%s\n' "${HART_PR_BODY:-}" | shasum
+                  git diff HEAD --binary; git submodule status; python3 --version
                   git ls-files -z -o --exclude-standard | xargs -0 shasum --; cat "$0"; } | shasum | cut -c1-40)"; then
   STAMPS="${HART_CACHE_DIR:-$(dirname "$common")/.cache/hart}/guards"
   mkdir -p "$STAMPS" 2>/dev/null && find "$STAMPS" -type f -mtime +7 -delete 2>/dev/null || STAMPS=""

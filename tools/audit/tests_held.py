@@ -1,0 +1,74 @@
+"""The code card's untested and test_functions measures (wiki/report-cards.md), held to the base by check_habits.py."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+
+import check_habits
+
+TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test_", re.M)
+
+
+def graded(rel: str) -> bool:
+    return check_habits.in_scope(rel) and not check_habits.is_test(rel)
+
+
+def tested_stems(texts: Mapping[str, str]) -> set[str]:
+    stems: set[str] = check_habits.imported_stems({p: t for p, t in texts.items() if check_habits.is_test(p)})
+    return stems
+
+
+def test_count(texts: Mapping[str, str], leave_out: Iterable[str] = ()) -> int:
+    skip = set(leave_out)
+    return sum(len(TEST_DEF.findall(t)) for p, t in texts.items() if check_habits.is_test(p) and p not in skip)
+
+
+def module_stem(rel: str) -> str:
+    path = Path(rel)
+    return path.parent.name if path.name == "__init__.py" else path.stem
+
+
+def untested(now: Mapping[str, str], changed: Iterable[str]) -> list[str]:
+    tested = tested_stems(now)
+    return [
+        f"{rel}: changed, and no test module imports or names {module_stem(rel)} (the code card's untested); "
+        f"add or change a test under a tests/ folder that imports it and runs what changed"
+        for rel in sorted(changed)
+        if rel in now and graded(rel) and module_stem(rel) not in tested
+    ]
+
+
+def deleted_with_code(now: Mapping[str, str], was: Mapping[str, str], renamed: Iterable[str] = ()) -> list[str]:
+    moved = set(renamed)
+    local = {module_stem(p) for p in was if not check_habits.is_test(p)}
+    kept = {module_stem(p) for p in now if not check_habits.is_test(p)} | {module_stem(p) for p in moved}
+    out = []
+    for p in sorted(was):
+        if p in now or p in moved or not check_habits.is_test(p):
+            continue
+        uses = check_habits.imported_stems({p: was[p]}) & local
+        if uses and not uses & kept:
+            out.append(p)
+    return out
+
+
+def fewer_tests(now: Mapping[str, str], was: Mapping[str, str], renamed: Iterable[str] = ()) -> list[str]:
+    excused = deleted_with_code(now, was, renamed)
+    before, after = test_count(was, excused), test_count(now)
+    if after >= before:
+        return []
+    return [
+        f"test functions fell from {before} at the base to {after} (the code card's test_functions); keep or "
+        f"replace the tests, or delete a test file only with every script it imports"
+        + (f" ({len(excused)} such file(s) left out of the base count)" if excused else "")
+    ]
+
+
+def problems(
+    now: Mapping[str, str], was: Mapping[str, str], changed: Iterable[str], source: Mapping[str, str] | None = None
+) -> list[str]:
+    source = source or {}
+    moved_only = {p for p, old in source.items() if p in now and was.get(old) == now[p]}
+    return untested(now, [p for p in changed if p not in moved_only]) + fewer_tests(now, was, source.values())
