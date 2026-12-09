@@ -211,18 +211,96 @@ class Prune(unittest.TestCase):
     def test_files_of_any_type_are_progress_files(self) -> None:
         for name in ("lcos-mockup-2l.json", "shot.png", "README", "w.dash.jsonl", ".DS_Store"):
             self.file(name)
-        (self.progress / "lcos-advisor").mkdir()
+        (self.progress / "lcos-advisor.v2").mkdir()
+        (self.progress / ".cache").mkdir()
+        (self.progress / "archive").mkdir()
         (self.progress / "link.md").symlink_to(self.progress / "README")
-        got = {(f.path.name, f.topic) for f in PP.progress_files(self.progress)}
+        (self.progress / "dir-link").symlink_to(self.progress / "lcos-advisor.v2")
+        got = {(f.path.name, f.topic, f.folder) for f in PP.progress_files(self.progress)}
         self.assertEqual(
             got,
             {
-                ("lcos-mockup-2l.json", "lcos-mockup-2l"),
-                ("shot.png", "shot"),
-                ("README", "README"),
-                ("w.dash.jsonl", "w"),
+                ("lcos-mockup-2l.json", "lcos-mockup-2l", False),
+                ("shot.png", "shot", False),
+                ("README", "README", False),
+                ("w.dash.jsonl", "w", False),
+                ("lcos-advisor.v2", "lcos-advisor.v2", True),
             },
         )
+
+    def folder(self, name: str, *inside: tuple[str, float]) -> Path:
+        path = self.progress / name
+        for rel, stamp in inside:
+            (path / rel).parent.mkdir(parents=True, exist_ok=True)
+            (path / rel).write_text("x\n", encoding="utf-8")
+            os.utime(path / rel, (stamp, stamp))
+        path.mkdir(exist_ok=True)
+        for sub in sorted(p for p in path.rglob("*") if p.is_dir()) + [path]:
+            os.utime(sub, (OLD, OLD))
+        return path
+
+    def test_an_old_folder_no_name_uses_is_moved_whole(self) -> None:
+        path = self.folder("lcos-advisor", ("notes.md", OLD), ("shots/a.png", OLD))
+        (line,) = self.prune()
+        moved = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d") / "lcos-advisor"
+        self.assertEqual(line, f"archived {path} to {moved}")
+        self.assertFalse(path.exists())
+        self.assertEqual((moved / "shots/a.png").read_text(encoding="utf-8"), "x\n")
+        self.assertAlmostEqual((moved / "notes.md").stat().st_mtime, OLD, delta=1)
+
+    def test_a_fresh_folder_or_one_with_a_recent_file_inside_stays(self) -> None:
+        fresh = self.progress / "fresh-run"
+        fresh.mkdir()
+        recent = self.folder("old-run", ("notes.md", OLD), ("deep/now.json", HOURS_AGO))
+        self.assertEqual(self.prune(), [])
+        self.assertTrue(fresh.is_dir() and (recent / "deep/now.json").is_file())
+
+    def test_a_folder_a_name_in_use_keeps_stays(self) -> None:
+        kept = [self.folder(n, ("a.md", OLD)) for n in ("live-lane", "pr-lane-shots", "big-project-L3")]
+        self.assertEqual(self.prune(), [])
+        self.assertTrue(all(p.is_dir() for p in kept))
+
+    def test_a_folder_never_goes_early(self) -> None:
+        self.merged = PP.Merged(frozenset({"quick-fix"}), frozenset({7}))
+        path = self.folder("explore-quick-fix", ("a.md", HOURS_AGO))
+        self.assertEqual(self.prune(), [])
+        self.assertTrue(path.is_dir())
+
+    def test_the_archive_and_dot_folders_are_never_touched(self) -> None:
+        old_day = self.folder("archive", ("2026-11-01/x.md", OLD))
+        dot = self.folder(".cache", ("x.md", OLD))
+        self.assertEqual(self.prune(), [])
+        self.assertTrue((old_day / "2026-11-01/x.md").is_file() and (dot / "x.md").is_file())
+
+    def test_a_taken_folder_name_gets_the_next_free_one(self) -> None:
+        path = self.folder("done-run", ("a.md", OLD))
+        day = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
+        (day / "done-run").mkdir(parents=True)
+        (day / "done-run/earlier.md").write_text("earlier\n", encoding="utf-8")
+        (line,) = self.prune()
+        self.assertEqual(line, f"archived {path} to {day / 'done-run-2'}")
+        self.assertTrue((day / "done-run/earlier.md").is_file() and (day / "done-run-2/a.md").is_file())
+
+    def test_a_folder_that_cannot_be_moved_stays(self) -> None:
+        path = self.folder("done-run", ("a.md", OLD))
+        with mock.patch.object(PP.os, "rename", side_effect=PermissionError("denied")):
+            (line,) = self.prune()
+        self.assertTrue(line.startswith(f"left {path}: "), line)
+        self.assertTrue((path / "a.md").is_file())
+        day = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
+        self.assertEqual(list(day.iterdir()), [])
+
+    def test_a_folder_with_an_unreadable_part_stays(self) -> None:
+        self.folder("done-run", ("a.md", OLD))
+
+        def walk(top: object, onerror: object = None) -> list[object]:
+            assert callable(onerror)
+            onerror(PermissionError("denied"))
+            return []
+
+        with mock.patch.object(PP.os, "walk", walk):
+            self.assertEqual(PP.progress_files(self.progress), [])
+            self.assertEqual(self.prune(), [])
 
     def test_a_week_old_file_goes_whatever_uses_its_topic(self) -> None:
         week = time.time() - 8 * 86400
