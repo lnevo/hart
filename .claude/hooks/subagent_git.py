@@ -73,29 +73,37 @@ GH_API_VALUES = {"-H", "--header", "-p", "--preview", "--hostname", "--cache"} |
 GRAPHQL_WRITE = re.compile(r"(?<![\w$])(mutation|subscription)(?!\w)", re.I)
 APPLY_READS = {"--check", "--stat", "--numstat", "--summary"}  # why: with one of these git apply only reports
 APPLY_WRITES = ("apply", "build-fake-ancestor")  # why: --apply applies anyway; the other writes the named file
+APPLY_FLAGS = {"-R", "--reverse", "-v", "--verbose", "-q", "--quiet", "--index", "--cached", "-z", "--recount", "-3"}
+APPLY_ATTACHED = re.compile(r"--[a-z-]+=.*|-p\d+|-C\d+")  # why: a value given in the same word takes no other word
 Problem = Literal["", "gh-write", "git-runs-program", "git-fetch-form", "git-write"]
 GIT_WRITE_HINTS = {
-    "put-back": "Main's copy of a file: git show origin/main:<path> > <path>. To set your change aside first:"
-    " cp <path> <scratchpad>/, and cp it back after.",
-    "ship": "make ready stages its FILES by name, new and deleted files too, then runs manifest.py check and"
+    "put-back": "To put back a file tracked in HEAD: git show HEAD:./<path> > <scratchpad>/x && mv <scratchpad>/x"
+    " <path> (git cat-file -e HEAD:./<path> first says whether HEAD has it; origin/main in place of HEAD only when"
+    " you want main's version). To set your change aside first: cp <path> <scratchpad>/, and cp it back after.",
+    "files": "make ready stages its FILES by name, new and deleted files too, then runs manifest.py check and"
     " build_pipeline_map.py --check; delete or move with plain rm or mv.",
+    "ship": "make ready commits the FILES you name and pushes the branch.",
     "merge": "make sync-main merges origin/main into your branch; to read another branch or commit:"
     " git show <ref>:<path>, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>.",
+    "branch": "Your branch comes with your worktree (make wt) and make ready names it; report any other branch"
+    " need to the main session.",
+    "tag": "Tags are the coordinator's; report the need to the main session.",
+    "apply": "A subagent does not apply patches: make the change with the Edit tool, then make ready.",
     "submodule": "git submodule update --init passes only for an isolated agent in its own agent-<id> worktree,"
-    " with no cd in the line; elsewhere report the check that needs the submodule to the main session.",
+    " with no cd in the line (wiki/AGENTS_GIT.md); elsewhere report the check that needs it to the main session.",
     "worktree": "Worktrees are made with make wt and removed by the sweep; report the need to the main session.",
+    "other": "Report it to the main session.",
 }
 GIT_WRITE_GROUP = {
     "checkout": "put-back",
     "restore": "put-back",
     "stash": "put-back",
-    "apply": "put-back",
     "reset": "put-back",
     "clean": "put-back",
     "revert": "put-back",
-    "add": "ship",
-    "rm": "ship",
-    "mv": "ship",
+    "add": "files",
+    "rm": "files",
+    "mv": "files",
     "commit": "ship",
     "push": "ship",
     "merge": "merge",
@@ -104,9 +112,13 @@ GIT_WRITE_GROUP = {
     "cherry-pick": "merge",
     "switch": "merge",
     "am": "merge",
+    "branch": "branch",
+    "tag": "tag",
     "submodule": "submodule",
     "worktree": "worktree",
 }
+NEW_BRANCH = {"-b", "-B", "--orphan", "-c", "-C", "--create", "--force-create"}
+REVERSE = {"-R", "--reverse"}
 
 
 def git_subcommand_at(args: list[str]) -> int:
@@ -290,12 +302,21 @@ def git_problem(args: list[str]) -> Problem:
 
 
 def apply_reads(rest: list[str]) -> bool:
-    options = rest[: rest.index("--")] if "--" in rest else rest
+    options = [w for w in (rest[: rest.index("--")] if "--" in rest else rest) if w.startswith("-")]
+    # why: a value option without `=` (--directory, -p, -C) takes the next word, so `-p --check` is no check
+    plain = all(w in APPLY_READS or w in APPLY_FLAGS or APPLY_ATTACHED.fullmatch(w) for w in options)
+    # why: git takes a unique prefix of a long option, so --app=x is --apply
     names = [w[2:].split("=", 1)[0] for w in options if w.startswith("--")]
-    # why: git takes a unique prefix of a long option, so --app is --apply
-    writes = any(name and any(full.startswith(name) for full in APPLY_WRITES) for name in names)
-    return bool(APPLY_READS & set(options)) and not writes
+    writes = any(any(full.startswith(name) for full in APPLY_WRITES) for name in names)
+    return plain and bool(APPLY_READS & set(options)) and not writes
 
 
 def git_write_hint(args: list[str]) -> str:
-    return GIT_WRITE_HINTS.get(GIT_WRITE_GROUP.get(git_subcommand(args), ""), "")
+    sub, rest = git_subcommand(args), args[git_subcommand_at(args) + 1 :]
+    if sub in ("checkout", "switch") and any(w in NEW_BRANCH or w.startswith("--orphan=") for w in rest):
+        group = "branch"
+    elif sub == "apply":
+        group = "put-back" if REVERSE & set(rest) else "apply"
+    else:
+        group = GIT_WRITE_GROUP.get(sub, "other")
+    return GIT_WRITE_HINTS[group]

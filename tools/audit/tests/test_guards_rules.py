@@ -266,6 +266,9 @@ class SubagentReviewForms(unittest.TestCase):
             "git apply --stat fix.diff",
             "git apply --numstat --summary fix.diff",
             "git apply --check --index fix.diff",
+            "git apply -p1 --check fix.diff",
+            "git apply -C3 --check fix.diff",
+            "git apply --directory=sub --exclude=x --include=y --whitespace=nowarn --check fix.diff",
         ):
             with self.subTest(command=command):
                 self.assertEqual(self.guard.problem(command), "")
@@ -278,9 +281,36 @@ class SubagentReviewForms(unittest.TestCase):
             "git apply --check --bu=x fix.diff",
             "git apply -- --check",
             "git apply --checkx fix.diff",
+            # why: a value option without `=` takes the next word, so --check is its value and the patch applies
+            "git apply --directory --check fix.diff",
+            "git apply --exclude --check fix.diff",
+            "git apply --include --check fix.diff",
+            "git apply --whitespace --check fix.diff",
+            "git apply -p --check fix.diff",
+            "git apply -C --check fix.diff",
+            "git apply --app=x --check fix.diff",
         ):
             with self.subTest(command=command):
                 self.assertTrue(self.guard.problem(command).startswith("[git-write]"))
+
+    def test_python_m_blocks_an_expanded_module_and_passes_a_written_one(self) -> None:
+        for command in (
+            "for t in a b; do python3 -m unittest -q $t; done",
+            "python3 -m unittest -q tools/audit/tests/$t.py",
+            "python3 -X dev -m pytest $f",
+            "python3 -c 'print(1)' $x",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "python3 -m $mod",
+            "python3 -m$mod",
+            "python3 -Im $mod",
+            "python3 -X dev -m $mod x",
+            'python3 -m "$(echo unittest)"',
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
 
     def test_gh_api_reads_a_query_held_in_a_literal_set_at_the_line_start(self) -> None:
         for command in (

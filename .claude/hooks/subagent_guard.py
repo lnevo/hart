@@ -261,9 +261,10 @@ RULES = {
     "git-write": Rule(
         "A subagent commits, pushes and merges only through make ready and make sync-main; stash, worktree,"
         " submodule, apply and other index writes are blocked too.",
-        f"{READY} to ship; make sync-main to merge origin/main. Put a file back with git show HEAD:<path> > <path>"
-        " (git restore <path> also passes in your own agent-<id> worktree with no cd: each call already starts"
-        " there). Read a PR: gh pr diff N, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>",
+        f"{READY} to ship; make sync-main to merge origin/main. Put back a file tracked in HEAD with git show"
+        " HEAD:./<path> > <scratchpad>/x && mv <scratchpad>/x <path> (git restore <path> also passes in your own"
+        " agent-<id> worktree with no cd: each call already starts there; wiki/AGENTS_GIT.md). Read a PR: gh pr"
+        " diff N, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>",
     ),
     "git-fetch-form": Rule(
         "git fetch passes only with -q, --prune, --tags, --no-tags or --depth N, and refspecs "
@@ -300,8 +301,9 @@ RULES = {
     "expansion-program": Rule(
         f"An expansion decides which program or script runs. {UNRESOLVED}",
         "name the program and script on each line: one python3 tools/audit/<name>.py per line, not"
-        " python3 $dir/$f.py in a loop; tests in a loop: python3 -m unittest -q $t passes (-m names the module),"
-        f" or name every file in one python3 -m unittest call; {LOOKUP_FIRST}",
+        " python3 $dir/$f.py in a loop; tests in a loop: python3 -m unittest -q $t passes (the module, unittest,"
+        f" is written out; an expanded module is blocked), or name every file in one python3 -m unittest call;"
+        f" {LOOKUP_FIRST}",
     ),
     "expansion-subcommand": Rule(
         f"An expansion decides the git, gh or make subcommand, or a gh api argument. {UNRESOLVED}",
@@ -554,7 +556,27 @@ def script_expansion(program: str, args: list[str]) -> Found | None:
     script = 0 if program in SOURCES else script_index(program, [plain(w) for w in ops])
     if script is not None and script >= 0 and ops[script : script + 1] and expands(ops[script]):
         return "expansion-program", f"An expansion names the script {program} runs: {plain(ops[script])}."
+    module = module_word(program, ops)
+    if module and expands(module):
+        return "expansion-program", f"An expansion names the module {program} -m runs: {plain(module)}."
     return None
+
+
+def module_word(program: str, ops: list[str]) -> str:
+    if program.rstrip("0123456789.") != "python":
+        return ""
+    i = 0
+    while i < len(ops) and plain(ops[i]).startswith("-"):
+        word = plain(ops[i])
+        letters = "" if word.startswith("--") else word[1:]
+        at = next((n for n, c in enumerate(letters, 1) if c in "cmVh" + INTERPRETER_ATTACHED["python"]), 0)
+        if at and word[at] == "m":
+            # why: an attached module (-m$x) is in the same word; the whole word is checked for an expansion
+            return ops[i] if len(word) > at + 1 else (ops[i + 1] if i + 1 < len(ops) else "")
+        if at and word[at] in "cVh":
+            return ""
+        i += 2 if word in INTERPRETER_VALUES["python"] else 1
+    return ""
 
 
 def check_command(marked_cmd: SimpleCommand) -> Found | None:
