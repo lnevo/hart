@@ -1,5 +1,4 @@
-"""The status portal's network tiles: the home Usage tile names today's download, and the Network page's admin chips
-take their URLs from netdata.json's links (no address in the repo; a missing link hides its chip)."""
+"""ADR-040: the status portal's network tiles."""
 
 import sys
 import unittest
