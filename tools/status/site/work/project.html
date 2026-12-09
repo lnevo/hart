@@ -11,7 +11,8 @@
 <style>
 /* One project: an executive summary on top (owner, 2026-12-05): the wiki page's Goal line and the project in one
    status line. The wave-dashboard detail (owner, 2026-11-27: tiles, timeline, two charts and the updates feed, the lanes
-   table) stays open under a plain Details heading, never folded (owner, 2026-12-05). ?id=<project> reads data/work.json;
+   table) stays open under a plain Details heading, never folded (owner, 2026-12-05). Between them the Open now panel
+   lists each open lane and what it waits on (tools/status/lane_waits.py). ?id=<project> reads data/work.json;
    ?id=<id>&h=1 reads data/history.json, the earlier claude.ai dashboards rebuilt from their saved data. */
 .row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;align-items:stretch}
 .row3>.panel{display:flex;flex-direction:column;min-height:300px}
@@ -43,6 +44,11 @@
   <main>
     <section class="panel" id="about" aria-label="Summary"><p id="summary"></p><p class="statusline" id="statusline"></p></section>
 
+    <section class="panel" id="open">
+      <div class="head"><h2>Open now</h2><span class="note" id="opennote"></span></div>
+      <div id="opentable"></div>
+    </section>
+
     <div id="details"><h2>Details</h2>
     <section id="now" aria-label="Numbers"><div class="tiles" id="tiles"></div></section>
 
@@ -72,7 +78,7 @@
 <script src="projects.js"></script>
 <script>
 const {$,esc,short,hm,ms,when}=Portal;
-const {pill,dur,prLink,chronologyBlock,lanesTable,statusLine}=Work;
+const {pill,dur,prLink,chronologyBlock,lanesTable,statusLine,openTable,OPEN}=Work;
 const Q=new URLSearchParams(location.search), ID=Q.get('id')||'', HIST=Q.get('h')==='1';
 
 function header(p,D){
@@ -91,6 +97,12 @@ function header(p,D){
 function about(p,D){
   $('#summary').innerHTML=p.goal?esc(p.goal):`<span class="none">No goal yet: add a Goal: line to ${p.page?`<span class="mono">${esc(p.page)}</span>`:'its wiki page'}.</span>`;
   $('#statusline').innerHTML=statusLine(p,D.built||p.ended||p.started);
+}
+
+function openNow(p,D){
+  const n=p.lanes.filter(l=>OPEN.includes(l.status)).length;
+  $('#opennote').textContent=n?`${n} of ${p.lanes.length} lanes · what each waits on`:'';
+  $('#opentable').innerHTML=openTable(p,D.built||p.ended||p.started);
 }
 
 function tiles(p){
@@ -127,7 +139,7 @@ Portal.every(async()=>{
   const p=D.projects.find(x=>x.id===ID);
   if(!p) throw new Error(`no project "${ID}" in data/${HIST?'history':'work'}.json`);
   header(p,D);
-  Portal.sections([{id:'about',render:x=>about(x,D)},{id:'now',render:tiles},{id:'chronology',render:x=>chronologyBlock($('#chron'),x,ms(D.built||x.ended||x.started))},
+  Portal.sections([{id:'about',render:x=>about(x,D)},{id:'open',render:x=>openNow(x,D)},{id:'now',render:tiles},{id:'chronology',render:x=>chronologyBlock($('#chron'),x,ms(D.built||x.ended||x.started))},
     {id:'load',render:x=>charts(x,D)},{id:'updates',render:feed},{id:'lanes',render:x=>{$('#lanenote').textContent=`${x.lanes.length} lanes`;$('#lanetable').innerHTML=lanesTable(x)||'<p class="note">No lanes logged.</p>'}}],p,null);
 },e=>Portal.fail($('#tiles'),'This project',e),HIST?60:1);
 </script>

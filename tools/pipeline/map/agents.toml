@@ -744,7 +744,18 @@ label = "capacity.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/capacity.py"
-desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes, and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok sends a pushed branch's job to make remote when the Mac has no heavy room. Replaces the fixed session cap."
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes, and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends a pushed branch's job with nothing uncommitted or untracked to make remote when the Mac has no heavy room; otherwise it waits on the Mac. Replaces the fixed session cap."
+
+[[node]]
+id = "tools/agent/run_tests.py"
+label = "run_tests.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/run_tests.py"
+desc = "make test TESTS=\"<folder or file> ...\" [LOCAL=1]: unit test folders (unittest discover) or files through `capacity.py heavy --remote-ok`, so they run on the Mac when it has heavy room and on the Windows box (win_run.sh) when it has none and the branch is pushed; --here runs them in place, which is what the slot or the box runs."
+links = [
+  { to = "tools/agent/capacity.py", label = "heavy slot or Windows" },
+]
 
 [[node]]
 id = "docs/report-cards/scores.json"
@@ -1021,6 +1032,17 @@ desc = "The portal states that close by rule (ux-eight lane U-L13), applied by w
 links = [
   { to = "tools/status/work.py", label = "imports" },
   { to = "tools/agent/dependabot_batch.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/status/lane_waits.py"
+label = "lane_waits.py"
+kind = "generator"
+status = "live"
+path = "tools/status/lane_waits.py"
+desc = "What each open lane waits on, for the project page's Open now panel, so the page says on landing what is running and what each lane waits for, and the lanes' order, applied by work.py to the projects in work.json. An open lane is one of unowned.OPEN; its waits text comes only from data work.json already holds: blocked gives the blocker; running 'agent working' with the lane's latest note; queued 'not started'; remote 'remote run'; ci 'CI check'; review by its open PRs' required check (summary.checks_state): pending 'CI check', failed 'CI check failed', all passed 'landing / merge queue', no open PR 'review'. Each project's lanes are ordered open first, then the rest with the most recently updated first, the order the page's Lanes table shows."
+links = [
+  { to = "tools/status/work.py", label = "imports" },
 ]
 
 [[node]]
