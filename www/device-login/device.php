@@ -103,18 +103,17 @@ function next_path(): string
     return AREAS[0];
 }
 
-/** True when the browser says another site started this request (no Sec-Fetch headers: an older browser, allowed). */
-function cross_site(bool $navigation): bool
+/** True when the browser says another site started this request (no Sec-Fetch headers: an older browser, allowed).
+ *  A page's own background fetch is same-origin, so a tab opened before its device was remembered signs in too. */
+function cross_site(): bool
 {
     $site = (string) ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '');
-    $dest = (string) ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '');
-    return ($site !== '' && !in_array($site, ['same-origin', 'none'], true))
-        || ($navigation && $dest !== '' && $dest !== 'document');
+    return $site !== '' && !in_array($site, ['same-origin', 'none'], true);
 }
 
 function sign_in(): never
 {
-    if (cross_site(true)) {
+    if (cross_site()) {
         respond(403, 'sign in from this site');
     }
     $now = time();
@@ -138,7 +137,7 @@ function sign_out(): never
 {
     $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
     $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
-    if (cross_site(false) || $origin === '' || parse_url($origin, PHP_URL_HOST) !== $host) {
+    if (cross_site() || $origin === '' || parse_url($origin, PHP_URL_HOST) !== $host) {
         respond(403, 'sign-out must come from this site');
     }
     $scope = (string) ($_POST['scope'] ?? '');
