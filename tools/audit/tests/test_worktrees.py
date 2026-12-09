@@ -425,13 +425,18 @@ class Sweep(Repo):
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
 
     def test_one_batched_answer_feeds_every_worktree(self) -> None:
-        self.assertEqual(self.sweep(None, by_branch={}), [])  # no merged PR for the branch: open work
+        with mock.patch.object(WT, "open_branches", lambda main, limit=1000: None):
+            self.assertEqual(self.sweep(None, by_branch={}), [self.unknown()])  # no merged PR, GitHub unread: listed
         by_branch = {"agent/claude/x": [{"headRefOid": self.head, "mergedAt": "2026-01-01T00:00:00Z"}]}
         lines = self.sweep(None, by_branch=by_branch)
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
 
+    def unknown(self) -> str:
+        return f"waiting {self.wt} (agent/claude/x): GitHub did not say whether its branch has a PR"
+
     def test_sweep_keeps_unmerged_worktree(self) -> None:
-        self.assertEqual(self.sweep(lambda t: None), [])
+        with mock.patch.object(WT, "open_branches", lambda main, limit=1000: None):
+            self.assertEqual(self.sweep(lambda t: None), [self.unknown()])
         self.assertTrue(os.path.exists(self.wt))
 
     def test_topic_must_be_a_valid_branch_word(self) -> None:

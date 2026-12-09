@@ -76,6 +76,7 @@ class Verdict:
     when: datetime | None = None
     why: str = ""
     wait: bool = False
+    code: str = "closed"  # why: the --json entry's reason; worktree_rules.no_pr gives its own
 
 
 NONE = Verdict()
