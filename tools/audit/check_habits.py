@@ -573,7 +573,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     grown = comment_rises(root, changed, texts, was_texts)
     for line in grown:
         print(f"FAIL more comments than at the base: {line} ({WHY})")
-    if rises or grown:
+    import tests_held
+
+    held = tests_held.problems(texts, was_texts, changed)
+    print("".join(f"FAIL {line}\n" for line in held), end="")
+    if rises or grown or held:
         return 1
     total = {h: sum(c.get(h, 0) for c in now.values()) for h in HABITS}
     print(f"OK: no habit count rose since {base[:12]} (" + ", ".join(f"{h} {n}" for h, n in total.items()) + ")")

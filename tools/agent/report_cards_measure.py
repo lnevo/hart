@@ -6,7 +6,6 @@ import ast
 import hashlib
 import json
 import os
-import re
 import subprocess
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -22,11 +21,12 @@ import check_py_sizes  # noqa: E402
 import check_ruff  # noqa: E402
 import lint_ratchet  # noqa: E402
 import python_scope  # noqa: E402
+import tests_held  # noqa: E402
 
 CACHE = Path(os.environ.get("HART_REPORT_CARDS_CACHE") or Path.home() / ".cache" / "hart" / "report-cards")
 KINDS = (".py", ".js", ".sh")
 RUFF_RULES = lint_ratchet.RULES
-TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test_", re.M)
+TEST_DEF = tests_held.TEST_DEF
 
 
 class MeasureError(Exception):
@@ -137,7 +137,7 @@ def ruff_counts(ruff: Path, texts: Mapping[str, str]) -> dict[str, dict[str, int
 def code_version() -> str:
     # why: a change to any code that measures a file, or to the ruff rules, must miss the old cache entries
     digest = hashlib.sha1(" ".join(RUFF_RULES).encode())
-    for module in (check_habits, check_py_sizes, python_scope, lint_ratchet):
+    for module in (check_habits, check_py_sizes, python_scope, lint_ratchet, tests_held):
         digest.update(Path(module.__file__).read_bytes())
     digest.update(Path(__file__).read_bytes())
     return digest.hexdigest()[:12]
