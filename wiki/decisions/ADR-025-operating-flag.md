@@ -45,7 +45,7 @@ An architecture review found the flag stopped only agent commands, so a deploy r
 - `HART_DEPLOY_WHILE_OPERATING=1` is the owner's override. `redeploy_commit.sh` passes it to the older commit's deploy.
 - `--dry-run`, `--check-only`, `--stage-only` and the Mac-only install stay open.
 - `pi_quit_panelpro.sh`, `pi_start_panelpro.sh`, `pi_sts_update.sh` and ssh commands stay guarded by the hook only.
-- Tests: `tools/hosts/tests/test_operating.py` and `OperatingFlagRefusal` in `tools/hosts/tests/test_deploy_gates.py`.
+- Tests: `tools/hosts/tests/test_operating.py` and `OperatingFlagRefusal` in `tools/hosts/tests/test_deploy_gates_ship.py`.
 
 ## Amendment 2026-11-28: turnout commands by speed matching and the dispatcher
 
