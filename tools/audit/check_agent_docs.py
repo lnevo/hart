@@ -378,7 +378,7 @@ def agents_grown(before: str | None, now: str | None, reasons: str) -> list[str]
     return [
         f"{ROOT_AGENTS}: {was} words at the base, {words} now (the ax card's root_agents_words); move the new text "
         f"to the folder AGENTS.md, skill or check that holds it, or give the reason on a line starting "
-        f"`AGENTS.md grows:` in the PR body (make ready's BODY_FILE) or a commit message"
+        f"`AGENTS.md grows:` in the PR body (make ready's BODY_FILE)"
     ]
 
 
@@ -396,8 +396,8 @@ def agents_growth() -> list[str]:
         raise AgentDocsError(f"cannot read {ROOT_AGENTS}: {err}") from err
     if len((now or "").split()) <= len((before or "").split()):
         return []
-    log = "\n".join(_git("log", "-z", "--format=%B", f"{base}..HEAD"))
-    return agents_grown(before, now, os.environ.get(BODY_ENV, "") + "\n" + log)
+    # why: the PR body only; CI's depth-2 checkout holds no PR commit but the tip, so a commit message is not read
+    return agents_grown(before, now, os.environ.get(BODY_ENV, ""))
 
 
 def nested_skills(rels: list[str]) -> list[str]:

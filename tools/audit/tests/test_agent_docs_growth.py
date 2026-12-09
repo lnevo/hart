@@ -52,10 +52,14 @@ class GrowthTests(unittest.TestCase):
         ):
             return C.agents_growth()
 
-    def test_the_pr_body_or_a_commit_message_gives_the_reason(self) -> None:
+    def test_the_pr_body_gives_the_reason(self) -> None:
         self.assertEqual(len(self.run_growth("x", "")), 1)
         self.assertEqual(self.run_growth("x", "AGENTS.md grows: R43 is a new safety ruling"), [])
-        self.assertEqual(self.run_growth("x", "", log=["fix\n\nAGENTS.md grows: R43\n"]), [])
+
+    def test_a_commit_message_does_not_since_cis_shallow_checkout_holds_only_the_pr_tip(self) -> None:
+        got = self.run_growth("x", "", log=["fix\n\nAGENTS.md grows: R43\n"])
+        self.assertEqual(len(got), 1)
+        self.assertNotIn("commit message", got[0])
 
     def test_a_push_run_on_main_is_not_held_since_its_pr_was(self) -> None:
         self.assertEqual(self.run_growth("x", "", event="push"), [])
