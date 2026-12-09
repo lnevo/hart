@@ -23,8 +23,13 @@ class Finding(NamedTuple):
     text: str
 
 
-def fix_hint(page: orient_pages.Page, slug: str) -> str:
-    if page.status in ("done", "archived"):
+STRAY = "not directly under the Status line"
+
+
+def fix_hint(page: orient_pages.Page, slug: str, msg: str) -> str:
+    if STRAY in msg:  # why: make close-project removes only the Coordinator line under the Status line
+        return "delete the line by hand"
+    if page.status == "done":
         return f"run make close-project PROJECT={slug}"
     if page.status != "active":
         return "remove the Coordinator line, or set the Status back to active"
@@ -40,8 +45,8 @@ def findings(projects: Path = PROJECTS) -> list[Finding]:
         except (OSError, UnicodeDecodeError) as exc:
             out.append(Finding(rel, f"{rel}: cannot read the page: {exc}"))
             continue
-        hint = fix_hint(page, path.stem)
         for no, msg in page.queue_problems:
+            hint = fix_hint(page, path.stem, msg)
             out.append(Finding(rel, f"{rel}:{no}: {msg}; {hint}" if hint not in msg else f"{rel}:{no}: {msg}"))
     return out
 

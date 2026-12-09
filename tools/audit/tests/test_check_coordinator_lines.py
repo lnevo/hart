@@ -43,26 +43,36 @@ class CoordinatorLinesTest(unittest.TestCase):
         self.assertEqual([], self.found(live="# L\n\nStatus: active\nCoordinator: hart-9f, since 2026-12-08 22:40\n"))
 
     def test_a_closed_page_that_keeps_its_line_fails_with_close_project(self):
-        for status in ("done (2026-12-08)", "archived", "paused (by the owner)"):
+        for status, fix in (
+            ("done (2026-12-08)", "run make close-project PROJECT=data-phase3"),
+            ("paused (by the owner)", "remove the Coordinator line, or set the Status back to active"),
+        ):
             with self.subTest(status):
                 got = self.found(data_phase3=f"# D\n\nStatus: {status}\nCoordinator: hart-0a, since 2026-12-08 21:00\n")
                 self.assertEqual(1, len(got), got)
                 self.assertTrue(got[0].startswith("wiki/projects/data-phase3.md:4: "), got)
-                paused = status.startswith("paused")
-                fix = "remove the Coordinator line" if paused else "run make close-project PROJECT=data-phase3"
                 self.assertIn(fix, got[0])
 
-    def test_a_malformed_line_on_an_active_page_gives_the_form(self):
-        for text in (
-            "Status: active\nCoordinator: hart-0a, since 2026-12-08\n",
-            "Status: active\n\nCoordinator: hart-0a, since 2026-12-08 21:00\n",
-        ):
-            with self.subTest(text):
-                got = self.found(p=text)
+    def test_a_malformed_line_on_a_done_page_still_names_close_project(self):
+        got = self.found(d="Status: done\nCoordinator: hart-0a, since 2026-12-08\n")
+        self.assertEqual(1, len(got), got)
+        self.assertIn("run make close-project PROJECT=d", got[0])
+
+    def test_a_stray_line_is_deleted_by_hand_since_close_project_leaves_it(self):
+        for status in ("done (2026-12-08)", "active"):
+            with self.subTest(status):
+                got = self.found(d=f"Status: {status}\n\nCoordinator: hart-0a, since 2026-12-08 21:00\n")
                 self.assertEqual(1, len(got), got)
-                self.assertTrue(got[0].startswith("wiki/projects/p.md:"), got)
-                self.assertIn(f"the form is: {CHECK.orient_pages.COORDINATOR_FORMAT}", got[0])
-                self.assertEqual(1, got[0].count("the form is"), got)
+                self.assertTrue(got[0].startswith("wiki/projects/d.md:3: "), got)
+                self.assertIn("not directly under the Status line; delete the line by hand", got[0])
+                self.assertNotIn("close-project", got[0])
+
+    def test_a_malformed_line_on_an_active_page_gives_the_form(self):
+        got = self.found(p="Status: active\nCoordinator: hart-0a, since 2026-12-08\n")
+        self.assertEqual(1, len(got), got)
+        self.assertTrue(got[0].startswith("wiki/projects/p.md:2: "), got)
+        self.assertIn(f"the form is: {CHECK.orient_pages.COORDINATOR_FORMAT}", got[0])
+        self.assertEqual(1, got[0].count("the form is"), got)
 
 
 DONE = "# D\n\nStatus: done (2026-12-08)\nCoordinator: hart-0a, since 2026-12-08 21:00\n"
