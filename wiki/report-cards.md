@@ -8,6 +8,8 @@ Every card shows its score as a letter with + or -, the number beside it (owner,
 
 ## Project overall
 
+2026-12-09 (v2 at `08f5693832e5`): A, 9.399, up from 9.305, with the new Privacy and security area at 9.70 (2 open Dependabot alerts).
+
 The scores are a reviewer's judgment, and each one rests on the measurements in the table. Overall: C, 7.5 (2026-10-31, first pass), B-, 8 (2026-10-31, after the gates), B, 8.5 (2026-11-22), A-, 9 (2026-11-27, after the six code-quality waves), A-, 9.2 (2026-12-07 at `05b351e0`, after the process reset, P-L0 to P-L51; the mean of the six areas, 9.17), A-, 9.2 (2026-12-08 at `0956d3fd9`, after the code sweep, S1 to S4; the mean of the six areas, 55.3 / 6 = 9.22).
 
 | Area | 10-31 | 11-22 | 11-27 | 12-07 | 12-08 | Measured on 2026-12-08 at `0956d3fd9` |
@@ -60,6 +62,8 @@ How to measure again:
 - The Python file and test counts were not taken exactly as on 11-22, so treat those as approximate.
 
 ## Code quality
+
+2026-12-09 (v2 at `08f5693832e5`): A, 9.495 (grade point 3.798), 0.005 under 12-08's 9.5.
 
 Line-weighted average over the graded source files, parked code left out. Owner, 2026-11-27: "leave parked code out of the report card. It shouldn't count against the grade: not in the line-weighted average, not in the C/D counts, not in 'files read'. Show parked files apart (listed, not graded) so they don't vanish from view." Parked means everything under `jmri/layouts/hart/parked/` plus scripts that serve only the parked features (`hartlib.parked.PARKED`: nx, dispatcher, uss), such as `gen_ctc_track_plan.py`, `uss_switch_only_columns.py`, `nx_contract.py`, `reconcile_dispatcher_stations.py` and `ctc_logic_smoke.py`, each confirmed from its callers. A mixed file (`check_bean_comments.py`: live `main()` plus parked USS rules) is graded. Every card brief excludes parked files from the stats and adds a "Parked, not graded" list. Detail per wave, the owner's rulings and the files still at C+ are on [code-quality-wave](../archive/history/wiki/projects/code-quality-wave.md); the card with every file is https://claude.ai/artifact/2feCxg41LpAFfoP3e6Z8nE ("After wave 6 (final)").
 
@@ -127,6 +131,8 @@ How to measure again:
 
 ## Data
 
+2026-12-09 (v2 at `08f5693832e5`): A+, 9.728, up from 9.528: live drift is clean on every kind (the STS seed retired, #1986).
+
 The data review of 2026-11-25 set seven priorities for a long-term data plan; [ADR-039](decisions/ADR-039-data-masters-in-git.md) took them on, and the [data-masters](projects/data-masters.md) lanes did phase 1. Rescored on 2026-11-27 at `c948929a`: about 8 of 10 (B-), against roughly 4 (F) before ADR-039 (the first review gave no number). Rescored on 2026-12-07 at `05b351e0`, after the process reset (P-L0 to P-L51): B, 8.5, a judgment above the 7.4 mean of the seven areas. Rescored on 2026-12-08 at `600adf58`, after data phase 2 ([data-phase2](projects/data-phase2.md), lanes G1 to G10): B+, 8.7. The mean of the seven areas is 8.7 (61.0 / 7); the card stays on it because the two areas left undone on purpose (6, dropped by the owner on 12-08, and 7) already carry their as-intended 9 in that mean, and drift (4) is part done and still open. Rescored on 2026-12-08 at `afa746da`, after data phase 3 (drift for every kind and the live mode, owner decisions applied, H0 to H7): A-, 9.1, the mean of the seven areas (64.0 / 7 = 9.14). Area 4 (drift) rose from 6 to 9; the other six are unchanged. A first pass scored area 4 at 8 on the belief that `make drift` read only repo snapshots; [`docs/data/drift.md`](../docs/data/drift.md) documents `make drift LIVE=1`, so area 4 was measured again against the live Pi and STS.
 
 `report_cards_page.py slippage` prints no SLIP line for this card: A- 9.1 against B+ 8.7 (+0.4). No area went down.
@@ -192,6 +198,8 @@ How to measure again:
 - `make drift` for what the drift reports cover.
 
 ## Website UX
+
+2026-12-09 (v2 at `08f5693832e5`, ux-2): A-, 9.125, up from the scaled 9.07: Links 9.5 after the alt text (#1995).
 
 From 2026-12-09 the card is scored with the stricter rubric ux-2 (`tools/agent/ux_rubric_2.toml`), and every earlier point in `scores.json` is scaled by 0.9478, the ux-2 card (9.070) over the ux-1 card (9.570) of one full run, so the chart reads on one scale. The scores below are as first scored, before scaling.
 
@@ -348,6 +356,8 @@ How to measure again:
 - Content and value: one `site-reviewer` with the first-time reader and historian lens, site-wide, scored per audience (first-time visitor, crew member, model railroader, local historian), with claims checked against sources and conflicts between pages counted (owner, 2026-11-28). Every claim and conflict in the fixed checklist `tools/agent/ux_content.toml` is answered by its id.
 
 ## Agent experience
+
+2026-12-09 (v2 at `08f5693832e5`): A-, 9.254, down from 9.381: a second skill over 1,000 words, orient slower (9.97 to 9.65), more worktrees open.
 
 How sessions and subagents work in the repo. A-, 9 on 2026-12-08 at `380f9857`, after the AX uplift (AX-L1 to AX-L5); see the first table below. Before it, B+, 8.9 on 2026-12-07 at `be7cb45a`, after the scores uplift (S-L1 to S-L17). Before that, measured B, 8.65 on 2026-12-07 (not published; the card stays B+, 8.8) at `793dd77b5`, after the process reset (P-L0 to P-L53) and its sweep, down from B+, 8.8; see the 12-07 table below. It replaces 8.25, measured that morning at `05b351e0` before the sweep and never published. Earlier: B, 8.5 on 2026-11-27 (a review before the [cleanup](../archive/history/wiki/projects/ax-cleanup.md)); 8.5 on 2026-11-28 at `27e6f052` after #1388, refreshed in place to 8.3 at 04:20 on `06ddaddc` after #1392, #1396, #1397 and #1399, and again at 11:45 on `50a8b5ea` after the [follow-ups](../archive/history/wiki/projects/followups-handoff.md) (#1404, #1405, #1407, #1413, #1414), still 8.3 (B), then 8.5 (B) at 13:00 on `27f1d76c` after the AX round (#1419 to #1421, #1423, #1424), then 8.8 (B+) at 14:35 on `64f76a2d` after the process-budget round (#1428, #1432, #1435), from a `repo-auditor` (owner, 2026-11-28: the chart keeps one 11-28 point, 8.8; the 00:49 to 13:00 scores are on this page only) (the 7.5 point of the same day was removed in #1390; the owner took the 11:45 8.3 off the chart as an exception for this card, 2026-11-28, so 11-28 shows one point, 8.5).
 
