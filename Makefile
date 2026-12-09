@@ -74,8 +74,8 @@ skill-evals:  ## By hand only, costs model calls: ask Claude which skill or agen
 report-cards:  ## The report cards measured from code with proposed scores (tools/agent/report_cards_rubric.toml), written to ~/.cache/hart/report-cards/proposed-<commit>.json (the run's last line names it) for the rescore workflow; never writes scores.json: make report-cards [COMMIT=origin/main] [CALIBRATE=1]
 	@python3 tools/agent/report_cards.py $(if $(CALIBRATE),calibrate,--commit $(if $(COMMIT),$(COMMIT),HEAD))
 
-ux-measure:  ## Website UX areas scored by fixed rules (tools/agent/ux_rubric.toml) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1]; on the Windows box: make remote CMD="make ux-measure"
-	@python3 tools/agent/ux_measure.py --commit '$(or $(COMMIT),HEAD)' $(if $(BASE),--base '$(BASE)') $(if $(PAGES),--pages $(PAGES)) $(if $(filter 1 yes true,$(FRESH)),--fresh) $(if $(filter 1 yes true,$(JSON)),--json)
+ux-measure:  ## Website UX areas scored by fixed rules (tools/agent/ux_rubric.toml) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-2] (ux-2: the stricter rules of tools/agent/ux_rubric_2.toml, written to ux2-*.json); on the Windows box: make remote CMD="make ux-measure"
+	@python3 tools/agent/ux_measure.py --commit '$(or $(COMMIT),HEAD)' $(if $(BASE),--base '$(BASE)') $(if $(PAGES),--pages $(PAGES)) $(if $(filter 1 yes true,$(FRESH)),--fresh) $(if $(filter 1 yes true,$(JSON)),--json) $(if $(RUBRIC),--rubric '$(RUBRIC)')
 
 orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
 	@python3 tools/ops/orient.py

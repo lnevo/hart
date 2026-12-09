@@ -30,11 +30,16 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent")
 import report_card_measures  # noqa: E402
 import ux_cdp  # noqa: E402
+import ux_contrast  # noqa: E402
 import ux_pages  # noqa: E402
+import ux_strict  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
 HERE = REPO / "tools/agent"
 RUBRIC = HERE / "ux_rubric.toml"
+VERSIONS = {"ux-1": RUBRIC, "ux-2": HERE / "ux_rubric_2.toml"}
+PREFIX = {"ux-1": "ux", "ux-2": "ux2"}
+HTTP_WORKERS = 8  # why: link checks are HTTP only; --workers sizes the Chrome tabs
 PROBE = HERE / "ux_probe.js"
 CACHE = Path(os.environ.get("HART_UX_CACHE") or Path.home() / ".cache" / "hart" / "ux-measure")
 BASE = "https://www.hartrailroad.com"
@@ -70,6 +75,16 @@ def load_rubric(path: Path = RUBRIC) -> dict[str, Any]:
         return tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as err:
         raise UxError(f"{path}: {err}") from err
+
+
+def rubric_for(version: str) -> dict[str, Any]:
+    base = load_rubric()
+    if version not in VERSIONS:
+        raise UxError(f"no rubric {version}; known: {', '.join(VERSIONS)}")
+    if version == base["version"]:
+        return base
+    over = load_rubric(VERSIONS[version])
+    return {**base, "version": over["version"], "ladders": over["ladders"], "areas": over["areas"]}
 
 
 def ladder(steps: list[list[float]], share: float) -> float:
@@ -113,13 +128,22 @@ def run_axe(tab: ux_cdp.Tab, axe: str, tags: list[str]) -> dict[str, Any]:
         ".then((r) => ({violations: r.violations.map((v) => ({id: v.id, nodes: v.nodes.length,"
         " sample: v.nodes.slice(0, 3).map((n) => n.target.join(' '))})),"
         " contrast: ((r.incomplete.find((v) => v.id === 'color-contrast') || {nodes: []}).nodes)"
-        ".map((n) => ((n.any[0] || {}).data || {}).messageKey || 'other')}))"
+        ".map((n) => ({key: ((n.any[0] || {}).data || {}).messageKey || 'other', target: n.target}))}))"
     ) % json.dumps(tags)
     got = tab.eval(expr, wait=True, timeout=180)
     reasons: dict[str, int] = {}
-    for key in got["contrast"]:
-        reasons[key] = reasons.get(key, 0) + 1
-    return {"violations": got["violations"], "contrast_incomplete": reasons}
+    for node in got["contrast"]:
+        reasons[node["key"]] = reasons.get(node["key"], 0) + 1
+    return {
+        "violations": got["violations"],
+        "contrast_incomplete": reasons,
+        "nodes": [n["target"] for n in got["contrast"]],
+    }
+
+
+def contrast(tab: ux_cdp.Tab, got: dict[str, Any]) -> dict[str, Any]:
+    # why: the pixels are read whichever rubric scores the run, so one cached run serves ux-1 and ux-2
+    return ux_contrast.sample(tab, got.pop("nodes"))
 
 
 def doc_status(tab: ux_cdp.Tab) -> int:
@@ -136,13 +160,15 @@ def measure_page(browser: ux_cdp.Browser, url: str, probe: str, axe: str, rubric
         time.sleep(run["settle_s"])
         arrival = ux_cdp.transferred(tab.network())
         tab.eval(probe)
+        out["vitals"] = tab.eval("__ux.vitals()", wait=True)
         tab.eval("__ux.scrollThrough()", wait=True)
         time.sleep(run["after_scroll_settle_s"])
         out["weight"] = {"arrival": arrival, "after_scroll": ux_cdp.transferred(tab.network())}
         out["bad_requests"] = [[u, s] for u, s, _ in ux_cdp.responses(tab.network()) if s >= 400]
-        for rule in ("layout", "nav", "links", "consistency", "keyboard", "taps"):
+        for rule in ("layout", "nav", "links", "consistency", "keyboard", "taps", "opening", "images", "outbound"):
             out[rule] = tab.eval(f"__ux.{rule}()")
         out["axe"] = {str(run["mobile_width"]): run_axe(tab, axe, tags)}
+        out["contrast"] = {str(run["mobile_width"]): contrast(tab, out["axe"][str(run["mobile_width"])])}
     finally:
         tab.close()
     tab = browser.tab(run["desktop_width"], False)
@@ -152,6 +178,7 @@ def measure_page(browser: ux_cdp.Browser, url: str, probe: str, axe: str, rubric
         tab.eval(probe)
         out["keyboard_desktop"] = tab.eval("__ux.keyboard()")
         out["axe"][str(run["desktop_width"])] = run_axe(tab, axe, tags)
+        out["contrast"][str(run["desktop_width"])] = contrast(tab, out["axe"][str(run["desktop_width"])])
     finally:
         tab.close()
     tab = browser.tab(run["mobile_width"], True, scripts=False)
@@ -335,6 +362,8 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
     if d["status"] != 200:
         out["links"].append(f"page status {d['status']}")
     out["links"] += [f"{s} {u}" for u, s in d["bad_requests"]] + [f"broken link {b}" for b in broken]
+    if rubric["version"] == "ux-2":
+        ux_strict.add_faults(d, linked, rubric, out)
     return out
 
 
@@ -352,7 +381,11 @@ def score(pages: Mapping[str, dict[str, Any]], linked: Mapping[str, Any], rubric
             measured = f"{bad} of {total} tap targets fail on {len(failing)} of {len(per)} pages"
         elif key == "weight":
             share = min(100.0, 100 * sum(len(f) for f in failing.values()) / n)
-            measured = f"{len(failing)} of {len(per)} pages over {spec['budget_kb']} KB after scroll"
+            measured = (
+                f"{len(failing)} of {len(per)} pages over {spec['budget_kb']} KB after scroll"
+                if rubric["version"] == "ux-1"
+                else f"{sum(len(f) for f in failing.values())} faults on {len(failing)} of {len(per)} pages"
+            )
         else:
             share = 100 * len(failing) / n
             measured = f"{len(failing)} of {len(per)} pages fail"
@@ -376,7 +409,12 @@ def contrast_note(pages: Mapping[str, dict[str, Any]]) -> dict[str, int]:
 
 def code_version() -> str:
     digest = hashlib.sha1()
-    for path in (Path(__file__), RUBRIC, PROBE, HERE / "ux_cdp.py", HERE / "ux_pages.py"):
+    for path in (
+        Path(__file__),
+        *VERSIONS.values(),
+        PROBE,
+        *(HERE / f"ux_{m}.py" for m in ("cdp", "pages", "contrast", "strict")),
+    ):
         digest.update(path.read_bytes())
     return digest.hexdigest()[:12]
 
@@ -425,7 +463,8 @@ def measure(
 
 
 def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | None, dict[str, Any]]:
-    rubric = load_rubric()
+    version = getattr(args, "rubric", "ux-1")
+    rubric = rubric_for(version)
     commit = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "--verify", f"{args.commit}^{{commit}}"],
         capture_output=True,
@@ -439,15 +478,22 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
     # why: a deploy changes the site, not the commit; the key holds the served pages so a cached run is of this site
     site = site_digest(args.base, every, args.workers)
     key = hashlib.sha1(json.dumps([code_version(), args.base, every, site]).encode()).hexdigest()[:10]
-    out_path = CACHE / f"ux-{commit[:12]}-{key}.json"
-    if site and out_path.is_file() and not args.fresh:
-        cached = json.loads(out_path.read_text(encoding="utf-8"))
+    # why: report_cards_v2_measures.ux reads the newest ux-*.json, so a run under another rubric has its own prefix
+    names = {v: CACHE / f"{PREFIX[v]}-{commit[:12]}-{key}.json" for v in VERSIONS}
+    out_path = names[version]
+    # why: every rubric scores the same page measurements, so a run under one rubric serves the others
+    hit = next((n for n in (out_path, *names.values()) if n.is_file()), None)
+    if site and hit and not args.fresh:
+        cached = json.loads(hit.read_text(encoding="utf-8"))
         # why: link targets are not in the key, so they are checked again and the areas scored again
         pages = {p: {k: v for k, v in d.items() if k != "faults"} for p, d in cached["pages"].items()}
         log("pages from the cache; links checked again")
     else:
         pages = measure(every, args.base, rubric, args.workers, log)
-    linked = check_links({p: d for p, d in pages.items() if "error" not in d}, args.base, args.workers, rubric["run"])
+    measured = {p: d for p, d in pages.items() if "error" not in d}
+    linked = check_links(measured, args.base, args.workers, rubric["run"])
+    if version != "ux-1":
+        linked.update(ux_strict.check_outbound(measured, linked["status"], rubric["areas"]["links"], HTTP_WORKERS))
     scored = score(pages, linked, rubric)
     result = {
         "commit": commit,
@@ -455,6 +501,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         "site": site,
         "code": code_version(),
         "axe": rubric["axe"]["version"],
+        "rubric": version,
         "slices": {str(n): ps for n, ps in slices.items()},
         "areas": scored["areas"],
         "mean_of_eight": scored["mean_of_eight"],
@@ -464,8 +511,14 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         "unreached": unreached(linked),
         "pages": {p: {**d, "faults": scored["faults"][p]} for p, d in pages.items()},
     }
-    # why: a page not measured or read, or a link not reached, may pass on the next run; a cached copy would repeat it
-    if result["errors"] or result["unreached"] or site is None:
+    if version != "ux-1":
+        old = score(pages, linked, rubric_for("ux-1"))
+        result["ux-1"] = {"areas": old["areas"], "mean_of_eight": old["mean_of_eight"]}
+        result.update(ux_strict.summary(measured, linked, rubric))
+        result["external"] = linked.get("external", {})
+    # why: a page not measured or read, or a link (or external link) not reached, may pass next run; a cache would repeat it
+    silent = any(s == 0 for s, _ in linked.get("external", {}).values())
+    if result["errors"] or result["unreached"] or site is None or silent:
         return None, result
     CACHE.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".tmp")
@@ -481,7 +534,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pages", nargs="*", help="measure these paths instead of the slices")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--fresh", action="store_true", help="measure again even when this commit is cached")
+    ap.add_argument("--keep", type=Path, help="also write the whole result here, cached or not")
     ap.add_argument("--json", action="store_true", help="print the areas as JSON")
+    ap.add_argument("--rubric", choices=sorted(VERSIONS), default="ux-1", help="score by this rubric (default ux-1)")
     a = ap.parse_args(argv)
     try:
         path, result = run(a, lambda m: print(m, file=sys.stderr, flush=True))
@@ -489,18 +544,44 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ux_measure: {err}", file=sys.stderr)
         return 1
     if a.json:
-        keep = ("commit", "base", "axe", "areas", "mean_of_eight", "contrast_incomplete", "errors", "unreached")
-        print(json.dumps({k: result[k] for k in keep}, indent=1))
+        keep = (
+            "commit",
+            "base",
+            "axe",
+            "rubric",
+            "areas",
+            "mean_of_eight",
+            "contrast_incomplete",
+            "errors",
+            "unreached",
+        )
+        extra = ("ux-1", "contrast_sampled", "vitals", "external_links", "external_refused")
+        out = {k: result[k] for k in (*keep, *extra) if k in result}
+        if "reading_ease" in result:
+            out["reading_ease_median"] = result["reading_ease"]["median"]
+        print(json.dumps(out, indent=1))
     else:
         for area in result["areas"]:
             print(f"{area['score']:>4}  {area['area']}: {area['measured']}")
         print(
             f"mean of the eight: {result['mean_of_eight']}; colour contrast axe left undecided: {result['contrast_incomplete']}"
         )
+        if "ux-1" in result:
+            old = {a["key"]: a["score"] for a in result["ux-1"]["areas"]}
+            print(f"under ux-1: {old}, mean {result['ux-1']['mean_of_eight']}")
+            print(f"contrast from pixels: {result['contrast_sampled']}; Chrome vitals: {result['vitals']}")
+            print(f"reading ease of the opening prose, median: {result['reading_ease']['median']}")
+            print(f"external links: {result['external_links']}; refused, not scored: {result['external_refused']}")
         for p, e in result["errors"].items():
             print(f"not measured: {p}: {e}")
     for u in result.get("unreached", []):
         print(f"not reached: {u}")
+    for u, (s, _) in sorted(result.get("external", {}).items()):
+        if s == 0:
+            print(f"external, no answer: {u}")
+    if a.keep:
+        a.keep.write_text(json.dumps(result, indent=1, sort_keys=True), encoding="utf-8")
+        print(f"kept {a.keep}")
     if path is None:
         print("not cached: a page was not measured or read, or a link not reached; the next run measures again")
     else:
