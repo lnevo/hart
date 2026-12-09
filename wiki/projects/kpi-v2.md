@@ -79,7 +79,7 @@ The backfill matches the direction of v1 at every step, and it shows two places 
 - Backfill: none. v2 starts at the switch; v1 keeps its history as scored.
 - Switch: done on 2026-12-08 (local date). `report_cards_v2.py record` appended the first v2 points: project 9.305, data 9.528, UX 9.57, agent experience 9.381 (code 9.500 equals that day's last score, so no point). Measures and rubric are kept under `docs/report-cards/`, and `report_cards_page.py check` recomputes every v2 point. The rescore steps in the dashboard skill now run v2.
 - Project and data history: stored unrounded (#1977), as Website UX already is (#1973).
-- The 4 STS cars: already in the car master. Drift counts them as extra because it skips MOW cars on the STS side, while the seed sends them by `mow_equipment`. That fix is open (see the data-lane report in the session).
+- The 4 STS cars: already in the car master. Drift counts them as extra because it skips MOW cars on the STS side, while the seed sends them by `mow_equipment`. That fix is open: [data-phase3](data-phase3.md), Left for later.
 
 ## Decisions asked on 2026-12-08
 

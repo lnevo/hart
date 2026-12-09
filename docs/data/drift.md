@@ -75,7 +75,7 @@ These are expected. The report lists them every run. None is a fault in the tool
 | Kind | Drift | Why |
 |------|-------|-----|
 | waybill | Shenango's 7 cards (89 to 95) are compared at industry level: no Shenango track text or spots. | STS keeps Shenango as one location. K-1, K-2, McKees Rocks and McKeesport are placeholder names that change as the upper level is finished. The side's note says so. |
-| car (live STS) | 4 STS cars are not in the master: CO 377700, COST 1, COW 86, MOW 0017. | The owner decides whether each joins the master or leaves STS. |
+| car (live STS) | 4 STS cars counted as not in the master: CO 377700, COST 1, COW 86, MOW 0017. | All four are in the master; drift does not expect MOW cars on the STS side, while the seed sends them by `mow_equipment` ([data-phase3](../../wiki/projects/data-phase3.md), Left for later). |
 
 Left out since 2026-12-08, and named in each side's note: the staging towns McKees Rocks and McKeesport (industry and spot), the CC inventory descriptions of labels already printed (waybill), and the 11 master cars not ready for STS (car): the 10 freight cars with no photo yet, and HART 1776, whose `image_metadata.csv` row has no `roster_id`, so the seed does not find its photo. HART 1776 stays out of STS until it has a real number; 1776 is a placeholder that is not on the car.
 

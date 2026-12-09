@@ -135,7 +135,8 @@ def record_points(got: Mapping[str, Any], cards: Mapping[str, Any], prov: Mappin
         }
         text = append(text, card, point)
         done.append(f"{card} {point['value']}")
-    SCORES.write_text(text, encoding="utf-8")
+    if done:
+        SCORES.write_text(text, encoding="utf-8")
     return done
 
 
@@ -156,7 +157,11 @@ def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
             if provenance(got, digest) != prov:
                 problems.append(f"{where}: the kept measures or rubric do not match the provenance {prov}")
                 continue
-            value = score(flat(got), rubric)[cat["id"]]["value"]
+            card = score(flat(got), rubric).get(cat["id"])
+            if card is None:
+                problems.append(f"{where}: {cat['id']} is not one of the v2 cards {CARDS}")
+                continue
+            value = card["value"]
             if value is None or round(value, 3) != s["value"]:
                 problems.append(f"{where}: stored {s['value']}, the kept measures and rubric give {value}")
     return problems
@@ -202,8 +207,10 @@ def main(argv: list[str] | None = None) -> int:
     show(cards)
     print(f"wrote {path}; provenance {rec['provenance']}")
     if args.command == "record":
-        keep(got, RUBRIC, rec["provenance"])
-        print("recorded in scores.json: " + ", ".join(record_points(got, cards, rec["provenance"], args.label)))
+        done = record_points(got, cards, rec["provenance"], args.label)
+        if done:
+            keep(got, RUBRIC, rec["provenance"])
+        print("recorded in scores.json: " + (", ".join(done) or "no point (none complete, or none higher today)"))
     return 0
 
 

@@ -12,7 +12,7 @@ Rescore at most monthly, or when the owner asks (owner, 2026-11-29); not at a wa
 4. Run `python3 tools/agent/report_cards_page.py slippage`. A line starting `SLIP` is a drop: say it to the owner with the area that fell.
 5. Merge the PR. The status portal shows the new score within a minute; there is no page to refresh (ADR-040 amendment of 2026-11-30).
 
-Scores before the switch (2026-12-09) are v1, a reviewer's judgment on measurements; they stay as scored. The code card takes the automatic grader's grade point as measured, times 2.5 for the 10-point scale, with nothing else added or taken off (R57).
+Points without `method: v2` (everything before the switch on 2026-12-08) are v1, a reviewer's judgment on measurements; they stay as scored. The code card takes the automatic grader's grade point as measured, times 2.5 for the 10-point scale, with nothing else added or taken off (R57).
 
 ## The portal and the earlier dashboards
 
