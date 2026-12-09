@@ -42,7 +42,6 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import contextlib
 import os
 import re
 import shlex
@@ -50,7 +49,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from types import ModuleType
 from pathlib import Path
@@ -76,6 +75,8 @@ from ready_text import (  # noqa: E402,F401
     PrView,
     ReadyError,
     Request,
+    BODY_ENV,
+    body_env,
     check_update,
     without_unpushed_update,
     drop_body_file,
@@ -130,7 +131,6 @@ CHECKS = (
     Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
 )
-BODY_ENV = "HART_PR_BODY"
 DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
 UX_CHANGED = Step(
     "ux changed pages", ("python3", "tools/agent/ux_changed.py"), only_if_changed="www/", show_output=True
@@ -592,9 +592,10 @@ def gh_with_body(
         os.unlink(f.name)
 
 
-def update_body(repo: Path, tools: Tools, text: PrText, found: PrView, head: str) -> None:
-    """Add BODY or BODY_FILE to the description of `found` (the branch's open PR, from open_pr_of) under an Update
-    heading, or replace the description with it (REPLACE_BODY=1). The draft note stays while the PR is a draft."""
+def edit_open_pr(repo: Path, tools: Tools, text: PrText, branch: str, head: str) -> bool:
+    found = open_pr_of(repo, tools, branch)
+    if not found or not text.req.body.strip():
+        return False
     kept = without_unpushed_update(check_update(text.req, found, text.attribution, text.name_check), head, found.oid)
     before = f"{kept}\n\n## Update {tools.clock()} ({head[:12]})\n\n" if kept else ""
     body = pr_body(text.req, text.kind, text.attribution, found.draft, before)
@@ -602,26 +603,6 @@ def update_body(repo: Path, tools: Tools, text: PrText, found: PrView, head: str
     if done.returncode != 0:
         raise ReadyError(f"gh pr edit failed:\n{done.stdout}{done.stderr}")
     tools.say(f"PR #{found.number}: description {'added to' if kept else 'replaced'} with BODY/BODY_FILE")
-
-
-@contextlib.contextmanager
-def body_env(body: str) -> Iterator[None]:
-    saved = os.environ.get(BODY_ENV)
-    os.environ[BODY_ENV] = body
-    try:
-        yield
-    finally:
-        if saved is None:
-            os.environ.pop(BODY_ENV, None)
-        else:
-            os.environ[BODY_ENV] = saved
-
-
-def edit_open_pr(repo: Path, tools: Tools, text: PrText, branch: str, head: str) -> bool:
-    found = open_pr_of(repo, tools, branch)
-    if not found or not text.req.body.strip():
-        return False
-    update_body(repo, tools, text, found, head)
     return True
 
 
@@ -712,8 +693,6 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("MSG or TITLE holds the private name")
     attribution = read_attribution(repo)
     tools.say(attribution.source)
-    # the PR is opened, or its description updated, at the end: check the text before the long steps
-    # why: the checks read BODY_ENV; an open PR's kept description counts too, as CI reads the whole body
     with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
         touched = commit_and_check(repo, tools, req, branch, attribution)
     head = git(repo, "rev-parse", "HEAD")
@@ -733,12 +712,11 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
     log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
-    number, url, updated = open_pr(repo, tools, text, branch, draft)
-    updated = updated or edited
+    number, url, _ = open_pr(repo, tools, text, branch, draft)
     tracked = lambda file: bool(git_paths(repo, "ls-files", "--", str(file)))  # noqa: E731
     if dropped := drop_body_file(repo, req.notes[0] if req.notes else "", tracked):
         tools.say(dropped)
-    return Shipped(number, url, head, log, gate, draft, updated)
+    return Shipped(number, url, head, log, gate, draft, edited)
 
 
 def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[str]) -> tuple[str, bool]:

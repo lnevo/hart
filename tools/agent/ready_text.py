@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import contextlib
+import os
 import re
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
 
+BODY_ENV = "HART_PR_BODY"
 BODY_SUFFIXES = (".md", ".txt")
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
@@ -153,6 +156,19 @@ def kept_description(description: str, attribution: Attribution) -> str:
     while lines and (not lines[-1].strip() or lines[-1].strip() in own or FOOTER_LINE.search(lines[-1].strip())):
         lines.pop()
     return "\n".join(lines).strip()
+
+
+@contextlib.contextmanager
+def body_env(body: str) -> Iterator[None]:
+    saved = os.environ.get(BODY_ENV)
+    os.environ[BODY_ENV] = body
+    try:
+        yield
+    finally:
+        if saved is None:
+            os.environ.pop(BODY_ENV, None)
+        else:
+            os.environ[BODY_ENV] = saved
 
 
 def without_unpushed_update(kept: str, head: str, pushed: str) -> str:
