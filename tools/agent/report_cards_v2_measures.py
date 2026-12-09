@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -25,6 +26,7 @@ READERS = re.compile(r"load_workbook|read_excel")
 MEMORY = Path.home() / ".claude/projects/-Users-lnevo-hart/memory"
 LEFTOVER_AFTER = timedelta(hours=24)
 UNPROMPTED_AFTER = timedelta(hours=1)
+UNTIMED_AFTER = timedelta(hours=1)
 
 
 def run(cmd: list[str], cwd: Path, timeout: int = 600) -> str:
@@ -321,9 +323,14 @@ def machine(root: Path) -> dict[str, float]:
 def housekeeping(root: Path, now: datetime) -> dict[str, float]:
     # why: a read that fails leaves its measure out, so the card is incomplete rather than clean
     got: dict[str, float] = {}
+    actual = worktree_paths(root)  # why: read before the sweep, so a worktree made during it is not counted
     entries = sweep_entries(root)
-    if entries is not None:
-        got["worktree_leftovers"] = worktree_leftovers(entries, now)
+    if entries is not None and actual is not None:
+        missing = unaccounted(entries, actual)
+        got["worktree_leftovers"] = worktree_leftovers(entries, now, actual)
+        got["worktrees_unaccounted"] = len(missing)
+        for path in missing:
+            print(f"worktrees_unaccounted: the sweep left out {path}", file=sys.stderr)
     progress = progress_leftovers(root, now)
     if progress is not None:
         got["progress_leftovers"] = progress
@@ -348,16 +355,61 @@ def sweep_entries(root: Path) -> list[Any] | None:
     return entries
 
 
-def worktree_leftovers(entries: list[Any], now: datetime) -> int:
-    count = 0
+def worktree_leftovers(entries: list[Any], now: datetime, actual: Mapping[str, datetime | None] | None = None) -> int:
+    # why: a worktree the sweep does not name is a leftover it cannot see (hk-merged-note, 2026-12-09)
+    actual = actual or {}
+    count = len(unaccounted(entries, actual))
     for e in entries:
         if not isinstance(e, Mapping):
             continue
         if e.get("action") == "kept":
             count += 1
-        elif e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER:
-            count += 1
+        elif e.get("action") == "waiting":
+            since = _when(e.get("since"))
+            changed = actual.get(_real(e.get("path")))
+            if (since and now - since > LEFTOVER_AFTER) or (not since and changed and now - changed > UNTIMED_AFTER):
+                count += 1
     return count
+
+
+def unaccounted(entries: list[Any], actual: Mapping[str, datetime | None]) -> list[str]:
+    named = {_real(e.get("path")) for e in entries if isinstance(e, Mapping)}
+    return sorted(path for path in actual if path not in named)
+
+
+def worktree_paths(root: Path) -> dict[str, datetime | None] | None:
+    # why: git's list and the folder are the ground truth the sweep's report is checked against
+    try:
+        common = run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root, 30)
+        listed = run(["git", "worktree", "list", "--porcelain"], root, 30)
+    except (OSError, subprocess.SubprocessError):
+        common = listed = ""
+    if not common.strip() or not listed.startswith("worktree "):
+        print("worktree_leftovers: not measured: git could not list the worktrees", file=sys.stderr)
+        return None
+    home = _real(Path(common.strip()).parent / ".claude/worktrees")
+    paths = {_real(line[len("worktree ") :]) for line in listed.splitlines() if line.startswith("worktree ")}
+    paths = {p for p in paths if p.startswith(home + os.sep)}
+    if Path(home).is_dir():
+        paths |= {_real(p) for p in Path(home).iterdir() if not p.name.startswith(".")}
+    return {p: _last_change(Path(p)) for p in paths}
+
+
+def _real(raw: Any) -> str:
+    return os.path.realpath(str(raw)) if raw else ""
+
+
+def _last_change(path: Path) -> datetime | None:
+    # why: the folder, HEAD and index change with use; HEAD and index sit in the gitdir a worktree's .git file names
+    found = [path]
+    try:
+        if (path / ".git").is_file():
+            gitdir = Path((path / ".git").read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+            found += [gitdir / "HEAD", gitdir / "index"]
+        stamps = [f.stat().st_mtime for f in found if f.exists()]
+    except (OSError, IndexError, ValueError):
+        return None
+    return datetime.fromtimestamp(max(stamps), UTC) if stamps else None
 
 
 def _when(raw: Any) -> datetime | None:
