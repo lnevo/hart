@@ -260,6 +260,8 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # the agent-doc cells it checks are in the wiki (home.md, the decisions, pipelines, projects)
     # and check_agent_docs.py's PATTERNS hold .claude/**, the skills and subagents included
     "unit-guards test_agent_docs_cells": ("wiki/**/*", *AGENT_DOCS),
+    # why: its repo case counts every root skill's words (check_agent_docs.long_skills)
+    "unit-guards test_agent_docs_skill_words": AGENT_DOCS,
     # check_ai_speak.DEFAULT_GLOBS (a test keeps the two the same): it lists their folders and fails a glob that
     # matches nothing
     "unit-guards test_ai_speak": (

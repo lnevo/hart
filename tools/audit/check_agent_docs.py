@@ -14,6 +14,8 @@ keywords (LAND_STEP_WORDS: land-wait, auto-merge, match-head-commit). The histor
 exempts are exempt here too.
 A fourth rule fails a skill or agent whose frontmatter description differs from the base (ratchet_base.resolve) and is
 over MAX_DESCRIPTION_WORDS words; an unchanged description passes whatever its length.
+A fifth rule fails a root skill (.claude/skills/<name>/SKILL.md) over MAX_SKILL_WORDS words, counted with the ax
+card's words() (tools/agent/report_cards_v2_measures.py) so the card and the check agree; no PR body lets one pass.
 
 `references()` is the one parser for what an agent doc points at; the pipeline
 map (tools/ops/agent_docs_map.py) draws its "points to" links from it too.
@@ -38,6 +40,10 @@ from hartlib.files import GitError, tracked_files  # noqa: E402
 hartlib.root.use("tools/audit")
 import ratchet_base  # noqa: E402
 
+# why: appended, not put first, so no module in tools/agent/ shadows one in tools/audit/
+sys.path.append(str(hartlib.root.REPO_ROOT / "tools/agent"))
+import report_cards_v2_measures as card_measures  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
 # The tracked files it reads, as git globs (** crosses folders, * does not): the agent docs (PATTERNS, less EXCLUDED)
 # and the Markdown files the cell rule covers (CELL_GLOBS, less the exempt history). The step's quiet_inputs in
@@ -57,6 +63,7 @@ ROOT_SKILL = re.compile(r"\.claude/skills/[^/]+/SKILL\.md")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.S)
 DESCRIPTION = re.compile(r"^description:[ \t]*(.*(?:\n[ \t]+.*)*)", re.M)
 MAX_DESCRIPTION_WORDS = 60
+MAX_SKILL_WORDS = 1000  # the ax card's skills_over_1000_words
 ROOT_AGENTS = "AGENTS.md"
 BODY_ENV = "HART_PR_BODY"
 GROWS = re.compile(r"^[ \t]*AGENTS\.md grows:[ \t]*\S", re.M)
@@ -412,6 +419,26 @@ def nested_skills(rels: list[str]) -> list[str]:
     ]
 
 
+def long_skills(rels: list[str], root: Path = ROOT) -> list[str]:
+    out = []
+    for rel in rels:
+        if not ROOT_SKILL.fullmatch(rel):
+            continue  # nested_skills fails a skill outside .claude/skills/
+        if not (root / rel).is_file():
+            raise AgentDocsError(f"cannot read {rel}: no such file")
+        try:
+            words = card_measures.words(root / rel)
+        except OSError as err:
+            raise AgentDocsError(f"cannot read {rel}: {err}") from err
+        if words > MAX_SKILL_WORDS:
+            out.append(
+                f"{rel}: {words} words, over {MAX_SKILL_WORDS} (the ax card's skills_over_1000_words); move "
+                f"detail into a reference file beside it and link it, as coordinate/one-off.md and "
+                f"dashboard/portal.md do"
+            )
+    return out
+
+
 def roster_gaps(agents: list[str], text: str | None = None) -> list[str]:
     if text is None:
         try:
@@ -493,6 +520,7 @@ def main() -> int:
         described = described_files()
         problems += nested_skills(described)
         problems += long_descriptions(described)
+        problems += long_skills(described)
         problems += roster_gaps(roster_agents())
         problems += agents_growth()
     except AgentDocsError as err:
@@ -504,7 +532,7 @@ def main() -> int:
         print(
             "OK: agent instructions point at real paths; no wiki table cell over "
             f"{MAX_CELL_WORDS} words; the make land steps only in {LAND_HOME}; no changed skill or agent "
-            f"description over {MAX_DESCRIPTION_WORDS} words; every agent has a row in {ROSTER}"
+            f"description over {MAX_DESCRIPTION_WORDS} words; no skill over {MAX_SKILL_WORDS} words; every agent has a row in {ROSTER}"
         )
     return 1 if problems else 0
 
