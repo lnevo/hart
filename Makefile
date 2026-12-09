@@ -97,6 +97,11 @@ static:  ## Quick local checks before a push or make remote: check.sh's static g
 	CHECK_ONLY="^($$(python3 tools/pipeline/manifest.py jobs check --group static | awk '{print $$1}' | grep -v '^panels-' | paste -sd'|' -))$$" ./tools/check.sh
 	$(if $(filter changed,$(TESTS)),python3 tools/ci/changed_tests.py)
 
+.PHONY: test
+test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests tools/audit/tests/test_x.py" [LOCAL=1]; when the Mac has no heavy room, a pushed branch with no uncommitted or untracked files runs them on the Windows box (make remote's path), else they wait for the Mac; LOCAL=1 keeps them on the Mac
+	@test -n "$(TESTS)" || { echo 'make test: set TESTS="<tests folder or file> ..."' >&2; exit 2; }
+	@python3 tools/agent/run_tests.py $(if $(filter 1 yes true,$(LOCAL)),--local) $(TESTS)
+
 pr-kind:  ## Does this branch need make remote? Prints docs, light (make static and the light checks, no make remote) or full, with the reason
 	@python3 tools/ci/changed_kind.py --git
 

@@ -31,7 +31,8 @@ USAGE = (
     "timeout passes (default 30m; exit 1 with the last hold line). "
     "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
     "locks (default 1); with --remote-ok, when the Mac has no heavy room and a Windows slot is free, it runs "
-    "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on the pushed commit instead. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, "
+    "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on the pushed commit instead; a branch that is "
+    "not pushed, or has uncommitted or untracked files, waits on the Mac. Overrides:HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, "
     "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default 8), WIN_RUN_SLOTS, "
     "WIN_RUN_LOCK, HART_OPERATING_FLAG, HART_PROBE_CACHE (a probe holds 30 s)."
 )
@@ -375,9 +376,9 @@ def not_pushed(git: Callable[..., tuple[int, str]] = git_out) -> str:
     rc, branches = git("branch", "-r", "--contains", head)
     if rc != 0 or not branches:
         return f"{head[:10]} is not on origin (push the branch first)"
-    rc, dirty = git("status", "--porcelain", "--untracked-files=no")
+    rc, dirty = git("status", "--porcelain")
     if rc != 0 or dirty:
-        return "uncommitted changes here would not be sent (commit and push them first)"
+        return "uncommitted or untracked changes here would not be sent (commit and push them first)"
     return ""
 
 
@@ -408,8 +409,8 @@ def run_heavy_or_remote(
         return on_mac(cmd)
     problem = probes.pushed()
     if problem:
-        say(f"capacity: no heavy room on the Mac; not sent to Windows: {problem}. Push, or run without --remote-ok.")
-        return EXIT_USAGE
+        say(f"capacity: no heavy room on the Mac; not sent to Windows: {problem}; waiting on the Mac")
+        return on_mac(cmd)
     argv = make_remote_argv(cmd)
     say(f"capacity: no heavy room on the Mac ({mac.describe()}); running on Windows: {shlex.join(argv)}")
     code = run(argv)
