@@ -126,6 +126,7 @@ CHECKS = (
     Step("py sizes", ("python3", "tools/audit/check_py_sizes.py")),
     Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
+    Step("ux changed pages", ("python3", "tools/agent/ux_changed.py"), only_if_changed="www/"),
 )
 DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
 
