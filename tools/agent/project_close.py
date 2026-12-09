@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
+from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 
@@ -15,9 +17,94 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent", "tools/ops", root=hartlib.root.find_root(__file__))
+import agent_outcomes  # noqa: E402
 import events  # noqa: E402
 import lanes  # noqa: E402
 import orient_pages  # noqa: E402
+
+# why: a lesson becomes a lane or a PR, not a new prose rule (R42; wiki/projects/process-reset.md, "each fix a lane")
+RETRO = re.compile(r"^##\s+Retro\b")
+NEXT_SECTION = re.compile(r"^##\s")
+PART = re.compile(r"^\s*(?:[-*]\s+)?(?:#+\s+)?\**What (worked|to fix)\b[^:\n]*:\**[ \t]*(.*)$", re.I)
+BULLET = re.compile(r"^\s*[-*]\s+(\S.*)$")
+FIX_NAMES = re.compile(r"\b[A-Z][A-Z0-9]*-L\d+[a-z]?\b|#\d+\b|\bnone\b", re.I)
+TEMPLATE = """## Retro
+
+Agent outcomes: <the outcomes line above>
+
+What worked:
+
+- <what to keep doing>
+
+What to fix, each a lane, a PR or none:
+
+- <lane id such as P-L52, or #1234>: <what goes wrong and what the lane changes>
+- none
+"""
+
+
+def retro_parts(text: str) -> dict[str, list[str]] | None:
+    lines = text.splitlines()
+    start = next((i for i, ln in enumerate(lines) if RETRO.match(ln)), None)
+    if start is None:
+        return None
+    parts: dict[str, list[str]] = {"worked": [], "to fix": []}
+    part = None
+    for line in lines[start + 1 :]:
+        if NEXT_SECTION.match(line):
+            break
+        if found := PART.match(line):
+            part = found[1].lower()
+            if found[2].strip():  # why: "- What worked: lanes went through the workflow" is one item on its own line
+                parts[part].append(found[2].strip())
+        elif part and (bullet := BULLET.match(line)):
+            parts[part].append(bullet[1])
+    return parts
+
+
+def retro_problems(text: str) -> list[str]:
+    parts = retro_parts(text)
+    if parts is None:
+        return ["the page has no ## Retro section"]
+    problems = []
+    if not parts["worked"]:
+        problems.append('"What worked:" has no bullet')
+    if not parts["to fix"]:
+        problems.append('"What to fix:" has no bullet (write "- none" when nothing needs fixing)')
+    problems += [
+        f'"What to fix" names no lane id, PR (#N) or "none": {item[:80]}'
+        for item in parts["to fix"]
+        if not FIX_NAMES.search(item)
+    ]
+    return problems
+
+
+def first_day(slug: str, root: Path) -> date | None:
+    page = (lanes.PROJECTS / f"{slug}.md").as_posix()
+    argv = ["git", "-C", str(root), "log", "--diff-filter=A", "--format=%as", "--", page]
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=30)
+        return date.fromisoformat(done.stdout.split()[-1]) if done.returncode == 0 and done.stdout.split() else None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+
+
+def outcomes_text(slug: str, root: Path, today: date) -> str:
+    start = first_day(slug, root)
+    days = (today - start).days + 1 if start and start <= today else agent_outcomes.DAYS
+    span = (
+        f"{slug}'s span, {start:%Y-%m-%d} (page added) to {today:%Y-%m-%d}"
+        if start and start <= today
+        else f"the last {days} days; the page's start is not in git, and the outcomes count every project"
+    )
+    out = agent_outcomes.collect(today=today, days=days)
+    return (
+        f"Agent outcomes for {span} (tools/agent/agent_outcomes.py counts by time, not by project):\n"
+        f"  {agent_outcomes.measured_text(out)}"
+    )
+
+
+Outcomes = Callable[[str, Path, date], str]
 
 
 def closed_text(text: str, day: date) -> str:
@@ -63,7 +150,9 @@ def home_text(text: str, slug: str) -> str:
     return text
 
 
-def close(slug: str, root: Path = lanes.ROOT, now: datetime | None = None) -> list[str]:
+def close(
+    slug: str, root: Path = lanes.ROOT, now: datetime | None = None, outcomes: Outcomes = outcomes_text
+) -> list[str]:
     if lanes.main_checkout(root):
         raise lanes.LaneError(
             "the main checkout is read-only: run make close-project in a worktree (make wt TOPIC=...)"
@@ -71,6 +160,16 @@ def close(slug: str, root: Path = lanes.ROOT, now: datetime | None = None) -> li
     now = now or events.now()
     path = root / lanes.PROJECTS / f"{slug}.md"
     text = lanes.page_text(slug, root)
+    # why: a page already done was closed before the retro rule; it is left as it is
+    if orient_pages.parse_page("page.md", text).status != "done" and (problems := retro_problems(text)):
+        print(outcomes(slug, root, now.date()), file=sys.stderr)
+        raise lanes.LaneError(
+            f"{lanes.PROJECTS}/{slug}.md needs a retro before it closes: "
+            + "; ".join(problems)
+            + ".\nEach fix names a lane id, a PR (#N) or none, so a lesson becomes work rather than a rule (R42). "
+            + "Paste this at the end of the page, fill it in from the outcomes above, and run make close-project again:\n\n"
+            + TEMPLATE
+        )
     new = closed_text(text, now.date())
     try:  # why: the event first, so the page never says done while the portal still shows the project's ETAs
         events.append("project", f"{slug} done", at=now, project=slug, status="done")
