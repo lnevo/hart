@@ -89,6 +89,9 @@ class ProblemTest(unittest.TestCase):
         self.assertEqual(D.problems(tracked, m), [])
         m = manifest(("a", ("a/**", "lib/ops/**"), ()), ("b", ("b/**", "lib/*"), ("lib",)))
         self.assertEqual(D.problems(tracked, m), ["domain 'b' publishes lib, which domain a owns"])
+        tracked |= {"lib/other/y.py"}
+        m = manifest(("a", ("a/**", "lib/ops/**", "lib/other/**"), ("lib/ops",)), ("b", ("b/**", "lib/*"), ("lib",)))
+        self.assertEqual(D.problems(tracked, m), ["domain 'b' publishes lib, which domain a owns"])
 
     def test_a_published_folder_with_an_unowned_file_is_reported_once(self) -> None:
         m = manifest(("a", ("a/**",), ()), ("b", ("b/**", "lib/x.py"), ("lib",)))
