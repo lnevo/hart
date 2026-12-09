@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -34,6 +35,7 @@ PACKAGE = "package"
 PLUGIN = "external/model-railroad-skills"
 VENV = "ops/hart-ops/.venv"
 HART_ENV = "tools/env/hart.env"
+OFFICE = (".docx", ".pptx", ".xlsx")
 PANELS_TOML = "tools/pipeline/panels.toml"
 SITE_VIEWS = "www/scripts/site_views.py"
 # why: the map boxes that write the publications: make publications' script, its scripts folder, the crew.json writer
@@ -99,6 +101,7 @@ class Snapshot:
     steps: list[StepResult] = field(default_factory=list)
     deleted: list[str] = field(default_factory=list)
     uncommitted: int = 0
+    content: dict[str, str] = field(default_factory=dict)
 
 
 def clean_env() -> dict[str, str]:
@@ -118,6 +121,25 @@ def file_digest(path: Path) -> tuple[int, str]:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return path.stat().st_size, h.hexdigest()
+
+
+def zip_content(path: Path) -> str | None:
+    # why: python-docx and python-pptx stamp each zip entry with the build time, so two builds never match byte for byte
+    h = hashlib.sha256()
+    try:
+        with zipfile.ZipFile(path) as z:
+            for info in sorted(z.infolist(), key=lambda i: i.filename):
+                data = z.read(info)
+                h.update(f"{info.filename}\0{len(data)}\0".encode())
+                h.update(data)
+    except (OSError, zipfile.BadZipFile):
+        return None
+    return h.hexdigest()
+
+
+def office_content(root: Path, files: Iterable[str]) -> dict[str, str]:
+    found = {f: zip_content(root / f) for f in files if f.endswith(OFFICE)}
+    return {f: c for f, c in found.items() if c is not None}
 
 
 def _kept(rel: str) -> bool:
@@ -363,6 +385,7 @@ def snapshot(
             for f in files_under(dest, PACKAGE):
                 shot.files[f] = file_digest(dest / f)
         shot.files = dict(sorted(shot.files.items()))
+        shot.content = office_content(dest, shot.files)
         write_manifest(dest / MANIFEST_NAME, shot)
         return shot
     finally:
@@ -381,7 +404,10 @@ def write_manifest(path: Path, shot: Snapshot) -> None:
             {"name": s.name, "status": s.status, "exit": s.exit, "seconds": s.seconds, "why": s.why} for s in shot.steps
         ],
         "deleted": shot.deleted,
-        "files": [{"path": p, "size": size, "sha256": sha} for p, (size, sha) in shot.files.items()],
+        "files": [
+            {"path": p, "size": size, "sha256": sha} | ({"zip_content": shot.content[p]} if p in shot.content else {})
+            for p, (size, sha) in shot.files.items()
+        ],
     }
     path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
 
@@ -398,6 +424,7 @@ def read_manifest(path: Path) -> Snapshot:
             ],
             deleted=list(data.get("deleted", [])),
             uncommitted=int(data.get("uncommitted", 0)),
+            content={f["path"]: f["zip_content"] for f in data["files"] if "zip_content" in f},
         )
     except (OSError, ValueError, KeyError, TypeError) as err:
         raise SnapshotError(f"{path}: not a snapshot manifest: {err}") from err
@@ -414,10 +441,11 @@ def load_side(path: Path) -> tuple[Snapshot, Path | None]:
         rel = p.relative_to(path).as_posix()
         if p.is_file() and rel != MANIFEST_NAME and not rel.startswith(f"{LOGS}/") and _kept(rel):
             shot.files[rel] = file_digest(p)
+    shot.content = office_content(path, shot.files)
     return shot, path
 
 
-def compare(a: Path, b: Path) -> list[str]:
+def compare(a: Path, b: Path, notes: list[str] | None = None) -> list[str]:
     sa, da = load_side(a)
     sb, db = load_side(b)
     lines = [f"removed {p}" for p in sorted(sa.files.keys() - sb.files.keys())]
@@ -426,6 +454,10 @@ def compare(a: Path, b: Path) -> list[str]:
         same = sa.files[p] == sb.files[p]
         if same and da is not None and db is not None:
             same = filecmp.cmp(da / p, db / p, shallow=False)
+        if not same and p in sa.content and sa.content.get(p) == sb.content.get(p):
+            if notes is not None:
+                notes.append(f"same content (zip timestamps differ) {p}")
+            continue
         if not same:
             lines.append(f"changed {p}")
     steps_a = {s.name: s.outcome() for s in sa.steps}
@@ -461,7 +493,10 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         if args.command == "compare":
-            lines = compare(args.a, args.b)
+            notes: list[str] = []
+            lines = compare(args.a, args.b, notes)
+            if notes:
+                print("\n".join(notes))
             print("\n".join(lines) if lines else f"identical: {args.a} and {args.b}")
             return 1 if lines else 0
         steps = (*BUILD_STEPS, PACKAGE_STEP) if args.package else BUILD_STEPS

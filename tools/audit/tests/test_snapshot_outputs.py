@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -106,6 +107,45 @@ class CompareTest(unittest.TestCase):
     def test_caches_and_finder_files_are_not_compared(self) -> None:
         write(self.b, {"outputs/.DS_Store": b"f", "outputs/x/__pycache__/m.pyc": b"p", "outputs/y.pyc": b"q"})
         self.assertEqual(S.compare(self.a, self.b), [])
+
+    def office(self, side: Path, name: str, when: tuple[int, int, int, int, int, int], body: bytes) -> None:
+        path = side / "outputs" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr(zipfile.ZipInfo("word/document.xml", date_time=when), body)
+            z.writestr(zipfile.ZipInfo("[Content_Types].xml", date_time=when), b"types")
+
+    def test_office_files_that_differ_only_in_zip_timestamps_are_the_same(self) -> None:
+        a, b = self.a, self.b
+        self.office(a, "crew.docx", (2026, 1, 1, 0, 0, 0), b"<w/>")
+        self.office(b, "crew.docx", (2026, 12, 9, 10, 30, 0), b"<w/>")
+        notes: list[str] = []
+        self.assertEqual(S.compare(a, b, notes), [])
+        self.assertEqual(notes, ["same content (zip timestamps differ) outputs/crew.docx"])
+        code, out = self.run_main(str(a), str(b))
+        self.assertEqual(code, 0)
+        self.assertIn("same content (zip timestamps differ) outputs/crew.docx", out)
+
+    def test_office_files_that_differ_in_a_member_are_changed(self) -> None:
+        a, b = self.a, self.b
+        self.office(a, "deck.pptx", (2026, 1, 1, 0, 0, 0), b"<p>one</p>")
+        self.office(b, "deck.pptx", (2026, 1, 1, 0, 0, 0), b"<p>two</p>")
+        self.assertEqual(S.compare(a, b), ["changed outputs/deck.pptx"])
+
+    def test_zip_content_survives_the_manifest(self) -> None:
+        a, b = self.a, self.b
+        self.office(a, "sheet.xlsx", (2026, 1, 1, 0, 0, 0), b"x")
+        self.office(b, "sheet.xlsx", (2026, 2, 2, 0, 0, 0), b"x")
+        for side in (a, b):
+            shot, _ = S.load_side(side)
+            S.write_manifest(side / S.MANIFEST_NAME, shot)
+        self.assertEqual(S.compare(a / S.MANIFEST_NAME, b / S.MANIFEST_NAME), [])
+
+    def test_other_zips_still_compare_byte_for_byte(self) -> None:
+        a, b = self.a, self.b
+        for side, when in ((a, (2026, 1, 1, 0, 0, 0)), (b, (2026, 2, 2, 0, 0, 0))):
+            self.office(side, "bundle.zip", when, b"x")
+        self.assertEqual(S.compare(a, b), ["changed outputs/bundle.zip"])
 
     def test_not_a_snapshot(self) -> None:
         out = io.StringIO()
