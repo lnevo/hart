@@ -254,10 +254,12 @@ function cards(C){
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(s[s.length-1].date)}"><path class="spark" d="${s.map((x,i)=>`${i?'L':'M'}${X(i)},${Y(x.value)}`).join(' ')}"/>${s.map((x,i)=>`<circle class="dot" cx="${X(i)}" cy="${Y(x.value)}" r="${r}"><title>${esc(x.date)}: ${esc(letter(x.value,c.scale))} ${esc(num(c,x.value))} · ${esc(x.label||'')}</title></circle>`).join('')}</svg>`};
   const delta=c=>{const s=c.scores,l=s[s.length-1],p=s.filter(x=>x.date<l.date).pop();if(!p)return '<span class="d flat">first day</span>';const d=+(l.value-p.value).toFixed(3);
     return `<span class="d ${d>0?'up':d<0?'down':'flat'}">${d>0?'+':''}${d||'no change'}${letter(p.value,c.scale)!==letter(l.value,c.scale)?' from '+esc(letter(p.value,c.scale)):''}</span>`};
+  const today=c=>{const d=C.daily&&C.daily.cards&&C.daily.cards[c.id];if(!d)return '';
+    return d.incomplete&&d.incomplete.length?` · today incomplete`:` · today ${esc(letter(d.value,c.scale)||'')} ${esc((+d.value).toFixed(2))}`};
   const owed=c=>(c.notes||[]).filter(n=>/owed/i.test(n)).map(n=>`<span class="owed">${esc(n)}</span>`).join('');
   $('#cattiles').innerHTML=C.categories.map(c=>{const l=c.scores[c.scores.length-1];return `<a class="cat" href="#card-${esc(c.id)}">
     <span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
-    ${delta(c)}${spark(c,200,34,3)}<span class="note">Scored ${esc(short(l.date))}</span>${owed(c)}</a>`}).join('');
+    ${delta(c)}${spark(c,200,34,3)}<span class="note">Scored ${esc(short(l.date))}${today(c)}</span>${owed(c)}</a>`}).join('');
   $('#catpanels').innerHTML=C.categories.map(c=>{const l=c.scores[c.scores.length-1], t=c.table;
     const isNum=i=>i&&t.rows.every(r=>typeof r[i]==='number'||r[i]==='');
     return `<section class="panel catpanel" id="card-${esc(c.id)}"><div class="cardhead"><div><div class="eyebrow">${esc(c.what||'')}</div><h2>${esc(c.title)}</h2></div>

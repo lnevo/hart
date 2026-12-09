@@ -95,6 +95,12 @@ cleanup() {
 trap cleanup EXIT
 
 if [[ -n "$PORTAL" ]]; then
+  # The v2 report cards' daily run (wiki/projects/kpi-v2.md, Strategy step 6), in the background: once a day it
+  # measures and scores, and the portal shows the result beside the recorded scores.
+  if [[ -f "$REPO/tools/agent/report_cards_v2.py" ]]; then
+    mkdir -p "$HOME/.cache/hart/report-cards"
+    nohup python3 "$REPO/tools/agent/report_cards_v2.py" daily >>"$HOME/.cache/hart/report-cards/daily.log" 2>&1 </dev/null &
+  fi
   WORK="$(mktemp -d)"
   python3 "$REPO/tools/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
