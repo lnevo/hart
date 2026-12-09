@@ -297,6 +297,43 @@ class Given(unittest.TestCase):
         self.assertEqual(N.given(evs, set(), NOW), {"loc"})
 
 
+class WorktreesKept(unittest.TestCase):
+    def kept(self, ago: timedelta, action: str = "kept") -> dict[str, Any]:
+        path = "/Users/x/hart/.claude/worktrees/hk-x"
+        return {"action": action, "path": path, "reason": "stray", "since": (NOW - ago).isoformat()}
+
+    def test_a_worktree_kept_over_a_day_is_one_notice_named_by_its_folder_only(self) -> None:
+        found = N.worktrees_kept([self.kept(timedelta(hours=25))], NOW)
+        self.assertEqual([n.trigger for n in found], ["worktree-kept"])
+        self.assertIn("Worktree hk-x has been kept over 24 hours (stray)", found[0].text)
+        self.assertNotIn("/Users", found[0].text + found[0].key)
+
+    def test_under_a_day_waiting_or_unreadable_entries_are_not(self) -> None:
+        entries = [
+            self.kept(timedelta(hours=23)),
+            self.kept(timedelta(days=3), action="waiting"),
+            self.kept(timedelta(days=3), action="removed"),
+            {"action": "kept", "since": None},
+            {"action": "kept", "since": "not a time"},
+            "not an entry",
+        ]
+        self.assertEqual(N.worktrees_kept(entries, NOW), [])
+
+    def test_a_report_older_than_a_few_hours_or_unreadable_is_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sweep.json"
+            self.assertEqual(N.read_report(path, NOW), [])
+            path.write_text(json.dumps([self.kept(timedelta(days=2))]), encoding="utf-8")
+            stamp = (NOW - timedelta(minutes=50)).timestamp()
+            os.utime(path, (stamp, stamp))
+            self.assertEqual(len(N.read_report(path, NOW)), 1)
+            stamp = (NOW - N.REPORT_FRESH - timedelta(minutes=1)).timestamp()
+            os.utime(path, (stamp, stamp))
+            self.assertEqual(N.read_report(path, NOW), [])
+            path.write_text("{not json", encoding="utf-8")
+            self.assertEqual(N.read_report(path, datetime.now().astimezone()), [])
+
+
 class Check(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -307,9 +344,23 @@ class Check(unittest.TestCase):
             mock.patch.dict(os.environ, env),
             mock.patch.object(N, "running_projects", return_value=set()),
             mock.patch.object(N, "guard_repeats", return_value=[N.Notice("guard-repeat", "guard:d1", "x")]),
+            mock.patch.object(N, "SWEEP_REPORT", self.folder / "sweep.json"),
         ):
             patch.start()
             self.addCleanup(patch.stop)
+
+    def test_a_worktree_kept_over_a_day_is_sent_once(self) -> None:
+        kept = {
+            "action": "kept",
+            "path": "/r/.claude/worktrees/hk-x",
+            "reason": "dirty",
+            "since": "2026-12-04T10:00:00+00:00",
+        }
+        (self.folder / "sweep.json").write_text(json.dumps([kept]), encoding="utf-8")
+        first = self.run_check("")
+        keys = next(c for c in first.calls if c[:3] == ["gh", "workflow", "run"])[-1]
+        self.assertIn("worktree-kept:hk-x:2026-12-04T10:00:00+00:00", keys)
+        self.assertFalse(self.dispatched(self.run_check("")))
 
     def run_check(self, marks: str) -> Recorder:
         run = Recorder(

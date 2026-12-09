@@ -51,6 +51,9 @@ PORTAL_STALE = timedelta(
     minutes=10
 )  # why: cron builds every minute; ten missed runs is a stopped build, not a slow one
 PORTAL_TRIGGERS = ("portal-stale", "portal-github")
+SWEEP_REPORT = Path.home() / ".cache" / "hart" / "housekeeping" / "sweep.json"  # why: housekeeping.save_report
+KEPT_AFTER = timedelta(hours=24)  # why: wiki/projects/housekeeping-rest.md: a leftover over a day raises a notice
+REPORT_FRESH = timedelta(hours=3)  # why: hourly runs; an older report names worktrees that may be gone
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -302,6 +305,33 @@ def after_build(github: bool, now: datetime, show: Callable[[Notice], None], pat
     return lines
 
 
+def read_report(path: Path, now: datetime) -> list[Any]:
+    try:
+        if now - datetime.fromtimestamp(path.stat().st_mtime, now.tzinfo) > REPORT_FRESH:
+            return []
+        entries = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return entries if isinstance(entries, list) else []
+
+
+def worktrees_kept(entries: Iterable[Any], now: datetime) -> list[Notice]:
+    found = []
+    for e in entries:
+        if not isinstance(e, Mapping) or e.get("action") != "kept":
+            continue
+        try:
+            since = datetime.fromisoformat(str(e.get("since")))
+            late = now - since >= KEPT_AFTER
+        except (TypeError, ValueError):
+            continue
+        if late:
+            name = os.path.basename(str(e.get("path", "")).rstrip("/"))  # why: the issue is public; no local paths
+            text = f"Worktree {name} has been kept over 24 hours ({e.get('reason')}); the sweep's kept line says why."
+            found.append(Notice("worktree-kept", f"worktree-kept:{name}:{e.get('since')}", text))
+    return found
+
+
 def block_rows(path: Path | None = None) -> list[dict[str, Any]]:
     rows = []
     try:
@@ -460,6 +490,7 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd, repo: str = "") -> l
         posted = None
         lines.append(f"owner notices: issue not read ({err}); a sent notice counts as delivered")
     found += guard_repeats(block_rows(), now)
+    found += worktrees_kept(read_report(SWEEP_REPORT, now), now)
     try:
         found += stale_reading(now, dry_run=dry_run)
     except OSError as err:

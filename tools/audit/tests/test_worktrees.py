@@ -306,13 +306,14 @@ class Sweep(Repo):
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
         self.assertFalse(os.path.exists(self.wt))
 
-    def test_any_other_untracked_file_still_keeps_it(self) -> None:
+    def test_any_other_untracked_file_still_keeps_it_within_a_day(self) -> None:
         os.makedirs(Path(self.wt, "notes"))
+        hours_ago = datetime.now(UTC) - timedelta(hours=2)
         for extra in ("notes.md", "notes/pr-body.md", "pr-body.txt"):
             with self.subTest(extra):
                 Path(self.wt, "pr-body.md").write_text("body\n")
                 Path(self.wt, extra).write_text("work\n")
-                lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+                lines = self.sweep(lambda t: hours_ago if t.branch == "agent/claude/x" else None)
                 self.assertTrue(any("untracked" in line for line in lines), lines)
                 self.assertTrue(Path(self.wt, "pr-body.md").exists())
                 os.remove(Path(self.wt, extra))

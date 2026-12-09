@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -40,6 +40,7 @@ class SweepRun:
     budget: float | None
     clock: Clock
     busy: Busy | None = None
+    report: list[dict] = field(default_factory=list)  # why: the --json entries, one per worktree judged
 
     def out_of_time(self) -> bool:
         if self.dry_run or self.budget is None:
@@ -73,3 +74,5 @@ class Rules:
     busy: Callable[[str, timedelta], str | None] | None = None
     released: Callable[[Worktree, timedelta], bool] | None = None
     landed: Callable[[Worktree], bool] | None = None
+    # why: a merged worktree with changes stays with the reason it names; None saves its changes, then removes it
+    rescue: Callable[[Worktree, timedelta], str | None] | None = None
