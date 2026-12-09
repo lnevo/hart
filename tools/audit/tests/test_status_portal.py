@@ -662,6 +662,23 @@ class ProjectSamplesTest(unittest.TestCase):
         self.assertLessEqual(len(got), 20)
         self.assertTrue(all(at("12:00") <= s["at"] <= at("13:00") for s in got))
 
+    def test_thinning_keeps_every_windows_sample(self):
+        # why: 2026-12-09: a project page showed only Mac load; Windows comes every fifth minute and thinning dropped it
+        p = work.Project(
+            "p",
+            "P",
+            "done",
+            "wiki/projects/p.md",
+            timeline=[{"at": at("12:00"), "kind": "note"}, {"at": at("13:00"), "kind": "note"}],
+            ended=at("13:00"),
+        )
+        samples = [
+            {"at": at(f"12:{i:02d}"), "kind": "sample", **({"win_load1": 1.0} if i % 5 == 1 else {})} for i in range(60)
+        ]
+        with unittest.mock.patch.object(work, "SAMPLES_SHOWN", 10):
+            got = work.project_samples(p, samples, datetime(2026, 11, 30, 14, 0, tzinfo=TZ))
+        self.assertEqual(sum("win_load1" in s for s in got), 12)
+
 
 class HistoryTest(unittest.TestCase):
     def test_a_saved_dashboard_becomes_a_project_and_times_past_midnight_move_to_the_next_day(self):
