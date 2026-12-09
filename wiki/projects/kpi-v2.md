@@ -1,6 +1,6 @@
 # Report cards v2: scored by script, no agent in the scoring (2026-12-08)
 
-Status: proposal, waiting on the owner's decisions below (2026-12-08)
+Status: active (v2 live since 2026-12-08; UX on ux-2 since 2026-12-09)
 
 Goal: every report card scored by a script from counts and shares, with a record of how each score was made, so a rescore costs no agent time and two runs at one commit give the same number. Asked by the owner on 2026-12-08: "the goal is for the tests not to be heavy on token and AI usage. We need programmatic checks that are objective as well as having good checks and controls."
 
@@ -68,9 +68,8 @@ The backfill matches the direction of v1 at every step, and it shows two places 
 
 - `tested_share` matches a test to a file by its stem, so a test named differently from its file is missed. The number is a floor.
 - Machine measures are noisy: orient took 1.0 s in one run and 2.4 s in the next, and the worktree count changes by the hour. They are recorded as measured, not averaged over days.
-- Drift reads the repo copies. The live mode (`make drift LIVE=1`) needs the Pi and a clear operating flag, so it stays out of the daily run.
-- The UX areas at 10 stay at 10. A stricter measure (weight on arrival, axe incomplete counts) would need a new UX rubric, which `ux_rubric.toml` says is named in the rescore that uses it.
-- No v2 score is in `scores.json`, and the portal shows v1.
+- Drift is read live (`make drift LIVE=1`), so a rescore needs the Pi and a clear operating flag; while operating, the data card is incomplete.
+- `make ux-measure` re-measures only pages whose HTML or loaded files changed (#2007) and runs on the Windows box when the Mac is full (#2008, #2014); no full box run has been tried yet.
 
 ## Owner decisions (2026-12-08)
 
@@ -81,11 +80,4 @@ The backfill matches the direction of v1 at every step, and it shows two places 
 - Project and data history: stored unrounded (#1977), as Website UX already is (#1973).
 - Website UX: scored with rubric ux-2 from 2026-12-09; every earlier UX point is scaled by 0.9478 (ux-2 card 9.070 over ux-1 card 9.570 of one run) and marked `scaled` in `scores.json`.
 - Privacy and security: a seventh project area (the process reset placed security and supply chain on this card). It counts open Dependabot and secret-scanning alerts, workflow actions not pinned to a commit hash, and whether `check_public_text.py` (private name, personal email, document authors) and `test_private_hosts.py` (LAN addresses, R26) pass. It scored 9.7 at the first measure (2 open high alerts, both protobuf), which takes the project card from 9.305 to about 9.36. It counts from the next rescore; the rubric hash changes, and points already stored keep their own kept rubric.
-- The 4 STS cars: already in the car master. Drift counts them as extra because it skips MOW cars on the STS side, while the seed sends them by `mow_equipment`. That fix is open: [data-phase3](data-phase3.md), Left for later.
-
-## Decisions asked on 2026-12-08
-
-1. Switch: (a) switch now, v1 kept as the earlier series (recommended); (b) run both for one rescore and compare; (c) keep v1.
-2. Targets in `report_cards_v2.toml`: (a) as written (recommended); (b) stricter, so today lands nearer B+; (c) name the ones to change.
-3. Drift kinds that repo mode does not compare (loco, car): (a) count them as not clean, as now (recommended); (b) leave them out until the live run.
-4. Backfill: (a) add the `v2-tree` points from 12-07 (recommended); (b) start v2 at the switch with no history.
+- The 4 STS cars: drift now compares the car master with live STS directly and the seed is retired here (#1986); live drift is clean on every kind.
