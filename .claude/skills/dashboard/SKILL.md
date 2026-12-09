@@ -33,6 +33,4 @@ Rescore a category or answer a slippage check by [`report-cards.md`](report-card
 
 ## When the page is wrong or stale
 
-- "Old data" on a page: the Mac is asleep, or a cron line stopped. Check `crontab -l` for the `--portal` line and the network project's netmon line, and the cron log.
-- A lane missing: its worktree was made without `PROJECT` and `LANE`. Add a lane event for it, naming its branch: `python3 tools/agent/events.py lane "..." project=<page> lane=<id> branch=<branch> status=running`.
-- A wrong state: find the event in the day's file, then fix the tool that wrote it. Never edit or delete lines in the log by hand, except lines a test wrote by mistake.
+Old data, a missing lane or a wrong state: [`portal.md`](portal.md), "When the page is wrong or stale".
