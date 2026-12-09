@@ -10,6 +10,7 @@ import sys
 import tomllib
 import warnings
 from collections.abc import Mapping
+from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ hartlib.root.use("tools/agent", "tools/audit")
 
 import report_cards as rc  # noqa: E402
 import report_cards_cadence as cadence  # noqa: E402
+import report_cards_ratchet as ratchet  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 import report_cards_v2_table as tables  # noqa: E402
 import ux_measure  # noqa: E402
@@ -128,29 +130,63 @@ def append(scores_text: str, card: str, point: Mapping[str, Any]) -> str:
     return before + ("," if not before.rstrip().endswith("[") else "") + line + scores_text[close_at:]
 
 
-def record_points(got: Mapping[str, Any], cards: Mapping[str, Any], prov: Mapping[str, str], label: str) -> list[str]:
+def fallen(
+    card: str, last: Mapping[str, Any], got: Mapping[str, Any], rubric: Mapping[str, Any]
+) -> tuple[str, ...] | None:
+    # why: both sides scored by today's rubric, so a measure counts as fallen only when its own table score fell
+    prov = last.get("provenance") or {}
+    if last.get("method") != "v2" or "scaled" in last:
+        return None
+    try:
+        base = json.loads((KEPT / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        before, now = ({k: round(v, 3) for a in score(flat(m), rubric)[card]["areas"] for k, v in a["parts"].items()}
+                       for m in (base, got))  # fmt: skip
+    except (KeyError, OSError, ValueError):
+        return None
+    return tuple(sorted(k for k, v in now.items() if k in before and v < before[k]))
+
+
+@dataclass(frozen=True)
+class Recorded:
+    points: list[str]
+    drops: list[ratchet.Drop]
+
+
+def record_points(
+    got: Mapping[str, Any], cards: Mapping[str, Any], prov: Mapping[str, str], label: str, today: date | None = None
+) -> Recorded:
+    # why: owner ruling: a point only on improvement; a drop is recorded only once decided (report_cards_ratchet)
+    today = today or date.today()
     text = SCORES.read_text(encoding="utf-8")
-    done = []
-    today = date.today().isoformat()
     last = {c["id"]: c["scores"][-1] for c in json.loads(text)["categories"]}
+    rubric, _ = load(RUBRIC)
+    seen_path = OUT / "drops-seen.json"
+    seen = ratchet.read_seen(seen_path)
+    ledger = ratchet.Ledger(ratchet.read_rows(KEPT / "drops.csv"), today, dict(seen))
+    done, rows, drops = [], [], []
     for card, c in cards.items():
         if c["value"] is None:
             continue
-        # why: a second score on one day is added only when higher, so improvements show as a curve (the dashboard skill, report-cards.md)
-        if last[card]["date"] == today and round(c["value"], 3) <= last[card]["value"]:
-            continue
-        point = {
-            "date": date.today().isoformat(),
-            "value": round(c["value"], 3),
-            "label": label,
-            "method": "v2",
-            "provenance": dict(prov),
-        }
-        text = append(text, card, point)
-        done.append(f"{card} {point['value']}")
+        fell = fallen(card, last[card], got, rubric) if round(c["value"], 3) < last[card]["value"] else ()
+        code = not fell or any(k in got["measures"].get("tree", {}) for k in fell)
+        verdict = ratchet.decide(ratchet.Measured(card, c["value"], fell, code), last[card], ledger, label)
+        if isinstance(verdict, ratchet.Drop):
+            drops.append(verdict)
+        elif verdict is not None:
+            point = {"date": today.isoformat(), "value": verdict.value, "label": verdict.label, "method": "v2",
+                     "provenance": dict(prov)}  # fmt: skip
+            text = append(text, card, point)
+            rows += [verdict.row] if verdict.row else []
+            done.append(f"{card} {point['value']}")
     if done:
         SCORES.write_text(text, encoding="utf-8")
-    return done
+        ratchet.append_rows(KEPT / "drops.csv", rows)
+    # why: first-seen days are kept for the drops still open and for cards not scored this run
+    kept_seen = {
+        k: v for k, v in ledger.seen.items() if k.split(" ")[0] not in cards or cards[k.split(" ")[0]]["value"] is None
+    }
+    ratchet.write_seen(seen_path, kept_seen | {f"{d.card} {d.baseline}": d.seen for d in drops})
+    return Recorded(done, drops)
 
 
 def unscaled(s: Mapping[str, Any], where: str) -> tuple[float | None, str | None]:
@@ -285,6 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-window", action="store_true")
     ap.add_argument("--skip-machine", action="store_true")
     ap.add_argument("--content")
+    ap.add_argument("--result", help="record: write the cards, the points recorded and the drops here as JSON")
     args = ap.parse_args(argv)
     if args.command == "verify":
         problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
@@ -298,19 +335,31 @@ def main(argv: list[str] | None = None) -> int:
         handcheck()
         return 0
     if args.command == "daily":
-        print(cadence.daily(OUT, lambda: measured(args)))
+        flags = [f for f, on in (("--skip-window", args.skip_window), ("--skip-machine", args.skip_machine)) if on]
+        print(cadence.daily(OUT, lambda: cadence.measure_and_ship(ROOT, OUT, flags)))
         return 0
     if args.command == "record" and not args.label:
         ap.error("record needs --label")
     rec = measured(args)
     if args.command == "record":
-        got, cards = {k: rec[k] for k in ("commit", "window", "measures")}, rec["cards"]
-        done = record_points(got, cards, rec["provenance"], args.label)
-        if done:
-            keep(got, RUBRIC, rec["provenance"])
-            tables.refresh(SCORES, scored_for)
-        print("recorded in scores.json: " + (", ".join(done) or "no point (none complete, or none higher today)"))
+        record(rec, args.label, Path(args.result) if args.result else None)
     return 0
+
+
+def record(rec: Mapping[str, Any], label: str, result: Path | None) -> None:
+    got, cards = {k: rec[k] for k in ("commit", "window", "measures")}, rec["cards"]
+    done = record_points(got, cards, rec["provenance"], label)
+    if done.points:
+        keep(got, RUBRIC, rec["provenance"], KEPT)
+        tables.refresh(SCORES, scored_for)
+    print("recorded in scores.json: " + (", ".join(done.points) or "no point (none complete, or none higher)"))
+    drops = [asdict(d) for d in done.drops]
+    for d in drops:
+        print(ratchet.drop_line(d))
+    if result:
+        short = {c: {k: v[k] for k in ("value", "letter", "incomplete")} for c, v in cards.items()}
+        body = {"provenance": rec["provenance"], "cards": short, "points": done.points, "drops": drops}
+        result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
 
 
 if __name__ == "__main__":
