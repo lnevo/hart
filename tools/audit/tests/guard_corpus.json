@@ -3,6 +3,7 @@
 "make triage PR=12 FINDINGS=/tmp/f.json",
 "for f in $(git ls-files '*.py'); do python3 -m py_compile \"$f\"; done",
 "gh run list --limit 5",
+"git diff a.py > /tmp/fix.diff && git apply -R --check /tmp/fix.diff && echo canrevert",
 "git -C \"$HOME/dev/x\" status",
 "git diff --name-only | while read -r f; do python3 -m py_compile \"$f\"; done",
 "git fetch origin && git log origin/main -3",
@@ -256,6 +257,7 @@
 "cd /Users/x/hart; Q='query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(first:20){nodes{headRefName}}}}'; gh api graphql -f query=\"$Q\" -f owner=o -f name=r --jq '.data'"
 ],
 "block": [
+"git apply --check /tmp/fix.diff && git apply -R /tmp/fix.diff",
 "git checkout -- a.txt",
 "git checkout HEAD -- tools/x.py",
 "cd /tmp/x && git restore a.txt",

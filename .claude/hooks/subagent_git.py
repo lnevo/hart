@@ -71,7 +71,29 @@ GH_API_FIELDS = {"-f", "-F", "--field", "--raw-field"}
 GH_API_SENDS = {"-X", "--method", "--input"}
 GH_API_VALUES = {"-H", "--header", "-p", "--preview", "--hostname", "--cache"} | GH_API_FILTERS
 GRAPHQL_WRITE = re.compile(r"(?<![\w$])(mutation|subscription)(?!\w)", re.I)
+APPLY_READS = {"--check", "--stat", "--numstat", "--summary"}  # why: with one of these git apply only reports
+APPLY_WRITES = ("apply", "build-fake-ancestor")  # why: --apply applies anyway; the other writes the named file
 Problem = Literal["", "gh-write", "git-runs-program", "git-fetch-form", "git-write"]
+PUT_BACK = (
+    "Main's copy of a file: git show origin/main:<path> > <path>. To set your change aside first:"
+    " cp <path> <scratchpad>/, and cp it back after."
+)
+GIT_WRITE_HINTS = {
+    **dict.fromkeys(("checkout", "restore", "stash", "apply", "reset", "clean", "revert"), PUT_BACK),
+    **dict.fromkeys(
+        ("add", "rm", "mv", "commit", "push"),
+        "make ready stages its FILES by name, new and deleted files too, then runs manifest.py check and"
+        " build_pipeline_map.py --check; delete or move with plain rm or mv.",
+    ),
+    **dict.fromkeys(
+        ("merge", "pull", "rebase", "cherry-pick", "switch", "am"),
+        "make sync-main merges origin/main into your branch; to read another branch or commit:"
+        " git show <ref>:<path>, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>.",
+    ),
+    "submodule": "git submodule update --init passes only for an isolated agent in its own agent-<id> worktree,"
+    " with no cd in the line; elsewhere report the check that needs the submodule to the main session.",
+    "worktree": "Worktrees are made with make wt and removed by the sweep; report the need to the main session.",
+}
 
 
 def git_subcommand_at(args: list[str]) -> int:
@@ -249,6 +271,18 @@ def git_problem(args: list[str]) -> Problem:
     sub, rest = git_subcommand(args), args[at + 1 :]
     if sub == "fetch" and not plain_fetch(rest):
         return "git-fetch-form"
-    if stash_reads(args):
+    if stash_reads(args) or (sub == "apply" and apply_reads(rest)):
         return ""
     return "git-write" if sub in BLOCKED_GIT or set(rest) & GIT_WRITING.get(sub, set()) else ""
+
+
+def apply_reads(rest: list[str]) -> bool:
+    options = rest[: rest.index("--")] if "--" in rest else rest
+    names = [w[2:].split("=", 1)[0] for w in options if w.startswith("--")]
+    # why: git takes a unique prefix of a long option, so --app is --apply
+    writes = any(name and any(full.startswith(name) for full in APPLY_WRITES) for name in names)
+    return bool(APPLY_READS & set(options)) and not writes
+
+
+def git_write_hint(args: list[str]) -> str:
+    return GIT_WRITE_HINTS.get(git_subcommand(args), "")

@@ -60,6 +60,7 @@ from subagent_git import (  # noqa: E402
     git_runs,
     git_subcommand,
     git_subcommand_at,
+    git_write_hint,
 )
 from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand, base  # noqa: E402
@@ -241,6 +242,11 @@ LOOKUP_FIRST = (
     "run the lookup ($(...) or the loop) as its own command, then paste its literal value into the next one:"
     " gh api repos/o/r/actions/jobs/123/logs; a literal id=123; ... $id passes"
 )
+GH_API_EXPANSION = (
+    "An expansion stands in a gh api argument; the guard never resolves $(...), a loop or a read. Without gh api:"
+    " a PR's files: git fetch -q origin pull/N/head, then git show FETCH_HEAD:<path> (a loop over paths passes);"
+    " CI logs: gh run view <run-id> --log-failed, or gh run view --job <id> --log (a loop over ids passes)."
+)
 RULES = {
     "make-ready-options": Rule(
         f"make ready takes only {', '.join(sorted(READY_VARS))}, output to /tmp or /dev/null, and nothing in front:"
@@ -255,9 +261,9 @@ RULES = {
     "git-write": Rule(
         "A subagent commits, pushes and merges only through make ready and make sync-main; stash, worktree,"
         " submodule, apply and other index writes are blocked too.",
-        f"{READY}; make sync-main merges origin/main. To read another commit or PR: git show <ref>:<path> or"
-        " gh pr diff N. To set a file aside or undo it: cp it, or write git diff to a scratch file, not stash or"
-        " checkout; git restore <path> passes in your own agent-<id> worktree with no cd (wiki/AGENTS_GIT.md)",
+        f"{READY} to ship; make sync-main to merge origin/main. Put a file back with git show HEAD:<path> > <path>"
+        " (git restore <path> also passes in your own agent-<id> worktree with no cd: each call already starts"
+        " there). Read a PR: gh pr diff N, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>",
     ),
     "git-fetch-form": Rule(
         "git fetch passes only with -q, --prune, --tags, --no-tags or --depth N, and refspecs "
@@ -293,8 +299,9 @@ RULES = {
     "hash-program": Rule("hash gives a program a name the guard cannot follow.", "call the program by its name"),
     "expansion-program": Rule(
         f"An expansion decides which program or script runs. {UNRESOLVED}",
-        f"name the program and script on each line: one python3 tools/audit/<name>.py per line, not"
-        f" python3 $dir/$f.py in a loop; {LOOKUP_FIRST}",
+        "name the program and script on each line: one python3 tools/audit/<name>.py per line, not"
+        " python3 $dir/$f.py in a loop; tests in a loop: python3 -m unittest -q $t passes (-m names the module),"
+        f" or name every file in one python3 -m unittest call; {LOOKUP_FIRST}",
     ),
     "expansion-subcommand": Rule(
         f"An expansion decides the git, gh or make subcommand, or a gh api argument. {UNRESOLVED}",
@@ -519,9 +526,9 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
     args, plain_args = marked[1:], [plain(w) for w in marked[1:]]
     if program == "git" and git_expands(args, plain_args):
         return "expansion-subcommand", ""
-    if program == "gh" and (
-        any(expands(w) for w in gh_words(args)) or (gh_words(plain_args, 1) == ["api"] and any(map(expands, args)))
-    ):
+    if program == "gh" and gh_words(plain_args, 1) == ["api"] and any(map(expands, args)):
+        return "expansion-subcommand", GH_API_EXPANSION
+    if program == "gh" and any(expands(w) for w in gh_words(args)):
         return "expansion-subcommand", ""
     if program == "ssh" and any(expands(w) for w in args[: ssh_target_index(plain_args) + 1]):
         return "expansion-program", "An expansion stands in ssh's options or host."
@@ -586,7 +593,8 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if program == "hash" and any((a.startswith("-") and "p" in a) or "=" in a for a in args):
         return "hash-program", ""
     rule = blocked_local(program, args)
-    return (rule, f"{shlex.join(words)} is blocked for subagents.") if rule else None
+    hint = git_write_hint(args) if rule == "git-write" else ""
+    return (rule, f"{shlex.join(words)} is blocked for subagents. {hint}".rstrip()) if rule else None
 
 
 def strip_harmless_redirects(command: str) -> str:

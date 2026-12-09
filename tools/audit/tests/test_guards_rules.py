@@ -259,6 +259,29 @@ class SubagentReviewForms(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(self.guard.problem(command).startswith("[expansion-subcommand]"))
 
+    def test_git_apply_that_only_checks_or_counts_passes_and_every_apply_that_writes_blocks(self) -> None:
+        for command in (
+            "git apply --check fix.diff",
+            "git apply -R --check /tmp/fix.diff && echo canrevert",
+            "git apply --stat fix.diff",
+            "git apply --numstat --summary fix.diff",
+            "git apply --check --index fix.diff",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "git apply fix.diff",
+            "git apply -R fix.diff",
+            "git apply --check --apply fix.diff",
+            "git apply --stat --app fix.diff",
+            "git apply --check --build-fake-ancestor=x fix.diff",
+            "git apply --check --bu=x fix.diff",
+            "git apply -- --check",
+            "git apply --checkx fix.diff",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[git-write]"))
+
     def test_gh_api_reads_a_query_held_in_a_literal_set_at_the_line_start(self) -> None:
         for command in (
             "Q='.[] | .name'; gh api repos/o/r/pulls --jq \"$Q\"",
