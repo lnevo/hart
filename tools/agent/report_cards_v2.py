@@ -65,21 +65,29 @@ def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str,
     return cards
 
 
+def tree_measures(
+    root: Path, commit: str, rubric: Mapping[str, Any], clock: int | None = None, live: bool = True
+) -> dict[str, float]:
+    # why: the PR gate measures base and head checkouts with live=False, so drift (which reads the hosts) never decides
+    tree: dict[str, float] = {
+        "broken_md_links": m2.broken_md_links(root),
+        "stale_project_pages": m2.stale_project_pages(root, clock=clock),
+        **m2.rulings(root),
+        **m2.instructions(root),
+        **m2.code(root, commit),
+        "tested_share": m2.tested_share(root),
+        **m2.data(root, live=live),
+        **m2.security(root),
+    }
+    left_out = rubric["options"]["spreadsheet_readers_left_out"]
+    tree["spreadsheet_readers"] -= sum(1 for p in left_out if (root / p).is_file())
+    return tree
+
+
 def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, Any]:
     commit = m2.run(["git", "rev-parse", "HEAD"], ROOT).strip()
     since = date.today() - timedelta(days=int(rubric["options"]["window_days"]) - 1)
-    tree: dict[str, float] = {
-        "broken_md_links": m2.broken_md_links(ROOT),
-        "stale_project_pages": m2.stale_project_pages(ROOT),
-        **m2.rulings(ROOT),
-        **m2.instructions(ROOT),
-        **m2.code(ROOT, commit),
-        "tested_share": m2.tested_share(ROOT),
-        **m2.data(ROOT),
-        **m2.security(ROOT),
-    }
-    left_out = rubric["options"]["spreadsheet_readers_left_out"]
-    tree["spreadsheet_readers"] -= sum(1 for p in left_out if (ROOT / p).is_file())
+    tree = tree_measures(ROOT, commit, rubric)
     window: dict[str, float] = {}
     if not args.skip_window:
         window = {

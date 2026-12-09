@@ -656,7 +656,12 @@ date = "2026-12-09"
 kind = "owner"
 text = "A report card gets a new point only when it is higher than its last recorded point, and a lower tree score is fixed, or accepted or rejected with the advisor, never left."
 scope = "docs/report-cards/**"
-enforcer = ["judgment"]
-why = "the RC-L2 gate in tools/agent/ready.py and .github/workflows/check.yml will refuse a PR that lowers a card at three decimals; it is pending until RC-L2 lands, and this row then takes tool and test enforcers (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\""
+enforcer = [
+  "tool:tools/agent/report_cards_gate.py",
+  "test:tools/audit/tests/test_report_cards_gate.py::Gate::test_a_drop_is_refused_naming_card_area_measures_and_the_way_on",
+  "test:tools/audit/tests/test_report_cards_gate.py::Gate::test_an_accept_row_the_pr_adds_lets_the_drop_pass",
+  "test:tools/audit/tests/test_report_cards_gate.py::Gate::test_ci_and_make_ready_refuse_the_same_drop",
+  "test:tools/audit/tests/test_report_cards_ratchet.py::Record::test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell",
+]
+why = "make ready (its report cards gate step) and check.yml's report-cards job run tools/agent/report_cards_gate.py, which refuses a PR that lowers a card at three decimals unless the PR adds an accept row to docs/report-cards/drops.csv; the daily run records only improvements (report_cards_ratchet.py) (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\""
 motive = "owner"
-gap = "no gate yet: RC-L1 records improvements, RC-L2 refuses drops; until then a drop is caught only by the slippage report"

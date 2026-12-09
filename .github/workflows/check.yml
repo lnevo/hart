@@ -101,6 +101,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" || echo "::warning::the run could not be cancelled; it goes on, and check fails on the guards"
+  # The report cards gate (R59, tools/agent/report_cards_gate.py, the same script make ready runs): a pull request
+  # that lowers a card at three decimals fails, unless docs/report-cards/drops.csv gains an accept row for the drop.
+  # Base (main, HEAD^1) and head (the merge commit) are measured on their tree measures with one clock; window,
+  # machine, UX and drift measures come on both sides from the last kept measures file, so nothing UX runs here.
+  # The whole history: stale_project_pages reads each project page's last commit. Pull requests only.
+  report-cards:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: ops/hart-ops/requirements-test.txt
+      - run: pip install -r ops/hart-ops/requirements-test.txt
+      # ruff for the code card's per-file measures, at the version requirements.txt pins
+      - run: |
+          set -euo pipefail
+          pin="$(python3 tools/audit/check_ruff.py --pin)"
+          pip install "$pin"
+      - run: python3 tools/agent/report_cards_gate.py --base HEAD^1 --head HEAD
   shard:
     # "check shard <i>/3", then ": <label>" when plan gave one; tools/hosts/deploy/ci_pass.py matches the prefix
     name: "${{ matrix.label && format('check shard {0}/3: {1}', matrix.shard, matrix.label) || format('check shard {0}/3', matrix.shard) }}"
@@ -258,7 +282,7 @@ jobs:
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped shard or plan is a failed `check`, never a skipped one (which a required check would let through).
   check:
-    needs: [plan, shard, guards]
+    needs: [plan, shard, guards, report-cards]
     if: always()
     runs-on: ubuntu-latest
     env:
@@ -331,11 +355,17 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           SHARDS: ${{ needs.shard.result }}
           GUARDS: ${{ needs.guards.result }}
+          CARDS: ${{ needs.report-cards.result }}
         run: |
           if [ "$GUARDS" != success ]; then
             echo "::error::the guards job: $GUARDS (a failed guard cancels the run, its own job too; its log names the guard)"
             exit 1
           fi
+          # a pull request needs the report cards gate's pass; a push or scheduled run skips that job
+          case "${{ github.event_name }}:$CARDS" in
+            pull_request:success|push:skipped|schedule:skipped) ;;
+            *) echo "::error::the report-cards job: $CARDS (its log names the card, the measures that fell and how to proceed)"; exit 1 ;;
+          esac
           case "$KIND:$PLAN:$SHARDS" in
             full:success:success) echo "the full path: all three shards passed" ;;
             docs:success:skipped|light:success:skipped) echo "the $KIND path: no shard needed" ;;

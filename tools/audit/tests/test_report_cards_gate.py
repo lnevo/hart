@@ -1,0 +1,258 @@
+"""The report cards' PR gate (R59): wiki/projects/report-card-ratchet.md, lane RC-L2."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent", "tools/audit")
+
+import ready_tools  # noqa: E402
+import report_cards_gate as gate  # noqa: E402
+import report_cards_v2_measures as m2  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+# why: broken_md_links is a tree measure; merges is a window one, which the gate fills from the kept file
+RUBRIC = (
+    '[project."Knowledge"]\nbroken_md_links = [[0, 10], [10, 0]]\n'
+    "[project.Workflow]\nmerges = [[0, 0], [100, 10]]\n"
+    "[code.Size]\nfiles_over_1000_lines = [[0, 10], [10, 0]]\n"
+)
+PROV = {"commit": "aaaaaaaaaaaa", "measures": "bbbbbbbbbbbb", "rubric": "cccccccccccc"}
+BASELINE = "aaaaaaaaaaaa/bbbbbbbbbbbb/cccccccccccc"
+HEADER = "date,card,measures_fell,baseline,verdict,reason\n"
+ENV = {
+    **os.environ,
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.invalid",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.invalid",
+}
+
+
+def kept(merges: float) -> dict[str, Any]:
+    return {
+        "commit": "a" * 40,
+        "window": None,
+        "measures": {"tree": {"broken_md_links": 0, "files_over_1000_lines": 0}, "window": {"merges": merges},
+                     "machine": {}},
+    }  # fmt: skip
+
+
+class Repo:
+    def __init__(self, folder: Path) -> None:
+        self.dir = folder
+        self.git("init", "-q", "-b", "main")
+
+    def git(self, *args: str, env: Mapping[str, str] | None = None) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=self.dir, check=True, capture_output=True, text=True, env=dict(env or ENV)
+        ).stdout.strip()
+
+    def write(self, rel: str, text: str) -> None:
+        (self.dir / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.dir / rel).write_text(text, encoding="utf-8")
+
+    def commit(self, msg: str, when: int | None = None) -> str:
+        self.git("add", "-A")
+        env = {**ENV, **({"GIT_COMMITTER_DATE": f"{when} +0000", "GIT_AUTHOR_DATE": f"{when} +0000"} if when else {})}
+        self.git("commit", "-q", "-m", msg, env=env)
+        return self.git("rev-parse", "HEAD")
+
+
+class Gate(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Repo(Path(tmp.name))
+        point = {"date": "2026-12-08", "value": 9.0, "label": "start", "method": "v2", "provenance": PROV}
+        scores = {"categories": [{"id": "project", "scores": [point]}, {"id": "code", "scores": [point]}]}
+        self.repo.write(gate.RUBRIC, RUBRIC)
+        self.repo.write(gate.SCORES, json.dumps(scores))
+        self.repo.write(gate.DROPS, HEADER)
+        self.repo.write(f"{gate.MEASURES}/aaaaaaaaaaaa-bbbbbbbbbbbb.json", json.dumps(kept(40)))
+        self.base = self.repo.commit("base")
+        self.repo.git("update-ref", "refs/remotes/origin/main", self.base)
+        self.measures: dict[str, dict[str, float]] = {self.base: {"broken_md_links": 2, "files_over_1000_lines": 1}}
+
+    def measurer(self, root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
+        return dict(self.measures[commit])
+
+    def head(self, measures: dict[str, float], drops: str = "", msg: str = "head") -> str:
+        self.repo.write("change.txt", msg)
+        if drops:
+            self.repo.write(gate.DROPS, HEADER + drops)
+        sha = self.repo.commit(msg)
+        self.measures[sha] = measures
+        return sha
+
+    def run_gate(self, *argv: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = gate.main(list(argv), root=self.repo.dir, measurer=self.measurer)
+        return code, out.getvalue()
+
+    def test_a_drop_is_refused_naming_card_area_measures_and_the_way_on(self) -> None:
+        self.head({"broken_md_links": 5, "files_over_1000_lines": 1})
+        code, out = self.run_gate()
+        self.assertEqual(1, code, out)
+        self.assertIn(
+            "project fell 6.000 -> 4.500; areas that fell: Knowledge; measures that fell: broken_md_links", out
+        )
+        self.assertIn(".claude/skills/advisor", out)
+        self.assertRegex(out, rf"\d{{4}}-\d\d-\d\d,project,broken_md_links,{BASELINE},accept,")
+        self.assertNotIn("code fell", out)
+        self.assertTrue(out.rstrip().endswith("REFUSED"))
+
+    def test_an_accept_row_the_pr_adds_lets_the_drop_pass(self) -> None:
+        row = f"2026-12-09,project,broken_md_links,{BASELINE},accept,the advisor accepted it\n"
+        self.head({"broken_md_links": 5, "files_over_1000_lines": 1}, drops=row)
+        code, out = self.run_gate()
+        self.assertEqual(0, code, out)
+        self.assertIn("accepted by drops.csv", out)
+
+    def test_an_accept_row_already_on_main_does_not_pass_a_new_drop(self) -> None:
+        row = f"2026-12-01,project,broken_md_links,{BASELINE},accept,an older drop\n"
+        self.repo.write(gate.DROPS, HEADER + row)
+        self.base = self.repo.commit("row on main")
+        self.measures[self.base] = {"broken_md_links": 2, "files_over_1000_lines": 1}
+        self.head({"broken_md_links": 5, "files_over_1000_lines": 1})
+        code, out = self.run_gate("--base", self.base)
+        self.assertEqual(1, code, out)
+        self.assertIn("passes only the PR that adds it", out)
+
+    def test_an_accept_row_must_name_every_measure_that_fell(self) -> None:
+        row = f"2026-12-09,project,stale_project_pages,{BASELINE},accept,another measure\n"
+        self.head({"broken_md_links": 5, "files_over_1000_lines": 1}, drops=row)
+        code, out = self.run_gate()
+        self.assertEqual(1, code, out)
+        self.assertIn("does not name broken_md_links", out)
+
+    def test_a_reject_row_refuses_the_change(self) -> None:
+        row = f"2026-12-09,project,broken_md_links,{BASELINE},reject,not worth it\n"
+        self.head({"broken_md_links": 5, "files_over_1000_lines": 1}, drops=row)
+        code, out = self.run_gate()
+        self.assertEqual(1, code, out)
+        self.assertIn("rejects this drop", out)
+
+    def test_equal_cards_pass(self) -> None:
+        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
+        code, out = self.run_gate()
+        self.assertEqual(0, code, out)
+        self.assertIn("project 6.000 -> 6.000", out)
+
+    def test_a_rise_passes(self) -> None:
+        self.head({"broken_md_links": 0, "files_over_1000_lines": 0})
+        self.assertEqual(0, self.run_gate()[0])
+
+    def test_a_drift_only_measure_change_does_not_block(self) -> None:
+        # why: the kept file's window measure is filled on both sides, so a worse kept value moves both alike
+        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
+        self.repo.write(f"{gate.MEASURES}/aaaaaaaaaaaa-bbbbbbbbbbbb.json", json.dumps(kept(1)))
+        self.head({"broken_md_links": 2, "files_over_1000_lines": 1}, msg="worse window measure kept")
+        code, out = self.run_gate()
+        self.assertEqual(0, code, out)
+        self.assertIn("project 4.050 -> 4.050", out)
+
+    def test_a_measure_the_head_lost_is_refused(self) -> None:
+        self.head({"files_over_1000_lines": 1})
+        code, out = self.run_gate()
+        self.assertEqual(1, code, out)
+        self.assertIn("measured on base, not on head", out)
+        self.assertIn("broken_md_links", out)
+
+    def test_a_gate_that_cannot_read_its_inputs_refuses(self) -> None:
+        self.repo.write(gate.SCORES, "{not json")
+        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
+        code, out = self.run_gate()
+        self.assertEqual(2, code, out)
+        self.assertIn("could not run", out)
+
+    def agree(self, measures: dict[str, float]) -> int:
+        # why: make ready's step runs the gate with no arguments, CI's job with the workflow's; one change, one verdict
+        workflow = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
+        ci = re.search(r"run: python3 (tools/agent/report_cards_gate\.py) (.+)", workflow)
+        assert ci is not None
+        self.assertEqual(ready_tools.REPORT_CARDS_GATE, ("python3", ci.group(1)))
+        self.assertIn(ready_tools.REPORT_CARDS_GATE, [s.argv for s in ready_tools.CHECKS])
+        self.head(measures)
+        ready_code, ready_out = self.run_gate(*ready_tools.REPORT_CARDS_GATE[2:])
+        ci_code, ci_out = self.run_gate(*ci.group(2).split())
+        self.assertEqual(ready_code, ci_code)
+        timeless = lambda text: re.sub(r", \d+ s\)", ")", text)  # noqa: E731
+        self.assertEqual(timeless(ready_out), timeless(ci_out))
+        return ready_code
+
+    def test_ci_and_make_ready_refuse_the_same_drop(self) -> None:
+        self.assertEqual(1, self.agree({"broken_md_links": 5, "files_over_1000_lines": 1}))
+
+    def test_ci_and_make_ready_pass_the_same_change(self) -> None:
+        self.assertEqual(0, self.agree({"broken_md_links": 2, "files_over_1000_lines": 1}))
+
+
+class OneClock(unittest.TestCase):
+    def test_stale_pages_are_aged_by_the_clock_given(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            repo.write("wiki/projects/old.md", "x")
+            start = 1_700_000_000
+            repo.commit("page", when=start)
+            self.assertEqual(0, m2.stale_project_pages(repo.dir, clock=start + 13 * 86400))
+            self.assertEqual(1, m2.stale_project_pages(repo.dir, clock=start + 15 * 86400))
+
+    def test_both_sides_get_head_commit_time(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            point = {"date": "2026-12-08", "value": 9.0, "method": "v2", "provenance": PROV}
+            repo.write(gate.RUBRIC, RUBRIC)
+            repo.write(gate.SCORES, json.dumps({"categories": [{"id": "project", "scores": [point]}]}))
+            repo.write(gate.DROPS, HEADER)
+            repo.write(f"{gate.MEASURES}/aaaaaaaaaaaa-bbbbbbbbbbbb.json", json.dumps(kept(40)))
+            base = repo.commit("base", when=1_700_000_000)
+            repo.write("x.txt", "x")
+            head = repo.commit("head", when=1_700_100_000)
+            clocks = []
+
+            def measurer(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
+                clocks.append(clock)
+                return {"broken_md_links": 0}
+
+            gate.gate(repo.dir, base, head, measurer)
+            self.assertEqual([1_700_100_000, 1_700_100_000], clocks)
+
+    def test_tree_measures_without_live_never_read_the_hosts(self) -> None:
+        with mock.patch.object(m2, "drift", side_effect=AssertionError("drift read a host")):
+            got = m2.data(ROOT, live=False)
+        self.assertNotIn("drift_clean_share", got)
+
+
+class Checkout(unittest.TestCase):
+    def test_the_temporary_worktree_is_removed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            repo.write("a.txt", "a")
+            sha = repo.commit("a")
+            with gate.checkout(repo.dir, sha) as tree:
+                self.assertEqual("a", (tree / "a.txt").read_text(encoding="utf-8"))
+            self.assertFalse(tree.exists())
+            self.assertEqual(1, len(repo.git("worktree", "list").splitlines()))
+
+
+if __name__ == "__main__":
+    unittest.main()
