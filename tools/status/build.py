@@ -93,8 +93,7 @@ def read(path: str, from_checkout: bool) -> str:
 
 
 def cards(scores_text: str, built: str, daily: Path = DAILY) -> dict[str, Any]:
-    """scores.json as is, with `grades` (one copy of the cutoffs, report_cards_page.py's), the build time and `daily`,
-    the last daily v2 run on this Mac (report_cards_cadence.py), or null."""
+    """scores.json as is, with `grades` (report_cards_page.py's cutoffs), the build time and the last `daily` v2 run."""
     data = json.loads(scores_text)
     data["grades"] = {
         "letters": list(report_cards_page.LETTERS),
