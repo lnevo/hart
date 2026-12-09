@@ -274,13 +274,14 @@
       var lightbox = HARTViewer.makeLightbox({
         className: "lightbox",
         titleId: "fleet-lightbox-title",
-        card: '<img alt=""><div class="meta"><h2 id="fleet-lightbox-title"></h2><p></p><div class="credit"></div></div>',
+        card: '<img alt="" aria-hidden="true"><div class="meta"><h2 id="fleet-lightbox-title"></h2><p></p><div class="credit"></div></div>',
         at: function (i) { return visible[i]; },
         count: function () { return visible.length; },
         paint: function (it, lb) {
           var img = lb.querySelector("img");
           img.src = resolveSrc(it.src);
           img.alt = it.title || "";
+          img.removeAttribute("aria-hidden"); // the card starts as a hidden placeholder
           lb.querySelector("h2").textContent = it.title || "";
           lb.querySelector("p").textContent = it.caption || "";
           lb.querySelector(".credit").textContent = it.credit || "";

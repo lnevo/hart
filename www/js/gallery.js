@@ -187,12 +187,13 @@
 
   // —— Photo viewer ——
   // The lightbox's card: the photo, its title, caption, and date and credit.
-  var LIGHTBOX_CARD = '<img alt=""><div class="meta"><h2 id="g-lightbox-title"></h2><p></p><div class="credit"></div></div>';
+  var LIGHTBOX_CARD = '<img alt="" aria-hidden="true"><div class="meta"><h2 id="g-lightbox-title"></h2><p></p><div class="credit"></div></div>';
 
   function paintLightbox(it, lb) {
     var img = lb.querySelector("img");
     img.src = resolveSrc(it.src);
     img.alt = it.title || "";
+    img.removeAttribute("aria-hidden"); // the card starts as a hidden placeholder
     lb.querySelector("h2").textContent = it.title || "";
     lb.querySelector("p").textContent = it.caption || "";
     lb.querySelector(".credit").textContent = [longDate(it.date), it.credit].filter(Boolean).join(" · ");
