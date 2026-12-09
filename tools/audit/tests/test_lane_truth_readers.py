@@ -1,0 +1,172 @@
+"""Lane HK-L5 of wiki/projects/housekeeping-rest.md: the readers share lane_truth's event rules; unowned by the day."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/agent", "tools/status")
+import lane_truth  # noqa: E402
+import lanes  # noqa: E402
+import reconcile  # noqa: E402
+import unowned  # noqa: E402
+
+TZ = timezone(timedelta(hours=-5))
+NOW = datetime(2026, 12, 9, 15, 0, tzinfo=TZ)
+
+
+def at(hhmm: str, day: int = 9) -> str:
+    return f"2026-12-{day:02d}T{hhmm}:00-05:00"
+
+
+class Ends(unittest.TestCase):
+    def test_a_lane_or_worktree_event_with_an_ended_status_ends_the_lane(self) -> None:
+        for kind in ("lane", "worktree"):
+            for status in lane_truth.ENDED:
+                with self.subTest(kind=kind, status=status):
+                    self.assertTrue(lane_truth.ends({"kind": kind, "status": status}))
+
+    def test_a_running_queued_or_blocked_status_does_not(self) -> None:
+        for status in ("running", "queued", "blocked", "review", ""):
+            self.assertFalse(lane_truth.ends({"kind": "lane", "status": status}), status)
+
+    def test_a_merge_ends_its_lane_unless_it_names_another_open_pr(self) -> None:
+        self.assertTrue(lane_truth.ends({"kind": "merge", "pr": 4}))
+        self.assertFalse(lane_truth.ends({"kind": "merge", "pr": 4, "lane_open": "#5"}))
+
+    def test_a_hand_note_merged_ends_it_anywhere_in_the_text(self) -> None:
+        self.assertTrue(lane_truth.ends({"kind": "note", "text": "MERGED #12"}))
+        self.assertTrue(lane_truth.ends({"kind": "note", "text": "landed: merged #12 after review"}))
+        self.assertFalse(lane_truth.ends({"kind": "note", "text": "merges next"}))
+
+    def test_other_kinds_never_end_a_lane(self) -> None:
+        for kind in ("project", "ask", "deploy", "notice", "sample"):
+            self.assertFalse(lane_truth.ends({"kind": kind, "status": "done", "text": "merged #3"}), kind)
+
+    def test_the_reconciler_and_lanes_share_the_ended_statuses(self) -> None:
+        self.assertIs(lanes.ENDED, lane_truth.ENDED)
+        self.assertFalse(hasattr(reconcile, "ends"), "reconcile.py reads lane_truth.ends, no copy of its own")
+
+
+class ClearsEta(unittest.TestCase):
+    def test_the_reconcilers_eta_cleared_note_clears_it(self) -> None:
+        self.assertTrue(lane_truth.clears_eta({"kind": "note", "eta_cleared": "14:00", "source": "reconcile"}))
+
+    def test_a_note_with_a_new_eta_or_no_mark_does_not(self) -> None:
+        self.assertFalse(lane_truth.clears_eta({"kind": "note", "eta_cleared": "14:00", "eta": "15:00"}))
+        self.assertFalse(lane_truth.clears_eta({"kind": "note", "eta": "15:00"}))
+        self.assertFalse(lane_truth.clears_eta({"kind": "lane", "eta_cleared": "14:00"}))
+
+    def test_a_cleared_eta_is_dropped_from_the_late_list(self) -> None:
+        evs = [
+            {"at": at("12:00"), "kind": "note", "project": "p", "lane": "P-L1", "eta": "13:00"},
+            {"at": at("14:00"), "kind": "note", "project": "p", "lane": "P-L1", "eta_cleared": "13:00"},
+        ]
+        self.assertEqual(lanes.open_etas(evs, NOW), {})
+        self.assertIn("p", lanes.open_etas(evs[:1], NOW), "without the clear the ETA is late")
+
+    def test_a_new_eta_after_a_clear_is_the_lanes_eta_again(self) -> None:
+        evs = [
+            {"at": at("12:00"), "kind": "worktree", "project": "p", "lane": "P-L1", "branch": "agent/claude/p-l1"},
+            {"at": at("12:01"), "kind": "note", "project": "p", "lane": "P-L1", "eta": "13:00"},
+            {"at": at("14:00"), "kind": "note", "project": "p", "lane": "P-L1", "eta_cleared": "13:00"},
+            {"at": at("14:30"), "kind": "note", "project": "p", "lane": "P-L1", "eta": "16:00"},
+        ]
+        found = {ln.id: ln.eta for ln in lanes.lane_states([], evs, NOW)["p"]}
+        self.assertEqual(found, {"P-L1": "16:00"})
+
+
+class Known(unittest.TestCase):
+    def test_make_wt_still_refuses_a_project_with_no_page(self) -> None:
+        with self.assertRaises(lanes.LaneError):
+            lanes.require_project("no-such-page-here", unowned=True)
+
+
+@dataclass
+class Ln:
+    id: str
+    status: str = "merged"
+    updated: str = ""
+
+
+@dataclass
+class Proj:
+    id: str = unowned.ID
+    status: str = "running"
+    ended: str = ""
+    title: str = ""
+    page: str = ""
+    goal: str = ""
+    coordinator: str = "x"
+    claims: list[str] = field(default_factory=list)
+    questions: list[str] = field(default_factory=list)
+    waits: str = ""
+    lanes: list[Ln] = field(default_factory=list)
+    timeline: list[dict[str, Any]] = field(default_factory=list)
+
+
+def closed(ended: str = at("11:00"), opened: str = at("09:00")) -> Proj:
+    timeline = [
+        {"kind": "project", "status": "running", "at": opened},
+        {"kind": "project", "status": "done", "at": ended},
+    ]
+    lanes_ = [Ln("U-1", updated=at("08:00")), Ln("U-2", updated=at("10:00")), Ln("U-3", "closed", at("10:30"))]
+    return Proj(status="done", ended=ended, lanes=lanes_, timeline=timeline)
+
+
+class Settle(unittest.TestCase):
+    def settle(self, p: Proj, now: datetime = NOW) -> list[Proj]:
+        projects = [p]
+        unowned.settle(projects, now)
+        return projects
+
+    def test_closed_today_it_shows_done_with_the_episodes_lanes(self) -> None:
+        (p,) = self.settle(closed())
+        self.assertEqual((p.status, [ln.id for ln in p.lanes]), ("done", ["U-2", "U-3"]))
+        self.assertEqual((p.title, p.coordinator), (unowned.TITLE, ""))
+
+    def test_closed_yesterday_it_is_hidden(self) -> None:
+        self.assertEqual(self.settle(closed(at("23:00", 8), at("20:00", 8))), [])
+
+    def test_the_local_day_decides_not_the_utc_day(self) -> None:
+        late = closed(at("22:00"), at("21:00"))  # why: 03:00 UTC on the 10th, still the 9th here
+        (p,) = self.settle(late, datetime(2026, 12, 9, 23, 30, tzinfo=TZ))
+        self.assertEqual(p.status, "done")
+
+    def test_an_open_lane_makes_it_running_whatever_its_last_event(self) -> None:
+        p = closed()
+        p.lanes.append(Ln("U-4", "review", at("14:00")))
+        (p,) = self.settle(p)
+        self.assertEqual(p.status, "running")
+
+    def test_no_done_event_and_no_open_lane_hides_it(self) -> None:
+        self.assertEqual(self.settle(Proj(lanes=[Ln("U-1", updated=at("10:00"))])), [])
+
+    def test_with_no_running_event_every_lane_is_the_episode(self) -> None:
+        p = closed()
+        p.timeline = p.timeline[1:]
+        (p,) = self.settle(p)
+        self.assertEqual([ln.id for ln in p.lanes], ["U-1", "U-2", "U-3"])
+
+    def test_a_lane_with_no_time_is_left_out_of_a_closed_episode(self) -> None:
+        p = closed()
+        p.lanes.append(Ln("U-5", updated=""))
+        (p,) = self.settle(p)
+        self.assertNotIn("U-5", [ln.id for ln in p.lanes])
+
+    def test_no_unowned_project_is_left_alone(self) -> None:
+        other = Proj(id="p")
+        self.assertEqual(self.settle(other), [other])
+
+
+if __name__ == "__main__":
+    unittest.main()

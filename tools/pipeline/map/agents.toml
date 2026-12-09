@@ -317,9 +317,10 @@ label = "owner_questions.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/owner_questions.py"
-desc = "UserPromptSubmit hook (decision 4 of housekeeping-rest): runs decisions.py's hook with the payload's session_id; the session is told to ask each waiting owner question with AskUserQuestion, once per question per session (~/.cache/hart/decisions/shown/<session>), and to record the reply with make answer. An error prints to stderr and lets the prompt through."
+desc = "UserPromptSubmit hook (decisions 4 and 5 of housekeeping-rest): runs decisions.py's hook, then owner_notify.py's, with the payload's session_id. The session is told to ask each waiting owner question with AskUserQuestion, once per question per session (~/.cache/hart/decisions/shown/<session>), and to record the reply with make answer; then it is shown each owner alarm raised in the last day (main red, portal stale, a worktree kept over 24 h) once per session as plain lines (~/.cache/hart/owner-alarms/shown/<session>). An error in either prints to stderr and lets the prompt through."
 links = [
   { to = "tools/agent/decisions.py", label = "imports" },
+  { to = "tools/agent/owner_notify.py", label = "imports (alarms)" },
 ]
 
 [[node]]
@@ -754,22 +755,9 @@ label = "owner_notify.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/owner_notify.py"
-desc = "Lane P-L29: notifies the owner only when they must act. Triggers (an owner question is not one: the session the owner talks to asks it, decision 4 of housekeeping-rest): main's check failed twice in a row (cancelled runs skipped; once per streak), one guard rule blocking twice in one session today (hook block log; once per rule a day), a lane of a running project past its make note ETA by 30 minutes with no merged PR (lanes matched as make lanes does: lanes.pr_lane and lanes.lane_key, so case does not split a lane; a sweep removal logged by branch only ends the lane its worktree named; a later ETA note does not reopen an ended lane), and an automatic compaction of a main session while a lane runs (precompact reads a PreCompact hook payload; hooks see compaction only as it starts), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>, so once per entry; the text names the folder, never a local path). Each notice is a `notice` event (portal feed) and, once per key, a comment by github-actions[bot] mentioning the owner on the Owner notices issue: local triggers start the owner-notice workflow (gh workflow run, one run per check), which posts; main red is posted by that workflow after a failed check run on main. make notify and make housekeeping run check; DRY=1 names the notices only. check reads the issue's key marks: a key on the issue is never given again; a key sent an hour ago or more and not on the issue (the workflow run failed or was cancelled) is sent again, as is one the workflow could not be started for. Portal triggers (ux-eight lane U-L13): after_build, called by tools/status/build.py's minute build (only when it samples), writes ~/.cache/hart/status/last-build.json and raises portal-github (once a day) when GitHub was not read; each key is raised once, delivered or not, so an outage gives one notice in the portal feed, not one a minute. Only check raises portal-stale, when that stamp is older than 10 minutes: the minute build's own gap is a Mac sleep, since cron does not run while the Mac sleeps."
+desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make notify, make housekeeping hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms (block_split counts them on the card); a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook."
 links = [
   { to = "tools/agent/events.py", label = "notice events" },
-  { to = "tools/agent/lanes.py", label = "lane line and key" },
-  { to = ".github/workflows/owner-notice.yml", label = "gh workflow run (bot posts)" },
-]
-
-[[node]]
-id = ".github/workflows/owner-notice.yml"
-label = "owner-notice workflow"
-kind = "generator"
-status = "live"
-path = ".github/workflows/owner-notice.yml"
-desc = "After a failed check run on main, runs owner_notify.py main-red --post; on workflow_dispatch from owner_notify.py check, posts its notices. Comments as github-actions[bot] mentioning the owner on the Owner notices issue, so GitHub notifies the owner."
-links = [
-  { to = "tools/agent/owner_notify.py", label = "main-red --post, post" },
 ]
 
 [[node]]

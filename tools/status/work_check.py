@@ -114,12 +114,6 @@ def unowned_pr(work: Item, pr: Item) -> bool:
     return pr.get("number") not in owned and pr.get("number") not in (work.get("unowned") or [])
 
 
-@check("github_notice", "GitHub not read and no portal notice raised", "work")
-def github_unnoticed(work: Item, _: Item) -> bool:
-    # why: github_notice names only a delivered notice (work.notice_delivered, or the build's own write of it)
-    return work.get("github") is False and not work.get("github_notice")
-
-
 def gaps(work: dict[str, Any]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {c.name: [] for c in CHECKS}
     for c in CHECKS:
