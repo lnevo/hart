@@ -11,7 +11,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +34,8 @@ DAYS = 14  # why: the portal's work page looks this far back (tools/status/work.
 GH_TIMEOUT = 30
 GIT_TIMEOUT = 10
 PR_FIELDS = "number,state,headRefName,body"
-PR_READS = (("open", 1000), ("all", 400))
+PR_LIMIT = 1000  # why: GitHub's search returns at most 1000 results
+WINDOW_DAYS = 4  # why: about 80 PRs a day, so a window of PRs updated stays well under PR_LIMIT
 SOURCE = "reconcile"
 PR_LANE = re.compile(r"\AU-(\d+)\Z", re.I)
 Run = Callable[..., Any]
@@ -51,6 +52,7 @@ class Draft:
     eta_given: str = ""
     last: datetime | None = None
     open: bool = False
+    blocked: str = ""
 
     def row(self) -> lane_truth.Row:
         due = lanes.eta_at(self.eta, self.eta_given) if self.eta else ""
@@ -65,6 +67,7 @@ class Draft:
             self.eta,
             datetime.fromisoformat(due) if due else None,
             self.last,
+            self.blocked,
         )
 
 
@@ -120,6 +123,18 @@ def starts(ev: Mapping[str, Any]) -> bool:
     return kind == "worktree" or (kind == "note" and events.note_starts_lane(dict(ev)))
 
 
+def blocked_by(ev: Mapping[str, Any], was: str) -> str:
+    # why: a worktree start or a new ETA with no blocker means the lane moves again
+    kind, blocker = ev.get("kind"), str(ev.get("blocker") or "")
+    if kind == "lane":
+        return "status blocked" if ev.get("status") == "blocked" else ""
+    if kind == "note" and blocker:
+        return blocker
+    if kind == "worktree" or (kind == "note" and ev.get("eta")):
+        return ""
+    return was
+
+
 def add_project(rp: Replay, ev: Mapping[str, Any]) -> None:
     project, status = str(ev.get("project") or ""), str(ev.get("status") or "")
     if project == unowned.ID and status:
@@ -152,8 +167,9 @@ def add_event(rp: Replay, ev: Mapping[str, Any], at: datetime) -> None:
     d.last = at
     add_places(rp, d, key, ev)
     if ends(ev):
-        d.open, d.eta = False, ""
+        d.open, d.eta, d.blocked = False, "", ""
         return
+    d.blocked = blocked_by(ev, d.blocked)
     if ev.get("kind") == "note" and ev.get("eta"):
         d.eta, d.eta_given = str(ev["eta"]), str(ev["at"])
     if ev.get("kind") == "note" and ev.get("eta_cleared"):
@@ -272,16 +288,28 @@ def apply(p: Plan, folder: Path | None = None) -> list[str]:
     return problems
 
 
-def read_prs(timeout: float, run: Run = subprocess.run) -> list[lane_truth.Pr] | None:
+def pr_reads(today: date) -> list[list[str]]:
+    # why: a row stays open DAYS back, so the PRs read must reach as far; each window stays under the search cap
+    reads = [["--state", "open"]]
+    start = today - timedelta(days=DAYS)
+    while start <= today:
+        end = min(start + timedelta(days=WINDOW_DAYS - 1), today)
+        reads.append(["--state", "all", "--search", f"updated:{start.isoformat()}..{end.isoformat()}"])
+        start = end + timedelta(days=1)
+    return reads
+
+
+def read_prs(timeout: float, run: Run = subprocess.run, today: date | None = None) -> list[lane_truth.Pr] | None:
     found: dict[int, lane_truth.Pr] = {}
-    for state, limit in PR_READS:
-        cmd = ["gh", "pr", "list", "--state", state, "--limit", str(limit), "--json", PR_FIELDS]
+    for read in pr_reads(today or datetime.now().astimezone().date()):
+        cmd = ["gh", "pr", "list", *read, "--limit", str(PR_LIMIT), "--json", PR_FIELDS]
         try:
             done = run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
             data = json.loads(done.stdout or "") if done.returncode == 0 else None
         except (OSError, subprocess.SubprocessError, ValueError):
             return None
-        if not isinstance(data, list):
+        # why: a full page means PRs were cut off, and a row whose PR is missing would close as done, not merged
+        if not isinstance(data, list) or len(data) >= PR_LIMIT:
             return None
         for pr in data:
             if isinstance(pr, dict) and isinstance(pr.get("number"), int):
@@ -330,12 +358,13 @@ def read_trees() -> list[lane_truth.Tree]:
     busy, sessions = worktree_busy.Busy.scan(), session_folders()
     out = []
     for t in worktrees.worktrees(cwd=ROOT)[1:]:
-        if not t.branch or not os.path.isdir(t.path):
+        # why: a rebase or cherry-pick stop leaves HEAD detached; the row still matches the tree by folder
+        if not os.path.isdir(t.path):
             continue
         out.append(
             lane_truth.Tree(
                 os.path.basename(t.path.rstrip("/")),
-                t.branch,
+                t.branch or "",
                 git_count(t.path),
                 worktrees.is_dirty(t.path),
                 worktrees.lock_held(t),
@@ -370,16 +399,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run and args.json:
         print(json.dumps(counts))
         return 0
-    for line in p.lines:
-        print(("would be " if args.dry_run else "") + line)
     if args.dry_run:
+        print("\n".join(f"would be {line}" for line in p.lines))
         print("\n".join(f"unowned carrier: {why}" for why in p.carriers))
         shown = {k: ("unknown" if v is None else v) for k, v in counts.items() if k != "github"}
         print(" ".join(f"{k}={v}" for k, v in shown.items()))
         return 0
-    for problem in apply(p):
+    problems = apply(p)
+    for line in p.lines:
+        print(line)
+    for problem in problems:
         print(f"reconcile: {problem}", file=sys.stderr)
-    return 0
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

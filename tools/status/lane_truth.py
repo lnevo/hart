@@ -21,6 +21,7 @@ class Row:
     eta: str = ""
     eta_at: datetime | None = None
     last: datetime | None = None
+    blocked: str = ""
 
 
 @dataclass(frozen=True)
@@ -112,7 +113,17 @@ def tree_carrier(tree: Tree, now: datetime) -> str:
     return ""
 
 
+def merged_carrier(tree: Tree, merged_branches: Iterable[str], now: datetime) -> str:
+    # why: a squash merge leaves the merged branch ahead of main; only a live or dirty tree there carries the lane
+    if tree.branch and tree.branch in merged_branches:
+        return tree_carrier(tree, now) if tree.live or tree.dirty else ""
+    return tree_carrier(tree, now)
+
+
 def place_verdict(row: Row, truth: Truth) -> Verdict:
+    # why: a blocked lane waits on someone else; no PR or worktree is owed while it waits
+    if row.blocked:
+        return Verdict(OPEN, f"lane blocked: {row.blocked}")
     closed = [pr.number for pr in truth.prs if pr.state == "CLOSED"]
     if truth.tree is not None:
         why = tree_carrier(truth.tree, truth.now)
@@ -146,7 +157,11 @@ def judge(row: Row, truth: Truth) -> Verdict:
     if opened:
         verdict = Verdict(OPEN, f"PR #{opened[-1]} open", pr=opened[-1])
     elif merged:
-        return Verdict(MERGED, f"PR #{merged[-1]} merged", pr=merged[-1])
+        branches = [pr.branch for pr in truth.prs if pr.state == "MERGED"]
+        why = merged_carrier(truth.tree, branches, truth.now) if truth.tree is not None else ""
+        if not why:
+            return Verdict(MERGED, f"PR #{merged[-1]} merged", pr=merged[-1])
+        verdict = Verdict(OPEN, f"PR #{merged[-1]} merged but {why}")
     else:
         verdict = place_verdict(row, truth)
     if verdict.closes:

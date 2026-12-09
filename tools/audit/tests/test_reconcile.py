@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import io
+import json
 import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -18,6 +21,7 @@ hartlib.root.use("tools/agent", "tools/status")
 import events  # noqa: E402
 import lane_truth  # noqa: E402
 import reconcile  # noqa: E402
+import worktrees  # noqa: E402
 from lane_truth import Pr, Tree  # noqa: E402
 
 NOW = datetime.now().astimezone().replace(second=0, microsecond=0)
@@ -152,6 +156,97 @@ class QueuedTest(unittest.TestCase):
     def test_a_queued_lane_owes_no_carrier(self) -> None:
         ev = {"at": at(300), "kind": "lane", "project": "p", "lane": "L10", "status": "queued"}
         self.assertEqual(reconcile.plan([ev], [], [], NOW).writes, [])
+
+
+class BlockedTest(unittest.TestCase):
+    def test_a_blocked_lane_event_keeps_the_row_past_an_hour(self) -> None:
+        ev = {"at": at(65), "kind": "lane", "project": "p", "lane": "L11", "status": "blocked"}
+        self.assertEqual(reconcile.plan([ev], [], [], NOW).writes, [])
+
+    def test_a_note_with_a_blocker_keeps_a_row_whose_worktree_is_gone(self) -> None:
+        evs = [wt(300, "p", "L12", "agent/claude/l12"), note(200, "p", "L12", "", "", blocker="owner")]
+        self.assertEqual(reconcile.plan(evs, [], [], NOW).writes, [])
+
+    def test_a_new_eta_without_a_blocker_lets_the_row_close(self) -> None:
+        evs = [
+            wt(300, "p", "L13", "agent/claude/l13"),
+            note(250, "p", "L13", "", "", blocker="owner"),
+            note(200, "p", "L13", "", eta(-150)),
+        ]
+        [end] = writes(reconcile.plan(evs, [], [], NOW), "lane")
+        self.assertEqual(end["status"], "done")
+
+
+class MergedTest(unittest.TestCase):
+    def test_a_lane_reopened_after_its_merge_stays_open_while_its_new_worktree_carries_work(self) -> None:
+        evs = [
+            wt(300, "p", "L14", "agent/claude/l14"),
+            {**wt(250, "p", "L14", "agent/claude/l14"), "kind": "lane", "status": "merged"},
+            wt(200, "p", "L14", "agent/claude/l14-fix"),
+        ]
+        trees = [tree("l14-fix", "agent/claude/l14-fix", 200, ahead=2)]
+        p = reconcile.plan(evs, [Pr(14, "MERGED", "agent/claude/l14")], trees, NOW)
+        self.assertEqual(writes(p, "lane"), [])
+
+    def test_a_live_session_on_the_merged_branch_keeps_the_row(self) -> None:
+        row = lane_truth.Row("p", "L15", branches=("b",), worktree="w")
+        truth = lane_truth.Truth(NOW, True, (Pr(15, "MERGED", "b"),), tree("w", "b", 300, session=True))
+        self.assertFalse(lane_truth.judge(row, truth).closes)
+
+    def test_a_squash_merged_branch_left_ahead_of_main_still_closes_as_merged(self) -> None:
+        row = lane_truth.Row("p", "L16", branches=("b",), worktree="w")
+        truth = lane_truth.Truth(NOW, True, (Pr(16, "MERGED", "b"),), tree("w", "b", 300, ahead=3))
+        self.assertEqual(lane_truth.judge(row, truth).state, lane_truth.MERGED)
+
+
+class ReadTest(unittest.TestCase):
+    def test_a_detached_worktree_is_read_and_matches_its_row_by_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            detached = worktrees.Worktree(f"{tmp}/wf_c-1", "abc", None)
+            Path(detached.path).mkdir()
+            with (
+                mock.patch.object(
+                    worktrees, "worktrees", return_value=[worktrees.Worktree(tmp, "x", "main"), detached]
+                ),
+                mock.patch.object(worktrees, "is_dirty", return_value=True),
+                mock.patch.object(worktrees, "lock_held", return_value=False),
+                mock.patch.object(reconcile, "git_count", return_value=None),
+                mock.patch.object(reconcile, "session_folders", return_value=[]),
+                mock.patch.object(reconcile.worktree_busy.Busy, "scan", return_value=mock.Mock(why=lambda _: None)),
+            ):
+                [found] = reconcile.read_trees()
+        self.assertEqual((found.folder, found.branch, found.dirty), ("wf_c-1", "", True))
+        p = reconcile.plan([note(300, "p", "L17", "wf_c-1", eta(-200))], [], [found], NOW)
+        self.assertEqual(writes(p, "lane"), [])
+
+    def test_the_pr_reads_reach_back_over_the_whole_replay_window(self) -> None:
+        today = NOW.date()
+        reads = reconcile.pr_reads(today)
+        windows = [r[-1].removeprefix("updated:").split("..") for r in reads if "--search" in r]
+        self.assertEqual(windows[0][0], (today - timedelta(days=reconcile.DAYS)).isoformat())
+        self.assertEqual(windows[-1][1], today.isoformat())
+        self.assertIn(["--state", "open"], reads)
+
+    def test_a_full_page_of_prs_counts_as_github_not_read(self) -> None:
+        page = [{"number": n, "state": "MERGED", "headRefName": f"b{n}", "body": ""} for n in range(reconcile.PR_LIMIT)]
+        done = mock.Mock(returncode=0, stdout=json.dumps(page))
+        self.assertIsNone(reconcile.read_prs(5, run=lambda *a, **k: done, today=NOW.date()))
+
+
+class MainTest(unittest.TestCase):
+    def test_a_write_that_fails_exits_one(self) -> None:
+        evs = [note(120, "p", "L18", "gone", eta(-60))]
+        with (
+            mock.patch.object(reconcile, "read_prs", return_value=[]),
+            mock.patch.object(reconcile, "read_trees", return_value=[]),
+            mock.patch.object(reconcile.events, "read", return_value=evs),
+            mock.patch.object(reconcile.events, "now", return_value=NOW),
+            mock.patch.object(reconcile.events, "append", side_effect=OSError("disk full")),
+            mock.patch("sys.stdout", new_callable=io.StringIO),
+            mock.patch("sys.stderr", new_callable=io.StringIO) as err,
+        ):
+            self.assertEqual(reconcile.main([]), 1)
+        self.assertIn("disk full", err.getvalue())
 
 
 class JudgeTest(unittest.TestCase):
