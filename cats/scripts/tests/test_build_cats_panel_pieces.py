@@ -20,7 +20,7 @@ root.use("cats/scripts/tests", "tools/schematic")
 
 import build_cats_panel as B  # noqa: E402
 from cats_panel_dress import Label  # noqa: E402
-from test_build_cats_panel_bindings import block, device, facts, node  # noqa: E402
+from cats_bindings_fixture import block, device, facts, node  # noqa: E402
 
 
 class Facts(unittest.TestCase):
@@ -210,7 +210,7 @@ class FrozenPlate(unittest.TestCase):
     for a station plate must have its SECTION by the time the track plan is restacked."""
 
     def setUp(self):
-        from test_build_cats_panel_bindings import fit, plugin_cats
+        from cats_bindings_fixture import fit, plugin_cats
 
         self.cats, self.fit = plugin_cats(), fit()
 
@@ -259,7 +259,7 @@ class ControlPointPlates(unittest.TestCase):
     free cell nearest its switches' plants, on both desks; the desk never grows."""
 
     def setUp(self):
-        from test_build_cats_panel_bindings import fit, plugin_cats
+        from cats_bindings_fixture import fit, plugin_cats
 
         self.cats, self.fit = plugin_cats(), fit()
 

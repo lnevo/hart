@@ -2,7 +2,7 @@
 
 The subcommands run their scripts unchanged. pom builds a drop for pom_write.py and sends it only through
 drop_job.sh: here with stub ssh and scp on PATH and a temp operating flag, so nothing reaches the Pi, and the drop
-itself runs in-process against the stand-in jmri module of test_pom_guard.py. No hardware, no MQTT, no network.
+itself runs in-process against the stand-in jmri module of pom_guard_fixture.py. No hardware, no MQTT, no network.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
-import test_pom_guard as tpg  # noqa: E402  (its roster, consist log and jmri stand-ins)
+import pom_guard_fixture as tpg  # noqa: E402  (its roster, consist log and jmri stand-ins)
 
 SM = HERE.parent / "speedmatch"
 CLI = SM / "speedmatch.py"
