@@ -569,7 +569,16 @@ links = [
   { to = "tools/ci/changed_kind.py", label = "boxes and writers" },
   { to = "tools/ci/data_tests.py", label = "structured boxes, readers" },
   { to = "tools/pipeline/map_sources.py", label = "read" },
+  { to = "tools/pipeline/domains.py", label = "domain manifest", side = "check" },
 ]
+
+[[node]]
+id = "tools/pipeline/domains.py"
+label = "domains.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/domains.py"
+desc = "Reads the ADR-044 domain manifest (domains.toml: each domain's paths and published files, no_domain) and checks it against git: every tracked path in exactly one domain, every published file its own domain's. test_domains.py holds the repo to it; it prints the paths per domain."
 
 [[node]]
 id = "tools/pipeline/map_sources.py"
