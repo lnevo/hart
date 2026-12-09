@@ -74,25 +74,38 @@ GRAPHQL_WRITE = re.compile(r"(?<![\w$])(mutation|subscription)(?!\w)", re.I)
 APPLY_READS = {"--check", "--stat", "--numstat", "--summary"}  # why: with one of these git apply only reports
 APPLY_WRITES = ("apply", "build-fake-ancestor")  # why: --apply applies anyway; the other writes the named file
 Problem = Literal["", "gh-write", "git-runs-program", "git-fetch-form", "git-write"]
-PUT_BACK = (
-    "Main's copy of a file: git show origin/main:<path> > <path>. To set your change aside first:"
-    " cp <path> <scratchpad>/, and cp it back after."
-)
 GIT_WRITE_HINTS = {
-    **dict.fromkeys(("checkout", "restore", "stash", "apply", "reset", "clean", "revert"), PUT_BACK),
-    **dict.fromkeys(
-        ("add", "rm", "mv", "commit", "push"),
-        "make ready stages its FILES by name, new and deleted files too, then runs manifest.py check and"
-        " build_pipeline_map.py --check; delete or move with plain rm or mv.",
-    ),
-    **dict.fromkeys(
-        ("merge", "pull", "rebase", "cherry-pick", "switch", "am"),
-        "make sync-main merges origin/main into your branch; to read another branch or commit:"
-        " git show <ref>:<path>, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>.",
-    ),
+    "put-back": "Main's copy of a file: git show origin/main:<path> > <path>. To set your change aside first:"
+    " cp <path> <scratchpad>/, and cp it back after.",
+    "ship": "make ready stages its FILES by name, new and deleted files too, then runs manifest.py check and"
+    " build_pipeline_map.py --check; delete or move with plain rm or mv.",
+    "merge": "make sync-main merges origin/main into your branch; to read another branch or commit:"
+    " git show <ref>:<path>, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>.",
     "submodule": "git submodule update --init passes only for an isolated agent in its own agent-<id> worktree,"
     " with no cd in the line; elsewhere report the check that needs the submodule to the main session.",
     "worktree": "Worktrees are made with make wt and removed by the sweep; report the need to the main session.",
+}
+GIT_WRITE_GROUP = {
+    "checkout": "put-back",
+    "restore": "put-back",
+    "stash": "put-back",
+    "apply": "put-back",
+    "reset": "put-back",
+    "clean": "put-back",
+    "revert": "put-back",
+    "add": "ship",
+    "rm": "ship",
+    "mv": "ship",
+    "commit": "ship",
+    "push": "ship",
+    "merge": "merge",
+    "pull": "merge",
+    "rebase": "merge",
+    "cherry-pick": "merge",
+    "switch": "merge",
+    "am": "merge",
+    "submodule": "submodule",
+    "worktree": "worktree",
 }
 
 
@@ -285,4 +298,4 @@ def apply_reads(rest: list[str]) -> bool:
 
 
 def git_write_hint(args: list[str]) -> str:
-    return GIT_WRITE_HINTS.get(git_subcommand(args), "")
+    return GIT_WRITE_HINTS.get(GIT_WRITE_GROUP.get(git_subcommand(args), ""), "")
