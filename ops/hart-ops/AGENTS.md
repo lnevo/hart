@@ -16,7 +16,7 @@ The `car-cards` and `operations-pro` plugins are off by default: enable one for 
 
 ## STS
 
-Session/seed scripts live in **`external/sts-helpers`** (a submodule of the hart repo). Use `bin/apply_hart_seed.sh` etc.
+Session scripts live in **`external/sts-helpers`** (a submodule of the hart repo). Its seed is retired here (2026-12-09): nothing in hart reads it, and `make drift` compares the car master with the live STS directly.
 
 `sts/sts_snapshot.py` reads the live STS (GET only, through the sts-helpers client and readers) into the built folder `data/sts_snapshot/` and compares it with the STS-shaped masters: `make sts-snapshot`, `make sts-compare`. It never writes to STS. `sts/sts_push.py` pushes the masters to a stack through the same client: `diff` (read-only, the default), `apply` (one confirmed write at a time; the sts-docker #23 routes use the admin token in `STS_ADMIN_TOKEN_FILE`, the rest the editor token), `review` (`make sts-review`, after a session).
 

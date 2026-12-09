@@ -68,7 +68,7 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("www/scripts/share-cards.json",),
     ),
     "unit-guards test_helix_stl_index": (("www/scripts/build_helix_page.py",), ("www/scripts/provenance.json",)),
-    "unit-guards test_jmri_process_patterns": (("ops/hart-ops/bin/apply_hart_seed.sh",), (TRAINS, ENTITIES)),
+    "unit-guards test_jmri_process_patterns": (("tools/ops/rebuild_publications.sh",), (TRAINS, ENTITIES)),
     "unit-guards test_manifest_scans": ((ENTITIES,), (LCOS_LOGIC,)),
     "unit-guards test_publish_draft": (("docs/ops/stations/barn.svg", "ops/hart-ops/data/crew.json"), (TRAINS,)),
     "unit-guards test_write_inventory": (("docs/wiring/LCOS_Layout_Inventory_v86.xlsx",), (LCOS_LOGIC,)),
