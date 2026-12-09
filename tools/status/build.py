@@ -149,7 +149,10 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
         warnings.append(f"cards.json or history.json not built: {e}")
     try:
         work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
-        write(data / "summary.json", summary.build(work_data, scores, work.events.now(), report_cards_cadence.daily_cards(DAILY)))
+        write(
+            data / "summary.json",
+            summary.build(work_data, scores, work.events.now(), report_cards_cadence.daily_cards(DAILY)),
+        )
     except (OSError, ValueError, KeyError) as e:
         warnings.append(f"summary.json not built: {e}")
     try:
