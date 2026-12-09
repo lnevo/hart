@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -187,12 +188,19 @@ class PiBundle(unittest.TestCase):
             check=False,
         )
 
+    BUNDLE = ("analyze.py", "analyze_log.py", "analyze_records.py", "analyze_report.py", "liverule.py")
+
     def test_the_bundle_files_import_alone(self) -> None:
-        done = self.bundle_import("analyze.py", "analyze_records.py", "liverule.py", "routes.json")
+        done = self.bundle_import(*self.BUNDLE, "routes.json")
         self.assertEqual((done.returncode, done.stdout.strip()), (0, "['loop1', 'loop2']"), done.stderr)
 
+    def test_the_bundle_is_what_stage_sh_ships(self) -> None:
+        stage = (ROOT / "tools/hosts/deploy/stage.sh").read_text(encoding="utf-8")
+        shipped = set(re.findall(r'"\$sm/([\w.]+)"', stage))
+        self.assertLessEqual({*self.BUNDLE, "routes.json"}, shipped)
+
     def test_importing_without_routes_json_is_a_routes_error(self) -> None:
-        done = self.bundle_import("analyze.py", "analyze_records.py", "liverule.py")
+        done = self.bundle_import(*self.BUNDLE)
         self.assertNotEqual(done.returncode, 0)
         self.assertRegex(done.stderr, r"RoutesError: cannot read .*routes\.json .*run speedmatch/build_routes\.py")
 

@@ -23,16 +23,19 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import re
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import TypedDict
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import liverule as lr  # noqa: E402
-from analyze_records import (  # noqa: E402  the records and errors, re-exported as analyze.<name>
+import liverule as lr
+from analyze_log import (  # noqa: F401  the log readers, re-exported as analyze.<name>
+    CFG_KEYS,
+    STATES,
+    _LogParser,
+    check_names,
+    parse_pass_log,
+)
+from analyze_records import (  # noqa: F401  the records and errors, re-exported as analyze.<name>
     DEFAULT_ROUTE,
     AnalyzeError,
     BlockReading,
@@ -55,7 +58,24 @@ from analyze_records import (  # noqa: E402  the records and errors, re-exported
     UnknownRouteError,
     WindowRule,
 )
+from analyze_report import (  # noqa: F401  the outputs, re-exported as analyze.<name>
+    EVENT_FIELDS,
+    PROFILE_FIELDS,
+    Comparison,
+    Drift,
+    Key,
+    compare,
+    first_by_step,
+    fmt,
+    latest_runs,
+    pairings,
+    step_label,
+    top_drift,
+    write_events,
+    write_outputs,
+)
 
+HERE = Path(__file__).resolve().parent
 DEFAULT_LENGTHS = HERE.parents[1] / "data" / "block_lengths.csv"
 DEFAULT_TRUSTED = ("timed",)  # "plan" counts only when passed explicitly
 MM_PER_INCH = 25.4
@@ -273,179 +293,6 @@ def load_lengths(
     return out
 
 
-_LINE = re.compile(r"^([\d.]+) (.*)$")
-_RUN = re.compile(r"RUN loco=(.*) direction=(\w+)")
-_CFG = re.compile(r"(\w+)=([^\s@]+)")
-STATES = ("ACTIVE", "INACTIVE", "UNKNOWN", "INCONSISTENT")
-# CFG names the runner logs -> the keyword names used here
-CFG_KEYS = {
-    "k": ("k", int),
-    "rel": ("rel", float),
-    "max": ("max_n", int),
-    "settle": ("settle", int),
-    "route": ("route", str),
-    "low_max": ("low_max", int),
-    "high_span": ("high_span", int),
-    # distance mode (jython/distance_runner.py)
-    "mode": ("mode", str),
-    "target_mm": ("target_mm", float),
-    "min_blocks": ("min_blocks", int),
-    "max_s": ("max_s", float),
-}
-
-
-_OLD_EXT = re.compile(r"(East|West)[ _-]Main[ _-]Ext", re.I)
-
-
-def check_names(lines: Iterable[str], source: str = "") -> None:
-    """LogError for a log that still uses the old extension-track names East/West Main Ext: its East and
-    West extension blocks would not match and the laps would come out short or missing."""
-    if any(_OLD_EXT.search(line) for line in lines):
-        raise LogError(
-            "%s uses the old names East/West Main Ext; convert it first with "
-            "speedmatch/rename_extension_tracks.py --apply" % (source or "a log")
-        )
-
-
-class _LogParser:
-    """The state of parse_log() while it reads one log: the runs so far, the current run and step,
-    and every sensor's last state. One method per message kind (HANDLERS)."""
-
-    def __init__(self, loco: str | None, direction: str | None, source: str) -> None:
-        self.loco, self.direction, self.source = loco, direction, source
-        self.runs: list[RunRecord] = []
-        self.run: RunRecord | None = None
-        self.cur: StepRecord | None = None  # the current step
-        self.seen: dict[int, int] = {}  # step -> times seen in this run
-        self.active: dict[str, str] = {}  # sensor -> last state
-        self.sensed: dict[int, set[str]] = {}  # id(run) -> sensor names the run logged, for check_route_sensors
-        self.last_active: Event | None = None
-
-    def new_run(self, loco: str, direction: str, t: float) -> RunRecord:
-        run: RunRecord = {
-            "loco": loco,
-            "direction": direction,
-            "steps": [],
-            "cfg": {},
-            "lengths": None,
-            "log": self.source,
-            "complete": False,
-            "t0": t,
-        }
-        self.runs.append(run)
-        return run
-
-    def on_run(self, t: float, msg: str) -> None:
-        mm = _RUN.match(msg)
-        if not mm:
-            return
-        self.run = self.new_run(mm.group(1), mm.group(2), t)
-        self.seen.clear()
-        self.active.clear()
-        self.cur = None
-
-    def on_step(self, t: float, msg: str) -> None:
-        if self.run is None:
-            if self.loco is None or self.direction is None:
-                raise LogError("%s has no RUN line: give loco and direction" % (self.source or "the log"))
-            self.run = self.new_run(self.loco, self.direction, t)
-        n = int(msg.split()[1])
-        self.seen[n] = self.seen.get(n, 0) + 1
-        self.cur = {"step": n, "occurrence": self.seen[n], "events": []}
-        if self.run["cfg"].get("mode") == "distance":
-            self.cur["measuring"] = False  # events count from this step's MEASURE line to its FREEZE
-        self.run["steps"].append(self.cur)
-
-    def on_cfg(self, t: float, msg: str) -> None:
-        run = self.run
-        if run is None:
-            return
-        for key, val in _CFG.findall(msg[4:]):
-            if key in CFG_KEYS:
-                name, conv = CFG_KEYS[key]
-                run["cfg"][name] = conv(val)
-        if run["cfg"].get("mode") == "pass":  # a pass-job log has no steps: not a run
-            print(
-                "note: %s is a pass-job log (mode=pass), skipped here; use infer_block_lengths.py "
-                "--pass-log" % (self.source or "log"),
-                file=sys.stderr,
-            )
-            self.runs.remove(run)
-            self.run = self.cur = None
-
-    def on_lengths(self, t: float, msg: str) -> None:
-        if self.run is not None:
-            self.run["lengths"] = json.loads(msg[8:])
-
-    def on_stop(self, t: float, msg: str) -> None:
-        if self.run is not None:
-            self.run["complete"] = msg.strip() == "STOP all steps complete"
-
-    def on_warmup(self, t: float, msg: str) -> None:
-        self.cur = None
-
-    def on_freeze(self, t: float, msg: str) -> None:
-        if self.cur is not None and "measuring" in self.cur:  # distance mode: the runner took no block after this line
-            self.cur["measuring"] = False
-
-    def on_stepdone(self, t: float, msg: str) -> None:
-        if self.cur is None:
-            return
-        m = re.match(r"STEPDONE \d+ reason=(\w*)", msg)
-        self.cur["done_reason"] = m.group(1) if m else ""
-        if "measuring" in self.cur:  # distance mode: later events belong to the next step
-            self.cur["measuring"] = False
-
-    def on_settle(self, t: float, msg: str) -> None:
-        if self.cur is not None:
-            self.cur["measuring"] = False  # distance mode: events count only from MEASURE on
-
-    def on_measure(self, t: float, msg: str) -> None:
-        if self.cur is None or self.last_active is None:
-            return
-        # the runner logs the SENS line of the event first, then MEASURE for it
-        m = re.match(r"MEASURE \d+ from=(.*)$", msg)
-        self.cur["measuring"] = True
-        if m and self.last_active[1] == m.group(1):
-            self.cur["events"].append(self.last_active)
-
-    def on_sens(self, t: float, msg: str) -> None:
-        name, st = msg[5:].rsplit(" ", 1)
-        if self.run is not None:
-            self.sensed.setdefault(id(self.run), set()).add(name)
-        if st == "ACTIVE" and self.active.get(name) != "ACTIVE":
-            self.last_active = Event(t, name)
-            if self.cur is not None and self.cur.get("measuring", True):
-                self.cur["events"].append(self.last_active)
-        if st in STATES:  # any state counts: UNKNOWN between two ACTIVEs is a new ACTIVE
-            self.active[name] = st
-
-    # the message prefix each handler takes, checked in this order
-    HANDLERS = (
-        ("RUN ", on_run),
-        ("STEP ", on_step),
-        ("CFG ", on_cfg),
-        ("LENGTHS ", on_lengths),
-        ("STOP ", on_stop),
-        ("WARMUP ", on_warmup),
-        ("FREEZE ", on_freeze),
-        ("STEPDONE ", on_stepdone),
-        ("SETTLE ", on_settle),
-        ("MEASURE ", on_measure),
-        ("SENS ", on_sens),
-    )
-
-    def line(self, line: str) -> None:
-        m = _LINE.match(line.strip())
-        if not m:
-            return
-        t, msg = float(m.group(1)), m.group(2)
-        for prefix, handler in self.HANDLERS:
-            if msg.startswith(prefix):
-                handler(self, t, msg)
-                return
-
-
 def parse_log(
     lines: Sequence[str], loco: str | None = None, direction: str | None = None, source: str = ""
 ) -> list[RunRecord]:
@@ -497,63 +344,6 @@ def step_readings(
         if r is not None:
             out.append(r)
     return out
-
-
-_PASS = re.compile(r"PASS step=(\d+) from=(.*) to=(.*)$")
-
-
-def parse_pass_log(lines: Sequence[str], source: str = "") -> list[PassRecord]:
-    """The passes in a pass-job log (jython/pass_runner.py). path is the PATH line before PASS (sensors
-    expected from frm to to, [] in older logs), events every ACTIVE after the PASS line, reason the PASSDONE
-    one ('' if the log has none). Every PASS line starts a pass."""
-    check_names(lines, source)
-    passes: list[PassRecord] = []
-    loco = direction = ""
-    cur: PassRecord | None = None
-    active: dict[str, str] = {}
-    path: list[str] = []
-    for line in lines:
-        m = _LINE.match(line.strip())
-        if not m:
-            continue
-        t, msg = float(m.group(1)), m.group(2)
-        if msg.startswith("RUN "):
-            mm = _RUN.match(msg)
-            if mm:
-                loco, direction = mm.group(1), mm.group(2)
-            active.clear()
-            path = []
-        elif msg.startswith("PATH "):
-            path = msg[5:].strip().split(",")
-        elif msg.startswith("PASS "):
-            mm = _PASS.match(msg)
-            if mm:
-                cur = {
-                    "loco": loco,
-                    "direction": direction,
-                    "step": int(mm.group(1)),
-                    "frm": mm.group(2),
-                    "to": mm.group(3),
-                    "path": path,
-                    "events": [],
-                    "reason": "",
-                    "log": source,
-                }
-                passes.append(cur)
-        elif msg.startswith("PASSDONE ") and cur is not None:
-            cur["reason"] = msg.split("reason=", 1)[-1].strip()
-            cur = None
-        elif msg.startswith("SENS "):
-            _pass_sens(cur, active, t, msg)
-    return passes
-
-
-def _pass_sens(cur: PassRecord | None, active: dict[str, str], t: float, msg: str) -> None:
-    name, st = msg[5:].rsplit(" ", 1)
-    if cur is not None and st == "ACTIVE" and active.get(name) != "ACTIVE":
-        cur["events"].append(Event(t, name))
-    if st in STATES:
-        active[name] = st
 
 
 def replay_distance(
@@ -713,20 +503,6 @@ def distance_row(run: RunRecord, s: StepRecord, n: int, course: Course, rule: Di
     }
 
 
-EVENT_FIELDS = [
-    "loco",
-    "log",
-    "step",
-    "lap_index",
-    "block",
-    "block_len_mm",
-    "entry_epoch",
-    "next_entry_epoch",
-    "transit_s",
-    "mm_per_s",
-]
-
-
 def block_events(runs: Iterable[RunRecord], route: str = DEFAULT_ROUTE) -> list[EventRow]:
     """Rows in the shape of docs/jmri/speedmatching/profile-2026-11-08/block_events.csv, for
     infer_block_lengths.py. A block's transit is the time from its sensor lighting to the next
@@ -784,193 +560,12 @@ def block_events(runs: Iterable[RunRecord], route: str = DEFAULT_ROUTE) -> list[
     return rows
 
 
-def write_events(rows: Iterable[EventRow], path: str | Path) -> None:
-    with open(path, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=EVENT_FIELDS)
-        w.writeheader()
-        w.writerows(rows)
-
-
-def latest_runs(summaries: Iterable[RunSummary]) -> dict[tuple[str, str], list[ProfileRow]]:
-    """dict (loco, direction) -> rows of the latest complete run (else the latest run)."""
-    pick: dict[tuple[str, str], RunSummary] = {}
-    for r in summaries:
-        key = (r["loco"], r["direction"])
-        old = pick.get(key)
-        if old is None or (r["complete"] or not old["complete"]):
-            pick[key] = r
-    return {k: v["rows"] for k, v in pick.items()}
-
-
 def summarize(
     runs: Iterable[RunRecord], lengths: Lengths, settings: ReplaySettings = DEFAULT_REPLAY
 ) -> dict[tuple[str, str], list[ProfileRow]]:
     """dict (loco, direction) -> rows of the latest complete run of that loco and direction, with
     summarize_runs's settings. Runs are never merged; summarize_runs keeps all of them."""
     return latest_runs(summarize_runs(runs, lengths, settings))
-
-
-def step_label(row: ProfileRow) -> str:
-    """The step as profile.csv names it: '96', or '96#2' for its repeat."""
-    return str(row["step"]) if row["occurrence"] == 1 else "%d#%d" % (row["step"], row["occurrence"])
-
-
-class Drift(TypedDict):
-    """The highest step's last repeat against its first measurement (mm/s)."""
-
-    step: int
-    first: float
-    last: float
-    drift_pct: float
-
-
-class Comparison(TypedDict):
-    """One step of compare(): b's first median against a's."""
-
-    step: int
-    a: float
-    b: float
-    b_vs_a_pct: float
-    same_travel: bool
-
-
-def top_drift(rows: Sequence[ProfileRow]) -> Drift | None:
-    """Percent change of the last repeat of the highest step against its first measurement."""
-    if not rows:
-        return None
-    top = max(r["step"] for r in rows)
-    same = [m for r in rows if r["step"] == top and (m := r["median"]) is not None]
-    if len(same) < 2:
-        return None
-    return {"step": top, "first": same[0], "last": same[-1], "drift_pct": 100.0 * (same[-1] - same[0]) / same[0]}
-
-
-def first_by_step(rows: Iterable[ProfileRow]) -> dict[int, float]:
-    """step -> median of the first measurement of that step."""
-    return {r["step"]: m for r in rows if r["occurrence"] == 1 and (m := r["median"]) is not None}
-
-
-Key = tuple[str, str]  # (loco, direction)
-
-
-def compare(result: Mapping[Key, Sequence[ProfileRow]], a: Key, b: Key) -> list[Comparison]:
-    """Compare run key a = (loco, direction) with b: per step, b against a in percent.
-
-    same_travel is False when the two ran in different physical directions round the loop."""
-    ra, rb = result.get(a, []), result.get(b, [])
-    sa, sb = first_by_step(ra), first_by_step(rb)
-    ta = {r["step"]: r["travel"] for r in ra if r["occurrence"] == 1}
-    tb = {r["step"]: r["travel"] for r in rb if r["occurrence"] == 1}
-    out: list[Comparison] = []
-    for step in sorted(set(sa) & set(sb)):
-        out.append(
-            {
-                "step": step,
-                "a": sa[step],
-                "b": sb[step],
-                "b_vs_a_pct": 100.0 * (sb[step] - sa[step]) / sa[step],
-                "same_travel": ta.get(step) == tb.get(step) and ta.get(step) != "",
-            }
-        )
-    return out
-
-
-def pairings(first: str, second: str) -> list[tuple[Key, Key]]:
-    """The consist pairings: first forward with second reversed, and the other way round."""
-    return [((first, "forward"), (second, "reverse")), ((first, "reverse"), (second, "forward"))]
-
-
-def fmt(x: float | None, nd: int = 1) -> float | str:
-    """x rounded to nd places for a CSV cell, '' for None."""
-    return "" if x is None else round(x, nd)
-
-
-PROFILE_FIELDS = [
-    "loco",
-    "direction",
-    "step",
-    "travel",
-    "blocks_per_reading",
-    "readings",
-    "readings_used",
-    "median_mm_s",
-    "rel_sd_pct",
-    "settled",
-    "reason",
-    "run",
-    "run_complete",
-    "log",
-    "route",
-]
-
-
-def _write_profile(path: Path, summaries: Sequence[RunSummary]) -> None:
-    with open(path, "w", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(PROFILE_FIELDS)
-        for sm in summaries:
-            for r in sm["rows"]:
-                w.writerow(
-                    [
-                        r["loco"],
-                        r["direction"],
-                        step_label(r),
-                        r["travel"],
-                        r["blocks"],
-                        r["n"],
-                        r["used"],
-                        fmt(r["median"]),
-                        fmt(None if r["rel_sd"] is None else 100 * r["rel_sd"], 2),
-                        r["settled"],
-                        r["reason"],
-                        sm["run"],
-                        sm["complete"],
-                        sm["log"],
-                        sm.get("route", DEFAULT_ROUTE),
-                    ]
-                )
-
-
-def _write_drift(path: Path, summaries: Sequence[RunSummary]) -> None:
-    with open(path, "w", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(["loco", "direction", "run", "top_step", "first_mm_s", "last_mm_s", "drift_pct"])
-        for sm in summaries:  # a run is compared with itself only
-            d = top_drift(sm["rows"])
-            if d:
-                row = [sm["loco"], sm["direction"], sm["run"], d["step"]]
-                w.writerow([*row, fmt(d["first"]), fmt(d["last"]), fmt(d["drift_pct"], 2)])
-
-
-def _write_compare(path: Path, result: Mapping[Key, Sequence[ProfileRow]], pair: Sequence[str]) -> None:
-    with open(path, "w", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(["pairing", "step", "a_mm_s", "b_mm_s", "b_vs_a_pct", "same_travel"])
-        for a, b in pairings(*pair):
-            for c in compare(result, a, b):
-                pairing = "%s %s vs %s %s" % (a + b)
-                w.writerow([pairing, c["step"], fmt(c["a"]), fmt(c["b"]), fmt(c["b_vs_a_pct"], 1), c["same_travel"]])
-
-
-def write_outputs(
-    result: Mapping[Key, list[ProfileRow]],
-    pair: Sequence[str] | None,
-    out_dir: str | Path,
-    summaries: Sequence[RunSummary] | None = None,
-) -> None:
-    """profile.csv and drift.csv hold every run (one `run` number each); compare.csv uses the
-    latest complete run of each loco and direction. Without summaries, result is one run."""
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    if summaries is None:
-        summaries = [
-            {"run": 1, "loco": k[0], "direction": k[1], "log": "", "complete": True, "rows": rows}
-            for k, rows in sorted(result.items())
-        ]
-    _write_profile(out_dir / "profile.csv", summaries)
-    _write_drift(out_dir / "drift.csv", summaries)
-    if pair:
-        _write_compare(out_dir / "compare.csv", result, pair)
 
 
 def main(argv: Sequence[str] | None = None) -> None:

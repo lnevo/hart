@@ -64,12 +64,15 @@ jmri/layouts/hart/scripts/jmri_cmd_watcher.py
 jmri/layouts/hart/scripts/sts_car_sync.py
 jmri/layouts/hart/scripts/mimic_relay.py
 jmri/layouts/hart/scripts/speedmatch/analyze.py
+jmri/layouts/hart/scripts/speedmatch/analyze_log.py
 jmri/layouts/hart/scripts/speedmatch/analyze_records.py
+jmri/layouts/hart/scripts/speedmatch/analyze_report.py
 jmri/layouts/hart/scripts/speedmatch/liverule.py
 jmri/layouts/hart/scripts/speedmatch/routes.json
 # The publisher's modules; static/ is the source of the Pi page (publish_live.py --build-page). server.py and
 # the rest of dashboard/ are the Mac's live dashboard and do not ship.
 jmri/layouts/hart/scripts/speedmatch/dashboard/dashstate.py
+jmri/layouts/hart/scripts/speedmatch/dashboard/dashparse.py
 jmri/layouts/hart/scripts/speedmatch/dashboard/dashsources.py
 jmri/layouts/hart/scripts/speedmatch/dashboard/export_site_runs.py
 jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py

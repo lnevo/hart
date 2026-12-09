@@ -124,7 +124,7 @@ class SmlEvents(object):
         with self._claim_lock:
             self._on_sml_mode_locked(mode)
 
-    def _on_sml_mode_locked(self, mode):
+    def _note_sml_mode(self, mode):
         bridge_release = mode == "disabled" and self._bridge_release_pending
         if mode == "disabling":
             self._bridge_release_pending = True
@@ -144,6 +144,10 @@ class SmlEvents(object):
             # Do not let our probe query wipe a known enabled retain for the fast path.
             if not (self._probe_active and mode == "query"):
                 self._retained_mode = mode
+        return bridge_release
+
+    def _on_sml_mode_locked(self, mode):
+        bridge_release = self._note_sml_mode(mode)
         if mode in ("enabling", "enabled") and self._claim is not None:
             # Claiming or owning: this host's own echo, or a rival whose claim follows
             # on sml_claim and is compared there.
@@ -188,13 +192,12 @@ class SmlEvents(object):
             return
         if not self._global_enabled:
             return
-        try:
-            mast = sml.getSourceMast()
-        except Exception as exc:
-            _log_once(
-                "mqtt_signalhead: cannot read the source mast of SML %s, change ignored: %s"
-                % (_ascii(sml), _ascii(exc))
-            )
+        read, mast = _try_or_log_once(
+            lambda exc: "mqtt_signalhead: cannot read the source mast of SML %s, change ignored: %s"
+            % (_ascii(sml), _ascii(exc)),
+            lambda: sml.getSourceMast(),
+        )
+        if not read:
             return
         if mast not in self._masts:
             return
@@ -204,18 +207,7 @@ class SmlEvents(object):
         self._mast_sml_was_enabled[mast] = any(now_map.values())
         if not was_map:
             return
-        disabled = []
-        enabled = []
-        keys = set(now_map.keys()) | set(was_map.keys())
-        for dest in keys:
-            now_on = now_map.get(dest)
-            was_on = was_map.get(dest)
-            if was_on is None or now_on is None:
-                continue
-            if was_on and not now_on:
-                disabled.append(dest)
-            elif (not was_on) and now_on:
-                enabled.append(dest)
+        disabled, enabled = _dest_changes(was_map, now_map)
         if disabled:
             print(
                 "mqtt_signalhead: dest Enabled off %s -> %s"
@@ -266,6 +258,30 @@ _APPEARANCE_TO_MAST_ASPECT = {
 }
 
 
+def _try_or_log_once(describe, call):
+    try:
+        return True, call()
+    except Exception as exc:
+        _log_once(describe(exc))
+        return False, None
+
+
+def _dest_changes(was_map, now_map):
+    disabled = []
+    enabled = []
+    keys = set(now_map.keys()) | set(was_map.keys())
+    for dest in keys:
+        now_on = now_map.get(dest)
+        was_on = was_map.get(dest)
+        if was_on is None or now_on is None:
+            continue
+        if was_on and not now_on:
+            disabled.append(dest)
+        elif (not was_on) and now_on:
+            enabled.append(dest)
+    return disabled, enabled
+
+
 def _paint_head(head, sys_name, aspect):
     """Show a field report's aspect on its IH head; a head that refuses it is printed once."""
     mapped = _ASPECT_TO_APPEARANCE.get(aspect.lower())
@@ -274,14 +290,16 @@ def _paint_head(head, sys_name, aspect):
     const = _appearance_constant(mapped)
     if const is None:
         return
-    try:
+
+    def show():
         if head.getAppearance() != const:
             head.setAppearance(const)
-    except Exception as exc:
-        _log_once(
-            "mqtt_signalhead: setAppearance %s %s: %s"
-            % (_ascii(sys_name), _ascii(mapped), _ascii(exc))
-        )
+
+    _try_or_log_once(
+        lambda exc: "mqtt_signalhead: setAppearance %s %s: %s"
+        % (_ascii(sys_name), _ascii(mapped), _ascii(exc)),
+        show,
+    )
 
 
 def _paint_mast(mast, aspect, words):
@@ -291,30 +309,27 @@ def _paint_mast(mast, aspect, words):
     if aspect.lower() in _ASPECT_TO_APPEARANCE:
         appearance = _ASPECT_TO_APPEARANCE[aspect.lower()]
         mast_aspect = _APPEARANCE_TO_MAST_ASPECT.get(appearance, aspect)
-    try:
-        current = None
-        try:
-            current = mast.getAspect()
-        except Exception as exc:
-            _log_once(
-                "mqtt_signalhead: cannot read the aspect of %s (set anyway): %s"
-                % (_ascii(mast.getDisplayName()), _ascii(exc))
-            )
+
+    def show():
+        current = _try_or_log_once(
+            lambda exc: "mqtt_signalhead: cannot read the aspect of %s (set anyway): %s"
+            % (_ascii(mast.getDisplayName()), _ascii(exc)),
+            lambda: mast.getAspect(),
+        )[1]
         if current != mast_aspect:
             mast.setAspect(mast_aspect)
-    except Exception as exc:
-        _log_once(
-            "mqtt_signalhead: setAspect %s %s: %s"
-            % (_ascii(mast.getDisplayName()), _ascii(mast_aspect), _ascii(exc))
-        )
+
+    _try_or_log_once(
+        lambda exc: "mqtt_signalhead: setAspect %s %s: %s"
+        % (_ascii(mast.getDisplayName()), _ascii(mast_aspect), _ascii(exc)),
+        show,
+    )
     for token in words:
         setter = _MAST_STATE_WORDS.get(token.lower())
         if setter is None:
             continue
-        try:
-            getattr(mast, setter[0])(setter[1])
-        except Exception as exc:
-            _log_once(
-                "mqtt_signalhead: %s(%s) %s: %s"
-                % (setter[0], setter[1], _ascii(mast.getDisplayName()), _ascii(exc))
-            )
+        _try_or_log_once(
+            lambda exc, s=setter: "mqtt_signalhead: %s(%s) %s: %s"
+            % (s[0], s[1], _ascii(mast.getDisplayName()), _ascii(exc)),
+            lambda s=setter: getattr(mast, s[0])(s[1]),
+        )

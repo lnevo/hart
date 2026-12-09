@@ -306,20 +306,21 @@ def shipment_checks(
             return
 
 
-def shipment_change(
-    code: str,
-    row: dict[str, str],
-    action: str,
-    cols: list[str],
-    ref: dict[str, Any],
-    created: set[str],
-    new_commodities: set[str],
-) -> Change:
+@dataclass
+class PlanState:
+    ref: dict[str, Any]
+    stations: set[str]
+    created: set[str] = field(default_factory=set)
+    new_commodities: set[str] = field(default_factory=set)
+
+
+def shipment_change(code: str, row: dict[str, str], action: str, cols: list[str], state: PlanState) -> Change:
+    ref = state.ref
     change = Change("shipments", code, action)
     if action == "create":
         change.blocked = digits_only(code)
     if not change.blocked:
-        shipment_checks(row, ref, change, created, new_commodities)
+        shipment_checks(row, ref, change, state.created, state.new_commodities)
     if change.blocked:
         return change
     try:
@@ -332,8 +333,7 @@ def shipment_change(
     return change.send("PATCH", "/shipments/{id}", f"/shipments/{ref['shipment_ids'][code]}", change.body)
 
 
-def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
-    """The changes that bring the stack in the snapshot folder to the masters."""
+def read_stack_rows(snapshot: Path) -> tuple[str, dict[str, list[dict[str, Any]]], dict[str, Any]]:
     try:
         meta = json.loads((snapshot / "meta.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as err:
@@ -351,62 +351,80 @@ def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
         "location_ids": {str(r.get("code")): r.get("id") for r in rows["locations"]},
         "station_ids": {str(r.get("name")): r.get("id") for r in rows["stations"]},
     }
-    stations = {str(r.get("name")) for r in rows["stations"]}
+    return header, rows, ref
+
+
+def create_change(kind: str, code: str, row: dict[str, str], state: PlanState) -> Change:
+    if kind == "locations":
+        change = location_create(code, row, state.stations)
+        state.created.update([code] if change.sendable else [])
+        return change
+    if kind == "shipments":
+        cols = [*SHIPMENT_TEXT, *SHIPMENT_INTS, *SHIPMENT_NINTS]
+        return shipment_change(code, row, "create", cols, state)
+    route = "station create" if kind == "stations" else "job create; jobs are made in STS"
+    return Change(kind, code, "create", blocked=f"{NO_ROUTE} ({route})")
+
+
+def shipment_update(code: str, row: dict[str, str], fields: list[FieldDiff], state: PlanState) -> Change:
+    fill = [d for d in fields if d.column == "consignment_id" and not str(d.master or "").strip()]
+    if fill and len(fill) == len(fields):
+        # STS has the commodity now (made by an earlier push, say); the master's blank id is the gap.
+        return Change("shipments", code, "update", blocked=blank_id(fill[0].sts, (row.get("commodity") or "").strip()))
+    cols = [c for c, _, _ in fields if c != "consignment_id"]
+    if any(c in ("commodity", "consignment_id") for c, _, _ in fields):
+        cols = list(dict.fromkeys(["commodity", *cols]))
+    return shipment_change(code, row, "update", cols, state)
+
+
+def update_change(kind: str, code: str, row: dict[str, str], fields: list[FieldDiff], state: PlanState) -> Change:
+    if kind == "shipments":
+        return shipment_update(code, row, fields, state)
+    if kind == "jobs":
+        change = Change(kind, code, "update").send(
+            "PATCH",
+            "/jobs/{job}",
+            f"/jobs/{urllib.parse.quote(code, safe='')}",
+            {"description": row.get("description") or ""},
+        )
+        other = [c for c, _, _ in fields if c != "description"]
+        if other:
+            change = Change(kind, code, "update", blocked=f"{NO_ROUTE} (job {', '.join(other)})")
+        return change
+    if kind == "locations":
+        return location_update(code, row, [c for c, _, _ in fields], state.stations, state.ref)
+    return station_update(code, row, [c for c, _, _ in fields], state.ref)
+
+
+def kind_changes(
+    kind: str, report: sts_snapshot.KindReport, mrows: dict[str, dict[str, str]], state: PlanState
+) -> list[Change]:
+    diffs: dict[str, list[FieldDiff]] = {}
+    for code, col, want, got in report.diffs:
+        diffs.setdefault(code, []).append(FieldDiff(column=col, sts=got, master=want))
+    changes = [create_change(kind, code, mrows[code], state) for code in report.only_master]
+    for code, fields in diffs.items():
+        change = update_change(kind, code, mrows[code], fields, state)
+        change.fields = fields
+        changes.append(change)
+    changes.extend(retire(kind, code, state.ref) for code in report.only_sts)
+    return changes
+
+
+def plan_from(snapshot: Path, masters: list[tuple[str, Path, str]]) -> Plan:
+    """The changes that bring the stack in the snapshot folder to the masters."""
+    header, rows, ref = read_stack_rows(snapshot)
+    state = PlanState(ref, {str(r.get("name")) for r in rows["stations"]})
     changes: list[Change] = []
     not_compared: list[NotCompared] = []
-    created: set[str] = set()
-    new_commodities: set[str] = set()
     for kind, master, key in masters:
         report = sts_snapshot.compare_kind(kind, master, rows[kind], key)
         if report.missing_master:
             raise PushError(f"{master} does not exist")
         if report.not_compared:
             not_compared.append(NotCompared(kind, report.not_compared))
-        mrows = read_master(master, key)
-        diffs: dict[str, list[FieldDiff]] = {}
-        for code, col, want, got in report.diffs:
-            diffs.setdefault(code, []).append(FieldDiff(column=col, sts=got, master=want))
-        for code in report.only_master:
-            if kind == "locations":
-                change = location_create(code, mrows[code], stations)
-                created.update([code] if change.sendable else [])
-            elif kind == "shipments":
-                cols = [*SHIPMENT_TEXT, *SHIPMENT_INTS, *SHIPMENT_NINTS]
-                change = shipment_change(code, mrows[code], "create", cols, ref, created, new_commodities)
-            else:
-                route = "station create" if kind == "stations" else "job create; jobs are made in STS"
-                change = Change(kind, code, "create", blocked=f"{NO_ROUTE} ({route})")
-            changes.append(change)
-        for code, fields in diffs.items():
-            fill = [d for d in fields if d.column == "consignment_id" and not str(d.master or "").strip()]
-            if kind == "shipments" and fill and len(fill) == len(fields):
-                # STS has the commodity now (made by an earlier push, say); the master's blank id is the gap.
-                change = Change(
-                    kind, code, "update", blocked=blank_id(fill[0].sts, (mrows[code].get("commodity") or "").strip())
-                )
-            elif kind == "shipments":
-                cols = [c for c, _, _ in fields if c != "consignment_id"]
-                if any(c in ("commodity", "consignment_id") for c, _, _ in fields):
-                    cols = list(dict.fromkeys(["commodity", *cols]))
-                change = shipment_change(code, mrows[code], "update", cols, ref, created, new_commodities)
-            elif kind == "jobs":
-                change = Change(kind, code, "update").send(
-                    "PATCH",
-                    "/jobs/{job}",
-                    f"/jobs/{urllib.parse.quote(code, safe='')}",
-                    {"description": mrows[code].get("description") or ""},
-                )
-                other = [c for c, _, _ in fields if c != "description"]
-                if other:
-                    change = Change(kind, code, "update", blocked=f"{NO_ROUTE} (job {', '.join(other)})")
-            elif kind == "locations":
-                change = location_update(code, mrows[code], [c for c, _, _ in fields], stations, ref)
-            else:
-                change = station_update(code, mrows[code], [c for c, _, _ in fields], ref)
-            change.fields = fields
-            changes.append(change)
-        changes.extend(retire(kind, code, ref) for code in report.only_sts)
-    for code in sorted(new_commodities):
+        changes.extend(kind_changes(kind, report, read_master(master, key), state))
+    for code in sorted(state.new_commodities):
         changes.append(
             Change("commodities", code, "create").send("POST", "/commodities", "/commodities", {"code": code}, ADMIN)
         )
@@ -623,6 +641,19 @@ def diff_plan(
     return plan
 
 
+def skip_write(
+    change: Change, done: set[tuple[str, str]], stack: str, confirm: Callable[[str], bool], out: Any
+) -> bool:
+    missing = [f"{KIND_NAMES.get(k, k)} {code}" for k, code in change.needs if (k, code) not in done]
+    if missing:
+        print(f"skipped {change.kind} {change.key}: {', '.join(missing)} was not created", file=out)
+        return True
+    if not confirm(f"[{stack}] send with the {change.role} token: {describe(change)} ? [y/N] "):
+        print(f"skipped {change.kind} {change.key}", file=out)
+        return True
+    return False
+
+
 def apply(
     masters: list[tuple[str, Path, str]],
     helpers: Helpers = sts_snapshot.load_helpers,
@@ -648,13 +679,7 @@ def apply(
     sent = skipped = 0
     applied: list[Change] = []
     for n, change in enumerate(todo):
-        missing = [f"{KIND_NAMES.get(k, k)} {code}" for k, code in change.needs if (k, code) not in done]
-        if missing:
-            print(f"skipped {change.kind} {change.key}: {', '.join(missing)} was not created", file=out)
-            skipped += 1
-            continue
-        if not confirm(f"[{stack}] send with the {change.role} token: {describe(change)} ? [y/N] "):
-            print(f"skipped {change.kind} {change.key}", file=out)
+        if skip_write(change, done, stack, confirm, out):
             skipped += 1
             continue
         try:
