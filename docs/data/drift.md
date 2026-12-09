@@ -36,7 +36,7 @@ The expected value of a field is what the copy's writer makes from the master ro
 
 Operations Pro's engine `type` attribute is the engine type, one of the names in the roster's `<types>` list; the model is a separate `model` attribute. `locos.engine_element` writes `loco_type` there, so `type` is compared with `loco_type`. Rows of `image_metadata.csv` with car type Locomotive or Streetcar are not cars and are left out, as `bin/cars compare` does. Operations Pro's car type is not compared, because it follows the STS car code and not `car_type` (see `car_fields.py`). STS car remarks are compared as `bin/cars publish` writes them; the STS car code is not (see [What is not compared](#what-is-not-compared)).
 
-The STS car side compares the car master with the STS directly; the STS seed is retired (owner, 2026-12-09) and not read. The rule is in `car_live_sts.py`, which `bin/cars compare --live-sts` and `sync --live-sts` share:
+The STS car side compares the car master with the STS directly. The STS seed was retired on 2026-12-09 and is not read. The rule is in `car_live_sts.py`, which `bin/cars compare --live-sts` and `sync --live-sts` share:
 
 - **Any master car may be in STS**, whatever its type: an STS car whose reporting marks are a master car's is not listed. An STS car the master lacks is listed as not in the master. Rows with car type Locomotive or Streetcar are not cars.
 - **A master car is missing from STS only when `car_queue.csv` sends it there.** `bin/cars publish` sends every queue row with no `sts` date, and a new car's row keeps its date once sent, so a row with reason `new car`, or with no `sts` date, says the car belongs in STS. A `photo added` row starts with the date set and sends nothing. No other master column says a car belongs in STS, so a car with no such row is not listed when STS lacks it (the cars with no photo yet, HART 1776, the passenger cars and cabooses).
@@ -82,7 +82,7 @@ These are expected. The report lists them every run. None is a fault in the tool
 
 Left out since 2026-12-08, and named in each side's note: the staging towns McKees Rocks and McKeesport (industry and spot), and the CC inventory descriptions of labels already printed (waybill). Since 2026-12-09 the car side names the STS cars whose remarks are not in publish's form (CO 377700, COST 1, COW 86). HART 1776 stays out of STS until it has a real number; 1776 is a placeholder that is not on the car. It has no queue row, so the car side does not list it.
 
-On 2026-12-09 the 4 STS cars the car side counted as not in the master (CO 377700, COST 1, COW 86, MOW 0017; all four are in the master, and the seed's rule left MOW cars out) stopped counting when the seed was dropped, and MOW 0017's `car_type` became Tank (owner: a 40 ft tank car), matching STS's `Tank 40ft`. The live car side reads 0.
+On 2026-12-09 the 4 STS cars the car side counted as not in the master (CO 377700, COST 1, COW 86, MOW 0017; all four are in the master, and the seed's rule left MOW cars out) stopped counting when the seed was dropped, and MOW 0017's `car_type` became Tank, a 40 ft tank car, matching STS's `Tank 40ft`. The live car side reads 0.
 
 ## Live mode
 

@@ -4,7 +4,7 @@ Shipit Transportation System: operating sessions and switch lists.
 
 **Status:** Live on the Pi at `http://RPi-JMRI.local:8980/sts/` (ADR-020); update it with `tools/hosts/pi_sts_update.sh`. The Mac's `external/sts-docker` (localhost:8980) and the sandbox (8981) are for preparing and testing, with data in `external/sts-docker-data` and helpers in `external/sts-helpers`. Prepared data reaches the Pi as an STS backup restored there. The JMRI Home.html STS link uses the host the page was opened from, on port 8980.
 
-The STS seed (`external/sts-helpers/seed/`) is retired in the hart repo (owner, 2026-12-09): the live STS is the database, and nothing in hart reads the seed. Its old steps are in [`archive/history/wiki/pipelines/sts-seed.md`](../../archive/history/wiki/pipelines/sts-seed.md). `bin/cars publish` still copies the car master and roster into `seed/inputs/`, because the sts-helpers tools it runs to add cars and set out-of-service flags (`add_hart_cars.py`, `sync_hart_status.py`) read them there.
+The STS seed (`external/sts-helpers/seed/`) was retired in the hart repo on 2026-12-09. The live STS is the database, and nothing in hart reads the seed. Its old steps are in [`archive/history/wiki/pipelines/sts-seed.md`](../../archive/history/wiki/pipelines/sts-seed.md). `bin/cars publish` still copies the car master and roster into `seed/inputs/`, because the sts-helpers tools it runs to add cars and set out-of-service flags (`add_hart_cars.py`, `sync_hart_status.py`) read them there.
 
 Switch lists are at `http://localhost:8980/switchlists/index.html` and the session editor at `http://localhost:8980/sts/editor.html` on the Mac copy.
 
