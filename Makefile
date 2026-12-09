@@ -169,6 +169,15 @@ desks:  ## Rebuild the CATS desks (generated from the schematic)
 panelpro-test:  ## Load tables.xml in real PanelPro on this Mac; holds a heavy slot
 	python3 tools/agent/capacity.py heavy -- ./jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh
 
+.PHONY: snapshot snapshot-compare
+snapshot:  ## Every generated output of a commit, rebuilt in a temporary clone, into a folder: make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1] (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
+	@test -n "$(DIR)" || { echo "make snapshot needs DIR=<empty folder>"; exit 2; }
+	python3 tools/agent/capacity.py heavy -- python3 tools/pipeline/snapshot_outputs.py snapshot "$(DIR)" $(if $(REV),--rev "$(REV)") $(if $(PACKAGE),--package)
+
+snapshot-compare:  ## Compare two snapshots: make snapshot-compare A=<folder> B=<folder>; exit 0 only when every file, step and deletion matches (Office files by their zip contents)
+	@test -n "$(A)" -a -n "$(B)" || { echo "make snapshot-compare needs A=<folder> B=<folder>"; exit 2; }
+	python3 tools/pipeline/snapshot_outputs.py compare "$(A)" "$(B)"
+
 .PHONY: twin
 twin:  ## The signal twin's full scenario run, by hand only (about an hour, a twin PanelPro window on the Mac; never in CI or make ready); refuses while operating or while any JMRI or CATS runs; report in .cache/hart/twin/<date-time>/ (wiki/pipelines/signal-twin.md)
 	@dir="$$(bash -c 'source tools/hosts/profile_tables_guard.sh && hart_cache_dir "$$PWD" twin')/$$(date +%Y-%m-%d-%H%M%S)"; \
