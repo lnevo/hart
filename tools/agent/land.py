@@ -7,8 +7,8 @@
 (exit 0 means started, not merged). The job writes its exit code to <N>.result; `make land-wait PR=N` (--wait) waits
 for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job still runs is not started again.
 
-1. The PR is open, its base is main, its head has a full SHA, no commit is on another open PR (pr_mix.py), main is not
-   red (G0c); a RISKY path without a Reviewed: line is a WARNING and a note event. `mergeable` is read until known.
+1. The PR is open, its base is main, its head has a full SHA, no commit is on another open PR (pr_mix.py); main is not red (G0c)
+   unless the PR fixes forward, one per red run (land_main_red.py); a RISKY path with no Reviewed: line is a WARNING and a note event. `mergeable` is read until known.
 2. Main's strict setting is read (a WARNING when off, ADR-042). It waits its turn (land_queue.py). A draft is marked
    ready, the PR read again. `gh pr merge N --auto --merge --match-head-commit <head>` arms it on the head read
    (`--squash` only when asked; never --admin); a moved branch is read again. GitHub merges once it holds main and `check` passed.
@@ -81,8 +81,8 @@ AUTO_OFF = re.compile(r"not enabled|not in (?:the )?auto.?merge|already (?:disab
 REFUSED_EXIT, MAIN_RED_EXIT, UNWATCHED_EXIT = 1, 4, 5
 SHA = re.compile(r"[0-9a-f]{40}")
 MAIN_RED_RULE = (
-    "Main red: give no go and deploy nothing until main is green again. The PR that broke it fixes "
-    "forward, or one PR reverts it (.claude/skills/coordinate/merging.md, After a merge)."
+    "Main red: give no go and deploy nothing until main is green again. The PR that broke it fixes forward "
+    "(one per red run), or one PR reverts it (.claude/skills/coordinate/merging.md, After a merge)."
 )
 VIEW = (
     "state,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,files,autoMergeRequest,"
@@ -207,7 +207,7 @@ class Lander:
     moves: int = 0
     fails: int = 0
     slug: str = ""
-    fixes: str = ""
+    fixes: int = 0
     clean_since: float | None = None
     warned: list[str] = field(default_factory=list)
 
@@ -352,16 +352,16 @@ class Lander:
         except (OSError, ValueError, ImportError) as e:
             self.say(f"status event not written: {e}")
 
-    def check_main(self, pr: dict[str, Any]) -> None:
+    def check_main(self, number: int, pr: dict[str, Any]) -> None:
         ci = load_tool(self.root / "tools/hosts/deploy/ci_pass.py", "ci_pass")
         if ci is None:
             raise LandError(f"tools/hosts/deploy/ci_pass.py is missing in {self.root}")
         try:
             self.slug, line, self.fixes = land_main_red.gate(
-                ci, self.root, self.gh, LandError, str(pr.get("body") or "")
+                ci, self.root, self.gh, LandError, land_main_red.Pr(number, str(pr.get("body") or ""))
             )
         except land_main_red.Refusal as e:
-            raise Refused(f"main is red: no merges. {MAIN_RED_RULE} {e}") from e
+            raise Refused(f"main is red: only a fix-forward PR lands, and {e}. {MAIN_RED_RULE}") from e
         self.say(line)
 
     def check_strict(self) -> None:
@@ -590,12 +590,12 @@ class Lander:
             self.check_reviewed(number, pr)
             self.branch, self.method = str(pr.get("headRefName", "")), "--squash" if squash else "--merge"
             self.check_eta(number, pr)
-            self.check_main(pr)
+            self.check_main(number, pr)
             self.check_strict()
             if self.wait_turn(number):  # why: main and the PR moved while it waited
                 pr = self.open_pr(number)
                 self.check_reviewed(number, pr)
-                self.check_main(pr)
+                self.check_main(number, pr)
             if pr.get("isDraft") is True:
                 self.gh(["pr", "ready", str(number)])
                 self.say(f"PR #{number} marked ready")
@@ -614,9 +614,9 @@ class Lander:
         self.say(f"Merged #{number}: {self.merged_sha}")
         # why: the merge event ends the lane's ETA; after main's run it came minutes late (S-L17, #1838)
         self.log_merge(number, f"merged {self.merged_sha}, main's push run not yet read")
-        if self.fixes:  # why: a PR landed on red main is on record (merging.md, Main red)
-            self.say(f"fix-forward PR #{number} landed on red main: {self.fixes}")
-            self.note(number, f"fix-forward PR #{number} landed on red main: {self.fixes}")
+        if self.fixes:  # why: one fix-forward PR per red run (merging.md, Main red)
+            self.say(text := land_main_red.record(self.fixes, number))
+            self.note(number, text)
         code = self.watch_main(self.merged_sha) if watch_main else 0
         self.say(self.ships([str(f.get("path")) for f in pr.get("files") or [] if isinstance(f, dict)]))
         return code

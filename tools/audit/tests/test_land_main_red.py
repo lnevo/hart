@@ -3,10 +3,12 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -30,21 +32,36 @@ def red(body: str) -> FakeGitHub:
     return gh
 
 
-class RedMain(unittest.TestCase):
+class LogFolder(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.uses = Path(tmp.name) / land_main_red.USES
+        env = mock.patch.dict(os.environ, {"HART_LAND_LOGS": tmp.name})
+        env.start()
+        self.addCleanup(env.stop)
+
+
+class RedMain(LogFolder):
     def assert_refused(self, gh: FakeGitHub, words: str) -> str:
         code, out = land(gh, watch_main=False)
         self.assertEqual(code, 1, out)
-        self.assertIn("main is red: no merges. Main red: give no go", out)
+        self.assertIn("main is red: only a fix-forward PR lands, and ", out)
+        self.assertIn("Main red: give no go", out)
         self.assertIn(words, out)
         self.assertIn("Nothing was merged", out)
         self.assertIsNone(gh.merge_call(), "auto-merge is never armed")
         return out
 
     def test_no_fixes_line_is_refused_naming_the_run_expected(self) -> None:
-        self.assert_refused(red("Fixes the build"), f"says 'Fixes main red: 1' (the push run for {MAIN[:12]}")
+        self.assert_refused(
+            red("Fixes the build"),
+            "says 'Fixes main red: 1' in its description, the bare run id or the run's URL (the push run for "
+            f"{MAIN[:12]}",
+        )
 
     def test_a_line_naming_another_run_is_refused(self) -> None:
-        out = self.assert_refused(red("Fixes main red: 2"), "names '2', not the red run: expected 'Fixes main red: 1'")
+        out = self.assert_refused(red("Fixes main red: 2"), "names '2', not the red run; expected 'Fixes main red: 1'")
         self.assertIn("https://example.test/main/1", out)
 
     def test_a_url_of_another_repository_is_refused(self) -> None:
@@ -54,22 +71,42 @@ class RedMain(unittest.TestCase):
         self.assert_refused(red("Fixes main red: 1\nFixes main red: 3"), "not the red run")
 
     def test_the_line_must_start_the_line(self) -> None:
-        self.assert_refused(red("This PR Fixes main red: 1"), "says 'Fixes main red: 1'")
+        self.assert_refused(red("This PR Fixes main red: 1"), "has no 'Fixes main red:' line")
 
-    def test_the_red_run_by_id_lands(self) -> None:
+    def test_the_red_run_by_id_lands_and_is_used_up(self) -> None:
         gh = red("Fixes main red: 1")
         code, out = land(gh, watch_main=False)
         self.assertEqual(code, 0, out)
         self.assertEqual(gh.merge_call(), ["pr", "merge", "12", "--auto", "--merge", "--match-head-commit", HEAD])
-        self.assertIn(f"main is red ({MAIN[:12]}, run 1)", out)
+        self.assertIn(f"main is red ({MAIN[:12]}, run 1); PR #12 fixes it forward", out)
         self.assertIn(f"Merged #12: {MERGE}", out)
-        self.assertIn("fix-forward PR #12 landed on red main", out)
+        self.assertIn("fix-forward PR #12 armed while main was red (run 1)", out)
+        self.assertEqual(json.loads(self.uses.read_text(encoding="utf-8")), {"1": 12})
 
     def test_the_red_run_by_url_lands(self) -> None:
-        gh = red(f"Fixes main red: https://github.com/{SLUG}/actions/runs/1")
+        gh = red(f"Fixes main red: https://github.com/{SLUG}/actions/runs/1?pr=12")
         code, out = land(gh, watch_main=False)
         self.assertEqual(code, 0, out)
         self.assertIsNotNone(gh.merge_call())
+
+    def test_a_run_used_by_another_pr_is_refused(self) -> None:
+        land_main_red.record(1, 11, self.uses)
+        self.assert_refused(red("Fixes main red: 1"), "run 1 was already used by #11; wait for main's next push run")
+
+    def test_the_same_pr_may_try_its_run_again(self) -> None:
+        land_main_red.record(1, 12, self.uses)
+        code, out = land(red("Fixes main red: 1"), watch_main=False)
+        self.assertEqual(code, 0, out)
+
+    def test_a_new_red_run_can_be_used(self) -> None:
+        land_main_red.record(5, 11, self.uses)
+        code, out = land(red("Fixes main red: 1"), watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(self.uses.read_text(encoding="utf-8")), {"1": 12, "5": 11})
+
+    def test_an_unreadable_record_is_refused(self) -> None:
+        self.uses.write_text("not json", encoding="utf-8")
+        self.assert_refused(red("Fixes main red: 1"), "the red run's earlier use is unknown")
 
     def test_the_landing_is_a_note_event(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -84,7 +121,7 @@ class RedMain(unittest.TestCase):
             ]
         self.assertEqual(code, 0)
         self.assertEqual([n["pr"] for n in notes], [12], notes)
-        self.assertIn("fix-forward PR #12 landed on red main", notes[0]["text"])
+        self.assertIn("fix-forward PR #12 armed while main was red (run 1)", notes[0]["text"])
 
     def test_a_green_main_ignores_the_line(self) -> None:
         gh = FakeGitHub()
@@ -93,16 +130,23 @@ class RedMain(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn(f"main red check: main's push run for {MAIN[:12]} passed", out)
         self.assertNotIn("fix-forward", out)
+        self.assertFalse(self.uses.exists())
 
 
 class NamedRun(unittest.TestCase):
     def test_ids_and_urls(self) -> None:
+        url = f"https://github.com/{SLUG}/actions/runs/123"
         self.assertEqual(land_main_red.named_run("123", SLUG), 123)
         self.assertEqual(land_main_red.named_run("`123`", SLUG), 123)
-        self.assertEqual(land_main_red.named_run(f"https://github.com/{SLUG}/actions/runs/123/job/9", SLUG), 123)
+        for tail in ("/job/9", "?pr=4", "#summary-1", "/"):
+            self.assertEqual(land_main_red.named_run(url + tail, SLUG), 123, tail)
+        self.assertIsNone(land_main_red.named_run(url + "x", SLUG))
         self.assertIsNone(land_main_red.named_run("https://github.com/x/y/actions/runs/123", SLUG))
         self.assertIsNone(land_main_red.named_run("#123", SLUG))
         self.assertIsNone(land_main_red.named_run("", SLUG))
+
+    def test_gate_is_a_named_tuple(self) -> None:
+        self.assertEqual(land_main_red.Gate._fields, ("slug", "line", "run"))
 
 
 if __name__ == "__main__":
