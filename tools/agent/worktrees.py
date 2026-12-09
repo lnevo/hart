@@ -433,7 +433,7 @@ def sweep_repo(main: str, trees: list[Worktree], run: SweepRun, scope: Scope) ->
     judge = RepoJudge(main, candidates, scope)
     busy = run.busy or Busy.scan()
     remove, kept = plan([Worktree(main, "", None)] + candidates, judge.rules(busy), run.keep, home=scope.home)
-    lines = removal_lines(remove, main, run, busy, judge.idle)
+    lines = removal_lines(remove, main, run, busy, judge.idle, judge.base)
     for tree, why in kept:
         action, label, note = "waiting" if isinstance(why, Waiting) else "kept", tree.branch or tree.head[:8], tree.note
         if note is None or note.code == "open":
@@ -561,7 +561,9 @@ class RepoJudge:
         return bool(branch) and t.branch == branch and not t.locked and on_base(t, self.main, self.base)
 
 
-def removal_lines(remove: list[Worktree], main: str, run: SweepRun, busy: Busy, idle: dict[str, str]) -> list[str]:
+def removal_lines(
+    remove: list[Worktree], main: str, run: SweepRun, busy: Busy, idle: dict[str, str], base: str | None = None
+) -> list[str]:
     live_lock = {t.path for t in remove if lock_held(t)}
     lines = []
     for i, tree in enumerate(remove):
@@ -583,7 +585,7 @@ def removal_lines(remove: list[Worktree], main: str, run: SweepRun, busy: Busy, 
         saved, refused = save_changes(tree, main) if note.code == "rescue" else (None, None)
         run.clock.removing += time.monotonic() - began  # why: the budget counts the save; it can be slow on a big tree
         if refused is None:
-            refused, cleanup = remove_one(tree, main, busy, run.clock, saved)
+            refused, cleanup = remove_one(tree, main, busy, run.clock, saved, base)
         kept_too = f"; its changes are saved to {saved.ref} and {saved.patch}" if saved else ""
         if refused is not None:
             lines.append(f"kept {tree.path}: {refused}{kept_too}")
@@ -608,7 +610,12 @@ def save_changes(tree: Worktree, main: str) -> tuple[worktree_rules.Rescue | Non
 
 
 def remove_one(
-    tree: Worktree, main: str, busy: Busy, clock: Clock, saved: worktree_rules.Rescue | None = None
+    tree: Worktree,
+    main: str,
+    busy: Busy,
+    clock: Clock,
+    saved: worktree_rules.Rescue | None = None,
+    base: str | None = None,
 ) -> tuple[str | None, list[str]]:
     """Remove one planned worktree, its time added to clock.removing: (None, notes) once gone, else (why kept, [])."""
     began = time.monotonic()
@@ -629,15 +636,16 @@ def remove_one(
             if tree.locked:  # put the lock back as it was, so the refusal changes nothing
                 git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
             return refused + "".join(f"; {note}" for note in busy.ended.get(tree.path, [])), []
-        cleanup = busy.ended.get(tree.path, []) + after_removal(tree, main)
+        cleanup = busy.ended.get(tree.path, []) + after_removal(tree, main, base)
         record_removed(tree)
     finally:
         clock.removing += time.monotonic() - began
     return None, cleanup + [f"progress file {p.name} kept in the main checkout" for p in kept_progress]
 
 
-def after_removal(tree: Worktree, main: str) -> list[str]:
+def after_removal(tree: Worktree, main: str, base: str | None = None) -> list[str]:
     """Prune the removed worktree's record and delete its branch when it still points at the worktree's commit.
+    A branch no PR took gets -D only when on `base`: -d in the main checkout measures it against local main, which lags.
     The folder is already gone, so a failure here is reported, one note each, and the sweep goes on."""
     notes = []
     try:
@@ -646,10 +654,15 @@ def after_removal(tree: Worktree, main: str) -> list[str]:
         notes.append(f"worktree prune failed: {err}")
     try:
         if tree.branch and branch_head(tree.branch, main) == tree.head:
-            git("branch", "-d" if worktree_rules.note_code(tree.note) == "no-pr" else "-D", tree.branch, cwd=main)
+            git("branch", branch_delete_flag(tree, main, base), tree.branch, cwd=main)
     except GitCommandError as err:
         notes.append(f"branch delete failed: {err}")
     return notes
+
+
+def branch_delete_flag(tree: Worktree, main: str, base: str | None) -> str:
+    forced = worktree_rules.note_code(tree.note) != worktree_rules.NO_PR
+    return "-D" if forced or (base and git_ok("merge-base", "--is-ancestor", tree.head, base, cwd=main)) else "-d"
 
 
 def remove_saved(path: str, main: str, saved: worktree_rules.Rescue) -> str | None:

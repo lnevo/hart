@@ -190,7 +190,9 @@ def no_pr(path: str, base: str | None, state: str | None, probe: Probe, now: dat
     return Verdict(touched, f"no PR, nothing beyond {base}, untouched {words}", code=NO_PR)
 
 
-NO_PR = "no-pr"  # why: the removal deletes such a branch with git branch -d only, never -D
+NO_PR = "no-pr"  # why: the removal deletes such a branch with -D only once its commit is on origin/main
+# why: live work, no leftover (decision 2); report_cards_v2_measures and owner_notify copy these codes
+LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty"})
 
 
 def note_code(note: Note | None) -> str:

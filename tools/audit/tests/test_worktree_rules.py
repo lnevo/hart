@@ -265,16 +265,35 @@ class NoPr(Trees):
         self.assertFalse(os.path.isdir(path))
         self.assertIsNone(WT.branch_head("agent/claude/hk-merged-note", self.main))
 
-    def test_the_branch_is_deleted_with_d_only(self) -> None:
+    def test_a_no_pr_branch_is_forced_only_when_its_commit_is_on_origin_main(self) -> None:
         tree = WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note(RULES.NO_PR))
         git = mock.Mock(return_value="")
-        with mock.patch.object(WT, "git", git), mock.patch.object(WT, "branch_head", return_value="abc"):
+        with (
+            mock.patch.object(WT, "git", git),
+            mock.patch.object(WT, "branch_head", return_value="abc"),
+            mock.patch.object(WT, "git_ok", side_effect=[True, False]),
+        ):
+            WT.after_removal(tree, "/repo", "origin/main")
+            WT.after_removal(tree, "/repo", "origin/main")
             WT.after_removal(tree, "/repo")
             WT.after_removal(WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note("merged")), "/repo")
         self.assertEqual(
             [c.args for c in git.call_args_list if c.args[0] == "branch"],
-            [("branch", "-d", "agent/claude/x"), ("branch", "-D", "agent/claude/x")],
+            [("branch", flag, "agent/claude/x") for flag in ("-D", "-d", "-d", "-D")],
         )
+
+    def test_a_no_pr_branch_on_origin_main_goes_when_local_main_lags(self) -> None:
+        # why: HK-L9 review: git branch -d in the main checkout measures a branch with no upstream against local main
+        Path(self.main, "b.txt").write_text("b\n")
+        sh("git", "add", ".", cwd=self.main)
+        sh("git", "commit", "-q", "-m", "ahead", cwd=self.main)
+        sh("git", "update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
+        sh("git", "reset", "-q", "--hard", "HEAD~1", cwd=self.main)
+        path = self.tree("hk-lag", "agent/claude/hk-lag")
+        lines = self.sweep()
+        self.assertFalse(os.path.isdir(path))
+        self.assertFalse(any("branch delete failed" in line for line in lines), lines)
+        self.assertIsNone(WT.branch_head("agent/claude/hk-lag", self.main))
 
     def test_under_an_hour_it_waits_and_is_listed_with_its_since_time(self) -> None:
         path = self.tree("hk-fresh", "agent/claude/hk-fresh", idle_hours=0.5)

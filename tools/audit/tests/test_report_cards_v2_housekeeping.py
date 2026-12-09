@@ -59,6 +59,19 @@ class WorktreeLeftovers(TempCase):
         got = [entry("would remove", "merged", NOW - timedelta(days=3)), entry("waiting", "busy", None), "junk"]
         self.assertEqual(m2.worktree_leftovers(got, NOW), 0)
 
+    def test_an_open_pr_or_a_no_pr_branch_with_work_is_live_work_not_a_leftover(self) -> None:
+        # why: HK-L9 review: decision 2, many live lanes are no leftover, however long the PR waits for review
+        old = NOW - timedelta(days=2)
+        live = [entry("waiting", "open-pr", old), entry("kept", "no-pr-ahead", old), entry("kept", "no-pr-dirty", old)]
+        self.assertEqual(m2.worktree_leftovers(live, NOW), 0)
+        self.assertEqual(m2.worktree_leftovers(live + [entry("kept", "reused", old)], NOW), 1)
+
+    def test_the_live_work_codes_match_the_sweeps(self) -> None:
+        import owner_notify
+
+        self.assertEqual(m2.LIVE_WORK, worktree_rules.LIVE_WORK)
+        self.assertEqual(owner_notify.LIVE_WORK, worktree_rules.LIVE_WORK)
+
     def test_a_planted_stray_counts_and_a_live_worktree_does_not(self) -> None:
         home = self.tmp / ".claude/worktrees"
         live, stray = home / "hk-live", home / "left-behind"
