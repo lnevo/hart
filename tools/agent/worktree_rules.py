@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterable
@@ -230,11 +231,30 @@ def working_tree(path: str) -> str:
         return _git(["write-tree"], path, env)
 
 
+PATCH_LINE = "patch: "  # why: an earlier rescue's commit names its patch, so a repeat save can point at it
+
+
+def saved_before(topic: str, tree: str, main: str) -> Rescue | None:
+    base = f"refs/rescue/{topic}"
+    for line in _git(["for-each-ref", "--format=%(refname) %(tree)", "refs/rescue/"], main).splitlines():
+        ref, _, held = line.partition(" ")
+        if held != tree or not (ref == base or re.fullmatch(re.escape(base) + r"-\d{8}-\d{6}", ref)):
+            continue
+        body = _git(["show", "-s", "--format=%B", ref], main).splitlines()
+        names = [b.removeprefix(PATCH_LINE) for b in body if b.startswith(PATCH_LINE)]
+        if names and (patch := Path(main) / ARCHIVE / names[0]).is_file():
+            return Rescue(ref, patch, tree)
+    return None
+
+
 def rescue(path: str, main: str, merged: datetime, now: datetime) -> Rescue:
     topic = os.path.basename(os.path.normpath(path))
     stamp = now.strftime("%Y%m%d-%H%M%S")
     tree = working_tree(path)
+    if earlier := saved_before(topic, tree, main):  # why: a refused removal must not save again each sweep
+        return earlier
     message = f"rescue {topic}: uncommitted and untracked changes, merged {merged.isoformat(timespec='minutes')}"
+    message += f"\n\n{PATCH_LINE}rescue-{topic}-{stamp}.patch"
     commit = _git(["commit-tree", tree, "-p", "HEAD", "-m", message], path)
     patch = Path(main) / ARCHIVE / f"rescue-{topic}-{stamp}.patch"
     try:

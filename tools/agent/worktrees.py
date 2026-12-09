@@ -580,7 +580,9 @@ def removal_lines(remove: list[Worktree], main: str, run: SweepRun, busy: Busy, 
             lines.append(f"would remove {tree.path} ({label}){ends}")
             run.report.append(worktree_rules.entry("would remove", tree.path, label, note, ends.lstrip("; ")))
             continue
+        began = time.monotonic()
         saved, refused = save_changes(tree, main) if note.code == "rescue" else (None, None)
+        run.clock.removing += time.monotonic() - began  # why: the budget counts the save; it can be slow on a big tree
         if refused is None:
             refused, cleanup = remove_one(tree, main, busy, run.clock, saved)
         kept_too = f"; its changes are saved to {saved.ref} and {saved.patch}" if saved else ""

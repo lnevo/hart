@@ -105,6 +105,47 @@ class Rescue(Merged):
         self.assertIn("refs/rescue/hk-x-", lines[0])
         self.assertEqual(len(self.rescue_ref().splitlines()), 2)
 
+    def test_a_refused_removal_is_not_saved_again_while_its_changes_stay_the_same(self) -> None:
+        self.leave_changes()
+        with mock.patch.object(WT, "submodule_risk", return_value="a submodule holds an unpushed commit"):
+            first, _ = self.sweep(timedelta(days=2))
+            second, report = self.sweep(timedelta(days=2))
+        self.assertTrue(os.path.isdir(self.wt))
+        self.assertEqual(self.rescue_ref(), "refs/rescue/hk-x")
+        patches = list(Path(self.main, ".claude/progress/archive").glob("rescue-hk-x-*.patch"))
+        self.assertEqual(len(patches), 1)
+        for lines in (first, second):
+            self.assertIn(f"saved to refs/rescue/hk-x and {patches[0]}", lines[0])
+        self.assertEqual([(e["action"], e["reason"]) for e in report], [("kept", "refused")])
+        Path(self.wt, "newer.txt").write_text("a later change\n")
+        old = (datetime.now(UTC) - timedelta(hours=2)).timestamp()
+        for touched in (Path(self.wt, "newer.txt"), Path(self.wt)):
+            os.utime(touched, (old, old))
+        with mock.patch.object(WT, "submodule_risk", return_value="a submodule holds an unpushed commit"):
+            third, _ = self.sweep(timedelta(days=2))
+        self.assertIn("refs/rescue/hk-x-", third[0], "a new change is saved again, under a stamped ref")
+        self.assertEqual(len(self.rescue_ref().splitlines()), 2)
+
+    def test_the_time_spent_saving_counts_against_the_budget(self) -> None:
+        self.leave_changes()
+        clock = WT.Clock()
+        time_spent: list[int] = []
+
+        def slow_save(tree, main):
+            time_spent.append(1)
+            WT.time.sleep(0.05)
+            return None, "saving failed"
+
+        prs = {BRANCH: [{"headRefOid": self.head, "mergedAt": (datetime.now(UTC) - timedelta(days=2)).isoformat()}]}
+        run = WT.SweepRun(False, [], 20.0, clock, WT.Busy([]))
+        with (
+            mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: prs),
+            mock.patch.object(WT, "save_changes", slow_save),
+        ):
+            WT.sweep_repo(self.main, WT.worktrees(self.main), run, WT.Scope("main"))
+        self.assertEqual(time_spent, [1])
+        self.assertGreaterEqual(clock.removing, 0.05)
+
     def test_when_saving_fails_it_is_kept(self) -> None:
         self.leave_changes()
         Path(self.main, ".claude/progress").mkdir(parents=True)
