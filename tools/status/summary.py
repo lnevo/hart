@@ -226,15 +226,10 @@ def attention(decisions: list[dict[str, Any]]) -> list[Attention]:
     ]
 
 
-def notices(work: dict[str, Any]) -> list[Attention]:
-    # why: owner_notify delivers its portal-github notice here, since a notice about GitHub cannot go through GitHub
-    if work.get("github") is False and work.get("github_notice"):
-        return [Attention(kind="notice", text=GITHUB_NOTICE_TEXT, url="")]
-    return []
-
-
 def handling(work: dict[str, Any], main: dict[str, Any]) -> list[Handling]:
     out: list[Handling] = []
+    if work.get("github") is False:  # why: Needs attention holds only owner questions (decision 4, housekeeping-rest)
+        out.append(Handling(kind="data", text=GITHUB_NOTICE_TEXT, url=""))
     if main["state"] == "red":
         out.append(Handling(kind="main", text="main's last check run failed", url=main["url"]))
     if main.get("nightly_red"):
@@ -276,7 +271,7 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
         "next_eta": next_eta([p for p in work.get("projects", []) if p["status"] == "running"]),
         "waiting": waiting_on_owner(work.get("projects", [])),
         "decisions": decisions,
-        "attention": notices(work) + attention(decisions),
+        "attention": attention(decisions),
         "handling": handling(work, main),
     }
 
