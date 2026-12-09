@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from .errors import HartlibError
+from .core.errors import HartlibError
 from .level_masts import SML_SNAPSHOT
 
 Lamp = Literal["red", "yellow", "green"]

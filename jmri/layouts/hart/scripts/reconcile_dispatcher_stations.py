@@ -32,7 +32,8 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import files, parked, paths, tables  # noqa: E402
+from hartlib import parked, paths, tables  # noqa: E402
+from hartlib.core import files  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 DEFAULT_PANEL = paths.TABLES_XML
@@ -602,7 +603,7 @@ def validate(root: ET.Element) -> None:
 
 
 def write_atomic(tree: ET.ElementTree, destination: Path) -> None:
-    """Indent the tree and write it through hartlib.files.write_atomic (the old file's mode kept)."""
+    """Indent the tree and write it through hartlib.core.files.write_atomic (the old file's mode kept)."""
     ET.indent(tree, space="  ")
     destination.parent.mkdir(parents=True, exist_ok=True)
     data = ET.tostring(tree.getroot(), encoding="UTF-8", xml_declaration=True, short_empty_elements=True)

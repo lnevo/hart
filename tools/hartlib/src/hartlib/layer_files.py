@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import paths, track_names
-from .errors import HartlibError
+from .core.errors import HartlibError
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 KINDS = ("plan_overrides", "preferences", "signals")

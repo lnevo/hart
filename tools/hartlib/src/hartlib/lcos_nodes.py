@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import paths
-from .errors import FactsError
+from .core.errors import FactsError
 from .levels import Level, parse_level
 from .railroad_facts import _int, _where, read_rows
 

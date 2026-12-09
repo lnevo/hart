@@ -18,8 +18,6 @@ from hartlib import (  # noqa: E402
     coordinator,
     devices,
     drawing_keys,
-    errors,
-    files,
     hand_lists,
     layer_files,
     levels,
@@ -33,6 +31,7 @@ from hartlib import (  # noqa: E402
     track_names,
     wiring,
 )
+from hartlib.core import errors, files  # noqa: E402
 
 
 class Levels(unittest.TestCase):

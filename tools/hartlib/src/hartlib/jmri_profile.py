@@ -13,7 +13,7 @@ panel in the tables is read, so a new panel needs no change here. A panel with n
 opens it at the tables' size anyway). Only the width and height attributes are edited, so the rest of the file stays
 as JMRI wrote it. JMRI rewrites the file when a window moves and when it quits: edit it with JMRI closed.
 
-The deploy ships this module to the hosts with errors.py, files.py and __init__.py only (HARTLIB_HOST_MODULES in
+The deploy ships this module to the hosts with core/ (errors, files) and __init__.py only (HARTLIB_HOST_MODULES in
 tools/hosts/deploy/common.sh), where there is no checkout for hartlib.paths to find, so it imports nothing else from
 hartlib (files.py imports only errors.py) and reads tables.xml with ElementTree directly. The command lines are
 cats/scripts/patch_jmri_startup.py and tools/hosts/panel_window_sizes.py.
@@ -30,8 +30,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple
 
-from .errors import HartlibError
-from .files import write_atomic
+from .core.errors import HartlibError
+from .core.files import write_atomic
 
 PANEL_WINDOW_PREFIX = "jmri.jmrit.display.layoutEditor.LayoutEditor:"
 _WINDOW = re.compile(r'<window\b[^>]*\bclass="' + re.escape(PANEL_WINDOW_PREFIX) + r'(?P<name>[^"]*)"[^>]*>')
@@ -97,7 +97,7 @@ def _script_entries(txt: str, basename: str) -> list[str]:
 
 
 def _write_profile(profile: Path, text: str) -> None:
-    """Replace profile.xml through a temporary file in its folder (hartlib.files.write_atomic), so JMRI or a stopped
+    """Replace profile.xml through a temp file in its folder (hartlib.core.files.write_atomic), so JMRI or a stopped
     deploy never finds half a Start Up list."""
     try:
         write_atomic(profile, text)
@@ -339,7 +339,7 @@ def _back_up(path: Path) -> Path:
 
 
 def write_user_interface(path: Path, text: str, *, backup: bool = False) -> Path | None:
-    """Write `text` to `path` through a temporary file (hartlib.files.write_atomic), so JMRI never reads half a file.
+    """Write `text` to `path` through a temp file (hartlib.core.files.write_atomic): JMRI never reads half a file.
     With `backup`, first copy the file there to a new <path>.hart-<stamp>.bak beside it (_back_up), keep the newest
     BACKUPS_KEPT of those copies, and return the new copy's path; None without."""
     copy = None

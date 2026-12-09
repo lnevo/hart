@@ -31,7 +31,7 @@ from audit_panel_graph import (  # noqa: E402
     load_panel_counts,
     panel_counts,
 )
-from hartlib.errors import FactsError  # noqa: E402
+from hartlib.core.errors import FactsError  # noqa: E402
 from test_panelpro_smoke_steps import steps  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT

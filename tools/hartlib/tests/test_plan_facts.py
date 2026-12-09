@@ -7,7 +7,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import railroad_facts as rf  # noqa: E402
 import hartlib.plan_facts as plan_facts  # noqa: E402
-from hartlib.errors import FactsError  # noqa: E402
+from hartlib.core.errors import FactsError  # noqa: E402
 
 PATH = Path("plan_overrides.json")
 

@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from audit_panel_base import Audit, Problem, attr_or_child, first_items, text, SHOWN
 from hartlib import level_devices, parked, paths, tables
-from hartlib.errors import FactsError
+from hartlib.core.errors import FactsError
 from nx_contract import EXPECTED_NX_PAIRS, ISNX_SYSTEM, LAYOUT_PANEL, NXTYPE_SML
 
 TRAININFO = paths.LAYOUT_DIR / "dispatcher" / "traininfo"

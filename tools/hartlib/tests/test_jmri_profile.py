@@ -17,7 +17,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import jmri_profile, paths  # noqa: E402
-from hartlib.errors import HartlibError  # noqa: E402
+from hartlib.core.errors import HartlibError  # noqa: E402
 
 SRC = hartlib.root.REPO_ROOT / "tools/hartlib/src"
 hartlib.root.use("tools/hosts/tests")
@@ -292,7 +292,7 @@ class Checks(Files):
 
     def test_the_host_module_list_is_the_one_in_common_sh(self) -> None:
         self.assertEqual(HOST_MODULES, common_sh_array("HARTLIB_HOST_MODULES"))
-        self.assertIn("files.py", HOST_MODULES)
+        self.assertIn("core/files.py", HOST_MODULES)
 
 
 class Errors(Files):
@@ -337,6 +337,7 @@ class HostCopy(Files):
         dest = self.dir / "src/hartlib"
         dest.mkdir(parents=True)
         for name in HOST_MODULES:
+            (dest / name).parent.mkdir(exist_ok=True)
             shutil.copy2(SRC / "hartlib" / name, dest / name)
         tables = self.write("tables.xml", TABLES)
         code = (

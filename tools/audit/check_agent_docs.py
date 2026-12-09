@@ -33,7 +33,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.files import GitError, tracked_files  # noqa: E402
+from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
 hartlib.root.use("tools/audit")
 import ratchet_base  # noqa: E402
@@ -116,7 +116,7 @@ def _git(*args: str) -> list[str]:
 
 
 def _tracked(*pathspecs: str) -> list[str]:
-    """The tracked files matching `pathspecs` (hartlib.files.tracked_files); AgentDocsError when git cannot list them."""
+    """The tracked files matching `pathspecs` (hartlib.core.files.tracked_files); AgentDocsError when git fails."""
     try:
         return tracked_files(ROOT, *pathspecs)
     except GitError as err:
