@@ -197,8 +197,13 @@ class DeviceLogin(unittest.TestCase):
     def test_sign_out_this_device(self) -> None:
         mine, _ = self.sign_in()
         other, _ = self.sign_in()
-        code, headers, body = self.call("/device-login/signout", cookie=mine, user="owner", form={"scope": "this"},
-                                  origin="https://www.example.test")
+        code, headers, body = self.call(
+            "/device-login/signout",
+            cookie=mine,
+            user="owner",
+            form={"scope": "this"},
+            origin="https://www.example.test",
+        )
         self.assertEqual(code, 200)
         self.assertIn("hart_device=; Max-Age=0", headers.get("Set-Cookie", ""))
         self.assertIn("This device is signed out.", body)
@@ -208,8 +213,9 @@ class DeviceLogin(unittest.TestCase):
     def test_sign_out_all_devices(self) -> None:
         a, _ = self.sign_in()
         b, _ = self.sign_in()
-        code, _, _ = self.call("/device-login/signout", cookie=a, user="owner", form={"scope": "all"},
-                               origin="https://www.example.test")
+        code, _, _ = self.call(
+            "/device-login/signout", cookie=a, user="owner", form={"scope": "all"}, origin="https://www.example.test"
+        )
         self.assertEqual(code, 200)
         self.assertEqual(self.call("/_device_check", cookie=a)[0], 401)
         self.assertEqual(self.call("/_device_check", cookie=b)[0], 401)
