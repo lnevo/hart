@@ -32,6 +32,7 @@ if ($path === '/_device_check') {
 }
 if (str_starts_with($path, '/device-login/')) {
     $_SERVER['REMOTE_USER'] = $_SERVER['HTTP_X_TEST_USER'] ?? '';
+    $_SERVER['DEVICE_LOGIN_MODE'] = $_SERVER['HTTP_X_TEST_MODE'] ?? 'signin';
     require '/srv/device-login/device.php';
     return true;
 }
@@ -99,8 +100,8 @@ class DeviceLogin(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def call(self, path: str, *, cookie: str = "", user: str = "", form: dict | None = None,
-             origin: str = "") -> tuple[int, dict[str, str], str]:  # fmt: skip
-        headers = {"Host": "www.example.test"}
+             origin: str = "", extra: dict[str, str] | None = None) -> tuple[int, dict[str, str], str]:  # fmt: skip
+        headers = {"Host": "www.example.test", **(extra or {})}
         if cookie:
             headers["Cookie"] = f"hart_device={cookie}"
         if user:
@@ -169,10 +170,35 @@ class DeviceLogin(unittest.TestCase):
         self.assertEqual(code, 403)
         self.assertNotIn("Set-Cookie", headers)
 
+    def test_without_the_signin_mode_nothing_is_minted(self) -> None:
+        code, headers, _ = self.call("/device-login/?next=/status/", user="owner", extra={"X-Test-Mode": ""})
+        self.assertEqual(code, 403)
+        self.assertNotIn("Set-Cookie", headers)
+
+    def test_a_sign_in_started_by_another_site_is_refused(self) -> None:
+        for extra in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "image"}):
+            code, headers, _ = self.call("/device-login/?next=/status/", user="owner", extra=extra)
+            self.assertEqual(code, 403, extra)
+            self.assertNotIn("Set-Cookie", headers)
+
+    def test_a_year_after_sign_in_the_password_is_asked_again(self) -> None:
+        token, _ = self.sign_in()
+        with sqlite3.connect(Path(self.tmp) / "devices.sqlite") as db:
+            db.execute("UPDATE devices SET created = created - 366 * 86400 WHERE token_hash = ?",
+                       (hashlib.sha256(token.encode()).hexdigest(),))  # fmt: skip
+        self.assertEqual(self.call("/_device_check", cookie=token)[0], 401)
+
+    def test_sign_out_without_an_origin_is_refused(self) -> None:
+        a, _ = self.sign_in()
+        code, _, _ = self.call("/device-login/signout", cookie=a, user="owner", form={"scope": "all"})
+        self.assertEqual(code, 403)
+        self.assertEqual(self.call("/_device_check", cookie=a)[0], 204)
+
     def test_sign_out_this_device(self) -> None:
         mine, _ = self.sign_in()
         other, _ = self.sign_in()
-        code, headers, body = self.call("/device-login/signout", cookie=mine, user="owner", form={"scope": "this"})
+        code, headers, body = self.call("/device-login/signout", cookie=mine, user="owner", form={"scope": "this"},
+                                  origin="https://www.example.test")
         self.assertEqual(code, 200)
         self.assertIn("hart_device=; Max-Age=0", headers.get("Set-Cookie", ""))
         self.assertIn("This device is signed out.", body)
@@ -182,7 +208,8 @@ class DeviceLogin(unittest.TestCase):
     def test_sign_out_all_devices(self) -> None:
         a, _ = self.sign_in()
         b, _ = self.sign_in()
-        code, _, _ = self.call("/device-login/signout", cookie=a, user="owner", form={"scope": "all"})
+        code, _, _ = self.call("/device-login/signout", cookie=a, user="owner", form={"scope": "all"},
+                               origin="https://www.example.test")
         self.assertEqual(code, 200)
         self.assertEqual(self.call("/_device_check", cookie=a)[0], 401)
         self.assertEqual(self.call("/_device_check", cookie=b)[0], 401)

@@ -10,6 +10,7 @@ declare(strict_types=1);
 const COOKIE = 'hart_device';
 const LIFETIME_S = 90 * 86400;      // a device unused for 90 days signs out
 const RENEW_AFTER_S = 86400;        // each day a device is used, its 90 days start again
+const MAX_AGE_S = 365 * 86400;      // and a year after signing in it asks for the password again
 const MAX_DEVICES = 50;
 const AREAS = ['/status/', '/remote/admin/', '/sessions/admin/'];
 
@@ -66,8 +67,8 @@ function current_device(): ?array
     if ($hash === null) {
         return null;
     }
-    $stmt = db()->prepare('SELECT * FROM devices WHERE token_hash = ? AND expires > ?');
-    $stmt->execute([$hash, time()]);
+    $stmt = db()->prepare('SELECT * FROM devices WHERE token_hash = ? AND expires > ? AND created > ?');
+    $stmt->execute([$hash, time(), time() - MAX_AGE_S]);
     return $stmt->fetch() ?: null;
 }
 
@@ -102,8 +103,20 @@ function next_path(): string
     return AREAS[0];
 }
 
+/** True when the browser says another site started this request (no Sec-Fetch headers: an older browser, allowed). */
+function cross_site(bool $navigation): bool
+{
+    $site = (string) ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '');
+    $dest = (string) ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '');
+    return ($site !== '' && !in_array($site, ['same-origin', 'none'], true))
+        || ($navigation && $dest !== '' && $dest !== 'document');
+}
+
 function sign_in(): never
 {
+    if (cross_site(true)) {
+        respond(403, 'sign in from this site');
+    }
     $now = time();
     $pdo = db();
     $pdo->prepare('DELETE FROM devices WHERE expires <= ?')->execute([$now]);
@@ -125,7 +138,7 @@ function sign_out(): never
 {
     $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
     $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
-    if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== $host) {
+    if (cross_site(false) || $origin === '' || parse_url($origin, PHP_URL_HOST) !== $host) {
         respond(403, 'sign-out must come from this site');
     }
     $scope = (string) ($_POST['scope'] ?? '');
@@ -172,11 +185,12 @@ function page(string $note = ''): never
 
 function main(): never
 {
-    if (($_SERVER['DEVICE_LOGIN_MODE'] ?? '') === 'check') {
+    $mode = $_SERVER['DEVICE_LOGIN_MODE'] ?? '';
+    if ($mode === 'check') {
         check();
     }
-    // Everything else runs behind nginx's password check; without a user nginx did not check it, so refuse.
-    if (($_SERVER['REMOTE_USER'] ?? '') === '') {
+    // Only the /device-login/ location, behind nginx's password check, sets signin; a client cannot set it.
+    if ($mode !== 'signin' || ($_SERVER['REMOTE_USER'] ?? '') === '') {
         respond(403, 'the password check is missing');
     }
     $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
