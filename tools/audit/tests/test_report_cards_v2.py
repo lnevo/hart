@@ -95,6 +95,33 @@ class Security(unittest.TestCase):
         )
         self.assertEqual(m2.unpinned_actions([text]), 1)
 
+    def test_comments_text_quotes_and_docker_digests_are_read_as_written(self) -> None:
+        sha, digest = "a" * 40, "b" * 64
+        text = (
+            '# uses: actions/x@v1\n      run: echo "uses: foo"\n'
+            f'      - uses: "actions/checkout@{sha}"\n      - uses: docker://alpine@sha256:{digest}\n'
+            "      - uses: actions/y@v2\n"
+        )
+        self.assertEqual(m2.unpinned_actions([text]), 1)
+
+    def test_a_check_that_crashes_is_not_measured_and_a_finding_counts(self) -> None:
+        self.assertEqual(m2.check_found(0, "OK"), 0)
+        self.assertEqual(m2.check_found(1, "FAIL: private name in docs/x.md"), 1)
+        self.assertIsNone(m2.check_found(1, "Traceback (most recent call last):"))
+        self.assertEqual(m2.unittest_found(1, "FAILED (failures=1)"), 1)
+        self.assertIsNone(m2.unittest_found(1, "FAILED (errors=1)"))
+
+    def test_alert_counts_sum_the_pages_and_a_failed_call_is_left_out(self) -> None:
+        import subprocess
+        from unittest import mock
+
+        def fake(argv, **_kw):
+            ok = "dependabot" in " ".join(argv)
+            return subprocess.CompletedProcess(argv, 0 if ok else 1, "100\n2\n" if ok else "", "" if ok else "HTTP 403")
+
+        with mock.patch.object(m2.subprocess, "run", fake):
+            self.assertEqual(m2.alerts(Path(".")), {"dependabot_open_alerts": 102})
+
 
 class Drift(unittest.TestCase):
     CLEAN = {"not_compared": 0, "duplicates": 0, "missing": 0, "extra": 0, "mismatches": 0}
