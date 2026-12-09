@@ -1,0 +1,71 @@
+{
+ "commit": "b9c01cbfc4227b97af81ecdbee2eda72488399e5",
+ "measures": {
+  "machine": {
+   "content_answered_share": 0.7692307692307693,
+   "content_items": 13,
+   "memory_dates_over_14_days_share": 0.6,
+   "memory_dead_refs": 2,
+   "memory_files": 24,
+   "memory_words": 4549,
+   "orient_seconds": 1.0669481670483947,
+   "progress_older_than_a_day": 0,
+   "ux_accessibility": 10.0,
+   "ux_clarity": 10.0,
+   "ux_consistency": 10.0,
+   "ux_layout": 10.0,
+   "ux_links": 10.0,
+   "ux_mobile": 10.0,
+   "ux_navigation": 10.0,
+   "ux_pages": 98,
+   "ux_weight": 8.0,
+   "worktrees": 8
+  },
+  "tree": {
+   "agents_md_words": 2153,
+   "agents_without_max_turns": 0,
+   "broken_md_links": 0,
+   "c_and_d_share": 0.03556771545827633,
+   "catalogue_master_exists_share": 1.0,
+   "code_files": 731,
+   "code_grade_point": 3.8,
+   "csv_masters_with_sidecar_share": 0.9459459459459459,
+   "drift_clean_share": 0.9,
+   "drift_kinds": 10,
+   "files_over_1000_lines": 0,
+   "json_masters_checked_share": 1.0,
+   "kinds": 50,
+   "kinds_with_key_share": 1.0,
+   "largest_skill_words": 1038,
+   "retired_key_problems": 0,
+   "root_agents_words": 500,
+   "rulings": 55,
+   "rulings_judgment_share": 0.36363636363636365,
+   "sidecars_pass_share": 1.0,
+   "skills_over_1000_words": 1,
+   "spreadsheet_readers": 1,
+   "stale_project_pages": 0,
+   "test_functions_per_kloc": 55.21656951168981,
+   "tested_share": 0.652530779753762
+  },
+  "window": {
+   "ci_fail_share": 0.02247191011235955,
+   "ci_median_green_minutes": 4.516666666666667,
+   "ci_runs_decided": 89,
+   "false_block_share": 0.08056265984654731,
+   "findings_confirmed_share": 0.64,
+   "general_purpose_share": 0.1125,
+   "lane_first_time_share": 0.93,
+   "main_red_days": 0,
+   "merges": 865,
+   "refused_per_100_lands": 3.7688442211055277,
+   "reverts_per_100_merges": 0.11560693641618497,
+   "stops_per_100_launches": 4.25,
+   "turn_limit_stops": 17
+  }
+ },
+ "window": {
+  "since": "2026-12-02",
+  "until": "2026-12-08"
+ }
+}

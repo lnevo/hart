@@ -23,12 +23,12 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    CMD="./tools/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
    --private`: the AnyRail plan) or with REMOTE=1; it waits for a slot (win_run.sh), logs to LOG_DIR by branch and head
    and must end ALL PASSED, else it names the failed jobs and both logs and no PR opens. Else the PR opens as a draft.
-8. Open the PR with TITLE (default: MSG's first line) and BODY or BODY_FILE plus the attribution footer. When the
-   branch's PR is open, BODY or BODY_FILE goes under `## Update <date time>` at the end of its description (or
-   replaces it, REPLACE_BODY=1), attribution once at the end; the title stays. Print number, head, gate, log.
+8. Open the PR with TITLE (default: MSG's first line), BODY or BODY_FILE, the Overlap lines (ready_overlap.py) and the
+   footer. With the PR open, the body goes under `## Update <date time>` at the end of its description (or replaces it,
+   REPLACE_BODY=1); the title stays. An untracked BODY_FILE in the worktree is then removed. Print number, head, log.
 
-It never merges a PR, deploys or touches a layout host: gh is called only for `pr view`, `pr create` and `pr edit
-<number of this branch's PR> --body-file` (GH_ALLOWED), and git pushes only HEAD to the branch's own name. The
+It never merges a PR, deploys or touches a layout host: gh is called only for `pr view`, `pr create`, `pr list` (PR_LIST)
+and `pr edit <number of this branch's PR> --body-file` (GH_ALLOWED); git pushes only HEAD to the branch's own name. The
 attribution lines come from the JSON file named by HART_READY_ATTRIBUTION, else .claude/ready-attribution.json in the
 main checkout (gitignored; the coordinator writes it): {"commit": [lines], "pr": [lines]}. When Claude Code's
 CLAUDE_CODE_BRIDGE_SESSION_ID is set (a subagent inherits it), it replaces every session_<id> in those lines, so a file
@@ -76,6 +76,7 @@ from ready_text import (  # noqa: E402,F401
     ReadyError,
     Request,
     check_update,
+    drop_body_file,
     kept_description,
     pr_body,
     pr_text,
@@ -83,6 +84,7 @@ from ready_text import (  # noqa: E402,F401
     with_session,
     without_trailers,
 )
+from ready_overlap import PR_LIST, body_section, overlap_lines  # noqa: E402
 
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)")  # Agent tool or workflow worktree
@@ -100,7 +102,7 @@ CREDENTIAL_LIKE = re.compile(
     r"|settings\.local\.json)$",
     re.I,
 )
-GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit")}
+GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
 PRIVATE_GATE = ("tools/ci/changed_kind.py", "--git", "--private")
 TWIN_NOTE = ("python3", "tools/signal_twin/twin_warning.py", "--stdin")  # a note on the gate line, never a gate
 
@@ -210,7 +212,7 @@ class Tools:
     eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
-        """gh `pr view`, `pr create` and `pr edit <number of the branch's own PR> --body-file <file>` only."""
+        """gh `pr view`, `pr create`, `pr list` as PR_LIST and `pr edit <own PR number> --body-file <file>` only."""
         if tuple(args[:2]) not in GH_ALLOWED:
             raise ReadyError(f"make ready does not run gh {shlex.join(args[:2])}")
         if tuple(args[:2]) == ("pr", "edit") and not (
@@ -219,6 +221,8 @@ class Tools:
             raise ReadyError(
                 f"make ready runs gh pr edit only as `pr edit <number> --body-file <file>`: {shlex.join(args)}"
             )
+        if tuple(args[:2]) == ("pr", "list") and tuple(args) != PR_LIST:
+            raise ReadyError(f"make ready runs gh pr list only as `{shlex.join(PR_LIST)}`: {shlex.join(args)}")
         return self.gh_run(repo, args)
 
 
@@ -686,8 +690,17 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     twin = subprocess.run(TWIN_NOTE, cwd=repo, input="\n".join(sorted(touched)), capture_output=True, text=True)
     gate += f"\n{twin.stdout.strip()}" if twin.returncode == 0 and twin.stdout.strip() else ""
     tools.say(gate)
+    found, notes = overlap_lines(repo, touched, branch, lambda args: tools.gh(repo, args), main_checkout(repo))
+    for line in [*notes, *found]:
+        tools.say(line)
+    section = body_section(found)
+    if section and req.body.strip() and not name_check(section):
+        req = replace(req, body=f"{req.body.rstrip()}\n\n{section}")
     log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
     number, url, updated = open_pr(repo, tools, PrText(req, kind, attribution, name_check), branch, draft)
+    tracked = lambda file: bool(git_paths(repo, "ls-files", "--", str(file)))  # noqa: E731
+    if dropped := drop_body_file(repo, req.notes[0] if req.notes else "", tracked):
+        tools.say(dropped)
     return Shipped(number, url, head, log, gate, draft, updated)
 
 

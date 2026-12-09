@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -51,6 +52,75 @@ class Score(unittest.TestCase):
     def test_the_same_measures_give_the_same_provenance(self) -> None:
         got = {"commit": "a" * 40, "measures": {"tree": {"x": 1.0}, "window": {}, "machine": {}}}
         self.assertEqual(v2.provenance(got, "r"), v2.provenance(dict(got), "r"))
+
+
+class Verify(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.kept = Path(tmp.name)
+        rubric_file = self.kept / "r.toml"
+        rubric_file.write_text("[data.Drift]\ndrift_clean_share = [[1, 10], [0.5, 5]]\n", encoding="utf-8")
+        self.got = {"commit": "c" * 40, "window": None, "measures": {"tree": {"drift_clean_share": 0.9}}}
+        _, digest = v2.load(rubric_file)
+        self.prov = v2.provenance(self.got, digest)
+        v2.keep(self.got, rubric_file, self.prov, self.kept)
+
+    def scores(self, value: float) -> dict:
+        point = {"date": "2026-12-09", "value": value, "method": "v2", "provenance": self.prov}
+        return {"categories": [{"id": "data", "scores": [{"date": "2026-12-08", "value": 9.1}, point]}]}
+
+    def test_a_score_that_its_kept_measures_give_passes(self) -> None:
+        self.assertEqual(v2.verify(self.scores(9.0), self.kept), [])
+
+    def test_a_score_changed_by_hand_fails(self) -> None:
+        self.assertIn("stored 9.2", v2.verify(self.scores(9.2), self.kept)[0])
+
+    def test_changed_measures_fail(self) -> None:
+        path = self.kept / "measures" / f"{self.prov['commit']}-{self.prov['measures']}.json"
+        path.write_text(path.read_text().replace("0.9", "1.0"), encoding="utf-8")
+        self.assertIn("do not match", v2.verify(self.scores(9.0), self.kept)[0])
+
+    def test_a_point_is_added_at_the_end_of_its_card(self) -> None:
+        text = '{"categories": [\n    {\n      "id": "data",\n      "scores": [\n        {"value": 1}\n      ],\n'
+        got = v2.append(text, "data", {"value": 2})
+        self.assertIn('{"value": 1},\n        {"value": 2}\n      ],', got)
+
+
+class Security(unittest.TestCase):
+    def test_an_action_not_pinned_to_a_commit_hash_counts(self) -> None:
+        text = (
+            "steps:\n  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n"
+            "  - uses: actions/setup-python@v5\n  - uses: ./.github/actions/local\n"
+        )
+        self.assertEqual(m2.unpinned_actions([text]), 1)
+
+    def test_comments_text_quotes_and_docker_digests_are_read_as_written(self) -> None:
+        sha, digest = "a" * 40, "b" * 64
+        text = (
+            '# uses: actions/x@v1\n      run: echo "uses: foo"\n'
+            f'      - uses: "actions/checkout@{sha}"\n      - uses: docker://alpine@sha256:{digest}\n'
+            "      - uses: actions/y@v2\n"
+        )
+        self.assertEqual(m2.unpinned_actions([text]), 1)
+
+    def test_a_check_that_crashes_is_not_measured_and_a_finding_counts(self) -> None:
+        self.assertEqual(m2.check_found(0, "OK"), 0)
+        self.assertEqual(m2.check_found(1, "FAIL: private name in docs/x.md"), 1)
+        self.assertIsNone(m2.check_found(1, "Traceback (most recent call last):"))
+        self.assertEqual(m2.unittest_found(1, "FAILED (failures=1)"), 1)
+        self.assertIsNone(m2.unittest_found(1, "FAILED (errors=1)"))
+
+    def test_alert_counts_sum_the_pages_and_a_failed_call_is_left_out(self) -> None:
+        import subprocess
+        from unittest import mock
+
+        def fake(argv, **_kw):
+            ok = "dependabot" in " ".join(argv)
+            return subprocess.CompletedProcess(argv, 0 if ok else 1, "100\n2\n" if ok else "", "" if ok else "HTTP 403")
+
+        with mock.patch.object(m2.subprocess, "run", fake):
+            self.assertEqual(m2.alerts(Path(".")), {"dependabot_open_alerts": 102})
 
 
 class Drift(unittest.TestCase):

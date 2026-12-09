@@ -49,6 +49,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
+import land_conflict  # noqa: E402
 import land_queue  # noqa: E402
 import pr_mix  # noqa: E402
 
@@ -121,15 +122,9 @@ def merged_oid(pr: dict[str, Any] | None) -> str:
 def run_gh(args: list[str]) -> str:
     """gh's stdout; LandError naming the call when it fails. No prompts."""
     call = f"gh {' '.join(args[:2])}"
+    env = {**os.environ, "GH_PROMPT_DISABLED": "1"}
     try:
-        done = subprocess.run(
-            ["gh", *args],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=GH_TIMEOUT,
-            env={**os.environ, "GH_PROMPT_DISABLED": "1"},
-        )
+        done = subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True, timeout=GH_TIMEOUT, env=env)
     except (OSError, subprocess.SubprocessError) as e:
         raise LandError(f"{call} could not run: {e}") from e
     if done.returncode:
@@ -204,6 +199,8 @@ class Lander:
     merged_sha: str = ""
     merge_logged: bool = False
     branch: str = ""
+    stop_head: str = ""  # why: merge_flow counts one break per PR and head, however often the STOP repeats
+    diagnose: Callable[[str, str, int], str] | None = None
     method: str = "--merge"
     merges: int = 0
     moves: int = 0
@@ -212,10 +209,12 @@ class Lander:
     clean_since: float | None = None
     warned: list[str] = field(default_factory=list)
 
-    def conflict(self, number: int) -> str:
+    def conflict(self, number: int, pr: dict[str, Any]) -> str:
+        self.branch, self.stop_head = str(pr.get("headRefName") or self.branch), str(pr.get("headRefOid") or "")
+        known = self.diagnose(self.branch, self.stop_head, number) if self.diagnose and self.stop_head else ""
         return (
             f"PR #{number} conflicts with main: merge origin/main into {self.branch} and push (make sync-main; "
-            f"gh pr update-branch {number} once nothing conflicts)"
+            f"gh pr update-branch {number} once nothing conflicts){known}"
         )
 
     def say(self, line: str) -> None:
@@ -269,8 +268,7 @@ class Lander:
             if not SHA.fullmatch(str(pr.get("headRefOid", ""))):
                 raise Refused(f"PR #{number} has no full head SHA ({pr.get('headRefOid')!r})")
             if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
-                self.branch = str(pr.get("headRefName", ""))
-                raise Refused(self.conflict(number))
+                raise Refused(self.conflict(number, pr))
             if pr.get("mergeable") == "MERGEABLE":
                 return pr
             if self.clock() - start > MERGEABLE_WAIT:
@@ -452,13 +450,13 @@ class Lander:
         else:
             raise error
 
-    def update(self, number: int) -> bool:
+    def update(self, number: int, pr: dict[str, Any]) -> bool:
         error = self.act(number, ["pr", "update-branch", str(number)])
         if error is None:
             self.say(f"PR #{number} is behind main: gh pr update-branch (auto-merge stays on)")
             return True
         if CONFLICT_WORDS.search(str(error)):
-            raise self.refuse(number, f"{error}. {self.conflict(number)}") from error
+            raise self.refuse(number, f"{error}. {self.conflict(number, pr)}") from error
         if not (GH_NETWORK_ERROR.search(str(error)) or HEAD_MOVED.search(str(error))):
             raise self.refuse(number, str(error)) from error
         self.say(f"{error}; trying again at the next poll")
@@ -517,7 +515,7 @@ class Lander:
                 raise Refused(f"auto-merge on PR #{number} was turned off on GitHub: not merged")
             if status == "COMPLETED" and conclusion in STOPPING:
                 raise self.refuse(number, f"`{CHECK}` on {now[:12]} ended {conclusion.lower()}: not merged")
-            if pr.get("mergeStateStatus") == "BEHIND" and now != updated_from and self.update(number):
+            if pr.get("mergeStateStatus") == "BEHIND" and now != updated_from and self.update(number, pr):
                 updated_from = now
             passed = status == "COMPLETED" and conclusion in PASSING
             self.stuck(number, pr, now, pr.get("mergeStateStatus") == "CLEAN" and passed)
@@ -540,7 +538,7 @@ class Lander:
         if pr.get("state") != "OPEN":
             raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
         if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
-            raise self.refuse(number, self.conflict(number))
+            raise self.refuse(number, self.conflict(number, pr))
 
     def moved_head(self, number: int, pr: dict[str, Any], head: str, updated_from: str) -> str:
         now = str(pr.get("headRefOid"))
@@ -633,7 +631,7 @@ class Lander:
         elif self.events:  # why: after a merge event, the job's end (main green or red) is a land event
             try:
                 if (events := load_tool(self.root / "tools/agent/events.py", "events")) is not None:
-                    events.append("land", reason, pr=number, exit=code, folder=self.events_folder)
+                    events.append("land", reason, pr=number, exit=code, head=self.stop_head, folder=self.events_folder)
             except (OSError, ValueError, ImportError) as e:
                 self.say(f"status event not written: {e}")
         if self.merged_sha and self.lane:  # why: lane agents leave project pages to the coordinator (P-L43)
@@ -792,6 +790,7 @@ def main(argv: list[str] | None = None) -> int:
         housekeeping=getattr(housekeeping, "after_land", None),
         eta=a.eta,
         queue=land_queue.Queue(LOG_DIR / "queue"),
+        diagnose=land_conflict.diagnose(ROOT),
     )
     return run_job(lander, a.pr, squash=a.squash, watch_main=not a.no_watch_main)
 

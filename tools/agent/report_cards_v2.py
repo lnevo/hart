@@ -26,7 +26,9 @@ import report_cards_v2_measures as m2  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 RUBRIC = ROOT / "tools/agent/report_cards_v2.toml"
 CONTENT = ROOT / "tools/agent/ux_content_answers.csv"
+SCORES = ROOT / "docs/report-cards/scores.json"
 OUT = Path.home() / ".cache/hart/report-cards"
+KEPT = ROOT / "docs/report-cards"
 CARDS = ("project", "code", "data", "ux", "ax")
 
 
@@ -68,12 +70,18 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
         **m2.code(ROOT, commit),
         "tested_share": m2.tested_share(ROOT),
         **m2.data(ROOT),
+        **m2.security(ROOT),
     }
     left_out = rubric["options"]["spreadsheet_readers_left_out"]
     tree["spreadsheet_readers"] -= sum(1 for p in left_out if (ROOT / p).is_file())
     window: dict[str, float] = {}
     if not args.skip_window:
-        window = {**m2.ci(ROOT), **m2.merges(ROOT, int(rubric["options"]["window_days"])), **m2.outcomes(ROOT, since)}
+        window = {
+            **m2.ci(ROOT),
+            **m2.merges(ROOT, int(rubric["options"]["window_days"])),
+            **m2.outcomes(ROOT, since),
+            **m2.alerts(ROOT),
+        }
     machine = {} if args.skip_machine else {**m2.machine(ROOT), **m2.ux(Path.home() / ".cache/hart/ux-measure")}
     answers = m2.content(Path(args.content)) if args.content else m2.content(CONTENT)
     return {
@@ -92,6 +100,79 @@ def provenance(got: Mapping[str, Any], rubric_hash: str) -> dict[str, str]:
     return {"commit": got["commit"][:12], "rubric": rubric_hash, "measures": hashlib.sha256(body).hexdigest()[:12]}
 
 
+def keep(got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT) -> None:
+    (kept / "measures").mkdir(parents=True, exist_ok=True)
+    (kept / "rubrics").mkdir(parents=True, exist_ok=True)
+    body = {k: got[k] for k in ("commit", "window", "measures")}
+    (kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").write_text(
+        json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    rubric_copy = kept / "rubrics" / f"{prov['rubric']}.toml"
+    if not rubric_copy.exists():
+        rubric_copy.write_bytes(rubric_path.read_bytes())
+
+
+def append(scores_text: str, card: str, point: Mapping[str, Any]) -> str:
+    start = scores_text.index(f'"id": "{card}"')
+    open_at = scores_text.index('"scores": [', start)
+    close_at = scores_text.index("\n      ],", open_at)
+    line = "\n        " + json.dumps(point, ensure_ascii=False)
+    before = scores_text[:close_at]
+    return before + ("," if not before.rstrip().endswith("[") else "") + line + scores_text[close_at:]
+
+
+def record_points(got: Mapping[str, Any], cards: Mapping[str, Any], prov: Mapping[str, str], label: str) -> list[str]:
+    text = SCORES.read_text(encoding="utf-8")
+    done = []
+    today = date.today().isoformat()
+    last = {c["id"]: c["scores"][-1] for c in json.loads(text)["categories"]}
+    for card, c in cards.items():
+        if c["value"] is None:
+            continue
+        # why: a second score on one day is added only when higher, so improvements show as a curve (the dashboard skill, report-cards.md)
+        if last[card]["date"] == today and round(c["value"], 3) <= last[card]["value"]:
+            continue
+        point = {
+            "date": date.today().isoformat(),
+            "value": round(c["value"], 3),
+            "label": label,
+            "method": "v2",
+            "provenance": dict(prov),
+        }
+        text = append(text, card, point)
+        done.append(f"{card} {point['value']}")
+    if done:
+        SCORES.write_text(text, encoding="utf-8")
+    return done
+
+
+def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
+    problems = []
+    for cat in scores.get("categories", []):
+        for s in cat["scores"]:
+            if s.get("method") != "v2":
+                continue
+            prov = s.get("provenance") or {}
+            where = f"{cat['id']} {s.get('date')}"
+            try:
+                got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+                rubric, digest = load(kept / "rubrics" / f"{prov['rubric']}.toml")
+            except (KeyError, OSError, ValueError) as err:
+                problems.append(f"{where}: no measures or rubric kept for {prov}: {err}")
+                continue
+            if provenance(got, digest) != prov:
+                problems.append(f"{where}: the kept measures or rubric do not match the provenance {prov}")
+                continue
+            card = score(flat(got), rubric).get(cat["id"])
+            if card is None:
+                problems.append(f"{where}: {cat['id']} is not one of the v2 cards {CARDS}")
+                continue
+            value = card["value"]
+            if value is None or round(value, 3) != s["value"]:
+                problems.append(f"{where}: stored {s['value']}, the kept measures and rubric give {value}")
+    return problems
+
+
 def show(cards: Mapping[str, Any]) -> None:
     for card, c in cards.items():
         value = "-" if c["value"] is None else f"{c['value']:.3f}"
@@ -106,24 +187,36 @@ def show(cards: Mapping[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=("measure", "score"))
+    ap.add_argument("command", choices=("measure", "score", "record", "verify"))
+    ap.add_argument("--label", help="record: what changed, for the score's label")
     ap.add_argument("file", nargs="?")
     ap.add_argument("--skip-window", action="store_true")
     ap.add_argument("--skip-machine", action="store_true")
     ap.add_argument("--content")
     args = ap.parse_args(argv)
+    if args.command == "verify":
+        problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
+        print("\n".join(problems) or "v2 scores: each one matches its kept measures and rubric")
+        return 1 if problems else 0
+    if args.command == "record" and not args.label:
+        ap.error("record needs --label")
     rubric, rubric_hash = load()
     if args.command == "score":
         got = json.loads(Path(args.file).read_text(encoding="utf-8"))
     else:
         got = measure(args, rubric)
     cards = score(flat(got), rubric)
-    record = {**got, "provenance": provenance(got, rubric_hash), "cards": cards}
+    rec = {**got, "provenance": provenance(got, rubric_hash), "cards": cards}
     OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / f"v2-{record['provenance']['commit']}-{record['provenance']['measures']}.json"
-    path.write_text(json.dumps(record, indent=1, sort_keys=True), encoding="utf-8")
+    path = OUT / f"v2-{rec['provenance']['commit']}-{rec['provenance']['measures']}.json"
+    path.write_text(json.dumps(rec, indent=1, sort_keys=True), encoding="utf-8")
     show(cards)
-    print(f"wrote {path}; provenance {record['provenance']}")
+    print(f"wrote {path}; provenance {rec['provenance']}")
+    if args.command == "record":
+        done = record_points(got, cards, rec["provenance"], args.label)
+        if done:
+            keep(got, RUBRIC, rec["provenance"])
+        print("recorded in scores.json: " + (", ".join(done) or "no point (none complete, or none higher today)"))
     return 0
 
 
