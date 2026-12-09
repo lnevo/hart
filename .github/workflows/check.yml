@@ -81,6 +81,7 @@ jobs:
       actions: write        # gh run cancel, this run only
     env:
       CHECK_BASE: HEAD^1    # the ratchets' base, as the shards'
+      HART_PR_BODY: ${{ github.event.pull_request.body }}   # check_agent_docs.py: an `AGENTS.md grows:` line
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
