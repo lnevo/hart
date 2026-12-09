@@ -326,7 +326,7 @@ def housekeeping(root: Path, now: datetime) -> dict[str, float]:
     actual = worktree_paths(root)  # why: read before the sweep, so a worktree made during it is not counted
     entries = sweep_entries(root)
     if entries is not None and actual is not None:
-        missing = unaccounted(entries, actual)
+        missing = unaccounted(entries, actual, now)
         got["worktree_leftovers"] = worktree_leftovers(entries, now, actual)
         got["worktrees_unaccounted"] = len(missing)
         for path in missing:
@@ -358,7 +358,7 @@ def sweep_entries(root: Path) -> list[Any] | None:
 def worktree_leftovers(entries: list[Any], now: datetime, actual: Mapping[str, datetime | None] | None = None) -> int:
     # why: a worktree the sweep does not name is a leftover it cannot see (hk-merged-note, 2026-12-09)
     actual = actual or {}
-    count = len(unaccounted(entries, actual))
+    count = len(unaccounted(entries, actual, now))
     for e in entries:
         if not isinstance(e, Mapping):
             continue
@@ -372,9 +372,14 @@ def worktree_leftovers(entries: list[Any], now: datetime, actual: Mapping[str, d
     return count
 
 
-def unaccounted(entries: list[Any], actual: Mapping[str, datetime | None]) -> list[str]:
+def unaccounted(entries: list[Any], actual: Mapping[str, datetime | None], now: datetime) -> list[str]:
+    # why: the sweep does not list open work, so a worktree changed within the hour is a live lane, not a leftover
     named = {_real(e.get("path")) for e in entries if isinstance(e, Mapping)}
-    return sorted(path for path in actual if path not in named)
+    return sorted(
+        path
+        for path, changed in actual.items()
+        if path not in named and not (changed and now - changed <= UNTIMED_AFTER)
+    )
 
 
 def worktree_paths(root: Path) -> dict[str, datetime | None] | None:

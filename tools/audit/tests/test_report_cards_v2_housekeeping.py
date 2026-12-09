@@ -86,8 +86,13 @@ class WorktreeLeftovers(TempCase):
             entry("would remove", "merged", old, "/w/gone"),
             entry("waiting", "busy", None, "/w/fresh"),
         ]
-        self.assertEqual(m2.unaccounted(got, actual), ["/w/silent"])
+        self.assertEqual(m2.unaccounted(got, actual, NOW), ["/w/silent"])
         self.assertEqual(m2.worktree_leftovers(got, NOW, actual), 2)
+
+    def test_an_unnamed_worktree_changed_within_the_hour_is_open_work_not_a_leftover(self) -> None:
+        actual = {"/w/live": NOW - timedelta(minutes=50), "/w/still": NOW - timedelta(hours=2), "/w/unread": None}
+        self.assertEqual(m2.unaccounted([], actual, NOW), ["/w/still", "/w/unread"])
+        self.assertEqual(m2.worktree_leftovers([], NOW, actual), 2)
 
     def test_a_waiting_entry_with_no_time_counts_once_its_worktree_is_an_hour_still(self) -> None:
         actual = {"/w/still": NOW - timedelta(hours=2), "/w/fresh": NOW - timedelta(minutes=10)}
@@ -110,7 +115,7 @@ class WorktreeLeftovers(TempCase):
         self.assertIsNone(m2.worktree_paths(self.tmp))
 
     def test_housekeeping_records_the_unaccounted_count(self) -> None:
-        actual = {"/w/silent": NOW, "/w/named": NOW}
+        actual = {"/w/silent": NOW - timedelta(hours=2), "/w/live": NOW, "/w/named": NOW}
         sweep = [entry("would remove", "merged", NOW, "/w/named")]
         with (
             mock.patch.object(m2, "worktree_paths", return_value=actual),

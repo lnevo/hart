@@ -30,7 +30,11 @@ def problem(here: Path) -> str:
         return f"make wt: refused: git cannot say which checkout {here} is: {err}"
     if top == main or not top.is_relative_to(main / ".claude" / "worktrees"):
         return ""
-    return REFUSAL.format(top=top, branch=branch) if AGENT_BRANCH.fullmatch(branch) else ""
+    # why: a subagent's folder keeps its agent- name when its branch is renamed or its HEAD is detached
+    own_folder = top.parent == main / ".claude" / "worktrees" and top.name.startswith("agent-")
+    if own_folder or AGENT_BRANCH.fullmatch(branch):
+        return REFUSAL.format(top=top, branch=branch or "detached HEAD")
+    return ""
 
 
 def main() -> int:
