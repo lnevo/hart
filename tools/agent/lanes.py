@@ -489,7 +489,7 @@ def lane_states(
     lanes = pr_lanes(prs)
     etas: dict[tuple[str, str], tuple[str, str]] = {}  # why: the ETA and the time of its note
     branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a removal by branch only
-    ended = set[tuple[str, str]]()
+    ended, logged = set[tuple[str, str]](), dict[tuple[str, str], set[int]]()  # why: logged, a lane's PR numbers
     timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
     for _, ev in sorted(timed, key=lambda t: t[0]):
         key = event_key(ev, branches)
@@ -507,8 +507,10 @@ def lane_states(
             apply_lane_event(lanes, key, ev)
             if str(ev.get("status") or "") in ENDED:
                 ended.add(key)
-        elif kind in ("merge", "note") and lane_truth.ends(ev) and not (key in lanes and lanes[key].prs):
-            # why: land.py's merge event or a "merged #N" note ends a lane whose PR the PR list does not show
+        logged.setdefault(key, set()).update([ev["pr"]] if isinstance(ev.get("pr"), int) else [])
+        own = lane_truth.gh_own(prs, key, branches, logged[key], pr_lane) if kind == "note" else None
+        if kind in ("merge", "note") and lane_truth.ends(ev, own) and not (key in lanes and lanes[key].prs):
+            # why: land.py's merge event or a note naming the lane's own merged PR ends a lane the PR list does not show
             lanes.pop(key, None)
             ended.add(key)
     # why: a lane only a build note started ends by reconcile.py's lane event (lane_truth.judge), not at its ETA
