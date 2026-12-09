@@ -500,7 +500,7 @@ group = "static"
 cmd = ["python3", "tools/audit/check_boundaries.py"]
 domain = "extras"
 label = "check_boundaries"
-desc = "Audit (ADR-044): each tracked CPython or Jython .py file's imports of repo modules (resolved against its folder, hartlib.root.use folders and hartlib) and string literals naming a tracked path or a one-domain folder; a reach into another domain fails unless the target is Core, published in domains.toml, a Factory read, or a row of boundaries_baseline.csv. A row no longer seen fails, the list may not grow against the base commit, a hartlib import in a script that imports jmri or java fails, and domains.problems() runs. --list prints today's crossings."
+desc = "Audit (ADR-044): each tracked CPython or Jython .py file's imports of repo modules (resolved against its folder, hartlib.root.use folders and hartlib) and string literals naming a tracked path or a one-domain folder; a reach into another domain fails unless the target is Core or published in domains.toml, the reach is a path read from a file its domain's free_reads names (Factory's checks and tests), or it is a row of boundaries_baseline.csv. A row no longer seen fails; the list may not grow against the base commit except by a renamed file's row or a row for a reach the base commit's copy of the file already made that is a crossing only under this PR's domains.toml, not the base commit's (each refused row says why); a hartlib import in a script that imports jmri or java fails, and domains.problems() runs. --list prints today's crossings."
 inputs = [
   { path = "tools/pipeline/map", label = "domains.toml", side = "check" },
   { path = "tools/audit/boundaries_baseline.csv", label = "starting list", side = "check" },
