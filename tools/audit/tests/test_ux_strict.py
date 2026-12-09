@@ -11,6 +11,7 @@ import threading
 import unittest
 import zlib
 from pathlib import Path
+from collections.abc import Sequence
 from typing import Any
 from unittest import mock
 
@@ -31,7 +32,7 @@ STRICT = ux_measure.rubric_for("ux-2")
 OLD = ux_measure.rubric_for("ux-1")
 
 
-def png(rows: list[list[tuple[int, ...]]], filt: int, alpha: bool = False) -> bytes:
+def png(rows: Sequence[Sequence[tuple[int, ...]]], filt: int, alpha: bool = False) -> bytes:
     bpp = 4 if alpha else 3
     raw, prev = b"", bytes(len(rows[0]) * bpp)
     for row in rows:
