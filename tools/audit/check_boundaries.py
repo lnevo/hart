@@ -35,10 +35,16 @@ READS_ALL = frozenset({"agents"})
 HARTLIB_SRC = "tools/hartlib/src"
 JYTHON = frozenset({"jmri", "java"})
 GLOB_CHARS = re.compile(r"[*?\[]")
-SYS_PATH = re.compile(r"^(?:sys\.path\.(?:insert|append|extend)|(?:(?:hartlib\.)?root\.)?use)$")
-PY2_IMPORT = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([\w., \t]+))", re.M)
+SLASHES = re.compile(r"/{2,}")
+SYS_PATH = re.compile(r"^sys\.path\.(?:insert|append|extend)$")
+PICKED = (ast.Constant, ast.BinOp, ast.Call)
+JOINS = re.compile(r"^(?:(?:os\.)?path\.join|(?:pathlib\.)?(?:Pure)?(?:Posix)?Path)$")
+IMPORT_ERRORS = frozenset({"ImportError", "ModuleNotFoundError"})
 PY2_STRING = re.compile(r"""["']([^"'\n]*/[^"'\n]*)["']""")
+COMMENT = re.compile(r"""^((?:[^"'#]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*)#.*$""")
+TRIPLE = re.compile(r'"""[\s\S]*?"""|' + r"'''[\s\S]*?'''")
 DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+BODIES = (ast.Module, *DEFS)
 Key = tuple[str, str, str]
 
 
@@ -73,7 +79,7 @@ class Repo:
     def path(self, text: str) -> str | None:
         cut = GLOB_CHARS.search(text)
         p = text[: cut.start()].rpartition("/")[0] if cut else text
-        p = p.strip().removeprefix("./").strip("/")
+        p = SLASHES.sub("/", p.strip()).removeprefix("./").strip("/")
         return p if "/" in p and p in self.owner else None
 
     def module(self, dotted: str, bases: Iterable[str]) -> str | None:
@@ -118,17 +124,20 @@ def _dotted(node: ast.AST) -> str:
     return node.id if isinstance(node, ast.Name) else ""
 
 
-def _chain(node: ast.expr) -> list[ast.expr]:
+def _parts(node: ast.AST) -> list[ast.AST]:
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-        return [*_chain(node.left), *_chain(node.right)]
-    return [node]
+        return [*_parts(node.left), *_parts(node.right)]
+    if not isinstance(node, ast.Call):
+        return [node]
+    args = [p for a in node.args for p in _parts(a)]
+    if isinstance(node.func, ast.Attribute) and node.func.attr == "joinpath":
+        return [*_parts(node.func.value), *args]
+    return args if JOINS.match(_dotted(node.func)) else [node]
 
 
 def _runs(node: ast.AST, seen: set[int]) -> Iterator[tuple[int, str]]:
-    if not isinstance(node, (ast.BinOp, ast.Constant)) or id(node) in seen:
-        return
     run: list[ast.Constant] = []
-    for part in [*_chain(node), None] if isinstance(node, ast.BinOp) else [node, None]:
+    for part in [*_parts(node), None]:
         if isinstance(part, ast.Constant) and isinstance(part.value, str) and id(part) not in seen:
             run.append(part)
             seen.add(id(part))
@@ -149,17 +158,44 @@ def walk(tree: ast.AST) -> list[ast.AST]:
     return out
 
 
+def _docstring(node: ast.AST) -> int | None:
+    first = node.body[0] if isinstance(node, BODIES) and node.body else None
+    if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+        return id(first.value)
+    return None
+
+
+def _use_names(nodes: list[ast.AST]) -> set[str]:
+    names = {"use", "root.use", "hartlib.root.use"}
+    for n in nodes:
+        if isinstance(n, ast.ImportFrom) and n.module == "hartlib" and not n.level:
+            names |= {f"{a.asname}.use" for a in n.names if a.name == "root" and a.asname}
+        elif isinstance(n, ast.ImportFrom) and n.module == "hartlib.root" and not n.level:
+            names |= {a.asname or a.name for a in n.names if a.name == "use"}
+        elif isinstance(n, ast.Import):
+            names |= {f"{a.asname}.use" for a in n.names if a.name == "hartlib.root" and a.asname}
+    return names
+
+
+def _is_sys_path(target: ast.AST) -> bool:
+    return _dotted(target.value if isinstance(target, ast.Subscript) else target) == "sys.path"
+
+
+def _root_args(nodes: list[ast.AST]) -> list[ast.AST]:
+    names = _use_names(nodes)
+    out: list[ast.AST] = []
+    for n in nodes:
+        if isinstance(n, ast.Call) and (SYS_PATH.match(name := _dotted(n.func)) or name in names):
+            out += n.args
+        elif isinstance(n, ast.Assign) and any(map(_is_sys_path, n.targets)):
+            out.append(n.value)
+    return out
+
+
 def strings(nodes: list[ast.AST]) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
-    seen = {id(n.value) for n in nodes if isinstance(n, ast.Expr)}
-    roots = [
-        found
-        for call in nodes
-        if isinstance(call, ast.Call) and SYS_PATH.match(_dotted(call.func))
-        for arg in call.args
-        for node in ast.walk(arg)
-        for found in _runs(node, seen)
-    ]
-    picked = [n for n in nodes if type(n) is ast.Constant or (type(n) is ast.BinOp and type(n.op) is ast.Div)]
+    seen = {i for n in nodes if (i := _docstring(n)) is not None}
+    roots = [found for arg in _root_args(nodes) for node in walk(arg) for found in _runs(node, seen)]
+    picked = [n for n in nodes if type(n) in PICKED]
     return [found for node in picked for found in _runs(node, seen)], roots
 
 
@@ -179,14 +215,20 @@ def _imported(node: ast.AST, here: str, bases: list[str], repo: Repo) -> list[st
     return list(dict.fromkeys(t for t in found if t))
 
 
+def _guarded(node: ast.Try) -> bool:
+    types = [h.type for h in node.handlers if h.type is not None]
+    names = {_dotted(e) for t in types for e in (t.elts if isinstance(t, ast.Tuple) else [t])}
+    return bool(names & IMPORT_ERRORS)
+
+
 def _module_level(tree: ast.Module) -> Iterator[tuple[int, str]]:
     stack: list[ast.AST] = list(tree.body)
     while stack:
         node = stack.pop()
-        if isinstance(node, ast.Import):
-            yield from ((node.lineno, a.name.split(".")[0]) for a in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-            yield node.lineno, node.module.split(".")[0]
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            yield from ((node.lineno, r) for r in _roots(node))
+        elif isinstance(node, ast.Try) and _guarded(node):
+            stack.extend([*node.handlers, *node.orelse, *node.finalbody])
         elif not isinstance(node, DEFS):
             stack.extend(ast.iter_child_nodes(node))
 
@@ -219,19 +261,31 @@ def scan_tree(rel: str, tree: ast.Module, repo: Repo) -> tuple[list[Reach], list
     return reaches, refusals(rel, {r for _, r in _module_level(tree)}, hartlib_lines)
 
 
+def code_lines(text: str) -> list[str]:
+    text = TRIPLE.sub(lambda m: "\n" * m.group().count("\n"), text)
+    return [COMMENT.sub(r"\1", line) for line in text.splitlines()]
+
+
+def py2_module(text: str) -> tuple[ast.Module, list[tuple[int, str]]]:
+    body: list[ast.stmt] = []
+    loose: list[tuple[int, str]] = []
+    for n, line in enumerate(code_lines(text), 1):
+        try:
+            part = ast.parse(line.strip())
+        except (SyntaxError, ValueError):
+            loose.append((n, line))
+            continue
+        body += ast.increment_lineno(part, n - 1).body
+    return ast.Module(body=body, type_ignores=[]), loose
+
+
 def scan_py2(rel: str, text: str, repo: Repo) -> tuple[list[Reach], list[str]]:
-    here = rel.rpartition("/")[0]
-    reaches: list[Reach] = []
-    top: set[str] = set()
-    hartlib_lines: list[int] = []
-    for n, line in enumerate(text.splitlines(), 1):
-        for m in PY2_IMPORT.finditer(line):
-            names = [m.group(1)] if m.group(1) else [w.split()[0] for w in m.group(2).split(",") if w.split()]
-            top |= {name.split(".")[0] for name in names}
-            hartlib_lines += [n] * any(name.split(".")[0] == "hartlib" for name in names)
-            reaches += [Reach(rel, n, t, "import") for name in names if (t := repo.module(name, [here]))]
-        reaches += [Reach(rel, n, p, "path") for m in PY2_STRING.finditer(line) if (p := repo.path(m.group(1)))]
-    return reaches, refusals(rel, top, hartlib_lines)
+    tree, loose = py2_module(text)
+    reaches, refused = scan_tree(rel, tree, repo)
+    reaches += [
+        Reach(rel, n, p, "path") for n, line in loose for m in PY2_STRING.finditer(line) if (p := repo.path(m.group(1)))
+    ]
+    return reaches, refused
 
 
 def scan(rel: str, text: str, repo: Repo) -> tuple[list[Reach], list[str]]:
@@ -254,16 +308,16 @@ def crossings(repo: Repo, texts: dict[str, str]) -> tuple[list[Crossing], list[s
     return found, refused
 
 
-def read_list(text: str) -> list[Key]:
+def read_list(text: str, label: str = BASELINE) -> list[Key]:
     reader = csv.DictReader(io.StringIO(text))
     if reader.fieldnames != FIELDS:
-        raise BoundariesError(f"{BASELINE}: the header must be {','.join(FIELDS)}")
+        raise BoundariesError(f"{label}: the header must be {','.join(FIELDS)}")
     rows = [(r["from"], r["to"], r["kind"]) for r in reader]
     bad = [r for r in rows if r[2] not in KINDS or not all(r)]
     if bad:
-        raise BoundariesError(f"{BASELINE}: a row needs from, to and a kind of {' or '.join(KINDS)}: {bad[0]}")
+        raise BoundariesError(f"{label}: a row needs from, to and a kind of {' or '.join(KINDS)}: {bad[0]}")
     if len(set(rows)) != len(rows):
-        raise BoundariesError(f"{BASELINE}: a row is listed twice")
+        raise BoundariesError(f"{label}: a row is listed twice")
     return rows
 
 
@@ -278,13 +332,18 @@ def write_list(keys: Iterable[Key]) -> str:
 def message(c: Crossing) -> str:
     r, src, dst = c.reach, c.source_domain, c.target_domain
     verb = "imports" if r.kind == "import" else "names"
+    if dst == domains.NO_DOMAIN:
+        return (
+            f"{r.source}:{r.line}: {verb} {r.target}, which is in no domain ({domains.NO_DOMAIN} in {MANIFEST}, "
+            f"such as archive/: nothing there runs). Copy what {src} needs into {src}, or drop the reach"
+        )
     return (
         f"{r.source}:{r.line}: {verb} {r.target}, which crosses from {src} into {dst}; {dst} does not publish it. "
         f"Use a file {dst} publishes, add {r.target} to {dst}'s publishes in {MANIFEST}, or move it into {src}"
     )
 
 
-def compare(found: list[Crossing], listed: list[Key], base_rows: int | None) -> list[str]:
+def compare(found: list[Crossing], listed: list[Key], base: frozenset[Key] | None) -> list[str]:
     first: dict[Key, Crossing] = {}
     for c in sorted(found, key=lambda c: c.reach.line):
         first.setdefault(c.key, c)
@@ -294,11 +353,13 @@ def compare(found: list[Crossing], listed: list[Key], base_rows: int | None) -> 
         for src, dst, kind in listed
         if (src, dst, kind) not in first
     ]
-    if base_rows is not None and len(listed) > base_rows:
-        out.append(
-            f"{BASELINE} has {len(listed)} rows and had {base_rows} at the base commit: the list only shrinks; "
-            "a new crossing goes through a published file instead"
-        )
+    out += [
+        f"{BASELINE} lists {src} -> {dst} ({kind}), which its copy at the base commit does not: the list only "
+        "shrinks, so a new crossing goes through a published file; for a renamed file, the rename must show in "
+        "git diff -M against the base"
+        for src, dst, kind in listed
+        if base is not None and (src, dst, kind) not in base
+    ]
     return out
 
 
@@ -310,18 +371,25 @@ def sources(tracked: Iterable[str]) -> dict[str, str]:
     }
 
 
-def base_rows() -> int | None:
+def renamed(listed: list[Key], keys: frozenset[Key], old: dict[str, str]) -> frozenset[Key]:
+    return keys | {k for k in listed if (old.get(k[0], k[0]), old.get(k[1], k[1]), k[2]) in keys}
+
+
+def base_keys(listed: list[Key]) -> frozenset[Key] | None:
     base = ratchet_base.resolve(ROOT)
     text = ratchet_base.texts(ROOT, base, [BASELINE])[BASELINE]
-    return None if text is None else len(read_list(text))
+    if text is None:
+        return None
+    keys = frozenset(read_list(text, f"{BASELINE} at base {base[:12]}"))
+    return keys if keys.issuperset(listed) else renamed(listed, keys, ratchet_base.sources(ROOT, base))
 
 
-def run(listed: list[Key], rows_at_base: int | None) -> tuple[list[str], int]:
+def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int]:
     manifest = domains.load()
     tracked = manifest_base.tracked_files()
     found, refused = crossings(build(tracked, manifest), sources(tracked))
     owned = [f"domains: {p}" for p in domains.problems(tracked, manifest)]
-    return owned + refused + compare(found, listed, rows_at_base), len({c.key for c in found})
+    return owned + refused + compare(found, listed, base), len({c.key for c in found})
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -336,7 +404,7 @@ def main(argv: list[str] | None = None) -> int:
             print(write_list(c.key for c in found), end="")
             return 0
         listed = read_list((ROOT / BASELINE).read_text(encoding="utf-8"))
-        bad, count = run(listed, base_rows())
+        bad, count = run(listed, base_keys(listed))
     except (OSError, BoundariesError, domains.DomainsError, manifest_base.ManifestError, ratchet_base.BaseError) as err:
         print(f"boundaries: {err}", file=sys.stderr)
         return 2

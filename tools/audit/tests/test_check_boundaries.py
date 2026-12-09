@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -86,6 +87,36 @@ class Reaches(unittest.TestCase):
     def test_a_python2_script_is_scanned_by_lines(self) -> None:
         self.assertEqual(found('print "b/data.csv"\nimport y\n'), [("b/data.csv", "path", "b")])
 
+    def test_a_python2_script_skips_comments_and_triple_quoted_text(self) -> None:
+        text = 'print "x"\n# print "b/data.csv"\nx = 1  # "b/sub"\n"""\nimport mod\n"b/data.csv"\n"""\n'
+        self.assertEqual(found(text), [])
+
+    def test_a_python2_script_resolves_imports_against_its_sys_path_roots(self) -> None:
+        self.assertEqual(found('print "x"\nsys.path.append("b")\nimport mod\n'), [("b/mod.py", "import", "b")])
+        self.assertEqual(found('print "x"\nfrom .y import z\n'), [])
+
+    def test_path_joins_and_calls_are_joined(self) -> None:
+        want = [("b/data.csv", "path", "b")]
+        for text in (
+            'P = os.path.join(ROOT, "b", "data.csv")\n',
+            'P = ROOT.joinpath("b", "data.csv")\n',
+            'P = Path("b") / "data.csv"\n',
+            'P = ROOT / "b/" / "data.csv"\n',
+            'ROOT / "b" / "data.csv"\n',
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(found(text), want)
+
+    def test_only_a_true_docstring_is_skipped(self) -> None:
+        self.assertEqual(found('x = 1\n"b/data.csv"\n'), [("b/data.csv", "path", "b")])
+        self.assertEqual(found('def f():\n    "b/data.csv"\n'), [])
+
+    def test_an_alias_of_hartlib_root_and_a_sys_path_slice_add_roots(self) -> None:
+        want = [("b/mod.py", "import", "b")]
+        self.assertEqual(found('from hartlib import root as hl\nhl.use("b")\nimport mod\n'), want)
+        self.assertEqual(found('import hartlib.root as hr\nhr.use("b")\nimport mod\n'), want)
+        self.assertEqual(found('sys.path[:0] = [str(ROOT / "b")]\nimport mod\n'), want)
+
 
 class JythonRefusal(unittest.TestCase):
     def test_hartlib_in_a_script_that_imports_jmri_or_java_is_refused(self) -> None:
@@ -96,6 +127,11 @@ class JythonRefusal(unittest.TestCase):
     def test_a_cpython_test_that_imports_jmri_inside_a_function_passes(self) -> None:
         self.assertEqual(refused("import hartlib.root\ndef f():\n    import jmri\n"), [])
         self.assertEqual(refused("import jmri\nimport os\n"), [])
+
+    def test_jmri_tried_under_an_import_error_handler_does_not_count(self) -> None:
+        text = "import hartlib.root\ntry:\n    import jmri\nexcept (ImportError, OSError):\n    jmri = None\n"
+        self.assertEqual(refused(text), [])
+        self.assertEqual(len(refused(text.replace("(ImportError, OSError)", "KeyError"))), 1)
 
 
 def crossing(source: str, target: str, kind: str = "path") -> object:
@@ -110,18 +146,39 @@ class StartingList(unittest.TestCase):
             self.assertIn(part, out[0])
 
     def test_a_listed_crossing_passes(self) -> None:
-        self.assertEqual(CB.compare([crossing("a/x.py", "b/data.csv")], [("a/x.py", "b/data.csv", "path")], 1), [])
+        row = ("a/x.py", "b/data.csv", "path")
+        self.assertEqual(CB.compare([crossing("a/x.py", "b/data.csv")], [row], frozenset({row})), [])
 
     def test_a_listed_crossing_that_no_longer_occurs_fails(self) -> None:
         out = CB.compare([], [("a/x.py", "b/data.csv", "path")], None)
         self.assertEqual(len(out), 1)
         self.assertIn("no longer occurs", out[0])
 
-    def test_the_list_may_not_grow_against_the_base(self) -> None:
-        found = [crossing("a/x.py", "b/data.csv"), crossing("a/y.py", "b/data.csv")]
-        listed = [("a/x.py", "b/data.csv", "path"), ("a/y.py", "b/data.csv", "path")]
-        self.assertEqual(CB.compare(found, listed, 2), [])
-        self.assertIn("only shrinks", CB.compare(found, listed, 1)[0])
+    def test_a_row_swapped_for_a_new_crossing_fails_and_a_removal_passes(self) -> None:
+        old, new = ("a/x.py", "b/data.csv", "path"), ("a/y.py", "b/data.csv", "path")
+        out = CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old}))
+        self.assertEqual(len(out), 1)
+        self.assertIn("its copy at the base commit does not", out[0])
+        self.assertEqual(CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old, new})), [])
+
+    def test_a_row_of_a_renamed_file_matches_its_base_row(self) -> None:
+        old, new = ("a/old.py", "b/data.csv", "path"), ("a/x.py", "b/data.csv", "path")
+        self.assertIn(new, CB.renamed([new], frozenset({old}), {"a/x.py": "a/old.py"}))
+        self.assertNotIn(new, CB.renamed([new], frozenset({old}), {}))
+
+    def test_a_malformed_base_copy_is_named_as_the_base_copy(self) -> None:
+        with (
+            mock.patch.object(CB.ratchet_base, "resolve", return_value="0123456789abcdef"),
+            mock.patch.object(CB.ratchet_base, "texts", return_value={CB.BASELINE: "from,to\n"}),
+            self.assertRaisesRegex(CB.BoundariesError, "boundaries_baseline.csv at base 0123456789ab: the header"),
+        ):
+            CB.base_keys([])
+
+    def test_a_reach_into_no_domain_has_its_own_fix(self) -> None:
+        c = CB.Crossing(CB.Reach("a/x.py", 3, "archive/old.py", "path"), "a", D.NO_DOMAIN)
+        self.assertIn("which is in no domain", CB.message(c))
+        self.assertNotIn("publishes", CB.message(c))
+        self.assertEqual(found('P = "archive/old.py"\n'), [("archive/old.py", "path", D.NO_DOMAIN)])
 
     def test_the_list_reads_and_writes_one_form(self) -> None:
         rows = [("a/x.py", "b/data.csv", "path"), ("a/x.py", "b/mod.py", "import")]
