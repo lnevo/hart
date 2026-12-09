@@ -1,0 +1,281 @@
+"""Measures for the v2 report cards, each a count or share a script takes: wiki/projects/kpi-v2.md."""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import re
+import statistics
+import subprocess
+import time
+import urllib.parse
+from collections.abc import Callable, Mapping
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)\s]*)?\)")
+READERS = re.compile(r"load_workbook|read_excel")
+MEMORY = Path.home() / ".claude/projects/-Users-lnevo-hart/memory"
+
+
+def run(cmd: list[str], cwd: Path, timeout: int = 600) -> str:
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False).stdout
+
+
+def tracked(root: Path, *globs: str) -> list[str]:
+    return [p for p in run(["git", "ls-files", "--", *globs], root).splitlines() if p]
+
+
+def words(path: Path) -> int:
+    return len(path.read_text(encoding="utf-8", errors="replace").split()) if path.is_file() else 0
+
+
+
+
+def broken_md_links(root: Path) -> int:
+    bad = 0
+    for rel in tracked(root, "wiki/**/*.md", "wiki/*.md", "docs/**/*.md", "docs/*.md", "AGENTS.md", "*/AGENTS.md"):
+        if rel.startswith(("archive/", "docs/archive/")):
+            continue
+        text = (root / rel).read_text(encoding="utf-8", errors="replace")
+        text = re.sub(r"```.*?```|`[^`\n]*`", "", text, flags=re.S)
+        for target in LINK.findall(text):
+            full = ((root / rel).parent / urllib.parse.unquote(target)).resolve()
+            if re.match(r"^[a-z]+:", target) or target.startswith("/") or _in_absent_submodule(root, full):
+                continue
+            if not full.exists():
+                bad += 1
+    return bad
+
+
+def _in_absent_submodule(root: Path, full: Path) -> bool:
+    try:
+        top = full.relative_to(root.resolve()).parts[:2]
+    except ValueError:
+        return False
+    return len(top) == 2 and top[0] == "external" and not any((root / top[0] / top[1]).iterdir())
+
+
+def stale_project_pages(root: Path, days: int = 14) -> int:
+    head = int(run(["git", "log", "-1", "--format=%ct"], root).strip() or 0)
+    stale = 0
+    for rel in tracked(root, "wiki/projects/*.md"):
+        if rel.endswith("README.md"):
+            continue
+        last = int(run(["git", "log", "-1", "--format=%ct", "--", rel], root).strip() or head)
+        stale += head - last > days * 86400
+    return stale
+
+
+def rulings(root: Path) -> dict[str, float]:
+    import tomllib
+
+    rows = tomllib.loads((root / "wiki/rulings.toml").read_text(encoding="utf-8")).get("ruling", [])
+    judged = sum(1 for r in rows if r.get("enforcer") == ["judgment"])
+    return {"rulings": len(rows), "rulings_judgment_share": judged / len(rows) if rows else 0.0}
+
+
+def instructions(root: Path) -> dict[str, float]:
+    agents = [root / p for p in tracked(root, "AGENTS.md", "*/AGENTS.md", "*/*/AGENTS.md", "*/*/*/AGENTS.md")]
+    skills = [root / p for p in tracked(root, ".claude/skills/*/SKILL.md")]
+    sizes = [words(p) for p in skills]
+    named = [root / p for p in tracked(root, ".claude/agents/*.md")]
+    no_turns = sum(1 for p in named if "maxTurns" not in p.read_text(encoding="utf-8"))
+    return {
+        "agents_md_words": sum(words(p) for p in agents),
+        "root_agents_words": words(root / "AGENTS.md"),
+        "largest_skill_words": max(sizes, default=0),
+        "skills_over_1000_words": sum(1 for s in sizes if s > 1000),
+        "agents_without_max_turns": no_turns,
+    }
+
+
+def code(root: Path, commit: str) -> dict[str, float]:
+    import report_cards as rc
+
+    got = rc.measure(root, commit, rc.load_rubric())
+    card, m = got["cards"]["code"], got["measurements"]
+    meas = card["measurements"]
+    graded = max(meas["files_graded"], 1)
+    lines = max(meas["lines_graded"], 1)
+    return {
+        "code_grade_point": card["grade_point"],
+        "code_files": meas["files_graded"],
+        "c_and_d_share": meas["c_and_d_files"] / graded,
+        "files_over_1000_lines": m["files_over_1000_lines"],
+        "test_functions_per_kloc": m["test_functions"] / (lines / 1000),
+    }
+
+
+def tested_share(root: Path) -> float:
+    import report_cards as rc
+    import report_cards_measure as rm
+
+    rubric = rc.load_rubric()
+    entries = rm.tree(root, rm.resolve(root, "HEAD"))
+    meas, _ = rm.measure_tree(root, entries, None, rm.cache_dir("none", rm.CACHE))
+    seen = rc.stems_seen(meas)
+    graded = [p for p in meas if rc.is_graded(p, rubric)]
+    return sum(1 for p in graded if Path(p).stem in seen["tested"]) / max(len(graded), 1)
+
+
+def data(root: Path, venv: Path) -> dict[str, float]:
+    rows = list(csv.DictReader((root / "docs/data/entities.csv").open(encoding="utf-8")))
+    paths = [m.split(" ")[0] for m in (r["master"] for r in rows)]
+    in_repo = [p for p in paths if "/" in p and not p.startswith("the ")]
+    exists = [p for p in in_repo if (root / p).exists()]
+    csvs = [p for p in exists if p.endswith(".csv")]
+    sidecar = [p for p in csvs if (root / p.replace(".csv", ".columns.csv")).exists()]
+    jsons = [p for p in exists if p.endswith(".json")]
+    check_json = (root / "tools/ops/check_json.py").read_text(encoding="utf-8")
+    masters = {r["master"].split(" ")[0]: r["master"] for r in rows}
+    json_checked = [p for p in jsons if Path(p).name in check_json or "checked by" in masters[p]]
+    out = run(["python3", "tools/ops/check_data.py"], root)
+    passed = re.search(r"(\d+) of (\d+) sidecars pass", out)
+    retired = re.search(r"retired keys: (\d+) problem", out)
+    readers = [
+        line.split(":")[0]
+        for line in run(["git", "grep", "-l", "-E", READERS.pattern, "--", "*.py"], root).splitlines()
+        if not line.startswith(("archive/", "external/")) and "/tests/" not in line
+    ]
+    return {
+        "kinds": len(rows),
+        "catalogue_master_exists_share": len(exists) / max(len(in_repo), 1),
+        "kinds_with_key_share": sum(1 for r in rows if r["key"].strip()) / max(len(rows), 1),
+        "csv_masters_with_sidecar_share": len(sidecar) / max(len(csvs), 1),
+        "json_masters_checked_share": len(json_checked) / max(len(jsons), 1),
+        "spreadsheet_readers": len(readers),
+        **({"sidecars_pass_share": int(passed[1]) / int(passed[2])} if passed else {}),
+        **({"retired_key_problems": int(retired[1])} if retired else {}),
+        **drift(root, venv),
+    }
+
+
+def drift(root: Path, venv: Path) -> dict[str, float]:
+    if not venv.is_file():
+        return {}
+    raw = run([str(venv), "ops/hart-ops/card_pipeline/drift.py", "--all", "--json", "-"], root)
+    try:
+        got = json.loads(raw[raw.index("{") :])
+    except ValueError:
+        return {}
+    kinds = {k: v for k, v in (got.get("kinds") or got).items() if isinstance(v, dict) and "missing" in v}
+    if not kinds:
+        return {}
+    clean = sum(1 for k in kinds.values() if isinstance(k, dict) and not any(_counts(k)))
+    return {"drift_kinds": len(kinds), "drift_clean_share": clean / max(len(kinds), 1)}
+
+
+def _counts(kind: Mapping[str, Any]) -> list[int]:
+    keys = ("not_compared", "duplicates", "missing", "extra", "mismatches")
+    return [len(v) if isinstance(v, list) else int(v) for k, v in kind.items() if k in keys and v]
+
+
+
+
+def ci(root: Path) -> dict[str, float]:
+    fields = "conclusion,createdAt,updatedAt,status"
+    raw = run(["gh", "run", "list", "--limit", "100", "--workflow", "check", "--json", fields], root)
+    runs = [r for r in json.loads(raw or "[]") if r["status"] == "completed"]
+    decided = [r for r in runs if r["conclusion"] in ("success", "failure")]
+    green = [_minutes(r) for r in runs if r["conclusion"] == "success"]
+    return {
+        "ci_runs_decided": len(decided),
+        "ci_fail_share": sum(r["conclusion"] == "failure" for r in decided) / max(len(decided), 1),
+        "ci_median_green_minutes": statistics.median(green) if green else 99.0,
+    }
+
+
+def _minutes(r: Mapping[str, str]) -> float:
+    a, b = (datetime.fromisoformat(r[k].replace("Z", "+00:00")) for k in ("createdAt", "updatedAt"))
+    return (b - a).total_seconds() / 60
+
+
+def merges(root: Path, days: int) -> dict[str, float]:
+    since = f"{days} days ago"
+    n = len(run(["git", "log", "origin/main", "--merges", f"--since={since}", "--format=%h"], root).split())
+    reverts = len(run(["git", "log", "origin/main", f"--since={since}", "--format=%h", "--grep=^Revert"], root).split())
+    return {"merges": n, "reverts_per_100_merges": 100 * reverts / max(n, 1)}
+
+
+def outcomes(root: Path, since: date) -> dict[str, float]:
+    days_n = str((date.today() - since).days + 1)
+    got = json.loads(run(["python3", "tools/agent/agent_outcomes.py", "--json", "--days", days_n], root))
+    fr = json.loads(run(["python3", "tools/agent/friction.py", "--json", "--since", since.isoformat()], root))
+    days = fr["days"].values()
+    lands = sum(d["lands"] for d in days)
+    blocks = sum(d["blocks"] for d in days)
+    window = ["--since", since.isoformat(), "--until", date.today().isoformat()]
+    launches = json.loads(run(["python3", "tools/ops/agent_launch_count.py", "--json", *window], root))
+    total = max(launches["chosen"]["total"], 1)
+    stops = sum(d["turn_limits"] for d in days)
+    return {
+        "lane_first_time_share": got["land"]["first_time_share"],
+        "refused_per_100_lands": 100 * sum(d["refused"] for d in days) / max(lands, 1),
+        "main_red_days": sum(1 for d in days if d["main_red"]),
+        "false_block_share": sum(d["blocks_false"] for d in days) / max(blocks, 1),
+        "findings_confirmed_share": got["reviews"]["confirmed_share"],
+        "turn_limit_stops": stops,
+        "general_purpose_share": launches["chosen"]["general_purpose"] / total,
+        "stops_per_100_launches": 100 * stops / total,
+    }
+
+
+
+
+def machine(root: Path) -> dict[str, float]:
+    times = []
+    for _ in range(3):
+        t = time.monotonic()
+        run(["python3", "tools/ops/orient.py", "--short"], root, timeout=60)
+        times.append(time.monotonic() - t)
+    trees = run(["git", "worktree", "list", "--porcelain"], root).count("worktree ")
+    main = Path(run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root).strip()).parent
+    progress = list((main / ".claude/progress").glob("*.md"))
+    old = sum(1 for p in progress if time.time() - p.stat().st_mtime > 86400)
+    return {
+        "orient_seconds": statistics.median(times),
+        "worktrees": trees,
+        "progress_older_than_a_day": old,
+        **memory(root),
+    }
+
+
+def memory(root: Path) -> dict[str, float]:
+    files = [p for p in MEMORY.glob("*.md")] if MEMORY.is_dir() else []
+    text = {p: p.read_text(encoding="utf-8", errors="replace") for p in files}
+    refs = [m for t in text.values() for m in re.findall(r"`((?:tools|wiki|docs|jmri|ops|www|\.claude)/[^`\s]+)`", t)]
+    main = Path(run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root).strip()).parent
+    dead = sum(1 for r in refs if not (main / r.rstrip("/")).exists())
+    cutoff = (datetime.now(UTC) - timedelta(days=14)).date().isoformat()
+    dated = [d for t in text.values() for d in re.findall(r"\b(20\d\d-\d\d-\d\d)\b", t)]
+    return {
+        "memory_files": len(files),
+        "memory_words": sum(len(t.split()) for t in text.values()),
+        "memory_dead_refs": dead,
+        "memory_dates_over_14_days_share": sum(d < cutoff for d in dated) / max(len(dated), 1),
+    }
+
+
+def ux(cache: Path) -> dict[str, float]:
+    runs = sorted(cache.glob("ux-*.json"), key=lambda p: p.stat().st_mtime)
+    if not runs:
+        return {}
+    got = json.loads(runs[-1].read_text(encoding="utf-8"))
+    out = {f"ux_{a['key']}": float(a["score"]) for a in got["areas"]}
+    out["ux_pages"] = len(got["pages"])
+    return out
+
+
+def content(path: Path) -> dict[str, float]:
+    if not path.is_file():
+        return {}
+    rows = list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
+    worth = {"fixed": 1.0, "confirmed": 1.0, "partly": 0.5, "not found": 0.0, "contradicted": -1.0}
+    share = sum(worth.get(r["answer"], 0.0) for r in rows) / max(len(rows), 1)
+    return {"content_answered_share": share, "content_items": len(rows)}
+
+
+Collector = Callable[..., Any]
