@@ -284,7 +284,8 @@ class StraysAndJson(Merged):
         self.leave_changes()
         with mock.patch.object(WT.worktree_rules, "RESCUE_AFTER", timedelta(days=36500)):  # why: kept, not rescued
             data = json.loads(self.run_main("--json"))
-        self.assertEqual(set(data), {"lines", "entries"})
+        self.assertEqual(set(data), {"lines", "entries", "complete"})
+        self.assertIs(data["complete"], True)
         self.assertEqual(len(data["lines"]), len(data["entries"]))
         for entry in data["entries"]:
             self.assertEqual(set(entry), {"action", "path", "branch", "reason", "since", "text"})

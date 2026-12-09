@@ -482,14 +482,28 @@ def main_can(opts: argparse.Namespace, out: TextIO) -> int:
     return EXIT_GO if go else EXIT_HOLD
 
 
+def worktrees_live(git: Callable[..., tuple[int, str]] = git_out) -> int | None:
+    code, out = git("worktree", "list", "--porcelain")
+    if code != 0:
+        return None
+    return max(sum(1 for line in out.splitlines() if line.startswith("worktree ")) - 1, 0)
+
+
+def worktrees_line(live: int | None) -> str:
+    # why: decision 2 of wiki/projects/housekeeping-rest.md: the count is shown here, not scored on the card
+    return "worktrees: not read" if live is None else f"worktrees: {live} live besides the main checkout (unscored)"
+
+
 def print_slots(opts: argparse.Namespace, out: TextIO) -> int:
     snap = snapshot()
+    live = worktrees_live()
     if opts.json:
         data = asdict(snap) | {
             "headroom": round(snap.headroom, 2),
             "free_light": snap.free_light,
             "free_edit": snap.free_edit,
             "free_heavy": snap.free_heavy,
+            "worktrees_live": live,
         }
         if opts.remote:
             box = remote_snapshot()
@@ -498,6 +512,7 @@ def print_slots(opts: argparse.Namespace, out: TextIO) -> int:
     else:
         print(f"mac: {snap.line()}", file=out)
         print(remote_snapshot().line(), file=out)
+        print(worktrees_line(live), file=out)
     return EXIT_GO
 
 
