@@ -527,7 +527,8 @@ def main() -> int:
         print(
             "OK: agent instructions point at real paths; no wiki table cell over "
             f"{MAX_CELL_WORDS} words; the make land steps only in {LAND_HOME}; no changed skill or agent "
-            f"description over {MAX_DESCRIPTION_WORDS} words; no skill over {MAX_SKILL_WORDS} words; every agent has a row in {ROSTER}"
+            f"description over {MAX_DESCRIPTION_WORDS} words; no skill over {MAX_SKILL_WORDS} words; every agent "
+            f"has a row in {ROSTER}"
         )
     return 1 if problems else 0
 
