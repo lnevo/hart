@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import unittest
 from pathlib import Path
 from unittest import mock
 
@@ -523,3 +524,22 @@ class Reruns(ReadyCase):
         self.change()
         with self.assertRaisesRegex(R.ReadyError, "b.txt: no change"):
             self.ship(("a.txt", "b.txt"))
+
+
+class StepOutput(unittest.TestCase):
+    def said(self, show: bool) -> list[str]:
+        lines: list[str] = []
+        step = R.Step(
+            "note", (sys.executable, "-c", "print('ux-changed: 3 pages load the changed CSS')"), show_output=show
+        )
+        R.run_steps(Path("."), [step], set(), lines.append)
+        return lines
+
+    def test_a_passing_step_with_show_output_prints_its_output(self) -> None:
+        self.assertEqual("ux-changed: 3 pages load the changed CSS", self.said(True)[-1])
+
+    def test_a_passing_step_without_it_stays_silent(self) -> None:
+        self.assertEqual(1, len(self.said(False)))  # why: only the step's own command line
+
+    def test_the_ux_step_shows_its_output(self) -> None:
+        self.assertTrue(R.UX_CHANGED.show_output)
