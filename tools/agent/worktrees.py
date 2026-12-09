@@ -20,27 +20,23 @@ cannot be fetched is reported and the worktree is still made.
 descendant of it (so nothing local is lost), or an ancestor of it whose later commits are all on the default branch
 already (extras_on_base), the merge (or that later commit) is at least GRACE old, and it has no changes (a day after a
 merge, worktree_rules.rescue saves them first). Its branch goes with it. git refuses a worktree with a submodule out;
-the sweep then forces it only when no submodule holds work that exists nowhere else (see submodule_risk). A fresh
-worktree with no PR yet, one with work after the merge, and the ones holding a --keep directory (the caller's) are
-kept. A detached worktree, or any worktree with no merged PR of its own (the workflow harness's wf_*, review-<pr>, a
-make wt topic whose PR went out under another branch), goes once its commit is on the default branch or a remote
-branch, it is clean, nothing is stopped part way in it, its branch has no open PR and it sat untouched for
-worktree_rules.idle_limit (an hour for those one-job folders, six hours for others). Every kept worktree except plain
-open work gets a line saying why: "waiting" when a later sweep removes it without anyone acting (a live session's
-lock, the grace period, the idle time), "kept" when it needs a look (changes, commits on no remote branch, a refused
-removal, a stray entry of .claude/worktrees/). The grace period lets another session finish in a worktree it just merged. Remote
-branches are left alone. The same rules apply to the worktrees of each checked-out submodule
-(external/model-railroad-skills keeps its own under its .claude/worktrees/), judged by that submodule's own GitHub
-PRs, with three limits: only branches named agent/* are swept (the owner keeps other lines, such as the STS ones,
-even when merged), only worktrees under that submodule's own .claude/worktrees/ are removed (any other merged one is
-reported "outside, kept"), and vendor submodules (SKIP_SUBMODULES) are never entered. A submodule's default branch
-is fetched, whatever it is called. One whose PR closed unmerged goes once clean, its branch
-gone from origin and its commit on a remote; otherwise it is kept for a look (worktree_closed.judge). That rule needs
-commits beyond the default branch or the closed head under its commit: a new worktree on main that reuses an old
-topic name is left to the idle rule. A live process in a worktree keeps it, except a stale holder a day after the
-merge (an orphaned http.server, shell or watcher, ended first), and a merged, clean agent-* worktree goes even while its session's lock is
-live (worktree_busy.py). Runs from the merge hook and at session start (.claude/hooks/worktree_sweep.py), and after
-each land, after make land-wait and hourly (tools/agent/housekeeping.py).
+the sweep then forces it only when no submodule holds work that exists nowhere else (see submodule_risk). One with
+work after the merge, and the ones holding a --keep directory (the caller's) are kept. A detached worktree, or one
+with no merged PR of its own, goes once its commit is on the default branch or a remote branch, it is clean, nothing
+is stopped in it, its branch has no open PR and it sat untouched for worktree_rules.idle_limit; a branch that never
+had a PR goes an hour after its last use when its commit is on the default branch (worktree_rules.no_pr). Every kept
+worktree gets a line: "waiting" when a later sweep removes it unaided, "kept" when it needs a look. The grace period
+lets another session finish in a worktree it just merged. Remote branches stay. The same rules apply to the worktrees
+of each checked-out submodule (external/model-railroad-skills keeps its own under its .claude/worktrees/), judged by
+its own GitHub PRs, with three limits: only agent/* branches are swept (the owner keeps other lines, such as the STS
+ones), only worktrees under that submodule's own .claude/worktrees/ are removed (any other merged one is reported
+"outside, kept"), and vendor submodules (SKIP_SUBMODULES) are never entered. A submodule's default branch is fetched,
+whatever it is called. One whose PR closed unmerged goes once clean, its branch gone from origin and its commit on a
+remote; otherwise it is kept for a look (worktree_closed.judge). That rule needs commits beyond the default branch or
+the closed head under its commit: a new worktree on main that reuses an old topic name is left to the idle rule. A
+live process in a worktree keeps it, except a stale holder a day after the merge (an orphaned http.server, shell or
+watcher, ended first), and a merged, clean agent-* worktree goes even while its session's lock is live
+(worktree_busy.py). Runs from the merge hook, at session start, after each land and hourly (housekeeping.py).
 """
 
 from __future__ import annotations
@@ -63,7 +59,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("tools/agent", "tools/status")
 from worktree_rules import (
     Probe,
     idle_limit,
@@ -90,7 +86,7 @@ from worktree_git import (
 )
 from worktree_busy import RELEASED, Busy, Waiting, agent_lock_released
 import worktree_closed
-from worktree_batch import PrSearch, git_dir, warm
+from worktree_batch import PrSearch, git_dir, in_progress, warm
 import progress_keep
 import events
 from worktree_events import record_new, record_removed
@@ -103,8 +99,6 @@ ROOT = hartlib.root.REPO_ROOT
 CHECK_SUBMODULES = ("external/model-railroad-skills",)
 TOPIC = re.compile(r"[a-z0-9]+([-_][a-z0-9]+)*")
 GRACE = timedelta(minutes=30)
-# Files in a worktree's git dir that mean an operation is stopped part way; such a worktree is never removed.
-IN_PROGRESS = ("rebase-merge", "rebase-apply", "BISECT_LOG", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
 
 
 @dataclass
@@ -259,12 +253,6 @@ def pushed(tree: Worktree, main: str, base: str | None) -> bool:
     return on_base(tree, main, base) or on_remote(tree, main)
 
 
-def in_progress(path: str) -> bool:
-    """True when a rebase, bisect, merge, cherry-pick, revert or am is stopped part way in this worktree."""
-    gitdir = git_dir(path)
-    return bool(gitdir) and any(os.path.exists(os.path.join(gitdir, name)) for name in IN_PROGRESS)
-
-
 def merged_at(
     tree: Worktree, main: str, prs: list[dict] | None = None, base: str | None = None, now: datetime | None = None
 ) -> datetime | None:
@@ -319,7 +307,7 @@ def plan(
                 kept.append((tree, reason))
                 tree.note = worktree_rules.Note("open")
             continue  # open work or a fresh worktree
-        tree.note = worktree_rules.Note("merged", when)
+        tree.note = worktree_rules.Note(worktree_rules.note_code(tree.note), when)
         why = merged_verdict(tree, rules, keep, now, home)
         if why:
             kept.append((tree, why))
@@ -330,7 +318,7 @@ def plan(
 
 def merged_verdict(tree: Worktree, rules: Rules, keep: list[str], now: datetime, home: str | None) -> str | None:
     when = tree.note.since if tree.note and tree.note.since else now  # why: plan sets the merge time first
-    code, why = "merged", None
+    code, why = worktree_rules.note_code(tree.note), None
     if home is not None and not under(tree.path, home):
         code, why = "outside", "outside, kept (not under .claude/worktrees/ of its repository)"
     elif lock_held(tree, now) and not (rules.released and rules.released(tree, now - when)):
@@ -530,6 +518,11 @@ class RepoJudge:
             self.verdicts[t.path] = verdict
             if when := verdict.when:
                 self.idle[t.path] = verdict.why
+        if when is None and t.branch and not self.verdicts.get(t.path, worktree_closed.NONE).why:
+            state = worktree_rules.pr_state(t.branch, prs, self.closed(), self.opened())
+            self.verdicts[t.path] = verdict = worktree_rules.no_pr(t.path, base, state, probe, self.now)
+            if when := verdict.when:
+                self.idle[t.path], t.note = verdict.why, worktree_rules.Note(verdict.code)
         return when
 
     def why_open(self, tree: Worktree) -> str | None:
@@ -557,7 +550,7 @@ class RepoJudge:
                 tree, "after-merge", "its PR is merged, but this worktree has commits after the merged head"
             )
         verdict = self.verdicts.get(tree.path, worktree_closed.NONE)
-        return self.coded(tree, "closed", (Waiting if verdict.wait else str)(verdict.why) if verdict.why else None)
+        return self.coded(tree, verdict.code, (Waiting if verdict.wait else str)(verdict.why) if verdict.why else None)
 
     def released(self, t: Worktree, merged_for: timedelta) -> bool:  # merged by its PR long enough ago, on base, clean
         p, pr_merged = self.probe(t), t.path not in self.idle
@@ -653,7 +646,7 @@ def after_removal(tree: Worktree, main: str) -> list[str]:
         notes.append(f"worktree prune failed: {err}")
     try:
         if tree.branch and branch_head(tree.branch, main) == tree.head:
-            git("branch", "-D", tree.branch, cwd=main)
+            git("branch", "-d" if worktree_rules.note_code(tree.note) == "no-pr" else "-D", tree.branch, cwd=main)
     except GitCommandError as err:
         notes.append(f"branch delete failed: {err}")
     return notes

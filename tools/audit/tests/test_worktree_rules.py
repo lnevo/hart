@@ -7,7 +7,10 @@ here touches the network or the real worktrees.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
+import json
 import os
 import subprocess
 import sys
@@ -38,6 +41,7 @@ def load(path: Path, name: str):
 WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_rules_test")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 import worktree_rules as RULES  # noqa: E402  (worktrees.py put its folder on sys.path)
+import worktree_closed  # noqa: E402
 
 HOUR = 3600
 
@@ -46,7 +50,7 @@ def sh(*args: str, cwd: str) -> str:
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
-class NothingUnique(unittest.TestCase):
+class Trees(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -61,6 +65,8 @@ class NothingUnique(unittest.TestCase):
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)
         sh("git", "update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
         self.open: frozenset[str] | None = frozenset()
+        self.closed: dict[str, list[dict]] | None = {}
+        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))  # why: never the real event log
 
     def tree(self, name: str, branch: str | None = None, idle_hours: float = 2) -> str:
         path = f"{self.main}/.claude/worktrees/{name}"
@@ -82,15 +88,21 @@ class NothingUnique(unittest.TestCase):
         for name in ("index", "HEAD"):  # last_touched reads the index; a dead session's lock also reads HEAD
             os.utime(sh("git", "rev-parse", "--path-format=absolute", "--git-path", name, cwd=path), (stamp, stamp))
 
-    def sweep(self, dry_run: bool = False) -> list[str]:
-        with (
-            mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}),
-            mock.patch.object(WT, "open_branches", lambda main, limit=1000: self.open),
-        ):
-            return WT.sweep_repo(
-                self.main, WT.worktrees(self.main), WT.SweepRun(dry_run, [], None, WT.Clock()), WT.Scope("main")
-            )
+    def github(self) -> contextlib.ExitStack:
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}))
+        stack.enter_context(mock.patch.object(WT, "open_branches", lambda main, limit=1000: self.open))
+        closed = mock.patch.object(WT.worktree_closed, "closed_by_branch", lambda main, limit=1000: self.closed)
+        stack.enter_context(closed)
+        return stack
 
+    def sweep(self, dry_run: bool = False, report: list[dict] | None = None) -> list[str]:
+        run = WT.SweepRun(dry_run, [], None, WT.Clock(), report=[] if report is None else report)
+        with self.github():
+            return WT.sweep_repo(self.main, WT.worktrees(self.main), run, WT.Scope("main"))
+
+
+class NothingUnique(Trees):
     def test_a_clean_agent_worktree_on_main_is_removed_with_its_branch(self) -> None:
         path = self.tree("agent-a1", "agent/claude/done-lane")
         lines = self.sweep()
@@ -144,7 +156,9 @@ class NothingUnique(unittest.TestCase):
     def test_age_thresholds_one_hour_for_one_job_worktrees_six_hours_for_others(self) -> None:
         fresh_agent = self.tree("agent-g1", "agent/claude/g1", idle_hours=0.5)
         old_agent = self.tree("agent-g2", "agent/claude/g2", idle_hours=1.1)
-        # a make wt worktree with no commit yet: five hours idle is not enough
+        # a make wt worktree on main whose branch had a PR before: five hours idle is not enough
+        old_pr = {"headRefOid": "0" * 40, "number": 9, "closedAt": "2026-01-01T00:00:00Z", "state": "CLOSED"}
+        self.closed = {b: [old_pr] for b in ("agent/claude/my-topic", "agent/claude/old-topic")}
         topic = self.tree("my-topic", "agent/claude/my-topic", idle_hours=5)
         old_topic = self.tree("old-topic", "agent/claude/old-topic", idle_hours=6.1)
         self.sweep()
@@ -216,6 +230,101 @@ class NothingUnique(unittest.TestCase):
         self.assertTrue(os.path.isdir(self.main + "/.git"))
 
 
+class NoPr(Trees):
+    def entries(self) -> dict[str, dict]:
+        report: list[dict] = []
+        self.sweep(dry_run=True, report=report)
+        return {e["path"]: e for e in report}
+
+    def test_an_empty_worktree_over_an_hour_old_goes_with_its_submodule_and_branch(self) -> None:
+        src = self.base + "/subsrc"
+        sh("git", "init", "-q", "-b", "main", src, cwd=self.base)
+        sh(
+            "git",
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-qm",
+            "s",
+            "--allow-empty",
+            cwd=src,
+        )
+        sh("git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", src, "ext/sub", cwd=self.main)
+        sh("git", "commit", "-q", "-m", "submodule", cwd=self.main)
+        sh("git", "update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
+        path = self.tree("hk-merged-note", "agent/claude/hk-merged-note", idle_hours=1.5)
+        sh("git", "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init", cwd=path)
+        self.age(path, 1.5)
+        lines = self.sweep()
+        self.assertIn(
+            f"removed {path} (agent/claude/hk-merged-note, no PR, nothing beyond origin/main, untouched 1 hour(s))",
+            lines,
+        )
+        self.assertFalse(os.path.isdir(path))
+        self.assertIsNone(WT.branch_head("agent/claude/hk-merged-note", self.main))
+
+    def test_the_branch_is_deleted_with_d_only(self) -> None:
+        tree = WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note(RULES.NO_PR))
+        git = mock.Mock(return_value="")
+        with mock.patch.object(WT, "git", git), mock.patch.object(WT, "branch_head", return_value="abc"):
+            WT.after_removal(tree, "/repo")
+            WT.after_removal(WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note("merged")), "/repo")
+        self.assertEqual(
+            [c.args for c in git.call_args_list if c.args[0] == "branch"],
+            [("branch", "-d", "agent/claude/x"), ("branch", "-D", "agent/claude/x")],
+        )
+
+    def test_under_an_hour_it_waits_and_is_listed_with_its_since_time(self) -> None:
+        path = self.tree("hk-fresh", "agent/claude/hk-fresh", idle_hours=0.5)
+        line = f"waiting {path} (agent/claude/hk-fresh): fresh, no PR yet; removed once untouched for 1 hour(s)"
+        self.assertIn(line, self.sweep())
+        self.assertTrue(os.path.isdir(path))
+        got = self.entries()[path]
+        self.assertEqual((got["action"], got["reason"]), ("waiting", "fresh"))
+        self.assertIsNotNone(got["since"])
+
+    def test_a_commit_ahead_is_kept_and_listed(self) -> None:
+        path = self.tree("hk-ahead", "agent/claude/hk-ahead")
+        sh("git", "commit", "-q", "--allow-empty", "-m", "mine", cwd=path)
+        self.age(path, 2)
+        self.assertIn(f"kept {path} (agent/claude/hk-ahead): no PR yet, and commits not on origin/main", self.sweep())
+        self.assertTrue(os.path.isdir(path))
+        self.assertEqual(self.entries()[path]["action"], "kept")
+
+    def test_changes_keep_it_and_it_is_listed(self) -> None:
+        path = self.tree("hk-dirty", "agent/claude/hk-dirty")
+        Path(path, "new.txt").write_text("new\n")
+        self.age(path, 2)
+        line = f"kept {path} (agent/claude/hk-dirty): no PR yet, and uncommitted or untracked changes"
+        self.assertIn(line, self.sweep())
+        self.assertTrue(os.path.isdir(path))
+
+    def test_no_worktree_under_the_folder_is_missing_from_the_json(self) -> None:
+        paths = [
+            self.tree("fresh", "agent/claude/fresh", idle_hours=0.2),
+            self.tree("old", "agent/claude/old"),
+            self.tree("open-pr", "agent/claude/open-pr"),
+            self.tree("ahead", "agent/claude/ahead"),
+            self.tree("review-5", None, idle_hours=0.2),
+        ]
+        sh("git", "commit", "-q", "--allow-empty", "-m", "mine", cwd=paths[3])
+        self.open = frozenset({"agent/claude/open-pr"})
+        out = io.StringIO()
+        with (
+            self.github(),
+            mock.patch.object(WT, "ROOT", Path(self.main)),
+            mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh"),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(WT.main(["sweep", "--dry-run", "--json"]), 0)
+        listed = {e["path"] for e in json.loads(out.getvalue())["entries"]}
+        home = Path(self.main, ".claude/worktrees")
+        self.assertEqual(listed, {str(p) for p in home.iterdir()})
+        self.assertEqual(len(listed), len(paths))
+
+
 class Rule(unittest.TestCase):
     """nothing_unique_since on its own: each read is made only when the earlier ones pass."""
 
@@ -250,6 +359,29 @@ class Rule(unittest.TestCase):
             self.assertEqual(
                 RULES.nothing_unique_since(path, "b", on_remote, opened, self.NOW), self.NOW - timedelta(hours=2)
             )
+
+    def test_no_pr_verdicts_carry_their_reason_code(self) -> None:
+        self.assertEqual(worktree_closed.NONE.code, "closed")
+        with tempfile.TemporaryDirectory() as tmp:
+            codes = {
+                state: RULES.no_pr(tmp, "origin/main", state, self.probe(), self.NOW).code
+                for state in (None, "open", "earlier", "none")
+            }
+            self.assertEqual(codes, {None: "unknown", "open": "open-pr", "earlier": "idle", "none": "no-pr"})
+            gone = RULES.no_pr(tmp, "origin/main", "none", self.probe(), self.NOW)
+            self.assertEqual(gone.when, self.NOW - timedelta(hours=2))
+            fresh = RULES.no_pr(tmp, "origin/main", "none", self.probe(idle=timedelta(minutes=20)), self.NOW)
+            self.assertEqual((fresh.when, fresh.wait, fresh.code), (None, True, "fresh"))
+        self.assertEqual(RULES.no_pr("/no/such/dir", "origin/main", "none", self.probe(), self.NOW).why, "")
+
+    def test_pr_state_reads_the_three_lists(self) -> None:
+        closed = {"b": [{"number": 1}]}
+        self.assertEqual(RULES.pr_state("b", [], {}, frozenset({"b"})), "open")
+        self.assertEqual(RULES.pr_state("b", [], closed, frozenset()), "earlier")
+        self.assertEqual(RULES.pr_state("b", [{"x": 1}], {}, frozenset()), "earlier")
+        self.assertEqual(RULES.pr_state("b", [], {}, frozenset()), "none")
+        for merged, shut, opened in ((None, {}, frozenset()), ([], None, frozenset()), ([], {}, None)):
+            self.assertIsNone(RULES.pr_state("b", merged, shut, opened))
 
     def test_idle_limit_and_words(self) -> None:
         self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/agent-abc/"), RULES.IDLE_AGENT)
