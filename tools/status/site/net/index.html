@@ -216,7 +216,7 @@ function header(D){
   Portal.freshness($('#fresh'),D.now.ts,'Last sample');
   $('#fresh').insertAdjacentHTML('beforeend',` <span class="mute">${D.samples.toLocaleString()} samples since ${short(D.first)}; page data built ${esc(when(D.generated))}.</span>`);
   const L=D.links||{};
-  $('#hdrlinks').innerHTML=[['Orbi admin',L.orbi],['JMRI',JMRI]].filter(x=>x[1]).map(([t,h])=>`<a class="btn" href="${esc(h)}"${Portal.out(h)}>${t}</a>`).join('');
+  $('#hdrlinks').innerHTML=[['Orbi admin',L.orbi],['MT3000 admin',L.mt3000],['JMRI',JMRI]].filter(x=>x[1]).map(([t,h])=>`<a class="btn" href="${esc(h)}"${Portal.out(h)}>${t}</a>`).join('');
 }
 
 function board(D){

@@ -314,6 +314,12 @@ class WorkTest(unittest.TestCase):
         want = [datetime.fromisoformat(work.eta_at(e, f)).timestamp() * 1000 for e, f in cases]
         self.assertEqual(got, want)
 
+    def test_the_network_tiles_name_todays_download_and_link_the_mt3000_from_the_data(self):
+        home = (ROOT / "tools/status/site/index.html").read_text()
+        self.assertIn("`${Portal.mb(n.today_down_mb)} down · ${Portal.mb(n.today_up_mb)} up`", home)
+        net = (ROOT / "tools/status/site/net/index.html").read_text()
+        self.assertIn("[['Orbi admin',L.orbi],['MT3000 admin',L.mt3000],['JMRI',JMRI]].filter(x=>x[1])", net)
+
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_portal_bar_links_the_current_section_to_its_page(self):
         js = (ROOT / "tools/status/site/shared/portal.js").read_text()
