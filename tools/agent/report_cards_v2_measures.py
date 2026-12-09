@@ -173,6 +173,41 @@ def drift_clean(got: Mapping[str, Any]) -> dict[str, float]:
     return {"drift_kinds": len(kinds), "drift_clean_share": clean / len(kinds)}
 
 
+def security(root: Path) -> dict[str, float]:
+    texts = [(root / p).read_text(encoding="utf-8") for p in tracked(root, ".github/workflows/*.yml")]
+    unpinned = unpinned_actions(texts)
+    public = subprocess.run(["python3", "tools/audit/check_public_text.py"], cwd=root, capture_output=True, check=False)
+    hosts = subprocess.run(
+        ["python3", "-m", "unittest", "tools/audit/tests/test_private_hosts.py"],
+        cwd=root,
+        capture_output=True,
+        check=False,
+    )
+    return {
+        "actions_unpinned": unpinned,
+        "private_text_fails": int(public.returncode != 0),
+        "private_hosts_fails": int(hosts.returncode != 0),
+    }
+
+
+def unpinned_actions(texts: list[str]) -> int:
+    uses = [
+        line.split("uses:", 1)[1].split("#")[0].strip() for t in texts for line in t.splitlines() if "uses:" in line
+    ]
+    return sum(1 for u in uses if not u.startswith("./") and not re.search(r"@[0-9a-f]{40}$", u))
+
+
+def alerts(root: Path) -> dict[str, float]:
+    got = {}
+    for name, path in (("dependabot", "dependabot"), ("secret_scanning", "secret-scanning")):
+        raw = run(
+            ["gh", "api", f"repos/{{owner}}/{{repo}}/{path}/alerts?state=open&per_page=100", "--jq", "length"], root
+        )
+        if raw.strip().isdigit():
+            got[f"{name}_open_alerts"] = int(raw)
+    return got
+
+
 def ci(root: Path) -> dict[str, float]:
     fields = "conclusion,createdAt,updatedAt,status"
     raw = run(["gh", "run", "list", "--limit", "100", "--workflow", "check", "--json", fields], root)

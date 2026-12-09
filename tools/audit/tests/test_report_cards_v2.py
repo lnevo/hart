@@ -87,6 +87,15 @@ class Verify(unittest.TestCase):
         self.assertIn('{"value": 1},\n        {"value": 2}\n      ],', got)
 
 
+class Security(unittest.TestCase):
+    def test_an_action_not_pinned_to_a_commit_hash_counts(self) -> None:
+        text = (
+            "steps:\n  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n"
+            "  - uses: actions/setup-python@v5\n  - uses: ./.github/actions/local\n"
+        )
+        self.assertEqual(m2.unpinned_actions([text]), 1)
+
+
 class Drift(unittest.TestCase):
     CLEAN = {"not_compared": 0, "duplicates": 0, "missing": 0, "extra": 0, "mismatches": 0}
 
