@@ -189,10 +189,10 @@ class Gate(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
         ci = re.search(r"run: python3 (tools/agent/report_cards_gate\.py) (.+)", workflow)
         assert ci is not None
-        self.assertEqual(ready_tools.REPORT_CARDS_GATE, ("python3", ci.group(1)))
-        self.assertIn(ready_tools.REPORT_CARDS_GATE, [s.argv for s in ready_tools.CHECKS])
+        self.assertEqual(ready_tools.REPORT_CARDS.argv, ("python3", ci.group(1)))
+        self.assertEqual(ready_tools.REPORT_CARDS, ready_tools.Tools().report_cards)
         self.head(measures)
-        ready_code, ready_out = self.run_gate(*ready_tools.REPORT_CARDS_GATE[2:])
+        ready_code, ready_out = self.run_gate(*ready_tools.REPORT_CARDS.argv[2:])
         ci_code, ci_out = self.run_gate(*ci.group(2).split())
         self.assertEqual(ready_code, ci_code)
         timeless = lambda text: re.sub(r", \d+ s\)", ")", text)  # noqa: E731

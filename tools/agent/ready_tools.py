@@ -33,8 +33,6 @@ class Step:
 
 
 REGENERATE: tuple[Step, ...] = ()
-# why: R59; CI's report-cards job runs the same script with --base HEAD^1 --head HEAD
-REPORT_CARDS_GATE = ("python3", "tools/agent/report_cards_gate.py")
 CHECKS = (
     Step("manifest", ("python3", "tools/pipeline/manifest.py", "check")),
     Step("pipeline map check", ("python3", "tools/ops/build_pipeline_map.py", "--check")),
@@ -43,8 +41,9 @@ CHECKS = (
     Step("py sizes", ("python3", "tools/audit/check_py_sizes.py")),
     Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
-    Step("report cards gate", REPORT_CARDS_GATE, show_output=True),
 )
+# why: R59; CI's report-cards job runs the same script with --base HEAD^1 --head HEAD
+REPORT_CARDS = Step("report cards gate", ("python3", "tools/agent/report_cards_gate.py"), show_output=True)
 DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
 UX_CHANGED = Step(
     "ux changed pages", ("python3", "tools/agent/ux_changed.py"), only_if_changed="www/", show_output=True
@@ -114,6 +113,7 @@ class Tools:
     regenerate: Sequence[Step] = REGENERATE
     checks: Sequence[Step] = CHECKS
     ux_changed: Step | None = UX_CHANGED
+    report_cards: Step | None = REPORT_CARDS
     data_tests: Sequence[Step] = (DATA_TESTS, Step("github parity", ("python3", "tools/ci/github_parity.py", "--git")))
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
