@@ -8,6 +8,7 @@ import json
 import re
 import statistics
 import subprocess
+import sys
 import time
 import urllib.parse
 from collections.abc import Callable, Mapping
@@ -171,6 +172,81 @@ def drift_clean(got: Mapping[str, Any]) -> dict[str, float]:
     keys = ("duplicates", "missing", "extra", "mismatches")
     clean = sum(1 for v in kinds.values() if not any(int(v.get(key, 0)) for key in keys))
     return {"drift_kinds": len(kinds), "drift_clean_share": clean / len(kinds)}
+
+
+def security(root: Path) -> dict[str, float]:
+    texts = [(root / p).read_text(encoding="utf-8") for p in tracked(root, ".github/workflows/*.yml")]
+    got: dict[str, float] = {"actions_unpinned": unpinned_actions(texts)}
+    public = subprocess.run(
+        ["python3", "tools/audit/check_public_text.py"], cwd=root, capture_output=True, text=True, check=False
+    )
+    hosts = subprocess.run(
+        ["python3", "-m", "unittest", "tools/audit/tests/test_private_hosts.py"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    for key, done, found in (
+        ("private_text_fails", public, check_found),
+        ("private_hosts_fails", hosts, unittest_found),
+    ):
+        verdict = found(done.returncode, done.stdout + done.stderr)
+        if verdict is None:
+            print(
+                f"{key}: not measured, the check did not run: {(done.stdout + done.stderr).strip()[-300:]}",
+                file=sys.stderr,
+            )
+        else:
+            got[key] = verdict
+    return got
+
+
+def check_found(code: int, out: str) -> int | None:
+    # why: a crash or a missing dependency also exits 1; it leaves the measure out (card incomplete), not a finding
+    if code == 0:
+        return 0
+    return None if "Traceback" in out else 1
+
+
+def unittest_found(code: int, out: str) -> int | None:
+    if code == 0:
+        return 0
+    return 1 if re.search(r"FAILED \(failures=\d+\)", out) else None
+
+
+USES = re.compile(r"^\s*(?:-\s*)?uses:\s*(\S+)")
+PINNED = re.compile(r"@[0-9a-f]{40}$|^docker://\S+@sha256:[0-9a-f]{64}$")
+
+
+def unpinned_actions(texts: list[str]) -> int:
+    uses = [m.group(1).strip("'\"") for t in texts for line in t.splitlines() if (m := USES.match(line))]
+    return sum(1 for u in uses if not u.startswith("./") and not PINNED.search(u))
+
+
+def alerts(root: Path) -> dict[str, float]:
+    got: dict[str, float] = {}
+    for name, path in (("dependabot", "dependabot"), ("secret_scanning", "secret-scanning")):
+        done = subprocess.run(
+            [
+                "gh",
+                "api",
+                "--paginate",
+                f"repos/{{owner}}/{{repo}}/{path}/alerts?state=open&per_page=100",
+                "--jq",
+                "length",
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        counts = done.stdout.split()
+        if done.returncode == 0 and counts and all(c.isdigit() for c in counts):
+            got[f"{name}_open_alerts"] = sum(int(c) for c in counts)
+        else:
+            print(f"{name}_open_alerts: not measured: {done.stderr.strip()[-300:]}", file=sys.stderr)
+    return got
 
 
 def ci(root: Path) -> dict[str, float]:

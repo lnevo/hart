@@ -79,6 +79,7 @@ The backfill matches the direction of v1 at every step, and it shows two places 
 - Backfill: none. v2 starts at the switch; v1 keeps its history as scored.
 - Switch: done on 2026-12-08 (local date). `report_cards_v2.py record` appended the first v2 points: project 9.305, data 9.528, UX 9.57, agent experience 9.381 (code 9.500 equals that day's last score, so no point). Measures and rubric are kept under `docs/report-cards/`, and `report_cards_page.py check` recomputes every v2 point. The rescore steps in the dashboard skill now run v2.
 - Project and data history: stored unrounded (#1977), as Website UX already is (#1973).
+- Privacy and security: a seventh project area (the process reset placed security and supply chain on this card). It counts open Dependabot and secret-scanning alerts, workflow actions not pinned to a commit hash, and whether `check_public_text.py` (private name, personal email, document authors) and `test_private_hosts.py` (LAN addresses, R26) pass. It scored 9.7 at the first measure (2 open high alerts, both protobuf), which takes the project card from 9.305 to about 9.36. It counts from the next rescore; the rubric hash changes, and points already stored keep their own kept rubric.
 - The 4 STS cars: already in the car master. Drift counts them as extra because it skips MOW cars on the STS side, while the seed sends them by `mow_equipment`. That fix is open: [data-phase3](data-phase3.md), Left for later.
 
 ## Decisions asked on 2026-12-08

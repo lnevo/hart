@@ -70,12 +70,18 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
         **m2.code(ROOT, commit),
         "tested_share": m2.tested_share(ROOT),
         **m2.data(ROOT),
+        **m2.security(ROOT),
     }
     left_out = rubric["options"]["spreadsheet_readers_left_out"]
     tree["spreadsheet_readers"] -= sum(1 for p in left_out if (ROOT / p).is_file())
     window: dict[str, float] = {}
     if not args.skip_window:
-        window = {**m2.ci(ROOT), **m2.merges(ROOT, int(rubric["options"]["window_days"])), **m2.outcomes(ROOT, since)}
+        window = {
+            **m2.ci(ROOT),
+            **m2.merges(ROOT, int(rubric["options"]["window_days"])),
+            **m2.outcomes(ROOT, since),
+            **m2.alerts(ROOT),
+        }
     machine = {} if args.skip_machine else {**m2.machine(ROOT), **m2.ux(Path.home() / ".cache/hart/ux-measure")}
     answers = m2.content(Path(args.content)) if args.content else m2.content(CONTENT)
     return {
