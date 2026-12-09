@@ -109,6 +109,37 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(["www/crew/index.html: new page, consistency: lang"], failures)
         self.assertEqual([], run({self.PAGE: GOOD, "www/maps/index.html": MAPS}, {}, [self.PAGE])[0])
 
+    def test_a_moved_page_is_compared_with_its_old_path(self) -> None:
+        old, new = "www/crew.html", "www/guide/crew.html"
+        bad = GOOD.replace(' lang="en"', "").replace("../maps/index.html#yard", "#top")
+        head, base = {new: bad}, {old: bad}
+        got = ux_changed.check([new], "base", tree(head, base), list, AREAS, lambda f: None, renamed={new: old})
+        self.assertEqual([], got[0])
+        self.assertIn("new page, consistency: lang", run(head, base, [new])[0][0])
+
+    def test_name_status_maps_renames_and_keeps_other_paths(self) -> None:
+        tokens = ["M", "www/a.html", "R087", "www/b.html", "www/x/b.html", "C100", "www/c.css", "www/d.css", "D", "e"]
+        changed, renamed = ux_changed.name_status(tokens)
+        self.assertEqual(["www/a.html", "www/x/b.html", "www/d.css", "e"], changed)
+        self.assertEqual({"www/x/b.html": "www/b.html"}, renamed)
+
+    def test_main_reads_renames_from_git(self) -> None:
+        calls: list[tuple[str, ...]] = []
+
+        def lines(*args: str) -> list[str]:
+            calls.append(args)
+            return ["R100", "www/crew.html", "www/guide/crew.html"] if args[0] == "diff" else []
+
+        shown = {("base", "www/crew.html"): GOOD.replace(' lang="en"', "")}
+        shown[("HEAD", "www/guide/crew.html")] = shown[("base", "www/crew.html")]
+        with (
+            mock.patch.object(ux_changed, "git_lines", side_effect=lines),
+            mock.patch.object(ux_changed, "git_show", side_effect=lambda c, p: shown.get((c, p))),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(0, ux_changed.main(["--base", "base"]))
+        self.assertIn(("diff", "--name-status", "-M", "base", "HEAD"), calls)
+
     def test_a_changed_stylesheet_names_the_pages_that_load_it(self) -> None:
         page = GOOD.replace("<head>", '<head><link rel="stylesheet" href="../css/crew.css">')
         head = {self.PAGE: page, "www/maps/index.html": MAPS, "www/css/crew.css": "h1{}"}

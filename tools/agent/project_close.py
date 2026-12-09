@@ -27,7 +27,10 @@ RETRO = re.compile(r"^##\s+Retro\b")
 NEXT_SECTION = re.compile(r"^##\s")
 PART = re.compile(r"^\s*(?:[-*]\s+)?(?:#+\s+)?\**What (worked|to fix)\b[^:\n]*:\**[ \t]*(.*)$", re.I)
 BULLET = re.compile(r"^\s*[-*]\s+(\S.*)$")
-FIX_NAMES = re.compile(r"\b[A-Z][A-Z0-9]*-L\d+[a-z]?\b|#\d+\b|\bnone\b", re.I)
+FIX_IDS = re.compile(r"\b[A-Z][A-Z0-9]*-L\d+[a-z]?\b|#\d+\b", re.I)
+# why: "none" counts only as the whole item or after a label ("Nothing else: none."), not inside a sentence
+FIX_NONE = re.compile(r"^(?:[^:]*:\s*)?none\.?$", re.I)
+PLACEHOLDER = re.compile(r"<[^<>\n]+>")
 TEMPLATE = """## Retro
 
 Agent outcomes: <the outcomes line above>
@@ -38,8 +41,7 @@ What worked:
 
 What to fix, each a lane, a PR or none:
 
-- <lane id such as P-L52, or #1234>: <what goes wrong and what the lane changes>
-- none
+- <lane id such as P-L52, or #1234, or the one word none>: <what goes wrong and what the lane changes>
 """
 
 
@@ -51,14 +53,15 @@ def retro_parts(text: str) -> dict[str, list[str]] | None:
     parts: dict[str, list[str]] = {"worked": [], "to fix": []}
     part = None
     for line in lines[start + 1 :]:
-        if NEXT_SECTION.match(line):
-            break
+        # why: PART first, so "## What worked:" is a part of the retro, not the next section
         if found := PART.match(line):
             part = found[1].lower()
             if found[2].strip():  # why: "- What worked: lanes went through the workflow" is one item on its own line
                 parts[part].append(found[2].strip())
         elif part and (bullet := BULLET.match(line)):
             parts[part].append(bullet[1])
+        elif NEXT_SECTION.match(line):
+            break
     return parts
 
 
@@ -71,10 +74,16 @@ def retro_problems(text: str) -> list[str]:
         problems.append('"What worked:" has no bullet')
     if not parts["to fix"]:
         problems.append('"What to fix:" has no bullet (write "- none" when nothing needs fixing)')
+    # why: the printed template must not pass as a retro
+    problems += [
+        f"a bullet still holds a template placeholder: {item[:80]}"
+        for item in parts["worked"] + parts["to fix"]
+        if PLACEHOLDER.search(item)
+    ]
     problems += [
         f'"What to fix" names no lane id, PR (#N) or "none": {item[:80]}'
         for item in parts["to fix"]
-        if not FIX_NAMES.search(item)
+        if not (FIX_IDS.search(item) or FIX_NONE.match(item.strip()))
     ]
     return problems
 
