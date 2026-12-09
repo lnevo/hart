@@ -109,6 +109,14 @@ class Reading(unittest.TestCase):
             with self.subTest(lane_open=still):
                 self.assertEqual(["p-l1"], list(lanes.open_etas(evs, NOW)["process-reset"].lanes))
 
+    def test_a_merge_with_no_lane_ends_the_unowned_review_lane_of_that_pr(self) -> None:
+        evs = [note("11:00", "U-1990", project="unowned"), note("11:00", "U-7", project="unowned")]
+        self.assertEqual(["u-1990", "u-7"], sorted(lanes.open_etas(evs, NOW)["unowned"].lanes))
+        merged = lanes.open_etas([*evs, ev("merge", 5, pr=1990)], NOW)["unowned"]
+        self.assertEqual(["u-7"], list(merged.lanes))
+        self.assertEqual(("unowned", "U-1990"), events.eta_lane({"kind": "merge", "pr": 1990}))
+        self.assertEqual(("", ""), events.eta_lane({"kind": "land", "pr": 1990}))
+
     def test_an_eta_older_than_a_day_is_not_read(self) -> None:
         self.assertEqual({}, lanes.open_etas([note("11:00", "P-L1", minutes_ago=25 * 60)], NOW))
 

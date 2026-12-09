@@ -187,7 +187,8 @@ class WorkTest(unittest.TestCase):
             {"at": at("12:30"), "kind": "merge", "text": "merged abc", "pr": 41, "commit": "abc"},
         ]
         prs = [pr(41, "agent/claude/sp-4", "MERGED", "2026-11-30T17:30:00Z"), pr(42, "agent/claude/other", "OPEN")]
-        (p,) = work.build_projects(evs, prs, {"status-portal": PAGE})
+        p, loose = work.build_projects(evs, prs, {"status-portal": PAGE})
+        self.assertEqual((loose.title, [ln.prs for ln in loose.lanes]), ("Unowned", [[42]]))  # why: no Lane line
         self.assertEqual(
             (p.title, p.status, p.coordinator),
             ("Status portal (2026-11-30)", "running", "hart-ed, since 2026-11-30 12:00"),

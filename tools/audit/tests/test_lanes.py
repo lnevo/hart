@@ -114,8 +114,21 @@ class KnownProject(Repo):
         done = subprocess.run(["make", "-s", "note"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_a_note_or_eta_may_name_unowned_but_no_other_command_may(self) -> None:
+        with self.assertRaises(lanes.LaneError):
+            lanes.require_project("unowned", self.root)  # why: make wt, takeover and close-project need a page
+        self.assertEqual(lanes.require_project("unowned", self.root, unowned=True), "unowned")
+        lanes.post_note(lanes.Note("review started", "unowned", "U-1987", "+30m", "", "audit"))
+        lanes.post_etas(lanes.require_project("unowned", self.root, unowned=True), ["U-1988"], "+20m")
+        got = [(e["project"], e["lane"], bool(e["eta"])) for e in self.logged()]
+        self.assertEqual(got, [("unowned", "U-1987", True), ("unowned", "U-1988", True)])
+
 
 class LaneLine(unittest.TestCase):
+    def test_a_one_off_lane_line_names_unowned_and_a_u_pr_id(self) -> None:
+        self.assertEqual(lanes.pr_lane(pr(1, "Lane U-1987 of unowned\n\nBody")), ("unowned", "U-1987"))
+        self.assertTrue(lanes.LANE_ID.match("U-1987"))
+
     def test_the_slug_and_the_page_path_forms(self) -> None:
         self.assertEqual(lanes.pr_lane(pr(1, "Lane P-L28 of process-reset\n\nBody")), ("process-reset", "P-L28"))
         self.assertEqual(lanes.pr_lane(pr(1, "Lane P-L28 of process-reset: one hand-off")), ("process-reset", "P-L28"))

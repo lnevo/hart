@@ -85,6 +85,25 @@ class Lane(unittest.TestCase):
         self.assertIn("make land PR=5", out["logs"][-1])
         self.assertIn("make close-project PROJECT=x in a worktree", out["logs"][-1])
 
+    def test_with_no_project_the_lanes_are_unowned_in_every_command(self) -> None:
+        one_off = {"id": "U-7", "title": "t", "brief": "Review it.", "agentType": "tool-fixer"}
+        built = self.run_flow(
+            "lane", {"build": self.built(["README.md"]), "review": {"findings": []}}, {"lanes": [one_off]}
+        )
+        build = built["calls"][0]["prompt"]
+        self.assertIn('The PR body starts "Lane U-7 of unowned"', build)
+        reviewed = self.run_flow(
+            "lane", {"review": {"findings": []}}, {"lanes": [{**one_off, "pr": 7, "head": "a" * 40, "files": ["x"]}]}
+        )
+        prompts = build + "".join(c["prompt"] for c in reviewed["calls"])
+        self.assertIn("make note PROJECT=unowned LANE=U-7 ETA=+", prompts)
+        self.assertNotIn("the project page", prompts)
+        self.assertNotRegex(prompts, r"PROJECT=(?!unowned\b)")
+        self.assertTrue(reviewed["result"][0]["ready"])
+        logs = "\n".join(reviewed["logs"])
+        self.assertIn("make land PR=7", logs)
+        self.assertNotIn("close-project", logs)
+
     def test_a_risky_lane_fixes_on_the_same_pr_and_is_reviewed_again(self) -> None:
         finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         out = self.run_flow(

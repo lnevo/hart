@@ -64,6 +64,16 @@ def project_slug(value: Any) -> Any:
 # why: lane S6 of code-sweep: a shell word-split gave lane="S1b 2" and the portal drew it as a lane
 LANE_ID = re.compile(r"\A[A-Za-z0-9][\w.-]*\Z", re.ASCII)
 LANE_KINDS = ("lane", "worktree", "note")  # why: the kinds that make a lane row on the portal and in make orient
+# why: one-off agent work has no wiki/projects page; make note and "Lane U-<pr> of unowned" name this project
+UNOWNED = "unowned"
+
+
+def eta_lane(ev: dict[str, Any]) -> tuple[str, str]:
+    slug, lane = str(ev.get("project") or ""), str(ev.get("lane") or "")
+    if not slug and ev.get("kind") == "merge" and isinstance(ev.get("pr"), int):
+        # why: make land logs a PR with no Lane line with no lane; its review notes call it U-<pr> of unowned
+        return UNOWNED, f"U-{ev['pr']}"
+    return slug, lane
 
 
 def plain_lane(value: Any) -> bool:

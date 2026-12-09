@@ -19,6 +19,8 @@ SHOWN_DONE = ("closed", "merged", "done", "failed", "review")
 PAUSED_RUNS = ("queued", "running", "remote", "ci", "blocked")
 OPEN = "open_pr_numbers"  # why: gaps() adds the open PR numbers to each project it hands a project or lane check
 TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
+# why: one-off work (tools/status/unowned.py) has no plan to post an ETA against; a lane workflow run posts its own
+NO_ETA_PROJECTS = ("unowned",)
 
 Item = dict[str, Any]
 
@@ -59,12 +61,13 @@ def no_what(p: Item, ln: Item) -> bool:
 
 @check("eta", "running with no ETA", "lane")
 def no_eta(p: Item, ln: Item) -> bool:
-    return ln.get("status") in NEEDS_ETA and not ln.get("eta_at")
+    return ln.get("status") in NEEDS_ETA and not ln.get("eta_at") and p.get("id") not in NO_ETA_PROJECTS
 
 
 @check("step_eta", "in review or CI with no ETA", "lane")
 def no_step_eta(p: Item, ln: Item) -> bool:
-    return p.get("status") == "running" and ln.get("status") in STEP_ETA and not ln.get("eta_at")
+    waits = p.get("status") == "running" and ln.get("status") in STEP_ETA
+    return waits and not ln.get("eta_at") and p.get("id") not in NO_ETA_PROJECTS
 
 
 @check("paused_runs", "running in a paused project", "lane")
