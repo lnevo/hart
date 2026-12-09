@@ -139,7 +139,9 @@ def sample(tab: Any, targets: list[Any]) -> dict[str, Any]:
             if box.get("why"):
                 undecided(box["why"])
                 continue
-            shot = tab.send("Page.captureScreenshot", {"format": "png", "clip": clip(box), "captureBeyondViewport": False})
+            shot = tab.send(
+                "Page.captureScreenshot", {"format": "png", "clip": clip(box), "captureBeyondViewport": False}
+            )
         finally:
             tab.eval("__ux.showText()")
         fg = parse_color(box["color"])
