@@ -373,7 +373,7 @@ def reconcile_counts(root: Path) -> dict[str, float]:
         counts = json.loads(raw)
     except ValueError:
         counts = {}
-    got = {}
+    got: dict[str, float] = {}
     for key in ("stale_rows", "passed_etas"):
         value = counts.get(key) if isinstance(counts, Mapping) else None
         if isinstance(value, int):
