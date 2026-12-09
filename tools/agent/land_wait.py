@@ -85,13 +85,16 @@ class Waits:
 
     def view(self, number: int, *, waiting: bool = False) -> dict[str, Any] | None: ...
 
-    def refuse(self, number: int, why: str) -> LandError: ...
+    def refuse(self, number: int, why: str) -> LandError:
+        raise NotImplementedError
 
     def act(self, number: int, args: list[str]) -> LandError | None: ...
 
-    def conflict(self, number: int, pr: dict[str, Any]) -> str: ...
+    def conflict(self, number: int, pr: dict[str, Any]) -> str:
+        raise NotImplementedError
 
-    def check_reviewed(self, number: int, pr: dict[str, Any], *, waiting: bool = False) -> bool: ...
+    def check_reviewed(self, number: int, pr: dict[str, Any], *, waiting: bool = False) -> bool:
+        raise NotImplementedError
 
     def wait_turn(self, number: int) -> bool:
         # why: unarmed and not updated while it waits, so a merge ahead does not rerun its `check` (P-L38)
