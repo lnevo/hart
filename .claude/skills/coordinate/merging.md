@@ -20,7 +20,7 @@ Generated files that several PRs regenerate: each branch regenerates its own; on
 
 Whoever merged watches main's push run of `check.yml` for the merge commit and reports how it ended: it catches what two PRs break together. `make land` does this itself; by hand, `gh run list --workflow check.yml --branch main --event push --commit <merge sha>` (the full 40-character SHA, since a short one matches nothing), then `gh run watch <id>`.
 
-**Main red (owner, 2026-11-27):** while main's push run of `check` is red (failure, cancelled or timed out), the queue holder gives no "go". The PR that broke it fixes forward, or one PR reverts it. The fixing PR says `Fixes main red: <run id>` in its description, and `make land` lets it through (owner, 2026-12-09). Nothing deploys: the deploy gate stops a red main itself (G0c, `ci_pass.py --main-red`).
+**Main red (owner, 2026-11-27):** while main's push run of `check` is red (failure, cancelled or timed out), the queue holder gives no "go". The PR that broke it fixes forward, or one PR reverts it. The fixing PR says `Fixes main red: <run id>` in its description, and `make land` lets it through. Nothing deploys: the deploy gate stops a red main itself (G0c, `ci_pass.py --main-red`).
 
 ## Ratchets
 

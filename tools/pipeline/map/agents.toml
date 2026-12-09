@@ -620,7 +620,7 @@ label = "land_main_red.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/land_main_red.py"
-desc = "make land's main-red rule (owner, 2026-12-09): while main's newest push run of check.yml is red (ci_pass.main_red), a PR lands only when its description has a line starting 'Fixes main red:' naming that run by its id or its github.com/<repo>/actions/runs/<id> URL. No line, another run, or a run not read again refuses it, naming the run expected. land.py logs a line and a note event when such a PR merges. The deploy gate (ci_pass.py --main-red, G0c) is unchanged."
+desc = "make land's main-red rule: while main's newest push run of check.yml is red (ci_pass.main_red), a PR lands only when its description has a line starting 'Fixes main red:' naming that run by its id or its github.com/<repo>/actions/runs/<id> URL. No line, another run, or a run not read again refuses it, naming the run expected. land.py logs a line and a note event when such a PR merges. The deploy gate (ci_pass.py --main-red, G0c) is unchanged."
 links = [
   { to = "tools/agent/land.py", label = "main-red gate" },
 ]
