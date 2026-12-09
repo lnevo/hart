@@ -1,4 +1,4 @@
-"""make land's queue on test_land.py's fake GitHub (wiki/projects/process-reset.md, P-L38)."""
+"""make land's queue on land_case.py's fake GitHub (wiki/projects/process-reset.md, P-L38)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
-import test_land as T  # noqa: E402
+import land_case as T  # noqa: E402
 
 LQ = sys.modules["land_queue"]
 ME = 4242

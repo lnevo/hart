@@ -32,7 +32,7 @@ def load(path: Path, name: str) -> ModuleType:
     return module
 
 
-BASE = load(ROOT / "tools/audit/tests/test_land.py", "hart_land_merge_event_base")
+BASE = load(ROOT / "tools/audit/tests/land_case.py", "hart_land_merge_event_base")
 LAND = BASE.LAND
 LANE = "Lane S-L17 of wiki/projects/scores-uplift.md\n\n"
 

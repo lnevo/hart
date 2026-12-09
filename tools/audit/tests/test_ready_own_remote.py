@@ -18,7 +18,7 @@ def load(path: Path, name: str) -> Any:
     return module
 
 
-T = load(Path(__file__).with_name("test_ready.py"), "hart_test_ready_base_own")
+T = load(Path(__file__).with_name("ready_case.py"), "hart_test_ready_base_own")
 R, sh = T.R, T.sh
 ReadyCase: Any = T.ReadyCase
 BRANCH = "agent/claude/topic"

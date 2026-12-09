@@ -1,4 +1,4 @@
-"""make land's Reviewed: warning (P-L16, P-L35) and mixing rule (P-L35, process-reset.md); test_land.py's fake GitHub."""
+"""make land's Reviewed: warning (P-L16, P-L35) and mixing rule (P-L35, process-reset.md); land_case.py's fake GitHub."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def load(path: Path, name: str) -> ModuleType:
     return module
 
 
-BASE = load(ROOT / "tools/audit/tests/test_land.py", "hart_land_review_base")
+BASE = load(ROOT / "tools/audit/tests/land_case.py", "hart_land_review_base")
 LAND = BASE.LAND
 REVIEWED = "Reviewed: /code-review high, 4 findings, 3 fixed after finding-verifier"
 CLEAN, MERGED = BASE.CLEAN, BASE.MERGED
