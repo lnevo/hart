@@ -1,10 +1,9 @@
-"""Stage 7b, crew pages and the publications shelf: their content as plain HTML for visitors without JavaScript.
+"""Stage 7b, crew pages: their content as plain HTML for visitors without JavaScript (the shelf: portal_nojs_shelf.py).
 
 js/crew.js draws each crew page (crew sheets, YM-01, DS-01, station maps, TT-23, colors, EQ-01, spot sheets) from
-data/crew.json, and docs/index.html draws the shelf from data/publications.json. The built copy carries the same
-content in #crew-root (and #sheet-head) and #pub-shelf, in the markup and classes the page scripts write, so a page
-reads the same with JavaScript off. With JavaScript the scripts replace it as before; the root carries data-static,
-and crew.js keeps the static copy when crew.json fails to load.
+data/crew.json. The built copy carries the same content in #crew-root (and #sheet-head), in the markup and classes the
+page script writes, so a page reads the same with JavaScript off. With JavaScript the script replaces it as before;
+the root carries data-static, and crew.js keeps the static copy when crew.json fails to load.
 
 Left out of the static copy: the controls that need JavaScript (Print, Clear ticks, the map zoom and the
 orientation toggle; a map links its drawing instead) and the source docx buttons (never on the public site).
@@ -15,7 +14,6 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from urllib.parse import quote
 
 # The page's HARTCrew.page(kind, id) call, as crew_pages_test.js finds it.
 _PAGE_CALL = re.compile(r'HARTCrew\.page\("([\w-]+)", "([\w-]*)"\)')
@@ -24,9 +22,6 @@ _NAV_SRC = re.compile(r"""<script\b[^>]*\bsrc=["']((?:\.\./)*|/)js/nav\.js(?:\?[
 _CREW_NOTE = re.compile(r"\s*<noscript><style>#crew-root > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
 _CREW_ROOT = re.compile(r'<div id="crew-root"><p class="muted">Loading…</p></div>')
 _SHEET_HEAD = re.compile(r'(<div class="sheet-head" id="sheet-head">).*?(</div>)', re.S)
-_PUB_NOTE = re.compile(r"\s*<noscript><style>#pub-shelf > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
-_PUB_ROOT = re.compile(r'<div id="pub-shelf"><p class="muted">Loading…</p></div>')
-DOCS_REL = Path("docs/index.html")
 
 ROTATE_HINT = '<span class="rotate-hint">Turn your phone sideways for a bigger view.</span>'
 
@@ -40,11 +35,6 @@ def esc(s: object) -> str:
         .replace(">", "&gt;")
         .replace('"', "&quot;")
     )
-
-
-def encode_uri(s: str) -> str:
-    """JavaScript's encodeURI."""
-    return quote(s, safe=";,/?:@&=+$-_.!~*'()#")
 
 
 def map_lede(m: dict, archive: bool = False) -> str:
@@ -690,83 +680,6 @@ def render_page(text: str, data: dict, name: str = "a crew page") -> str | None:
     if head is not None:
         new = _SHEET_HEAD.sub(lambda m: m.group(1) + head + m.group(2), new, count=1)
     return _CREW_NOTE.sub("", new, count=1)
-
-
-def shelf_html(data: dict, base: str) -> str:
-    """docs/index.html's shelf, public site (no source docx buttons); Print needs JavaScript and is left out."""
-
-    def resolve(rel):
-        return base + rel if rel else ""
-
-    def item(d):
-        acts = []
-        if d.get("page"):
-            acts.append(f'<a class="btn" href="{esc(resolve(d["page"]))}">Open</a>')
-        if d.get("pdf"):
-            acts.append(
-                f'<a class="btn{" btn-ghost" if d.get("page") else ""}" href="{esc(encode_uri(resolve(d["pdf"])))}">Download PDF</a>'
-            )
-        r = str(d["revision"]) if d.get("revision") else ""
-        rev = (r if re.match(r"^(v|Rev)", r) else "Rev " + r) if r else ""
-        return (
-            f'<li><p class="pub-no">{esc(d.get("pub") or "—")}<small>{esc(rev)}</small></p>'
-            f"<div><h3>{esc(d.get('title'))}</h3><p>{esc(d.get('blurb'))}</p></div>"
-            f'<div class="actions">{"".join(acts)}</div></li>'
-        )
-
-    items = data.get("items") or []
-    out = []
-    for g in data.get("groups") or []:
-        rows = [d for d in items if d.get("group") == g.get("id")]
-        if rows:
-            out.append(
-                f'<section class="shelf-group" id="{esc(g["id"])}"><h2>{esc(g.get("label"))}</h2>'
-                + (f'<p class="muted small">{esc(g["note"])}</p>' if g.get("note") else "")
-                + '<ul class="shelf">'
-                + "".join(item(d) for d in rows)
-                + "</ul></section>"
-            )
-    return "".join(out)
-
-
-def add_shelf(dest: Path) -> bool:
-    page = dest / DOCS_REL
-    if not page.is_file():
-        return False
-    """Fill the built shelf; False, with a WARNING, when its Loading line or publications.json is missing or the data
-    does not fit."""
-    text = page.read_text(encoding="utf-8")
-    pubs = dest / "data" / "publications.json"
-    if not _PUB_ROOT.search(text) or not pubs.is_file():
-        print(
-            f"WARNING: no static shelf on {DOCS_REL}: "
-            + ("data/publications.json is missing" if _PUB_ROOT.search(text) else "#pub-shelf has no Loading line")
-        )
-        return False
-    data = json.loads(pubs.read_text(encoding="utf-8"))
-    try:
-        shelf = shelf_html(data, "../")
-    except (KeyError, TypeError) as e:
-        print(f"WARNING: no static shelf on {DOCS_REL}: publications.json has no {e!r}")
-        return False
-    new = _PUB_ROOT.sub(lambda _m: f'<div id="pub-shelf" data-static>{shelf}</div>', text, count=1)
-    items = data.get("items") or []
-    links = "".join(
-        f'<li><a href="#{esc(g["id"])}">{esc(g.get("label"))}</a></li>'
-        for g in data.get("groups") or []
-        if any(d.get("group") == g.get("id") for d in items)
-    )
-    if links:
-        new = new.replace(
-            '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
-            f'<nav class="jump" id="page-jump" aria-label="On this page"><p class="jump-label">On this page</p><ul>{links}</ul></nav>',
-            1,
-        )
-    new = new.replace(
-        '<p class="muted" id="pub-lede"></p>', f'<p class="muted" id="pub-lede">{esc(data.get("lede"))}</p>', 1
-    )
-    page.write_text(_PUB_NOTE.sub("", new, count=1), encoding="utf-8")
-    return True
 
 
 def add_crew_pages(dest: Path) -> list[str]:

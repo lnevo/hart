@@ -973,7 +973,7 @@ label = "portal_nojs.py"
 kind = "generator"
 status = "live"
 path = "www/scripts/portal_nojs.py"
-desc = "Site build part, stage 7b: the static header (with skip link), footer and primer text a visitor without JavaScript sees, from data/site.json and data/briefing.json; the crew pages and the shelf through portal_nojs_crew.py."
+desc = "Site build part, stage 7b: the static header (with skip link), footer and primer text a visitor without JavaScript sees, from data/site.json and data/briefing.json; the crew pages through portal_nojs_crew.py and the shelf through portal_nojs_shelf.py."
 links = [
   { to = "www/scripts/prepare_github_pages.py", label = "no-JavaScript fallbacks (import)" },
 ]
@@ -984,9 +984,20 @@ label = "portal_nojs_crew.py"
 kind = "generator"
 status = "live"
 path = "www/scripts/portal_nojs_crew.py"
-desc = "Site build part, stage 7b: the crew pages' content from data/crew.json and the Publications shelf from data/publications.json as plain HTML, in the markup js/crew.js and the shelf script write."
+desc = "Site build part, stage 7b: the crew pages' content from data/crew.json as plain HTML, in the markup js/crew.js writes."
 links = [
-  { to = "www/scripts/portal_nojs.py", label = "crew pages and shelf without JavaScript (import)" },
+  { to = "www/scripts/portal_nojs.py", label = "crew pages without JavaScript (import)" },
+]
+
+[[node]]
+id = "www/scripts/portal_nojs_shelf.py"
+label = "portal_nojs_shelf.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/portal_nojs_shelf.py"
+desc = "Site build part, stage 7b: the Publications shelf from data/publications.json as plain HTML, in the markup the shelf script writes."
+links = [
+  { to = "www/scripts/portal_nojs.py", label = "shelf without JavaScript (import)" },
 ]
 
 [[node]]
