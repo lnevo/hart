@@ -19,6 +19,8 @@ The owner follows the work on one page: **https://www.hartrailroad.com/status/wo
 5. A decision asked of the owner (AskUserQuestion or in chat) is also logged with `make ask PROJECT=<page> Q="..." OPTIONS="recommended|other"`, so it shows under Needs attention, the portal's list of what waits for the owner's answer; `make answer ID=<id> PICK=<letter>` once answered. Failed checks and stopped lands show muted under "Agents are handling".
 6. Asked for status or an ETA: reply with the link and one line on the lanes running or blocked. Read the page or `data/work.json` from a fresh `python3 tools/status/build.py <scratchpad>/st --no-sample`; never answer from memory.
 
+Agent work no project takes (an open `agent/*` PR with no Lane line, a live agent worktree no project event names, a `lane` run with no project) shows as the Unowned project while any of it is open; its notes use `make note PROJECT=unowned LANE=U-<pr>`.
+
 Everything else logs itself: `make wt` (worktree), `make land` (merge or land), `sync_hart_package.sh` and `deploy_hartrailroad.sh` (deploy, with host, exit code and commit), `make remote` (remote, with exit code), and the portal build (a host-load sample a minute). Claims come from the `Claimed:` lines of the wiki pages, the hook blocks from `~/.cache/hart/hooks/blocks.jsonl`. PR states come from GitHub at each build.
 
 ## How it is built and deployed

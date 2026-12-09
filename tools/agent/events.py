@@ -64,6 +64,8 @@ def project_slug(value: Any) -> Any:
 # why: lane S6 of code-sweep: a shell word-split gave lane="S1b 2" and the portal drew it as a lane
 LANE_ID = re.compile(r"\A[A-Za-z0-9][\w.-]*\Z", re.ASCII)
 LANE_KINDS = ("lane", "worktree", "note")  # why: the kinds that make a lane row on the portal and in make orient
+# why: one-off agent work has no wiki/projects page; make note and "Lane U-<pr> of unowned" name this project
+UNOWNED = "unowned"
 
 
 def plain_lane(value: Any) -> bool:

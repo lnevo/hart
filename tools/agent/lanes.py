@@ -105,10 +105,10 @@ def slugs(root: Path = ROOT) -> list[str]:
     return sorted(p.stem for p in (root / PROJECTS).glob("*.md"))
 
 
-def require_project(name: str, root: Path = ROOT) -> str:
+def require_project(name: str, root: Path = ROOT, unowned: bool = False) -> str:
     slug = events.project_slug(name.strip()) if name.strip() else ""
     known = slugs(root)
-    if slug in known:
+    if slug in known or (unowned and slug == events.UNOWNED):  # why: a note or ETA on one-off work, which has no page
         return str(slug)
     raise LaneError(f"no project page {PROJECTS}/{slug or '<empty>'}.md; the projects are: {', '.join(known)}")
 
@@ -746,7 +746,7 @@ def post_note(note: Note) -> list[str]:
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
     if lane and not LANE_ID.match(lane):
         raise LaneError(f"LANE={lane!r} is not a lane id: one word such as P-L16, G7 or S1b, no spaces")
-    slug = require_project(project) if project.strip() else ""
+    slug = require_project(project, unowned=True) if project.strip() else ""
     when = resolve_eta(eta) if eta.strip() else ""
     where = events.lane_worktree() if lane else ""  # why: events.note_starts_lane reads it
     try:
@@ -784,7 +784,7 @@ def main(argv: list[str] | None = None) -> int:
             slug = require_project(args.project)
             lines = takeover(Takeover(slug, args.name.strip() or own_name()))
         elif args.cmd == "eta":
-            lines = post_etas(require_project(args.project), args.lanes.split(), args.eta)
+            lines = post_etas(require_project(args.project, unowned=True), args.lanes.split(), args.eta)
         elif args.cmd == "note":
             lines = post_note(Note(args.text, args.project, args.lane, args.eta, args.blocker, args.what))
         else:
