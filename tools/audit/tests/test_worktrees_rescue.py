@@ -18,8 +18,20 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit/tests")
 from worktrees_case import WT, sh  # noqa: E402
+import worktree_git  # noqa: E402  (worktrees.py put its folder on sys.path)
 
 BRANCH = "agent/claude/hk-x"
+
+
+class GitHelpers(unittest.TestCase):
+    def test_worktrees_raises_the_helpers_error_and_reads_a_missing_folder_as_clean(self) -> None:
+        self.assertIs(WT.GitCommandError, worktree_git.GitCommandError)
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(worktree_git.GitCommandError, r"git status failed in .*not a git repository"):
+                worktree_git.git("status", cwd=tmp)
+            self.assertTrue(worktree_git.is_dirty(tmp), "a folder git cannot read may hold work")
+            self.assertFalse(worktree_git.is_dirty(tmp + "/gone"))
+            self.assertIsNone(worktree_git.branch_head("agent/x", tmp))
 
 
 class Merged(unittest.TestCase):
