@@ -78,9 +78,7 @@ class Route(unittest.TestCase):
         self.box_lines.append(self.result({"commit": "abc", "areas": []}))
         self.assertEqual(self.route(7.5), 0)
         self.assertEqual(self.remote, [capacity.make_remote_argv(ux_remote.slot_command(ARGS))])
-        self.assertEqual(
-            self.remote[0][-1], "python3 tools/agent/ux_remote.py --here -- " + " ".join(ARGS)
-        )
+        self.assertEqual(self.remote[0][-1], "python3 tools/agent/ux_remote.py --here -- " + " ".join(ARGS))
         self.assertEqual(self.local, [])
         self.assertEqual(json.loads((self.cache / NAME).read_text(encoding="utf-8")), {"commit": "abc", "areas": []})
         self.assertEqual([p.name for p in self.cache.iterdir()], [NAME])
