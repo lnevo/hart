@@ -17,7 +17,6 @@
     cars.py locos ...       Locomotive repository and stage 4 publish (add, set, status, publish)
     cars.py cards           Build a print .docx for every queued car without a card
     cars.py publish         Rebuild rosters, feed STS, merge into Operations Pro
-    cars.py seed-copy       Rebuild the roster and refresh the STS seed copies only
     cars.py compare         Report differences between the repository and each tool
     cars.py sync            Send the repository's identity fields to the tools that differ (dry run; --apply writes)
 
@@ -205,15 +204,6 @@ def publish_gate(args: argparse.Namespace) -> None:
         raise CardPipelineError("\n".join(["Publish stopped:", *(f"  {line}" for line in problems)]))
 
 
-def cmd_seed_copy(_args: argparse.Namespace) -> int:
-    """Rebuild the merged roster as publish does, then refresh the STS seed copies only."""
-    from build_car_roster_sor import main as build_roster
-
-    build_roster()
-    sync_seed_copies(SEED_INPUTS, SEED_COPIES)
-    return 0
-
-
 def is_chosen(item: QueueItem, only: list[str] | None) -> bool:
     """With --only, the rest of the queue is left exactly as it is."""
     return not only or item["roster_id"] in only
@@ -263,7 +253,7 @@ def publish_to_ops(queue: list[QueueItem], only: list[str] | None, live: Path) -
 
 
 def cmd_publish(args: argparse.Namespace) -> int:
-    """Rebuild the rosters, refresh the STS seed copies, then send the queued cars to STS and Operations Pro.
+    """Rebuild the rosters, copy them to sts-helpers, then send the queued cars to STS and Operations Pro.
 
     The Operations Pro merge runs even when an STS step fails; the failure is raised after it, naming the step.
     """
@@ -276,6 +266,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
         unknown = [i for i in args.only if i not in {q["roster_id"] for q in queue}]
         if unknown:
             raise CardPipelineError(f"Not in the queue: {' '.join(unknown)}")
+    # why: add_hart_cars.py and sync_hart_status.py (sts-helpers) still read their inputs from seed/inputs
     sync_seed_copies(SEED_INPUTS, SEED_COPIES)
     sts_failed = publish_to_sts(queue, [q for q in queue if not q["sts"] and is_chosen(q, args.only)])
     publish_to_ops(queue, args.only, Path(args.ops_live))
@@ -378,7 +369,7 @@ def add_stage_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser])
 
 
 def add_queue_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """status, cards, service, publish, fix-ops and seed-copy."""
+    """status, cards, service, publish and fix-ops."""
     sub.add_parser("status").set_defaults(run=cmd_status)
     p = sub.add_parser("cards")
     p.add_argument("--mark-printed", action="store_true")
@@ -406,7 +397,6 @@ def add_queue_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     p = sub.add_parser("fix-ops")
     p.add_argument("--ops-live", default=str(OPS_MERGED))
     p.set_defaults(run=cmd_fix_ops)
-    sub.add_parser("seed-copy").set_defaults(run=cmd_seed_copy)
 
 
 def add_tool_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -431,7 +421,7 @@ def add_tool_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) 
     p.add_argument(
         "--apply",
         action="store_true",
-        help="Write the changes (default: show them); the STS seed copies are replaced wholesale, as seed-copy does",
+        help="Write the changes (default: show them)",
     )
     p.add_argument("--live-sts", action="store_true", help="Include the live STS (with --apply, also needs --sts-url)")
     p.add_argument("--sts-url", metavar="URL", help="STS API base URL for this run")

@@ -79,8 +79,8 @@ class SyncRequestTests(unittest.TestCase):
 
     def test_plan_parts(self) -> None:
         diff = FieldDiff("NW2", "length", "52", "50")
-        plan = car_sync.SyncPlan({car_sync.OPS_TARGET: [diff], car_sync.SEED_META_TARGET: [diff, diff]})
-        self.assertEqual((len(plan.ops), len(plan.seed), plan.live, plan.total()), (1, 2, [], 3))
+        plan = car_sync.SyncPlan({car_sync.OPS_TARGET: [diff], car_sync.LIVE_TARGET: [diff, diff]})
+        self.assertEqual((len(plan.ops), len(plan.live), plan.total()), (1, 2, 3))
 
 
 class RosterErrorTests(unittest.TestCase):
@@ -125,7 +125,8 @@ class QueueChoiceTests(unittest.TestCase):
         sub = next(a for a in cars.build_parser()._actions if isinstance(a, argparse._SubParsersAction))
         self.assertEqual(list(sub.choices)[:3], ["import-legacy", "intake", "add"])
         self.assertEqual(list(sub.choices)[-2:], ["compare", "sync"])
-        self.assertEqual(len(sub.choices), 21)
+        self.assertEqual(len(sub.choices), 20)
+        self.assertNotIn("seed-copy", sub.choices)
 
 
 class GalleryTests(unittest.TestCase):
