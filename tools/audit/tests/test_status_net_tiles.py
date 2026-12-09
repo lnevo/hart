@@ -1,5 +1,3 @@
-"""ADR-040: the status portal's network tiles."""
-
 import sys
 import unittest
 from pathlib import Path
