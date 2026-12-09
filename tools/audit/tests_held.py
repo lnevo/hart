@@ -16,7 +16,8 @@ def graded(rel: str) -> bool:
 
 
 def tested_stems(texts: Mapping[str, str]) -> set[str]:
-    return check_habits.imported_stems({p: t for p, t in texts.items() if check_habits.is_test(p)})
+    stems: set[str] = check_habits.imported_stems({p: t for p, t in texts.items() if check_habits.is_test(p)})
+    return stems
 
 
 def test_count(texts: Mapping[str, str], leave_out: Iterable[str] = ()) -> int:
