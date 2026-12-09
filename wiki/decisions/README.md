@@ -45,6 +45,6 @@
 | [041](ADR-041-baselines-lowered-at-wave-end.md) | Baselines are lowered at the end of each wave | Accepted |
 | [042](ADR-042-strict-off-main-push-run-watched.md) | Main requires up-to-date branches (strict on, R52; it was off from 2026-11-27 to 2026-12-05); main's push run is watched | Accepted, amended 2026-12-05 (`make land` updates behind PRs and warns when strict is off) |
 | [043](ADR-043-cursor-mirror.md) | Cursor's files are generated from the Claude Code files | Accepted |
-| [044](ADR-044-platform-domains.md) | The platform is seven domains, each with its own home | Accepted, amends 007 and 021 |
+| [044](ADR-044-platform-domains.md) | The platform is seven domains, each with its own home | Accepted, amends 007 and 021, amended 2026-12-09 (Factory's free reads) |
 
 Older consolidation decisions are in git history, and ADR-007 records what became of them.
