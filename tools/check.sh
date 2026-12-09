@@ -267,11 +267,18 @@ collect() {
     (( rc == 0 )) || echo "tools/ci/job_summary.py exited $rc: no job table or annotations on the run page" >&2
   fi
 }
-# Unit tests compare fixtures with the checkout's tables file, so HART_TABLES never reaches them.
+# A unit test never inherits the variables tools/ci/unit_env.py lists (GitHub's event variables, CHECK_BASE,
+# HART_PR_BODY, HART_TABLES): it runs with the same values on the Mac, a pull request's run and main's push run.
+UNIT_UNSET=()
+if ! unit_cleared="$(python3 tools/ci/unit_env.py)" || [[ -z "$unit_cleared" ]]; then
+  echo "STOP: tools/ci/unit_env.py listed no variable (its error is above); no check ran"
+  exit 2
+fi
+while IFS= read -r v; do UNIT_UNSET+=(-u "$v"); done <<<"$unit_cleared"
 unit() {
   local name="$1"
   shift
-  later "$name" env -u HART_TABLES "$@"
+  later "$name" env "${UNIT_UNSET[@]}" "$@"
 }
 # One step of the manifest as a job: run_line LINE [WORD...] evals the step's line (its name, then its command) inside
 # the job, and adds the words. A step runs python3 (env VAR=... python3) or bash; any other program is refused.

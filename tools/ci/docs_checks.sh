@@ -50,6 +50,12 @@ run_lines() {
   done 3<<<"$1"
 }
 run_lines "$lines"
+# The unit tests run last, without the variables tools/ci/unit_env.py lists, as check.sh's unit jobs do.
+if ! unit_cleared="$(python3 tools/ci/unit_env.py)" || [[ -z "$unit_cleared" ]]; then
+  echo "STOP: tools/ci/unit_env.py listed no variable (its error is above); no unit test ran"
+  exit 2
+fi
+while IFS= read -r v; do unset "$v"; done <<<"$unit_cleared"
 run_lines "$units"
 if (( ${#failed[@]} > 0 )); then
   echo "quick docs checks FAILED: ${failed[*]}"

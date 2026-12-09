@@ -82,7 +82,12 @@ class Scratch:
         self.write("AGENTS.md", "# Agents\n")
         self.write(".gitignore", "/media\n__pycache__/\n")  # as the repo's
         if with_check_sh:
-            for rel in ("tools/check.sh", "tools/ci/changed_kind.py", "tools/audit/portal_inputs.py"):
+            for rel in (
+                "tools/check.sh",
+                "tools/ci/changed_kind.py",
+                "tools/audit/portal_inputs.py",
+                "tools/ci/unit_env.py",
+            ):
                 self.write(rel, (ROOT / rel).read_text(encoding="utf-8"))
             self.write("tools/hosts/profile_tables_guard.sh", GUARD_STUB)
             self.write("tools/ci/docs_checks.sh", DOCS_STUB)
