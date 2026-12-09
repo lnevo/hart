@@ -140,32 +140,39 @@ class WebSocket:
             pass
 
 
+def chrome_args(chrome: str, profile: str, platform: str) -> list[str]:
+    argv = [
+        chrome,
+        "--headless=new",
+        "--remote-debugging-port=0",
+        f"--user-data-dir={profile}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-gpu",
+        "--disable-extensions",
+        "--disable-background-networking",
+        "--disable-sync",
+        "--hide-scrollbars",
+        "--mute-audio",
+        # why: pages are measured in several tabs at once; a background tab's timers are otherwise throttled
+        "--disable-background-timer-throttling",
+        "--disable-renderer-backgrounding",
+        "--disable-backgrounding-occluded-windows",
+        "about:blank",
+    ]
+    if platform.startswith("linux"):
+        # why: Ubuntu 24.04 (CI, WSL) refuses Chrome's user-namespace sandbox; only the site under test loads
+        argv.insert(1, "--no-sandbox")
+        # why: headless Chrome on WSL hangs its renderer in software raster on a 2D canvas (the home page title art)
+        argv.insert(1, "--disable-software-rasterizer")
+    return argv
+
+
 class Browser:
     def __init__(self, chrome: str | None = None, timeout: float = 30) -> None:
         self.chrome = chrome or find_chrome()
         self.profile = tempfile.mkdtemp(prefix="ux-chrome-")
-        argv = [
-            self.chrome,
-            "--headless=new",
-            "--remote-debugging-port=0",
-            f"--user-data-dir={self.profile}",
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--disable-gpu",
-            "--disable-extensions",
-            "--disable-background-networking",
-            "--disable-sync",
-            "--hide-scrollbars",
-            "--mute-audio",
-            # why: pages are measured in several tabs at once; a background tab's timers are otherwise throttled
-            "--disable-background-timer-throttling",
-            "--disable-renderer-backgrounding",
-            "--disable-backgrounding-occluded-windows",
-            "about:blank",
-        ]
-        if sys.platform.startswith("linux"):
-            # why: Ubuntu 24.04 (CI, WSL) refuses Chrome's user-namespace sandbox; only the site under test loads
-            argv.insert(1, "--no-sandbox")
+        argv = chrome_args(self.chrome, self.profile, sys.platform)
         self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port_file = Path(self.profile) / "DevToolsActivePort"
         end = time.monotonic() + timeout
@@ -321,7 +328,7 @@ class Tab:
         try:
             done = self.send("Runtime.evaluate", {"expression": expr, "returnByValue": True}, 5)
         except CdpError:
-            return "the page did not answer in 5 s (its main thread is busy)"
+            return "the page did not answer in 5 s (its renderer is stuck)"
         return "page says " + str(done.get("result", {}).get("value"))
 
     def open_requests(self) -> list[str]:
