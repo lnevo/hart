@@ -13,8 +13,8 @@
         {"date": "2026-10-31", "value": 8, "label": "after the gates"},
         {"date": "2026-11-22", "value": 8.5, "label": "rescore"},
         {"date": "2026-11-27", "value": 9, "label": "after the six code-quality waves"},
-        {"date": "2026-12-07", "value": 9.2, "label": "after the process reset (P-L0 to P-L51)"},
-        {"date": "2026-12-08", "value": 9.2, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)"}
+        {"date": "2026-12-07", "value": 9.167, "label": "after the process reset (P-L0 to P-L51)"},
+        {"date": "2026-12-08", "value": 9.217, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)"}
       ],
       "table": {
         "columns": ["Area", "7 Dec", "8 Dec", "Measured on 8 Dec at 0956d3fd9"],
@@ -80,8 +80,8 @@
         {"date": "2026-11-25", "value": 4, "label": "estimate before ADR-039, given on 11-27"},
         {"date": "2026-11-27", "value": 8, "label": "rescored at c948929a"},
         {"date": "2026-12-07", "value": 8.5, "label": "after the process reset (P-L0 to P-L51)"},
-        {"date": "2026-12-08", "value": 8.7, "label": "after data phase 2 (ADR-039 phase 2 lanes G1-G10)"},
-        {"date": "2026-12-08", "value": 9.1, "label": "after data phase 3 (drift for every kind and the live mode, owner decisions applied, H0-H7)"}
+        {"date": "2026-12-08", "value": 8.714, "label": "after data phase 2 (ADR-039 phase 2 lanes G1-G10)"},
+        {"date": "2026-12-08", "value": 9.143, "label": "after data phase 3 (drift for every kind and the live mode, owner decisions applied, H0-H7)"}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 8 Dec at afa746da"],

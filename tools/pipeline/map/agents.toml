@@ -579,6 +579,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/land_conflict.py"
+label = "land_conflict.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/land_conflict.py"
+desc = "make land's conflict STOP text: when GitHub says a PR conflicts, it fetches main and the branch, merges the PR's head with origin/main in memory (git merge-tree --write-tree: no ref, no worktree touched) and names the conflicted files, or says the local merge is clean (GitHub's answer stale or main moved on), with the worktree that has the branch checked out and the commands to run there (make sync-main, CONTINUE=1, make ready). Never merges, commits or pushes; a git error leaves the plain STOP. land.py also logs the PR's head on the STOP event, so merge_flow.py counts one break per PR and head."
+links = [
+  { to = "tools/agent/land.py", label = "conflict STOP text" },
+]
+
+[[node]]
 id = "tools/agent/land_queue.py"
 label = "land_queue.py"
 kind = "generator"

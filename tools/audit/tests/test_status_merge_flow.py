@@ -63,6 +63,26 @@ class Breaks(unittest.TestCase):
         ]
         self.assertEqual(kinds(evs), ["collision", "tooling", "tooling", "tooling"])
 
+    def test_a_repeated_conflict_stop_on_one_head_is_one_break(self) -> None:
+        text = "STOP: PR #1954 conflicts with main: merge origin/main into agent/claude/c and push"
+        a, b = "a" * 40, "b" * 40
+        same = [land(1954, text, "17:44") | {"head": a}, land(1954, text, "19:46") | {"head": a}]
+        self.assertEqual(kinds(same), ["collision"])
+        moved = [land(1954, text, "17:44") | {"head": a}, land(1954, text, "17:46") | {"head": b}]
+        self.assertEqual(kinds(moved), ["collision", "collision"])
+        other = [land(1954, text, "17:44") | {"head": a}, land(1958, text, "17:44") | {"head": a}]
+        self.assertEqual(kinds(other), ["collision", "collision"])
+
+    def test_headless_conflict_stops_minutes_apart_are_one_break(self) -> None:
+        text = "STOP: PR #1737 conflicts with main: merge origin/main into agent/claude/p and push"
+        self.assertEqual(kinds([land(1954, text, "17:44"), land(1954, text, "17:46")]), ["collision"])
+        self.assertEqual(kinds([land(1737, text, "00:29"), land(1737, text, "01:36")]), ["collision", "collision"])
+
+    def test_headless_stops_every_ten_minutes_for_an_hour_are_several_breaks(self) -> None:
+        text = "STOP: PR #7 conflicts with main: merge origin/main into agent/claude/p and push"
+        evs = [land(7, text, f"{10 + m // 60:02d}:{m % 60:02d}") for m in range(0, 61, 10)]
+        self.assertEqual(kinds(evs), ["collision"] * 4)
+
     def test_routine_stops_are_not_breaks(self) -> None:
         evs = [
             land(1, "STOP: PR #1 changes wiki/rulings.toml and its description has no review line", "10:00"),
