@@ -167,7 +167,7 @@ miss = [
   { prompt = "Is lane P-L17 blocked?", instead = "skill:dashboard" },
 ]
 
-["skill:lcos-signals"]
+["skill:signals"]
 pick = [
   { prompt = "Free two pins on the OU board for the new heads.", keys = ["pins", "OU board"] },
   { prompt = "Compare the LCOS Signal Manager settings with the mast sheets.", keys = ["LCOS Signal Manager", "mast sheets"] },
@@ -175,6 +175,10 @@ pick = [
   { prompt = "Draft the mast plan for the heads at CP 107.", keys = ["mast plan"] },
   { prompt = "Which node drives a mast at the east end of the yard?", keys = ["which node drives"] },
   { prompt = "Where does JMRI-to-LCOS signalling fall short at the junction?", keys = ["JMRI-to-LCOS"] },
+  { prompt = "What rule sets the mast placement at a spur off the main?", keys = ["mast placement"] },
+  { prompt = "Which way should the facing of the K-1 mast be on the balloon?", keys = ["facing", "mast"] },
+  { prompt = "Is 'Bumper W-1' a valid name under the mast names rules?", keys = ["mast names"] },
+  { prompt = "How does HART get its Signal Mast Logic pairs?", keys = ["HART", "Signal Mast Logic"] },
 ]
 miss = [
   { prompt = "Find out why a mast stays red at CP 107 in JMRI.", instead = "agent:panel-tracer" },
@@ -233,7 +237,7 @@ pick = [
 ]
 miss = [
   { prompt = "Move the mast to the west side of the turnout on the Layout Editor panel.", instead = "agent:schematic-builder" },
-  { prompt = "Plan which OU board pins the CP 107 heads use.", instead = "skill:lcos-signals" },
+  { prompt = "Plan which OU board pins the CP 107 heads use.", instead = "skill:signals" },
 ]
 
 ["agent:process-engineer"]
