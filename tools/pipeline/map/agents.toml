@@ -1024,6 +1024,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/status/lane_waits.py"
+label = "lane_waits.py"
+kind = "generator"
+status = "live"
+path = "tools/status/lane_waits.py"
+desc = "What each open lane waits on, for the project page's Open now panel (owner, 2026-12-09: on landing it was not clear what was running or waiting), and the lanes' order, applied by work.py to the projects in work.json. An open lane is one of unowned.OPEN; its waits text comes only from data work.json already holds: blocked gives the blocker; running 'agent working' with the lane's latest note; queued 'not started'; remote 'remote run'; ci 'CI check'; review by its open PRs' required check (summary.checks_state): pending 'CI check', failed 'CI check failed', all passed 'landing / merge queue', no open PR 'review'. Each project's lanes are ordered open first, then the rest with the most recently updated first, the order the page's Lanes table shows."
+links = [
+  { to = "tools/status/work.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/status/unowned.py"
 label = "unowned.py"
 kind = "generator"

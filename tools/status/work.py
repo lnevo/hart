@@ -29,13 +29,13 @@ from typing import Any
 from collections.abc import Callable, Iterable, Mapping
 
 CODE = Path(__file__).resolve().parents[2]
-REPO = Path(
-    os.environ.get("HART_REPO") or CODE
-)  # the checkout git runs in; build.py sets it when it runs origin/main's code
+# the checkout git runs in; build.py sets it when it runs origin/main's code
+REPO = Path(os.environ.get("HART_REPO") or CODE)
 sys.path.insert(0, str(CODE / "tools" / "agent"))
 import close_rules
 import decisions
 import events
+import lane_waits
 import merge_flow
 import summary
 import unowned
@@ -101,9 +101,8 @@ class Project:
     eta_at: str = ""
     waits: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
-    samples: list[dict[str, Any]] = field(
-        default_factory=list
-    )  # host load over the project's span, at most SAMPLES_SHOWN
+    # host load over the project's span, at most SAMPLES_SHOWN
+    samples: list[dict[str, Any]] = field(default_factory=list)
 
 
 # ---- wiki pages ----
@@ -726,7 +725,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
         "github_notice": github_notice(evs, now),  # why: read from every event since DAYS, not the shown window
-        "projects": [asdict(p) for p in projects],
+        "projects": lane_waits.annotate([asdict(p) for p in projects], prs),
         "open_prs": [
             {
                 "number": p["number"],
