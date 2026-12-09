@@ -371,6 +371,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/wt_place.py"
+label = "wt_place.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/wt_place.py"
+desc = "make wt: stops first when run inside a worktree under .claude/worktrees/ on a subagent branch (agent/claude/agent-* or worktree-agent-*) and says to work there, record the lane with make note and name it in the PR body; a second worktree made there was the cause of hk-merged-note (lane HK-L10). The main checkout and other worktrees pass; a git error refuses."
+links = [
+  { to = "tools/agent/worktrees.py", label = "runs before new" },
+]
+
+[[node]]
 id = "tools/agent/worktrees.py"
 label = "worktrees.py"
 kind = "generator"
