@@ -28,7 +28,7 @@ MAIN_GUARD = load(HOOKS / "main_guard.py", "hart_main_guard_block_log_test")
 SUBAGENT_GUARD = load(HOOKS / "subagent_guard.py", "hart_subagent_guard_block_log_test")
 EDIT_GUARD = load(HOOKS / "edit_guard.py", "hart_edit_guard_block_log_test")
 BLOCK_LOG = load(HOOKS / "block_log.py", "hart_block_log_test")
-PUT_BACK_FORM = "git show HEAD:./<path> > <scratchpad>/x && mv <scratchpad>/x <path>"
+PUT_BACK_FORM = "git show HEAD:./<path> > <scratchpad>/x && cat <scratchpad>/x > <path>"
 
 
 def sh(*args: str, cwd: str) -> None:
@@ -297,6 +297,12 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             ("git stash", "git-write", ("cp <path> <scratchpad>/", PUT_BACK_FORM, "tracked in HEAD")),
             ("git checkout -- a.py", "git-write", ("git restore <path> also passes", "wiki/AGENTS_GIT.md")),
             ("git apply -R fix.diff", "git-write", (PUT_BACK_FORM, "cp <path> <scratchpad>/")),
+            ("git clean -fd", "git-write", ("Remove untracked files with plain rm <path>.",)),
+            ("git revert abc123", "git-write", ("Report it to the main session.",)),
+            ("git checkout origin/main -- a.py", "git-write", ("git show origin/main:./<path> > <scratchpad>/x",)),
+            ("git restore -s abc123 a.py", "git-write", ("git show abc123:./<path> > <scratchpad>/x",)),
+            ("git restore --source=v1 a.py", "git-write", ("git cat-file -e v1:./<path>",)),
+            ("git checkout HEAD -- a.py", "git-write", (PUT_BACK_FORM,)),
             ("git apply fix.diff", "git-write", ("A subagent does not apply patches", "Edit tool, then make ready")),
             ("git add -N a.py", "git-write", ("make ready stages its FILES by name, new and deleted files too",)),
             ("git rm -q a.py", "git-write", ("delete or move with plain rm or mv",)),
@@ -351,7 +357,8 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             "gh pr diff 5",
             "gh pr view 5",
             "git show abc123:tools/x.py",
-            "git show HEAD:./tools/x.py > /private/tmp/s/x && mv /private/tmp/s/x tools/x.py",
+            "git show HEAD:./tools/x.py > /private/tmp/s/x && cat /private/tmp/s/x > tools/x.py",
+            "git show origin/main:./tools/x.py > /private/tmp/s/x && cat /private/tmp/s/x > tools/x.py",
             "git cat-file -e HEAD:./tools/x.py",
             "git show origin/main:tools/x.py > tools/x.py",
             "cp tools/x.py /private/tmp/s/x.py",

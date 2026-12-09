@@ -262,7 +262,7 @@ RULES = {
         "A subagent commits, pushes and merges only through make ready and make sync-main; stash, worktree,"
         " submodule, apply and other index writes are blocked too.",
         f"{READY} to ship; make sync-main to merge origin/main. Put back a file tracked in HEAD with git show"
-        " HEAD:./<path> > <scratchpad>/x && mv <scratchpad>/x <path> (git restore <path> also passes in your own"
+        " HEAD:./<path> > <scratchpad>/x && cat <scratchpad>/x > <path> (git restore <path> also passes in your own"
         " agent-<id> worktree with no cd: each call already starts there; wiki/AGENTS_GIT.md). Read a PR: gh pr"
         " diff N, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>",
     ),
@@ -302,7 +302,8 @@ RULES = {
         f"An expansion decides which program or script runs. {UNRESOLVED}",
         "name the program and script on each line: one python3 tools/audit/<name>.py per line, not"
         " python3 $dir/$f.py in a loop; tests in a loop: python3 -m unittest -q $t passes (the module, unittest,"
-        f" is written out; an expanded module is blocked), or name every file in one python3 -m unittest call;"
+        " is written out; an expanded module is blocked), or name every file in one python3 -m unittest call."
+        " Arguments to a written-out runner (python3 -m unittest $t, pytest $f) are not checked, by design;"
         f" {LOOKUP_FIRST}",
     ),
     "expansion-subcommand": Rule(

@@ -77,9 +77,12 @@ APPLY_FLAGS = {"-R", "--reverse", "-v", "--verbose", "-q", "--quiet", "--index",
 APPLY_ATTACHED = re.compile(r"--[a-z-]+=.*|-p\d+|-C\d+")  # why: a value given in the same word takes no other word
 Problem = Literal["", "gh-write", "git-runs-program", "git-fetch-form", "git-write"]
 GIT_WRITE_HINTS = {
-    "put-back": "To put back a file tracked in HEAD: git show HEAD:./<path> > <scratchpad>/x && mv <scratchpad>/x"
-    " <path> (git cat-file -e HEAD:./<path> first says whether HEAD has it; origin/main in place of HEAD only when"
+    "put-back": "To put back a file tracked in HEAD: git show HEAD:./<path> > <scratchpad>/x && cat <scratchpad>/x"
+    " > <path> (git cat-file -e HEAD:./<path> first says whether HEAD has it; origin/main in place of HEAD only when"
     " you want main's version). To set your change aside first: cp <path> <scratchpad>/, and cp it back after.",
+    "put-back-ref": "To take a file as <ref> has it: git show <ref>:./<path> > <scratchpad>/x && cat <scratchpad>/x"
+    " > <path> (git cat-file -e <ref>:./<path> first says whether <ref> has it).",
+    "clean": "Remove untracked files with plain rm <path>.",
     "files": "make ready stages its FILES by name, new and deleted files too, then runs manifest.py check and"
     " build_pipeline_map.py --check; delete or move with plain rm or mv.",
     "ship": "make ready commits the FILES you name and pushes the branch.",
@@ -99,8 +102,7 @@ GIT_WRITE_GROUP = {
     "restore": "put-back",
     "stash": "put-back",
     "reset": "put-back",
-    "clean": "put-back",
-    "revert": "put-back",
+    "clean": "clean",
     "add": "files",
     "rm": "files",
     "mv": "files",
@@ -319,4 +321,22 @@ def git_write_hint(args: list[str]) -> str:
         group = "put-back" if REVERSE & set(rest) else "apply"
     else:
         group = GIT_WRITE_GROUP.get(sub, "other")
+    ref = source_ref(sub, rest) if group == "put-back" else ""
+    if ref and ref != "HEAD":
+        return GIT_WRITE_HINTS["put-back-ref"].replace("<ref>", ref)
     return GIT_WRITE_HINTS[group]
+
+
+def source_ref(sub: str, rest: list[str]) -> str:
+    if sub == "checkout" and "--" in rest:
+        revs = [w for w in rest[: rest.index("--")] if not w.startswith("-")]
+        return revs[0] if len(revs) == 1 else ""
+    if sub == "restore":
+        for i, word in enumerate(rest):
+            if word in ("-s", "--source") and i + 1 < len(rest):
+                return rest[i + 1]
+            if word.startswith("--source="):
+                return word.split("=", 1)[1]
+            if word.startswith("-s") and len(word) > 2 and not word.startswith("--"):
+                return word[2:]
+    return ""
