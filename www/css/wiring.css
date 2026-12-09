@@ -248,10 +248,10 @@
 .wr-pin.is-planned {
   border: 2px dashed var(--ink);
 }
-/* Planned keeps the full colour (contrast): the dashed frame plus light stripes. The pin rows set their own
-   background later, so they keep the frame only. */
+/* Planned keeps the full colour (contrast): the dashed frame plus dark stripes (light ones take the white
+   letters under 4.5:1). The pin rows set their own background later, so they keep the frame only. */
 .wr-cell.is-planned {
-  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0 3px, transparent 3px 7px); /* colour-ok: stripes */
+  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.14) 0 3px, transparent 3px 7px); /* colour-ok: stripes */
 }
 
 .wr-cell.is-hit {
