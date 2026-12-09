@@ -108,7 +108,7 @@ class TestClasses(unittest.TestCase):
         lines = [
             x for x in CHECK.read_text(encoding="utf-8").splitlines() if re.match(r"(\[\[.*\]\] \|\| )?BY_CLASS\+?=", x)
         ]
-        deploy = {"test_deploy_gates.py", "test_deploy_preflight.py"}
+        deploy = {"test_deploy_gates.py", "test_deploy_gates_ship.py", "test_deploy_preflight.py"}
         for ci, shard, split in (("", "", True), ("true", "2/3", True), ("true", "", False)):
             with self.subTest(CI=ci, SHARD=shard):
                 env = {"PATH": "/usr/bin:/bin", "SHARD": shard, **({"CI": ci} if ci else {})}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -98,6 +99,17 @@ class OperatingFlag(unittest.TestCase):
             self.flag.chmod(0o600)
         self.assertEqual(done.returncode, 3)
         self.assertIn("cannot be read", done.stderr)
+
+
+class AdrTestPointers(unittest.TestCase):
+    def test_named_classes_are_in_the_named_files(self) -> None:
+        adr = (root.REPO_ROOT / "wiki/decisions/ADR-025-operating-flag.md").read_text(encoding="utf-8")
+        pairs = re.findall(r"`(\w+)` in `(tools/\S+?\.py)`", adr)
+        self.assertTrue(pairs, "ADR-025 names no test class")
+        for cls, path in pairs:
+            with self.subTest(cls=cls, path=path):
+                source = (root.REPO_ROOT / path).read_text(encoding="utf-8")
+                self.assertRegex(source, rf"(?m)^class {cls}\b")
 
 
 if __name__ == "__main__":
