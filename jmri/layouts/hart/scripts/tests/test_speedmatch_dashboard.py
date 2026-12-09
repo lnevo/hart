@@ -336,17 +336,18 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual((ok.status, ok.banner), ("done", None))
 
     def test_runner_simulation_matches_analyze(self):
-        # the Jython runner of PR 422 on its virtual clock (test_speedmatch_distance's harness)
+        # the Jython runner of PR 422 on its virtual clock (speedmatch_distance_fixture's harness)
         import io
         import tempfile
         from contextlib import redirect_stdout
-        import test_speedmatch_distance as td
+        import speedmatch_distance_fixture as td
+        from test_speedmatch import make_job
 
         tmp = Path(tempfile.mkdtemp())
         csvp, out, log = tmp / "bl.csv", tmp / "job.py", tmp / "run.log"
         td.loop_csv(csvp, td.analyze.LOOP)
         with redirect_stdout(io.StringIO()):
-            td.make_job.main(
+            make_job.main(
                 [
                     "steps",
                     "--loco",
