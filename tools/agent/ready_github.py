@@ -1,5 +1,3 @@
-"""make ready's PR and gate steps (wiki/projects/unowned.md, U-split-ready-land); what it does is in the map node."""
-
 from __future__ import annotations
 
 import json
