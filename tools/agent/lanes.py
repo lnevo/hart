@@ -20,8 +20,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "tools/ops", root=hartlib.root.find_root(__file__))  # why: the status build runs a copy
+hartlib.root.use("tools/agent", "tools/ops", "tools/status", root=hartlib.root.find_root(__file__))  # why: build copy
 import events  # noqa: E402
+import lane_truth  # noqa: E402
 import orient_pages  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -37,7 +38,6 @@ LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+(" + ID + r")\
 LANE_ID = events.LANE_ID
 ETA = re.compile(r"^(?:([A-Za-z]{3,9}) |(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):?(\d{2})$")
 RELATIVE = re.compile(r"^\+(\d{1,4})m$")
-MERGED_NOTE = re.compile(r"merged #\d+", re.I)  # why: tools/status/work.py ends a lane on such a note too
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
@@ -50,7 +50,7 @@ MERGED_LIMIT = 200
 PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
 RECENT = timedelta(days=1)
 NO_ETA = ("open", "running")
-ENDED = ("done", "merged", "failed")
+ENDED = lane_truth.ENDED
 CLOSE_IDLE = timedelta(hours=6)  # why: an active page whose lanes all merged this long ago is a project left open
 
 
@@ -489,7 +489,7 @@ def lane_states(
     lanes = pr_lanes(prs)
     etas: dict[tuple[str, str], tuple[str, str]] = {}  # why: the ETA and the time of its note
     branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a removal by branch only
-    ended, noted = set[tuple[str, str]](), set[tuple[str, str]]()  # why: noted: lanes only a build note started
+    ended = set[tuple[str, str]]()
     timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
     for _, ev in sorted(timed, key=lambda t: t[0]):
         key = event_key(ev, branches)
@@ -501,19 +501,18 @@ def lane_states(
             # why: a lane workflow agent's harness worktree logs no make wt event; its build note starts the lane
             if key not in lanes and key not in ended and events.note_starts_lane(ev):
                 lanes[key] = Lane(str(ev["project"]), str(ev["lane"]))
-                noted.add(key)
+        if lane_truth.clears_eta(ev):
+            etas.pop(key, None)
         if kind in ("worktree", "lane"):
             apply_lane_event(lanes, key, ev)
-            noted.discard(key)
             if str(ev.get("status") or "") in ENDED:
                 ended.add(key)
         elif kind == "merge" and not ev.get("lane_open") and not (key in lanes and lanes[key].prs):
             lanes.pop(key, None)  # why: land.py's merge event ends a lane whose PR the PR list does not show
             ended.add(key)
-    for key, (eta, given) in etas.items():
-        if key in noted and events.noted_lane_over(eta_at(eta, given), now):
-            lanes.pop(key, None)
-        elif key in lanes:
+    # why: a lane only a build note started ends by reconcile.py's lane event (lane_truth.judge), not at its ETA
+    for key, (eta, _) in etas.items():
+        if key in lanes:
             lanes[key].eta = eta
     out: dict[str, list[Lane]] = {}
     for ln in lanes.values():
@@ -695,12 +694,8 @@ def open_etas(
                 noted_at[lane_key(slug, key)] = at
             else:
                 p.own = noted
-        elif lane and (
-            (ev.get("kind") == "merge" and not ev.get("lane_open"))  # why: land.py names the lane's other open PRs
-            or (ev.get("kind") == "lane" and ev.get("status") in ENDED)
-            or (ev.get("kind") == "note" and MERGED_NOTE.search(str(ev.get("text") or "")))
-        ):
-            p.lanes.pop(key, None)
+        elif lane and (lane_truth.ends(ev) or lane_truth.clears_eta(ev)):
+            p.lanes.pop(key, None)  # why: lane_truth.ends, the rule reconcile.py closes lanes by
     for slug, p in out.items():
         # why: a note after the lane's last merge (a follow-up half) keeps its ETA
         for key in [k for k in p.lanes if (lk := lane_key(slug, k)) in gone and noted_at[lk] <= gone[lk]]:
@@ -723,7 +718,8 @@ def late_line(p: ProjectEtas, now: datetime) -> str:
     else:
         fix = f'make note PROJECT={p.project} LANE={lanes[0]} ETA=+30m TEXT="..."'
     # why: a merged lane is dropped before this line unless its PR body's first line names no project page
-    merged = f'a lane whose PR merged needs no ETA: start that PR body "Lane <id> of wiki/projects/{p.project}.md"'
+    page = "unowned" if p.project == events.UNOWNED else f"wiki/projects/{p.project}.md"  # why: unowned has no page
+    merged = f'a lane whose PR merged needs no ETA: start that PR body "Lane <id> of {page}"'
     return f"{p.project}: ETA passed ({what}); {fix}; {merged}"
 
 
@@ -761,7 +757,7 @@ def post_note(note: Note) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("known", help="exit 0 when NAME is a project page").add_argument("name")
+    sub.add_parser("known", help="exit 0 when NAME is a project page or unowned").add_argument("name")
     t = sub.add_parser("takeover", help="become the project's coordinator")
     t.add_argument("project")
     t.add_argument("--name", default="", help="the session name (default: this session's, from $CLAUDE_PID)")
@@ -778,7 +774,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         if args.cmd == "known":
-            require_project(args.name)
+            require_project(args.name, unowned=True)  # why: make wt PROJECT=unowned starts a one-off lane
             return 0
         if args.cmd == "takeover":
             slug = require_project(args.project)

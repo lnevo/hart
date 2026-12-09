@@ -113,7 +113,7 @@ const STANDING = (l) => `
 Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
 ${WORKTREE(l.id.toLowerCase())}
-- First command, once your worktree exists: ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started', laneWhat(l))} (the lane's ETA and description on the status portal). Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
+- The note in this prompt's first line is your first command. Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step. It stays there: make orient lists it under your worktree, and the sweep copies it to the main checkout when it removes the worktree. Do not copy it yourself.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - A change to an untested script adds a test for what it changed.
@@ -164,8 +164,14 @@ const startHeadPrompt = (l) => `Lane ${l.id} applies its brief to PR #${l.pr}; t
 Run gh pr view ${l.pr} --json number,headRefOid,state and gh pr diff ${l.pr} --name-only. Return pr ${l.pr}, head (the full headRefOid), every changed path, a one-line summary and left.`
 const readPr = (prompt, label) => agent(prompt, { label, phase: 'Build', schema: PR_SCHEMA })
 
+// The launch note comes first, ahead of the brief (lane HK-L5): it records the project and lane with the harness
+// worktree's folder (make note logs worktree=), so the portal and the reconciler never take the worktree for an
+// unowned lane. A build agent once read the brief first and posted no note, and its worktree showed as U-wf_<run>-<n>.
+const launchNote = (l) => `Before anything else, in the folder you start in, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started', laneWhat(l))} (the lane's ETA and description on the status portal; it ties this worktree to project ${slug}, lane ${l.id}). When you start in the main checkout, run it in your new worktree once make wt made it.
+
+`
 const build = async (l) => {
-  const r = await agent(l.brief + STANDING(l), { label: `build ${l.id}`, phase: 'Build', agentType: l.agentType, isolation: 'worktree', schema: PR_SCHEMA })
+  const r = await agent(launchNote(l) + l.brief + STANDING(l), { label: `build ${l.id}`, phase: 'Build', agentType: l.agentType, isolation: 'worktree', schema: PR_SCHEMA })
   if (shipped(r)) return r
   const found = await readPr(findPrPrompt(l), `find PR ${l.id}`)
   return shipped(found) ? { ...found, left: `build agent returned no result; PR read from GitHub. ${found.left || ''}`.trim() } : null

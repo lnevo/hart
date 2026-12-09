@@ -45,7 +45,7 @@ dependabot-batch:  ## The weekly Dependabot batch lane: lists each open Dependab
 	@python3 tools/agent/dependabot_batch.py $(if $(filter 1 yes true,$(LOG)),--log)
 
 .PHONY: notify
-notify:  ## Notify the owner only of what they must act on (decision waiting, main red twice, a guard rule blocking twice, a lane past its ETA): a portal line and one GitHub mention; DRY=1 names them only. make housekeeping runs it hourly
+notify:  ## Raise the owner alarms (main red twice, portal stale, a worktree kept over 24 h); the session the owner talks to shows each once; DRY=1 names them only. make housekeeping runs it hourly
 	@python3 tools/agent/owner_notify.py check $(if $(filter 1 yes true,$(DRY)),--dry-run)
 
 housekeeping-install:  ## Install the per-user launchd agent that runs make housekeeping in the main checkout every hour (log in ~/.cache/hart/housekeeping/)

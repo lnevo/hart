@@ -284,10 +284,13 @@ class States(unittest.TestCase):
         ]
         self.assertEqual({}, lanes.lane_states([], evs, NOW))
 
-    def test_a_build_notes_lane_ends_when_its_eta_passes_or_it_merges(self) -> None:
+    def test_a_build_notes_lane_ends_by_the_reconcilers_event_or_its_merge_not_at_its_eta(self) -> None:
+        # why: lane HK-L5: lane_truth.judge keeps a lane whose worktree is live past its ETA; reconcile.py ends it
         evs = [
             ev("note", 120, project="code-sweep", lane="S9", eta="19:30", worktree="wf_1-1"),
             ev("worktree", 100, branch="worktree-wf_1-1", status="done"),  # why: the sweep, unmapped
+            ev("lane", 20, project="code-sweep", lane="S9", status="done", source="reconcile"),
+            ev("note", 110, project="code-sweep", lane="S4", eta="19:40", worktree="wf_1-2"),
             ev("note", 90, project="code-sweep", lane="S8", eta="21:00", worktree="wf_1-1"),
             ev("merge", 60, project="code-sweep", lane="S8", pr=41),
             ev("note", 30, project="code-sweep", lane="S8", eta="21:30", text="review done", worktree="wf_1-1"),
@@ -299,7 +302,30 @@ class States(unittest.TestCase):
         ]
         found = {ln.id: (ln.state, ln.eta) for ln in lanes.lane_states([], evs, NOW)["code-sweep"]}
         # why: S5 has a make wt event, so its passed ETA shows it late; S7's merge names another open PR
-        self.assertEqual(found, {"S5": ("running", "19:30"), "S6": ("running", "21:00"), "S7": ("running", "21:00")})
+        want = {"S5": ("running", "19:30"), "S6": ("running", "21:00"), "S7": ("running", "21:00")}
+        self.assertEqual(found, want | {"S4": ("running", "19:40")}, "S4: past its ETA, no end event yet")
+
+    def test_an_eta_the_reconciler_cleared_is_gone_from_the_lane_and_the_late_list(self) -> None:
+        evs = [
+            ev("worktree", 120, project="code-sweep", lane="S5"),
+            ev("note", 110, project="code-sweep", lane="S5", eta="19:00", worktree="wf_1-1"),
+            ev("note", 5, project="code-sweep", lane="S5", eta_cleared="19:00", source="reconcile"),
+        ]
+        found = {ln.id: (ln.state, ln.eta) for ln in lanes.lane_states([], evs, NOW)["code-sweep"]}
+        self.assertEqual(found, {"S5": ("running", "")})
+        self.assertEqual(lanes.open_etas(evs, NOW), {})
+
+    def test_the_late_line_for_unowned_names_no_project_page(self) -> None:
+        p = lanes.ProjectEtas(
+            "unowned",
+            lanes=lanes.open_etas([ev("note", 90, project="unowned", lane="U-7", eta="19:00")], NOW)["unowned"].lanes,
+        )
+        line = lanes.late_line(p, NOW)
+        self.assertIn('"Lane <id> of unowned"', line)
+        self.assertNotIn("wiki/projects/unowned.md", line)
+
+    def test_make_wt_takes_project_unowned(self) -> None:
+        self.assertEqual(lanes.main(["known", "unowned"]), 0)
 
     def test_a_merge_event_leaves_a_lane_the_pr_list_shows(self) -> None:
         prs = [pr(41, "Lane S8 of code-sweep")]
