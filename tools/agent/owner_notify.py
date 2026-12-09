@@ -204,7 +204,7 @@ def shown_file(session: str, folder: Path | None = None) -> Path:
     return base / (re.sub(r"[^\w.-]", "_", session)[:120].lstrip(".") or "unknown")
 
 
-def main_checkout(here: Path = Path(__file__).resolve().parents[2]) -> Path:
+def main_checkout(here: Path = hartlib.root.REPO_ROOT) -> Path:
     # why: the sweep lists the main checkout's .claude/worktrees/; this file may run from a worktree inside it
     parts = here.parts
     cut = next((i for i in range(len(parts) - 1) if parts[i : i + 2] == (".claude", "worktrees")), len(parts))
