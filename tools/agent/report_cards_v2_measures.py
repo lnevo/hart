@@ -309,36 +309,41 @@ def machine(root: Path) -> dict[str, float]:
         t = time.monotonic()
         run(["python3", "tools/ops/orient.py", "--short"], root, timeout=60)
         times.append(time.monotonic() - t)
-    main = Path(run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root).strip()).parent
     return {
         "orient_seconds": statistics.median(times),
         # why: recorded unscored (decision 2 of wiki/projects/housekeeping-rest.md); many live lanes are no leftover
         "worktrees_live": capacity.worktrees_live(lambda *a: (0, run(["git", *a], root))) or 0,
-        **housekeeping(root, main, datetime.now(UTC)),
+        **housekeeping(root, datetime.now(UTC)),
         **memory(root),
     }
 
 
-def housekeeping(root: Path, main: Path, now: datetime) -> dict[str, float]:
+def housekeeping(root: Path, now: datetime) -> dict[str, float]:
     # why: a read that fails leaves its measure out, so the card is incomplete rather than clean
     got: dict[str, float] = {}
     entries = sweep_entries(root)
     if entries is not None:
         got["worktree_leftovers"] = worktree_leftovers(entries, now)
-    got["progress_leftovers"] = progress_leftovers(main / ".claude/progress", now)
+    progress = progress_leftovers(root, now)
+    if progress is not None:
+        got["progress_leftovers"] = progress
     got.update(reconcile_counts(root))
     got["questions_unprompted"] = questions_unprompted(now)
     return got
 
 
 def sweep_entries(root: Path) -> list[Any] | None:
-    raw = run(["python3", "tools/agent/worktrees.py", "sweep", "--dry-run", "--json", "--keep", str(root)], root, 300)
+    # why: a sweep that skipped (no gh) or left a submodule out reports too few entries, so it is no measure
     try:
-        entries = json.loads(raw)["entries"]
-    except (ValueError, KeyError, TypeError):
-        entries = None
-    if not isinstance(entries, list):
-        print("worktree_leftovers: not measured: the sweep's --json report did not read", file=sys.stderr)
+        raw = run(
+            ["python3", "tools/agent/worktrees.py", "sweep", "--dry-run", "--json", "--keep", str(root)], root, 300
+        )
+        report = json.loads(raw)
+        entries, whole = report["entries"], report.get("complete")
+    except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):
+        entries, whole = None, False
+    if not isinstance(entries, list) or whole is not True:
+        print("worktree_leftovers: not measured: the sweep did not read every worktree", file=sys.stderr)
         return None
     return entries
 
@@ -363,15 +368,20 @@ def _when(raw: Any) -> datetime | None:
     return got if got.tzinfo else got.replace(tzinfo=UTC)
 
 
-def progress_leftovers(folder: Path, now: datetime) -> int:
-    return sum(1 for f in progress_prune.progress_files(folder) if now - f.changed > progress_prune.STALE)
+def progress_leftovers(root: Path, now: datetime) -> int | None:
+    # why: the prune's own dry run is its rule (stale_after, names in use, active pages), so a kept file is no leftover
+    try:
+        lines = progress_prune.prune(dry_run=True, now=now, repo=root)
+    except progress_prune.PruneError as err:
+        print(f"progress_leftovers: not measured: {err}", file=sys.stderr)
+        return None
+    return sum(1 for line in lines if line.startswith(("would archive ", "left ")))
 
 
 def reconcile_counts(root: Path) -> dict[str, float]:
-    raw = run(["python3", "tools/agent/reconcile.py", "--dry-run", "--json"], root, 300)
     try:
-        counts = json.loads(raw)
-    except ValueError:
+        counts = json.loads(run(["python3", "tools/agent/reconcile.py", "--dry-run", "--json"], root, 300))
+    except (subprocess.TimeoutExpired, ValueError):
         counts = {}
     got: dict[str, float] = {}
     for key in ("stale_rows", "passed_etas"):

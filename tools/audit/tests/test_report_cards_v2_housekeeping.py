@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,7 @@ import report_cards_page as page  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 import worktree_rules  # noqa: E402
+import worktrees  # noqa: E402
 
 NOW = datetime(2026, 12, 9, 15, 0, tzinfo=UTC)
 LEFTOVERS = ("worktree_leftovers", "progress_leftovers", "stale_rows", "passed_etas", "questions_unprompted")
@@ -66,32 +68,70 @@ class WorktreeLeftovers(TempCase):
         self.assertEqual([e["path"] for e in found], [str(stray)])
         self.assertEqual(m2.worktree_leftovers(found, NOW), 1)
 
-    def test_a_sweep_report_that_does_not_read_is_not_measured(self) -> None:
-        with mock.patch.object(m2, "run", return_value="not json"):
+    def test_a_sweep_report_that_does_not_read_or_is_partial_is_not_measured(self) -> None:
+        kept = [entry("kept", "x", NOW)]
+        for raw in ("not json", json.dumps({"lines": [], "entries": kept}), self.report(kept, False)):
+            with mock.patch.object(m2, "run", return_value=raw):
+                self.assertIsNone(m2.sweep_entries(self.tmp))
+        with mock.patch.object(m2, "run", side_effect=subprocess.TimeoutExpired("sweep", 300)):
             self.assertIsNone(m2.sweep_entries(self.tmp))
-        with mock.patch.object(m2, "run", return_value=json.dumps({"lines": [], "entries": [entry("kept", "x", NOW)]})):
+        with mock.patch.object(m2, "run", return_value=self.report(kept, True)):
             self.assertEqual(len(m2.sweep_entries(self.tmp) or []), 1)
+
+    def report(self, entries: list, whole: bool) -> str:
+        return json.dumps({"lines": [], "entries": entries, "complete": whole})
+
+    def test_a_skipped_sweep_or_a_left_submodule_is_not_complete(self) -> None:
+        with mock.patch.object(worktrees.shutil, "which", return_value=None):
+            lines = worktrees.sweep(dry_run=True)
+        self.assertEqual(lines, ["worktree sweep skipped: gh is not installed"])
+        self.assertFalse(worktrees.complete(lines))
+        timed_out = "left this submodule for the next sweep: a git call timed out [submodule x]"
+        self.assertFalse(worktrees.complete([timed_out]))
+        self.assertTrue(worktrees.complete(["kept /x/.claude/worktrees/t (stray): look", "no merged worktrees"]))
 
 
 class ProgressLeftovers(TempCase):
-    def test_files_and_folders_over_a_day_count_and_archive_dotfiles_and_fresh_ones_do_not(self) -> None:
-        self.plant("old-lane.md", timedelta(days=2))
-        self.plant("mockups/a.json", timedelta(days=3))
-        self.aged(self.tmp / "mockups", timedelta(days=3))
-        self.plant("archive/2026-12-01/x.md", timedelta(days=9))
-        self.aged(self.tmp / "archive", timedelta(days=9))
-        self.plant(".dash", timedelta(days=9))
-        self.plant("hk-live.md", timedelta(minutes=5))
-        self.assertEqual(m2.progress_leftovers(self.tmp, NOW), 2)
+    def setUp(self) -> None:
+        super().setUp()
+        self.main = self.tmp / "repo"
+        (self.main / "wiki/projects").mkdir(parents=True)
+        (self.main / ".claude/agents").mkdir(parents=True)
+        git = ["git", "-C", str(self.main), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run([*git, "init", "-q", "-b", "main"], check=True, capture_output=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True, capture_output=True)
+        self.progress = self.main / ".claude/progress"
+        self.progress.mkdir()
+        prune = m2.progress_prune
+        for name, value in (("open_pr_branches", lambda main: {"pr-lane"}), ("merged_prs", lambda *a, **k: None)):
+            patch = mock.patch.object(prune, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def plant(self, rel: str, age: timedelta) -> None:
-        path = self.tmp / rel
+        path = self.progress / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("x", encoding="utf-8")
         self.aged(path, age)
 
+    def test_an_open_prs_file_or_a_handoff_under_two_days_is_kept_so_no_leftover(self) -> None:
+        self.plant("old-lane.md", timedelta(hours=30))
+        self.plant("pr-lane.md", timedelta(hours=30))
+        self.plant("coordinator-handoff.md", timedelta(hours=30))
+        self.plant("old-handoff.md", timedelta(days=3))
+        self.plant("hk-live.md", timedelta(minutes=5))
+        self.plant("archive/2026-12-01/x.md", timedelta(days=9))
+        self.assertEqual(m2.progress_leftovers(self.main, NOW), 2)
+
+    def test_open_prs_that_do_not_read_leave_the_measure_out(self) -> None:
+        self.plant("old-lane.md", timedelta(hours=30))
+        offline = m2.progress_prune.PruneError("gh pr list failed: offline")
+        with mock.patch.object(m2.progress_prune, "open_pr_branches", side_effect=offline):
+            self.assertIsNone(m2.progress_leftovers(self.main, NOW))
+
     def test_no_progress_folder_is_no_leftover(self) -> None:
-        self.assertEqual(m2.progress_leftovers(self.tmp / "missing", NOW), 0)
+        self.progress.rmdir()
+        self.assertEqual(m2.progress_leftovers(self.main, NOW), 0)
 
 
 class ReconcileCounts(TempCase):
@@ -105,6 +145,8 @@ class ReconcileCounts(TempCase):
         for got in (raw, "", "[1]"):
             with mock.patch.object(m2, "run", return_value=got):
                 self.assertEqual(m2.reconcile_counts(self.tmp), {})
+        with mock.patch.object(m2, "run", side_effect=subprocess.TimeoutExpired("reconcile", 300)):
+            self.assertEqual(m2.reconcile_counts(self.tmp), {})
 
 
 class QuestionsUnprompted(TempCase):
