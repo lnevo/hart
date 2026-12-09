@@ -490,6 +490,24 @@ desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/
 # it reads every tracked .py as text (check_data_readers.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
+# The domain boundaries of ADR-044: an import or repo path string that reaches into another domain's unpublished
+# files fails unless the starting list holds it; a listed one that no longer occurs fails, and the list may not grow
+# against the base commit (tools/audit/ratchet_base.py). It also runs domains.py's check, so every PR kind runs both.
+[[step]]
+name = "boundaries"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_boundaries.py"]
+domain = "extras"
+label = "check_boundaries"
+desc = "Audit (ADR-044): each tracked CPython or Jython .py file's imports of repo modules (resolved against its folder, hartlib.root.use folders and hartlib) and string literals naming a tracked path or a one-domain folder; a reach into another domain fails unless the target is Core, published in domains.toml, a Factory read, or a row of boundaries_baseline.csv. A row no longer seen fails, the list may not grow against the base commit, a hartlib import in a script that imports jmri or java fails, and domains.problems() runs. --list prints today's crossings."
+inputs = [
+  { path = "tools/pipeline/map", label = "domains.toml", side = "check" },
+  { path = "tools/audit/boundaries_baseline.csv", label = "starting list", side = "check" },
+]
+# it reads every tracked .py file
+quiet_inputs = ["**/*.py"]
+
 # No new railroad data typed into code (owner, 2026-11-26: anything kept by hand goes in a CSV read through hartlib):
 # measured against the base commit (tools/audit/ratchet_base.py), a table of railroad names may not be added and a table
 # that is not a code setting may not grow. The names come from the CSV masters entities.csv names (hartlib.hand_tables).
