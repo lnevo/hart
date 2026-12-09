@@ -2,7 +2,9 @@
 
 Status: active
 
-Goal: Housekeeping stops swinging on the agent experience card and stops needing manual cleanup rounds. The card scores leftovers, not work in flight, and the tools clear every leftover kind on their own.
+Goal: Housekeeping stops needing the owner or a cleanup round. Worktrees, dashboard rows, ETAs, owner questions and the unowned project all close from what is true (PR state, worktree, live session), not from an agent remembering to close them. The card scores what is left over, not work in flight.
+
+The owner's words (2026-12-09): "Dashboards don't get cleaned, ETAs go stale, worktrees are left behind. Open questions fail to prompt." and "the last running unowned job should close the project if it's open and the next should reopen it." 
 
 ## Why
 
@@ -15,10 +17,18 @@ The advisor (Fable, 2026-12-09) found that the sweep already handles old locks, 
 - Nothing sees stray files in `.claude/worktrees/` (`le-l6-static.log`, 11-27).
 - The sweep's "kept" lines go only to the hourly log.
 
+### Common cause (advisor, second pass)
+
+Anything opens a state (a worktree, note, ETA, chat question); only a second step by the same actor closes it. When the agent dies, forgets, or the key does not match (lane ids with hyphens were cut short until #2018; #2009 has no merge event), the state stays open. Three readers (`work.py`, `lanes.py`, `owner_notify.py`) each replay events with their own rules. The worktree sweep is the one part that reads ground truth, and it mostly works.
+
+Today's questions: `make ask` refuses a project without a page, so unowned work cannot ask; the only channel is an hourly GitHub issue comment; orient lists answers, not waiting questions. Four asks were ever recorded.
+
 ## Owner decisions (2026-12-09)
 
 1. A merged worktree with uncommitted changes, 24 hours after merge: save the changes to `refs/rescue/<topic>` and a patch in `.claude/progress/archive/`, print a line naming both, then remove the worktree.
 2. The live worktree count leaves the card. It is recorded unscored and shown in `make capacity` and `orient`.
+3. When the unowned project closes, the portal shows it as done (not blue, which means running) until the end of the day, then hides it. The next one-off reopens it as running.
+4. A question waiting for the owner reaches them in the Claude session they are talking to, as a multiple-choice prompt, not through GitHub ("Ask me here. GitHub sucks for this"). The portal's Needs attention shows only questions waiting for an answer (owner, 2026-12-06).
 
 ## Lanes
 
@@ -26,7 +36,10 @@ The advisor (Fable, 2026-12-09) found that the sweep already handles old locks, 
 |---|---|---|---|---|
 | HK-L1 | Sweep reports and clears every kind: `sweep --json` gives each kept entry a reason code and a `since` time; list stray entries in `.claude/worktrees/`; apply decision 1 (rescue ref and patch, then remove; never lose work, never touch a locked live session); send "kept over 24 h" through `owner_notify.py check`. Files: `tools/agent/worktrees.py`, `worktree_rules.py`, `housekeeping.py`, keeping `worktrees.py` under its size limit. Tests: `test_worktrees*`, `test_housekeeping.py` | process-engineer | | |
 | HK-L2 | Progress prune takes folders: archive a folder over a day old that no name in use protects, by the same move-never-delete rule as files. File: `tools/agent/progress_prune.py`; its test module | process-engineer | | |
-| HK-L3 | Measure and rubric, after L1 and L2 land: `worktree_leftovers` (entries the sweep marks kept, or waiting over 24 h past `since`, plus stray entries) bands `[[0,10],[1,9],[3,7],[6,5]]`; `progress_leftovers` (any file or folder over a day old, not `archive` or dotfiles, the prune's own rule) bands `[[0,10],[3,9],[10,7]]`; `worktrees_live` recorded unscored and shown in `make capacity` or `orient`. New rubric hash; old points keep theirs; confirm `score()` handles the dropped `worktrees` key; `report_cards_page.py check` passes; note the change in `wiki/report-cards.md` | process-engineer | | |
+| HK-L4 | Reconciler: one pure rule (row plus truth gives state and reason) in new `tools/status/lane_truth.py`, and new `tools/agent/reconcile.py` that writes lane-end, ETA-clear and unowned open/close events. Run by the Makefile `housekeeping` target (hourly), after a land, and at session start. Closes nothing if GitHub cannot be read; a fresh worktree under 1 h stays open. Unowned rule: a lane is open while it has a carrier (an open PR on an agent branch with no page Lane line; an unclaimed worktree with commits ahead, changes, a live lock or process, or under 1 h old; a note row whose ETA has not passed and whose session lives). First carrier writes `project unowned status=running`; when the last lane loses its carrier, each lane gets a lane-end event with a reason, ETAs clear, and `project unowned status=done` is written. Three or more unowned lanes from one session make orient suggest a project page, never require one | process-engineer | | |
+| HK-L6 | Questions: `make ask` accepts unowned; a name-check failure is kept and flagged, not dropped; a page's "Waiting on the owner" items become asks; orient and a UserPromptSubmit hook list waiting questions to the session the owner is talking to, which asks them with AskUserQuestion (multiple choice, recommended first); the GitHub issue notice is no longer used for questions; Needs attention on the portal shows only waiting questions. Files: `tools/agent/decisions.py`, its orient caller, the hook, dashboard `SKILL.md` | process-engineer | | |
+| HK-L5 | Readers, after HK-L4 and HK-L1: `work.py`, `unowned.py`, `lanes.py` and `owner_notify.py` use `lane_truth` and drop their own copies; closed unowned shows done until end of day (decision 3); orient advice no longer names a missing `wiki/projects/unowned.md`; `make wt PROJECT=unowned` allowed; a lane workflow's worktree records its project lane at launch | process-engineer | | |
+| HK-L3 | Measure and rubric, last, after the others land. Also `stale_rows` (open rows with no carrier over 1 h), `passed_etas` (open ETAs over 30 min past), each `[[0,10],[1,9],[3,7],[6,5]]`; `questions_unprompted` (waiting over 1 h with no prompt shown) `[[0,10],[1,8],[3,5]]`. Each is the reconciler's dry-run count. Then: `worktree_leftovers` (entries the sweep marks kept, or waiting over 24 h past `since`, plus stray entries) bands `[[0,10],[1,9],[3,7],[6,5]]`; `progress_leftovers` (any file or folder over a day old, not `archive` or dotfiles, the prune's own rule) bands `[[0,10],[3,9],[10,7]]`; `worktrees_live` recorded unscored and shown in `make capacity` or `orient`. New rubric hash; old points keep theirs; confirm `score()` handles the dropped `worktrees` key; `report_cards_page.py check` passes; note the change in `wiki/report-cards.md` | process-engineer | | |
 
 ## Done
 
