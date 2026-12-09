@@ -1145,7 +1145,7 @@ runner = "check"
 cmd = ["python3", "tools/audit/check_ruff.py"]
 domain = "extras"
 label = "check_ruff"
-desc = "Ruff over every .py file: the lint rules ruff.toml selects, and the format check on the CPython files (python_scope.py: not the Jython); the edit hook runs it on each edited file and formats it."
+desc = "Ruff over every .py file: the lint rules ruff.toml selects, the format check on the CPython files (python_scope.py: not the Jython), and the lint ratchet (lint_ratchet.py: the code card's complex, args and swallowed counts per changed file may not rise against the base commit); the edit hook runs it on each edited file and formats it."
 # the CPython file list comes from ruff.toml's excludes and Jython ignores and mypy.ini's exclude
 quiet_inputs = ["mypy.ini"]
 # ruff is a program, not Python: what it reads

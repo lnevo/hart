@@ -8,7 +8,6 @@ import json
 import os
 import re
 import subprocess
-import tempfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,11 +20,12 @@ hartlib.root.use("tools/audit")
 import check_habits  # noqa: E402
 import check_py_sizes  # noqa: E402
 import check_ruff  # noqa: E402
+import lint_ratchet  # noqa: E402
 import python_scope  # noqa: E402
 
 CACHE = Path(os.environ.get("HART_REPORT_CARDS_CACHE") or Path.home() / ".cache" / "hart" / "report-cards")
 KINDS = (".py", ".js", ".sh")
-RUFF_RULES = ("C901", "PLR0912", "PLR0913", "PLR0915", "BLE001", "E722", "S110")
+RUFF_RULES = lint_ratchet.RULES
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test_", re.M)
 
 
@@ -128,32 +128,16 @@ def ruff_binary(root: Path) -> Path:
 
 
 def ruff_counts(ruff: Path, texts: Mapping[str, str]) -> dict[str, dict[str, int]]:
-    counts: dict[str, dict[str, int]] = {key: {} for key in texts}
-    if not texts:
-        return counts
-    with tempfile.TemporaryDirectory(prefix="report-cards-") as tmp:
-        names = {}
-        for n, (key, text) in enumerate(texts.items()):
-            name = Path(tmp) / f"f{n}.py"
-            name.write_text(text, encoding="utf-8")
-            names[str(name)] = key
-        argv = [str(ruff), "check", "--isolated", "--no-cache", "--exit-zero", "--output-format", "json"]
-        argv += ["--target-version", "py313", "--select", ",".join(RUFF_RULES), tmp]
-        done = subprocess.run(argv, capture_output=True, text=True, check=False)
-        if done.returncode != 0:
-            raise MeasureError(f"ruff answered {done.returncode}: {done.stderr.strip()[:400]}")
-        for item in json.loads(done.stdout or "[]"):
-            code = item.get("code")
-            found = names.get(item.get("filename", ""))
-            if code in RUFF_RULES and found is not None:
-                counts[found][code] = counts[found].get(code, 0) + 1
-    return counts
+    try:
+        return lint_ratchet.counts(ruff, texts, RUFF_RULES)
+    except lint_ratchet.LintError as err:
+        raise MeasureError(str(err)) from err
 
 
 def code_version() -> str:
     # why: a change to any code that measures a file, or to the ruff rules, must miss the old cache entries
     digest = hashlib.sha1(" ".join(RUFF_RULES).encode())
-    for module in (check_habits, check_py_sizes, python_scope):
+    for module in (check_habits, check_py_sizes, python_scope, lint_ratchet):
         digest.update(Path(module.__file__).read_bytes())
     digest.update(Path(__file__).read_bytes())
     return digest.hexdigest()[:12]
