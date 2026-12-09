@@ -33,9 +33,9 @@ wt-sweep:  ## Remove agent worktrees whose PR is merged
 	python3 tools/agent/worktrees.py sweep
 
 .PHONY: housekeeping housekeeping-install housekeeping-uninstall reconcile
-housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then make reconcile; DRY=1 names them only. The launchd agent runs it hourly
+housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then make reconcile (its failure does not change the exit code); DRY=1 names them only. The launchd agent runs it hourly
 	@rc=0; python3 tools/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run) || rc=$$?; \
-	python3 tools/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run) || rc=$$?; exit $$rc
+	python3 tools/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make reconcile' >&2; exit $$rc
 
 reconcile:  ## Close lane rows, passed ETAs and the unowned project from ground truth (PRs, worktrees, live sessions) with lane-end, ETA-clear and project events; DRY=1 prints what it would write and the stale_rows and passed_etas counts. Closes nothing when GitHub cannot be read
 	@python3 tools/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run)

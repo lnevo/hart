@@ -60,6 +60,35 @@ def new_repo(base: Path) -> Path:
     return repo
 
 
+PYTHON3_SHIM = """#!/bin/sh
+echo "$*" >> "$SHIM_LOG"
+case "$1" in
+  tools/agent/land.py) exit "${RC_land:-0}" ;;
+  tools/agent/housekeeping.py) exit "${RC_housekeeping:-0}" ;;
+  tools/agent/reconcile.py) exit "${RC_reconcile:-0}" ;;
+esac
+exit 99
+"""
+
+
+def run_recipe(case: unittest.TestCase, args: list[str], codes: dict[str, int]) -> tuple[int, list[str]]:
+    recipe = subprocess.run(
+        ["make", "--no-print-directory", "-n", "-C", str(ROOT), *args], check=True, capture_output=True, text=True
+    ).stdout
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        shim = base / "python3"
+        shim.write_text(PYTHON3_SHIM)
+        shim.chmod(0o755)
+        log = base / "calls.log"
+        env = {**os.environ, "PATH": f"{base}{os.pathsep}{os.environ['PATH']}", "SHIM_LOG": str(log)}
+        env.update({"RC_" + script.removesuffix(".py"): str(code) for script, code in codes.items()})
+        done = subprocess.run(["sh", "-c", recipe], cwd=base, env=env, capture_output=True, text=True)
+        calls = log.read_text().splitlines() if log.exists() else []
+    case.assertNotIn(99, [done.returncode], done.stderr)
+    return done.returncode, calls
+
+
 class Branches(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -394,10 +423,24 @@ class AfterWait(unittest.TestCase):
         self.assertIn("not run", lines[-1], lines)
 
     def test_make_land_wait_sweeps_only_after_a_merged_and_green_wait(self) -> None:
-        recipe = subprocess.run(
-            ["make", "-n", "-C", str(ROOT), "land-wait", "PR=5"], capture_output=True, text=True, check=True
-        ).stdout
-        self.assertIn("tools/agent/land.py 5 --wait && python3 tools/agent/housekeeping.py landed 5", recipe)
+        for land in (1, 4, 5):
+            with self.subTest(land=land):
+                rc, calls = run_recipe(self, ["land-wait", "PR=5"], {"land.py": land})
+                self.assertEqual(rc, land)
+                self.assertEqual(calls, ["tools/agent/land.py 5 --wait"])
+        rc, calls = run_recipe(self, ["land-wait", "PR=5"], {})
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            calls,
+            ["tools/agent/land.py 5 --wait", "tools/agent/housekeeping.py landed 5", "tools/agent/reconcile.py"],
+        )
+
+    def test_make_land_wait_keeps_the_sweep_code_when_reconcile_fails(self) -> None:
+        for codes, want in (({"reconcile.py": 3}, 0), ({"housekeeping.py": 2, "reconcile.py": 3}, 2)):
+            with self.subTest(codes=codes):
+                rc, calls = run_recipe(self, ["land-wait", "PR=5"], codes)
+                self.assertEqual(rc, want)
+                self.assertEqual(calls[-1], "tools/agent/reconcile.py")
 
 
 class FastForward(unittest.TestCase):
@@ -653,9 +696,25 @@ class MakeTargets(unittest.TestCase):
             ["make", "--no-print-directory", "-n", "-C", str(ROOT), *args], check=True, capture_output=True, text=True
         ).stdout.strip()
 
+    def test_housekeeping_runs_the_sweep_then_reconcile(self) -> None:
+        for extra, flag in (([], ""), (["DRY=1"], " --dry-run")):
+            with self.subTest(extra=extra):
+                rc, calls = run_recipe(self, ["housekeeping", *extra], {})
+                self.assertEqual(rc, 0)
+                self.assertEqual(calls, [f"tools/agent/housekeeping.py run{flag}", f"tools/agent/reconcile.py{flag}"])
+
+    def test_housekeeping_keeps_its_own_exit_code(self) -> None:
+        for codes, want in (
+            ({"housekeeping.py": 2}, 2),
+            ({"reconcile.py": 3}, 0),
+            ({"housekeeping.py": 2, "reconcile.py": 3}, 2),
+        ):
+            with self.subTest(codes=codes):
+                rc, calls = run_recipe(self, ["housekeeping"], codes)
+                self.assertEqual(rc, want)
+                self.assertEqual(calls, ["tools/agent/housekeeping.py run", "tools/agent/reconcile.py"])
+
     def test_the_targets_call_housekeeping_py(self) -> None:
-        self.assertEqual(self.dry("housekeeping"), "python3 tools/agent/housekeeping.py run")
-        self.assertEqual(self.dry("housekeeping", "DRY=1"), "python3 tools/agent/housekeeping.py run --dry-run")
         self.assertEqual(self.dry("housekeeping-install"), "python3 tools/agent/housekeeping.py install")
         self.assertEqual(self.dry("housekeeping-uninstall"), "python3 tools/agent/housekeeping.py uninstall")
 
