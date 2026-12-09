@@ -267,7 +267,7 @@ collect() {
     (( rc == 0 )) || echo "tools/ci/job_summary.py exited $rc: no job table or annotations on the run page" >&2
   fi
 }
-# A unit test never inherits the variables tools/ci/unit_env.py lists (GitHub's event variables, CHECK_BASE,
+# A unit test never inherits the variables tools/ci/unit_env.py lists (GitHub's event variables,
 # HART_PR_BODY, HART_TABLES): it runs with the same values on the Mac, a pull request's run and main's push run.
 UNIT_UNSET=()
 if ! unit_cleared="$(python3 tools/ci/unit_env.py)" || [[ -z "$unit_cleared" ]]; then

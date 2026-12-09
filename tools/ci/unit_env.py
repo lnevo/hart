@@ -13,7 +13,6 @@ CLEARED = (
     "GITHUB_HEAD_REF",
     "GITHUB_BASE_REF",
     "HART_PR_BODY",
-    "CHECK_BASE",
     "HART_TABLES",
 )
 

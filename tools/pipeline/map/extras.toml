@@ -813,7 +813,7 @@ label = "unit_env.py"
 kind = "generator"
 status = "live"
 path = "tools/ci/unit_env.py"
-desc = "The variables a unit test never inherits: GitHub's event variables (GITHUB_ACTIONS, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_REF, GITHUB_HEAD_REF, GITHUB_BASE_REF), HART_PR_BODY, CHECK_BASE and HART_TABLES. Every unit-test launcher clears them (check.sh's unit jobs, docs_checks.sh, make test, random_order.py, data_tests.py, github_parity.py), so a test reads the same values on the Mac, on a pull request's run and on main's push run; a test that depends on one sets it itself. The checks and guards that read them in CI are not unit tests and keep them. With no argument it prints the names, one per line, for the shell launchers."
+desc = "The variables a unit test never inherits: GitHub's event variables (GITHUB_ACTIONS, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_REF, GITHUB_HEAD_REF, GITHUB_BASE_REF), HART_PR_BODY and HART_TABLES. CHECK_BASE stays: CI's depth-limited checkout has no merge base, so the whole-repo ratchet tests need the one check.yml sets, on every event alike. Every unit-test launcher clears them (check.sh's unit jobs, docs_checks.sh, make test, random_order.py, data_tests.py, github_parity.py), so a test reads the same values on the Mac, on a pull request's run and on main's push run; a test that depends on one sets it itself. The checks and guards that read them in CI are not unit tests and keep them. With no argument it prints the names, one per line, for the shell launchers."
 links = [
   { to = "tools/check.sh", label = "unit jobs' env" },
 ]
