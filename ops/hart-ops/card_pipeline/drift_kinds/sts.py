@@ -6,13 +6,11 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from drift_kinds.core import Side, compare, copy_path, rel
+from drift_kinds.core import Side, copy_path, rel
 
-from car_fields import seed_helpers
-from car_live_sts import LiveCar, LiveStsError, sts_cars_want
-from car_paths import FINAL_DIR
-from car_records import CarRow
-from car_repo import MERGED, METADATA, read_queue, read_rows, row_id
+from car_live_sts import LiveCar, LiveStsError, compared_remarks, live_sts_diffs, sent_to_sts, sts_cars_want
+from car_records import CarRow, QueueItem
+from car_repo import read_queue, read_rows
 from hartlib.root import use
 
 use("ops/hart-ops/sts")
@@ -20,36 +18,13 @@ import sts_snapshot  # noqa: E402
 
 STS_SNAPSHOT = sts_snapshot.SNAPSHOT_DIR
 CAR_NOTE = (
-    "compared: reporting marks (road and number) and remarks (type and length, as the seed writes them); "
-    "car code is not compared (the seed derives it from type, class and its config); "
-    "location, load, status and destination are session state"
+    "compared with the car master directly, not through the STS seed: any master car may be in STS, and an STS car "
+    "the master lacks is listed; a master car is missing only when car_queue.csv sends it to STS (a new car, or a "
+    "row with no sts date: bin/cars publish sends those); remarks are compared as bin/cars publish writes them "
+    "(<Type> <length>ft) for the STS cars whose remarks have that form; car code is not compared; location, load, "
+    "status and destination are session state; STS remarks in another form, not compared: {other}"
 )
-READY_NOTE = (
-    "; a master car is expected in STS only when the seed or bin/cars publish sends it: a photo in CarImagesFinal "
-    "(generate_hart_seed.roster_ids_with_final_images), a row of sts_added_cars.csv, or a car_queue.csv row not yet "
-    "sent (the photo test reads the repo's image_metadata.csv, merged roster and CarImagesFinal, not the seed's "
-    "inputs); master cars not ready for STS and left out: {n}"
-)
-PassengerTypes = Callable[[], tuple[frozenset[str] | None, str]]
-ReadyIds = Callable[[], tuple[frozenset[str] | None, str]]
-
-
-def seed_passenger_types() -> tuple[frozenset[str] | None, str]:
-    gen, why = seed_helpers()
-    return (None, why or "") if gen is None else (frozenset(gen.PASSENGER_TYPES), "")
-
-
-# why: cars not ready for STS stay out of it (owner); the seed and bin/cars publish decide which go there
-def seed_ready_ids() -> tuple[frozenset[str] | None, str]:
-    gen, why = seed_helpers()
-    if gen is None:
-        return None, why or ""
-    if not FINAL_DIR.is_dir():
-        return None, f"{rel(FINAL_DIR)} is missing: the seed sends only the cars with a photo there"
-    photos = gen.roster_ids_with_final_images(METADATA, FINAL_DIR, MERGED)
-    added = gen.load_added_cars(MERGED.parent)
-    queued = {q["roster_id"] for q in read_queue() if not q["sts"]}
-    return frozenset(photos | set(added) | queued), ""
+Queue = Callable[[], list[QueueItem]]
 
 
 def not_compared(kind: str, path: Path, note: str) -> Side:
@@ -87,21 +62,10 @@ def master_side(snapshot: Path, kind: str, master: Path, key: str) -> Side:
     return side
 
 
-def car_side(
-    snapshot: Path,
-    rows: list[CarRow],
-    passenger_types: PassengerTypes = seed_passenger_types,
-    ready_ids: ReadyIds = seed_ready_ids,
-) -> Side:
+def car_side(snapshot: Path, rows: list[CarRow], queue: Queue = read_queue) -> Side:
     path = snapshot / "cars.json"
     if not path.is_file():
         return not_compared("car", path, "cars.json is missing: make sts-snapshot writes it")
-    passengers, why = passenger_types()
-    if passengers is None:
-        return not_compared("car", path, f"cannot load the sts-helpers seed for its passenger types: {why}")
-    ready, why = ready_ids()
-    if ready is None:
-        return not_compared("car", path, f"cannot tell which master cars go to STS: {why}")
     try:
         body = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(body, list):
@@ -109,16 +73,19 @@ def car_side(
         live = [LiveCar.from_api(car, rel(path)) for car in body]
     except (OSError, ValueError, LiveStsError) as err:
         return not_compared("car", path, f"cannot read {rel(path)}: {err}")
-    tool: dict[str, dict[str, str]] = {}
+    seen: set[str] = set()
     duplicates = []
     for car in live:
-        if car.reporting_marks in tool or not car.reporting_marks:
+        if car.reporting_marks in seen or not car.reporting_marks:
             duplicates.append(car.reporting_marks or "(no id)")
-        tool.setdefault(car.reporting_marks, {"remarks": car.remarks})
-    tool.pop("", None)
-    want = sts_cars_want([r for r in rows if row_id(r) in ready], passengers)
-    side = compare("car", "STS cars", path, want, (tool, sorted(duplicates)), {"remarks": "remarks"})
-    side.note = CAR_NOTE + READY_NOTE.format(n=len(sts_cars_want(rows, passengers)) - len(want))
+        seen.add(car.reporting_marks)
+    seen.discard("")
+    other = compared_remarks(live)[1]
+    side = Side("car", "STS cars", rel(path), count=len(live), note=CAR_NOTE.format(other=" ".join(other) or "none"))
+    side.duplicates = sorted(duplicates)
+    side.missing = sorted(sent_to_sts(rows, queue()) - seen)
+    side.extra = sorted(seen - sts_cars_want(rows).keys())
+    side.mismatches = [d._asdict() for d in live_sts_diffs(rows, live)]
     return side
 
 
@@ -126,8 +93,7 @@ def sts_sides(
     snapshot: Path = STS_SNAPSHOT,
     masters: list[tuple[str, Path, str]] | None = None,
     car_rows: Callable[[], list[CarRow]] = lambda: read_rows()[0],
-    passenger_types: PassengerTypes = seed_passenger_types,
-    ready_ids: ReadyIds = seed_ready_ids,
+    queue: Queue = read_queue,
 ) -> list[Side]:
     snapshot = copy_path(snapshot)
     if not (snapshot / "meta.json").is_file():
@@ -135,7 +101,7 @@ def sts_sides(
         kinds = ["loco", "car", *(side_kind(kind) for kind, _, _ in sts_snapshot.master_kinds())]
         return [not_compared(kind, snapshot, note) for kind in kinds]
     sides = [not_compared("loco", snapshot, "STS holds no locos")]
-    sides.append(car_side(snapshot, car_rows(), passenger_types, ready_ids))
+    sides.append(car_side(snapshot, car_rows(), queue))
     for kind, master, key in sts_snapshot.master_kinds() if masters is None else masters:
         sides.append(master_side(snapshot, kind, master, key))
     return sides

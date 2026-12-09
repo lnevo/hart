@@ -2,7 +2,7 @@
 <?xml-stylesheet href="/xml/XSLT/operations-cars.xsl" type="text/xsl"?>
 <!DOCTYPE operations-config SYSTEM "/xml/DTD/operations-cars.dtd">
 <operations-config>
-  <!--Merged HART car roster — 109 cars — Sun Nov 08 09:19:37 2026-->
+  <!--Merged HART car roster — 109 cars — Tue Dec 08 23:30:45 2026-->
   <roads>
     <road name="ATSF" />
     <road name="BO" />
@@ -166,7 +166,7 @@
     <car id="KSMX105" roadName="KSMX" roadNumber="105" type="Hopper" length="34" color="Gray" weight="3.3" weightTons="66" moves="0" date="" selected="false" load="E" />
     <car id="KSMX110" roadName="KSMX" roadNumber="110" type="Hopper" length="34" color="Gray" weight="3.3" weightTons="66" moves="0" date="" selected="false" load="E" />
     <car id="MILW61032" roadName="MILW" roadNumber="61032" type="Flatcar" length="53" weight="4.7" weightTons="94" moves="0" date="" selected="false" load="E" />
-    <car id="MOW0017" roadName="MOW" roadNumber="0017" type="MOW" length="40" color="Black" weight="3.8" weightTons="76" moves="0" date="" selected="false" load="E" />
+    <car id="MOW0017" roadName="MOW" roadNumber="0017" type="Tank" length="40" color="Black" weight="3.8" weightTons="76" moves="0" date="" selected="false" load="E" />
     <car id="MSTL52673" roadName="MSTL" roadNumber="52673" type="Boxcar" length="40" color="Orange" weight="3.8" weightTons="76" moves="0" date="" selected="false" load="E" />
     <car id="NW12986" roadName="NW" roadNumber="12986" type="Hopper" length="40" color="Black" weight="3.8" weightTons="76" moves="0" date="" selected="false" load="E" />
     <car id="NW12988" roadName="NW" roadNumber="12988" type="Hopper" length="40" color="Black" weight="3.8" weightTons="76" moves="0" date="" selected="false" load="E" />

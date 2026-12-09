@@ -14,7 +14,7 @@ Part of the hart repo since 2026-11-09 (ADR-019); it was the separate `lnevo/har
 
 Add cars with `bin/cars` (`intake`, `add`, `status`, `cards`, `publish`, `compare`). Steps are in hart `wiki/pipelines/car-workflow.md`.
 
-STS seed (via `external/sts-helpers`) imports a **freight subset** only — passenger/caboose excluded by design.
+The STS seed in `external/sts-helpers` is retired in the hart repo (2026-12-09). Any car of the repository may be in STS; `make drift` compares the two directly.
 
 ## Photo path (local, not in git)
 
@@ -59,12 +59,7 @@ python card_pipeline/generate_all_cards.py   # optional; large output
 
 ## STS session scripts
 
-Wrappers in `bin/` delegate to `sts-docker-helpers` (submodule `external/sts-helpers`):
-
-```bash
-export HART_STS_HELPERS=../hart/external/sts-helpers   # if needed
-./bin/apply_hart_seed.sh --generate --merge-fleet
-```
+The session scripts are in the `external/sts-helpers` submodule. The `bin/apply_hart_seed.sh` wrapper is retired with the seed (`archive/code/sts-seed/`).
 
 ## Layout
 
