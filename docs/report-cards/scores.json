@@ -108,13 +108,13 @@
       "what": "Mean of nine areas: eight scored by three site-reviewer slices, and Content and value scored site-wide (owner, 2026-11-28).",
       "wiki": "wiki/report-cards.md#website-ux",
       "scores": [
-        {"date": "2026-11-28", "value": 6.8, "label": "first formal pass"},
-        {"date": "2026-11-28", "value": 7.3, "label": "after the UX round (#1380 to #1387)"},
-        {"date": "2026-11-28", "value": 7.6, "label": "after part 2 (#1394, #1395, #1398); nine areas"},
-        {"date": "2026-11-28", "value": 7.8, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea"},
+        {"date": "2026-11-28", "value": 6.813, "label": "first formal pass"},
+        {"date": "2026-11-28", "value": 7.25, "label": "after the UX round (#1380 to #1387)"},
+        {"date": "2026-11-28", "value": 7.611, "label": "after part 2 (#1394, #1395, #1398); nine areas"},
+        {"date": "2026-11-28", "value": 7.833, "label": "after the follow-ups (#1408 to #1411, #1415, #1416), live at 50a8b5ea"},
         {"date": "2026-12-07", "value": 8.0, "label": "after the scores uplift (S-L1 to S-L17)"},
-        {"date": "2026-12-07", "value": 9.4, "label": "after UX eight (U-L0 to U-L13)"},
-        {"date": "2026-12-07", "value": 9.6, "label": "after UX follow-ups (F-L2 #1872, F-L3 #1873)"}
+        {"date": "2026-12-07", "value": 9.444, "label": "after UX eight (U-L0 to U-L13)"},
+        {"date": "2026-12-07", "value": 9.556, "label": "after UX follow-ups (F-L2 #1872, F-L3 #1873)"}
       ],
       "table": {
         "columns": ["Area", "Score", "Measured on 7 Dec at 2c0171a8 (live)"],
@@ -131,6 +131,7 @@
         ]
       },
       "notes": [
+        "Unrounded on 2026-12-09: each score is the plain mean of its areas, 6.813 (54.5 / 8), 7.25 (58 / 8), 7.611 (68.5 / 9), 7.833 (70.5 / 9), 8.0 (72 / 9), 9.444 (85 / 9) and 9.556 (86 / 9), where the chart showed them rounded to a tenth. Two letters change: 7.25 is C- (shown C at 7.3) and 9.556 is A (A+ at 9.6). The areas stay rounded to a half as recorded.",
         "9.6 (A) on 2026-12-07 at 2c0171a8, after the UX follow-ups (F-L2 #1872, F-L3 #1873): the plain mean of the nine areas (86 / 9). The eight measurable areas come from make ux-measure (tools/agent/ux_measure.py, rules in tools/agent/ux_rubric.toml) on all 98 pages; Content and value from the fixed checklist tools/agent/ux_content.toml. Up from 9.4 (A) at 9df3a8b9. Clarity rose 9 to 10: behind/wiring and library/pipeline-map no longer fail with JS off (F-L2 added their JS-off copies). The other seven measurable areas are unchanged: six at 10 with 0 of 98 pages failing; Weight 8 (the same 7 pages over 500 KB after scroll, /photos/ 1043 KB against 1047). Content and value stays 8 (4 of 4 conflicts fixed; of 9 claims 5 confirmed, 2 partly, 2 not found).",
         "ux-measure printed 'pages from the cache; links checked again': page measurements were reused from its cache and only links were rechecked. axe could not decide these contrast checks (contrast_incomplete): bgGradient 10645, bgOverlap 1079, elmPartiallyObscured 92, elmPartiallyObscuring 7, imgNode 589, nonBmp 17, pseudoContent 333, shortTextContent 742. No page was looked at by hand; nothing on a real phone or with a screen reader.",
         "Content and value, not on the checklist: behind/signals.html says 69 source masts with 177 routes, while tables.xml holds 168 destinations and ai/control.html says 168 pairs (candidate checklist claim 'sml-pairs'); behind/jmri-additions says 68 sources and 167 destinations for the planned set, a different measure. The /railroads/ P&LE card is headed 1879-1992 and the library row says 1991-92, both the open csx-ple-date point. chartiers-valley-railroads.html shows '1892-93' for the PC&Y half purchase beside the 26 May 1892 row. ap/log's hosted total 18 is attendees, not hours.",
