@@ -51,5 +51,22 @@ class ReadyTextTest(unittest.TestCase):
                 RT.read_body_file(Path(tmp), str(Path(tmp) / "body.json"))
 
 
+class UnpushedUpdateTest(unittest.TestCase):
+    KEPT = "First.\n\n## Update 01:00 (aaaaaaaaaaaa)\n\nSecond."
+
+    def test_a_retry_of_the_same_head_replaces_its_section(self) -> None:
+        self.assertEqual("First.", RT.without_unpushed_update(self.KEPT, "aaaaaaaaaaaa" + "0" * 28, "b" * 40))
+
+    def test_a_section_whose_head_never_reached_the_pr_is_dropped(self) -> None:
+        self.assertEqual("First.", RT.without_unpushed_update(self.KEPT, "c" * 40, "b" * 40))
+
+    def test_a_pushed_section_or_an_unknown_pr_head_stays(self) -> None:
+        self.assertEqual(self.KEPT, RT.without_unpushed_update(self.KEPT, "c" * 40, "aaaaaaaaaaaa" + "1" * 28))
+        self.assertEqual(self.KEPT, RT.without_unpushed_update(self.KEPT, "c" * 40, ""))
+        self.assertEqual(
+            "Old.\n\n## Update 01:00\n\nx", RT.without_unpushed_update("Old.\n\n## Update 01:00\n\nx", "c", "")
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -25,33 +25,48 @@ def test_count(texts: Mapping[str, str], leave_out: Iterable[str] = ()) -> int:
     return sum(len(TEST_DEF.findall(t)) for p, t in texts.items() if check_habits.is_test(p) and p not in skip)
 
 
+def module_stem(rel: str) -> str:
+    path = Path(rel)
+    return path.parent.name if path.name == "__init__.py" else path.stem
+
+
 def untested(now: Mapping[str, str], changed: Iterable[str]) -> list[str]:
     tested = tested_stems(now)
     return [
-        f"{rel}: changed, and no test module imports or names {Path(rel).stem} (the code card's untested); "
+        f"{rel}: changed, and no test module imports or names {module_stem(rel)} (the code card's untested); "
         f"add or change a test under a tests/ folder that imports it and runs what changed"
         for rel in sorted(changed)
-        if rel in now and graded(rel) and Path(rel).stem not in tested
+        if rel in now and graded(rel) and module_stem(rel) not in tested
     ]
 
 
-def deleted_with_code(now: Mapping[str, str], was: Mapping[str, str]) -> list[str]:
-    gone = [p for p in was if p not in now]
-    stems = {Path(p).stem for p in gone if not check_habits.is_test(p)}
-    return [p for p in gone if check_habits.is_test(p) and check_habits.imported_stems({p: was[p]}) & stems]
+def deleted_with_code(now: Mapping[str, str], was: Mapping[str, str], renamed: Iterable[str] = ()) -> list[str]:
+    moved = set(renamed)
+    local = {module_stem(p) for p in was if not check_habits.is_test(p)}
+    kept = {module_stem(p) for p in now if not check_habits.is_test(p)} | {module_stem(p) for p in moved}
+    out = []
+    for p in sorted(was):
+        if p in now or p in moved or not check_habits.is_test(p):
+            continue
+        uses = check_habits.imported_stems({p: was[p]}) & local
+        if uses and not uses & kept:
+            out.append(p)
+    return out
 
 
-def fewer_tests(now: Mapping[str, str], was: Mapping[str, str]) -> list[str]:
-    excused = deleted_with_code(now, was)
+def fewer_tests(now: Mapping[str, str], was: Mapping[str, str], renamed: Iterable[str] = ()) -> list[str]:
+    excused = deleted_with_code(now, was, renamed)
     before, after = test_count(was, excused), test_count(now)
     if after >= before:
         return []
     return [
         f"test functions fell from {before} at the base to {after} (the code card's test_functions); keep or "
-        f"replace the tests, or delete a test file only with the code it tests"
+        f"replace the tests, or delete a test file only with every script it imports"
         + (f" ({len(excused)} such file(s) left out of the base count)" if excused else "")
     ]
 
 
-def problems(now: Mapping[str, str], was: Mapping[str, str], changed: Iterable[str]) -> list[str]:
-    return untested(now, changed) + fewer_tests(now, was)
+def problems(
+    now: Mapping[str, str], was: Mapping[str, str], changed: Iterable[str], renamed: Iterable[str] = ()
+) -> list[str]:
+    return untested(now, changed) + fewer_tests(now, was, renamed)

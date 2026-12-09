@@ -83,6 +83,12 @@ class HabitCounts(unittest.TestCase):
         stems = H.imported_stems({"a.py": "import os, json as j\nfrom pkg.mod import x\nload('tools/b.py')\n"})
         self.assertTrue({"os", "json", "mod", "b"} <= stems)
 
+    def test_imported_stems_take_the_names_a_from_import_brings(self) -> None:
+        text = "from hartlib import level_masts, paths as p\nfrom pkg import (\n    one,  # why: x\n    two as t,\n)\n"
+        stems = H.imported_stems({"t.py": text + "from x import *\n"})
+        self.assertTrue({"hartlib", "level_masts", "paths", "pkg", "one", "two", "x"} <= stems)
+        self.assertFalse({"p", "t", "as", "why", "*"} & stems)
+
 
 class RootClimbsAndPathEdits(unittest.TestCase):
     def test_climbs_from_file_count_and_other_paths_do_not(self) -> None:

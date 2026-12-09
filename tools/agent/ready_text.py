@@ -10,6 +10,7 @@ from typing import NamedTuple
 BODY_SUFFIXES = (".md", ".txt")
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
+UPDATE_HEAD = re.compile(r"^## Update [^\n]*\(([0-9a-f]{12})\)[ \t]*$", re.M)
 SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"  # Claude Code's claude.ai session, inherited by subagents
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 DRAFT_NOTE = (
@@ -57,6 +58,7 @@ class PrView(NamedTuple):
     head: str = ""  # headRefName: the PR's branch
     draft: bool = False
     body: str = ""
+    oid: str = ""
 
 
 class PrText(NamedTuple):
@@ -151,6 +153,16 @@ def kept_description(description: str, attribution: Attribution) -> str:
     while lines and (not lines[-1].strip() or lines[-1].strip() in own or FOOTER_LINE.search(lines[-1].strip())):
         lines.pop()
     return "\n".join(lines).strip()
+
+
+def without_unpushed_update(kept: str, head: str, pushed: str) -> str:
+    found = list(UPDATE_HEAD.finditer(kept))
+    if not found:
+        return kept
+    sha = found[-1].group(1)
+    if sha == head[:12] or (pushed and not pushed.startswith(sha)):
+        return kept[: found[-1].start()].rstrip()
+    return kept
 
 
 def check_update(req: Request, found: PrView, attribution: Attribution, name_check: Callable[[str], bool]) -> str:

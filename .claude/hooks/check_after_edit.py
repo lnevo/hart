@@ -248,7 +248,7 @@ def ruff_problem(root: str, path: str) -> str:
     format_failed, format_skipped = ruff_format(ruff, root, full, os.path.basename(path))
     try:
         count, out = ruff.run(root, [full])
-        risen = ruff.held_to_head(root, full)
+        risen = [] if count else ruff.held_to_head(root, full)
     except ruff.RuffSetupError as err:
         print(f"check_after_edit: ruff not run on {os.path.basename(path)}: {err}", file=sys.stderr)
         return format_failed

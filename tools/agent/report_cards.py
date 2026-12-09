@@ -140,7 +140,7 @@ def file_penalties(
     if Path(path).stem not in seen["imported"]:
         habits.pop("import-exit", None)
     out["habits"] = min(weights["habit"] * sum(habits.values()), weights["habit_cap"])
-    out["untested"] = weights["untested"] if Path(path).stem not in seen["tested"] else 0.0
+    out["untested"] = weights["untested"] if rm.tests_held.module_stem(path) not in seen["tested"] else 0.0
     if m.get("parsed"):
         out["longest_def"] = -interp(m.get("longest_def", 0), tables["longest_def"])
         out["untyped"] = weights["untyped_share"] * m["untyped"] / m["defs"] if m.get("defs") else 0.0

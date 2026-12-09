@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import contextlib
 import os
 import re
 import shlex
@@ -49,7 +50,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from types import ModuleType
 from pathlib import Path
@@ -76,6 +77,7 @@ from ready_text import (  # noqa: E402,F401
     ReadyError,
     Request,
     check_update,
+    without_unpushed_update,
     drop_body_file,
     kept_description,
     pr_body,
@@ -478,7 +480,7 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
 
 
 def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
-    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft,body"])
+    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft,body,headRefOid"])
     if view.returncode != 0:
         return None
     try:
@@ -490,6 +492,7 @@ def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
             str(data.get("headRefName", "")),
             bool(data.get("isDraft", False)),
             str(data.get("body") or ""),
+            str(data.get("headRefOid") or ""),
         )
     except (ValueError, KeyError, TypeError) as exc:
         raise ReadyError(f"gh pr view gave no number, url and state: {view.stdout.strip()}") from exc
@@ -589,11 +592,11 @@ def gh_with_body(
         os.unlink(f.name)
 
 
-def update_body(repo: Path, tools: Tools, text: PrText, found: PrView) -> None:
+def update_body(repo: Path, tools: Tools, text: PrText, found: PrView, head: str) -> None:
     """Add BODY or BODY_FILE to the description of `found` (the branch's open PR, from open_pr_of) under an Update
     heading, or replace the description with it (REPLACE_BODY=1). The draft note stays while the PR is a draft."""
-    kept = check_update(text.req, found, text.attribution, text.name_check)
-    before = f"{kept}\n\n## Update {tools.clock()}\n\n" if kept else ""
+    kept = without_unpushed_update(check_update(text.req, found, text.attribution, text.name_check), head, found.oid)
+    before = f"{kept}\n\n## Update {tools.clock()} ({head[:12]})\n\n" if kept else ""
     body = pr_body(text.req, text.kind, text.attribution, found.draft, before)
     done = gh_with_body(repo, tools, body, ["pr", "edit", str(found.number)])
     if done.returncode != 0:
@@ -601,11 +604,24 @@ def update_body(repo: Path, tools: Tools, text: PrText, found: PrView) -> None:
     tools.say(f"PR #{found.number}: description {'added to' if kept else 'replaced'} with BODY/BODY_FILE")
 
 
-def edit_open_pr(repo: Path, tools: Tools, text: PrText, branch: str) -> bool:
+@contextlib.contextmanager
+def body_env(body: str) -> Iterator[None]:
+    saved = os.environ.get(BODY_ENV)
+    os.environ[BODY_ENV] = body
+    try:
+        yield
+    finally:
+        if saved is None:
+            os.environ.pop(BODY_ENV, None)
+        else:
+            os.environ[BODY_ENV] = saved
+
+
+def edit_open_pr(repo: Path, tools: Tools, text: PrText, branch: str, head: str) -> bool:
     found = open_pr_of(repo, tools, branch)
     if not found or not text.req.body.strip():
         return False
-    update_body(repo, tools, text, found)
+    update_body(repo, tools, text, found, head)
     return True
 
 
@@ -698,8 +714,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools.say(attribution.source)
     # the PR is opened, or its description updated, at the end: check the text before the long steps
     # why: the checks read BODY_ENV; an open PR's kept description counts too, as CI reads the whole body
-    os.environ[BODY_ENV] = check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))
-    touched = commit_and_check(repo, tools, req, branch, attribution)
+    with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
+        touched = commit_and_check(repo, tools, req, branch, attribution)
     head = git(repo, "rev-parse", "HEAD")
     kind = tools.pr_kind(repo)
     tools.say(f"make pr-kind: {kind}")
@@ -714,7 +730,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     if section and req.body.strip() and not name_check(section):
         req = replace(req, body=f"{req.body.rstrip()}\n\n{section}")
     text = PrText(req, kind, attribution, name_check)
-    edited = edit_open_pr(repo, tools, text, branch)
+    edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
     log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
     number, url, updated = open_pr(repo, tools, text, branch, draft)

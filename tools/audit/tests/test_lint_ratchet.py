@@ -147,5 +147,22 @@ class MainTests(unittest.TestCase):
         held.assert_not_called()
 
 
+class UnreadableTests(unittest.TestCase):
+    def test_output_that_is_not_ruffs_json_is_a_lint_error_not_a_crash(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "ruff"
+            for out in ("not json", "[1, 2]"):
+                fake.write_text(f"#!/bin/sh\necho '{out}'\n", encoding="utf-8")
+                fake.chmod(0o755)
+                with self.subTest(out=out), self.assertRaises(lr.LintError):
+                    lr.counts(fake, {"a.py": SIMPLE})
+
+
+class UnreadableBaseTests(Ruff):
+    def test_a_base_that_did_not_parse_is_not_compared_as_zero(self) -> None:
+        self.assertEqual(lr.rises(self.ruff, {"a.py": BLIND}, {"a.py": "print 'x'\n"}), [])
+        self.assertEqual(lr.rises(self.ruff, {"a.py": BLIND}, {"a.py": "import jmri\n"}), [])
+
+
 if __name__ == "__main__":
     unittest.main()

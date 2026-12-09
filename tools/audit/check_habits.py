@@ -66,7 +66,7 @@ DATED_NOTE = re.compile(
 # Python 2 (Jython) files ast cannot parse: the two habits a line can show
 PY2_LOST_CAUSE = re.compile(r"\braise\b[^\n]*\b(?:str\(\w+\)|\{\w+[^}]*\})[^\n]*\bfrom\s+None\b")
 PY2_EXEC = re.compile(r"^\s*(?:exec\b|.*\bglobals\(\)\.update\()", re.M)
-IMPORT_NAME = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w., ]+))", re.M)
+IMPORT_NAME = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import\s+(\([^)]*\)|[\w., \t*]+)|import\s+([\w., ]+))", re.M)
 FILE_NAME = re.compile(r"""["'/\\]([A-Za-z_]\w*)\.py["']""")
 
 
@@ -356,9 +356,11 @@ def imported_stems(texts: Mapping[str, str]) -> set[str]:
     """Module names some file imports, by an import statement or by naming the file (importlib, execfile)."""
     stems: set[str] = set()
     for text in texts.values():
-        for frm, imp in IMPORT_NAME.findall(text):
-            for name in [frm] if frm else [n.strip().split(" ")[0] for n in imp.split(",")]:
-                stems.add(name.rsplit(".", 1)[-1])
+        for frm, names, imp in IMPORT_NAME.findall(text):
+            parts = [frm, *re.sub(r"#[^\n]*", "", names).strip("() \t").split(",")] if frm else imp.split(",")
+            for name in (n for p in parts if p.split() for n in p.split()[0].split(".")):
+                if name.isidentifier():
+                    stems.add(name)
         stems.update(FILE_NAME.findall(text))
     return stems
 
@@ -575,7 +577,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         print(f"FAIL more comments than at the base: {line} ({WHY})")
     import tests_held
 
-    held = tests_held.problems(texts, was_texts, changed)
+    held = tests_held.problems(texts, was_texts, changed, source.values())
     print("".join(f"FAIL {line}\n" for line in held), end="")
     if rises or grown or held:
         return 1

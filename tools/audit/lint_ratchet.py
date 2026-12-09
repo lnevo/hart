@@ -79,16 +79,24 @@ def counts(ruff: Path, texts: Mapping[str, str], rules: Iterable[str] = RULES) -
             raise LintError(f"{ruff} could not run: {err}") from err
         if done.returncode != 0:
             raise LintError(f"ruff answered {done.returncode}: {done.stderr.strip()[:400]}")
-        for item in json.loads(done.stdout or "[]"):
+        tally(done.stdout, names, rules, found)
+    return found
+
+
+def tally(out: str, names: Mapping[str, str], rules: tuple[str, ...], found: dict[str, dict[str, int]]) -> None:
+    try:
+        for item in json.loads(out or "[]"):
             code = item.get("code")
             owner = names.get(item.get("filename", ""))
             if code in rules and owner is not None:
                 found[owner][code] = found[owner].get(code, 0) + 1
-    return found
+    except (ValueError, AttributeError, TypeError) as err:
+        raise LintError(f"ruff's JSON could not be read: {err}: {out.strip()[:200]!r}") from err
 
 
 def rises(ruff: Path, now: Mapping[str, str], was: Mapping[str, str | None]) -> list[Rise]:
-    head = counts(ruff, {p: t for p, t in now.items() if lintable(t)})
+    unreadable = {p for p, t in was.items() if t is not None and not lintable(t)}
+    head = counts(ruff, {p: t for p, t in now.items() if lintable(t) and p not in unreadable})
     base = counts(ruff, {p: t for p, t in was.items() if t is not None and lintable(t)})
     out = []
     for path in sorted(head):

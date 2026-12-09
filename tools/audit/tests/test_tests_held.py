@@ -71,6 +71,33 @@ class FewerTestsTests(unittest.TestCase):
         self.assertEqual(th.TEST_DEF, rm.TEST_DEF)
 
 
+class ReviewRoundTests(unittest.TestCase):
+    def test_a_module_reached_by_from_package_import_is_tested(self) -> None:
+        test = "from hartlib import level_masts\n"
+        now = {"tools/hartlib/src/hartlib/level_masts.py": "x = 1\n", "tools/tests/test_m.py": test}
+        self.assertEqual(th.untested(now, ["tools/hartlib/src/hartlib/level_masts.py"]), [])
+
+    def test_a_package_init_is_tested_when_its_package_is_imported(self) -> None:
+        now = {"tools/hartlib/src/hartlib/__init__.py": "", "tools/tests/test_m.py": "import hartlib.root\n"}
+        self.assertEqual(th.untested(now, ["tools/hartlib/src/hartlib/__init__.py"]), [])
+        self.assertEqual(len(th.untested({"pkg/__init__.py": ""}, ["pkg/__init__.py"])), 1)
+
+    def test_a_renamed_script_does_not_excuse_its_deleted_test(self) -> None:
+        was = {"tools/a.py": "x = 1\n", "tools/tests/test_a.py": TEST_A}
+        now = {"tools/b.py": "x = 1\n"}
+        self.assertEqual(len(th.fewer_tests(now, was, ["tools/a.py"])), 1)
+
+    def test_a_test_of_a_deleted_and_a_kept_script_is_not_excused(self) -> None:
+        was = {"tools/a.py": "", "tools/c.py": "", "tools/tests/test_ac.py": "import a\nimport c\n" + TEST_ONE}
+        self.assertEqual(len(th.fewer_tests({"tools/c.py": ""}, was)), 1)
+        self.assertEqual(th.fewer_tests({}, was), [])
+
+    def test_only_the_excused_files_tests_leave_the_base_count(self) -> None:
+        was = {"tools/a.py": "", "tools/tests/test_a.py": TEST_A, "tools/tests/test_b.py": TEST_A}
+        got = th.fewer_tests({"tools/tests/test_b.py": TEST_ONE}, was)
+        self.assertIn("fell from 2 at the base to 1", got[0])
+
+
 class HabitsMainTests(unittest.TestCase):
     def test_check_habits_fails_on_an_untested_change(self) -> None:
         now = {"tools/a.py": "x = 1\n"}
