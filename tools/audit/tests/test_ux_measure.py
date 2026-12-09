@@ -268,14 +268,16 @@ class Runs(unittest.TestCase):
 
     def test_the_card_rubric_ux2_is_the_default_and_ux1_still_runs(self) -> None:
         self.assertEqual("ux-2", ux_measure.DEFAULT)
-        with mock.patch.object(
-            ux_measure,
-            "run",
-            return_value=(None, {"areas": [], "errors": {}, "mean_of_eight": 0, "contrast_incomplete": {}}),
-        ) as run:
-            with mock.patch("sys.stdout"):
-                ux_measure.main(["--pages", "/a/"])
-                ux_measure.main(["--pages", "/a/", "--rubric", "ux-1"])
+        with (
+            mock.patch.object(
+                ux_measure,
+                "run",
+                return_value=(None, {"areas": [], "errors": {}, "mean_of_eight": 0, "contrast_incomplete": {}}),
+            ) as run,
+            mock.patch("sys.stdout"),
+        ):
+            ux_measure.main(["--pages", "/a/"])
+            ux_measure.main(["--pages", "/a/", "--rubric", "ux-1"])
         self.assertEqual(["ux-2", "ux-1"], [c.args[0].rubric for c in run.call_args_list])
         self.assertEqual("ux-1", ux_measure.rubric_for("ux-1")["version"])
 
@@ -669,6 +671,13 @@ class Chrome(unittest.TestCase):
         self.assertTrue(any("image-alt" in f and "375 px" in f for f in got["accessibility"]), got["accessibility"])
         self.assertTrue(any("image-alt" in f and "1280 px" in f for f in got["accessibility"]), got["accessibility"])
         self.assertIn(f"404 {self.base}none.png", got["links"])
+
+
+class LanOnly(unittest.TestCase):
+    def test_a_dot_local_host_is_lan_only_and_a_public_one_is_not(self) -> None:
+        self.assertTrue(ux_measure.lan_only("http://rpi-jmri.local:12080/web/speedmatch/"))
+        self.assertFalse(ux_measure.lan_only("https://www.opsig.org/"))
+        self.assertFalse(ux_measure.lan_only("https://local.example.com/"))
 
 
 if __name__ == "__main__":
