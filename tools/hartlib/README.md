@@ -19,7 +19,7 @@ hartlib is not installed. Each script puts this checkout's `tools/hartlib/src` f
 ```python
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths, tables  # noqa: E402
+from hartlib.layout import paths, tables  # noqa: E402
 ```
 
 They walk up from the script, so moving a script to another folder needs no edit. Outside
@@ -42,7 +42,7 @@ Why not `pip install -e`:
 - Agents work in worktrees. An editable install points at one checkout, so a worktree's
   script would import the main checkout's hartlib and read the main checkout's tables.xml.
   The lines above always load the copy next to the script, ahead of any installed copy.
-- `hartlib.paths` finds the repo from its own file. A copied (non-editable) install has no
+- `hartlib.layout.paths` finds the repo from its own file. A copied (non-editable) install has no
   repo around it, so its import fails with a message saying so. `hartlib.hosts` does not
   need the repo and imports anywhere.
 - So hartlib is never installed in any virtual environment, by uv, pip or a `.pth` file
@@ -64,7 +64,7 @@ old names `hartlib.<module>` load the same modules until the last caller has mov
 
 `hartlib.control` holds Control's modules (ADR-044): `hosts`, `jmri_profile` and `sml_qa`. Control (`hosts` in
 `domains.toml`) owns and publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES`). The old
-names load the same modules until the last caller has moved. `hartlib.paths` stays flat until its own decision.
+names load the same modules until the last caller has moved. `hartlib.paths` is split by owner (D12, below).
 
 `hartlib.layout` holds Layout's modules (ADR-044, amended 2026-12-09: four subpackages). The first cluster is
 `wiring`, `wiring_rows`, `lcos_nodes`, `lcos_routes` and `head_lamps`: they read and write `wiring.csv`, Layout's
@@ -79,7 +79,7 @@ features, the CATS and coordinator conventions and the names. Core keeps `root`,
 
 Importing it reads no environment and runs no repo code (the package adds a small finder for the old module names
 until the last W3 PR), so the CI, audit and pipeline tools that keep clear of
-`hartlib.paths` (whose import checks `HART_TABLES`) can use it. `find_root(start)` is the nearest folder at or above
+`hartlib.layout.paths` (whose import checks `HART_TABLES`) can use it. `find_root(start)` is the nearest folder at or above
 `start` that holds `tools/hartlib/src`, else `LookupError`; a test that copies a script into a fake repo makes that
 folder there. `REPO_ROOT` is `find_root` of the module itself; a copy outside a checkout fails to import.
 `use(*folders, root=None)` puts each repo-relative folder first on `sys.path`, in the order given, once each; a
@@ -99,7 +99,12 @@ It never walks the folder instead, which would find untracked and ignored files.
 
 `STEP_S` (0.4) and `FINAL_HOLD_S` (2.0), the pace of the four films on `www/behind/panel-evolution.html`; `durations(n)` and `film_length(n)`. Used by `tools/schematic/evolution.py` and `tools/ctc_history/films.py`.
 
-### `hartlib.paths`
+### `hartlib.core.paths`, `hartlib.layout.paths`, `hartlib.control.paths`, `hartlib.ops.paths`
+
+Each owner has its own paths module (D12). Core: `REPO_ROOT`, `main_checkout()`, `cache_dir()` and `rel()`. Layout: the
+names in the table below, `TABLES_XML`, `check_only_message()`, `exit_if_overridden()` and `layout_paths()`. Control:
+`lcos_bridge()` and `pulled_stores_dir()`. Operations: `car_images_final()`. Every module also holds `REPO_ROOT`. The old
+name `hartlib.paths` serves each name from its owner until W3's shim removal.
 
 Every path names a file in **this** checkout, the one hartlib sits in. `HART_REPO_ROOT`
 and `HART_RUNTIME_ROOT` (exported by `tools/env/load_env.sh`) do not move them, so a
@@ -665,7 +670,7 @@ filled in) and `sts_save(pasted, sts_tracked_url())` (the copy with `RPi-JMRI.lo
 2. Capture its output first on the current tables.xml: stdout, exit code, and for a writer
    the bytes of what it writes (run writers only on a copy under the temp directory).
 3. Replace its `sys.path` lines and its own `ROOT / "jmri/layouts/hart/..."` paths with the
-   bootstrap lines above and `hartlib.paths`. Replace its `ET.parse` / `tree.write` with
+   bootstrap lines above and `hartlib.layout.paths`. Replace its `ET.parse` / `tree.write` with
    `tables.load` / `doc.save()` (or `tables.read` for a reader), and its hand-rolled bean
    loops with the lookups, checking that each lookup returns the same elements (for example
    `root.iter("sensor")` also finds `<sensor>` children outside the sensor tables).

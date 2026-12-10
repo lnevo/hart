@@ -31,7 +31,7 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 ROOT = hartlib.root.REPO_ROOT
 from hartlib.layout import parked  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(

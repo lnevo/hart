@@ -17,6 +17,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 
@@ -45,9 +46,9 @@ def main(argv: list[str] | None = None) -> int:
     for out in chosen:
         try:
             if args.approve:
-                print(f"approving {out.key}: {out.what} from {approval.paths.rel(out.source)}")
+                print(f"approving {out.key}: {out.what} from {paths.rel(out.source)}")
                 approval.approve(out)
-                print(f"  wrote {approval.paths.rel(out.approved)}")
+                print(f"  wrote {paths.rel(out.approved)}")
             else:
                 approval.check(out)
                 print(f"{out.key}: matches the approved fingerprint")

@@ -39,7 +39,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, level_devices  # noqa: E402
 from hartlib.layout import occupancy_bindings, places, railroad  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 from hartlib.layout.levels import STAGING as STAGING_LEVEL  # noqa: E402
@@ -93,7 +94,7 @@ def plant_order() -> tuple[str, ...]:
         raise MimicError(f"the station master cannot be used: {exc}") from exc
     missing = [ident for ident in PLANT_STATIONS if ident not in table.by_id]
     if missing:
-        raise MimicError(f"{paths.rel(places.STATIONS)} has no station {', '.join(missing)} (PLANT_STATIONS)")
+        raise MimicError(f"{core_paths.rel(places.STATIONS)} has no station {', '.join(missing)} (PLANT_STATIONS)")
     return tuple(table.by_id[ident] for ident in PLANT_STATIONS) + OTHER_PLANTS
 
 
@@ -200,8 +201,8 @@ def _staging_blocks(
         if not any(index.has(layer, un) for layer in ("occupancy", "fb", "sensor")):
             # a Store not split yet can hold it: say so, and leave it out (hartlib.devices is the one source of kinds)
             print(
-                f"lcos_mqtt_mimic: sensor {rec.system_name} ({un or 'no user name'}) in {paths.rel(TABLES)} has "
-                f"no row in {paths.rel(DEVICES)}; left out",
+                f"lcos_mqtt_mimic: sensor {rec.system_name} ({un or 'no user name'}) in {core_paths.rel(TABLES)} has "
+                f"no row in {core_paths.rel(DEVICES)}; left out",
                 file=sys.stderr,
             )
             continue
@@ -239,8 +240,8 @@ def _staging_turnouts(
         un = _txt(el, "userName")
         if not index.has("turnout", un):
             print(
-                f"lcos_mqtt_mimic: turnout {sn} ({un or 'no user name'}) in {paths.rel(TABLES)} has no row in "
-                f"{paths.rel(DEVICES)}; left out",
+                f"lcos_mqtt_mimic: turnout {sn} ({un or 'no user name'}) in {core_paths.rel(TABLES)} has no row in "
+                f"{core_paths.rel(DEVICES)}; left out",
                 file=sys.stderr,
             )
             continue

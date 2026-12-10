@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run before any commit that changes tables or signals. Deploy gates run separately. HART_TABLES=<tables file> runs the
 # table checks against that file instead of the checkout's own (the Layout Editor cut-over candidate, a sandbox copy;
-# hartlib.paths). The unit tests always run against the checkout's own file.
+# hartlib.layout.paths). The unit tests always run against the checkout's own file.
 set -uo pipefail
 # A relative HART_TABLES is the caller's (read before the cd below), and ~ is expanded as hartlib does.
 if [[ -n "${HART_TABLES:-}" ]]; then

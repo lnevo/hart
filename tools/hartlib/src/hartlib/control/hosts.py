@@ -40,7 +40,7 @@ def env_file_path() -> Path:
     if override:
         return Path(override).expanduser()
     root = os.environ.get("HART_REPO_ROOT", "").strip()
-    # Not hartlib.paths: hosts must import even where there is no full checkout around it.
+    # Not hartlib.layout.paths: hosts must import even where there is no full checkout around it.
     up = Path(__file__).resolve().parents  # src/hartlib/control/hosts.py -> repo is up[5]
     base = Path(root).expanduser() if root else up[min(5, len(up) - 1)]
     path = base / "tools" / "env" / "hart.env"

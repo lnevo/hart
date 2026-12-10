@@ -33,7 +33,7 @@ import xml.etree.ElementTree as ET  # noqa: E402
 
 from hartlib.layout import level_devices  # noqa: E402
 from hartlib.layout import parked, railroad_facts  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 REGION = re.compile(r"<!--tf:([a-z0-9-]+)-->(.*?)<!--/tf-->", re.S)

@@ -19,11 +19,12 @@ from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
 import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the staging rows of the device master)
 from hartlib.layout import hand_lists, railroad  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
 from hartlib.layout.cats import appearance_templates, mast_templates  # noqa: E402
 
-hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
+hartlib.root.use("cats/scripts", core_paths.rel(paths.LAYOUT_SCRIPTS))
 import cats_turnout_io as tio  # noqa: E402
 import digicon_lib as le  # noqa: E402
 

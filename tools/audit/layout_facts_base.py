@@ -12,7 +12,7 @@ from collections import Counter
 
 import hartlib.root
 from hartlib.layout import level_masts
-from hartlib import paths
+from hartlib.layout import paths
 from hartlib.layout import railroad
 
 hartlib.root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)

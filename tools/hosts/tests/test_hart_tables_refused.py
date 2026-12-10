@@ -1,4 +1,4 @@
-"""HART_TABLES (hartlib.paths) points the table checks at another file; a deploy ships the checkout's tables.xml,
+"""HART_TABLES (hartlib.layout.paths) points the table checks at another file; a deploy ships the checkout's tables.xml,
 so the deploy and redeploy scripts stop at once while it is set, before any host is reached."""
 
 from __future__ import annotations

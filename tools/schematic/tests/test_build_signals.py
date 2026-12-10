@@ -156,7 +156,7 @@ class Main(unittest.TestCase):
     def test_a_write_without_the_plugin_exits_1_naming_it(self):
         with (
             unittest.mock.patch.object(bs.pd, "plugin", side_effect=bs.pd.PluginMissing("no plugin here")),
-            unittest.mock.patch.object(bs.pd.paths, "exit_if_overridden"),
+            unittest.mock.patch.object(bs.paths, "exit_if_overridden"),
         ):
             self.assertEqual(self.run_main([]), (1, "", "no plugin here\n"))
 

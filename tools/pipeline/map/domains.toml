@@ -229,7 +229,6 @@ paths = [
     "tools/hartlib/src/hartlib/__init__.py",
     "tools/hartlib/src/hartlib/film_pace.py",
     "tools/hartlib/src/hartlib/hand_tables.py",
-    "tools/hartlib/src/hartlib/paths.py",
     "tools/hartlib/src/hartlib/root.py",
     "tools/hartlib/src/hartlib/core/**",
     "tools/env/**",

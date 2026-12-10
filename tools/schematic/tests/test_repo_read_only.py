@@ -1,4 +1,4 @@
-"""repo_read_only() refuses writes inside the repo, but lets the builders use the shared cache (hartlib.paths.cache_dir,
+"""repo_read_only() refuses writes inside the repo, but lets the builders use the shared cache (hartlib.core.paths.cache_dir,
 <main checkout>/.cache/hart), which now sits inside the main checkout."""
 
 from __future__ import annotations

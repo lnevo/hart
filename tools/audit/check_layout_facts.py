@@ -68,7 +68,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402,F401  devices, level_masts: read by the tests
 from hartlib.layout import parked  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 
 hartlib.root.use("tools/audit")  # the layout_facts_* parts beside this
 hartlib.root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)
@@ -194,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL {line}", file=sys.stderr)
     if not r.paths_stored:
         print(
-            f"note: {paths.rel(args.tables)} stores no block paths (ADR-029: JMRI derives them from the panel); the "
+            f"note: {core_paths.rel(args.tables)} stores no block paths (ADR-029: JMRI derives them from the panel); the "
             "stored-path leg check runs on a tables file that stores them (--tables, a PanelPro Store)"
         )
     print(f"layout facts: {r.switch_count} switches, {len(failures)} failure(s), {len(r.known(KNOWN))} known")

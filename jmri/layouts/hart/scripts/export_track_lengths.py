@@ -25,7 +25,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import block_lengths, railroad  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 
@@ -50,7 +51,7 @@ def table_lengths() -> dict[str, float]:
             try:
                 out[name] = float(length)
             except ValueError as exc:
-                raise TableLengthError(f"{paths.rel(TABLES)}: block {name} has length {length!r}") from exc
+                raise TableLengthError(f"{core_paths.rel(TABLES)}: block {name} has length {length!r}") from exc
     return out
 
 

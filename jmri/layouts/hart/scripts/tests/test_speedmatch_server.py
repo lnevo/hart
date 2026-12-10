@@ -53,7 +53,7 @@ class LocoInfo(unittest.TestCase):
                 self.assertEqual(server.loco_info("NWR06")["road"], "NWR06")
 
     def test_the_roster_is_the_macs_jmri_user_files(self):
-        from hartlib import paths
+        from hartlib.layout import paths
 
         self.assertEqual(server.ROSTER_XML, paths.JMRI_USER_FILES / "roster")
 

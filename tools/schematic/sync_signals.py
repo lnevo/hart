@@ -35,7 +35,8 @@ hartlib.root.use("tools/schematic")
 import publish_draft  # noqa: E402,F401  puts hartlib on the path
 import le_tables  # noqa: E402  place
 from hartlib.layout import devices, level_masts  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import tables, tables_build  # noqa: E402
 
@@ -189,13 +190,13 @@ def main(argv=None) -> int:
     if args.check:
         if changed:
             print(
-                f"{paths.rel(args.tables)} differs from {level_masts.PATH.name}: {changed}; tables.xml is generated: "
+                f"{core_paths.rel(args.tables)} differs from {level_masts.PATH.name}: {changed}; tables.xml is generated: "
                 "run tools/schematic/build_masts.py, then tools/schematic/build_tables.py",
                 file=sys.stderr,
             )
             return 1
         print(
-            f"ok: every level's signals in {paths.rel(args.tables)} follow {level_masts.PATH.name} "
+            f"ok: every level's signals in {core_paths.rel(args.tables)} follow {level_masts.PATH.name} "
             f"({counts['masts kept']} masts)"
         )
         return 0
@@ -207,7 +208,7 @@ def main(argv=None) -> int:
     try:
         running = tables.jmri_running()
     except tables.JmriCheckError as exc:
-        print(f"{exc}; {paths.rel(args.tables)} not written", file=sys.stderr)
+        print(f"{exc}; {core_paths.rel(args.tables)} not written", file=sys.stderr)
         return 2
     if running:
         print("JMRI is running: quit PanelPro and CATS first (a Store would undo this)", file=sys.stderr)

@@ -26,7 +26,8 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import tables_sml as sml  # noqa: E402
 
@@ -63,7 +64,7 @@ def main(argv=None) -> int:
     try:
         doc = tables.load(args.panel)
         digicon = sml.digicon_masts(doc.root, WIRING)
-        rel = paths.rel(args.panel)
+        rel = core_paths.rel(args.panel)
         if args.check:
             pairs = sml.enabled_digicon(doc.root, digicon)
             if pairs:

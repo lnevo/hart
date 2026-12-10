@@ -27,7 +27,7 @@ SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 ROOT = hartlib.root.REPO_ROOT
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
 
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 
 
 def load_module():

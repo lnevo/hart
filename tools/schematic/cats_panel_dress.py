@@ -10,7 +10,7 @@ from types import ModuleType
 from typing import NamedTuple
 
 from cats_panel_facts import CatsPanelError
-from hartlib import paths
+from hartlib.layout import paths
 
 HEADER = paths.CATS_DIR / "data/generated_desk_header.xml"  # frozen from the live desk
 # The ABS twin: every CTC block ABS, and the plate's words (the hand-wired ABS desk's)

@@ -20,7 +20,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 from le_common import BLOCK_SYS, BuildError, DEVICE_MAP  # noqa: E402  (and hartlib on the path)
 from hartlib.layout import block_numbering  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402  a row's bean name

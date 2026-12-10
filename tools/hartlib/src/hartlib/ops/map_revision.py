@@ -32,7 +32,7 @@ from types import ModuleType
 from typing import Any
 
 from ..layout import layer_files
-from .. import paths
+from ..layout import paths
 
 REPO = paths.REPO_ROOT
 WWW = REPO / "www"

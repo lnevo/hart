@@ -17,7 +17,7 @@ import csv
 import re
 from pathlib import Path
 
-from . import paths
+from .core import paths
 from .core.errors import HartlibError
 
 ENTITIES = paths.REPO_ROOT / "docs/data/entities.csv"

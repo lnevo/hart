@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, get_args
 
-from .. import paths
+from . import paths
 from . import places
 from .device_rows import row_cells
 from .levels import LevelText

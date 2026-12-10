@@ -21,7 +21,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402,F401  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 from hartlib.layout import coordinator, drawing_keys, railroad  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import devices, level_devices  # noqa: E402
 from hartlib.layout import level_masts as level_masts_lib  # noqa: E402  masts.csv and its virtual names

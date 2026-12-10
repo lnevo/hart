@@ -35,7 +35,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/audit")
 from portal_inputs import ChangedFilesError, changed_files  # noqa: E402
 from hartlib.layout import block_numbering, hand_lists, layer_files  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables_sml  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 

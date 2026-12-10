@@ -32,7 +32,7 @@ hart_split_shas() {
 # hart_main_checkout ROOT prints the main checkout of the repo ROOT belongs to: the parent of git's common dir, so a
 # worktree answers with the checkout it was made from; ROOT itself where git cannot say (a copied tree, or an answer
 # that is not one path). A relative common dir (git before 2.31 has no --path-format, so none is asked for) is read
-# against ROOT, where git ran. Mirrors hartlib.paths.main_checkout().
+# against ROOT, where git ran. Mirrors hartlib.core.paths.main_checkout().
 hart_main_checkout() {
   local common
   common="$(git -C "$1" rev-parse --git-common-dir 2>/dev/null)" || { echo "$1"; return; }
@@ -43,7 +43,7 @@ hart_main_checkout() {
 }
 
 # hart_cache_dir ROOT NAME prints the shared cache folder NAME: HART_CACHE_DIR/NAME (spaces trimmed, a leading ~
-# expanded, as hartlib.paths.cache_dir does), else <main checkout>/.cache/hart/NAME (gitignored), so every worktree
+# expanded, as hartlib.core.paths.cache_dir does), else <main checkout>/.cache/hart/NAME (gitignored), so every worktree
 # shares one warm cache.
 hart_cache_dir() {
   local base="${HART_CACHE_DIR:-}"
@@ -62,7 +62,7 @@ hart_cache_dir() {
 # on demand. Every worktree shares the main checkout's folder, so a worktree swept after its merge never takes the
 # owner's only copy with it. Only two places are accepted (exit 1 otherwise): a folder outside every git checkout, or
 # one in the MAIN checkout that git ignores (media/ is gitignored, so a Store cannot reach a commit). A folder in a
-# linked worktree or any other repo is refused. Mirrors hartlib.paths.pulled_stores_dir().
+# linked worktree or any other repo is refused. Mirrors hartlib.control.paths.pulled_stores_dir().
 hart_pulled_dir() {
   local dir="${HART_PULLED_DIR:-}" probe main top root
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -108,7 +108,7 @@ hart_keep_store() {
   echo "$saved"
 }
 
-# refuse_hart_tables WHAT exits 1 while HART_TABLES is set. HART_TABLES (hartlib.paths) points the
+# refuse_hart_tables WHAT exits 1 while HART_TABLES is set. HART_TABLES (hartlib.layout.paths) points the
 # table checks at another file; a deploy ships, and PanelPro loads and stores, the checkout's
 # tables.xml, and the repairs after it write the file hartlib names, so none of them runs with it.
 refuse_hart_tables() {

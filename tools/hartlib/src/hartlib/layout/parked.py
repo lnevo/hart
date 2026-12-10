@@ -35,7 +35,8 @@ from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from .. import paths
+from . import paths
+from ..core import paths as core_paths
 from .tables import _serialize, remove_child
 from ..core.errors import HartlibError
 
@@ -610,7 +611,7 @@ def main(argv: list[str] | None = None) -> int:
         paths.exit_if_overridden("hartlib.layout.parked freeze")
         doc = freeze(args.commit)
         print(
-            f"wrote {paths.rel(PARKED_XML)} from {SOURCE_PATH} at {doc.get('source')}: "
+            f"wrote {core_paths.rel(PARKED_XML)} from {SOURCE_PATH} at {doc.get('source')}: "
             + "; ".join(f"{f}: " + ", ".join(f"{v} {k}" for k, v in sorted(c.items())) for f, c in counts(doc).items())
         )
     elif args.what == "features":

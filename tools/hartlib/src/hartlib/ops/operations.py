@@ -44,7 +44,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import paths
+from ..core import paths
 from ..core.errors import HartlibError
 from .sts_rows import StsJob, StsLocation, StsMasters, StsShipment, StsStation
 

@@ -36,7 +36,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import le_tables as lt  # noqa: E402
 from hartlib.layout import block_lengths, railroad, startup_logixng  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables, tables_sections  # noqa: E402
 from hartlib.layout import devices, level_devices  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
@@ -351,7 +352,7 @@ def write() -> None:
     FIXTURE.parent.mkdir(exist_ok=True)
     lines = golden_lines(committed())
     FIXTURE.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
-    print(f"{paths.rel(FIXTURE)}: {len(lines)} lines")
+    print(f"{core_paths.rel(FIXTURE)}: {len(lines)} lines")
 
 
 if __name__ == "__main__":

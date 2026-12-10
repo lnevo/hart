@@ -12,7 +12,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import hand_lists, railroad_facts as rf  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from master_edit import name_store  # noqa: E402  a fixture's name store
 
 STATIONS = paths.LAYOUT_DATA / "schematic" / "stations.csv"

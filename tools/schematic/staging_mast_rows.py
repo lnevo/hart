@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 from hartlib.layout import devices, level_masts  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from staging_records import MastFact, MastKind, Row, SignalMast, StagingMapError, StagingMast  # noqa: E402

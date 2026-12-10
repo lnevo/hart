@@ -34,7 +34,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices as device_master  # noqa: E402
 from hartlib.layout import names, railroad_facts  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 hartlib.root.use("www/scripts")
@@ -429,7 +430,7 @@ def _build() -> dict:
         if not path.is_file():
             raise LayoutIndexError(f"missing {what}: {path}")
     if not SCHEMATIC.is_file():
-        raise LayoutIndexError(f"missing {paths.rel(SCHEMATIC)}: run {BUILD} to render it, and commit it")
+        raise LayoutIndexError(f"missing {core_paths.rel(SCHEMATIC)}: run {BUILD} to render it, and commit it")
     geometry = load_render_mod().load_geometry(PANEL)
     _pp, _legs, turnouts, segs, signals, stations = geometry
     ov = overview_xy(turnouts, segs, signals, stations)
@@ -449,9 +450,9 @@ def _build() -> dict:
         "source": {
             "workspace": "hart",
             # the checkout's file, also when HART_TABLES points PANEL at a candidate copy elsewhere
-            "panel": paths.rel(paths.REPO_TABLES_XML),
+            "panel": core_paths.rel(paths.REPO_TABLES_XML),
             "names": str(NAMES.relative_to(ROOT)),
-            "devices": paths.rel(paths.REPO_TABLES_XML),
+            "devices": core_paths.rel(paths.REPO_TABLES_XML),
         },
         "image": {
             "path": "assets/layout/HART_le_schematic.png",
@@ -488,7 +489,7 @@ def problems(payload: dict) -> list[str]:
     else:
         if have != want:
             out.append(
-                f"{paths.rel(SCHEMATIC)} was drawn from other inputs (its stamp is {have}, they hash to "
+                f"{core_paths.rel(SCHEMATIC)} was drawn from other inputs (its stamp is {have}, they hash to "
                 f"{want}): run {BUILD} and commit the PNG"
             )
     return out
@@ -500,7 +501,7 @@ def index_text(payload: dict | None = None) -> str:
     payload = build() if payload is None else payload
     bad = problems(payload)
     if bad:
-        raise LayoutIndexError(f"{paths.rel(OUT_JSON)} fails its checks:\n  " + "\n  ".join(bad))
+        raise LayoutIndexError(f"{core_paths.rel(OUT_JSON)} fails its checks:\n  " + "\n  ".join(bad))
     return json.dumps(payload, indent=2) + "\n"
 
 
@@ -520,7 +521,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.check:
             text = index_text()
             print(
-                f"{paths.rel(OUT_JSON)} builds and passes its checks "
+                f"{core_paths.rel(OUT_JSON)} builds and passes its checks "
                 f"({len(json.loads(text)['items'])} items, the PNG's render stamp is current)"
             )
             return 0
@@ -535,7 +536,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     c = json.loads(text)["counts"]
     print(
-        f"wrote {paths.rel(SCHEMATIC)} (to commit) and {paths.rel(OUT_JSON)} (not committed) "
+        f"wrote {core_paths.rel(SCHEMATIC)} (to commit) and {core_paths.rel(OUT_JSON)} (not committed) "
         f"total={c['total']} mapped={c['mapped']} to={c['turnout']} sig={c['signal']}"
     )
     return 0

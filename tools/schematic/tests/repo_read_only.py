@@ -1,6 +1,6 @@
 """For the data checks that run the real builders over the repo's committed files: while repo_read_only() is on, any
 write, new folder, rename or delete under the repo fails the test instead of changing a file. Paths outside the repo
-(temporary folders) are untouched, and so is the shared build cache (hartlib.paths.cache_dir, <main checkout>/.cache/hart,
+(temporary folders) are untouched, and so is the shared build cache (hartlib.core.paths.cache_dir, <main checkout>/.cache/hart,
 gitignored): builders keep their caches there."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import os
 import unittest.mock
 from pathlib import Path
 
-from hartlib import paths
+from hartlib.core import paths
 
 REPO = Path(paths.REPO_ROOT).resolve()
 CACHE = paths.cache_dir("x", REPO).parent.resolve()  # the shared cache root; writes there are the builders' caches

@@ -11,7 +11,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib.control import hosts  # noqa: E402
-from hartlib.paths import REPO_ROOT as ROOT  # noqa: E402
+from hartlib.core.paths import REPO_ROOT as ROOT  # noqa: E402
 
 NO_FILE: dict = {}
 DEFAULTS = hosts.read_env_file(ROOT / "tools/env/defaults.env")

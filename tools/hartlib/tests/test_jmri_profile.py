@@ -16,7 +16,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.control import jmri_profile  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
 
@@ -334,7 +334,7 @@ class Errors(Files):
 
 class HostCopy(Files):
     def test_it_imports_with_only_the_modules_the_packages_carry(self) -> None:
-        """A package has no checkout (hartlib.paths would not import): the module needs nothing else of hartlib."""
+        """A package has no checkout (hartlib.layout.paths would not import): the module needs nothing else of hartlib."""
         dest = self.dir / "src/hartlib"
         dest.mkdir(parents=True)
         for name in HOST_MODULES:

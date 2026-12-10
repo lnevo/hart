@@ -8,7 +8,7 @@ page reads, and check that summary against the step manifests.
     python3 tools/pipeline/timings.py --check [--out FILE]                   exit 1 if it names a step no manifest has
 
 tools/check.sh and tools/schematic/build_panels.sh append one line per step run to the log (tools/pipeline/
-step_timings.sh): step-timings.tsv in the shared cache (hartlib.paths.cache_dir, <main checkout>/.cache/hart), or the
+step_timings.sh): step-timings.tsv in the shared cache (hartlib.core.paths.cache_dir, <main checkout>/.cache/hart), or the
 file HART_STEP_TIMINGS_LOG names (spaces trimmed, ~ expanded; set and empty or spaces: no log). Each line is
 tab-separated:
 
@@ -50,7 +50,7 @@ from typing import Literal, TypedDict, cast, get_args
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths
+from hartlib.core import paths
 from hartlib.core import files
 
 Runner = Literal["panels", "check"]

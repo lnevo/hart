@@ -90,7 +90,7 @@ import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  DATA and the plugin cache
 from hartlib.layout import device_ids, devices  # noqa: E402
 from hartlib.layout import drawing_keys, layer_files, railroad, track_names  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 from plan_bands import Band, Bands  # noqa: E402  the plugin's solved band shapes
 from plan_tracks import Leg  # noqa: E402
 from staging_records import (  # noqa: E402,F401  the records and the error; re-exported: callers read them here

@@ -49,7 +49,7 @@ import hartlib.root  # noqa: E402
 from hartlib.layout import (  # noqa: E402  the measured file's one writer; speed matching's operating lengths
     block_lengths,
 )
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
 import plan_routes  # noqa: E402  the routes' plan lengths and turnout centres, read from the AnyRail plan

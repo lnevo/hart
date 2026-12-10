@@ -17,7 +17,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import build_device_map as bdm  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 

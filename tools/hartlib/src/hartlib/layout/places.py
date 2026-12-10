@@ -52,7 +52,7 @@ from pathlib import Path
 from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING
 
-from .. import paths
+from . import paths
 from .device_rows import MasterRow, row_cells
 
 if TYPE_CHECKING:

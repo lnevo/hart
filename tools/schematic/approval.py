@@ -27,7 +27,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 DATA = paths.LAYOUT_DATA / "schematic"
@@ -211,21 +212,21 @@ def load_root(out: Output) -> ET.Element:
     try:
         data = out.source.read_bytes()
     except OSError as exc:
-        raise ApprovalError(f"cannot read {out.what} ({paths.rel(out.source)}): {exc}") from exc
+        raise ApprovalError(f"cannot read {out.what} ({core_paths.rel(out.source)}): {exc}") from exc
     try:
         if out.panel is None:
             return ET.fromstring(data)
         panel = tables.layout_editor(tables.loads(data).root, out.panel)
     except ET.ParseError as exc:
-        raise ApprovalError(f"{paths.rel(out.source)} is not valid XML: {exc}") from exc
+        raise ApprovalError(f"{core_paths.rel(out.source)} is not valid XML: {exc}") from exc
     if panel is None:
-        raise ApprovalError(f"{paths.rel(out.source)} has no Layout Editor panel named {out.panel!r}")
+        raise ApprovalError(f"{core_paths.rel(out.source)} has no Layout Editor panel named {out.panel!r}")
     return panel
 
 
 def note_for(out: Output, date: str) -> str:
     return (
-        f"# {out.what[0].upper()}{out.what[1:]} ({paths.rel(out.source)}) as approved by the owner on {date}\n"
+        f"# {out.what[0].upper()}{out.what[1:]} ({core_paths.rel(out.source)}) as approved by the owner on {date}\n"
         "# (recorded by tools/schematic/check_approved.py --approve; checked by ./tools/check.sh and make panels\n"
         "# CHECK=1). One line per element, in order: its sha256 (attributes sorted, layout whitespace dropped, the\n"
         "# editor's window and view attributes left out) and what it is; the first line is the root's own\n"
@@ -239,7 +240,7 @@ def approve(out: Output, date: str | None = None) -> None:
     try:
         out.approved.write_text(text, encoding="utf-8")
     except OSError as exc:
-        raise ApprovalError(f"cannot write {paths.rel(out.approved)}: {exc}") from exc
+        raise ApprovalError(f"cannot write {core_paths.rel(out.approved)}: {exc}") from exc
 
 
 def check(out: Output) -> None:
@@ -248,14 +249,14 @@ def check(out: Output) -> None:
         text = out.approved.read_text(encoding="utf-8")
     except OSError as exc:
         raise ApprovalError(
-            f"{out.key}: cannot read the approved fingerprint {paths.rel(out.approved)}: {exc}; "
+            f"{out.key}: cannot read the approved fingerprint {core_paths.rel(out.approved)}: {exc}; "
             f"after the owner approves {out.what}, run {REAPPROVE} {out.key}"
         ) from exc
-    want = parse_fingerprint(text, paths.rel(out.approved), out.kind)
+    want = parse_fingerprint(text, core_paths.rel(out.approved), out.kind)
     diff = compare(want, fingerprint(load_root(out), out.kind, out.drop_attrs))
     if diff:
         raise ApprovalError(
-            f"{out.key}: {out.what} ({paths.rel(out.source)}) is not the one the owner approved "
-            f"({paths.rel(out.approved)}): {diff}. If the owner approved this change, run "
+            f"{out.key}: {out.what} ({core_paths.rel(out.source)}) is not the one the owner approved "
+            f"({core_paths.rel(out.approved)}): {diff}. If the owner approved this change, run "
             f"{REAPPROVE} {out.key}; otherwise undo it"
         )

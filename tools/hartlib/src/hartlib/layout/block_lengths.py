@@ -36,7 +36,7 @@ from collections.abc import Container, Iterable, Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
 from . import level_devices
-from .. import paths
+from . import paths
 from .railroad_facts import FactsError, MasterRow, device_list, read_rows
 
 if TYPE_CHECKING:

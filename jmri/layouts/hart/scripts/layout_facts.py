@@ -58,7 +58,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices, levels  # noqa: E402
 from hartlib.layout import hand_lists, railroad, railroad_facts  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.layout.railroad import Leg, Switch  # noqa: E402  one definition, in hartlib.railroad
 
 DATA = paths.LAYOUT_DATA
