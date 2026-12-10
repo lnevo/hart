@@ -244,7 +244,7 @@ Jython inside JMRI is held to naming none but the one `JYTHON_ALLOWED` lists. `-
 ### `hartlib.layout.railroad`
 
 The railroad's facts in one place: each fact file read once into typed objects, and the rules between the files
-checked together. `python3 -m hartlib.railroad check` (in `tools/check.sh`) runs them; `invariants` lists them.
+checked together. `python3 -m hartlib.layout.railroad check` (in `tools/check.sh`) runs them; `invariants` lists them.
 
 ```python
 rr = railroad.Railroad()                  # this checkout's files; Railroad(Sources.under(data_dir), upto=...)
@@ -562,7 +562,7 @@ The features parked out of the active tables (`PARKED`: Entry/Exit, the Dispatch
 leaves them out of the tables it builds), `freeze(commit)` wrote the parked file `PARKED_XML` once from the live
 tables at a commit it records, `check(root, doc)` holds a tables file and the parked file to the rules, `parked_in(root)` names the parked features a tables file leaves out, and `restore`,
 `with_parked(features)` and `with_parked_file(features)` give the tables with a feature put back, for the checks of
-its data. `shipped_dirs()` and `shipped_jython()` list what the deploy leaves out; `python3 -m hartlib.parked
+its data. `shipped_dirs()` and `shipped_jython()` list what the deploy leaves out; `python3 -m hartlib.layout.parked
 features|dirs|jython|check|freeze` prints them, runs the check or writes the snapshot.
 
 ### `hartlib.layout.coordinator`

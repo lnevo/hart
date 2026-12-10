@@ -32,7 +32,7 @@ lamps use.
 
 ## The file
 
-`tables_parked.xml` was written once by `python3 -m hartlib.parked freeze --from 3bd3ac64` (with
+`tables_parked.xml` was written once by `python3 -m hartlib.layout.parked freeze --from 3bd3ac64` (with
 `PYTHONPATH=tools/hartlib/src`) and is kept as data: `make panels` does not touch it, and it is not edited by hand.
 One `<feature>` per parked feature: `<tables>` holds its elements verbatim, in the section or panel they came from (a
 sensors section holds only the parked sensors, a `LayoutEditor` element named "HART Railroad" holds only the parked
@@ -127,7 +127,7 @@ that is missing once the feature is back.
 
 ## Checks
 
-- `python3 -m hartlib.parked check` (in `tools/check.sh`, with `PYTHONPATH=tools/hartlib/src`): tables.xml holds no
+- `python3 -m hartlib.layout.parked check` (in `tools/check.sh`, with `PYTHONPATH=tools/hartlib/src`): tables.xml holds no
   element a split would still move and no reference to a parked name, and this file holds each parked feature's parts.
 - That check also needs the file to record its source commit.
 - The checks of a parked feature's data (layout facts, the USS CTC tests, the Dispatcher stations) read it put back

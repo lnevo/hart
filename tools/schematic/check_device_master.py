@@ -24,7 +24,7 @@ The rows together (check_rows):
   alias), and no two turnouts a DCC address, on any level;
 - every turnout has exactly one LCC alias "DCC Switch <n>": MTT<dcc>, bound by its own system name when it is a
   field device and by its turnout's jmri_name when it is virtual (one internal turnout).
-These are hartlib.railroad_invariants.device_row_problems, which `python3 -m hartlib.railroad check` also runs.
+These are hartlib.railroad_invariants.device_row_problems, which `python3 -m hartlib.layout.railroad check` also runs.
 
 Every row against tables.xml (check_tables, hartlib.railroad's tables by user name): the bean its user name names
 is the device the row binds (its system name when it is a field device, its jmri_name when it is virtual; a row
@@ -301,7 +301,7 @@ def _cp_problems(at: str, r: dict, cps: dict[str, set[str]], rules: CpRules, pla
 
 def check_rows(lines: list[tuple[int, dict]], helix_blocks: set[str], where: str = DEVICE_MAP.name) -> list[str]:
     """The rules between rows (hartlib.railroad_invariants.device_row_problems, which the device-map invariant of
-    `python3 -m hartlib.railroad check` also runs before tables.xml is built)."""
+    `python3 -m hartlib.layout.railroad check` also runs before tables.xml is built)."""
     return railroad_invariants.device_row_problems(lines, helix_blocks, where, plan_bands.HELIX_SOURCE.name)
 
 

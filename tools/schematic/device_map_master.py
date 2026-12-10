@@ -124,7 +124,7 @@ def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
 
 def check_virtual(rows: Iterable[Mapping[str, object]]) -> None:
     """The rows' virtual names follow hartlib.level_devices (hartlib.railroad.check_virtual_names, which
-    `python3 -m hartlib.railroad check` also holds the written file to); MapError naming each problem."""
+    `python3 -m hartlib.layout.railroad check` also holds the written file to); MapError naming each problem."""
     # the rows as generated, each with its id: a turnout's switch number and a block's detector are read by ID
     bad = railroad.check_virtual_names(DeviceRow.from_dict(dict(r)) for r in rows)
     if bad:
