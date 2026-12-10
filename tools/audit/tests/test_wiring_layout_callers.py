@@ -20,8 +20,9 @@ import hartlib.wiring  # noqa: E402
 from hartlib.layout import lcos_nodes, wiring  # noqa: E402
 
 
-def load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "tools/wiring" / f"{name}.py")
+def load(file: str) -> ModuleType:
+    name = Path(file).stem
+    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "tools/wiring" / file)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
@@ -29,9 +30,9 @@ def load(name: str) -> ModuleType:
     return module
 
 
-check_wiring_frozen = load("check_wiring_frozen")
-lcos_head_ports = load("lcos_head_ports")
-lcos_remote_slots = load("lcos_remote_slots")
+check_wiring_frozen = load("check_wiring_frozen.py")
+lcos_head_ports = load("lcos_head_ports.py")
+lcos_remote_slots = load("lcos_remote_slots.py")
 
 
 class WiringLayoutCallersTest(unittest.TestCase):
