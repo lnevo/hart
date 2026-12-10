@@ -154,12 +154,14 @@ class GhPrs(unittest.TestCase):
         self.assertEqual(searches[-1], "closed:2026-12-06..2026-12-06")
         self.assertEqual(len(searches), 8)
         self.assertTrue(all(argv[argv.index("--limit") + 1] == "4" for argv in calls))
+        assert isinstance(got, list), got
         self.assertEqual([r["number"] for r in got], [1, 2, 3])
 
     def test_a_window_over_the_limit_is_measured_in_days_and_a_pr_seen_twice_counts_once(self) -> None:
         days = {f"2026-12-0{d}": list(range(d * 10, d * 10 + 3)) for d in range(1, 7)}
         days["2026-12-02"][-1] = 10
         _calls, got = self.run_gh(days, 3)
+        assert isinstance(got, list), got
         numbers = [r["number"] for r in got]
         self.assertEqual(sorted(numbers), sorted({n for rows in days.values() for n in rows}))
         self.assertEqual(len(numbers), 17)
