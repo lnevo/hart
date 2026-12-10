@@ -1,6 +1,6 @@
 # ADR-034: JMRI's MQTT race fix as an overlay until JMRI ships it
 
-- **Status:** Accepted (2026-11-24)
+- **Status:** Accepted (2026-11-24). Amended 2026-12-10: the overlay moved to `jmri/scripts/mqtt_overlay/` (see the amendment below).
 - **Date:** 2026-11-24
 - **Deciders:** lnevo
 - **Amends:** AGENTS.md "Do not patch or wrap JMRI or CATS" (one exception, below); the 2026-10-31 removal of `hart-startup-guard.jar`
@@ -26,3 +26,7 @@ With the pull request submitted, the owner asked for the overlay back for the MQ
 - A change asked for in #16004 is copied into `MqttAdapter.java` and the jar rebuilt, so the hosts run what JMRI reviews.
 - `install_overlay.py --remove --settings-dir <dir>` takes it off one host by hand.
 - The remote dispatcher's profile zip carries the jar, `MqttAdapter.java` and a GPL note in `mqtt-fix/`; guests load it by hand through `jmri.conf` (owner asked, 2026-12-04; [remote-dispatch](../projects/remote-dispatch.md)).
+
+## Amendment 2026-12-10
+
+- The overlay moved to `jmri/scripts/mqtt_overlay/` ([ADR-044](ADR-044-platform-domains.md), W4). Read that path wherever this page says `tools/jmri/mqtt_overlay/`, including the removal step.

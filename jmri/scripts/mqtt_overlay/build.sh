@@ -3,7 +3,7 @@
 # JMRI/JMRI#16004, compiled against the Mac's stock JMRI 5.16 jars. The jar is committed; rebuild
 # only when MqttAdapter.java changes. JMRI_HOME defaults to /Applications/JMRI.
 #
-# Usage: tools/jmri/mqtt_overlay/build.sh [--check]   (--check: rebuild in a temp folder and
+# Usage: jmri/scripts/mqtt_overlay/build.sh [--check]   (--check: rebuild in a temp folder and
 #        fail if the classes differ from the committed jar)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"

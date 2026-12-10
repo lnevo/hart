@@ -1,4 +1,4 @@
-"""tools/cats/fetch_cats_3.2.sh checks the zip against its pinned sha256 and its contents before it replaces the
+"""cats/scripts/fetch_cats_3.2.sh checks the zip against its pinned sha256 and its contents before it replaces the
 install folder: run on local zips, with a stub curl for the download path, no network."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-SCRIPT = ROOT / "tools/cats/fetch_cats_3.2.sh"
+SCRIPT = ROOT / "cats/scripts/fetch_cats_3.2.sh"
 # The files install_into_jmri.sh copies out of the release folder.
 NEEDED = ("cats.jar", "cats.csh", "designer.jar", "designer.csh")
 

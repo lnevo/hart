@@ -107,7 +107,7 @@ path = ""
 desc = "Owner's workstation: runs all builders, tools/check.sh, Mac PanelPro, UAT STS, optional mimic and mqtt tools; holds media mirror and .any plan."
 links = [
   { to = "external/sts-docker", label = "runs UAT" },
-  { to = "tools/ops/pull_tables.sh", label = "reads Store", side = "pull" },
+  { to = "jmri/scripts/pull_tables.sh", label = "reads Store", side = "pull" },
   { to = "tools/hosts/win_run.sh", label = "make remote" },
   { to = "jmri/layouts/hart/scripts/speedmatch/speedmatch.py", label = "make speedmatch" },
   { to = "tools/agent/worktrees.py", label = "make wt" },
@@ -162,7 +162,7 @@ path = ""
 desc = "runs live PanelPro/JMRI with web mimic and Start Up scripts, CATS desktop launchers, Mosquitto broker, live STS."
 links = [
   { to = "ext:operations-pro", label = "runs" },
-  { to = "tools/ops/pull_tables_pi.sh", label = "reads Store", side = "pull" },
+  { to = "jmri/scripts/pull_tables_pi.sh", label = "reads Store", side = "pull" },
   { to = "tools/hosts/deploy_status.sh", label = "cats/deploy_stamp.txt", side = "check" },
   { to = "tools/hosts/pi/unpulled_changes.sh", label = "Operations files, tables.xml, roster", side = "check" },
 ]
@@ -232,10 +232,10 @@ links = [
   { to = "cats/scripts/install_ops_files.sh", label = "runs on each host" },
   { to = "cats/scripts/install_jmri_web_override.sh", label = "runs on each host" },
   { to = "cats/scripts/patch_jmri_startup.py", label = "runs on each host" },
-  { to = "tools/ops/pull_tables_pi.sh", label = "gate auto-pulls a changed Pi Store" },
+  { to = "jmri/scripts/pull_tables_pi.sh", label = "gate auto-pulls a changed Pi Store" },
   { to = "tools/ops/pull_ops.sh", label = "gate auto-pulls an Ops session (--no-mark)" },
   { to = "tools/hosts/operating.sh", label = "runs" },
-  { to = "tools/jmri/mqtt_overlay/install_overlay.py", label = "runs on each host" },
+  { to = "jmri/scripts/mqtt_overlay/install_overlay.py", label = "runs on each host" },
   { to = "tools/hosts/deploy/gate.sh", label = "step 1" },
   { to = "tools/hosts/deploy/stage.sh", label = "step 2" },
   { to = "tools/hosts/deploy/ship_mac.sh", label = "step 3" },
@@ -379,24 +379,24 @@ links = [
 ]
 
 [[node]]
-id = "tools/jmri/mqtt_overlay/hart-mqtt-race-fix.jar"
+id = "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar"
 label = "hart-mqtt-race-fix.jar"
 kind = "output"
 status = "live"
-path = "tools/jmri/mqtt_overlay/hart-mqtt-race-fix.jar"
+path = "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar"
 desc = "JMRI 5.16's MqttAdapter with the JMRI/JMRI#16004 race fix, one class, built by build.sh (ADR-034)."
 links = [
-  { to = "tools/jmri/mqtt_overlay/install_overlay.py", label = "copied" },
+  { to = "jmri/scripts/mqtt_overlay/install_overlay.py", label = "copied" },
   { to = "tools/hosts/deploy/stage.sh", label = "jmri/mqtt_overlay" },
   { to = "tools/hosts/remote/build_remote_profile.py", label = "zipped into mqtt-fix/" },
 ]
 
 [[node]]
-id = "tools/jmri/mqtt_overlay/install_overlay.py"
+id = "jmri/scripts/mqtt_overlay/install_overlay.py"
 label = "install_overlay.py"
 kind = "generator"
 status = "live"
-path = "tools/jmri/mqtt_overlay/install_overlay.py"
+path = "jmri/scripts/mqtt_overlay/install_overlay.py"
 desc = "Puts the MQTT race overlay in a host's jmri.conf (--cp:p), only over the JMRI build it was made from (ADR-034)."
 links = [
   { to = "host:panelpro", label = "jmri.conf --cp:p" },
@@ -460,7 +460,7 @@ links = [
   { to = "cats/scripts/install_ops_files.sh", label = "runs" },
   { to = "cats/scripts/patch_jmri_startup.py", label = "runs (Start Up)" },
   { to = "cats/scripts/install_jmri_web_override.sh", label = "runs" },
-  { to = "tools/jmri/mqtt_overlay/install_overlay.py", label = "runs" },
+  { to = "jmri/scripts/mqtt_overlay/install_overlay.py", label = "runs" },
   { to = "host:mac", label = "installs ~/JMRI_UserFiles" },
 ]
 
@@ -511,7 +511,7 @@ links = [
   { to = "cats/scripts/install_ops_files.sh", label = "runs --guard" },
   { to = "cats/scripts/patch_jmri_startup.py", label = "runs (Start Up)" },
   { to = "cats/scripts/install_jmri_web_override.sh", label = "runs" },
-  { to = "tools/jmri/mqtt_overlay/install_overlay.py", label = "runs" },
+  { to = "jmri/scripts/mqtt_overlay/install_overlay.py", label = "runs" },
   { to = "tools/hosts/pi/install_desktop_icons.sh", label = "runs" },
   { to = "tools/hosts/pi/hart-speedmatch-live.service", label = "installs, enables, restarts" },
   { to = "tools/hosts/panel_window_sizes.py", label = "runs (panel window sizes)" },
@@ -785,8 +785,8 @@ path = "tools/hosts/pi/tables_base.sh"
 desc = "Runs on the host a Store is pulled from: names the tables.xml before the owner's session (deploy stamp or last pull), the base split_store.py compares with."
 links = [
   { to = "tools/hosts/profile_tables_guard.sh", label = "base of a pulled Store" },
-  { to = "tools/ops/pull_tables.sh", label = "base of the Mac Store" },
-  { to = "tools/ops/pull_tables_pi.sh", label = "base of the Pi Store" },
+  { to = "jmri/scripts/pull_tables.sh", label = "base of the Mac Store" },
+  { to = "jmri/scripts/pull_tables_pi.sh", label = "base of the Pi Store" },
 ]
 
 [[node]]
@@ -798,8 +798,8 @@ path = "tools/hosts/pi/unpulled_changes.sh"
 desc = "Runs on the Pi before a deploy: names the Operations files and tables.xml the owner changed since the last deploy or pull."
 links = [
   { to = "tools/hosts/deploy/common.sh", label = "piped to the Pi before a deploy" },
-  { to = "tools/ops/pull_tables.sh", label = "is there a Store" },
-  { to = "tools/ops/pull_tables_pi.sh", label = "is there a Store (ssh)" },
+  { to = "jmri/scripts/pull_tables.sh", label = "is there a Store" },
+  { to = "jmri/scripts/pull_tables_pi.sh", label = "is there a Store (ssh)" },
   { to = "tools/hosts/deploy/pi_unpulled.sh", label = "piped to the Pi" },
 ]
 
@@ -843,47 +843,47 @@ links = [
 ]
 
 [[node]]
-id = "tools/jmri/mqtt_overlay/build.sh"
+id = "jmri/scripts/mqtt_overlay/build.sh"
 label = "build.sh"
 kind = "generator"
 status = "live"
-path = "tools/jmri/mqtt_overlay/build.sh"
+path = "jmri/scripts/mqtt_overlay/build.sh"
 desc = "Builds hart-mqtt-race-fix.jar from MqttAdapter.java against the Mac's JMRI 5.16 jars (ADR-034)."
 links = [
-  { to = "tools/jmri/mqtt_overlay/hart-mqtt-race-fix.jar", label = "writes the jar" },
+  { to = "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar", label = "writes the jar" },
 ]
 
 [[node]]
-id = "tools/jmri/mqtt_race_repro/run.sh"
+id = "jmri/scripts/mqtt_race_repro/run.sh"
 label = "run.sh"
 kind = "generator"
 status = "live"
-path = "tools/jmri/mqtt_race_repro/run.sh"
+path = "jmri/scripts/mqtt_race_repro/run.sh"
 desc = "Reproduces the JMRI MQTT startup race on a bare profile and a private broker; touches no layout file."
 links = [
-  { to = "tools/jmri/mqtt_overlay/build.sh", label = "race the overlay fixes", side = "pointer" },
+  { to = "jmri/scripts/mqtt_overlay/build.sh", label = "race the overlay fixes", side = "pointer" },
 ]
 
 [[node]]
-id = "tools/jmri/mqtt_race_repro/gen_tables.py"
+id = "jmri/scripts/mqtt_race_repro/gen_tables.py"
 label = "gen_tables.py"
 kind = "generator"
 status = "live"
-path = "tools/jmri/mqtt_race_repro/gen_tables.py"
+path = "jmri/scripts/mqtt_race_repro/gen_tables.py"
 desc = "Writes a tables.xml of N MQTT sensors and turnouts for the race repro."
 links = [
-  { to = "tools/jmri/mqtt_race_repro/run.sh", label = "repro tables.xml" },
+  { to = "jmri/scripts/mqtt_race_repro/run.sh", label = "repro tables.xml" },
 ]
 
 [[node]]
-id = "tools/jmri/mqtt_race_repro/retain.py"
+id = "jmri/scripts/mqtt_race_repro/retain.py"
 label = "retain.py"
 kind = "generator"
 status = "live"
-path = "tools/jmri/mqtt_race_repro/retain.py"
+path = "jmri/scripts/mqtt_race_repro/retain.py"
 desc = "Sets the retained sensor and turnout messages on the repro's private broker."
 links = [
-  { to = "tools/jmri/mqtt_race_repro/run.sh", label = "retained messages" },
+  { to = "jmri/scripts/mqtt_race_repro/run.sh", label = "retained messages" },
 ]
 
 [[node]]
