@@ -18,7 +18,9 @@ import hartlib.root  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("build_lcos_node_pages", ROOT / "docs/wiring/scripts/build_lcos_node_pages.py")
+SPEC = importlib.util.spec_from_file_location(
+    "build_lcos_node_pages", ROOT / "docs/wiring/scripts/build_lcos_node_pages.py"
+)
 assert SPEC is not None and SPEC.loader is not None
 NS = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = NS  # its dataclasses look their module up while the module loads

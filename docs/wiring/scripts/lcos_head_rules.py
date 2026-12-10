@@ -4,7 +4,7 @@ LCOS mast sheets (www/data/lcos-sheets.json).
 
   python3 docs/wiring/scripts/lcos_head_rules.py            write www/data/lcos-sheets.json for the local preview
   python3 docs/wiring/scripts/lcos_head_rules.py --check    build it in memory; exit 1 when it cannot be built, fails a
-                                                     check, or the SML snapshot is stale against masts.csv
+                                                            check, or the SML snapshot is stale against masts.csv
 
 The JSON is a site view (ADR-036): gitignored, built by the site build and the local preview through
 www/scripts/site_views.py. The owner's rulings are in archive/history/wiki/projects/lcos-mast-sheets.md: each head is its own LCOS

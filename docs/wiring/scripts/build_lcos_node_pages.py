@@ -3,7 +3,7 @@
 
   python3 docs/wiring/scripts/build_lcos_node_pages.py           write every node's page and the index page
   python3 docs/wiring/scripts/build_lcos_node_pages.py --check   exit 1 when a committed page differs from what it would
-                                                          write, or a page is there that it would not write
+                                                                 write, or a page is there that it would not write
 
 One section per signal head of the node, in the order the Signal Manager screens ask: the signal and its ports,
 the aligned turnout, the OR aspect, the block checkboxes, then each aspect the head lights (plus Stop) and what drives
