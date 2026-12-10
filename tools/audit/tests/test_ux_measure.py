@@ -268,24 +268,29 @@ class Runs(unittest.TestCase):
 
     def test_the_card_rubric_ux2_is_the_default_and_ux1_still_runs(self) -> None:
         self.assertEqual("ux-2", ux_measure.DEFAULT)
-        with mock.patch.object(
-            ux_measure,
-            "run",
-            return_value=(None, {"areas": [], "errors": {}, "mean_of_eight": 0, "contrast_incomplete": {}}),
-        ) as run:
-            with mock.patch("sys.stdout"):
-                ux_measure.main(["--pages", "/a/"])
-                ux_measure.main(["--pages", "/a/", "--rubric", "ux-1"])
+        with (
+            mock.patch.object(
+                ux_measure,
+                "run",
+                return_value=(None, {"areas": [], "errors": {}, "mean_of_eight": 0, "contrast_incomplete": {}}),
+            ) as run,
+            mock.patch("sys.stdout"),
+        ):
+            ux_measure.main(["--pages", "/a/"])
+            ux_measure.main(["--pages", "/a/", "--rubric", "ux-1"])
         self.assertEqual(["ux-2", "ux-1"], [c.args[0].rubric for c in run.call_args_list])
         self.assertEqual("ux-1", ux_measure.rubric_for("ux-1")["version"])
 
-    def run_with(self, pages: dict, status: dict[str, int], site: str | None = "s1") -> tuple[Any, dict, list[Path]]:
+    def run_with(
+        self, pages: dict, status: dict[str, int], site: str | None = "s1", external: dict | None = None
+    ) -> tuple[Any, dict, list[Path]]:
+        linked = {"status": status, "ids": {}} | ({"external": external} if external is not None else {})
         with tempfile.TemporaryDirectory() as tmp:
             with (
                 mock.patch.object(ux_measure, "CACHE", Path(tmp)),
                 mock.patch.object(ux_measure.ux_page_cache, "html_digests", return_value={"/a/": site}),
                 mock.patch.object(ux_measure, "measure", return_value=pages),
-                mock.patch.object(ux_measure, "check_links", return_value={"status": status, "ids": {}}),
+                mock.patch.object(ux_measure, "check_links", return_value=linked),
             ):
                 path, result = ux_measure.run(self.args(), lambda m: None)
             return path, result, sorted(Path(tmp).glob("*.json"))
@@ -311,6 +316,18 @@ class Runs(unittest.TestCase):
         self.assertIsNotNone(path)
         self.assertEqual([path], files)
         self.assertEqual({}, result["errors"])
+
+    def test_a_silent_public_external_link_is_not_cached(self) -> None:
+        external = {"https://www.opsig.org/": [0, 0]}
+        path, _, files = self.run_with({"/a/": Rules().page_data()}, {"http://site/b/": 200}, external=external)
+        self.assertIsNone(path)
+        self.assertEqual([], files)
+
+    def test_a_silent_dot_local_external_link_is_cached(self) -> None:
+        external = {"http://rpi-jmri.local:12080/web/speedmatch/": [0, 0], "https://www.opsig.org/": [200, 0]}
+        path, _, files = self.run_with({"/a/": Rules().page_data()}, {"http://site/b/": 200}, external=external)
+        self.assertIsNotNone(path)
+        self.assertEqual([path], files)
 
     def test_a_site_whose_pages_were_not_read_is_not_cached(self) -> None:
         path, _, files = self.run_with({"/a/": Rules().page_data()}, {"http://site/b/": 200}, site=None)
@@ -669,6 +686,13 @@ class Chrome(unittest.TestCase):
         self.assertTrue(any("image-alt" in f and "375 px" in f for f in got["accessibility"]), got["accessibility"])
         self.assertTrue(any("image-alt" in f and "1280 px" in f for f in got["accessibility"]), got["accessibility"])
         self.assertIn(f"404 {self.base}none.png", got["links"])
+
+
+class LanOnly(unittest.TestCase):
+    def test_a_dot_local_host_is_lan_only_and_a_public_one_is_not(self) -> None:
+        self.assertTrue(ux_measure.lan_only("http://rpi-jmri.local:12080/web/speedmatch/"))
+        self.assertFalse(ux_measure.lan_only("https://www.opsig.org/"))
+        self.assertFalse(ux_measure.lan_only("https://local.example.com/"))
 
 
 if __name__ == "__main__":
