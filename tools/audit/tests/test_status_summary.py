@@ -365,6 +365,24 @@ class PrLanesInProjectsTest(NewYorkClock):
         (p,) = work.build_projects(evs, [pr(1, "b1", "OPEN", lane_body("P-L99"))], {"process-reset": PAGE})
         self.assertEqual([ln.id for ln in p.lanes], ["P-L3"])
 
+    def test_a_worktree_started_after_the_last_merge_keeps_the_lane_running(self):
+        # why: 2026-12-10: W3's next PR had a worktree but no PR yet, and the portal showed the lane merged
+        def wt(t: str, branch: str) -> dict:
+            return {
+                "at": at(t),
+                "kind": "worktree",
+                "branch": branch,
+                "topic": branch,
+                "project": "process-reset",
+                "lane": "P-L3",
+            }
+
+        merged = pr(1, "b1", "MERGED", merged=utc("14:30"))
+        (p,) = work.build_projects([wt("09:00", "b1"), wt("10:00", "b2")], [merged], {"process-reset": PAGE})
+        self.assertEqual(p.lanes[0].status, "running")
+        (p,) = work.build_projects([wt("09:00", "b1")], [merged], {"process-reset": PAGE})
+        self.assertEqual(p.lanes[0].status, "merged", "the merged branch is the lane's latest: merged")
+
 
 class LandsStoppedTest(unittest.TestCase):
     def test_a_stopped_land_counts_while_its_pr_is_open_and_not_landed_since(self):
