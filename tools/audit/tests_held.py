@@ -68,7 +68,6 @@ def fewer_tests(now: Mapping[str, str], was: Mapping[str, str], renamed: Iterabl
 
 
 def _code_dump(text: str) -> str | None:
-    """ast.dump of the module with docstrings removed (comments are not in the tree); None when it does not parse."""
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
@@ -84,7 +83,6 @@ def _code_dump(text: str) -> str | None:
 
 
 def same_code(now_text: str, was_text: str | None) -> bool:
-    """True when the file's code is the base's once docstrings and comments are left out."""
     if was_text is None:
         return False
     after = _code_dump(now_text)
@@ -96,5 +94,7 @@ def problems(
 ) -> list[str]:
     source = source or {}
     moved_only = {p for p, old in source.items() if p in now and was.get(old) == now[p]}
-    moved_only |= {p for p in changed if p in now and p.endswith(".py") and same_code(now[p], was.get(source.get(p, p)))}
+    moved_only |= {
+        p for p in changed if p in now and p.endswith(".py") and same_code(now[p], was.get(source.get(p, p)))
+    }
     return untested(now, [p for p in changed if p not in moved_only]) + fewer_tests(now, was, source.values())
