@@ -15,7 +15,7 @@ Chat is a scratchpad. Decisions that count live here.
 | Report cards (project, code, data, website UX, agent experience); the status portal shows them (ADR-040 amendment of 2026-11-30) | [`report-cards.md`](report-cards.md) |
 | Pipeline map | `python3 tools/ops/pipeline_query.py`; declarations in [`../tools/pipeline/map/`](../tools/pipeline/map/) |
 
-**Active projects:** [Platform modularity](projects/platform-modularity.md) · [LCOS standard as code](projects/lcos-standard-build.md) · [Housekeeping put to rest](projects/housekeeping-rest.md) · [Report cards only go up](projects/report-card-ratchet.md)  
+**Active projects:** [Platform modularity](projects/platform-modularity.md) · [LCOS standard as code](projects/lcos-standard-build.md) · [Housekeeping put to rest](projects/housekeeping-rest.md)  
 **Open work** (one line each; history is in `git log` and the PRs; the owner's items first):
 - Main and upper station maps (owner): name the stations in PanelPro, add their rows to `stations.csv` and `sheets.csv`, drop the hand-kept sheet lists in `preferences.json`'s `main_upper` section, then a map per control point at minimum. Level unification step 7 ([hand-off](../archive/history/wiki/projects/level-unification-handoff.md)).
 - Platform modularity: Phase 1 (W0 snapshot command, W1 domain manifest and platform page, W2 boundary check), then `hartlib` subpackages, then the moves as a dedicated wave ([ADR-044](decisions/ADR-044-platform-domains.md), [project](projects/platform-modularity.md)).
