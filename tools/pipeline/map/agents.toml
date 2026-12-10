@@ -1198,6 +1198,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/status/github_prs.py"
+label = "status github_prs.py"
+kind = "generator"
+status = "live"
+path = "tools/status/github_prs.py"
+desc = "The status portal's PRs, read by date, not by count: every open PR (read fresh each run, since a finished check does not change updatedAt) and every PR updated in the page's DAYS window. A cold run searches the window one UTC day per gh call (GitHub's search answers at most 1000 results); later runs keep closed and merged PRs in ~/.cache/hart/status/prs-cache.json and search only from the last run less an hour. Any failed gh call returns None with the reason on stderr and leaves the cache as it was."
+links = [
+  { to = "tools/status/work.py", label = "PRs" },
+]
+
+[[node]]
 id = "tools/status/merge_flow.py"
 label = "status merge_flow.py"
 kind = "generator"
