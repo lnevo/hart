@@ -65,10 +65,10 @@ triage:  ## Verify /code-review findings (lane or coordinator): make triage PR=N
 	@python3 tools/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
 
 .PHONY: land-wait
-land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then runs make reconcile (its failure does not change the exit code)
+land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts make reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code)
 	@test -n "$(PR)" || { echo 'make land-wait: set PR=N' >&2; exit 2; }
 	@python3 tools/agent/land.py $(PR) --wait && { python3 tools/agent/housekeeping.py landed $(PR); rc=$$?; \
-	python3 tools/agent/reconcile.py || echo 'make land-wait: reconcile failed; run make reconcile' >&2; exit $$rc; }
+	python3 tools/agent/reconcile.py --detach "$$HOME/.cache/hart/housekeeping/reconcile-land-$(PR).log" || echo 'make land-wait: reconcile not started; run make reconcile' >&2; exit $$rc; }
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}

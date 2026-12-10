@@ -477,7 +477,11 @@ class AfterWait(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(
             calls,
-            ["tools/agent/land.py 5 --wait", "tools/agent/housekeeping.py landed 5", "tools/agent/reconcile.py"],
+            [
+                "tools/agent/land.py 5 --wait",
+                "tools/agent/housekeeping.py landed 5",
+                f"tools/agent/reconcile.py --detach {os.environ['HOME']}/.cache/hart/housekeeping/reconcile-land-5.log",
+            ],
         )
 
     def test_make_land_wait_keeps_the_sweep_code_when_reconcile_fails(self) -> None:
@@ -485,7 +489,7 @@ class AfterWait(unittest.TestCase):
             with self.subTest(codes=codes):
                 rc, calls = run_recipe(self, ["land-wait", "PR=5"], codes)
                 self.assertEqual(rc, want)
-                self.assertEqual(calls[-1], "tools/agent/reconcile.py")
+                self.assertTrue(calls[-1].startswith("tools/agent/reconcile.py --detach "), calls)
 
 
 class FastForward(unittest.TestCase):
