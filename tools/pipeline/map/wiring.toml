@@ -363,7 +363,7 @@ status = "live"
 path = "tools/env/defaults.env"
 desc = "Default host settings: broker address, JMRI JSON URL, Pi and Windows ssh and UserFiles paths."
 links = [
-  { to = "tools/hartlib/src/hartlib/hosts.py" },
+  { to = "tools/hartlib/src/hartlib/control/hosts.py" },
 ]
 
 [[node]]
@@ -374,15 +374,15 @@ status = "live"
 path = "tools/env/hart.env.example"
 desc = "Optional local override of defaults.env (from hart.env.example); environment beats it. Read by hartlib.hosts."
 links = [
-  { to = "tools/hartlib/src/hartlib/hosts.py", label = "override" },
+  { to = "tools/hartlib/src/hartlib/control/hosts.py", label = "override" },
 ]
 
 [[node]]
-id = "tools/hartlib/src/hartlib/hosts.py"
+id = "tools/hartlib/src/hartlib/control/hosts.py"
 label = "hartlib.hosts"
 kind = "generator"
 status = "live"
-path = "tools/hartlib/src/hartlib/hosts.py"
+path = "tools/hartlib/src/hartlib/control/hosts.py"
 desc = "Resolves broker, JMRI and ssh settings from env, hart.env, defaults.env for Mac tools and deploy scripts."
 links = [
   { to = "tools/hosts/sync_hart_package.sh", label = "ssh targets" },

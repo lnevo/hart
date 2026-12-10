@@ -1,7 +1,7 @@
 """The native SML QA's steps (jmri/layouts/hart/data/native_sml_qa.csv), read, and the staging devices they drive,
 by device ID from the device master (hartlib.devices).
 
-    from hartlib import sml_qa
+    from hartlib.control import sml_qa
     steps = sml_qa.read()             # tuple of Step, in run order; an expect's mast by its user name
     drives = sml_qa.drives(steps)     # {device id: Drive}: its user name, LCOS MQTT address and feedback sensors
 
@@ -25,11 +25,11 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from . import devices, paths
-from .device_rows import MasterRow
-from .core.errors import HartlibError
-from .levels import STAGING
-from .railroad_facts import FactsError, read_rows
+from .. import devices, paths
+from ..device_rows import MasterRow
+from ..core.errors import HartlibError
+from ..levels import STAGING
+from ..railroad_facts import FactsError, read_rows
 
 PATH = paths.LAYOUT_DATA / "native_sml_qa.csv"
 COLUMNS = ("tag", "n", "part", "device", "state", "mast", "want", "text")

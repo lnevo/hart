@@ -30,8 +30,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple
 
-from .core.errors import HartlibError
-from .core.files import write_atomic
+from ..core.errors import HartlibError
+from ..core.files import write_atomic
 
 PANEL_WINDOW_PREFIX = "jmri.jmrit.display.layoutEditor.LayoutEditor:"
 _WINDOW = re.compile(r'<window\b[^>]*\bclass="' + re.escape(PANEL_WINDOW_PREFIX) + r'(?P<name>[^"]*)"[^>]*>')

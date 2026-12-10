@@ -147,12 +147,14 @@ label = "Control: deploy, hosts and runtime"
 color = "#dc2626"
 paths = [
     "tools/hosts/**",
+    "tools/hartlib/src/hartlib/control/**",
     "tools/mqtt/**",
     "tools/mqtt-mimic/**",
     "external/lcos-bridge",
     "docs/hosts/**",
 ]
 publishes = [
+    "tools/hartlib/src/hartlib/control",
     "tools/hosts/live_paths.txt",
     "tools/hosts/deploy/common.sh",
 ]

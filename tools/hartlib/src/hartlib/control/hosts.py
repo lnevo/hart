@@ -25,7 +25,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
-DEFAULTS_FILE = Path(__file__).resolve().parent.parent.parent.parent / "env" / "defaults.env"
+DEFAULTS_FILE = Path(__file__).resolve().parents[4] / "env" / "defaults.env"
 
 BROKER_VARS = ("HART_MQTT_BROKER", "MQTT_HOST", "HART_MQTT_HOST")
 PORT_VARS = ("HART_MQTT_PORT",)
@@ -41,8 +41,8 @@ def env_file_path() -> Path:
         return Path(override).expanduser()
     root = os.environ.get("HART_REPO_ROOT", "").strip()
     # Not hartlib.paths: hosts must import even where there is no full checkout around it.
-    up = Path(__file__).resolve().parents  # src/hartlib/hosts.py -> repo is up[4]
-    base = Path(root).expanduser() if root else up[min(4, len(up) - 1)]
+    up = Path(__file__).resolve().parents  # src/hartlib/control/hosts.py -> repo is up[5]
+    base = Path(root).expanduser() if root else up[min(5, len(up) - 1)]
     path = base / "tools" / "env" / "hart.env"
     if path.exists():
         return path

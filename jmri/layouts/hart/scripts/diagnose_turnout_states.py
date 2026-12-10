@@ -34,7 +34,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/hartlib/src", "tools/mqtt")
-from hartlib.hosts import jmri_json_url, mqtt_broker  # noqa: E402
+from hartlib.control.hosts import jmri_json_url, mqtt_broker  # noqa: E402
 
 import mosquitto_cli  # noqa: E402
 import turnout_feedback as tf  # noqa: E402

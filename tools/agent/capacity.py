@@ -221,7 +221,7 @@ def host_setting(name: str) -> str:
     value = os.environ.get(name, "").strip()
     if value:
         return value
-    from hartlib import hosts
+    from hartlib.control import hosts
 
     return (hosts.read_env_file().get(name) or hosts.read_env_file(hosts.DEFAULTS_FILE).get(name) or "").strip()
 

@@ -12,9 +12,9 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import sml_qa  # noqa: E402
+from hartlib.control import sml_qa  # noqa: E402
 from hartlib.device_rows import MasterRow  # noqa: E402
-from hartlib.sml_qa import QAError  # noqa: E402
+from hartlib.control.sml_qa import QAError  # noqa: E402
 
 HEADER = ",".join(sml_qa.COLUMNS) + "\n"
 GOOD = HEADER + (

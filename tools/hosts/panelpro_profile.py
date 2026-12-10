@@ -32,7 +32,8 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import jmri_profile, tables  # noqa: E402
+from hartlib import tables  # noqa: E402
+from hartlib.control import jmri_profile  # noqa: E402
 
 LIVE_PROFILE_ID = "My_JMRI_Railroad.3ef75bfd"
 BACKUP_SUFFIX = ".hart-run.bak"

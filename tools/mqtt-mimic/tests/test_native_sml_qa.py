@@ -11,7 +11,8 @@ from typing import ClassVar
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import level_masts, paths, sml_qa  # noqa: E402
+from hartlib import level_masts, paths  # noqa: E402
+from hartlib.control import sml_qa  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 SCRIPT = ROOT / "tools/mqtt-mimic/qa/run_native_sml_qa.py"
