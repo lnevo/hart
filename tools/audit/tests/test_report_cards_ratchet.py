@@ -185,12 +185,13 @@ class Ship(unittest.TestCase):
         self.main, self.out = Path(tmp.name) / "main", Path(tmp.name) / "out"
         self.out.mkdir(parents=True)
         self.calls: list[list[str]] = []
-        self.envs: list[object] = []
+        self.envs: list[dict[str, str]] = []  # why: a command run with no env= records {}, and the env test fails
 
     def fake(self, points: list[str], land_fails: bool = False, state: str = "OPEN"):  # noqa: ANN201
         def run(cmd: list[str], cwd: Path, **kw: object) -> subprocess.CompletedProcess[str]:
             self.calls.append(cmd)
-            self.envs.append(kw.get("env"))
+            env = kw.get("env")
+            self.envs.append(dict(env) if isinstance(env, dict) else {})
             if cmd[:2] == ["make", "land"] and land_fails:
                 return subprocess.CompletedProcess(cmd, 1, "", "refused")
             if cmd[:3] == ["gh", "pr", "view"]:
@@ -223,7 +224,6 @@ class Ship(unittest.TestCase):
         sent = {c[1]: e for c, e in zip(self.calls, self.envs, strict=True) if c[0] == "make"}
         self.assertEqual({"ready", "land"}, set(sent))
         for env in sent.values():
-            self.assertIsInstance(env, dict)
             self.assertEqual("1", env["GIT_CONFIG_COUNT"])
             self.assertEqual(cadence.GH_HELPER_KEY, env["GIT_CONFIG_KEY_0"])
             self.assertEqual(f"!{gh} auth git-credential", env["GIT_CONFIG_VALUE_0"])
