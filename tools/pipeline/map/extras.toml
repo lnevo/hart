@@ -1083,7 +1083,7 @@ label = "github_parity.py"
 kind = "generator"
 status = "live"
 path = "tools/ci/github_parity.py"
-desc = "make ready's step for what only GitHub caught (lane P-L43): each changed test module (a tests/test_*.py file the branch changes) runs under local time and again under TZ=UTC, GitHub's zone (#1737); when the change touches a .py file under the folders the hooks run or load from, or ruff.toml, test_check_ruff's 'what the hooks run or load targets Python 3.9' test runs (#1762, #1767). Nothing to run: one line, exit 0; a failure names each run, exit 1; git unable to say what changed: exit 2."
+desc = "make ready's step for what only GitHub caught (lane P-L43): each changed test module (a tests/test_*.py file the branch changes) runs under local time and again under TZ=UTC, GitHub's zone (#1737); when the change touches a .py file under the folders the hooks run or load from, or ruff.toml, test_check_ruff's 'what the hooks run or load targets Python 3.9' test runs (#1762, #1767). When the branch moves files (git diff -M --cached against the merge base: a pure git mv changes no data file, so data_tests.py runs nothing), the tracked test modules whose text names an old or new path, or a folder of two parts or more that the move emptied or made, run in local time, with test_check_sh_tables, test_report_cards_ratchet and test_report_cards_v2_housekeeping (MOVE_ALWAYS: each failed only on GitHub after a move, #2084, #2100, #2106). Nothing to run: one line, exit 0; a failure names each run, exit 1; git unable to say what changed: exit 2."
 links = [
   { to = "tools/agent/ready.py", label = "github parity step" },
 ]
