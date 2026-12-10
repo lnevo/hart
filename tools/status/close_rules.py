@@ -11,6 +11,8 @@ from typing import Any, Protocol
 ENDED = ("merged", "done", "failed")
 KEEPS = (*ENDED, "review")
 TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
+# why: tools/agent/takeover_ship.py names its branch f"{BRANCH_PREFIX}{slug}-{at:{STAMP}}"; a test holds the two equal
+TAKEOVER_BRANCH = re.compile(r"\Aagent/claude/takeover-(?P<slug>.+)-\d{8}-\d{6}\Z")
 WAITS = re.compile(r"\b(?:waits?|waiting|blocked)\s+(?:on|for)\b", re.I)
 SENTENCE = re.compile(r"[^.!?]*[.!?](?=\s|\Z)")
 NOT_PROSE = re.compile(r"\s*(?:#|\||-|\*|>|\d+\.|Status:|Coordinator:|Claimed:|ETA:|Goal:)")
@@ -63,6 +65,11 @@ def close(p: ProjectLike, open_pr: Collection[str] = ()) -> None:
 
 def event_lane(lid: str) -> bool:
     return bool(TAKEOVER.match(lid))
+
+
+def takeover_project(branch: str, pages: Collection[str]) -> str:
+    m = TAKEOVER_BRANCH.match(branch)
+    return m["slug"] if m and m["slug"] in pages else ""
 
 
 def first_line(text: str, limit: int = WAITS_CHARS) -> str:
