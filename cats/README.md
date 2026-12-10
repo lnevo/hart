@@ -16,8 +16,8 @@ Use **CATS 3.2** with **JMRI 4.24–5.16** ([downloads](http://cats4ctc.wikidot.
 HART runs JMRI **5.16**, the newest version 3.2 supports. JMRI 5.16 and CATS 3.2 run unpatched on all three hosts since 2026-10-31; compensate around them. JMRI Simple Server (port 2048) starts with each profile so CATS finds its operations server.
 
 ```bash
-./tools/cats/fetch_cats_src.sh   # Bitbucket source → tools/cats/src-repo/ (gitignored)
-./tools/cats/fetch_cats_3.2.sh   # → tools/cats/release3.2/ (gitignored binaries)
+./cats/scripts/fetch_cats_src.sh   # Bitbucket source → tools/cats/src-repo/ (gitignored)
+./cats/scripts/fetch_cats_3.2.sh   # → tools/cats/release3.2/ (gitignored binaries)
 ```
 
 Do **not** unzip or decompile `cats.jar` into `cats/` — that folder is HART panels/scripts. See [`AGENTS.md`](AGENTS.md).
@@ -46,8 +46,8 @@ CATS **must** be copied into your JMRI folder (`cats.jar` next to `jmri.jar`). R
 
 ```bash
 # once:
-./tools/cats/fetch_cats_3.2.sh          # if needed
-./tools/cats/install_into_jmri.sh       # → /Applications/JMRI
+./cats/scripts/fetch_cats_3.2.sh          # if needed
+./cats/scripts/install_into_jmri.sh       # → /Applications/JMRI
 
 # each session (no sudo):
 #   PanelPro — edit/store JMRI tables and connections, then quit.

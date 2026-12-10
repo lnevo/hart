@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -173,8 +175,11 @@ class Record(unittest.TestCase):
         self.assertEqual(9.5, body["cards"]["data"]["value"])
         self.assertEqual([], v2.verify(json.loads(self.scores.read_text()), self.kept))
 
-    def test_the_tracked_drops_file_has_its_columns(self) -> None:
-        self.assertEqual([], ratchet.read_rows(hartlib.root.REPO_ROOT / "docs/report-cards/drops.csv"))
+    def test_each_tracked_drop_row_is_valid_and_complete(self) -> None:
+        for row in ratchet.read_rows(hartlib.root.REPO_ROOT / "docs/report-cards/drops.csv"):
+            with self.subTest(row=row.date + " " + row.card):
+                self.assertRegex(row.date, r"^\d{4}-\d{2}-\d{2}$")
+                self.assertTrue(row.card and row.measures_fell and row.baseline and row.reason)
 
 
 class Ship(unittest.TestCase):
@@ -184,10 +189,13 @@ class Ship(unittest.TestCase):
         self.main, self.out = Path(tmp.name) / "main", Path(tmp.name) / "out"
         self.out.mkdir(parents=True)
         self.calls: list[list[str]] = []
+        self.envs: list[dict[str, str]] = []  # why: a command run with no env= records {}, and the env test fails
 
     def fake(self, points: list[str], land_fails: bool = False, state: str = "OPEN"):  # noqa: ANN201
-        def run(cmd: list[str], cwd: Path, **_kw: object) -> subprocess.CompletedProcess[str]:
+        def run(cmd: list[str], cwd: Path, **kw: object) -> subprocess.CompletedProcess[str]:
             self.calls.append(cmd)
+            env = kw.get("env")
+            self.envs.append(dict(env) if isinstance(env, dict) else {})
             if cmd[:2] == ["make", "land"] and land_fails:
                 return subprocess.CompletedProcess(cmd, 1, "", "refused")
             if cmd[:3] == ["gh", "pr", "view"]:
@@ -209,6 +217,37 @@ class Ship(unittest.TestCase):
         self.assertEqual([["make", "ready"], ["make", "land"]], made)
         self.assertIn("PR=42", self.calls[-1])
         self.assertFalse(any(c[:3] == ["git", "worktree", "remove"] for c in self.calls))
+
+    def test_make_ready_and_make_land_get_gh_as_the_github_credential_helper(self) -> None:
+        with tempfile.TemporaryDirectory() as bin_dir:
+            gh = Path(bin_dir) / "gh"
+            gh.write_text("#!/bin/sh\n")
+            gh.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": bin_dir}, clear=True):
+                cadence.measure_and_ship(self.main, self.out, [], self.fake(["data 9.5"]))
+        sent = {c[1]: e for c, e in zip(self.calls, self.envs, strict=True) if c[0] == "make"}
+        self.assertEqual({"ready", "land"}, set(sent))
+        for env in sent.values():
+            self.assertEqual("1", env["GIT_CONFIG_COUNT"])
+            self.assertEqual(cadence.GH_HELPER_KEY, env["GIT_CONFIG_KEY_0"])
+            self.assertEqual(f"!{shlex.quote(str(gh))} auth git-credential", env["GIT_CONFIG_VALUE_0"])
+            self.assertEqual(bin_dir, env["PATH"])
+
+    def test_the_gh_helper_goes_after_config_entries_already_in_the_environment(self) -> None:
+        with tempfile.TemporaryDirectory() as bin_dir:
+            (Path(bin_dir) / "gh").write_text("#!/bin/sh\n")
+            (Path(bin_dir) / "gh").chmod(0o755)
+            base = {"PATH": bin_dir, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "a.b", "GIT_CONFIG_VALUE_0": "c"}
+            env = cadence.gh_git_env(base)
+        self.assertEqual(
+            ("2", "a.b", "c"), (env["GIT_CONFIG_COUNT"], env["GIT_CONFIG_KEY_0"], env["GIT_CONFIG_VALUE_0"])
+        )
+        self.assertEqual(cadence.GH_HELPER_KEY, env["GIT_CONFIG_KEY_1"])
+        self.assertEqual("1", base["GIT_CONFIG_COUNT"])
+
+    def test_without_gh_on_path_the_environment_is_left_as_it_is(self) -> None:
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertEqual({"PATH": empty}, cadence.gh_git_env({"PATH": empty}))
 
     def test_a_retry_after_make_land_failed_lands_the_same_pr_and_opens_no_second(self) -> None:
         with self.assertRaises(cadence.ShipError):

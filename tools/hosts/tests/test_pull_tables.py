@@ -1,4 +1,4 @@
-"""make tables-pull and tables-pull-pi (tools/ops/pull_tables.sh, pull_tables_pi.sh) never copy a Store over the
+"""make tables-pull and tables-pull-pi (jmri/scripts/pull_tables.sh, pull_tables_pi.sh) never copy a Store over the
 generated tables.xml (ADR-029). A Store that differs from what was last deployed or pulled (or, with no reference
 at all, from the generated tables.xml) is kept once per hash in the pulled folder, media/pulled-stores
 (HART_PULLED_DIR), in the main checkout (gitignored), with STORE.base naming what the host had before (tables_base.sh). It is
@@ -25,6 +25,7 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
+SCRIPTS = {"pull_tables.sh": "jmri/scripts/pull_tables.sh", "pull_tables_pi.sh": "jmri/scripts/pull_tables_pi.sh"}
 GENERATED = "<layout-config>\n  <sensors />\n</layout-config>\n"
 STORE = "<layout-config>\n  <sensors />\n  <filehistory />\n</layout-config>\n"
 COMMIT = "7f2d3e262e921d6a203878c19822859af0a1c8c0"
@@ -40,8 +41,8 @@ class PullCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.root = self.tmp / "checkout"
         for rel in (
-            "tools/ops/pull_tables.sh",
-            "tools/ops/pull_tables_pi.sh",
+            "jmri/scripts/pull_tables.sh",
+            "jmri/scripts/pull_tables_pi.sh",
             "tools/env/load_env.sh",
             "tools/env/defaults.env",
             "tools/hosts/pi/unpulled_changes.sh",
@@ -81,7 +82,7 @@ class PullCase(unittest.TestCase):
             HART_PI_USERFILES=str(self.pi_uf),
         )
         return subprocess.run(
-            ["bash", str(self.root / "tools/ops" / script)],
+            ["bash", str(self.root / SCRIPTS[script])],
             env=env,
             cwd=self.tmp,
             capture_output=True,
@@ -191,7 +192,7 @@ class MacPull(PullCase):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         env_dir = self.root / "kept"
         done = subprocess.run(
-            ["bash", str(self.root / "tools/ops/pull_tables.sh")],
+            ["bash", str(self.root / "jmri/scripts/pull_tables.sh")],
             capture_output=True,
             text=True,
             timeout=60,

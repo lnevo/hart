@@ -968,22 +968,22 @@ links = [
 ]
 
 [[node]]
-id = "tools/ops/pull_tables.sh"
+id = "jmri/scripts/pull_tables.sh"
 label = "pull_tables.sh"
 kind = "generator"
 status = "live"
-path = "tools/ops/pull_tables.sh"
+path = "jmri/scripts/pull_tables.sh"
 desc = "make tables-pull: same for a Store on the Mac, saved as mac-<date>.xml. --status (make orient) only says whether one is waiting."
 links = [
   { to = "media/pulled-stores", label = "mac-<date>.xml" },
 ]
 
 [[node]]
-id = "tools/ops/pull_tables_pi.sh"
+id = "jmri/scripts/pull_tables_pi.sh"
 label = "pull_tables_pi.sh"
 kind = "generator"
 status = "live"
-path = "tools/ops/pull_tables_pi.sh"
+path = "jmri/scripts/pull_tables_pi.sh"
 desc = "make tables-pull-pi (also run by the deploy gate): copies a changed Pi Store to media/pulled-stores/pi-<date>.xml with a .base file."
 links = [
   { to = "media/pulled-stores", label = "pi-<date>.xml" },
@@ -2452,33 +2452,33 @@ links = [
 ]
 
 [[node]]
-id = "tools/cats/fetch_cats_3.2.sh"
+id = "cats/scripts/fetch_cats_3.2.sh"
 label = "fetch_cats_3.2.sh"
 kind = "generator"
 status = "live"
-path = "tools/cats/fetch_cats_3.2.sh"
+path = "cats/scripts/fetch_cats_3.2.sh"
 desc = "Downloads CATS 3.2 into tools/cats/release3.2 (gitignored)."
 links = [
-  { to = "tools/cats/install_into_jmri.sh", label = "release3.2" },
+  { to = "cats/scripts/install_into_jmri.sh", label = "release3.2" },
 ]
 
 [[node]]
-id = "tools/cats/fetch_cats_src.sh"
+id = "cats/scripts/fetch_cats_src.sh"
 label = "fetch_cats_src.sh"
 kind = "generator"
 status = "live"
-path = "tools/cats/fetch_cats_src.sh"
+path = "cats/scripts/fetch_cats_src.sh"
 desc = "Clones the CATS source into tools/cats/src-repo for reading its Java (never into cats/)."
 links = [
   { to = "host:cats", label = "source to read", side = "pointer" },
 ]
 
 [[node]]
-id = "tools/cats/install_into_jmri.sh"
+id = "cats/scripts/install_into_jmri.sh"
 label = "install_into_jmri.sh"
 kind = "generator"
 status = "live"
-path = "tools/cats/install_into_jmri.sh"
+path = "cats/scripts/install_into_jmri.sh"
 desc = "Copies CATS 3.2 into a JMRI install, next to jmri.jar."
 links = [
   { to = "host:cats", label = "cats.jar beside jmri.jar" },

@@ -25,7 +25,7 @@ The folder `AGENTS.md` files (`tools/`, `tools/schematic/`, `jmri/`, `cats/`, `o
 
 ## CATS
 
-- Upstream source: [Kb0oys/cats](https://bitbucket.org/Kb0oys/cats/src/master/). `./tools/cats/fetch_cats_src.sh` clones it into `tools/cats/src-repo/` (gitignored); read the Java there (`cats/src/cats/layout/items/TrackGroup.java`, ...).
+- Upstream source: [Kb0oys/cats](https://bitbucket.org/Kb0oys/cats/src/master/). `./cats/scripts/fetch_cats_src.sh` clones it into `tools/cats/src-repo/` (gitignored); read the Java there (`cats/src/cats/layout/items/TrackGroup.java`, ...).
 - Do not `jar xf` or decompile `cats.jar` or `designer.jar` into `cats/` or the repo root: that dumps `.class` files next to the panels and is not source. `javap` on `/Applications/JMRI/cats.jar` is a last resort; its output stays in the scratchpad.
 - The runtime is the stock 3.2 zip, with no overlay. Compensate outside CATS rather than patching it (R10).
 - The deploy is in `tools/hosts/`; the host scripts under `cats/scripts/` that `tools/hosts/live_paths.txt` lists ship from there.

@@ -76,7 +76,7 @@ class PrivateNameAndTables(unittest.TestCase):
             "make deploy-all",
             "make redeploy COMMIT=abc123 HOSTS=--pi",
             "./tools/hosts/sync_hart_package.sh --pi --win",
-            "./tools/ops/pull_tables.sh",
+            "./jmri/scripts/pull_tables.sh",
         ):
             self.assertEqual(self.code(cmd), 0, cmd)
 

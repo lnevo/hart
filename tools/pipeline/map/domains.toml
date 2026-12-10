@@ -26,7 +26,6 @@ paths = [
     "tools/schematic/**",
     "tools/anyrail/**",
     "tools/signal_twin/**",
-    "tools/jmri/**",
     "tools/cats/**",
     "tools/hartlib/src/hartlib/layout/**",
     "tools/ops/pull_tables.sh",
@@ -34,6 +33,9 @@ paths = [
 ]
 publishes = [
     "tools/hartlib/src/hartlib/layout",
+    "jmri/scripts/mqtt_overlay",
+    "jmri/scripts/pull_tables.sh",
+    "jmri/scripts/pull_tables_pi.sh",
     "jmri/layouts/hart/output/tables.xml",
     "jmri/layouts/hart/output/signal_head_plan.csv",
     "jmri/layouts/hart/data/devices.columns.csv",

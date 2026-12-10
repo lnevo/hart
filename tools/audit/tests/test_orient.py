@@ -393,7 +393,7 @@ class IngestTest(unittest.TestCase):
         self.assertEqual([c[0][1:] for c in calls], [[], ["--status"]])
         self.assertEqual(
             [Path(c[0][0]).relative_to(OR.ROOT).as_posix() for c in calls],
-            ["tools/hosts/deploy/pi_unpulled.sh", "tools/ops/pull_tables.sh"],
+            ["tools/hosts/deploy/pi_unpulled.sh", "jmri/scripts/pull_tables.sh"],
         )
         self.assertTrue(all(t == OR.NET_TIMEOUT for _, t in calls))
         self.assertTrue(all(os.access(c[0][0], os.X_OK) for c in calls), calls)  # run directly, so executable

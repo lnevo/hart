@@ -40,7 +40,7 @@ class NoOverlayBaseError(Exception):
 
 _NEW_CONF = (
     "# JMRI launcher options for this user. The --cp:p entry is HART's MQTT race overlay,\n"
-    "# written by tools/jmri/mqtt_overlay/install_overlay.py; other options here are kept.\n"
+    "# written by jmri/scripts/mqtt_overlay/install_overlay.py; other options here are kept.\n"
 )
 
 
