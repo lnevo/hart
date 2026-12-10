@@ -185,7 +185,6 @@ tools/mqtt-mimic/tests/test_mimic_web.py,jmri/layouts/hart/scripts/tests/jmri_fa
 tools/mqtt-mimic/tests/test_mimic_web.py,jmri/resources/jmri-web,path
 tools/mqtt-mimic/tests/test_mimic_web.py,jmri/resources/jmri-web/mimic,path
 tools/ops/build_pipeline_map.py,www/scripts/prepare_github_pages.py,path
-www/scripts/check_fleet_gallery.py,ops/hart-ops/card_pipeline/private_name.py,import
 tools/ops/check_json.py,ops/hart-ops,path
 tools/ops/check_json.py,www/data/gallery.json,path
 tools/ops/check_json.py,www/data/invites.json,path
@@ -240,6 +239,7 @@ tools/wiring/node_grid_svg.py,www/assets/behind/lcos-node-grid.svg,path
 www/scripts/archive_catalogue.py,tools/ops/check_data.py,path
 www/scripts/build_cats_layout_index.py,cats/scripts/render_cats_panel.py,path
 www/scripts/build_wiring_json.py,tools/wiring/write_inventory.py,import
+www/scripts/check_fleet_gallery.py,ops/hart-ops/card_pipeline/private_name.py,import
 www/scripts/jmri_additions_page.py,jmri/layouts/hart/data,path
 www/scripts/jmri_additions_page.py,jmri/layouts/hart/scripts/panel_status.py,path
 www/scripts/jmri_additions_page.py,jmri/scripts/signal_coordinator.py,path
