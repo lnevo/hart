@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Freeze a main or upper control point's wiring: copy what the rule gives it now into wiring.csv as wired rows.
 
-    python3 tools/wiring/freeze_wiring.py --cp "CP 107"            # write the rows into wiring.csv
-    python3 tools/wiring/freeze_wiring.py --cp "CP 107" --dry-run  # print them, write nothing
+    python3 tools/schematic/freeze_wiring.py --cp "CP 107"            # write the rows into wiring.csv
+    python3 tools/schematic/freeze_wiring.py --cp "CP 107" --dry-run  # print them, write nothing
     make wiring-freeze CP="CP 107"
 
 Run it when a control point is wired as the device map has it: once main and upper are wired, their values are

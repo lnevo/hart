@@ -2,7 +2,7 @@
 """Remote block and turnout slots per LCOS node (ruling 16 of wiki/projects/lcos-standard-build.md), from the heads
 lcos_standard.py builds.
 
-    python3 tools/wiring/lcos_remote_slots.py [--level N]    print each node's slots
+    python3 docs/wiring/scripts/lcos_remote_slots.py [--level N]    print each node's slots
 
 A block or turnout is remote to a head when its detector's or turnout's node (the devices master's wiring text, as
 lcos_head_rules reads it) is not the head's node. A node has 8 remote block slots and 8 remote turnout slots
@@ -30,7 +30,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/wiring")
+hartlib.root.use("docs/wiring/scripts")
 from hartlib.layout import railroad_facts  # noqa: E402
 from hartlib.layout import lcos_nodes  # noqa: E402
 

@@ -15,7 +15,7 @@ ROOT = hartlib.root.REPO_ROOT
 
 
 def _load(name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / f"tools/wiring/{name}.py")
+    spec = importlib.util.spec_from_file_location(name, ROOT / f"docs/wiring/scripts/{name}.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module  # its dataclasses look their module up while the module loads

@@ -7,7 +7,7 @@ Goal: clear what the project card's Organization area and the code card still na
 Where it stands at `afa746da` (main, 2026-12-08):
 
 - Python files over 1,000 lines, tests left out: 3 (4 on 12-07). `railroad_facts.py` is already split, now 551 lines. Still over: `jmri/layouts/hart/scripts/gen_ctc_track_plan.py` 1,395 (parked, not graded), `tools/hartlib/src/hartlib/layout/devices.py` 1,258 and `jmri/layouts/hart/scripts/speedmatch/analyze.py` 1,063.
-- Source files over the 800-line limit (`check_py_sizes.py`): 10, and 26 test files. The other 7 source files: `tools/wiring/lcos_head_rules.py` 972, `tools/promo/tiktok_promo.py` 963, `jmri/layouts/hart/scripts/check_bean_comments.py` 919, `tools/agent/ready.py` 892, `tools/ops/orient.py` 880, `jmri/layouts/hart/scripts/speedmatch/dashboard/dashstate.py` 833 and `tools/hartlib/src/hartlib/operations.py` 817.
+- Source files over the 800-line limit (`check_py_sizes.py`): 10, and 26 test files. The other 7 source files: `docs/wiring/scripts/lcos_head_rules.py` 972, `tools/promo/tiktok_promo.py` 963, `jmri/layouts/hart/scripts/check_bean_comments.py` 919, `tools/agent/ready.py` 892, `tools/ops/orient.py` 880, `jmri/layouts/hart/scripts/speedmatch/dashboard/dashstate.py` 833 and `tools/hartlib/src/hartlib/operations.py` 817.
 - Close to the limit: `www/scripts/portal_nojs_crew.py` 784 and `www/scripts/tests/test_portal_nojs.py` 780.
 - C and D files, automatic grader: 7 of 694 (32 of 656 on 12-07, a different scale). They are `infer_block_lengths.py` 2.30, `ops/hart-ops/sts/sts_push.py` 2.58, `speedmatch/analyze.py` 2.58, `jmri/scripts/sml_events.py` 2.58, `tools/schematic/build_device_map.py` 2.60, `docs/ops/session4/make_signs.py` 2.60 and `tools/schematic/device_map_schematic.py` 2.69.
 

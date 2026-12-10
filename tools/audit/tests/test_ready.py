@@ -497,7 +497,7 @@ class Gates(ReadyCase):
         for n, (kind, path) in enumerate(
             (
                 ("docs: 1 changed path", "docs/x.md"),
-                ("full: code changed", "tools/wiring/x.py"),
+                ("full: code changed", "docs/wiring/scripts/x.py"),
                 ("docs: 1 changed path", "tools/audit/notes.md"),
                 ("light: a note", "tools/ops/notes.txt"),
             )

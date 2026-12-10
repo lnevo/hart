@@ -2,7 +2,7 @@
 """The LCOS standard (ruling 15 of wiki/projects/lcos-standard-build.md) as code: per signal head, the LCOS Signal
 Manager settings the standard gives, from JMRI's resolved Signal Mast Logic (sml_resolved.json).
 
-    python3 tools/wiring/lcos_standard.py [--level N]    print every head's settings
+    python3 docs/wiring/scripts/lcos_standard.py [--level N]    print every head's settings
 
 Per mast, its routes are its enabled SML pairs (and a Digicon mast's stored-disabled ones, as lcos_head_rules reads
 them). A two-head mast's picking switch is the first switch where its routes part: Normal lights the top head,
@@ -42,7 +42,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/wiring")
+hartlib.root.use("docs/wiring/scripts")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import railroad_facts  # noqa: E402
 

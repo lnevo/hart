@@ -32,6 +32,7 @@ SUITES = (
     "tools/schematic/tests",
     "jmri/scripts/tests",
     "cats/scripts/tests",
+    "docs/wiring/scripts/tests",
     "tools/mqtt-mimic/tests",
     "tools/signal_twin/tests",
     "tools/hartlib/tests",

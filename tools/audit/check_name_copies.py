@@ -312,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     if stale:
         print(
-            "FAIL: the SML snapshot is stale; run make twin, then python3 tools/wiring/sml_snapshot.py extract "
+            "FAIL: the SML snapshot is stale; run make twin, then python3 docs/wiring/scripts/sml_snapshot.py extract "
             "<run folder>"
         )
         return 1

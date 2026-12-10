@@ -384,6 +384,7 @@ for t in $(slow_first tools/hosts/tests/test*.py tools/audit/tests/test*.py tool
 done
 unit unit-jmri-scripts python3 -m unittest discover -b -q -s jmri/scripts/tests
 unit unit-cats python3 -m unittest discover -b -q -s cats/scripts/tests
+unit unit-wiring python3 -m unittest discover -b -q -s docs/wiring/scripts/tests
 unit unit-mimic python3 -m unittest discover -b -q -s tools/mqtt-mimic/tests
 unit "unit-mimic signal_twin" python3 -m unittest discover -b -q -s tools/signal_twin/tests
 unit unit-hartlib python3 -m unittest discover -b -q -s tools/hartlib/tests

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write LCOS_Layout_Inventory_v86.xlsx, the wiring inventory of every level, from the repo's own sources.
 
-    python3 tools/wiring/write_inventory.py           # write v86
-    python3 tools/wiring/write_inventory.py --check   # exit 1 if v86 differs from what the sources give
+    python3 docs/wiring/scripts/write_inventory.py           # write v86
+    python3 docs/wiring/scripts/write_inventory.py --check   # exit 1 if v86 differs from what the sources give
 
 The workbook is a view: nobody edits it. It is written from scratch from
   The device master           every level's turnouts, feedback, heads, masts and detectors, with the
@@ -55,7 +55,7 @@ from hartlib.layout import wiring  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout.railroad import FactsError  # noqa: E402
 
-hartlib.root.use("tools/wiring")
+hartlib.root.use("docs/wiring/scripts")
 import head_plan  # noqa: E402
 
 

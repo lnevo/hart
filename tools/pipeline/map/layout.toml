@@ -377,7 +377,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/discovered_sml.xml"
 desc = "Signal Mast Logic and mast properties captured from stock JMRI discovery; merged into tables.xml."
 links = [
-  { to = "tools/wiring/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
   { to = "tools/signal_twin/scenarios.py", label = "discovered pairs" },
 ]
 
@@ -437,10 +437,10 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/masts.csv"
 desc = "Every level's masts, a level column (owner 2026-11-21), with staging's plan facts; written by build_masts.py in make panels."
 links = [
-  { to = "tools/wiring/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
   { to = "tools/schematic/build_layout_le.py", label = "reads" },
-  { to = "tools/wiring/sml_snapshot.py", label = "current masts" },
-  { to = "tools/wiring/lcos_head_rules.py", label = "masts and heads" },
+  { to = "docs/wiring/scripts/sml_snapshot.py", label = "current masts" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "masts and heads" },
 ]
 
 [[node]]
@@ -559,7 +559,7 @@ status = "live"
 path = "jmri/layouts/hart/data/switches.csv"
 desc = "Every level's switches, one row per OS block or switch half: legs, hand (plan or owner), local area; staging's Layout Editor turnout, CATS inversion, USS lever. Read by CATS, LE, device map and facts checks."
 links = [
-  { to = "tools/wiring/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
   { to = "tools/schematic/build_layout_le.py", label = "reads" },
   { to = "jmri/layouts/hart/scripts/diagnose_turnout_states.py", label = "reads" },
 ]
@@ -1092,10 +1092,10 @@ status = "live"
 path = "jmri/layouts/hart/data/devices_generated.csv"
 desc = "Device master, all three levels, the builders' file: every turnout, sensor, block, head, mast with public name, JMRI/system names, wiring, DCC address. Written only by build_device_map and panel_items; hartlib.layout.devices merges it with devices_field.csv into the one view readers get."
 links = [
-  { to = "tools/wiring/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
   { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py" },
   { to = "tools/schematic/build_layout_le.py", label = "reads" },
-  { to = "tools/wiring/freeze_wiring.py", label = "rule rows" },
+  { to = "tools/schematic/freeze_wiring.py", label = "rule rows" },
   { to = "tools/hartlib/src/hartlib/layout/drawing_keys.py", label = "trial_name keys and names, merged view" },
   { to = "jmri/layouts/hart/scripts/check_bean_comments.py", label = "device master comments", side = "check" },
   { to = "tools/mqtt-mimic/qa/run_native_sml_qa.py", label = "device IDs" },
@@ -1109,7 +1109,7 @@ status = "live"
 path = "jmri/layouts/hart/data/devices_field.csv"
 desc = "The device master's owner's cells, keyed by level and device id: staging's devices (names, layout blocks, comments, DCC, control points) and a Store's level-less devices. Written by hand and by split_store.py; read by the builders."
 links = [
-  { to = "tools/wiring/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
   { to = "tools/hartlib/src/hartlib/layout/drawing_keys.py", label = "trial_name keys and names, merged view" },
   { to = "tools/schematic/device_map_rows.py", label = "owner's cells (owner_over)" },
 ]
@@ -2051,7 +2051,7 @@ links = [
   { to = "tools/schematic/mast_rule.py", label = "imports" },
   { to = "tools/schematic/staging_device_map.py", label = "imports" },
   { to = "tools/schematic/staging_records.py", label = "imports" },
-  { to = "tools/wiring/freeze_wiring.py", label = "imports" },
+  { to = "tools/schematic/freeze_wiring.py", label = "imports" },
 ]
 
 [[node]]
@@ -2242,7 +2242,7 @@ label = "device_map_slots.py"
 kind = "generator"
 status = "live"
 path = "tools/schematic/device_map_slots.py"
-desc = "Module of check_device_master.py: the remote slot fit of the placed main and upper heads (ruling 17, through tools/wiring/lcos_remote_slots.py), printed as warnings: a node past 8 required remote blocks with its proposed OU board moves, and the required blocks with no node, not counted."
+desc = "Module of check_device_master.py: the remote slot fit of the placed main and upper heads (ruling 17, through docs/wiring/scripts/lcos_remote_slots.py), printed as warnings: a node past 8 required remote blocks with its proposed OU board moves, and the required blocks with no node, not counted."
 links = [
   { to = "tools/schematic/check_device_master.py", label = "imports" },
 ]
@@ -2549,12 +2549,12 @@ label = "imports"
 
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/devices.py"
-to = "tools/wiring/freeze_wiring.py"
+to = "tools/schematic/freeze_wiring.py"
 label = "imports"
 
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/devices.py"
-to = "tools/wiring/write_inventory.py"
+to = "docs/wiring/scripts/write_inventory.py"
 label = "imports"
 
 [[link]]
@@ -2616,8 +2616,8 @@ path = "tools/hartlib/src/hartlib/layout/head_lamps.py"
 desc = "Reads the SML snapshot (sml_resolved.json): the lamps JMRI can show on each head and the pins a head takes for them (1 pinned red, 2 red and yellow, else 3), for the main and upper device map and the LCOS mast sheets."
 links = [
   { to = "tools/schematic/build_device_map.py", label = "imports (head pins)" },
-  { to = "tools/wiring/lcos_head_rules.py", label = "imports (lamps)" },
-  { to = "tools/wiring/build_lcos_node_pages.py", label = "imports (APPEARANCE)" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports (lamps)" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py", label = "imports (APPEARANCE)" },
 ]
 
 [[link]]

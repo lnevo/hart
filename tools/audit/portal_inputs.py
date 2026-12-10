@@ -15,7 +15,7 @@ recorded is not a change; a commit or a staged change that moves a submodule is.
 The site inputs are SITE_PREFIXES (www/, the folders prepare_github_pages.py copies from through
 MIRROR_PREFIXES, and the folders the www/scripts modules import from: ops/hart-ops/card_pipeline,
 tools/hartlib/src), the tools outside them it loads to write a page (SITE_TOOLS: the pipeline map, the
-layout renderer the layout index loads and the wiring model's inventory sheets, ADR-036) plus every source
+layout renderer the layout index loads, ADR-036; the wiring model's scripts are under docs/) plus every source
 named in www/scripts/published-files.json. The tables page and the built JSON read tables.xml, the device master,
 stations.csv, the CATS desk and the wiring model, which check.sh checks on its own (tables-browser, layout-index,
 layout-index-cats, wiring-json build the same files in memory), so a data-only change does not rebuild the site.
@@ -50,8 +50,6 @@ SITE_TOOLS = (
     "tools/ops/pipeline_map_view_input.js",
     "tools/ops/pipeline_map_eff.py",
     "tools/ops/agent_docs_map.py",
-    "tools/wiring/write_inventory.py",
-    "tools/wiring/lcos_head_rules.py",
 )
 # The schematic PNG's renderer: render_le_layout.py and the parts it imports from beside it (render_le_layout.SOURCES)
 RENDERER = "jmri/layouts/hart/scripts/render_le_"

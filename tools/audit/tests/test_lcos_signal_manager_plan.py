@@ -20,7 +20,7 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location(
-    "build_lcos_signal_manager_plan", ROOT / "tools/wiring/build_lcos_signal_manager_plan.py"
+    "build_lcos_signal_manager_plan", ROOT / "docs/wiring/scripts/build_lcos_signal_manager_plan.py"
 )
 PLAN = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PLAN)

@@ -97,23 +97,23 @@ class SiteInputs(unittest.TestCase):
         folders, missing = path_folders_and_unlisted(ROOT, sorted((ROOT / "www/scripts").glob("*.py")))
         self.assertIn("ops/hart-ops/card_pipeline", folders)
         self.assertIn("tools/hartlib/src", folders)
-        self.assertIn("tools/wiring", folders)
+        self.assertIn("docs/wiring/scripts", folders)
         self.assertEqual([], missing)
 
     def test_a_sibling_of_a_site_tool_is_not_covered(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "tools/wiring").mkdir(parents=True)
-            for name in ("write_inventory", "head_plan"):
-                (root / f"tools/wiring/{name}.py").write_text("")
+            (root / "tools/ops").mkdir(parents=True)
+            for name in ("build_pipeline_map", "orient"):
+                (root / f"tools/ops/{name}.py").write_text("")
             script = root / "site.py"
             script.write_text(
-                'import hartlib.root\nhartlib.root.use(\n    "www/scripts",\n    "tools/wiring",\n)\n'
-                "import write_inventory\nfrom head_plan import x\n"
+                'import hartlib.root\nhartlib.root.use(\n    "www/scripts",\n    "tools/ops",\n)\n'
+                "import build_pipeline_map\nfrom orient import x\n"
             )
             folders, missing = path_folders_and_unlisted(root, [script])
-        self.assertEqual({"www/scripts", "tools/wiring"}, folders)
-        self.assertEqual(["site.py imports tools/wiring/head_plan.py"], missing)
+        self.assertEqual({"www/scripts", "tools/ops"}, folders)
+        self.assertEqual(["site.py imports tools/ops/orient.py"], missing)
 
     def test_manifest_sources_count_wherever_they_live(self) -> None:
         sources = portal_inputs.manifest_sources(ROOT)

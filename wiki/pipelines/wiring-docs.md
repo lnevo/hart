@@ -25,11 +25,11 @@ History, frozen (no generator): `signals_asbuilt_abs_v2.xlsx`. `LCOS_Layout_Inve
 
 ```bash
 python3 jmri/layouts/hart/scripts/build_hart_signal_heads.py --wiring-only
-python3 tools/wiring/build_lcos_signal_manager_plan.py
+python3 docs/wiring/scripts/build_lcos_signal_manager_plan.py
 python3 tools/schematic/build_device_map.py
-python3 tools/wiring/write_inventory.py
+python3 docs/wiring/scripts/write_inventory.py
 make wiring-freeze CP="CP 123"              # once a main or upper control point is wired: its wiring becomes static
-python3 tools/wiring/create_wiring_schematic_ppt.py
+python3 docs/wiring/scripts/create_wiring_schematic_ppt.py
 python3 www/scripts/build_wiring_json.py --check   # site viewer from the wiring model, not v86, built in memory (not committed, ADR-036)
 ```
 
@@ -37,6 +37,6 @@ python3 www/scripts/build_wiring_json.py --check   # site viewer from the wiring
 
 ## Do not
 
-- Write main or upper wiring into `wiring.csv` any way but `make wiring-freeze` (it copies a control point's proposal in as wired rows, noted "frozen from the device map's rule (CP n, date)"). Data flows one way: rules, proposal, freeze, `wiring.csv`, device map; for a frozen control point `build_device_map.py` reads `wiring.csv` through `hartlib.layout.wiring.held` and proposes nothing (it stops on a device the rule would still give one). `tools/wiring/check_wiring_frozen.py` (in `check.sh`) fails on a main or upper row wired with no freeze note, a frozen control point with a row not wired, or text not in the freeze's format
+- Write main or upper wiring into `wiring.csv` any way but `make wiring-freeze` (it copies a control point's proposal in as wired rows, noted "frozen from the device map's rule (CP n, date)"). Data flows one way: rules, proposal, freeze, `wiring.csv`, device map; for a frozen control point `build_device_map.py` reads `wiring.csv` through `hartlib.layout.wiring.held` and proposes nothing (it stops on a device the rule would still give one). `docs/wiring/scripts/check_wiring_frozen.py` (in `check.sh`) fails on a main or upper row wired with no freeze note, a frozen control point with a row not wired, or text not in the freeze's format
 - Edit v86 or the wiring cells of the device master by hand: change `wiring.csv`, then rebuild
 - Put packed MQTT on helix **D5**

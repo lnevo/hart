@@ -9,7 +9,7 @@ It reads the inventory's sheets as write_inventory.py builds them in memory from
 hartlib.layout.wiring's wiring.csv, lcos_nodes.csv and signal_head_plan.csv), the same sheets it saves as
 LCOS_Layout_Inventory_v86.xlsx. The workbook file is an output only: this script never opens it (ADR-039).
 
-    python3 tools/wiring/create_wiring_schematic_ppt.py [--out PATH]    # needs python-pptx
+    python3 docs/wiring/scripts/create_wiring_schematic_ppt.py [--out PATH]    # needs python-pptx
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches, Pt
 
-import write_inventory  # tools/wiring/, the script's own folder: the wiring model's inventory sheets
+import write_inventory  # docs/wiring/scripts/, the script's own folder: the wiring model's inventory sheets
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()

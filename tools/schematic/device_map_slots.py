@@ -12,7 +12,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/wiring")
+hartlib.root.use("docs/wiring/scripts")
 import lcos_remote_slots as lrs  # noqa: E402
 import lcos_standard  # noqa: E402
 from hartlib.layout import devices  # noqa: E402

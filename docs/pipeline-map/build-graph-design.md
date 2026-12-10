@@ -163,7 +163,7 @@ domain = "website"
 label = "build_wiring_json.py"
 desc = "Builds the website wiring viewer JSON (not committed, ADR-036) from the wiring model (write_inventory.workbook(), in memory, never the v86 file; ADR-039); --check builds it in memory and runs its checks."
 inputs = [
-  { path = "tools/wiring/write_inventory.py", label = "workbook(), in memory" },
+  { path = "docs/wiring/scripts/write_inventory.py", label = "workbook(), in memory" },
 ]
 outputs = ["www/data/wiring-inventory.json"]
 # the wiring model write_inventory.workbook() reads (the wiring-v86 step draws them), seen in the traced run

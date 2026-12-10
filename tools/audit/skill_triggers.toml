@@ -29,7 +29,7 @@ pick = [
   { prompt = "I need a view on one small, hard problem in the car data, with no edits.", keys = ["small, hard problem"] },
 ]
 miss = [
-  { prompt = "Fix the signalling rule in tools/wiring/lcos_head_rules.py and add a test." },
+  { prompt = "Fix the signalling rule in docs/wiring/scripts/lcos_head_rules.py and add a test." },
   { prompt = "Diagnose where the device name on the CATS desk comes from.", instead = "agent:panel-tracer" },
 ]
 

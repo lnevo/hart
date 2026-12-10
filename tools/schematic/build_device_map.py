@@ -114,7 +114,7 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   home node is full, and draft head outputs may reshuffle from one build to the next (nothing on
   the main and upper levels is wired yet).
 - wiring.csv's turnout, fb and head rows of main and upper: a control point wired and frozen
-  (tools/wiring/freeze_wiring.py). Each frozen device keeps its node, LCOS number and pins on every
+  (tools/schematic/freeze_wiring.py). Each frozen device keeps its node, LCOS number and pins on every
   build (Nodes.freeze), and the rule hands them to nothing else; its detectors are pins (read_pins: an OS block by its
   name, a helix block by its name, a track by its end switches). The JMRI names stay virtual: freezing fixes the
   wiring only.

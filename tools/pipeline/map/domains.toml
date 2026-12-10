@@ -74,10 +74,23 @@ paths = [
     "docs/jmri/**",
     "docs/parked/**",
     "docs/wiring/**",
-    "tools/wiring/**",
 ]
 publishes = [
-    "docs/wiring",
+    "docs/wiring/CHANGELOG.md",
+    "docs/wiring/LCOS_Layout_Inventory_v86.xlsx",
+    "docs/wiring/Layout Documentation.pptx",
+    "docs/wiring/README.md",
+    "docs/wiring/Wiring_Schematic.pptx",
+    "docs/wiring/lcos",
+    "docs/wiring/lcos-staging-plan.json",
+    "docs/wiring/signals_asbuilt_abs_v2.xlsx",
+    "docs/wiring/terminal_blocks.md",
+    "docs/wiring/scripts/lcos_head_rules.py",
+    "docs/wiring/scripts/lcos_remote_slots.py",
+    "docs/wiring/scripts/lcos_route_rules.py",
+    "docs/wiring/scripts/lcos_standard.py",
+    "docs/wiring/scripts/sml_snapshot.py",
+    "docs/wiring/scripts/write_inventory.py",
     "docs/benchwork",
     "docs/jmri/speedmatching",
 ]
@@ -140,7 +153,7 @@ paths = [
     "tools/promo/**",
     "tools/ctc_history/**",
 ]
-publishes = ["www/data/briefing.json"]
+publishes = ["www/data/briefing.json", "www/assets/behind/lcos-node-grid.svg"]
 
 [[domain]]
 id = "extras"

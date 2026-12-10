@@ -241,7 +241,7 @@ domain = "website"
 label = "build_wiring_json.py"
 desc = "Builds the website wiring viewer JSON (wiring-inventory.json; not committed, ADR-036: the site build and the preview build it through site_views.py) from the wiring model (write_inventory.workbook(), in memory, never the v86 file; ADR-039); --check builds it in memory and runs its checks (lists filled, no network detail left)."
 inputs = [
-  { path = "tools/wiring/write_inventory.py", label = "workbook(), in memory" },
+  { path = "docs/wiring/scripts/write_inventory.py", label = "workbook(), in memory" },
 ]
 outputs = [
   "www/data/wiring-inventory.json",
@@ -406,7 +406,7 @@ quiet_inputs = ["jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/d
 name = "wiring-v86"
 runner = "check"
 group = "static"
-cmd = ["python3", "tools/wiring/write_inventory.py", "--check"]
+cmd = ["python3", "docs/wiring/scripts/write_inventory.py", "--check"]
 domain = "wiring"
 label = "write_inventory.py"
 desc = "Writes LCOS_Layout_Inventory_v86.xlsx from scratch for every level; --check run by tools/check.sh (wiring-v86)."
@@ -587,7 +587,7 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
 name = "wiring-frozen"
 runner = "check"
 group = "static"
-cmd = ["python3", "tools/wiring/check_wiring_frozen.py"]
+cmd = ["python3", "docs/wiring/scripts/check_wiring_frozen.py"]
 domain = "wiring"
 label = "check_wiring_frozen.py"
 desc = "Audits wiring.csv against the form the wiring freeze left it in; writes nothing."
@@ -1214,7 +1214,7 @@ inputs = [
 # as their folder and suffix; the files the site's data names outside www/ that it copies in (the operator logos,
 # the rolling stock photos: portal_photos._vendor_logo and portal_common.MIRROR_PREFIXES); and what the seven steps whose pages and data it builds read (tables-browser,
 # repo-guide, jmri-additions, pipeline-map, layout-index, layout-index-cats, wiring-json: their inputs and quiet_inputs, in that order);
-# then what the LCOS mast sheets view reads that no such step declares (site_views: tools/wiring/lcos_head_rules.py
+# then what the LCOS mast sheets view reads that no such step declares (site_views: docs/wiring/scripts/lcos_head_rules.py
 # reads masts.csv, the SML snapshot sml_resolved.json and the staging plan lcos-staging-plan.json). tools/audit/tests/test_manifest_scans.py
 # keeps this list equal to those.
 quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.pdf",
@@ -1251,7 +1251,7 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "jmri/layouts/hart/scripts/render_le_layout.py",
                 "jmri/layouts/hart/scripts/render_le_geometry.py", "jmri/layouts/hart/scripts/render_le_draw.py",
                 "cats/panels/HART_CTC.xml",
-                "cats/scripts/render_cats_panel.py", "tools/wiring/write_inventory.py",
+                "cats/scripts/render_cats_panel.py", "docs/wiring/scripts/write_inventory.py",
                 "jmri/layouts/hart/data/schematic/lcos_nodes.csv", "jmri/layouts/hart/data/wiring.csv",
                 "jmri/layouts/hart/output/signal_head_plan.csv", "docs/wiring/README.md",
                 "jmri/layouts/hart/data/schematic/masts.csv", "jmri/layouts/hart/data/schematic/sml_resolved.json",
