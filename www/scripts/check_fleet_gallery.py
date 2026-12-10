@@ -9,7 +9,7 @@ type spans albums; an album ``count`` is wrong or an item id repeats; a row with
 its text holds the private name. Captions and road names are the card's wording and are not compared. It also holds
 each car's ``roster_road`` to roads.csv (road_problems). It writes nothing.
 
-    python3 tools/ops/check_fleet_gallery.py
+    python3 www/scripts/check_fleet_gallery.py
 """
 
 from __future__ import annotations
