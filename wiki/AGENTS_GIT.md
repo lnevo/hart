@@ -61,7 +61,7 @@ Each rule has one home, at the lowest layer that holds it: a hook or check, then
 | `schematic-builder` | Schematic, panel and device-map code | Edits in a worktree, ships with `make ready`, no merge | Opus |
 | `finding-verifier` | One claimed bug against the code | Read-only | Sonnet |
 | `data-lane` | One ADR-039 data-masters lane outside `tools/schematic/` and `tools/hartlib/` | Edits in a worktree, ships with `make ready`, no merge | Opus |
-| `tool-fixer` | Splits with no change in behaviour, and fixes to repo tools and checks where no other agent owns the paths | Edits in a worktree, ships with `make ready`, no merge | Opus |
+| `tool-fixer` | Splits with no change in behaviour, and fixes to repo tools and checks where no other agent owns the paths | Edits in a worktree, ships with `make ready`, no merge | Sonnet (Opus when the fix changes what a check decides) |
 | `process-engineer` | The agent and CI process: `tools/agent/`, `tools/ci/`, `.claude/hooks/`, `.github/`, the `Makefile` and the guard tests | Edits in a worktree, ships with `make ready`, no merge | Opus |
 | `docs-keeper` | Wiki pages, ADRs, `docs/` and archiving finished pages; no code or data | Edits in a worktree, ships with `make ready`, no merge | Sonnet |
 | `advisor` | A second opinion on one small, hard problem (`/advisor`) | Read-only | Fable |
