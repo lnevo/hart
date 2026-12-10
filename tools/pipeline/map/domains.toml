@@ -95,8 +95,6 @@ paths = [
     "external/sts-*/**",
     "external/crew-call",
     "external/jmri-cs105-roster-sync",
-    "tools/ops/check_locos.py",
-    "tools/ops/check_roster.py",
     "tools/ops/cs105.sh",
     "tools/ops/loco_roster_import.sh",
     "tools/ops/pull_ops.sh",
