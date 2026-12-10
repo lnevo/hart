@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Resolve repo paths and host settings for shell scripts. Source from tools/ops/*.sh:
-#   source "$(dirname "$0")/../env/load_env.sh"
+# Resolve repo paths and host settings for shell scripts. Source it by its path, e.g. from ops/hart-ops/bin/*.sh:
+#   source "$(dirname "$0")/../../../tools/env/load_env.sh"
 # Overrides: copy hart.env.example to hart.env, or export variables before sourcing.
 
 _hart_env_loaded="${_hart_env_loaded:-}"

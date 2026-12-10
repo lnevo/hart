@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate the publications in docs/ops with the hart-ops scripts.
 set -euo pipefail
+[[ "${1:-}" != -h && "${1:-}" != --help ]] || { sed -n '2p' "$0"; exit 0; }
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HOPS="$ROOT/ops/hart-ops"

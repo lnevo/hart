@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Wire the car-cards workspace (symlinks + empty dirs).
 set -euo pipefail
+[[ "${1:-}" != -h && "${1:-}" != --help ]] || { sed -n '2p' "$0"; exit 0; }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-# shellcheck source=../env/load_env.sh
+# shellcheck source=../../../tools/env/load_env.sh
 source "${SCRIPT_DIR}/../../../tools/env/load_env.sh"
 
 CAR="$HART_CAR_CARDS_ROOT"

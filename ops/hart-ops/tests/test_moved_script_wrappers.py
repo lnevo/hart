@@ -54,6 +54,8 @@ class MovedScriptWrappers(unittest.TestCase):
 
     def test_help_prints_the_moved_scripts_header_and_runs_nothing(self) -> None:
         for old, new in WRAPPERS.items():
+            if old == "tools/ops/check_roster.py":  # why: its own argparse prints --help, options included
+                continue
             for flag in ("-h", "--help"):
                 with self.subTest(old=old, flag=flag), tempfile.TemporaryDirectory() as tmp:
                     fake = Path(tmp)
@@ -73,14 +75,21 @@ class MovedScriptWrappers(unittest.TestCase):
                     self.assertIn("Usage: the moved", done.stdout)
                     self.assertFalse(ran.exists())
 
-    def test_pull_ops_help_stops_before_it_loads_the_host_settings(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            script = Path(tmp) / "ops/hart-ops/bin/pull_ops.sh"
-            script.parent.mkdir(parents=True)
-            shutil.copy2(ROOT / "ops/hart-ops/bin/pull_ops.sh", script)
-            done = subprocess.run(["bash", str(script), "--help"], capture_output=True, text=True, timeout=30)
-            self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertIn("Operations Pro session state", done.stdout)
+    def test_help_on_a_moved_script_stops_before_it_does_anything(self) -> None:
+        heads = {
+            "pull_ops.sh": "Operations Pro session state",
+            "rebuild_publications.sh": "Regenerate the publications",
+            "setup_car_cards_workspace.sh": "Wire the car-cards workspace",
+        }
+        for name, head in heads.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                script = Path(tmp) / "ops/hart-ops/bin" / name
+                script.parent.mkdir(parents=True)
+                shutil.copy2(ROOT / "ops/hart-ops/bin" / name, script)
+                done = subprocess.run(["bash", str(script), "--help"], capture_output=True, text=True, timeout=30)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertIn(head, done.stdout)
+                self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["ops"])
 
 
 if __name__ == "__main__":

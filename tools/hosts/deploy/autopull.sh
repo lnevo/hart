@@ -128,7 +128,11 @@ autopull_pi_changes() {
     if ! bash "${HART_AUTOPULL_QUIT:-$ROOT/tools/hosts/pi_quit_panelpro.sh}" --for-deploy; then
       failed+="could not quit PanelPro on the Pi (tools/hosts/pi_quit_panelpro.sh --for-deploy), so the Operations pull failed and nothing was kept for the Operations files"$'\n'
     elif autopull_target Operations; then
-      if out="$(cd "$AUTOPULL_TARGET" && bash "${HART_AUTOPULL_OPS:-$AUTOPULL_TARGET/ops/hart-ops/bin/pull_ops.sh}" --no-mark 2>&1)"; then
+      if [[ -z "${HART_AUTOPULL_OPS:-}" && ! -f "$AUTOPULL_TARGET/ops/hart-ops/bin/pull_ops.sh" ]]; then
+        failed+="the worktree $AUTOPULL_TARGET is from before the Ops scripts moved (no ops/hart-ops/bin/pull_ops.sh); nothing was kept for the Operations files: merge main into it or remove it, then deploy"
+        autopull_drop_new_worktree jmri/layouts/hart/operations
+        failed+=$'\n'
+      elif out="$(cd "$AUTOPULL_TARGET" && bash "${HART_AUTOPULL_OPS:-$AUTOPULL_TARGET/ops/hart-ops/bin/pull_ops.sh}" --no-mark 2>&1)"; then
         echo "$out"
         kept+="brought the Pi's Operations session into $AUTOPULL_TARGET/jmri/layouts/hart/operations; review, commit and merge it, then deploy from the updated main (the Pi counts as pulled only once the repo holds these files)"$'\n'
       else
@@ -140,7 +144,7 @@ autopull_pi_changes() {
     fi
   fi
   if grep -qx roster <<<"$unpulled"; then
-    # a reused ops-pull-* worktree from before the roster master has no pull_roster.sh: say so, not "exit 127"
+    # a reused ops-pull-* worktree from before the roster master or the W4 move has no ops/hart-ops/bin/pull_roster.sh: say so, not "exit 127"
     if ! autopull_target roster; then
       :   # autopull_target said why in failed
     elif [[ -z "${HART_AUTOPULL_ROSTER:-}" && ! -f "$AUTOPULL_TARGET/ops/hart-ops/bin/pull_roster.sh" ]]; then
