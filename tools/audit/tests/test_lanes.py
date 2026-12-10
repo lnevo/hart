@@ -23,6 +23,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent", "tools/ops")
 import events  # noqa: E402
 import lanes  # noqa: E402
+import project_idle  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "hart_orient_for_lanes_test", hartlib.root.REPO_ROOT / "tools/ops/orient.py"
@@ -462,6 +463,66 @@ class Warnings(unittest.TestCase):
         self.assertEqual([], [l for l in self.lines(later, prs, [], {"hart-43": 1}) if "close-project" in l])
         self.assertEqual(lanes.page_lane_ids(later), {"p-l1", "p-l2", "p-l3"})
 
+    def test_an_in_progress_page_whose_lanes_all_merged_is_told_to_close_and_a_held_page_is_not(self) -> None:
+        old = (NOW - timedelta(hours=7)).isoformat()
+        prs = [pr(n, f"Lane P-L{n} of process-reset", "MERGED", merged=old) for n in (1, 2)]
+
+        def told(status: str) -> list[str]:
+            page = PAGE.replace("Status: active\nCoordinator: hart-43, since 2026-12-05 19:20\n", status + "\n")
+            return [l for l in self.lines(page, prs, [], {"hart-43": 1}) if "warning" in l]
+
+        want = (
+            "  warning: process-reset's 2 lane(s) all merged, no PR open and no lane event for 6 h; "
+            "make close-project PROJECT=process-reset"
+        )
+        self.assertEqual(told("Status: in progress (all lanes merged; waits on the first daily run)"), [want])
+        self.assertEqual(told("Status: shipping, one check left"), [want], "any other free text")
+        for held in ("Status: paused (2026-12-08, by the owner)", "Status: proposed (not started)", "Status: done"):
+            self.assertEqual(told(held), [], held)
+
+    def test_a_page_not_active_gets_no_takeover_or_eta_warning(self) -> None:
+        page = "# P\n\nStatus: in progress (one lane left)\n"
+        out = self.lines(page, [pr(2, "Lane P-L2 of process-reset", draft=True)], [], {})
+        self.assertEqual(out[1:], ["  process-reset: P-L2 open #2"])
+
+    def test_a_watching_page_is_told_to_close_once_its_date_has_passed(self) -> None:
+        old = (NOW - timedelta(hours=7)).isoformat()
+        prs = [pr(1, "Lane P-L1 of process-reset", "MERGED", merged=old)]
+
+        def told(status: str) -> list[str]:
+            page = f"# P\n\n{status}\n"
+            return [l for l in self.lines(page, prs, [], {}) if "warning" in l]
+
+        due = "Status: watching (all lanes merged 2026-11-20; closes after 14 daily runs, about 2026-12-04)"
+        self.assertEqual(
+            told(due),
+            [
+                "  warning: process-reset is watching until 2026-12-04, which has passed; "
+                "make close-project PROJECT=process-reset"
+            ],
+        )
+        self.assertEqual(told(due.replace("2026-12-04", "2026-12-05")), [], "the day itself is not past")
+        self.assertEqual(told(due.replace("2026-12-04", "2026-12-23")), [])
+        self.assertEqual(told("Status: watching (closes after 14 daily runs)"), [], "no date, no warning")
+
+    def test_open_pages_keeps_active_free_text_and_watching_pages(self) -> None:
+        texts = {
+            "a": "Status: active\n",
+            "b": "Status: in progress (x)\n",
+            "c": "Status: watching (until 2026-12-23)\n",
+            "d": "Status: paused (owner)\n",
+            "e": "Status: proposed\n",
+            "f": "Status: done (2026-12-01)\n",
+            "g": "# no status line\n",
+            "h": "```\nStatus: active\n```\n",
+        }
+        self.assertEqual(sorted(project_idle.open_pages(texts, texts.__getitem__)), ["a", "b", "c"])
+
+        def unreadable(slug: str) -> str:
+            raise OSError(slug)
+
+        self.assertEqual(project_idle.open_pages(["a"], unreadable), {})
+
     def test_no_lanes_says_nothing_and_a_gh_failure_says_so(self) -> None:
         self.assertEqual(self.lines(PAGE, [], [], {}), [])
         self.assertEqual(
@@ -511,7 +572,7 @@ class Orient(unittest.TestCase):
     def test_report_reads_the_prs_once_and_shows_the_warnings(self) -> None:
         prs = [pr(9, "Lane X-1 of p", draft=True)]
         with (
-            mock.patch.object(lanes, "active", return_value={"p": "# P\n\nStatus: active\n"}),
+            mock.patch.object(lanes.project_idle, "open_pages", return_value={"p": "# P\n\nStatus: active\n"}),
             mock.patch.object(lanes, "running_sessions", return_value={}),
             mock.patch.object(lanes.events, "read", return_value=iter([])),
         ):
