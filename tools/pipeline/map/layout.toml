@@ -140,7 +140,7 @@ status = "live"
 path = ""
 desc = "Owner's private binary AnyRail plan in ~/Documents/Layout, never committed; the source of track geometry for every level."
 links = [
-  { to = "tools/anyrail/levels_svg.py", label = "reads" },
+  { to = "jmri/build/anyrail/levels_svg.py", label = "reads" },
   { to = "tools/schematic/plan_lengths.py", label = "reads lengths" },
   { to = "external/model-railroad-skills/plugins/schematic-maps", label = "reads" },
   { to = "jmri/layouts/hart/anyrail/hart.xml", label = "JMRI export (snapshot)" },
@@ -192,7 +192,7 @@ links = [
   { to = "jmri/layouts/hart/data/schematic/inputs/main.json", label = "anyplan --cut stubs" },
   { to = "jmri/layouts/hart/data/schematic/inputs/parts.json", label = "anyplan --parts" },
   { to = "jmri/layouts/hart/data/schematic/inputs/staging.json", label = "anyplan --cut stubs" },
-  { to = "tools/anyrail/levels_svg.py", label = "plan reader (anyplan)" },
+  { to = "jmri/build/anyrail/levels_svg.py", label = "plan reader (anyplan)" },
   { to = "tools/schematic/plan_lengths.py", label = "plan reader (anyplan)" },
   { to = "jmri/layouts/hart/scripts/plan_routes.py", label = "plan reader (anyplan)" },
 ]
@@ -901,11 +901,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/anyrail/levels"
+id = "jmri/build/anyrail/levels"
 label = "anyrail/levels (svg, meta)"
 kind = "output"
 status = "live"
-path = "tools/anyrail/levels"
+path = "jmri/build/anyrail/levels"
 desc = "staging.svg, main.svg, upper.svg and levels_meta.json (plan, levels, helix, ramps, grade) committed in the repo."
 
 [[node]]

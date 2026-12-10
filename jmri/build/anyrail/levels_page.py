@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build the track plan article (www/build/track-plan.html): the staging, main and upper level of the plan, drawn to scale.
 
-    python3 tools/anyrail/levels_page.py [--levels DIR] [--site HTML] [--artifact HTML [--panel PNG]] [--check]
+    python3 jmri/build/anyrail/levels_page.py [--levels DIR] [--site HTML] [--artifact HTML [--panel PNG]] [--check]
 
-DIR (default `tools/anyrail/levels/`) holds what levels_svg.py wrote from the plan: staging.svg, main.svg, upper.svg and
+DIR (default `jmri/build/anyrail/levels/`) holds what levels_svg.py wrote from the plan: staging.svg, main.svg, upper.svg and
 levels_meta.json, which names the plan version printed on the page. HTML (default www/build/track-plan.html) is the
 Build section article; never edit it by hand, rerun this. Every number on the page comes from levels_meta.json, from
 block_lengths.csv and block_lengths_measured.csv (plan and timed block lengths, hartlib.layout.block_lengths) or from the helix tracks (hartlib.layout.railroad.read_helix_tracks:
@@ -38,7 +38,7 @@ from hartlib.layout import paths  # noqa: E402
 hartlib.root.use("speedmatch", root=paths.LAYOUT_SCRIPTS)
 import analyze  # noqa: E402  the test loop's blocks in running order (routes.json)
 
-hartlib.root.use("tools/anyrail")
+hartlib.root.use("jmri/build/anyrail")
 from levels_svg import switch_key  # noqa: E402
 
 HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.layout.railroad.read_helix_tracks

@@ -1,4 +1,4 @@
-# tools/anyrail
+# jmri/build/anyrail
 
 Readers and drawings built from the owner's AnyRail track plan.
 

@@ -8,6 +8,7 @@ cats/scripts/tests/test_home_apps_host.py,tools/hosts/deploy/ship_mac.sh,path
 cats/scripts/tests/test_home_apps_host.py,tools/hosts/windows/apply_hart_package_local.ps1,path
 cats/scripts/tests/test_launch_cats.py,tools/hosts/pi/launch_cats.sh,path
 cats/scripts/tests/test_mast_cells.py,tools/audit/check_layout_facts.py,import
+jmri/build/anyrail/levels_page.py,www/build/track-plan.html,path
 jmri/layouts/hart/scripts/diagnose_turnout_states.py,tools/mqtt/mosquitto_cli.py,import
 jmri/layouts/hart/scripts/diagnose_turnout_states.py,tools/mqtt/turnout_feedback.py,import
 jmri/layouts/hart/scripts/export_track_lengths.py,docs/jmri/TRACK_LENGTHS.md,path
@@ -42,7 +43,6 @@ tools/agent/report_cards.py,docs/data/entities.csv,path
 tools/agent/report_cards_v2_measures.py,docs/data/entities.csv,path
 tools/agent/report_cards_v2_measures.py,tools/hosts/operating.sh,path
 tools/agent/worktrees.py,external/lcos-bridge,path
-tools/anyrail/levels_page.py,www/build/track-plan.html,path
 tools/audit/check_public_text.py,ops/hart-ops/card_pipeline/private_name.py,import
 tools/audit/check_train_symbols.py,ops/hart-ops/card_pipeline/locos.py,import
 tools/audit/tests/test_build_hands.py,tools/schematic/build_hands.py,import
@@ -91,9 +91,9 @@ tools/ci/docs_unit_tests.py,tools/schematic/panel_stamps.py,import
 tools/ctc_history/film_common.py,docs/ctc/history,path
 tools/hartlib/src/hartlib/hand_tables.py,docs/data/entities.csv,path
 tools/hartlib/src/hartlib/layout/level_masts.py,docs/jmri/MAST_NAMES.md,path
+tools/hartlib/tests/test_block_lengths.py,jmri/build/anyrail/levels_page.py,path
 tools/hartlib/tests/test_block_lengths.py,jmri/layouts/hart/scripts/export_track_lengths.py,path
 tools/hartlib/tests/test_block_lengths.py,jmri/layouts/hart/scripts/infer_block_lengths.py,path
-tools/hartlib/tests/test_block_lengths.py,tools/anyrail/levels_page.py,path
 tools/hartlib/tests/test_block_lengths.py,tools/schematic/build_signals.py,path
 tools/hartlib/tests/test_block_lengths.py,tools/schematic/device_map_masts.py,path
 tools/hartlib/tests/test_block_lengths.py,tools/schematic/le_names.py,path

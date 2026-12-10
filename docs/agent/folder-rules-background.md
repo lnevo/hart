@@ -10,7 +10,7 @@ The folder `AGENTS.md` files (`tools/`, `tools/schematic/`, `jmri/`, `cats/`, `o
 - **Physical distances feed, the approved schematic ends (ruled 2026-11-14).** Measured distances (timed switch positions, block lengths, plan geometry) serve speed profiling, Operations Pro and the to-scale plans, and may influence the schematic, the Layout Editor panel and the CATS panels. The approved sheet stays the end product. Update `cm_from_first` in `jmri/layouts/hart/data/schematic/*.plan_overrides.json` from `block_lengths.csv` only with a regenerate-and-compare; if the look moves, restore it through the layer 3 preferences and leave the distances as they are. Do not commit a redrawn schematic the owner has not seen.
 - **DCC name versus address (R40, ruled 2026-11-20).** A DCC twin's name ("DCC Switch 101", `MTTnnn`) follows the switch number; its address is the `dcc` column (staging Switch 1-39 use 100-119, main 120-135, upper 136-158, assigned in order by `build_device_map.py`). So "DCC Switch 101" has address 120 (`MTT120`), and address 101 is staging Switch 3 (`MTT101`). Give both ("main Switch 101's DCC twin, address 120 (MTT120)"); never write "DCC 101" for a switch number. "be careful when using DCC address with the switch name".
 - Check facts from the source files (the AnyRail plan, the data CSVs) before a geometry build, and take timings from logs before re-running a slow job.
-- Approval fingerprints: the `panel-approval` skill. AnyRail readers and exports: [`tools/anyrail/README.md`](../../tools/anyrail/README.md).
+- Approval fingerprints: the `panel-approval` skill. AnyRail readers and exports: [`jmri/build/anyrail/README.md`](../../jmri/build/anyrail/README.md).
 
 ## JMRI
 

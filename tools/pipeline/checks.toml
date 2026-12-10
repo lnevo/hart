@@ -363,13 +363,13 @@ inputs = [
 name = "levels-svg"
 runner = "check"
 group = "static"
-cmd = ["python3", "tools/anyrail/levels_svg.py", "--check"]
+cmd = ["python3", "jmri/build/anyrail/levels_svg.py", "--check"]
 domain = "layout"
 label = "levels_svg.py / levels_page.py"
 desc = "Reads the .any plan and writes per-level SVGs and levels_meta.json; --check by tools/check.sh; skipped where plan is absent."
 # not a repo path, so not listed: ext:anyrail-plan (reads)
 outputs = [
-  { path = "tools/anyrail/levels", label = "writes" },
+  { path = "jmri/build/anyrail/levels", label = "writes" },
 ]
 # read through hartlib.layout.layer_files, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
 quiet_inputs = ["jmri/layouts/hart/data/schematic/plan_overrides.json"]
@@ -378,13 +378,13 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/plan_overrides.json"]
 name = "levels-page"
 runner = "check"
 group = "static"
-cmd = ["python3", "tools/anyrail/levels_page.py", "--check"]
+cmd = ["python3", "jmri/build/anyrail/levels_page.py", "--check"]
 domain = "layout"
 label = "levels_page.py"
 desc = "Renders the Build track-plan article from level SVGs, block_lengths, the helix tracks (plan_overrides, track_labels) and speedmatch routes; --check in tools/check.sh."
 inputs = [
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
-  "tools/anyrail/levels",
+  "jmri/build/anyrail/levels",
   { path = "jmri/layouts/hart/data/block_lengths.csv", label = "plan lengths, via hartlib.layout.block_lengths" },
   { path = "jmri/layouts/hart/data/block_lengths_measured.csv", label = "measured lengths, via hartlib.layout.block_lengths" },
   { path = "jmri/layouts/hart/scripts/speedmatch/routes.json", label = "speedmatch routes" },
@@ -980,7 +980,7 @@ desc = "Fails when a site stylesheet, page or page generator has more colour lit
 # it counts the literals of the files in check_colour_literals.SCAN_GLOBS
 quiet_inputs = [
   "www/**",
-  "tools/anyrail/levels_page.py",
+  "jmri/build/anyrail/levels_page.py",
   "tools/ops/*pipeline_map*",
 ]
 

@@ -25,7 +25,7 @@ FOLDERS = {
     "tools/mqtt-mimic/tests": "unit-mimic",
     "tools/signal_twin/tests": "unit-mimic signal_twin",
     "tools/hartlib/tests": "unit-hartlib",
-    "tools/anyrail/tests": "unit-anyrail",
+    "jmri/build/anyrail/tests": "unit-anyrail",
     "www/scripts/tests": "unit-portal",
     "ops/hart-ops/tests": "unit-hart-ops",
 }
