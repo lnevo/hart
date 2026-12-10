@@ -218,6 +218,20 @@ class Drift(unittest.TestCase):
         self.assertEqual(m2.drift_clean({"loco": self.CLEAN, "live": []}), {})
 
 
+class ToolsInTheMeasuredTree(unittest.TestCase):
+    # why: the gate measures main's tree with the branch's code; W5 moved these tools from tools/ to factory/
+    def test_a_tool_is_found_where_the_measured_tree_holds_it(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tools/ops").mkdir(parents=True)
+            (root / "tools/ops/check_json.py").write_text("")
+            self.assertEqual(m2.in_tree(root, "factory/repo/check_json.py"), "tools/ops/check_json.py")
+            (root / "factory/repo").mkdir(parents=True)
+            (root / "factory/repo/check_json.py").write_text("")
+            self.assertEqual(m2.in_tree(root, "factory/repo/check_json.py"), "factory/repo/check_json.py")
+            self.assertEqual(m2.in_tree(root, "factory/audit/gone.py"), "factory/audit/gone.py")
+
+
 class AreaTables(unittest.TestCase):
     CARD = {
         "areas": [

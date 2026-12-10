@@ -27,6 +27,17 @@ MEMORY = Path.home() / ".claude/projects/-Users-lnevo-hart/memory"
 LEFTOVER_AFTER = timedelta(hours=24)
 LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty"})  # why: worktree_rules.LIVE_WORK; a test matches them
 UNPROMPTED_AFTER = timedelta(hours=1)
+# why: the gate measures main's tree with this branch's code, and before W5 (ADR-044) these tools sat under tools/
+BEFORE_FACTORY = {"factory/repo/": "tools/ops/", "factory/audit/": "tools/audit/"}
+
+
+def in_tree(root: Path, rel: str) -> str:
+    if (root / rel).exists():
+        return rel
+    for new, old in BEFORE_FACTORY.items():
+        if rel.startswith(new) and (root / (was := old + rel.removeprefix(new))).exists():
+            return was
+    return rel
 
 
 def run(cmd: list[str], cwd: Path, timeout: int = 600) -> str:
@@ -140,10 +151,10 @@ def data(root: Path, live: bool = True) -> dict[str, float]:
     csvs = [p for p in exists if p.endswith(".csv")]
     sidecar = [p for p in csvs if (root / p.replace(".csv", ".columns.csv")).exists()]
     jsons = [p for p in exists if p.endswith(".json")]
-    check_json = (root / "factory/repo/check_json.py").read_text(encoding="utf-8")
+    check_json = (root / in_tree(root, "factory/repo/check_json.py")).read_text(encoding="utf-8")
     masters = {r["master"].split(" ")[0]: r["master"] for r in rows}
     json_checked = [p for p in jsons if Path(p).name in check_json or "checked by" in masters[p]]
-    out = run(["python3", "factory/repo/check_data.py"], root)
+    out = run(["python3", in_tree(root, "factory/repo/check_data.py")], root)
     passed = re.search(r"(\d+) of (\d+) sidecars pass", out)
     retired = re.search(r"retired keys: (\d+) problem", out)
     readers = [
@@ -190,10 +201,14 @@ def security(root: Path) -> dict[str, float]:
     texts = [(root / p).read_text(encoding="utf-8") for p in tracked(root, ".github/workflows/*.yml")]
     got: dict[str, float] = {"actions_unpinned": unpinned_actions(texts)}
     public = subprocess.run(
-        ["python3", "factory/audit/check_public_text.py"], cwd=root, capture_output=True, text=True, check=False
+        ["python3", in_tree(root, "factory/audit/check_public_text.py")],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     hosts = subprocess.run(
-        ["python3", "-m", "unittest", "factory/audit/tests/test_private_hosts.py"],
+        ["python3", "-m", "unittest", in_tree(root, "factory/audit/tests/test_private_hosts.py")],
         cwd=root,
         capture_output=True,
         text=True,
@@ -284,7 +299,9 @@ def outcomes(root: Path, since: date) -> dict[str, float]:
     lands = sum(d["lands"] for d in days)
     blocks = sum(d["blocks"] for d in days)
     window = ["--since", since.isoformat(), "--until", date.today().isoformat()]
-    launches = json.loads(run(["python3", "factory/repo/agent_launch_count.py", "--json", *window], root))
+    launches = json.loads(
+        run(["python3", in_tree(root, "factory/repo/agent_launch_count.py"), "--json", *window], root)
+    )
     total = max(launches["chosen"]["total"], 1)
     stops = sum(d["turn_limits"] for d in days)
     return {
@@ -320,7 +337,7 @@ def machine(root: Path) -> dict[str, float]:
     times = []
     for _ in range(3):
         t = time.monotonic()
-        run(["python3", "factory/repo/orient.py", "--short"], root, timeout=60)
+        run(["python3", in_tree(root, "factory/repo/orient.py"), "--short"], root, timeout=60)
         times.append(time.monotonic() - t)
     return {
         "orient_seconds": statistics.median(times),
@@ -372,9 +389,9 @@ def worktree_leftovers(entries: list[Any], now: datetime, actual: set[str] | Non
     for e in entries:
         if not isinstance(e, Mapping) or e.get("reason") in LIVE_WORK:
             continue
-        if e.get("action") == "kept":
-            count += 1
-        elif e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER:
+        if e.get("action") == "kept" or (
+            e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER
+        ):
             count += 1
     return count
 
