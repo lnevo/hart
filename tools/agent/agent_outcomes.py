@@ -41,10 +41,22 @@ class OutcomeError(Exception):
     pass
 
 
-def gh_prs(since: str, limit: int = LIMIT) -> list[dict[str, Any]]:
+def gh_prs(since: str, limit: int = LIMIT, until: datetime.date | None = None) -> list[dict[str, Any]]:
     # why: the search date is a UTC day and the window local, so search a day early; in_window drops the extra
-    day_before = datetime.date.fromisoformat(since) - datetime.timedelta(days=1)
-    argv = ["gh", "pr", "list", "--state", "closed", "--limit", str(limit + 1), "--search", f"closed:>={day_before}"]
+    day = datetime.date.fromisoformat(since) - datetime.timedelta(days=1)
+    # why: no PR has closed after today's UTC day, which is the last one to search
+    until = until or datetime.datetime.now(datetime.UTC).date()
+    # why: over 500 PRs close in a 7-day window, so each UTC day is its own search under the limit
+    by_number: dict[object, dict[str, Any]] = {}
+    while day <= until:
+        for row in _gh_day(day, limit):
+            by_number.setdefault(row.get("number"), row)
+        day += datetime.timedelta(days=1)
+    return list(by_number.values())
+
+
+def _gh_day(day: datetime.date, limit: int) -> list[dict[str, Any]]:
+    argv = ["gh", "pr", "list", "--state", "closed", "--limit", str(limit + 1), "--search", f"closed:{day}..{day}"]
     try:
         done = subprocess.run([*argv, "--json", PR_FIELDS], capture_output=True, text=True, check=False, timeout=120)
     except (OSError, subprocess.TimeoutExpired) as err:
@@ -56,7 +68,7 @@ def gh_prs(since: str, limit: int = LIMIT) -> list[dict[str, Any]]:
     except ValueError as err:
         raise OutcomeError(f"gh pr list answered no JSON: {err}") from err
     if len(rows) > limit:
-        raise OutcomeError(f"gh pr list: more than {limit} PRs closed since {day_before}; count fewer days")
+        raise OutcomeError(f"gh pr list: more than {limit} PRs closed on {day}; a day's search holds {limit}")
     return [r for r in rows if isinstance(r, dict)]
 
 

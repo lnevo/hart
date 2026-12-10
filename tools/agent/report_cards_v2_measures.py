@@ -295,15 +295,32 @@ def outcomes(root: Path, since: date) -> dict[str, float]:
     total = max(launches["chosen"]["total"], 1)
     stops = sum(d["turn_limits"] for d in days)
     return {
-        "lane_first_time_share": got["land"]["first_time_share"],
+        **outcome_shares(got),
         "refused_per_100_lands": 100 * sum(d["refused"] for d in days) / max(lands, 1),
         "main_red_days": sum(1 for d in days if d["main_red"]),
         "false_block_share": sum(d["blocks_false"] for d in days) / max(blocks, 1),
-        "findings_confirmed_share": got["reviews"]["confirmed_share"],
         "turn_limit_stops": stops,
         "general_purpose_share": launches["chosen"]["general_purpose"] / total,
         "stops_per_100_launches": 100 * stops / total,
     }
+
+
+def outcome_shares(got: Mapping[str, Any]) -> dict[str, float]:
+    # why: a source agent_outcomes.py could not read, or a share of nothing, leaves its measure out (card incomplete)
+    out: dict[str, float] = {}
+    for key, source, field, none_why in (
+        ("lane_first_time_share", "land", "first_time_share", "no lane PRs closed in the window"),
+        ("findings_confirmed_share", "reviews", "confirmed_share", "no review findings in the window"),
+    ):
+        part = got.get(source)
+        value = part.get(field) if isinstance(part, Mapping) else None
+        if isinstance(value, int | float):
+            out[key] = value
+            continue
+        why = none_why if isinstance(part, Mapping) else f"agent_outcomes.py gave no {source}"
+        why = (got.get("not_measured") or {}).get(source, why)
+        print(f"{key}: not measured: {why}", file=sys.stderr)
+    return out
 
 
 def machine(root: Path) -> dict[str, float]:
