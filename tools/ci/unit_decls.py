@@ -134,6 +134,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     "unit-mimic": CODE,
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
     "unit-cats": (*CODE, "ops/hart-ops/card_pipeline/**/*"),
+    "unit-wiring": (*CODE,),
     "unit-jmri-scripts": CODE,
     "unit-jmri": CODE,
     "unit-hosts": CODE,

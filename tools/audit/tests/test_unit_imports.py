@@ -22,6 +22,7 @@ FOLDERS = {
     "jmri/layouts/hart/scripts/tests": "unit-jmri",
     "jmri/scripts/tests": "unit-jmri-scripts",
     "cats/scripts/tests": "unit-cats",
+    "docs/wiring/scripts/tests": "unit-wiring",
     "tools/mqtt-mimic/tests": "unit-mimic",
     "tools/signal_twin/tests": "unit-mimic signal_twin",
     "tools/hartlib/tests": "unit-hartlib",
