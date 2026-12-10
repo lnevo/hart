@@ -602,10 +602,11 @@ class LaneWhatTest(NewYorkClock):
         )
         self.assertEqual(work.lane_whats(page), {"S-L1": "Scripted scoring.", "S-L3": "Third column."})
 
-    def test_a_column_named_work_and_files_is_read_but_not_a_workflow_column(self):
+    def test_a_column_named_work_and_files_is_read_but_not_other_work_columns(self):
         page = "| Lane | Work and files | Agent |\n|---|---|---|\n| W3 | Move the modules. Files: x. | y |\n"
         self.assertEqual(work.lane_whats(page), {"W3": "Move the modules."})
         self.assertEqual(work.lane_whats("| Lane | Workflow |\n|---|---|\n| W3 | lane.js |\n"), {})
+        self.assertEqual(work.lane_whats("| Lane | Work remaining |\n|---|---|\n| W3 | two PRs |\n"), {})
 
     def test_the_page_row_comes_before_a_logged_what_and_the_first_logged_one_stays_for_a_lane_with_no_row(self):
         def note(hhmm: str, lane: str, what: str) -> dict[str, str]:

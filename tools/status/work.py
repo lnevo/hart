@@ -119,7 +119,8 @@ def wiki_status(text: str) -> tuple[str, str, str]:
 
 
 LANES_HEAD = re.compile(r"\|\s*Lane\s*\|")
-WHAT_COLUMNS = ("what", "work")  # why: scores-uplift's Lanes table names the column Work
+# why: scores-uplift's Lanes table names the column Work, platform-modularity's "Work and files"
+WHAT_COLUMNS = ("what", "work", "work and files")
 CELL = re.compile(r"(?<!\\)\|")
 WHAT_CHARS = 140
 LANE_SUFFIX = re.compile(r"\A(.*?\d+)[a-z][\w-]*\Z")  # why: P-L3b-docs, a part with a name, has no row
@@ -141,8 +142,7 @@ def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
 
 def what_column(head: str) -> int:
     names = [plain(c).lower().strip() for c in CELL.split(head.strip("|"))]
-    # why: platform-modularity's Lanes table names the column "Work and files"
-    return next((i for w in WHAT_COLUMNS for i, n in enumerate(names) if n == w or n.startswith(w + " ")), 0)
+    return next((names.index(n) for n in WHAT_COLUMNS if n in names), 0)
 
 
 def lane_whats(text: str) -> dict[str, str]:
