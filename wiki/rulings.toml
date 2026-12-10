@@ -665,3 +665,19 @@ enforcer = [
 ]
 why = "make ready (its report cards gate step) and check.yml's report-cards job run tools/agent/report_cards_gate.py, which refuses a PR that lowers a card at three decimals unless the PR adds an accept row to docs/report-cards/drops.csv; the daily run records only improvements (report_cards_ratchet.py) (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\""
 motive = "owner"
+
+[[ruling]]
+id = "R60"
+date = "2026-12-09"
+kind = "owner"
+text = "hartlib is never installed in a Python virtual environment (no dependency, uv workspace member or source, editable or path install, or .pth file), so every script loads the copy next to it through its bootstrap lines or stops with ModuleNotFoundError."
+scope = "all"
+enforcer = [
+  "check:hartlib-not-installed",
+  "test:tools/audit/tests/test_check_hartlib_not_installed.py::PyprojectTest::test_uv_workspace_source_and_member_fail",
+  "test:tools/audit/tests/test_check_hartlib_not_installed.py::MainTest::test_an_editable_install_fails_naming_file_and_ruling",
+  "test:tools/audit/tests/test_check_hartlib_not_installed.py::MainTest::test_third_party_pins_pass",
+]
+motive = "owner"
+adr = "ADR-044"
+gap = "only tracked packaging files are read: an install typed by hand, a script or Makefile line that runs pip or uv on tools/hartlib, and the files inside an existing .venv are not checked; of a pyproject.toml's tool tables only uv, Poetry and PDM are read"

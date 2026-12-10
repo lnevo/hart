@@ -45,6 +45,9 @@ Why not `pip install -e`:
 - `hartlib.paths` finds the repo from its own file. A copied (non-editable) install has no
   repo around it, so its import fails with a message saying so. `hartlib.hosts` does not
   need the repo and imports anywhere.
+- So hartlib is never installed in any virtual environment, by uv, pip or a `.pth` file
+  ([R60](../../wiki/rulings.toml), ADR-044 amendment of 2026-12-09). The `hartlib-not-installed`
+  check fails a tracked packaging file that installs it.
 
 `pyproject.toml` exists for editors and linters only.
 
@@ -54,6 +57,10 @@ Why not `pip install -e`:
 `errors` and `files` so far. `hartlib.root` keeps its name for the bootstrap and counts as Core where it is;
 `tests/test_core.py` checks both. The old names `hartlib.errors` and `hartlib.files` load the same modules until the
 last caller has moved; new code imports `hartlib.core.<module>`.
+
+`hartlib.ops` holds Operations' modules (ADR-044): `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`,
+`waybill_inventory` and `map_revision`. Operations owns and publishes them in `tools/pipeline/map/domains.toml`. Their
+old names `hartlib.<module>` load the same modules until the last caller has moved; new code imports `hartlib.ops`.
 
 ### `hartlib.root`
 
@@ -472,7 +479,7 @@ level's internal name or a wired LCOS head that is the row's planned physical he
 swaps it in, so nothing else of theirs reaches MQTT); a virtual mast is in its level's thousand and stands at a buffer
 stop.
 
-### `hartlib.operations`
+### `hartlib.ops.operations`
 
 Reads Operations Pro roster files: `cars(path)`, `engines(path)` and `trains(path)` give the `<car>`, `<engine>` and
 `<train>` elements of their section (`./cars/car` and so on), in file order; `section(path, name)` is the general
@@ -559,7 +566,7 @@ through the shared loader `jmri/scripts/jython_siblings.py`): `sibling_modules(P
 `files(PANEL_STATUS)` and `source(PANEL_STATUS)` work as for the coordinator. `TUPLE_NAMES` maps each script to its
 tuple; any other script is a `CoordinatorError`.
 
-### `hartlib.map_revision`
+### `hartlib.ops.map_revision`
 
 The station maps carry the system schematic's revision and date (the title block in `page_prefs()`). `fields(prefs)`
 reads them, `planned(www, prefs)` gives the text each file it owns should have (`www/data/crew.json`,
