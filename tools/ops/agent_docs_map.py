@@ -83,7 +83,8 @@ GLOBS = {
     ".claude/agents/*.md": "agent: ",
     ".claude/commands/*.md": "/",
     "*/AGENTS.md": "",
-    "*/*/AGENTS.md": "",  # with the line above, every AGENTS.md check_agent_docs.py reads (its **/AGENTS.md)
+    "*/*/AGENTS.md": "",
+    "*/*/*/AGENTS.md": "",  # with the two above, every AGENTS.md check_agent_docs.py reads (its **/AGENTS.md)
 }
 HAND_KEPT = ("docs/INDEX.md", "tools/pipeline/map", "tools/ops/pipeline_query.py")
 READ_SUFFIXES = (".md", ".mdc")  # the files whose links are read; the others are only link targets

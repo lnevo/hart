@@ -134,6 +134,7 @@ class FrontMatterTest(unittest.TestCase):
     def test_nested_agents_md_is_in_the_set(self) -> None:
         self.assertTrue(any(GEN.matches("ops/hart-ops/AGENTS.md", g) for g in GEN.GLOBS))
         self.assertTrue(any(GEN.matches("cats/AGENTS.md", g) for g in GEN.GLOBS))
+        self.assertTrue(any(GEN.matches("jmri/build/schematic/AGENTS.md", g) for g in GEN.GLOBS))
 
     def test_unreadable_doc_is_a_clear_error(self) -> None:
         with self.assertRaisesRegex(GEN.AgentDocsMapError, "no/such.md is in git but cannot be read"):

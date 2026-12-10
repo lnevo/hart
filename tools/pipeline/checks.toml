@@ -122,7 +122,7 @@ outputs = [
 quiet_inputs = ["AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pending.md",
                 "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
                 ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md",
-                "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules"]
+                "*/AGENTS.md", "*/*/AGENTS.md", "*/*/*/AGENTS.md", ".gitmodules"]
 
 [[step]]
 name = "jmri-additions"
@@ -1246,7 +1246,7 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pending.md",
                 "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
                 ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md",
-                ".claude/commands/*.md", "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules",
+                ".claude/commands/*.md", "*/AGENTS.md", "*/*/AGENTS.md", "*/*/*/AGENTS.md", ".gitmodules",
                 "jmri/layouts/hart/data/schematic/block_overrides.csv",
                 "jmri/layouts/hart/scripts/render_le_layout.py",
                 "jmri/layouts/hart/scripts/render_le_geometry.py", "jmri/layouts/hart/scripts/render_le_draw.py",
