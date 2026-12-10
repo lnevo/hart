@@ -33,7 +33,7 @@ class CheckStamp(unittest.TestCase):
         self.addCleanup(lambda: __import__("shutil").rmtree(tmp))
         self.plugin, data, out = tmp / "plugin", tmp / "data", tmp / "ops"
         self.hartlib = tmp / "hartlib_src"
-        for d in (self.plugin / "schematic", data / "inputs", out / "stations", self.hartlib / "hartlib"):
+        for d in (self.plugin / "schematic", data / "inputs", out / "stations", self.hartlib / "hartlib/layout"):
             d.mkdir(parents=True)
         (self.plugin / "schematic/sheet.py").write_text("SOLVE = 1\n")
         (self.plugin / "schematic/__pycache__").mkdir()
