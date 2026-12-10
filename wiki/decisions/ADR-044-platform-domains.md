@@ -50,7 +50,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
 5. **`hartlib` becomes subpackages:** `hartlib.core`, `hartlib.layout`, `hartlib.ops`, `hartlib.wiring` and `hartlib.control`. Callers move one at a time behind re-export shims, which are removed when the last caller has moved. The two-line bootstrap stays.
 6. **The factory gets one top-level folder, `factory/`**, so product and process changes separate in `git log` and in review. `.claude/`, `.cursor/` and `.github/` stay where their tools expect them. Whether parts of it become a plugin repository, as `model-railroad-skills` is, is decided later, once it changes less than weekly.
 7. **One boundary check** reads `domains.toml` and checks Python imports and repo path strings. It fails a PR only for a crossing that PR adds. Today's crossings start in a list that may only shrink.
-8. **Runtime paths do not change.** The deploy package, the JMRI user files and the CATS files on the Pi and Windows hosts keep their layout (ADR-007 amendment of 2026-11-12). Every move shows that the generated outputs and a `tools/hosts/sync_hart_package.sh --stage-only` package are byte-identical before and after. Amended 2026-12-09: the package may differ inside its copy of `hartlib` (see the amendment below).
+8. **Runtime paths do not change.** The deploy package, the JMRI user files and the CATS files on the Pi and Windows hosts keep their layout (ADR-007 amendment of 2026-11-12). Every move shows that the generated outputs and a `tools/hosts/sync_hart_package.sh --stage-only` package are byte-identical before and after. Amended 2026-12-09: the package may differ, as long as its host scripts run (see the amendment below).
 
 9. **A packaging spike** (a uv workspace, one `.venv` per worktree) runs after the first phase and decides yes or no with evidence; nothing changes unless yes. Decided 2026-12-09: no (see the amendment below).
 
@@ -68,7 +68,7 @@ The owner chose that only Factory's checks and tests read any domain's files fre
 
 ## Amendment 2026-12-09: the package's `hartlib` copy
 
-The owner ruled that the outputs are what must not change, not the package's bytes. Every move still shows that every generated output is byte-identical before and after. The `--stage-only` package may differ only inside its copy of `hartlib`: a moved module must be byte-identical at its new path, and the host scripts must run from the staged package. The first `hartlib` subpackage PR (#2055) showed this: `errors.py` and `files.py` moved into `core/` unchanged, and the package's `__init__.py` and `jmri_profile.py` changed only to load them from there.
+The owner ruled that the outputs are what must not change, not the package's bytes. Every move still shows that every generated output is byte-identical before and after. The `--stage-only` package may differ ("the package does not need to be identical"); the host scripts must run from the staged package. The first `hartlib` subpackage PR (#2055) showed this: `errors.py` and `files.py` moved into `core/` unchanged, and the package's `__init__.py` and `jmri_profile.py` changed only to load them from there. The `hartlib.control` PR moved `jmri_profile.py` itself: its relative imports go up a level, and the two profile scripts import it by its new name.
 
 ## Amendment 2026-12-09: packaging (decision 9)
 
