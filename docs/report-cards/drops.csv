@@ -1,1 +1,2 @@
 date,card,measures_fell,baseline,verdict,reason
+2026-12-10,project,tested_share,08f5693832e5/3b334e49df0e/5f5e06c40cb8,accept,W4 move keeps 5 one-line wrappers at the old paths so 5 more .sh files are graded; the measure never counts a .sh as tested (it sees only name.py) though test_pull_tables.py and test_moved_script_wrappers.py run them; advisor (Fable) verdict; the measure learns .sh names in a follow-up
