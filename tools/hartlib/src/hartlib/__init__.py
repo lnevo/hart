@@ -13,11 +13,6 @@ import importlib.util
 import sys
 from collections.abc import Sequence
 from types import CodeType, ModuleType
-from typing import TYPE_CHECKING
-
-# why: render_le_layout.py keeps `from hartlib import level_masts` until its re-render (its source is in the PNG's stamp)
-if TYPE_CHECKING:
-    from .layout import level_masts as level_masts
 
 __all__ = ["cats", "control", "core", "layout", "names", "ops", "parked", "paths", "railroad", "tables"]
 
