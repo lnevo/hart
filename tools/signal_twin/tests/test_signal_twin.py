@@ -117,6 +117,33 @@ class TwinTablesTest(unittest.TestCase):
         self.assertTrue(all(r.new.startswith(("IS:TWIN:", "IT:TWIN:")) for r in renames))
         twin_tables.check_twin_tables(self.tmp / "twin.xml")
 
+    def test_the_logic_delay_changes_in_the_twin_copy_only(self) -> None:
+        sml = "<signalmastlogics><logicDelay>500</logicDelay><signalmastlogic/></signalmastlogics>"
+        self.src.write_text(TABLES.replace("<layoutblocks>", sml + "<layoutblocks>"), encoding="utf-8")
+        before = self.src.read_bytes()
+        self.assertEqual(twin_tables.logic_delay(ET.parse(self.src).getroot()), 500)
+        twin_tables.build_twin(self.src, self.tmp / "out/tables.xml", 100)
+        self.assertEqual(twin_tables.logic_delay(ET.parse(self.tmp / "out/tables.xml").getroot()), 100)
+        self.assertEqual(self.src.read_bytes(), before)
+        twin_tables.build_twin(self.src, self.tmp / "keep/tables.xml")
+        self.assertEqual(twin_tables.logic_delay(ET.parse(self.tmp / "keep/tables.xml").getroot()), 500)
+
+    def test_a_missing_logic_delay_is_jmris_default_and_can_be_set(self) -> None:
+        root = ET.fromstring("<layout-config><signalmastlogics><signalmastlogic/></signalmastlogics></layout-config>")
+        self.assertEqual(twin_tables.logic_delay(root), 500)
+        twin_tables.set_logic_delay(root, 100)
+        self.assertEqual(twin_tables.logic_delay(root), 100)
+        self.assertEqual(one(root, "signalmastlogics")[0].tag, "logicDelay")
+        bare = ET.fromstring("<layout-config/>")
+        twin_tables.set_logic_delay(bare, 100)
+        self.assertIsNone(bare.find("signalmastlogics"))
+        with self.assertRaisesRegex(TwinError, "not a whole number"):
+            twin_tables.logic_delay(
+                ET.fromstring("<l><signalmastlogics><logicDelay>x</logicDelay></signalmastlogics></l>")
+            )
+        with self.assertRaisesRegex(TwinError, "negative"):
+            twin_tables.set_logic_delay(root, -1)
+
 
 class TwinProfileTest(unittest.TestCase):
     def setUp(self) -> None:
