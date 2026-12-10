@@ -329,10 +329,9 @@ class AfterLand(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def stubs(self, code: int) -> None:
-        (self.root / "tools/agent").mkdir(parents=True, exist_ok=True)
-        (self.root / "tools/ops").mkdir(parents=True, exist_ok=True)
-        for name in ("agent/worktrees.py", "agent/progress_prune.py", "ops/orient.py"):
-            (self.root / "tools" / name).write_text(STUB.format(code=code), encoding="utf-8")
+        for name in ("tools/agent/worktrees.py", "tools/agent/progress_prune.py", "factory/repo/orient.py"):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(STUB.format(code=code), encoding="utf-8")
 
     def calls(self) -> list[str]:
         path = self.root / "calls.txt"

@@ -66,7 +66,7 @@ class PyprojectTest(unittest.TestCase):
         self.assertEqual(CHECK.problems("tools/pyproject.toml", near), ["tool.uv.sources: x"])
         self.assertEqual(CHECK.problems("pyproject.toml", near), [])
         up = '[project]\ndependencies = ["shared @ file:../hartlib"]\n[tool.uv.workspace]\nmembers = ["../hartlib"]\n'
-        self.assertEqual(len(CHECK.problems("factory/audit/pyproject.toml", up)), 2)
+        self.assertEqual(len(CHECK.problems("tools/audit/pyproject.toml", up)), 2)
 
     def test_poetry_and_pdm_path_installs_fail(self) -> None:
         text = (

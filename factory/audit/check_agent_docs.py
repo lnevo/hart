@@ -51,7 +51,7 @@ def skill_words(path: Path) -> int:
 # factory/pipeline/checks.toml are these (factory/audit/tests/test_manifest_scans.py).
 PATTERNS = ("**/AGENTS.md", ".cursor/**", ".claude/**", "**/.claude/skills/**", "wiki/home.md", "wiki/AGENTS_GIT.md")
 EXCLUDED = ("external/",)
-ROOTS = ("jmri", "cats", "docs", "www", "ops", "tools", "wiki", "archive", ".cursor", ".claude")
+ROOTS = ("jmri", "cats", "docs", "www", "ops", "tools", "factory", "wiki", "archive", ".cursor", ".claude")
 # A Markdown link target: <in angle brackets> (may hold spaces) or a bare target up to a space, ")" or "#".
 LINK = re.compile(r"\]\(\s*(?:<(?P<angled>[^>#]*)[^>]*>|(?P<bare>[^)#\s]+))")
 CODE = re.compile(r"`([^`\s]+)`")

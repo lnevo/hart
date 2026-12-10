@@ -13,8 +13,8 @@
 # cache, once per run; when even that cannot be written, nowhere. Each runner writes that line itself when this file
 # does not source.
 
-_STEP_TIMINGS_GUARD="$(cd "$(dirname "${BASH_SOURCE[0]}")/../hosts" 2>/dev/null && pwd)/profile_tables_guard.sh"
-# shellcheck source=../hosts/profile_tables_guard.sh
+_STEP_TIMINGS_GUARD="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../tools/hosts" 2>/dev/null && pwd)/profile_tables_guard.sh"
+# shellcheck source=../../tools/hosts/profile_tables_guard.sh
 type hart_cache_dir >/dev/null 2>&1 || source "$_STEP_TIMINGS_GUARD" 2>/dev/null || true
 
 # step_timings_err WHAT: one line into step-timings.err in the shared cache of STEP_TIMINGS_ROOT, the first time in a

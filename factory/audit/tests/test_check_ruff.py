@@ -264,7 +264,7 @@ class RealRuffTests(unittest.TestCase):
     def test_a_folder_that_holds_a_cleared_folder_gets_the_bug_candidate_families_there(self) -> None:
         text = "def f(a, b):\n    return list(zip(a, b))\n"
         root = self.scratch({"factory/status/x.py": text, "tools/other/x.py": text})
-        for named in ([str(root / "tools")], [str(root)], [str(root / "tools"), str(root / "factory/status/x.py")]):
+        for named in ([str(root / "factory")], [str(root)], [str(root / "factory"), str(root / "factory/status/x.py")]):
             with self.subTest(named=named):
                 count, out = cr.run(root, named)
                 self.assertEqual(count, 1, out)

@@ -215,7 +215,7 @@ process.stdout.write(JSON.stringify(out));"""
         self.assertLessEqual({e["side"] for e in graph["edges"] if "side" in e}, set(MAP.SIDES))
         self.assertEqual(
             sorted(n["id"] for n in graph["nodes"] if n.get("runner")),
-            ["jmri/build/schematic/build_panels.sh", "factory/check.sh"],
+            ["factory/check.sh", "jmri/build/schematic/build_panels.sh"],
         )
         call = (
             "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; }); const hub = m.liveHubs(g);"

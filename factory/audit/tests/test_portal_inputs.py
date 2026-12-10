@@ -103,16 +103,16 @@ class SiteInputs(unittest.TestCase):
     def test_a_sibling_of_a_site_tool_is_not_covered(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "tools/ops").mkdir(parents=True)
+            (root / "factory/repo").mkdir(parents=True)
             for name in ("build_pipeline_map", "orient"):
-                (root / f"tools/ops/{name}.py").write_text("")
+                (root / f"factory/repo/{name}.py").write_text("")
             script = root / "site.py"
             script.write_text(
-                'import hartlib.root\nhartlib.root.use(\n    "www/scripts",\n    "tools/ops",\n)\n'
+                'import hartlib.root\nhartlib.root.use(\n    "www/scripts",\n    "factory/repo",\n)\n'
                 "import build_pipeline_map\nfrom orient import x\n"
             )
             folders, missing = path_folders_and_unlisted(root, [script])
-        self.assertEqual({"www/scripts", "tools/ops"}, folders)
+        self.assertEqual({"www/scripts", "factory/repo"}, folders)
         self.assertEqual(["site.py imports factory/repo/orient.py"], missing)
 
     def test_manifest_sources_count_wherever_they_live(self) -> None:

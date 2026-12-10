@@ -74,6 +74,13 @@ class ReferencesTest(unittest.TestCase):
             ["wiki/x.md: link ../../out.md leaves the repo", "wiki/x.md: path tools/../../secret/x.py leaves the repo"],
         )
 
+    def test_a_missing_path_under_factory_is_reported(self) -> None:
+        # why: W5 moved the checks to factory/; a doc naming a factory/ file that is gone fails as one under tools/ does
+        self.assertEqual(
+            DOCS.problems_in("wiki/x.md", "`factory/check.sh` `factory/audit/gone.py`"),
+            ["wiki/x.md: missing path factory/audit/gone.py"],
+        )
+
     def test_link_to_the_repo_root_is_inside(self) -> None:
         self.assertEqual(targets("wiki/home.md", "[root](../) [here](./)"), [("link", "."), ("link", "wiki")])
         self.assertEqual(targets("AGENTS.md", "[x](./)"), [("link", ".")])
