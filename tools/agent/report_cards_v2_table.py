@@ -10,6 +10,22 @@ from pathlib import Path
 from typing import Any
 
 SHOWN = 3
+# why: rows that explain a card's score without being scored; the card's value stays the mean of its areas
+BREAKDOWN = {
+    "code": (
+        ("Size: files over their limit", "code_cost_size"),
+        ("Habits", "code_cost_habits"),
+        ("Untested modules", "code_cost_untested"),
+        ("Long functions", "code_cost_longest_def"),
+        ("Missing type hints", "code_cost_untyped"),
+        ("Complexity", "code_cost_complex"),
+        ("Too many arguments", "code_cost_args"),
+        ("Swallowed exceptions", "code_cost_swallowed"),
+        ("C and D files", "code_c_and_d_files"),
+        ("A-range files", "code_a_range_files"),
+        ("Files graded", "code_files"),
+    ),
+}
 
 
 def shown_points(points: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
@@ -53,7 +69,16 @@ def table(
         if a["not_measured"]:
             what += "; not measured: " + ", ".join(a["not_measured"])
         rows.append([a["area"], *cells, what])
+    for name, key in BREAKDOWN.get(card, ()):
+        # why: a point measured before a row's measure existed leaves its cell blank
+        if key in latest_measures:
+            cells = ["" if key not in m else cell(m[key]) for m, _ in per]
+            rows.append([name, *cells, f"{key} {figure(key, latest_measures[key])}"])
     return {"columns": columns, "rows": rows}
+
+
+def cell(x: float) -> float | int:
+    return int(x) if float(x).is_integer() else round(x, 2)
 
 
 def render(t: Mapping[str, Any]) -> str:

@@ -63,6 +63,7 @@ def interp(x: float, table: Table, flat_start: bool = True) -> float:
 
 
 WEIGHTS = ("habit", "habit_cap", "untested", "untyped_share", "complex", "args", "swallowed", "lint_cap")
+COMPONENTS = ("size", "habits", "untested", "longest_def", "untyped", "complex", "args", "swallowed")
 
 
 def monotone_problems(rubric: Mapping[str, Any]) -> list[str]:
@@ -184,7 +185,8 @@ def is_tested(path: str, seen: Mapping[str, set[str]]) -> bool:
 
 def code_card(meas: Mapping[str, Mapping[str, Any]], rubric: Mapping[str, Any]) -> dict[str, Any]:
     seen = stems_seen(meas)
-    grades = {p: file_grade(p, m, seen, rubric) for p, m in meas.items() if is_graded(p, rubric)}
+    pens = {p: file_penalties(p, m, seen, rubric) for p, m in meas.items() if is_graded(p, rubric)}
+    grades = {p: max(4.0 - sum(pen.values()), 0.0) for p, pen in pens.items()}
     lines = {p: max(meas[p]["lines"], 1) for p in grades}
     total = sum(lines.values())
     value = sum(grades[p] * lines[p] for p in grades) / total if total else 0.0
@@ -201,7 +203,9 @@ def code_card(meas: Mapping[str, Mapping[str, Any]], rubric: Mapping[str, Any]) 
             "c_and_d_files": sum(1 for g in grades.values() if g < b_minus),
             "a_range_files": sum(1 for g in grades.values() if g >= a_minus),
             "parked_not_graded": sorted(p for p in meas if p in rubric["code"]["parked_files"]),
+            "clamped_files": sum(1 for pen in pens.values() if sum(pen.values()) > 4.0),
         },
+        "costs": {k: round(sum(pens[p].get(k, 0.0) * lines[p] for p in pens) / max(total, 1), 4) for k in COMPONENTS},
         "lowest_files": [{"path": p, "grade": round(g, 2), "lines": lines[p]} for p, g in low[:15]],
     }
 
@@ -383,10 +387,8 @@ def grade_files(
         sets[side] = {"grade": round(points / lines, 3) if lines else None, "lines": lines}
     dropped = [r["path"] for r in rows if "before" in r and "after" in r and r["after"]["grade"] < r["before"]["grade"]]
     # why: a file deleted outright leaves no lines after, and removing dead code is no drop
-    worse = (
-        None not in (sets["before"]["grade"], sets["after"]["grade"])
-        and sets["after"]["grade"] < sets["before"]["grade"]
-    )
+    was, now = sets["before"]["grade"], sets["after"]["grade"]
+    worse = None not in (was, now) and now < was
     return {"base": commit, "files": rows, "set": sets, "dropped": dropped, "set_dropped": worse}
 
 
@@ -401,10 +403,8 @@ def print_files(got: Mapping[str, Any]) -> None:
         now = f"{a['grade']:.2f} ({a['lines']})" if a else "gone"
         left = ", ".join(f"{k} {v}" for k, v in (a or {}).get("penalties", {}).items())
         print(f"  {r['path']}: {was} -> {now}" + (f"; still off: {left}" if left else ""))
-    s = got["set"]
-    print(
-        f"  set: {s['before']['grade']} over {s['before']['lines']} lines -> {s['after']['grade']} over {s['after']['lines']}"
-    )
+    sb, sa = got["set"]["before"], got["set"]["after"]
+    print(f"  set: {sb['grade']} over {sb['lines']} lines -> {sa['grade']} over {sa['lines']}")
     for p in got["dropped"]:
         print(f"report_cards: {p} grades lower than at base", file=sys.stderr)
     if got["set_dropped"]:
