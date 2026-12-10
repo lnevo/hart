@@ -17,7 +17,7 @@ An index of where HART's signal rules live. Generic JMRI behaviour is in the plu
 
 - Stock JMRI discovery writes every pair; no prediction tool is built, and a disagreement is raised only when the owner finds one (R30). Mechanics: `model-railroad-skills:jmri-sml-nx`.
 - Discover run, inputs and outputs (`discovered_sml.xml`): [native SML](../../../wiki/pipelines/native-sml.md).
-- Validation by hand in a twin JMRI: `make twin` (about an hour), then `make sml-snapshot RUN=<run>` for `sml_resolved.json`: [signal twin](../../../wiki/pipelines/signal-twin.md).
+- Validation by hand in a twin JMRI: `make twin` (about 10 minutes), then `make sml-snapshot RUN=<run>` for `sml_resolved.json`: [signal twin](../../../wiki/pipelines/signal-twin.md).
 
 ## JMRI masts to Digicon heads to LCOS heads
 
@@ -51,7 +51,7 @@ JMRI drives the field heads and its signal mast logic is the reference. Each hea
 ### Tools
 
 - `tools/wiring/lcos_head_rules.py` builds the sheets data from the stored SML snapshot; tests in `tools/audit/tests/test_lcos_head_rules.py`. The page is `www/library/lcos-sheets.html`.
-- The JMRI side is `jmri/layouts/hart/data/schematic/sml_resolved.json`, refreshed only after a signal change: `make twin` (about an hour, by hand), then `make sml-snapshot RUN=<run>`.
+- The JMRI side is `jmri/layouts/hart/data/schematic/sml_resolved.json`, refreshed only after a signal change: `make twin` (about 10 minutes, by hand), then `make sml-snapshot RUN=<run>`.
 - Node pages and the workbook: `tools/wiring/build_lcos_node_pages.py`. Wiring flows one way (`make wiring-freeze`); never edit `wiring.csv` by hand.
 
 Signal and mast changes in JMRI go through the source data and SML discovery, never a patched `tables.xml`; the panel and desk need the owner's approval (panel-approval skill). The owner sets field Signal Manager settings from the sheet; agents never command field devices.
