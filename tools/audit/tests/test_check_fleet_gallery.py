@@ -1,4 +1,4 @@
-"""tools/ops/check_fleet_gallery.py: each difference it finds between the public rolling-stock gallery and the
+"""www/scripts/check_fleet_gallery.py: each difference it finds between the public rolling-stock gallery and the
 car and loco masters, and the repo's gallery passing (lane L6 of ADR-039)."""
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("check_fleet_gallery", ROOT / "tools/ops/check_fleet_gallery.py")
+SPEC = importlib.util.spec_from_file_location("check_fleet_gallery", ROOT / "www/scripts/check_fleet_gallery.py")
 F = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(F)
 from hartlib.ops import operations  # noqa: E402  (on sys.path once the check is loaded)

@@ -109,7 +109,7 @@ tools/hartlib/tests/test_hand_lists.py,tools/schematic/panel_items.py,import
 tools/hartlib/tests/test_jmri_profile.py,tools/hosts/tests/pi_drop.py,import
 tools/hartlib/tests/test_occupancy_bindings.py,cats/scripts/digicon_lib.py,import
 tools/hartlib/tests/test_occupancy_bindings.py,tools/ops/check_data.py,path
-tools/hartlib/tests/test_ops_masters.py,tools/ops/check_fleet_gallery.py,path
+tools/hartlib/tests/test_ops_masters.py,www/scripts/check_fleet_gallery.py,path
 tools/hartlib/tests/test_rename_by_id.py,tools/schematic/block_override_rows.py,import
 tools/hartlib/tests/test_rename_by_id.py,tools/schematic/build_hands.py,import
 tools/hartlib/tests/test_rename_by_id.py,tools/schematic/build_main_route.py,import
@@ -185,7 +185,7 @@ tools/mqtt-mimic/tests/test_mimic_web.py,jmri/layouts/hart/scripts/tests/jmri_fa
 tools/mqtt-mimic/tests/test_mimic_web.py,jmri/resources/jmri-web,path
 tools/mqtt-mimic/tests/test_mimic_web.py,jmri/resources/jmri-web/mimic,path
 tools/ops/build_pipeline_map.py,www/scripts/prepare_github_pages.py,path
-tools/ops/check_fleet_gallery.py,ops/hart-ops/card_pipeline/private_name.py,import
+www/scripts/check_fleet_gallery.py,ops/hart-ops/card_pipeline/private_name.py,import
 tools/ops/check_json.py,ops/hart-ops,path
 tools/ops/check_json.py,www/data/gallery.json,path
 tools/ops/check_json.py,www/data/invites.json,path
