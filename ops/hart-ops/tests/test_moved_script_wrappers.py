@@ -52,6 +52,36 @@ class MovedScriptWrappers(unittest.TestCase):
                 )
                 self.assertEqual((done.returncode, done.stdout), (0, "moved --status a b\n"), done.stderr)
 
+    def test_help_prints_the_moved_scripts_header_and_runs_nothing(self) -> None:
+        for old, new in WRAPPERS.items():
+            for flag in ("-h", "--help"):
+                with self.subTest(old=old, flag=flag), tempfile.TemporaryDirectory() as tmp:
+                    fake = Path(tmp)
+                    (fake / old).parent.mkdir(parents=True)
+                    shutil.copy2(ROOT / old, fake / old)
+                    (fake / new).parent.mkdir(parents=True, exist_ok=True)
+                    ran = fake / "ran"
+                    if new.endswith(".py"):
+                        stub = f'"""Usage: the moved check."""\nopen({str(ran)!r}, "w").close()\n'
+                    else:
+                        stub = f"#!/usr/bin/env bash\n# Usage: the moved script.\ntouch {ran}\n"
+                    (fake / new).write_text(stub, encoding="utf-8")
+                    (fake / new).chmod(0o755)
+                    run = [sys.executable] if old.endswith(".py") else ["bash"]
+                    done = subprocess.run([*run, str(fake / old), flag], capture_output=True, text=True, timeout=30)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertIn("Usage: the moved", done.stdout)
+                    self.assertFalse(ran.exists())
+
+    def test_pull_ops_help_stops_before_it_loads_the_host_settings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "ops/hart-ops/bin/pull_ops.sh"
+            script.parent.mkdir(parents=True)
+            shutil.copy2(ROOT / "ops/hart-ops/bin/pull_ops.sh", script)
+            done = subprocess.run(["bash", str(script), "--help"], capture_output=True, text=True, timeout=30)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("Operations Pro session state", done.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

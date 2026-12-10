@@ -3,6 +3,7 @@
 # --no-mark (the deploy gate's auto-pull) leaves the Pi's .deployed.sha256 alone: the session counts as pulled only
 # once the repo holds these files (the deploy compares the Pi's files with the repo's).
 set -euo pipefail
+[[ "${1:-}" != -h && "${1:-}" != --help ]] || { sed -n '2,4p' "$0"; exit 0; }
 MARK=1
 [[ "${1:-}" != "--no-mark" ]] || MARK=0
 
