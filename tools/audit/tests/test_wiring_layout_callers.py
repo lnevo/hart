@@ -9,15 +9,29 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.root import use  # noqa: E402
+import importlib.util  # noqa: E402
+from types import ModuleType  # noqa: E402
+
+from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 use("tools/wiring")
 
-import check_wiring_frozen  # noqa: E402
 import hartlib.wiring  # noqa: E402
-import lcos_head_ports  # noqa: E402
-import lcos_remote_slots  # noqa: E402
 from hartlib.layout import lcos_nodes, wiring  # noqa: E402
+
+
+def load(name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "tools/wiring" / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+check_wiring_frozen = load("check_wiring_frozen")
+lcos_head_ports = load("lcos_head_ports")
+lcos_remote_slots = load("lcos_remote_slots")
 
 
 class WiringLayoutCallersTest(unittest.TestCase):
