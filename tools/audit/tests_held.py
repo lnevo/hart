@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -66,9 +67,34 @@ def fewer_tests(now: Mapping[str, str], was: Mapping[str, str], renamed: Iterabl
     ]
 
 
+def _code_dump(text: str) -> str | None:
+    """ast.dump of the module with docstrings removed (comments are not in the tree); None when it does not parse."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) or not body:
+            continue
+        first = body[0]
+        if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+            node.body = body[1:] or [ast.Pass()]
+    return ast.dump(tree)
+
+
+def same_code(now_text: str, was_text: str | None) -> bool:
+    """True when the file's code is the base's once docstrings and comments are left out."""
+    if was_text is None:
+        return False
+    after = _code_dump(now_text)
+    return after is not None and after == _code_dump(was_text)
+
+
 def problems(
     now: Mapping[str, str], was: Mapping[str, str], changed: Iterable[str], source: Mapping[str, str] | None = None
 ) -> list[str]:
     source = source or {}
     moved_only = {p for p, old in source.items() if p in now and was.get(old) == now[p]}
+    moved_only |= {p for p in changed if p in now and p.endswith(".py") and same_code(now[p], was.get(source.get(p, p)))}
     return untested(now, [p for p in changed if p not in moved_only]) + fewer_tests(now, was, source.values())
