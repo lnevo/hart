@@ -363,7 +363,7 @@ class OverrideSaveTest(unittest.TestCase):
         src = str(Path(paths.__file__).resolve().parents[1])
         code = (
             "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path\n"
-            "from hartlib import paths, tables\n"
+            "from hartlib import paths; from hartlib.layout import tables\n"
             "doc = tables.load(paths.TABLES_XML)\n"
             "for target in (paths.TABLES_XML, paths.REPO_TABLES_XML, paths.JMRI_USER_FILES / 'tables.xml'):\n"
             "    try:\n"

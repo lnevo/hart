@@ -2,7 +2,7 @@
 same bytes once both are normalised (tables_normal.normalise_store), and every staging block must get a derived
 block path. tools/hosts/run_panelpro_roundtrip.sh runs it:
 
-    python3 -m hartlib.tables_roundtrip roundtrip --store S --paths P [--generated G]
+    python3 -m hartlib.layout.tables_roundtrip roundtrip --store S --paths P [--generated G]
 """
 
 from __future__ import annotations
@@ -107,7 +107,7 @@ def roundtrip_report(store: Path, counts: Path, generated: Path) -> tuple[bool, 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        prog="python3 -m hartlib.tables_roundtrip",
+        prog="python3 -m hartlib.layout.tables_roundtrip",
         description="Compare a PanelPro round trip's Store with the generated tables.xml.",
     )
     ap.add_argument("action", choices=("roundtrip",))

@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from unittest import mock
 
 from cats_bindings_fixture import B, block, facts, node, plugin_cats, strand
-import cats_panel_facts
+import cats_panel_facts  # noqa: E402  template_by_type looks appearance_templates up here
 
 
 def level_band():
