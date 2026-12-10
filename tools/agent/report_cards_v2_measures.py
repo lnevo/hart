@@ -126,7 +126,7 @@ def tested_share(root: Path) -> float:
     meas, _ = rm.measure_tree(root, entries, None, rm.cache_dir("none", rm.CACHE))
     seen = rc.stems_seen(meas)
     graded = [p for p in meas if rc.is_graded(p, rubric)]
-    return sum(1 for p in graded if Path(p).stem in seen["tested"]) / max(len(graded), 1)
+    return sum(1 for p in graded if rc.is_tested(p, seen)) / max(len(graded), 1)
 
 
 def data(root: Path, live: bool = True) -> dict[str, float]:
@@ -379,9 +379,9 @@ def worktree_leftovers(entries: list[Any], now: datetime, actual: set[str] | Non
     for e in entries:
         if not isinstance(e, Mapping) or e.get("reason") in LIVE_WORK:
             continue
-        if e.get("action") == "kept":
-            count += 1
-        elif e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER:
+        if e.get("action") == "kept" or (
+            e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER
+        ):
             count += 1
     return count
 

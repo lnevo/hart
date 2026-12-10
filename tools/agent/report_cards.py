@@ -163,12 +163,20 @@ def file_grade(path: str, m: Mapping[str, Any], seen: Mapping[str, set[str]], ru
 def stems_seen(meas: Mapping[str, Mapping[str, Any]]) -> dict[str, set[str]]:
     imported: set[str] = set()
     tested: set[str] = set()
+    tested_sh: set[str] = set()  # shell scripts a test names by file name (only .sh files count by these)
     for path, m in meas.items():
         stems = set(m.get("stems", ()))
         imported |= stems - {Path(path).stem}
         if check_habits.is_test(path):
             tested |= stems
-    return {"imported": imported, "tested": tested}
+            tested_sh |= set(m.get("sh_names", ()))
+    return {"imported": imported, "tested": tested, "tested_sh": tested_sh}
+
+
+def is_tested(path: str, seen: Mapping[str, set[str]]) -> bool:
+    """A graded file a test imports or names; a shell script counts when a test names its file."""
+    stem = Path(path).stem
+    return stem in seen["tested"] or (path.endswith(".sh") and stem in seen.get("tested_sh", set()))
 
 
 def code_card(meas: Mapping[str, Mapping[str, Any]], rubric: Mapping[str, Any]) -> dict[str, Any]:

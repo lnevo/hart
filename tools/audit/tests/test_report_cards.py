@@ -127,6 +127,22 @@ class BetterScoresHigher(unittest.TestCase):
         self.assertLess(tested, 4.0)
         self.assertAlmostEqual(alone, 4.0 - RUBRIC["code"]["file"]["weights"]["untested"])
 
+    def test_a_test_naming_a_shell_script_marks_it_tested(self) -> None:
+        text = 'RUN = ["bash", "jmri/scripts/pull_tables.sh"]\nFETCH = ROOT / "cats/scripts/fetch_cats_3.2.sh"\n'
+        got = rm.measure_text("tools/x/tests/test_pull.py", text)
+        self.assertEqual(got["sh_names"], ["fetch_cats_3.2", "pull_tables"])
+        self.assertNotIn("sh_names", rm.measure_text("tools/x/pull.py", text))  # only a test's names count
+        seen = rc.stems_seen({"tools/x/tests/test_pull.py": got})
+        self.assertTrue(rc.is_tested("jmri/scripts/pull_tables.sh", seen))
+        self.assertTrue(rc.is_tested("cats/scripts/fetch_cats_3.2.sh", seen))
+        self.assertFalse(rc.is_tested("tools/x/pull_tables.py", seen))  # a .sh name never marks a .py tested
+        self.assertFalse(rc.is_tested("jmri/scripts/other.sh", seen))
+
+    def test_a_python_file_is_tested_as_before(self) -> None:
+        self.assertTrue(rc.is_tested("a/lib.py", SEEN))
+        self.assertFalse(rc.is_tested("a/other.py", SEEN))
+        self.assertFalse(rc.is_tested("a/lib.sh", {"imported": set(), "tested": set()}))
+
     def test_penalties_name_what_the_grade_loses(self) -> None:
         messy = {**CLEAN, "lines": 900, "habits": {"dated-note": 1}, "ruff": {"C901": 9, "PLR0913": 3}}
         pen = rc.file_penalties("tools/x/lib.py", messy, SEEN, RUBRIC)
