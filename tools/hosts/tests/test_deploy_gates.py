@@ -321,6 +321,20 @@ class PiChangesAreSavedByTheGate(GateHarness):
     """T9a: a changed Pi Store or Operations session is pulled by the gate (the same scripts a person runs), and the
     deploy still stops with nothing shipped."""
 
+    def test_the_gate_reads_the_marker_file_not_the_text(self) -> None:
+        self.unpulled("tables")
+        (self.tmp / "autopull/tables.sh").write_text(
+            '[[ -z "${HART_KEPT_FILE:-}" ]] || echo /pulled/pi-quiet.xml >"$HART_KEPT_FILE"\n', encoding="utf-8"
+        )
+        done = self.deploy("--pi", "--win")
+        self.assertIn("kept the Pi's Store as /pulled/pi-quiet.xml; split it", done.stderr)
+        self.assert_nothing_shipped(done)
+
+    def test_the_gate_and_the_pull_name_the_same_marker(self) -> None:
+        for rel in ("tools/hosts/deploy/autopull.sh", "jmri/scripts/pull_tables_pi.sh"):
+            with self.subTest(rel=rel):
+                self.assertIn("HART_KEPT_FILE", (ROOT / rel).read_text(encoding="utf-8"))
+
     def test_the_store_is_kept_then_the_deploy_stops(self) -> None:
         self.unpulled("tables")
         done = self.deploy("--pi", "--win")

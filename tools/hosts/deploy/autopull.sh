@@ -102,12 +102,13 @@ autopull_drop_new_worktree() {
 }
 
 autopull_pi_changes() {
-  local unpulled="$1" out saved kept="" failed="" rc
+  local unpulled="$1" out saved kept="" failed="" rc kept_file
   echo "The Pi has changes that a deploy would replace; saving them first (HART_NO_AUTOPULL=1 only stops)."
   if grep -qx tables <<<"$unpulled"; then
-    if out="$(bash "${HART_AUTOPULL_TABLES:-$ROOT/jmri/scripts/pull_tables_pi.sh}" 2>&1)"; then
+    kept_file="$(mktemp "${TMPDIR:-/tmp}/hart-kept.XXXXXX")"
+    if out="$(HART_KEPT_FILE="$kept_file" bash "${HART_AUTOPULL_TABLES:-$ROOT/jmri/scripts/pull_tables_pi.sh}" 2>&1)"; then
       echo "$out"
-      saved="$(sed -n "s/^Pulled: the Pi.s Store is kept as \(.*\) (outside every checkout).*/\1/p" <<<"$out" | head -1)"
+      saved="$(head -n 1 "$kept_file")"   # the path the pull wrote there (HART_KEPT_FILE); empty when it kept nothing
       if [[ -n "$saved" ]]; then
         kept+="kept the Pi's Store as $saved; split it (python3 tools/schematic/split_store.py $saved), merge, then deploy"$'\n'
       else
@@ -117,6 +118,7 @@ autopull_pi_changes() {
       echo "$out" >&2
       failed+="the pull of the Pi's Store failed; nothing was kept for it"$'\n'
     fi
+    rm -f "$kept_file"
   fi
   if grep -qx ops <<<"$unpulled"; then
     if ! bash "${HART_AUTOPULL_QUIT:-$ROOT/tools/hosts/pi_quit_panelpro.sh}" --for-deploy; then
