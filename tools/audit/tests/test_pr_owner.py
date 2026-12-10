@@ -23,6 +23,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent")
 hartlib.root.use("tools/audit/tests")
 import events  # noqa: E402
+import land_job  # noqa: E402
 import owner_notify  # noqa: E402
 import pr_owner as P  # noqa: E402
 import pr_unlanded as U  # noqa: E402
@@ -153,6 +154,15 @@ class Stop(Folders):
     def test_landing_asks_land_for_its_job(self) -> None:
         self.assertTrue(P.landing(7, job=lambda n, folder: 99 if (n, folder) == (7, self.land) else None))
         self.assertFalse(P.landing(8, job=lambda n, folder: None))
+
+    def test_a_pid_running_land_py_is_the_land_job(self) -> None:
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "land.py"])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        self.land.mkdir()
+        (self.land / "7.pid").write_text(str(proc.pid))
+        self.assertEqual(proc.pid, land_job.job_pid(7, self.land))
+        self.assertTrue(P.landing(7))
 
     def test_a_reused_pid_in_the_land_pid_file_is_not_a_land_job(self) -> None:
         self.land.mkdir()
