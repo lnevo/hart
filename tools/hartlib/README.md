@@ -62,6 +62,10 @@ last caller has moved; new code imports `hartlib.core.<module>`.
 `waybill_inventory` and `map_revision`. Operations owns and publishes them in `tools/pipeline/map/domains.toml`. Their
 old names `hartlib.<module>` load the same modules until the last caller has moved; new code imports `hartlib.ops`.
 
+`hartlib.control` holds Control's modules (ADR-044): `hosts`, `jmri_profile` and `sml_qa`. Control (`hosts` in
+`domains.toml`) owns and publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES`). The old
+names load the same modules until the last caller has moved. `hartlib.paths` stays flat until its own decision.
+
 ### `hartlib.root`
 
 Importing it reads no environment and runs no repo code (the package adds a small finder for the old module names
@@ -532,7 +536,7 @@ a shipment's two locations, and each job against `trains.csv`. `marks_road(roads
 a car's painted marks, and `road_mismatches(cars, roads)` the roster cars whose `roster_road` is not it (ruling 15 of
 the data review). Nothing reads them yet; the car pipeline still reads these files itself.
 
-### `hartlib.sml_qa`
+### `hartlib.control.sml_qa`
 
 The native SML QA's steps, `jmri/layouts/hart/data/native_sml_qa.csv` (sidecar beside it): `read(path, masters)` gives
 the `Step`s in run order (tag, description, `(mast, want)` checks, each mast keyed by its staging device ID in
@@ -598,7 +602,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.block_lengths` | each block's plan length from the AnyRail plan and the length speed matching measured; `operating_lengths` gives the build its lengths |
 | `hartlib.track_names` | the owner's track names, keyed by device ID, and how they reach the schematic plugin (ADR-033) |
 | `hartlib.layer_files` | the schematic's layer files: one file per kind, a section per sheet (`LayerFileError`) |
-| `hartlib.jmri_profile` | edits to a JMRI profile's own files: profile.xml's Start Up list and user-interface.xml's saved panel windows |
+| `hartlib.control.jmri_profile` | edits to a JMRI profile's own files: profile.xml's Start Up list and user-interface.xml's saved panel windows |
 | `hartlib.store_items`, `hartlib.store_keys`, `hartlib.store_plan` | the parts of `hartlib.store_split` (see its section) |
 
 ## The tables.xml traps the lookups exist for
@@ -632,7 +636,7 @@ CATS desk conventions both desk builders use: `station_plate(block)` (`OS Switch
 `Track West Ext` -> `West`) and `mast_templates()` (mast user name -> CATS signal template, from
 `signal_head_plan.csv`).
 
-### `hartlib.hosts`
+### `hartlib.control.hosts`
 
 The broker and JMRI JSON settings:
 `mqtt_broker()`, `mqtt_port()`, `jmri_json_url()`, `read_env_file()`, `env_file_path()`,

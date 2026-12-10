@@ -27,7 +27,7 @@ from typing import NamedTuple
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.hosts import jmri_json_url, mqtt_broker  # noqa: E402
+from hartlib.control.hosts import jmri_json_url, mqtt_broker  # noqa: E402
 
 import mosquitto_cli  # noqa: E402  (sibling modules; the script's folder is on sys.path)
 import turnout_feedback as tf  # noqa: E402

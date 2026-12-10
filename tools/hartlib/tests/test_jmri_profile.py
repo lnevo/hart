@@ -16,7 +16,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import jmri_profile, paths  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.control import jmri_profile  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
 
 SRC = hartlib.root.REPO_ROOT / "tools/hartlib/src"
@@ -341,7 +342,7 @@ class HostCopy(Files):
             shutil.copy2(SRC / "hartlib" / name, dest / name)
         tables = self.write("tables.xml", TABLES)
         code = (
-            "import sys; sys.path.insert(0, sys.argv[1]); from hartlib import jmri_profile; "
+            "import sys; sys.path.insert(0, sys.argv[1]); from hartlib.control import jmri_profile; "
             "print(sorted(jmri_profile.panel_sizes(sys.argv[2])))"
         )
         done = subprocess.run(

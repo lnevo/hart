@@ -47,7 +47,7 @@ CLEAR = NAMES + ("MQTT_HOST", "HART_MQTT_HOST", "JMRI_JSON", "PI_HOST", "HART_EN
 
 
 def load_hartlib_hosts():
-    path = ROOT / "tools/hartlib/src/hartlib/hosts.py"
+    path = ROOT / "tools/hartlib/src/hartlib/control/hosts.py"
     spec = importlib.util.spec_from_file_location("hartlib_hosts_for_shell_test", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
