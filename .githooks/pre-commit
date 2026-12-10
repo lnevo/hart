@@ -1,3 +1,10 @@
 #!/usr/bin/env bash
 # Stop a commit that would add a private or ignored file. Enable: git config core.hooksPath .githooks
-exec python3 factory/audit/check_tracked_policy.py
+# core.hooksPath may name the main checkout's .githooks, so every worktree runs this copy, at its own top folder. The
+# check is factory/audit/check_tracked_policy.py since W5 (ADR-044), tools/audit/ on a branch from before; with
+# neither the commit is refused.
+for check in factory/audit/check_tracked_policy.py tools/audit/check_tracked_policy.py; do
+  [[ -f "$check" ]] && exec python3 "$check"
+done
+echo "pre-commit: no check_tracked_policy.py in factory/audit or tools/audit of $PWD; the commit is refused" >&2
+exit 1
