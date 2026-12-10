@@ -209,10 +209,10 @@ site-data:  ## Build every file the site build makes instead of committing (ADR-
 	python3 www/scripts/site_views.py
 
 tables-pull:  ## Keep a Mac PanelPro Store in media/pulled-stores in the main checkout for tools/schematic/split_store.py (tables.xml is generated)
-	./tools/ops/pull_tables.sh
+	./jmri/scripts/pull_tables.sh
 
 tables-pull-pi:  ## Keep a Pi PanelPro Store in media/pulled-stores in the main checkout for tools/schematic/split_store.py (tables.xml is generated)
-	./tools/ops/pull_tables_pi.sh
+	./jmri/scripts/pull_tables_pi.sh
 
 ops-pull:  ## Bring Pi Operations Pro session state into the repo
 	./tools/ops/pull_ops.sh

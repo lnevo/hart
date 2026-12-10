@@ -126,8 +126,8 @@ stage_host_scripts() {
   done
   # JMRI's MQTT race overlay until JMRI/JMRI#16004 reaches a release the hosts run (ADR-034).
   mkdir -p "$stage/jmri/mqtt_overlay"
-  cp -f "$ROOT/tools/jmri/mqtt_overlay/hart-mqtt-race-fix.jar" \
-    "$ROOT/tools/jmri/mqtt_overlay/install_overlay.py" "$stage/jmri/mqtt_overlay/"
+  cp -f "$ROOT/jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar" \
+    "$ROOT/jmri/scripts/mqtt_overlay/install_overlay.py" "$stage/jmri/mqtt_overlay/"
 }
 
 # stage_jython STAGE: the jython, each file at its repo path, then a check that STAGE holds every row of

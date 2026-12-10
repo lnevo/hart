@@ -45,7 +45,7 @@ CATS_FOLDER="$HOME/JMRI_UserFiles/cats/panels"
 
 if [[ ! -f "$JMRI_HOME/cats.jar" || ! -f "$JMRI_HOME/cats.csh" ]]; then
   echo "CATS not installed in $JMRI_HOME" >&2
-  echo "Run: $ROOT/tools/cats/install_into_jmri.sh" >&2
+  echo "Run: $ROOT/cats/scripts/install_into_jmri.sh" >&2
   exit 1
 fi
 if [[ ! -f "$PANEL" ]]; then
