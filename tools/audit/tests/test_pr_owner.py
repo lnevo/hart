@@ -41,7 +41,8 @@ def done(stdout: Any = None, code: int = 0) -> subprocess.CompletedProcess[str]:
 
 class Gh:
     def __init__(self, answer: subprocess.CompletedProcess[str] | Exception) -> None:
-        self.answer, self.calls = answer, []
+        self.answer = answer
+        self.calls: list[list[str]] = []
 
     def __call__(self, args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
         self.calls.append(args)
