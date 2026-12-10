@@ -1,7 +1,7 @@
 ---
 name: tool-fixer
 description: Refactors that change no behaviour (a script split under its size limit, a module move) and fixes to repo tools and checks (tools/ops/, tools/audit/, tools/pipeline/, tools/hosts/ tests, the speed-match scripts in jmri/layouts/hart/scripts/speedmatch/ and the other Jython scripts under jmri/). Use when no other named agent owns the paths. Give it one bounded job; it always runs in a worktree.
-model: opus
+model: sonnet
 maxTurns: 200
 isolation: worktree
 disallowedTools: Agent, Workflow

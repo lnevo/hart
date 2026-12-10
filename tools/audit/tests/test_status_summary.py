@@ -602,19 +602,28 @@ class LaneWhatTest(NewYorkClock):
         )
         self.assertEqual(work.lane_whats(page), {"S-L1": "Scripted scoring.", "S-L3": "Third column."})
 
-    def test_a_logged_what_comes_before_the_page_row_and_the_first_one_stays(self):
+    def test_a_column_named_work_and_files_is_read_but_not_other_work_columns(self):
+        page = "| Lane | Work and files | Agent |\n|---|---|---|\n| W3 | Move the modules. Files: x. | y |\n"
+        self.assertEqual(work.lane_whats(page), {"W3": "Move the modules."})
+        self.assertEqual(work.lane_whats("| Lane | Workflow |\n|---|---|\n| W3 | lane.js |\n"), {})
+        self.assertEqual(work.lane_whats("| Lane | Work remaining |\n|---|---|\n| W3 | two PRs |\n"), {})
+
+    def test_the_page_row_comes_before_a_logged_what_and_the_first_logged_one_stays_for_a_lane_with_no_row(self):
         def note(hhmm: str, lane: str, what: str) -> dict[str, str]:
             return {"at": at(hhmm), "kind": "note", "text": "x", "project": "process-reset", "lane": lane, "what": what}
 
         evs = [
-            worktree_ev("12:00", "P-L5", "b5") | {"what": "Logged `first`. Then more."},
-            note("12:01", "P-L5", "later"),
-            note("12:02", "P-L23", "Note what."),
-            worktree_ev("12:03", "P-L16", "b16"),
+            worktree_ev("12:00", "P-L5", "b5") | {"what": "check_habits: a side branch's one-liner."},
+            note("12:01", "P-L23b", "Part note."),
+            worktree_ev("12:02", "P-L99", "b99") | {"what": "Logged `first`. Then more."},
+            note("12:03", "P-L99", "later"),
+            worktree_ev("12:04", "P-L16", "b16"),
         ]
         (p,) = work.build_projects(evs, [], {"process-reset": LANES_PAGE})
         got = {ln.id: ln.what for ln in p.lanes}
-        self.assertEqual((got["P-L5"], got["P-L23"]), ("Logged first.", "Note what."))
+        self.assertEqual(
+            (got["P-L5"], got["P-L23b"], got["P-L99"]), ("One quality bar in CI.", "Pipes | kept", "Logged first.")
+        )
         self.assertTrue(got["P-L16"].startswith("Review where risk is"))
 
     def test_a_lane_part_takes_its_parents_row_unless_it_has_its_own(self):
