@@ -18,7 +18,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import build_staging_sets as S  # noqa: E402
-from hartlib import devices  # noqa: E402  (build_staging_sets put hartlib on the path)
+from hartlib.layout import devices  # noqa: E402  (build_staging_sets put hartlib on the path)
 
 HEAD = "level,station,switches,tracks,desk_code,notes\n"
 ID_HEAD = "station_id," + HEAD  # a stations.csv a sheet can name its stations from

@@ -477,7 +477,7 @@ class Command(unittest.TestCase):
 
     def test_a_row_with_a_level_and_no_writer_is_refused(self):
         """The hand-kept row is gone (ADR-029 amendment): the generated file's every row names its writer."""
-        from hartlib import devices as D
+        from hartlib.layout import devices as D
 
         rows = [dict(r) for r in D.generated_rows()]
         rows[0]["written_by"] = ""

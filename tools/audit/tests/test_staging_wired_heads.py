@@ -19,7 +19,7 @@ hartlib.root.use("tools/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 SIX_LB = "mast:5:B:west:single"  # Head 6LB's device ID: wiring.csv keys a head by it (naming-layers step 5)
 

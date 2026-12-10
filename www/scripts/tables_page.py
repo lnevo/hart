@@ -31,7 +31,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import xml.etree.ElementTree as ET  # noqa: E402
 
-from hartlib import level_devices, parked, paths, railroad_facts, tables  # noqa: E402
+from hartlib.layout import level_devices  # noqa: E402
+from hartlib import parked, paths, railroad_facts, tables  # noqa: E402
 
 REGION = re.compile(r"<!--tf:([a-z0-9-]+)-->(.*?)<!--/tf-->", re.S)
 

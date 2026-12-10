@@ -17,7 +17,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 HART_ROOT = hartlib.root.REPO_ROOT / "jmri/layouts/hart"
-from hartlib import devices, railroad  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import railroad  # noqa: E402
 
 CSV_PATH = HART_ROOT / "data" / devices.MASTER_FILE
 TABLES_PATH = HART_ROOT / "output" / "tables.xml"
@@ -112,7 +113,7 @@ class StagingDeviceNamesTest(unittest.TestCase):
         """Every live public userName of a staging bean is a staging row's user name. The main and upper levels'
         objects stand on internal system names (blocks IB:C3:, masts and heads on IH:HART:C3: heads;
         build_layout_le.py, hartlib.level_masts): their rows are their level's."""
-        from hartlib import level_masts
+        from hartlib.layout import level_masts
 
         by_name = {(row["layer"], row["user_name"]) for row in self.rows}
         missing: list[str] = []

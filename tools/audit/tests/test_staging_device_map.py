@@ -20,7 +20,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/schematic")
 import check_device_master as cdm  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 
 def band(nodes, strands):

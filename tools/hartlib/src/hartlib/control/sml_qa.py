@@ -25,10 +25,11 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from .. import devices, paths
-from ..device_rows import MasterRow
+from ..layout import devices
+from .. import paths
+from ..layout.device_rows import MasterRow
 from ..core.errors import HartlibError
-from ..levels import STAGING
+from ..layout.levels import STAGING
 from ..railroad_facts import FactsError, read_rows
 
 PATH = paths.LAYOUT_DATA / "native_sml_qa.csv"

@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple, overload
 
-from hartlib import devices
+from hartlib.layout import devices
 from hartlib import tables as hart_tables
 from hartlib.names import split_dcc
 from layout_facts_base import CLOSED, PLAIN_TURNOUTS, THROWN, Cells, Report, facts, trace

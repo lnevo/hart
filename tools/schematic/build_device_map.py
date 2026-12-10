@@ -157,19 +157,17 @@ import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
 from plan_bands import Bands, band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
 from plan_tracks import Track  # noqa: E402  a named track
-from hartlib import (  # noqa: E402,F401  facts, the master
-    block_numbering,
+from hartlib import block_numbering, layer_files, railroad  # noqa: E402,F401  facts, the master
+from hartlib.layout import (  # noqa: E402,F401  facts, the master
     device_changes,
     device_merge,
     device_read,
     device_schema,
     device_writes,
     devices,
-    layer_files,
     level_masts,
-    railroad,
 )
-from hartlib.layout import head_lamps, wiring  # noqa: E402,F401
+from hartlib.layout import head_lamps, wiring  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
     CPS,

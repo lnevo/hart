@@ -23,7 +23,7 @@ import build_device_map as bdm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
 import mast_plan  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
-from hartlib import devices, level_masts  # noqa: E402
+from hartlib.layout import devices, level_masts  # noqa: E402
 
 
 def sw(label):
@@ -608,7 +608,7 @@ class EdgeCases(unittest.TestCase):
             bdm.virtual_memory(virtual, {"mast:block:209B-end:west": ("Mast 210LA", self.V.format(3003))})
 
     def test_a_half_takes_every_end_end_key_gives(self):
-        from hartlib import device_ids
+        from hartlib.layout import device_ids
 
         for half in ("A-13C", "A-121AB", "A-helix", "A-end"):
             self.assertEqual(device_ids.home_mast_id("7", "B", "east", half), f"mast:7:{half}:B:east")

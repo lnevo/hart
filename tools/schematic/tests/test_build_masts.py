@@ -25,8 +25,8 @@ hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.p
 
 import build_masts as bsm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
-from hartlib import level_masts  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import level_masts  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 from repo_read_only import RepoReadOnly, in_repo, repo_read_only  # noqa: E402
 
 GEN = [

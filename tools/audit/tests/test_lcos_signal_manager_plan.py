@@ -24,7 +24,7 @@ SPEC = importlib.util.spec_from_file_location(
 )
 PLAN = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PLAN)
-from hartlib.device_rows import MasterRow  # noqa: E402  on sys.path once the script has loaded
+from hartlib.layout.device_rows import MasterRow  # noqa: E402  on sys.path once the script has loaded
 
 
 class LiveIds(unittest.TestCase):

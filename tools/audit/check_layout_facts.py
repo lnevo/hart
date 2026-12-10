@@ -66,7 +66,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import devices, level_masts, parked, paths  # noqa: E402,F401  devices, level_masts: read by the tests
+from hartlib.layout import devices, level_masts  # noqa: E402,F401  devices, level_masts: read by the tests
+from hartlib import parked, paths  # noqa: E402
 
 hartlib.root.use("tools/audit")  # the layout_facts_* parts beside this
 hartlib.root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)

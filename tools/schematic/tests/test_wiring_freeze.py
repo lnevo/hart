@@ -20,7 +20,8 @@ import build_device_map as bdm  # noqa: E402
 import freeze_wiring as fw  # noqa: E402
 from unittest import mock  # noqa: E402
 
-from hartlib import devices, hand_lists, railroad  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import hand_lists, railroad  # noqa: E402
 
 from hartlib.layout import wiring  # noqa: E402
 from hartlib.hand_lists import MastNode  # noqa: E402

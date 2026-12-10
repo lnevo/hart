@@ -56,7 +56,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import devices, layer_files, paths  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import layer_files, paths  # noqa: E402
 from hartlib.ops import map_revision  # noqa: E402
 
 REPO = paths.REPO_ROOT
@@ -225,7 +226,7 @@ def apply_host_screen(opts, data=DATA):
 
 
 STAMP_VERSION = b"publish_draft check 4"
-HARTLIB = Path(devices.__file__).resolve().parents[1]  # the hartlib source tree this run imports (tools/hartlib/src)
+HARTLIB = Path(devices.__file__).resolve().parents[2]  # the hartlib source tree this run imports (tools/hartlib/src)
 STAMP_KEEP = 8  # digests kept, newest first: one per worktree that runs --check in turn
 
 

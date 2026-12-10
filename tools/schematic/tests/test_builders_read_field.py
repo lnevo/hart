@@ -26,7 +26,7 @@ hartlib.root.use("tools/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
 import device_map_staging  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 GENERATED = os.path.realpath(devices.MASTER)
 FIELD = os.path.realpath(devices.FIELD)

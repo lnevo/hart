@@ -18,7 +18,8 @@ root.use("cats/scripts")
 
 import digicon_trace as trace  # noqa: E402
 
-from hartlib import devices, tables_build  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import tables_build  # noqa: E402
 
 CTC = ROOT / "cats/panels/HART_CTC.xml"
 ABS = ROOT / "cats/panels/HART_ABS.xml"

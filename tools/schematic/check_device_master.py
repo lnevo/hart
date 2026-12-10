@@ -67,16 +67,8 @@ from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  the plugin cache
 import staging_device_map as sdm  # noqa: E402  staging's rows, band and mast files
-from hartlib import (  # noqa: E402
-    devices,
-    layer_files,
-    level_devices,
-    level_masts,
-    paths,
-    railroad,
-    railroad_invariants,
-    tables,
-)
+from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
+from hartlib import layer_files, paths, railroad, railroad_invariants, tables  # noqa: E402
 from hartlib.layout import lcos_routes  # noqa: E402
 
 DEVICE_MAP = sdm.DEVICE_MAP

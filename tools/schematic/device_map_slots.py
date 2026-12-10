@@ -15,7 +15,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/wiring")
 import lcos_remote_slots as lrs  # noqa: E402
 import lcos_standard  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 LEVELS = (2, 3)
 NO_ROW = "no row"

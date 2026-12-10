@@ -24,7 +24,7 @@ from types import MappingProxyType
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from . import devices
+from .layout import devices
 from .railroad_facts import STAGING_LEVEL
 from .core.errors import HartlibError
 

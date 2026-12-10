@@ -10,7 +10,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple
 
-from hartlib import devices, level_devices, level_masts, paths, tables_build
+from hartlib.layout import devices, level_devices, level_masts
+from hartlib import paths, tables_build
 from hartlib import tables as hart_tables
 from layout_facts_base import ADDED_LEVELS, CLOSED, DEVICE_MAP, MASTS, PLAIN_TURNOUTS, Cells, Report, facts, trace
 from layout_facts_tables import Tables, desk_leg

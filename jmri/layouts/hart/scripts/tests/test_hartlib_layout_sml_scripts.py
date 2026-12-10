@@ -21,7 +21,7 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 REPO = hartlib.root.REPO_ROOT
 TABLES = REPO / "jmri/layouts/hart/output/tables.xml"
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 
 def script_path(name):

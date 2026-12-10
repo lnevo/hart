@@ -10,13 +10,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from . import lcos_nodes, wiring
-from ..device_ids import HEAD_PLACES
-from ..levels import Level
+from .device_ids import HEAD_PLACES
+from .levels import Level
 from ..railroad_facts import STAGING_LEVEL, FactsError
 from .wiring import LOCAL, Kind, Wire
 
 if TYPE_CHECKING:
-    from .. import devices as devices_mod
+    from . import devices as devices_mod
 
 
 class LoadFailed(FactsError):
@@ -87,7 +87,7 @@ class Names:
 
     def _field_names(self) -> dict[tuple[str, str], str]:
         if self.field is None:
-            from .. import devices
+            from . import devices
 
             files = self.files
             if files is None:
@@ -114,7 +114,7 @@ class Names:
         return ""
 
     def _staging_name(self, level: str, ident: str, where: str) -> str:
-        from .. import devices
+        from . import devices
 
         name = self._field_names().get((level, ident))
         if name:
@@ -128,7 +128,7 @@ class Names:
 
     def _merged_names(self, level: str) -> Mapping[tuple[str, str], str]:
         if self.merged is None:
-            from .. import devices
+            from . import devices
 
             try:
                 self.merged = (
@@ -142,7 +142,7 @@ class Names:
         return self.merged
 
     def __call__(self, level: str, ident: str, where: str) -> str:
-        from .. import devices
+        from . import devices
 
         if self.given is not None:
             return devices.name_of(self.given, level, ident, where)

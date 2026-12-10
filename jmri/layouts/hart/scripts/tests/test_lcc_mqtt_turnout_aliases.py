@@ -32,7 +32,7 @@ def load_module(name: str, path: Path):
 
 contract = load_module("lcc_turnout_contract", SCRIPTS / "lcc_turnout_contract.py")
 devices = contract.devices
-from hartlib.device_rows import MasterRow  # noqa: E402  (on the path the contract module puts hartlib)
+from hartlib.layout.device_rows import MasterRow  # noqa: E402  (on the path the contract module puts hartlib)
 
 CSV_PATH = HART_ROOT / "data" / devices.MASTER_FILE
 cleanup = load_module("cleanup_uss_ctc_leftovers", SCRIPTS / "cleanup_uss_ctc_leftovers.py")

@@ -454,7 +454,7 @@ def main_upper_lengths(plan: Path) -> dict:
     is 0 in long), but the helix blocks (staging's rows; module
     text). LengthError on a row whose trial names give no plan edge, or a block left with no length."""
     import build_device_map as bdm
-    from hartlib import devices
+    from hartlib.layout import devices
 
     graph = json.loads(MAIN_GRAPH.read_text(encoding="utf-8"))
     parts = json.loads(PARTS.read_text(encoding="utf-8"))
@@ -496,7 +496,7 @@ def main_upper_lengths(plan: Path) -> dict:
 def block_ids(files=None) -> dict[tuple[str, str], str]:
     """{(level, block name): device ID} of every block row of the device master (the name store's names): how a
     length worked out by name finds its block_lengths.csv row, which is keyed by (level, id)."""
-    from hartlib import devices
+    from hartlib.layout import devices
 
     return {(r.level_cell, r.user_name): r.id for r in devices.load(files) if r.level and r.layer == "block"}
 

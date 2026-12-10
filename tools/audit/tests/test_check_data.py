@@ -291,7 +291,7 @@ class TheRepo(unittest.TestCase):
 
     @staticmethod
     def hartlib_devices():
-        from hartlib import devices
+        from hartlib.layout import devices
 
         return devices
 

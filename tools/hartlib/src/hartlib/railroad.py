@@ -40,7 +40,8 @@ from collections import Counter, defaultdict
 from functools import cached_property
 from typing import TYPE_CHECKING, Callable  # noqa: F401
 
-from . import level_devices, level_masts, paths, tables  # noqa: F401  re-exported: callers use railroad.tables
+from .layout import level_devices, level_masts  # noqa: F401
+from . import paths, tables  # noqa: F401  re-exported: callers use railroad.tables
 
 # The fact readers and the invariants moved to railroad_facts and railroad_invariants; every name stays importable
 # from hartlib.railroad (`from hartlib.railroad import X`, `railroad.X`).
@@ -136,7 +137,7 @@ class Railroad:
     def switch_rows(self) -> list[SwitchRow]:
         """switches.csv as read, once: the staging switches, the local switches and the hands are views of it. Its
         staging rows' names are the name store's of these sources' device master."""
-        from . import devices
+        from .layout import devices
 
         return read_switch_rows(self.sources.switches, lambda: devices.user_names(self.sources.devices))
 

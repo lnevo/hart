@@ -95,6 +95,28 @@ class OldNamesTest(unittest.TestCase):
             self.assertEqual(new.__spec__.name, new.__name__)
         self.assertIs(importlib.import_module("hartlib.errors").FactsError, hartlib.core.errors.FactsError)
 
+    def test_python_m_runs_an_old_name_as_the_moved_module(self):
+        done = subprocess.run(
+            [sys.executable, "-m", "hartlib.level_devices", "--help"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env={"PYTHONPATH": str(SRC)},
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("hartlib.level_devices", done.stdout)
+        bad = subprocess.run(
+            [sys.executable, "-m", "hartlib.devices", "no-such-command"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env={"PYTHONPATH": str(SRC)},
+            check=False,
+        )
+        self.assertEqual(bad.returncode, 2, bad.stderr)
+        self.assertIn("invalid choice: 'no-such-command'", bad.stderr)
+
     def test_a_second_import_of_the_package_adds_no_second_finder(self):
         code = (
             "import sys; sys.path.insert(0, sys.argv[1]); import hartlib\n"

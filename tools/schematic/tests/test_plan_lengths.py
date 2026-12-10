@@ -369,7 +369,7 @@ class Repo(unittest.TestCase):
                 self.assertIn(b.plan_in, (9.2, 11.1), name)
 
     def test_every_main_and_upper_block_has_a_plan_length(self):
-        from hartlib import devices
+        from hartlib.layout import devices
 
         rows = PL.block_lengths.plan_blocks(PL.LENGTHS)
         want = {

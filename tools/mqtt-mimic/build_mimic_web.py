@@ -23,7 +23,7 @@ hartlib.root.use("tools/mqtt-mimic")
 from lcos_mqtt_mimic import MimicError, load_layout  # noqa: E402
 from mimic_records import Layout  # noqa: E402
 
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 FILENAME = "mimic_layout.json"
 

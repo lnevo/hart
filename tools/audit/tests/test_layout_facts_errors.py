@@ -21,7 +21,7 @@ hartlib.root.use("tools/audit")
 import check_layout_facts as check  # noqa: E402
 import layout_facts_desks as desks  # noqa: E402
 import layout_facts_tables as tables_part  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 from layout_facts_xml import LayoutFactsError  # noqa: E402
 
 

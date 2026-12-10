@@ -9,7 +9,8 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import devices as _devices, layer_files, paths, railroad as R  # noqa: E402
+from hartlib.layout import devices as _devices  # noqa: E402
+from hartlib import layer_files, paths, railroad as R  # noqa: E402
 from master_edit import change, drop  # noqa: E402
 from railroad_copy import DATA_FILES, REPO, Copy  # noqa: E402
 
@@ -36,7 +37,7 @@ class RepoData(unittest.TestCase):
         self.assertEqual({m.split(":", 1)[0] for m in R.KNOWN} - names, set())
 
     def test_the_sources_are_the_files_the_builders_name(self) -> None:
-        from hartlib import level_masts
+        from hartlib.layout import level_masts
 
         self.assertEqual(REPO.masts, level_masts.PATH)
         self.assertEqual(REPO.devices, _devices.MASTER)

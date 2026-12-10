@@ -31,7 +31,7 @@ DATA = REPO / "jmri/layouts/hart/data"
 hartlib.root.use("jmri/layouts/hart/scripts", "jmri/layouts/hart/scripts/speedmatch")
 import analyze  # noqa: E402
 import build_routes  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 
 def load(name: str):

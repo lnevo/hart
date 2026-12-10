@@ -96,7 +96,7 @@ tools/audit/tests/test_wiring_schematic_ppt.py,tools/wiring/write_inventory.py,i
 tools/ci/docs_unit_tests.py,tools/schematic/panel_stamps.py,import
 tools/ctc_history/film_common.py,docs/ctc/history,path
 tools/hartlib/src/hartlib/hand_tables.py,docs/data/entities.csv,path
-tools/hartlib/src/hartlib/level_masts.py,docs/jmri/MAST_NAMES.md,path
+tools/hartlib/src/hartlib/layout/level_masts.py,docs/jmri/MAST_NAMES.md,path
 tools/hartlib/src/hartlib/ops/operations.py,jmri/layouts/hart/operations,path
 tools/hartlib/src/hartlib/paths.py,external/lcos-bridge,path
 tools/hartlib/src/hartlib/paths.py,jmri/layouts,path
