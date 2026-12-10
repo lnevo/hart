@@ -29,8 +29,8 @@ CACHE = Path(os.environ.get("HART_REPORT_CARDS_CACHE") or Path.home() / ".cache"
 KINDS = (".py", ".js", ".sh")
 RUFF_RULES = lint_ratchet.RULES
 TEST_DEF = tests_held.TEST_DEF
-# a shell script a test names by file name (fetch_cats_3.2.sh, jmri/scripts/pull_tables.sh): its stem, dots kept
-SH_NAME = re.compile(r"(?<![\w.-])([A-Za-z_][\w.-]*)\.sh\b")
+# why: a Python test names a shell script as a quoted path, the way FILE_NAME finds name.py; prose mentions do not count
+SH_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.sh)[\"']")
 
 
 class MeasureError(Exception):
@@ -112,7 +112,7 @@ def measure_text(path: str, text: str) -> dict[str, Any]:
     got["stems"] = sorted(check_habits.imported_stems({path: text}))
     got["tests"] = len(TEST_DEF.findall(text))
     if check_habits.is_test(path):
-        got["sh_names"] = sorted(set(SH_NAME.findall(text)))
+        got["sh_names"] = sorted({re.sub(r"^(\.\.?/)+", "", n) for n in SH_NAME.findall(text)})
     try:
         parsed = ast.parse(text)
     except SyntaxError:  # why: Python 2 (Jython) files get lines and habits only

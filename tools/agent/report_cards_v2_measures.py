@@ -379,9 +379,9 @@ def worktree_leftovers(entries: list[Any], now: datetime, actual: set[str] | Non
     for e in entries:
         if not isinstance(e, Mapping) or e.get("reason") in LIVE_WORK:
             continue
-        if e.get("action") == "kept" or (
-            e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER
-        ):
+        if e.get("action") == "kept":
+            count += 1
+        elif e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER:
             count += 1
     return count
 

@@ -66,7 +66,7 @@ The backfill matches the direction of v1 at every step, and it shows two places 
 
 ## What it does not yet do
 
-- `tested_share` matches a test to a file by its stem, so a test named differently from its file is missed. The number is a floor.
+- `tested_share` matches a test to a file by its stem, so a test named differently from its file is missed. A shell script also counts when a Python test names its path in quotes (a bare name two scripts share counts for neither). The number is a floor.
 - Machine measures are noisy: orient took 1.0 s in one run and 2.4 s in the next, and the worktree count changes by the hour. They are recorded as measured, not averaged over days.
 - Drift is read live (`make drift LIVE=1`), so a rescore needs the Pi and a clear operating flag; while operating, the data card is incomplete.
 - `make ux-measure` re-measures only pages whose HTML or loaded files changed (#2007) and runs on the Windows box when the Mac is full (#2008, #2014); no full box run has been tried yet.

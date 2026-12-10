@@ -128,15 +128,26 @@ class BetterScoresHigher(unittest.TestCase):
         self.assertAlmostEqual(alone, 4.0 - RUBRIC["code"]["file"]["weights"]["untested"])
 
     def test_a_test_naming_a_shell_script_marks_it_tested(self) -> None:
-        text = 'RUN = ["bash", "jmri/scripts/pull_tables.sh"]\nFETCH = ROOT / "cats/scripts/fetch_cats_3.2.sh"\n'
+        text = 'RUN = ["bash", "./jmri/scripts/pull_tables.sh"]\nFETCH = ROOT / "cats/scripts/fetch_cats_3.2.sh"\n'
         got = rm.measure_text("tools/x/tests/test_pull.py", text)
-        self.assertEqual(got["sh_names"], ["fetch_cats_3.2", "pull_tables"])
-        self.assertNotIn("sh_names", rm.measure_text("tools/x/pull.py", text))  # only a test's names count
+        self.assertEqual(got["sh_names"], ["cats/scripts/fetch_cats_3.2.sh", "jmri/scripts/pull_tables.sh"])
+        self.assertNotIn("sh_names", rm.measure_text("tools/x/pull.py", text))
         seen = rc.stems_seen({"tools/x/tests/test_pull.py": got})
         self.assertTrue(rc.is_tested("jmri/scripts/pull_tables.sh", seen))
         self.assertTrue(rc.is_tested("cats/scripts/fetch_cats_3.2.sh", seen))
-        self.assertFalse(rc.is_tested("tools/x/pull_tables.py", seen))  # a .sh name never marks a .py tested
-        self.assertFalse(rc.is_tested("jmri/scripts/other.sh", seen))
+        self.assertFalse(rc.is_tested("tools/x/pull_tables.py", seen))
+        self.assertFalse(rc.is_tested("tools/ops/pull_tables.sh", seen))
+
+    def test_a_shell_name_in_prose_does_not_count(self) -> None:
+        text = '# runs like tools/x/a.sh does\n"""The b.sh script."""\nc = "see d.sh later"\n'
+        self.assertEqual(rm.measure_text("tools/x/tests/test_a.py", text)["sh_names"], [])
+
+    def test_a_bare_name_two_scripts_share_credits_neither(self) -> None:
+        test = {"tests": 1, "lines": 1, "kind": "py", "sh_names": ["build.sh", "x/once.sh"]}
+        meas = {"tools/tests/test_b.py": test, "a/build.sh": {}, "b/build.sh": {}, "x/once.sh": {}}
+        seen = rc.stems_seen(meas)
+        self.assertFalse(rc.is_tested("a/build.sh", seen))
+        self.assertTrue(rc.is_tested("x/once.sh", seen))
 
     def test_a_python_file_is_tested_as_before(self) -> None:
         self.assertTrue(rc.is_tested("a/lib.py", SEEN))
