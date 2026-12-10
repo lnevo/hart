@@ -56,7 +56,7 @@ class ReadTest(unittest.TestCase):
         self.path = Path(tmp.name) / "m.csv"
 
     def stops(self, text: str, message: str) -> None:
-        from hartlib.railroad import FactsError
+        from hartlib.layout.railroad import FactsError
 
         self.path.write_text(text, encoding="utf-8")
         with self.assertRaises(FactsError) as stop:
@@ -184,7 +184,7 @@ class ReadTest(unittest.TestCase):
             "'cm_from_toward': '', 'schematic_edge': '', 'schematic_toward_node': ''}: a row has all of them "
             "(names may be empty) or none",
         )
-        from hartlib.railroad import FactsError
+        from hartlib.layout.railroad import FactsError
 
         with self.assertRaisesRegex(FactsError, "none.csv: cannot read it"):
             L.read(self.path.with_name("none.csv"))
@@ -196,7 +196,7 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(L.read(self.path)[0]["dir"], "east")
 
     def test_read_takes_a_virtual_mast_with_no_heads_in_its_levels_thousand(self):
-        from hartlib.railroad import FactsError
+        from hartlib.layout.railroad import FactsError
 
         ok = line("Mast 102RA,,,Track 101 Spur 1,,east,,IF$vsm:basic:one-low($2001),,IF$vsm:basic:one-low($2001)")
         self.path.write_text(HEADER + ok, encoding="utf-8")

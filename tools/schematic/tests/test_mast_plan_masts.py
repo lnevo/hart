@@ -380,7 +380,7 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
         super().setUpClass()
         import build_device_map as bdm
         import build_layout_le as bl
-        from hartlib import railroad
+        from hartlib.layout import railroad
 
         cls.levels = bdm.LEVELS
         try:

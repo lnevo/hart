@@ -138,7 +138,7 @@ that is missing once the feature is back.
 1. While the feature is still in `PARKED`, write a copy of the live `tables.xml` with its snapshot from this file
    put back: `hartlib.parked.with_parked_file([feature])` (`with_parked`, through `restore`, puts the elements and
    bindings in place; it does nothing for a feature already out of `PARKED`).
-2. Take the feature out of `PARKED` in `tools/hartlib/src/hartlib/parked.py`, then build on that copy
+2. Take the feature out of `PARKED` in `tools/hartlib/src/hartlib/layout/parked.py`, then build on that copy
    (`build_layout_le.build(base_data=<copy>)`, then `build_tables.py`; there is no command-line option for this yet): the build starts from the tables it is given, and the live
    `tables.xml` holds none of the parked data. Its items on the "HART Railroad" panel (NX slots, MoveTo buttons
    and lamps) are not drawn by the build; Stage 1 or NX Discover in step 3 puts them back.

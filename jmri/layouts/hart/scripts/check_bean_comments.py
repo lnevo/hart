@@ -25,8 +25,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, levels  # noqa: E402
 from hartlib import paths  # noqa: E402
-from hartlib.railroad_facts import FactsError  # noqa: E402
-from hartlib.names import jmri_comment  # noqa: E402,F401
+from hartlib.layout.railroad_facts import FactsError  # noqa: E402
+from hartlib.layout.names import jmri_comment  # noqa: E402,F401
 
 ROOT = paths.REPO_ROOT
 hartlib.root.use("jmri/layouts/hart/scripts")

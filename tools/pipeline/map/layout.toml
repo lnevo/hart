@@ -318,7 +318,7 @@ path = "jmri/layouts/hart/data/mast_cells.csv"
 desc = "Per mast: cell on the USS CTC board grid and icon; kept for unparking."
 links = [
   { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "reads, via hartlib.hand_lists" },
-  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads" },
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
 [[node]]
@@ -353,7 +353,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/block_overrides.csv"
 desc = "The owner's hand facts about blocks, by kind: split (tracks parted into two blocks at their turnback, the owner's choice), track (pieces of track inside an OS block, their lengths) and crossover_half."
 links = [
-  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads" },
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
   { to = "tools/schematic/mast_plan.py", label = "block splits" },
 ]
 
@@ -426,7 +426,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/main_lines.csv"
 desc = "Main line routes (main_upper and staging rows) for milepost and main route flags."
 links = [
-  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads" },
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
 [[node]]
@@ -452,7 +452,7 @@ path = "jmri/layouts/hart/data/schematic/panel_items.json"
 desc = "Layout Editor panel's own icons, labels, status cluster, frame captions, backdrop; attributes tied to staging track."
 links = [
   { to = "tools/schematic/build_layout_le.py", label = "reads, via panel_items.py and hartlib.hand_lists" },
-  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads" },
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
 [[node]]
@@ -486,7 +486,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv"
 desc = "Virtual masts retired from staging; kept so names are not reused."
 links = [
-  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads" },
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
 [[node]]
@@ -513,7 +513,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/sheets.csv"
 desc = "Station detail sheets of every level and the stations each draws."
 links = [
-  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads" },
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
 [[node]]
@@ -581,7 +581,7 @@ path = "jmri/layouts/hart/data/uss_board_cells.csv"
 desc = "USS CTC board grid cells and switch plant cells frozen from the hand-wired desk."
 links = [
   { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "reads, via hartlib.hand_lists" },
-  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads" },
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
 [[node]]
@@ -1096,7 +1096,7 @@ links = [
   { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py" },
   { to = "tools/schematic/build_layout_le.py", label = "reads" },
   { to = "tools/wiring/freeze_wiring.py", label = "rule rows" },
-  { to = "tools/hartlib/src/hartlib/drawing_keys.py", label = "trial_name keys and names, merged view" },
+  { to = "tools/hartlib/src/hartlib/layout/drawing_keys.py", label = "trial_name keys and names, merged view" },
   { to = "jmri/layouts/hart/scripts/check_bean_comments.py", label = "device master comments", side = "check" },
   { to = "tools/mqtt-mimic/qa/run_native_sml_qa.py", label = "device IDs" },
 ]
@@ -1110,7 +1110,7 @@ path = "jmri/layouts/hart/data/devices_field.csv"
 desc = "The device master's owner's cells, keyed by level and device id: staging's devices (names, layout blocks, comments, DCC, control points) and a Store's level-less devices. Written by hand and by split_store.py; read by the builders."
 links = [
   { to = "tools/wiring/build_lcos_node_pages.py" },
-  { to = "tools/hartlib/src/hartlib/drawing_keys.py", label = "trial_name keys and names, merged view" },
+  { to = "tools/hartlib/src/hartlib/layout/drawing_keys.py", label = "trial_name keys and names, merged view" },
   { to = "tools/schematic/device_map_rows.py", label = "owner's cells (owner_over)" },
 ]
 
@@ -1191,11 +1191,11 @@ path = "jmri/layouts/hart/data/schematic/preferences_generated.json"
 desc = "The generated half of preferences: staging's detail_sheets, from sheets.csv. hartlib.layer_files merges it under preferences.json (hand values win)."
 
 [[node]]
-id = "tools/hartlib/src/hartlib/hand_lists.py"
+id = "tools/hartlib/src/hartlib/layout/hand_lists.py"
 label = "hartlib hand_lists.py"
 kind = "generator"
 status = "live"
-path = "tools/hartlib/src/hartlib/hand_lists.py"
+path = "tools/hartlib/src/hartlib/layout/hand_lists.py"
 desc = "The one reader of the owner's hand lists: block_overrides.csv, main_lines.csv (stops by block ID, named from the name store), mast_cells.csv and the USS board grid; each stops naming the file and line."
 links = [
   { to = "tools/schematic/build_device_map.py", label = "imports (mast_rule, block_layer)" },
@@ -1205,11 +1205,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/hartlib/src/hartlib/drawing_keys.py"
+id = "tools/hartlib/src/hartlib/layout/drawing_keys.py"
 label = "hartlib drawing_keys.py"
 kind = "generator"
 status = "live"
-path = "tools/hartlib/src/hartlib/drawing_keys.py"
+path = "tools/hartlib/src/hartlib/layout/drawing_keys.py"
 desc = "The one reader of the device master's drawing keys (trial_name) for every level: each schematic piece's device by ID, named from the merged view (naming-layers step 13)."
 links = [
   { to = "tools/schematic/build_layout_le.py", label = "each drawn piece's device by ID (le_names, staging_device_map, cats_panel)" },
@@ -2568,7 +2568,7 @@ to = "www/scripts/jmri_additions_page.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/parked.py"
+from = "tools/hartlib/src/hartlib/layout/parked.py"
 to = "tools/hosts/sync_hart_package.sh"
 label = "parked skip list"
 
@@ -2598,12 +2598,12 @@ to = "ext:panel-stamps"
 label = "records a stamp after a step passes"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/parked.py"
+from = "tools/hartlib/src/hartlib/layout/parked.py"
 to = "tools/hosts/deploy/common.sh"
 label = "hartlib.parked dirs, jython"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/railroad.py"
+from = "tools/hartlib/src/hartlib/layout/railroad.py"
 to = "jmri/layouts/hart/scripts/layout_facts.py"
 label = "imports"
 

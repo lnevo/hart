@@ -23,7 +23,7 @@ from test_speedmatch import SM, analyze, make_job  # noqa: E402
 hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import correct  # noqa: E402
 
-from hartlib import railroad_facts  # noqa: E402  switches.csv's rows with their names
+from hartlib.layout import railroad_facts  # noqa: E402  switches.csv's rows with their names
 
 hartlib.root.use("jmri/layouts/hart/scripts")
 import infer_block_lengths as ibl  # noqa: E402

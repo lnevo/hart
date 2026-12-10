@@ -22,8 +22,9 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import block_lengths as BL  # noqa: E402
-from hartlib import paths, railroad_facts  # noqa: E402
+from hartlib.layout import block_lengths as BL  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import railroad_facts  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 REPO = paths.REPO_ROOT
@@ -40,8 +41,8 @@ SIDES = {
     "tools/schematic/plan_lengths.py": PLAN,  # the plan file's writer
     "tools/anyrail/levels_page.py": PLAN,  # the track plan page
     "www/scripts/build_layout_docs.py": PLAN,  # the layout documentation page
-    "tools/hartlib/src/hartlib/railroad.py": PLAN,  # Railroad.block_lengths
-    "tools/hartlib/src/hartlib/railroad_invariants.py": PLAN,
+    "tools/hartlib/src/hartlib/layout/railroad.py": PLAN,  # Railroad.block_lengths
+    "tools/hartlib/src/hartlib/layout/railroad_invariants.py": PLAN,
     "tools/hartlib/src/hartlib/layout/tables_build.py": OPERATING,  # the Dispatcher's block lengths in tables.xml
     "jmri/layouts/hart/scripts/infer_block_lengths.py": OPERATING,  # speed matching, the measured file's writer
     "jmri/layouts/hart/scripts/export_track_lengths.py": BOTH,  # docs/jmri/TRACK_LENGTHS.md and its tables check
@@ -53,7 +54,7 @@ MEASURED_READERS = {
     "www/scripts/build_layout_docs.py",
     "jmri/layouts/hart/scripts/export_track_lengths.py",
     "jmri/layouts/hart/scripts/infer_block_lengths.py",
-    "tools/hartlib/src/hartlib/railroad_invariants.py",
+    "tools/hartlib/src/hartlib/layout/railroad_invariants.py",
 }
 CALL = re.compile(r"\bblock_lengths\.(\w+)\(")
 SKIP = ("archive/", "external/", "reference/", "tools/cats/src-repo/")
@@ -66,7 +67,7 @@ def calls() -> dict[str, set[str]]:
     ).stdout.split()
     out = {}
     for f in files:
-        if f.startswith(SKIP) or "/tests/" in f or f == "tools/hartlib/src/hartlib/block_lengths.py":
+        if f.startswith(SKIP) or "/tests/" in f or f == "tools/hartlib/src/hartlib/layout/block_lengths.py":
             continue
         text = (REPO / f).read_text(encoding="utf-8", errors="replace")
         if "block_lengths" not in text:

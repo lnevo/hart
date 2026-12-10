@@ -20,7 +20,7 @@ root.use("cats/scripts")
 
 import cats_turnout_io as tio  # noqa: E402
 import digicon_lib as le  # noqa: E402
-from hartlib import occupancy_bindings, track_names  # noqa: E402
+from hartlib.layout import occupancy_bindings, track_names  # noqa: E402
 
 
 class LookupsMatchOldLoops(unittest.TestCase):

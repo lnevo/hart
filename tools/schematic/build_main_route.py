@@ -57,7 +57,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and the pinned plugin
-from hartlib import (  # noqa: E402  (publish_draft put tools/hartlib/src on the path)
+from hartlib.layout import (  # noqa: E402  (publish_draft put tools/hartlib/src on the path)
     hand_lists,
     layer_files,
     track_names,

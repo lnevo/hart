@@ -52,7 +52,7 @@ from . import lcos_nodes
 from .. import paths
 from .device_ids import HEAD_PLACES
 from .levels import Level, parse_level
-from ..railroad_facts import STAGING_LEVEL, FactsError
+from .railroad_facts import STAGING_LEVEL, FactsError
 
 if TYPE_CHECKING:
     from . import devices as devices_mod

@@ -295,7 +295,7 @@ class StageOnly(unittest.TestCase):
 
     def test_signal_coordinator_ships_with_its_modules(self) -> None:
         """The script and every sibling module it loads (hartlib.coordinator) land, unchanged, in both packages."""
-        from hartlib import coordinator
+        from hartlib.layout import coordinator
 
         files = coordinator.files()
         self.assertGreater(len(files), 1)
@@ -308,7 +308,7 @@ class StageOnly(unittest.TestCase):
     def test_panel_status_ships_with_its_parts(self) -> None:
         """panel_status.py and every part it runs (its PARTS, hartlib.coordinator) land, unchanged, in both
         packages, in the folder the host apply scripts copy them from."""
-        from hartlib import coordinator
+        from hartlib.layout import coordinator
 
         files = coordinator.files(coordinator.PANEL_STATUS)
         self.assertGreater(len(files), 1)
@@ -391,7 +391,7 @@ class StageOnly(unittest.TestCase):
     def test_parked_features_stay_out_of_the_package(self) -> None:
         """A parked feature's files outside tables.xml are not shipped (hartlib.parked), so the host apply scripts
         install none of them and leave the copies already on a host alone; an unparked one ships."""
-        from hartlib import parked
+        from hartlib.layout import parked
 
         dispatcher = "dispatcher" in parked.PARKED
         uss = "uss" in parked.PARKED

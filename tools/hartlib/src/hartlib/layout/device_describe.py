@@ -4,7 +4,7 @@ import re
 from collections.abc import Mapping
 
 from . import level_devices
-from .. import places
+from . import places
 from ..core.errors import FactsError
 
 # internal names: a virtual device. level_devices.BLOCK_PREFIX: a main or upper block (hartlib.block_numbering)

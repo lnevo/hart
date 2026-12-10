@@ -43,7 +43,8 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from .. import paths, places
+from .. import paths
+from . import places
 from ..core.errors import HartlibError
 from .level_devices import HEAD, HEAD_PREFIX
 from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER
@@ -220,7 +221,7 @@ def read(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> list[di
     each its level's internal name or a wired LCOS head that is the row's planned physical head at its place (its
     device_system_name's: a field head). A virtual mast (IF$vsm) is in its level's thousand, has no
     heads, the same device_system_name, no switch and no protected block."""
-    from .. import railroad  # railroad imports this module, so not at the top
+    from . import railroad  # railroad imports this module, so not at the top
 
     if not isinstance(path, (str, Path)):  # read(levels) by position: say so, never guess
         raise TypeError(f"level_masts.read takes the path, then levels= by keyword, not {path!r}")
@@ -512,7 +513,7 @@ def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequen
 def name_report() -> tuple[str, list[NameBreak], tuple[int, int]]:
     """The report as the data stands, its breaks, and how many masts and retired masts it checked."""
     from . import devices  # devices and hand_lists both import this module
-    from .. import hand_lists
+    from . import hand_lists
 
     masts = [r for r in devices.load() if r.layer == "mast"]
     rows = [

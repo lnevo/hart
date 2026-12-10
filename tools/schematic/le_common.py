@@ -22,7 +22,7 @@ hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
-from hartlib import (  # noqa: E402  the layer files; the railroad's facts, each read and checked once
+from hartlib.layout import (  # noqa: E402  the layer files; the railroad's facts, each read and checked once
     layer_files,
     railroad,
 )

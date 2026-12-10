@@ -17,9 +17,9 @@ hartlib.root.use("tools/schematic")
 import block_layer  # noqa: E402  the block layer
 from device_map_inputs import Places  # noqa: E402
 from device_map_nodes import Nodes  # noqa: E402
-from hartlib import railroad  # noqa: E402
+from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
-from hartlib.hand_lists import MastNode  # noqa: E402
+from hartlib.layout.hand_lists import MastNode  # noqa: E402
 from mast_plan import Intermediate, VirtualMast  # noqa: E402  the plan's masts
 from plan_bands import Bands  # noqa: E402  the plugin's solved bands
 from mast_rule import HomeMast  # noqa: E402

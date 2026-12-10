@@ -14,7 +14,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from . import devices
-from .. import paths, railroad
+from .. import paths
+from . import railroad
 from . import tables
 from .tables_normal import normalise_store
 from .tables_sections import TablesBuildError, finish

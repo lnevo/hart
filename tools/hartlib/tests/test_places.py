@@ -14,8 +14,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib.layout import devices, level_masts  # noqa: E402
-from hartlib import places  # noqa: E402
-from hartlib.railroad_facts import FactsError  # noqa: E402
+from hartlib.layout import places  # noqa: E402
+from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 
 CP_FILES = (devices.FIELD, devices.MASTER, level_masts.PATH)
 

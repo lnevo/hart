@@ -83,7 +83,7 @@ from device_map_staging_switches import (  # noqa: E402,F401  staging's switch r
     staging_wired_rows,
 )
 from hartlib.layout import device_ids, devices, level_devices  # noqa: E402
-from hartlib import layer_files, railroad  # noqa: E402
+from hartlib.layout import layer_files, railroad  # noqa: E402
 
 natural = railroad.natural
 occupancy_user = level_devices.occupancy_user
@@ -188,7 +188,7 @@ def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
     block's with no field row): the master's other rows (system_name, jmri_name, layout_block; a field row's are the
     owner's), and the template's and the parked snapshot's block and layout block names
     (hartlib.tables_build.TEMPLATE, hartlib.parked.PARKED_XML), so a new number is free everywhere."""
-    from hartlib import parked
+    from hartlib.layout import parked
     from hartlib.layout import tables_build
 
     out = {

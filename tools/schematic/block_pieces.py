@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, NamedTuple
 
-from hartlib import railroad
+from hartlib.layout import railroad
 from plan_tracks import Track
 
 LINK_CM = 50.0

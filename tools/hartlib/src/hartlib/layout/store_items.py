@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
 
 from . import devices, level_devices
-from .. import parked
+from . import parked
 from . import tables, tables_normal, tables_sections
 from ..core.errors import HartlibError
 from .store_keys import (

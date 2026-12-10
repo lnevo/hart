@@ -326,7 +326,7 @@ class ParkedFeaturesAreNotInstalled(GateHarness):
     test_deploy_stage and again here, so the split keeps one list for the gate and the ship steps."""
 
     def parked(self) -> set[str]:
-        from hartlib import parked
+        from hartlib.layout import parked
 
         return set(parked.PARKED)
 

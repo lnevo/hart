@@ -21,10 +21,10 @@ import freeze_wiring as fw  # noqa: E402
 from unittest import mock  # noqa: E402
 
 from hartlib.layout import devices  # noqa: E402
-from hartlib import hand_lists, railroad  # noqa: E402
+from hartlib.layout import hand_lists, railroad  # noqa: E402
 
 from hartlib.layout import wiring  # noqa: E402
-from hartlib.hand_lists import MastNode  # noqa: E402
+from hartlib.layout.hand_lists import MastNode  # noqa: E402
 
 HEAD = ",".join(wiring.COLUMNS) + "\n"
 

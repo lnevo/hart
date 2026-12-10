@@ -51,7 +51,7 @@ import staging_device_map as sdm
 from device_map_level_masts import head_users, mast_system_name
 from device_map_records import OldVirtual
 from hartlib.layout import device_ids, devices, level_masts
-from hartlib import railroad
+from hartlib.layout import railroad
 from hartlib.layout import wiring
 from mast_plan import Intermediate, MastPlan
 from plan_bands import Band, Bands
@@ -226,7 +226,7 @@ def block_cm(rows: Iterable[Mapping[str, str]], path: Path | None = None) -> dic
     """{block: cm} of the plan lengths in block_lengths.csv (`path`, default the repo's; hartlib.block_lengths), each
     found by its (level, id) and named by its row in `rows` (the master's rows as the builder writes them), not by
     the device master the last run wrote."""
-    from hartlib import block_lengths
+    from hartlib.layout import block_lengths
 
     plan = block_lengths.read_plan(path or block_lengths.PLAN)
     by_id = {(b.level, b.id): b.plan_in * 2.54 for b in plan.values()}

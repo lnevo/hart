@@ -48,7 +48,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 
 import pi_dialog  # noqa: E402  the Pi's Dialog widths, for a member placed by its right edge
-from hartlib import hand_lists  # noqa: E402  the items file's reader (read_panel_items)
+from hartlib.layout import hand_lists  # noqa: E402  the items file's reader (read_panel_items)
 
 POINTS = {
     "top-left": (0, 0),

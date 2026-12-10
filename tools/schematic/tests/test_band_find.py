@@ -310,7 +310,7 @@ class LabelRuleNamingNoBand(unittest.TestCase):
             labels.options(bands, page)
 
     def test_the_staging_rules_are_read_from_its_section(self):
-        from hartlib import layer_files
+        from hartlib.layout import layer_files
 
         # as named in the merged view: the hand file gives the tracks' block IDs
         own = layer_files.merged(le_common.pd.DATA, "preferences")["staging"]["le_labels"]

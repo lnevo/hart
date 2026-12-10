@@ -371,14 +371,14 @@ class Apply(unittest.TestCase):
 
 class ParkedTarget(unittest.TestCase):
     def test_the_checkouts_tables_are_left_alone_while_uss_is_parked(self):
-        from hartlib import parked
+        from hartlib.layout import parked
 
         with mock.patch.object(parked, "PARKED", frozenset({"uss"})), contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertTrue(gen.parked_target(gen.OUTPUT_TABLES))
         self.assertIn("the USS CTC machine is parked", out.getvalue())
 
     def test_other_files_and_an_unparked_machine_are_written(self):
-        from hartlib import parked
+        from hartlib.layout import parked
 
         with mock.patch.object(parked, "PARKED", frozenset({"uss"})):
             self.assertFalse(gen.parked_target(Path("/nonexistent/other-tables.xml")))

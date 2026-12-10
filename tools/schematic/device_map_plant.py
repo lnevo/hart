@@ -36,7 +36,7 @@ from device_map_rows import UNWIRED, Device, SwitchSpec, Wired, device_row, swit
 from device_map_schematic import half_blocks, line_role  # noqa: E402
 from device_map_staging import helix_ends, line_cp, part_row  # noqa: E402
 from hartlib.layout import device_ids, devices, level_devices  # noqa: E402
-from hartlib import railroad  # noqa: E402
+from hartlib.layout import railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
 from plan_tracks import Track  # noqa: E402
 

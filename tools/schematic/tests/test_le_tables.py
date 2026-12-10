@@ -23,9 +23,9 @@ hartlib.root.use("tools/schematic")
 import le_checks  # noqa: E402
 import le_common  # noqa: E402
 import le_tables  # noqa: E402
-from hartlib import block_numbering  # noqa: E402
+from hartlib.layout import block_numbering  # noqa: E402
 from hartlib.layout import level_devices  # noqa: E402
-from hartlib.railroad_facts import DeviceRow  # noqa: E402
+from hartlib.layout.railroad_facts import DeviceRow  # noqa: E402
 from le_common import BuildError  # noqa: E402
 
 STAGING = "Staging"  # the made-up staging band's key in these tables (the build finds its own by level)

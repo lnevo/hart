@@ -26,7 +26,7 @@ ALIAS = {"Yardmaster": "YM-01", "Dispatcher": "DS-01"}
 
 def control_points() -> list[dict]:
     """One dict per interlocking: name, level name, switch numbers (strings), in file order (read through hartlib)."""
-    from hartlib import railroad_facts
+    from hartlib.layout import railroad_facts
 
     return [
         {"name": i.name, "level": LEVEL_NAMES[str(i.level)], "switches": list(i.switches)}

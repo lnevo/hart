@@ -21,7 +21,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/audit/tests")
 import publish_draft_case  # noqa: E402
 from publish_draft_case import PD, ROOT, TODAY, page_prefs, sheet  # noqa: E402
-from hartlib import track_names  # noqa: E402
+from hartlib.layout import track_names  # noqa: E402
 
 setUpModule = publish_draft_case.setUpModule
 

@@ -33,7 +33,8 @@ import build_device_map as bdm  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
-from hartlib import paths, railroad  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import tables, tables_build, tables_sml  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 

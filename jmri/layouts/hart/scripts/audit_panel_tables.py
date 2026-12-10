@@ -13,7 +13,7 @@ from pathlib import Path
 
 from audit_panel_base import Audit, first_items, text
 from hartlib.layout import devices, levels
-from hartlib import occupancy_bindings, railroad_facts
+from hartlib.layout import occupancy_bindings, railroad_facts
 from hartlib.layout import tables
 from lcc_turnout_contract import contract_violations
 

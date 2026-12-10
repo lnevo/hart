@@ -12,7 +12,7 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from hartlib import railroad  # noqa: E402
+from hartlib.layout import railroad  # noqa: E402
 
 JMRI_ROOT = hartlib.root.REPO_ROOT / "jmri"
 HART = JMRI_ROOT / "layouts" / "hart"

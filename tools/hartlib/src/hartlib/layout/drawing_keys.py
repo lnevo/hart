@@ -24,9 +24,9 @@ from types import MappingProxyType
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from .layout import devices
+from . import devices
 from .railroad_facts import STAGING_LEVEL
-from .core.errors import HartlibError
+from ..core.errors import HartlibError
 
 LAYERS = ("turnout", "block")  # the rows that hold pieces of the drawing
 LIST = ","  # between the keys of a trial_name cell

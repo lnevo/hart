@@ -19,7 +19,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-from hartlib import parked, paths  # noqa: E402
+from hartlib.layout import parked  # noqa: E402
+from hartlib import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 from test_reconcile_dispatcher_stations import reconciler  # noqa: E402

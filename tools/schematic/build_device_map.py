@@ -157,8 +157,10 @@ import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
 from plan_bands import Bands, band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
 from plan_tracks import Track  # noqa: E402  a named track
-from hartlib import block_numbering, layer_files, railroad  # noqa: E402,F401  facts, the master
 from hartlib.layout import (  # noqa: E402,F401  facts, the master
+    block_numbering,
+    layer_files,
+    railroad,
     device_changes,
     device_merge,
     device_read,

@@ -8,10 +8,11 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, get_args
 
-from .. import paths, places
+from .. import paths
+from . import places
 from .device_rows import row_cells
 from .levels import LevelText
-from ..railroad_facts import DEVICE_LIST, MASTER_COLUMNS, FactsError, MasterRow
+from .railroad_facts import DEVICE_LIST, MASTER_COLUMNS, FactsError, MasterRow
 
 # The one place the master's file names and paths are written (T6a): every other module asks for them here, and
 # tools/audit/check_devices_one_path.py fails on any tracked .py outside hartlib that names a file itself.

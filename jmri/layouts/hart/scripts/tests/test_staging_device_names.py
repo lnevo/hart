@@ -18,7 +18,7 @@ import hartlib.root  # noqa: E402
 
 HART_ROOT = hartlib.root.REPO_ROOT / "jmri/layouts/hart"
 from hartlib.layout import devices  # noqa: E402
-from hartlib import railroad  # noqa: E402
+from hartlib.layout import railroad  # noqa: E402
 
 CSV_PATH = HART_ROOT / "data" / devices.MASTER_FILE
 TABLES_PATH = HART_ROOT / "output" / "tables.xml"

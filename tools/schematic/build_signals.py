@@ -44,8 +44,7 @@ hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging masts' plan facts, tracks and signal rows
 import mast_rule  # noqa: E402  LOOP_HALF: a balloon loop's half by its leg
-from hartlib import block_lengths, layer_files, railroad  # noqa: E402  the signals file; masts.csv; plan lengths
-from hartlib.layout import level_masts  # noqa: E402  the signals file; masts.csv; plan lengths
+from hartlib.layout import block_lengths, layer_files, level_masts, railroad  # noqa: E402  the signals file; masts.csv; plan lengths
 
 if TYPE_CHECKING:
     from mast_plan import VirtualMast

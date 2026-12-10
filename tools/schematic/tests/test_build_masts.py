@@ -66,7 +66,7 @@ class CsvText(unittest.TestCase):
     def test_cp_cells_take_the_ids_of_the_lists_beside_the_file(self):
         """A masts.csv copy beside its own stations.csv is written by those lists, the ones level_masts.read
         names it by; the repo's file by the repo's."""
-        from hartlib import places
+        from hartlib.layout import places
 
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / places.SCHEMATIC.name

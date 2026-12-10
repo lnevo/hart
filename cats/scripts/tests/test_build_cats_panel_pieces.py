@@ -54,7 +54,7 @@ class Facts(unittest.TestCase):
 
     def test_a_facts_error_reaches_the_caller_as_a_desk_error(self):
         """load_facts turns the railroad's FactsError into a CatsPanelError naming the script, chained."""
-        from hartlib import railroad
+        from hartlib.layout import railroad
 
         class Broken:
             @property

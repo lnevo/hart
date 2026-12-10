@@ -24,7 +24,7 @@ hartlib.root.use("tools/audit")
 import check_layout_facts as check  # noqa: E402
 import layout_facts_desks as desks  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from hartlib import hand_lists  # noqa: E402
+from hartlib.layout import hand_lists  # noqa: E402
 
 DATA_FILES = (
     "switches.csv",

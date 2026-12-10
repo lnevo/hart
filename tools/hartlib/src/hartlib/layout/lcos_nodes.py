@@ -8,7 +8,7 @@ from pathlib import Path
 from .. import paths
 from ..core.errors import FactsError
 from .levels import Level, parse_level
-from ..railroad_facts import _int, _where, read_rows
+from .railroad_facts import _int, _where, read_rows
 
 
 @dataclass(frozen=True)

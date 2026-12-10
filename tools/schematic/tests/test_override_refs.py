@@ -16,7 +16,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402
-from hartlib import layer_files  # noqa: E402
+from hartlib.layout import layer_files  # noqa: E402
 
 STAGING = layer_files.merged_section("staging", pd.DATA)
 MAIN_UPPER = layer_files.merged_section("main_upper", pd.DATA)

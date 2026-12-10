@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from . import lcos_nodes, wiring
 from .device_ids import HEAD_PLACES
 from .levels import Level
-from ..railroad_facts import STAGING_LEVEL, FactsError
+from .railroad_facts import STAGING_LEVEL, FactsError
 from .wiring import LOCAL, Kind, Wire
 
 if TYPE_CHECKING:
@@ -73,7 +73,7 @@ class Names:
         """The switch numbers of the staging plan graph (track_names.plan_switches): the schematic folder beside the
         wiring file when it has the plan, else the repo's. Read once, only when a row needs it."""
         if self._plan is None:
-            from .. import layer_files, track_names
+            from . import layer_files, track_names
 
             beside = Path(self.path).parent / "schematic"
             folder = beside if (beside / track_names.PLAN_GRAPHS["staging"]).is_file() else track_names.SCHEMATIC

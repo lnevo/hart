@@ -102,7 +102,7 @@ class Rules(unittest.TestCase):
 
 class Errors(unittest.TestCase):
     def test_a_bad_data_file_is_a_message_not_a_traceback(self) -> None:
-        from hartlib.hand_lists import HandListError
+        from hartlib.layout.hand_lists import HandListError
 
         with (
             mock.patch.object(M, "name_report", side_effect=HandListError("retired_virtual_masts.csv line 2: bad")),

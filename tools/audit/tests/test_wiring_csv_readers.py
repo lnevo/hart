@@ -21,7 +21,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 
 from hartlib.layout import devices  # noqa: E402
-from hartlib.railroad import FactsError  # noqa: E402
+from hartlib.layout.railroad import FactsError  # noqa: E402
 
 
 def load(name: str, rel: str):

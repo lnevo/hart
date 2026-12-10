@@ -33,7 +33,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices as device_master  # noqa: E402
-from hartlib import names, paths, railroad_facts  # noqa: E402
+from hartlib.layout import names, railroad_facts  # noqa: E402
+from hartlib import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 hartlib.root.use("www/scripts")

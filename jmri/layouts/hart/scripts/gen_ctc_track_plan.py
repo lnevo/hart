@@ -669,7 +669,7 @@ def install_preference_icons() -> list[Path]:
 def parked_target(path: Path) -> bool:
     """Whether `path` is the checkout's tables while the USS CTC machine is parked (hartlib.parked): its panel is in
     the parked file, so the rebuild leaves the tables alone (unpark it to put a new panel in)."""
-    from hartlib import parked
+    from hartlib.layout import parked
 
     if "uss" in parked.PARKED and path.resolve() == OUTPUT_TABLES.resolve():
         print("%s: not changed, the USS CTC machine is parked (hartlib.parked.PARKED)" % path)

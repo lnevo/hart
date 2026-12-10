@@ -15,8 +15,8 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import layer_files as L  # noqa: E402
-from hartlib import track_names as T  # noqa: E402
+from hartlib.layout import layer_files as L  # noqa: E402
+from hartlib.layout import track_names as T  # noqa: E402
 
 # the owner's staging names as plan_overrides.json held them before step 3, by run (one name per plan track)
 STAGING = {
