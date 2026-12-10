@@ -75,6 +75,8 @@ Measured on a build from origin/main at 15:45 on 2026-12-07. Each fix is a rule 
 
 ## Next
 
+Taken up by [UX follow-ups](ux-followups.md): items 1 and 3 fixed (#1873, #1872); item 2 (Weight) left out on the owner's word, 2026-12-07; item 4's preview servers no longer run (checked 2026-12-10).
+
 Follow-ups for a later wave:
 
 1. Clarity 9: behind/wiring and pipeline-map show little with JS off.
