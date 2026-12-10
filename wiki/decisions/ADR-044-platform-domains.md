@@ -39,7 +39,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
    | Layout | `jmri/`, `cats/`, `tools/schematic`, `tools/anyrail`, `tools/signal_twin`; `hartlib.layout` | `tables.xml`, panels, the device and switch masters, signal plans | Core |
    | Control | `tools/hosts`, `tools/mqtt`, `tools/mqtt-mimic`, `external/lcos-bridge`; `hartlib.control` | the deploy package and stamp | Core; Layout's published files |
    | Operations | `ops/` (it takes in `tools/ops`), `external/sts-*`, `external/crew-call`; `hartlib.ops` | car inventory, waybills, publications, STS data | Core; Layout's published files |
-   | Wiring and docs | `docs/`, `tools/wiring`; `hartlib.wiring` | wiring documents | Core; Layout's published files |
+   | Wiring and docs | `docs/`, `tools/wiring` | wiring documents | Core; Layout's published files |
    | Site | `www/`, `tools/promo`, `tools/ctc_history` | the public website | any domain's published files; nothing imports from it |
    | Factory | `factory/` (from `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status`), `.claude/`, `.cursor/`, `.github/`, `wiki/` | checks, the PR flow, dashboards | Core; its checks and tests (the `free_reads` globs) may read anything, its other files are judged like any domain's (amendment 2026-12-09); no product code imports it |
 
@@ -83,4 +83,4 @@ The owner also ruled ([R60](../rulings.toml)) that `hartlib` is never installed 
 
 ## Amendment 2026-12-09: four subpackages
 
-The owner ruled that `hartlib` has no `wiring` subpackage. `wiring.py` and `wiring_rows.py` read and write `wiring.csv`, which is Layout's master (`jmri/layouts/hart/data`, published by Layout); Layout's device-map build calls them and they import Layout's device modules. In a Wiring-owned subpackage Layout's library would import Wiring's, against decision 3 ("a domain's library imports Core and no other domain's library"). They go into `hartlib.layout`, and `tools/wiring` reads them as Layout's published library. Decision 5 has four subpackages: `core`, `layout`, `ops` and `control`.
+The owner ruled that `hartlib` has no `wiring` subpackage. `wiring.py` and `wiring_rows.py` read and write `wiring.csv`, which is Layout's master (`jmri/layouts/hart/data`, published by Layout); Layout's device-map build calls them and they import Layout's device modules. In a Wiring-owned subpackage Layout's device-map build would import Wiring's library, and Layout may use only Core (the table above; decision 4 lets other domains read only what an owner publishes). They go into `hartlib.layout`, and `tools/wiring` reads them as Layout's published library. Decision 5 has four subpackages: `core`, `layout`, `ops` and `control`.
