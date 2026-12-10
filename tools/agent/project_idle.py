@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make orient's close-project warning by a project page's Status line (tools/pipeline/map/agents.toml)."""
+"""make orient's close-project warning by a project page's Status line (wiki/projects/housekeeping-rest.md)."""
 
 from __future__ import annotations
 
