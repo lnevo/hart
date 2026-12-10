@@ -401,14 +401,8 @@ class WorkTest(unittest.TestCase):
                 "print(lanes.__file__); print(lanes.orient_pages.__file__); print(lanes.events.__file__)"
             )
             done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
-            self.assertEqual(
-                done.stdout.split(),
-                [
-                    str(copy / f)
-                    for f in ("tools/agent/lanes.py", "factory/repo/orient_pages.py", "tools/agent/events.py")
-                ],
-                done.stderr,
-            )
+            want = ("tools/agent/lanes.py", "factory/repo/orient_pages.py", "tools/agent/events.py")
+            self.assertEqual(done.stdout.split(), [str(copy / f) for f in want], done.stderr)
 
     def test_a_tree_extracted_without_lanes_helpers_gives_no_lane_status(self):
         with tempfile.TemporaryDirectory() as d:
