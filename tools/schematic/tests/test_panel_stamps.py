@@ -59,9 +59,9 @@ class DeclarationTest(unittest.TestCase):
                     self.assertTrue(ps.expand([pat]), f"{pat} matches nothing")
 
     def test_the_device_master_is_two_files(self) -> None:
-        """The device-map and panel-items steps write devices_generated.csv (hartlib.devices.WRITERS: build_masts.py
+        """The device-map and panel-items steps write devices_generated.csv (hartlib.layout.devices.WRITERS: build_masts.py
         only reads it since naming-layers step 12); no step writes the owner's field file, so a hand edit there is an
-        input (the trace sees every step that reads it). The names are pinned to hartlib.devices by
+        input (the trace sees every step that reads it). The names are pinned to hartlib.layout.devices by
         test_devices_one_path."""
         generated, field = f"{ps.DATA}/{ps.DEVICES_FILE}", f"{ps.DATA}/{ps.DEVICES_FIELD_FILE}"
         self.assertEqual([n for n, s in ps.STEPS.items() if generated in s.outputs], ["device-map", "panel-items"])
@@ -73,7 +73,7 @@ class DeclarationTest(unittest.TestCase):
             self.assertTrue((REPO / f).is_file(), f)
 
     def test_the_coordinator_and_its_modules_are_code_of_every_step(self) -> None:
-        # le_names.lcos_rule imports sml_lcos.py, one of these files (hartlib.coordinator.lcos_rule)
+        # le_names.lcos_rule imports sml_lcos.py, one of these files (hartlib.layout.coordinator.lcos_rule)
         from hartlib.layout import coordinator
 
         for path in coordinator.files():

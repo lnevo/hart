@@ -59,7 +59,7 @@ label = "signal_head_plan.csv"
 kind = "output"
 status = "live"
 path = "jmri/layouts/hart/output/signal_head_plan.csv"
-desc = "Planned signal heads and mast templates, written by make panels' head-plan step; read by hartlib.cats and the CATS desk builder."
+desc = "Planned signal heads and mast templates, written by make panels' head-plan step; read by hartlib.layout.cats and the CATS desk builder."
 links = [
   { to = "tools/hosts/sync_hart_package.sh" },
   { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py" },
@@ -168,12 +168,12 @@ label = "wiring.csv"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/wiring.csv"
-desc = "Physical wiring source of truth (hartlib.wiring): staging as wired by hand; main and upper rows only through freeze_wiring.py (check_wiring_frozen.py audits it); nodes, boards, ports, heads."
+desc = "Physical wiring source of truth (hartlib.layout.wiring): staging as wired by hand; main and upper rows only through freeze_wiring.py (check_wiring_frozen.py audits it); nodes, boards, ports, heads."
 links = [
   { to = "tools/wiring/build_lcos_node_pages.py" },
   { to = "tools/wiring/lcos_head_rules.py", label = "wired heads" },
   { to = "jmri/layouts/hart/scripts/check_bean_comments.py", label = "wiring comments", side = "check" },
-  { to = "tools/schematic/device_map_inputs.py", label = "pins, via hartlib.wiring" },
+  { to = "tools/schematic/device_map_inputs.py", label = "pins, via hartlib.layout.wiring" },
 ]
 
 [[node]]
@@ -246,7 +246,7 @@ label = "sml_lcos.py"
 kind = "generator"
 status = "live"
 path = "jmri/scripts/sml_lcos.py"
-desc = "Jython module of signal_coordinator.py: which head system names are LCOS heads. Imports only re, so the Layout Editor build imports it in CPython too (hartlib.coordinator.lcos_rule)."
+desc = "Jython module of signal_coordinator.py: which head system names are LCOS heads. Imports only re, so the Layout Editor build imports it in CPython too (hartlib.layout.coordinator.lcos_rule)."
 links = [
   { to = "jmri/scripts/sml_beans.py", label = "imports" },
   { to = "tools/schematic/le_names.py", label = "imports" },
@@ -372,14 +372,14 @@ label = "hart.env (local)"
 kind = "structured"
 status = "live"
 path = "tools/env/hart.env.example"
-desc = "Optional local override of defaults.env (from hart.env.example); environment beats it. Read by hartlib.hosts."
+desc = "Optional local override of defaults.env (from hart.env.example); environment beats it. Read by hartlib.control.hosts."
 links = [
   { to = "tools/hartlib/src/hartlib/control/hosts.py", label = "override" },
 ]
 
 [[node]]
 id = "tools/hartlib/src/hartlib/control/hosts.py"
-label = "hartlib.hosts"
+label = "hartlib.control.hosts"
 kind = "generator"
 status = "live"
 path = "tools/hartlib/src/hartlib/control/hosts.py"

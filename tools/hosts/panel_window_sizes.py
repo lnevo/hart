@@ -3,7 +3,7 @@
 
     python3 tools/hosts/panel_window_sizes.py USER_INTERFACE_XML [--tables PATH] [--check] [--backup]
 
-hartlib.jmri_profile does the edit; its docstring says what changes and what stays. Run it with JMRI closed: JMRI
+hartlib.control.jmri_profile does the edit; its docstring says what changes and what stays. Run it with JMRI closed: JMRI
 rewrites the file when a window moves and when it quits. Every deploy runs it on the hosts after it installs
 tables.xml (tools/hosts/pi/apply_hart_package_local.sh, tools/hosts/windows/apply_hart_package_local.ps1), from
 cats/scripts/ in the package with the part of hartlib it needs (tools/hosts/deploy/stage.sh).
@@ -27,7 +27,7 @@ from hartlib.control import jmri_profile  # noqa: E402
 
 
 def _repo_tables() -> Path:
-    # hartlib.paths needs a checkout; a host package has none and always passes --tables.
+    # hartlib.layout.paths needs a checkout; a host package has none and always passes --tables.
     from hartlib.layout import paths
 
     return paths.REPO_TABLES_XML

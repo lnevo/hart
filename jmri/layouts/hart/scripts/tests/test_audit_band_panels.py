@@ -1,4 +1,4 @@
-"""audit_panel_contracts: the band panels (hartlib.tables.BAND_PANEL_NAMES, 2026-11-22) are all in the deployment
+"""audit_panel_contracts: the band panels (hartlib.layout.tables.BAND_PANEL_NAMES, 2026-11-22) are all in the deployment
 tables or none, and the Layout Editor count follows them."""
 
 import sys

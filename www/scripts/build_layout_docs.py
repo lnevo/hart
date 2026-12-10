@@ -83,7 +83,7 @@ P0_LABEL = re.compile(r"Sw (\d+)")
 LABEL_FILL = "#5f6e7a"
 LABEL_STYLE = ('font-weight="bold"', f'fill="{LABEL_FILL}"')
 # A station's name in a drawing is a <text data-station="switch:<n>"> label (its text may sit in <tspan>s), which must
-# hold the station that {{station:switch:<n>}} gives (stations.csv, through hartlib.railroad); an untagged element
+# hold the station that {{station:switch:<n>}} gives (stations.csv, through hartlib.layout.railroad); an untagged element
 # whose whole text is a station's name, in any case, stops the build. A name inside a longer label is not a station's.
 SVG_TEXT = re.compile(r"<(text|tspan|title|desc)\b([^>]*)>(.*?)</\1>", re.S)
 TSPAN = re.compile(r"<tspan\b[^>]*>(.*?)</tspan>", re.S)  # a line of a <text>, checked on its own too
@@ -217,7 +217,7 @@ def label(section: Section, master: Master, labels: dict[str, str]) -> str:
 
 
 def master_rows(files: devices.Files | Path | None = None) -> Master:
-    """{(level, id): merged device-master row} (hartlib.devices.load: the owner's name wins). `files` a test's copy."""
+    """{(level, id): merged device-master row} (hartlib.layout.devices.load: the owner's name wins). `files` a test's copy."""
     return {(r.level_cell, r.id): r for r in devices.load(files) if isinstance(r, DeviceRow) and r.id}
 
 
@@ -285,7 +285,7 @@ def detected_sections(
     step between. A part (role part: a short piece on its OS block's detector) is folded into its block's row. The
     length is the measured one when the detector was timed (it covers the whole detector), else the plan lengths
     added up, marked as an estimate."""
-    # the plan lengths in file order, and the measured rows the page prints for a timed detector (hartlib.block_lengths)
+    # the plan lengths in file order, and the measured rows the page prints for a timed detector (hartlib.layout.block_lengths)
     lengths = block_lengths.plan_blocks() if lengths is None else lengths
     measured = block_lengths.measured_lengths() if measured is None else measured
     master = master_rows() if master is None else master
@@ -496,7 +496,7 @@ def check_drawings() -> None:
 def outputs(
     files=None, stations: Path | None = None, plans=None, drawings=None, labels: Path = LABELS_CSV
 ) -> dict[Path, str]:
-    """The page. `files` is the device master's (hartlib.devices.Files of a test's copy), `stations` a copy of
+    """The page. `files` is the device master's (hartlib.layout.devices.Files of a test's copy), `stations` a copy of
     stations.csv, `plans` copies of the plans, `drawings` copies of all the drawings and `labels` a copy of
     layout_docs_labels.csv; None the repo's."""
     master = master_rows(files)

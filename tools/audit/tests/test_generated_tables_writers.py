@@ -1,5 +1,5 @@
 """The scripts that once edited tables.xml by hand refuse to write it since R9c (ADR-029): it is generated
-(tools/schematic/build_tables.py), so each stops naming the generator (hartlib.tables_build.refuse_generated) and
+(tools/schematic/build_tables.py), so each stops naming the generator (hartlib.layout.tables_build.refuse_generated) and
 the file keeps its bytes. They may still write another tables file they are pointed at."""
 
 from __future__ import annotations

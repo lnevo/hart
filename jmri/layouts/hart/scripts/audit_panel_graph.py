@@ -26,7 +26,7 @@ TRAININFO = paths.LAYOUT_DIR / "dispatcher" / "traininfo"
 
 
 def audit_parked_nx(root: ET.Element, problem: Problem) -> None:
-    """Entry/Exit parked (hartlib.parked.PARKED): no NX sensor, pair or slot binding in the tables (the parked file
+    """Entry/Exit parked (hartlib.layout.parked.PARKED): no NX sensor, pair or slot binding in the tables (the parked file
     holds them; parked.check)."""
     sensors = sorted(text(s, "systemName") for s in root.iter("sensor") if text(s, "systemName").startswith("ISNX:"))
     pairs = root.findall("./entryexitpairs")
@@ -199,7 +199,7 @@ def expected_sml(generated: bool) -> int:
 def expected_graph(generated: bool) -> tuple[int, int]:
     """(sections, transits) of the panel kind's Dispatcher graph. A generated panel before its Stage 1, with the
     Dispatcher System unparked, still carries the hand-drawn graph: allowed, with the same kind of warning. While the
-    Dispatcher graph is parked (hartlib.parked) the tables hold no section or transit."""
+    Dispatcher graph is parked (hartlib.layout.parked) the tables hold no section or transit."""
     counts = panel_counts().generated if generated else panel_counts().hand_drawn
     return counts.sections, counts.transits
 
@@ -239,7 +239,7 @@ def sml_destinations(root: ET.Element) -> list[SmlDestination]:
 
 def carried_destinations(destinations: list[SmlDestination]) -> list[SmlPair]:
     """The destinations (sml_destinations) a cut-over build keeps: from a staging mast, naming no main or upper
-    object (hartlib.level_devices.is_level_name, by the fields JMRI keeps bean references in)."""
+    object (hartlib.layout.level_devices.is_level_name, by the fields JMRI keeps bean references in)."""
     return [
         d.pair
         for d in destinations
@@ -293,7 +293,7 @@ def expected_bundle(parked_features=None, band_panels: bool = True) -> tuple[int
     """(ctcdata, Panel Editor panels, Layout Editor panels) the deployment tables hold: the USS CTC machine's data and
     panel, the main panel, its band panels (tables.BAND_PANEL_NAMES; `band_panels` False for the Layout
     Editor build alone, before build_tables.py adds them) and the Dispatcher System's, less those parked
-    (hartlib.parked)."""
+    (hartlib.layout.parked)."""
     parked_features = parked.PARKED if parked_features is None else parked_features
     uss = 0 if "uss" in parked_features else 1
     bands = len(tables.BAND_PANEL_NAMES) if band_panels else 0
@@ -322,7 +322,7 @@ def audit_generated_dispatcher(
         len(root.findall("paneleditor")),
         len(root.findall("LayoutEditor")),
     )
-    left_out = parked.parked_in(root)  # the parked features these tables leave out (hartlib.parked)
+    left_out = parked.parked_in(root)  # the parked features these tables leave out (hartlib.layout.parked)
     try:
         bands = band_panels_in(root)
     except ValueError as exc:

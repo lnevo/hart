@@ -99,7 +99,7 @@ def note(e: ET.Element) -> str:
 
 
 def load(src: Path | str = SRC) -> tuple[bytes, ET.Element]:
-    """The tables file's bytes and its root, parsed by hartlib.tables."""
+    """The tables file's bytes and its root, parsed by hartlib.layout.tables."""
     try:
         raw = Path(src).read_bytes()
         return raw, tables.loads(raw, Path(src)).root

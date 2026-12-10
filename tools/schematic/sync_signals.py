@@ -6,16 +6,16 @@
 
 tables.xml is generated since R9c (ADR-029): tools/schematic/build_tables.py writes its heads and masts from
 the device master (staging's beans) and the Layout Editor build (main and upper's), so this script only checks it and
-refuses to write it (hartlib.tables_build.refuse_generated).
+refuses to write it (hartlib.layout.tables_build.refuse_generated).
 
-The masts it holds are the masts whose user name is a mast name of any level (hartlib.level_masts.MAST_USER:
+The masts it holds are the masts whose user name is a mast name of any level (hartlib.layout.level_masts.MAST_USER:
 "Mast 2L", "Mast 67", Mast <main or upper switch><L|R>, "Mast A83", a hidden bumper mast "Bumper W-1"), and their heads (level_masts.HEAD_USER). For each such mast in the
 file: a SignalHeadSignalMast over VirtualSignalHeads (the heads' user names from head_system_names), or a
 VirtualSignalMast for IF$vsm; an element whose system name, user name and class already match is left as it is (its
 comment, aspects and the rest carry over). Every other such mast and every such head no mast of the file uses goes,
 with the Signal Mast Logic that names any mast that went or changed (the logic whose source it is, each destination
 naming it, and a logic left with none): stock discovery in a sandbox derives it again from the panel the LE build
-draws. A new head's comment is its device row's (comment and notes), read through hartlib.devices. Run with JMRI
+draws. A new head's comment is its device row's (comment and notes), read through hartlib.layout.devices. Run with JMRI
 closed (a Store would undo it).
 """
 
@@ -58,12 +58,12 @@ def is_head(user: str) -> bool:
 
 
 def want_masts(path: Path = level_masts.PATH) -> list[dict]:
-    """masts.csv's rows, every level (hartlib.level_masts.read checks the file)."""
+    """masts.csv's rows, every level (hartlib.layout.level_masts.read checks the file)."""
     return level_masts.read(path)
 
 
 def head_comments(files: devices.Files | None = None) -> dict:
-    """{head JMRI name: its device row's comment and notes} of every level's head rows (hartlib.devices)."""
+    """{head JMRI name: its device row's comment and notes} of every level's head rows (hartlib.layout.devices)."""
     rows = devices.device_map_rows(
         [r.cells() for r in devices.load(files)], tuple(str(lv) for lv in level_masts.LEVELS)
     )
@@ -178,7 +178,7 @@ def main(argv=None) -> int:
     t = tables.load(args.tables)
     try:
         rows, comments = want_masts(), head_comments()
-    except railroad.FactsError as exc:  # level_masts and hartlib.devices (DevicesError) name the file and line
+    except railroad.FactsError as exc:  # level_masts and hartlib.layout.devices (DevicesError) name the file and line
         print(f"{Path(__file__).name}: {exc}", file=sys.stderr)
         return 2
     try:

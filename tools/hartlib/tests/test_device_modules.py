@@ -1,4 +1,4 @@
-"""hartlib.devices names every public name of its parts (wiki/decisions/ADR-033-generated-then-owner.md)."""
+"""hartlib.layout.devices names every public name of its parts (wiki/decisions/ADR-033-generated-then-owner.md)."""
 
 from __future__ import annotations
 

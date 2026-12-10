@@ -1,4 +1,4 @@
-"""The wiring scripts' CSV readers on hartlib.railroad.read_rows: each reads the committed file as the plain reader
+"""The wiring scripts' CSV readers on hartlib.layout.railroad.read_rows: each reads the committed file as the plain reader
 it replaced did, stops on a header without a column it needs, and its caller prints that instead of a traceback."""
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ class BadHeader(Case):
     """A header without a column the script reads stops the read, naming the file and the column."""
 
     def test_the_master_needs_every_column_the_loader_holds(self) -> None:
-        """hartlib.devices is the one reader of the master and holds its whole header: a column gone stops the read."""
+        """hartlib.layout.devices is the one reader of the master and holds its whole header: a column gone stops the read."""
         for column in ("level", "layer", "user_name", "system_name", "node", "wiring", "trial_name", "notes"):
             with self.subTest(column), self.assertRaisesRegex(FactsError, "the header is not the master's columns"):
                 AM.read_device_rows(self.without(AM.DEVICE_MAP, column))

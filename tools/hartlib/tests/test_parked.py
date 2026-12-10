@@ -1,4 +1,4 @@
-"""hartlib.parked: the build splits the parked features out of the tables, the check holds both files to it, and a
+"""hartlib.layout.parked: the build splits the parked features out of the tables, the check holds both files to it, and a
 restore puts them back."""
 
 import sys

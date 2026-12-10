@@ -294,7 +294,7 @@ class StageOnly(unittest.TestCase):
                 self.assertTrue(filecmp.cmp(ROOT / "jmri" / rel, staged, shallow=False), f"{host}: {rel}")
 
     def test_signal_coordinator_ships_with_its_modules(self) -> None:
-        """The script and every sibling module it loads (hartlib.coordinator) land, unchanged, in both packages."""
+        """The script and every sibling module it loads (hartlib.layout.coordinator) land, unchanged, in both packages."""
         from hartlib.layout import coordinator
 
         files = coordinator.files()
@@ -306,7 +306,7 @@ class StageOnly(unittest.TestCase):
                 self.assertTrue(filecmp.cmp(path, staged, shallow=False), f"{host}: {staged.name}")
 
     def test_panel_status_ships_with_its_parts(self) -> None:
-        """panel_status.py and every part it runs (its PARTS, hartlib.coordinator) land, unchanged, in both
+        """panel_status.py and every part it runs (its PARTS, hartlib.layout.coordinator) land, unchanged, in both
         packages, in the folder the host apply scripts copy them from."""
         from hartlib.layout import coordinator
 
@@ -389,7 +389,7 @@ class StageOnly(unittest.TestCase):
             self.assertIn('name="preference:tables.xml"', profile.read_text(encoding="utf-8"))
 
     def test_parked_features_stay_out_of_the_package(self) -> None:
-        """A parked feature's files outside tables.xml are not shipped (hartlib.parked), so the host apply scripts
+        """A parked feature's files outside tables.xml are not shipped (hartlib.layout.parked), so the host apply scripts
         install none of them and leave the copies already on a host alone; an unparked one ships."""
         from hartlib.layout import parked
 

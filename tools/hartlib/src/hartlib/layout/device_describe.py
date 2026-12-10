@@ -7,7 +7,7 @@ from . import level_devices
 from . import places
 from ..core.errors import FactsError
 
-# internal names: a virtual device. level_devices.BLOCK_PREFIX: a main or upper block (hartlib.block_numbering)
+# internal names: a virtual device. level_devices.BLOCK_PREFIX: a main or upper block (hartlib.layout.block_numbering)
 SOURCE_PREFIXES = ("IT:HART:", "IS:HART:", "IH:HART:", "IB:HART:", level_devices.BLOCK_PREFIX)
 _WIRED_HEAD = re.compile(r"\(IH\d+\)")
 

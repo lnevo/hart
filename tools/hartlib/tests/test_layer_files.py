@@ -1,4 +1,4 @@
-"""hartlib.layer_files: one file per layer kind, a section per sheet, read and written in one format."""
+"""hartlib.layout.layer_files: one file per layer kind, a section per sheet, read and written in one format."""
 
 import json
 import os
@@ -228,7 +228,7 @@ class PlanGenerated(unittest.TestCase):
             (data / "plan_overrides.json").write_text(L.dumps(hand), encoding="utf-8")
             (data / "plan_generated.json").write_text(L.dumps(gen), encoding="utf-8")
             (data / "preferences.json").write_text("{}", encoding="utf-8")
-            # the form of today's hand file: the track names are the name store's (hartlib.track_names)
+            # the form of today's hand file: the track names are the name store's (hartlib.layout.track_names)
             hand["staging"]["left_end"] = "block:3B-end"
             hand["main_upper"]["helix"] = {"131A": "block:39B-helix", "131B": "block:37B-helix"}
             hand["staging"]["edits"] = [e for e in hand["staging"]["edits"] if e["op"] != "name"]

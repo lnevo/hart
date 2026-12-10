@@ -43,7 +43,7 @@ Why not `pip install -e`:
   script would import the main checkout's hartlib and read the main checkout's tables.xml.
   The lines above always load the copy next to the script, ahead of any installed copy.
 - `hartlib.layout.paths` finds the repo from its own file. A copied (non-editable) install has no
-  repo around it, so its import fails with a message saying so. `hartlib.hosts` does not
+  repo around it, so its import fails with a message saying so. `hartlib.control.hosts` does not
   need the repo and imports anywhere.
 - So hartlib is never installed in any virtual environment, by uv, pip or a `.pth` file
   ([R60](../../wiki/rulings.toml), ADR-044 amendment of 2026-12-09). The `hartlib-not-installed`
@@ -55,16 +55,15 @@ Why not `pip install -e`:
 
 `hartlib.core` holds the modules that name no domain folder and import nothing of hartlib outside Core (ADR-044):
 `errors` and `files` so far. `hartlib.root` keeps its name for the bootstrap and counts as Core where it is;
-`tests/test_core.py` checks both. The old names `hartlib.errors` and `hartlib.files` load the same modules until the
-last caller has moved; new code imports `hartlib.core.<module>`.
+`tests/test_core.py` checks both. Code imports `hartlib.core.<module>`; the old flat names are gone (W3's last PR).
 
 `hartlib.ops` holds Operations' modules (ADR-044): `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`,
-`waybill_inventory` and `map_revision`. Operations owns and publishes them in `tools/pipeline/map/domains.toml`. Their
-old names `hartlib.<module>` load the same modules until the last caller has moved; new code imports `hartlib.ops`.
+`waybill_inventory` and `map_revision`. Operations owns and publishes them in `tools/pipeline/map/domains.toml`. Code
+imports `hartlib.ops`.
 
 `hartlib.control` holds Control's modules (ADR-044): `hosts`, `jmri_profile` and `sml_qa`. Control (`hosts` in
-`domains.toml`) owns and publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES`). The old
-names load the same modules until the last caller has moved. `hartlib.paths` is split by owner (D12, below).
+`domains.toml`) owns and publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES`). Each
+owner has its own `paths` module (D12, below).
 
 `hartlib.layout` holds Layout's modules (ADR-044, amended 2026-12-09: four subpackages). The first cluster is
 `wiring`, `wiring_rows`, `lcos_nodes`, `lcos_routes` and `head_lamps`: they read and write `wiring.csv`, Layout's
@@ -72,13 +71,12 @@ master. The second is the device master's modules (`devices`, `device_*`) and th
 `level_masts`). The third is `tables.xml`'s reader and builders (`tables`, `tables_*`) and the Store splitter
 (`store_*`). The fourth is the rest: the railroad's facts and readers (`railroad*`, `fact_rows`, `plan_facts`,
 `station_facts`, `switch_rows`, `track_names`, `places`, `block_*`), the layer files, the hand lists, the parked
-features, the CATS and coordinator conventions and the names. Core keeps `root`, `paths`, `hand_tables` and
-`film_pace`; `paths` is split by owner in its own PR (D12).
+features, the CATS and coordinator conventions and the names. Core keeps `root`, `hand_tables` and `film_pace`,
+and `core/paths.py` (D12).
 
 ### `hartlib.root`
 
-Importing it reads no environment and runs no repo code (the package adds a small finder for the old module names
-until the last W3 PR), so the CI, audit and pipeline tools that keep clear of
+Importing it reads no environment and runs no repo code, so the CI, audit and pipeline tools that keep clear of
 `hartlib.layout.paths` (whose import checks `HART_TABLES`) can use it. `find_root(start)` is the nearest folder at or above
 `start` that holds `tools/hartlib/src`, else `LookupError`; a test that copies a script into a fake repo makes that
 folder there. `REPO_ROOT` is `find_root` of the module itself; a copy outside a checkout fails to import.
@@ -103,8 +101,7 @@ It never walks the folder instead, which would find untracked and ignored files.
 
 Each owner has its own paths module (D12). Core: `REPO_ROOT`, `main_checkout()`, `cache_dir()` and `rel()`. Layout: the
 names in the table below, `TABLES_XML`, `check_only_message()`, `exit_if_overridden()` and `layout_paths()`. Control:
-`lcos_bridge()` and `pulled_stores_dir()`. Operations: `car_images_final()`. Every module also holds `REPO_ROOT`. The old
-name `hartlib.paths` serves each name from its owner until W3's shim removal.
+`lcos_bridge()` and `pulled_stores_dir()`. Operations: `car_images_final()`. Every module also holds `REPO_ROOT`.
 
 Every path names a file in **this** checkout, the one hartlib sits in. `HART_REPO_ROOT`
 and `HART_RUNTIME_ROOT` (exported by `tools/env/load_env.sh`) do not move them, so a
@@ -118,8 +115,8 @@ worktree never reads the main checkout's tables.xml.
 | `LAYOUT_DIR`, `LAYOUT_DATA`, `LAYOUT_OUTPUT`, `LAYOUT_SCRIPTS` | `jmri/layouts/hart/` and its `data/`, `output/`, `scripts/` |
 | `TABLES_XML` | `jmri/layouts/hart/output/tables.xml` (ADR-008), or the file `HART_TABLES` names |
 | `REPO_TABLES_XML` | always `jmri/layouts/hart/output/tables.xml` |
-| `DEVICES` | `jmri/layouts/hart/data/devices_generated.csv`, the device master's handle (`hartlib.devices` merges `devices_field.csv` beside it) |
-| `WIRING` | `jmri/layouts/hart/data/wiring.csv`, the physical wiring source (`hartlib.wiring`) |
+| `DEVICES` | `jmri/layouts/hart/data/devices_generated.csv`, the device master's handle (`hartlib.layout.devices` merges `devices_field.csv` beside it) |
+| `WIRING` | `jmri/layouts/hart/data/wiring.csv`, the physical wiring source (`hartlib.layout.wiring`) |
 | `CATS_DIR` | `cats/` |
 | `JMRI_USER_FILES` | `~/JMRI_UserFiles` (ADR-014) |
 
@@ -270,11 +267,11 @@ stale copy of its own output: `build_device_map.py` loads `upto="inputs"`, `buil
 | `Railroad.switch_rows`, `switches` | `[SwitchRow]`: switches.csv as read (`read_switch_rows`, every row held to the shape of its key, not its level, naming-layers step 14: `by_os`, a row keyed by its OS block's ID, `os_id`, with its legs' `closed_id` and `thrown_id`, and `os_block`, `closed_leg` and `thrown_leg` the name store's names of those ids, looked up on the read (the file holds no names), as staging's are; else a row keyed by its half, as main and upper's are); `{number: Switch}` of its rows keyed by their OS block (staging's) (`Switch`, `Leg`; `layout_facts.py` re-exports them) |
 | `Railroad.interlockings` (every level), `level_control_points` (its main and upper rows), `local_switches`, `lcos_nodes`, `main_upper_switches` | `Interlocking`, `LocalSwitch`, `LcosNode`, `{number: MainUpperSwitch}` |
 | `Railroad.plan_overrides` | `PlanOverrides`: `data` (the whole file), `edits`, `relabel`, `helix` |
-| `Railroad.block_lengths`, `hands` | `{name: Block}` of `block_lengths.csv` (`hartlib.block_lengths.plan_blocks`: `level`, `id`, `plan_in`, `note`, and the name and `occupancy_sensor` from the device master), `{label: Hand}` |
+| `Railroad.block_lengths`, `hands` | `{name: Block}` of `block_lengths.csv` (`hartlib.layout.block_lengths.plan_blocks`: `level`, `id`, `plan_in`, `note`, and the name and `occupancy_sensor` from the device master), `{label: Hand}` |
 | `hartlib.layout.block_lengths` | the two block length files (ADR-039 lane L8): `block_lengths.csv`, the plan length that `plan_lengths.py` writes, and `block_lengths_measured.csv`, the lengths speed matching measured (`infer_block_lengths.py`). Plan side: `plan_blocks`, `plan_lengths`, `plan_cm`, `plan_length`, `read_plan` (the drawings, mast and signal placement, the pages). Operating side: `operating_lengths`, `operating_length`, measured where there is a row, else plan (tables.xml, speed matching). `measured_lengths` gives the measured rows to the pages that print them. `tests/test_block_lengths.py` lists the readers on each side |
 | `Railroad.device_map` | `DeviceMap`: `rows` (`DeviceRow`, each with its `id` and `assignment`; `swapped` when it is field: a device swapped in by its row, whose occupancy row is held to its wired M2S sensor, naming-layers step 14), `blocks`, `occupancy` (block -> its occupancy row, its detector by ID: `det:<block id>`), `turnouts` (by the switch number of the row's ID, `turnout_switch`), `heads_by_system`, `of(layer)` |
 | `hartlib.layout.device_rows` | the device master's row as a record (railroad_facts re-exports it): `MasterRow`, any row of the merged view, and `DeviceRow`, a row with a level (`level` a `Level`). `devices.load()` and `devices.index()` give them; a reader takes the fields (`row.level` is `2`), a writer or a check on the master's text takes `row.cells()` (`{column: text}`, `"level"` as `"2"`; `row.level_cell` alone). A row is no mapping. `Switch.level` is a `Level` too |
-| `Railroad.masts` | `hartlib.level_masts.read()` rows, every level (`read_masts(path, levels=...)` gives `[Mast]`: line, level, name, blocks) |
+| `Railroad.masts` | `hartlib.layout.level_masts.read()` rows, every level (`read_masts(path, levels=...)` gives `[Mast]`: line, level, name, blocks) |
 | `Railroad.tables` | `TablesNames`: `root`, `turnouts`, `sensors`, `masts` (user -> system), `blocks` |
 | `read_*(path)` | each file alone; `FactsError` names the file and line |
 | `check_virtual_names(rows, owner_named=(), swapped=())`, `join_main_upper(cps, local)` | the rules `build_device_map.py` builds by; a turnout's number and a block's detector are read by ID (naming-layers step 13), and a device the owner names (`owner_named`: its field row's level and id; the device-map invariant passes them) keeps its generated virtual names, held to their form only; a field row (`assignment` field: a swap by its row, ADR-028; naming-layers step 14, a column test), or one of `swapped`, to no virtual rule |
@@ -284,11 +281,11 @@ anything else fails, and a `KNOWN` entry that no longer happens fails.
 
 ### `hartlib.layout.devices`
 
-`python3 -m hartlib.devices check` also holds every mast name to the US&S lever plan (`hartlib.level_masts.name_breaks`: even
+`python3 -m hartlib.layout.devices check` also holds every mast name to the US&S lever plan (`hartlib.layout.level_masts.name_breaks`: even
 levers, switch plus one, L west and R east, route letters only on a lever with two or more masts; a retired mast to
-its shape, even number and a name no live mast uses) and fails on a break; `python3 -m hartlib.level_masts` writes `docs/jmri/MAST_NAMES.md`.
+its shape, even number and a name no live mast uses) and fails on a break; `python3 -m hartlib.layout.level_masts` writes `docs/jmri/MAST_NAMES.md`.
 
-Tests and tools reach the devices files only through `hartlib.devices` (`MASTER_FILE`, `FIELD_FILE`,
+Tests and tools reach the devices files only through `hartlib.layout.devices` (`MASTER_FILE`, `FIELD_FILE`,
 `master_path()`, `field_path()`, `load`, `index`, `field_index`, `write_field`), never by file name; the static check
 `tools/audit/check_devices_one_path.py` fails any tracked `.py` outside hartlib that names one or opens the master.
 
@@ -304,7 +301,7 @@ numbers it gave). `write_generated` and `write_field` are the only text writers;
 a test's copy. `devices.columns.csv` (`column,file,description`, then the rule columns `tools/ops/check_data.py`
 checks, `docs/data/sidecars.md`) describes every column and which file may hold it, and a test holds the two to each
 other both ways. Every row with a level carries an `id` (ADR-033): a key derived from
-the plan, not from its name, unique on its level (`hartlib.device_ids` holds the grammar). `hartlib.track_names` is
+the plan, not from its name, unique on its level (`hartlib.layout.device_ids` holds the grammar). `hartlib.layout.track_names` is
 the name store (ADR-033 decision 2, naming-layers step 3): the field block rows with a track ID (`block:...`) and a
 name reach the schematic plugin's `name` and `end` edits and `left_end` when `layer_files.view` merges the plan view,
 each track found in the plan graph by its ID's switch labels and legs, so `plan_overrides.json` holds no track name
@@ -338,7 +335,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   generated file names every row). It refuses a row that overrides a field cell, a name other than the field row's
   (that builder does not take the owner's name), or drops an ID the field file holds cells for. Nothing is written
   until every check has passed.
-- `hartlib.device_changes` holds each write to the last generated file by ID and says what changes (to stderr, or a
+- `hartlib.layout.device_changes` holds each write to the last generated file by ID and says what changes (to stderr, or a
   `warn` callable): the new and gone IDs per level and layer; a gone ID with owner's cells stops (decision 3), listing
   the new IDs of its level and layer; a rename lists the lines of the repo's Operations Pro files that hold the old name
   (decision 5; nothing rewrites them, STS is not checked); a mast rename warns that it needs a new SML discovery and the
@@ -348,7 +345,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   main_lines.csv; naming-layers step 5) gets its names; `name_of` stops on an ID the master does not have (decision 3).
   The merge follows a block's rename in the field file into the generated cells that name it (`BLOCK_REFS`: part_of,
   blocks, facing, protects; `follow_renames`), so the view stays whole between the owner's edit and the next build.
-- `python3 -m hartlib.devices check`. Errors are `DevicesError` (a `FactsError`).
+- `python3 -m hartlib.layout.devices check`. Errors are `DevicesError` (a `FactsError`).
 - One row path for every level (naming-layers step 7; `FIELD_LEVEL` is gone): the builder makes each device's row
   from the plan (staging's switches from the plan graph, `track_names.plan_switches`) and puts the device's field row
   over it by id (`device_map_rows.owner_over` in `tools/schematic/`), so the owner's name and values win on every
@@ -383,7 +380,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   its block's name (2026-11-17), with the checks that hold the rows to it (`check_virtual_names`, `read_device_map`).
 - `layout_block` (block rows) is the block's JMRI layout block (`ILB...`): staging's, which JMRI numbered once; main
   and upper's, `ILB<1000 + n>` beside `jmri_name` `IB:C3:<n>`, which `build_device_map.py` copies from
-  `block_numbering.csv` (`hartlib.block_numbering`, naming-layers step 8) and `tables_build.master_beans` names the
+  `block_numbering.csv` (`hartlib.layout.block_numbering`, naming-layers step 8) and `tables_build.master_beans` names the
   beans by (the Layout Editor build holds the drawn blocks to the numbering, `le_tables.check_level_blocks`). Those rows
   are `assignment` virtual (`IB:C3:` is in `SOURCE_PREFIXES`); a helix block's main or upper row has neither name,
   its beans are staging's. A wired head's comment is its `wiring`.
@@ -464,11 +461,11 @@ claims an item, the JMRI version), `store_plan` (`plan()` and its records; each 
 its id) and `store_split` (choices, `new_template()`, `edited_rows()`, `verify()`, `report()`).
 `tests/test_store_split_real.py` runs the plan on Stores made from this checkout's `tables.xml` by known edits.
 
-### `hartlib.layout.places` and `hartlib.occupancy_bindings`
+### `hartlib.layout.places` and `hartlib.layout.occupancy_bindings`
 
 `places`: the stations of `schematic/stations.csv` by `station_id` (`st:barn`) and the control points of
 `schematic/interlockings.csv` by `cp_id` (`cp:107`). The `cp` cells of the device pair and of `masts.csv` hold these
-ids; `hartlib.devices` and `level_masts.read` give readers the names (`places.names`), and the writers put the ids
+ids; `hartlib.layout.devices` and `level_masts.read` give readers the names (`places.names`), and the writers put the ids
 back (`places.ids`, a station's id before an interlocking's of the same name). `occupancy_bindings.rows(files=None)`: the
 blocks the CATS desks bind, the block rows of the device master with a `cats_discipline` (CTC or YARD, the owner's
 cell in `devices_field.csv`; `cats/data/occupancy_bindings.csv` until 2026-11-25), each with its level, `block_id`,
@@ -617,7 +614,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.layout.track_names` | the owner's track names, keyed by device ID, and how they reach the schematic plugin (ADR-033) |
 | `hartlib.layout.layer_files` | the schematic's layer files: one file per kind, a section per sheet (`LayerFileError`) |
 | `hartlib.control.jmri_profile` | edits to a JMRI profile's own files: profile.xml's Start Up list and user-interface.xml's saved panel windows |
-| `hartlib.layout.store_items`, `hartlib.layout.store_keys`, `hartlib.layout.store_plan` | the parts of `hartlib.store_split` (see its section) |
+| `hartlib.layout.store_items`, `hartlib.layout.store_keys`, `hartlib.layout.store_plan` | the parts of `hartlib.layout.store_split` (see its section) |
 
 ## The tables.xml traps the lookups exist for
 

@@ -5,7 +5,7 @@ IS*: systemNames stay frozen. userNames were still CTC 100/101/… after convert
 OpenLCB leftover sensors go away. MTT OpenLCB turnout aliases stay.
 
 Parked with the USS CTC machine. tables.xml is generated since R9c (ADR-029), so --apply refuses to write it
-(hartlib.tables_build.refuse_generated); on unpark the USS internals go into the sources instead.
+(hartlib.layout.tables_build.refuse_generated); on unpark the USS internals go into the sources instead.
 """
 
 from __future__ import annotations
@@ -72,8 +72,8 @@ def main() -> int:
         paths.exit_if_overridden(Path(__file__).name)
     from hartlib.layout import parked
 
-    if "uss" in parked.PARKED:  # its sensors and panel are in the parked file (hartlib.parked)
-        print("SKIPPED: the USS CTC machine is parked (hartlib.parked.PARKED); tables.xml holds none of it")
+    if "uss" in parked.PARKED:  # its sensors and panel are in the parked file (hartlib.layout.parked)
+        print("SKIPPED: the USS CTC machine is parked (hartlib.layout.parked.PARKED); tables.xml holds none of it")
         return 0
     for path in TABLES:
         if not path.is_file():

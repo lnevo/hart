@@ -4,7 +4,7 @@
 The IH number of a head is its MQTT topic (track/signalhead/<packed>), and the
 wiring rule is packed = cabinet radio address x 100 + slot
 (docs/wiring/README.md). jmri/layouts/hart/data/wiring.csv holds every wired
-head (hartlib.wiring.digicon_rows gives its pins, IH number and mast). This check fails when:
+head (hartlib.layout.wiring.digicon_rows gives its pins, IH number and mast). This check fails when:
 
 - a physical mast (a SignalHeadSignalMast with a head in wiring.csv) carries
   a head other than its planned head, in planned order (top, bottom);
@@ -15,7 +15,7 @@ head (hartlib.wiring.digicon_rows gives its pins, IH number and mast). This chec
 - a wiring row's system_name, packed (node x 100 + uid) and topic disagree.
 
 Hidden virtual masts (IF$vsm) carry no wiring and are not checked. The main and upper levels' masts stand on
-virtual heads named from their user names (IH:HART:C3:108R_Top; hartlib.level_masts) while their plant is a draft:
+virtual heads named from their user names (IH:HART:C3:108R_Top; hartlib.layout.level_masts) while their plant is a draft:
 they are not in the wiring plan yet, so each must carry exactly the heads masts.csv gives it, and no wired
 head is theirs.
 Staging's masts stand on internal heads too (IH:HART:C1:24RA_Top; ADR-024), all but Mast 6LB, the one wired mast
@@ -118,7 +118,7 @@ def planned_masts(heads: dict[str, dict]) -> dict[str, list[str]]:
     return {m: [n for _o, n in sorted(v)] for m, v in masts.items()}
 
 
-# every level's internal heads (ADR-024; hartlib.level_masts.HEAD_PREFIXES): not wired, so not in the wiring plan
+# every level's internal heads (ADR-024; hartlib.layout.level_masts.HEAD_PREFIXES): not wired, so not in the wiring plan
 INTERNAL_HEADS = tuple(sorted(set(level_masts.HEAD_PREFIXES.values())))
 MASTS = level_masts.PATH
 
@@ -133,7 +133,7 @@ def is_internal_mast(system_name: str) -> bool:
 
 
 def internal_heads(path: Path = MASTS) -> dict[str, list[str]]:
-    """{mast: [head system names]} of masts.csv's rows on internal heads, every level (hartlib.level_masts.read)."""
+    """{mast: [head system names]} of masts.csv's rows on internal heads, every level (hartlib.layout.level_masts.read)."""
     return {
         r["mast"]: [h for h, _u in r["heads"]] for r in level_masts.read(path) if is_internal_mast(r["system_name"])
     }

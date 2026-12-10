@@ -1,5 +1,5 @@
 """masts.csv, every level's masts in one file: build_masts.file_rows, the one transform from the
-mast and head rows of devices.csv for every level, and hartlib.level_masts.read, its reader. First written to pin
+mast and head rows of devices.csv for every level, and hartlib.layout.level_masts.read, its reader. First written to pin
 build_main_upper_masts.py before the builders merged (AGENTS.md, "Working on existing scripts"); its rows, order,
 legs and stops hold for every level now. Small hand-written device rows (the master's columns), and the committed
 file as a data check."""
@@ -169,7 +169,7 @@ class Rows(unittest.TestCase):
                 run(virtual)
 
     def test_a_row_on_no_level_is_left_out(self):
-        """A device a PanelPro Store added and nobody placed has no level (hartlib.devices is_unplaced): no map's."""
+        """A device a PanelPro Store added and nobody placed has no level (hartlib.layout.devices is_unplaced): no map's."""
         unplaced = row("mast", "Mast 999L", "IF$shsm:basic:one-low(IH:X)", level="", role="")  # a Store's: no role
         got = run(home("Mast 110L", "109", "T") + [unplaced, row("head", "Head 999L", "IH:X", level="")])
         self.assertEqual([r["mast"] for r in got], ["Mast 110L"])
@@ -390,7 +390,7 @@ class Stops(unittest.TestCase):
 
 
 class Reader(unittest.TestCase):
-    """hartlib.level_masts.read: the whole file checked, the rows of the levels asked for."""
+    """hartlib.layout.level_masts.read: the whole file checked, the rows of the levels asked for."""
 
     def write(self, text: str) -> Path:
         d = Path(tempfile.mkdtemp())

@@ -9,7 +9,7 @@ Layout Editor import.
 
 switches.csv is hand-kept, one row per OS block or switch half (switches.columns.csv). This script changes only the
 `hand` cell of a main or upper row whose hand_source is `plan`. A staging row gives its OS block and legs by device
-ID only; their names are the name store's, which hartlib.railroad_facts.read_switch_rows looks up, so nothing here
+ID only; their names are the name store's, which hartlib.layout.railroad_facts.read_switch_rows looks up, so nothing here
 writes a name. A row whose hand_source is `owner` keeps its hand, and no row is added or removed. It stops, naming the
 row, on a plan label with no row (add the row with hand_source plan and the hand blank: this fills it), a plan row
 the plan has no hand for, and a row of a plan label with no hand_source.

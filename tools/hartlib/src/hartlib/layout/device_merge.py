@@ -46,7 +46,7 @@ def _field_cell_problems(r: Mapping[str, str], at: str) -> list[str]:
     if not r["id"].strip():
         bad.append(
             f"{at}: id is empty; a field row is keyed by its device's id on its level (the id of its "
-            f"row in {GENERATED_FILE}, hartlib.device_ids)"
+            f"row in {GENERATED_FILE}, hartlib.layout.device_ids)"
         )
     return bad
 

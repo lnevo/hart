@@ -2,8 +2,8 @@
 
 A copy of the committed data renames a staging track (Track East Lead, block:33A-35A) and a staging OS block (OS
 Switch 19, os:19) in its field file, as the owner would, and nothing else; then:
-- the merged device master follows the renames into part_of and blocks (hartlib.devices.follow_renames);
-- wiring.csv names the detectors by the new names (hartlib.wiring.read, by id);
+- the merged device master follows the renames into part_of and blocks (hartlib.layout.devices.follow_renames);
+- wiring.csv names the detectors by the new names (hartlib.layout.wiring.read, by id);
 - block_lengths.csv's labels come out renamed and its lengths unchanged (plan_lengths.labelled);
 - switches.csv's staging rows read the new names by their IDs (railroad.read_switch_rows), the file unedited;
 - main_lines.csv's stop 35@block:33A-35A reads 35@Princess Lead (build_main_route.read_lines).

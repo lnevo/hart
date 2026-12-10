@@ -106,7 +106,7 @@ if [[ -d "$HART/ctc/icons" ]]; then
   fi
   echo "Pi CTC icons + GUIObjects updated"
 else
-  # A parked USS CTC machine (hartlib.parked) ships no icons: the installed copies stay as they are.
+  # A parked USS CTC machine (hartlib.layout.parked) ships no icons: the installed copies stay as they are.
   echo "Pi CTC icons not in the package (parked): $UF/ctc left as it is"
 fi
 
@@ -126,7 +126,7 @@ for f in "${JYTHON[@]}"; do
 done
 echo "preference:jython scripts -> $UF/jython"
 
-# A parked Dispatcher System (hartlib.parked) ships no traininfo or options: the installed copies stay as they are.
+# A parked Dispatcher System (hartlib.layout.parked) ships no traininfo or options: the installed copies stay as they are.
 TRAININFO="$HART/jmri/layouts/hart/dispatcher/traininfo"
 if [[ ! -d "$HART/jmri/layouts/hart/dispatcher" ]]; then
   echo "Pi dispatcher files not in the package (parked): $UF/dispatcher left as it is"

@@ -140,7 +140,7 @@ def member_box(m: dict, what: str) -> tuple[float, tuple[float, float]]:
 
 
 def load(path: Path | None = None) -> dict:
-    """The file (ITEMS unless `path`; hartlib.hand_lists.read_panel_items), checked: every item well formed (see the
+    """The file (ITEMS unless `path`; hartlib.layout.hand_lists.read_panel_items), checked: every item well formed (see the
     module text). ItemsError names the item."""
     path = ITEMS if path is None else Path(path)
     try:
@@ -309,22 +309,22 @@ def place(panel: ET.Element, data: dict, readers: Readers, window: Window, frame
 
 # ---------------------------------------------------------------- the status beans (device-master rows)
 
-WRITER = "panel_items.json"  # the device master written_by of the status beans, one of hartlib.devices.WRITERS
+WRITER = "panel_items.json"  # the device master written_by of the status beans, one of hartlib.layout.devices.WRITERS
 ITEMS = hand_lists.PANEL_ITEMS  # the items file, kept by hand
 # The beans the status cluster's icons show (panel_status.py finds them by name), kept by hand
 LAMPS = hand_lists.PANEL_LAMPS
 
 
 def _devices():
-    """hartlib.devices, imported on first use."""
+    """hartlib.layout.devices, imported on first use."""
     from hartlib.layout import devices
 
     return devices
 
 
 def status_rows(data: dict, lamps_path: Path = LAMPS) -> list[dict]:
-    """The device master rows (hartlib.devices.COLUMNS) of the status beans of `lamps_path` (panel_lamps.csv,
-    hartlib.hand_lists.read_panel_lamps), each held by this file (written_by panel_items.json). HandListError on a
+    """The device master rows (hartlib.layout.devices.COLUMNS) of the status beans of `lamps_path` (panel_lamps.csv,
+    hartlib.layout.hand_lists.read_panel_lamps), each held by this file (written_by panel_items.json). HandListError on a
     bad lamps file; ItemsError when no item of `data` (load()) has an icon naming one of them: the two files would
     disagree about what the panel shows."""
     devices = _devices()
@@ -350,7 +350,7 @@ def status_rows(data: dict, lamps_path: Path = LAMPS) -> list[dict]:
                 f"status bean {lamp.user_name!r} ({system}) has no {tag} naming {name!r} in the items file"
             )
         row = dict.fromkeys(devices.COLUMNS, "")
-        # its device ID: the item its icon is in and the bean's system name (hartlib.device_ids.panel_id)
+        # its device ID: the item its icon is in and the bean's system name (hartlib.layout.device_ids.panel_id)
         row.update(
             level="1",
             layer=lamp.layer,

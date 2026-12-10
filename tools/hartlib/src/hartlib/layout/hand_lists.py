@@ -1,7 +1,7 @@
 """The owner's hand lists in jmri/layouts/hart/data/: each file's one reader, which checks its shape and stops with
 HandListError naming the file and line (every read of layout data goes through hartlib).
 
-    from hartlib import hand_lists
+    from hartlib.layout import hand_lists
     hand_lists.read_block_overrides(path)          # block_overrides.csv: the owner's hand facts about blocks
     hand_lists.read_main_lines("staging")          # main_lines.csv: the main lines of a schematic sheet
     hand_lists.read_mast_cells()                   # mast_cells.csv: the masts on the parked USS CTC board
@@ -211,7 +211,7 @@ def os_block_name(
     """The generated name of the OS block with device ID `ident`: os:<n> is OS Switch <n>; a crossover half,
     os:<n>:A-<end>, is the half whose leg A runs to the end's switch, named by its crossover_half row (`halves`:
     {(level, crossover, switch): name}); a double crossover's corner, os:<n>:<leg> (os:225:D), is named by the device
-    master (`names`, hartlib.devices.user_names, default the repo's: its letter is not its leg, OS Switch 225a is
+    master (`names`, hartlib.layout.devices.user_names, default the repo's: its letter is not its leg, OS Switch 225a is
     os:225:C). HandListError on an ID of no OS block, a half with no crossover_half row, or a corner the master
     lacks."""
     m = OS_ID.fullmatch(ident)
@@ -331,7 +331,7 @@ def split(cell: str) -> list[str]:
 
 def resolve_stop(token: str, names: Mapping[tuple[str, str], str] | None, where: str) -> str:
     """A stop as main_lines.csv gives it, with each track in it by its block id, as the plan
-    graph names it: the track's name in the name store (`names`, hartlib.devices.user_names) less "Track ", so
+    graph names it: the track's name in the name store (`names`, hartlib.layout.devices.user_names) less "Track ", so
     "35@block:33A-35A" is "35@East Lead" and "block:39B-helix" "Helix Outer". A switch number is itself. The ids are
     looked up on every level (a helix track's is staging's: its main or upper end carries the same name), so a rename
     in devices_field.csv reaches the route with no row here changed. HandListError on a track given by name, or an id
@@ -365,7 +365,7 @@ def read_main_lines(
     once per sheet, from and to given, count yes or blank and only on staging (the main and upper mileposts follow
     main_route), loop and double only on main_upper (staging_text reads neither); the sheet asked for must have a
     line. Each stop's tracks are given by block id and come back by name (resolve_stop; `names` the name store's,
-    default hartlib.devices.user_names of the repo). HandListError naming the file and line otherwise."""
+    default hartlib.layout.devices.user_names of the repo). HandListError naming the file and line otherwise."""
     if sheet not in SHEETS:
         raise HandListError(f"unknown sheet {sheet!r}: the sheets are {', '.join(SHEETS)}")
     rows, header = _dict_rows(path)

@@ -1,4 +1,4 @@
-"""hartlib.jmri_bean: a level-less device's beans as its jmri_bean JSON, written and read back, and every shape the
+"""hartlib.layout.jmri_bean: a level-less device's beans as its jmri_bean JSON, written and read back, and every shape the
 reader refuses."""
 
 from __future__ import annotations

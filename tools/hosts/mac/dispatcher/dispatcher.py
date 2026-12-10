@@ -21,7 +21,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root
-from hartlib import railroad_facts
+from hartlib.layout import railroad_facts
 
 hartlib.root.use("tools/hosts/mac/dispatcher")
 hartlib.root.use("tools/hosts/mac/mumble")
@@ -36,12 +36,16 @@ STATE_FILE = Path.home() / ".local/state/hart/dispatcher-desk.pickle"
 MODEL = "mlx-community/whisper-large-v3-turbo"
 
 
+class NoDevice(Exception):
+    pass
+
+
 def find_device(name: str, kind: str) -> int:
     key = "max_input_channels" if kind == "input" else "max_output_channels"
     for i, dev in enumerate(sd.query_devices()):
         if name.lower() in dev["name"].lower() and dev[key] > 0:
             return i
-    raise SystemExit(f"no {kind} device matching {name!r}")
+    raise NoDevice(f"no {kind} device matching {name!r}")
 
 
 def to_16k(audio: np.ndarray) -> np.ndarray:
@@ -220,7 +224,10 @@ def main() -> None:
     )
     p.add_argument("--dry-run", action="store_true", help="print the replies, transmit nothing")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    Dispatcher(p.parse_args()).run()
+    try:
+        Dispatcher(p.parse_args()).run()
+    except NoDevice as err:
+        raise SystemExit(str(err)) from None
 
 
 if __name__ == "__main__":

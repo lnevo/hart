@@ -53,7 +53,7 @@ HOST = "127.0.0.1"
 LAUNCHERS = {"gui": Path("PanelPro.app/Contents/MacOS/StartJMRI"), "faceless": Path("JmriFaceless.command")}
 # the launcher variables StartJMRI reads (JMRI_OPTIONS adds JVM options, DEBUG writes the launcher log)
 LAUNCHER_ENV = ("JMRI_OPTIONS", "JMRI_SERIAL_PORTS", "DEBUG", "JEMMY", "CLASSNAME", "CONFIGNAME")
-# any JMRI app or CATS: its launcher or its java (hartlib.tables' pattern, plus JmriFaceless and the launchers)
+# any JMRI app or CATS: its launcher or its java (hartlib.layout.tables' pattern, plus JmriFaceless and the launchers)
 OTHER_JMRI = (
     r"StartJMRI|JmriFaceless|apps\.JmriFaceless|cats\.apps\.Crandic|apps\.PanelPro\.PanelPro|"
     r"apps\.gui3\.dp3\.DecoderPro3|apps\.DecoderPro|apps\.DispatcherPro|apps\.SoundPro|apps\.LccPro"

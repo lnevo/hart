@@ -1,4 +1,4 @@
-"""Master rows and the writer fixture for the hartlib.devices tests: wiki/decisions/ADR-039-data-masters-in-git.md"""
+"""Master rows and the writer fixture for the hartlib.layout.devices tests: wiki/decisions/ADR-039-data-masters-in-git.md"""
 
 from __future__ import annotations
 

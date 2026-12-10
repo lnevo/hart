@@ -22,7 +22,7 @@ measured_lengths gives the measured rows themselves, for the pages that print th
 tools/hartlib/tests/test_block_lengths.py lists the readers on each side and fails one that calls the other side's
 reader.
 
-The files hold no names. A block's user name and occupancy sensor come from the device master (hartlib.devices):
+The files hold no names. A block's user name and occupancy sensor come from the device master (hartlib.layout.devices):
 the name store's name for its (level, id), and the sensor of the occupancy row whose blocks cell names it
 (occupancy_sensor).
 """

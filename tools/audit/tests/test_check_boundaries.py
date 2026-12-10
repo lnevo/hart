@@ -34,7 +34,7 @@ TRACKED = (
     "agents/tests/test_act.py",
     "a/tests/test_x.py",
     "tools/hartlib/src/hartlib/__init__.py",
-    "tools/hartlib/src/hartlib/files.py",
+    "tools/hartlib/src/hartlib/core/files.py",
     "archive/old.py",
     "s/t/one.py",
     "s/t/two.py",
@@ -73,7 +73,7 @@ class Reaches(unittest.TestCase):
     def test_a_published_file_core_and_its_own_domain_pass(self) -> None:
         self.assertEqual(found('P = ROOT / "b/pub.py"\nimport hartlib.root\nhartlib.root.use("b")\nimport pub\n'), [])
         self.assertEqual(found("from hartlib import files\nimport y\n"), [])
-        self.assertEqual(found('P = "tools/hartlib/src/hartlib/files.py"\n'), [])
+        self.assertEqual(found('P = "tools/hartlib/src/hartlib/core/files.py"\n'), [])
 
     def test_a_docstring_and_a_folder_of_two_domains_are_not_reaches(self) -> None:
         self.assertEqual(found('"""Reads b/data.csv."""\n'), [])

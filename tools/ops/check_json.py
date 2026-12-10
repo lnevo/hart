@@ -5,11 +5,11 @@ A column sidecar describes a CSV; these files are nested JSON, so each has a sch
 states only what the readers depend on: the keys they need, the types they take and the values they allow. Each
 reader still makes its own deeper checks (an XML snippet that parses, a track ID the name store has).
 
-    jmri/layouts/hart/data/schematic/plan_overrides.json   hartlib.layer_files, plan_bands.band_places, track_names,
+    jmri/layouts/hart/data/schematic/plan_overrides.json   hartlib.layout.layer_files, plan_bands.band_places, track_names,
                                                            build_layout_docs.py (staging scale_ratio)
-    jmri/layouts/hart/data/schematic/preferences.json      hartlib.layer_files, map_revision (revision, date),
+    jmri/layouts/hart/data/schematic/preferences.json      hartlib.layout.layer_files, map_revision (revision, date),
                                                            host_screen.py, track_names.pref_section, build_staging_sets
-    jmri/layouts/hart/data/schematic/panel_items.json      hartlib.hand_lists.read_panel_items, panel_items.load
+    jmri/layouts/hart/data/schematic/panel_items.json      hartlib.layout.hand_lists.read_panel_items, panel_items.load
     www/scripts/published-files.json                       portal_common, make_share_cards, serve_portal,
                                                            prepare_github_pages, tools/audit/portal_inputs
     gallery.json, invites.json, share-cards.json, provenance.json, party_logo_map.json: the hand-kept site and logo maps

@@ -322,7 +322,7 @@ class StepsRunAlone(GateHarness):
 
 
 class ParkedFeaturesAreNotInstalled(GateHarness):
-    """The parked skip list (hartlib.parked) also governs the Mac install; the host packages are pinned in
+    """The parked skip list (hartlib.layout.parked) also governs the Mac install; the host packages are pinned in
     test_deploy_stage and again here, so the split keeps one list for the gate and the ship steps."""
 
     def parked(self) -> set[str]:

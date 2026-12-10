@@ -78,7 +78,7 @@ class PlanEdge(unittest.TestCase):
 
 
 class Interlockings(unittest.TestCase):
-    """interlockings.csv (every level; hartlib.railroad.read_interlockings checks it): staging's are its level 1
+    """interlockings.csv (every level; hartlib.layout.railroad.read_interlockings checks it): staging's are its level 1
     rows, each switch a staging switch."""
 
     HEADER = "level,interlocking,switches,area,notes\n"
@@ -404,7 +404,7 @@ class Rows(unittest.TestCase):
     def test_device_rows_by_id(self):
         ms = placed()
         got = dmm.device_rows(ms, IDS, {}, {}, VIRTUAL)
-        # the device-map columns, with the role and id (hartlib.device_ids) the builder gives each row
+        # the device-map columns, with the role and id (hartlib.layout.device_ids) the builder gives each row
         self.assertEqual([[c for c in r if c not in ("id", "role")] for r in got], [bdm.COLUMNS] * len(got))
         self.assertEqual(
             {r["user_name"]: (r["role"], r["id"]) for r in got},

@@ -24,7 +24,7 @@ ONE_FILE = "devices.csv"  # the one-file master's name: a test's or a check's co
 MASTER = paths.LAYOUT_DATA / MASTER_FILE
 FIELD = paths.LAYOUT_DATA / FIELD_FILE
 
-LEVELS: tuple[LevelText, ...] = ("1", "2", "3")  # the master's level column: text (hartlib.levels)
+LEVELS: tuple[LevelText, ...] = ("1", "2", "3")  # the master's level column: text (hartlib.layout.levels)
 Layer = Literal["turnout", "fb", "block", "occupancy", "mast", "head", "sensor"]
 LAYERS: tuple[Layer, ...] = get_args(Layer)  # also the order within a level
 Assignment = Literal["field", "virtual", "none", "spare"]
@@ -63,10 +63,10 @@ WRITERS = ("build_device_map.py", "panel_items.json")
 # no occupancy row or detector of its own)
 OUT_OF_MAPS = ("spare", "panel_status", "part")
 COLUMNS = MASTER_COLUMNS  # the file's header, in order (railroad_facts.MasterRow holds a row of them)
-# The CATS disciplines a block row's cats_discipline may hold (owner's cell; hartlib.occupancy_bindings gives the
+# The CATS disciplines a block row's cats_discipline may hold (owner's cell; hartlib.layout.occupancy_bindings gives the
 # CATS desk builders the blocks that have one)
 CATS_DISCIPLINES = ("CTC", "YARD")
-# A row's start: its bean's state when the tables load, by layer (hartlib.level_devices.START_ENUM gives the JMRI
+# A row's start: its bean's state when the tables load, by layer (hartlib.layout.level_devices.START_ENUM gives the JMRI
 # word); empty where JMRI's default stands
 START = {"occupancy": ("inactive",), "turnout": ("closed", "thrown")}
 # A field row's key (ADR-033): its device ID on its level, so a rename changes no key. A Store's level-less row
@@ -106,14 +106,14 @@ OCCUPANCY_MARK = "{occupancy}"
 OCCUPANCY_TEXT = r"occupancy Block \d+-\d+ / M2S\d+"
 LIST = DEVICE_LIST  # the separator of a list column (blocks, protects, a line block's cp)
 
-# A turnout row's id by its role (hartlib.device_ids.switch_id, dcc_id): the switch number it names, with no leading
+# A turnout row's id by its role (hartlib.layout.device_ids.switch_id, dcc_id): the switch number it names, with no leading
 # zero, so places.of finds its switch in the lists (places.SWITCH_ID matches both forms)
 TURNOUT_IDS = {"turnout": re.compile(r"switch:[1-9]\d*"), "lcc_alias": re.compile(r"dcc:[1-9]\d*")}
 
 
 # The master or its dictionary cannot stand as it is, or a write would break it: a facts problem like any other, so
 # the one error type of the facts readers (railroad_facts.FactsError). The name stays for the callers that catch it;
-# `except DevicesError` and `except FactsError` catch the same faults, those of hartlib.places among them.
+# `except DevicesError` and `except FactsError` catch the same faults, those of hartlib.layout.places among them.
 DevicesError = FactsError
 
 
@@ -253,7 +253,7 @@ def is_unplaced(row: MasterRow | Mapping[str, str]) -> bool:
 def check_rows(rows: Iterable[Mapping[str, str]], where: str = "the device master") -> None:
     """The master's invariants; DevicesError listing every problem (a row is named by its key: name, level and
     layer, never a line, as the merged view is two files). Run on every load and after every write. The steps are in
-    hartlib.device_row_checks."""
+    hartlib.layout.device_row_checks."""
     from . import device_row_checks  # it reads this module
 
     device_row_checks.check_rows(rows, where)

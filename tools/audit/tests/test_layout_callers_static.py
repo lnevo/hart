@@ -17,6 +17,7 @@ CALLERS = (
     "jmri/scripts/generate_nx_pairs.py",
     "tools/wiring/node_grid_svg.py",
     "www/scripts/build_opspro_guide.py",
+    "tools/hosts/mac/dispatcher/dispatcher.py",
 )
 SUBPACKAGES = ("hartlib.core", "hartlib.layout", "hartlib.ops", "hartlib.control")
 

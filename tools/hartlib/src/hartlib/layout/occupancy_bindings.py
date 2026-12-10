@@ -7,7 +7,7 @@ devices.CATS_DISCIPLINES; ADR-039 lane L12). cats/data/occupancy_bindings.csv he
 of the block and sensor names, until then. rows() gives each block its user name from the merged master and its
 occupancy sensor's user name: the occupancy row on its level whose `blocks` cell names it (or the block it is
 part_of), else level_devices.occupancy_user (a helix block, whose sensor is the main and upper levels' virtual one).
-`hartlib.devices` checks the cell (a block row, one of CTC or YARD); devices.columns.csv gives check_data.py the same
+`hartlib.layout.devices` checks the cell (a block row, one of CTC or YARD); devices.columns.csv gives check_data.py the same
 values.
 
 Readers: cats/scripts/digicon_lib.py (the CATS desk builders), jmri/layouts/hart/scripts/audit_panel_contracts.py,
@@ -30,7 +30,7 @@ COLUMNS = ("level", "block_id", "block_user_name", "occupancy_sensor_user_name",
 
 def sensors(master: Iterable[MasterRow]) -> dict[tuple[str, str], str]:
     """{(level, block user name): occupancy sensor user name} of the occupancy rows of `master` (the first occupancy
-    row that names a block wins, as hartlib.block_lengths takes it)."""
+    row that names a block wins, as hartlib.layout.block_lengths takes it)."""
     out: dict[tuple[str, str], str] = {}
     for r in master:
         if r.level is not None and r.layer == "occupancy":

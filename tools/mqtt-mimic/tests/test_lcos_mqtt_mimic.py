@@ -84,7 +84,7 @@ class LcosMimicNamingTest(unittest.TestCase):
 
 
 class LcosMimicNameMapTest(unittest.TestCase):
-    """load_cps reads staging's rows of the device master (hartlib.devices.load), cp per user name."""
+    """load_cps reads staging's rows of the device master (hartlib.layout.devices.load), cp per user name."""
 
     m: ClassVar[ModuleType]
 

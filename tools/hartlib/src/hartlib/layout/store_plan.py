@@ -1,7 +1,7 @@
-"""The store split's plan (hartlib.store_split, whose docstring gives the rules): each item the owner changed in a
+"""The store split's plan (hartlib.layout.store_split, whose docstring gives the rules): each item the owner changed in a
 Store, sorted KEPT, CLASH, DEVICE or DROPPED, with the device-master edits a DEVICE merge writes.
 
-plan() runs four steps over the items of hartlib.store_items.index: who owns an item (_owner), a template item's
+plan() runs four steps over the items of hartlib.layout.store_items.index: who owns an item (_owner), a template item's
 draft (_template_draft), a build item's drafts (_build_drafts, which gathers the beans of level-less devices for
 _added_drafts and _changed_drafts), and the grouping of DEVICE drafts that write the same edits (_grouped). A Draft is
 an item before its id; _numbered gives the ids. Every failure is a SplitError."""

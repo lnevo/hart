@@ -17,7 +17,7 @@ def _where(path: Path, line: int) -> str:
 
 def master_at(path: Path, user_name: str, level: int | str, layer: str) -> str:
     """A device master row as a message names it: the file that holds it and its key, "devices_field.csv: Switch 1
-    (level 1, turnout)" for a row with the owner's cells, else the generated file (hartlib.devices.Index.where; the
+    (level 1, turnout)" for a row with the owner's cells, else the generated file (hartlib.layout.devices.Index.where; the
     master is two merged files, so a row has no line). A row the master at `path` does not hold (a caller's own) is
     named with `path`'s file."""
     from . import devices

@@ -1,12 +1,12 @@
 column,description,type,required,key,refs,values
 level,"1 staging, 2 main, 3 upper.",enum,yes,,,1;2;3
-mast,"The mast's user name: Mast <number>[L|R][letter], Mast <A|B><milepost> or Bumper <track> (hartlib.level_masts.MAST_USER). A name is on one row only, on any level.",str,yes,yes,,
-cp,"The place of its switch, by id: a station_id (st:barn) or a cp_id (cp:107) (hartlib.places). Empty for a mast with no such place.",str,,,jmri/layouts/hart/data/schematic/stations.csv:station_id;jmri/layouts/hart/data/schematic/interlockings.csv:cp_id,
+mast,"The mast's user name: Mast <number>[L|R][letter], Mast <A|B><milepost> or Bumper <track> (hartlib.layout.level_masts.MAST_USER). A name is on one row only, on any level.",str,yes,yes,,
+cp,"The place of its switch, by id: a station_id (st:barn) or a cp_id (cp:107) (hartlib.layout.places). Empty for a mast with no such place.",str,,,jmri/layouts/hart/data/schematic/stations.csv:station_id;jmri/layouts/hart/data/schematic/interlockings.csv:cp_id,
 switch,"The switch number the mast stands at. Empty for an anchor mast, an intermediate or a virtual mast.",int,,,jmri/layouts/hart/data/switches.csv:switch,
 facing,The block the mast faces.,str,yes,,,
 protects,"The block it protects: the OS block of its switch unless the device row names one. Empty for a virtual mast.",str,,,,
 dir,The direction the mast governs.,enum,yes,,,east;west
-leg,"Tells apart two masts on one facing and protected block pair, by the last letter of their names (hartlib.level_masts.LEGS). Empty on every row today.",enum,,,,normal;diverging
+leg,"Tells apart two masts on one facing and protected block pair, by the last letter of their names (hartlib.layout.level_masts.LEGS). Empty on every row today.",enum,,,,normal;diverging
 system_name,"Its JMRI system name: a SignalHeadSignalMast over its heads (IF$shsm:...) or a VirtualSignalMast of its level's thousand (IF$vsm:basic:one-low($1005)).",str,yes,,,
 head_system_names,"Its heads as system=user pairs, ';' between them (IH:HART:C1:2L_Top=Head 2L Top;IH:HART:C1:2L_Bottom=Head 2L Bottom). Empty for a virtual mast.",str,,,,
 device_system_name,"The device master's system_name: the same as system_name on staging, the planned physical mast on main and upper.",str,yes,,,

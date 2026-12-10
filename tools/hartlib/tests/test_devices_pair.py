@@ -1,4 +1,4 @@
-"""hartlib.devices over its two files (ADR-029 amendment 2026-11-21): devices_generated.csv, the builders' rows, and
+"""hartlib.layout.devices over its two files (ADR-029 amendment 2026-11-21): devices_generated.csv, the builders' rows, and
 devices_field.csv, the owner's cells keyed by (level, id) since naming-layers step 4, merged into the one view every reader gets."""
 
 from __future__ import annotations

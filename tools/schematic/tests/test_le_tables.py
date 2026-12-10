@@ -47,7 +47,7 @@ BEANS = {b: (f"IB:C3:{i:04d}", f"ILB{1000 + i}") for i, b in enumerate(LEVEL_BLO
 
 
 def base_root(unbound=()) -> ET.Element:
-    """Tables as the base holds them (hartlib.tables_build.base): one staging turnout and block (Track Helix Outer,
+    """Tables as the base holds them (hartlib.layout.tables_build.base): one staging turnout and block (Track Helix Outer,
     the helix: a staging bean the levels draw too), and the main and upper blocks of BEANS, each bound to its virtual
     occupancy sensor but `unbound`."""
     blocks = "".join(

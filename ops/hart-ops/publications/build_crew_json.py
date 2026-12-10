@@ -4,10 +4,10 @@
     python3 ops/hart-ops/publications/build_crew_json.py           write www/data/crew.json
     python3 ops/hart-ops/publications/build_crew_json.py --check   write nothing; exit 1 when it differs from a build
 
-The text is crew_master.build(), the one writer of www/data/crew.json (hartlib.map_revision calls it too, when a
+The text is crew_master.build(), the one writer of www/data/crew.json (hartlib.ops.map_revision calls it too, when a
 title block change reaches the station maps in make panels): the master less its docx-only fields, the spot sheet's industry names and
 anchors from ops/hart-ops/data/industries.csv, and the schematic's revision and date from the title block
-(hartlib.map_revision.fields). It first runs crew_schema.problems() and
+(hartlib.ops.map_revision.fields). It first runs crew_schema.problems() and
 stops on any. Edit the master, never www/data/crew.json.
 """
 

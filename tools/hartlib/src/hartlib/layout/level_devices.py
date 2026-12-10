@@ -15,8 +15,8 @@ device, so a physical device is later swapped in by that mapping alone.
   and its reader clear_sensors; the same LogixNG sets every virtual turnout to its startup position, Closed except
   where the main route runs through the diverging leg, read by turnout_states.
 
-Used by tools/schematic/build_device_map.py (and its device_map_masts.py), hartlib.tables_build, build_cats_panel.py,
-hartlib.level_masts, tools/audit/check_layout_facts.py and www/scripts/tables_page.py.
+Used by tools/schematic/build_device_map.py (and its device_map_masts.py), hartlib.layout.tables_build, build_cats_panel.py,
+hartlib.layout.level_masts, tools/audit/check_layout_facts.py and www/scripts/tables_page.py.
 """
 
 from __future__ import annotations
@@ -52,11 +52,11 @@ CLEAR_ACTION = "IQDA$HART:C3:B:"  # + the block key: one ActionSensor per sensor
 CLEAR_USER = "Main and upper block sensors clear on start"
 TURNOUT_ACTION = "IQDA$HART:C3:T:"  # + the switch number: one ActionTurnout per virtual turnout, same LogixNG
 CLEAR_PREFIX = re.compile(r"IQ(?:C|DA)?\$HART:C3:")
-# The JMRI word the startup LogixNG sets for a device-master row's start (hartlib.devices.START)
+# The JMRI word the startup LogixNG sets for a device-master row's start (hartlib.layout.devices.START)
 START_ENUM = {"inactive": "Inactive", "closed": "Closed", "thrown": "Thrown"}
 
 # The words of the main and upper beans' comments, which build_device_map.py writes into each row's bean_comment
-# (device_map_rows.bean_cells) and hartlib.tables_build.master_beans puts on the bean. Staging's form: the parts joined
+# (device_map_rows.bean_cells) and hartlib.layout.tables_build.master_beans puts on the bean. Staging's form: the parts joined
 # by " | ", the place first; a bean no field device drives says
 # VIRTUAL_NOTE, as a staging head on an internal name does, then the planned physical device, a draft.
 VIRTUAL_NOTE = "internal, not wired"
@@ -116,7 +116,7 @@ def is_block_sensor(system_name: str) -> bool:
 # ("BS Helix Outer"; the blocks themselves, "Track Helix Outer", are staging's beans).
 # Staging numbers stop at 40, and its masts 2035 and 2036 have four digits.
 BLOCK_PREFIX = "IB:C3:"
-# the main and upper layout blocks: ILB1001 up (hartlib.block_numbering numbers them with the blocks); staging's stop
+# the main and upper layout blocks: ILB1001 up (hartlib.layout.block_numbering numbers them with the blocks); staging's stop
 # well below
 LAYOUT_BLOCK_FIRST = 1001
 LEVEL_USER = re.compile(
@@ -243,13 +243,13 @@ def field_detected(root: ET.Element) -> dict[str, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """python3 -m hartlib.level_devices field-detected TABLES: one line "<block system name> <sensor system name>"
+    """python3 -m hartlib.layout.level_devices field-detected TABLES: one line "<block system name> <sensor system name>"
     per main or upper block on a field sensor (field_detected), for run_panelpro_smoke_test.sh."""
     import argparse
     import sys
     from . import tables
 
-    ap = argparse.ArgumentParser(prog="python3 -m hartlib.level_devices")
+    ap = argparse.ArgumentParser(prog="python3 -m hartlib.layout.level_devices")
     ap.add_argument("what", choices=("field-detected",))
     ap.add_argument("tables")
     args = ap.parse_args(argv)

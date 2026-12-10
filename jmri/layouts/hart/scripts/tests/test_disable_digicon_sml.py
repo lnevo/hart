@@ -1,4 +1,4 @@
-"""disable_digicon_sml_in_tables.py: a check over hartlib.tables_sml's Digicon rule (R9c); the generator applies it
+"""disable_digicon_sml_in_tables.py: a check over hartlib.layout.tables_sml's Digicon rule (R9c); the generator applies it
 and the deploy no longer rewrites tables.xml."""
 
 from __future__ import annotations

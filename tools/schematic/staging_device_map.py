@@ -14,11 +14,11 @@ on a file not in its shape; check_device_master.py --check
 Staging's objects are field devices: every system name, user name and binding here is the railroad's own.
 
 Files (jmri/layouts/hart/data/, schematic/ for the rest):
-- the level 1 rows of the device master (hartlib.devices.device_map_lines). Layers as main and upper: turnout (and its LCC alias
+- the level 1 rows of the device master (hartlib.layout.devices.device_map_lines). Layers as main and upper: turnout (and its LCC alias
   "DCC Switch <n>"), fb, block, occupancy, mast, head. Staging is the field, so system_name is the live device;
   jmri_name is the name tables.xml and the panels bind it by: a turnout's is the Layout Editor's turnoutname (some
   bind "M2T408", some "Switch 23"), every other row's its system name. trial_name is the link to the drawing, as for
-  main and upper (placeholders(), below). The facts are in columns (hartlib.railroad.DEVICE_FACTS, checked by
+  main and upper (placeholders(), below). The facts are in columns (hartlib.layout.railroad.DEVICE_FACTS, checked by
   device_facts; the comment and notes stay text for people): one occupancy row per detector, its `blocks` the blocks
   it serves (a detector that serves several blocks lists each) and its `detector` wired, all of staging's being in
   the field; a block's `stop` "yes" for a Dispatcher System station, as its tables.xml comment marks it ("; stop",
@@ -31,20 +31,20 @@ Files (jmri/layouts/hart/data/, schematic/ for the rest):
   row of its own that names the block it is part of (the lower-numbered switch's OS block by rule, or the one
   block_overrides.csv gives it), and its trial_name. A part is a JMRI block of its own on that block's occupancy
   sensor: load() draws its pieces as the part, and os_layer reads them inside its block, as the
-  masts do. The device maps leave parts out (hartlib.devices.OUT_OF_MAPS), so load() reads them from the master.
+  masts do. The device maps leave parts out (hartlib.layout.devices.OUT_OF_MAPS), so load() reads them from the master.
 - stations.csv (level, station, switches, tracks, desk_code, notes): the stations, and through their desk codes
-  staging's control points, the desk areas (hartlib.railroad_facts.read_desk_areas, the one reader; desk_areas()
+  staging's control points, the desk areas (hartlib.layout.railroad_facts.read_desk_areas, the one reader; desk_areas()
   here). build_staging_sets.py writes plan_generated.json's staging section (control_points, stations and
   station_tracks) and the `detail_sheets` preference from it and sheets.csv (other readers take the areas' rows
-  through hartlib.railroad_facts.station_group_rows).
-- masts.csv (hartlib.level_masts, every level's masts), its level 1 rows. A mast's kind of slot follows from its
+  through hartlib.layout.railroad_facts.station_group_rows).
+- masts.csv (hartlib.layout.level_masts, every level's masts), its level 1 rows. A mast's kind of slot follows from its
   row (mast_kind): a switch number means a turnout mast, no protected block an end bumper (buffer stop) mast, else an
-  anchor mast. Hidden is a virtual mast (IF$vsm), its icon size hartlib.tables.mast_icon_size. Each staging row
+  anchor mast. Hidden is a virtual mast (IF$vsm), its icon size hartlib.layout.tables.mast_icon_size. Each staging row
   carries its plan facts (its schematic run and lengths: level_masts.PLAN_FIELDS); build_signals.py writes
   signals.json's staging section from them (load_signal_masts, signal_rows).
 
 Readers: build_layout_le.py (load), build_signals.py (load_signal_masts, staging_chains), build_cats_panel.py
-(staging_chains), hartlib.railroad's masts and check_layout_facts.py (masts.csv),
+(staging_chains), hartlib.layout.railroad's masts and check_layout_facts.py (masts.csv),
 test_le_mast_parity.py (mast_facts).
 
 Trial names (placeholders()): the links from the rows to the drawing, by switch numbers and legs, so they survive a
@@ -134,7 +134,7 @@ T = TypeVar("T")
 
 
 def overrides() -> dict[str, Any]:
-    """Staging's section of plan_overrides.json (hartlib.layer_files; LayerFileError if it is missing)."""
+    """Staging's section of plan_overrides.json (hartlib.layout.layer_files; LayerFileError if it is missing)."""
     return layer_files.read("plan_overrides", SHEET, pd.DATA)
 
 
@@ -198,7 +198,7 @@ def strand_names(
     data: Path | None = None,
 ) -> dict[str, str]:
     """{strand id: its track's name, without "Track "} of every strand of band `bi` the name store names, looked up
-    by the strand's ID part (band_refs) in hartlib.track_names (piece_names over `section`, the hand plan_overrides
+    by the strand's ID part (band_refs) in hartlib.layout.track_names (piece_names over `section`, the hand plan_overrides
     section of the band's drawing; `owner`, owner_names of `data`, default publish_draft.DATA), never read off the
     drawing. A strand of no named track has none."""
     return _names_by_ref(band_refs(bands, joined, bi), section, owner, data, bands[bi][0])
@@ -269,7 +269,7 @@ def placeholders(band: Band) -> tuple[dict[str, str], dict[str, str], dict[str, 
 def os_keys(band: Band) -> dict[str, tuple[str, str]]:
     """{switch node: (its OS placeholder, its OS block's device ID)} of the staging band: "OS Switch <n>" and
     os:<n> of a plain switch; "OS <n> A-<end>" and os:<n>:A-<end> of a crossover half, by where the run from its leg
-    A goes (hartlib.device_ids: the plan has no corner letter for a staging half)."""
+    A goes (hartlib.layout.device_ids: the plan has no corner letter for a staging half)."""
     out: dict[str, tuple[str, str]] = {}
     for n, (label, half) in _switch_halves(band).items():
         out[n] = (
@@ -321,7 +321,7 @@ def strand_placeholders(ref: Ref, count: int = 1) -> list[str]:
 
 
 def strand_ids(ref: Ref, count: int = 1) -> list[str]:
-    """The device-ID parts (hartlib.device_ids.strand_key) of a strand's `count` blocks, in the order
+    """The device-ID parts (hartlib.layout.device_ids.strand_key) of a strand's `count` blocks, in the order
     strand_placeholders gives their keys: the same piece, k and n."""
     if count < 1:
         raise ValueError(f"a strand carries at least one block, not {count}")
@@ -397,7 +397,7 @@ def check_helix(
 
 
 def desk_areas(path: Path = STATIONS) -> list[railroad.DeskArea]:
-    """Every level's desk areas of stations.csv (hartlib.railroad_facts.read_desk_areas); StagingMapError, naming the
+    """Every level's desk areas of stations.csv (hartlib.layout.railroad_facts.read_desk_areas); StagingMapError, naming the
     file, line and station, on a row that breaks its rules."""
     try:
         return railroad.read_desk_areas(path)
@@ -425,7 +425,7 @@ def read_rows(path: Path, columns: Sequence[str]) -> list[Row]:
 
 
 def switch_facts(read: Callable[[], T]) -> T:
-    """`read()` (a le_common reader of the staging switches, hartlib.railroad: switches.csv,
+    """`read()` (a le_common reader of the staging switches, hartlib.layout.railroad: switches.csv,
     ADR-021, read once per run), with its BuildError as a StagingMapError naming the file and row."""
     try:
         return read()
@@ -500,7 +500,7 @@ def normal_legs(band: Band, names: StagingNames) -> dict[str, str]:
 
 def part_lines(device_map: Path = DEVICE_MAP, rows: Sequence[Mapping[str, str]] | None = None) -> list[tuple[int, Row]]:
     """(line, row) of staging's parts (role part: a piece of track inside another block, part_of naming it), which
-    the device maps leave out (hartlib.devices.OUT_OF_MAPS): of the master at `device_map`, or of `rows` (master rows
+    the device maps leave out (hartlib.layout.devices.OUT_OF_MAPS): of the master at `device_map`, or of `rows` (master rows
     a builder is writing, numbered from 2 as a file's lines)."""
     if rows is not None:
         return [(n, dict(r)) for n, r in enumerate(rows, 2) if r["level"] == str(LEVEL) and r["role"] == "part"]
@@ -511,7 +511,7 @@ def part_lines(device_map: Path = DEVICE_MAP, rows: Sequence[Mapping[str, str]] 
 
 
 class _Trials:
-    """load()'s reader of the drawing keys (hartlib.drawing_keys.read): the name a trial key's row is bound by, the
+    """load()'s reader of the drawing keys (hartlib.layout.drawing_keys.read): the name a trial key's row is bound by, the
     keys read so far (`used`) and the problems found (`bad`, the caller's list)."""
 
     def __init__(self, keys: drawing_keys.Keys, bad: list[str]) -> None:

@@ -1,5 +1,5 @@
-"""hartlib.tables_normal and hartlib.tables_roundtrip: a Store's envelope and block paths taken out, and the round
-trip's command line (python3 -m hartlib.tables_roundtrip, run by tools/hosts/run_panelpro_roundtrip.sh) and its exit
+"""hartlib.layout.tables_normal and hartlib.layout.tables_roundtrip: a Store's envelope and block paths taken out, and the round
+trip's command line (python3 -m hartlib.layout.tables_roundtrip, run by tools/hosts/run_panelpro_roundtrip.sh) and its exit
 codes."""
 
 from __future__ import annotations

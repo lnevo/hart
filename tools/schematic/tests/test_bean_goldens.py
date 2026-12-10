@@ -1,4 +1,4 @@
-"""Golden tests of the beans of every level, which one process makes: hartlib.tables_build.master_beans from the
+"""Golden tests of the beans of every level, which one process makes: hartlib.layout.tables_build.master_beans from the
 device master's rows (naming-layers step 11; ADR-033 steps 1, 10 and 11).
 
 They pin the beans against the committed tables.xml, so a change to a row, a builder or the bean process shows any

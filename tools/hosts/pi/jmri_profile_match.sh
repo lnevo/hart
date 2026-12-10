@@ -15,7 +15,7 @@
 # A JMRI app JVM (HART_JMRI_APP) that names no profile opened the one JMRI picked itself (the last used, or the only
 # one): it counts as on every profile, so no check takes it for "not running".
 
-# A JMRI or CATS JVM: hartlib.tables._JMRI_PROCESS, which tools/hosts/tests/test_jmri_profile_match.py holds it to.
+# A JMRI or CATS JVM: hartlib.layout.tables._JMRI_PROCESS, which tools/hosts/tests/test_jmri_profile_match.py holds it to.
 HART_JMRI_APP='java .*(cats\.apps\.Crandic|apps\.PanelPro\.PanelPro|apps\.gui3\.dp3\.DecoderPro3|apps\.DecoderPro|apps\.DispatcherPro)'
 
 # _jmri_profile_value WORD: print the profile WORD names (the part after -Dorg.jmri.profile= or --profile=); false

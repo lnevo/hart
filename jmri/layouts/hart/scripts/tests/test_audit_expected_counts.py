@@ -84,7 +84,7 @@ class ExpectedCounts(unittest.TestCase):
 
     @mock.patch.object(apc.parked, "PARKED", frozenset({"dispatcher"}))
     def test_a_parked_dispatcher_has_no_graph(self):
-        """The Dispatcher System parked (hartlib.parked): tables without sections and transits pass on either panel
+        """The Dispatcher System parked (hartlib.layout.parked): tables without sections and transits pass on either panel
         kind, and tables from before the parking that still hold them are held to their counts."""
         empty = ET.Element("layout-config")
         for generated in (False, True):

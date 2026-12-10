@@ -24,7 +24,7 @@ CATS desks (HART_CTC.xml, HART_ABS.xml: the live desks, generated from the schem
     levels), and each main and upper desk block reports, occupied and unoccupied, the virtual sensor
     (IS:HART:C3:B:) its block has in tables.xml; only the desk-only middle of a double crossover's X reports none;
   - the desk's staging masts are mast_cells.csv's, each once, its lamp on the edge of the block it
-    protects (schematic/masts.csv's staging rows, hartlib.railroad); each is a staging mast row of the device master and in tables.xml, with one head
+    protects (schematic/masts.csv's staging rows, hartlib.layout.railroad); each is a staging mast row of the device master and in tables.xml, with one head
     (the one named) for a d1 icon and two for h2;
   - main and upper (bound to their internal turnouts IT:HART:C3:<n>, their masts and their blocks' virtual
     sensors): each plant commands and reports one internal turnout of tables.xml, NORMAL on its close
@@ -150,7 +150,7 @@ def run(
     for desk in desks:
         check_desk(Path(desk), switches, t, r)
         check_level_desk(Path(desk), t, r)
-    # the USS CTC machine parked (hartlib.parked): its code buttons and panel are checked in the parked file, put
+    # the USS CTC machine parked (hartlib.layout.parked): its code buttons and panel are checked in the parked file, put
     # back into a copy of the tables, against the same switches (the tables parsed once above; the copy stays in
     # memory, with no temporary file to write and parse again)
     uss_root = parked.with_parked({"uss"}, tables, root=t.root)

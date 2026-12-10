@@ -66,7 +66,7 @@ class InventoryError(FactsError):
 ROOT = paths.REPO_ROOT
 WIRING_DOCS = ROOT / "docs/wiring"
 OUT = WIRING_DOCS / "LCOS_Layout_Inventory_v86.xlsx"
-SOURCES = railroad.Sources.under()  # the data files, read through hartlib.railroad
+SOURCES = railroad.Sources.under()  # the data files, read through hartlib.layout.railroad
 DEVICE_MAP = devices.MASTER
 NODES = SOURCES.lcos_nodes
 
@@ -186,13 +186,13 @@ DIGICON_COLUMNS = [
 
 
 def read_device_rows(path: Path = DEVICE_MAP) -> list[dict]:
-    """Every level's rows of the master in the device-map form (hartlib.devices.device_map_lines), values stripped:
+    """Every level's rows of the master in the device-map form (hartlib.layout.devices.device_map_lines), values stripped:
     the ports are read from each row's wiring text (its comment)."""
     return [{c: v.strip() for c, v in r.items()} for _line, r in devices.device_map_lines(("1", "2", "3"), path)]
 
 
 def read_node_rows(path: Path = NODES) -> list[dict]:
-    """Every row of the node file as text cells (level, area, node, source), read by hartlib.railroad.read_lcos_nodes,
+    """Every row of the node file as text cells (level, area, node, source), read by hartlib.layout.railroad.read_lcos_nodes,
     which stops (FactsError) on a level that is not 1, 2 or 3, a node given twice or a row with no area."""
     return [
         {"level": str(n.level), "area": n.area, "node": str(n.node), "source": n.source}
@@ -247,7 +247,7 @@ class Node:
 
 def spare_rows(path: Path | None = None) -> list[dict]:
     """Staging's spare detector inputs (wiring.csv detectors with no block) as occupancy rows: they have a sensor in
-    JMRI but no block, and the device-map form leaves them out (hartlib.devices.OUT_OF_MAPS)."""
+    JMRI but no block, and the device-map form leaves them out (hartlib.layout.devices.OUT_OF_MAPS)."""
     return [
         dict(
             layer="occupancy",
@@ -266,7 +266,7 @@ def spare_rows(path: Path | None = None) -> list[dict]:
 
 
 def lamp_names(wired: list[dict]) -> dict[str, str]:
-    """{port id: lamp name} of the Digicon heads as wired (hartlib.wiring.digicon_rows: "Head 6LB R", "Head 24RA T R"), so DNOU8 and the
+    """{port id: lamp name} of the Digicon heads as wired (hartlib.layout.wiring.digicon_rows: "Head 6LB R", "Head 24RA T R"), so DNOU8 and the
     DigiconSignals sheet name a staging lamp the same."""
     return {r["port_id"]: r["user_name"] for r in wired if r.get("port_id") and r.get("user_name")}
 
@@ -725,7 +725,7 @@ def digicon_sheet(wb: Workbook, wired: list[dict], heads: list[dict]) -> None:
 
 
 def workbook() -> Workbook:
-    """The inventory workbook in memory, built from the wiring model (the device master, hartlib.wiring's wiring.csv,
+    """The inventory workbook in memory, built from the wiring model (the device master, hartlib.layout.wiring's wiring.csv,
     the node file and the head plan): v86 is this saved, and build_wiring_json.py and create_wiring_schematic_ppt.py
     read their sheets from it, not from the file."""
     rows = read_device_rows()

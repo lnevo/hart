@@ -8,10 +8,10 @@
 Each row is keyed by its block's level and device ID: a length worked out for a block by its
 name finds its row through the device master, and the file holds no name, so a rename in devices_field.csv changes no
 row. This is the plan file's one writer; the lengths speed matching measured sit in block_lengths_measured.csv beside
-it (infer_block_lengths.py, hartlib.block_lengths; ADR-039 lane L8).
+it (infer_block_lengths.py, hartlib.layout.block_lengths; ADR-039 lane L8).
 
 The plan length serves the schematic, the Layout Editor panel and the signal rules on every level; JMRI's block length
-is the operating length, a measured one where speed matching found it, else this (hartlib.block_lengths).
+is the operating length, a measured one where speed matching found it, else this (hartlib.layout.block_lengths).
 
 - An OS block takes its turnout's length: from the points to the frog end of the plan part at its switch
   (one part per OS block; a crossover half is its own part), measured between the part's end points in parts.json

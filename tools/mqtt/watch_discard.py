@@ -12,7 +12,7 @@ Each line says whether the message was already stored on the broker when the wat
 bit only on stored messages it hands to a new subscriber, so that bit tells the two apart; it
 does not say how the writer published (JMRI retains every one).
 
-Broker: HART_MQTT_BROKER (hartlib.hosts), default the Pi. Subscribes only; never publishes.
+Broker: HART_MQTT_BROKER (hartlib.control.hosts), default the Pi. Subscribes only; never publishes.
 """
 
 from __future__ import annotations

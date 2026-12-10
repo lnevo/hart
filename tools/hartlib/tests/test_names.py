@@ -1,4 +1,4 @@
-"""hartlib.names: devices.csv's dcc column goes back into the JMRI comment where it was."""
+"""hartlib.layout.names: devices.csv's dcc column goes back into the JMRI comment where it was."""
 
 import re
 import sys

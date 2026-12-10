@@ -1,18 +1,18 @@
 """The device map's row makers, one for every level: the generator makes each device's row
 from the plan, then the owner's values in devices_field.csv go over it (owner_over), the same way on every level.
 
-- device_row: one device-map row (the old form, its comment split later by hartlib.devices.master_row) with the
+- device_row: one device-map row (the old form, its comment split later by hartlib.layout.devices.master_row) with the
   role and device ID its caller gives; no role is read off a name.
 - switch_device_rows: a switch's turnout, its LCC alias and its two feedback rows, given where each is wired (main
   and upper: the rule's proposal or wiring.csv's frozen row, build_device_map.build; staging: wiring.csv as built,
   device_map_staging.staging_wired_rows).
-- owner_over: a generated master row with its field row's cells over it (hartlib.devices.FIELD_COLUMNS), its
+- owner_over: a generated master row with its field row's cells over it (hartlib.layout.devices.FIELD_COLUMNS), its
   description written again; a row with no field row is returned as it is.
-- bean_cells: a main or upper row's start and bean_comment, what hartlib.tables_build.master_beans puts on the
+- bean_cells: a main or upper row's start and bean_comment, what hartlib.layout.tables_build.master_beans puts on the
   row's bean, in staging's form.
 
 What stays per level is where the wiring comes from and which JMRI name a device has: staging's devices are bound
-to their LCOS addresses, main and upper's to the virtual names (hartlib.level_devices) until their plant is wired.
+to their LCOS addresses, main and upper's to the virtual names (hartlib.layout.level_devices) until their plant is wired.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ UNWIRED = Wired("", "", "")  # no system name, node or wiring text
 
 
 def device_row(device: Device, wired: Wired = UNWIRED, notes: str = "", **facts: str) -> DeviceMapRow:
-    """The row of `device` (its role, hartlib.devices.ROLES, and ID, hartlib.device_ids, as its caller gives them; no
+    """The row of `device` (its role, hartlib.layout.devices.ROLES, and ID, hartlib.layout.device_ids, as its caller gives them; no
     role is read off a name), wired as `wired` says; `facts` the fact columns (railroad.DEVICE_FACTS), each empty when
     not given. MapError on a fact column that is not one."""
     unknown = sorted(set(facts) - set(railroad.DEVICE_FACTS))
@@ -109,7 +109,7 @@ class SwitchSpec(NamedTuple):
 
 def switch_shape(jmri: str, dcc: int | str) -> tuple[str, bool]:
     """(the LCC alias's jmri_name, whether the feedback rows are JMRI sensors) of a switch whose turnout has JMRI name
-    `jmri`, by that name's assignment (hartlib.devices.assignment_of), not by its level: a
+    `jmri`, by that name's assignment (hartlib.layout.devices.assignment_of), not by its level: a
     field turnout's alias is a JMRI turnout of its own (MTT<dcc>, none without a DCC address) and its feedback rows
     are sensors of their own system names (TWOSENSOR feedback), as staging's are; a virtual turnout's alias names the
     turnout's bean (it gives none) and its feedback rows have no JMRI name (DIRECT feedback), as main and upper's are
@@ -149,9 +149,9 @@ def switch_device_rows(
 
 def owner_over(row: Mapping[str, str], field: Mapping[str, str] | None) -> MasterCells:
     """Generated master row `row` with the owner's values over it: each non-empty cell of its field row
-    (devices_field.csv, hartlib.devices.FIELD_COLUMNS) replaces the generated one, as hartlib.devices.merge does, so
+    (devices_field.csv, hartlib.layout.devices.FIELD_COLUMNS) replaces the generated one, as hartlib.layout.devices.merge does, so
     the builder gives what readers will see (a user name included: the owner's name is the device's on every level).
-    A jmri_comment with hartlib.devices.OCCUPANCY_MARK is the builder's to fill: the generated cell stands when it
+    A jmri_comment with hartlib.layout.devices.OCCUPANCY_MARK is the builder's to fill: the generated cell stands when it
     is already the field text with the mark filled (as devices.merge takes it), else the field text is taken as it is
     for the caller to fill (staging_rows' wire_block). A field jmri_name with no field assignment sets the
     assignment its name gives (devices.assignment_of: a swap is that one cell, ADR-028). The description is written again from the result
@@ -224,7 +224,7 @@ def swapped(
 def mast_on_heads(mast: Mapping[str, str], heads: Mapping[Key, Mapping[str, str]]) -> Mapping[str, str]:
     """Master row `mast` standing on its heads' JMRI names when one of them is a field head (a head swapped in by its
     own row, its assignment field): each head of its SignalHeadSignalMast name is found by ID, its mast's ID and its
-    place (hartlib.device_ids.head_place, top first), in `heads` ({(level, id): row}), and takes that row's
+    place (hartlib.layout.device_ids.head_place, top first), in `heads` ({(level, id): row}), and takes that row's
     jmri_name; the assignment is the new name's and the description written again. A mast with no field head, a
     hidden (IF$vsm) mast, or one whose heads are not all rows of `heads`, as it is."""
     m = SHSM.fullmatch(mast["jmri_name"])
@@ -269,7 +269,7 @@ def makes_bean(r: Mapping[str, str]) -> bool:
 def bean_cells(rows: Sequence[Mapping[str, str]], thrown: frozenset[str] = frozenset()) -> list[MasterCells]:
     """`rows` (master rows, the owner's values over them) with each main and upper row whose bean takes its comment
     from the row (makes_bean) given its start and bean_comment; every other row as it is, its two cells emptied.
-    hartlib.tables_build.master_beans makes the bean from them. The comments are in staging's form: the parts joined
+    hartlib.layout.tables_build.master_beans makes the bean from them. The comments are in staging's form: the parts joined
     by " | ", the place first (the row's jmri_comment, as on staging's masts and blocks), a block's detector first,
     and a bean no field device drives says so (level_devices.VIRTUAL_NOTE, as a staging head on an internal name
     does), then the planned physical device, a draft (level_devices.planned_note):

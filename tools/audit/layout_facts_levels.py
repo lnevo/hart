@@ -45,12 +45,12 @@ def check_data(switches: dict[int, facts.Switch], data: Path, r: Report) -> None
 
 def protected_blocks(path: Path = MASTS) -> dict[str, str]:
     """Mast -> the block it protects (";" between several), from the staging masts (schematic/masts.csv's base level
-    rows, hartlib.railroad.read_masts)."""
+    rows, hartlib.layout.railroad.read_masts)."""
     return {m.mast: ";".join(m.protects) for m in railroad.read_masts(path, levels=STAGING_LEVELS) if m.protects}
 
 
 def staging_mast_rows(path: Path = MASTS) -> list[dict]:
-    """masts.csv's base level (staging) rows (hartlib.level_masts.read, which checks the file)."""
+    """masts.csv's base level (staging) rows (hartlib.layout.level_masts.read, which checks the file)."""
     return level_masts.read(path, levels=STAGING_LEVELS)
 
 

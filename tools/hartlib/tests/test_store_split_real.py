@@ -1,4 +1,4 @@
-"""hartlib.store_split on this checkout's real tables.xml, tables_template.xml and device master: Stores made from
+"""hartlib.layout.store_split on this checkout's real tables.xml, tables_template.xml and device master: Stores made from
 the real tables by known edits, and the kind of item each edit gives. test_store_split.py covers the rules on small
 tables; this file checks that they hold on the real file's sections, names and rows.
 

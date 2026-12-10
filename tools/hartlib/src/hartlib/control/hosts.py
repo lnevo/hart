@@ -103,7 +103,7 @@ def _defaults() -> dict[str, str]:
     """tools/env/defaults.env, the one copy of the defaults load_env.sh also reads."""
     values = read_env_file(DEFAULTS_FILE)
     if not values:
-        raise SystemExit(f"hartlib.hosts: cannot read the host defaults in {DEFAULTS_FILE}")
+        raise SystemExit(f"hartlib.control.hosts: cannot read the host defaults in {DEFAULTS_FILE}")
     return dict(values)
 
 
@@ -112,7 +112,7 @@ def default(name: str) -> str:
     value = _defaults().get(name, "")
     if not value:
         raise SystemExit(
-            f"hartlib.hosts: {name} is not set and has no default in {DEFAULTS_FILE}; "
+            f"hartlib.control.hosts: {name} is not set and has no default in {DEFAULTS_FILE}; "
             "put it in tools/env/hart.env (hart.env.example lists it) or the environment"
         )
     return value

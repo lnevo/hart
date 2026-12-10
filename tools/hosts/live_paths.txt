@@ -10,7 +10,7 @@
 # (build_mimic_web.py reads the CSVs and hartlib below; publish_live.py --build-page reads its
 # own folder and the roster photos). The tests run both builders and fail if one opens or
 # imports a repo file this list does not cover.
-# Paths of a parked feature (hartlib.parked.shipped_dirs / shipped_jython) are listed too;
+# Paths of a parked feature (hartlib.layout.parked.shipped_dirs / shipped_jython) are listed too;
 # the reader leaves them out while the feature is parked, as the deploy does.
 
 jmri/layouts/hart/output/tables.xml

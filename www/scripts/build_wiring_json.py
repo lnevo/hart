@@ -2,7 +2,7 @@
 """Build the public wiring viewer data (behind/wiring.html) from the wiring model.
 
 Reads the LCOS inventory's sheets as tools/wiring/write_inventory.py builds them in memory from the wiring model
-(the device master, hartlib.wiring's wiring.csv, lcos_nodes.csv and signal_head_plan.csv), the same sheets it saves
+(the device master, hartlib.layout.wiring's wiring.csv, lcos_nodes.csv and signal_head_plan.csv), the same sheets it saves
 as LCOS_Layout_Inventory_v86.xlsx. The workbook file is an output only: this script never opens it (ADR-039). It
 writes:
 

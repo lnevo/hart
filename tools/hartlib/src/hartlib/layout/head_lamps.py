@@ -84,7 +84,7 @@ def pins(lit: Iterable[Lamp]) -> int:
 
 def coordinated(snap: Mapping[str, Any]) -> set[str]:
     """The masts with a pair stored disabled: the twin's tables disable only the pairs of the masts signal_coordinator
-    runs (hartlib.tables_sml.disable_digicon)."""
+    runs (hartlib.layout.tables_sml.disable_digicon)."""
     return {p["source"] for p in snap["pairs"] if not p.get("enabled", True)}
 
 

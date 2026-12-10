@@ -9,8 +9,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple, NotRequired, TypedDict
 
-from hartlib import tables
-from hartlib.errors import HartlibError
+from hartlib.core.errors import HartlibError
+from hartlib.layout import tables
 
 Point = tuple[float, float]
 

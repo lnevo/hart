@@ -5,8 +5,8 @@ A copy of the device master gets two field rows, as the owner would add them, an
 108LA's heads, Head 108LA Top (mast:107:B:west:top) and Head 108LA Bottom (mast:107:B:west:bottom), each with
 assignment field and jmri_name and system_name its planned head (IH3332, IH3333). Then, over the copy: the device map
 (build_device_map.master_outputs), masts.csv (build_masts.build, to a temporary file), the beans
-(hartlib.tables_build.base, to a temporary tables file), the railroad check, the device-master check, the Digicon
-heads (hartlib.wiring.digicon_rows, hartlib.tables_sml.digicon_masts) and the CATS desks. The mast follows its
+(hartlib.layout.tables_build.base, to a temporary tables file), the railroad check, the device-master check, the Digicon
+heads (hartlib.layout.wiring.digicon_rows, hartlib.layout.tables_sml.digicon_masts) and the CATS desks. The mast follows its
 heads (device_map_rows.mast_on_heads) onto IH3332 and IH3333, masts.csv's check takes the swapped heads by the row
 (level_masts.read), and the heads are Digicon heads by their rows' assignment; every other row, bean and desk is as
 committed. Runs over the committed drawing (needs the plugin; skipped without it, failing with SCHEMATIC_REQUIRED=1).

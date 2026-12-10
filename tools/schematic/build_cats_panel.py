@@ -32,7 +32,7 @@ detector: the plugin's `corners` binding, which opens a row between its tracks o
 control-point masts (masts.csv, on virtual heads) are drawn and bound as staging's are: each on the track
 it faces at the switch it protects (level_signals), its CATS template the one staging's masts of its appearance type
 take. Every main and upper desk block is bound to its virtual occupancy sensor (the device map's jmri_name,
-IS:HART:C3:B:<block key>, hartlib.level_devices), as OCCUPIEDSPEC / UNOCCUPIEDSPEC (the physical plant is a draft,
+IS:HART:C3:B:<block key>, hartlib.layout.level_devices), as OCCUPIEDSPEC / UNOCCUPIEDSPEC (the physical plant is a draft,
 swapped in later by the device map alone); the planned detector, when the
 map has one, is kept in the bindings as _planned_occupied / _planned_unoccupied for the record and is not on the
 panel. The middle of 225's X, a desk-only block, has no sensor. Each helix track is one desk
@@ -42,7 +42,7 @@ Track Helix Inner: its virtual sensor), the staging device map naming the same b
 Anything else without a JMRI block, an ambiguous track, or a fact that disagrees with the drawing stops the run.
 The sheet is built once and tables.xml read once; bindings and panels come from the same plugin code.
 The IOSPEC, STATION and SECSIGNAL conventions are the hand-wired desks' (cats_turnout_io.py, digicon_lib.py,
-hartlib.cats). The header (fonts, counters, signal templates, train, job and crew stores, colours,
+hartlib.layout.cats). The header (fonts, counters, signal templates, train, job and crew stores, colours,
 OPERATIONS, JMRI names) and the publication plate come from cats/data/generated_desk_header.xml, frozen from the
 live desk; the ABS twin turns every CTC block ABS and says DS-ABS / ABS DIGICON on its plate, as the
 hand-wired ABS desk did. Inputs and plugin are the same as tools/schematic/publish_draft.py (SCHEMATIC_PLUGIN for
@@ -313,7 +313,7 @@ def check_desk_faults(cats: ModuleType, P: object, fit: Cells) -> None:
 
 
 def desk_plates() -> list[tuple[str, tuple[str, ...]]]:
-    """[(station, its switches)] of stations.csv's desk_plate rows (hartlib.railroad_facts.read_stations): the control
+    """[(station, its switches)] of stations.csv's desk_plate rows (hartlib.layout.railroad_facts.read_stations): the control
     point plates both desks carry (Brick, Plane, Barn, East End, Princess, as the hand-built desk)."""
     from hartlib.layout import railroad_facts
     from hartlib.core import errors

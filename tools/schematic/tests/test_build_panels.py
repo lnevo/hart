@@ -121,7 +121,7 @@ class Manifest(unittest.TestCase):
         self.assertEqual(full[-1].name, "approved-live")
 
     def test_the_masts_step_only_reads_the_device_master(self):
-        # build_masts.py writes masts.csv alone (hartlib.devices.WRITERS)
+        # build_masts.py writes masts.csv alone (hartlib.layout.devices.WRITERS)
         from hartlib.layout import devices
 
         masts = next(s for s in M.panel_steps() if s.name == "masts")

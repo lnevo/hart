@@ -19,7 +19,7 @@ Ext is the lap reference block and is missing from some laps; for those laps the
 other blocks' shares are scaled by (1 - the median East Ext share).
 
 The result is the block's measured length: a row of block_lengths_measured.csv (its measured_in, the
-run and the date), which sits over the plan length in block_lengths.csv (hartlib.block_lengths). Each
+run and the date), which sits over the plan length in block_lengths.csv (hartlib.layout.block_lengths). Each
 detector is one block (the hidden yard throats are gone, 2026-11-20).
 
 Usage:

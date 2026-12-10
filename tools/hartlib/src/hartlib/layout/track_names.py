@@ -11,12 +11,12 @@ ID, and how they reach the schematic plugin.
     track_names.pref_section(sheet, section)       a preferences section with its track keys' IDs named
     track_names.pref_problems(section)             why a hand preferences section names a track (a check)
 
-The owner names a track in devices_field.csv: a block row with an `id` (hartlib.device_ids.block_id, "block:17C-29C")
+The owner names a track in devices_field.csv: a block row with an `id` (hartlib.layout.device_ids.block_id, "block:17C-29C")
 and its user name ("Track S-1"). That row is the only place the name is kept. plan_overrides.json holds no track
 name: its `end` edit says what each track end is ([switch, leg, kind, to]: a bumper, or the helix and the level it
 climbs to), `left_end` is the ID of the track drawn at the left end and main_upper's `helix` map gives each helix
 top switch the ID of its staging helix track (block:39B-helix); the plugin's `name` edit, the names in its `end` edit,
-its `left_end` and its `helix` names are made here from the store, when hartlib.layer_files.view writes the folder the
+its `left_end` and its `helix` names are made here from the store, when hartlib.layout.layer_files.view writes the folder the
 plugin reads. A renamed track is one edited user name; nothing in plan_overrides.json changes.
 
 A block ID comes from the plan: each end of its track is the switch label (after the `relabel` edit) and leg it ends
@@ -35,8 +35,8 @@ staging_device_map.check_helix take a drawn strand's track name from piece_names
 missing devices_field.csv or plan graph stops (a test whose copy holds only the layer files calls repo_inputs).
 
 preferences.json and stations.csv name tracks by block ID too: the preferences' track keys
-(_map_pref_tracks) are named in the merged view (hartlib.layer_files.merged, so the plugin's folder holds names), and
-stations.csv's `tracks` cell by hartlib.railroad_facts.station_tracks; both through names_by_id.
+(_map_pref_tracks) are named in the merged view (hartlib.layout.layer_files.merged, so the plugin's folder holds names), and
+stations.csv's `tracks` cell by hartlib.layout.railroad_facts.station_tracks; both through names_by_id.
 
 TrackNameError names the file and row: an owner ID no plan track has, a name on part of a piece (":1/2"), a run whose
 pieces are not all named, a `name` edit or a five-item `end` entry left in plan_overrides.json.
@@ -60,7 +60,7 @@ TrackFn = Callable[[Any, str, str], Any]  # _map_pref_tracks' fn(value, form, wh
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 PLAN_GRAPHS = {"staging": "inputs/staging.json", "main_upper": "inputs/main.json"}  # sheet -> its plan graph
-FIELD_FILE = "devices_field.csv"  # beside the schematic folder (hartlib.devices.FIELD_FILE)
+FIELD_FILE = "devices_field.csv"  # beside the schematic folder (hartlib.layout.devices.FIELD_FILE)
 NAME_MAIN = "name_main"  # plan_generated.json: the runs of the staging main lines
 TRACK_PREFIX = "Track "
 _STRAND = re.compile(r"(?P<run>[^#:+]+)(?:#(?P<piece>\d+))?(?::(?P<k>\d+)/(?P<n>\d+))?")
@@ -123,7 +123,7 @@ def _beside(data: Path, rel: str, what: str) -> Path:
     if not p.exists():
         raise TrackNameError(
             f"{what} {p} is missing (the name store reads the plan graphs in the schematic folder it "
-            f"is given and {FIELD_FILE} beside it; a test's copy: hartlib.track_names.repo_inputs)"
+            f"is given and {FIELD_FILE} beside it; a test's copy: hartlib.layout.track_names.repo_inputs)"
         )
     return p
 
@@ -538,7 +538,7 @@ def names_by_id(
 
     The generated names are the device-map step's output: a step before it reads the last build's, which can only
     differ for a block whose generated name changed, and none of those steps reads the keys that hold such names
-    (the Layout Editor's label options); hartlib.layer_files.unnamed_preferences, which the device-master check
+    (the Layout Editor's label options); hartlib.layout.layer_files.unnamed_preferences, which the device-master check
     runs after device-map, stops on an ID still unnamed."""
     from . import devices  # devices imports railroad_facts, which imports layer_files and so this
 

@@ -1,4 +1,4 @@
-"""hartlib.level_devices: the main and upper virtual names come from each device's own name alone."""
+"""hartlib.layout.level_devices: the main and upper virtual names come from each device's own name alone."""
 
 import sys
 import unittest

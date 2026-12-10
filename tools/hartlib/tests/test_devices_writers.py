@@ -1,4 +1,4 @@
-"""hartlib.devices: the writers' rules, row forms, writers and nits: wiki/decisions/ADR-039-data-masters-in-git.md"""
+"""hartlib.layout.devices: the writers' rules, row forms, writers and nits: wiki/decisions/ADR-039-data-masters-in-git.md"""
 
 from __future__ import annotations
 

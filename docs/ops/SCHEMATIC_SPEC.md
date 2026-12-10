@@ -22,7 +22,7 @@ Every step writes a file the next one reads. Layers 1 and 3 are data files; laye
 
 ## Layer 1: plan overrides
 
-Facts about the railroad. They override the plan, and every output uses them (schematic, CATS, station pages, Layout Editor). One file, `plan_overrides.json`, with a section per plan group (`staging`, `main_upper`) and `"_sections": true` (schematic-maps 0.1.49; hart reads and writes it through `hartlib.layer_files`).
+Facts about the railroad. They override the plan, and every output uses them (schematic, CATS, station pages, Layout Editor). One file, `plan_overrides.json`, with a section per plan group (`staging`, `main_upper`) and `"_sections": true` (schematic-maps 0.1.49; hart reads and writes it through `hartlib.layout.layer_files`).
 
 ```json
 {

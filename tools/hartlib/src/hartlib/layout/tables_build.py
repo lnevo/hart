@@ -120,7 +120,7 @@ def read_template(path: Path = TEMPLATE) -> tables.Tables:
     if doc.prolog != PROLOG or doc.epilog != EPILOG:
         raise TablesBuildError(
             f"{where}: the declaration and stylesheet lines, or the final newline, are not the "
-            "fixed envelope (hartlib.tables_normal.PROLOG, EPILOG)"
+            "fixed envelope (hartlib.layout.tables_normal.PROLOG, EPILOG)"
         )
     if doc.root.tag != "layout-config" or dict(doc.root.attrib) != ROOT_ATTRS:
         raise TablesBuildError(f"{where}: the root is not <layout-config> with the schema attributes")
@@ -135,7 +135,7 @@ def read_template(path: Path = TEMPLATE) -> tables.Tables:
             f"order (got {', '.join(t for t, _ in got)})"
         )
     # A section outside SECTIONS is one the owner made in PanelPro (a Route table, say) that a Store split kept
-    # (hartlib.store_split); it stays where the Store had it. Never a second copy of a known one, a panel or the
+    # (hartlib.layout.store_split); it stays where the Store had it. Never a second copy of a known one, a panel or the
     # file history.
     extra = [k for k in got if k not in SECTIONS]
     bad = sorted(
@@ -223,7 +223,7 @@ def mast_places(rows: Iterable[Mapping[str, str]]) -> dict[str, str]:
 
 def bean_comment(r: Mapping[str, str], places: Mapping[str, str] | None = None) -> str:
     """The JMRI comment of a master row, from its wiring columns: the device-map comment (jmri_comment, else the
-    wiring text with a field turnout's DCC group, hartlib.devices.device_map_row), and for a staging head on an
+    wiring text with a field turnout's DCC group, hartlib.layout.devices.device_map_row), and for a staging head on an
     internal name VIRTUAL_HEAD_NOTE after it. A wired head reads its mast's place first ("Plane | Switch 5 | Node:
     4 ..."; `places`, mast_places), a mast its direction after its place (with_direction), a block its detector
     first (occupancy_first). TablesBuildError when the row gives no comment."""
@@ -353,10 +353,10 @@ def alias_is_turnout(r: Mapping[str, str], by_id: Mapping[str, Mapping[str, str]
 
 
 def start_actions(rows: Iterable[Mapping[str, str]]) -> list[ET.Element]:
-    """The startup actions of the rows with a start (hartlib.devices.START): one ActionSensor per detector, then one
+    """The startup actions of the rows with a start (hartlib.layout.devices.START): one ActionSensor per detector, then one
     ActionTurnout per turnout, each group in name order, as the main and upper LogixNG holds them. Only a virtual
     bean is set: a field device reports its own state. TablesBuildError on a start on a row that is not a virtual
-    detector or turnout, or on a bean the startup LogixNG has no action name for (hartlib.level_devices.clear_action,
+    detector or turnout, or on a bean the startup LogixNG has no action name for (hartlib.layout.level_devices.clear_action,
     turnout_action)."""
     groups: dict[str, list[tuple[str, str, str]]] = {"occupancy": [], "turnout": []}
     bad = []

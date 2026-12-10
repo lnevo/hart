@@ -43,7 +43,7 @@ def cell_edges(tracks: list[str]) -> list[str]:
 
 def load_disciplines(devices_path: Path | None = None) -> dict[str, str]:
     """{block name: CATS discipline} of the block rows of the device master (`devices_path`, its generated file;
-    default the repo's) with a cats_discipline (hartlib.occupancy_bindings). YARD, which CATS does not know, is
+    default the repo's) with a cats_discipline (hartlib.layout.occupancy_bindings). YARD, which CATS does not know, is
     written as CTC."""
     out: dict[str, str] = {}
     for row in occupancy_bindings.rows(devices_path):

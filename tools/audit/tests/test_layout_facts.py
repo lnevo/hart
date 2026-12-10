@@ -281,7 +281,7 @@ class LayoutFactsTest(unittest.TestCase):
                 if not line.startswith("st:engine-house,1,Engine House,")
             )
         )
-        # the copy's master reads its cp cells by the copy's lists (hartlib.places.lists_beside), so the load stops
+        # the copy's master reads its cp cells by the copy's lists (hartlib.layout.places.lists_beside), so the load stops
         # on the id no row of them has, naming the file and line
         with self.assertRaisesRegex(
             devices.DevicesError,

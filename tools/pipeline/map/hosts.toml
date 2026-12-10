@@ -324,7 +324,7 @@ label = "patch_jmri_startup.py"
 kind = "generator"
 status = "live"
 path = "cats/scripts/patch_jmri_startup.py"
-desc = "Adds or removes a Start Up script entry in a JMRI profile (hartlib.jmri_profile), used by the deploy to register the shipped jython."
+desc = "Adds or removes a Start Up script entry in a JMRI profile (hartlib.control.jmri_profile), used by the deploy to register the shipped jython."
 links = [
   { to = "host:panelpro", label = "Start Up scripts" },
   { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },
@@ -337,7 +337,7 @@ label = "panel_window_sizes.py"
 kind = "generator"
 status = "live"
 path = "tools/hosts/panel_window_sizes.py"
-desc = "Sets each Layout Editor panel window size a JMRI profile remembers (user-interface.xml) to the size tables.xml gives it (hartlib.jmri_profile); every Pi and Windows deploy runs it after installing tables.xml, with JMRI closed."
+desc = "Sets each Layout Editor panel window size a JMRI profile remembers (user-interface.xml) to the size tables.xml gives it (hartlib.control.jmri_profile); every Pi and Windows deploy runs it after installing tables.xml, with JMRI closed."
 links = [
   { to = "jmri/layouts/hart/output/tables.xml", label = "reads" },
   { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },

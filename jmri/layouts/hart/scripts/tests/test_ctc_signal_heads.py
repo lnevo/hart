@@ -20,7 +20,7 @@ TABLES = SCRIPTS.parent / "output" / "tables.xml"
 GUI = SCRIPTS.parent / "ctc" / "GUIObjects.xml"
 from hartlib.layout import parked  # noqa: E402
 
-# the tables with the USS CTC machine put back while it is parked (hartlib.parked): its panel and code buttons stay
+# the tables with the USS CTC machine put back while it is parked (hartlib.layout.parked): its panel and code buttons stay
 # checked against the active masts and heads in the parked file
 USS_TABLES = parked.with_parked_file({"uss"}, TABLES)
 
@@ -72,7 +72,7 @@ class CtcSignalHeadsTest(unittest.TestCase):
     def test_icon_kind_follows_mast_head_count(self) -> None:
         """d1 (head icon) only for one-head masts, on that head; h2 (mast icon) only for two-head masts."""
         self.skipTest(
-            "USS CTC is parked (hartlib.parked); its SIGNALS predate the ADR-024 staging masts "
+            "USS CTC is parked (hartlib.layout.parked); its SIGNALS predate the ADR-024 staging masts "
             "(Mast 67/68, head counts, 8L/40L letters) and are redrawn on unpark (docs/parked/UNPARK.md)"
         )
         masts = mast_heads()
@@ -97,7 +97,7 @@ class CtcSignalHeadsTest(unittest.TestCase):
 
     def test_icons_are_drawn_and_face_as_on_the_live_desks(self) -> None:
         self.skipTest(
-            "USS CTC is parked (hartlib.parked); its SIGNALS predate the ADR-024 staging masts "
+            "USS CTC is parked (hartlib.layout.parked); its SIGNALS predate the ADR-024 staging masts "
             "(Mast 67/68, head counts, 8L/40L letters) and are redrawn on unpark (docs/parked/UNPARK.md)"
         )
         for desk in DESKS:

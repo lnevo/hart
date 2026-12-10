@@ -24,7 +24,7 @@ def cp(name, level, *switches):
 
 
 def rows():
-    """The main and upper rows the builder wrote into the master (hartlib.devices.device_map_lines)."""
+    """The main and upper rows the builder wrote into the master (hartlib.layout.devices.device_map_lines)."""
     return [r for _n, r in BD.devices.device_map_lines(("2", "3"), BD.OUT)]
 
 

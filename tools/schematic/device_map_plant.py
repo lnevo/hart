@@ -53,7 +53,7 @@ PIN_RE = re.compile(r"^Node: (\d+) (Turnout|Signal|Sensor|Block): (\d+)$")
 
 
 def block_sensor(block: str) -> str:
-    """The virtual occupancy sensor of a main or upper block (hartlib.level_devices.block_sensor); MapError on a
+    """The virtual occupancy sensor of a main or upper block (hartlib.layout.level_devices.block_sensor); MapError on a
     name that gives no clean key."""
     try:
         return level_devices.block_sensor(block)

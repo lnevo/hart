@@ -52,7 +52,7 @@ MINI = """<layout-config><blocks>
 </blocks></layout-config>"""
 
 
-# the name store's answer for MINI's blocks ({(level, id): user name}, as hartlib.devices.user_names gives it)
+# the name store's answer for MINI's blocks ({(level, id): user name}, as hartlib.layout.devices.user_names gives it)
 NAMES = {
     ("1", "block:A"): "Track A",
     ("1", "os:2"): "OS Switch 2",

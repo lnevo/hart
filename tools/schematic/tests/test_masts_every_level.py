@@ -1,6 +1,6 @@
 """The masts of every level, pinned mast by mast (archive/history/wiki/projects/level-unification-handoff.md, Masts). Two views:
 
-- the committed mast file (masts.csv, every level with its `level` column: hartlib.level_masts.FIELDS), read as plain CSV,
+- the committed mast file (masts.csv, every level with its `level` column: hartlib.layout.level_masts.FIELDS), read as plain CSV,
   so the pins do not depend on how the device maps are laid out;
 - the one mast process's own output over the committed plan, under RepoReadOnly: build_masts.build() (staging's
   masts by device_map_masts, with the owner's names) for staging and build_device_map.plan_masts (mast_plan.plan, the

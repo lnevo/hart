@@ -1,7 +1,7 @@
 """polish_hart_layout_editor.py: the Stage 1 repair of the generated Layout Editor panel (Dispatcher System, parked).
 
 The fixture is this checkout's tables with the Dispatcher System put back from the parked file
-(hartlib.parked.with_parked) and a Stage 1 occupancy lamp at its computed spot on each sensor the parked staging lamps
+(hartlib.layout.parked.with_parked) and a Stage 1 occupancy lamp at its computed spot on each sensor the parked staging lamps
 show (jmri/layouts/hart/parked/staging_panel_lamps.json): the generated panel as it stands once the Dispatcher System
 is unparked. Stage 1 then deletes and re-adds the lamps and block
 contents labels at its own spots; the repair puts them back.

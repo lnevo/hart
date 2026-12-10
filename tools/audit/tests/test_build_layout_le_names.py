@@ -37,7 +37,7 @@ class PagePreferences(unittest.TestCase):
 
 
 class FactsReaders(unittest.TestCase):
-    """The build reads switches.csv and the main and upper device map through hartlib.railroad (le_common): the same
+    """The build reads switches.csv and the main and upper device map through hartlib.layout.railroad (le_common): the same
     facts, and a file it cannot read stops the build with a BuildError naming the file and row, not a traceback."""
 
     def setUp(self) -> None:
@@ -137,7 +137,7 @@ class DeviceNames(unittest.TestCase):
 
     def test_an_owners_name_is_free_of_the_generated_form(self) -> None:
         """Naming-layers step 13: a main turnout the owner names "Switch Coal" in the field file reaches the drawing
-        by its id; the name form holds only generated names, as hartlib.railroad.check_virtual_names does."""
+        by its id; the name form holds only generated names, as hartlib.layout.railroad.check_virtual_names does."""
         import csv
         import shutil
         from hartlib.layout import devices

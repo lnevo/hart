@@ -235,7 +235,7 @@ def _name_halves(out: Bands, keys: drawing_keys.Keys, bl: ModuleType) -> None:
 
 
 def drawn_keys(device: DeviceMap | None = None) -> drawing_keys.Keys:
-    """The main and upper drawing keys (hartlib.drawing_keys: each schematic piece's device by ID, named from the
+    """The main and upper drawing keys (hartlib.layout.drawing_keys: each schematic piece's device by ID, named from the
     merged view, the name store) of the master `device` was read from (a Facts.device; None: the committed master).
     CatsPanelError on a device made in memory (no path: its rows hold no parts and no ids, so the desk would mix it with
     the committed master), and naming the file on keys that do not read as one device per piece. A device map's
@@ -266,7 +266,7 @@ _DRAWN_KEYS: dict[Path, tuple[str, drawing_keys.Keys]] = {}  # master path -> (c
 
 
 def _master_state(path: Path) -> MasterState:
-    """The master at `path` and a SHA-256 of the name and bytes of each file of it (the two files hartlib.devices
+    """The master at `path` and a SHA-256 of the name and bytes of each file of it (the two files hartlib.layout.devices
     merges, in the master's folder): a key that changes when either file's content does, whatever its size or time."""
     digest = hashlib.sha256()
     for f in (path.parent / name for name in (devices.FIELD_FILE, devices.GENERATED_FILE)):
@@ -306,7 +306,7 @@ def device_name(bands: Bands, cats: ModuleType, keys: Iterable[BlockKey], F: Fac
     """The device map's name of the main or upper block made of block keys `keys`: the OS block of switch N for an
     OS block (a crossover's halves are one block; switches whose OS blocks the plugin merges over a track too short
     to part them take the lowest number, logged), else the device map track that holds the block's schematic tracks.
-    Each is found by its drawing key through the one reader (drawn_keys, hartlib.drawing_keys: by device ID, so the
+    Each is found by its drawing key through the one reader (drawn_keys, hartlib.layout.drawing_keys: by device ID, so the
     name is the name store's), not by a row's own cells."""
     named = block_names(F.device, parts=False)  # {drawing key: its block's name}
     labels = sorted({cats.label_of(bands, k) for k in keys if k[0] == "os"} - {""}, key=bdm.natural)

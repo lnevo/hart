@@ -1,4 +1,4 @@
-"""The store split's items and who owns them (hartlib.store_split): the Store, the repo's tables, the base and the
+"""The store split's items and who owns them (hartlib.layout.store_split): the Store, the repo's tables, the base and the
 template parsed, normalised and indexed item by item (index), the words for an item and a change (label,
 change_text), and what claims an item the Store added (claimed_by). Every failure is a SplitError."""
 
@@ -334,7 +334,7 @@ def claimed_name(key: BeanKey, el: ET.Element, rows: Iterable[Mapping[str, str]]
     names = [n for n in (key.name, tables.user_name(el)) if n]
     for name in names:
         if name.startswith(BUILD_PREFIXES) or level_devices.is_level_name(name):
-            return "the build's names (the device master's main and upper rows and hartlib.level_devices)"
+            return "the build's names (the device master's main and upper rows and hartlib.layout.level_devices)"
         for feature, pattern in parked.SENSOR_PATTERNS.items():
             if pattern.match(name):
                 return f"the parked {parked.FEATURES[feature]}"

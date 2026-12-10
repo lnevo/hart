@@ -1,4 +1,4 @@
-"""hartlib.tables_build: the template and the master's beans by level and by assignment for the generated tables.xml
+"""hartlib.layout.tables_build: the template and the master's beans by level and by assignment for the generated tables.xml
 (ADR-029), on small fixtures and on the committed sources."""
 
 from __future__ import annotations

@@ -6,7 +6,7 @@
 - Then one slide per client node: its output boards on the left, its input boards and blocks on the right.
 
 It reads the inventory's sheets as write_inventory.py builds them in memory from the wiring model (the device master,
-hartlib.wiring's wiring.csv, lcos_nodes.csv and signal_head_plan.csv), the same sheets it saves as
+hartlib.layout.wiring's wiring.csv, lcos_nodes.csv and signal_head_plan.csv), the same sheets it saves as
 LCOS_Layout_Inventory_v86.xlsx. The workbook file is an output only: this script never opens it (ADR-039).
 
     python3 tools/wiring/create_wiring_schematic_ppt.py [--out PATH]    # needs python-pptx

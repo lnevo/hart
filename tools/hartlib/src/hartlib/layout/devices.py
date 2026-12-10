@@ -10,7 +10,7 @@ master. A builder reads the owner's cells from field_index(), never back from it
 read-back it makes is its name memory (allocated_names). Before the split the master was one file, devices.csv.
 Staging, main and upper are one structure; a level differs only in column values. devices.columns.csv describes every
 column, and a test holds the two files to each other both ways. Every reader gets its rows from the master (load,
-device_map_lines below); a cp cell holds place ids, which readers see as names (hartlib.places). The two device maps,
+device_map_lines below); a cp cell holds place ids, which readers see as names (hartlib.layout.places). The two device maps,
 the public name map and its six pnm_ columns are gone (R9e, ADR-029): their facts are in the master's own columns.
 
 The master's values.
@@ -19,13 +19,13 @@ The master's values.
   system_name, if any, is the planned device), none (no JMRI name from this row), spare (a detector with no block).
 - role: what the device is (ROLES). Readers test it, never a name prefix.
 - cats_discipline: a field cell of the block rows the CATS desks bind, one of CATS_DISCIPLINES (CTC, YARD); empty
-  elsewhere. hartlib.occupancy_bindings reads it.
-- id: the device's key from the plan, not its name (hartlib.device_ids, ADR-033): a generated column, set on every
+  elsewhere. hartlib.layout.occupancy_bindings reads it.
+- id: the device's key from the plan, not its name (hartlib.layout.device_ids, ADR-033): a generated column, set on every
   row with a level and unique on its level; empty on a Store's level-less row. Every field row with a level is keyed
-  by it (KEY), so a rename touches no key; the name store (hartlib.track_names) reads a field block row's name by it.
+  by it (KEY), so a rename touches no key; the name store (hartlib.layout.track_names) reads a field block row's name by it.
 - user_name: the generated file names every row; a field row's user_name is the owner's name, which the merged view
   shows. A builder gives it as the row's name (staging's builders take it from the field row), and a write that
-  renames a device lists the Operations Pro copies of the old name and warns on a mast (hartlib.device_changes).
+  renames a device lists the Operations Pro copies of the old name and warns on a mast (hartlib.layout.device_changes).
 - written_by: the script that writes the row, one of WRITERS (the one place a later merge of builders changes);
   every row with a level has one, and only a Store's level-less device (the field file's) has none. A writer
   replaces only the rows that carry its name (outputs_after_rows), stops on a key another writer or a Store's device
@@ -33,10 +33,10 @@ The master's values.
 
 Row order is level, layer (LAYERS), then the writer (WRITERS order; a Store's level-less rows after every level),
 then the order the writer gave, so a rebuild changes only its own rows and `check` can hold each file to it. The
-main and upper block numbers (hartlib.block_numbering, written into the rows by build_device_map.py) and the mast
+main and upper block numbers (hartlib.layout.block_numbering, written into the rows by build_device_map.py) and the mast
 numbers are set by their writers, not here. The code is in device_schema, device_merge, device_read, device_writes.
 
-    python3 -m hartlib.devices check         # the master and its dictionary are valid
+    python3 -m hartlib.layout.devices check         # the master and its dictionary are valid
 
 Every failure is a FactsError naming the file and row (DevicesError is the same class, the name its callers catch).
 """
@@ -407,7 +407,7 @@ def stale(files: Files | None = None) -> list[str]:
 
 
 def mast_name_problems() -> tuple[list[str], str]:
-    """The lever-plan breaks of the masts' names (hartlib.level_masts.name_report) as problems, since every mast passed
+    """The lever-plan breaks of the masts' names (hartlib.layout.level_masts.name_report) as problems, since every mast passed
     when the check came in (data review ruling 11), and what was checked. The report in docs/ is not read here."""
     from . import level_masts
 
@@ -419,7 +419,7 @@ def mast_name_problems() -> tuple[list[str], str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python3 -m hartlib.devices", description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(prog="python3 -m hartlib.layout.devices", description=__doc__.split("\n")[0])
     ap.add_argument("action", choices=("check",))
     ap.parse_args(argv)
     f = Files.here()

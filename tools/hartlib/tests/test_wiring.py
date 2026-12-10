@@ -1,4 +1,4 @@
-"""hartlib.wiring: wiring.csv, the physical wiring source, read and checked; addresses and wiring texts follow."""
+"""hartlib.layout.wiring: wiring.csv, the physical wiring source, read and checked; addresses and wiring texts follow."""
 
 from __future__ import annotations
 
@@ -375,7 +375,7 @@ class Spans(unittest.TestCase):
         self.assertIsNone(W.head_text("Node: 52 Signal: 4 | OU: 0 Ports: 1"))
 
     def test_a_head_takes_one_port_per_lamp_it_lights(self):
-        """A main or upper head takes only the pins it lights (hartlib.head_lamps): 1, 2 or 3; none or 4 stop."""
+        """A main or upper head takes only the pins it lights (hartlib.layout.head_lamps): 1, 2 or 3; none or 4 stop."""
         for ports, pins in (
             ('"1"', [("OU2", 1)]),
             ('"4,5"', [("OU2", 4), ("OU2", 5)]),

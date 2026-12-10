@@ -40,8 +40,8 @@ that says to check the host's JMRI.
 Nothing reads or writes a file here; tools/schematic/split_store.py runs it, rebuilds tables.xml and verifies the
 rebuild (verify). Every failure is a SplitError.
 
-The work is in three modules: hartlib.store_items (the items: index, label, change_text, who claims an item),
-hartlib.store_plan (plan and its records) and this one (the owner's choices, the new template, verify, report). The
+The work is in three modules: hartlib.layout.store_items (the items: index, label, change_text, who claims an item),
+hartlib.layout.store_plan (plan and its records) and this one (the owner's choices, the new template, verify, report). The
 names callers use are imported here, so `store_split.X` is the one place to reach them.
 """
 

@@ -1,5 +1,5 @@
-"""hartlib.level_masts' mast-name rules (name_breaks, name_report): each lever-plan rule catches its break, a good
-name passes, the real masts all pass, the report writer and its --check work; hartlib.devices check fails on a
+"""hartlib.layout.level_masts' mast-name rules (name_breaks, name_report): each lever-plan rule catches its break, a good
+name passes, the real masts all pass, the report writer and its --check work; hartlib.layout.devices check fails on a
 break. No test reads the committed report."""
 
 from __future__ import annotations

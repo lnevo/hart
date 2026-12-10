@@ -114,7 +114,7 @@ def staging_lengths(names: Mapping[str, Any], plan_inches: Mapping[str, float] |
 
 @functools.lru_cache(maxsize=1)
 def plan_lengths() -> dict[str, float]:
-    """{block: plan inches} of block_lengths.csv (hartlib.block_lengths, the plan side); read once. BuildError on a
+    """{block: plan inches} of block_lengths.csv (hartlib.layout.block_lengths, the plan side); read once. BuildError on a
     file hartlib cannot read."""
     from hartlib.layout import block_lengths, railroad
 
@@ -131,7 +131,7 @@ ADDED_LEVELS = tuple(lv for lv in level_masts_lib.LEVELS if lv not in STAGING_LE
 
 
 def read_level_masts(path: Path = MASTS) -> list[dict[str, Any]]:
-    """masts.csv's rows of the levels the build adds (ADDED_LEVELS; hartlib.level_masts.read: each with `heads` as
+    """masts.csv's rows of the levels the build adds (ADDED_LEVELS; hartlib.layout.level_masts.read: each with `heads` as
     [(internal system name, user name)]), checked again against signal_coordinator.py's own test: no mast or head on
     a name it would enrol or publish (lcos_named), but a head swapped in by its device row (the row's planned physical
     head at its place, which level_masts.read holds it to) and a mast on such a head: those are meant for the field."""
@@ -163,7 +163,7 @@ def read_level_masts(path: Path = MASTS) -> list[dict[str, Any]]:
 def lcos_rule() -> coordinator.LcosRule:
     """signal_coordinator.py's own test for an LCOS head's system name (_is_lcos_ih_sys) and the pattern it finds
     heads in a mast's system name by (_HEAD_IN_MAST): its module sml_lcos.py, imported here in CPython
-    (hartlib.coordinator.lcos_rule)."""
+    (hartlib.layout.coordinator.lcos_rule)."""
     try:
         return coordinator.lcos_rule()
     except coordinator.CoordinatorError as exc:
@@ -186,7 +186,7 @@ def level_masts(names: dict[str, dict[str, Any]], rows: Sequence[Mapping[str, An
     """Give each main and upper band in `names` (every key but `skip`: the bands of a level the base holds,
     le_common.base_keys) its masts (masts.csv rows) for the plugin: each in the
     band whose drawing has its facing track and its protected OS block (127-221 and Helix Inner meet Switches 127 and 131
-    on the upper band), as a turnout mast with its icon's size (hartlib.tables.mast_icon_size) and `leg` where two
+    on the upper band), as a turnout mast with its icon's size (hartlib.layout.tables.mast_icon_size) and `leg` where two
     masts share one facing and protected block; a virtual mast (a destination, no switch) hidden in the end bumper
     slot of the track it faces, as staging's are. Stops on a mast no band, or two, draws."""
     bad = []
@@ -372,15 +372,15 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
 
 def device_names(path: Path = DEVICE_MAP) -> dict[str, str]:
     """{placeholder: device-map user name} for the main and upper turnouts and blocks, parts among them: the one
-    reader of the drawing keys (hartlib.drawing_keys, keyed by device ID) over levels 2 and 3,
+    reader of the drawing keys (hartlib.layout.drawing_keys, keyed by device ID) over levels 2 and 3,
     each key named by its ID's row in the merged view (the owner's name, else the generated). A crossover's two halves
     are one turnout ("Switch 101A", "Switch 101B" -> "Switch 101"). A part (the device master's part_of: a link
     inside an OS block) is a JMRI block of its own under its own name, whose occupancy sensor is
-    its OS block's (hartlib.tables_build.master_beans). Stops on a row with no trial name, a trial name given twice,
+    its OS block's (hartlib.layout.tables_build.master_beans). Stops on a row with no trial name, a trial name given twice,
     a part of no main or upper block row, or a generated name out of form: a turnout not named "Switch <n>" or a
     block not named "Track ..." or "OS Switch <n>". A name the owner gives in devices_field.csv is the owner's to
-    choose (naming-layers step 13: as hartlib.railroad.check_virtual_names takes it)."""
-    main_upper_device_map(path)  # read and checked by hartlib.railroad (BuildError naming the file)
+    choose (naming-layers step 13: as hartlib.layout.railroad.check_virtual_names takes it)."""
+    main_upper_device_map(path)  # read and checked by hartlib.layout.railroad (BuildError naming the file)
     try:
         keys = drawing_keys.read(level_devices.LEVELS, path)
     except (drawing_keys.DrawingKeyError, railroad.FactsError) as exc:

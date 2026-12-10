@@ -148,7 +148,7 @@ class Inputs:
     """What the sheets are built from; load_inputs() reads the repo's, a test gives its own."""
 
     snapshot: Mapping[str, Any]
-    masts: list[dict[str, Any]]  # masts.csv rows (hartlib.level_masts.read)
+    masts: list[dict[str, Any]]  # masts.csv rows (hartlib.layout.level_masts.read)
     plan: Mapping[tuple[str, str], PlanHead]  # docs/wiring/README.md head tables
     unplaced: Mapping[tuple[str, str], int]
     wired: Mapping[tuple[str, str], dict[str, Any]]  # wiring.csv heads, lamps {R, Y, G: port id}

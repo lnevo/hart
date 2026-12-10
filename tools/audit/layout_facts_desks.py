@@ -54,7 +54,7 @@ def desk_plants(path: Path, r: Report) -> DeskPlants:
 @functools.cache
 def level_turnouts() -> dict[str, str]:
     """{user name: bean name} of the main and upper turnouts, from the device master's rows
-    (hartlib.tables_build.level_turnouts), so a swapped turnout is still one."""
+    (hartlib.layout.tables_build.level_turnouts), so a swapped turnout is still one."""
     return tables_build.level_turnouts([r.cells() for r in devices.load(DEVICE_MAP)])
 
 
@@ -122,7 +122,7 @@ def desk_mast_blocks(path: Path) -> dict[str, list[str | None]]:
 
 def check_level_sensors(desk: str, root: ET.Element, t: Tables, r: Report) -> None:
     """Each main and upper desk block (a device map block row) reports, occupied (close) and unoccupied (throw), the
-    occupancy sensor its Layout Editor block has in tables.xml: a virtual IS:HART:C3:B: sensor (hartlib.level_devices),
+    occupancy sensor its Layout Editor block has in tables.xml: a virtual IS:HART:C3:B: sensor (hartlib.layout.level_devices),
     or the field sensor of a detector swapped in by its row (field_sensors), of that name and system name. A desk-only
     block (the middle of a double crossover's X) reports none."""
     seen = set()

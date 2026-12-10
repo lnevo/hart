@@ -136,7 +136,7 @@ class KeptScripts(unittest.TestCase):
 
 
 class ParkedFeatures(unittest.TestCase):
-    """While a feature is parked (hartlib.parked) the deploy ships none of its files (StageOnly in
+    """While a feature is parked (hartlib.layout.parked) the deploy ships none of its files (StageOnly in
     test_deploy_stage.py), and no apply step removes the copies already installed on a host: they stay until
     removed by hand."""
 

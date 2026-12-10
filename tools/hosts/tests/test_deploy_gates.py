@@ -11,7 +11,7 @@ MAP, in the order it runs (entry point = tools/hosts/sync_hart_package.sh):
                  sockets, closed by its EXIT trap), then runs the steps below.
 
   gate.sh        nothing is sent or installed by any of it
-    G0           refuse_hart_tables, refuse_unrestored_profile, the parked features (hartlib.parked), the live
+    G0           refuse_hart_tables, refuse_unrestored_profile, the parked features (hartlib.layout.parked), the live
                  paths list (not for --check-only/--dry-run)                     needs: env, local files, python3
     G0b, G0c     the commit is origin/main (check_on_main); main's push run for it is not red (ci_pass.py
                  --main-red; a dry run asks too)                                 needs: git, gh

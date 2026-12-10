@@ -113,7 +113,7 @@ class FromScratch(unittest.TestCase):
     def test_the_uss_board_is_unchanged(self):
         gui, tables = self.tmp / "GUIObjects.xml", self.tmp / "uss_tables.xml"
         shutil.copyfile(GUI, gui)
-        # the USS CTC machine parked (hartlib.parked): its panel is rebuilt in a copy of the tables with it put back
+        # the USS CTC machine parked (hartlib.layout.parked): its panel is rebuilt in a copy of the tables with it put back
         shutil.copyfile(parked.with_parked_file({"uss"}, TABLES), tables)
         before = tables.read_bytes()
         out = run(

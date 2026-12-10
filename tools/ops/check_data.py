@@ -13,7 +13,7 @@ A sidecar `<name>.columns.csv` has one row per column of its master, in the mast
 An empty rule cell means no rule. Only `column` and `description` must be there.
 
 The master is `<name>.csv` beside the sidecar. When there is none, it is the pair `<name>_generated.csv` (every row
-the builders make) and `<name>_field.csv` (the owner's cells), merged as hartlib.devices merges them: a field row is
+the builders make) and `<name>_field.csv` (the owner's cells), merged as hartlib.layout.devices merges them: a field row is
 matched to the generated row with the same key, and its non-empty cells win; a field row with no match is added
 when its key keys no generated row (a Store's level-less rows), and is an error otherwise (a stale field row).
 A refs path names a master the same way, so `devices.csv:user_name` reads the merged device pair.

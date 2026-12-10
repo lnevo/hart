@@ -10,14 +10,14 @@ the aligned turnout, the OR aspect, the block checkboxes, then each aspect the h
 it in JMRI. A head sits on the node that drives its lamps: the node wiring.csv wires it to, else the node
 docs/wiring/README.md plans its mast on, else the node of its plant's turnout.
 Sources, all read only:
-  masts.csv (hartlib.level_masts)                      the masts, their heads, plant, facing and protected blocks
-  switches.csv (hartlib.railroad_facts)                each plant's closed and thrown legs
-  the device master (hartlib.devices)                  names, nodes and the Node: N Block: B of each detector
-  jmri/layouts/hart/data/wiring.csv (hartlib.wiring)    the ports, LCOS signal index and UID of a wired head
+  masts.csv (hartlib.layout.level_masts)                      the masts, their heads, plant, facing and protected blocks
+  switches.csv (hartlib.layout.railroad_facts)                each plant's closed and thrown legs
+  the device master (hartlib.layout.devices)                  names, nodes and the Node: N Block: B of each detector
+  jmri/layouts/hart/data/wiring.csv (hartlib.layout.wiring)    the ports, LCOS signal index and UID of a wired head
   docs/wiring/README.md                                the planned ports of a head not wired yet, marked "plan"
   docs/wiring/lcos/lcos_signal_logic.csv, _notes.csv   the owner's logic and watch lists of a wired head, keyed by
                                                        mast ID (build_lcos_signal_manager_plan.load_keyed)
-  discovered_sml.xml (hartlib.tables_sml)              JMRI's Signal Mast Logic destinations
+  discovered_sml.xml (hartlib.layout.tables_sml)              JMRI's Signal Mast Logic destinations
 Values the data does not hold print as a dash; values the old legend's rule gives are marked "rule". The pages have
 no date, so a rerun on the same data writes the same bytes.
 """
@@ -54,7 +54,7 @@ BLOCK_RE = re.compile(r"Node: (\d+) Block: (\d+)")
 TURNOUT_RE = re.compile(r"Node: (\d+) Turnout: (\d+)")
 TYPE_RE = re.compile(r"shsm:basic:([a-z-]+)\(")
 ROLE = {"Top": "T", "Bottom": "B"}
-# The lamps each head shows per mast aspect (JMRI's appearance files) and the two-head types: hartlib.head_lamps.
+# The lamps each head shows per mast aspect (JMRI's appearance files) and the two-head types: hartlib.layout.head_lamps.
 APPEARANCE, TWO_HEAD = head_lamps.APPEARANCE, head_lamps.TWO_HEAD
 PORT_OF = {"red": "A (Stop)", "yellow": "B (Approach)", "green": "C (Clear)"}
 

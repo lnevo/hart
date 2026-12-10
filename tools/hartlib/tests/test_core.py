@@ -1,13 +1,12 @@
 """hartlib.core's gate and the old names of its modules (wiki/decisions/ADR-044-platform-domains.md)."""
 
 import ast
-import importlib
+import importlib.util
 import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -87,17 +86,23 @@ class CoreGateTest(unittest.TestCase):
 
 
 class OldNamesTest(unittest.TestCase):
-    def test_an_old_name_is_the_core_module(self):
-        for old, new in (("hartlib.errors", hartlib.core.errors), ("hartlib.files", hartlib.core.files)):
-            self.assertIs(importlib.import_module(old), new)
-            self.assertIs(sys.modules[old], new)
-            self.assertIs(getattr(hartlib, old.rpartition(".")[2]), new)
-            self.assertEqual(new.__spec__.name, new.__name__)
-        self.assertIs(importlib.import_module("hartlib.errors").FactsError, hartlib.core.errors.FactsError)
+    def test_the_flat_old_names_are_gone(self):
+        for old in (
+            "hartlib.errors",
+            "hartlib.files",
+            "hartlib.paths",
+            "hartlib.devices",
+            "hartlib.operations",
+            "hartlib.hosts",
+        ):
+            with self.subTest(old=old):
+                self.assertIsNone(importlib.util.find_spec(old))
+        self.assertEqual(hartlib.__all__, ["control", "core", "layout", "ops"])
+        self.assertFalse(any(type(f).__module__ == "hartlib" for f in sys.meta_path))
 
-    def test_python_m_runs_an_old_name_as_the_moved_module(self):
+    def test_python_m_runs_a_moved_module_by_its_new_name(self):
         done = subprocess.run(
-            [sys.executable, "-m", "hartlib.level_devices", "--help"],
+            [sys.executable, "-m", "hartlib.layout.level_devices", "--help"],
             capture_output=True,
             text=True,
             timeout=60,
@@ -105,45 +110,20 @@ class OldNamesTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("hartlib.level_devices", done.stdout)
+        self.assertIn("hartlib.layout.level_devices", done.stdout)
         bad = subprocess.run(
-            [sys.executable, "-m", "hartlib.devices", "no-such-command"],
+            [sys.executable, "-m", "hartlib.devices", "check"],
             capture_output=True,
             text=True,
             timeout=60,
             env={"PYTHONPATH": str(SRC)},
             check=False,
         )
-        self.assertEqual(bad.returncode, 2, bad.stderr)
-        self.assertIn("invalid choice: 'no-such-command'", bad.stderr)
-
-    def test_a_second_import_of_the_package_adds_no_second_finder(self):
-        code = (
-            "import sys; sys.path.insert(0, sys.argv[1]); import hartlib\n"
-            "for name in [n for n in sys.modules if n == 'hartlib' or n.startswith('hartlib.')]:\n"
-            "    del sys.modules[name]\n"
-            "import hartlib, hartlib.files\n"
-            "print(sum(type(f).__name__ == '_OldNames' for f in sys.meta_path))\n"
-        )
-        done = subprocess.run(
-            [sys.executable, "-I", "-c", code, str(SRC)],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual((done.returncode, done.stdout.strip()), (0, "1"), done.stderr)
+        self.assertEqual(bad.returncode, 1, bad.stderr)
+        self.assertIn("No module named hartlib.devices", bad.stderr)
 
     def test_a_module_on_the_core_names_raises_core_errors(self):
         self.assertTrue(issubclass(store_items.SplitError, hartlib.core.errors.HartlibError))
-
-    def test_a_patch_of_an_old_name_patches_what_the_code_uses(self):
-        readme = "tools/hartlib/README.md"
-        self.assertEqual(hartlib.core.files.tracked_files(hartlib.root.REPO_ROOT, readme, submodules=False), [readme])
-        with mock.patch("hartlib.files.SUBMODULE_MODE", "100644"):
-            self.assertEqual(hartlib.core.files.tracked_files(hartlib.root.REPO_ROOT, readme, submodules=False), [])
-        with mock.patch("hartlib.files.write_atomic") as fake:
-            self.assertIs(hartlib.core.files.write_atomic, fake)
-        self.assertIsNot(hartlib.core.files.write_atomic, fake)
 
 
 if __name__ == "__main__":

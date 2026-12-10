@@ -1,4 +1,4 @@
-"""hartlib.tables_sections: the sections of the generated tables, AlphanumComparator order and the Store's bean
+"""hartlib.layout.tables_sections: the sections of the generated tables, AlphanumComparator order and the Store's bean
 order; and that tables_build no longer gives the names of the modules split out of it."""
 
 from __future__ import annotations

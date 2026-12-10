@@ -1,4 +1,4 @@
-"""hartlib.operations readers of the car master, the two card queues and the four STS masters: each reader keeps to
+"""hartlib.ops.operations readers of the car master, the two card queues and the four STS masters: each reader keeps to
 the .columns.csv beside its file (columns, required columns, types, values), and stops on a bad row at its line."""
 
 from __future__ import annotations

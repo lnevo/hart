@@ -288,7 +288,7 @@ class Masts(unittest.TestCase):
 
 class LoopHalvesByID(unittest.TestCase):
     """Naming-layers step 13: a balloon loop half on the desk takes its block's name by ID through the one reader
-    (hartlib.drawing_keys over the master its Facts.device was read from), so an owner's name in the field file
+    (hartlib.layout.drawing_keys over the master its Facts.device was read from), so an owner's name in the field file
     reaches it; a master whose keys do not read stops naming the file."""
 
     def test_an_owners_name_reaches_the_loop_half(self):

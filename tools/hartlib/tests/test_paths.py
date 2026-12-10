@@ -1,6 +1,7 @@
-"""hartlib's paths modules: one checkout, one layout, the old name split by owner, and a check that the old shims are gone."""
+"""hartlib's paths modules: one checkout, one layout, and a check that the old names and shims are gone."""
 
 import importlib
+import importlib.util
 import os
 import subprocess
 import sys
@@ -90,6 +91,7 @@ class LayoutPathsTest(unittest.TestCase):
 class ShimsGoneTest(unittest.TestCase):
     def test_old_path_modules_are_gone(self):
         # Their callers moved onto hartlib; nothing may come back to them.
+        self.assertIsNone(importlib.util.find_spec("hartlib.paths"))
         for old in ("tools/ops/lib/hart_paths.py", "tools/ops/lib/hart_hosts.py", "jmri/layout_paths.py"):
             self.assertFalse((CHECKOUT / old).exists(), old)
 
@@ -292,43 +294,6 @@ class SharedFoldersTest(unittest.TestCase):
     def test_a_tree_git_cannot_read_answers_with_itself(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(Path(d), C.main_checkout(Path(d)))
-
-
-class OldNameTest(unittest.TestCase):
-    def test_each_name_comes_from_its_owner(self):
-        from hartlib import paths as old
-
-        owners = {"rel": C, "cache_dir": C, "TABLES_XML": L, "exit_if_overridden": L, "car_images_final": O}
-        for name, owner in owners.items():
-            with self.subTest(name=name):
-                self.assertIs(getattr(old, name), getattr(owner, name))
-        self.assertIs(old.lcos_bridge, K.lcos_bridge)
-        self.assertIs(old.pulled_stores_dir, K.pulled_stores_dir)
-        self.assertIn("TABLES_XML", dir(old))
-
-    def test_an_unknown_name_is_an_attribute_error(self):
-        from hartlib import paths as old
-
-        with self.assertRaises(AttributeError):
-            old.no_such_name  # noqa: B018
-
-    def test_the_old_name_lists_every_public_name_of_the_four_modules(self):
-        import types
-
-        from hartlib import SPLIT
-
-        listed = {name for names in SPLIT["hartlib.paths"].values() for name in names}
-        public = set()
-        for module in (C, L, K, O):
-            public |= {
-                n
-                for n, v in vars(module).items()
-                if not n.startswith("_") and n not in ("annotations", "Path") and not isinstance(v, types.ModuleType)
-            }
-        self.assertEqual(listed, public)
-        from hartlib import paths as old
-
-        self.assertEqual(sorted(old.__all__), sorted(listed))
 
 
 if __name__ == "__main__":

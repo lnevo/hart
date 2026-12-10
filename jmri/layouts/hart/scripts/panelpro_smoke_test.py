@@ -62,24 +62,24 @@ def expected_counts(path, parked):
                     panels["generated"]["transits"] if graph else 0, _whole(top["traininfo"], path + " traininfo"))
 
 
-# The parked features (hartlib.parked.PARKED; run_panelpro_smoke_test.sh passes them, Jython cannot import hartlib).
+# The parked features (hartlib.layout.parked.PARKED; run_panelpro_smoke_test.sh passes them, Jython cannot import hartlib).
 # While the Dispatcher System is parked the tables hold no section, transit or Dispatcher sensor and the traininfo
 # files are not read; while the USS CTC machine or the Dispatcher System is parked its window must not open; while
 # Entry/Exit is parked no pair is loaded.
 PARKED = set(os.environ.get("HART_PARKED", "").split())
 PARKED_WINDOWS = {"uss": u"USS CTC", "dispatcher": u"Dispatcher System"}
-# The hidden band panels (hartlib.tables.BAND_PANEL_NAMES; Jython cannot import hartlib, test_band_panels.py holds the
+# The hidden band panels (hartlib.layout.tables.BAND_PANEL_NAMES; Jython cannot import hartlib, test_band_panels.py holds the
 # two lists equal): each loads as a Layout Editor panel and the "Hide windows on start" LogixNG hides its window.
 BAND_PANELS = (u"Staging Level", u"Main Level", u"Upper Level")
 
-# The main and upper blocks (internal IB:C3: blocks, hartlib.tables_build.master_beans) and their virtual occupancy
+# The main and upper blocks (internal IB:C3: blocks, hartlib.layout.tables_build.master_beans) and their virtual occupancy
 # sensors (their detector rows), which the LogixNG "Main and upper block sensors clear on start" sets INACTIVE when the
-# tables load. The prefixes are hartlib.level_devices' (Jython cannot import hartlib;
+# tables load. The prefixes are hartlib.layout.level_devices' (Jython cannot import hartlib;
 # tools/hosts/tests/test_panelpro_wrappers.py checks they agree).
 LEVEL_BLOCK_PREFIX = "IB:C3:"
 LEVEL_SENSOR_PREFIX = "IS:HART:C3:B:"
 LEVEL_TURNOUT_PREFIX = "IT:HART:C3:"      # the same LogixNG sets each to its startup position
-# The prefix is the virtual turnouts' (hartlib.level_devices.TURNOUT_PREFIX), the ones the startup LogixNG sets: a
+# The prefix is the virtual turnouts' (hartlib.layout.level_devices.TURNOUT_PREFIX), the ones the startup LogixNG sets: a
 # main or upper turnout swapped to a physical one (ADR-028) leaves the startup LogixNG and this check with it, as it
 # should, since a field turnout reports its own state (naming-layers step 11).
 
@@ -91,7 +91,7 @@ def level_sensors(sensor_manager):
 def field_detected(text):
     """{block system name: sensor system name} from HART_FIELD_DETECTED ("<block> <sensor>;" per block):
     the main and upper blocks on a field sensor, a detector swapped in by its device row (ADR-028).
-    run_panelpro_smoke_test.sh writes it from the tables.xml PanelPro loads (hartlib.level_devices.field_detected)."""
+    run_panelpro_smoke_test.sh writes it from the tables.xml PanelPro loads (hartlib.layout.level_devices.field_detected)."""
     out = {}
     for item in (text or "").split(";"):
         parts = item.split()

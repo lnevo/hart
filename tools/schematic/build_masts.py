@@ -12,7 +12,7 @@ SCHEMATIC_REQUIRED=1, set in CI), as the other schematic checks do; a write or -
 Every level's mast and head rows are build_device_map.py's (one writer):
 staging's by the rule in device_map_masts.py, main and upper's in
 build_device_map.build, both through the one mast process (mast_plan.plan). This script writes masts.csv from those
-rows (file_rows, one transform; the file's rules are hartlib.level_masts), with the plan facts
+rows (file_rows, one transform; the file's rules are hartlib.layout.level_masts), with the plan facts
 (level_masts.PLAN_FIELDS: where the drawing puts each mast) of staging's masts, which it reads from the same plan
 (device_map_masts.staging_masts over the device master's rows). It stops when the master's staging masts are not
 the ones the rule places now (run build_device_map.py first). On staging each mast and head row's system_name and
@@ -51,7 +51,7 @@ DATA = pd.DATA
 MASTS, DEVICE_MAP = level_masts.PATH, sdm.DEVICE_MAP  # masts.csv, every level; the device master
 WRITER = Path(__file__).name
 RuleError = dmm.RuleError
-MasterCells = Mapping[str, str]  # a device master row (hartlib.devices.load), its cells by column
+MasterCells = Mapping[str, str]  # a device master row (hartlib.layout.devices.load), its cells by column
 Facts = Mapping[tuple[int, str], dmm.PlanFacts]  # {(level, mast): its plan facts}, staging's (dmm.plan_facts)
 NO_FACTS = dmm.PlanFacts(**dict.fromkeys(level_masts.PLAN_FIELDS, ""))  # a mast the drawing does not place
 
@@ -317,7 +317,7 @@ def file_rows(master: Iterable[MasterCells], plan: Facts) -> list[MastsRow]:
     with no head row of its level, or neither its level's internal name nor, on a head row whose assignment is field,
     a wired LCOS head (level_masts.head_problem); a planned physical mast whose heads are not the JMRI mast's; two
     masts on one block pair that are not an A and a B (level_masts.LEGS); a mast named twice; and a plan fact for a
-    mast the master does not have. A row on no level (a device a Store added, not yet placed: hartlib.devices
+    mast the master does not have. A row on no level (a device a Store added, not yet placed: hartlib.layout.devices
     is_unplaced) is on no level's map, and left out."""
     idx = _index_master(master)
     out: list[MastsRow] = []

@@ -102,7 +102,7 @@ class SetupError(Exception):
 
 def load_staging_masts(path: Path | None = None) -> list[railroad_facts.Mast]:
     """The masts of the base levels (masts.csv's staging rows) the mast rule writes: the audit's expected set."""
-    # stops on a file that breaks its rules (hartlib.level_masts.read)
+    # stops on a file that breaks its rules (hartlib.layout.level_masts.read)
     return railroad_facts.read_masts(MASTS if path is None else path, levels=STAGING_LEVELS)
 
 
@@ -165,7 +165,7 @@ def dispatcher_virtuals(expected: set[str], devices_csv: Path = devices.MASTER) 
 
 
 # The main and upper levels' masts, on virtual heads named from their user names (IH:HART:C3:108R_Top)
-# (hartlib.level_masts; tools/schematic/build_masts.py): counted apart from the staging field masts.
+# (hartlib.layout.level_masts; tools/schematic/build_masts.py): counted apart from the staging field masts.
 
 
 def split_protects(value: str) -> list[str]:
@@ -370,7 +370,7 @@ def audit_stations(root: ET.Element, panel: ET.Element | None, audit: Audit, *, 
         for name in (text(sensor, "userName") for sensor in root.findall("./sensors/sensor"))
         if is_station_name(name)
     ]
-    # the Dispatcher System parked (hartlib.parked): the station blocks keep their comments, but no MoveTo or
+    # the Dispatcher System parked (hartlib.layout.parked): the station blocks keep their comments, but no MoveTo or
     # move-in-progress sensor or icon is left in the tables
     expected: set[str] = set()
     for name in () if "dispatcher" in parked.parked_in(root) else expected_comments:
@@ -400,7 +400,7 @@ def audit_stations(root: ET.Element, panel: ET.Element | None, audit: Audit, *, 
 
 def audit_dispatcher_startup(root: ET.Element, audit: Audit) -> None:
     """Run Dispatcher System must load stock Startup.py (no HART overlay); with the Dispatcher System parked
-    (hartlib.parked) there is no Run Dispatcher Logix at all."""
+    (hartlib.layout.parked) there is no Run Dispatcher Logix at all."""
     actions: list[str] = []
     found = False
     for conditional in root.findall("./conditionals/conditional"):

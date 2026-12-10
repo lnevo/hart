@@ -1,4 +1,4 @@
-"""hartlib.track_names: the owner's track names, kept by block ID in devices_field.csv, reach the plugin's `name` and
+"""hartlib.layout.track_names: the owner's track names, kept by block ID in devices_field.csv, reach the plugin's `name` and
 `end` edits and `left_end` through the merged plan view; plan_overrides.json holds none (naming-layers step 3)."""
 
 from __future__ import annotations

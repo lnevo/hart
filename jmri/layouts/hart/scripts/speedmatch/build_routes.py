@@ -6,7 +6,7 @@
 
 The running order of each route is typed once, as ROUTE_BLOCKS and ROUTE_MID_BLOCK in
 analyze.py (read here with ast, so analyze.py is not imported), each block by its staging device
-ID (naming-layers step 6). Each block's name is the name store's (hartlib.devices.user_names, the
+ID (naming-layers step 6). Each block's name is the name store's (hartlib.layout.devices.user_names, the
 owner's name in devices_field.csv else the generated one), and its sensor the <occupancysensor>
 tables.xml gives that name. routes.json keeps the IDs beside the pairs (`ids`), so analyze.py can
 check its typed order against the file. analyze.py reads routes.json with the standard library
@@ -72,7 +72,7 @@ LEVEL = "1"  # the speed-match routes run on staging
 def build(root, order: dict[str, list[str]], mid: dict[str, str], names=None) -> dict:
     """routes.json's data: each route's [sensor, block name] pairs and its block IDs, and each mid block's sensor.
     `order` and `mid` give blocks by staging device ID; `names` is {(level, id): user name} (default the name
-    store's, hartlib.devices.user_names). Stops on an ID the device master does not have, a block with no occupancy
+    store's, hartlib.layout.devices.user_names). Stops on an ID the device master does not have, a block with no occupancy
     sensor in tables.xml (`root`), or a mid block that is not on its route."""
     names = devices.user_names() if names is None else names
     gone = sorted({b for blocks in order.values() for b in blocks} - {i for lv, i in names if lv == LEVEL})

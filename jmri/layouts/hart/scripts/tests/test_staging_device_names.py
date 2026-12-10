@@ -31,7 +31,7 @@ HARDWARE_RE = re.compile(r"^(?:M2T\d+|M2S\d+|IH\d+|MTT\d+)$")
 
 
 def load_csv_rows() -> list[dict[str, str]]:
-    """Staging's rows of devices.csv in the device layers, each with its JMRI comment (hartlib.devices.comment_of)."""
+    """Staging's rows of devices.csv in the device layers, each with its JMRI comment (hartlib.layout.devices.comment_of)."""
     return [
         {**row.cells(), "comment": devices.comment_of(row)}
         for row in devices.load(CSV_PATH)
@@ -112,7 +112,7 @@ class StagingDeviceNamesTest(unittest.TestCase):
     def test_live_tables_usernames_are_staging_rows(self) -> None:
         """Every live public userName of a staging bean is a staging row's user name. The main and upper levels'
         objects stand on internal system names (blocks IB:C3:, masts and heads on IH:HART:C3: heads;
-        build_layout_le.py, hartlib.level_masts): their rows are their level's."""
+        build_layout_le.py, hartlib.layout.level_masts): their rows are their level's."""
         from hartlib.layout import level_masts
 
         by_name = {(row["layer"], row["user_name"]) for row in self.rows}

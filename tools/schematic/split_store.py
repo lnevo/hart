@@ -7,7 +7,7 @@ name this command; run it in a task worktree (make wt TOPIC=...).
     python3 tools/schematic/split_store.py STORE --show D1         # one item as a diff (repo against Store)
     python3 tools/schematic/split_store.py STORE --apply --plan FP [--merge D1,C2] [--drop K3]
 
-The report lists every item the owner changed (hartlib.store_split): KEPT items go into the template, CLASH and
+The report lists every item the owner changed (hartlib.layout.store_split): KEPT items go into the template, CLASH and
 DEVICE items wait for the owner's merge or drop (the agent asks in chat, in batches), DROPPED items are the build's
 and the repo wins. --apply takes the plan's fingerprint from the report, so the ids mean what the owner saw: it
 writes data/tables_template.xml and the merged devices_field.csv cells, rebuilds tables.xml (build_tables.py), checks the

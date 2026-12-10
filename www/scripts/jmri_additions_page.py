@@ -10,7 +10,7 @@ fill() replaces each region's contents with the value read from the checkout:
 - the masts the device master plans (the device master, all levels), split into those with
   lamps and the hidden staging masts (virtual, IF$vsm);
 - the masts signal_coordinator.py hands over (those whose heads are LCOS heads, IH plus node and signal number, by
-  the rule its _collect_beans enrols them with: sml_lcos.py, imported through hartlib.coordinator.lcos_rule) and
+  the rule its _collect_beans enrols them with: sml_lcos.py, imported through hartlib.layout.coordinator.lcos_rule) and
   their Signal Mast Logic destinations in tables.xml, against the rest;
 - the plant switches panel_status.py flips (M2T/MTT turnouts with both feedback sensors, its
   _included_plant_turnouts);
@@ -93,7 +93,7 @@ SIBLING_LOADER = "jython_siblings.py"
 
 def _siblings(root: Path) -> set[str]:
     """The .py files of the modules signal_coordinator.py loads and of the parts panel_status.py runs
-    (hartlib.coordinator), and the loader they share: shipped as parts of those scripts."""
+    (hartlib.layout.coordinator), and the loader they share: shipped as parts of those scripts."""
     try:
         return {f"{m}.py" for script in SPLIT_SCRIPTS for m in coordinator.sibling_modules(root / script)} | {
             SIBLING_LOADER

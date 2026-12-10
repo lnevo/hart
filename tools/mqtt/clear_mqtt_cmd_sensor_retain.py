@@ -13,7 +13,7 @@ track/signalhead/<digits> status/set retain.
 
     python3 tools/mqtt/clear_mqtt_cmd_sensor_retain.py
 
-Broker: HART_MQTT_BROKER (hartlib.hosts), default the Pi. Exits 1 when junk is left after the clear, or when
+Broker: HART_MQTT_BROKER (hartlib.control.hosts), default the Pi. Exits 1 when junk is left after the clear, or when
 mosquitto_sub or mosquitto_pub cannot be started or fails (the broker cannot be reached), naming the topic.
 """
 

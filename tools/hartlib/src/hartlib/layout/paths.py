@@ -38,7 +38,7 @@ LAYOUT_OUTPUT = LAYOUT_DIR / "output"
 LAYOUT_SCRIPTS = LAYOUT_DIR / "scripts"
 
 REPO_TABLES_XML = LAYOUT_OUTPUT / "tables.xml"
-WIRING = LAYOUT_DATA / "wiring.csv"  # the physical wiring source (hartlib.wiring); it holds the Digicon heads
+WIRING = LAYOUT_DATA / "wiring.csv"  # the physical wiring source (hartlib.layout.wiring); it holds the Digicon heads
 SIGNAL_HEAD_PLAN = REPO_ROOT / "jmri" / "layouts" / "hart" / "output" / "signal_head_plan.csv"
 CATS_DIR = REPO_ROOT / "cats"
 

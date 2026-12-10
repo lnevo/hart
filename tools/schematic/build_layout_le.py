@@ -29,7 +29,7 @@ labels_by_band), staging against the left edge (the plugin's band_align) and the
 staging drawing holds (the plugin's le_title_clear, with the panel items' bottom under staging as band_bottoms). The
 staging helix tracks run on to the main level, so their end bumpers become anchors, inside one block: each helix
 track is one block from staging up the helix, Track Helix Outer and Track Helix Inner, bound to
-the device map's sensor of that helix track (the base: hartlib.tables_build.master_beans). Main
+the device map's sensor of that helix track (the base: hartlib.layout.tables_build.master_beans). Main
 and upper take the device map's names (device_names; a crossover's two halves are one turnout, drawn as one single
 crossover on one level, or as two Layout Editor turnouts on one turnout for 127 and 131, whose halves stand on two
 levels, and for 121 and 125, whose halves the plan joins leg C to leg B; each half is closed on the leg away from its
@@ -38,12 +38,12 @@ to its virtual occupancy sensor, which the startup LogixNG sets clear when the t
 map's block names without "Track ", left out where there is no room (names_last); one block contents icon per block at
 12 px (staging keeps 13; preferences.json[main_upper]'s le_band_labels).
 
-Parked features (hartlib.parked, PARKED). The three-level build's Entry/Exit, Dispatcher System
+Parked features (hartlib.layout.parked, PARKED). The three-level build's Entry/Exit, Dispatcher System
 and USS CTC elements are left out (parked.split); their live data is the snapshot in
 jmri/layouts/hart/parked/tables_parked.xml. The released tables are this build with its Signal Mast Logic from
 stock discovery in a sandbox (jmri/layouts/hart/parked/README.md).
 
-The tables it builds on (ADR-029, R9c): the generator's base (hartlib.tables_build.base), the template
+The tables it builds on (ADR-029, R9c): the generator's base (hartlib.layout.tables_build.base), the template
 (data/tables_template.xml) with every level's beans of the device master, never the live
 tables.xml, which is an output (tools/schematic/build_tables.py writes it from this build, the discovered Signal Mast
 Logic and the template). The base holds no panel and no Signal Mast Logic; the build adds no bean, only the panel after
@@ -60,7 +60,7 @@ slot are its own (masts.csv; the plugin's slots.py holds JMRI's rules), its icon
 train it governs, hidden for a virtual mast; check_masts (one check for every level's masts) stops on a mast two slots
 would fit, one JMRI does not resolve to its blocks, or one on another turnout than its switch's. Staging's helix joins carry the next level's block ("joins": "other"), the same helix block,
 so the join is no block boundary and no mast stands there. The panel carries the
-hidden generated-panel label (hartlib.tables.GENERATED_PANEL_MARKER): the build starts only from tables that hold
+hidden generated-panel label (hartlib.layout.tables.GENERATED_PANEL_MARKER): the build starts only from tables that hold
 it, and the Stage 1 repairs of the parked Dispatcher System run only on a panel that holds it.
 
 The plugin is the pinned submodule, or SCHEMATIC_PLUGIN (as publish_draft.py).
@@ -155,7 +155,7 @@ from le_tables import (  # noqa: E402,F401  re-exported: callers and tests read 
 )
 
 LEVELS = ("all", "staging")
-PANEL_ITEMS = panel_items.ITEMS  # the panel's own items (hartlib.hand_lists.PANEL_ITEMS)
+PANEL_ITEMS = panel_items.ITEMS  # the panel's own items (hartlib.layout.hand_lists.PANEL_ITEMS)
 TEMPLATE_PANEL = "HART Railroad"  # the panel's name
 RETIRED_TRIAL = "the viewing trials (tables_layout.xml, tables_layout_staging.xml) are retired: build with as_live=True"
 
@@ -173,8 +173,8 @@ RETIRED_TRIAL = "the viewing trials (tables_layout.xml, tables_layout_staging.xm
 # three-way part in the plan, are drawn tight and split by the plugin's rule (schematic-maps 0.1.48), not a
 # preference.
 # The features parked out of the three-level panel into jmri/layouts/hart/parked/tables_parked.xml
-# (hartlib.parked): Entry/Exit, the stock Dispatcher System and the USS CTC machine. Unpark one by taking
-# it out of hartlib.parked.PARKED and rebuilding.
+# (hartlib.layout.parked): Entry/Exit, the stock Dispatcher System and the USS CTC machine. Unpark one by taking
+# it out of hartlib.layout.parked.PARKED and rebuilding.
 PARKED = parked.PARKED
 
 
@@ -182,7 +182,7 @@ BASE_NAME = "the generated base (data/tables_template.xml and the device master)
 
 
 def base_tables() -> bytes:
-    """The tables a build draws on: hartlib.tables_build.base, the template with every level's beans of the device
+    """The tables a build draws on: hartlib.layout.tables_build.base, the template with every level's beans of the device
     master. BuildError on anything that stops it, naming the file."""
     try:
         return tables_build.base().tobytes()
@@ -424,7 +424,7 @@ def title_room(bands: Sequence[Any], page: Mapping[str, Any]) -> dict[int, float
 def _check_drawn(root: ET.Element, P: Any, named: _Names, base_ix: set[int], le_mod: Any) -> None:
     """Every level's masts, each in the one slot its blocks fit, on its switch's turnout (one check for all levels);
     the main and upper blocks drawn checked against block_numbering.csv; then each name the panel binds is a bean of
-    the base (hartlib.tables_build.base, from the device master). Sets P.mast_notes."""
+    the base (hartlib.layout.tables_build.base, from the device master). Sets P.mast_notes."""
     names, level_rows, skip, adds = named
     P.mast_notes = check_unplaced(P)
     check_masts(P, {k: v.get("masts", []) for k, v in names.items()}, le_mod, mast_turnouts(level_rows))

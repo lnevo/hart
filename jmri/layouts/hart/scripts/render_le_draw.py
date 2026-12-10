@@ -335,7 +335,7 @@ def _draw_signals(d: ImageDraw.ImageDraw, f: Frame, signals: Sequence[MastIcon],
     """Display-only signal markers. The stem points in the mast's facing direction (0=north, 90=east, 180=south,
     270=west). With decor (the panel as Layout Editor shows it) the marker sits where the icon does: x, y is its top
     left corner of the turned box of its upright size (a dwarf 12 x 17, a high mast 12 x 40:
-    hartlib.tables.mast_icon_size), and a hidden icon is drawn hollow."""
+    hartlib.layout.tables.mast_icon_size), and a hidden icon is drawn hollow."""
     f_sig = _font(10)
     for signal in signals:
         colour = KIND_COLOUR.get(signal["kind"] or "", UNLISTED) if "kind" in signal else SIGNAL

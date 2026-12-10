@@ -4,15 +4,15 @@
     python3 tools/schematic/check_device_master.py --check   # exit 1 unless the device master holds its rules
 
 `make panels` (its device-master step) and tools/check.sh run it. Every rule is one rule for every level of
-the device master (staging, main, upper: hartlib.devices); where a rule reads a file only one level has, it is that file's
+the device master (staging, main, upper: hartlib.layout.devices); where a rule reads a file only one level has, it is that file's
 rule, named for the file, not a level test.
 
 Every row (row_problems), each naming the file, line, level, layer and device:
-- its fact columns hold (hartlib.railroad.device_facts);
+- its fact columns hold (hartlib.layout.railroad.device_facts);
 - its cp is a control point of its own level: stations.csv's desk areas or interlockings.csv's rows of that
   level; or, for a block or occupancy row, the control point of a switch at its block's ends on another level (a
   row's level is the band its track is drawn on: Track 127-221 is drawn on the upper band from main level CP 127);
-- (a field device names its user, system and jmri names: hartlib.devices.check_rows holds it on every load);
+- (a field device names its user, system and jmri names: hartlib.layout.devices.check_rows holds it on every load);
 - only a turnout or block row has a trial_name, and no two rows of one level share one;
 - an occupancy row is a field device exactly when its detector is wired.
 
@@ -24,9 +24,9 @@ The rows together (check_rows):
   alias), and no two turnouts a DCC address, on any level;
 - every turnout has exactly one LCC alias "DCC Switch <n>": MTT<dcc>, bound by its own system name when it is a
   field device and by its turnout's jmri_name when it is virtual (one internal turnout).
-These are hartlib.railroad_invariants.device_row_problems, which `python3 -m hartlib.layout.railroad check` also runs.
+These are hartlib.layout.railroad_invariants.device_row_problems, which `python3 -m hartlib.layout.railroad check` also runs.
 
-Every row against tables.xml (check_tables, hartlib.railroad's tables by user name): the bean its user name names
+Every row against tables.xml (check_tables, hartlib.layout.railroad's tables by user name): the bean its user name names
 is the device the row binds (its system name when it is a field device, its jmri_name when it is virtual; a row
 with assignment none gives no name and is not looked for, but a block, found by its user name); a block's system
 name or jmri_name when the row has one and its layout block's its layout_block (a main or upper block's, which
@@ -300,7 +300,7 @@ def _cp_problems(at: str, r: dict, cps: dict[str, set[str]], rules: CpRules, pla
 
 
 def check_rows(lines: list[tuple[int, dict]], helix_blocks: set[str], where: str = DEVICE_MAP.name) -> list[str]:
-    """The rules between rows (hartlib.railroad_invariants.device_row_problems, which the device-map invariant of
+    """The rules between rows (hartlib.layout.railroad_invariants.device_row_problems, which the device-map invariant of
     `python3 -m hartlib.layout.railroad check` also runs before tables.xml is built)."""
     return railroad_invariants.device_row_problems(lines, helix_blocks, where, plan_bands.HELIX_SOURCE.name)
 
@@ -446,7 +446,7 @@ BEAN_TAGS = {
 
 def check_bean_cells(rows: list[dict], root) -> list[str]:
     """Each row's bean_comment is its bean's comment in tables `root` (a block's full pass), and the startup LogixNG
-    sets each row's start and nothing else (hartlib.level_devices.turnout_states, clear_sensors): the cells
+    sets each row's start and nothing else (hartlib.layout.level_devices.turnout_states, clear_sensors): the cells
     build_device_map.py writes on the main and upper rows, which the Layout Editor build reads.
     Problems naming the row and what differs."""
     comments: dict[tuple[str, str], str | None] = {}
@@ -497,7 +497,7 @@ def stop_token(comment: str | None) -> bool:
 def check_drawing(band, lines: list[tuple[int, dict]], data: Path) -> list[str]:
     """Staging's rows against the drawing (the module text): the helix tracks drawn from their staging switches,
     each found by the name store's names in the schematic folder `data`. Every row with a level has a writer
-    (hartlib.devices.check_generated), whose --check reads it."""
+    (hartlib.layout.devices.check_generated), whose --check reads it."""
     return sdm.check_helix(band, sdm.load(band), sdm.staging_names(band, data))
 
 

@@ -33,7 +33,7 @@ DATA = SM.parents[1] / "data"
 TABLES = SM.parents[1] / "output" / "tables.xml"
 BS_NAMES = set(re.findall(r"<userName>(BS [^<]*)</userName>", TABLES.read_text()))
 PLAN_ROWS = {r["id"]: r for r in csv.DictReader(open(DATA / "block_lengths.csv", newline=""))}  # by block id
-# staging: one row per OS block; its names are the name store's of its IDs (hartlib.railroad_facts.read_switch_rows)
+# staging: one row per OS block; its names are the name store's of its IDs (hartlib.layout.railroad_facts.read_switch_rows)
 LEGS = {
     (str(r.switch), r.os_block): dict(switch=str(r.switch), closed_leg=r.closed_leg, thrown_leg=r.thrown_leg)
     for r in railroad_facts.read_switch_rows(DATA / "switches.csv")

@@ -1,4 +1,4 @@
-"""hartlib.coordinator: the signal_coordinator.py script and its sibling modules, read from SIBLING_MODULES."""
+"""hartlib.layout.coordinator: the signal_coordinator.py script and its sibling modules, read from SIBLING_MODULES."""
 
 import sys
 import tempfile

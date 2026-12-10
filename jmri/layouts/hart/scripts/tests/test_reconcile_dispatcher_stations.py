@@ -298,7 +298,7 @@ class StageOneLampsAndSensorsTest(unittest.TestCase):
         self.assertEqual([(lamp, "10")], left)
 
     def test_current_tables_need_no_reconciliation(self) -> None:
-        # the Dispatcher System parked (hartlib.parked): its stations are checked with it put back from the parked file
+        # the Dispatcher System parked (hartlib.layout.parked): its stations are checked with it put back from the parked file
         tables = reconciler.parked.with_parked_file({"dispatcher"}, SCRIPT.parents[1] / "output" / "tables.xml")
         tree = reconciler.parse_xml(tables)
         # the stations' occupancy lamps were parked with the lamps of the generated panel, not in the parked tables

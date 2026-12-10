@@ -1,4 +1,4 @@
-"""hartlib.hand_lists, the one reader of block_overrides.csv, main_lines.csv, mast_cells.csv and the USS board's grid
+"""hartlib.layout.hand_lists, the one reader of block_overrides.csv, main_lines.csv, mast_cells.csv and the USS board's grid
 (naming-layers step 6): each reads the committed file as its old reader did, stops on a bad row naming the file and
 line, and the old readers (block_override_rows, build_main_route, layout_facts) are its wrappers."""
 

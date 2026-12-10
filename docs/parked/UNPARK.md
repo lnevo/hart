@@ -33,7 +33,7 @@ masts and Signal Mast Logic stay live.
   over it. A feature that comes back is built from source data by `tools/schematic/build_tables.py` and the Layout
   Editor build, or its Store is taken back through `make tables-pull` and `tools/schematic/split_store.py`.
 - The level is a column (ADR-030). A reader takes a device's kind, level and role from its device-master row (`devices_field.csv` + `devices_generated.csv`)
-  (`layer`, `level`, `role`, through `hartlib.devices`), never from its name. Jython inside JMRI is the one
+  (`layer`, `level`, `role`, through `hartlib.layout.devices`), never from its name. Jython inside JMRI is the one
   exception, since it cannot import `hartlib`.
 - Never run CATS CTC and the USS CTC machine at the same time, and never run the Dispatcher System from inside
   CATS.
@@ -56,23 +56,23 @@ masts and Signal Mast Logic stay live.
 
 A rebuilt script reads these and nothing older:
 
-- The device master through `hartlib.devices` (role, level, cp, system_name, dcc, wiring, jmri_comment, notes):
+- The device master through `hartlib.layout.devices` (role, level, cp, system_name, dcc, wiring, jmri_comment, notes):
   `devices_generated.csv` (written by the build scripts) and `devices_field.csv` (the owner's cells and Store-added
   devices), split on 2026-11-21 (ADR-029 amendment). The `pnm_*` columns, `public_name_map.csv` and the device-map
   files are gone.
 - `jmri/layouts/hart/data/switches.csv`, one row per OS block on every level (`hand_source` says where the hand
   comes from). `switch_legs.csv`, `hands.csv` and `local_switches_main_upper.csv` are gone.
 - `jmri/layouts/hart/data/schematic/block_overrides.csv` with its `kind` column (`split`, `track`,
-  `crossover_half`), read by `hartlib.hand_lists.read_block_overrides`. It replaced `block_exceptions.csv` and
+  `crossover_half`), read by `hartlib.layout.hand_lists.read_block_overrides`. It replaced `block_exceptions.csv` and
   `block_splits.csv`.
-- `jmri/layouts/hart/data/schematic/masts.csv`, every level's masts, through `hartlib.level_masts`. It replaced
+- `jmri/layouts/hart/data/schematic/masts.csv`, every level's masts, through `hartlib.layout.level_masts`. It replaced
   `staging_masts.csv`, `main_upper_masts.csv`, `staging_masts_virtual.csv` and `le_signal_boundaries.csv`. Hidden
   masts are placed by rule (`mast_plan.py`; `build_device_map.py` writes their rows, `build_masts.py` the file).
 - The helix is two blocks, Track Helix Outer and Track Helix Inner, named by their plan names in
-  `plan_overrides.json` (`hartlib.railroad.read_helix_tracks`; `helix_tracks.csv` is gone). McKees Rocks and
+  `plan_overrides.json` (`hartlib.layout.railroad.read_helix_tracks`; `helix_tracks.csv` is gone). McKees Rocks and
   McKeesport are only labels, from the `track_labels` preference in `preferences.json[main_upper]`.
 - `block_lengths.csv` `plan_in` for block lengths (the AnyRail plan 5.3c).
-- The layer files `plan_overrides.json`, `preferences.json` and `signals.json`, read through `hartlib.layer_files`.
+- The layer files `plan_overrides.json`, `preferences.json` and `signals.json`, read through `hartlib.layout.layer_files`.
 
 ### Generated like the CATS desks and the Layout Editor panel
 
@@ -92,7 +92,7 @@ way to rebuild it.
 | `jmri/layouts/hart/scripts/run_nx_discover.sh` | sets `blockrouting="yes"` in `tables.xml` by text replacement, then Stores NX Discover over `tables.xml` | Store to the pulled folder, as `run_panelpro_stage1.sh` does, and split it back with `split_store.py`; `blockrouting` from the template |
 | `jmri/layouts/hart/scripts/discover_nx.py` (Jython) | finds block sensors by the `BS ` name prefix | the prefix is allowed in Jython; pass the sensor list in from a CPython step if it needs roles |
 | `jmri/scripts/generate_nx_pairs.py` | writes a pair list for adding by hand | the pairs from Discover, kept as source data like `discovered_sml.stamp` |
-| `jmri/layouts/hart/scripts/nx_contract.py` | names the ISNX system; still imported by `audit_panel_contracts.py` and `hartlib.parked` | keep, then take its names from the builder |
+| `jmri/layouts/hart/scripts/nx_contract.py` | names the ISNX system; still imported by `audit_panel_contracts.py` and `hartlib.layout.parked` | keep, then take its names from the builder |
 
 ### Dispatcher System
 
@@ -149,7 +149,7 @@ Windows box). Normal runs print none of these as a warning.
 | 7 | `gen_ctc_track_plan.py:35`, `:1332` | guards `tables/tables.xml`, a repo-root path that no longer exists (before ADR-007) | USS | drop the guard; the generator never writes `tables.xml` |
 | 8 | `jmri/layouts/hart/parked/polish_hart_layout_editor.py` (tested by `scripts/tests/test_polish_hart_layout_editor.py:274`) | `SKIPPED: the Dispatcher System is parked` | Dispatcher | goes with `PARKED`; the script itself goes once the build draws the lamps |
 | 9 | `tools/hosts/deploy/ship_mac.sh:30`, `:134` | every deploy prints `Dispatcher traininfo parked: not installed; ... left as it is` and `USS CTC icons parked: not installed; ... left as it is` | Dispatcher, USS | recorded, not changed; the lines go when the folders ship again |
-| 10 | `tools/check.sh` (`sml-invariants`, `parked` jobs) | `OK: Entry/Exit parked, no ISNX sensor in tables.xml` and `ok: tables.xml holds no parked element or name; parked: nx (82 items); dispatcher (955 items); uss (292 items)` | all | information lines, left as they are; `tools/audit/check_sml_invariants.py:52` and `hartlib.parked check` turn into the feature's own checks |
+| 10 | `tools/check.sh` (`sml-invariants`, `parked` jobs) | `OK: Entry/Exit parked, no ISNX sensor in tables.xml` and `ok: tables.xml holds no parked element or name; parked: nx (82 items); dispatcher (955 items); uss (292 items)` | all | information lines, left as they are; `tools/audit/check_sml_invariants.py:52` and `hartlib.layout.parked check` turn into the feature's own checks |
 | 11 | `tools/check.sh` | `reconcile_dispatcher_stations.py --check --no-sync` and `parked/polish_hart_layout_editor.py --check` taken out (both printed SKIPPED); `parked/tests/test_occupancy_lamps_display_only.py` out of the suite | Dispatcher, lamps | put back (section 2) |
 | 12 | `tools/audit/check_layout_facts.py:731` | the `mast_cells.csv` check against the USS board grid is off while the board is parked | USS | runs again on unpark; `mast_cells.csv` needs the ADR-024 masts first |
 | 13 | `tools/audit/check_name_copies.py:76`-`:111` (`ALLOW`) | old names allowed in `tables_parked.xml`, `dispatcher/traininfo/`, `ctc/GUIObjects.xml`, `data/mast_cells.csv`, `discover_nx.py`, `nx_contract.py`, `parked/apply_nx_layer.py`, `retired_virtual_masts.csv`, `ctc_logic_smoke.py`, `build_ctc_full_15col.py` | all | each entry goes when its file is regenerated with current names |

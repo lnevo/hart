@@ -1,4 +1,4 @@
-"""hartlib.operations for the scripts that read an ops master and write it back or print its cells: the loco master
+"""hartlib.ops.operations for the scripts that read an ops master and write it back or print its cells: the loco master
 (read_locos), the car master as text (read_car_rows), a queue row as text (queue_row), and the train and industry
 columns beyond the card and sheet ones (Train's engine, font, runs_job, opspro_name, notes; IndustrySheet's names)."""
 

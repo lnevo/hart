@@ -1,5 +1,5 @@
-"""hartlib.places (ADR-039 lane L4c): place ids in the cp cells, each read back to the names the builders used
-before. hartlib.occupancy_bindings has its own test (test_occupancy_bindings.py)."""
+"""hartlib.layout.places (ADR-039 lane L4c): place ids in the cp cells, each read back to the names the builders used
+before. hartlib.layout.occupancy_bindings has its own test (test_occupancy_bindings.py)."""
 
 from __future__ import annotations
 
@@ -241,7 +241,7 @@ BEFORE = {
 
 class SwitchPlaceTest(unittest.TestCase):
     """A turnout row has no cp: places.switch_place gives its switch's place from the switch lists, the id its cp
-    held, and hartlib.devices stops on a cp put back."""
+    held, and hartlib.layout.devices stops on a cp put back."""
 
     def test_every_switch_has_the_place_its_turnout_cp_held(self):
         want = {(lv, s): ident for lv, by in BEFORE.items() for ident, sw in by.items() for s in sw.split()}

@@ -123,7 +123,7 @@ def track_labels(prefs: Mapping[str, Any]) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class PlanOverrides:
-    """A sheet's section of plan_overrides.json (main_upper unless read_plan_overrides is given another) (hartlib.layer_files). `data` is the whole section
+    """A sheet's section of plan_overrides.json (main_upper unless read_plan_overrides is given another) (hartlib.layout.layer_files). `data` is the whole section
     (build_device_map.py writes it back with its control_points and stations keys); `relabel` maps a plan switch label
     to the owner's switch number."""
 
@@ -147,7 +147,7 @@ class PlanOverrides:
 
 def read_plan_overrides(path: Path, sheet: str = PlanOverrides.SHEET) -> PlanOverrides:
     """The `sheet` section of the plan overrides file `path` (a plan_overrides.json). Stops on a file or section
-    hartlib.layer_files refuses, edits that are not a list of {op: ...}, or not exactly one relabel edit."""
+    hartlib.layout.layer_files refuses, edits that are not a list of {op: ...}, or not exactly one relabel edit."""
     where = f"{path.name}[{sheet}]"
     if path.name != layer_files.path("plan_overrides", path.parent).name:
         raise FactsError(f"{path}: the plan overrides are plan_overrides.json, a section per sheet")

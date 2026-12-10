@@ -26,7 +26,7 @@ Main is where this branch left origin/main (`git merge-base HEAD origin/main`). 
 (no origin/main, a shallow clone), publishing stops before it writes anything and names the git command that
 brings it in; it also stops if git fails to read a file there. --check and --preview never need it.
 The station map pages are drawn from this sheet, so publishing then copies the title block's revision and date to
-them with hartlib.map_revision (which rebuilds www/data/crew.json from the crew master), and --check fails while any of them differs.
+them with hartlib.ops.map_revision (which rebuilds www/data/crew.json from the crew master), and --check fails while any of them differs.
 After a commit that changes the drawing, run tools/schematic/evolution.py.
 
 The plugin's solved-sheet cache (SCHEMATIC_CACHE, default <main checkout>/.cache/hart/schematic, shared by every worktree; HART_CACHE_DIR moves the base; a folder only this user can open)
@@ -95,12 +95,12 @@ class DrawFailed(PublishError):
         self.returncode = returncode
 
 
-# hartlib.map_revision.PAGE_SHEET must name the last input, which sets the page: a test pins it
+# hartlib.ops.map_revision.PAGE_SHEET must name the last input, which sets the page: a test pins it
 # (test_publish_draft.PageSheet), so no importer stops at import.
 
 
 def page_prefs():
-    """The preferences section that sets the page: the last input's in preferences.json (hartlib.map_revision)."""
+    """The preferences section that sets the page: the last input's in preferences.json (hartlib.ops.map_revision)."""
     return map_revision.page_prefs(DATA)
 
 
@@ -250,7 +250,7 @@ def check_digest(plugin_dir):
     """A hex digest of everything the --check drawing comparison reads: the plugin's code (the folder bin/schematic
     runs from), every file in DATA (the layer files and the graphs in GRAPHS below it), devices_field.csv beside it
     (the owner's track names, which the plugin's view carries), the merged plan overrides and preferences the view
-    writes (hartlib.layer_files.merged: preferences.json's block IDs take generated names from devices_generated.csv,
+    writes (hartlib.layout.layer_files.merged: preferences.json's block IDs take generated names from devices_generated.csv,
     which is not hashed whole), the hartlib code that builds that view (the whole HARTLIB tree: layer_files,
     track_names, devices and what they import, so a change there draws again before the data changes), the published
     SVG and the station sheets it is compared with, this script, and the Python the plugin runs under (bin/schematic runs the
@@ -263,7 +263,7 @@ def check_digest(plugin_dir):
     _tree(h, Path(plugin_dir), "plugin")
     _tree(h, DATA, "data")
     _tree(h, HARTLIB, "hartlib")
-    field = devices.field_path(DATA.parent)  # the owner's track names the view draws (hartlib.track_names)
+    field = devices.field_path(DATA.parent)  # the owner's track names the view draws (hartlib.layout.track_names)
     h.update(b"field\0" + (field.read_bytes() if field.exists() else b"-") + b"\0")
     for kind in ("plan_overrides", "preferences"):  # what the plugin's view holds, its track names resolved
         try:
@@ -438,7 +438,7 @@ def prefs_on_main(prefs: layer_files.Section) -> dict:
 
 
 def set_fields(prefs, date, rev):
-    """Set the title block's date and revision in the page's preferences section (a hartlib.layer_files.Section)."""
+    """Set the title block's date and revision in the page's preferences section (a hartlib.layout.layer_files.Section)."""
     section = prefs.read()
     section["date"], section["revision"] = date, rev
     prefs.write(section)

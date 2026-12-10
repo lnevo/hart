@@ -109,7 +109,7 @@ def load_render_mod() -> ModuleType:
 
 def load_names(path: Path) -> tuple[dict[str, NameRecord], dict[str, NameRecord]]:
     """({system name: record}, {user name: record}) of staging's rows of the device master: its user name (current and
-    proposed, as the page keys them), cp, system name (hardware) and JMRI comment (hartlib.devices.comment_of)."""
+    proposed, as the page keys them), cp, system name (hardware) and JMRI comment (hartlib.layout.devices.comment_of)."""
     by_hw: dict[str, NameRecord] = {}
     by_name: dict[str, NameRecord] = {}
     for row in device_master.load(path):

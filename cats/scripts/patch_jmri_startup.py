@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Insert or remove a JMRI profile Start Up script perform tag (hartlib.jmri_profile does the edit).
+"""Insert or remove a JMRI profile Start Up script perform tag (hartlib.control.jmri_profile does the edit).
 
 Preserves the attribute order of the neighbouring PerformScript tag. The deploy ships this script with the part of
 hartlib it needs (tools/hosts/deploy/stage.sh); the host apply scripts and ship_mac.sh run it.

@@ -19,7 +19,7 @@ Heavy checks run on the Windows box (`make remote`). `panelpro-test`, SML discov
 | T3 | Move the generated `signal_head_plan.csv` from `docs/` to `jmri/layouts/hart/output/` (host path unchanged) | S–M | Done (#867) |
 | T4 | Input stamps on the by-hand steps: `make panels` stops in under a second when SML discovery is stale, and runs the mast builder itself | M | Done (#867; SML guard topology-only #897) |
 | T5 | Skip `make panels` steps whose inputs did not change (same stamps as T4) | S | Done (#867) |
-| T6a | Device master as two files: `devices_generated.csv` (scripts) and `devices_field.csv` (the owner's cells and Store-added devices), merged by `hartlib.devices` ([ADR-029 amendment](../../wiki/decisions/ADR-029-tables-xml-is-an-output.md)). Step 0 routes every reader through `hartlib.devices` | L | Done (#869, #890) |
+| T6a | Device master as two files: `devices_generated.csv` (scripts) and `devices_field.csv` (the owner's cells and Store-added devices), merged by `hartlib.layout.devices` ([ADR-029 amendment](../../wiki/decisions/ADR-029-tables-xml-is-an-output.md)). Step 0 routes every reader through `hartlib.layout.devices` | L | Done (#869, #890) |
 | T6b | Generated sections of `plan_overrides.json` move to `plan_generated.json` | M | Done (#901) |
 | T7 | Wiring one way: unfrozen wiring is a proposal in the generated rows; `make wiring-freeze` is the only writer into `wiring.csv` | M | Done (#900) |
 | T8a | Site build in stages; the photo stages are reused when their inputs are unchanged (build 7.8 s to 2.9 s) | M | Done (#854 tests, #861) |

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put a generated Layout Editor panel's lamps and block contents labels back after Dispatcher System Stage 1.
 
-The Dispatcher System is parked (hartlib.parked), so this runs only once it is unparked: run_panelpro_stage1.sh runs
+The Dispatcher System is parked (hartlib.layout.parked), so this runs only once it is unparked: run_panelpro_stage1.sh runs
 it after Stage 1, with ``--reference`` the tables as they were before Stage 1. Stage 1 (CreateIcons) deletes and
 re-adds the occupancy lamps and the block contents labels at its own spots, and its Store writes the labels at level 0,
 behind the panel background. This puts them back, taking every position from the panels themselves:
@@ -19,7 +19,7 @@ Nothing else on the panel changes at Stage 1 (stock CreateIcons.removeIconsAndLa
 mast icons, the captions and the panel's attributes alone, so they keep what the build gave them.
 
 The level-12 lamps of the Dispatcher station clusters belong to reconcile_dispatcher_stations.py and are left alone.
-The main panel must be a generated one (hartlib.tables.require_generated_panel), and so must the reference's. Tables
+The main panel must be a generated one (hartlib.layout.tables.require_generated_panel), and so must the reference's. Tables
 whose Dispatcher System is parked hold no Stage 1 to repair after: the run prints SKIPPED and changes nothing.
 The writable source is ``jmri/layouts/hart/output/tables.xml``.
 """
@@ -358,7 +358,7 @@ def drop_lamps_not_on(le: ET.Element, reference: ET.Element, *, check: bool) -> 
 
 
 def dispatcher_parked(root: ET.Element) -> bool:
-    """True when these tables leave the Dispatcher System out (hartlib.parked): no Stage 1 to repair after."""
+    """True when these tables leave the Dispatcher System out (hartlib.layout.parked): no Stage 1 to repair after."""
     return "dispatcher" in parked.parked_in(root)
 
 
@@ -370,7 +370,7 @@ def repair(path: Path, *, check: bool = False, reference: Path | None = None) ->
     root = doc.root
     le = tables.require_generated_panel(root, path.name)
     if dispatcher_parked(root):
-        raise ValueError(f"{path.name}: the Dispatcher System is parked in these tables (hartlib.parked), so there "
+        raise ValueError(f"{path.name}: the Dispatcher System is parked in these tables (hartlib.layout.parked), so there "
                          "is no Stage 1 to repair after")
     ref = reference_panel(reference)
     changes, errors = tables.ensure_block_contents_visible(le, check=check, spots=bci_spots(ref))
@@ -411,7 +411,7 @@ def main() -> int:
     try:
         if dispatcher_parked(tables.read(path)):
             # as reconcile_dispatcher_stations.py: parked, there is no Stage 1 to repair after
-            print(f"SKIPPED: the Dispatcher System is parked (hartlib.parked.PARKED); {path.name} holds no Stage 1 "
+            print(f"SKIPPED: the Dispatcher System is parked (hartlib.layout.parked.PARKED); {path.name} holds no Stage 1 "
                   "lamps to repair")
             return 0
     except (OSError, ET.ParseError) as exc:

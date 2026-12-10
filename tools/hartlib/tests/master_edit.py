@@ -1,4 +1,4 @@
-"""Test helper: change a one-file copy of the master (devices.one_file_copy) through hartlib.devices, never by text.
+"""Test helper: change a one-file copy of the master (devices.one_file_copy) through hartlib.layout.devices, never by text.
 
     from master_edit import add, change, drop, find
     change(path, ("2", "turnout", "Switch 101"), jmri_name="IT:HART:C3:999")   # one row's columns
@@ -28,7 +28,7 @@ _NUMBER_AT_END = re.compile(r"(\d+)$")
 
 def fixture_id(row: Mapping[str, str]) -> str:
     """A test row's id when the test gives none (check_rows wants one on every row with a level): a turnout's as
-    hartlib.device_ids gives it from the number its name ends in (dcc:<n> for an LCC alias, "DCC Switch <n>",
+    hartlib.layout.device_ids gives it from the number its name ends in (dcc:<n> for an LCC alias, "DCC Switch <n>",
     switch:<n> otherwise; check_rows holds a turnout id to that grammar), any other row's test:<layer>:<name>. A
     turnout name with no number gets the test form, which check_rows refuses: such a test gives its own id."""
     m = _NUMBER_AT_END.search(row["user_name"]) if row["layer"] == "turnout" else None

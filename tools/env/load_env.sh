@@ -21,7 +21,7 @@ for _n in $_hart_host_names; do
 done
 
 _env_file="${HART_ENV_FILE:-${_env_dir}/hart.env}"
-# A git worktree with no hart.env of its own reads the main checkout's (hartlib/hosts.py does the same).
+# A git worktree with no hart.env of its own reads the main checkout's (hartlib/control/hosts.py does the same).
 if [[ -z "${HART_ENV_FILE:-}" && ! -f "$_env_file" && -f "${_env_dir}/../../.git" ]]; then
   _hart_gitdir="$(sed -n 's/^gitdir: //p' "${_env_dir}/../../.git")"
   [[ "$_hart_gitdir" == /* ]] || _hart_gitdir="${_env_dir}/../../${_hart_gitdir}"
@@ -57,7 +57,7 @@ _hart_pick() {
   printf '%s' "$default"
 }
 
-# Defaults: the one copy is defaults.env beside this file (hartlib/hosts.py reads it too).
+# Defaults: the one copy is defaults.env beside this file (hartlib/control/hosts.py reads it too).
 _hart_defaults="${_env_dir}/defaults.env"
 if [[ ! -f "$_hart_defaults" ]]; then
   echo "load_env.sh: missing $_hart_defaults" >&2
@@ -65,7 +65,7 @@ if [[ ! -f "$_hart_defaults" ]]; then
   return 1 2>/dev/null || exit 1
 fi
 # Plain KEY=VALUE lines only (tools/hosts/tests/test_load_env.py holds the file to that, so
-# hartlib.hosts reads the same values); a trailing CR or blank is dropped all the same.
+# hartlib.control.hosts reads the same values); a trailing CR or blank is dropped all the same.
 _hart_def_keys=""
 while IFS= read -r _line || [[ -n "$_line" ]]; do
   _line="${_line%$'\r'}"
