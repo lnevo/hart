@@ -23,24 +23,10 @@ import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/ci")
+import unit_decls
 from unit_env import unit_env
 
-SUITES = (
-    "jmri/layouts/hart/scripts/tests",
-    "tools/hosts/tests",
-    "tools/audit/tests",
-    "jmri/build/schematic/tests",
-    "jmri/scripts/tests",
-    "cats/scripts/tests",
-    "docs/wiring/scripts/tests",
-    "tools/mqtt-mimic/tests",
-    "tools/signal_twin/tests",
-    "tools/hartlib/tests",
-    "jmri/build/anyrail/tests",
-    "www/scripts/tests",
-    "tools/ci/tests",
-    "ops/hart-ops/tests",
-)
+SUITES = tuple(unit_decls.TEST_FOLDERS)
 NOT_RUN = {
     "jmri/layouts/hart/parked/tests": "parked feature (docs/parked/UNPARK.md); check.sh does not run it",
     "archive/code/wiring-refresh/tests": "archived code; check.sh does not run it",

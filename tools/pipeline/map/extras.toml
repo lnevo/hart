@@ -1050,6 +1050,18 @@ desc = "The unit jobs' declarations: what each check.sh unit job kind and test f
 links = [
   { to = "tools/ci/changed_kind.py", label = "imports (unit declarations)" },
   { to = "tools/ci/docs_unit_tests.py", label = "imports (unit declarations)" },
+  { to = "tools/ci/random_order.py", label = "imports (test folders)" },
+]
+
+[[node]]
+id = "tools/ci/unit_folders.csv"
+label = "unit_folders.csv"
+kind = "structured"
+status = "live"
+path = "tools/ci/unit_folders.csv"
+desc = "Every unit test folder and the check.sh unit job that runs it (empty for a folder only random_order.py runs). unit_decls.py reads it as TEST_FOLDERS; random_order.py's suites and test_unit_imports come from it, and a job kind not declared in BY_KIND reads CODE. A new test folder is a row here and a unit line in tools/check.sh."
+links = [
+  { to = "tools/ci/unit_decls.py", label = "test folders" },
 ]
 
 [[node]]
