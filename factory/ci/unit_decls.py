@@ -8,7 +8,7 @@ import csv
 from pathlib import Path
 
 # Folder groups. TOOLS is the code and its tests; LAYOUT the shared source and generated data every build reads.
-TOOLS = ("tools/**/*",)
+TOOLS = ("tools/**/*", "factory/**/*")
 LAYOUT = ("jmri/**/*", "cats/**/*")
 # Under .claude/: the code (settings, hooks, commands, the skills' scripts and pages) is in CODE. The skills' and
 # subagents' Markdown is AGENT_DOCS, declared only by the tests that read it, so a change to it alone is docs
