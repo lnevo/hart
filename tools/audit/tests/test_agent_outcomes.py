@@ -132,24 +132,41 @@ class Reviews(unittest.TestCase):
 
 
 class GhPrs(unittest.TestCase):
-    def run_gh(self, rows: int, limit: int) -> tuple[list[str], list[dict[str, Any]] | str]:
-        answer = subprocess.CompletedProcess([], 0, json.dumps([{"number": n} for n in range(rows)]), "")
-        with mock.patch.object(ao.subprocess, "run", return_value=answer) as run:
+    def run_gh(
+        self, per_day: dict[str, list[int]], limit: int, until: datetime.date = TODAY
+    ) -> tuple[list[list[str]], list[dict[str, Any]] | str]:
+        def answer(argv: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
+            day = argv[argv.index("--search") + 1].removeprefix("closed:").split("..")[0]
+            rows = [{"number": n} for n in per_day.get(day, [])]
+            return subprocess.CompletedProcess(argv, 0, json.dumps(rows), "")
+
+        with mock.patch.object(ao.subprocess, "run", side_effect=answer) as run:
             try:
-                got: list[dict[str, Any]] | str = ao.gh_prs(SINCE, limit)
+                got: list[dict[str, Any]] | str = ao.gh_prs(SINCE, limit, until)
             except ao.OutcomeError as err:
                 got = str(err)
-        return run.call_args[0][0], got
+        return [c[0][0] for c in run.call_args_list], got
 
-    def test_asks_one_more_than_the_limit_from_the_day_before(self) -> None:
-        argv, got = self.run_gh(3, 3)
-        self.assertEqual(argv[argv.index("--limit") + 1], "4")
-        self.assertEqual(argv[argv.index("--search") + 1], "closed:>=2026-11-29")
-        self.assertEqual(len(got), 3)
+    def test_one_search_a_day_from_the_day_before_asking_one_more_than_the_limit(self) -> None:
+        calls, got = self.run_gh({"2026-11-29": [1, 2, 3]}, 3)
+        searches = [argv[argv.index("--search") + 1] for argv in calls]
+        self.assertEqual(searches[0], "closed:2026-11-29..2026-11-29")
+        self.assertEqual(searches[-1], "closed:2026-12-06..2026-12-06")
+        self.assertEqual(len(searches), 8)
+        self.assertTrue(all(argv[argv.index("--limit") + 1] == "4" for argv in calls))
+        self.assertEqual([r["number"] for r in got], [1, 2, 3])
 
-    def test_more_rows_than_the_limit_is_not_measured(self) -> None:
-        _argv, got = self.run_gh(4, 3)
-        self.assertEqual(got, "gh pr list: more than 3 PRs closed since 2026-11-29; count fewer days")
+    def test_a_window_over_the_limit_is_measured_in_days_and_a_pr_seen_twice_counts_once(self) -> None:
+        days = {f"2026-12-0{d}": list(range(d * 10, d * 10 + 3)) for d in range(1, 7)}
+        days["2026-12-02"][-1] = 10
+        _calls, got = self.run_gh(days, 3)
+        numbers = [r["number"] for r in got]
+        self.assertEqual(sorted(numbers), sorted({n for rows in days.values() for n in rows}))
+        self.assertEqual(len(numbers), 17)
+
+    def test_one_day_over_the_limit_is_not_measured(self) -> None:
+        _calls, got = self.run_gh({"2026-12-03": [1, 2, 3, 4]}, 3)
+        self.assertEqual(got, "gh pr list: more than 3 PRs closed on 2026-12-03; a day's search holds 3")
 
 
 class Collect(unittest.TestCase):

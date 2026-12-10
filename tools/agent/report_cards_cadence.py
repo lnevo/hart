@@ -23,6 +23,8 @@ CACHE = Path.home() / ".cache/hart/report-cards"
 PENDING = "daily-pr.json"  # why: the PR the daily run opened and has not yet handed to make land
 RETRY_S = 3 * 3600  # why: a failed daily run is tried again after 3 hours, not every minute of the cron
 HAND_EVERY_DAYS = 31
+# why: the owner set the first hand check for the end of December (2026-12-10); with none logged it is due from then
+HAND_FIRST_DUE = date(2026, 12, 31)
 HAND_FILES = 10
 HAND_LOG = "docs/report-cards/hand-checks.csv"
 HAND_COLUMNS = ("date", "commit", "files", "agreed", "rubric_change")
@@ -201,6 +203,8 @@ def last_hand_check(root: Path) -> date | None:
 def hand_check_line(root: Path, today: date | None = None) -> str | None:
     today = today or date.today()
     last = last_hand_check(root)
+    if last is None and today < HAND_FIRST_DUE:
+        return None
     if last is not None and (today - last).days < HAND_EVERY_DAYS:
         return None
     when = "never" if last is None else last.isoformat()

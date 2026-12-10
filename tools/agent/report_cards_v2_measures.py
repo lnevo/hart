@@ -295,15 +295,30 @@ def outcomes(root: Path, since: date) -> dict[str, float]:
     total = max(launches["chosen"]["total"], 1)
     stops = sum(d["turn_limits"] for d in days)
     return {
-        "lane_first_time_share": got["land"]["first_time_share"],
+        **outcome_shares(got),
         "refused_per_100_lands": 100 * sum(d["refused"] for d in days) / max(lands, 1),
         "main_red_days": sum(1 for d in days if d["main_red"]),
         "false_block_share": sum(d["blocks_false"] for d in days) / max(blocks, 1),
-        "findings_confirmed_share": got["reviews"]["confirmed_share"],
         "turn_limit_stops": stops,
         "general_purpose_share": launches["chosen"]["general_purpose"] / total,
         "stops_per_100_launches": 100 * stops / total,
     }
+
+
+def outcome_shares(got: Mapping[str, Any]) -> dict[str, float]:
+    # why: a source agent_outcomes.py could not read leaves its measure out, so the card is incomplete, not a crash
+    out: dict[str, float] = {}
+    for key, source, field in (
+        ("lane_first_time_share", "land", "first_time_share"),
+        ("findings_confirmed_share", "reviews", "confirmed_share"),
+    ):
+        part = got.get(source)
+        if isinstance(part, Mapping) and field in part:
+            out[key] = part[field]
+        else:
+            why = (got.get("not_measured") or {}).get(source, f"agent_outcomes.py gave no {source}")
+            print(f"{key}: not measured: {why}", file=sys.stderr)
+    return out
 
 
 def machine(root: Path) -> dict[str, float]:

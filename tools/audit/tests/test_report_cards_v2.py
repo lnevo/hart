@@ -142,6 +142,24 @@ class UxRuns(unittest.TestCase):
             self.assertEqual({}, m2.ux(cache, "ux2", "ux-2"))
 
 
+class Outcomes(unittest.TestCase):
+    def test_a_source_agent_outcomes_did_not_read_is_left_out_with_its_reason(self) -> None:
+        import contextlib
+        import io
+
+        why = "gh pr list: more than 500 PRs closed on 2026-12-09; a day's search holds 500"
+        got = {"reviews": {"confirmed_share": 0.5}, "not_measured": {"land": why}}
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            shares = m2.outcome_shares(got)
+        self.assertEqual(shares, {"findings_confirmed_share": 0.5})
+        self.assertEqual(err.getvalue(), f"lane_first_time_share: not measured: {why}\n")
+
+    def test_both_sources_read_give_both_shares(self) -> None:
+        got = {"land": {"first_time_share": 0.9}, "reviews": {"confirmed_share": None}, "not_measured": {}}
+        self.assertEqual(m2.outcome_shares(got), {"lane_first_time_share": 0.9, "findings_confirmed_share": None})
+
+
 class Security(unittest.TestCase):
     def test_an_action_not_pinned_to_a_commit_hash_counts(self) -> None:
         text = (
