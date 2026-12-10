@@ -14,22 +14,10 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/ci")
 import changed_kind  # noqa: E402
+import random_order  # noqa: E402
+import unit_decls  # noqa: E402
 
-FOLDERS = {
-    "tools/audit/tests": "unit-guards",
-    "tools/hosts/tests": "unit-hosts",
-    "jmri/build/schematic/tests": "unit-schematic",
-    "jmri/layouts/hart/scripts/tests": "unit-jmri",
-    "jmri/scripts/tests": "unit-jmri-scripts",
-    "cats/scripts/tests": "unit-cats",
-    "docs/wiring/scripts/tests": "unit-wiring",
-    "tools/mqtt-mimic/tests": "unit-mimic",
-    "tools/signal_twin/tests": "unit-mimic signal_twin",
-    "tools/hartlib/tests": "unit-hartlib",
-    "jmri/build/anyrail/tests": "unit-anyrail",
-    "www/scripts/tests": "unit-portal",
-    "ops/hart-ops/tests": "unit-hart-ops",
-}
+FOLDERS = {folder: job for folder, job in unit_decls.TEST_FOLDERS.items() if job}
 PER_FILE = ("tools/audit/tests", "tools/hosts/tests", "jmri/build/schematic/tests", "jmri/layouts/hart/scripts/tests")
 
 
@@ -45,6 +33,17 @@ def jobs(root: Path = ROOT) -> dict[str, list[str]]:
     return out
 
 
+def unknown_jobs(folders: dict[str, str], check_sh: str) -> list[str]:
+    run = set(re.findall(r'^\s*unit "?(unit-[\w-]+(?: \w+)?)["\s]', check_sh, re.M))
+    run |= {m.split(" ", 1)[0] for m in run}
+    kinds = set(re.findall(r"\bkind=(unit-[\w-]+)$", check_sh, re.M))
+    return [
+        f"{folder}: {job}"
+        for folder, job in folders.items()
+        if job not in run and not (folder in PER_FILE and job in kinds)
+    ]
+
+
 class UnitImportsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -55,9 +54,7 @@ class UnitImportsTest(unittest.TestCase):
         missing = []
         for name, files in jobs(root).items():
             pats = self.unit_decls.declared(name)
-            if pats is None:
-                missing.append(f"{name}: no kind in unit_decls.BY_KIND")
-                continue
+            assert pats is not None, f"{name}: unit_decls gives every unit_folders.csv kind CODE"
             for f in files:
                 missing += [
                     f"{name}: {f} imports {mod}"
@@ -70,7 +67,29 @@ class UnitImportsTest(unittest.TestCase):
         text = (ROOT / "tools/check.sh").read_text(encoding="utf-8")
         run = set(re.findall(r"discover -b -q -s (\S+)", text)) - {'"$d"', '"$JMRI_TESTS"'}
         run |= set(PER_FILE)
-        self.assertEqual(set(FOLDERS), run)
+        self.assertEqual(set(FOLDERS), run, "a test folder is a row of tools/ci/unit_folders.csv and run by check.sh")
+
+    def test_one_list_of_test_folders_feeds_the_runners_and_the_declarations(self) -> None:
+        self.assertEqual(random_order.SUITES, tuple(unit_decls.TEST_FOLDERS))
+        self.assertEqual(sorted(set(unit_decls.TEST_FOLDERS) - set(FOLDERS)), ["tools/ci/tests"])
+
+    def test_every_job_in_the_folder_list_is_a_job_check_sh_runs(self) -> None:
+        text = (ROOT / "tools/check.sh").read_text(encoding="utf-8")
+        self.assertEqual([], unknown_jobs(FOLDERS, text), "a job in tools/ci/unit_folders.csv is a check.sh job")
+        csv_kinds = {job.split(" ", 1)[0] for job in FOLDERS.values()}
+        self.assertEqual(set(), unit_decls.LISTED_KINDS - csv_kinds, "a BY_KIND key is a kind in unit_folders.csv")
+
+    def test_a_misspelt_job_in_the_folder_list_is_found(self) -> None:
+        text = (ROOT / "tools/check.sh").read_text(encoding="utf-8")
+        self.assertEqual(["tools/hosts/tests: unit-hosst"], unknown_jobs({"tools/hosts/tests": "unit-hosst"}, text))
+        self.assertEqual(
+            ["tools/signal_twin/tests: unit-mimic twin"],
+            unknown_jobs({"tools/signal_twin/tests": "unit-mimic twin"}, text),
+        )
+
+    def test_a_listed_kind_with_no_reads_of_its_own_reads_the_code(self) -> None:
+        self.assertEqual(unit_decls.BY_KIND["unit-wiring"], unit_decls.CODE)
+        self.assertIn("ops/hart-ops/card_pipeline/**/*", unit_decls.BY_KIND["unit-cats"])
 
     def test_every_imported_module_is_declared(self) -> None:
         self.assertEqual([], self.undeclared(ROOT), "declare each in tools/ci/unit_decls.py (BY_KIND or EXTRA)")
