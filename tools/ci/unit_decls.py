@@ -48,8 +48,24 @@ UNIT_HART_OPS_DATA = (
     "spot_assignments.csv",
     "spot_usages.csv",
 )
-# unit job kind -> patterns (tools/check.sh is always added): what a traced run saw each unit job read, widened to
-# whole folders. The manifest's jobs declare their own reads in tools/pipeline/checks.toml.
+# why: the one list of test folders (random_order.SUITES, test_unit_imports), each with its check.sh job or None
+TEST_FOLDERS: dict[str, str | None] = {
+    "jmri/layouts/hart/scripts/tests": "unit-jmri",
+    "tools/hosts/tests": "unit-hosts",
+    "tools/audit/tests": "unit-guards",
+    "jmri/build/schematic/tests": "unit-schematic",
+    "jmri/scripts/tests": "unit-jmri-scripts",
+    "cats/scripts/tests": "unit-cats",
+    "docs/wiring/scripts/tests": "unit-wiring",
+    "tools/mqtt-mimic/tests": "unit-mimic",
+    "tools/signal_twin/tests": "unit-mimic signal_twin",
+    "tools/hartlib/tests": "unit-hartlib",
+    "jmri/build/anyrail/tests": "unit-anyrail",
+    "www/scripts/tests": "unit-portal",
+    "tools/ci/tests": None,
+    "ops/hart-ops/tests": "unit-hart-ops",
+}
+# unit job kind -> patterns (with tools/check.sh): a traced run's reads, widened to folders; CODE when not below.
 BY_KIND: dict[str, tuple[str, ...]] = {
     # its node scripts (www/scripts/tests/*.js, build_exam_answers.js, build_play_answers.js) read only www/, and a
     # package.json on the way up from them (none today) would set how node loads them. Outside www/ its Python reads
@@ -131,15 +147,11 @@ BY_KIND: dict[str, tuple[str, ...]] = {
             )
         ),
     ),
-    "unit-mimic": CODE,
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
     "unit-cats": (*CODE, "ops/hart-ops/card_pipeline/**/*"),
-    "unit-wiring": (*CODE,),
-    "unit-jmri-scripts": CODE,
-    "unit-jmri": CODE,
-    "unit-hosts": CODE,
-    "unit-guards": CODE,
 }
+for _job in filter(None, TEST_FOLDERS.values()):
+    BY_KIND.setdefault(_job.split(" ", 1)[0], CODE)
 # The masters outside CODE that the data checks' tests read on the real checkout: those with a sidecar
 # (tools/ops/check_data.py master_files), and docs/data/entities.csv with the CSV masters it names
 # (hartlib.hand_tables.master_files). tests/test_unit_declarations.py checks each list against its source.

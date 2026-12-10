@@ -20,6 +20,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/agent", "tools/audit")
 
 import capacity  # noqa: E402
+import ready_tools  # noqa: E402
 import report_cards_page as page  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
@@ -248,7 +249,36 @@ class Rubric(unittest.TestCase):
 
     def test_the_new_rubric_is_kept_under_its_hash(self) -> None:
         _, digest = v2.load()
-        self.assertEqual(v2.load(v2.KEPT / "rubrics" / f"{digest}.toml")[1], digest)
+        kept = v2.KEPT / "rubrics" / f"{digest}.toml"
+        self.assertTrue(kept.is_file(), v2.unkept_rubric(kept))
+        self.assertEqual(v2.load(kept)[1], digest)
+
+    def test_the_failure_names_the_rubric_and_the_command_that_keeps_it(self) -> None:
+        text = v2.unkept_rubric(v2.KEPT / "rubrics/0123456789ab.toml")
+        self.assertIn("tools/agent/report_cards_v2.toml changed", text)
+        self.assertIn("docs/report-cards/rubrics/0123456789ab.toml", text)
+        self.assertIn("python3 tools/agent/report_cards_v2.py rubric", text)
+
+    def test_keep_rubric_copies_the_rubric_under_its_hash_once(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "r.toml"
+            src.write_text("[ax.Housekeeping]\nx = [[0, 10]]\n", encoding="utf-8")
+            wrote = v2.keep_rubric(src, Path(tmp) / "kept")
+            assert wrote is not None
+            self.assertEqual(wrote, Path(tmp) / "kept/rubrics" / f"{v2.load(src)[1]}.toml")
+            self.assertEqual(wrote.read_bytes(), src.read_bytes())
+            self.assertIsNone(v2.keep_rubric(src, Path(tmp) / "kept"))
+
+    def test_the_rubric_command_keeps_the_rubric(self) -> None:
+        with mock.patch.object(v2, "keep_rubric", return_value=None) as keep, mock.patch("builtins.print") as out:
+            self.assertEqual(v2.main(["rubric"]), 0)
+        keep.assert_called_once_with()
+        out.assert_called_once_with("the rubric is kept under its hash")
+
+    def test_make_ready_keeps_a_changed_rubric_and_commits_the_copy(self) -> None:
+        (step,) = [s for s in ready_tools.REGENERATE if s.argv == tuple(v2.KEEP_RUBRIC.split())]
+        self.assertEqual(step.only_if_changed, v2.RUBRIC.relative_to(v2.ROOT).as_posix())
+        self.assertEqual(step.outputs, ((v2.KEPT / "rubrics").relative_to(v2.ROOT).as_posix(),))
 
     def test_no_leftovers_score_10_and_the_dropped_worktrees_key_is_ignored(self) -> None:
         rubric, _ = v2.load()

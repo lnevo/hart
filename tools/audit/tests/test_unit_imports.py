@@ -14,22 +14,10 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/ci")
 import changed_kind  # noqa: E402
+import random_order  # noqa: E402
+import unit_decls  # noqa: E402
 
-FOLDERS = {
-    "tools/audit/tests": "unit-guards",
-    "tools/hosts/tests": "unit-hosts",
-    "jmri/build/schematic/tests": "unit-schematic",
-    "jmri/layouts/hart/scripts/tests": "unit-jmri",
-    "jmri/scripts/tests": "unit-jmri-scripts",
-    "cats/scripts/tests": "unit-cats",
-    "docs/wiring/scripts/tests": "unit-wiring",
-    "tools/mqtt-mimic/tests": "unit-mimic",
-    "tools/signal_twin/tests": "unit-mimic signal_twin",
-    "tools/hartlib/tests": "unit-hartlib",
-    "jmri/build/anyrail/tests": "unit-anyrail",
-    "www/scripts/tests": "unit-portal",
-    "ops/hart-ops/tests": "unit-hart-ops",
-}
+FOLDERS = {folder: job for folder, job in unit_decls.TEST_FOLDERS.items() if job}
 PER_FILE = ("tools/audit/tests", "tools/hosts/tests", "jmri/build/schematic/tests", "jmri/layouts/hart/scripts/tests")
 
 
@@ -70,7 +58,18 @@ class UnitImportsTest(unittest.TestCase):
         text = (ROOT / "tools/check.sh").read_text(encoding="utf-8")
         run = set(re.findall(r"discover -b -q -s (\S+)", text)) - {'"$d"', '"$JMRI_TESTS"'}
         run |= set(PER_FILE)
-        self.assertEqual(set(FOLDERS), run)
+        self.assertEqual(set(FOLDERS), run, "a test folder is listed in unit_decls.TEST_FOLDERS and run by check.sh")
+
+    def test_one_list_of_test_folders_feeds_the_runners_and_the_declarations(self) -> None:
+        self.assertEqual(random_order.SUITES, tuple(unit_decls.TEST_FOLDERS))
+        self.assertEqual(sorted(set(unit_decls.TEST_FOLDERS) - set(FOLDERS)), ["tools/ci/tests"])
+        for folder, job in FOLDERS.items():
+            with self.subTest(folder=folder):
+                self.assertIsNotNone(unit_decls.declared(job), f"{job}: no kind in unit_decls.BY_KIND")
+
+    def test_a_listed_kind_with_no_reads_of_its_own_reads_the_code(self) -> None:
+        self.assertEqual(unit_decls.BY_KIND["unit-wiring"], unit_decls.CODE)
+        self.assertIn("ops/hart-ops/card_pipeline/**/*", unit_decls.BY_KIND["unit-cats"])
 
     def test_every_imported_module_is_declared(self) -> None:
         self.assertEqual([], self.undeclared(ROOT), "declare each in tools/ci/unit_decls.py (BY_KIND or EXTRA)")
