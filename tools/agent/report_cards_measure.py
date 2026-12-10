@@ -6,6 +6,7 @@ import ast
 import hashlib
 import json
 import os
+import re
 import subprocess
 import threading
 from collections.abc import Iterable, Mapping
@@ -28,6 +29,8 @@ CACHE = Path(os.environ.get("HART_REPORT_CARDS_CACHE") or Path.home() / ".cache"
 KINDS = (".py", ".js", ".sh")
 RUFF_RULES = lint_ratchet.RULES
 TEST_DEF = tests_held.TEST_DEF
+# why: a Python test names a shell script as a quoted path, the way FILE_NAME finds name.py; prose mentions do not count
+SH_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.sh)[\"']")
 
 
 class MeasureError(Exception):
@@ -108,6 +111,8 @@ def measure_text(path: str, text: str) -> dict[str, Any]:
     got["habits"] = check_habits.count_file(path, text, True)
     got["stems"] = sorted(check_habits.imported_stems({path: text}))
     got["tests"] = len(TEST_DEF.findall(text))
+    if check_habits.is_test(path):
+        got["sh_names"] = sorted({re.sub(r"^(\.\.?/)+", "", n) for n in SH_NAME.findall(text)})
     try:
         parsed = ast.parse(text)
     except SyntaxError:  # why: Python 2 (Jython) files get lines and habits only

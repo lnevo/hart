@@ -7,6 +7,7 @@ import json
 import os
 import random
 import re
+import shlex
 import shutil
 import subprocess
 import time
@@ -108,8 +109,24 @@ class ShipError(RuntimeError):
     pass
 
 
+GH_HELPER_KEY = "credential.https://github.com.helper"
+
+
+def gh_git_env(base: Mapping[str, str] | None = None) -> dict[str, str]:
+    # why: under cron osxkeychain finds no login keychain and git push over https fails; gh reads its own token
+    env = dict(os.environ if base is None else base)
+    gh = shutil.which("gh", path=env.get("PATH"))
+    if gh is None:
+        return env
+    n = int(env.get("GIT_CONFIG_COUNT") or 0)
+    env[f"GIT_CONFIG_KEY_{n}"] = GH_HELPER_KEY
+    env[f"GIT_CONFIG_VALUE_{n}"] = f"!{shlex.quote(gh)} auth git-credential"
+    env["GIT_CONFIG_COUNT"] = str(n + 1)
+    return env
+
+
 def sh(cmd: Sequence[str], cwd: Path, run: Run) -> str:
-    done = run(list(cmd), cwd=cwd, capture_output=True, text=True, check=False)
+    done = run(list(cmd), cwd=cwd, capture_output=True, text=True, check=False, env=gh_git_env())
     if done.returncode != 0:
         tail = (done.stderr or done.stdout or "").strip()[-600:]
         raise ShipError(f"{' '.join(cmd[:3])} in {cwd} exited {done.returncode}: {tail}")
