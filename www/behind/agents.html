@@ -58,6 +58,11 @@
       .ag-stack td { border: 0; padding: 0.1rem 0; white-space: normal; }
       .ag-stack td::before { content: attr(data-l); display: block; color: var(--ink-soft); font-size: 0.8rem; }
       .ag-stack td[colspan]::before { content: none; }
+      .ag-stack:not(.ag-hk) tr { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6rem; align-items: baseline; }
+      .ag-stack:not(.ag-hk) td::before { content: none; }
+      .ag-stack:not(.ag-hk) td[data-l="Id"] { grid-column: 1; grid-row: 1; font-weight: 600; }
+      .ag-stack:not(.ag-hk) td[data-l="Kept by"] { grid-column: 2; grid-row: 1; }
+      .ag-stack:not(.ag-hk) td[data-l="Ruling"], .ag-stack:not(.ag-hk) td[colspan] { grid-column: 1 / -1; }
       .ag-hk td:nth-child(2) { white-space: normal; }
     }
 
@@ -78,7 +83,7 @@
 
     .ag-tag, .ag-st, .ag-e { display: inline-block; font-size: 0.8rem; font-weight: 600; border-radius: 99px; white-space: nowrap; }
     .ag-tag { padding: 0.05rem 0.55rem; margin-left: 0.4rem; vertical-align: 0.1em; }
-    .ag-t-edit { background: var(--status-danger-bg); color: var(--status-danger-text); }
+    .ag-t-edit { background: var(--status-info-bg); color: var(--status-info-text); }
     .ag-t-read { background: var(--status-ok-bg); color: var(--status-ok-text); }
     .ag-st { padding: 0.05rem 0.55rem; margin: 0 0.3rem 0 0; }
     .ag-rv { background: var(--status-warn-bg); color: var(--status-warn-text); }
@@ -139,7 +144,7 @@
 
       <section class="ag-sec" id="words">
         <h2>Terms</h2>
-        <p>The page describes what runs today. Work not finished yet is tagged: <span class="ag-st ag-rv">In progress</span> means it is being built or watched, and <span class="ag-st ag-pl">Planned</span> means it is on a project page but not started.</p>
+        <p>The page describes what runs today. Work not finished yet is tagged: <span class="ag-st ag-rv">In progress</span> means it is being built or watched, and <span class="ag-st ag-pl">Planned</span> means it is on a project page but not started. The rulings keep the wording of the rules as they are written, so some use the railroad's own names for its parts; the terms below cover the common ones.</p>
         <div class="ag-gl"><p><b>Agent</b><br>A Claude session, or a helper it starts (a subagent), doing one job.</p><p><b>Worktree</b><br>A private copy of the repo in its own folder, so agents never edit each other's files.</p><p><b>Pull request</b><br>A proposed change. GitHub runs the checks on it before it can merge.</p><p><b>Hook</b><br>A small program that runs before or after an agent's action and can refuse it.</p><p><b>Check</b><br>A test of the repo that fails when a rule is broken.</p><p><b>Skill</b><br>A short how-to that loads only when a request matches it.</p><p><b>Lane</b><br>One piece of a project, built by one agent as one pull request.</p><p><b>Coordinator</b><br>The session that runs a project's lanes and merges their pull requests.</p><p><b>Ruling</b><br>A standing decision by the owner, kept as a numbered row (R1, R2 and on) in <code>wiki/rulings.toml</code>.</p><p><b>Main</b><br>The branch that holds the finished, checked work. Red means its latest check failed.</p></div>
       </section>
 
