@@ -1,6 +1,6 @@
 # ADR-044 — The platform is seven domains, each with its own home
 
-- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy)
+- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no)
 - **Date:** 2026-12-09
 - **Deciders:** lnevo
 - **Related:** amends [ADR-007](ADR-007-repository-layout.md) (target root) and [ADR-021](ADR-021-shared-library-and-switch-facts.md) (shape of `hartlib`); project [platform-modularity](../projects/platform-modularity.md)
@@ -52,7 +52,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
 7. **One boundary check** reads `domains.toml` and checks Python imports and repo path strings. It fails a PR only for a crossing that PR adds. Today's crossings start in a list that may only shrink.
 8. **Runtime paths do not change.** The deploy package, the JMRI user files and the CATS files on the Pi and Windows hosts keep their layout (ADR-007 amendment of 2026-11-12). Every move shows that the generated outputs and a `tools/hosts/sync_hart_package.sh --stage-only` package are byte-identical before and after. Amended 2026-12-09: the package may differ inside its copy of `hartlib` (see the amendment below).
 
-9. **A packaging spike** (a uv workspace, one `.venv` per worktree) runs after the first phase and decides yes or no with evidence; nothing changes unless yes.
+9. **A packaging spike** (a uv workspace, one `.venv` per worktree) runs after the first phase and decides yes or no with evidence; nothing changes unless yes. Decided 2026-12-09: no (see the amendment below).
 
 ## Consequences
 
@@ -69,3 +69,14 @@ The owner chose that only Factory's checks and tests read any domain's files fre
 ## Amendment 2026-12-09: the package's `hartlib` copy
 
 The owner ruled that the outputs are what must not change, not the package's bytes. Every move still shows that every generated output is byte-identical before and after. The `--stage-only` package may differ only inside its copy of `hartlib`: a moved module must be byte-identical at its new path, and the host scripts must run from the staged package. The first `hartlib` subpackage PR (#2055) showed this: `errors.py` and `files.py` moved into `core/` unchanged, and the package's `__init__.py` and `jmri_profile.py` changed only to load them from there.
+
+## Amendment 2026-12-09: packaging (decision 9)
+
+The owner's verdict on the packaging spike (lane W6) is no: every CPython script keeps the `sys.path` bootstrap lines, and no uv workspace or per-worktree `.venv` replaces them. The reasons:
+
+- About 330 call sites run plain `python3` (the Makefile, `tools/check.sh`, hooks, CI, other shell scripts and docs). Without the bootstrap each would stop with `ModuleNotFoundError` or would need the worktree's `.venv`.
+- The host scripts run the system Python with no `.venv`, so they need the bootstrap anyway.
+- The migration would touch about 1,000 files, about 910 of them only to remove the bootstrap.
+- Cost was not the reason: a fresh worktree's `uv sync --frozen` took 0.2 s and about 5 MB.
+
+The owner also ruled ([R60](../rulings.toml)) that `hartlib` is never installed in any Python virtual environment: no `hartlib = { workspace = true }`, no `-e tools/hartlib` or `tools/hartlib` line in a requirements file, no editable install and no `.pth` file that points at it. Venvs hold third-party packages only. Any interpreter then loads the `hartlib` next to the script, through the bootstrap, or stops with `ModuleNotFoundError`; it never loads another checkout's copy without an error, which matters because agents work in many worktrees. `tools/audit/check_hartlib_not_installed.py` (the `hartlib-not-installed` step) fails on a tracked packaging file that installs it; `tools/hartlib/pyproject.toml` stays, for editors and linters only. The third-party pins in the requirements files, and dependabot, are unchanged.
