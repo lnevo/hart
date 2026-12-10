@@ -27,7 +27,8 @@ OPEN_FILE = "open.json"
 STOP_GH_TIMEOUT = 5  # why: the Stop hook stays quiet rather than hold a session's stop on a slow GitHub
 STOP_BUDGET = 12.0  # why: every gh call of one Stop hook run starts within this many seconds (hook timeout 30 s)
 PS_TIMEOUT = 3
-FAILING = frozenset({"FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"})
+# why: CANCELLED and STALE never pass on their own, and land_wait.py would wait on them until it stalls
+FAILING = frozenset({"FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR", "CANCELLED", "STALE"})
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 

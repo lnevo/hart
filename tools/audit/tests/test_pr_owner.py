@@ -134,6 +134,13 @@ class Stop(Folders):
         self.assertEqual("", self.reason(Gh(done({"state": "OPEN", "statusCheckRollup": RED}))))
         self.assertEqual("", P.read(7).reminded)  # type: ignore[union-attr]
 
+    def test_cancelled_or_stale_checks_let_the_stop_go(self) -> None:
+        self.own()
+        for end in ("CANCELLED", "STALE"):
+            rollup = [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": end}]
+            self.assertEqual("", self.reason(Gh(done({"state": "OPEN", "statusCheckRollup": rollup}))), end)
+        self.assertEqual("", P.read(7).reminded)  # type: ignore[union-attr]
+
     def test_offline_github_is_silent_and_asks_again_next_stop(self) -> None:
         self.own()
         self.assertEqual("", self.reason(Gh(subprocess.TimeoutExpired("gh", 5))))
@@ -266,6 +273,17 @@ class Sweep(Folders):
         self.assertEqual(["pr-unlanded:2025"], [e["key"] for e in notices])
         self.assertIsNone(P.read(99))
         self.assertEqual((NOW, frozenset({2025})), P.open_numbers())
+
+    def test_a_dry_run_lists_but_writes_no_record_and_raises_no_alarm(self) -> None:
+        P.save(P.Owner(99, "agent/claude/t99", "a" * 40, SESSION, 1, (NOW - timedelta(hours=1)).isoformat()))
+        cancelled = [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "CANCELLED"}]
+        gh = Gh(done([listed(2025, 6, PASSED), listed(2026, 6, cancelled)]))
+        lines = U.sweep(NOW, 8, gh, dry_run=True)
+        self.assertEqual(2, len(lines), "the cancelled PR is not listed as unlanded")
+        self.assertIn("make land PR=2025", lines[1])
+        self.assertIsNotNone(P.read(99))
+        self.assertIsNone(P.open_numbers())
+        self.assertEqual([], list(events.read(NOW.date(), kinds=("notice",))))
 
     def test_a_failed_pr_list_is_one_line_and_drops_nothing(self) -> None:
         self.own(99)

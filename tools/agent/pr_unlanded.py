@@ -113,7 +113,7 @@ def recent(owner: Owner, at: datetime) -> bool:
         return False
 
 
-def sweep(at: datetime, timeout: float, run: Run = run_cmd, alarm: bool = True) -> list[str]:
+def sweep(at: datetime, timeout: float, run: Run = run_cmd, dry_run: bool = False) -> list[str]:
     try:
         prs = list_open(timeout, run)
     except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as err:
@@ -121,7 +121,8 @@ def sweep(at: datetime, timeout: float, run: Run = run_cmd, alarm: bool = True) 
     numbers = {pr["number"] for pr in prs if isinstance(pr.get("number"), int)}
     try:
         # why: a full page may leave open PRs out, and a record younger than the list may be a PR it predates
-        if len(prs) < LIST_LIMIT:
+        # why: a dry run leaves open.json and the owner records as they are; open.json can drop an alarm
+        if len(prs) < LIST_LIMIT and not dry_run:
             pr_owner.write_json(
                 pr_owner.owners_dir() / pr_owner.OPEN_FILE, {"at": at.isoformat(), "open": sorted(numbers)}
             )
@@ -135,7 +136,7 @@ def sweep(at: datetime, timeout: float, run: Run = run_cmd, alarm: bool = True) 
         return []
     lines = ["Unlanded PRs (open, checks not failing, no live owner; land each or hand it off):"]
     lines += [f"  {line}" for _, line in found]
-    return lines + (raise_alarms(found, at) if alarm else [])
+    return lines + ([] if dry_run else raise_alarms(found, at))
 
 
 def raise_alarms(found: list[tuple[int, str]], at: datetime) -> list[str]:
@@ -159,9 +160,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sw = sub.add_parser("sweep", help="list the unlanded PRs and raise an owner alarm for each")
     sw.add_argument("--gh-timeout", type=float, default=SWEEP_GH_TIMEOUT)
-    sw.add_argument("--dry-run", action="store_true", help="list them, raise no alarm")
+    sw.add_argument("--dry-run", action="store_true", help="list them; write no record, raise no alarm")
     a = ap.parse_args(argv)
-    lines = sweep(pr_owner.now(), a.gh_timeout, alarm=not a.dry_run)
+    lines = sweep(pr_owner.now(), a.gh_timeout, dry_run=a.dry_run)
     print("\n".join(lines), end="\n" if lines else "")
     return 0
 
