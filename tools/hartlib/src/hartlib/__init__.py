@@ -80,7 +80,7 @@ MOVED = {
     "hartlib.track_names": "hartlib.layout.track_names",
 }
 
-# why: hartlib.paths was split by owner (D12); its old name serves each name from the module that now holds it,
+# why: hartlib.paths was split by owner (D12); its old name serves each name from the module that now holds it
 # why: the old name is read-only: a patch of it reaches no caller, so patch the owner module
 SPLIT = {
     "hartlib.paths": {
