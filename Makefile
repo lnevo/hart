@@ -178,12 +178,18 @@ snapshot-compare:  ## Compare two snapshots: make snapshot-compare A=<folder> B=
 	@test -n "$(A)" -a -n "$(B)" || { echo "make snapshot-compare needs A=<folder> B=<folder>"; exit 2; }
 	python3 tools/pipeline/snapshot_outputs.py compare "$(A)" "$(B)"
 
-.PHONY: twin
-twin:  ## The signal twin's full scenario run, by hand only (about an hour, a twin PanelPro window on the Mac; never in CI or make ready); refuses while operating or while any JMRI or CATS runs; report in .cache/hart/twin/<date-time>/ (wiki/pipelines/signal-twin.md)
+.PHONY: twin twin-smoke
+twin:  ## The signal twin's full scenario run, by hand only (about 10 minutes, a twin PanelPro window on the Mac; never in CI or make ready); refuses while operating or while any JMRI or CATS runs; exits 1 when a case fails; report in .cache/hart/twin/<date-time>/ (wiki/pipelines/signal-twin.md)
 	@dir="$$(bash -c 'source tools/hosts/profile_tables_guard.sh && hart_cache_dir "$$PWD" twin')/$$(date +%Y-%m-%d-%H%M%S)"; \
-	  echo "signal twin: run folder $$dir (about an hour; leave the twin's PanelPro window open while it runs)"; \
+	  echo "signal twin: run folder $$dir (about 10 minutes; leave the twin's PanelPro window open while it runs)"; \
 	  python3 tools/signal_twin/scenarios.py --scratch "$$dir" --jmri gui; code=$$?; \
 	  echo "signal twin: JMRI log $$dir/jmri.log (scenarios.py names the report when it wrote one)"; exit $$code
+
+twin-smoke:  ## The signal twin's smoke run, by hand before handing over a twin-touching PR (about 3 minutes): every clear and conflict case, one occupied case per occupancy sensor; same refusals and exit as make twin
+	@dir="$$(bash -c 'source tools/hosts/profile_tables_guard.sh && hart_cache_dir "$$PWD" twin')/$$(date +%Y-%m-%d-%H%M%S)-smoke"; \
+	  echo "signal twin smoke: run folder $$dir (about 3 minutes; leave the twin's PanelPro window open while it runs)"; \
+	  python3 tools/signal_twin/scenarios.py --scratch "$$dir" --jmri gui --smoke; code=$$?; \
+	  echo "signal twin smoke: JMRI log $$dir/jmri.log (scenarios.py names the report when it wrote one)"; exit $$code
 
 .PHONY: sml-snapshot
 sml-snapshot:  ## Store a twin run's resolved SML in jmri/layouts/hart/data/schematic/sml_resolved.json, the LCOS mast sheets' source: make sml-snapshot RUN=.cache/hart/twin/<date-time>

@@ -92,7 +92,7 @@ def run_fake(ignored: frozenset[str] = frozenset()) -> list[scenarios.CaseResult
     setter = run_twin.DeviceSetter(fake, {"IT1": run_twin.Feedback("IS9R", "IS9N"), "IT2": None})  # type: ignore[arg-type]
     setter.set_all_known(SENSORS)
     cases = scenarios.plan_cases(pairs, SENSORS, TURNOUTS)
-    return scenarios.run_cases(fake, setter, cases, wait=0.6, hold=0.0)  # type: ignore[arg-type]
+    return scenarios.run_cases(fake, setter, cases, wait=0.6, settle=run_twin.NO_SETTLE)  # type: ignore[arg-type]
 
 
 class PlanTest(unittest.TestCase):
@@ -131,26 +131,51 @@ class PlanTest(unittest.TestCase):
 
     def test_cases_per_pair(self) -> None:
         cases = scenarios.plan_cases(scenarios.parse_dump(DUMP), SENSORS, TURNOUTS)
-        got = [(c.pair.dest, c.kind, c.expect, c.block, c.turnout) for c in cases]
+        got = [(c.pair.dest, c.kind, c.expect, c.blocks, c.turnout) for c in cases]
         self.assertEqual(
             got,
             [
-                ("Mast B", "clear", "proceed", None, None),
-                ("Mast B", "occupied", "stop", "K1", None),
-                ("Mast B", "occupied", "stop", "K2", None),
-                ("Mast B", "conflict", "skip", None, None),
-                ("Mast C", "clear", "proceed", None, None),
-                ("Mast C", "occupied", "stop", "K1", None),
-                ("Mast C", "occupied", "stop", "K3", None),
-                ("Mast C", "conflict", "skip", None, None),
-                ("Mast E", "clear", "proceed", None, None),
-                ("Mast E", "occupied", "stop", "K4", None),
-                ("Mast E", "conflict", "skip", None, None),
+                ("Mast B", "clear", "proceed", (), None),
+                ("Mast B", "occupied", "stop", ("K1",), None),
+                ("Mast B", "occupied", "stop", ("K2",), None),
+                ("Mast B", "conflict", "skip", (), None),
+                ("Mast C", "clear", "proceed", (), None),
+                ("Mast C", "occupied", "stop", ("K1",), None),
+                ("Mast C", "occupied", "stop", ("K3",), None),
+                ("Mast C", "conflict", "skip", (), None),
+                ("Mast E", "clear", "proceed", (), None),
+                ("Mast E", "occupied", "stop", ("K4",), None),
+                ("Mast E", "conflict", "skip", (), None),
             ],
         )
+        self.assertEqual([c.sensor for c in cases if c.kind == "occupied"], ["IS1", "IS2", "IS1", "IS3", "IS4"])
         self.assertIn("lines another route", cases[3].note)
         self.assertEqual(cases[0].turnouts, {"IT1": CLOSED, "IT2": CLOSED})
         self.assertEqual(cases[4].turnouts, {"IT1": THROWN, "IT2": CLOSED})
+
+    def test_blocks_on_one_sensor_are_one_occupied_case(self) -> None:
+        one = [
+            raw_pair(
+                "Mast A",
+                "Mast B",
+                [block("K1", "IS1"), block("K2", "IS2"), block("K5", "IS1"), block("K6", "IS2", ACTIVE)],
+                [],
+            )
+        ]
+        occupied = [c for c in scenarios.plan_cases(scenarios.parse_dump(one), SENSORS, []) if c.kind == "occupied"]
+        self.assertEqual([(c.sensor, c.blocks) for c in occupied], [("IS1", ("K1", "K5")), ("IS2", ("K2",))])
+        self.assertEqual(occupied[0].sensors["IS1"], ACTIVE)
+        row = scenarios.result_json(scenarios.CaseResult(occupied[0], "fail", "Clear", 1.0, "Clear"))
+        self.assertEqual((row["occupied_blocks"], row["sensor"]), (["K1", "K5"], "IS1"))
+
+    def test_smoke_keeps_one_occupied_case_per_sensor(self) -> None:
+        cases = scenarios.plan_cases(scenarios.parse_dump(DUMP), SENSORS, TURNOUTS)
+        smoke = scenarios.smoke_cases(cases)
+        self.assertEqual([c for c in smoke if c.kind != "occupied"], [c for c in cases if c.kind != "occupied"])
+        self.assertEqual(
+            [(c.pair.dest, c.sensor) for c in smoke if c.kind == "occupied"],
+            [("Mast B", "IS1"), ("Mast B", "IS2"), ("Mast C", "IS3"), ("Mast E", "IS4")],
+        )
 
     def test_conflict_flips_a_turnout_no_other_route_needs(self) -> None:
         one = [raw_pair("Mast A", "Mast B", [block("K1", "IS1")], [point("IT1", CLOSED), point("IT2", THROWN)])]
@@ -170,24 +195,74 @@ class RunTest(unittest.TestCase):
 
     def test_a_block_the_logic_ignores_fails_its_case(self) -> None:
         results = run_fake(frozenset({"IS2"}))
-        failed = [(r.case.pair.label, r.case.block, r.aspect) for r in results if r.status == "fail"]
-        self.assertEqual(failed, [("Mast A -> Mast B", "K2", "Clear")])
+        failed = [(r.case.pair.label, r.case.blocks, r.aspect) for r in results if r.status == "fail"]
+        self.assertEqual(failed, [("Mast A -> Mast B", ("K2",), "Clear")])
         report = {
             "pairs": scenarios.pair_counts({("Mast A", "Mast B")}, set(), {("Mast A", "Mast B")}),
             "start_to_ready_s": 1,
             "dump_s": 2,
             "cases_s": 3,
             "stop": "stopped",
+            "smoke": True,
+            "logic_delay_ms": 100,
             "counts": {},
         }
         text = scenarios.summary_text(report, results)
         self.assertIn("FAIL Mast A -> Mast B occupied block K2: expected stop, saw Clear", text)
         self.assertIn("stored not discovered: Mast A -> Mast B", text)
+        self.assertIn("smoke run, SML logic delay 100 ms in the twin copy", text)
 
     def test_unresolved_pair_fails(self) -> None:
         bad = scenarios.parse_dump([raw_pair("Mast F", "Mast G", [], [])])
-        results = scenarios.run_cases(FakeJmri(bad), None, scenarios.plan_cases(bad, [], []), 0.1, 0.0)  # type: ignore[arg-type]
+        cases = scenarios.plan_cases(bad, [], [])
+        results = scenarios.run_cases(FakeJmri(bad), None, cases, 0.1, run_twin.NO_SETTLE)  # type: ignore[arg-type]
         self.assertEqual([(r.case.kind, r.status) for r in results], [("resolve", "fail")])
+
+    def test_each_case_sleeps_the_settle_of_its_change(self) -> None:
+        pairs = scenarios.parse_dump([raw_pair("Mast A", "Mast B", [block("K1", "IS1")], [point("IT1", CLOSED)])])
+        fake = FakeJmri(pairs)
+        setter = run_twin.DeviceSetter(fake, {"IT1": None})  # type: ignore[arg-type]
+        cases = scenarios.plan_cases(pairs, ["IS1"], ["IT1"])
+        pauses: list[run_twin.Pause] = []
+
+        def record(client: Any, mast: str, want: Any, wait: float, pause: run_twin.Pause) -> tuple[str, bool]:
+            pauses.append(pause)
+            aspect = fake.aspect(mast)
+            return aspect, want(aspect)
+
+        with mock.patch.object(scenarios, "await_aspect", record):
+            results = scenarios.run_cases(fake, setter, cases, 8.0, run_twin.settle_times(100))  # type: ignore[arg-type]
+        self.assertEqual(
+            [(r.case.kind, r.status) for r in results], [("clear", "pass"), ("occupied", "pass"), ("conflict", "pass")]
+        )
+        into, out, hold = 0.15, 0.05, 0.3
+        self.assertEqual(pauses, [(into, hold), (into, 0.0), (into, 0.0), (out, 0.0)])
+
+    def test_a_logic_delay_of_0_is_refused_since_the_hold_follows_it(self) -> None:
+        tmp = Path(tempfile.mkdtemp())
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            scenarios.main(["--scratch", str(tmp / "a"), "--logic-delay", "0"])
+        self.assertFalse((tmp / "a").exists())
+
+    def test_a_failed_case_exits_1(self) -> None:
+        tmp = Path(tempfile.mkdtemp())
+        results = run_fake(frozenset({"IS2"}))
+        report = {
+            "pairs": scenarios.pair_counts(set(), set(), set()),
+            "start_to_ready_s": 1,
+            "dump_s": 2,
+            "cases_s": 3,
+            "stop": "stopped",
+            "smoke": False,
+            "logic_delay_ms": 100,
+            "counts": scenarios.counts(results),
+            "results": [scenarios.result_json(r) for r in results],
+        }
+        with mock.patch.object(scenarios, "run", lambda args: (dict(report), results)), mock.patch("builtins.print"):
+            self.assertEqual(scenarios.main(["--scratch", str(tmp / "a")]), 1)
+            passed = [r for r in results if r.status != "fail"]
+            with mock.patch.object(scenarios, "run", lambda args: (dict(report), passed)):
+                self.assertEqual(scenarios.main(["--scratch", str(tmp / "b")]), 0)
 
 
 class SetterTest(unittest.TestCase):
@@ -295,11 +370,23 @@ class SetterTest(unittest.TestCase):
     def test_await_aspect_hold_and_timeout(self) -> None:
         client = mock.Mock()
         client.request.return_value = {"aspect": "Stop"}
-        aspect, ok = run_twin.await_aspect(client, "M", lambda a: a == "Stop", wait=2.0, hold=0.3)
+        aspect, ok = run_twin.await_aspect(client, "M", lambda a: a == "Stop", wait=2.0, pause=run_twin.Pause(hold=0.3))
         self.assertEqual((aspect, ok), ("Stop", True))
         self.assertGreater(client.request.call_count, 1)  # the hold kept it polling
         aspect, ok = run_twin.await_aspect(client, "M", lambda a: a == "Clear", wait=0.3)
         self.assertEqual((aspect, ok), ("Stop", False))
+
+    def test_await_aspect_reads_nothing_before_the_settle_time(self) -> None:
+        client = mock.Mock()
+        client.request.return_value = {"aspect": "Stop"}
+        with mock.patch.object(run_twin.time, "sleep") as sleep:
+            aspect, ok = run_twin.await_aspect(client, "M", lambda a: a == "Stop", 8.0, run_twin.Pause(0.15))
+        self.assertEqual((aspect, ok, client.request.call_count), ("Stop", True, 1))
+        self.assertEqual(sleep.call_args_list[0].args, (0.15,))
+
+    def test_settle_times_follow_the_logic_delay(self) -> None:
+        self.assertEqual(run_twin.settle_times(500), (0.75, 0.25, 1.5))
+        self.assertEqual(run_twin.settle_times(100), (0.15, 0.05, 0.3))
 
 
 class InputsTest(unittest.TestCase):

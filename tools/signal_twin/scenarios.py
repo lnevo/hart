@@ -8,22 +8,22 @@ kept up, each pair gets these cases:
 
 - ``clear``: every block sensor inactive and every turnout closed, then the pair's turnouts, blocks and sensors set
   to the states the logic requires. The source mast must show a Basic aspect that is not Stop (ADR-011).
-- ``occupied``: the clear state with one protected block's sensor active, for each block in turn. The mast must
-  show Stop, and come back to a proceed aspect when the block clears again.
+- ``occupied``: the clear state with one occupancy sensor of the protected blocks active, for each sensor in turn
+  (blocks on one sensor in one case). The mast must show Stop, and a proceed aspect again once the sensor clears.
 - ``conflict``: the clear state with one of the pair's turnouts set the other way. The mast must show Stop. A flip
   that lines another of the source's routes is not a conflict, so the next turnout is tried; a pair with none left
   is skipped and says so.
 
 With ``--probe`` the profile also runs ``jython/sml_probe.py``, and after each clear case the run asks it for the
-pair's Signal Mast Logic state (``probe.py``); the answers go to ``probe.json`` and ``probe.txt``. Without it the
-run is the same as before.
+pair's Signal Mast Logic state (``probe.py``); the answers go to ``probe.json`` and ``probe.txt``. ``--smoke`` keeps
+one occupied case per sensor. The twin copy's logic delay is ``--logic-delay``; a failed case exits 1.
 
 Nothing else is expected: which proceed aspect shows (Clear, Approach, Diverging...) depends on the next mast and
 the route, so it is recorded, not judged. Results go to ``<scratch>/scenarios.json`` and ``scenarios.txt``. The
 safety checks of ``run_twin.prepare`` (twin copy, profile, operating flag) run before JMRI starts; nothing here
 reaches a broker or a host.
 
-    python3 tools/signal_twin/scenarios.py --scratch <empty folder> [--only "Mast 4RA"] [--limit 5] [--probe]
+    python3 tools/signal_twin/scenarios.py --scratch <empty folder> [--only "Mast 4RA"] [--limit 5] [--probe] [--smoke]
 """
 
 from __future__ import annotations
@@ -54,9 +54,12 @@ from run_twin import (  # noqa: E402
     DeviceSetter,
     JsonClient,
     Names,
+    Pause,
+    Settle,
     TwinSession,
     all_block_sensors,
     await_aspect,
+    settle_times,
     shared_feedback,
     turnout_feedback,
 )
@@ -105,9 +108,10 @@ class Case(NamedTuple):
     expect: Expect
     sensors: dict[str, int]
     turnouts: dict[str, int]
-    block: str | None = None
+    blocks: tuple[str, ...] = ()
     turnout: str | None = None
     note: str = ""
+    sensor: str | None = None
 
 
 class CaseResult(NamedTuple):
@@ -281,10 +285,13 @@ def plan_cases(
             continue
         sensors, points = clear_state(pair, block_sensors, turnouts, shared)
         cases.append(Case(pair, "clear", "proceed", sensors, points))
+        on_sensor: dict[str, list[str]] = {}
         for block in pair.blocks:
-            if block.state != INACTIVE or block.sensor is None:
-                continue
-            cases.append(Case(pair, "occupied", "stop", {**sensors, block.sensor: ACTIVE}, points, block=block.name))
+            if block.state == INACTIVE and block.sensor is not None:
+                on_sensor.setdefault(block.sensor, []).append(block.name)
+        for sensor, names in on_sensor.items():
+            occupied = {**sensors, sensor: ACTIVE}
+            cases.append(Case(pair, "occupied", "stop", occupied, points, blocks=tuple(names), sensor=sensor))
         others = [o for o in by_source[pair.source] if o is not pair]
         for t in pair.turnouts:
             flipped = dict(points)
@@ -312,11 +319,11 @@ def run_cases(
     setter: DeviceSetter,
     cases: list[Case],
     wait: float,
-    hold: float,
+    settle: Settle,
     after_clear: Callable[[CaseResult], None] | None = None,
 ) -> list[CaseResult]:
-    """Run the cases in order. A case whose expected aspect the mast already showed waits ``hold`` seconds first,
-    so the old aspect cannot pass it; an occupied case then clears its block and expects a proceed aspect again.
+    """Run the cases in order, each read ``settle`` after its change. One whose aspect matched already waits the hold,
+    so the old aspect cannot pass it; an occupied case then clears its sensor and expects a proceed aspect again.
     ``after_clear`` (the ``--probe`` hook) gets each clear case's result while its devices are still set."""
     last: dict[str, str | None] = {}
     results = []
@@ -333,12 +340,15 @@ def run_cases(
         def want(a: str | None, e: Expect = expect) -> bool:
             return _matches(e, a)
 
-        aspect, ok = await_aspect(client, mast, want, wait, hold if mast not in last or want(last[mast]) else 0.0)
+        # why: a conflict case changes only route turnouts out of line from the clear state before it
+        first = settle.out if case.kind == "conflict" else settle.into
+        hold = settle.hold if mast not in last or want(last[mast]) else 0.0
+        aspect, ok = await_aspect(client, mast, want, wait, Pause(first, hold))
         last[mast] = aspect
         release = None
-        if case.kind == "occupied" and case.block is not None:
+        if case.kind == "occupied" and case.sensor is not None:
             setter.apply({**case.sensors, **{b.sensor: b.state for b in case.pair.blocks if b.sensor}}, case.turnouts)
-            release, back = await_aspect(client, mast, lambda a: a in PROCEED, wait)
+            release, back = await_aspect(client, mast, lambda a: a in PROCEED, wait, Pause(settle.into))
             last[mast] = release
             ok = ok and back
         results.append(CaseResult(case, "pass" if ok else "fail", aspect, round(time.monotonic() - t0, 2), release))
@@ -357,7 +367,8 @@ def result_json(r: CaseResult) -> dict[str, Any]:
         "aspect": r.aspect,
         "release_aspect": r.release_aspect,
         "seconds": r.seconds,
-        "block": r.case.block,
+        "occupied_blocks": list(r.case.blocks),
+        "sensor": r.case.sensor,
         "turnout": r.case.turnout,
         "note": r.case.note,
         "blocks": [b.name for b in p.blocks],
@@ -379,6 +390,7 @@ def summary_text(report: dict[str, Any], results: list[CaseResult], shown: int =
         f"{pc['runtime']} in JMRI",
         f"JMRI ready in {report['start_to_ready_s']} s, SML dump in {report['dump_s']} s, "
         f"cases in {report['cases_s']} s, stop: {report['stop']}",
+        f"{'smoke' if report['smoke'] else 'full'} run, SML logic delay {report['logic_delay_ms']} ms in the twin copy",
     ]
     for key in ("stored_not_discovered", "discovered_not_stored", "stored_not_in_jmri", "in_jmri_not_stored"):
         if pc[key]:
@@ -389,7 +401,14 @@ def summary_text(report: dict[str, Any], results: list[CaseResult], shown: int =
     lines.append(f"{len(failed)} failed" + (f"; the first {shown}:" if len(failed) > shown else ":" if failed else ""))
     for r in failed[:shown]:
         j = result_json(r)
-        what = f" block {j['block']}" if j["block"] else f" turnout {j['turnout']}" if j["turnout"] else ""
+        held = j["occupied_blocks"]
+        what = (
+            f" block{'s' if len(held) > 1 else ''} {', '.join(held)}"
+            if held
+            else f" turnout {j['turnout']}"
+            if j["turnout"]
+            else ""
+        )
         route = ", ".join(f"{k} {v}" for k, v in j["turnouts"].items()) or "no turnouts"
         lines.append(
             f"  FAIL {j['pair']} {j['kind']}{what}: expected {j['expect']}, saw {j['aspect']}"
@@ -398,6 +417,18 @@ def summary_text(report: dict[str, Any], results: list[CaseResult], shown: int =
             + (f" {j['note']}" if j["note"] else "")
         )
     return "\n".join(lines) + "\n"
+
+
+def smoke_cases(cases: list[Case]) -> list[Case]:
+    seen: set[str] = set()
+    out = []
+    for case in cases:
+        if case.kind == "occupied" and case.sensor is not None:
+            if case.sensor in seen:
+                continue
+            seen.add(case.sensor)
+        out.append(case)
+    return out
 
 
 def select(pairs: list[Pair], only: list[str], limit: int | None) -> list[Pair]:
@@ -429,6 +460,7 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
         args.timeout,
         scripts(args.probe),
         args.jmri,
+        args.logic_delay,
     )
     with session as s:
         if s.client is None or s.proc is None:
@@ -444,10 +476,12 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
         cases = plan_cases(
             select(pairs, args.only, args.limit), block_sensors, sorted(feedback), shared_feedback(feedback)
         )
+        if args.smoke:
+            cases = smoke_cases(cases)
         probed: list[dict[str, Any]] = []
         hook = probe_hook(Prober(s.twin.profile / PROBE_DIR, args.probe_wait), probed) if args.probe else None
         t1 = time.monotonic()
-        results = run_cases(s.client, setter, cases, args.wait, args.hold, hook)
+        results = run_cases(s.client, setter, cases, args.wait, settle_times(s.logic_delay_ms), hook)
         cases_s = round(time.monotonic() - t1, 1)
     runtime = {(p.source, p.dest) for p in pairs}
     report = {
@@ -457,6 +491,8 @@ def run(args: argparse.Namespace) -> tuple[dict[str, Any], list[CaseResult]]:
         "dump_s": dump_s,
         "cases_s": cases_s,
         "stop": s.stop,
+        "smoke": args.smoke,
+        "logic_delay_ms": s.logic_delay_ms,
         "counts": counts(results),
         "results": [result_json(r) for r in results],
     }
@@ -508,7 +544,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--timeout", type=float, default=300.0, help="seconds to wait for JMRI and the SML dump")
     parser.add_argument("--wait", type=float, default=8.0, help="seconds a case waits for its aspect")
-    parser.add_argument("--hold", type=float, default=1.5, help="seconds a case waits when the aspect already matched")
+    parser.add_argument(
+        "--logic-delay",
+        type=int,
+        default=100,
+        help="SML logic delay in ms set in the twin copy only (the tables keep theirs); the settle times follow it",
+    )
+    parser.add_argument(
+        "--smoke", action="store_true", help="every clear and conflict case, one occupied case per occupancy sensor"
+    )
     parser.add_argument("--only", action="append", default=[], help="run only pairs from this source mast")
     parser.add_argument("--limit", type=int, help="run only the first N pairs")
     parser.add_argument(
@@ -520,6 +564,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.probe_wait <= 0:
         parser.error("--probe-wait must be more than 0 seconds")
+    if args.logic_delay <= 0:
+        parser.error("--logic-delay must be more than 0 ms: the hold that keeps an old aspect from passing follows it")
     args.scratch = args.scratch.resolve()
     if args.scratch.exists() and any(args.scratch.iterdir()):
         print(f"scenarios: {args.scratch} is not empty; give a fresh folder", file=sys.stderr)
@@ -543,7 +589,7 @@ def main(argv: list[str] | None = None) -> int:
         f"scenarios: report {args.scratch / 'scenarios.txt'} and scenarios.json"
         + (f"; SML probe {args.scratch / 'probe.txt'} and probe.json" if probing else "")
     )
-    return 0  # a twin failure only warns for now (owner, archive/history/wiki/projects/future-directions.md part B)
+    return 1 if any(r.status == "fail" for r in results) else 0
 
 
 if __name__ == "__main__":
