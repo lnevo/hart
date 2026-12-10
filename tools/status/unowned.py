@@ -148,7 +148,8 @@ def finish(
         if ln.status == "queued" and ln.prs and set(ln.prs) <= shut:
             ln.status = "done"  # why: a one-off PR closed unmerged ends its lane; work.apply_lane_prs leaves it queued
         elif ln.status == "queued" and not ln.prs and not ln.branch and ln.eta_cleared:
-            ln.status = "done"  # why: a note-only lane whose ETA was cleared has nothing left to carry it (U-growth, #2009)
+            # why: a note-only lane whose ETA was cleared has nothing left to carry it (U-growth, #2009)
+            ln.status = "done"
 
 
 def settle(projects: list[Any], now: datetime) -> None:
