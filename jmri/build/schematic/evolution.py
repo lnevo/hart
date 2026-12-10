@@ -51,7 +51,7 @@ from hartlib.core import paths  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
 
 REPO = paths.REPO_ROOT  # this checkout (a worktree's own folder in a worktree)
-SPIKE = "tools/schematic/spike"
+SPIKE = "tools/schematic/spike"  # why: a path inside SPIKE_REF, the old branch; the folder's move does not change it
 SPIKE_REF = "origin/agent/claude/schematic-spike"
 DRAFT = "docs/ops/schematic-system-draft.svg"
 DRAFT_FROM = "60ce2ef3"  # the draft's first two commits are copies of spike samples already shown

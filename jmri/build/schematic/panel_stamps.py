@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[3]  # why: jmri/build/schematic/ is three folders below the root (W4 5b)
 STORE = ROOT / ".cache" / "panel-stamps"
 PLUGIN = ROOT / "external" / "model-railroad-skills"
 
