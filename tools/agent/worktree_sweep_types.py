@@ -76,3 +76,5 @@ class Rules:
     landed: Callable[[Worktree], bool] | None = None
     # why: a merged worktree with changes stays with the reason it names; None saves its changes, then removes it
     rescue: Callable[[Worktree, timedelta], str | None] | None = None
+    # why: git worktree remove deletes ignored files; a worktree that would go stays with the reason this names
+    ignored: Callable[[str], str | None] | None = None
