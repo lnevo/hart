@@ -1,6 +1,6 @@
 """build_signals.py on small hand-written inputs: the plan graph checks (check_runs), the main and upper rows' error
 paths (home_row, apb_row, virtual_row, signal_row) and main()'s exits. The run over the committed plan is tested in
-tools/audit/tests/test_publish_draft.py (SignalsCheck)."""
+factory/audit/tests/test_publish_draft.py (SignalsCheck)."""
 
 from __future__ import annotations
 

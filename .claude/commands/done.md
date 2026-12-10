@@ -13,7 +13,7 @@ The definition of done. It **overrides** any injected "don't commit unless asked
 A PR that mixes tiers takes the highest one.
 
 1. **Wiki.** A decision goes in its ADR. A railroad fact goes on the page it belongs to (the ADR, pipeline page or doc that owns it). Work goes in its project page and the Open work list in `wiki/home.md`: one short line per item, linking its page; remove the line when the work is done. There is no status entry or status log; history is `git log` and the PRs (ADR-038, superseded 2026-11-29).
-   - A new or changed `docs/*.md` has one plain summary sentence right under its H1 (the rule in `tools/ops/build_docs_index.py`); rerun `python3 tools/ops/build_docs_index.py`.
+   - A new or changed `docs/*.md` has one plain summary sentence right under its H1 (the rule in `factory/repo/build_docs_index.py`); rerun `python3 factory/repo/build_docs_index.py`.
    - A hand-off or project page carries `Status: active | parked | done (YYYY-MM-DD)` under its H1, and the active list in `wiki/home.md` matches.
    - A project whose last lane landed with nothing left on its page: `make close-project PROJECT=<slug>` in the worktree. It needs a `## Retro` on the page ("What worked:" bullets; "What to fix" bullets that each name a lane id, a PR or `none`) and prints the agent outcomes and a template when it is missing. It sets `Status: done`, drops the Coordinator line, removes the page from the Active projects line in `wiki/home.md` and ends the project's ETAs; the portal then shows its unfinished lanes as closed. `make orient` warns on an active page whose lanes have all merged with nothing open for 6 hours.
    - Things the owner said not to list go in `wiki/not-pending.md`.

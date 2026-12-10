@@ -129,13 +129,13 @@ def dropped(rows: list[dict], item_id: str) -> list[dict]:
 
 
 def sidecar_problems(staged: Path) -> list[str]:
-    # why: check_data runs as a program on copies side by side, as the site build imports nothing from tools/ops
+    # why: check_data runs as a program on copies side by side, as the site build imports nothing from factory/repo
     with tempfile.TemporaryDirectory() as d:
         shutil.copyfile(staged, Path(d) / CATALOGUE.name)
         side = Path(d) / SIDECAR.name
         shutil.copyfile(SIDECAR, side)
         run = subprocess.run(
-            [sys.executable, str(ROOT / "tools/ops/check_data.py"), str(side)], capture_output=True, text=True
+            [sys.executable, str(ROOT / "factory/repo/check_data.py"), str(side)], capture_output=True, text=True
         )
     if run.returncode == 0:
         return []

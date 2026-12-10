@@ -32,7 +32,7 @@ Before saying "ready to /clear" (or `/exit`), each must hold:
 - No background shell, task, Monitor or server of this session runs: stop each by its id or PID (never `pkill -f` on a shared name).
 - Each subagent has finished and reported, or was handed off by name.
 - Work in a worktree is committed and pushed (`/done`), or its state is in the hand-off.
-- Claims released (`python3 tools/ops/orient.py unclaim <page>`), lanes on the portal show their state.
+- Claims released (`python3 factory/repo/orient.py unclaim <page>`), lanes on the portal show their state.
 - Standing rulings from this session are rows in `wiki/rulings.toml`.
 
 Then answer in one line: "Ready to clear: nothing running, handed off to hart-xx" or what is left and why.

@@ -16,7 +16,7 @@ from typing import Any
 
 import hartlib.root
 
-hartlib.root.use("tools/audit")
+hartlib.root.use("factory/audit")
 
 import check_habits  # noqa: E402
 import check_py_sizes  # noqa: E402

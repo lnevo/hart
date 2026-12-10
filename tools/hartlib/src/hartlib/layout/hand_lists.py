@@ -18,7 +18,7 @@ HandListError naming the file and line (every read of layout data goes through h
   names (resolve_stop), so a rename in devices_field.csv changes no row. build_main_route.py reads it here.
 - mast_cells.csv, uss_board_cells.csv, uss_board_plants.csv: the parked USS CTC machine's board (its grid frozen
   from the hand-wired CATS desk) and the hand-wired desks' lamp placements. Read by
-  jmri/layouts/hart/scripts/layout_facts.py (for gen_ctc_track_plan.py) and tools/audit/check_layout_facts.py.
+  jmri/layouts/hart/scripts/layout_facts.py (for gen_ctc_track_plan.py) and factory/audit/check_layout_facts.py.
   mast_cells.csv keys masts by name: two of its masts no longer exist, and it is keyed by mast ID when the USS
   machine is unparked.
 - retired_virtual_masts.csv (schematic/): read_retired_masts, {mast: system name} with each row checked, so a dropped

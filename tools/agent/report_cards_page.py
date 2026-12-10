@@ -9,10 +9,10 @@ against the one before it and exits 1 when any category went down.
 
 Every card is on the 10-point scale with the school percent cutoffs (A+ 9.6, A 9.3, A- 9.0 ...); a file's grade
 point takes them as a share of 4 (A+ 3.84, A 3.72 ...). Under the lowest cutoff is F. LETTERS and CUTOFFS are the one copy:
-the status portal's build (tools/status/build.py) puts them into its cards.json.
+the status portal's build (factory/status/build.py) puts them into its cards.json.
 
 `dashboards` in the master keeps the claude.ai wave dashboards from before 2026-11-30 (the status portal
-rebuilds them from their saved copies, tools/status/history.py); `check` still validates those entries.
+rebuilds them from their saved copies, factory/status/history.py); `check` still validates those entries.
 """
 
 from __future__ import annotations

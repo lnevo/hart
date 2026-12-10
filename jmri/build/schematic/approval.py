@@ -227,7 +227,7 @@ def load_root(out: Output) -> ET.Element:
 def note_for(out: Output, date: str) -> str:
     return (
         f"# {out.what[0].upper()}{out.what[1:]} ({core_paths.rel(out.source)}) as approved by the owner on {date}\n"
-        "# (recorded by jmri/build/schematic/check_approved.py --approve; checked by ./tools/check.sh and make panels\n"
+        "# (recorded by jmri/build/schematic/check_approved.py --approve; checked by ./factory/check.sh and make panels\n"
         "# CHECK=1). One line per element, in order: its sha256 (attributes sorted, layout whitespace dropped, the\n"
         "# editor's window and view attributes left out) and what it is; the first line is the root's own\n"
         "# attributes, the last the whole document's hash.\n"

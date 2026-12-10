@@ -41,7 +41,7 @@ module (`pom_guard.py`, [`POM_GUARD.md`](POM_GUARD.md)).
 `step_runner.py`, so the runner on the Pi runs the same code the tests check (there is no second
 copy to drift).
 
-Tests: `jmri/layouts/hart/scripts/tests/test_speedmatch*.py` (run by `./tools/check.sh`). The distance and
+Tests: `jmri/layouts/hart/scripts/tests/test_speedmatch*.py` (run by `./factory/check.sh`). The distance and
 pass runners are also run for real, as Python 3 on a virtual clock with a fake loco
 (`test_speedmatch_distance.py`), which checks the log order, the stop, the guard and the kill
 flag. They have still not run in JMRI.

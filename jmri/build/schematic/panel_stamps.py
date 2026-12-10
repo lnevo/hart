@@ -9,10 +9,10 @@
     panel_stamps.py unstampable                          prints why no stamp is recorded now and exits 1, or exits 0
     panel_stamps.py forget  NAME                         drop NAME's stamp (after a failure)
 
-build_panels.sh runs each step with the trace hook of tools/audit/traced.py, which logs every repo file the step's
+build_panels.sh runs each step with the trace hook of factory/audit/traced.py, which logs every repo file the step's
 Python processes open, every file they probe and find absent, every folder they list and every subprocess they
 start. After a pass the stamp records that read set with its hashes, and a key: the sha256 over the step's command
-line, its outputs (STEPS, read from tools/pipeline/panels.toml), the code every step may run (CODE, whole), the
+line, its outputs (STEPS, read from factory/pipeline/panels.toml), the code every step may run (CODE, whole), the
 schematic-maps plugin's commit and uncommitted changes (of the SCHEMATIC_PLUGIN folder when set), the Python
 (version, real path, PYTHONPATH), SCHEMATIC_REQUIRED, and, for the steps that publish, the merge base with origin/main. The next run skips the step
 only when the key and every read-set entry match: each file's content, each miss's absence, each listing's names,
@@ -47,10 +47,10 @@ PLUGIN = ROOT / "external" / "model-railroad-skills"
 
 
 def _load_traced():
-    """tools/audit/traced.py, by path (this script cannot import hartlib: the shell test runs a copy of it)."""
+    """factory/audit/traced.py, by path (this script cannot import hartlib: the shell test runs a copy of it)."""
     if "_hart_traced" in sys.modules:
         return sys.modules["_hart_traced"]
-    path = ROOT / "tools" / "audit" / "traced.py"
+    path = ROOT / "factory" / "audit" / "traced.py"
     spec = importlib.util.spec_from_file_location("_hart_traced", path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules["_hart_traced"] = mod
@@ -71,7 +71,7 @@ DEVICES_FIELD_FILE = "devices_field.csv"
 CODE = (
     "tools/hartlib/src/**/*.py",
     "jmri/build/schematic/*.py",
-    "tools/ops/screenshot.py",
+    "factory/repo/screenshot.py",
     "cats/scripts/*.py",
     "jmri/layouts/hart/scripts/layout_facts.py",
     "jmri/layouts/hart/scripts/build_hart_signal_heads.py",
@@ -90,10 +90,10 @@ class Step:
 
 
 def _load_manifest():
-    """tools/pipeline/manifest.py, by path, under the name tools/ci/changed_kind.py and the map lane load it by: its
+    """factory/pipeline/manifest.py, by path, under the name factory/ci/changed_kind.py and the map lane load it by: its
     dataclasses look their module up in sys.modules, so it is put there before it runs."""
     if "pipeline_manifest" not in sys.modules:
-        spec = importlib.util.spec_from_file_location("pipeline_manifest", ROOT / "tools" / "pipeline" / "manifest.py")
+        spec = importlib.util.spec_from_file_location("pipeline_manifest", ROOT / "factory" / "pipeline" / "manifest.py")
         mod = importlib.util.module_from_spec(spec)
         sys.modules["pipeline_manifest"] = mod
         try:
@@ -112,7 +112,7 @@ _STEPS: dict[str, Step] | None = None
 
 
 def steps() -> dict[str, Step]:
-    """The `step`s of the panels manifest (tools/pipeline/panels.toml; guards have no stamp), each with its outputs,
+    """The `step`s of the panels manifest (factory/pipeline/panels.toml; guards have no stamp), each with its outputs,
     publish flag and programs, read on first use (importing this module reads nothing); StepsError when the manifest
     does not load or lists no step."""
     global _STEPS

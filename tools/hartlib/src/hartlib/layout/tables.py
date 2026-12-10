@@ -65,7 +65,7 @@ UNKNOWN, CLOSED, THROWN = 1, 2, 4
 MAST_TAGS = ("signalmast", "virtualsignalmast")
 
 # Same pattern as .claude/hooks/main_guard.py: PanelPro, DecoderPro, DispatcherPro or CATS.
-# One line, so tools/audit/tests/test_jmri_process_patterns.py can read it.
+# One line, so factory/audit/tests/test_jmri_process_patterns.py can read it.
 _JMRI_PROCESS = r"java .*(cats\.apps\.Crandic|apps\.PanelPro\.PanelPro|apps\.gui3\.dp3\.DecoderPro3|apps\.DecoderPro|apps\.DispatcherPro)"  # noqa: E501
 
 Escapes = Literal["jdom", "elementtree"]  # whose character escapes a file uses: JDOM's (JMRI) or ElementTree's

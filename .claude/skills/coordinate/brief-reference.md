@@ -14,9 +14,9 @@ Test the error paths. Check your whole diff against these five before reporting.
 
 ## Checks
 
-Single tests while iterating; `make static` (about 20 s) before `make ready`, which runs the gates ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./tools/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); every new script or file in an output folder gets a map box through `make map` (pipeline-map-coverage); Python files stay under their size limit (py-sizes); plain writing (ai-speak, public-text).
+Single tests while iterating; `make static` (about 20 s) before `make ready`, which runs the gates ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); every new script or file in an output folder gets a map box through `make map` (pipeline-map-coverage); Python files stay under their size limit (py-sizes); plain writing (ai-speak, public-text).
 
-**Remote run budget.** One full `make remote CMD="./tools/check.sh"` per PR; a second only to confirm a fix or to prove a skip change (the same commit twice). No `FULL=1` unless no other run ran every job. Stop a superseded run instead of letting it finish. Put this budget in every brief that may run `make remote`.
+**Remote run budget.** One full `make remote CMD="./factory/check.sh"` per PR; a second only to confirm a fix or to prove a skip change (the same commit twice). No `FULL=1` unless no other run ran every job. Stop a superseded run instead of letting it finish. Put this budget in every brief that may run `make remote`.
 
 **Keep the whole log.** Save the output of `make remote`, a full `check.sh` and `make panels` to a file (`> <scratchpad>/<lane>-remote.log 2>&1`), then grep it for `--- .* FAILED` and `ALL PASSED`; never keep only the tail. Name the log path in the report. `make remote` also saves its own copy (`docs/pipeline-map/checks-and-remote.md`).
 
@@ -61,7 +61,7 @@ Repo: <path>. Read AGENTS.md first and follow it.
 Worktree: your isolation worktree; its branch becomes agent/claude/<topic>
   when make ready gets BRANCH=agent/claude/<topic>.
 Claim: <page in wiki/projects/, or none>. First, in your worktree:
-  python3 tools/ops/orient.py claim <page>; in your last commit, orient.py unclaim <page>.
+  python3 factory/repo/orient.py claim <page>; in your last commit, orient.py unclaim <page>.
 Goal: <one or two sentences>. Already ruled out: <...>.
 Run budget: about <N> tool calls of this agent's <maxTurns>-turn limit (split the lane
   if N passes 70% of it). make ready after each stage; at about 90% of the limit, stop
@@ -83,7 +83,7 @@ Gates and close: finish with, in your worktree,
   run it again. Nothing goes in front of make ready (no NAME=value, no env): the
   subagent guard refuses it, and the attribution comes from the file the coordinator
   wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait (make panels
-  BG=1, then make panels-wait, the same). Never a local full ./tools/check.sh. Do NOT merge.
+  BG=1, then make panels-wait, the same). Never a local full ./factory/check.sh. Do NOT merge.
   Each further PR from this worktree: make ready ... NEW_PR=1 TOPIC=<next topic>
   (a new branch, its PR stacked on the open one); if the first PR lands with SQUASH=1,
   the stacked lane runs make sync-main before its next make ready.

@@ -11,7 +11,7 @@ worktree reads that worktree's tables.xml. ``HART_REPO_ROOT`` and ``HART_RUNTIME
 
 One exception, for checks only: ``HART_TABLES`` names another tables file (the Layout Editor
 cut-over candidate, a sandbox copy) that ``TABLES_XML`` then points at, so
-``HART_TABLES=<file> tools/check.sh`` runs every table check against it. It must be an
+``HART_TABLES=<file> factory/check.sh`` runs every table check against it. It must be an
 existing file outside the JMRI profile (``~/JMRI_UserFiles``), because scripts that write
 tables write ``TABLES_XML``. ``REPO_TABLES_XML`` always names this checkout's file; deploy
 scripts refuse to run while ``HART_TABLES`` is set.

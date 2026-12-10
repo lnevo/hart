@@ -1,0 +1,126 @@
+"""The code card's test ratchet, tests_held.py run by check_habits.py (wiki/report-cards.md)."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/audit", "tools/agent")
+import check_habits  # noqa: E402
+import report_cards_measure as rm  # noqa: E402
+import tests_held as th  # noqa: E402
+
+TEST_A = "import a\n\ndef test_one():\n    a.f()\n\ndef test_two():\n    a.f()\n"
+TEST_ONE = "import a\n\ndef test_one():\n    a.f()\n"
+
+
+class UntestedTests(unittest.TestCase):
+    def test_a_changed_script_no_test_imports_fails_naming_it(self) -> None:
+        got = th.untested({"tools/a.py": "x = 1\n", "tools/tests/test_b.py": "import b\n"}, ["tools/a.py"])
+        self.assertEqual(len(got), 1)
+        self.assertIn("tools/a.py: changed, and no test module imports or names a", got[0])
+
+    def test_a_tested_script_passes(self) -> None:
+        self.assertEqual(th.untested({"tools/a.py": "x = 1\n", "tools/tests/test_a.py": TEST_A}, ["tools/a.py"]), [])
+
+    def test_a_new_script_needs_its_test_in_the_same_change(self) -> None:
+        now = {"tools/n.py": "x = 1\n"}
+        self.assertEqual(len(th.untested(now, ["tools/n.py"])), 1)
+        now["tools/tests/test_n.py"] = "import n\n"
+        self.assertEqual(th.untested(now, ["tools/n.py", "tools/tests/test_n.py"]), [])
+
+    def test_a_test_file_or_a_deleted_script_is_not_held(self) -> None:
+        self.assertEqual(
+            th.untested({"tools/tests/test_x.py": "x = 1\n"}, ["tools/tests/test_x.py", "tools/gone.py"]), []
+        )
+
+    def test_a_script_named_by_path_counts_as_tested(self) -> None:
+        test = 'load(ROOT / ".claude/hooks/check_after_edit.py")\n'
+        now = {".claude/hooks/check_after_edit.py": "x = 1\n", "factory/audit/tests/test_h.py": test}
+        self.assertEqual(th.untested(now, [".claude/hooks/check_after_edit.py"]), [])
+
+
+class FewerTestsTests(unittest.TestCase):
+    def test_worse_fails_with_both_counts(self) -> None:
+        got = th.fewer_tests({"tests/test_a.py": TEST_ONE}, {"tests/test_a.py": TEST_A})
+        self.assertEqual(len(got), 1)
+        self.assertIn("test functions fell from 2 at the base to 1", got[0])
+
+    def test_same_and_better_pass(self) -> None:
+        self.assertEqual(th.fewer_tests({"tests/test_a.py": TEST_A}, {"tests/test_a.py": TEST_A}), [])
+        self.assertEqual(th.fewer_tests({"tests/test_a.py": TEST_A}, {"tests/test_a.py": TEST_ONE}), [])
+
+    def test_a_new_test_file_starts_at_zero(self) -> None:
+        self.assertEqual(th.fewer_tests({"tests/test_a.py": TEST_ONE}, {}), [])
+
+    def test_a_test_file_deleted_with_its_code_is_left_out(self) -> None:
+        was = {"tools/a.py": "x = 1\n", "tools/tests/test_a.py": TEST_A}
+        self.assertEqual(th.fewer_tests({}, was), [])
+        self.assertEqual(len(th.fewer_tests({"tools/a.py": "x = 1\n"}, was)), 1)
+
+    def test_the_count_is_the_report_cards(self) -> None:
+        self.assertEqual(th.TEST_DEF, rm.TEST_DEF)
+
+
+class ReviewRoundTests(unittest.TestCase):
+    def test_a_module_reached_by_from_package_import_is_tested(self) -> None:
+        test = "from hartlib.layout import level_masts\n"
+        now = {"tools/hartlib/src/hartlib/layout/level_masts.py": "x = 1\n", "tools/tests/test_m.py": test}
+        self.assertEqual(th.untested(now, ["tools/hartlib/src/hartlib/layout/level_masts.py"]), [])
+
+    def test_a_package_init_is_tested_when_its_package_is_imported(self) -> None:
+        now = {"tools/hartlib/src/hartlib/__init__.py": "", "tools/tests/test_m.py": "import hartlib.root\n"}
+        self.assertEqual(th.untested(now, ["tools/hartlib/src/hartlib/__init__.py"]), [])
+        self.assertEqual(len(th.untested({"pkg/__init__.py": ""}, ["pkg/__init__.py"])), 1)
+
+    def test_a_pure_rename_of_an_untested_script_passes_and_an_edited_rename_does_not(self) -> None:
+        was = {"tools/old.py": "x = 1\n"}
+        self.assertEqual(
+            th.problems({"tools/new.py": "x = 1\n"}, was, ["tools/new.py"], {"tools/new.py": "tools/old.py"}), []
+        )
+        got = th.problems({"tools/new.py": "x = 2\n"}, was, ["tools/new.py"], {"tools/new.py": "tools/old.py"})
+        self.assertEqual(len(got), 1)
+
+    def test_a_renamed_script_does_not_excuse_its_deleted_test(self) -> None:
+        was = {"tools/a.py": "x = 1\n", "tools/tests/test_a.py": TEST_A}
+        now = {"tools/b.py": "x = 1\n"}
+        self.assertEqual(len(th.fewer_tests(now, was, ["tools/a.py"])), 1)
+
+    def test_a_test_of_a_deleted_and_a_kept_script_is_not_excused(self) -> None:
+        was = {"tools/a.py": "", "tools/c.py": "", "tools/tests/test_ac.py": "import a\nimport c\n" + TEST_ONE}
+        self.assertEqual(len(th.fewer_tests({"tools/c.py": ""}, was)), 1)
+        self.assertEqual(th.fewer_tests({}, was), [])
+
+    def test_only_the_excused_files_tests_leave_the_base_count(self) -> None:
+        was = {"tools/a.py": "", "tools/tests/test_a.py": TEST_A, "tools/tests/test_b.py": TEST_A}
+        got = th.fewer_tests({"tools/tests/test_b.py": TEST_ONE}, was)
+        self.assertIn("fell from 2 at the base to 1", got[0])
+
+
+class HabitsMainTests(unittest.TestCase):
+    def test_check_habits_fails_on_an_untested_change(self) -> None:
+        now = {"tools/a.py": "x = 1\n"}
+        with (
+            mock.patch.object(check_habits.ratchet_base, "resolve", return_value="b" * 40),
+            mock.patch.object(check_habits.ratchet_base, "sources", return_value={}),
+            mock.patch.object(check_habits, "head_texts", return_value=now),
+            mock.patch.object(check_habits, "base_texts", return_value=({}, ["tools/a.py"])),
+            mock.patch.object(check_habits, "comment_rises", return_value=[]),
+        ):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(check_habits.main([]), 1)
+        self.assertIn("FAIL tools/a.py: changed, and no test module", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

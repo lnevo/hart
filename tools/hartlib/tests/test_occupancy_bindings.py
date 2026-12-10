@@ -24,7 +24,7 @@ from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import occupancy_bindings, track_names  # noqa: E402
 import digicon_lib  # noqa: E402
 
-SPEC = importlib.util.spec_from_file_location("check_data", ROOT / "tools/ops/check_data.py")
+SPEC = importlib.util.spec_from_file_location("check_data", ROOT / "factory/repo/check_data.py")
 check_data = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check_data)
 

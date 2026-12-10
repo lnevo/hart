@@ -1,6 +1,6 @@
 {
   "name": "hart",
-  "install": "python3 -m pip install --user -q -r ops/hart-ops/requirements-test.txt && CI=true ./tools/check.sh >/dev/null && echo check-ok || echo 'check failed: run ./tools/check.sh'",
+  "install": "python3 -m pip install --user -q -r ops/hart-ops/requirements-test.txt && CI=true ./factory/check.sh >/dev/null && echo check-ok || echo 'check failed: run ./factory/check.sh'",
   "start": "",
   "terminals": []
 }

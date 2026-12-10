@@ -1,0 +1,285 @@
+from __future__ import annotations
+
+import importlib.util
+import sys
+import unittest
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+from unittest import mock
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+_spec = importlib.util.spec_from_file_location("check_boundaries", ROOT / "factory/audit/check_boundaries.py")
+assert _spec is not None and _spec.loader is not None
+CB = importlib.util.module_from_spec(_spec)
+sys.modules["check_boundaries"] = CB
+_spec.loader.exec_module(CB)
+D = CB.domains
+
+TRACKED = (
+    "a/x.py",
+    "a/y.py",
+    "b/mod.py",
+    "b/pub.py",
+    "b/data.csv",
+    "b/sub/one.csv",
+    "agents/check.py",
+    "agents/act.py",
+    "agents/tests/test_act.py",
+    "a/tests/test_x.py",
+    "tools/hartlib/src/hartlib/__init__.py",
+    "tools/hartlib/src/hartlib/core/files.py",
+    "archive/old.py",
+    "s/t/one.py",
+    "s/t/two.py",
+)
+MANIFEST = D.Manifest(
+    (
+        D.Domain("a", "A", ("a/**", "s/t/one.py"), ()),
+        D.Domain("b", "B", ("b/**", "s/t/two.py"), ("b/pub.py",)),
+        D.Domain("agents", "Factory", ("agents/**",), (), free_reads=("agents/check.py", "**/tests/**")),
+        D.Domain("core", "Core", ("tools/hartlib/**",), ()),
+    ),
+    ("archive/**",),
+)
+REPO = CB.build(TRACKED, MANIFEST)
+
+
+def found(text: str, rel: str = "a/x.py") -> list[tuple[str, str, str]]:
+    crossings, _ = CB.crossings(REPO, {rel: text})
+    return sorted({(c.key[1], c.key[2], c.target_domain) for c in crossings})
+
+
+def refused(text: str) -> list[str]:
+    return CB.crossings(REPO, {"a/x.py": text})[1]
+
+
+class Reaches(unittest.TestCase):
+    def test_an_import_of_another_domains_module_through_root_use_is_a_crossing(self) -> None:
+        text = 'import hartlib.root\nhartlib.root.use("b")\nimport mod\n'
+        self.assertEqual(found(text), [("b/mod.py", "import", "b")])
+
+    def test_a_path_string_joined_with_slashes_is_a_crossing(self) -> None:
+        self.assertEqual(found('P = ROOT / "b" / "data.csv"\n'), [("b/data.csv", "path", "b")])
+        self.assertEqual(found('P = f"{ROOT}/b/sub/"\n'), [("b/sub", "path", "b")])
+        self.assertEqual(found('G = "b/sub/*.csv"\n'), [("b/sub", "path", "b")])
+
+    def test_a_published_file_core_and_its_own_domain_pass(self) -> None:
+        self.assertEqual(found('P = ROOT / "b/pub.py"\nimport hartlib.root\nhartlib.root.use("b")\nimport pub\n'), [])
+        self.assertEqual(found("from hartlib.core import files\nimport y\n"), [])
+        self.assertEqual(found('P = "tools/hartlib/src/hartlib/core/files.py"\n'), [])
+
+    def test_a_docstring_and_a_folder_of_two_domains_are_not_reaches(self) -> None:
+        self.assertEqual(found('"""Reads b/data.csv."""\n'), [])
+        self.assertEqual(found('P = "s/t"\n'), [])
+        self.assertEqual(REPO.path("s/t/two.py"), "s/t/two.py")
+        self.assertIsNone(REPO.path("b/missing.csv"))
+
+    def test_a_factory_check_or_test_may_read_any_file_but_imports_only_core(self) -> None:
+        text = 'P = "b/data.csv"\nimport hartlib.root\nhartlib.root.use("b")\nimport mod\n'
+        self.assertEqual(found(text, "agents/check.py"), [("b/mod.py", "import", "b")])
+        self.assertEqual(found('P = "b/data.csv"\n', "agents/tests/test_act.py"), [])
+        self.assertEqual(found("import check\n"), [])
+        self.assertEqual(found('hartlib.root.use("agents")\nimport check\n'), [("agents/check.py", "import", "agents")])
+
+    def test_a_factory_acting_file_naming_another_domains_file_is_a_crossing(self) -> None:
+        self.assertEqual(found('P = "b/data.csv"\n', "agents/act.py"), [("b/data.csv", "path", "b")])
+
+    def test_free_reads_frees_only_its_own_domains_files(self) -> None:
+        self.assertEqual(found('P = "b/data.csv"\n', "a/tests/test_x.py"), [("b/data.csv", "path", "b")])
+        self.assertEqual(REPO.free, frozenset({"agents/check.py", "agents/tests/test_act.py"}))
+
+    def test_archive_files_are_not_checked(self) -> None:
+        self.assertEqual(found('P = "b/data.csv"\n', "archive/old.py"), [])
+
+    def test_a_python2_script_is_scanned_by_lines(self) -> None:
+        self.assertEqual(found('print "b/data.csv"\nimport y\n'), [("b/data.csv", "path", "b")])
+
+    def test_a_python2_script_skips_comments_and_triple_quoted_text(self) -> None:
+        text = 'print "x"\n# print "b/data.csv"\nx = 1  # "b/sub"\n"""\nimport mod\n"b/data.csv"\n"""\n'
+        self.assertEqual(found(text), [])
+
+    def test_a_python2_script_resolves_imports_against_its_sys_path_roots(self) -> None:
+        self.assertEqual(found('print "x"\nsys.path.append("b")\nimport mod\n'), [("b/mod.py", "import", "b")])
+        self.assertEqual(found('print "x"\nfrom .y import z\n'), [])
+
+    def test_path_joins_and_calls_are_joined(self) -> None:
+        want = [("b/data.csv", "path", "b")]
+        for text in (
+            'P = os.path.join(ROOT, "b", "data.csv")\n',
+            'P = ROOT.joinpath("b", "data.csv")\n',
+            'P = Path("b") / "data.csv"\n',
+            'P = ROOT / "b/" / "data.csv"\n',
+            'ROOT / "b" / "data.csv"\n',
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(found(text), want)
+
+    def test_only_a_true_docstring_is_skipped(self) -> None:
+        self.assertEqual(found('x = 1\n"b/data.csv"\n'), [("b/data.csv", "path", "b")])
+        self.assertEqual(found('def f():\n    "b/data.csv"\n'), [])
+
+    def test_an_alias_of_hartlib_root_and_a_sys_path_slice_add_roots(self) -> None:
+        want = [("b/mod.py", "import", "b")]
+        self.assertEqual(found('from hartlib import root as hl\nhl.use("b")\nimport mod\n'), want)
+        self.assertEqual(found('import hartlib.root as hr\nhr.use("b")\nimport mod\n'), want)
+        self.assertEqual(found('sys.path[:0] = [str(ROOT / "b")]\nimport mod\n'), want)
+
+
+class JythonRefusal(unittest.TestCase):
+    def test_hartlib_in_a_script_that_imports_jmri_or_java_is_refused(self) -> None:
+        self.assertIn("a/x.py:2: imports hartlib", refused("import jmri\nimport hartlib.root\n")[0])
+        self.assertIn("java", refused("from java.lang import Runnable\nfrom hartlib import files\n")[0])
+        self.assertIn("a/x.py:2:", refused('import jmri\nimport hartlib\nprint "py2"\n')[0])
+
+    def test_a_cpython_test_that_imports_jmri_inside_a_function_passes(self) -> None:
+        self.assertEqual(refused("import hartlib.root\ndef f():\n    import jmri\n"), [])
+        self.assertEqual(refused("import jmri\nimport os\n"), [])
+
+    def test_jmri_tried_under_an_import_error_handler_does_not_count(self) -> None:
+        text = "import hartlib.root\ntry:\n    import jmri\nexcept (ImportError, OSError):\n    jmri = None\n"
+        self.assertEqual(refused(text), [])
+        self.assertEqual(len(refused(text.replace("(ImportError, OSError)", "KeyError"))), 1)
+
+
+def crossing(source: str, target: str, kind: str = "path") -> object:
+    return CB.Crossing(CB.Reach(source, 3, target, kind), "a", "b")
+
+
+ACT = {"agents/act.py": 'P = "b/data.csv"\n'}
+ROW = ("agents/act.py", "b/data.csv", "path")
+MAP = "factory/pipeline/map/domains.toml"
+
+
+def judged(rules: str | None, copies: Mapping[str, str | None] = ACT, row: tuple[str, str, str] = ROW) -> Any:
+    return CB.rule_changes([row], TRACKED, REPO, CB.Before(rules, copies))
+
+
+def rules_text(agents_extra: str) -> str:
+    def domain(did: str, paths: str, publishes: str = "", extra: str = "") -> str:
+        return f'\n[[domain]]\nid = "{did}"\nlabel = "{did}"\npaths = [{paths}]\npublishes = [{publishes}]\n{extra}'
+
+    return (
+        'no_domain = ["archive/**"]\n'
+        + domain("a", '"a/**", "s/t/one.py"')
+        + domain("b", '"b/**", "s/t/two.py"', '"b/pub.py"')
+        + domain("agents", '"agents/**"', extra=agents_extra)
+        + domain("core", '"tools/hartlib/**"')
+    )
+
+
+class StartingList(unittest.TestCase):
+    def test_a_new_crossing_fails_and_names_the_fix(self) -> None:
+        out = CB.compare([crossing("a/x.py", "b/data.csv")], [], None)
+        self.assertEqual(len(out), 1)
+        for part in ("a/x.py:3", "b/data.csv", "from a into b", "publishes in factory/pipeline/map/domains.toml"):
+            self.assertIn(part, out[0])
+
+    def test_a_listed_crossing_passes(self) -> None:
+        row = ("a/x.py", "b/data.csv", "path")
+        self.assertEqual(CB.compare([crossing("a/x.py", "b/data.csv")], [row], frozenset({row})), [])
+
+    def test_a_listed_crossing_that_no_longer_occurs_fails(self) -> None:
+        out = CB.compare([], [("a/x.py", "b/data.csv", "path")], None)
+        self.assertEqual(len(out), 1)
+        self.assertIn("no longer occurs", out[0])
+
+    def test_a_row_swapped_for_a_new_crossing_fails_and_a_removal_passes(self) -> None:
+        old, new = ("a/x.py", "b/data.csv", "path"), ("a/y.py", "b/data.csv", "path")
+        out = CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old}))
+        self.assertEqual(len(out), 1)
+        self.assertIn("its copy at the base commit does not", out[0])
+        self.assertEqual(CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old, new})), [])
+
+    def test_a_new_row_made_by_narrowing_free_reads_passes(self) -> None:
+        for rules in (rules_text('free_reads = ["agents/**"]\n'), rules_text("")):
+            with self.subTest(rules=rules):
+                self.assertEqual(judged(rules), CB.Allowance(frozenset({ROW}), {}))
+        self.assertEqual(CB.compare([crossing(*ROW[:2])], [ROW], frozenset(), judged(rules_text(""))), [])
+        self.assertIn("1 row(s) new against the base commit pass", CB.allowed(frozenset({ROW})))
+
+    def test_a_new_row_under_unchanged_rules_still_fails(self) -> None:
+        allowance = judged(rules_text('free_reads = ["agents/check.py", "**/tests/**"]\n'))
+        self.assertEqual(allowance.passed, frozenset())
+        out = CB.compare([crossing(*ROW[:2])], [ROW], frozenset(), allowance)
+        self.assertEqual(len(out), 1)
+        self.assertIn("no allowance applies", out[0])
+        self.assertIn("the base commit's factory/pipeline/map/domains.toml makes it a crossing too", out[0])
+
+    def test_a_new_file_gets_no_allowance(self) -> None:
+        allowance = judged(rules_text('free_reads = ["agents/**"]\n'), {"agents/act.py": None})
+        self.assertEqual(allowance.passed, frozenset())
+        self.assertIn("the base commit's copy of agents/act.py does not make this reach", allowance.why[ROW])
+
+    def test_a_new_reach_beside_a_narrowed_publishes_gets_no_allowance(self) -> None:
+        row = ("a/x.py", "b/data.csv", "path")
+        wider = rules_text("").replace('publishes = ["b/pub.py"]', 'publishes = ["b/pub.py", "b/data.csv"]')
+        added = judged(wider, {"a/x.py": "P = 1\n"}, row)
+        self.assertEqual(added.passed, frozenset())
+        out = CB.compare([crossing(*row[:2])], [row], frozenset(), added)
+        self.assertIn("the base commit's copy of a/x.py does not make this reach", out[0])
+        self.assertEqual(judged(wider, {"a/x.py": 'P = "b/data.csv"\n'}, row).passed, frozenset({row}))
+
+    def test_a_source_in_no_base_domain_gets_no_allowance(self) -> None:
+        unmapped = rules_text('free_reads = ["agents/check.py"]\n').replace('"agents/**"', '"agents/check.py"')
+        self.assertEqual(judged(unmapped).why[ROW], "agents/act.py is in no domain under the base commit's " + MAP)
+
+    def test_base_rules_that_are_missing_or_do_not_load_give_no_allowance(self) -> None:
+        self.assertIn("the base commit has no " + MAP, judged(None).why[ROW])
+        broken = judged('domain = "x"\n')
+        self.assertEqual(broken.passed, frozenset())
+        self.assertIn(f"the base commit's {MAP} does not load (", broken.why[ROW])
+        self.assertIn("does not load", CB.compare([crossing(*ROW[:2])], [ROW], frozenset(), broken)[0])
+
+    def test_widening_rules_drops_rows_and_passes(self) -> None:
+        row = ROW
+        wide = D.Manifest(
+            tuple(replace(d, free_reads=("agents/**",)) if d.id == "agents" else d for d in MANIFEST.domains),
+            MANIFEST.no_domain,
+        )
+        self.assertEqual(CB.crossings(CB.build(TRACKED, wide), ACT)[0], [])
+        self.assertEqual(CB.compare([], [], frozenset({row})), [])
+
+    def test_a_row_of_a_renamed_file_matches_its_base_row(self) -> None:
+        old, new = ("a/old.py", "b/data.csv", "path"), ("a/x.py", "b/data.csv", "path")
+        self.assertIn(new, CB.renamed([new], frozenset({old}), {"a/x.py": "a/old.py"}))
+        self.assertNotIn(new, CB.renamed([new], frozenset({old}), {}))
+
+    def test_a_malformed_base_copy_is_named_as_the_base_copy(self) -> None:
+        with (
+            mock.patch.object(CB.ratchet_base, "resolve", return_value="0123456789abcdef"),
+            mock.patch.object(CB.ratchet_base, "texts", return_value={CB.BASELINE: "from,to\n"}),
+            self.assertRaisesRegex(CB.BoundariesError, "boundaries_baseline.csv at base 0123456789ab: the header"),
+        ):
+            CB.base_keys([])
+
+    def test_a_reach_into_no_domain_has_its_own_fix(self) -> None:
+        c = CB.Crossing(CB.Reach("a/x.py", 3, "archive/old.py", "path"), "a", D.NO_DOMAIN)
+        self.assertIn("which is in no domain", CB.message(c))
+        self.assertNotIn("publishes", CB.message(c))
+        self.assertEqual(found('P = "archive/old.py"\n'), [("archive/old.py", "path", D.NO_DOMAIN)])
+
+    def test_the_list_reads_and_writes_one_form(self) -> None:
+        rows = [("a/x.py", "b/data.csv", "path"), ("a/x.py", "b/mod.py", "import")]
+        self.assertEqual(CB.read_list(CB.write_list(rows)), rows)
+        for bad in ("from,to\n", "from,to,kind\na,b,copy\n", "from,to,kind\na,b,path\na,b,path\n"):
+            with self.subTest(bad=bad), self.assertRaises(CB.BoundariesError):
+                CB.read_list(bad)
+
+
+class Checkout(unittest.TestCase):
+    def test_the_checkout_passes_against_its_starting_list(self) -> None:
+        listed = CB.read_list((ROOT / CB.BASELINE).read_text(encoding="utf-8"))
+        bad, count, _ = CB.run(listed, None)
+        self.assertEqual(bad, [], "\n".join(bad))
+        self.assertEqual(count, len(listed))
+
+
+if __name__ == "__main__":
+    unittest.main()

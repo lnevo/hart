@@ -34,8 +34,8 @@ The coordinator names each lane once with `make wt PROJECT= LANE=` and types onl
 ## Files other sessions own
 
 - The coordinator lists the files each open lane owns. A lane edits only its own; a file two lanes need goes to the earlier one, and the later lane waits or merges main in after it.
-- Some files are shared by every lane (`tools/pipeline/checks.toml`, `tools/check.sh`, `tools/ci/unit_decls.py`); the coordinator names the session that owns them. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
-- A large diff to a file many branches touch (`checks.toml`, a lane file of `tools/pipeline/map/`) goes after the other open PRs that touch it, never between them.
+- Some files are shared by every lane (`factory/pipeline/checks.toml`, `factory/check.sh`, `factory/ci/unit_decls.py`); the coordinator names the session that owns them. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
+- A large diff to a file many branches touch (`checks.toml`, a lane file of `factory/pipeline/map/`) goes after the other open PRs that touch it, never between them.
 - Put each lane's exclusions in its brief, with the reason.
 - Every hand-written brief carries the template's "In flight" line (R54, `make inflight` before the first edit). ([`brief-reference.md`](brief-reference.md), "In flight").
 

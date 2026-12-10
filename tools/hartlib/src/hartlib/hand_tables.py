@@ -1,4 +1,4 @@
-"""The railroad's names, as the data masters hold them: the input of tools/audit/check_hand_tables.py.
+"""The railroad's names, as the data masters hold them: the input of factory/audit/check_hand_tables.py.
 
     from hartlib import hand_tables
     hand_tables.railroad_names()        # {name or id: "kind (master file)"} from every CSV master in entities.csv

@@ -21,7 +21,7 @@ A region the code does not know, or a known one missing from the page, stops the
 regions is written by hand and checked by the repo audits (www/README.md, "Pages that describe the repo").
 
     python3 www/scripts/jmri_additions_page.py           # rewrite the page
-    python3 www/scripts/jmri_additions_page.py --check   # exit 1 when the page is stale (tools/check.sh)
+    python3 www/scripts/jmri_additions_page.py --check   # exit 1 when the page is stale (factory/check.sh)
 
 prepare_github_pages.py fills the built copy on every site build.
 """

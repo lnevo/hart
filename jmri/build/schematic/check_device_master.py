@@ -3,7 +3,7 @@
 
     python3 jmri/build/schematic/check_device_master.py --check   # exit 1 unless the device master holds its rules
 
-`make panels` (its device-master step) and tools/check.sh run it. Every rule is one rule for every level of
+`make panels` (its device-master step) and factory/check.sh run it. Every rule is one rule for every level of
 the device master (staging, main, upper: hartlib.layout.devices); where a rule reads a file only one level has, it is that file's
 rule, named for the file, not a level test.
 

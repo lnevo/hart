@@ -51,7 +51,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-PAGES = ROOT / "tools/ops/orient_pages.py"  # reads a project page's Status and Claimed lines
+PAGES = ROOT / "factory/repo/orient_pages.py"  # reads a project page's Status and Claimed lines
 PROGRESS = Path(".claude/progress")
 ARCHIVE = "archive"
 DASH = ".dash.jsonl"

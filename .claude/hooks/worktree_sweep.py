@@ -8,7 +8,7 @@ on GitHub is caught at the next session start. The sweep also covers the worktre
 .claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make wt-sweep`, instead of being cut off mid-delete. At session start it
 removes the git config sections of the repo's old merge drivers (OLD_DRIVERS; one line names what it removed), and
-starts tools/ops/orient.py --short (claims and worktrees in progress, no network) and tools/agent/lanes.py status
+starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and tools/agent/lanes.py status
 --short (lanes from PR bodies, coordinator and ETA warnings) beside the sweep. Their lines come first in the
 session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. At session
 start tools/agent/progress_prune.py also runs beside the sweep, under PRUNE_TIMEOUT: it archives the progress files of
@@ -194,7 +194,7 @@ def main_checkout_line(cwd: str) -> list[str]:
 def start_orient(project: str, cwd: str) -> tuple[subprocess.Popen | str, float] | None:
     """Start orient --short from the session's folder (so it marks the session's own worktree), or the line saying
     why it could not start; None for a checkout from before orient."""
-    script = Path(project) / "tools" / "ops" / "orient.py"
+    script = Path(project) / "factory" / "repo" / "orient.py"
     if not script.exists():
         return None
     try:

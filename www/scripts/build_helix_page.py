@@ -41,7 +41,7 @@ class Fixture(NamedTuple):
     note: str
 
 
-# (group, [(files, script, note)]): a plain literal, which tools/audit/tests/test_helix_stl_index.py reads (so the type
+# (group, [(files, script, note)]): a plain literal, which factory/audit/tests/test_helix_stl_index.py reads (so the type
 # is declared on its own line, and the literal stays an ast.Assign)
 GROUPS: list[tuple[str, list[tuple[list[str], str | None, str]]]]
 GROUPS = [

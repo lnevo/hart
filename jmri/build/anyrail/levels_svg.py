@@ -669,7 +669,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         reader = anyplan()
     except le_common().BuildError as e:
-        if a.check and os.environ.get("SCHEMATIC_REQUIRED") != "1":  # as the schematic checks in tools/check.sh
+        if a.check and os.environ.get("SCHEMATIC_REQUIRED") != "1":  # as the schematic checks in factory/check.sh
             print(f"levels_svg: SKIPPED, the schematic-maps plugin: {e}")
             return 0
         print(f"levels_svg: the schematic-maps plugin: {e}", file=sys.stderr)

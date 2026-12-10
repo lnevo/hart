@@ -185,7 +185,7 @@ class CiPassTest(GhRepoCase):
         self.assert_runs_g4("panels-tables job was skipped or failed: SKIPPED tables check: x")
 
     def test_a_log_without_check_sh_job_folds_reads_as_the_folded_one(self) -> None:
-        """In CI check.sh folds each job (tools/check.sh, ci_group): "##[group]<name> (Ns, passed)" before its
+        """In CI check.sh folds each job (factory/check.sh, ci_group): "##[group]<name> (Ns, passed)" before its
         heading, "##[endgroup]" after its log. A fold is not the next step, and its lines are not the job's; the same
         log without the folds reads the same."""
         log = fixture("shard_pass.txt")
@@ -204,14 +204,14 @@ class CiPassTest(GhRepoCase):
                 ["a", f"::stop-commands::{tok}", "b", "##[endgroup]", f"::{tok}::", "::other::"]
             ),
         )
-        # every title tools/check.sh's ci_group prints is a fold: a killed job's "?s", a name with parentheses
+        # every title factory/check.sh's ci_group prints is a fold: a killed job's "?s", a name with parentheses
         for title in (
             "one (?s, failed)",
             "portal skipped: x (PORTAL_CHECK=1 runs it) (0s, passed)",
             "unit-x test_y (12s, passed)",
         ):
             self.assertTrue(ci_pass.JOB_FOLD.fullmatch(f"##[group]{title}"), title)
-        self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]Run python3 tools/ci/shards.py merge-results x"))
+        self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]Run python3 factory/ci/shards.py merge-results x"))
         self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]x (skipped)"), "check.sh skips no job")
         cases = (
             (log.replace("ALL PASSED", "FAILED"), "does not end ALL PASSED (last line 'FAILED')"),

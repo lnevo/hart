@@ -31,7 +31,7 @@ with it: a stale branch makes a short film and a false pass.
 
 --check renders nothing: it counts the versions in git history (the same list the frames come from) and exits 1
 when the page's count or dates differ, that is when the site film is behind the drawing. It needs the spike ref
-(origin/agent/claude/schematic-spike), so it is a manual check, not part of tools/check.sh (CI clones lack the ref).
+(origin/agent/claude/schematic-spike), so it is a manual check, not part of factory/check.sh (CI clones lack the ref).
 """
 
 import argparse

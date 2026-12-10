@@ -26,11 +26,11 @@ names the reason:
 3. GitHub has a push run of .github/workflows/check.yml on main for SHA, the newest one completed with success;
 4. its one job "check" (the required status check, which needs the shards) passed, and so did each of its check.sh
    shards: the jobs "check shard <i>/<n>" (": <label>" may follow), every i from 1 to n present once with one n, each
-   with its "Run ./tools/check.sh" step a success. A missing shard, or a run of the shape before the shards (one job "check"
+   with its "Run ./factory/check.sh" step a success. A missing shard, or a run of the shape before the shards (one job "check"
    that ran check.sh itself), is no pass: G4 runs;
 5. the shards' logs together show a full run that did what G4 does. G4 is `SCHEMATIC_REQUIRED=1 build_tables.py --check` with the
    plugin at the commit's pin; in CI that is check.sh's "panels-tables" job (the "tables" step of
-   tools/pipeline/panels.toml run with its check_args, one job per panels step since ADR-037 stage 6). check.sh runs
+   factory/pipeline/panels.toml run with its check_args, one job per panels step since ADR-037 stage 6). check.sh runs
    every queued job each time, so each shard's log must show: the check.sh step with CHECK_SHARD <i>/<n> (its own
    shard), SCHEMATIC_REQUIRED 1 and no CHECK_ONLY; its last line "ALL PASSED"; and across the shards one
    "--- panels-tables (Ns)" job heading, not FAILED; in that job's own output (up to its fold's end, the next job's
@@ -62,13 +62,13 @@ WORKFLOW = ".github/workflows/check.yml"
 JOB = "check"
 # check.yml's check.sh shards: "check shard <i>/<n>", with ": <label>" when its plan job gave one (the matrix job's name)
 SHARD_JOB = re.compile(r"check shard (?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)(?:: \S.*)?")
-CHECK_STEP = "Run ./tools/check.sh"
+CHECK_STEP = "Run ./factory/check.sh"
 PLUGIN = "external/model-railroad-skills"
 TABLES_JOB = "panels-tables"  # check.sh's job for panels.toml's tables step (manifest_panels.PANEL_JOB_PREFIX)
 TABLES_OK = "ok: jmri/layouts/hart/output/tables.xml current ("
 # check.sh's heading for a job that finished: "--- <name> (<s>s)", or "--- <name> FAILED (<s>s)"
 JOB_HEAD = re.compile(r"--- (?P<name>.+?)(?P<failed> FAILED)? \([^()]*s\)")
-# in CI check.sh folds each job's lines: "##[group]<name> (<s>s, passed|failed)", then "##[endgroup]" (tools/check.sh,
+# in CI check.sh folds each job's lines: "##[group]<name> (<s>s, passed|failed)", then "##[endgroup]" (factory/check.sh,
 # ci_group); a fold is not the next step's group
 JOB_FOLD = re.compile(r"##\[group\].+ \([^()]*s, (?:passed|failed)\)")
 FOLD_END = "##[endgroup]"

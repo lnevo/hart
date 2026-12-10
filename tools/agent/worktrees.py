@@ -9,11 +9,11 @@ stays on main for pulls and deploys.
                                               agent/<agent>/<topic> from origin/main
   worktrees.py sweep [--dry-run] [--keep DIR] remove merged worktrees and idle ones with nothing new
   worktrees.py submodules [PATH]              check out CHECK_SUBMODULES and link the mirrors where missing
-                                              (tools/check.sh runs it, for worktrees not made by new)
+                                              (factory/check.sh runs it, for worktrees not made by new)
 
 `new` links the gitignored mirrors the website build and the hart-ops tests need
 (media/, ops/car-cards/, ops/hart-ops/.venv) from the main checkout, and checks out the
-submodules tools/check.sh needs (CHECK_SUBMODULES) at their pinned commits. A submodule that
+submodules factory/check.sh needs (CHECK_SUBMODULES) at their pinned commits. A submodule that
 cannot be fetched is reported and the worktree is still made.
 
 `sweep` removes a worktree only when GitHub lists a merged PR for its branch whose head is the worktree's commit or a
@@ -59,7 +59,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "tools/status")
+hartlib.root.use("tools/agent", "factory/status")
 from worktree_rules import (
     Probe,
     idle_limit,

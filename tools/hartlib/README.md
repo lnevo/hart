@@ -30,13 +30,13 @@ or editing `sys.path` (`check_habits.py` counts both as `root-climb` and `path-e
 
 ```python
 from hartlib.root import REPO_ROOT, use  # noqa: E402
-use("tools/audit")                        # puts <checkout>/tools/audit first on sys.path
+use("factory/audit")                        # puts <checkout>/factory/audit first on sys.path
 import ratchet_base  # noqa: E402
 ```
 
 Why not `pip install -e`:
 
-- Plain `python3` is Homebrew's, which refuses `pip install` (PEP 668). `tools/check.sh`
+- Plain `python3` is Homebrew's, which refuses `pip install` (PEP 668). `factory/check.sh`
   also runs the root `.venv` and `ops/hart-ops/.venv` interpreters, and CI a fresh one.
   The lines above work in all of them with no install step, and in a fresh clone.
 - Agents work in worktrees. An editable install points at one checkout, so a worktree's
@@ -58,7 +58,7 @@ Why not `pip install -e`:
 `tests/test_core.py` checks both. Code imports `hartlib.core.<module>`; the old flat names are gone (W3's last PR).
 
 `hartlib.ops` holds Operations' modules (ADR-044): `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`,
-`waybill_inventory` and `map_revision`. Operations owns and publishes them in `tools/pipeline/map/domains.toml`. Code
+`waybill_inventory` and `map_revision`. Operations owns and publishes them in `factory/pipeline/map/domains.toml`. Code
 imports `hartlib.ops`.
 
 `hartlib.control` holds Control's modules (ADR-044): `hosts`, `jmri_profile` and `sml_qa`. Control (`hosts` in
@@ -126,7 +126,7 @@ messages). `layout_paths()` replaced `jmri/layout_paths.py`; its one live
 caller is `jmri/scripts/generate_nx_pairs.py` (parked with NX), and the AnyRail-era scripts that used the rest
 are in `archive/code/jmri-scripts/`.
 
-`HART_TABLES=<file>` (checks only) points `TABLES_XML` at another tables file, such as the Layout Editor cut-over candidate: `HART_TABLES=<file> tools/check.sh` runs every table check against it, and the unit tests still read the checkout's file. The file must exist and lie outside `~/JMRI_UserFiles`. Nothing is written while it is set: `Tables.save` refuses the checkout's tables.xml, the override and anything in the profile, every other script that writes tables, the profile or an output derived from the tables calls `paths.exit_if_overridden(name)` first, and the deploy and PanelPro wrappers stop through `refuse_hart_tables` in `tools/hosts/profile_tables_guard.sh`.
+`HART_TABLES=<file>` (checks only) points `TABLES_XML` at another tables file, such as the Layout Editor cut-over candidate: `HART_TABLES=<file> factory/check.sh` runs every table check against it, and the unit tests still read the checkout's file. The file must exist and lie outside `~/JMRI_UserFiles`. Nothing is written while it is set: `Tables.save` refuses the checkout's tables.xml, the override and anything in the profile, every other script that writes tables, the profile or an output derived from the tables calls `paths.exit_if_overridden(name)` first, and the deploy and PanelPro wrappers stop through `refuse_hart_tables` in `tools/hosts/profile_tables_guard.sh`.
 
 ### `hartlib.layout.tables`
 
@@ -207,7 +207,7 @@ node, twelve)}`, the node `build_device_map.py` places each main and upper mast 
 
 ### `hartlib.hand_tables`
 
-The input of `tools/audit/check_hand_tables.py` (owner, 2026-11-26: anything kept by hand goes in a CSV read
+The input of `factory/audit/check_hand_tables.py` (owner, 2026-11-26: anything kept by hand goes in a CSV read
 through hartlib). `railroad_names(entities, root)`: `{name or id: "kind (master)"}`, every value of the key column and
 the `NAME_COLUMNS` of each CSV master `docs/data/entities.csv` names (a cell's `;` items split, one- and two-character
 values and numbers under 100 left out), so a new master adds its names with no change here; `masters()` and
@@ -238,7 +238,7 @@ their numbers. `build_device_map.block_beans` writes them into every main and up
 numbered over the generated names so an owner's rename keeps them; `le_tables` reads them off the rows
 (`level_block_beans`) and keeps the stale-row check (`numbered_blocks`).
 
-`tools/audit/check_data_readers.py` (job `data-readers` in `tools/check.sh`) fails when a script outside hartlib names
+`factory/audit/check_data_readers.py` (job `data-readers` in `factory/check.sh`) fails when a script outside hartlib names
 a file under `jmri/layouts/hart/data/`, unless its `ALLOWED` table lists the script and file with a reason (a writer of
 its own output, a schematic plan input, a stamp hash, a path handed to a hartlib reader, a reader not moved yet);
 Jython inside JMRI is held to naming none but the one `JYTHON_ALLOWED` lists. `--list` prints the table.
@@ -246,7 +246,7 @@ Jython inside JMRI is held to naming none but the one `JYTHON_ALLOWED` lists. `-
 ### `hartlib.layout.railroad`
 
 The railroad's facts in one place: each fact file read once into typed objects, and the rules between the files
-checked together. `python3 -m hartlib.layout.railroad check` (in `tools/check.sh`) runs them; `invariants` lists them.
+checked together. `python3 -m hartlib.layout.railroad check` (in `factory/check.sh`) runs them; `invariants` lists them.
 
 ```python
 rr = railroad.Railroad()                  # this checkout's files; Railroad(Sources.under(data_dir), upto=...)
@@ -287,7 +287,7 @@ its shape, even number and a name no live mast uses) and fails on a break; `pyth
 
 Tests and tools reach the devices files only through `hartlib.layout.devices` (`MASTER_FILE`, `FIELD_FILE`,
 `master_path()`, `field_path()`, `load`, `index`, `field_index`, `write_field`), never by file name; the static check
-`tools/audit/check_devices_one_path.py` fails any tracked `.py` outside hartlib that names one or opens the master.
+`factory/audit/check_devices_one_path.py` fails any tracked `.py` outside hartlib that names one or opens the master.
 
 The device master for all three levels (ADR-029) is two files since 2026-11-21 (the amendment):
 `devices_generated.csv`, every row the builders make, and `devices_field.csv`, the owner's cells (`FIELD_COLUMNS`),
@@ -298,7 +298,7 @@ non-empty field cell wins; a field row whose ID no generated row has stops, deci
 `{occupancy}` is the builder's to fill from `wiring.csv`), cached on both files' bytes. `field_index()` is a builder's
 one source of the owner's cells, `{(level, id): row}`; `allocated_names()` its one read-back of its own output (the
 numbers it gave). `write_generated` and `write_field` are the only text writers; `one_file_copy` and `pair_copy` make
-a test's copy. `devices.columns.csv` (`column,file,description`, then the rule columns `tools/ops/check_data.py`
+a test's copy. `devices.columns.csv` (`column,file,description`, then the rule columns `factory/repo/check_data.py`
 checks, `docs/data/sidecars.md`) describes every column and which file may hold it, and a test holds the two to each
 other both ways. Every row with a level carries an `id` (ADR-033): a key derived from
 the plan, not from its name, unique on its level (`hartlib.layout.device_ids` holds the grammar). `hartlib.layout.track_names` is
@@ -396,7 +396,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
 ### `hartlib.layout.tables_build`
 
 `tables.xml` is an output (ADR-029, R9c): `jmri/build/schematic/build_tables.py` writes it, and `--check` (in
-`tools/check.sh` and `make panels`) fails on any difference. This module holds its parts that come from no drawing:
+`factory/check.sh` and `make panels`) fails on any difference. This module holds its parts that come from no drawing:
 
 - `read_template()`: `jmri/layouts/hart/data/tables_template.xml`, what PanelPro owns (settings, memories, the clock
   sensor, the "Hide windows on start" LogixNG), in JMRI's format, every section of `SECTIONS` once and in order, with
@@ -674,5 +674,5 @@ filled in) and `sts_save(pasted, sts_tracked_url())` (the copy with `RPi-JMRI.lo
 4. Keep its functions' signatures when tests or other scripts call them.
 5. Compare against step 2: identical output and exit code; a writer still writes nothing on
    current tables.xml when it should change nothing.
-6. Run its tests and `./tools/check.sh`.
+6. Run its tests and `./factory/check.sh`.
 7. Give a writer a `--check`, `--dry-run` or `--apply` flag as before.

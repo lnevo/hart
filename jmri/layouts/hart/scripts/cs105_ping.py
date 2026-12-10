@@ -1,4 +1,4 @@
-"""Is the TCS CS-105 on the LCC bus? Runs inside the Pi's JMRI through jmri_cmd_watcher (tools/status/layout.py).
+"""Is the TCS CS-105 on the LCC bus? Runs inside the Pi's JMRI through jmri_cmd_watcher (factory/status/layout.py).
 
 Read-only: one OpenLCB Verify Node ID (global) message, which every node answers with its node ID and which changes
 nothing. Nodes that answer within WAIT seconds are checked against JMRI's node store for the CS-105's SNIP model

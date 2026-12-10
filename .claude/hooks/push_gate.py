@@ -8,7 +8,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-DOCS_CHECKS = "tools/ci/docs_checks.sh"
+DOCS_CHECKS = "factory/ci/docs_checks.sh"
 CACHE = Path(os.environ.get("HART_PUSH_GATE_CACHE") or Path.home() / ".cache/hart/docs-checks-passed")
 RUN = f"python3 {Path(__file__).resolve()}"
 NOT_GATED = {"--delete", "-d", "--dry-run", "-n"}

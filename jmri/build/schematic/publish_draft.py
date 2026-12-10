@@ -35,7 +35,7 @@ and build_device_map.py get the solved bands, so they and publishing solve the s
 key covers the source of the plugin code the solve runs, the graphs and the layer files, so a SCHEMATIC_PLUGIN trial
 or an edited layer file solves again; a change to the title block's date, revision or sheet alone does not (the
 plugin draws the cached page again with them). build_layout_le.py also keeps its Layout Editor panels and their fit
-grids there (cache_on). SCHEMATIC_CACHE= (empty) turns it off, as must any test that patches plugin code. tools/check.sh sets it
+grids there (cache_on). SCHEMATIC_CACHE= (empty) turns it off, as must any test that patches plugin code. factory/check.sh sets it
 to the same folder for every job, the unit tests included.
 """
 
@@ -68,7 +68,7 @@ GRAPHS = DATA / "inputs"
 OUT = REPO / "docs/ops"
 STATIONS = OUT / "stations"  # one SVG per station detail sheet
 INPUTS = [("staging.json", "staging"), ("main.json", "main_upper")]  # graph, layer file stem; the last sets the page
-hartlib.root.use("tools/ops")  # screenshot.py is a script, not a package: import it by folder
+hartlib.root.use("factory/repo")  # screenshot.py is a script, not a package: import it by folder
 from screenshot import ChromeMissing, find_chrome  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")

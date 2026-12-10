@@ -50,7 +50,7 @@ def overlap_lines(
     try:
         import hartlib.root
 
-        hartlib.root.use("tools/ops")
+        hartlib.root.use("factory/repo")
         import orient_overlap
     except Exception as exc:  # why: the overlap warning never stops make ready; any failure is a note
         return [], [f"Overlap: not checked (orient_overlap not loaded: {exc})"]

@@ -158,7 +158,7 @@ class FakeGitHub:
                         "head_sha": sha,
                         "status": "completed",
                         "conclusion": "success",
-                        "steps": [{"name": "Run ./tools/check.sh", "conclusion": "success"}],
+                        "steps": [{"name": "Run ./factory/check.sh", "conclusion": "success"}],
                     }
                     for shard, job_id in SHARD_IDS.items()
                 ),

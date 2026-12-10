@@ -1,5 +1,5 @@
 """cats/data/hart_trains.csv is built from the train master, in the CATS file's own columns. The tests use fixtures
-only: unit-cats may read code, jmri/ and cats/ (tools/ci/unit_decls.py BY_KIND), not ops/; the hart-trains step checks the
+only: unit-cats may read code, jmri/ and cats/ (factory/ci/unit_decls.py BY_KIND), not ops/; the hart-trains step checks the
 committed file."""
 
 from __future__ import annotations

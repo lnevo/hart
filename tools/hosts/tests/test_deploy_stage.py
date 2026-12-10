@@ -57,7 +57,7 @@ STAMP_KEYS = (
 
 def python_stub(tmp: Path, digicon_dry: bool = False) -> None:
     """A python3 in the fake bin that stands in for the deploy's tables freshness check (build_tables.py --check,
-    which regenerates the whole panel and is tools/check.sh's own job): it logs the call in tables_check.log and
+    which regenerates the whole panel and is factory/check.sh's own job): it logs the call in tables_check.log and
     passes, or fails as a stale file does while `tmp`/tables_stale exists (as a missing plugin does, exit 3, while
     `tmp`/tables_no_plugin exists, and a source error, exit 2, while `tmp`/tables_source_error exists); the Digicon check fails while
     `tmp`/digicon_enabled exists. The gate's CI pass check (ci_pass.py) is logged in ci_pass.log and says CI covers

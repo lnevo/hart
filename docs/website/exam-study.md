@@ -28,4 +28,4 @@ The full list for the Chartiers runs is in the archived page `archive/history/wi
 - No disclaimers in play ("for the game", "invented", "the blog does not say"): "we don't have to justify, apologize or disclaim it". The introduction says once where the material comes from.
 - There is no daily run; every run is a new draw (removed 2026-11-22).
 - Extra East runs 812 east, left to right; westward trains are superior (No 1 West, No 2 East).
-- Writing follows the site voice rules: `tools/audit/check_ai_speak.py` and the `voice-reviewer` agent on new text.
+- Writing follows the site voice rules: `factory/audit/check_ai_speak.py` and the `voice-reviewer` agent on new text.

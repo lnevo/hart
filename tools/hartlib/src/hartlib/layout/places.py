@@ -14,7 +14,7 @@
 A `cp` cell of the device pair (devices_field.csv, devices_generated.csv) and of schematic/masts.csv holds ids, ';'
 between them. hartlib.layout.devices and hartlib.layout.level_masts name them when they read a file and write ids when they write
 one, so every reader sees the names and a renamed station or control point changes one row of its file and no cp
-cell. `tools/ops/check_data.py` holds each id of those files to a `station_id` or `cp_id` (devices.columns.csv refs).
+cell. `factory/repo/check_data.py` holds each id of those files to a `station_id` or `cp_id` (devices.columns.csv refs).
 
 An id is its prefix, a colon and lower-case words joined by '-' (st:west-yard, cp:107). It is given once and stays
 when the name changes. A main or upper control point "CP 107" is cp:107.

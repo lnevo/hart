@@ -304,7 +304,7 @@ RULES = {
     "hash-program": Rule("hash gives a program a name the guard cannot follow.", "call the program by its name"),
     "expansion-program": Rule(
         f"An expansion decides which program or script runs. {UNRESOLVED}",
-        "name the program and script on each line: one python3 tools/audit/<name>.py per line, not"
+        "name the program and script on each line: one python3 factory/audit/<name>.py per line, not"
         " python3 $dir/$f.py in a loop; tests in a loop: python3 -m unittest -q $t passes (the module, unittest,"
         " is written out; an expanded module is blocked), or name every file in one python3 -m unittest call."
         " Arguments to a written-out runner (python3 -m unittest $t, pytest $f) are not checked, by design;"

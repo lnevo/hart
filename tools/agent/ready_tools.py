@@ -18,7 +18,7 @@ BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 LOG_DIR = Path("/tmp/hart-ready")
 BASE_KEY = "hart-ready-base"
 GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
-PRIVATE_GATE = ("tools/ci/changed_kind.py", "--git", "--private")
+PRIVATE_GATE = ("factory/ci/changed_kind.py", "--git", "--private")
 
 
 @dataclass(frozen=True)
@@ -34,17 +34,17 @@ class Step:
 
 REGENERATE: tuple[Step, ...] = ()
 CHECKS = (
-    Step("manifest", ("python3", "tools/pipeline/manifest.py", "check")),
-    Step("pipeline map check", ("python3", "tools/ops/build_pipeline_map.py", "--check")),
-    Step("mypy ratchet", ("python3", "tools/audit/check_mypy.py")),
-    Step("habits ratchet", ("python3", "tools/audit/check_habits.py")),
-    Step("py sizes", ("python3", "tools/audit/check_py_sizes.py")),
-    Step("ruff ratchet", ("python3", "tools/audit/check_ruff.py")),
+    Step("manifest", ("python3", "factory/pipeline/manifest.py", "check")),
+    Step("pipeline map check", ("python3", "factory/repo/build_pipeline_map.py", "--check")),
+    Step("mypy ratchet", ("python3", "factory/audit/check_mypy.py")),
+    Step("habits ratchet", ("python3", "factory/audit/check_habits.py")),
+    Step("py sizes", ("python3", "factory/audit/check_py_sizes.py")),
+    Step("ruff ratchet", ("python3", "factory/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
 )
 # why: R59; CI's report-cards job runs the same script with --ci
 REPORT_CARDS = Step("report cards gate", ("python3", "tools/agent/report_cards_gate.py"), show_output=True)
-DATA_TESTS = Step("data tests", ("python3", "tools/ci/data_tests.py", "--git"))  # unit tests, after the checks
+DATA_TESTS = Step("data tests", ("python3", "factory/ci/data_tests.py", "--git"))  # unit tests, after the checks
 UX_CHANGED = Step(
     "ux changed pages", ("python3", "tools/agent/ux_changed.py"), only_if_changed="www/", show_output=True
 )
@@ -54,11 +54,11 @@ GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
 
 
 def default_remote(repo: Path, log: Path) -> int:
-    """`make remote CMD="./tools/check.sh"`, its output streamed to the terminal and saved whole in `log`."""
+    """`make remote CMD="./factory/check.sh"`, its output streamed to the terminal and saved whole in `log`."""
     with (
         log.open("w", encoding="utf-8") as out,
         subprocess.Popen(
-            ["make", "remote", "CMD=./tools/check.sh"],
+            ["make", "remote", "CMD=./factory/check.sh"],
             cwd=repo,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -114,7 +114,7 @@ class Tools:
     checks: Sequence[Step] = CHECKS
     ux_changed: Step | None = UX_CHANGED
     report_cards: Step | None = REPORT_CARDS
-    data_tests: Sequence[Step] = (DATA_TESTS, Step("github parity", ("python3", "tools/ci/github_parity.py", "--git")))
+    data_tests: Sequence[Step] = (DATA_TESTS, Step("github parity", ("python3", "factory/ci/github_parity.py", "--git")))
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))

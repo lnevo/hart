@@ -13,7 +13,7 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-root.use("tools/audit", "jmri/layouts/hart/scripts", "cats/scripts")
+root.use("factory/audit", "jmri/layouts/hart/scripts", "cats/scripts")
 
 import check_layout_facts as facts_check  # noqa: E402
 import desks  # noqa: E402  (cats/scripts/tests/desks.py: the live desks)

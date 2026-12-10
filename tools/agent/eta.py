@@ -27,7 +27,7 @@ NUDGE_EVERY = timedelta(minutes=30)  # why: the owner's limit for the coordinato
 RULE = "the dashboard's ETAs are always current (R56)"
 SAME_DAY = timedelta(hours=12)  # why: a bare HH:MM further off than this is a passed time read as tomorrow
 LANE_START = re.compile(r"Lane(?::|[ \t]+" + lanes.ID + r"\b)")  # why: "Lane-based" or "Lane briefs" is prose
-SOURCE = "eta-gate"  # why: tools/status/work.py keeps a lane's blocker through a note a tool posted
+SOURCE = "eta-gate"  # why: factory/status/work.py keeps a lane's blocker through a note a tool posted
 
 
 class EtaError(Exception):

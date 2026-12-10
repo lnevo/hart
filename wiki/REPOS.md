@@ -51,7 +51,7 @@ Lives in `ops/hart-ops/data/` — not in JMRI Operations Pro GUI. See [ADR-013](
 ```bash
 git clone --recurse-submodules git@github.com:lnevo/hart.git
 export JMRI_LAYOUT=hart
-./tools/check.sh
+./factory/check.sh
 ```
 
 ## Do not

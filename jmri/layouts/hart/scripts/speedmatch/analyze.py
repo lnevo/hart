@@ -82,7 +82,7 @@ MM_PER_INCH = 25.4
 
 # The test routes: the staging blocks in running order, each by its device ID (devices_generated.csv's id column,
 # hartlib.layout.device_ids), so a rename in devices_field.csv changes no line here. Only the order is
-# typed here. build_routes.py (--check in tools/check.sh) gives each block its name from the name store
+# typed here. build_routes.py (--check in factory/check.sh) gives each block its name from the name store
 # (hartlib.layout.devices.user_names) and its sensor from tables.xml, and writes both into routes.json, so this file needs
 # neither hartlib nor tables.xml: the Pi's speed-match live publisher imports it. An ID the device master no longer
 # has stops build_routes.py. loop1 is the 2026-11-08 loop, east from East Ext (block:5B-7A); loop2 runs through
@@ -273,7 +273,7 @@ def load_lengths(
     `path` and source `plan`. Stops on a file without the id and length columns. A block is found by its ID, which
     routes.json gives each block of the loop (BLOCK_IDS). Read here with the standard library, not through hartlib:
     the Pi's live publisher runs this with copies of both files and no hartlib (tools/hosts/deploy/stage.sh), so
-    tools/audit/check_data_readers.py lists this script by name; tools/hartlib/tests/test_block_lengths.py holds its
+    factory/audit/check_data_readers.py lists this script by name; tools/hartlib/tests/test_block_lengths.py holds its
     answer to hartlib's."""
     trusted = tuple(trusted)
     plan = _id_rows(path, ("id", "plan_in"))

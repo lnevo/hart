@@ -16,7 +16,7 @@ The session that took the merge queue writes `Coordinator: <session name>, since
 
 ## Shared files
 
-A lane edits its own steps in `tools/pipeline/checks.toml` under the owning session's rules (each step's label, tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks; `make map` and the three map checks) and asks that owner for a look before "ready". Changes to `tools/check.sh` and `tools/ci/unit_decls.py` go to the owner; it may let the lane's PR carry the edit, so that a move and its declaration land together.
+A lane edits its own steps in `factory/pipeline/checks.toml` under the owning session's rules (each step's label, tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks; `make map` and the three map checks) and asks that owner for a look before "ready". Changes to `factory/check.sh` and `factory/ci/unit_decls.py` go to the owner; it may let the lane's PR carry the edit, so that a move and its declaration land together.
 
 ## Model
 

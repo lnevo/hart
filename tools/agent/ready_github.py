@@ -22,13 +22,13 @@ from ready_text import (
 from ready_tools import BASE_KEY, BRANCH, Tools, git, is_ancestor, load
 
 PASS_LINE = "ALL PASSED"
-PROCESS_DIRS = ("tools/ops/", "tools/agent/", "tools/audit/", ".claude/hooks/")
+PROCESS_DIRS = ("factory/repo/", "tools/agent/", "factory/audit/", ".claude/hooks/")
 
 
 def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
     tools.log_dir.mkdir(parents=True, exist_ok=True)
     log = tools.log_dir / f"{branch.replace('/', '-')}-{head[:12]}.log"
-    tools.say(f"{time.strftime('%H:%M')} make remote CMD=./tools/check.sh (it waits for the remote lock; log: {log})")
+    tools.say(f"{time.strftime('%H:%M')} make remote CMD=./factory/check.sh (it waits for the remote lock; log: {log})")
     code = tools.remote(repo, log)
     text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
     if code != 0 or PASS_LINE not in (line.strip() for line in text.splitlines()):

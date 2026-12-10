@@ -16,7 +16,7 @@ device, so a physical device is later swapped in by that mapping alone.
   where the main route runs through the diverging leg, read by turnout_states.
 
 Used by jmri/build/schematic/build_device_map.py (and its device_map_masts.py), hartlib.layout.tables_build, build_cats_panel.py,
-hartlib.layout.level_masts, tools/audit/check_layout_facts.py and www/scripts/tables_page.py.
+hartlib.layout.level_masts, factory/audit/check_layout_facts.py and www/scripts/tables_page.py.
 """
 
 from __future__ import annotations

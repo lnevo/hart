@@ -1,0 +1,791 @@
+#!/usr/bin/env python3
+"""Who is working on what: one screen to read at the start of a session, so two agents do not work on top of each other.
+
+    python3 factory/repo/orient.py              the full view (make orient): claims, worktrees in progress, the operating
+                                             flag, open PRs, files changed in two places or more (orient_overlap.py),
+                                             what each layout host last got, and what a host holds that is waiting
+                                             to come into the repo
+    python3 factory/repo/orient.py --short      claims, worktrees in progress, passed ETAs (tools/agent/eta.py) and one
+                                             Overlap line, no network (the session-start hook)
+    python3 factory/repo/orient.py claim PAGE   write this worktree's Claimed line under PAGE's Status line
+    python3 factory/repo/orient.py unclaim PAGE [--branch B]   remove it (this branch's, or B's)
+    python3 factory/repo/orient.py drop-stale   remove the Claimed lines whose worktree is gone (housekeeping runs it)
+
+A claim is one line directly under the `Status:` line of a page in wiki/projects/ (more claims follow each other):
+
+    Claimed: <branch>, <absolute worktree path>, since YYYY-MM-DD HH:MM
+
+An agent writes it in its own worktree when it starts work on that project and removes it in the commit that ends
+the work, so main never carries one. Claims are read from every worktree's copy of wiki/projects/ (committed or
+not), so another session sees one as soon as it is written. A claim whose worktree is gone, or holds another branch,
+is shown as stale; a malformed or misplaced Claimed line, or a claim on a page that is not active, is shown as a
+problem. Code fences and HTML comments are not read. The merge queue's Coordinator lines and the Overlap list read
+fewer places: the queue the main checkout's pages and those of live worktrees only (queue_trees), and both leave out
+a worktree outside .claude/worktrees/ unless a running session holds it (at_home), so a stale copy in an old or
+another session's worktree gives no warning.
+
+A worktree is in progress when its commit has commits not on origin/main, or a running Claude Code session holds
+its lock (tools/agent/worktrees.py reads the lock). The full view fetches origin/main first (a failed fetch says so
+and the counts use the local ref); --short never fetches. A clone without origin/main (a fresh or CI one) says so
+in one line and lists every worktree but the main checkout, with commits ahead unknown. A part that cannot be read (gh, a host, the flag) prints
+one line saying so; only a failure to read the worktrees themselves stops the run (exit 2).
+
+"Waiting to ingest" (full view only) is one line per source, each naming the command that brings it in. It asks the
+checks the pulls and the deploy gate already make, read-only: tools/hosts/deploy/pi_unpulled.sh (the gate's Pi check:
+a Store, Operations Pro files, the DecoderPro roster) and jmri/scripts/pull_tables.sh --status (the Mac's Store). The
+live STS is not checked: its database keeps no change marker, so only a dump (make sts-pull) shows a change; the
+line gives the last dump's time. A Pi that does not answer is one line per source ("Pi unreachable, not checked").
+
+Both views warn when an active page in this checkout's wiki/projects/ has a `Dashboard:` link that is not a
+dashboard's `link` in docs/report-cards/scores.json, so the master report-card page does not miss a new wave
+(dashboard skill, report-cards.md, Refresh step 1).
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from types import ModuleType
+from typing import TYPE_CHECKING, NamedTuple
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/repo", "tools/agent")
+from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs  # noqa: E402
+from orient_overlap import short_line, statuses_cached, worktree_status  # noqa: E402
+from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders  # noqa: E402
+from orient_deploy import first_line, summarize_deploy  # noqa: E402
+
+from decisions import orient_lines as answer_lines  # noqa: E402
+from housekeeping import main_state  # noqa: E402
+from eta import late_lines as eta_lines  # noqa: E402
+from report_cards_cadence import drop_lines, hand_check_line  # noqa: E402
+from progress_keep import notes as progress_notes  # noqa: E402
+
+from orient_claims import (  # noqa: E402,F401
+    ARTIFACT_LINK,
+    DASHBOARD_LINE,
+    PROJECTS,
+    SCORES,
+    OrientError,
+    claim,
+    resolve_page,
+    same_path,
+    unclaim,
+    unlisted_dashboards,
+)
+
+ROOT = hartlib.root.REPO_ROOT
+WORKTREES = Path(".claude/worktrees")  # under the main checkout: where make wt and Claude Code put worktrees
+BASE = "origin/main"
+GIT_TIMEOUT = 20
+FETCH_TIMEOUT = 20
+NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
+SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
+if TYPE_CHECKING:
+    from tools.agent.worktrees import Worktree
+
+
+@dataclass
+class Tree:
+    path: str
+    branch: str | None
+    head: str
+    lock: str  # "", "session running", "session ended", or "locked: <reason>" for a lock with no session pid
+    ahead: int | None = 0  # None when origin/main is not in the repo, so the count is unknown
+    last: datetime | None = None
+
+
+# ---------------------------------------------------------------- git
+
+
+def git(*args: str, cwd: str | Path | None = None, timeout: int = GIT_TIMEOUT) -> str:
+    """git's output (in cwd, default the repo); an OrientError naming the command when it fails or hangs."""
+    cwd = cwd or ROOT
+    cmd = ["git", "-C", str(cwd), *args]
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as err:
+        raise OrientError(f"git {' '.join(args)} took over {timeout} s (in {cwd})") from err
+    except OSError as err:
+        raise OrientError(f"git {' '.join(args)} could not run in {cwd}: {err}") from err
+    if done.returncode != 0:
+        raise OrientError(f"git {' '.join(args)} failed in {cwd}: {done.stderr.strip() or f'exit {done.returncode}'}")
+    return done.stdout.strip()
+
+
+def load_worktrees_module() -> ModuleType:
+    path = ROOT / "tools/agent/worktrees.py"
+    if not path.is_file():
+        raise OrientError(f"{path} is missing; orient reads worktree locks with it")
+    spec = importlib.util.spec_from_file_location("hart_agent_worktrees", path)
+    if spec is None or spec.loader is None:
+        raise OrientError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # its dataclass looks the module up by name
+    spec.loader.exec_module(module)
+    return module
+
+
+def lock_state(wt: ModuleType, tree: Worktree) -> str:
+    if not tree.locked:
+        return ""
+    if not wt.LOCK_PID.search(tree.lock_reason):
+        return f"locked: {tree.lock_reason or 'no reason given'}"
+    return "session ended" if wt.lock_session_gone(tree.lock_reason) else "session running"
+
+
+def read_trees(wt: ModuleType) -> list[Tree]:
+    """Every worktree with its lock state, commits ahead of origin/main and last commit time."""
+    try:
+        raw = wt.worktrees(ROOT)
+    except wt.GitCommandError as err:
+        raise OrientError(str(err)) from err
+    if not raw:  # a repo always has its main checkout
+        raise OrientError("git worktree list printed no worktree")
+    known = base_exists()
+    trees = [Tree(t.path, t.branch, t.head, lock_state(wt, t)) for t in raw]
+    heads = sorted({t.head for t in trees if t.head and t.head.strip("0")})  # all zeros: no commit yet
+    times = {
+        sha: datetime.fromtimestamp(int(stamp))
+        for sha, stamp in (
+            line.split() for line in git("log", "--no-walk=unsorted", "--format=%H %ct", *heads).splitlines()
+        )
+    }
+    ahead = ahead_counts(heads, git, BASE) if known else {}
+    for t in trees:
+        if t.head and t.head.strip("0") and t.head not in times:
+            raise OrientError(f"git log gave no time for {t.head} ({t.path})")
+        t.ahead, t.last = (ahead.get(t.head, 0) if known else None), times.get(t.head)
+    return trees
+
+
+def base_exists() -> bool:
+    """Whether origin/main is in the repo. A fresh or CI clone may lack it: that is a stated case (commits ahead
+    unknown), not an error; any other git failure is."""
+    cmd = ["git", "-C", str(ROOT), "rev-parse", "--verify", "--quiet", f"{BASE}^{{commit}}"]
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise OrientError(f"git rev-parse {BASE} took over {GIT_TIMEOUT} s") from None
+    except OSError as err:
+        raise OrientError(f"cannot run git: {err}") from err
+    if done.returncode == 0:
+        return True
+    if done.returncode == 1 and not done.stderr.strip():
+        return False
+    raise OrientError(f"git rev-parse {BASE} failed in {ROOT}: {done.stderr.strip() or f'exit {done.returncode}'}")
+
+
+BASE_MISSING = f"{BASE} not found; commits ahead unknown, so every worktree but the main checkout is listed"
+
+
+def in_progress(trees: list[Tree]) -> list[Tree]:
+    """Worktrees with commits not on origin/main or a running session's lock; when the count is unknown (no
+    origin/main), every worktree but the main checkout, since none can be ruled out."""
+    if any(t.ahead is None for t in trees):
+        busy = trees[1:]
+    else:
+        busy = [t for t in trees if (t.ahead is not None and t.ahead > 0) or t.lock == "session running"]
+    return sorted(busy, key=lambda t: t.last or datetime.min, reverse=True)
+
+
+# ---------------------------------------------------------------- claims
+
+
+def read_claims(trees: list[Tree], wt: ModuleType) -> tuple[list[tuple[Claim, str]], list[str]]:
+    """Every claim in any worktree's wiki/projects/, each once, with its state against the worktree list; and the
+    problem lines. A worktree folder that is gone is a problem unless git no longer lists it (the session-start
+    sweep may remove one while orient reads); one without wiki/projects/ has nothing to read."""
+    claims: dict[tuple, Claim] = {}
+    sources: dict[tuple, list[str]] = {}
+    problems: dict[tuple, list[str]] = {}
+    listed: set[str] | None = None
+    for t in trees:
+        if not os.path.isdir(t.path):
+            if listed is None:
+                listed = listed_worktrees(wt)
+            if os.path.realpath(t.path) in listed:
+                problems.setdefault(("", t.path), []).append(
+                    f"worktree {t.path} is missing on disk (git worktree prune)"
+                )
+            continue
+        folder = Path(t.path) / PROJECTS
+        if not folder.is_dir():
+            continue
+        for page_path in sorted(folder.glob("*.md")):
+            read_claim_page(page_path, t.path, ClaimsFound(claims, sources, problems))
+    out = []
+    for key, c in sorted(claims.items(), key=lambda kv: (kv[1].page, kv[1].since)):
+        out.append((c, claim_state(c, trees, sources[key])))
+    lines = [p[0] + (f" (and {len(p) - 1} more copies)" if len(p) > 1 else "") for p in problems.values()]
+    return out, lines
+
+
+def listed_worktrees(wt: ModuleType) -> set[str]:
+    try:
+        return {os.path.realpath(w.path) for w in wt.worktrees(ROOT)}
+    except wt.GitCommandError as err:
+        raise OrientError(str(err)) from err
+
+
+class ClaimsFound(NamedTuple):
+    claims: dict[tuple, Claim]
+    sources: dict[tuple, list[str]]
+    problems: dict[tuple, list[str]]
+
+
+def read_claim_page(page_path: Path, tree: str, found: ClaimsFound) -> None:
+    try:
+        text = page_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as err:
+        found.problems.setdefault((page_path.name, str(err)), []).append(f"{page_path}: cannot read ({err})")
+        return
+    page = parse_page(page_path.name, text)
+    for c in page.claims:
+        key = (c.page, c.branch, os.path.normpath(c.path), c.since)
+        found.claims.setdefault(key, c)
+        found.sources.setdefault(key, []).append(tree)
+    raw = text.splitlines()
+    for no, msg in page.problems:
+        line = raw[no - 1] if 0 < no <= len(raw) else ""
+        found.problems.setdefault((page_path.name, no, msg, line), []).append(
+            f"{PROJECTS / page_path.name}:{no} in {short_path(tree)}: {msg}"
+        )
+
+
+QUEUE_NOBODY = "Queue: nobody named; ask every session before merging (coordinate skill)"
+
+
+def at_home(t: Tree) -> bool:
+    """Whether a worktree counts for the queue and the overlap list: any under the main checkout's WORKTREES; one
+    elsewhere only with a running session's lock, commits not on origin/main (or an unknown count) or changes."""
+    home = os.path.realpath(ROOT_MAIN / WORKTREES)
+    if os.path.realpath(t.path).startswith(home + os.sep) or t.lock == "session running":
+        return True
+    return t.ahead is None or t.ahead > 0 or pages_changed(t, everywhere=True)
+
+
+def pages_changed(t: Tree, everywhere: bool = False) -> bool:
+    """Uncommitted or untracked changes under wiki/projects/ (anywhere with `everywhere`); unreadable counts as yes."""
+    try:
+        paths = worktree_status(t.path)
+    except OverlapError:
+        return True
+    return any(everywhere or p.startswith(f"{PROJECTS.as_posix()}/") for p in paths)
+
+
+def queue_trees(trees: list[Tree]) -> list[Tree]:
+    """The copies of wiki/projects/ the queue reads: the main checkout's, and each at_home worktree's with a running
+    session's lock, commits not on origin/main (or an unknown count) or changes under wiki/projects/."""
+    rest = [t for t in trees[1:] if os.path.isdir(t.path) and at_home(t)]
+    quick = {t.path for t in rest if t.lock == "session running" or t.ahead is None or t.ahead > 0}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        changed = dict(zip([t.path for t in rest], pool.map(lambda t: t.path in quick or pages_changed(t), rest)))
+    return trees[:1] + [t for t in rest if changed[t.path]]
+
+
+def read_queue(trees: list[Tree]) -> tuple[list[Coordinator], list[str]]:
+    """The queue's holders, each once (not a worktree's copy of a page main has closed), and the warning lines."""
+    main = [t for t in trees if same_path(t.path, str(ROOT_MAIN))]
+    if not main:
+        raise OrientError(f"the main checkout {ROOT_MAIN} is not in the worktree list")
+    found: tuple[list[Coordinator], list[str]] = queue_holders(
+        [(Path(t.path) / PROJECTS, short_path(t.path)) for t in main + [t for t in trees if t is not main[0]]],
+        lambda names, main_status: closed_on_main(main[0].path, names, main_status),
+    )
+    return found
+
+
+def closed_on_main(main: str, names: set[str], main_status: dict[str, str | None]) -> tuple[set[str], str]:
+    try:
+        return closed_pages(
+            names,
+            main_status,
+            lambda: git(
+                "ls-tree",
+                "--name-only",
+                BASE,
+                f"{PROJECTS.as_posix()}/",
+                f"archive/history/{PROJECTS.as_posix()}/",
+                cwd=main,
+            ),
+            lambda path: git("show", f"{BASE}:{path}", cwd=main),
+        ), ""
+    except OrientError as err:
+        return set(), f"  warning: worktree Coordinator lines counted unchecked: {err}"
+
+
+def queue_lines(trees: list[Tree]) -> list[str]:
+    """ "Queue: <name>, since <time> (<page>)", or QUEUE_NOBODY, then the warnings."""
+    holders, warnings = read_queue(trees)
+    if not holders:
+        return [QUEUE_NOBODY, *warnings]
+    return ["Queue: " + "; ".join(f"{c.name}, since {c.since} ({PROJECTS / c.page})" for c in holders), *warnings]
+
+
+def claim_state(c: Claim, trees: list[Tree], found_in: list[str]) -> str:
+    """The claim's worktree lock state, or STALE with why and the worktree copies that hold the line."""
+    tree = next((t for t in trees if same_path(t.path, c.path)), None)
+    if tree is not None and tree.branch == c.branch:
+        return tree.lock or "worktree present"
+    why = "no worktree at that path" if tree is None else f"that worktree is on {tree.branch or 'a detached HEAD'}"
+    where = short_path(found_in[0]) + (f" and {len(found_in) - 1} more" if len(found_in) > 1 else "")
+    return f"STALE: {why}; remove the line in {where}"
+
+
+def short_path(path: str) -> str:
+    """A path under the main checkout relative to it ("the main checkout" for itself); any other path as it is."""
+    try:
+        rel = str(Path(path).relative_to(ROOT_MAIN))
+        return "the main checkout" if rel == "." else rel
+    except ValueError:
+        return path
+
+
+ROOT_MAIN = ROOT  # the main checkout, set in main() once the worktree list is read
+
+
+# ---------------------------------------------------------------- the network parts (full view only)
+
+
+def run(cmd: list[str], timeout: int) -> tuple[int | None, str, str]:
+    """(exit code, stdout, stderr) of cmd run in the repo; exit code None when it could not start or timed out, with
+    the reason in stderr."""
+    try:
+        done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return None, "", f"timed out after {timeout} s"
+    except OSError as err:
+        return None, "", str(err)
+    return done.returncode, done.stdout, done.stderr
+
+
+def fetch_base() -> str:
+    code, _, err = run(["git", "fetch", "--quiet", "origin", "main"], FETCH_TIMEOUT)
+    if code == 0:
+        return f"{BASE} fetched"
+    return f"{BASE} NOT fetched ({first_line(err)}); counts use the local ref"
+
+
+def operating() -> str:
+    code, out, err = run([str(ROOT / "tools/hosts/operating.sh"), "status"], 10)
+    if code in (0, 1):
+        return first_line(out) if code == 0 else "not operating"
+    return f"cannot read the operating flag ({first_line(err or out)})"
+
+
+PR_LIMIT = 200
+PR_FIELDS = "number,title,headRefName,isDraft,updatedAt,files"
+
+
+def open_prs() -> list[dict] | str:
+    cmd = ["gh", "pr", "list", "--state", "open", "--limit", str(PR_LIMIT), "--json", PR_FIELDS]
+    code, out, err = run(cmd, NET_TIMEOUT)
+    if code != 0:
+        return f"gh pr list failed ({first_line(err or out)})"
+    try:
+        prs = json.loads(out or "[]")
+    except ValueError:
+        return "gh pr list printed something that is not JSON"
+    if not isinstance(prs, list) or any(not isinstance(p, dict) or "number" not in p for p in prs):
+        return "gh pr list printed an unexpected shape"
+    return prs
+
+
+def lane_lines() -> list[str]:
+    code, out, err = run([sys.executable, str(ROOT / "tools/agent/lanes.py"), "status"], NET_TIMEOUT)
+    return out.splitlines() if code == 0 else [f"Lanes: not read ({first_line(err or out)}); run lanes.py status"]
+
+
+def deploy_summary() -> list[str]:
+    """One line per host from tools/hosts/deploy_status.sh --pi --win, plus its NOTE, WARNING and comparison lines."""
+    code, out, err = run([str(ROOT / "tools/hosts/deploy_status.sh"), "--pi", "--win"], NET_TIMEOUT)
+    if code is None:
+        return [f"deploy status unavailable ({err})"]
+    lines: list[str] = summarize_deploy(out, code, err)
+    return lines
+
+
+def site_deploy_lines() -> list[str]:
+    """The website's last deploy from the main checkout's .deploy-manifest.json (ADR-040): commit, branch, time, and
+    whether origin/main has commits under www/ that the site lacks."""
+    path = ROOT_MAIN / ".deploy-manifest.json"
+    try:
+        record = json.loads(path.read_text(encoding="utf-8")).get("deploy")
+    except FileNotFoundError:
+        return ["website: no deploy record"]
+    except (OSError, ValueError) as exc:
+        return [f"website: cannot read {path.name} ({exc})"]
+    if not isinstance(record, dict) or not record.get("commit"):
+        return ["website: the last deploy kept counts only (before ADR-040)"]
+    commit = str(record["commit"])
+    where = short_path(str(record.get("worktree", "?")))
+    dirty = ", uncommitted changes" if record.get("dirty") else ""
+    lines = [f"website: {commit[:8]} at {record.get('finished', '?')} ({record.get('branch', '?')}, {where}{dirty})"]
+    code, out, err = run(["git", "rev-list", "--count", f"{commit}..{BASE}", "--", "www"], GIT_TIMEOUT)
+    if code != 0:
+        return lines + [f"  cannot compare the deployed commit with {BASE} ({first_line(err)})"]
+    if out.strip() not in ("", "0"):
+        lines.append(f"  {BASE} has {out.strip()} commit(s) under www/ that the site lacks")
+    code, _, err = run(["git", "merge-base", "--is-ancestor", commit, BASE], GIT_TIMEOUT)
+    if code == 1:
+        lines.append(f"  NOTE: the deployed commit is not on {BASE}")
+    elif code != 0:
+        lines.append(f"  cannot tell whether the deployed commit is on {BASE} ({first_line(err)})")
+    return lines
+
+
+# ---------------------------------------------------------------- waiting to ingest (full view only)
+
+PI_UNPULLED = "tools/hosts/deploy/pi_unpulled.sh"
+MAC_TABLES = "jmri/scripts/pull_tables.sh"
+SSH_DOWN = 255  # ssh's own status when the host did not answer (or refused the key)
+
+
+def pi_unpulled() -> tuple[int | None, str, str]:
+    return run([str(ROOT / PI_UNPULLED)], NET_TIMEOUT)
+
+
+def mac_tables() -> tuple[int | None, str, str]:
+    return run([str(ROOT / MAC_TABLES), "--status"], NET_TIMEOUT)
+
+
+def not_checked(result: tuple[int | None, str, str], host: str) -> str | None:
+    """Why a check gave no answer ("Pi unreachable, not checked (...)"), or None when it answered."""
+    code, out, err = result
+    if code == 0:
+        return None
+    if code is None:
+        return f"{host} check {err}, not checked"
+    if code == SSH_DOWN:
+        return f"{host} unreachable, not checked ({first_line(err)})"
+    return f"cannot check (exit {code}: {first_line(err or out)})"
+
+
+# What the Pi and Mac checks compare a host with: the Store splits, the generated tables.xml, the Operations files and
+# the DecoderPro roster master.
+INGEST_REFS = (
+    "jmri/layouts/hart/data/store_splits.csv",
+    "jmri/layouts/hart/output/tables.xml",
+    "jmri/layouts/hart/operations",
+    "jmri/layouts/hart/roster",
+)
+
+
+def ingest_base_note() -> str | None:
+    """A note when this checkout's copies of INGEST_REFS differ from origin/main's: the checks compare a host with
+    this checkout, so a split or an Operations pull merged since would still show as waiting."""
+    code, out, err = run(["git", "diff", "--quiet", BASE, "--", *INGEST_REFS], GIT_TIMEOUT)
+    if code == 0:
+        return None
+    if code == 1:
+        return (
+            f"NOTE: compared with this checkout, whose Store splits, tables.xml or Operations files differ from "
+            f"{BASE}; merge it in for exact answers"
+        )
+    return f"NOTE: compared with this checkout; cannot tell whether it matches {BASE} ({first_line(err)})"
+
+
+def ingest_lines(pi: tuple[int | None, str, str], mac: tuple[int | None, str, str]) -> list[str]:
+    """One line per source: what a host holds that the repo lacks, and the command that brings it in."""
+    lines = []
+    why = not_checked(pi, "Pi")
+    words = set(pi[1].split()) if why is None else set()
+    if why is None and words - {"ops", "tables", "roster"}:
+        why = f"cannot read the check's answer {pi[1].strip()!r}"
+    lines.append(
+        "JMRI tables, Pi: "
+        + (why or ("a PanelPro Store not yet split in (pulled or not)" if "tables" in words else "nothing waiting"))
+        + " (make tables-pull-pi)"
+    )
+    code, out, err = mac
+    answer = out.strip()
+    if code == 0 and answer in ("waiting", "nothing", "absent"):
+        state = {
+            "waiting": "a PanelPro Store not yet split in (pulled or not)",
+            "nothing": "nothing waiting",
+            "absent": "nothing waiting (no ~/JMRI_UserFiles/tables.xml)",
+        }[answer]
+    else:
+        state = not_checked(mac, "Mac") or f"cannot read the check's answer {answer!r}"
+    lines.append(f"JMRI tables, Mac: {state} (make tables-pull)")
+    lines.append(
+        "Operations Pro, Pi: "
+        + (
+            why
+            or (
+                "the Pi's session changed the Operations files since the last deploy or pull"
+                if "ops" in words
+                else "nothing waiting"
+            )
+        )
+        + " (make ops-pull)"
+    )
+    lines.append(
+        f"STS, Pi: not checked: the live database keeps no change marker, only a dump shows a change; "
+        f"{last_sts_pull()} (make sts-pull)"
+    )
+    lines.append(
+        "DecoderPro roster, Pi: "
+        + (
+            why
+            or (
+                "DecoderPro changed the roster since the last deploy (a programming session or a new loco)"
+                if "roster" in words
+                else "nothing waiting"
+            )
+        )
+        + " (make roster-pull)"
+    )
+    return lines
+
+
+STS_DUMP = re.compile(r"^sts_db3_(\d{8}-\d{6})\.sql\.gz$")
+
+
+def last_sts_pull() -> str:
+    """When make sts-pull last kept a dump of the live database (tools/hosts/pi_sts_pull_backups.sh writes
+    sts_db3_<time>.sql.gz into STS_PI_COPY/db, else the main checkout's external/sts-docker-data/pi/db)."""
+    folder = Path(os.environ.get("STS_PI_COPY") or ROOT_MAIN / "external/sts-docker-data/pi") / "db"
+    try:
+        stamps = [m.group(1) for m in (STS_DUMP.match(p.name) for p in folder.iterdir()) if m]
+    except FileNotFoundError:
+        return "no dump pulled to this Mac yet"
+    except OSError as err:
+        return f"cannot read {folder} ({err})"
+    if not stamps:
+        return "no dump pulled to this Mac yet"
+    times = []
+    for stamp in stamps:
+        try:
+            times.append(datetime.strptime(stamp, "%Y%m%d-%H%M%S"))
+        except ValueError:  # a hand-named file with digits that are no date
+            continue
+    return f"last dump {max(times):%Y-%m-%d %H:%M}" if times else "no dump pulled to this Mac yet"
+
+
+# ---------------------------------------------------------------- output
+
+
+def tree_line(t: Tree, prs: dict[str, int], here: str) -> str:
+    bits = [t.branch or "(detached)", "commits ahead unknown" if t.ahead is None else f"{t.ahead} ahead"]
+    bits.append(f"last commit {t.last:%Y-%m-%d %H:%M}" if t.last else "no commit")
+    bits += [f"progress note {note.name}" for note in progress_notes(t.path)]
+    if t.lock:
+        bits.append(t.lock if t.lock.startswith("locked") else f"locked, {t.lock}")
+    if t.branch in prs:
+        bits.append(f"PR #{prs[t.branch]}")
+    bits.append(short_path(t.path) + (" (this session)" if same_path(t.path, here) else ""))
+    return "  " + ", ".join(bits)
+
+
+def claim_line(c: Claim, state: str) -> str:
+    return f"  {c.page}: {c.branch}, {short_path(c.path)}, since {c.since} [{state}]"
+
+
+def capped(lines: list[str], limit: int | None) -> list[str]:
+    if limit is None or len(lines) <= limit:
+        return lines
+    return lines[:limit] + [f"  and {len(lines) - limit} more: make orient"]
+
+
+@statuses_cached  # why: the queue and the overlap list read the same git status of each worktree
+def report(short: bool, here: str) -> list[str]:
+    """The report's lines. The local parts come first, so a failure to read the worktrees stops the run before any
+    network call starts; the full view then asks gh, the hosts and the flag side by side."""
+    global ROOT_MAIN
+    wt = load_worktrees_module()
+    fetched = None if short else fetch_base()
+    with ThreadPoolExecutor(max_workers=1) as side:  # why: the main checkout's git reads run beside the worktrees'
+        main_job = side.submit(main_state, ROOT)
+        trees = read_trees(wt)
+        ROOT_MAIN = Path(trees[0].path)
+        claims, problems = read_claims(trees, wt)
+    busy = in_progress(trees)
+    net = NO_NETWORK if short else ask_network()
+    prs = net.prs
+    limit = SHORT_LIMIT if short else None
+    out = [] if short else [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {net.flag}"]
+    if any(t.ahead is None for t in trees):
+        out.append(BASE_MISSING)
+    out += [note] if (note := main_job.result()) else []
+    out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
+    out += eta_lines() + queue_lines(queue_trees(trees))
+    out += ([line] if (line := hand_check_line(ROOT)) else []) + drop_lines()
+    unlisted = unlisted_dashboards(ROOT)
+    if unlisted:
+        out.append(f"Dashboards missing from the master page ({len(unlisted)}):")
+        out += capped(["  " + line for line in unlisted], limit)
+    out += claim_section(claims, problems, limit)
+    out += busy_section(trees, busy, prs, here, limit)
+    pr_files = parse_prs(prs)
+    overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
+    if short:
+        out += short_line(overlap)
+        return out
+    out += open_pr_lines(prs)
+    out += net.lanes
+    out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
+    out.append("Last deploys (compared with this checkout):")
+    out += ["  " + line for line in net.deploys]
+    out += ["  " + line for line in site_deploy_lines()]
+    out.append("Waiting to ingest (what a host holds that the repo lacks):")
+    out += ["  " + line for line in net.ingest]
+    return out
+
+
+class Network(NamedTuple):
+    prs: list[dict] | str
+    deploys: list[str]
+    flag: str
+    ingest: list[str]
+    lanes: list[str]
+
+
+NO_NETWORK = Network([], [], "", [], [])
+
+
+def ask_network() -> Network:
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        prs_job, deploys_job, flag_job = pool.submit(open_prs), pool.submit(deploy_summary), pool.submit(operating)
+        pi_job, mac_job, lanes_job = pool.submit(pi_unpulled), pool.submit(mac_tables), pool.submit(lane_lines)
+        prs, deploys, flag = prs_job.result(), deploys_job.result(), flag_job.result()
+        pi, mac, lanes = pi_job.result(), mac_job.result(), lanes_job.result()
+    ingest = ingest_lines(pi, mac)
+    note = ingest_base_note()
+    ingest += [note] if note else []
+    return Network(prs, deploys, flag, ingest, lanes)
+
+
+def claim_section(claims: list[tuple[Claim, str]], problems: list[str], limit: int | None) -> list[str]:
+    out = [f"Claims ({len(claims)})" + (":" if claims else ": none")]
+    out += capped([claim_line(c, state) for c, state in claims], limit)
+    if problems:
+        out.append(f"Claim problems ({len(problems)}):")
+        out += capped(["  " + p for p in problems], limit)
+    return out
+
+
+def busy_section(trees: list[Tree], busy: list[Tree], prs: list[dict] | str, here: str, limit: int | None) -> list[str]:
+    by_branch = {p["headRefName"]: p["number"] for p in prs} if isinstance(prs, list) else {}
+    rule = (
+        f"{BASE} not found, so all but the main checkout"
+        if any(t.ahead is None for t in trees)
+        else f"commits not on {BASE}, or locked by a running session"
+    )
+    out = [f"Worktrees in progress ({len(busy)}; {rule})" + (":" if busy else ": none")]
+    return out + capped([tree_line(t, by_branch, here) for t in busy], limit)
+
+
+def open_pr_lines(prs: list[dict] | str) -> list[str]:
+    if isinstance(prs, str):
+        return [f"Open PRs: {prs}"]
+    more = f", the first {PR_LIMIT} only" if len(prs) >= PR_LIMIT else ""
+    out = [f"Open PRs ({len(prs)}{more})" + (":" if prs else ": none")]
+    return out + [
+        f"  #{p['number']}{' (draft)' if p.get('isDraft') else ''} {p.get('headRefName', '?')}: {p.get('title', '')}"
+        for p in prs
+    ]
+
+
+# ---------------------------------------------------------------- claim / unclaim
+
+
+def toplevel(cwd: str) -> Path:
+    return Path(git("rev-parse", "--show-toplevel", cwd=cwd))
+
+
+def current_branch(top: Path) -> str:
+    branch = git("branch", "--show-current", cwd=top)
+    if not branch:
+        raise OrientError("this worktree has a detached HEAD; claim from a branch")
+    if branch == "main":
+        raise OrientError("claims name a task branch, not main; work in a worktree (make wt)")
+    if not BRANCH.match(branch):
+        raise OrientError(f"branch {branch!r} cannot be written in a Claimed line")
+    return branch
+
+
+def drop_stale(trees: list[Tree], wt: ModuleType) -> list[str]:
+    """Remove each Claimed line whose worktree is gone from the worktree copies of its page, as unclaim writes: in
+    the file, never a commit. A copy in the main checkout, or one whose committed page holds the line, needs a
+    commit, so it gives an "action" line and stays."""
+    out = []
+    for c, state in read_claims(trees, wt)[0]:
+        if not state.startswith("STALE: no worktree"):
+            continue
+        line = f"Claimed: {c.branch}, {c.path}, since {c.since}"
+        for t in trees:
+            path = Path(t.path) / PROJECTS / c.page
+            text = path.read_text(encoding="utf-8") if path.is_file() else ""
+            if line not in text.splitlines():
+                continue
+            try:
+                committed = line in git("show", f"HEAD:{PROJECTS / c.page}", cwd=t.path).splitlines()
+            except OrientError:
+                committed = False
+            if t is trees[0] or committed:
+                out.append(f"action: remove the stale claim line '{line}' from {path} and commit it")
+                continue
+            path.write_text(
+                "".join(x for x in text.splitlines(keepends=True) if x.rstrip("\n") != line), encoding="utf-8"
+            )
+            out.append(f"removed the stale claim line '{line}' from {path}")
+    return out
+
+
+# ---------------------------------------------------------------- main
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--short", action="store_true", help="claims, worktrees in progress and overlap only, no network")
+    sub = ap.add_subparsers(dest="cmd")
+    c = sub.add_parser("claim", help="write this worktree's Claimed line under PAGE's Status line")
+    c.add_argument("page")
+    u = sub.add_parser("unclaim", help="remove a Claimed line from PAGE")
+    u.add_argument("page")
+    u.add_argument("--branch", help="whose claim to remove (default: this worktree's branch)")
+    sub.add_parser("drop-stale", help="remove Claimed lines whose worktree is gone (the sweep runs it)")
+    args = ap.parse_args(argv)
+    cwd = os.getcwd()
+    try:
+        if args.cmd == "drop-stale":
+            wt = load_worktrees_module()
+            print("\n".join(drop_stale(read_trees(wt), wt)) or "no stale claim line")
+            return 0
+        if args.cmd in ("claim", "unclaim"):
+            if args.short:
+                raise OrientError("--short is for the report, not for claim or unclaim")
+            top = toplevel(cwd)
+            page = resolve_page(args.page, top, cwd)
+            if args.cmd == "claim":
+                print(claim(page, current_branch(top), top, datetime.now()))
+            else:
+                branch = args.branch or current_branch(top)
+                if not BRANCH.match(branch):
+                    raise OrientError(f"invalid branch {branch!r}")
+                print(unclaim(page, branch))
+            return 0
+        print("\n".join(report(args.short, cwd)))
+        return 0
+    except OrientError as err:
+        print(f"orient: {err}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

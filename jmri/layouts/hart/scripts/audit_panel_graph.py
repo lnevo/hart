@@ -187,7 +187,7 @@ def panel_counts() -> PanelCounts:
 def expected_sml(generated: bool) -> int:
     """The SML destinations a panel holds after stock discovery: the hand-drawn staging panel's (100), or the generated
     three-level panel's (PANEL_COUNTS's generated count, from stock discovery from an empty list; the virtual masts,
-    destinations only, are staging 5, main 10, upper 14, and the Scale running track's). tools/audit/check_sml_invariants.py reads the
+    destinations only, are staging 5, main 10, upper 14, and the Scale running track's). factory/audit/check_sml_invariants.py reads the
     generated one. A generated panel before stock discovery carries the Signal Mast Logic of the live tables.xml it was
     built on, less every logic and destination that names a main or upper object: exactly the live tables'
     destinations between staging masts (carried_destinations), allowed with a warning that discovery is still to

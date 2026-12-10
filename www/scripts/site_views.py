@@ -8,7 +8,7 @@ VIEWS maps each view's path in the site to the builder that returns its checked 
 site build (prepare_github_pages.py, stage 1b) writes each into the build it uploads and stops when one cannot be
 built; the local preview (serve_portal.py) builds them all into www/ when it starts, and removes the local copy of
 one that cannot be built, so a page there never reads a missing or stale file without saying so. The files are
-gitignored; tools/check.sh builds each in memory and runs its checks (its own step in tools/pipeline/checks.toml).
+gitignored; factory/check.sh builds each in memory and runs its checks (its own step in factory/pipeline/checks.toml).
 
 The two layout indexes are built once per process: the CATS index joins to the layout index.
 """
@@ -47,7 +47,7 @@ def _load_tool(rel: str):
     return module
 
 
-pipeline_map = _load_tool("tools/ops/build_pipeline_map.py")
+pipeline_map = _load_tool("factory/repo/build_pipeline_map.py")
 
 
 class ViewError(Exception):

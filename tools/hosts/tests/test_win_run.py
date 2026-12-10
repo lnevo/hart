@@ -146,8 +146,8 @@ class WinRunRuff(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.wt = self.tmp / "wt"
-        (self.wt / "tools/audit").mkdir(parents=True)
-        (self.wt / "tools/audit/check_ruff.py").write_text("")
+        (self.wt / "factory/audit").mkdir(parents=True)
+        (self.wt / "factory/audit/check_ruff.py").write_text("")
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         self.uv_log = self.tmp / "uv.log"
@@ -219,7 +219,7 @@ class WinRunRuff(unittest.TestCase):
         done = self.run_block(pin="check_ruff: no pin", pin_rc="2")
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("no ruff pin (check_ruff: no pin)", done.stderr)
-        (self.wt / "tools/audit/check_ruff.py").unlink()
+        (self.wt / "factory/audit/check_ruff.py").unlink()
         done = self.run_block()
         self.assertEqual(("", 0), (done.stderr, done.returncode))
         self.assertFalse(self.uv_log.exists())

@@ -1,6 +1,6 @@
 # The checks a clean clone can run. Submodules stay out except the public schematic-maps plugin
 # (for the schematic signals check), and the portal build needs
-# the gitignored photo mirrors, so tools/check.sh skips it here (CI=true).
+# the gitignored photo mirrors, so factory/check.sh skips it here (CI=true).
 name: check
 on:
   pull_request:           # no `labeled` trigger: a run for any label would cancel the PR's run in progress
@@ -19,18 +19,18 @@ permissions:
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('check-pr-{0}', github.event.pull_request.number) || format('check-push-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# Five jobs: `guards` runs the cheap static checks (tools/ci/guards.sh) beside `plan` and cancels a pull request's run
-# when one fails; `plan` says which path the change takes; on the full path `shard` runs tools/check.sh on three runners,
-# each with CHECK_SHARD=<i>/3 (tools/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
+# Five jobs: `guards` runs the cheap static checks (factory/ci/guards.sh) beside `plan` and cancels a pull request's run
+# when one fails; `plan` says which path the change takes; on the full path `shard` runs factory/check.sh on three runners,
+# each with CHECK_SHARD=<i>/3 (factory/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
 # balanced by their measured seconds); `report-cards` runs the report cards gate on a pull request (R59); `check`, the
 # required status check, passes only when the guards, every shard and (on a pull request) report-cards passed. A
 # docs-only or light change starts no shard: `check` runs its quick checks itself. One check.sh run took 306 s of
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
 # The random-order run and its changed-line coverage are in nightly.yml, once a night on main.
 jobs:
-  # Docs-only pull requests (tools/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
+  # Docs-only pull requests (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
   # schematic cache and its hand-off. Light pull requests (docs, or data that only static checks read) run
-  # tools/ci/light_checks.sh instead of the full check.sh, with the schematic cache restored but not warmed. Every
+  # factory/ci/light_checks.sh instead of the full check.sh, with the schematic cache restored but not warmed. Every
   # other pull request, a push to main and the weekly run take the full path, which runs every check.sh job.
   plan:
     runs-on: ubuntu-latest
@@ -49,19 +49,19 @@ jobs:
           set -euo pipefail
           line="full: a push or scheduled run"
           if [ "${{ github.event_name }}" = pull_request ]; then
-            line="$(git diff -z --no-renames --name-only HEAD^1 HEAD | python3 tools/ci/changed_kind.py -z --compare HEAD^1 --why)"
+            line="$(git diff -z --no-renames --name-only HEAD^1 HEAD | python3 factory/ci/changed_kind.py -z --compare HEAD^1 --why)"
           fi
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
-      # Each shard's label for its job name (tools/ci/shards.py labels: the groups of jobs it runs, from the measured
+      # Each shard's label for its job name (factory/ci/shards.py labels: the groups of jobs it runs, from the measured
       # seconds). The label only names the job: without one (a failed step) the shards keep the plain names.
       - name: Shard labels
         id: labels
         continue-on-error: true
         run: |
           set -euo pipefail
-          shards="$(python3 tools/ci/shards.py labels 3)"
+          shards="$(python3 factory/ci/shards.py labels 3)"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "shard labels: $shards"
       # The signal twin's note (tools/signal_twin/twin_warning.py): one line, a notice and a job summary line when the
@@ -93,10 +93,10 @@ jobs:
           python-version: "3.13"
       - run: |
           set -euo pipefail
-          pin="$(python3 tools/audit/check_ruff.py --pin)"
+          pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
       - id: guards
-        run: bash tools/ci/guards.sh
+        run: bash factory/ci/guards.sh
       - name: Cancel the run (a guard failed)
         if: failure() && steps.guards.conclusion == 'failure' && github.event_name == 'pull_request'
         env:
@@ -125,7 +125,7 @@ jobs:
       - id: ruff
         run: |
           set -euo pipefail
-          pin="$(python3 tools/audit/check_ruff.py --pin)"
+          pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
           echo "pin=$pin" >> "$GITHUB_OUTPUT"
       # the per-file measures, keyed by blob; each entry is a measurement under one ruff version, so the key is the pin
@@ -165,12 +165,12 @@ jobs:
       # the check does, and fails the step when there is no pin)
       - run: |
           set -euo pipefail
-          pin="$(python3 tools/audit/check_ruff.py --pin)"
+          pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
       # mypy for check.sh's mypy job, at the version requirements.txt pins
       - run: |
           set -euo pipefail
-          pip install "mypy==$(python3 -c 'import sys; sys.path.insert(0, "tools/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
+          pip install "mypy==$(python3 -c 'import sys; sys.path.insert(0, "factory/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
       # The plugin commit this run pins, and whether it differs from the base's (a pull request's merge commit has
       # the base as its first parent; a push to main compares with the commit before it).
       - name: Plugin pin
@@ -181,7 +181,7 @@ jobs:
           base="$(git rev-parse HEAD^1:external/model-railroad-skills 2>/dev/null || echo none)"
           echo "pin=$pin" >> "$GITHUB_OUTPUT"
           echo "plugin pinned at $pin (base $base)"
-      # The schematic plugin's cache (tools/check.sh sets SCHEMATIC_CACHE to this folder). Each entry in it is keyed
+      # The schematic plugin's cache (factory/check.sh sets SCHEMATIC_CACHE to this folder). Each entry in it is keyed
       # on everything its solve reads, so an old one is never used for changed inputs; this key only decides when a
       # run saves a new copy (the plugin, the builders or their data changed). The key starts with the plugin pin, so
       # a run restores a cache solved with its own plugin first, and main's latest (another pin) only when none is.
@@ -265,7 +265,7 @@ jobs:
       # or failed), which `check` joins to show every job ran on exactly one shard. Each shard writes its own job
       # table to the run page.
       - id: checks
-        run: ./tools/check.sh
+        run: ./factory/check.sh
         env:
           CHECK_SHARD: ${{ matrix.shard }}/3
           CHECK_BASE: HEAD^1
@@ -316,7 +316,7 @@ jobs:
         run: pip install -r ops/hart-ops/requirements-test.txt
       - name: Quick docs checks
         if: env.KIND == 'docs'
-        run: bash tools/ci/docs_checks.sh     # the one list, shared with tools/check.sh's docs-only path
+        run: bash factory/ci/docs_checks.sh     # the one list, shared with factory/check.sh's docs-only path
       # The light path: the schematic cache restored (and saved for its key), not warmed, as on the full path's shard 1.
       - name: Plugin pin
         id: pin
@@ -335,8 +335,8 @@ jobs:
         env:
           SCHEMATIC_REQUIRED: "1"
           CHECK_GUARDS: elsewhere     # the guards job ran them
-        # with the restored cache (no warm-up); the script tools/check.sh's light path runs, on the changed paths above
-        run: git diff -z --no-renames --name-only HEAD^1 HEAD | bash tools/ci/light_checks.sh -z --compare HEAD^1
+        # with the restored cache (no warm-up); the script factory/check.sh's light path runs, on the changed paths above
+        run: git diff -z --no-renames --name-only HEAD^1 HEAD | bash factory/ci/light_checks.sh -z --compare HEAD^1
       - name: Hand the schematic cache to the push run of the merge
         if: env.KIND == 'light' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -347,7 +347,7 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: warn
-      # The full path: the shards' job results as one list, every job once (tools/ci/shards.py merge-results refuses a
+      # The full path: the shards' job results as one list, every job once (factory/ci/shards.py merge-results refuses a
       # missing shard and a job on two).
       # not after a cancelled shard (a failed guard cancels the run): no shard left results to merge
       - if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result != 'cancelled' }}
@@ -360,7 +360,7 @@ jobs:
         if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result != 'cancelled' }}
         run: |
           d="$RUNNER_TEMP/shard-results"
-          python3 tools/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" \
+          python3 factory/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" \
             "$d/check-results-1/check-results.tsv" "$d/check-results-2/check-results.tsv" "$d/check-results-3/check-results.tsv"
       - name: The guards and every shard passed
         if: always()

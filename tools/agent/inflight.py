@@ -23,7 +23,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.find_root(__file__)
-hartlib.root.use("tools/ops", root=ROOT)
+hartlib.root.use("factory/repo", root=ROOT)
 import orient  # noqa: E402
 import orient_overlap  # noqa: E402
 

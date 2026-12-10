@@ -62,7 +62,7 @@ def assert_golden_docx() -> None:
 
 
 class GoldenCard(unittest.TestCase):
-    """The same smoke as main(), so `unittest discover` (tools/ci/data_tests.py) runs it instead of finding no tests."""
+    """The same smoke as main(), so `unittest discover` (factory/ci/data_tests.py) runs it instead of finding no tests."""
 
     def test_roster(self) -> None:
         assert_roster()
