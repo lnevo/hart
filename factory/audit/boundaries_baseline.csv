@@ -12,13 +12,9 @@ jmri/build/anyrail/levels_page.py,www/build/track-plan.html,path
 jmri/build/schematic/evolution.py,www/assets/behind/panel-evolution,path
 jmri/build/schematic/evolution.py,www/behind/panel-evolution.html,path
 jmri/build/schematic/panel_stamps.py,external/model-railroad-skills,path
-jmri/build/schematic/panel_stamps.py,factory/repo/screenshot.py,path
-jmri/build/schematic/panel_stamps.py,factory/pipeline/manifest.py,path
 jmri/build/schematic/publish_draft.py,docs/ops,path
 jmri/build/schematic/publish_draft.py,external/model-railroad-skills,path
-jmri/build/schematic/publish_draft.py,factory/repo/screenshot.py,import
 jmri/build/schematic/publish_draft.py,www/data/crew.json,path
-jmri/build/schematic/tests/test_build_panels.py,factory/pipeline/manifest.py,path
 jmri/build/schematic/tests/test_build_panels.py,wiki/pipelines/schematic-panels.md,path
 jmri/build/schematic/tests/test_panel_stamps.py,external/model-railroad-skills,path
 jmri/build/schematic/tests/test_panel_stamps.py,factory/pipeline,path

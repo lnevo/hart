@@ -25,3 +25,6 @@ b6c06cbe3c4abeae93f6a4bb48041db23169ad9d
 
 # W4 5b: references to tools/schematic rewritten to jmri/build/schematic (it also moves panel_stamps.ROOT one level; that line's comment came later)
 ce62598f13ccadb5673bcef669a4a43678fdd3fb
+
+# W5 B: tools/audit, tools/ci, tools/pipeline, tools/status, tools/check.sh and the Factory tools/ops files -> factory/, with the reference rewrite
+a256f5c5cdd7af77b65c998c50c8305e85939c37

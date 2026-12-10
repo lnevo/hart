@@ -187,6 +187,8 @@ exit 1
         )
         self.assertFalse((self.tmp / "built").exists())  # the site build never ran
         self.assertFalse(self.lock.exists())
+        # why: this stand-in repo has no report_cards_v2.py, so the daily run's skip is a line in the cron log
+        self.assertIn("the report cards' daily run did not start", done.stderr)
 
     def test_portal_skips_quietly_while_the_last_portal_run_goes_on(self):
         self.portal_stubs()

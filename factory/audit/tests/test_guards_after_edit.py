@@ -380,7 +380,13 @@ class AfterEditRuffTests(unittest.TestCase):
         (self.root / "factory/audit/check_ruff.py").unlink()
         code, err = self.hook(self.write("tools/x.py", "import os\n"))
         self.assertEqual(code, 0)
-        self.assertIn("has no factory/audit/check_ruff.py", err)
+        self.assertIn("has no factory/audit/check_ruff.py or tools/audit/check_ruff.py", err)
+
+    def test_a_checkout_from_before_the_factory_move_still_gets_ruff(self) -> None:
+        (self.root / "factory/audit").rename(self.root / "tools/audit")
+        code, err = self.hook(self.write("tools/x.py", "import os\n"))
+        self.assertEqual(code, 2, err)
+        self.assertIn("tools/x.py:1:8: F401", err)
 
     def test_a_broken_check_script_blocks(self) -> None:
         (self.root / "factory/audit/check_ruff.py").write_text("def broken(:\n", encoding="utf-8")

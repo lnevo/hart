@@ -52,7 +52,7 @@ DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "har
 CODE_PATHS = (
     "factory/status",
     "tools/agent",
-    "tools/ops",
+    "factory/repo",
     "tools/hartlib/src",
 )  # why: work.py imports lanes, which needs hartlib and orient_pages
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"

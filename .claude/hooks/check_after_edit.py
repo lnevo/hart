@@ -41,7 +41,9 @@ WATCHED = re.compile(
     r"|jmri/layouts/hart/output/signal_head_plan\.csv"
     r"|jmri/scripts/(signal_coordinator|sml_[a-z_]+)\.py)$"  # the script and the sibling modules it loads
 )
-MANIFEST_PY = "factory/pipeline/manifest.py"
+# why: W5 of ADR-044 moved both from tools/ to factory/; an edited checkout from before the move has the old place
+MANIFEST_PYS = ("factory/pipeline/manifest.py", "tools/pipeline/manifest.py")
+RUFF_CHECKS = ("factory/audit/check_ruff.py", "tools/audit/check_ruff.py")
 HOME = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the checkout holding this hook
 # A unit-test job of factory/check.sh, so not a manifest step (ADR-037 point 4); test_guards checks check.sh has it.
 UNIT_JMRI = "unit-jmri"
@@ -49,7 +51,6 @@ UNIT_JMRI_ARGV = ["python3", "-m", "unittest", "discover", "-b", "-q", "-s", "jm
 SIBLING = re.compile(r"(?<=jmri/scripts/)sml_[a-z_]+\.py$")
 # Folders whose test files are searched for the edited script's name; each is a unit job in factory/check.sh.
 TEST_DIRS = ["jmri/layouts/hart/scripts/tests", "jmri/scripts/tests", "cats/scripts/tests"]
-RUFF_CHECK = "factory/audit/check_ruff.py"
 REMOTE = 'make remote CMD="./factory/check.sh"'
 BUDGET = 20.0
 MIN_LEFT = 5.0
@@ -57,6 +58,10 @@ MIN_LEFT = 5.0
 OVER_BUDGET = "check_after_edit: {name}: not run in the edit hook (over the {budget:.0f} s budget; check.sh runs it)"
 NOTES: list[str] = []
 Check = tuple[str, list[str]]
+
+
+def in_checkout(root: str, places: tuple[str, ...]) -> str:
+    return next((rel for rel in places if os.path.isfile(os.path.join(root, rel))), places[0])
 
 
 class MatchError(Exception):
@@ -79,10 +84,11 @@ def manifest_checks(root: str, manifest_file: str | None = None) -> list[Check]:
     is `manifest.py check`, which check.sh runs first. ManifestLoadError when it cannot load, a marked step has no
     usable name or command, or no step is marked: never a hook that quietly checks nothing.
     """
-    script = os.path.join(root, MANIFEST_PY)
+    rel = in_checkout(root, MANIFEST_PYS)
+    script = os.path.join(root, rel)
     name = "hart_after_edit_manifest"
     if not os.path.isfile(script):
-        raise NotMarked(f"{root} has no {MANIFEST_PY}")
+        raise NotMarked(f"{root} has no {' or '.join(MANIFEST_PYS)}")
     here = os.path.realpath(os.path.dirname(script))
     for part in [
         k
@@ -101,7 +107,7 @@ def manifest_checks(root: str, manifest_file: str | None = None) -> list[Check]:
         data, shown = module.read(module.MANIFEST if manifest_file is None else Path(manifest_file))
     except (Exception, SystemExit) as err:  # a broken manifest is a failure to see, not a reason to pass
         sys.modules.pop(name, None)
-        raise ManifestLoadError(f"{MANIFEST_PY} did not load the step manifest: {err}") from err
+        raise ManifestLoadError(f"{rel} did not load the step manifest: {err}") from err
     steps = data.get("step")
     if not isinstance(steps, list) or not all(isinstance(s, dict) for s in steps):
         raise ManifestLoadError(f"{shown}: no [[step]] tables")
@@ -231,11 +237,11 @@ def ruff_problem(root: str, path: str) -> str:
     root, full = os.path.realpath(root), os.path.realpath(path)
     if os.path.commonpath([root, full]) != root:
         return ""
-    script = os.path.join(root, RUFF_CHECK)
+    rel = in_checkout(root, RUFF_CHECKS)
+    script = os.path.join(root, rel)
     if not os.path.isfile(script):
-        print(
-            f"check_after_edit: ruff not run on {os.path.basename(path)}: {root} has no {RUFF_CHECK}", file=sys.stderr
-        )
+        missing = " or ".join(RUFF_CHECKS)
+        print(f"check_after_edit: ruff not run on {os.path.basename(path)}: {root} has no {missing}", file=sys.stderr)
         return ""
     try:
         spec = importlib.util.spec_from_file_location("hart_check_ruff", script)
@@ -244,7 +250,7 @@ def ruff_problem(root: str, path: str) -> str:
         ruff = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(ruff)
     except (Exception, SystemExit) as err:  # a broken check script is a failure to see, not a reason to pass
-        return f"--- ruff FAILED\n{RUFF_CHECK} did not load: {err!r}"
+        return f"--- ruff FAILED\n{rel} did not load: {err!r}"
     format_failed, format_skipped = ruff_format(ruff, root, full, os.path.basename(path))
     try:
         count, out = ruff.run(root, [full])

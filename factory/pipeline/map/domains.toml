@@ -186,26 +186,10 @@ id = "agents"
 label = "Factory: instructions, skills, agents, indexes"
 color = "#be185d"
 paths = [
+    "factory/**",
     "tools/agent/**",
-    "factory/ci/**",
-    "factory/audit/**",
-    "factory/pipeline/**",
-    "factory/status/**",
-    "factory/check.sh",
+    "tools/check.sh",
     "tools/AGENTS.md",
-    "factory/repo/agent_docs_map.py",
-    "factory/repo/agent_launch_count.py",
-    "factory/repo/build_docs_index.py",
-    "factory/repo/build_pipeline_map.py",
-    "factory/repo/check_data.py",
-    "factory/repo/check_json.py",
-    "factory/repo/move_path.py",
-    "factory/repo/orient*.py",
-    "factory/repo/pipeline_map_*",
-    "factory/repo/pipeline_query.py",
-    "factory/repo/retired_keys.py",
-    "factory/repo/screenshot.py",
-    "factory/repo/whois.py",
     ".claude/**",
     ".cursor/**",
     ".github/**",
@@ -231,6 +215,9 @@ paths = [
 ]
 publishes = [
     "factory/audit/traced.py",  # make panels' stamps (jmri/build/schematic/panel_stamps.py) load it by path, as the hook does
+    "factory/pipeline/manifest.py",  # make panels' steps: build_panels.sh and panel_stamps.py read the panels manifest
+    "factory/pipeline/step_timings.sh",  # build_panels.sh sources it to log each step's time
+    "factory/repo/screenshot.py",  # the schematic draft and the panel stamps' code list use it
 ]
 # Factory's checks and tests read freely; its acting tools (tools/agent, factory/repo, factory/pipeline, hooks, ...) do not.
 free_reads = [

@@ -475,7 +475,13 @@ def git_call(part: str) -> tuple[str | None, str, list[str]] | None:
     return where, words[i], words[i + 1 :]
 
 
-WORKTREE_TOOL = os.path.join("tools", "agent", "worktrees.py")
+# why: W5 of ADR-044 moves tools/agent to factory/agent; a checkout from either side of the move holds one of them
+WORKTREE_TOOLS = (os.path.join("factory", "agent", "worktrees.py"), os.path.join("tools", "agent", "worktrees.py"))
+OWN_HOOK = os.path.join(".claude", "hooks", "main_guard.py")
+
+
+class WorktreeToolMissing(Exception):
+    pass
 
 
 def common_dir(path: str) -> str:
@@ -489,7 +495,18 @@ def main_checkout(target: str) -> bool:
     if not git_dir or os.path.realpath(git_dir) != common:
         return False
     top = git(target, "rev-parse", "--show-toplevel")
-    return bool(top) and os.path.exists(os.path.join(top, WORKTREE_TOOL))
+    if not top:
+        return False
+    if any(os.path.exists(os.path.join(top, tool)) for tool in WORKTREE_TOOLS):
+        return True
+    if os.path.exists(os.path.join(top, OWN_HOOK)):
+        # why: a repo holding this guard uses worktrees; the error is a refusal, so a moved tool leaves nothing open
+        raise WorktreeToolMissing(
+            f"{top} holds {OWN_HOOK} but none of {', '.join(WORKTREE_TOOLS)}, so the guard cannot tell its main "
+            "checkout; everything there is refused until WORKTREE_TOOLS in .claude/hooks/main_guard.py names "
+            "where worktrees.py is"
+        )
+    return False
 
 
 def switch_problem(target: str, sub: str, args: Sequence[str]) -> str | None:

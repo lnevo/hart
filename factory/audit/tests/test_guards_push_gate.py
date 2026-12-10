@@ -107,6 +107,16 @@ class PushGateTest(unittest.TestCase):
         self.assertIn(f"Do instead: bash {GATE.DOCS_CHECKS}", done.stderr)
         self.assertFalse(self.cache.exists())
 
+    def test_a_checkout_from_before_the_factory_move_is_still_gated(self) -> None:
+        (self.repo / "tools/ci").mkdir(parents=True)
+        sh(self.repo, "git", "mv", GATE.DOCS_CHECKS, GATE.DOCS_CHECKS_BEFORE)
+        sh(self.repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "before W5")
+        head = sh(self.repo, "git", "rev-parse", "HEAD")
+        (self.repo / "fail-marker").write_text("x")
+        done = self.guard("git push -u origin HEAD")
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn(f"{GATE.DOCS_CHECKS_BEFORE} failed (exit 1) on {head[:12]}", done.stderr)
+
     def test_a_recorded_pass_skips_the_run_and_a_new_commit_runs_again(self) -> None:
         self.assertEqual(self.record().returncode, 0)
         (self.repo / "fail-marker").write_text("x")

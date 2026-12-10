@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -162,6 +164,48 @@ class MainCheckoutHead(unittest.TestCase):
         self.assertIn("A checkout to FETCH_HEAD in the main checkout", done.stderr)
         self.assertIn("gh pr diff N", done.stderr)
         self.assertIn("make wt TOPIC=review-N", done.stderr)
+
+
+class WorktreeToolPlace(unittest.TestCase):
+    # why: W5 of ADR-044 moves worktrees.py; a guard that cannot find it must refuse, not leave the main checkout open
+    def repo(self, *files: str) -> str:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        top = os.path.realpath(tmp.name) + "/repo"
+        os.makedirs(top)
+        sh("git", "init", "-q", "-b", "main", top, cwd=tmp.name)
+        sh("git", "config", "user.email", "t@example.invalid", cwd=top)
+        sh("git", "config", "user.name", "t", cwd=top)
+        for rel in (*files, "f.txt"):
+            Path(top, rel).parent.mkdir(parents=True, exist_ok=True)
+            Path(top, rel).write_text("# marker\n")
+        sh("git", "add", ".", cwd=top)
+        sh("git", "commit", "-q", "-m", "init", cwd=top)
+        sh("git", "branch", "other", cwd=top)
+        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))
+        return top
+
+    def edit(self, top: str) -> subprocess.CompletedProcess[str]:
+        payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": f"{top}/f.txt"}, "cwd": top})
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=top)
+        hook = ROOT / ".claude/hooks/edit_guard.py"
+        return subprocess.run([sys.executable, str(hook)], input=payload, capture_output=True, text=True, env=env)
+
+    def test_the_tool_at_factory_agent_marks_the_main_checkout(self) -> None:
+        top = self.repo("factory/agent/worktrees.py", ".claude/hooks/main_guard.py")
+        self.assertEqual(run(HOOK, "git checkout other", top).returncode, 2)
+        self.assertEqual(self.edit(top).returncode, 2)
+
+    def test_a_repo_with_this_guard_and_no_worktrees_tool_is_refused_with_the_reason(self) -> None:
+        top = self.repo(".claude/hooks/main_guard.py")
+        for done in (run(HOOK, "git commit -qm x", top), run(HOOK, "git checkout other", top), self.edit(top)):
+            self.assertEqual(done.returncode, 2, done.stderr)
+            self.assertIn("none of factory/agent/worktrees.py, tools/agent/worktrees.py", done.stderr)
+
+    def test_a_repo_with_neither_is_no_agent_repo(self) -> None:
+        top = self.repo()
+        self.assertEqual(run(HOOK, "git checkout other", top).returncode, 0)
+        self.assertEqual(self.edit(top).returncode, 0)
 
 
 if __name__ == "__main__":

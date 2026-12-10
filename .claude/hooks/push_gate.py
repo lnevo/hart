@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 DOCS_CHECKS = "factory/ci/docs_checks.sh"
+DOCS_CHECKS_BEFORE = "tools/ci/docs_checks.sh"  # why: W5 of ADR-044 moved it; a checkout from before has it here
 CACHE = Path(os.environ.get("HART_PUSH_GATE_CACHE") or Path.home() / ".cache/hart/docs-checks-passed")
 RUN = f"python3 {Path(__file__).resolve()}"
 NOT_GATED = {"--delete", "-d", "--dry-run", "-n"}
@@ -70,9 +71,13 @@ def passed(sha: str) -> bool:
     return (CACHE / sha).is_file()
 
 
-def run_checks(top: str) -> tuple[int, str]:
+def docs_checks(top: str) -> str:
+    return next((rel for rel in (DOCS_CHECKS, DOCS_CHECKS_BEFORE) if os.path.isfile(os.path.join(top, rel))), "")
+
+
+def run_checks(top: str, script: str = DOCS_CHECKS) -> tuple[int, str]:
     try:
-        done = subprocess.run([BASH, DOCS_CHECKS], cwd=top, capture_output=True, text=True, timeout=CHECK_TIMEOUT)
+        done = subprocess.run([BASH, script], cwd=top, capture_output=True, text=True, timeout=CHECK_TIMEOUT)
     except subprocess.TimeoutExpired:
         return 124, f"timed out after {CHECK_TIMEOUT} s"
     except OSError as err:
@@ -88,7 +93,8 @@ def record(top: str, head: str) -> None:
 
 def problem(target: str, revs: Sequence[str], commits_first: bool = False) -> str | None:
     top = git(target, "rev-parse", "--show-toplevel")
-    if not top or not os.path.isfile(os.path.join(top, DOCS_CHECKS)):
+    script = docs_checks(top) if top else ""
+    if not script:
         return None
     head = git(top, "rev-parse", "HEAD")
     for rev in revs:
@@ -97,17 +103,17 @@ def problem(target: str, revs: Sequence[str], commits_first: bool = False) -> st
             continue
         if sha != head:
             return (
-                f"{DOCS_CHECKS} has not passed on {sha[:12]}, and the checks read the working tree: check out "
+                f"{script} has not passed on {sha[:12]}, and the checks read the working tree: check out "
                 f"{rev} first, or run `cd {top} && {RUN}` there."
             )
         if not commits_first and dirty(top):
             return (
-                f"{DOCS_CHECKS} has not passed on {sha[:12]}, and tracked files have changes the checks would "
+                f"{script} has not passed on {sha[:12]}, and tracked files have changes the checks would "
                 f"read: commit them first."
             )
-        code, tail = run_checks(top)
+        code, tail = run_checks(top, script)
         if code != 0:
-            return f"{DOCS_CHECKS} failed (exit {code}) on {'the working tree' if commits_first else sha[:12]}:\n{tail}"
+            return f"{script} failed (exit {code}) on {'the working tree' if commits_first else sha[:12]}:\n{tail}"
         if not commits_first:
             record(top, head)
     return None
@@ -122,7 +128,8 @@ def dirty(top: str) -> list[str]:
 
 def main() -> int:
     top = git(os.getcwd(), "rev-parse", "--show-toplevel")
-    if not top or not os.path.isfile(os.path.join(top, DOCS_CHECKS)):
+    script = docs_checks(top) if top else ""
+    if not script:
         print(f"push_gate: run it inside a checkout that holds {DOCS_CHECKS}", file=sys.stderr)
         return 2
     head = git(top, "rev-parse", "HEAD")
@@ -132,16 +139,16 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
-    code = subprocess.run(["bash", DOCS_CHECKS], cwd=top).returncode
+    code = subprocess.run(["bash", script], cwd=top).returncode
     if code != 0:
-        print(f"push_gate: {DOCS_CHECKS} failed (exit {code}); nothing recorded", file=sys.stderr)
+        print(f"push_gate: {script} failed (exit {code}); nothing recorded", file=sys.stderr)
         return code
     if git(top, "rev-parse", "HEAD") != head or dirty(top):
         print("push_gate: HEAD or the tracked files changed during the run; nothing recorded", file=sys.stderr)
         return 2
     CACHE.mkdir(parents=True, exist_ok=True)
     (CACHE / head).touch()
-    print(f"push_gate: {DOCS_CHECKS} passed on {head[:12]}; recorded in {CACHE}")
+    print(f"push_gate: {script} passed on {head[:12]}; recorded in {CACHE}")
     return 0
 
 

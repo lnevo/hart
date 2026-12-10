@@ -56,7 +56,7 @@ _LANES: list[ModuleType | None] = []
 
 
 def lanes_module() -> ModuleType | None:
-    # why: a tree an older build.py extracted lacks tools/ops and hartlib; that is no lane status, not a failed build
+    # why: a tree an older build.py extracted lacks factory/repo and hartlib; that is no lane status, not a failed build
     if not _LANES:
         try:
             import lanes

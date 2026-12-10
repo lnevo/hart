@@ -255,8 +255,8 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(W.main(["factory/repo/whois.py", "--offline"]), 0)
         text = out.getvalue()
         self.assertTrue(text.startswith("whois factory/repo/whois.py\nClaims: stub\nOpen PRs: not checked (--offline)\n"))
-        self.assertIn("Owner: tool-fixer (its description names tools/ops/)", text)
-        self.assertIn("Rules: tools/AGENTS.md (then AGENTS.md)", text)
+        self.assertIn("Owner: tool-fixer (its description names factory/repo/)", text)
+        self.assertIn("Rules: factory/AGENTS.md (then AGENTS.md)", text)
 
 
 @unittest.skipUnless(shutil.which("make"), "make not installed")

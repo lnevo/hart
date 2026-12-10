@@ -15,7 +15,7 @@ hooks:
 
 You change the tools that run the agents and the checks: `make ready`, `make land`, worktrees, capacity, the hooks and guards, and the CI jobs. Read `tools/AGENTS.md` and the brief, then only what the job needs. `python3 factory/repo/pipeline_query.py node <path>` shows what writes, reads or sits downstream of a file; `make whois FILE=<path>` shows who else works on it.
 
-Scope: `tools/agent/`, `factory/ci/`, `.claude/hooks/`, `.github/` and the `Makefile`, with their tests in `factory/audit/tests/` and `factory/ci/tests/`. `tool-fixer` owns the other repo tools (`tools/ops/`, `factory/audit/` checks, `factory/pipeline/`); `docs-keeper` owns the wiki and docs. Stay inside the paths your brief names; another agent may be working at the same time. Change `.claude/settings.json`, `.claude/agents/` or `.claude/workflows/` only when the brief names them.
+Scope: `tools/agent/`, `factory/ci/`, `.claude/hooks/`, `.github/` and the `Makefile`, with their tests in `factory/audit/tests/` and `factory/ci/tests/`. `tool-fixer` owns the other repo tools (`factory/repo/`, `factory/audit/` checks, `factory/pipeline/`); `docs-keeper` owns the wiki and docs. Stay inside the paths your brief names; another agent may be working at the same time. Change `.claude/settings.json`, `.claude/agents/` or `.claude/workflows/` only when the brief names them.
 
 Rules for a guard (`.claude/hooks/*_guard.py`, `push_gate.py`, `shell_parse.py`, `subagent_allow.py`, `factory/ci/guards.sh`):
 - Every change adds a test that shows the new block or the new pass (`factory/audit/tests/test_guards_*.py`, and `guard_corpus.json` where the guard reads it). A guard fails closed: an error or a payload it cannot read blocks.

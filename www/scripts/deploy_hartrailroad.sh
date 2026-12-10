@@ -100,6 +100,9 @@ if [[ -n "$PORTAL" ]]; then
   if [[ -f "$REPO/tools/agent/report_cards_v2.py" ]]; then
     mkdir -p "$HOME/.cache/hart/report-cards"
     nohup python3 "$REPO/tools/agent/report_cards_v2.py" daily >>"$HOME/.cache/hart/report-cards/daily.log" 2>&1 </dev/null &
+  else
+    # why: a moved script would otherwise stop the daily run with no line in the cron log
+    echo "warning: no $REPO/tools/agent/report_cards_v2.py; the report cards' daily run did not start" >&2
   fi
   WORK="$(mktemp -d)"
   python3 "$REPO/factory/status/build.py" "$WORK/status"
