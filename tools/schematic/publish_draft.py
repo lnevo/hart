@@ -226,7 +226,7 @@ def apply_host_screen(opts, data=DATA):
 
 
 STAMP_VERSION = b"publish_draft check 4"
-HARTLIB = Path(devices.__file__).resolve().parents[1]  # the hartlib source tree this run imports (tools/hartlib/src)
+HARTLIB = Path(devices.__file__).resolve().parents[2]  # the hartlib source tree this run imports (tools/hartlib/src)
 STAMP_KEEP = 8  # digests kept, newest first: one per worktree that runs --check in turn
 
 
