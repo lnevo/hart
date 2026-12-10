@@ -11,7 +11,7 @@ from typing import Literal
 import orient_pages
 
 Kind = Literal["active", "open", "watching"]
-HELD = ("done", "paused", "proposed")
+HELD = ("done", "paused", "parked", "proposed")  # why: done.md lists parked as an owner hold
 CLOSE_IDLE = timedelta(hours=6)  # why: a page whose lanes all merged this long ago is a project left open
 DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 

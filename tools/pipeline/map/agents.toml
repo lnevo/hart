@@ -312,7 +312,7 @@ label = "project_idle.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/project_idle.py"
-desc = "Which project pages lanes.py status reads, by the first word of the Status line, and make orient's make close-project warning for them. active: the full lane checks. done, paused and proposed: none (paused and proposed are owner holds). Any other free text (in progress ...): no takeover or ETA warning, but the same close check as active: every lane merged, none in the page's Lanes table left unstarted, no PR open and no lane event or merge for 6 hours (CLOSE_IDLE). watching: warned once the latest YYYY-MM-DD date in the Status line has passed; a watching page with no date is not warned."
+desc = "Which project pages lanes.py status reads, by the first word of the Status line, and make orient's make close-project warning for them. active: the full lane checks. done, paused, parked and proposed: none (paused, parked and proposed are owner holds). Any other free text (in progress ...): no takeover or ETA warning, but the same close check as active: every lane merged, none in the page's Lanes table left unstarted, no PR open and no lane event or merge for 6 hours (CLOSE_IDLE). watching: warned once the latest YYYY-MM-DD date in the Status line has passed; a watching page with no date is not warned."
 links = [
   { to = "tools/agent/project_close.py", label = "prints make close-project" },
 ]
