@@ -1,0 +1,166 @@
+"""make wt-rm removes one named worktree only through the sweep's checks (wiki/AGENTS_GIT.md)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("tools/audit/tests", "tools/agent")
+from worktrees_case import WT, sh  # noqa: E402
+import worktree_remove  # noqa: E402
+
+IDENT = ("-c", "user.email=t@example.invalid", "-c", "user.name=t")
+BRANCH = "agent/claude/x"
+
+
+class RemoveNamed(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = os.path.realpath(tmp.name)
+        self.main = self.base + "/repo"
+        sh("git", "init", "-q", "-b", "main", self.main, cwd=self.base)
+        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", "init", cwd=self.main)
+        self.wt = self.main + "/.claude/worktrees/x"
+        sh("git", "worktree", "add", "-q", "-b", BRANCH, self.wt, cwd=self.main)
+        Path(self.wt, "f.txt").write_text("work\n")
+        sh("git", "add", "f.txt", cwd=self.wt)
+        sh("git", *IDENT, "commit", "-q", "-m", "work", cwd=self.wt)
+        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))  # why: never the real event log
+        self.enterContext(mock.patch.object(WT, "ROOT", Path(self.main)))
+
+    def remove(self, target: str, force_lock: bool = False, cwd: str | None = None) -> tuple[bool, str]:
+        idle = WT.Busy([], me=os.getpid())  # why: no process scan; a test's own processes never sit in the tmp folder
+        return worktree_remove.remove_named(WT, target, force_lock, cwd or self.base, idle)
+
+    def push_branch(self) -> None:
+        head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        sh("git", "update-ref", f"refs/remotes/origin/{BRANCH}", head, cwd=self.main)
+
+    def branch(self) -> str:
+        return sh("git", "branch", "--list", BRANCH, cwd=self.main)
+
+    def lock(self, reason: str) -> None:
+        sh("git", "worktree", "lock", "--reason", reason, self.wt, cwd=self.main)
+
+    def add_submodule(self) -> str:
+        src = self.base + "/subsrc"
+        sh("git", "init", "-q", "-b", "main", src, cwd=self.base)
+        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", "s", cwd=src)
+        sh("git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", src, "ext/sub", cwd=self.wt)
+        sh("git", *IDENT, "commit", "-q", "-m", "submodule", cwd=self.wt)
+        return self.wt + "/ext/sub"
+
+    def test_the_main_checkout_is_refused(self) -> None:
+        for target in (self.main, self.main + "/"):
+            removed, line = self.remove(target)
+            self.assertFalse(removed)
+            self.assertIn("main checkout", line)
+        self.assertTrue(os.path.isdir(self.main + "/.git"))
+
+    def test_a_path_git_does_not_list_is_refused(self) -> None:
+        os.makedirs(self.main + "/.claude/worktrees/plain")
+        for target in ("plain", self.base, "", "nosuch"):
+            with self.subTest(target=target):
+                removed, line = self.remove(target)
+                self.assertFalse(removed)
+                self.assertTrue("no worktree" in line, line)
+        self.assertTrue(os.path.isdir(self.main + "/.claude/worktrees/plain"))
+
+    def test_the_current_worktree_is_refused(self) -> None:
+        os.makedirs(self.wt + "/sub")
+        removed, line = self.remove("x", cwd=self.wt + "/sub")
+        self.assertFalse(removed)
+        self.assertIn("current folder", line)
+        self.assertTrue(os.path.isdir(self.wt))
+
+    def test_uncommitted_or_untracked_changes_are_refused(self) -> None:
+        Path(self.wt, "notes.md").write_text("work\n")
+        removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertIn("uncommitted or untracked", line)
+        self.assertTrue(Path(self.wt, "notes.md").exists())
+
+    def test_a_live_lock_is_refused_naming_its_pid_until_force_lock(self) -> None:
+        reason = f"claude agent agent-x (pid {os.getpid()})"
+        self.lock(reason)
+        removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertIn(f"pid {os.getpid()}, which is still running", line)
+        self.assertIn("FORCE_LOCK=1", line)
+        self.assertTrue(os.path.isdir(self.wt))
+        self.push_branch()
+        removed, line = self.remove("x", force_lock=True)
+        self.assertTrue(removed, line)
+        self.assertFalse(os.path.exists(self.wt))
+
+    def test_a_dead_sessions_lock_binds_until_idle_then_lifts_without_force_lock(self) -> None:
+        self.lock("claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)")
+        self.push_branch()
+        with (
+            mock.patch.object(WT, "pid_running", return_value=False),
+            mock.patch.object(WT, "idle_since", return_value=None),
+        ):
+            removed, line = self.remove("x")
+        self.assertFalse(removed)  # why: a gone session's lock still binds until the worktree sat an hour (lock_held)
+        self.assertIn("pid 111, which has exited", line)
+        with mock.patch.object(WT, "lock_held", return_value=False):
+            removed, line = self.remove("x")
+        self.assertTrue(removed, line)
+
+    def test_a_submodule_with_an_unpushed_commit_is_kept(self) -> None:
+        sub = self.add_submodule()
+        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", "local only", cwd=sub)
+        sh("git", *IDENT, "commit", "-q", "-am", "bump", cwd=self.wt)  # why: the worktree itself stays clean
+        reason = "claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)"
+        self.lock(reason)
+        removed, line = self.remove(self.wt, force_lock=True)
+        self.assertFalse(removed)
+        self.assertIn("submodule ext/sub has commits on no remote branch", line)
+        self.assertTrue(os.path.isdir(sub))
+        self.assertTrue(self.branch())
+        locked = [t for t in WT.worktrees(self.main) if t.path == self.wt]
+        self.assertEqual(locked[0].lock_reason, reason)  # why: a refusal puts the lock back as it was
+
+    def test_a_clean_worktree_with_a_submodule_is_removed_and_its_pushed_branch_deleted(self) -> None:
+        self.add_submodule()
+        self.push_branch()
+        removed, line = self.remove("x")
+        self.assertTrue(removed, line)
+        self.assertEqual(line, f"removed {self.wt}; branch {BRANCH} deleted")
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertEqual(self.branch(), "")
+        self.assertNotIn(self.wt, [t.path for t in WT.worktrees(self.main)])
+
+    def test_an_unpushed_branch_outlives_its_removed_worktree(self) -> None:
+        removed, line = self.remove(self.wt)
+        self.assertTrue(removed, line)
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertIn(f"branch {BRANCH} kept", line)
+        self.assertTrue(self.branch())
+
+    def test_a_detached_commit_on_no_remote_is_refused(self) -> None:
+        sh("git", "checkout", "-q", "--detach", cwd=self.wt)
+        removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertIn("detached", line)
+        self.assertTrue(os.path.isdir(self.wt))
+
+    def test_a_process_in_the_worktree_keeps_it(self) -> None:
+        held = WT.Busy([(1, self.wt)], me=os.getpid())
+        removed, line = worktree_remove.remove_named(WT, "x", False, self.base, held)
+        self.assertFalse(removed)
+        self.assertIn("process 1 runs in it", line)
+
+
+if __name__ == "__main__":
+    unittest.main()
