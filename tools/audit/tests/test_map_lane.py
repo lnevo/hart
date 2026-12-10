@@ -23,6 +23,8 @@ MAP = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(MAP)
 LANE = MAP.MANIFEST_LANE
 M = LANE.MANIFEST
+import manifest_panels  # noqa: E402
+import map_lane  # noqa: E402
 
 DOMAINS = [{"id": "a", "label": "A", "color": "#000"}]
 
@@ -312,10 +314,11 @@ class BuildTest(unittest.TestCase):
                 )
 
     def test_the_panels_runner_is_the_moved_build_panels_and_checks_runs_it(self) -> None:
-        runner = M.manifest_panels.PANELS_RUNNER
+        runner = manifest_panels.PANELS_RUNNER
         self.assertEqual(runner, "jmri/build/schematic/build_panels.sh")
         self.assertTrue((ROOT / runner).is_file())
-        self.assertEqual([s.name for s in M.load() if M.manifest_panels.runs_panels(s.cmd)], ["panels"])
+        self.assertIs(map_lane.MANIFEST.PANELS_RUNNER, runner)
+        self.assertEqual([s.name for s in M.load() if manifest_panels.runs_panels(s.cmd)], ["panels"])
         self.assertIn(runner, {n["id"] for n in MAP.read(MAP.GRAPH)["nodes"]})
 
     def test_an_edited_dropped_or_extra_generated_entry_is_rebuilt(self) -> None:
