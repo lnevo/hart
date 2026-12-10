@@ -318,6 +318,43 @@ class Sweep(Repo):
                 self.assertTrue(Path(self.wt, "pr-body.md").exists())
                 os.remove(Path(self.wt, extra))
 
+    def ignore(self, *patterns: str) -> None:
+        Path(self.main, ".git/info/exclude").write_text("".join(f"{p}\n" for p in patterns))
+
+    def test_a_merged_clean_worktree_with_an_ignored_work_file_is_kept(self) -> None:
+        self.ignore("*.csv", "/media")
+        Path(self.wt, "out.csv").write_text("scratch output\n")
+        os.makedirs(self.wt + "/media")  # why: a real folder where the mirror link goes holds the worktree's own files
+        Path(self.wt, "media/photo.jpg").write_text("work\n")
+        lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+        self.assertEqual(
+            lines,
+            [f"kept {self.wt} (agent/claude/x): it has gitignored files that removal would delete: media, out.csv"],
+        )
+        self.assertTrue(Path(self.wt, "out.csv").exists())
+        self.assertNotEqual(sh("git", "branch", "--list", "agent/claude/x", cwd=self.main), "")
+
+    def test_mirror_links_caches_tool_output_and_progress_notes_alone_do_not_keep_it(self) -> None:
+        self.ignore("/media", "__pycache__/", "/.cache/", "/.claude/progress/", "/.claude/logs/")
+        os.symlink(self.main, self.wt + "/media")
+        for rel in ("tools/__pycache__/a.pyc", ".cache/hart/stamp", ".claude/logs/worktree-sweep.log"):
+            os.makedirs(os.path.dirname(f"{self.wt}/{rel}"), exist_ok=True)
+            Path(self.wt, rel).write_text("x\n")
+        os.makedirs(self.wt + "/.claude/progress")
+        Path(self.wt, ".claude/progress/process-engineer-x.md").write_text("note\n")
+        lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+        self.assertTrue(lines and lines[0].startswith("removed"), lines)
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertTrue(Path(self.main, ".claude/progress/process-engineer-x.md").exists())
+
+    def test_a_progress_file_that_is_not_a_saved_note_keeps_it(self) -> None:
+        self.ignore("/.claude/progress/")
+        os.makedirs(self.wt + "/.claude/progress/raw")
+        Path(self.wt, ".claude/progress/raw/data.txt").write_text("work\n")
+        lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+        self.assertIn("gitignored files that removal would delete: .claude/progress/raw", lines[0])
+        self.assertTrue(os.path.isdir(self.wt))
+
     def lock(self, reason: str) -> None:
         sh("git", "worktree", "lock", "--reason", reason, self.wt, cwd=self.main)
 
