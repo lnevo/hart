@@ -114,6 +114,9 @@ def code(root: Path, commit: str) -> dict[str, float]:
         "c_and_d_share": meas["c_and_d_files"] / graded,
         "files_over_1000_lines": m["files_over_1000_lines"],
         "test_functions_per_kloc": m["test_functions"] / (lines / 1000),
+        **{f"code_{k}": meas[k] for k in ("c_and_d_files", "a_range_files")},
+        # why: the grade points each penalty costs on the 10-point scale; table rows only, never scored
+        **{f"code_cost_{k}": round(v * 2.5, 4) for k, v in card["costs"].items()},
     }
 
 
@@ -236,19 +239,9 @@ def unpinned_actions(texts: list[str]) -> int:
 def alerts(root: Path) -> dict[str, float]:
     got: dict[str, float] = {}
     for name, path in (("dependabot", "dependabot"), ("secret_scanning", "secret-scanning")):
+        url = f"repos/{{owner}}/{{repo}}/{path}/alerts?state=open&per_page=100"
         done = subprocess.run(
-            [
-                "gh",
-                "api",
-                "--paginate",
-                f"repos/{{owner}}/{{repo}}/{path}/alerts?state=open&per_page=100",
-                "--jq",
-                "length",
-            ],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
+            ["gh", "api", "--paginate", url, "--jq", "length"], cwd=root, capture_output=True, text=True, check=False
         )
         counts = done.stdout.split()
         if done.returncode == 0 and counts and all(c.isdigit() for c in counts):

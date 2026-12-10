@@ -63,7 +63,8 @@
       "table": {
         "columns": ["Area", "9 Dec", "10 Dec", "Measured at 44e91d551"],
         "rows": [
-          ["Line-weighted grade", 9.5, 9.53, "code_grade_point 3.8 (9.5)"]
+          ["Line-weighted grade", 9.5, 9.53, "code_grade_point 3.8 (9.5)"],
+          ["Files graded", 735, 786, "code_files 786"]
         ]
       },
       "notes": [
