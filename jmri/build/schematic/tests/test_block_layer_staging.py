@@ -15,7 +15,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import device_map_staging as DMS  # noqa: E402

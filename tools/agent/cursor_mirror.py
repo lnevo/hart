@@ -91,7 +91,7 @@ description: AGENTS.md is the rule source and done.md its close-out, which overr
 alwaysApply: true
 ---
 {HEADER.format(src=f"{SETTINGS}, {COMMANDS}/ and {AGENTS}/")}
-Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home.md) first as it says. Folders with rules of their own carry an `AGENTS.md` (`cats/`, `jmri/`, `tools/`, `tools/schematic/`, `ops/hart-ops/`); read it before editing there.
+Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home.md) first as it says. Folders with rules of their own carry an `AGENTS.md` (`cats/`, `jmri/`, `tools/`, `jmri/build/schematic/`, `ops/hart-ops/`); read it before editing there.
 
 - **Close-out:** the definition of done in [`.claude/commands/done.md`](../../.claude/commands/done.md) overrides the generic Cursor git protocol. When files changed, commit on an `agent/<agent-id>/<topic>` branch, push, and deploy when the change's tier calls for it, without being asked, unless the user says not to. Never edit in the main checkout: run `make wt TOPIC=<topic> AGENT=cursor` first and open `.claude/worktrees/<topic>/` as the workspace. The guard blocks commits in the main checkout, so edits made there get stranded. `/done` runs it.
 - **Docs in the close-out:** step 1 of that file covers the `docs/` summary line and index rerun, the Open work list in `wiki/home.md`, the `Status:` line on hand-off pages and `wiki/not-pending.md`.

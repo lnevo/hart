@@ -17,7 +17,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import template_edit as te  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
 

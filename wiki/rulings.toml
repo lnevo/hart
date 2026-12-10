@@ -121,11 +121,11 @@ id = "R9"
 date = "2026-12-06"
 kind = "owner"
 text = "The Layout Editor panel and the CATS desks ship only as the owner approved them. The owner gives the approval; an agent records the fingerprint."
-scope = "tools/schematic/**"
+scope = "jmri/build/schematic/**"
 enforcer = [
-  "tool:tools/schematic/check_approved.py",
+  "tool:jmri/build/schematic/check_approved.py",
   "tool:tools/hosts/deploy/gate.sh",
-  "test:tools/schematic/tests/test_approval.py::CliTest::test_a_bare_approve_is_refused_and_so_is_approve_with_check",
+  "test:jmri/build/schematic/tests/test_approval.py::CliTest::test_a_bare_approve_is_refused_and_so_is_approve_with_check",
 ]
 motive = "PR #958"
 
@@ -426,8 +426,8 @@ id = "R39"
 date = "2026-11-16"
 kind = "owner"
 text = "Approved panel geometry stays as approved; an observation in a hand-off is not turned into a layout change unasked."
-scope = "tools/schematic/**"
-enforcer = ["tool:tools/schematic/check_approved.py"]
+scope = "jmri/build/schematic/**"
+enforcer = ["tool:jmri/build/schematic/check_approved.py"]
 motive = "incident: a staging panel was spread to fit readouts"
 
 [[ruling]]
@@ -437,7 +437,7 @@ kind = "owner"
 text = "A switch is named by its switch number and never by its DCC address."
 scope = "all"
 enforcer = ["judgment"]
-why = "both are numbers in prose; tools/schematic/AGENTS.md gives the form"
+why = "both are numbers in prose; jmri/build/schematic/AGENTS.md gives the form"
 motive = "owner"
 
 [[ruling]]
@@ -564,7 +564,7 @@ text = "An LCOS node address is an octal radio route under the Beagle Bay addres
 scope = "jmri/layouts/hart/data/**"
 enforcer = [
   "test:tools/hartlib/tests/test_lcos_routes.py::Routes::test_a_node_is_a_radio_route",
-  "test:tools/schematic/tests/test_wiring_freeze.py::TheNodes::test_a_zone_is_an_area_on_any_level",
+  "test:jmri/build/schematic/tests/test_wiring_freeze.py::TheNodes::test_a_zone_is_an_area_on_any_level",
 ]
 motive = "owner"
 gap = "a child node off its parent's area is only a warning, by the owner's choice of flexibility"

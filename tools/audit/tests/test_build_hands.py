@@ -13,7 +13,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import build_hands as BH  # noqa: E402
 
 # Drawn hands on REV 5 (archive/history/wiki/projects/schematic-maps-handoff.md), in the numbers of 2026-11-19 (121 and 125 crossovers)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Freeze a main or upper control point's wiring: copy what the rule gives it now into wiring.csv as wired rows.
 
-    python3 tools/schematic/freeze_wiring.py --cp "CP 107"            # write the rows into wiring.csv
-    python3 tools/schematic/freeze_wiring.py --cp "CP 107" --dry-run  # print them, write nothing
+    python3 jmri/build/schematic/freeze_wiring.py --cp "CP 107"            # write the rows into wiring.csv
+    python3 jmri/build/schematic/freeze_wiring.py --cp "CP 107" --dry-run  # print them, write nothing
     make wiring-freeze CP="CP 107"
 
 Run it when a control point is wired as the device map has it: once main and upper are wired, their values are
@@ -16,7 +16,7 @@ status wired:
   - each detector on a node: an OS block by its name ("OS Switch 107"), a helix block by its name, any other track
     by its end switches (switch_a, switch_b, parallel, half) as build_device_map.read_pins keys them. A detector the
     owner had placed (planned) turns wired.
-tools/schematic/build_device_map.py then gives those devices the same values on every build (Nodes.freeze,
+jmri/build/schematic/build_device_map.py then gives those devices the same values on every build (Nodes.freeze,
 read_pins), and hands nothing else their node numbers or pins. Freezing changes no JMRI name: the devices stay
 virtual in JMRI until the device map swaps the physical ones in. A device frozen already is left as it is.
 Stops (exit 2, naming the cause) on an unknown control point, a staging one, a head not placed, or a wiring.csv
@@ -45,7 +45,7 @@ from hartlib.core import paths  # noqa: E402
 from hartlib.layout import lcos_nodes, wiring  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
 import build_device_map as bdm  # noqa: E402
@@ -256,7 +256,7 @@ def merge(text: str, new: list[WiringRow]) -> tuple[str, list[WiringRow], list[W
     if moved:
         raise FreezeError(
             "planned rows the device map does not follow (rebuild it: "
-            "python3 tools/schematic/build_device_map.py): " + "; ".join(moved)
+            "python3 jmri/build/schematic/build_device_map.py): " + "; ".join(moved)
         )
     return wiring.canonical(rows), added, turned  # staging, then main, then upper: the one format
 
@@ -298,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         print(f"freeze_wiring.py: cannot write {wiring.PATH}: {exc.strerror}", file=sys.stderr)
         return 2
-    print(f"wrote {wiring.PATH.relative_to(ROOT)}; check: python3 tools/schematic/build_device_map.py --check")
+    print(f"wrote {wiring.PATH.relative_to(ROOT)}; check: python3 jmri/build/schematic/build_device_map.py --check")
     return 0
 
 

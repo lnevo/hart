@@ -284,7 +284,7 @@ class PanelItemsAgree(unittest.TestCase):
 
     def test_field_lists(self):
         with mock.patch.object(sys, "path", list(sys.path)):
-            hartlib.root.use("tools/schematic")
+            hartlib.root.use("jmri/build/schematic")
             import panel_items as pi
         self.assertEqual(set(J.ITEM["keys"]), pi.ITEM_FIELDS)
         self.assertEqual(set(J.MEMBER["keys"]), pi.MEMBER_FIELDS)

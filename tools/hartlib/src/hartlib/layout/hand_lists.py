@@ -13,7 +13,7 @@ HandListError naming the file and line (every read of layout data goes through h
 
 - block_overrides.csv (schematic/): read_block_overrides. Every level's rows, keyed by switch numbers, so a new
   export moves a row with its track; a track row's `block` is an OS block's device ID, named here from the plan and
-  the name store (os_block_name). The panel builders (tools/schematic: block_override_rows, block_layer) read it here.
+  the name store (os_block_name). The panel builders (jmri/build/schematic: block_override_rows, block_layer) read it here.
 - main_lines.csv (schematic/): read_main_lines. Each stop's tracks are block IDs and come back by the name store's
   names (resolve_stop), so a rename in devices_field.csv changes no row. build_main_route.py reads it here.
 - mast_cells.csv, uss_board_cells.csv, uss_board_plants.csv: the parked USS CTC machine's board (its grid frozen
@@ -22,13 +22,13 @@ HandListError naming the file and line (every read of layout data goes through h
   mast_cells.csv keys masts by name: two of its masts no longer exist, and it is keyed by mast ID when the USS
   machine is unparked.
 - retired_virtual_masts.csv (schematic/): read_retired_masts, {mast: system name} with each row checked, so a dropped
-  mast's ordinal stays taken. tools/schematic/mast_plan.py (read_retired) reads it here.
-- sheets.csv (schematic/): read_sheet_rows, the rows with their lines; tools/schematic/build_staging_sets.py
+  mast's ordinal stays taken. jmri/build/schematic/mast_plan.py (read_retired) reads it here.
+- sheets.csv (schematic/): read_sheet_rows, the rows with their lines; jmri/build/schematic/build_staging_sets.py
   (read_sheets) checks them against the stations.
-- panel_items.json (schematic/): read_panel_items, the parsed file; tools/schematic/panel_items.py (load) checks its
+- panel_items.json (schematic/): read_panel_items, the parsed file; jmri/build/schematic/panel_items.py (load) checks its
   items, for build_layout_le.py.
 - panel_lamps.csv (schematic/): read_panel_lamps, one PanelLamp per status lamp, keyed by system name;
-  tools/schematic/panel_items.py (status_rows) writes their device master rows and checks an item shows each one.
+  jmri/build/schematic/panel_items.py (status_rows) writes their device master rows and checks an item shows each one.
 """
 
 from __future__ import annotations
@@ -528,7 +528,7 @@ PANEL_ITEMS = SCHEMATIC / "panel_items.json"
 
 def read_panel_items(path: Path = PANEL_ITEMS) -> Any:  # the JSON as json.loads gives it
     """The Layout Editor panel's own items file, parsed; HandListError when it cannot be read or parsed. Its shape is
-    checked by tools/schematic/panel_items.py (load)."""
+    checked by jmri/build/schematic/panel_items.py (load)."""
     try:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:

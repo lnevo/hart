@@ -1,6 +1,6 @@
 # Schematic and panel builders
 
-Rules for `tools/schematic/`, on top of the root [`AGENTS.md`](../../AGENTS.md). Background and the owner's words: [`docs/agent/folder-rules-background.md`](../../docs/agent/folder-rules-background.md).
+Rules for `jmri/build/schematic/`, on top of the root [`AGENTS.md`](../../../AGENTS.md). Background and the owner's words: [`docs/agent/folder-rules-background.md`](../../../docs/agent/folder-rules-background.md).
 
 - Geometry **1:1**; new track is **Mainline → Yes**. `make panels CHECK=1` before a commit; outputs stay byte-identical unless the task changes them. Approval fingerprints: the `panel-approval` skill. Code here gets `/code-review high`.
 - Approved track geometry is frozen during label work (R39): change no coordinate, and never stretch the layout to fit a label.

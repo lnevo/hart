@@ -40,7 +40,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging masts' plan facts, tracks and signal rows
 import mast_rule  # noqa: E402  LOOP_HALF: a balloon loop's half by its leg
@@ -517,7 +517,7 @@ def main(argv: list[str]) -> int:
     if target.read_text(encoding="utf-8") != want[target]:
         if check:
             if not stale:
-                print(f"{target.name}'s formatting is stale; run python3 tools/schematic/build_signals.py")
+                print(f"{target.name}'s formatting is stale; run python3 jmri/build/schematic/build_signals.py")
             stale = 1
         else:
             target.write_text(want[target], encoding="utf-8")
@@ -533,7 +533,7 @@ def report_sections(updates: dict, old: dict, check: bool, target: Path) -> int:
             print(f"{where} is current")
         elif check:
             stale = 1
-            print(f"{where} is stale; run python3 tools/schematic/build_signals.py")
+            print(f"{where} is stale; run python3 jmri/build/schematic/build_signals.py")
             lines = lambda section: layer_files.dumps(section).splitlines(True)  # noqa: E731
             sys.stdout.writelines(difflib.unified_diff(lines(old[name]), lines(new), where, "fresh", n=1))
     return stale

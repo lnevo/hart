@@ -26,7 +26,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, and the hartlib path
 from block_override_rows import resolve_track  # noqa: E402
 from hartlib.layout.hand_lists import key_problem  # noqa: E402

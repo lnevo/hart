@@ -747,7 +747,7 @@ def staging_masts(
     if missing:
         raise MissingLengths(
             f"block_lengths.csv has no plan length for {missing}: the masts are not placed again "
-            "until it does (python3 tools/schematic/plan_lengths.py)"
+            "until it does (python3 jmri/build/schematic/plan_lengths.py)"
         )
     parts = sdm.staging_parts(rows=rows)
     stored = sdm.staging_names(band, pd.DATA)  # the name store's of the folder solved from, by each strand's ID

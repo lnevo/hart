@@ -45,7 +45,7 @@ The IOSPEC, STATION and SECSIGNAL conventions are the hand-wired desks' (cats_tu
 hartlib.layout.cats). The header (fonts, counters, signal templates, train, job and crew stores, colours,
 OPERATIONS, JMRI names) and the publication plate come from cats/data/generated_desk_header.xml, frozen from the
 live desk; the ABS twin turns every CTC block ABS and says DS-ABS / ABS DIGICON on its plate, as the
-hand-wired ABS desk did. Inputs and plugin are the same as tools/schematic/publish_draft.py (SCHEMATIC_PLUGIN for
+hand-wired ABS desk did. Inputs and plugin are the same as jmri/build/schematic/publish_draft.py (SCHEMATIC_PLUGIN for
 other plugin code).
 
 --check regenerates the files into a temporary folder and compares (exit 1 if any is stale). When SCHEMATIC_PLUGIN
@@ -69,7 +69,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the level 1 rows of the device master)
@@ -180,7 +180,7 @@ class DeskBindings(TypedDict):
 
 
 NOTE = (
-    "Written by tools/schematic/build_cats_panel.py from the railroad's facts; do not edit. Main and upper switches "
+    "Written by jmri/build/schematic/build_cats_panel.py from the railroad's facts; do not edit. Main and upper switches "
     "command their internal turnouts, their masts are bound and their blocks report their virtual occupancy "
     "sensors (IS:HART:C3:B:); a block's planned detector, a draft, is kept as _planned_occupied / "
     "_planned_unoccupied."
@@ -432,7 +432,7 @@ def compare(fresh: Mapping[Path, Path], check: bool) -> int:
             print(f"{rel} is current")
         elif check:
             stale += 1
-            print(f"{rel} is stale; run python3 tools/schematic/build_cats_panel.py")
+            print(f"{rel} is stale; run python3 jmri/build/schematic/build_cats_panel.py")
             sys.stdout.writelines(
                 difflib.unified_diff(old.splitlines(True), new.splitlines(True), target.name, "fresh", n=1)
             )

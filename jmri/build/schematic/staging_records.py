@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 from plan_tracks import Leg  # noqa: E402  a band end (node, port)
 
 Ref = tuple[str, bool]  # a strand's (piece reference, whether it runs against the piece): piece_refs

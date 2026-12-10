@@ -16,7 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("publish_draft", ROOT / "tools/schematic/publish_draft.py")
+SPEC = importlib.util.spec_from_file_location("publish_draft", ROOT / "jmri/build/schematic/publish_draft.py")
 PD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PD)
 

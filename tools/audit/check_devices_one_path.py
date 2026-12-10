@@ -37,7 +37,7 @@ ROOT = hartlib.root.REPO_ROOT
 # tools/pipeline/checks.toml are these (tools/audit/tests/test_manifest_scans.py).
 SCAN_GLOBS = ("**/*.py",)
 SKIP = ("tools/hartlib/", "reference/", "archive/", "external/")  # hartlib and its tests; vendor and retired code
-ALLOWED = ("tools/schematic/panel_stamps.py",)  # cannot import hartlib in its shell test; pinned by a hartlib test
+ALLOWED = ("jmri/build/schematic/panel_stamps.py",)  # cannot import hartlib in its shell test; pinned by a hartlib test
 CHECKS = (
     "tools/audit/check_data_readers.py",  # the data-readers check: its table names the files it allows
     "tools/audit/check_devices_one_path.py",

@@ -7,7 +7,7 @@ tools/agent/,make ready and make land
 tools/ci/,the checks CI runs
 tools/hosts/,layout host deploy and live paths
 tools/hartlib/,the shared library every tool imports
-tools/schematic/,panel and schematic builders
+jmri/build/schematic/,panel and schematic builders
 www/scripts/deploy,the site deploy scripts
 .claude/settings.json,hook wiring and permissions every session runs with
 .claude/workflows/,the workflows that run and review lanes

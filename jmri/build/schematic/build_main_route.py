@@ -55,7 +55,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and the pinned plugin
 from hartlib.layout import (  # noqa: E402  (publish_draft put tools/hartlib/src on the path)
     hand_lists,
@@ -342,7 +342,7 @@ def staging_keys(overrides: dict, plan: Plan, rows: list[dict]) -> dict:
         "_main_lines": (
             "name_main (the runs of the tracks on a main line, which the name store's `name` edit "
             "flags main: hartlib.layout.track_names) and milepost_route are written by "
-            "tools/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that "
+            "jmri/build/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that "
             "file, not these."
         ),
     }
@@ -384,7 +384,7 @@ def main(argv=None) -> int:
     if args.check:
         for p in stale_files:
             print(
-                f"{p.name} {', '.join(stale) or 'formatting'} is stale: run python3 tools/schematic/build_main_route.py",
+                f"{p.name} {', '.join(stale) or 'formatting'} is stale: run python3 jmri/build/schematic/build_main_route.py",
                 file=sys.stderr,
             )
         if not stale_files:

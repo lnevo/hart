@@ -137,7 +137,7 @@ docs/ap/operations.log
 # MRE Electrical SOQ build scratch (archive/code/ap-electrical/build_soq.py)
 /docs/ap/electrical/build/
 
-# make panels stamps (tools/schematic/panel_stamps.py), per checkout
+# make panels stamps (jmri/build/schematic/panel_stamps.py), per checkout
 /.cache/
 
 # agent status lines (coordinate skill); never committed

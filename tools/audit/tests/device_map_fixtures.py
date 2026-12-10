@@ -12,7 +12,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("build_device_map", ROOT / "tools/schematic/build_device_map.py")
+SPEC = importlib.util.spec_from_file_location("build_device_map", ROOT / "jmri/build/schematic/build_device_map.py")
 BD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BD)
 R = BD.railroad

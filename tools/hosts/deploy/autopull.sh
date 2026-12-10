@@ -113,7 +113,7 @@ autopull_pi_changes() {
       echo "$out"
       saved="$(head -n 1 "$AUTOPULL_KEPT_FILE")"   # the path the pull wrote there (HART_KEPT_FILE); empty when it kept nothing
       if [[ -n "$saved" ]]; then
-        kept+="kept the Pi's Store as $saved; split it (python3 tools/schematic/split_store.py $saved), merge, then deploy"$'\n'
+        kept+="kept the Pi's Store as $saved; split it (python3 jmri/build/schematic/split_store.py $saved), merge, then deploy"$'\n'
       else
         failed+="the Store pull kept nothing (see above); nothing was kept for the Store"$'\n'
       fi

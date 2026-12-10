@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Each block's length in the AnyRail plan 5.3c, on every level, written into block_lengths.csv (the plan file).
 
-    python3 tools/schematic/plan_lengths.py            # write plan_in
-    python3 tools/schematic/plan_lengths.py --check    # exit 1 if plan_in is stale
-    python3 tools/schematic/plan_lengths.py --show     # print the lengths, write nothing
+    python3 jmri/build/schematic/plan_lengths.py            # write plan_in
+    python3 jmri/build/schematic/plan_lengths.py --check    # exit 1 if plan_in is stale
+    python3 jmri/build/schematic/plan_lengths.py --show     # print the lengths, write nothing
 
 Each row is keyed by its block's level and device ID: a length worked out for a block by its
 name finds its row through the device master, and the file holds no name, so a rename in devices_field.csv changes no
@@ -64,7 +64,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging band and its blocks
 from hartlib.layout import block_lengths, railroad  # noqa: E402
@@ -624,7 +624,7 @@ def main(argv=None) -> int:
     stale = LENGTHS.read_text(encoding="utf-8") != text
     if args.check:
         if stale:
-            print(f"{LENGTHS.name}: plan_in is stale: run python3 tools/schematic/plan_lengths.py", file=sys.stderr)
+            print(f"{LENGTHS.name}: plan_in is stale: run python3 jmri/build/schematic/plan_lengths.py", file=sys.stderr)
         return 1 if stale else 0
     if stale:
         LENGTHS.write_text(text, encoding="utf-8")

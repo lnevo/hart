@@ -3,7 +3,7 @@
 Two files, one row per block, keyed by the block's device ID (ADR-039 lane L8):
 
 - jmri/layouts/hart/data/block_lengths.csv (PLAN_COLUMNS): each JMRI block's length in the AnyRail plan 5.3c, on
-  every level. tools/schematic/plan_lengths.py writes it from the plan; nothing else does.
+  every level. jmri/build/schematic/plan_lengths.py writes it from the plan; nothing else does.
 - jmri/layouts/hart/data/block_lengths_measured.csv (MEASURED_COLUMNS): the blocks speed matching timed, each with
   its measured length and the run and date it came from. jmri/layouts/hart/scripts/infer_block_lengths.py --apply
   writes it; nothing else does. It sits over the plan file the way devices_field.csv sits over devices_generated.csv.
@@ -123,7 +123,7 @@ def read_plan(path: Path = PLAN) -> dict[str, PlanRow]:
                 f"{where}: level {r['level']!r} and id {r['id']!r}: a level 1 to 3 and a device ID, each id once"
             )
         if not r["plan_in"]:
-            raise FactsError(f"{where}: no plan_in (run tools/schematic/plan_lengths.py)")
+            raise FactsError(f"{where}: no plan_in (run jmri/build/schematic/plan_lengths.py)")
         out[r["id"]] = PlanRow(line, r["level"], r["id"], _inches(r["plan_in"], where, "plan_in", True), r["note"])
     return out
 

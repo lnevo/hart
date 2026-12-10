@@ -1,6 +1,6 @@
 """check_bean_comments.py edits neither tables.xml (ADR-029) nor devices.csv: the command checks that the
 staging heads' wiring in devices.csv is wiring.csv's (build_device_map.py writes it); the tables' comments are
-generated (tools/schematic/build_tables.py)."""
+generated (jmri/build/schematic/build_tables.py)."""
 
 from __future__ import annotations
 

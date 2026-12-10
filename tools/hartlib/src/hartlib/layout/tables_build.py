@@ -4,7 +4,7 @@ Store's order (tables_sections), the panel rewrites a Store makes (tables_normal
 the startup LogixNG (startup_logixng), the discovered Signal Mast Logic and the Digicon boot rule (tables_sml) and
 the PanelPro round trip (tables_roundtrip).
 
-tables.xml is an output. tools/schematic/build_tables.py writes it from:
+tables.xml is an output. jmri/build/schematic/build_tables.py writes it from:
 
     jmri/layouts/hart/data/tables_template.xml        TEMPLATE: what PanelPro owns and the build does not generate, in
                                                       JMRI's own format: every manager section in SECTIONS order with
@@ -84,7 +84,7 @@ HELIX_LEVEL = railroad.STAGING_LEVEL  # the helix blocks' beans are staging's; a
 
 GENERATED_NOTE = (
     "tables.xml is generated (ADR-029): change the device master, the template (data/tables_template.xml) "
-    "or the other sources, then run python3 tools/schematic/build_tables.py"
+    "or the other sources, then run python3 jmri/build/schematic/build_tables.py"
 )
 
 

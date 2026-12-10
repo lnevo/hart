@@ -103,7 +103,7 @@ class FromScratch(unittest.TestCase):
         self.assertIn("from-scratch build opened", out.stderr)
 
     def test_the_generated_desks_are_current(self):
-        out = run("tools/schematic/build_cats_panel.py", "--check", tables=self.tables)
+        out = run("jmri/build/schematic/build_cats_panel.py", "--check", tables=self.tables)
         if "SKIPPED" in out.stdout:
             self.skipTest(out.stdout.strip().splitlines()[-1])
         self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])

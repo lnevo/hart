@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 from hartlib.layout.railroad_facts import Leg, Switch  # noqa: E402
 from hartlib.layout.railroad_facts import half_text  # noqa: E402
 from hartlib.layout.cats import station_plate  # noqa: E402

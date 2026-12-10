@@ -89,10 +89,10 @@ from .device_map_facts import (
 
 LAYERS = ("inputs", "hands", "device_map", "masts", "tables")
 WRITERS = {
-    "hands": "tools/schematic/build_hands.py",
-    "device_map": "tools/schematic/build_device_map.py",
-    "masts": "tools/schematic/build_masts.py",
-    "tables": "tools/schematic/build_tables.py (or a PanelPro Store)",
+    "hands": "jmri/build/schematic/build_hands.py",
+    "device_map": "jmri/build/schematic/build_device_map.py",
+    "masts": "jmri/build/schematic/build_masts.py",
+    "tables": "jmri/build/schematic/build_tables.py (or a PanelPro Store)",
 }
 LEVEL_NUMBERS = MAIN_UPPER  # main and upper: the levels of the schematic's main_upper files
 STAGING_LEVEL = "1"  # staging: the level of the staging rows (read_staging_rows) and their device views

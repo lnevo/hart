@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Write jmri/layouts/hart/output/tables.xml, the file PanelPro and CATS load, from its sources (ADR-029).
 
-    python3 tools/schematic/build_tables.py                          # write tables.xml
-    python3 tools/schematic/build_tables.py --check                  # exit 1 if tables.xml is not what it writes
-    python3 tools/schematic/build_tables.py --discovered-from STORE  # take the Signal Mast Logic of a discovery
+    python3 jmri/build/schematic/build_tables.py                          # write tables.xml
+    python3 jmri/build/schematic/build_tables.py --check                  # exit 1 if tables.xml is not what it writes
+    python3 jmri/build/schematic/build_tables.py --discovered-from STORE  # take the Signal Mast Logic of a discovery
                                                                      # Store (run_sml_discover.sh), then write
-    python3 tools/schematic/build_tables.py --discovery-base         # write tables.xml with no Signal Mast Logic:
+    python3 jmri/build/schematic/build_tables.py --discovery-base         # write tables.xml with no Signal Mast Logic:
                                                                      # what run_sml_discover.sh runs discovery on
 
 tables.xml is an output; nothing reads it as a source. It is, in this order:
@@ -31,7 +31,7 @@ tables.xml is an output; nothing reads it as a source. It is, in this order:
    rewrite, disable_digicon_sml_in_tables.py, until R9c), so the hosts get exactly the committed bytes.
 
 A PanelPro Store of tables.xml is never copied over it: make tables-pull and tables-pull-pi keep the Store in
-media/pulled-stores in the main checkout (gitignored, shared by every worktree), and tools/schematic/split_store.py splits it into the template and
+media/pulled-stores in the main checkout (gitignored, shared by every worktree), and jmri/build/schematic/split_store.py splits it into the template and
 the device master (R9d). Exit codes: 0 written or current, 1 stale (--check), 2 a source cannot make the tables, 3 the schematic-maps
 plugin is missing or not at its pin (EXIT_NO_PLUGIN; --check prints SKIPPED and exits 0 instead unless
 SCHEMATIC_REQUIRED=1, which the deploy sets).
@@ -53,7 +53,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import build_layout_le as ble  # noqa: E402  the Layout Editor build (and hartlib on the path)
 import band_panels  # noqa: E402  the three band panels copied from the built panel
 import publish_draft as pd  # noqa: E402  the plugin's cache
@@ -277,7 +277,7 @@ def main(argv=None) -> int:
     if args.check:
         if not OUT.exists() or OUT.read_bytes() != data:
             print(
-                f"STALE: {core_paths.rel(OUT)} is not what tools/schematic/build_tables.py writes; run it (never copy a "
+                f"STALE: {core_paths.rel(OUT)} is not what jmri/build/schematic/build_tables.py writes; run it (never copy a "
                 "PanelPro Store over it: make tables-pull keeps the Store for split_store.py)",
                 file=sys.stderr,
             )

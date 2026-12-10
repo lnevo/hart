@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Placeholder control points and device names for the main and upper levels, and every level's block rows.
 
-    python3 tools/schematic/build_device_map.py           # write both outputs
-    python3 tools/schematic/build_device_map.py --check   # exit 1 if either output is stale
+    python3 jmri/build/schematic/build_device_map.py           # write both outputs
+    python3 jmri/build/schematic/build_device_map.py --check   # exit 1 if either output is stale
 
 --check prints SKIPPED and exits 0 when the plugin submodule is not checked out (1 with SCHEMATIC_REQUIRED=1).
 
@@ -114,7 +114,7 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   home node is full, and draft head outputs may reshuffle from one build to the next (nothing on
   the main and upper levels is wired yet).
 - wiring.csv's turnout, fb and head rows of main and upper: a control point wired and frozen
-  (tools/schematic/freeze_wiring.py). Each frozen device keeps its node, LCOS number and pins on every
+  (jmri/build/schematic/freeze_wiring.py). Each frozen device keeps its node, LCOS number and pins on every
   build (Nodes.freeze), and the rule hands them to nothing else; its detectors are pins (read_pins: an OS block by its
   name, a helix block by its name, a track by its end switches). The JMRI names stay virtual: freezing fixes the
   wiring only.
@@ -147,7 +147,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS and the pinned plugin
 import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402  OVERRIDES_NAME
@@ -642,7 +642,7 @@ def generated_text(cp_keys: Mapping[str, Mapping[str, object]]) -> str:
     over["stations"] = {name: {"switches": cp["switches"], "tracks": []} for name, cp in cp_keys.items()}
     over["_control_points"] = (
         "Placeholder control points 'CP <lowest switch>', written by "
-        "tools/schematic/build_device_map.py from interlockings.csv; edit that "
+        "jmri/build/schematic/build_device_map.py from interlockings.csv; edit that "
         "file, not this key."
     )
     return layer_files.generated_texts({SHEET: over}, OVERRIDES.parent)[GENERATED]
@@ -692,7 +692,7 @@ def _stopped(exc: Exception) -> int:
 def _report_stale(stale: Sequence[Path], held: Sequence[str]) -> int:
     """--check: say which outputs are stale and why staging's masts were held; 1 when there is either, else 0."""
     for p in stale:
-        print(device_writes.stale_message(p, device_files(), f"tools/schematic/{NAME}"), file=sys.stderr)
+        print(device_writes.stale_message(p, device_files(), f"jmri/build/schematic/{NAME}"), file=sys.stderr)
     if held:
         print(f"{NAME}: staging's masts not placed again: {'; '.join(held)}", file=sys.stderr)
     return 1 if stale or held else 0

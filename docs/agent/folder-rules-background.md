@@ -1,6 +1,6 @@
 # Folder rules: background
 
-The folder `AGENTS.md` files (`tools/`, `tools/schematic/`, `jmri/`, `cats/`, `ops/hart-ops/`) hold what an agent must know before it edits a file there. This page holds the how-to and the background that used to sit in them. The rulings themselves are in [`wiki/rulings.toml`](../../wiki/rulings.toml).
+The folder `AGENTS.md` files (`tools/`, `jmri/build/schematic/`, `jmri/`, `cats/`, `ops/hart-ops/`) hold what an agent must know before it edits a file there. This page holds the how-to and the background that used to sit in them. The rulings themselves are in [`wiki/rulings.toml`](../../wiki/rulings.toml).
 
 ## Schematic and panel builders
 

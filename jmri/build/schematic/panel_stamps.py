@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 STORE = ROOT / ".cache" / "panel-stamps"
 PLUGIN = ROOT / "external" / "model-railroad-skills"
 
@@ -50,7 +50,7 @@ def _load_traced():
     """tools/audit/traced.py, by path (this script cannot import hartlib: the shell test runs a copy of it)."""
     if "_hart_traced" in sys.modules:
         return sys.modules["_hart_traced"]
-    path = Path(__file__).resolve().parents[1] / "audit" / "traced.py"
+    path = ROOT / "tools" / "audit" / "traced.py"
     spec = importlib.util.spec_from_file_location("_hart_traced", path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules["_hart_traced"] = mod
@@ -70,7 +70,7 @@ DEVICES_FIELD_FILE = "devices_field.csv"
 # The code every step may run, declared whole: hartlib, the schematic tools, the helpers they import, the trace hook.
 CODE = (
     "tools/hartlib/src/**/*.py",
-    "tools/schematic/*.py",
+    "jmri/build/schematic/*.py",
     "tools/ops/screenshot.py",
     "cats/scripts/*.py",
     "jmri/layouts/hart/scripts/layout_facts.py",

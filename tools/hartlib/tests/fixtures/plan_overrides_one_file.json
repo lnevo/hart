@@ -344,8 +344,8 @@
     "W-2"
    ]
   },
-  "_main_lines": "The main flags of the `name` edit and milepost_route are written by tools/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that file, not these.",
-  "_control_points": "Written by tools/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys."
+  "_main_lines": "The main flags of the `name` edit and milepost_route are written by jmri/build/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that file, not these.",
+  "_control_points": "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys."
  },
  "main_upper": {
   "_layer": 1,
@@ -617,7 +617,7 @@
     ]
    }
   },
-  "_control_points": "Placeholder control points 'CP <lowest switch>', written by tools/schematic/build_device_map.py from interlockings.csv; edit that file, not this key.",
+  "_control_points": "Placeholder control points 'CP <lowest switch>', written by jmri/build/schematic/build_device_map.py from interlockings.csv; edit that file, not this key.",
   "stations": {
    "CP 107": {
     "switches": [

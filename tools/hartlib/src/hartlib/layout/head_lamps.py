@@ -4,7 +4,7 @@ written by docs/wiring/scripts/sml_snapshot.py) and the mast's appearance type, 
 A head has only the pins it lights (the owner's rule in docs/wiring/README.md, "Digicon heads and OU boards"): 1 when
 it is pinned red, 2 when JMRI shows it red and yellow only (Clear on the yellow pin), otherwise 3. The LCOS mast
 sheets (docs/wiring/scripts/lcos_head_rules.py) set each head up from the same lamps; the main and upper device map
-(tools/schematic/device_map_nodes.py) gives each head that many pins."""
+(jmri/build/schematic/device_map_nodes.py) gives each head that many pins."""
 
 from __future__ import annotations
 

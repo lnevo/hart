@@ -71,7 +71,7 @@ def apply(opts: dict, sections: dict, page: str) -> dict:
     if own:
         raise HostScreenError(
             f"preferences.json sets {', '.join(own)}: le_window and cats_window come from "
-            f"{page}'s {KEY} (tools/schematic/host_screen.py); remove them there"
+            f"{page}'s {KEY} (jmri/build/schematic/host_screen.py); remove them there"
         )
     if page not in sections or not isinstance(sections[page], dict):
         raise HostScreenError(f"preferences.json has no section {page!r}, which holds {KEY}")

@@ -27,10 +27,10 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
-HERE = REPO / "tools/schematic"
+HERE = REPO / "jmri/build/schematic"
 SCRIPT = HERE / "build_panels.sh"
 WIKI = REPO / "wiki/pipelines/schematic-panels.md"
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 if "pipeline_manifest" not in sys.modules:  # the name panel_stamps.py and changed_kind.py load it by
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "tools/pipeline/manifest.py")
     sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)  # its dataclasses look it up there
@@ -46,7 +46,7 @@ case "$1" in */manifest.py)
   case "${MANIFEST_STUB:-}" in
     fail) echo "manifest.py: panels.toml: step 'x': mode: 'run' is not one of step, guard" >&2; exit 1 ;;
     empty) exit 0 ;;
-    junk) echo "stop hands 1 --check python3 tools/schematic/build_hands.py"; exit 0 ;;
+    junk) echo "stop hands 1 --check python3 jmri/build/schematic/build_hands.py"; exit 0 ;;
     nocmd) echo "step hands 1 --check python3"; exit 0 ;;
   esac
   exec "$REAL_PYTHON" "$@" ;;
@@ -59,7 +59,7 @@ exit 0
 GOOD = {
     "name": "a",
     "mode": "step",
-    "cmd": ["python3", "tools/schematic/build_hands.py"],
+    "cmd": ["python3", "jmri/build/schematic/build_hands.py"],
     "check_args": ["--check"],
     "domain": "layout",
     "label": "a",
@@ -142,9 +142,9 @@ class Manifest(unittest.TestCase):
         self.assertRefused([entry(mode="run")], r"t.toml: step 'a': mode: 'run' is not one of step, guard")
         self.assertRefused([entry(runner="panels")], r"step 'a': runner: not a field")
         self.assertRefused([entry(check_args=None)], r"step 'a': check_args: missing")
-        self.assertRefused([entry(cmd=["python3", "tools/schematic/build_hands.py", "a b"])], r"split the line|splits")
+        self.assertRefused([entry(cmd=["python3", "jmri/build/schematic/build_hands.py", "a b"])], r"split the line|splits")
         self.assertRefused([entry(cmd=["bash", "tools/x.sh"])], r"cmd: .* must be python3 and a script")
-        self.assertRefused([entry(cmd=["python3", "tools/schematic/no_such.py"])], r"no_such.py is not a file")
+        self.assertRefused([entry(cmd=["python3", "jmri/build/schematic/no_such.py"])], r"no_such.py is not a file")
         self.assertRefused([entry(), entry()], r"step 'a': name: also step 1's name")
         self.assertRefused([entry(inputs=[{"path": "x/../y"}])], r"inputs: x/\.\./y has an empty")
         for bad in ([1], [{"path": 1}], [{"label": "x"}]):  # a bad item is a ManifestError, not a crash
@@ -157,22 +157,22 @@ class Manifest(unittest.TestCase):
         self.assertRefused([entry(desc=None)], r"step 'a': desc: missing \(the first step drawn in box")
         self.assertRefused([entry(), entry(name="b", domain=None, desc=None)], r"step 'b': label: step 'a' gives box")
         two = parse(entry(), entry(name="b", domain=None, label=None, desc=None))
-        self.assertEqual([s.box for s in two], ["tools/schematic/build_hands.py"] * 2)
+        self.assertEqual([s.box for s in two], ["jmri/build/schematic/build_hands.py"] * 2)
         self.assertRefused(
             [
                 entry(),
                 entry(
                     name="b",
-                    cmd=["python3", "tools/schematic/build_masts.py"],
-                    box="tools/schematic/build_hands.py",
+                    cmd=["python3", "jmri/build/schematic/build_masts.py"],
+                    box="jmri/build/schematic/build_hands.py",
                     domain=None,
                     label=None,
                     desc=None,
                 ),
             ],
-            r"step 'b': box: tools/schematic/build_hands.py is the box of step 'a', which runs",
+            r"step 'b': box: jmri/build/schematic/build_hands.py is the box of step 'a', which runs",
         )
-        self.assertRefused([entry(box="tools/schematic/build_hands.py")], r"box: .* is the script cmd runs; drop box")
+        self.assertRefused([entry(box="jmri/build/schematic/build_hands.py")], r"box: .* is the script cmd runs; drop box")
 
     def test_a_writer_comes_before_its_readers(self):
         later = {"domain": None, "label": None, "desc": None}  # a second step in one box takes the first's text
@@ -230,14 +230,14 @@ class Manifest(unittest.TestCase):
                 domain=None,
                 label=None,
                 desc=None,
-                cmd=["python3", "tools/schematic/build_hands.py", "--x"],
+                cmd=["python3", "jmri/build/schematic/build_hands.py", "--x"],
             ),
         )
         self.assertEqual(
             M.panel_lines(steps),
             [
-                "step a 1 --check python3 tools/schematic/build_hands.py",
-                "guard g 0 python3 tools/schematic/build_hands.py --x",
+                "step a 1 --check python3 jmri/build/schematic/build_hands.py",
+                "guard g 0 python3 jmri/build/schematic/build_hands.py --x",
             ],
         )
 
@@ -331,7 +331,7 @@ class DryRun(unittest.TestCase):
         ):
             with self.subTest(name):
                 code, out, ran = self.run_script(fail=script)
-                self.assertEqual((code, ran[-1].split()[0]), (1, f"tools/schematic/{script}"), out)
+                self.assertEqual((code, ran[-1].split()[0]), (1, f"jmri/build/schematic/{script}"), out)
                 self.assertEqual(len(ran), NAMES.index(name) + 1)
                 self.assertIn(f"stopped: {name} only checks and it failed; later steps read the files it checks", out)
                 self.assertNotIn("writes", out)
@@ -351,7 +351,7 @@ class DryRun(unittest.TestCase):
             ("empty", "jobs panels listed no step; no step ran"),
             (
                 "junk",
-                'printed "stop hands 1 --check python3 tools/schematic/build_hands.py", not a step line; no step ran',
+                'printed "stop hands 1 --check python3 jmri/build/schematic/build_hands.py", not a step line; no step ran',
             ),
             ("nocmd", 'printed "step hands 1 --check python3", with no command; no step ran'),
         ):
@@ -573,7 +573,7 @@ class StaleMastsCsv(unittest.TestCase):
         code, out, ran = self.run_script()
         self.assertEqual(code, 1, out)
         self.assertIn("differs from masts.csv", out)
-        self.assertIn("run tools/schematic/build_masts.py, then tools/schematic/build_tables.py", out)
+        self.assertIn("run jmri/build/schematic/build_masts.py, then jmri/build/schematic/build_tables.py", out)
         self.assertIn("stopped: signals-sync only checks and it failed; later steps read the files it checks", out)
         self.assertEqual(len(ran), NAMES.index("signals-sync"), ran)  # nothing after it ran
 

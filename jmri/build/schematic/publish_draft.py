@@ -27,7 +27,7 @@ Main is where this branch left origin/main (`git merge-base HEAD origin/main`). 
 brings it in; it also stops if git fails to read a file there. --check and --preview never need it.
 The station map pages are drawn from this sheet, so publishing then copies the title block's revision and date to
 them with hartlib.ops.map_revision (which rebuilds www/data/crew.json from the crew master), and --check fails while any of them differs.
-After a commit that changes the drawing, run tools/schematic/evolution.py.
+After a commit that changes the drawing, run jmri/build/schematic/evolution.py.
 
 The plugin's solved-sheet cache (SCHEMATIC_CACHE, default <main checkout>/.cache/hart/schematic, shared by every worktree; HART_CACHE_DIR moves the base; a folder only this user can open)
 is on for the plugin commands this runs and for solved_sheet(), the one way build_layout_le.py, build_cats_panel.py
@@ -71,7 +71,7 @@ INPUTS = [("staging.json", "staging"), ("main.json", "main_upper")]  # graph, la
 hartlib.root.use("tools/ops")  # screenshot.py is a script, not a package: import it by folder
 from screenshot import ChromeMissing, find_chrome  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import host_screen  # noqa: E402
 
 # the plugin's title box (it grows for a long title line), drawn after the drawing itself
@@ -128,7 +128,7 @@ def main_base() -> str:
             )
         raise PublishError(
             f"`git merge-base HEAD origin/main` failed ({why}), so the revision cannot be counted from "
-            f"main; nothing written. {fix}, then run `python3 tools/schematic/publish_draft.py` again"
+            f"main; nothing written. {fix}, then run `python3 jmri/build/schematic/publish_draft.py` again"
         )
     return base
 
@@ -147,7 +147,7 @@ def on_main(path: Path) -> str | None:
             f"git could not read {rel} at {base} ({r.stderr.strip() or f'exit {r.returncode}'}), so "
             "the drawing cannot be compared with main; the files this run changed are put back. Run "
             "`git fsck` if git names a missing or corrupt object, then "
-            "`python3 tools/schematic/publish_draft.py` again"
+            "`python3 jmri/build/schematic/publish_draft.py` again"
         )
     return r.stdout
 

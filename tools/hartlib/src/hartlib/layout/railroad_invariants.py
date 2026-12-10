@@ -580,7 +580,7 @@ def _mast_place_problems(rr: Railroad, r: dict, cps: Mapping[str, Interlocking])
 def _tables(rr: Railroad) -> list[str]:
     """tables.xml holds the fact files' devices: every staging switch's turnout and the blocks of its legs
     (switches.csv), and every mast of masts.csv on the system name the file gives it. The rows of the device master, every level's, are held to their beans by
-    tools/schematic/check_device_master.py (check_tables)."""
+    jmri/build/schematic/check_device_master.py (check_tables)."""
     t, bad = rr.tables, []
     for sw in rr.switches.values():
         if sw.turnout not in t.turnouts:

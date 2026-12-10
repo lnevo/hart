@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Bring the signal heads and masts in tables.xml in line with masts.csv (build_masts.py), every level alike.
 
-    python3 tools/schematic/sync_signals.py --check                 # exit 1 if tables.xml differs
-    python3 tools/schematic/sync_signals.py --tables OTHER.xml      # edit another tables file
+    python3 jmri/build/schematic/sync_signals.py --check                 # exit 1 if tables.xml differs
+    python3 jmri/build/schematic/sync_signals.py --tables OTHER.xml      # edit another tables file
 
-tables.xml is generated since R9c (ADR-029): tools/schematic/build_tables.py writes its heads and masts from
+tables.xml is generated since R9c (ADR-029): jmri/build/schematic/build_tables.py writes its heads and masts from
 the device master (staging's beans) and the Layout Editor build (main and upper's), so this script only checks it and
 refuses to write it (hartlib.layout.tables_build.refuse_generated).
 
@@ -31,7 +31,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft  # noqa: E402,F401  puts hartlib on the path
 import le_tables  # noqa: E402  place
 from hartlib.layout import devices, level_masts  # noqa: E402
@@ -191,7 +191,7 @@ def main(argv=None) -> int:
         if changed:
             print(
                 f"{core_paths.rel(args.tables)} differs from {level_masts.PATH.name}: {changed}; tables.xml is generated: "
-                "run tools/schematic/build_masts.py, then tools/schematic/build_tables.py",
+                "run jmri/build/schematic/build_masts.py, then jmri/build/schematic/build_tables.py",
                 file=sys.stderr,
             )
             return 1

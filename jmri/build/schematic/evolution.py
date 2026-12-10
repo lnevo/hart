@@ -9,7 +9,7 @@ history is read, so run it from the branch that has the drawing commit:
 frames that already exist are kept, new ones are added, and the GIF is rebuilt. macOS only (renders
 the SVG with Chrome, or sips when Chrome is not installed); needs Pillow, which the repo's root .venv has:
 
-    .venv/bin/python tools/schematic/evolution.py
+    .venv/bin/python jmri/build/schematic/evolution.py
 
 When Chrome is installed but makes no image, the run stops with EvolutionError on purpose: it no longer falls back
 to sips without a word, since that silently put a blurrier frame among the sharp ones. Install or fix Chrome, or

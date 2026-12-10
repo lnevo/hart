@@ -11,7 +11,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.core import paths  # noqa: E402
 
-AUDIT = paths.REPO_ROOT / "tools/schematic/audit_reads.py"
+AUDIT = paths.REPO_ROOT / "jmri/build/schematic/audit_reads.py"
 
 # why: sys.__stdout__ is None only when the process starts with fd 1 closed; setting it to None stands in for that.
 NO_STDOUT = """

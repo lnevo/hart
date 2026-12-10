@@ -9,7 +9,7 @@
 
     python3 -m hartlib.layout.railroad check [--upto LAYER]    # tools/check.sh runs it
 
-Some of these files are written by the panel builders (tools/schematic/build_panels.sh runs them in order), so the
+Some of these files are written by the panel builders (jmri/build/schematic/build_panels.sh runs them in order), so the
 facts come in layers, in the order the pipeline makes them. A Railroad built `upto` a layer refuses (LayerError) to
 read a later one: build_device_map.py loads upto="inputs", because it writes the device map, and so never reads a
 stale copy of its own output. Each file is read the first time it is asked for, once.

@@ -8,7 +8,7 @@ The workbook is a view: nobody edits it. It is written from scratch from
   The device master           every level's turnouts, feedback, heads, masts and detectors, with the
                                                ports in their wiring text. Staging's are written from wiring.csv (the
                                                physical wiring source, as JMRI has it wired), main and upper's by
-                                               tools/schematic/build_device_map.py's rule (a draft) but for the rows
+                                               jmri/build/schematic/build_device_map.py's rule (a draft) but for the rows
                                                wiring.csv lists.
   jmri/layouts/hart/data/wiring.csv            the fascia buttons and relays (no JMRI device).
   jmri/layouts/hart/data/schematic/lcos_nodes.csv   every node, its level and area.

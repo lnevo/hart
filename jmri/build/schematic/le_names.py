@@ -18,7 +18,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402,F401  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 from hartlib.layout import coordinator, drawing_keys, railroad  # noqa: E402
 from hartlib.core import paths  # noqa: E402
@@ -101,7 +101,7 @@ def runs(band: Mapping[str, Any], skip: Iterable[str] = ()) -> list[Run]:
 
 def staging_lengths(names: Mapping[str, Any], plan_inches: Mapping[str, float] | None = None) -> dict[str, float]:
     """{block: inches} of every staging block the schematic draws, from block_lengths.csv's plan_in (the AnyRail plan
-    5.3c, tools/schematic/plan_lengths.py): the plugin cuts a track of several blocks at their
+    5.3c, jmri/build/schematic/plan_lengths.py): the plugin cuts a track of several blocks at their
     plan shares (the Scale track ends in OS Switch 7, which is drawn its turnout's length). BuildError on a drawn
     block with no plan length."""
     plan_inches = plan_lengths() if plan_inches is None else plan_inches
@@ -439,7 +439,7 @@ def level_names(
     if no_length:
         raise BuildError(
             f"block_lengths.csv has no plan length for main and upper blocks {no_length}: run "
-            "python3 tools/schematic/plan_lengths.py"
+            "python3 jmri/build/schematic/plan_lengths.py"
         )
     return LevelNames(out, {b: plan[b] * MM_PER_INCH for b in drawn})
 

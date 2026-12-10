@@ -1,6 +1,6 @@
 """check_approved.py [--check] [key ...]  |  check_approved.py --approve (key ... | --all)
 
-Check the owner-approved built outputs against their fingerprints (tools/schematic/approval.py): the three-level
+Check the owner-approved built outputs against their fingerprints (jmri/build/schematic/approval.py): the three-level
 "HART Railroad" Layout Editor panel in tables.xml and the CATS desks. Exit 1 naming each output that drifted.
 --approve records outputs as approved, only the ones named (or all of them with --all); run it only after the owner
 has approved them. Keys: le-panel (the "HART Railroad" panel in tables.xml), cats-ctc, cats-abs. Checking with no
@@ -19,7 +19,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 
 import approval  # noqa: E402
 

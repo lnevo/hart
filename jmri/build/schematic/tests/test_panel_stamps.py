@@ -21,7 +21,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 
 import panel_stamps as ps  # noqa: E402
 
@@ -108,7 +108,7 @@ class StampTest(unittest.TestCase):
             "jmri/layouts/hart/data/switches.csv": "s\n",
             "jmri/layouts/hart/output/signal_head_plan.csv": "p\n",
             ".cache/hart/x.json": "c\n",
-            "tools/schematic/x.py": "code\n",
+            "jmri/build/schematic/x.py": "code\n",
         }.items():
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.root / rel).write_text(text)
@@ -174,7 +174,7 @@ class StampTest(unittest.TestCase):
     def test_miss_when_the_code_or_the_command_changes(self) -> None:
         self.record()
         self.assertFalse(self.current(cmd=["python3", "other.py"]))
-        (self.root / "tools/schematic/x.py").write_text("code2\n")
+        (self.root / "jmri/build/schematic/x.py").write_text("code2\n")
         self.assertFalse(self.current())
 
     def test_no_trace_or_a_short_one_records_nothing(self) -> None:
@@ -285,7 +285,7 @@ class BrokenManifestTest(unittest.TestCase):
             [
                 sys.executable,
                 "-c",
-                "import sys; sys.path.insert(0, 'tools/schematic'); "
+                "import sys; sys.path.insert(0, 'jmri/build/schematic'); "
                 "import panel_stamps as ps; print(ps._STEPS is None, 'pipeline_manifest' in sys.modules)",
             ],
             cwd=REPO,
@@ -314,9 +314,9 @@ class ShellTest(unittest.TestCase):
                 f"open({own!r}).read()\n"
                 f"open({str(self.log)!r}, 'a').write({cmd[1]!r} + ' ' + ' '.join(sys.argv[1:]) + '\\n')\n"
             )
-        (self.root / "tools/schematic").mkdir(parents=True, exist_ok=True)
-        shutil.copy(REPO / "tools/schematic/build_panels.sh", self.root / "tools/schematic/build_panels.sh")
-        shutil.copy(REPO / "tools/schematic/panel_stamps.py", self.root / "tools/schematic/panel_stamps.py")
+        (self.root / "jmri/build/schematic").mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / "jmri/build/schematic/build_panels.sh", self.root / "jmri/build/schematic/build_panels.sh")
+        shutil.copy(REPO / "jmri/build/schematic/panel_stamps.py", self.root / "jmri/build/schematic/panel_stamps.py")
         (self.root / "tools/pipeline").mkdir(parents=True, exist_ok=True)
         for f in (*ps._load_manifest().FILES, "tools/pipeline/panels.toml"):  # the step list: loader and parts
             shutil.copy(REPO / f, self.root / f)
@@ -364,7 +364,7 @@ class ShellTest(unittest.TestCase):
         self.log.touch()
         before = self.log.read_text().splitlines()
         r = subprocess.run(
-            ["bash", "tools/schematic/build_panels.sh", *args],
+            ["bash", "jmri/build/schematic/build_panels.sh", *args],
             cwd=self.root,
             capture_output=True,
             text=True,
@@ -403,7 +403,7 @@ class ShellTest(unittest.TestCase):
         self.assertEqual([n for n in steps if f"{n}: current, skipped" not in out], ["masts"], out)
 
     def test_a_step_with_an_untraceable_subprocess_always_runs(self) -> None:
-        hands = self.root / "tools/schematic/build_hands.py"
+        hands = self.root / "jmri/build/schematic/build_hands.py"
         hands.write_text(hands.read_text() + "import subprocess\nsubprocess.run(['sh', '-c', 'true'])\n")
         out, _ = self.run_panels()
         self.assertIn("hands: not stamped: ran sh", out)
@@ -424,9 +424,9 @@ class ShellTest(unittest.TestCase):
         self.assertTrue(all("--check" in l for l in again))
 
     def test_a_step_that_printed_skipped_is_never_stamped(self) -> None:
-        (self.root / "tools/schematic/build_hands.py").write_text(
+        (self.root / "jmri/build/schematic/build_hands.py").write_text(
             "import sys\nprint('SKIPPED hands check: no plugin')\n"
-            f"open({str(self.log)!r}, 'a').write('tools/schematic/build_hands.py\\n')\n"
+            f"open({str(self.log)!r}, 'a').write('jmri/build/schematic/build_hands.py\\n')\n"
         )
         out, first = self.run_panels()
         self.assertIn("hands: printed SKIPPED, no stamp", out)
@@ -460,10 +460,10 @@ class ShellTest(unittest.TestCase):
 
     def test_a_failed_step_forgets_its_stamp(self) -> None:
         self.run_panels()
-        hands = self.root / "tools/schematic/build_hands.py"
+        hands = self.root / "jmri/build/schematic/build_hands.py"
         hands.write_text("raise SystemExit(1)\n")
         r = subprocess.run(
-            ["bash", "tools/schematic/build_panels.sh"], cwd=self.root, capture_output=True, text=True, env=self.env
+            ["bash", "jmri/build/schematic/build_panels.sh"], cwd=self.root, capture_output=True, text=True, env=self.env
         )
         self.assertEqual(r.returncode, 1)
         self.assertIn("hands: FAILED", r.stdout)
@@ -471,7 +471,7 @@ class ShellTest(unittest.TestCase):
 
 
 class AuditTest(unittest.TestCase):
-    """Each step run once under two hooks: tools/schematic/audit_reads.py (in the process) and the trace hook. Every
+    """Each step run once under two hooks: jmri/build/schematic/audit_reads.py (in the process) and the trace hook. Every
     repo file the audit sees read or found absent and every folder it sees listed must be in the trace's read set, so
     the stamp misses nothing the step's own process touches; the trace also covers its Python children."""
 
@@ -480,18 +480,18 @@ class AuditTest(unittest.TestCase):
             script = Path(tmp) / "step.py"
             script.write_text(
                 "import atexit, os\n"
-                f"open({str(REPO / 'tools/schematic/audit_reads.py')!r}).read()\n"
+                f"open({str(REPO / 'jmri/build/schematic/audit_reads.py')!r}).read()\n"
                 "atexit.register(os._exit, 0)\n"
             )
             r = subprocess.run(
-                [sys.executable, str(REPO / "tools/schematic/audit_reads.py"), str(script)],
+                [sys.executable, str(REPO / "jmri/build/schematic/audit_reads.py"), str(script)],
                 cwd=REPO,
                 capture_output=True,
                 text=True,
                 env=child_env(os.environ),
             )
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("R tools/schematic/audit_reads.py", r.stdout.splitlines())
+        self.assertIn("R jmri/build/schematic/audit_reads.py", r.stdout.splitlines())
 
     def test_the_trace_holds_every_read_the_audit_sees(self) -> None:
         try:
@@ -517,7 +517,7 @@ class AuditTest(unittest.TestCase):
                     PYTHONPATH=ps.traced.HOOK_DIR,
                 )  # imports read their source
                 r = subprocess.run(
-                    [sys.executable, str(REPO / "tools/schematic/audit_reads.py"), *cmd[1:], "--check"],
+                    [sys.executable, str(REPO / "jmri/build/schematic/audit_reads.py"), *cmd[1:], "--check"],
                     cwd=REPO,
                     capture_output=True,
                     text=True,

@@ -13,7 +13,7 @@ byte it changes:
 - staging's beans are the same made with or without the other levels, but for the helix blocks' sensor.
 
 A change to a main or upper bean that a PR means to make (a listed tables.xml diff) rewrites the fixture with
-    python3 tools/schematic/tests/test_bean_goldens.py --write
+    python3 jmri/build/schematic/tests/test_bean_goldens.py --write
 and the PR shows the fixture's diff. What JMRI or discovery derives (block paths, Signal Mast Logic, the
 intermediateSignal property) is left out: those change on a rediscovery, not in the bean process."""
 
@@ -33,7 +33,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import le_tables as lt  # noqa: E402
 from hartlib.layout import block_lengths, railroad, startup_logixng  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
@@ -43,7 +43,7 @@ from hartlib.layout import devices, level_devices  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "main_upper_beans.txt"
-WRITE = "python3 tools/schematic/tests/test_bean_goldens.py --write"
+WRITE = "python3 jmri/build/schematic/tests/test_bean_goldens.py --write"
 DERIVED = ("path", "properties")  # block paths (PanelPro) and mast properties (discovery): not a bean process's
 LOGIXNG = ("LogixNG", "ConditionalNG", "DigitalMany", "ActionSensor", "ActionTurnout")
 LEVELS = level_devices.LEVELS

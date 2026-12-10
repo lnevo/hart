@@ -2,7 +2,7 @@
 for every level.
 
 A turnout or block row of the device master lists the pieces of the solved schematic it holds in `trial_name`, in the
-switch-and-leg grammar every level shares (tools/schematic/staging_device_map.py: "Switch 101A", "OS Switch 7",
+switch-and-leg grammar every level shares (jmri/build/schematic/staging_device_map.py: "Switch 101A", "OS Switch 7",
 "OS 7 A-13C", "Track 1B-3A 1/2", "Track 107B-107C #1"). `read` turns those cells into {drawing key: (level, device
 ID)}, the master's key (hartlib.layout.devices.KEY: an ID is unique on its level), and the row a key names is the merged
 view's (hartlib.layout.devices.load: the generated file with the owner's cells over it), so a name read here is the name

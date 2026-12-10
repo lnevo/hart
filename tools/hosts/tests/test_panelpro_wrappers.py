@@ -163,7 +163,7 @@ class Sandbox:
         traininfo.mkdir(parents=True)
         (traininfo / "train1.xml").write_text("<traininfo/>", encoding="utf-8")
         # build_tables.py stands in for the generator (run_sml_discover.sh): it logs its arguments
-        stub = self.root / "tools/schematic/build_tables.py"
+        stub = self.root / "jmri/build/schematic/build_tables.py"
         stub.parent.mkdir(parents=True)
         stub.write_text(
             "import os, sys\nopen(sys.argv[0] + '.log', 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
@@ -179,7 +179,7 @@ class Sandbox:
         )
         # check_approved.py stands in for the approval check (run_sml_discover.sh): it logs its arguments and passes
         # unless FAKE_UNAPPROVED is set
-        approved = self.root / "tools/schematic/check_approved.py"
+        approved = self.root / "jmri/build/schematic/check_approved.py"
         approved.write_text(
             "import os, sys\nopen(sys.argv[0] + '.log', 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
             "sys.exit(1 if os.environ.get('FAKE_UNAPPROVED') else 0)\n",
@@ -364,7 +364,7 @@ class StartupScriptsOff(WrapperCase):
         env = self.box.env(FAKE_MODE="marker", FAKE_MARKER_FROM="HART_SML_DISCOVER_MARKER")
         done = self.box.run("run_sml_discover.sh", env)
         self.assertEqual(0, done.returncode, done.stderr)
-        calls = (self.box.root / "tools/schematic/build_tables.py.log").read_text().splitlines()
+        calls = (self.box.root / "jmri/build/schematic/build_tables.py.log").read_text().splitlines()
         self.assertEqual("--discovery-base", calls[0])
         self.assertEqual("--base-hash", calls[1])
         self.assertTrue(calls[2].startswith("--discovered-from "), calls)
@@ -387,7 +387,7 @@ class StartupScriptsOff(WrapperCase):
         self.assertIn("not the one the owner approved; discovery not run", done.stderr)
         self.assertIn("HART_TABLES_REVIEW=1", done.stderr)
         self.assertFalse((self.box.state / "launch_arg").exists(), "PanelPro must not start")
-        log = (self.box.root / "tools/schematic/check_approved.py.log").read_text().splitlines()
+        log = (self.box.root / "jmri/build/schematic/check_approved.py.log").read_text().splitlines()
         self.assertEqual(["le-panel"], log)
         self.assert_restored()
         env = self.box.env(
@@ -413,7 +413,7 @@ class StartupScriptsOff(WrapperCase):
         done = self.box.run("run_sml_discover.sh", self.box.env())  # PanelPro quits with no marker
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertIn("tables.xml is now the discovery base", done.stderr)
-        self.assertIn("python3 tools/schematic/build_tables.py", done.stderr)
+        self.assertIn("python3 jmri/build/schematic/build_tables.py", done.stderr)
         self.assert_restored()
 
     def test_nx_defaults_paint_only(self) -> None:
@@ -561,7 +561,7 @@ class SmokeTestNames(unittest.TestCase):
 
         src = (ROOT / SCRIPTS / "panelpro_smoke_test.py").read_text(encoding="utf-8")
         got = dict(re.findall(r'^(LEVEL_\w+_PREFIX) = "([^"]+)"', src, re.M))
-        builder = (ROOT / "tools/schematic/le_common.py").read_text(encoding="utf-8")
+        builder = (ROOT / "jmri/build/schematic/le_common.py").read_text(encoding="utf-8")
         self.assertEqual(
             got,
             {

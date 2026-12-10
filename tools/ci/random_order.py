@@ -29,7 +29,7 @@ SUITES = (
     "jmri/layouts/hart/scripts/tests",
     "tools/hosts/tests",
     "tools/audit/tests",
-    "tools/schematic/tests",
+    "jmri/build/schematic/tests",
     "jmri/scripts/tests",
     "cats/scripts/tests",
     "docs/wiring/scripts/tests",

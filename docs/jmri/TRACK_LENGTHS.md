@@ -11,7 +11,7 @@ distances and train length checks. JMRI stores them in millimetres in the block
 (`./tools/check.sh` runs it).
 
 **Plan in** is the block's length in the AnyRail plan 5.3c, written by
-`tools/schematic/plan_lengths.py` into `block_lengths.csv`: a track block's run between the turnout ends,
+`jmri/build/schematic/plan_lengths.py` into `block_lengths.csv`: a track block's run between the turnout ends,
 an OS block its turnout's product length from the points to the frog end. The
 schematic, the Layout Editor panel and the signal rules use it alone.
 **Measured in** is the timed length (`source` `timed`: the block's timed share of

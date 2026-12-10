@@ -268,9 +268,9 @@ def audit_sml(
     )
     if generated and not found:
         # a cut-over candidate (ADR-029): the generator's base and the panel, no logic; the released tables.xml
-        # takes the discovered logic (tools/schematic/build_tables.py, data/schematic/discovered_sml.xml)
+        # takes the discovered logic (jmri/build/schematic/build_tables.py, data/schematic/discovered_sml.xml)
         audit.warn(
-            f"the generated panel's tables hold no Signal Mast Logic: tools/schematic/build_tables.py adds "
+            f"the generated panel's tables hold no Signal Mast Logic: jmri/build/schematic/build_tables.py adds "
             f"the discovered logic (expect {want})"
         )
     elif before and sorted(destinations) == sorted(carried) and (auto, manual, unknown) == (len(carried), 0, 0):

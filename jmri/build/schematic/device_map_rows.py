@@ -27,7 +27,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 from map_error import MapError  # noqa: E402
 import publish_draft  # noqa: E402,F401  puts tools/hartlib/src on the path, so this module imports on its own
 from hartlib.layout import device_ids, devices, level_devices  # noqa: E402

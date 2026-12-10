@@ -13,7 +13,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests")
+hartlib.root.use("jmri/build/schematic/tests")
 
 import repo_read_only as rro  # noqa: E402
 

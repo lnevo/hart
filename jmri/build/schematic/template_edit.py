@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Edit what PanelPro owns in tables.xml, in the template (data/tables_template.xml), then rebuild tables.xml.
 
-    python3 tools/schematic/template_edit.py list [memory|sensor|clock|setting|logixng]
-    python3 tools/schematic/template_edit.py memory add IMNAME --user-name "Name" [--comment "Text"]
-    python3 tools/schematic/template_edit.py memory set IMNAME [--user-name "Name"] [--comment "Text"]
-    python3 tools/schematic/template_edit.py memory remove IMNAME
-    python3 tools/schematic/template_edit.py clock set rate=2.0 startrunning=no ...
-    python3 tools/schematic/template_edit.py setting set blockrouting=no logicdelay=500 blockspeed=Normal
+    python3 jmri/build/schematic/template_edit.py list [memory|sensor|clock|setting|logixng]
+    python3 jmri/build/schematic/template_edit.py memory add IMNAME --user-name "Name" [--comment "Text"]
+    python3 jmri/build/schematic/template_edit.py memory set IMNAME [--user-name "Name"] [--comment "Text"]
+    python3 jmri/build/schematic/template_edit.py memory remove IMNAME
+    python3 jmri/build/schematic/template_edit.py clock set rate=2.0 startrunning=no ...
+    python3 jmri/build/schematic/template_edit.py setting set blockrouting=no logicdelay=500 blockspeed=Normal
 
 For a one-line memory, clock or manager setting, use this instead of PanelPro, Store, make tables-pull and
 split_store.py (ADR-029). Each edit is checked, written through hartlib.layout.tables (the bytes JMRI writes), and followed by

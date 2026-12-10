@@ -1,4 +1,4 @@
-"""tools/schematic/publish_draft.py: the --check stamp and the revision base (wiki/projects/code-sweep.md)."""
+"""jmri/build/schematic/publish_draft.py: the --check stamp and the revision base (wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 
@@ -280,7 +280,7 @@ class MainBase(unittest.TestCase):
             message = str(stop.exception)
             self.assertIn("git could not read docs/ops/x.svg at abc123", message)
             self.assertIn(next(iter(answers.values()))[2] or "exit 1", message)
-            self.assertIn("`python3 tools/schematic/publish_draft.py` again", message)
+            self.assertIn("`python3 jmri/build/schematic/publish_draft.py` again", message)
 
     def test_a_failed_merge_base_stops_and_names_the_fix(self) -> None:
         failures = {
@@ -306,7 +306,7 @@ class MainBase(unittest.TestCase):
             self.assertIn("`git merge-base HEAD origin/main` failed", message)
             self.assertIn(fix, message)  # the step that fits this failure
             self.assertEqual(message.count("run `git fetch"), 1 if "fetch" in fix else 0)
-            self.assertIn("then run `python3 tools/schematic/publish_draft.py` again", message)
+            self.assertIn("then run `python3 jmri/build/schematic/publish_draft.py` again", message)
             self.assertIn("nothing written", message)
             self.assertEqual({c[0] for c in calls}, {"merge-base", "rev-parse"})  # never falls back to HEAD
             self.assertIn(result[2] or f"exit {result[0]}", message)  # git's own reason, when it gave one

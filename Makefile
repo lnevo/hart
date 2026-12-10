@@ -163,11 +163,11 @@ timings:  ## Summarize the local step-timings log (make panels, check.sh) into d
 	python3 tools/pipeline/timings.py summarize
 
 wiring-freeze:  ## Freeze a main or upper control point's wiring into wiring.csv once it is wired: make wiring-freeze CP="CP 107"
-	python3 tools/schematic/freeze_wiring.py --cp "$(CP)"
-	python3 tools/schematic/build_device_map.py --check
+	python3 jmri/build/schematic/freeze_wiring.py --cp "$(CP)"
+	python3 jmri/build/schematic/build_device_map.py --check
 
 desks:  ## Rebuild the CATS desks (generated from the schematic)
-	python3 tools/schematic/build_cats_panel.py
+	python3 jmri/build/schematic/build_cats_panel.py
 
 panelpro-test:  ## Load tables.xml in real PanelPro on this Mac; holds a heavy slot
 	python3 tools/agent/capacity.py heavy -- ./jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh
@@ -208,10 +208,10 @@ map:  ## Build the pipeline map pages to view locally (not committed, ADR-036): 
 site-data:  ## Build every file the site build makes instead of committing (ADR-036) into www/ for the local preview: the map page and the generated JSON (serve_portal.py does this at start)
 	python3 www/scripts/site_views.py
 
-tables-pull:  ## Keep a Mac PanelPro Store in media/pulled-stores in the main checkout for tools/schematic/split_store.py (tables.xml is generated)
+tables-pull:  ## Keep a Mac PanelPro Store in media/pulled-stores in the main checkout for jmri/build/schematic/split_store.py (tables.xml is generated)
 	./jmri/scripts/pull_tables.sh
 
-tables-pull-pi:  ## Keep a Pi PanelPro Store in media/pulled-stores in the main checkout for tools/schematic/split_store.py (tables.xml is generated)
+tables-pull-pi:  ## Keep a Pi PanelPro Store in media/pulled-stores in the main checkout for jmri/build/schematic/split_store.py (tables.xml is generated)
 	./jmri/scripts/pull_tables_pi.sh
 
 ops-pull:  ## Bring Pi Operations Pro session state into the repo

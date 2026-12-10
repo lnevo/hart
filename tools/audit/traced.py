@@ -1,6 +1,6 @@
 """Traced stamps: record what a step's Python processes really read, and skip the step while all of that is unchanged.
 
-Used by tools/schematic/panel_stamps.py (the make panels steps), like a compiler's depfile. tools/check.sh keeps no
+Used by jmri/build/schematic/panel_stamps.py (the make panels steps), like a compiler's depfile. tools/check.sh keeps no
 stamps (ADR-037, amendment of 2026-12-04). Two halves:
 
 Capture. A runner sets HART_TRACE_LOG=<file> and puts tools/audit/trace_hook on PYTHONPATH; its sitecustomize calls

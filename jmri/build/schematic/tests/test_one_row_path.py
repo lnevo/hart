@@ -18,7 +18,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_read_only.py
 
 import build_device_map as bdm  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402

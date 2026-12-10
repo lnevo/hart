@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Build the Layout Editor panel of all three levels that looks like the schematic (C3, ADR-023).
 
-    python3 tools/schematic/build_layout_le.py                    # build in memory and print what the panel holds
-    python3 tools/schematic/build_layout_le.py --levels staging   # the same for staging drawn alone
+    python3 jmri/build/schematic/build_layout_le.py                    # build in memory and print what the panel holds
+    python3 jmri/build/schematic/build_layout_le.py --levels staging   # the same for staging drawn alone
 
-The build is a library: tools/schematic/build_tables.py calls build(levels="all", as_live=True) and writes
+The build is a library: jmri/build/schematic/build_tables.py calls build(levels="all", as_live=True) and writes
 jmri/layouts/hart/output/tables.xml from it. This command writes no file. The trial copies beside the tables
 (output/trial/tables_cutover.xml and tables_cutover_staging.xml), their fingerprints and the staging guard are
 retired: the live panel is approved, and approval.py's `le-panel` fingerprint of the
@@ -45,7 +45,7 @@ stock discovery in a sandbox (jmri/layouts/hart/parked/README.md).
 
 The tables it builds on (ADR-029, R9c): the generator's base (hartlib.layout.tables_build.base), the template
 (data/tables_template.xml) with every level's beans of the device master, never the live
-tables.xml, which is an output (tools/schematic/build_tables.py writes it from this build, the discovered Signal Mast
+tables.xml, which is an output (jmri/build/schematic/build_tables.py writes it from this build, the discovered Signal Mast
 Logic and the template). The base holds no panel and no Signal Mast Logic; the build adds no bean, only the panel after
 the template's sections, once it has checked that every name the panel binds is a bean of the base (check_bound) and
 that the main and upper blocks drawn are numbered as block_numbering.csv says (check_level_blocks).
@@ -82,7 +82,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import panel_items  # noqa: E402  the panel's fixed items and attributes (panel_items.json)
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging device map
@@ -503,7 +503,7 @@ def run(argv: Sequence[str] | None, cached: contextlib.ExitStack) -> int:
     _, le_mod, _ = plugin()
     print(f"panel {TEMPLATE_PANEL!r}: {le_mod.summary(P)}")
     print(
-        f"  built on {BASE_NAME}; nothing written (tools/schematic/build_tables.py writes "
+        f"  built on {BASE_NAME}; nothing written (jmri/build/schematic/build_tables.py writes "
         f"{core_paths.rel(paths.REPO_TABLES_XML)})"
     )
     if isinstance(getattr(P, "parked_doc", None), ET.Element):

@@ -53,7 +53,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA
 from hartlib.layout import hand_lists, layer_files  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
@@ -193,7 +193,7 @@ def generated_keys(cps, stations) -> dict:
     over["control_points"] = {c.name: {"switches": list(c.switches), "code": c.code} for c in cps}
     over["station_tracks"] = {s.name: list(s.tracks) for s in stations if s.tracks is not None}
     over["_control_points"] = (
-        "Written by tools/schematic/build_staging_sets.py from stations.csv (stations, "
+        "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, "
         "station_tracks, and control_points: the desk areas, by desk_code); edit that "
         "file, not these keys."
     )
@@ -203,7 +203,7 @@ def generated_keys(cps, stations) -> dict:
 DETAIL_NOTE = (
     "Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations (stations.csv). "
     "South Yard covers the yard and the Barn (owner, 2026-11-14); West Yard pairs the hand map with Brick "
-    "and Plane; Princess is the hand map's Shenango. Written by tools/schematic/build_staging_sets.py from "
+    "and Plane; Princess is the hand map's Shenango. Written by jmri/build/schematic/build_staging_sets.py from "
     "sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key."
 )
 
@@ -260,7 +260,7 @@ def main(argv=None) -> int:
     stale = [p for p, text in want.items() if p.read_text(encoding="utf-8") != text]
     if args.check:
         for p in stale:
-            print(f"{p.name} is stale: run python3 tools/schematic/build_staging_sets.py", file=sys.stderr)
+            print(f"{p.name} is stale: run python3 jmri/build/schematic/build_staging_sets.py", file=sys.stderr)
         if not stale:
             print("staging stations, control points and sheets are current")
         return 1 if stale else 0

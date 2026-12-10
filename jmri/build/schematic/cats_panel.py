@@ -32,7 +32,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import plan_bands  # noqa: E402
 from hartlib.layout import devices, drawing_keys, level_devices, level_masts, paths  # noqa: E402

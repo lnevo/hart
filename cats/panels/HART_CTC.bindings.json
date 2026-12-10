@@ -12,7 +12,7 @@
    "why": "inside its switches' OS blocks on the desk (75.9 cm, too short at one cell per grid unit for a block)"
   }
  },
- "_note": "Written by tools/schematic/build_cats_panel.py from the railroad's facts; do not edit. Main and upper switches command their internal turnouts, their masts are bound and their blocks report their virtual occupancy sensors (IS:HART:C3:B:); a block's planned detector, a draft, is kept as _planned_occupied / _planned_unoccupied.",
+ "_note": "Written by jmri/build/schematic/build_cats_panel.py from the railroad's facts; do not edit. Main and upper switches command their internal turnouts, their masts are bound and their blocks report their virtual occupancy sensors (IS:HART:C3:B:); a block's planned detector, a draft, is kept as _planned_occupied / _planned_unoccupied.",
  "blocks": {
   "101B-111": {
    "discipline": "CTC",

@@ -18,7 +18,7 @@ import changed_kind  # noqa: E402
 FOLDERS = {
     "tools/audit/tests": "unit-guards",
     "tools/hosts/tests": "unit-hosts",
-    "tools/schematic/tests": "unit-schematic",
+    "jmri/build/schematic/tests": "unit-schematic",
     "jmri/layouts/hart/scripts/tests": "unit-jmri",
     "jmri/scripts/tests": "unit-jmri-scripts",
     "cats/scripts/tests": "unit-cats",
@@ -30,7 +30,7 @@ FOLDERS = {
     "www/scripts/tests": "unit-portal",
     "ops/hart-ops/tests": "unit-hart-ops",
 }
-PER_FILE = ("tools/audit/tests", "tools/hosts/tests", "tools/schematic/tests", "jmri/layouts/hart/scripts/tests")
+PER_FILE = ("tools/audit/tests", "tools/hosts/tests", "jmri/build/schematic/tests", "jmri/layouts/hart/scripts/tests")
 
 
 def jobs(root: Path = ROOT) -> dict[str, list[str]]:

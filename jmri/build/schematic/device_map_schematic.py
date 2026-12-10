@@ -24,7 +24,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import block_layer  # noqa: E402  the one block process for every level
 import device_map_inputs as inputs  # noqa: E402  read_pins, which this gives its tracks
 import le_common  # noqa: E402  band_key: the plugin's key for a band, which rotate_bands lists

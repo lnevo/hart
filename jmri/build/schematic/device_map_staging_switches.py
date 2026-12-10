@@ -21,7 +21,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 from map_error import MapError  # noqa: E402
 from device_map_inputs import CPS, NODES, STAGING_NAMES, WIRING, staging_nodes, wiring_rows  # noqa: E402  the readers
 from device_map_rows import SwitchSpec, Wired, owner_over, switch_device_rows  # noqa: E402  every level's row makers

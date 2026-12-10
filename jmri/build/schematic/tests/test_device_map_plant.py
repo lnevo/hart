@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import device_map_plant as plant  # noqa: E402
 import device_map_records as rec  # noqa: E402
 from device_map_rows import Device  # noqa: E402

@@ -1,5 +1,5 @@
 """Every level's signal masts: schematic/masts.csv, one row per mast with its `level` (the level is
-a column, never a file per level), written by tools/schematic/build_masts.py from the mast and head rows (every
+a column, never a file per level), written by jmri/build/schematic/build_masts.py from the mast and head rows (every
 level's build_device_map.py writes) of
 The device master: its reader (read) and the naming rules the file keeps.
 

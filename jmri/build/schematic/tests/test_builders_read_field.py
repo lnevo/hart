@@ -1,7 +1,7 @@
 """The builders take the owner's cells from devices_field.csv, never back from devices_generated.csv (ADR-029
 amendment, 2026-11-21).
 
-Under a Python audit hook (as tools/schematic/audit_reads.py runs a script), build_device_map's staging rows
+Under a Python audit hook (as jmri/build/schematic/audit_reads.py runs a script), build_device_map's staging rows
 (staging_rows, staging_wired_rows) and build_masts' owner's cells (field_rows, wiring_heads) open the generated file
 for no read at all; the one read-back each makes of its own output is its name memory (devices.allocated_names:
 part bean numbers, virtual mast ordinals), taken before the hook and passed in. Outside these, a builder reads the
@@ -22,7 +22,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
 import device_map_staging  # noqa: E402

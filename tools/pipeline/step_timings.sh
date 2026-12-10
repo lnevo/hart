@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by tools/check.sh and tools/schematic/build_panels.sh: one line per step run into the local timings log,
+# Sourced by tools/check.sh and jmri/build/schematic/build_panels.sh: one line per step run into the local timings log,
 # step-timings.tsv in the shared cache (hart_cache_dir: <main checkout>/.cache/hart, gitignored, so every worktree
 # appends to one log). tools/pipeline/timings.py summarize (make timings) turns it into docs/pipeline-map/timings.json.
 # Each line, tab-separated:

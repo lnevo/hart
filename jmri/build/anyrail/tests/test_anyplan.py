@@ -15,7 +15,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import le_common  # noqa: E402  the pinned schematic-maps plugin
 
 PLANS = Path.home() / "Documents/Layout"

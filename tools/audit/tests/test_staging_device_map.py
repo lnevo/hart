@@ -17,7 +17,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import check_device_master as cdm  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
 from hartlib.layout import devices  # noqa: E402

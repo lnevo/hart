@@ -16,7 +16,7 @@
 # reaches. A write stops at the first failure, since what follows reads that step's output (step) or the files it
 # checks (guard); --check runs every step and names each stale one.
 #
-# Each step also has a traced stamp (tools/schematic/panel_stamps.py, tools/audit/traced.py): a step runs under a hook
+# Each step also has a traced stamp (jmri/build/schematic/panel_stamps.py, tools/audit/traced.py): a step runs under a hook
 # that logs the repo files its Python processes read, probe and list; while all of those, its outputs, its code and the
 # plugin's commit are what its last successful run left, it prints "<name>: current, skipped" and does not run, so an
 # edit re-runs only the steps that read the file. A step that ran a program the hook cannot see records nothing and
@@ -74,7 +74,7 @@ for line in "${STEP_LINES[@]}"; do
   case "${w[2]:-x}" in *[!0-9]*) manifest_stop "manifest.py printed \"$line\", not a step line" ;; esac
   [ ${#w[@]} -ge $((w[2] + 5)) ] || manifest_stop "manifest.py printed \"$line\", with no command"
 done
-STAMPS=(python3 tools/schematic/panel_stamps.py)
+STAMPS=(python3 jmri/build/schematic/panel_stamps.py)
 # No stamps while HART_TABLES is set or the plugin is off its pin: nothing is skipped and nothing recorded (said once).
 why=$("${STAMPS[@]}" unstampable) && unstamped=0 || unstamped=1
 if [ "$unstamped" -eq 1 ]; then
@@ -95,7 +95,7 @@ traced() {
     PYTHONPATH="$PWD/tools/audit/trace_hook${PYTHONPATH:+:$PYTHONPATH}" "$@"
 }
 # run_step STOP KIND NAME CMD...: KIND is "stamped" for a step (skipped while its stamp is the last successful run's,
-# tools/schematic/panel_stamps.py; --full ignores the stamps) and "guard" for a check that always runs.
+# jmri/build/schematic/panel_stamps.py; --full ignores the stamps) and "guard" for a check that always runs.
 run_step() {
   local stop=$1 kind=$2 name=$3 start=$SECONDS
   shift 3

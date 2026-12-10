@@ -10,7 +10,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 
 import mast_rule as mr  # noqa: E402
 from map_error import MapError  # noqa: E402

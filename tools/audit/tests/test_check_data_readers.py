@@ -186,7 +186,7 @@ class Problems(unittest.TestCase):
             "jmri/layouts/hart/scripts/layout_facts.py",
             "docs/wiring/scripts/write_inventory.py",
             "jmri/scripts/check_hart_phase02.py",
-            "tools/schematic/mast_rule.py",
+            "jmri/build/schematic/mast_rule.py",
             # data review R7b moved these onto hartlib.ops.operations' readers and paths
             "tools/audit/check_train_symbols.py",
             "www/scripts/check_fleet_gallery.py",
@@ -197,7 +197,7 @@ class Problems(unittest.TestCase):
             with self.subTest(path):
                 self.assertNotIn(path, CDR.ALLOWED)
         self.assertEqual(set(CDR.ALLOWED["jmri/layouts/hart/scripts/speedmatch/analyze.py"]), {"block_lengths.csv"})
-        self.assertEqual(set(CDR.ALLOWED["tools/schematic/build_main_route.py"]), {"main.json", "staging.json"})
+        self.assertEqual(set(CDR.ALLOWED["jmri/build/schematic/build_main_route.py"]), {"main.json", "staging.json"})
 
 
 class Repo(unittest.TestCase):

@@ -15,7 +15,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 
 import panel_stamps  # noqa: E402
 
@@ -23,7 +23,7 @@ M = panel_stamps._load_manifest()
 REAL_PANELS = M.PANELS.read_text(encoding="utf-8")
 ANCHOR = (
     '[[step]]\nname = "panels"\nrunner = "check"\ngroup = "static"\n'
-    'cmd = ["bash", "tools/schematic/build_panels.sh", "--check"]\n'
+    'cmd = ["bash", "jmri/build/schematic/build_panels.sh", "--check"]\n'
 )
 OTHER = '[[step]]\nname = "a"\nrunner = "check"\ngroup = "static"\ncmd = ["python3", "tools/a.py"]\n'
 
@@ -58,7 +58,7 @@ class ManifestTest(unittest.TestCase):
                     set(d.patterns), {e.path for e in (*s.inputs, *s.outputs)} | {g for _, gs in s.programs for g in gs}
                 )
         self.assertIn("jmri/layouts/hart/data/switches.csv", jobs["panels-hands"][0].patterns)
-        self.assertEqual(jobs["panels-tables"][0].script, "tools/schematic/build_tables.py")
+        self.assertEqual(jobs["panels-tables"][0].script, "jmri/build/schematic/build_tables.py")
 
     def test_a_job_name_that_is_also_a_check_is_refused(self) -> None:
         self.checks.write_text(OTHER.replace('name = "a"', 'name = "panels-hands"') + ANCHOR)

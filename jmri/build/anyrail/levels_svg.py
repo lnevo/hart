@@ -45,17 +45,17 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.layout import railroad_facts  # noqa: E402
 
-SCHEMATIC_TOOLS = hartlib.root.REPO_ROOT / "tools/schematic"
+SCHEMATIC_TOOLS = hartlib.root.REPO_ROOT / "jmri/build/schematic"
 
 Level = Literal["staging", "main", "upper"]
 LEVELS: tuple[Level, Level, Level] = ("staging", "main", "upper")  # lowest to highest
 
 
 def le_common() -> types.ModuleType:
-    """tools/schematic/le_common.py, which finds the pinned schematic-maps plugin. Imported only when the plan is read,
+    """jmri/build/schematic/le_common.py, which finds the pinned schematic-maps plugin. Imported only when the plan is read,
     so levels_page.py (which imports this file for switch_key) never loads the Layout Editor build's modules."""
     if str(SCHEMATIC_TOOLS) not in sys.path:
-        hartlib.root.use("tools/schematic")
+        hartlib.root.use("jmri/build/schematic")
     return importlib.import_module("le_common")
 
 

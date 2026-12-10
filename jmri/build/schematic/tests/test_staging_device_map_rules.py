@@ -13,7 +13,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import staging_device_map as sdm  # noqa: E402
 import staging_mast_rows as smr  # noqa: E402
 import staging_records  # noqa: E402

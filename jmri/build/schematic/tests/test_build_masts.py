@@ -21,7 +21,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_read_only.py
 
 import build_masts as bsm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
@@ -120,8 +120,8 @@ class Cli(unittest.TestCase):
         self.assertEqual(
             err.splitlines(),
             [
-                "masts.csv is stale: run python3 tools/schematic/build_masts.py",
-                "missing.csv is stale: run python3 tools/schematic/build_masts.py",
+                "masts.csv is stale: run python3 jmri/build/schematic/build_masts.py",
+                "missing.csv is stale: run python3 jmri/build/schematic/build_masts.py",
             ],
         )
         self.assertEqual(self.stale.read_text(encoding="utf-8"), "mast\nold\n")
@@ -273,7 +273,7 @@ class CommittedData(RepoReadOnly, unittest.TestCase):
         """build() stops when build_device_map.py's rows are not the rule's now (current)."""
         master = [r.cells() for r in devices.load(bsm.device_files())]
         some = [r for r in master if r["level"] == "1" and r["layer"] == "mast"][:1]
-        with self.assertRaisesRegex(bsm.RuleError, "run tools/schematic/build_device_map.py first"):
+        with self.assertRaisesRegex(bsm.RuleError, "run jmri/build/schematic/build_device_map.py first"):
             bsm.current(master, [r | {"user_name": "Mast 99L"} for r in some])
 
     def test_an_anchor_mast_on_any_level_protects_an_os_block(self):

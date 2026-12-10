@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <DOCUMENT VERSION="3.1">
-  <!-- Frozen from the hand-wired CATS desk cats/panels/HART_CTC.xml on 2026-11-15 (CATS cut-over). tools/schematic/build_cats_panel.py copies these elements into the generated desks, in this order, so it reads no hand-wired desk. FONTDEFINITION: the keys the plugin does not write (the plugin's own keys keep its values). TRACKPLAN: the publication plate on row 1, right of the staging title, for the CTC desk (the ABS desk says DS-ABS and ABS DIGICON). Edit here. -->
+  <!-- Frozen from the hand-wired CATS desk cats/panels/HART_CTC.xml on 2026-11-15 (CATS cut-over). jmri/build/schematic/build_cats_panel.py copies these elements into the generated desks, in this order, so it reads no hand-wired desk. FONTDEFINITION: the keys the plugin does not write (the plugin's own keys keep its values). TRACKPLAN: the publication plate on row 1, right of the staging title, for the CTC desk (the ABS desk says DS-ABS and ABS DIGICON). Edit here. -->
   <FONTDEFINITION FONTKEY="FONT_LABEL" FONTNAME="Grid Labels" FONTCOLOR="-1" FONTSIZE="11" FONTSTYLE="PLAIN" />
   <FONTDEFINITION FONTKEY="FONT_TRAIN" FONTNAME="Train Identities" FONTCOLOR="-1" FONTSIZE="11" FONTSTYLE="PLAIN" />
   <FONTDEFINITION FONTKEY="ONCALL" FONTNAME="On Call Train" FONTCOLOR="-4144960" FONTSIZE="11" FONTSTYLE="PLAIN" />

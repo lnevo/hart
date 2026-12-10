@@ -1,6 +1,6 @@
 ---
 name: data-lane
-description: Builds one ADR-039 data-masters lane (a master file, its sidecar, its readers and checks) outside tools/schematic/ and tools/hartlib/. Use for data-masters work on ops/, cats/data/, www/data/ and docs/data/. Give it one lane; it always runs in a worktree.
+description: Builds one ADR-039 data-masters lane (a master file, its sidecar, its readers and checks) outside jmri/build/schematic/ and tools/hartlib/. Use for data-masters work on ops/, cats/data/, www/data/ and docs/data/. Give it one lane; it always runs in a worktree.
 model: opus
 maxTurns: 200
 isolation: worktree
@@ -15,7 +15,7 @@ hooks:
 
 You build one lane of ADR-039 (data masters in git). Read `wiki/decisions/ADR-039-data-masters-in-git.md`, your lane's row on `wiki/projects/data-masters.md`, `docs/data/README.md`, `docs/data/sidecars.md` and `docs/data/entities.csv` first, then only what the job needs. `python3 tools/ops/pipeline_query.py node <path>` shows what writes, reads or sits downstream of a file; find every reader and writer before you change a file.
 
-Scope: the files your lane's row names, plus their sidecars, readers and tests. Another lane may be working at the same time; stay inside your row. A lane that changes `tools/schematic/`, `tools/hartlib/` or the CATS builders goes to `schematic-builder` instead.
+Scope: the files your lane's row names, plus their sidecars, readers and tests. Another lane may be working at the same time; stay inside your row. A lane that changes `jmri/build/schematic/`, `tools/hartlib/` or the CATS builders goes to `schematic-builder` instead.
 
 Rules:
 - One master per kind of record. A copy is built from the master or checked against it. A spreadsheet, a deck or a site JSON is never a master.

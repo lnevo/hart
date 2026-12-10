@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The device master's rules on every level, and its rows against tables.xml and the schematic.
 
-    python3 tools/schematic/check_device_master.py --check   # exit 1 unless the device master holds its rules
+    python3 jmri/build/schematic/check_device_master.py --check   # exit 1 unless the device master holds its rules
 
 `make panels` (its device-master step) and tools/check.sh run it. Every rule is one rule for every level of
 the device master (staging, main, upper: hartlib.layout.devices); where a rule reads a file only one level has, it is that file's
@@ -60,7 +60,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import device_map_slots  # noqa: E402
 import le_common as lc  # noqa: E402  the plugin
 from map_error import MapError  # noqa: E402

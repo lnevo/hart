@@ -1,4 +1,4 @@
-"""Approval fingerprints for the built panels the owner approved (shared by tools/schematic/check_approved.py).
+"""Approval fingerprints for the built panels the owner approved (shared by jmri/build/schematic/check_approved.py).
 
 A fingerprint is one line per element: its sha256 (attributes sorted, layout whitespace dropped) and what it is. The
 first line is the root's own attributes, the last the whole document's hash.
@@ -75,7 +75,7 @@ VIEW_ATTRS = frozenset(
 )
 # Elements whose children are fingerprinted one by one (a desk keeps nearly everything in one TRACKPLAN).
 EXPAND = frozenset({"TRACKPLAN"})
-REAPPROVE = "python3 tools/schematic/check_approved.py --approve"
+REAPPROVE = "python3 jmri/build/schematic/check_approved.py --approve"
 
 
 class ApprovalError(Exception):
@@ -227,7 +227,7 @@ def load_root(out: Output) -> ET.Element:
 def note_for(out: Output, date: str) -> str:
     return (
         f"# {out.what[0].upper()}{out.what[1:]} ({core_paths.rel(out.source)}) as approved by the owner on {date}\n"
-        "# (recorded by tools/schematic/check_approved.py --approve; checked by ./tools/check.sh and make panels\n"
+        "# (recorded by jmri/build/schematic/check_approved.py --approve; checked by ./tools/check.sh and make panels\n"
         "# CHECK=1). One line per element, in order: its sha256 (attributes sorted, layout whitespace dropped, the\n"
         "# editor's window and view attributes left out) and what it is; the first line is the root's own\n"
         "# attributes, the last the whole document's hash.\n"

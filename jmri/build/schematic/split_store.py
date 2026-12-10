@@ -3,9 +3,9 @@
 archive/history/wiki/projects/project-health-handoff.md, "R9d redesign"). make tables-pull-pi and tables-pull keep the Store and
 name this command; run it in a task worktree (make wt TOPIC=...).
 
-    python3 tools/schematic/split_store.py STORE                   # the report: what is kept, reviewed, dropped
-    python3 tools/schematic/split_store.py STORE --show D1         # one item as a diff (repo against Store)
-    python3 tools/schematic/split_store.py STORE --apply --plan FP [--merge D1,C2] [--drop K3]
+    python3 jmri/build/schematic/split_store.py STORE                   # the report: what is kept, reviewed, dropped
+    python3 jmri/build/schematic/split_store.py STORE --show D1         # one item as a diff (repo against Store)
+    python3 jmri/build/schematic/split_store.py STORE --apply --plan FP [--merge D1,C2] [--drop K3]
 
 The report lists every item the owner changed (hartlib.layout.store_split): KEPT items go into the template, CLASH and
 DEVICE items wait for the owner's merge or drop (the agent asks in chat, in batches), DROPPED items are the build's
@@ -54,7 +54,7 @@ DEVICES = devices.FIELD  # devices_field.csv: the owner's file, the one device f
 SPLITS = ROOT / "jmri/layouts/hart/data/store_splits.csv"
 SPLIT_COLUMNS = ("store_sha256", "host", "store_file", "base", "plan", "split_date")
 WRITES = (TEMPLATE, DEVICES, TABLES, SPLITS)
-BUILD = ROOT / "tools/schematic/build_tables.py"
+BUILD = ROOT / "jmri/build/schematic/build_tables.py"
 
 
 class Stop(Exception):
@@ -309,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.apply:
             print("\n".join(ss.report(p, verbose=args.verbose)))
             print(
-                f"\nApply: python3 tools/schematic/split_store.py {args.store} --apply --plan {p.fingerprint}"
+                f"\nApply: python3 jmri/build/schematic/split_store.py {args.store} --apply --plan {p.fingerprint}"
                 " --merge <C and D ids> [--drop <K ids>]"
             )
             return 0

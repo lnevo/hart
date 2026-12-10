@@ -5,7 +5,7 @@ against the block lengths in output/tables.xml.
     export_track_lengths.py            # write the document
     export_track_lengths.py --check    # exit 1 on drift between the two, or a stale document
 
-tables.xml is generated (ADR-029): tools/schematic/build_tables.py writes the operating lengths into it, and this
+tables.xml is generated (ADR-029): jmri/build/schematic/build_tables.py writes the operating lengths into it, and this
 script only reads it.
 
 The two CSVs are the record (hartlib.layout.block_lengths): each block's AnyRail plan 5.3c length (block_lengths.csv) and,
@@ -89,7 +89,7 @@ distances and train length checks. JMRI stores them in millimetres in the block
 (`./tools/check.sh` runs it).
 
 **Plan in** is the block's length in the AnyRail plan 5.3c, written by
-`tools/schematic/plan_lengths.py` into `block_lengths.csv`: a track block's run between the turnout ends,
+`jmri/build/schematic/plan_lengths.py` into `block_lengths.csv`: a track block's run between the turnout ends,
 an OS block its turnout's product length from the points to the frog end. The
 schematic, the Layout Editor panel and the signal rules use it alone.
 **Measured in** is the timed length (`source` `timed`: the block's timed share of
@@ -120,7 +120,7 @@ def drift(rows: Mapping[str, block_lengths.Block], operating: Mapping[str, float
         if v is None or abs(v - inches * MM) > TOLERANCE_MM:
             bad.append(
                 f"{name}: operating length {inches * MM:.1f} mm, tables {v}; run "
-                "python3 tools/schematic/build_tables.py"
+                "python3 jmri/build/schematic/build_tables.py"
             )
     bad += [f"{k}: in tables.xml ({v} mm) but not in CSV" for k, v in tl.items() if k not in rows]
     if not DOC.exists() or DOC.read_text(encoding="utf-8") != text:

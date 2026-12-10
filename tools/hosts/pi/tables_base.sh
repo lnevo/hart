@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs on the host a Store is pulled from (the Pi over ssh, the Mac in place). Names what the host's tables.xml was
-# before the owner's PanelPro session, so the split (tools/schematic/split_store.py) compares the Store with that
+# before the owner's PanelPro session, so the split (jmri/build/schematic/split_store.py) compares the Store with that
 # base. It reads the same two references as unpulled_changes.sh, and the newer counts:
 #   deploy SHA COMMIT    what the last deploy shipped (tables_sha256 and commit in cats/deploy_stamp.txt)
 #   store SHA            a hash in .tables_deployed.sha256, newer than the stamp and not its hash: a Store an earlier

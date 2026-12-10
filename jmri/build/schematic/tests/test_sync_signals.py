@@ -22,7 +22,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_read_only.py
 
 import sync_signals as sss  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
@@ -521,7 +521,7 @@ class Cli(unittest.TestCase):
         self.assertIn("'logics removed': 3", err)
         self.assertNotIn("masts kept", err)
         self.assertIn(
-            "run tools/schematic/build_masts.py, then tools/schematic/build_tables.py", err
+            "run jmri/build/schematic/build_masts.py, then jmri/build/schematic/build_tables.py", err
         )  # tables.xml is generated: sync_signals.py only checks
         self.assertEqual(self.tables.read_bytes(), before)
         self.assertEqual(self.tables.stat().st_mtime_ns, stat.st_mtime_ns)

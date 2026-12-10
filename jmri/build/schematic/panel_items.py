@@ -45,7 +45,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 
 import pi_dialog  # noqa: E402  the Pi's Dialog widths, for a member placed by its right edge
 from hartlib.layout import hand_lists  # noqa: E402  the items file's reader (read_panel_items)
@@ -369,7 +369,7 @@ def status_rows(data: dict, lamps_path: Path = LAMPS) -> list[dict]:
 
 
 def main(argv=None) -> int:
-    """python3 tools/schematic/panel_items.py [--check]: write the status beans' rows of the device master (and the files it
+    """python3 jmri/build/schematic/panel_items.py [--check]: write the status beans' rows of the device master (and the files it
     generates), or, with --check, exit 1 when they are not as the items file gives them."""
     import argparse
     import sys
@@ -387,7 +387,7 @@ def main(argv=None) -> int:
     stale = [p for p, text in want.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
     if args.check:
         for p in stale:
-            print(devices.stale_message(p, files, "tools/schematic/panel_items.py"), file=sys.stderr)
+            print(devices.stale_message(p, files, "jmri/build/schematic/panel_items.py"), file=sys.stderr)
         return 1 if stale else 0
     for p in devices.write_all(files, want):
         print(f"wrote {p.name}")

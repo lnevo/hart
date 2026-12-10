@@ -30,7 +30,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and hartlib paths
 from hartlib.layout import railroad  # noqa: E402  the plan overrides and switches.csv, read and checked once
 
@@ -150,7 +150,7 @@ def main(argv: list[str]) -> int:
         return 1
     if "--check" in argv:
         if OUT.read_text(encoding="utf-8") != text:
-            print(f"{OUT.relative_to(pd.REPO)}: its plan hands are out of date: run tools/schematic/build_hands.py")
+            print(f"{OUT.relative_to(pd.REPO)}: its plan hands are out of date: run jmri/build/schematic/build_hands.py")
             return 1
         print("switches.csv plan hands up to date")
         return 0

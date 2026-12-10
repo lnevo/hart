@@ -2,9 +2,9 @@
 """masts.csv, every level's signal masts, the level a column, from the device master's
 mast and head rows.
 
-    python3 tools/schematic/build_masts.py           # write masts.csv
-    python3 tools/schematic/build_masts.py --check   # exit 1 if it is stale
-    python3 tools/schematic/build_masts.py --show    # print staging's masts by the rule, write nothing
+    python3 jmri/build/schematic/build_masts.py           # write masts.csv
+    python3 jmri/build/schematic/build_masts.py --check   # exit 1 if it is stale
+    python3 jmri/build/schematic/build_masts.py --show    # print staging's masts by the rule, write nothing
 
 When the plugin submodule is not checked out or not at its pinned commit, --check prints SKIPPED and exits 0 (1 with
 SCHEMATIC_REQUIRED=1, set in CI), as the other schematic checks do; a write or --show names the fault and exits 2.
@@ -38,7 +38,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402  staging's masts by the rule
 from map_error import MapError  # noqa: E402
@@ -350,7 +350,7 @@ def current(master: Iterable[MasterCells], made: Iterable[MasterCells]) -> None:
         diff = sorted(set(have) ^ set(want))[:4]
         raise RuleError(
             f"{DEVICE_MAP.name}'s staging masts are not the ones the rule places now ({diff}): run "
-            "tools/schematic/build_device_map.py first"
+            "jmri/build/schematic/build_device_map.py first"
         )
 
 
@@ -409,7 +409,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stale = [p for p, text in want.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
     if args.check:
         for p in stale:
-            print(devices.stale_message(p, device_files(), f"tools/schematic/{WRITER}"), file=sys.stderr)
+            print(devices.stale_message(p, device_files(), f"jmri/build/schematic/{WRITER}"), file=sys.stderr)
         return 1 if stale else 0
     for p in stale:
         p.write_text(want[p], encoding="utf-8")

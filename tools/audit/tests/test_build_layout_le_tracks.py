@@ -189,7 +189,7 @@ class LoopAndCrossover(unittest.TestCase):
 
 
 class LevelMasts(unittest.TestCase):
-    """masts.csv's main and upper rows (build_masts.py; tools/schematic/tests/test_masts_file.py holds the file to the
+    """masts.csv's main and upper rows (build_masts.py; jmri/build/schematic/tests/test_masts_file.py holds the file to the
     device map) and how the build takes them."""
 
     def test_the_rows_the_build_adds(self) -> None:
