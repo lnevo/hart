@@ -311,9 +311,9 @@ class SessionLines(unittest.TestCase):
         self.assertEqual(N.tree_names(text), {"r", "main", "x"})
 
     def test_the_worktree_list_runs_with_a_short_timeout_and_other_calls_keep_the_long_one(self) -> None:
-        seen: list[Any] = []
-        N.listed_trees(self.where.checkout, lambda args, **kw: seen.append(kw.get("timeout")) or done())
-        self.assertEqual(seen, [N.LIST_TIMEOUT])
+        list_run = mock.Mock(return_value=done())
+        N.listed_trees(self.where.checkout, list_run)
+        self.assertEqual(list_run.call_args.kwargs["timeout"], N.LIST_TIMEOUT)
         with mock.patch.object(N.subprocess, "run", return_value=done()) as run:
             N.run_cmd(["git"])
             N.run_cmd(["git"], timeout=1)
