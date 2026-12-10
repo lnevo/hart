@@ -72,7 +72,7 @@ class PullCase(unittest.TestCase):
         for tool in ("scp", "ssh"):
             (self.bin / tool).chmod(0o755)
 
-    def run_pull(self, script: str) -> subprocess.CompletedProcess:
+    def run_pull(self, script: str, **extra: str) -> subprocess.CompletedProcess:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("HART_", "_hart"))}
         env.update(
             HOME=str(self.home),
@@ -80,6 +80,7 @@ class PullCase(unittest.TestCase):
             HART_ENV_FILE=str(self.tmp / "none.env"),
             HART_PI_SSH="pi.example.invalid",
             HART_PI_USERFILES=str(self.pi_uf),
+            **extra,
         )
         return subprocess.run(
             ["bash", str(self.root / SCRIPTS[script])],
@@ -239,6 +240,22 @@ class PiPull(PullCase):
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("Nothing to pull", done.stdout)
         self.assertEqual([], self.pulled())
+
+    def test_the_kept_path_goes_to_the_gates_marker_file(self) -> None:
+        (self.pi_uf / "tables.xml").write_text(STORE, encoding="utf-8")
+        self.stamp(self.pi_uf, sha(GENERATED))
+        marker = self.tmp / "kept"
+        done = self.run_pull("pull_tables_pi.sh", HART_KEPT_FILE=str(marker))
+        self.assertEqual(0, done.returncode, done.stderr)
+        [saved] = self.pulled()
+        self.assertEqual(str(saved), marker.read_text(encoding="utf-8").strip())
+
+    def test_nothing_kept_writes_no_marker(self) -> None:
+        (self.pi_uf / "tables.xml").write_text(STORE, encoding="utf-8")
+        (self.pi_uf / ".tables_deployed.sha256").write_text(sha(STORE) + "\n", encoding="utf-8")
+        marker = self.tmp / "kept"
+        self.assertEqual(0, self.run_pull("pull_tables_pi.sh", HART_KEPT_FILE=str(marker)).returncode)
+        self.assertFalse(marker.exists())
 
     def test_an_earlier_pull_is_the_base(self) -> None:
         """A pull from before R9d recorded its Store as taken (.tables_deployed.sha256, newer than the stamp): that

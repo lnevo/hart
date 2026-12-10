@@ -41,6 +41,9 @@ reusable_ops_pull_worktree() {
 # HART_AUTOPULL_QUIT, HART_AUTOPULL_TABLES, HART_AUTOPULL_OPS, HART_AUTOPULL_ROSTER (script), HART_AUTOPULL_NEWWT
 # (prints the new worktree's path), HART_AUTOPULL_RMWT (removes it: path, topic), HART_AUTOPULL_WT_DIR (where
 # ops-pull-* live), HART_AUTOPULL_FROM_MAIN (1/0).
+# The Store pull writes the kept Store's path to HART_KEPT_FILE, a temp file the gate makes and reads (never the pull's
+# wording); it writes nothing when it kept nothing. gate.sh's exit trap removes the file if the run dies first.
+AUTOPULL_KEPT_FILE=""   # that temp file while the Store pull runs
 AUTOPULL_TARGET=""   # the checkout the Operations and roster pulls write into, once autopull_target chose it
 AUTOPULL_TOPIC=""    # the new worktree's topic, when autopull_target made one
 
@@ -105,9 +108,10 @@ autopull_pi_changes() {
   local unpulled="$1" out saved kept="" failed="" rc
   echo "The Pi has changes that a deploy would replace; saving them first (HART_NO_AUTOPULL=1 only stops)."
   if grep -qx tables <<<"$unpulled"; then
-    if out="$(bash "${HART_AUTOPULL_TABLES:-$ROOT/jmri/scripts/pull_tables_pi.sh}" 2>&1)"; then
+    AUTOPULL_KEPT_FILE="$(mktemp "${TMPDIR:-/tmp}/hart-kept.XXXXXX")"
+    if out="$(HART_KEPT_FILE="$AUTOPULL_KEPT_FILE" bash "${HART_AUTOPULL_TABLES:-$ROOT/jmri/scripts/pull_tables_pi.sh}" 2>&1)"; then
       echo "$out"
-      saved="$(sed -n "s/^Pulled: the Pi.s Store is kept as \(.*\) (outside every checkout).*/\1/p" <<<"$out" | head -1)"
+      saved="$(head -n 1 "$AUTOPULL_KEPT_FILE")"   # the path the pull wrote there (HART_KEPT_FILE); empty when it kept nothing
       if [[ -n "$saved" ]]; then
         kept+="kept the Pi's Store as $saved; split it (python3 tools/schematic/split_store.py $saved), merge, then deploy"$'\n'
       else
@@ -117,6 +121,8 @@ autopull_pi_changes() {
       echo "$out" >&2
       failed+="the pull of the Pi's Store failed; nothing was kept for it"$'\n'
     fi
+    rm -f "$AUTOPULL_KEPT_FILE"
+    AUTOPULL_KEPT_FILE=""
   fi
   if grep -qx ops <<<"$unpulled"; then
     if ! bash "${HART_AUTOPULL_QUIT:-$ROOT/tools/hosts/pi_quit_panelpro.sh}" --for-deploy; then
