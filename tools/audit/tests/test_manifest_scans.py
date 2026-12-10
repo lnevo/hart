@@ -53,6 +53,9 @@ SCANS = {
     "py-sizes": lambda: load("check_py_sizes", "tools/audit/check_py_sizes.py").SCAN_GLOBS,
     "colour-literals": lambda: load("check_colour_literals", "tools/audit/check_colour_literals.py").SCAN_GLOBS,
     "action-pins": lambda: load("check_action_pins", "tools/audit/check_action_pins.py").SCAN_GLOBS,
+    "hartlib-not-installed": lambda: (
+        load("check_hartlib_not_installed", "tools/audit/check_hartlib_not_installed.py").SCAN_GLOBS
+    ),
     # its scripts, then the CSV masters it reads the railroad's names from (hartlib.hand_tables.master_files)
     "hand-tables": lambda: (lambda m: (*m.SCAN_GLOBS, *m.hand_tables.master_files()))(
         load("check_hand_tables", "tools/audit/check_hand_tables.py")
