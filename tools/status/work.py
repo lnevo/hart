@@ -140,8 +140,9 @@ def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
 
 
 def what_column(head: str) -> int:
-    names = [plain(c).lower() for c in CELL.split(head.strip("|"))]
-    return next((names.index(n) for n in WHAT_COLUMNS if n in names), 0)
+    names = [plain(c).lower().strip() for c in CELL.split(head.strip("|"))]
+    # why: platform-modularity's Lanes table names the column "Work and files"
+    return next((i for w in WHAT_COLUMNS for i, n in enumerate(names) if n == w or n.startswith(w + " ")), 0)
 
 
 def lane_whats(text: str) -> dict[str, str]:
@@ -491,7 +492,7 @@ class ProjectBuilder:
         ln = lane_in(p, own[1])
         ln.started = ln.started or ev["at"]
         ln.updated = ev["at"]
-        # why: the first description logged wins over the page row
+        # why: the first description logged is kept for a lane the page has no row for
         if ev.get("what") and (p.id, ln.id) not in self.logged:
             self.logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
         if ev["kind"] in ("lane", "worktree"):
@@ -528,7 +529,8 @@ class ProjectBuilder:
                 p.waits = close_rules.waits_on(page, summary.owner_questions(page))
             whats = lane_whats(self.pages.get(p.id) or self.archived.get(p.id, ""))
             for ln in p.lanes:
-                ln.what = self.logged.get((p.id, ln.id)) or lane_what(whats, ln.id)
+                # why: the page row wins; a side branch's WHAT= logged on a lane must not replace it
+                ln.what = lane_what(whats, ln.id) or self.logged.get((p.id, ln.id), "")
             p.timeline.sort(key=lambda e: e["at"])
             p.lanes.sort(key=lambda ln: ln.started or "~")
         return sorted(
