@@ -107,7 +107,7 @@ def load_wiring_head_comments(path: Path | None = None, head_plan: Path | None =
     Match by public head name, not packed IH. The wiring plan lists wired heads
     only (ADR-024); staging's other heads are internal names and get no port comment.
     """
-    from hartlib import wiring
+    from hartlib.layout import wiring
 
     csv_path = path or WIRING
     singles = load_fitted_single_heads(head_plan)

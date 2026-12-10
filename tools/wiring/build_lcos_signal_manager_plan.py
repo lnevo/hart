@@ -32,7 +32,7 @@ from hartlib import devices, paths  # noqa: E402
 ROOT = paths.REPO_ROOT
 LCOS = ROOT / "docs/wiring/lcos"
 PLAN = LCOS / "lcos_signal_manager_config_plan.xlsx"
-from hartlib import wiring  # noqa: E402  the wired heads (wiring.csv)
+from hartlib.layout import wiring  # noqa: E402  the wired heads (wiring.csv)
 
 LOGIC = LCOS / "lcos_signal_logic.csv"
 NOTES = LCOS / "lcos_signal_plan_notes.csv"

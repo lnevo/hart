@@ -47,13 +47,15 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, NamedTuple, get_args
 
-from . import lcos_nodes, paths
-from .device_ids import HEAD_PLACES
-from .levels import Level, parse_level
-from .railroad_facts import STAGING_LEVEL, FactsError
+from . import lcos_nodes
+
+from .. import paths
+from ..device_ids import HEAD_PLACES
+from ..levels import Level, parse_level
+from ..railroad_facts import STAGING_LEVEL, FactsError
 
 if TYPE_CHECKING:
-    from . import devices as devices_mod
+    from .. import devices as devices_mod
 
 PATH = paths.WIRING
 COLUMNS = [
@@ -202,7 +204,7 @@ def spare_detector_id(node_id: str, index: int) -> str:
 def names_beside(path: Path) -> Mapping[tuple[str, str], str]:
     """The name store's {(level, id): user name} for the wiring file `path`: the device master beside it (a test's
     copy puts devices_generated.csv and devices_field.csv there), else the repo's."""
-    from . import devices
+    from .. import devices
 
     data = Path(path).parent
     return devices.user_names(devices.Files.under(data) if (data / devices.GENERATED_FILE).is_file() else None)
@@ -352,7 +354,7 @@ def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
     the rule's), in the device master's order. `files` (a hartlib.devices.Files): the device master to read, default
     the repo's. FactsError on such a row whose wiring text is not a head's, or whose jmri_name is not the LCOS head
     that text gives."""
-    from . import devices
+    from .. import devices
 
     rows = list(devices.load(files))
     masts = {(r.level_cell, r.id): r.user_name for r in rows if r.layer == "mast"}
@@ -409,7 +411,7 @@ def digicon_rows(path: Path | None = None, files: devices_mod.Files | None = Non
     (Approach) and G (Clear) in that order. A head named "Head <mast> Top" or "Bottom" is its mast's top (T) or bottom
     (B) disc; a head with neither is the mast's one disc (S), its lamps "Head <mast> R". board_location is the node's
     place in lcos_nodes.csv ("West - Staging"). FactsError on a head whose name is not "Head <mast>[ Top| Bottom]"."""
-    from . import devices
+    from .. import devices
 
     level_name = {1: "Staging", 2: "Main", 3: "Upper"}
     place = {n.node: f"{n.area} - {level_name[n.level]}" for n in lcos_nodes.read_lcos_nodes(lcos_nodes.PATH)}

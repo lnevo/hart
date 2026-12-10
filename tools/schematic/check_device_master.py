@@ -70,7 +70,6 @@ import staging_device_map as sdm  # noqa: E402  staging's rows, band and mast fi
 from hartlib import (  # noqa: E402
     devices,
     layer_files,
-    lcos_routes,
     level_devices,
     level_masts,
     paths,
@@ -78,6 +77,7 @@ from hartlib import (  # noqa: E402
     railroad_invariants,
     tables,
 )
+from hartlib.layout import lcos_routes  # noqa: E402
 
 DEVICE_MAP = sdm.DEVICE_MAP
 STATIONS = sdm.STATIONS  # staging's control points: the desk areas of its stations

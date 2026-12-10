@@ -165,12 +165,11 @@ from hartlib import (  # noqa: E402,F401  facts, the master
     device_schema,
     device_writes,
     devices,
-    head_lamps,
     layer_files,
     level_masts,
     railroad,
-    wiring,
 )
+from hartlib.layout import head_lamps, wiring  # noqa: E402,F401
 from hartlib.core.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
     CPS,

@@ -29,8 +29,8 @@ from hartlib import (  # noqa: E402
     tables_build,
     tables_sections,
     track_names,
-    wiring,
 )
+from hartlib.layout import wiring  # noqa: E402
 from hartlib.core import errors, files  # noqa: E402
 
 

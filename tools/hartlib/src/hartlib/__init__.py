@@ -14,7 +14,7 @@ import sys
 from collections.abc import Sequence
 from types import ModuleType
 
-__all__ = ["cats", "control", "core", "names", "ops", "parked", "paths", "railroad", "tables"]
+__all__ = ["cats", "control", "core", "layout", "names", "ops", "parked", "paths", "railroad", "tables"]
 
 MOVED = {
     "hartlib.errors": "hartlib.core.errors",
@@ -28,6 +28,11 @@ MOVED = {
     "hartlib.hosts": "hartlib.control.hosts",
     "hartlib.jmri_profile": "hartlib.control.jmri_profile",
     "hartlib.sml_qa": "hartlib.control.sml_qa",
+    "hartlib.wiring": "hartlib.layout.wiring",
+    "hartlib.wiring_rows": "hartlib.layout.wiring_rows",
+    "hartlib.lcos_nodes": "hartlib.layout.lcos_nodes",
+    "hartlib.lcos_routes": "hartlib.layout.lcos_routes",
+    "hartlib.head_lamps": "hartlib.layout.head_lamps",
 }
 
 
