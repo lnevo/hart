@@ -342,7 +342,7 @@ class HostCopy(Files):
             shutil.copy2(SRC / "hartlib" / name, dest / name)
         tables = self.write("tables.xml", TABLES)
         code = (
-            "import sys; sys.path.insert(0, sys.argv[1]); from hartlib import jmri_profile; "
+            "import sys; sys.path.insert(0, sys.argv[1]); from hartlib.control import jmri_profile; "
             "print(sorted(jmri_profile.panel_sizes(sys.argv[2])))"
         )
         done = subprocess.run(

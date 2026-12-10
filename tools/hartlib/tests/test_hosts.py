@@ -133,15 +133,15 @@ class StandaloneTest(unittest.TestCase):
         import shutil
         import subprocess
 
-        src = Path(hosts.__file__).parent
+        src = Path(hosts.__file__).parent.parent
         with tempfile.TemporaryDirectory() as d:
             pkg = Path(d) / "hartlib"
-            pkg.mkdir()
-            for name in ("__init__.py", "hosts.py"):
+            (pkg / "control").mkdir(parents=True)
+            for name in ("__init__.py", "control/__init__.py", "control/hosts.py"):
                 shutil.copy(src / name, pkg / name)
             env = {k: v for k, v in os.environ.items() if k not in ("HART_ENV_FILE", "HART_REPO_ROOT")}
             code = (
-                "from hartlib import hosts\n"
+                "from hartlib.control import hosts\n"
                 "print(hosts.mqtt_broker({'HART_MQTT_BROKER': 'set.example.invalid'}, {}))\n"
                 "hosts.mqtt_broker({}, {})\n"
             )

@@ -25,7 +25,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
-DEFAULTS_FILE = Path(__file__).resolve().parents[4] / "env" / "defaults.env"
+DEFAULTS_FILE = Path(__file__).resolve().parent.parent.parent.parent.parent / "env" / "defaults.env"
 
 BROKER_VARS = ("HART_MQTT_BROKER", "MQTT_HOST", "HART_MQTT_HOST")
 PORT_VARS = ("HART_MQTT_PORT",)
