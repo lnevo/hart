@@ -22,3 +22,6 @@ b6c06cbe3c4abeae93f6a4bb48041db23169ad9d
 
 # W4 5a: references to tools/anyrail rewritten to jmri/build/anyrail
 56ecec977cdb452e1f135d2a79ed19b34428772b
+
+# W4 5b: references to tools/schematic rewritten to jmri/build/schematic
+ce62598f13ccadb5673bcef669a4a43678fdd3fb
