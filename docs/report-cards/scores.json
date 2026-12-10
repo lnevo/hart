@@ -16,18 +16,19 @@
         {"date": "2026-12-07", "value": 9.167, "label": "after the process reset (P-L0 to P-L51)"},
         {"date": "2026-12-08", "value": 9.217, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)"},
         {"date": "2026-12-08", "value": 9.305, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}},
-        {"date": "2026-12-09", "value": 9.399, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}}
+        {"date": "2026-12-09", "value": 9.399, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
+        {"date": "2026-12-10", "value": 9.487, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}}
       ],
       "table": {
-        "columns": ["Area", "8 Dec", "9 Dec", "Measured at 08f569383"],
+        "columns": ["Area", "8 Dec", "9 Dec", "10 Dec", "Measured at 44e91d551"],
         "rows": [
-          ["Knowledge and decisions", 10.0, 10.0, "broken_md_links 0 (10.0), stale_project_pages 0 (10.0)"],
-          ["AI instructions", 9.34, 9.34, "root_agents_words 500 (9.5), rulings_judgment_share 36.4% (9.2)"],
-          ["Workflow", 9.56, 9.79, "ci_fail_share 0.0% (10.0), ci_median_green_minutes 4.3 (9.4), reverts_per_100_merges 0 (10.0)"],
-          ["Verification", 8.64, 8.66, "tested_share 65.6% (7.6), test_functions_per_kloc 55.4 (9.8)"],
-          ["Organization", 9.62, 9.62, "files_over_1000_lines 0 (10.0), c_and_d_share 3.5% (9.2)"],
-          ["Subagents", 8.67, 8.68, "general_purpose_share 4.2% (10.0), stops_per_100_launches 4.5 (7.4)"],
-          ["Privacy and security", "", 9.7, "dependabot_open_alerts 2 (8.5), secret_scanning_open_alerts 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"]
+          ["Knowledge and decisions", 10.0, 10.0, 10.0, "broken_md_links 0 (10.0), stale_project_pages 0 (10.0)"],
+          ["AI instructions", 9.34, 9.34, 9.41, "root_agents_words 487 (9.6), rulings_judgment_share 35.1% (9.2)"],
+          ["Workflow", 9.56, 9.79, 9.15, "ci_fail_share 9.4% (8.3), ci_median_green_minutes 4.8 (9.1), reverts_per_100_merges 0 (10.0)"],
+          ["Verification", 8.64, 8.66, 9.39, "tested_share 84.0% (8.9), test_functions_per_kloc 56.8 (9.8)"],
+          ["Organization", 9.62, 9.62, 9.65, "files_over_1000_lines 0 (10.0), c_and_d_share 3.2% (9.3)"],
+          ["Subagents", 8.67, 8.68, 9.11, "general_purpose_share 2.8% (10.0), stops_per_100_launches 2.6 (8.2)"],
+          ["Privacy and security", "", 9.7, 9.7, "dependabot_open_alerts 2 (8.5), secret_scanning_open_alerts 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"]
         ]
       },
       "notes": [
@@ -56,12 +57,13 @@
         {"date": "2026-12-07", "value": 8.73, "label": "automatic grader on the 534 files graded by hand on 11-27 (grade point 3.493)"},
         {"date": "2026-12-08", "value": 9.41, "label": "after code-quality-a (CQ-L0 to CQ-L9): automatic grader on the 534 files (grade point 3.765)"},
         {"date": "2026-12-08", "value": 9.5, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)"},
-        {"date": "2026-12-09", "value": 9.495, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}}
+        {"date": "2026-12-09", "value": 9.495, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
+        {"date": "2026-12-10", "value": 9.533, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "Measured at 08f569383"],
+        "columns": ["Area", "9 Dec", "10 Dec", "Measured at 44e91d551"],
         "rows": [
-          ["Line-weighted grade", 9.5, "code_grade_point 3.8 (9.5)"]
+          ["Line-weighted grade", 9.5, 9.53, "code_grade_point 3.8 (9.5)"]
         ]
       },
       "notes": [
@@ -157,17 +159,18 @@
         {"date": "2026-12-07", "value": 8.9, "label": "after the scores uplift (S-L1 to S-L17)"},
         {"date": "2026-12-08", "value": 9, "label": "after the AX uplift (AX-L1 to AX-L5)"},
         {"date": "2026-12-08", "value": 9.381, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}},
-        {"date": "2026-12-09", "value": 9.254, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}}
+        {"date": "2026-12-09", "value": 9.254, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
+        {"date": "2026-12-10", "value": 9.498, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}}
       ],
       "table": {
-        "columns": ["Area", "8 Dec", "9 Dec", "Measured at 08f569383"],
+        "columns": ["Area", "8 Dec", "9 Dec", "10 Dec", "Measured at 44e91d551"],
         "rows": [
-          ["Instructions", 8.94, 8.92, "agents_md_words 2173 (8.9)"],
-          ["Skills and agents", 9.65, 9.42, "largest_skill_words 1148 (9.3), skills_over_1000_words 2 (9.0), agents_without_max_turns 0 (10.0)"],
-          ["Memory", 9.11, 9.11, "memory_dead_refs 2 (9.0), memory_words 4549 (9.2)"],
-          ["Session start", 9.97, 9.65, "orient_seconds 1.7 (9.6)"],
-          ["Shipping and merging", 8.92, 8.93, "lane_first_time_share 93.0% (9.3), refused_per_100_lands 3.5 (8.5), main_red_days 0 (10.0), false_block_share 8.3% (8.5), findings_confirmed_share 64.0% (8.3)"],
-          ["Housekeeping", 9.7, 9.5, "worktrees 10 (9.0), progress_older_than_a_day 0 (10.0)"]
+          ["Instructions", 8.94, 8.92, 10.0, "agents_md_words 1266 (10.0)"],
+          ["Skills and agents", 9.65, 9.42, 9.85, "largest_skill_words 984 (9.5), skills_over_1000_words 0 (10.0), agents_without_max_turns 0 (10.0)"],
+          ["Memory", 9.11, 9.11, 9.11, "memory_dead_refs 2 (9.0), memory_words 4549 (9.2)"],
+          ["Session start", 9.97, 9.65, 9.58, "orient_seconds 1.8 (9.6)"],
+          ["Shipping and merging", 8.92, 8.93, 8.45, "lane_first_time_share 61.0% (6.9), refused_per_100_lands 1.5 (9.3), main_red_days 1 (9.0), false_block_share 7.2% (8.7), findings_confirmed_share 65.0% (8.4)"],
+          ["Housekeeping", 9.7, 9.5, 10.0, "worktree_leftovers 0 (10.0), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"]
         ]
       },
       "notes": [
