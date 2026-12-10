@@ -227,7 +227,7 @@ def main() -> None:
     try:
         Dispatcher(p.parse_args()).run()
     except NoDevice as err:
-        raise SystemExit(str(err)) from None
+        sys.exit(str(err))
 
 
 if __name__ == "__main__":
