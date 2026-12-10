@@ -46,4 +46,4 @@ What to fix, each a lane, a PR or none:
 - #2103: the daily run failed three times on 2026-12-10 with git push exit 128 from the cron's environment; the push now goes through gh's credential helper.
 - #2099: the daily run crashed with `KeyError: 'land'` when no lane PRs closed in the 7-day window; the lane_first_time_share measure now reports incomplete instead.
 - #2102: a test asserted that `drops.csv` is empty and broke #2100 when the first accept row landed; it now checks each row.
-- A failed daily run was seen only by reading the daily run log on the Mac. The cadence retries after 3 hours and records the failure in its stamp file, but neither the portal nor report_cards_cadence shows or alerts on it, and no lane covers it yet; the follow-up is open: none
+- A failed daily run was seen only by reading the daily run log on the Mac. The cadence retries after 3 hours and records the failure in its stamp file, but neither the portal nor report_cards_cadence shows or alerts on it. The owner does not want an alert for now and fixed the daily run itself (2026-12-10): none
