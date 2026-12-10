@@ -186,6 +186,29 @@ class StyleMergeTests(unittest.TestCase):
         self.assertEqual(self.text("notes.txt"), "zero\none\nmine\n")
         self.assertIn("merging origin/main: main changed notes.txt", said)
 
+    def test_a_branch_that_moves_a_file_merges_whenever_main_moved(self) -> None:
+        origin = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, origin, True)
+        self.git("clone", "-q", "--bare", str(self.repo), str(origin / "o.git"))
+        self.git("remote", "add", "origin", str(origin / "o.git"))
+        self.git("checkout", "-q", "-b", "topic")
+        (self.repo / "tools/moved").mkdir()
+        self.git("mv", "tools/a.py", "tools/moved/a.py")
+        self.commit("topic: move a.py")
+        said: list[str] = []
+        merge = lambda: SM.merge_if_needed(self.repo, "origin/main", said.append, SM.plain_commit(self.repo))  # noqa: E731
+        self.assertFalse(merge())
+        self.git("checkout", "-q", "main")
+        self.put("tools/new.py", "import a\n")
+        self.commit("main: a file that names the old path")
+        self.git("push", "-q", "origin", "main")
+        self.git("checkout", "-q", "topic")
+        who = {f"GIT_{r}_{k}": v for r in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "t"), ("EMAIL", "t@x.invalid"))}
+        with mock.patch.dict(os.environ, who):
+            self.assertTrue(merge())
+        self.assertTrue((self.repo / "tools/new.py").is_file())
+        self.assertIn("merging origin/main: this branch moves 1 file(s) and main changed 1 since the base", said)
+
     def test_a_real_conflict_aborts_and_stops(self) -> None:
         self.git("checkout", "-q", "-b", "topic")
         self.style_main()
