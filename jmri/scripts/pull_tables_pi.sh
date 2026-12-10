@@ -10,7 +10,8 @@
 # profile_tables_guard.sh hart_pulled_dir), once per hash, with STORE.base beside it naming what the Pi had before
 # the session (tools/hosts/pi/tables_base.sh). It is not recorded as taken: the deploy stays stopped until
 # tools/schematic/split_store.py has split it into the sources in a task worktree and that is merged
-# (store_splits.csv then names its hash).
+# (store_splits.csv then names its hash). With HART_KEPT_FILE set (the deploy gate's own pull, autopull.sh), the kept
+# Store's path is also written there; nothing is written when nothing was kept.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -39,6 +40,8 @@ base="$(ssh "$PI_HOST" "bash -s -- '$UF'" <"$ROOT/tools/hosts/pi/tables_base.sh"
 PULLED="$(hart_pulled_dir)" || exit 1
 saved="$(hart_keep_store "$tmp" "$PULLED" pi "$base")" || exit 1
 base="$(<"$saved.base")"   # a Store kept before keeps the base it was kept with
+# the deploy gate's own pull (autopull.sh) reads the kept Store's path from HART_KEPT_FILE, never from the text below
+[[ -z "${HART_KEPT_FILE:-}" ]] || printf '%s\n' "$saved" >"$HART_KEPT_FILE"
 cat <<EOF
 Pulled: the Pi's Store is kept as $saved (in the main checkout's gitignored media/, shared by every worktree), its base ($base) in $saved.base.
 It is not recorded as taken: deploys to the Pi stay stopped until its split is merged.
