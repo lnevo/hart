@@ -41,7 +41,9 @@ from pathlib import Path
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, NamedTuple, cast, get_args
 
-from . import lcos_nodes, level_masts, paths
+from . import level_masts, paths
+
+from .layout import lcos_nodes
 from .railroad_facts import natural, read_rows
 from .core.errors import FactsError, HartlibError
 

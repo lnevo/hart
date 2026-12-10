@@ -1,6 +1,6 @@
 # ADR-044 — The platform is seven domains, each with its own home
 
-- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no)
+- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no; four subpackages)
 - **Date:** 2026-12-09
 - **Deciders:** lnevo
 - **Related:** amends [ADR-007](ADR-007-repository-layout.md) (target root) and [ADR-021](ADR-021-shared-library-and-switch-facts.md) (shape of `hartlib`); project [platform-modularity](../projects/platform-modularity.md)
@@ -47,7 +47,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
 2. **Map first, move second.** The domains are declared over today's folders before any file moves. Then the scattered pieces move into their domain's existing folder, one domain per PR: `tools/ops` into `ops/`, `tools/cats` into `cats/`, `tools/jmri` into `jmri/`, `tools/wiring` beside `docs/wiring`, the layout generators last. `jmri/` and `cats/` keep their names. The moves land as one dedicated wave: other code lanes pause while they land back to back.
 3. **Imports point down.** Core imports no HART code. A domain's library imports Core and no other domain's library. Product code does not import Factory code. Jython scripts that run inside JMRI do not import `hartlib` (ADR-021).
 4. **Domains meet at published files.** A domain reads another's file only when the owner lists it as published in `domains.toml`. The declarations in `tools/pipeline/map/` record most of these edges today.
-5. **`hartlib` becomes subpackages:** `hartlib.core`, `hartlib.layout`, `hartlib.ops`, `hartlib.wiring` and `hartlib.control`. Callers move one at a time behind re-export shims, which are removed when the last caller has moved. The two-line bootstrap stays.
+5. **`hartlib` becomes subpackages:** `hartlib.core`, `hartlib.layout`, `hartlib.ops` and `hartlib.control` (amended 2026-12-09: no `hartlib.wiring`, see below). Callers move one at a time behind re-export shims, which are removed when the last caller has moved. The two-line bootstrap stays.
 6. **The factory gets one top-level folder, `factory/`**, so product and process changes separate in `git log` and in review. `.claude/`, `.cursor/` and `.github/` stay where their tools expect them. Whether parts of it become a plugin repository, as `model-railroad-skills` is, is decided later, once it changes less than weekly.
 7. **One boundary check** reads `domains.toml` and checks Python imports and repo path strings. It fails a PR only for a crossing that PR adds. Today's crossings start in a list that may only shrink.
 8. **Runtime paths do not change.** The deploy package, the JMRI user files and the CATS files on the Pi and Windows hosts keep their layout (ADR-007 amendment of 2026-11-12). Every move shows that the generated outputs and a `tools/hosts/sync_hart_package.sh --stage-only` package are byte-identical before and after. Amended 2026-12-09: the package may differ, as long as its host scripts run (see the amendment below).
@@ -80,3 +80,7 @@ The owner's verdict on the packaging spike (lane W6) is no: every CPython script
 - Cost was not the reason: a fresh worktree's `uv sync --frozen` took 0.2 s and about 5 MB.
 
 The owner also ruled ([R60](../rulings.toml)) that `hartlib` is never installed in any Python virtual environment: no `hartlib = { workspace = true }`, no `-e tools/hartlib` or `tools/hartlib` line in a requirements file, no editable install and no `.pth` file that points at it. Venvs hold third-party packages only. Any interpreter then loads the `hartlib` next to the script, through the bootstrap, or stops with `ModuleNotFoundError`; it never loads another checkout's copy without an error, which matters because agents work in many worktrees. `tools/audit/check_hartlib_not_installed.py` (the `hartlib-not-installed` step) fails on a tracked packaging file that installs it; `tools/hartlib/pyproject.toml` stays, for editors and linters only. The third-party pins in the requirements files, and dependabot, are unchanged.
+
+## Amendment 2026-12-09: four subpackages
+
+The owner ruled that `hartlib` has no `wiring` subpackage. `wiring.py` and `wiring_rows.py` read and write `wiring.csv`, which is Layout's master (`jmri/layouts/hart/data`, published by Layout); Layout's device-map build calls them and they import Layout's device modules. In a Wiring-owned subpackage Layout's library would import Wiring's, against decision 3 ("a domain's library imports Core and no other domain's library"). They go into `hartlib.layout`, and `tools/wiring` reads them as Layout's published library. Decision 5 has four subpackages: `core`, `layout`, `ops` and `control`.

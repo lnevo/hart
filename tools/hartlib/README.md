@@ -66,6 +66,11 @@ old names `hartlib.<module>` load the same modules until the last caller has mov
 `domains.toml`) owns and publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES`). The old
 names load the same modules until the last caller has moved. `hartlib.paths` stays flat until its own decision.
 
+`hartlib.layout` holds Layout's modules (ADR-044, amended 2026-12-09: four subpackages). The first cluster is
+`wiring`, `wiring_rows`, `lcos_nodes`, `lcos_routes` and `head_lamps`: they read and write `wiring.csv`, Layout's
+master. Layout already owns and publishes its modules still in `hartlib/` by path in `domains.toml`, so they move in
+later PRs without a crossing; Core keeps `root`, `paths`, `hand_tables` and `film_pace`.
+
 ### `hartlib.root`
 
 Importing it reads no environment and runs no repo code (the package adds a small finder for the old module names
@@ -157,7 +162,7 @@ Lookups (all take the root element unless noted):
 | `section(root, container, tag)`, `elements(el)` | generic: all sections; children without comments |
 | `remove_child(parent, child)` | take a child out, keeping the indentation of what follows (the build's strip and `hartlib.parked`) |
 
-### `hartlib.wiring`
+### `hartlib.layout.wiring`
 
 `jmri/layouts/hart/data/wiring.csv`, the physical wiring source (owner, 2026-11-20): one row per device on an LCOS
 node. `wiring.read()` gives checked `Wire` rows; `w.address` is the JMRI system name (M2T408, M2S470, IH432, M2S1300)
@@ -596,7 +601,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.switch_rows` | `switches.csv`'s rows read and checked, one step per concern (`railroad_facts.read_switch_rows` calls it) |
 | `hartlib.device_rows` | the device master's row as a record: `MasterRow` (any row of the merged view) and `DeviceRow` (a row with a level) |
 | `hartlib.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
-| `hartlib.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
+| `hartlib.layout.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
 | `hartlib.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
 | `hartlib.device_changes` | what a write of the device master changes, by device ID (ADR-033) |
 | `hartlib.block_lengths` | each block's plan length from the AnyRail plan and the length speed matching measured; `operating_lengths` gives the build its lengths |

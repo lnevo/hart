@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Literal
 from collections.abc import Iterable, Mapping
 
-from hartlib import head_lamps
+from hartlib.layout import head_lamps
 
 import sml_snapshot
 from lcos_bumper_side import BumperSideError, in_path_order as _in_path_order, leaves, os_at as _os_at

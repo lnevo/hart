@@ -12,7 +12,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Literal, NamedTuple
 
 from device_map_inputs import NODES, PINS, UID
-from hartlib import head_lamps, railroad, wiring
+from hartlib import railroad
+from hartlib.layout import head_lamps, wiring
 from hartlib.hand_lists import MastNode
 from map_error import MapError
 

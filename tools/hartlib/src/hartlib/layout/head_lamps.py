@@ -13,8 +13,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from .core.errors import HartlibError
-from .level_masts import SML_SNAPSHOT
+from ..core.errors import HartlibError
+from ..level_masts import SML_SNAPSHOT
 
 Lamp = Literal["red", "yellow", "green"]
 # The lamps each head shows per mast aspect: JMRI's xml/signals/basic/appearance-<type>.xml, top head first.

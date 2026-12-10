@@ -22,8 +22,8 @@ from hartlib import (  # noqa: E402
     railroad_facts,
     railroad_invariants,
     tables_build,
-    wiring,
 )
+from hartlib.layout import wiring  # noqa: E402
 
 
 BEAN = (

@@ -141,7 +141,7 @@ def digicon_masts(root: ET.Element, wiring: Path = paths.WIRING) -> set[str]:
     """The masts signal_coordinator.py takes over: with a wired head in wiring.csv (hartlib.wiring.digicon_rows) and
     standing on wired LCOS heads (IH and digits) in `root`. A mast wiring.csv names that is on internal heads is never
     taken over."""
-    from . import wiring as wiring_source  # here, not at the top: wiring imports railroad_facts
+    from .layout import wiring as wiring_source  # here, not at the top: wiring imports railroad_facts
     from .railroad_facts import FactsError
 
     try:

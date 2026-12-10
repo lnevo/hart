@@ -86,7 +86,7 @@ from .railroad_facts import (  # noqa: F401  re-exported (railroad.read_switches
     read_switches,
     read_tables,
 )
-from .lcos_nodes import LcosNode, read_lcos_nodes
+from .layout.lcos_nodes import LcosNode, read_lcos_nodes
 from .railroad_invariants import INVARIANTS, Invariant, Problem, invariant  # noqa: F401
 from .railroad_invariants import (  # noqa: F401
     _device_map,

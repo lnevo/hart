@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import level_devices
-from .lcos_routes import lcos_route_problems, main_upper_areas
+from .layout.lcos_routes import lcos_route_problems, main_upper_areas
 from .railroad_facts import (
     LEVEL_NUMBERS,
     STAGING_LEVEL,

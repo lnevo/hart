@@ -32,7 +32,8 @@ hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.p
 import build_device_map as bdm  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
-from hartlib import devices, level_masts, paths, railroad, tables, tables_build, tables_sml, wiring  # noqa: E402
+from hartlib import devices, level_masts, paths, railroad, tables, tables_build, tables_sml  # noqa: E402
+from hartlib.layout import wiring  # noqa: E402
 
 TOP, BOTTOM, MAST = ("2", "mast:107:B:west:top"), ("2", "mast:107:B:west:bottom"), ("2", "mast:107:B:west")
 SWAP = {TOP: "IH3332", BOTTOM: "IH3333"}

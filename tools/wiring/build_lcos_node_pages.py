@@ -36,7 +36,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import devices, head_lamps, level_masts, paths, railroad_facts, tables_sml, wiring  # noqa: E402
+from hartlib import devices, level_masts, paths, railroad_facts, tables_sml  # noqa: E402
+from hartlib.layout import head_lamps, wiring  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 
 hartlib.root.use("tools/wiring")

@@ -31,7 +31,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/wiring")
-from hartlib import lcos_nodes, railroad_facts  # noqa: E402
+from hartlib import railroad_facts  # noqa: E402
+from hartlib.layout import lcos_nodes  # noqa: E402
 
 import lcos_head_rules  # noqa: E402
 import lcos_standard  # noqa: E402
