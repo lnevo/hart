@@ -108,7 +108,7 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
     ),
     "jmri/layouts/hart/data/mast_cells.csv": (
         None,
-        "the USS board's mast cells, parked with the machine (owner, 2026-11-19); updated on unpark",
+        "the USS board's mast cells, parked with the machine (2026-11-19); updated on unpark",
     ),
     "jmri/layouts/hart/scripts/discover_nx.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
     "jmri/layouts/hart/scripts/nx_contract.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
