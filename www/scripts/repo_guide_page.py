@@ -70,8 +70,13 @@ FOLDERS = {
     "www": (True, "The source of this website and the scripts that build and publish it."),
     "tools": (
         True,
-        "Repository-wide tools: the checks, the shared library, the AnyRail plan reader, the schematic "
+        "Repository-wide tools: the shared library, the AnyRail plan reader, the schematic "
         "and panel builders, host and deploy scripts, MQTT helpers and the LCOS mimic.",
+    ),
+    "factory": (
+        True,
+        "The tools that check and run this repository: the checks, the CI jobs, the pipeline map, the "
+        "status portal and the repo tools.",
     ),
     "external": (True, "The {n} submodules, and the STS data folder."),
     "wiki": (True, "Decision records, the live status of the railroad, and one page per pipeline."),
