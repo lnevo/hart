@@ -9,7 +9,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import devices  # noqa: E402
 from hartlib.device_describe import describe  # noqa: E402
-from hartlib.errors import FactsError  # noqa: E402
+from hartlib.core.errors import FactsError  # noqa: E402
 
 
 def row(role: str, **cells: str) -> dict[str, str]:

@@ -386,6 +386,15 @@ class MsgFile(ReadyCase):
             self.ship(checks=(R.Step("broken", ("false",)),))
         self.assertEqual("", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt))
 
+    def test_a_lower_report_card_stops_before_the_push(self) -> None:
+        # why: R59; the default step is report_cards_gate.py, whose refusal exits 1 with the card and the way on
+        self.assertEqual(R.REPORT_CARDS, R.Tools().report_cards)
+        self.change()
+        refuse = R.Step("report cards gate", ("sh", "-c", "echo 'project fell 9.448 -> 9.446'; exit 1"))
+        with self.assertRaisesRegex(R.ReadyError, "(?s)report cards gate failed.*project fell 9.448 -> 9.446"):
+            self.ship(report_cards=refuse)
+        self.assertEqual("", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt))
+
 
 class Gates(ReadyCase):
     """Which gate a change gets: make remote when a changed path feeds a check that reads private files, else

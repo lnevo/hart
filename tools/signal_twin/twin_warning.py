@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Print one line when a change touches what the signal twin validates; never fails, never runs the twin.
 
-The signal twin (``make twin``) is a manual validation tool: a full run takes about an hour in a GUI PanelPro on
+The signal twin (``make twin``) is a manual validation tool: a full run takes about 10 minutes in a GUI PanelPro on
 the Mac, so CI and ``make ready`` never run it (owner ruling, wiki/pipelines/signal-twin.md). When a changed path
 is one of TRIGGERS, this prints
 
-    signal twin: this change touches <reason>; run `make twin` (about an hour, on the Mac) before relying on the signals
+    signal twin: this change touches <reason>; run `make twin` (about 10 minutes, on the Mac) before relying on the signals
 
 and nothing otherwise. The paths come from git (the branch against its merge base with origin/main, plus
 uncommitted and untracked files, as tools/ci/changed_kind.py reads them) or, with ``--stdin``, one per line on
@@ -34,7 +34,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/audit")
 from portal_inputs import ChangedFilesError, changed_files  # noqa: E402
-from hartlib import block_numbering, devices, hand_lists, layer_files, paths, tables_sml  # noqa: E402
+from hartlib import block_numbering, hand_lists, layer_files, level_masts, paths, tables_sml  # noqa: E402
 
 
 class Trigger(NamedTuple):
@@ -46,21 +46,17 @@ def _rel(path: Path) -> str:
     return path.relative_to(paths.REPO_ROOT).as_posix()
 
 
-# What the twin loads or judges: the tables file (Layout Editor panel and SML in one), the discovered SML it
-# compares against, the layer data the tables are built from, the schematic plugin that builds them, and the twin.
+# What the twin loads or judges, signalling data only: the tables file (Layout Editor panel and SML in one), the
+# discovered SML it compares against, and the block, signal, mast and plan data the tables are built from.
 TRIGGERS = (
     Trigger(_rel(paths.REPO_TABLES_XML), "the tables and Layout Editor panel output"),
     Trigger(_rel(tables_sml.DISCOVERED), "the discovered SML"),
     Trigger(_rel(layer_files.SCHEMATIC / hand_lists.OVERRIDES_NAME), "the block layer data"),
     Trigger(_rel(block_numbering.PATH), "the block layer data"),
     Trigger(_rel(layer_files.path("signals")), "the signal layer data"),
+    Trigger(_rel(level_masts.PATH), "the signal layer data"),
     Trigger(_rel(layer_files.path("plan_overrides")), "the schematic plan data"),
     Trigger(_rel(layer_files.path(layer_files.GENERATED)), "the schematic plan data"),
-    Trigger(_rel(devices.master_path()), "the device data"),
-    Trigger(_rel(devices.field_path()), "the device data"),
-    Trigger(_rel(paths.WIRING), "the wiring data"),
-    Trigger("external/model-railroad-skills", "the schematic plugin version"),
-    Trigger("tools/signal_twin/*", "the signal twin itself"),
 )
 
 
@@ -76,7 +72,7 @@ def note(changed: Iterable[str]) -> str:
     if not found:
         return ""
     return (
-        f"signal twin: this change touches {', '.join(found)}; run `make twin` (about an hour, on the Mac) "
+        f"signal twin: this change touches {', '.join(found)}; run `make twin` (about 10 minutes, on the Mac) "
         "before relying on the signals"
     )
 

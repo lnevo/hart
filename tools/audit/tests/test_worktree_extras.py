@@ -162,7 +162,8 @@ class Extras(unittest.TestCase):
         git("cherry-pick", extra, cwd=self.main)
         self.sync()
         Path(self.wt, "loose.txt").write_text("x\n", encoding="utf-8")
-        lines = self.sweep_lines(dry_run=False)
+        with mock.patch.object(WT.worktree_rules, "RESCUE_AFTER", timedelta(days=3650)):  # why: before the rescue
+            lines = self.sweep_lines(dry_run=False)
         self.assertTrue(lines[0].startswith("kept") and "uncommitted" in lines[0], lines)
         self.assertTrue(os.path.isdir(self.wt))
 

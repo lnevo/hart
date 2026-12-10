@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import paths
-from .errors import HartlibError
+from .core.errors import HartlibError
 
 SCRIPT = paths.REPO_ROOT / "jmri/scripts/signal_coordinator.py"
 PANEL_STATUS = paths.REPO_ROOT / "jmri/layouts/hart/scripts/panel_status.py"

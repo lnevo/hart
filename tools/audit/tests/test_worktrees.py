@@ -306,13 +306,14 @@ class Sweep(Repo):
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
         self.assertFalse(os.path.exists(self.wt))
 
-    def test_any_other_untracked_file_still_keeps_it(self) -> None:
+    def test_any_other_untracked_file_still_keeps_it_within_a_day(self) -> None:
         os.makedirs(Path(self.wt, "notes"))
+        hours_ago = datetime.now(UTC) - timedelta(hours=2)
         for extra in ("notes.md", "notes/pr-body.md", "pr-body.txt"):
             with self.subTest(extra):
                 Path(self.wt, "pr-body.md").write_text("body\n")
                 Path(self.wt, extra).write_text("work\n")
-                lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+                lines = self.sweep(lambda t: hours_ago if t.branch == "agent/claude/x" else None)
                 self.assertTrue(any("untracked" in line for line in lines), lines)
                 self.assertTrue(Path(self.wt, "pr-body.md").exists())
                 os.remove(Path(self.wt, extra))
@@ -424,13 +425,18 @@ class Sweep(Repo):
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
 
     def test_one_batched_answer_feeds_every_worktree(self) -> None:
-        self.assertEqual(self.sweep(None, by_branch={}), [])  # no merged PR for the branch: open work
+        with mock.patch.object(WT, "open_branches", lambda main, limit=1000: None):
+            self.assertEqual(self.sweep(None, by_branch={}), [self.unknown()])  # no merged PR, GitHub unread: listed
         by_branch = {"agent/claude/x": [{"headRefOid": self.head, "mergedAt": "2026-01-01T00:00:00Z"}]}
         lines = self.sweep(None, by_branch=by_branch)
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
 
+    def unknown(self) -> str:
+        return f"waiting {self.wt} (agent/claude/x): GitHub did not say whether its branch has a PR"
+
     def test_sweep_keeps_unmerged_worktree(self) -> None:
-        self.assertEqual(self.sweep(lambda t: None), [])
+        with mock.patch.object(WT, "open_branches", lambda main, limit=1000: None):
+            self.assertEqual(self.sweep(lambda t: None), [self.unknown()])
         self.assertTrue(os.path.exists(self.wt))
 
     def test_topic_must_be_a_valid_branch_word(self) -> None:

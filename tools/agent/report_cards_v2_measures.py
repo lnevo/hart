@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -16,9 +17,16 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import capacity
+import decisions
+import progress_prune
+
 LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)\s]*)?\)")
 READERS = re.compile(r"load_workbook|read_excel")
 MEMORY = Path.home() / ".claude/projects/-Users-lnevo-hart/memory"
+LEFTOVER_AFTER = timedelta(hours=24)
+LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty"})  # why: worktree_rules.LIVE_WORK; a test matches them
+UNPROMPTED_AFTER = timedelta(hours=1)
 
 
 def run(cmd: list[str], cwd: Path, timeout: int = 600) -> str:
@@ -57,8 +65,9 @@ def _in_absent_submodule(root: Path, full: Path) -> bool:
     return len(top) == 2 and top[0] == "external" and not any((root / top[0] / top[1]).iterdir())
 
 
-def stale_project_pages(root: Path, days: int = 14) -> int:
-    head = int(run(["git", "log", "-1", "--format=%ct"], root).strip() or 0)
+def stale_project_pages(root: Path, days: int = 14, clock: int | None = None) -> int:
+    # why: the PR gate passes one clock (head's commit time) to both sides, so base and head age pages alike
+    head = clock if clock is not None else int(run(["git", "log", "-1", "--format=%ct"], root).strip() or 0)
     stale = 0
     for rel in tracked(root, "wiki/projects/*.md"):
         if rel.endswith("README.md"):
@@ -120,8 +129,8 @@ def tested_share(root: Path) -> float:
     return sum(1 for p in graded if Path(p).stem in seen["tested"]) / max(len(graded), 1)
 
 
-def data(root: Path) -> dict[str, float]:
-    rows = list(csv.DictReader((root / "docs/data/entities.csv").open(encoding="utf-8")))
+def data(root: Path, live: bool = True) -> dict[str, float]:
+    rows = list(csv.DictReader(io.StringIO((root / "docs/data/entities.csv").read_text(encoding="utf-8"))))
     paths = [m.split(" ")[0] for m in (r["master"] for r in rows)]
     in_repo = [p for p in paths if "/" in p and not p.startswith("the ")]
     exists = [p for p in in_repo if (root / p).exists()]
@@ -148,7 +157,7 @@ def data(root: Path) -> dict[str, float]:
         "spreadsheet_readers": len(readers),
         **({"sidecars_pass_share": int(passed[1]) / int(passed[2])} if passed else {}),
         **({"retired_key_problems": int(retired[1])} if retired else {}),
-        **drift(root),
+        **(drift(root) if live else {}),
     }
 
 
@@ -303,16 +312,135 @@ def machine(root: Path) -> dict[str, float]:
         t = time.monotonic()
         run(["python3", "tools/ops/orient.py", "--short"], root, timeout=60)
         times.append(time.monotonic() - t)
-    trees = run(["git", "worktree", "list", "--porcelain"], root).count("worktree ")
-    main = Path(run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root).strip()).parent
-    progress = list((main / ".claude/progress").glob("*.md"))
-    old = sum(1 for p in progress if time.time() - p.stat().st_mtime > 86400)
     return {
         "orient_seconds": statistics.median(times),
-        "worktrees": trees,
-        "progress_older_than_a_day": old,
+        # why: recorded unscored (decision 2 of wiki/projects/housekeeping-rest.md); many live lanes are no leftover
+        "worktrees_live": capacity.worktrees_live(lambda *a: (0, run(["git", *a], root))) or 0,
+        **housekeeping(root, datetime.now(UTC)),
         **memory(root),
     }
+
+
+def housekeeping(root: Path, now: datetime) -> dict[str, float]:
+    # why: a read that fails leaves its measure out, so the card is incomplete rather than clean
+    got: dict[str, float] = {}
+    actual = worktree_paths(root)  # why: read before the sweep, so a worktree made during it is not counted
+    entries = sweep_entries(root)
+    if entries is not None and actual is not None:
+        missing = unaccounted(entries, actual)
+        got["worktree_leftovers"] = worktree_leftovers(entries, now, actual)
+        got["worktrees_unaccounted"] = len(missing)
+        for path in missing:
+            print(f"worktrees_unaccounted: the sweep left out {path}", file=sys.stderr)
+    progress = progress_leftovers(root, now)
+    if progress is not None:
+        got["progress_leftovers"] = progress
+    got.update(reconcile_counts(root))
+    got["questions_unprompted"] = questions_unprompted(now)
+    return got
+
+
+def sweep_entries(root: Path) -> list[Any] | None:
+    # why: a sweep that skipped (no gh) or left a submodule out reports too few entries, so it is no measure
+    try:
+        raw = run(
+            ["python3", "tools/agent/worktrees.py", "sweep", "--dry-run", "--json", "--keep", str(root)], root, 300
+        )
+        report = json.loads(raw)
+        entries, whole = report["entries"], report.get("complete")
+    except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):
+        entries, whole = None, False
+    if not isinstance(entries, list) or whole is not True:
+        print("worktree_leftovers: not measured: the sweep did not read every worktree", file=sys.stderr)
+        return None
+    return entries
+
+
+def worktree_leftovers(entries: list[Any], now: datetime, actual: set[str] | None = None) -> int:
+    # why: a worktree the sweep does not name is a leftover it cannot see (hk-merged-note)
+    count = len(unaccounted(entries, actual or set()))
+    for e in entries:
+        if not isinstance(e, Mapping) or e.get("reason") in LIVE_WORK:
+            continue
+        if e.get("action") == "kept":
+            count += 1
+        elif e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER:
+            count += 1
+    return count
+
+
+def unaccounted(entries: list[Any], actual: set[str]) -> list[str]:
+    # why: the sweep lists every worktree, open work included, so a path it leaves out is a gap at any age
+    named = {_real(e.get("path")) for e in entries if isinstance(e, Mapping)}
+    return sorted(actual - named)
+
+
+def worktree_paths(root: Path) -> set[str] | None:
+    # why: git's list and the folder are the ground truth the sweep's report is checked against
+    try:
+        common = run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root, 30)
+        listed = run(["git", "worktree", "list", "--porcelain"], root, 30)
+    except (OSError, subprocess.SubprocessError):
+        common = listed = ""
+    if not common.strip() or not listed.startswith("worktree "):
+        print("worktree_leftovers: not measured: git could not list the worktrees", file=sys.stderr)
+        return None
+    home = _real(Path(common.strip()).parent / ".claude/worktrees")
+    paths = {_real(line[len("worktree ") :]) for line in listed.splitlines() if line.startswith("worktree ")}
+    paths = {p for p in paths if p.startswith(home + os.sep)}
+    if Path(home).is_dir():
+        paths |= {_real(p) for p in Path(home).iterdir() if not p.name.startswith(".")}
+    return paths
+
+
+def _real(raw: Any) -> str:
+    return os.path.realpath(str(raw)) if raw else ""
+
+
+def _when(raw: Any) -> datetime | None:
+    try:
+        got = datetime.fromisoformat(str(raw))
+    except ValueError:
+        return None
+    return got if got.tzinfo else got.replace(tzinfo=UTC)
+
+
+def progress_leftovers(root: Path, now: datetime) -> int | None:
+    # why: the prune's own dry run is its rule (stale_after, names in use, active pages), so a kept file is no leftover
+    try:
+        lines = progress_prune.prune(dry_run=True, now=now, repo=root)
+    except progress_prune.PruneError as err:
+        print(f"progress_leftovers: not measured: {err}", file=sys.stderr)
+        return None
+    return sum(1 for line in lines if line.startswith(("would archive ", "left ")))
+
+
+def reconcile_counts(root: Path) -> dict[str, float]:
+    try:
+        counts = json.loads(run(["python3", "tools/agent/reconcile.py", "--dry-run", "--json"], root, 300))
+    except (subprocess.TimeoutExpired, ValueError):
+        counts = {}
+    got: dict[str, float] = {}
+    for key in ("stale_rows", "passed_etas"):
+        value = counts.get(key) if isinstance(counts, Mapping) else None
+        if isinstance(value, int):
+            got[key] = value
+        else:
+            print(f"{key}: not measured: the reconciler's dry run gave no count (GitHub not read?)", file=sys.stderr)
+    return got
+
+
+def questions_unprompted(now: datetime, folder: Path | None = None, shown: Path | None = None) -> int:
+    # why: decisions.nudge writes each id it shows a session into that session's shown file
+    place = shown or decisions.shown_file("any").parent
+    seen: set[str] = set()
+    for f in place.iterdir() if place.is_dir() else []:
+        try:
+            seen.update(f.read_text(encoding="utf-8").split())
+        except OSError:
+            continue
+    late = (q for q in decisions.recent_questions(now, folder) if q["id"] not in seen)
+    return sum(1 for q in late if (at := _when(q["at"])) and now - at > UNPROMPTED_AFTER)
 
 
 def memory(root: Path) -> dict[str, float]:

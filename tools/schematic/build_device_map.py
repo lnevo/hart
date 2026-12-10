@@ -171,7 +171,7 @@ from hartlib import (  # noqa: E402,F401  facts, the master
     railroad,
     wiring,
 )
-from hartlib.errors import FactsError  # noqa: E402
+from hartlib.core.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
     CPS,
     NODES,

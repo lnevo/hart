@@ -143,15 +143,25 @@ def main_state(main: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
-def card_grades(scores: dict[str, Any] | None) -> list[Card]:
+def card_now(cat: dict[str, Any], daily: dict[str, Any] | None) -> dict[str, Any]:
+    last = (cat.get("scores") or [{}])[-1]
+    d = ((daily or {}).get("cards") or {}).get(cat.get("id"))
+    at = str((daily or {}).get("at") or "")
+    if isinstance(d, dict) and not d.get("incomplete") and at and isinstance(d.get("value"), (int, float)):
+        return {"value": round(float(d["value"]), 3), "date": at[:10], "measured": True}
+    return {"value": last.get("value"), "date": last.get("date", ""), "measured": False}
+
+
+def card_grades(scores: dict[str, Any] | None, daily: dict[str, Any] | None = None) -> list[Card]:
     out: list[Card] = []
     for cat in (scores or {}).get("categories", []):
         s, scale = cat.get("scores") or [], cat.get("scale")
         if not s or scale not in report_cards_page.CUTOFFS:
             continue
-        now = s[-1]["value"]
+        head = card_now(cat, daily)
+        now = head["value"]
         # why: a change is counted over at least a day, so a second score the same day is not a trend of its own
-        earlier = [x["value"] for x in s if x.get("date", "") < s[-1].get("date", "")]
+        earlier = [x["value"] for x in s if x.get("date", "") < head["date"]]
         before = earlier[-1] if earlier else None
         d = 0.0 if before is None else round(now - before, 3)
         trend: Trend = "first" if before is None else "up" if d > 0 else "down" if d < 0 else "flat"
@@ -226,15 +236,10 @@ def attention(decisions: list[dict[str, Any]]) -> list[Attention]:
     ]
 
 
-def notices(work: dict[str, Any]) -> list[Attention]:
-    # why: owner_notify delivers its portal-github notice here, since a notice about GitHub cannot go through GitHub
-    if work.get("github") is False and work.get("github_notice"):
-        return [Attention(kind="notice", text=GITHUB_NOTICE_TEXT, url="")]
-    return []
-
-
 def handling(work: dict[str, Any], main: dict[str, Any]) -> list[Handling]:
     out: list[Handling] = []
+    if work.get("github") is False:  # why: Needs attention holds only owner questions (decision 4, housekeeping-rest)
+        out.append(Handling(kind="data", text=GITHUB_NOTICE_TEXT, url=""))
     if main["state"] == "red":
         out.append(Handling(kind="main", text="main's last check run failed", url=main["url"]))
     if main.get("nightly_red"):
@@ -254,7 +259,9 @@ def handling(work: dict[str, Any], main: dict[str, Any]) -> list[Handling]:
     return out
 
 
-def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) -> dict[str, Any]:
+def build(
+    work: dict[str, Any], scores: dict[str, Any] | None, now: datetime, daily: dict[str, Any] | None = None
+) -> dict[str, Any]:
     today = now.date().isoformat()
     merged_at = {m["number"]: m["at"] for m in work.get("merged", [])}
     lines = [project_line(p, merged_at, today) for p in work.get("projects", []) if p["status"] == "running"]
@@ -265,7 +272,7 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
         "built": now.isoformat(timespec="seconds"),
         "github": work.get("github", False),
         "main": main,
-        "cards": card_grades(scores),
+        "cards": card_grades(scores, daily),
         "projects": lines,
         "totals": {
             "running": sum(ln["running"] for ln in lines),
@@ -276,7 +283,7 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
         "next_eta": next_eta([p for p in work.get("projects", []) if p["status"] == "running"]),
         "waiting": waiting_on_owner(work.get("projects", [])),
         "decisions": decisions,
-        "attention": notices(work) + attention(decisions),
+        "attention": attention(decisions),
         "handling": handling(work, main),
     }
 

@@ -408,7 +408,7 @@ class TestDeskErrors(unittest.TestCase):
         with self.assertRaises(B.CatsPanelError) as caught:
             sys.modules["cats_panel"].turnout_routes("M2T", "1", "Switch 1", "A", "B")
         self.assertIsNone(caught.exception.__cause__)  # a check of its own, no cause to keep
-        from hartlib.errors import HartlibError
+        from hartlib.core.errors import HartlibError
 
         self.assertIsInstance(caught.exception, HartlibError)
 

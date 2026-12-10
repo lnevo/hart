@@ -28,7 +28,7 @@ setUpModule = publish_draft_case.setUpModule
 
 class PageSheet(unittest.TestCase):
     def test_the_last_input_sets_the_page_that_map_revision_names(self) -> None:
-        from hartlib import map_revision
+        from hartlib.ops import map_revision
 
         self.assertEqual(map_revision.PAGE_SHEET, PD.INPUTS[-1][1])
 

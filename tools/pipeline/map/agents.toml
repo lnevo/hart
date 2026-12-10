@@ -1,4 +1,4 @@
-# Pipeline map declarations, lane 'agents': Agent docs: instructions, skills, agents, indexes.
+# Pipeline map declarations, lane 'agents': Factory: instructions, skills, agents, indexes.
 # Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
 # is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
 # Keep the file order: the layout breaks cycles in it. tools/ops/build_pipeline_map.py derives the graph from
@@ -223,13 +223,14 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; memory folder check. After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check. After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
   { to = "tools/agent/worktree_mirrors.py", label = "links mirrors" },
   { to = "tools/agent/progress_prune.py", label = "runs prune" },
   { to = "tools/agent/lanes.py", label = "runs status --short" },
   { to = "tools/agent/inflight.py", label = "starts refresh in the background" },
+  { to = "tools/agent/reconcile.py", label = "runs at session start, gh under 8 s" },
 ]
 
 [[node]]
@@ -238,7 +239,7 @@ label = "lanes.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/lanes.py"
-desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the coordinator is the newer of the page's Coordinator line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA. make takeover (Coordinator line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it, a 'merged #N' note, or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
+desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the coordinator is the newer of the page's Coordinator line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA. make takeover (Coordinator line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
 links = [
   { to = "tools/agent/events.py", label = "coordinator and note events" },
   { to = "tools/ops/orient.py", label = "lane lines" },
@@ -311,6 +312,18 @@ links = [
 ]
 
 [[node]]
+id = ".claude/hooks/owner_questions.py"
+label = "owner_questions.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/owner_questions.py"
+desc = "UserPromptSubmit hook (decisions 4 and 5 of housekeeping-rest): runs decisions.py's hook, then owner_notify.py's, with the payload's session_id. The session is told to ask each waiting owner question with AskUserQuestion, once per question per session (~/.cache/hart/decisions/shown/<session>), and to record the reply with make answer; then it is shown each owner alarm raised in the last day (main red, portal stale, a worktree kept over 24 h) once per session as plain lines (~/.cache/hart/owner-alarms/shown/<session>). An error in either prints to stderr and lets the prompt through."
+links = [
+  { to = "tools/agent/decisions.py", label = "imports" },
+  { to = "tools/agent/owner_notify.py", label = "imports (alarms)" },
+]
+
+[[node]]
 id = ".claude/hooks/cursor_adapter.py"
 label = "cursor_adapter.py"
 kind = "generator"
@@ -358,14 +371,26 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/wt_place.py"
+label = "wt_place.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/wt_place.py"
+desc = "make wt: stops first when run inside a worktree under .claude/worktrees/ on a subagent branch (agent/claude/agent-* or worktree-agent-*) and says to work there, record the lane with make note and name it in the PR body; a second worktree made there was the cause of hk-merged-note (lane HK-L10). The main checkout and other worktrees pass; a git error refuses."
+links = [
+  { to = "tools/agent/worktrees.py", label = "runs before new" },
+]
+
+[[node]]
 id = "tools/agent/worktrees.py"
 label = "worktrees.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/worktrees.py"
-desc = "make wt: makes an agent worktree per task and sweeps merged ones; no pipeline file."
+desc = "make wt: makes an agent worktree per task and sweeps merged ones; no pipeline file. sweep --json prints {lines, entries}: one entry per worktree judged (action removed, would remove, kept or waiting; path, branch, reason code such as locked, grace, dirty, busy, rescue, rescue-failed, refused, stray; since, when that reason began, the merge or the last use; text), submodule entries with their repo."
 links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
+  { to = "tools/agent/worktree_git.py", label = "imports" },
   { to = "tools/agent/worktree_busy.py", label = "imports" },
   { to = "tools/agent/worktree_closed.py", label = "imports" },
   { to = "tools/agent/worktree_batch.py", label = "imports" },
@@ -418,7 +443,15 @@ label = "worktree_rules.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/worktree_rules.py"
-desc = "The sweep's GitHub reads (merged and open PRs) and its rule for a clean, idle worktree whose commit is on origin/main or a remote branch (an hour for agent-*, wf_* and review-* folders, six hours for others)."
+desc = "The sweep's GitHub reads (merged and open PRs) and its rule for a clean, idle worktree whose commit is on origin/main or a remote branch (an hour for agent-*, wf_* and review-* folders, six hours for others). no_pr: a branch that never had a PR (open, merged or closed; pr_state, None when GitHub gave no answer), its commit on origin/main, clean, nothing stopped in it and untouched for lane_truth.FRESH (an hour) goes whatever its folder's name, its branch deleted with git branch -d only (reason no-pr); under that age it is waiting (fresh), with commits ahead or changes kept (no-pr-ahead, no-pr-dirty), with an open PR waiting (open-pr), so the sweep lists every worktree it judged. Also the sweep's report entries (Note: reason code and since), strays (entries of .claude/worktrees/ that git does not list as a worktree, dotfiles left out: reported kept, never deleted) and rescue (owner decision 1 of wiki/projects/housekeeping-rest.md): RESCUE_AFTER (24 hours) after its PR merged, a worktree with uncommitted or untracked changes, no live lock, no process in it and no change written in the last hour (RESCUE_IDLE: a session may still work in a reused topic), in the main repository only, has its whole working state (untracked files included, ignored ones not) written through a temporary index, so its own index and the shared stash stack stay as they are, committed on refs/rescue/<topic> (<topic>-<stamp> when that ref is taken) and written as a patch to .claude/progress/archive/rescue-<topic>-<stamp>.patch; the removed line names both. The removal then checks the worktree still holds the saved state and its submodules hold nothing unpushed before git worktree remove --force; any failure keeps the worktree."
+
+[[node]]
+id = "tools/agent/worktree_git.py"
+label = "worktree_git.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_git.py"
+desc = "The worktree sweep's git helpers, each run in the folder it is given: git (GitCommandError when git fails, cannot run or hangs), the merged-head extras count (extras_on_base: commits after a merged PR head not on the default branch, by patch, a merge commit counted unless merge-tree gives base's own tree), the dirty check (pr-body*.md left by make ready does not count; an unreadable checkout counts as dirty) and submodule_risk (a forced remove deletes each submodule's git dir, so its changes, unpushed commits or stash keep the worktree)."
 
 [[node]]
 id = "tools/agent/worktree_busy.py"
@@ -552,6 +585,28 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/ready_tools.py"
+label = "ready_tools.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ready_tools.py"
+desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log, make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59) and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them."
+links = [
+  { to = "tools/agent/ready.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/agent/ready_github.py"
+label = "ready_github.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/ready_github.py"
+desc = "make ready's PR and gate steps: the branch's open PR (gh pr view; a PR whose head is another branch stops the run), the PR's base (main, or a kept base still on origin and not in main), the PR opened or its description edited through a temp body file, the title and body checked for the private name before any commit, the gate line (REMOTE=1, a docs or light change, process code as a draft gated on GitHub's check, else changed_kind.py's verdict) and make remote run to ALL PASSED with its failed jobs named. ready.py imports and re-exports them."
+links = [
+  { to = "tools/agent/ready.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/agent/sync_main.py"
 label = "sync_main.py"
 kind = "generator"
@@ -637,6 +692,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/agent/land_wait.py"
+label = "land_wait.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/land_wait.py"
+desc = "make land's waits, the Waits half of land.py's Lander: its turn in land_queue.py (a line when the PRs ahead change or every HEARTBEAT s), auto-merge armed on the head read (a moved head re-armed, MERGE_TRIES at most), the poll until GitHub merges (update-branch when BEHIND, a STOPPING check or a conflict refuses, READ_FAILS failed reads or STALL s with no change leave it unwatched, a PR clean with check passed for STUCK_GRACE s merged directly) and main's push run of check.yml watched to the end. It also holds make land's errors, exit codes and gh error patterns; land.py imports and re-exports them."
+links = [
+  { to = "tools/agent/land.py", label = "imports" },
+]
+
+[[node]]
 id = "tools/agent/risky_paths.csv"
 label = "risky_paths.csv"
 kind = "structured"
@@ -719,7 +785,7 @@ label = "housekeeping.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/housekeeping.py"
-desc = "make housekeeping (hourly launchd agent, make housekeeping-install), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). main_state gives orient its line about the main checkout."
+desc = "make housekeeping (hourly launchd agent, make housekeeping-install), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). The sweep runs with --json: its lines are printed as before and its entries saved to ~/.cache/hart/housekeeping/sweep.json (not on a dry run) for owner_notify.py check. main_state gives orient its line about the main checkout."
 links = [
   { to = "tools/agent/dependabot_batch.py", label = "weekly batch" },
   { to = "tools/agent/worktrees.py", label = "runs sweep" },
@@ -733,22 +799,9 @@ label = "owner_notify.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/owner_notify.py"
-desc = "Lane P-L29: notifies the owner only when they must act. Triggers: an owner decision waiting (tools/agent/decisions.py waiting(), lane P-L27; skipped while absent), main's check failed twice in a row (cancelled runs skipped; once per streak), one guard rule blocking twice in one session today (hook block log; once per rule a day), a lane of a running project past its make note ETA by 30 minutes with no merged PR (lanes matched as make lanes does: lanes.pr_lane and lanes.lane_key, so case does not split a lane; a sweep removal logged by branch only ends the lane its worktree named; a later ETA note does not reopen an ended lane), and an automatic compaction of a main session while a lane runs (precompact reads a PreCompact hook payload; hooks see compaction only as it starts). Each notice is a `notice` event (portal feed) and, once per key, a comment by github-actions[bot] mentioning the owner on the Owner notices issue: local triggers start the owner-notice workflow (gh workflow run, one run per check), which posts; main red is posted by that workflow after a failed check run on main. make notify and make housekeeping run check; DRY=1 names the notices only. check reads the issue's key marks: a key on the issue is never given again; a key sent an hour ago or more and not on the issue (the workflow run failed or was cancelled) is sent again, as is one the workflow could not be started for. An ImportError raised inside decisions.py is reported, not read as the module being absent. Portal triggers (ux-eight lane U-L13): after_build, called by tools/status/build.py's minute build (only when it samples), writes ~/.cache/hart/status/last-build.json and raises portal-github (once a day) when GitHub was not read; each key is raised once, delivered or not, so an outage gives one notice in the portal feed, not one a minute. Only check raises portal-stale, when that stamp is older than 10 minutes: the minute build's own gap is a Mac sleep, since cron does not run while the Mac sleeps."
+desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make notify, make housekeeping hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms (block_split counts them on the card); a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook."
 links = [
   { to = "tools/agent/events.py", label = "notice events" },
-  { to = "tools/agent/lanes.py", label = "lane line and key" },
-  { to = ".github/workflows/owner-notice.yml", label = "gh workflow run (bot posts)" },
-]
-
-[[node]]
-id = ".github/workflows/owner-notice.yml"
-label = "owner-notice workflow"
-kind = "generator"
-status = "live"
-path = ".github/workflows/owner-notice.yml"
-desc = "After a failed check run on main, runs owner_notify.py main-red --post; on workflow_dispatch from owner_notify.py check, posts its notices. Comments as github-actions[bot] mentioning the owner on the Owner notices issue, so GitHub notifies the owner."
-links = [
-  { to = "tools/agent/owner_notify.py", label = "main-red --post, post" },
 ]
 
 [[node]]
@@ -834,6 +887,25 @@ path = "tools/agent/report_cards_measure.py"
 desc = "report_cards.py's per-file measurements from git ls-tree and git cat-file: lines, the longest def, unannotated defs, check_habits counts, imported stems, test counts and a fixed ruff rule set (complexity, many arguments, swallowed errors) run with --isolated, cached by blob hash and path in ~/.cache/hart/report-cards/files/, so a rescore measures only the changed files."
 links = [
   { to = "tools/agent/report_cards.py" },
+]
+
+[[node]]
+id = "tools/agent/report_cards_v2_measures.py"
+label = "report_cards_v2_measures.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/report_cards_v2_measures.py"
+desc = "The v2 report cards' measures (wiki/projects/kpi-v2.md), each a count or share a script takes. Its words() is the one skill word count: the ax card's skills_over_1000_words and check_agent_docs' skill limit both use it."
+
+[[node]]
+id = "tools/agent/report_cards_gate.py"
+label = "report_cards_gate.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/report_cards_gate.py"
+desc = "The report cards' PR gate (R59, wiki/projects/report-card-ratchet.md lane RC-L2). make ready runs it with no arguments (base: the merge base of HEAD and origin/main); check.yml's report-cards job with --ci (CI_ARGS: --base HEAD^1 --head HEAD). Each side is checked out in a temporary git worktree and its tree measures (report_cards_v2.tree_measures, live=False: no drift) are taken at once, with one clock, head's commit time, for stale_project_pages. Window, machine, UX and drift measures come on both sides from the last kept measures file, so they never decide. Both sides are scored by head's rubric. A card lower at three decimals is refused, naming the areas and measures that fell, unless head's docs/report-cards/drops.csv has an accept row the PR adds (the card's last point as baseline, every fallen measure in measures_fell); a reject row refuses; a tree measure the base has and the head lacks is refused. Exit 0 pass, 1 refused, 2 could not run (CANNOT_RUN: a git error, a timed-out check, ruff missing; fails closed)."
+links = [
+  { to = "tools/agent/ready_tools.py", label = "make ready step" },
 ]
 
 [[node]]
@@ -1030,7 +1102,7 @@ label = "decisions.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/decisions.py"
-desc = "Owner decisions waiting (lane P-L27 of process-reset): make ask logs a question with lettered options, recommended first, as an ask event, refused when its text holds the private name, a LAN address or an email address; the status portal lists the unanswered ones as multiple choice and copies an answer block; make answer records the pick in the local ~/.cache/hart/decisions/answers.jsonl (never in the repo) and logs an answer event that names the decision only; orient --short, which the session-start hook shows, lists the answers of the last three days."
+desc = "Owner decisions waiting (lane P-L27 of process-reset, lane HK-L6 of housekeeping-rest): make ask logs a question with lettered options, recommended first, as an ask event (PROJECT=unowned for one-off work), refused when its text holds the private name, a LAN address or an email address; each Waiting on the owner item of an active page, read from the main checkout, becomes one ask (key page:<slug>:<hash>, once per answer window); the status portal lists the unanswered ones as multiple choice and copies an answer block, an ask that fails the public-text check now kept with its text held back (waiting, waiting_questions); the UserPromptSubmit hook owner_questions.py and orient --short list the waiting questions with their real text, the hook once per question per session, for the session to ask with AskUserQuestion; make answer records the pick in the local ~/.cache/hart/decisions/answers.jsonl (never in the repo) and logs an answer event that names the decision only; orient --short, which the session-start hook shows, lists the answers of the last three days."
 links = [
   { to = "tools/status/work.py", label = "decisions waiting and ask events (public-text checked again)" },
   { to = "tools/ops/orient.py", label = "owner answers (local file)" },
@@ -1123,6 +1195,30 @@ path = "tools/status/unowned.py"
 desc = "The work page's Unowned project, so one-off work shows on the dashboard without a project page, applied by work.py. Agent work no wiki/projects page or lane takes becomes its lanes: an open agent PR with no Lane line (lane U-<pr>); a live worktree, from git worktree list in the main checkout, that no project event names by branch or worktree folder (lane U-<folder>); a lane whose PR body says 'Lane <id> of unowned' (the lane workflow run with no project, lane U-<pr>), with its make note PROJECT=unowned ETAs. Agent work is a branch named agent/* or a harness worktree's worktree-agent-* or worktree-wf_* branch; the owner's own branches, Dependabot's and the STS and vendor repos stay out. The project shows only while a lane is open and is left out of work.json otherwise, never shown as done; it has no wiki page. work_check.py asks its lanes for no ETA."
 links = [
   { to = "tools/status/work.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/status/lane_truth.py"
+label = "lane_truth.py"
+kind = "generator"
+status = "live"
+path = "tools/status/lane_truth.py"
+desc = "Lane HK-L4 of housekeeping-rest: the one rule for whether a lane row is still open. judge(row, truth) takes a row (project, lane, branches, worktree folder, PR numbers, ETA, last event, blocker) and the truth now (GitHub read or not, the row's PRs, its worktree: commits ahead of origin/main, uncommitted changes, worktrees.lock_held, a live process (worktree_busy), a live Claude session in it, its age) and gives the state (open, merged, done), the reason and whether its ETA is cleared. GitHub not read: open, nothing closes. An open PR: open. A merged PR: merged, unless the worktree is live or dirty, or is on another branch and carries work (a lane reopened after its merge). A blocked lane (status blocked or a note with a blocker, until a worktree start or a new ETA without one): open. Else a worktree with a live lock, process or session, uncommitted changes, commits ahead or under FRESH (1 h) old keeps it open; one clean, nothing ahead and over 1 h old ends it as done; a PR closed unmerged with no worktree ends it; a row that names no worktree or branch stays open while its ETA is ahead or its last event is under 1 h old. An open row's ETA is cleared once ETA_GRACE (30 min) past with its session gone (worktree gone, or there with nothing live). row_prs matches PRs by branch, PR number, then the Lane line's id (ids with hyphens were cut short before #2018); row_tree matches by worktree folder or branch (a detached HEAD matches by folder). ends(ev, own) is the event rule the readers share: a lane or worktree event with an ended status, a merge that leaves no PR of the lane open, or a 'merged #N' note when #N is one of own (the lane's PRs by branch, logged number or Lane line), GitHub lists it MERGED and none of own is open; with own None (GitHub not read) a note ends nothing. Pure: no file, command or event."
+links = [
+  { to = "tools/agent/reconcile.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/agent/reconcile.py"
+label = "reconcile.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/reconcile.py"
+desc = "make reconcile (lane HK-L4 of housekeeping-rest): replays the last 14 days of the event log into lane rows (a row opens with a worktree, lane (not queued) or build note event and ends with a lane-end, sweep removal, merge, 'merged #N' note naming the row's own PR that GitHub lists merged with none of its PRs open, or project done event), reads the PRs (gh pr list: the open ones, then every PR updated in the 14 days in 4-day search windows; a window that fills its 1000-result page counts as GitHub not read) and the worktrees (ahead, uncommitted, lock_held, worktree_busy, live sessions from ~/.claude/sessions), and asks lane_truth.judge about each open row. Writes, through events.append with source=reconcile: a lane event (status merged or done, the reason as text, pr and branch) per row with no carrier; a note with eta_cleared per open row whose ETA is 30 min past with its session gone; project unowned status=running when the unowned project has a carrier (an open unowned row, an open agent PR no project lane claims, an unclaimed agent worktree with work, a lock, a process or under 1 h old) and its last project event is not running, and status=done when it has none and its last event is running. GitHub not read: writes nothing. Prints the lines after writing and exits 1 when a write failed. Never touches a worktree or lock (the sweep owns those). The dependabot lane keeps its own rule. --dry-run prints what it would write and stale_rows and passed_etas (--json: one object, null when GitHub was not read), the counts the housekeeping card reads. Run by make housekeeping (hourly), make land-wait after a merge, and the session-start hook."
+links = [
+  { to = "tools/agent/events.py", label = "lane, note and project events" },
+  { to = "tools/status/work.py", label = "lane-end and project events" },
+  { to = "tools/agent/lanes.py", label = "lane-end ends the ETA" },
 ]
 
 [[node]]

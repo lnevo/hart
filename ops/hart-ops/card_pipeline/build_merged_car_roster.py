@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import operations  # noqa: E402
+from hartlib.ops import operations  # noqa: E402
 from hartlib.root import REPO_ROOT  # noqa: E402
 
 from engine_lookup import is_locomotive_row

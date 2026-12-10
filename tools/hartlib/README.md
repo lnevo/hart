@@ -45,21 +45,34 @@ Why not `pip install -e`:
 - `hartlib.paths` finds the repo from its own file. A copied (non-editable) install has no
   repo around it, so its import fails with a message saying so. `hartlib.hosts` does not
   need the repo and imports anywhere.
+- So hartlib is never installed in any virtual environment, by uv, pip or a `.pth` file
+  ([R60](../../wiki/rulings.toml), ADR-044 amendment of 2026-12-09). The `hartlib-not-installed`
+  check fails a tracked packaging file that installs it.
 
 `pyproject.toml` exists for editors and linters only.
 
 ## API
 
+`hartlib.core` holds the modules that name no domain folder and import nothing of hartlib outside Core (ADR-044):
+`errors` and `files` so far. `hartlib.root` keeps its name for the bootstrap and counts as Core where it is;
+`tests/test_core.py` checks both. The old names `hartlib.errors` and `hartlib.files` load the same modules until the
+last caller has moved; new code imports `hartlib.core.<module>`.
+
+`hartlib.ops` holds Operations' modules (ADR-044): `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`,
+`waybill_inventory` and `map_revision`. Operations owns and publishes them in `tools/pipeline/map/domains.toml`. Their
+old names `hartlib.<module>` load the same modules until the last caller has moved; new code imports `hartlib.ops`.
+
 ### `hartlib.root`
 
-Reads no environment and runs nothing on import, so the CI, audit and pipeline tools that keep clear of
+Importing it reads no environment and runs no repo code (the package adds a small finder for the old module names
+until the last W3 PR), so the CI, audit and pipeline tools that keep clear of
 `hartlib.paths` (whose import checks `HART_TABLES`) can use it. `find_root(start)` is the nearest folder at or above
 `start` that holds `tools/hartlib/src`, else `LookupError`; a test that copies a script into a fake repo makes that
 folder there. `REPO_ROOT` is `find_root` of the module itself; a copy outside a checkout fails to import.
 `use(*folders, root=None)` puts each repo-relative folder first on `sys.path`, in the order given, once each; a
 missing folder raises `FileNotFoundError` before any change. `MARKER` is `"tools/hartlib/src"`.
 
-### `hartlib.files`
+### `hartlib.core.files`
 
 `write_atomic(path, text_or_bytes)` replaces a file through a temporary file in its folder and `os.replace`, so a
 reader or a stopped run sees the old file or the new one. It keeps the old file's mode. By default (`Tables.save`) it
@@ -466,7 +479,7 @@ level's internal name or a wired LCOS head that is the row's planned physical he
 swaps it in, so nothing else of theirs reaches MQTT); a virtual mast is in its level's thousand and stands at a buffer
 stop.
 
-### `hartlib.operations`
+### `hartlib.ops.operations`
 
 Reads Operations Pro roster files: `cars(path)`, `engines(path)` and `trains(path)` give the `<car>`, `<engine>` and
 `<train>` elements of their section (`./cars/car` and so on), in file order; `section(path, name)` is the general
@@ -553,7 +566,7 @@ through the shared loader `jmri/scripts/jython_siblings.py`): `sibling_modules(P
 `files(PANEL_STATUS)` and `source(PANEL_STATUS)` work as for the coordinator. `TUPLE_NAMES` maps each script to its
 tuple; any other script is a `CoordinatorError`.
 
-### `hartlib.map_revision`
+### `hartlib.ops.map_revision`
 
 The station maps carry the system schematic's revision and date (the title block in `page_prefs()`). `fields(prefs)`
 reads them, `planned(www, prefs)` gives the text each file it owns should have (`www/data/crew.json`,
@@ -571,7 +584,7 @@ Each module's docstring gives its rules; these have no section above.
 
 | Module | What it holds |
 |--------|---------------|
-| `hartlib.errors` | `HartlibError`, the base of every error hartlib raises on purpose, and `FactsError` |
+| `hartlib.core.errors` | `HartlibError`, the base of every error hartlib raises on purpose, and `FactsError` |
 | `hartlib.levels` | the levels (1 staging, 2 main, 3 upper): `parse_level`, `level_text` |
 | `hartlib.level_devices` | the naming rule of the main and upper levels' virtual JMRI devices (`block_sensor`, `head_name`, `planned_note`, the startup actions' `turnout_states` and `clear_sensors`) |
 | `hartlib.railroad_facts` | the fact files read strictly into typed objects (`read_switch_rows`, `read_switches`, `read_interlockings`, `read_stations`); `hartlib.railroad` has the layers and rules |

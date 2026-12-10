@@ -158,12 +158,10 @@ function execSummary(X){
   if(X.next_eta) parts.push(`next ETA ${esc(when(X.next_eta.slice(0,16)))}`);
   rows.push(['In progress',`<span class="mono">${parts.join(' · ')}</span>`]);
   rows.push(['Active projects',X.projects.length?'<ul>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a><span class="mute">:</span>&nbsp; <span class="mono">${p.running} running · ${p.review} in review${p.blocked?` · <span class="bad">${p.blocked} blocked</span>`:''} · ${p.merged_today.length} merged today</span></li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
-  // Needs attention lists only the decisions waiting for the owner's answer (owner, 2026-12-06); problems agents
-  // work on (red main, failed checks, stopped lands) are the muted "Agents are handling" row.
-  // The one exception: an owner notice the build raised without GitHub (summary.notices), above the decisions.
-  const N=(X.attention||[]).filter(a=>a.kind==='notice');
-  const notes=N.length?'<ul>'+N.map(a=>`<li class="bad">${esc(a.text)}</li>`).join('')+'</ul>':'';
-  rows.push(['Needs attention',notes+(X.decisions?.length?decisionsList(X.decisions):notes?'':'<span class="ok">Nothing waits for you.</span>')]);
+  // Needs attention lists only the decisions waiting for the owner's answer (owner, 2026-12-06; decision 4 of
+  // housekeeping-rest); problems agents work on (red main, failed checks, stopped lands, GitHub not read) are the
+  // muted "Agents are handling" row.
+  rows.push(['Needs attention',X.decisions?.length?decisionsList(X.decisions):'<span class="ok">Nothing waits for you.</span>']);
   if(X.waiting.length) rows.push(['Waiting on the owner','<ul>'+X.waiting.map(q=>`<li><span class="mute">${esc(q.title)}:</span> ${esc(q.text)}</li>`).join('')+'</ul>']);
   const H=X.handling||[];
   if(H.length) rows.push(['Agents are handling','<ul class="mute">'+H.map(a=>`<li>${a.url?`<a class="mute" href="${esc(a.url)}"${Portal.out(a.url)}>${esc(a.text)}</a>`:esc(a.text)}</li>`).join('')+'</ul>']);
@@ -252,16 +250,19 @@ function cards(C){
   const spark=(c,W,H,r)=>{const s=c.scores, vs=s.map(x=>x.value), lo=Math.min(...vs), hi=Math.max(...vs);
     const X=i=>s.length<2?W/2:r+2+i*(W-2*r-4)/(s.length-1), Y=v=>hi===lo?H/2:H-r-2-(v-lo)/(hi-lo)*(H-2*r-4);
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(s[s.length-1].date)}"><path class="spark" d="${s.map((x,i)=>`${i?'L':'M'}${X(i)},${Y(x.value)}`).join(' ')}"/>${s.map((x,i)=>`<circle class="dot" cx="${X(i)}" cy="${Y(x.value)}" r="${r}"><title>${esc(x.date)}: ${esc(letter(x.value,c.scale))} ${esc(num(c,x.value))} · ${esc(x.label||'')}</title></circle>`).join('')}</svg>`};
-  const delta=c=>{const s=c.scores,l=s[s.length-1],p=s.filter(x=>x.date<l.date).pop();if(!p)return '<span class="d flat">first day</span>';const d=+(l.value-p.value).toFixed(3);
+  // why: the owner, 2026-12-09: the day's v2 measure is the headline; a recorded score shows only when there is no complete measure
+  const cur=c=>c.current||{...c.scores[c.scores.length-1],measured:false};  // why: build.py picks the headline, summary.card_now
+  const delta=c=>{const l=cur(c),p=c.scores.filter(x=>x.date<l.date).pop();if(!p)return '<span class="d flat">first day</span>';const d=+(l.value-p.value).toFixed(3);
     return `<span class="d ${d>0?'up':d<0?'down':'flat'}">${d>0?'+':''}${d||'no change'}${letter(p.value,c.scale)!==letter(l.value,c.scale)?' from '+esc(letter(p.value,c.scale)):''}</span>`};
+  const stamp=l=>`${l.measured?'Measured':'Scored'} ${esc(short(l.date))}`;
   const owed=c=>(c.notes||[]).filter(n=>/owed/i.test(n)).map(n=>`<span class="owed">${esc(n)}</span>`).join('');
-  $('#cattiles').innerHTML=C.categories.map(c=>{const l=c.scores[c.scores.length-1];return `<a class="cat" href="#card-${esc(c.id)}">
+  $('#cattiles').innerHTML=C.categories.map(c=>{const l=cur(c);return `<a class="cat" href="#card-${esc(c.id)}">
     <span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
-    ${delta(c)}${spark(c,200,34,3)}<span class="note">Scored ${esc(short(l.date))}</span>${owed(c)}</a>`}).join('');
-  $('#catpanels').innerHTML=C.categories.map(c=>{const l=c.scores[c.scores.length-1], t=c.table;
+    ${delta(c)}${spark(c,200,34,3)}<span class="note">${stamp(l)}</span>${owed(c)}</a>`}).join('');
+  $('#catpanels').innerHTML=C.categories.map(c=>{const l=cur(c), t=c.table;
     const isNum=i=>i&&t.rows.every(r=>typeof r[i]==='number'||r[i]==='');
     return `<section class="panel catpanel" id="card-${esc(c.id)}"><div class="cardhead"><div><div class="eyebrow">${esc(c.what||'')}</div><h2>${esc(c.title)}</h2></div>
-      <div class="big">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))} · ${esc(short(l.date))}</small></div></div>
+      <div class="big">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))} · ${stamp(l)}</small></div></div>
       <div class="hist">${spark(c,600,70,4)}</div>
       ${t?`<div class="tablewrap"><table><thead><tr>${t.columns.map((h,i)=>`<th${isNum(i)?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${typeof v==='number'?' class="num"':''}>${i?esc(v):'<b>'+esc(v)+'</b>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
       ${(c.notes||[]).map(n=>`<p class="note">${esc(n)}</p>`).join('')}

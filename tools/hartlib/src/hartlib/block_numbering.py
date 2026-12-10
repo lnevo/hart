@@ -28,7 +28,7 @@ from pathlib import Path
 from collections.abc import Iterable, Mapping
 
 from . import level_devices, paths
-from .errors import HartlibError
+from .core.errors import HartlibError
 
 PATH = paths.LAYOUT_DATA / "schematic" / "block_numbering.csv"
 COLUMNS = ["id", "numbered_as", "append_order", "retired", "notes"]

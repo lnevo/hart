@@ -224,7 +224,8 @@ class WiringTest(unittest.TestCase):
             "sensor IS2": fake.state[("sensor", "IS2")],
         }
         out: list[dict[str, Any]] = []
-        results = scenarios.run_cases(fake, setter, cases, 0.6, 0.0, scenarios.probe_hook(prober, out))  # type: ignore[arg-type]
+        hook = scenarios.probe_hook(prober, out)
+        results = scenarios.run_cases(fake, setter, cases, 0.6, run_twin.NO_SETTLE, hook)  # type: ignore[arg-type]
         self.assertEqual(
             [c.args for c in prober.ask.call_args_list],
             [("SYS Mast A", "Mast B"), ("SYS Mast A", "Mast C"), ("SYS Mast D", "Mast E")],
@@ -241,7 +242,7 @@ class WiringTest(unittest.TestCase):
         fresh = FakeJmri(pairs)
         fresh_setter = run_twin.DeviceSetter(fresh, {"IT1": None, "IT2": None})  # type: ignore[arg-type]
         fresh_setter.set_all_known(SENSORS)
-        plain = scenarios.run_cases(fresh, fresh_setter, cases, 0.6, 0.0)  # type: ignore[arg-type]
+        plain = scenarios.run_cases(fresh, fresh_setter, cases, 0.6, run_twin.NO_SETTLE)  # type: ignore[arg-type]
         self.assertEqual([(r.case.kind, r.status) for r in plain], [(r.case.kind, r.status) for r in results])
 
     def test_reports_with_and_without_the_probe(self) -> None:
@@ -251,6 +252,8 @@ class WiringTest(unittest.TestCase):
             "dump_s": 2,
             "cases_s": 3,
             "stop": "stopped",
+            "smoke": False,
+            "logic_delay_ms": 100,
             "counts": {},
             "results": [],
         }
@@ -276,6 +279,8 @@ class WiringTest(unittest.TestCase):
             "dump_s": 2,
             "cases_s": 3,
             "stop": "stopped",
+            "smoke": False,
+            "logic_delay_ms": 100,
             "counts": {},
             "results": [],
         }

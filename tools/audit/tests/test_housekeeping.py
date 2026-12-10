@@ -9,6 +9,7 @@ import ast
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import plistlib
 import shutil
@@ -58,6 +59,35 @@ def new_repo(base: Path) -> Path:
     git("commit", "-q", "--allow-empty", "-m", "init", cwd=repo)
     git("push", "-q", "origin", "main", cwd=repo)
     return repo
+
+
+PYTHON3_SHIM = """#!/bin/sh
+echo "$*" >> "$SHIM_LOG"
+case "$1" in
+  tools/agent/land.py) exit "${RC_land:-0}" ;;
+  tools/agent/housekeeping.py) exit "${RC_housekeeping:-0}" ;;
+  tools/agent/reconcile.py) exit "${RC_reconcile:-0}" ;;
+esac
+exit 99
+"""
+
+
+def run_recipe(case: unittest.TestCase, args: list[str], codes: dict[str, int]) -> tuple[int, list[str]]:
+    recipe = subprocess.run(
+        ["make", "--no-print-directory", "-n", "-C", str(ROOT), *args], check=True, capture_output=True, text=True
+    ).stdout
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        shim = base / "python3"
+        shim.write_text(PYTHON3_SHIM)
+        shim.chmod(0o755)
+        log = base / "calls.log"
+        env = {**os.environ, "PATH": f"{base}{os.pathsep}{os.environ['PATH']}", "SHIM_LOG": str(log)}
+        env.update({"RC_" + script.removesuffix(".py"): str(code) for script, code in codes.items()})
+        done = subprocess.run(["sh", "-c", recipe], cwd=base, env=env, capture_output=True, text=True)
+        calls = log.read_text().splitlines() if log.exists() else []
+    case.assertNotIn(99, [done.returncode], done.stderr)
+    return done.returncode, calls
 
 
 class Branches(unittest.TestCase):
@@ -118,15 +148,47 @@ sys.exit({code})
 HARTLIB = "tools/hartlib/src"  # why: a script finds its checkout through hartlib (tools/AGENTS.md)
 
 
+def module_files(folder: str, name: str) -> list[str]:
+    parts = name.split(".")
+    leaf = next(
+        (f for f in (f"{'/'.join(parts)}.py", f"{'/'.join(parts)}/__init__.py") if (ROOT / folder / f).is_file()), ""
+    )
+    if not leaf:
+        return []
+    packages = [f"{'/'.join(parts[:i])}/__init__.py" for i in range(1, len(parts))]
+    return [f"{folder}/{f}".removeprefix("./") for f in [leaf, *packages] if (ROOT / folder / f).is_file()]
+
+
 def scripts_and_their_folders_modules(*rels: str) -> set[str]:
+    # why: sys.path is one list for the process, so a folder any walked file passes to hartlib.root.use serves all
+    path = [*(Path(r).parent.as_posix() for r in rels), ".", HARTLIB]
     todo, found = list(rels), set()
-    while todo:
+    waiting: list[tuple[str, str]] = []
+    while todo or waiting:
+        if not todo:
+            retry = [(rel, name, files) for rel, name in waiting if (files := resolve(rel, name, path))]
+            if not retry:
+                rel, name = waiting[0]
+                raise ImportError(
+                    f"{rel} imports {name}: no module of the scripts' folders, a folder a walked script passes to "
+                    f"hartlib.root.use, the repo root, {HARTLIB} or the standard library"
+                )
+            waiting = [w for w in waiting if w not in [(r, n) for r, n, _ in retry]]
+            todo += [f for _, _, files in retry for f in files]
+            continue
         rel = todo.pop()
         if rel in found:
             continue
         found.add(rel)
-        path = ROOT / rel
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+        path += [
+            arg.value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "hartlib.root.use"
+            for arg in node.args
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value not in path
+        ]  # why: hartlib.root.use("tools/status") is how a script reaches another folder (tools/AGENTS.md)
+        for node in ast.walk(tree):
             names = (
                 [a.name for a in node.names]
                 if isinstance(node, ast.Import)
@@ -135,19 +197,18 @@ def scripts_and_their_folders_modules(*rels: str) -> set[str]:
                 else []
             )
             for name in names:
-                folders = [Path(rel).parent.as_posix(), *(Path(r).parent.as_posix() for r in rels), ".", HARTLIB]
-                parts = name.split(".")
-                hit = [d for d in folders if (ROOT / d / f"{'/'.join(parts)}.py").is_file()]
-                if hit:
-                    todo.append(f"{hit[0]}/{'/'.join(parts)}.py".removeprefix("./"))
-                    packages = (f"{hit[0]}/{'/'.join(parts[:i])}/__init__.py" for i in range(1, len(parts)))
-                    todo += [p.removeprefix("./") for p in packages if (ROOT / p).is_file()]
-                elif parts[0] not in sys.stdlib_module_names | {"__future__"}:
-                    raise ImportError(
-                        f"{rel} imports {name}: no module of the scripts' folders, the repo root, "
-                        f"{HARTLIB} or the standard library"
-                    )
+                if files := resolve(rel, name, path):
+                    todo += files
+                elif name.split(".")[0] not in sys.stdlib_module_names | {"__future__"}:
+                    waiting.append((rel, name))  # why: a file walked later may pass the folder that holds it
     return found
+
+
+def resolve(rel: str, name: str, path: list[str]) -> list[str]:
+    for folder in [Path(rel).parent.as_posix(), *path]:
+        if files := module_files(folder, name):
+            return files
+    return []
 
 
 def dead_pid() -> int:
@@ -239,6 +300,18 @@ class Siblings(unittest.TestCase):
             with self.assertRaisesRegex(ImportError, "imports not_a_module_here"):
                 scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
 
+    def test_a_folder_given_to_hartlib_root_use_resolves_its_imports(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT / "tools") as d:
+            body = "import hartlib.root\n\ndef f():\n    hartlib.root.use('tools/status')\n    import summary\n"
+            (Path(d) / "s.py").write_text(body, encoding="utf-8")
+            # why: summary.py imports report_cards_page from tools/agent, which only a caller's use() supplies
+            with self.assertRaisesRegex(ImportError, "summary.py imports report_cards_page"):
+                scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
+            (Path(d) / "s.py").write_text(body.replace("'tools/status'", "'tools/agent', 'tools/status'"), "utf-8")
+            got = scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
+        self.assertIn("tools/status/summary.py", got)
+        self.assertIn("tools/agent/report_cards_page.py", got)
+
 
 class AfterLand(unittest.TestCase):
     def setUp(self) -> None:
@@ -268,7 +341,8 @@ class AfterLand(unittest.TestCase):
     def test_a_landed_branch_goes_to_the_sweep_as_landed(self) -> None:
         HK.after_land(self.root, lock=self.lock, landed="agent/claude/x")
         self.assertEqual(
-            self.calls()[0], f"worktrees.py sweep --keep {self.root} --keep {self.locked} --landed agent/claude/x"
+            self.calls()[0],
+            f"worktrees.py sweep --keep {self.root} --keep {self.locked} --landed agent/claude/x --json",
         )
 
     def test_runs_the_sweep_keeping_locked_worktrees_then_the_prune(self) -> None:
@@ -276,7 +350,7 @@ class AfterLand(unittest.TestCase):
         self.assertEqual(
             self.calls(),
             [
-                f"worktrees.py sweep --keep {self.root} --keep {self.locked}",
+                f"worktrees.py sweep --keep {self.root} --keep {self.locked} --json",
                 "orient.py drop-stale",
                 "progress_prune.py ",
             ],
@@ -394,10 +468,28 @@ class AfterWait(unittest.TestCase):
         self.assertIn("not run", lines[-1], lines)
 
     def test_make_land_wait_sweeps_only_after_a_merged_and_green_wait(self) -> None:
-        recipe = subprocess.run(
-            ["make", "-n", "-C", str(ROOT), "land-wait", "PR=5"], capture_output=True, text=True, check=True
-        ).stdout
-        self.assertIn("tools/agent/land.py 5 --wait && python3 tools/agent/housekeeping.py landed 5", recipe)
+        for land in (1, 4, 5):
+            with self.subTest(land=land):
+                rc, calls = run_recipe(self, ["land-wait", "PR=5"], {"land.py": land})
+                self.assertEqual(rc, land)
+                self.assertEqual(calls, ["tools/agent/land.py 5 --wait"])
+        rc, calls = run_recipe(self, ["land-wait", "PR=5"], {})
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            calls,
+            [
+                "tools/agent/land.py 5 --wait",
+                "tools/agent/housekeeping.py landed 5",
+                f"tools/agent/reconcile.py --detach {os.environ['HOME']}/.cache/hart/housekeeping/reconcile-land-5.log",
+            ],
+        )
+
+    def test_make_land_wait_keeps_the_sweep_code_when_reconcile_fails(self) -> None:
+        for codes, want in (({"reconcile.py": 3}, 0), ({"housekeeping.py": 2, "reconcile.py": 3}, 2)):
+            with self.subTest(codes=codes):
+                rc, calls = run_recipe(self, ["land-wait", "PR=5"], codes)
+                self.assertEqual(rc, want)
+                self.assertTrue(calls[-1].startswith("tools/agent/reconcile.py --detach "), calls)
 
 
 class FastForward(unittest.TestCase):
@@ -580,6 +672,32 @@ class BranchFailures(unittest.TestCase):
                 batch = [] if dry else ["--land", "--log"]
                 self.assertEqual(calls[-2][1:], [str(repo / "tools/agent/dependabot_batch.py"), "--due", *batch])
 
+    def test_the_sweeps_json_prints_as_lines_and_its_entries_are_saved_for_the_notices(self) -> None:
+        entry = {"action": "kept", "path": "/w/x", "reason": "stray", "since": "2026-12-01T00:00:00+00:00"}
+        report = json.dumps({"lines": ["kept /w/x (stray): look", "removed /w/y (b, PR merged)"], "entries": [entry]})
+
+        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            if "--json" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, report + "\n", "")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(os.path.realpath(tmp))
+            repo = new_repo(base)
+            for dry in (True, False):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
+                lines = out.getvalue().splitlines()
+                self.assertEqual(lines[:3], ["worktree sweep: 2 line(s)", "kept /w/x (stray): look", lines[2]])
+                self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")
+            self.assertEqual(json.loads((base / "sweep.json").read_text(encoding="utf-8")), [entry])
+
+    def test_sweep_output_that_is_no_json_is_kept_as_lines(self) -> None:
+        entries: list[dict] = []
+        self.assertEqual(HK.unpack_sweep(["{broken", "plain line"], entries), ["{broken", "plain line"])
+        self.assertEqual(entries, [])
+
     def test_branches_subcommand_exits_1_when_git_cannot_run(self) -> None:
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
             raise OSError("no git")
@@ -653,9 +771,25 @@ class MakeTargets(unittest.TestCase):
             ["make", "--no-print-directory", "-n", "-C", str(ROOT), *args], check=True, capture_output=True, text=True
         ).stdout.strip()
 
+    def test_housekeeping_runs_the_sweep_then_reconcile(self) -> None:
+        for extra, flag in (([], ""), (["DRY=1"], " --dry-run")):
+            with self.subTest(extra=extra):
+                rc, calls = run_recipe(self, ["housekeeping", *extra], {})
+                self.assertEqual(rc, 0)
+                self.assertEqual(calls, [f"tools/agent/housekeeping.py run{flag}", f"tools/agent/reconcile.py{flag}"])
+
+    def test_housekeeping_keeps_its_own_exit_code(self) -> None:
+        for codes, want in (
+            ({"housekeeping.py": 2}, 2),
+            ({"reconcile.py": 3}, 0),
+            ({"housekeeping.py": 2, "reconcile.py": 3}, 2),
+        ):
+            with self.subTest(codes=codes):
+                rc, calls = run_recipe(self, ["housekeeping"], codes)
+                self.assertEqual(rc, want)
+                self.assertEqual(calls, ["tools/agent/housekeeping.py run", "tools/agent/reconcile.py"])
+
     def test_the_targets_call_housekeeping_py(self) -> None:
-        self.assertEqual(self.dry("housekeeping"), "python3 tools/agent/housekeeping.py run")
-        self.assertEqual(self.dry("housekeeping", "DRY=1"), "python3 tools/agent/housekeeping.py run --dry-run")
         self.assertEqual(self.dry("housekeeping-install"), "python3 tools/agent/housekeeping.py install")
         self.assertEqual(self.dry("housekeeping-uninstall"), "python3 tools/agent/housekeeping.py uninstall")
 

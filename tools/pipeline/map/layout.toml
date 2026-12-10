@@ -1,4 +1,4 @@
-# Pipeline map declarations, lane 'layout': Layout control: schematic, tables.xml, panels, CATS.
+# Pipeline map declarations, lane 'layout': Layout: schematic, tables.xml, panels, CATS.
 # Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
 # is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
 # Keep the file order: the layout breaks cycles in it. tools/ops/build_pipeline_map.py derives the graph from
@@ -475,7 +475,7 @@ path = "jmri/layouts/hart/data/schematic/preferences.json"
 desc = "Schematic drawing preferences per level, detail_sheets (staging generated), host_screen (the LE and CATS windows), le_stretch. Tracks are named by block ID (min_cells, turnbacks, track_labels, the label options); hartlib.layer_files.merged gives them their names from the name store."
 links = [
   { to = "tools/schematic/host_screen.py", label = "host_screen" },
-  { to = "tools/hartlib/src/hartlib/map_revision.py", label = "revision/date" },
+  { to = "tools/hartlib/src/hartlib/ops/map_revision.py", label = "revision/date" },
 ]
 
 [[node]]
@@ -920,11 +920,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/hartlib/src/hartlib/map_revision.py"
+id = "tools/hartlib/src/hartlib/ops/map_revision.py"
 label = "hartlib map_revision.py"
 kind = "generator"
 status = "live"
-path = "tools/hartlib/src/hartlib/map_revision.py"
+path = "tools/hartlib/src/hartlib/ops/map_revision.py"
 desc = "Computes and checks the map revision and date across the schematic, station sheets and www data; rebuilds www/data/crew.json through crew_master.build."
 links = [
   { to = "www/data/crew.json", label = "rebuilds via crew_master.build" },
@@ -2579,7 +2579,7 @@ label = "--discovery-base"
 
 [[link]]
 from = "tools/schematic/publish_draft.py"
-to = "tools/hartlib/src/hartlib/map_revision.py"
+to = "tools/hartlib/src/hartlib/ops/map_revision.py"
 label = "revision/date"
 
 [[link]]

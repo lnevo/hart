@@ -108,6 +108,31 @@ class ReadTest(Fixture):
         with self.assertRaisesRegex(MS.SourcesError, r"presets\.toml: the file has unknown keys domain"):
             MS.read_sources(self.folder(**{"presets.toml": FILES["domains.toml"]}))
 
+    def test_the_domain_manifest_keys_stay_out_of_the_graph(self) -> None:
+        manifest = (
+            'no_domain = ["archive/**"]\n\n'
+            + FILES["domains.toml"].replace(
+                'color = "#000"', 'color = "#000"\npaths = ["a/**"]\npublishes = []\nfree_reads = ["a/t/**"]'
+            )
+            + '\n[[domain]]\nid = "core"\nlabel = "Core"\ncolor = "#222"\nlane = false\npaths = ["lib/**"]\n'
+            "publishes = []\n"
+        )
+        g = MS.read_sources(self.folder(**{"domains.toml": manifest}))
+        self.assertEqual(
+            g["domains"], [{"id": "a", "label": "A", "color": "#000"}, {"id": "b", "label": "B", "color": "#111"}]
+        )
+        bad = FILES["domains.toml"].replace('color = "#000"', 'color = "#000"\nowner = "x"')
+        with self.assertRaisesRegex(MS.SourcesError, r"domains\.toml: domain 'a' has unknown keys owner"):
+            MS.read_sources(self.folder(**{"domains.toml": bad}))
+
+    def test_a_lane_that_is_not_a_boolean_or_a_domain_without_an_id_is_named(self) -> None:
+        bad = FILES["domains.toml"].replace('color = "#000"', 'color = "#000"\nlane = "false"')
+        with self.assertRaisesRegex(MS.SourcesError, r"domains\.toml: domain 'a': lane must be true or false"):
+            MS.read_sources(self.folder(**{"domains.toml": bad}))
+        no_id = FILES["domains.toml"] + '\n[[domain]]\nlabel = "Core"\nlane = false\n'
+        with self.assertRaisesRegex(MS.SourcesError, r"domains\.toml: every \[\[domain\]\] needs an id"):
+            MS.read_sources(self.folder(**{"domains.toml": no_id}))
+
     def test_a_missing_or_extra_lane_file_is_an_error(self) -> None:
         with self.assertRaisesRegex(MS.SourcesError, r"b\.toml is missing: domains\.toml lists the lane 'b'"):
             MS.read_sources(self.folder(**{"b.toml": None}))

@@ -97,11 +97,15 @@ class Reading(unittest.TestCase):
             note("11:00", "P-L4"),
             ev("merge", 5, pr=1, project="process-reset", lane="P-L1"),
             ev("lane", 5, project="process-reset", lane="p-l2", status="done"),
-            ev("note", 5, project="process-reset", lane="P-L3", text="merged #9"),
+            ev("lane", 5, project="process-reset", lane="P-L3", status="merged", source="reconcile"),
         ]
         found = lanes.open_etas(evs, NOW)["process-reset"]
         self.assertEqual(["p-l4"], list(found.lanes))
         self.assertEqual({}, lanes.open_etas(evs, NOW, merged={("process-reset", "p-l4"): NOW}))
+
+    def test_a_merged_note_alone_keeps_the_eta_until_github_shows_the_lanes_pr_merged(self) -> None:
+        evs = [note("11:00", "P-L3"), ev("note", 5, project="process-reset", lane="P-L3", text="part 1 merged #9")]
+        self.assertEqual(["p-l3"], list(lanes.open_etas(evs, NOW)["process-reset"].lanes))
 
     def test_a_merge_that_leaves_the_lane_another_open_pr_keeps_its_eta(self) -> None:
         for still in ("#13", "unknown"):
@@ -324,6 +328,8 @@ class Gate(Posting):
         ):
             self.assertEqual("", eta.lane_line_problem(body), body)
         self.assertIn("names no project page", eta.lane_line_problem("Lane G7 tests fixed\n"))
+        self.assertIn("'Lane U-fix-forward tests'", eta.lane_line_problem("Lane U-fix-forward tests\n"))
+        self.assertEqual("", eta.lane_line_problem("Lane U-fix-forward of wiki/projects/unowned.md\n"))
         self.assertIn("'Lane: P-L44'", eta.lane_line_problem("  Lane: P-L44\n\nbody"))
         self.assertIn("names no project page", eta.lane_line_problem("Lane: see P-L1 for details\n"))
 

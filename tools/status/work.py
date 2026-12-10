@@ -26,7 +26,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable
 
 CODE = Path(__file__).resolve().parents[2]
 # the checkout git runs in; build.py sets it when it runs origin/main's code
@@ -35,6 +35,7 @@ sys.path.insert(0, str(CODE / "tools" / "agent"))
 import close_rules
 import decisions
 import events
+import lane_truth
 import lane_waits
 import merge_flow
 import summary
@@ -50,8 +51,6 @@ EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
 PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
-MERGED_NOTE = re.compile(r"merged #\d+", re.I)
-GITHUB_NOTICE = "portal-github:{date}"  # why: owner_notify raises it once a day; work_check reads whether it was raised
 Run = Callable[..., Any]
 _LANES: list[ModuleType | None] = []
 
@@ -79,6 +78,7 @@ class Lane:
     prs: list[int] = field(default_factory=list)
     eta: str = ""
     eta_at: str = ""  # the ETA as a full time: its next HH:MM after the note that gave it
+    eta_cleared: bool = False  # why: reconcile.py cleared a passed ETA; work_check does not count the blank as a gap
     blocker: str = ""
     started: str = ""
     updated: str = ""
@@ -384,15 +384,16 @@ def apply_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
     ln.branch = ev.get("branch", ln.branch)
 
 
-def apply_lane_note(ln: Lane, ev: dict[str, Any]) -> None:
-    if "eta" in ev:
-        ln.eta, ln.eta_at = ev["eta"], eta_at(ev["eta"], ev["at"])
+def apply_lane_note(ln: Lane, ev: dict[str, Any], own: list[lane_truth.Pr] | None = None) -> None:
+    if "eta" in ev or lane_truth.clears_eta(ev):  # why: reconcile.py clears a passed ETA whose session is gone
+        ln.eta, ln.eta_at = ev.get("eta", ""), eta_at(ev["eta"], ev["at"]) if ev.get("eta") else ""
+        ln.eta_cleared = lane_truth.clears_eta(ev)
     ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
     if ev.get("blocker"):
         ln.status = "blocked"
     elif ln.status == "queued" and events.note_starts_lane(ev):
         ln.status = "running"  # why: as lanes.lane_states; a workflow agent's worktree logs no make wt event
-    if MERGED_NOTE.match(ev.get("text", "")):
+    if lane_truth.ends(ev, own):
         ln.status, ln.blocker = "merged", ""
     elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
         ln.status, ln.blocker = "running", ""
@@ -432,7 +433,7 @@ class ProjectBuilder:
         self.pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
         self.projects: dict[str, Project] = {}
         self.logged: dict[tuple[str, str], str] = {}
-        self.noted: set[tuple[str, str]] = set()  # why: lanes only a build note started, as in lanes.lane_states
+        self.event_prs: dict[tuple[str, str], set[int]] = {}  # why: as lanes.lane_states; ln.prs fills later
 
     def project(self, pid: str) -> Project:
         if pid not in self.projects:
@@ -495,15 +496,12 @@ class ProjectBuilder:
             self.logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
         if ev["kind"] in ("lane", "worktree"):
             apply_lane_event(ln, ev)
-            self.noted.discard((p.id, ln.id))
+        logged = self.event_prs.setdefault((p.id, ln.id), set())
+        logged.update([ev["pr"]] if isinstance(ev.get("pr"), int) else [])
         if ev["kind"] == "note":
-            was = ln.status
-            apply_lane_note(ln, ev)
-            if was == "queued" and ln.status == "running":
-                self.noted.add((p.id, ln.id))
+            apply_lane_note(ln, ev, lane_truth.gh_own(self.prs, own, self.branch_lane, logged, pr_lane))
         if ev["kind"] == "merge" and not ev.get("lane_open"):  # why: as lanes.lane_states; land.py's merge ends it
             ln.status, ln.blocker = "merged", ""
-            self.noted.discard((p.id, ln.id))
 
     def add_prs(self) -> dict[str, set[str]]:
         by_branch: dict[str, list[dict[str, Any]]] = {}
@@ -519,10 +517,7 @@ class ProjectBuilder:
         return open_pr
 
     def finish(self, open_pr: dict[str, set[str]], now: datetime) -> list[Project]:
-        for pid, lid in self.noted:  # why: as lanes.lane_states, a lane only a build note started ends at its ETA
-            over = [ln for ln in self.projects[pid].lanes if ln.id == lid and ln.status in ("running", "blocked")]
-            if over and not over[0].prs and events.noted_lane_over(over[0].eta_at, now):
-                self.projects[pid].lanes.remove(over[0])
+        # why: a lane only a build note started ends by reconcile.py's lane event (lane_truth.judge), not at its ETA
         for pid, text in self.pages.items():
             if wiki_status(text)[1] == "running":
                 self.project(pid)
@@ -558,6 +553,7 @@ def build_projects(
         builder.add_event(ev)
     projects = builder.finish(builder.add_prs(), now or events.now())
     unowned.finish(projects, live, prs, Project, Lane)
+    unowned.settle(projects, now or events.now())
     return projects
 
 
@@ -631,7 +627,8 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
     z = now.timestamp() if p.status == "running" or not p.timeline else ms(p.ended or p.timeline[-1]["at"])
     inside = [s for s in samples if a <= ms(s["at"]) <= z]
     step = -(-len(inside) // SAMPLES_SHOWN) or 1
-    return inside[::step]
+    # why: Windows is sampled about every fifth minute, so even thinning drops most of its points; they are all kept
+    return [s for i, s in enumerate(inside) if i % step == 0 or "win_load1" in s]
 
 
 def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime) -> None:
@@ -660,15 +657,6 @@ def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime
     if not b.prs and all(x.status in ("merged", "done") for x in p.lanes):  # why: work_check.FINISHED
         p.status = "done"
     close_rules.close(p)  # why: build_projects closed the projects before this lane was set
-
-
-def notice_delivered(ev: Mapping[str, Any]) -> bool:
-    return ev.get("kind") == "notice" and (ev.get("github") == "sent" or ev.get("portal") == "shown")
-
-
-def github_notice(evs: Iterable[dict[str, Any]], now: datetime) -> str:
-    key = GITHUB_NOTICE.format(date=now.date().isoformat())
-    return key if any(e.get("key") == key and notice_delivered(e) for e in evs) else ""
 
 
 @dataclass(frozen=True)
@@ -724,7 +712,6 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
-        "github_notice": github_notice(evs, now),  # why: read from every event since DAYS, not the shown window
         "projects": lane_waits.annotate([asdict(p) for p in projects], prs),
         "open_prs": [
             {

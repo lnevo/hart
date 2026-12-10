@@ -181,6 +181,20 @@ class CardGradesTest(unittest.TestCase):
     def test_no_scores_is_no_cards(self):
         self.assertEqual(summary.card_grades(None), [])
 
+    def test_the_days_measure_is_the_headline(self):
+        # why: 2026-12-09: the home page chips kept the recorded score after the Work page moved to the day's measure
+        daily = {
+            "at": "2026-12-03T12:00:00-05:00",
+            "cards": {"ux": {"value": 8.4567}, "code": {"value": 2.0, "incomplete": ["x"]}},
+        }
+        got = {c["id"]: (c["value"], c["trend"]) for c in summary.card_grades(SCORES, daily)}
+        self.assertEqual(got["ux"], (8.457, "up"))  # why: compared with the last recorded day before the measure
+        self.assertEqual(got["code"], (3.3, "up"))  # why: an incomplete measure falls back to the recorded score
+        self.assertEqual(
+            summary.card_now(SCORES["categories"][1], daily), {"value": 8.457, "date": "2026-12-03", "measured": True}
+        )
+        self.assertEqual(summary.card_now(SCORES["categories"][1], None)["measured"], False)
+
 
 class MainStateTest(unittest.TestCase):
     def test_green_red_running_and_unknown(self):
@@ -415,10 +429,24 @@ class AttentionChecksTest(NewYorkClock):
 
 
 class LaneNotesTest(NewYorkClock):
-    def lane_status(self, notes):
-        evs = [{"at": at(t), "kind": "note", "project": "process-reset", "lane": "L1", **n} for t, n in notes]
-        (p,) = work.build_projects(evs, [], {"process-reset": PAGE})
+    BRANCH = "agent/claude/l1"
+
+    def lane_status(self, notes, prs=()):
+        start = {"at": at("07:00"), "kind": "worktree", "project": "process-reset", "lane": "L1", "branch": self.BRANCH}
+        evs = [start] + [{"at": at(t), "kind": "note", "project": "process-reset", "lane": "L1", **n} for t, n in notes]
+        (p,) = work.build_projects(evs, list(prs), {"process-reset": PAGE})
         return next(ln for ln in p.lanes if ln.id == "L1")
+
+    def merged_pr(self, number=5):
+        return {
+            "number": number,
+            "state": "MERGED",
+            "headRefName": self.BRANCH,
+            "title": "x",
+            "body": "",
+            "createdAt": at("07:30"),
+            "mergedAt": at("08:30"),
+        }
 
     def test_a_blocker_stays_until_a_later_note_or_a_merge(self):
         self.assertEqual(self.lane_status([("08:00", {"text": "q", "blocker": "x"})]).status, "blocked")
@@ -426,10 +454,18 @@ class LaneNotesTest(NewYorkClock):
             [("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "going", "eta": "10:00"})]
         )
         self.assertEqual((later.status, later.blocker), ("running", ""))
-        done = self.lane_status([("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "merged #5"})])
-        self.assertEqual(done.status, "merged")
-        both = self.lane_status([("09:00", {"text": "merged #5; waiting", "blocker": "owner"})])
+        notes = [("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "merged #5"})]
+        self.assertEqual(self.lane_status(notes, [self.merged_pr()]).status, "merged")
+        both = self.lane_status([("09:00", {"text": "merged #5; waiting", "blocker": "owner"})], [self.merged_pr()])
         self.assertEqual((both.status, both.blocker), ("merged", ""))
+
+    def test_a_merged_note_without_its_own_merged_pr_does_not_merge_the_lane(self):
+        notes = [("09:00", {"text": "part 1 merged #5"})]
+        self.assertEqual(self.lane_status(notes).status, "running", "GitHub lists no PR of the lane")
+        still_open = {**self.merged_pr(), "state": "OPEN", "mergedAt": None}
+        self.assertEqual(self.lane_status(notes, [still_open]).status, "review", "#5 is still open")
+        other = {**self.merged_pr(6), "headRefName": "agent/claude/other"}
+        self.assertEqual(self.lane_status(notes, [other]).status, "running", "#6 merged on another lane's branch")
 
 
 class SummaryTest(NewYorkClock):
@@ -654,6 +690,10 @@ class LaneWhatTest(NewYorkClock):
         self.assertEqual(lane_row.problem("process-reset", "P-L99", pages, what="Does a thing."), "")
         self.assertIn("is not on origin/main", lane_row.problem("gone", "G-1", pages))
         self.assertEqual(lane_row.problem("process-reset", "", pages), "")
+        unowned_lane = lane_row.problem("unowned", "U-1", pages)  # why: lane HK-L5: one-off work has no page to name
+        self.assertIn('LANE=U-1 WHAT="..."', unowned_lane)
+        self.assertNotIn("wiki/projects/unowned.md", unowned_lane)
+        self.assertEqual(lane_row.problem("unowned", "U-1", pages, what="One line."), "")
         err = io.StringIO()
         with unittest.mock.patch.object(work, "read_pages", return_value=pages), redirect_stderr(err):
             self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 1)

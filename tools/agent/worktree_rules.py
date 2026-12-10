@@ -5,19 +5,25 @@ the open PRs. nothing_unique_since is the second way a worktree goes: its commit
 (nothing is lost, PR or not, also when its PR closed unmerged or went out under another branch name), no rebase,
 bisect or merge is stopped in it, it is untouched for idle_limit (IDLE_AGENT for a SHORT_LIVED folder: Claude Code's
 agent-<id>, the workflow harness's wf_<run>-<n> and the lane reviews' review-<pr>; IDLE_OTHER for any other, such
-as make wt), its branch has no open PR, and it has no uncommitted or untracked changes. The sweep's plan then still
-keeps a worktree a live session holds, the caller's own and the main checkout. This module imports nothing of the
-repo; worktrees.py imports it from their shared folder and hands it the git reads as a Probe.
+as make wt), its branch has no open PR, and it has no uncommitted or untracked changes. no_pr is the third (map
+desc). The sweep's plan then still keeps a worktree a live session holds, the caller's own and the main checkout.
+worktrees.py hands this module the git reads as a Probe.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
-from collections.abc import Callable
+import tempfile
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from lane_truth import FRESH  # why: the reconciler's fresh-worktree age (tools/status/lane_truth.py), reused here
+from worktree_closed import Verdict
 
 IDLE_AGENT = timedelta(hours=1)  # a SHORT_LIVED worktree: a subagent's or a workflow's; a live lock keeps it longer
 IDLE_OTHER = timedelta(hours=6)
@@ -148,3 +154,170 @@ def nothing_unique_since(
         if live is None or branch in live:
             return None
     return None if probe.dirty() else touched
+
+
+def pr_state(
+    branch: str, merged: list[dict] | None, closed: dict[str, list[dict]] | None, opened: frozenset[str] | None
+) -> str | None:
+    if opened is not None and branch in opened:
+        return "open"
+    if merged is None or closed is None or opened is None:
+        return None
+    return "earlier" if merged or closed.get(branch) else "none"
+
+
+def no_pr(path: str, base: str | None, state: str | None, probe: Probe, now: datetime) -> Verdict:
+    if not os.path.isdir(path):
+        return Verdict(code="open")  # why: a missing folder is git's to prune
+    if state is None:
+        return Verdict(why="GitHub did not say whether its branch has a PR", wait=True, code="unknown")
+    if state == "open":
+        return Verdict(why="its PR is open; it goes once the PR is merged", wait=True, code="open-pr")
+    if state == "earlier" and probe.on_base() and not probe.dirty():
+        why = f"its branch's earlier PR is closed or merged; it goes once untouched for {idle_words(path)}"
+        return Verdict(why=why, wait=True, code="idle")
+    if state == "earlier":
+        return Verdict(why="its branch's earlier PR did not take this work, and no PR is open", code="reused")
+    if not probe.on_base():
+        return Verdict(why=f"no PR yet, and commits not on {base or 'the default branch'}", code="no-pr-ahead")
+    if probe.stopped():
+        return Verdict(why="no PR yet, and a rebase, bisect or merge is stopped part way", code="stopped")
+    if probe.dirty():
+        return Verdict(why="no PR yet, and uncommitted or untracked changes", code="no-pr-dirty")
+    touched, words = probe.touched(), f"{int(FRESH.total_seconds() // 3600)} hour(s)"
+    if now - touched < FRESH:
+        return Verdict(why=f"fresh, no PR yet; removed once untouched for {words}", wait=True, code="fresh")
+    return Verdict(touched, f"no PR, nothing beyond {base}, untouched {words}", code=NO_PR)
+
+
+NO_PR = "no-pr"  # why: the removal deletes such a branch with -D only once its commit is on origin/main
+# why: live work, no leftover (decision 2); report_cards_v2_measures and owner_notify copy these codes
+LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty"})
+
+
+def note_code(note: Note | None) -> str:
+    return NO_PR if note is not None and note.code == NO_PR else "merged"
+
+
+RESCUE_AFTER = timedelta(hours=24)  # why: owner decision 1 of wiki/projects/housekeeping-rest.md
+RESCUE_IDLE = timedelta(hours=1)
+ARCHIVE = Path(".claude/progress/archive")
+
+
+@dataclass(frozen=True)
+class Note:
+    code: str
+    since: datetime | None = None
+
+
+def entry(action: str, path: str, label: str, note: Note, text: str) -> dict:
+    since = note.since.isoformat(timespec="seconds") if note.since else None
+    return {"action": action, "path": path, "branch": label, "reason": note.code, "since": since, "text": text}
+
+
+def strays(home: str, known: Iterable[str]) -> list[tuple[str, datetime]]:
+    try:
+        names = sorted(os.listdir(home))
+    except OSError:
+        return []
+    trees = {os.path.realpath(p) for p in known}
+    found = []
+    for name in names:
+        path = os.path.join(home, name)
+        if name.startswith(".") or os.path.realpath(path) in trees:
+            continue
+        try:
+            found.append((path, datetime.fromtimestamp(os.lstat(path).st_mtime, timezone.utc)))
+        except OSError:
+            continue  # why: gone since the listing
+    return found
+
+
+class RescueError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Rescue:
+    ref: str
+    patch: Path
+    tree: str  # why: the removal checks the worktree still holds this saved state
+
+
+def _git_bytes(args: list[str], cwd: str, env: dict[str, str] | None = None) -> bytes:
+    try:  # why: any failure, a ValueError included, is a RescueError, so the sweep keeps the worktree and goes on
+        done = subprocess.run(["git", "-C", cwd, *args], capture_output=True, timeout=120, env=env)
+        if done.returncode != 0:
+            said = done.stderr.decode("utf-8", "replace").strip()
+            raise RescueError(f"git {args[0]}: {said or f'exit {done.returncode}'}")
+    except (OSError, subprocess.SubprocessError, ValueError) as err:
+        raise RescueError(f"git {args[0]}: {err}") from err
+    return done.stdout
+
+
+def _git(args: list[str], cwd: str, env: dict[str, str] | None = None) -> str:
+    # why: file names and commit text need not be UTF-8; surrogateescape keeps their bytes for os calls
+    return _git_bytes(args, cwd, env).decode("utf-8", "surrogateescape").strip()
+
+
+def last_change(path: str) -> datetime | None:
+    # why: a session may still be writing in a worktree whose branch merged long ago (a reused topic name)
+    try:
+        listed = _git(["status", "--porcelain", "-z", "--untracked-files=all"], path).split("\0")
+        stamps = [os.path.getmtime(path)]
+    except (RescueError, OSError):
+        return None
+    for item in listed:
+        try:
+            stamps.append(os.lstat(os.path.join(path, item[3:])).st_mtime)
+        except OSError:
+            continue  # why: a deleted file, or the old name after a rename (-z lists it without a status)
+    return datetime.fromtimestamp(max(stamps), timezone.utc)
+
+
+def working_tree(path: str) -> str:
+    with tempfile.TemporaryDirectory() as tmp:  # why: a temporary index leaves the worktree's index and the stash alone
+        env = {**os.environ, "GIT_INDEX_FILE": os.path.join(tmp, "index")}
+        _git(["read-tree", "HEAD"], path, env)
+        _git(["add", "-A"], path, env)
+        return _git(["write-tree"], path, env)
+
+
+PATCH_LINE = "patch: "  # why: an earlier rescue's commit names its patch, so a repeat save can point at it
+
+
+def saved_before(topic: str, tree: str, main: str) -> Rescue | None:
+    base = f"refs/rescue/{topic}"
+    for line in _git(["for-each-ref", "--format=%(refname) %(tree)", "refs/rescue/"], main).splitlines():
+        ref, _, held = line.partition(" ")
+        if held != tree or not (ref == base or re.fullmatch(re.escape(base) + r"-\d{8}-\d{6}", ref)):
+            continue
+        body = _git(["show", "-s", "--format=%B", ref], main).splitlines()
+        names = [b.removeprefix(PATCH_LINE) for b in body if b.startswith(PATCH_LINE)]
+        if names and (patch := Path(main) / ARCHIVE / names[0]).is_file():
+            return Rescue(ref, patch, tree)
+    return None
+
+
+def rescue(path: str, main: str, merged: datetime, now: datetime) -> Rescue:
+    topic = os.path.basename(os.path.normpath(path))
+    stamp = now.strftime("%Y%m%d-%H%M%S")
+    tree = working_tree(path)
+    if earlier := saved_before(topic, tree, main):  # why: a refused removal must not save again each sweep
+        return earlier
+    message = f"rescue {topic}: uncommitted and untracked changes, merged {merged.isoformat(timespec='minutes')}"
+    message += f"\n\n{PATCH_LINE}rescue-{topic}-{stamp}.patch"
+    commit = _git(["commit-tree", tree, "-p", "HEAD", "-m", message], path)
+    patch = Path(main) / ARCHIVE / f"rescue-{topic}-{stamp}.patch"
+    try:
+        patch.parent.mkdir(parents=True, exist_ok=True)
+        patch.write_bytes(_git_bytes(["diff", "--binary", "HEAD", commit], path))  # why: a patch keeps raw bytes
+    except OSError as err:
+        raise RescueError(f"writing {patch}: {err}") from err
+    for ref in (f"refs/rescue/{topic}", f"refs/rescue/{topic}-{stamp}"):
+        try:
+            _git(["update-ref", ref, commit, ""], main)  # why: the empty old value refuses a ref that exists
+        except RescueError:
+            continue
+        return Rescue(ref, patch, tree)
+    raise RescueError(f"refs/rescue/{topic} and refs/rescue/{topic}-{stamp} both exist; the patch is {patch}")

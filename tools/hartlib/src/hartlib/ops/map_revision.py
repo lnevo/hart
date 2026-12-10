@@ -31,7 +31,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from . import layer_files, paths
+from .. import layer_files, paths
 
 REPO = paths.REPO_ROOT
 WWW = REPO / "www"

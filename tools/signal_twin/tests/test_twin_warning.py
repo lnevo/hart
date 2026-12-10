@@ -16,6 +16,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/signal_twin")
 import twin_warning  # noqa: E402
+from hartlib import devices  # noqa: E402
 
 
 def run_main(*argv: str, stdin: str = "") -> tuple[int, str]:
@@ -33,13 +34,9 @@ class TwinWarningTest(unittest.TestCase):
             "jmri/layouts/hart/data/schematic/block_overrides.csv": "the block layer data",
             "jmri/layouts/hart/data/schematic/block_numbering.csv": "the block layer data",
             "jmri/layouts/hart/data/schematic/signals.json": "the signal layer data",
+            "jmri/layouts/hart/data/schematic/masts.csv": "the signal layer data",
             "jmri/layouts/hart/data/schematic/plan_overrides.json": "the schematic plan data",
-            "jmri/layouts/hart/data/" + twin_warning.devices.FIELD_FILE: "the device data",
-            "jmri/layouts/hart/data/" + twin_warning.devices.MASTER_FILE: "the device data",
             "jmri/layouts/hart/data/schematic/plan_generated.json": "the schematic plan data",
-            "jmri/layouts/hart/data/wiring.csv": "the wiring data",
-            "external/model-railroad-skills": "the schematic plugin version",
-            "tools/signal_twin/jython/sml_dump.py": "the signal twin itself",
         }
         for path, reason in cases.items():
             self.assertEqual(twin_warning.reasons([path]), [reason], path)
@@ -58,6 +55,11 @@ class TwinWarningTest(unittest.TestCase):
             "jmri/layouts/hart/data/schematic/README.md",
             "tools/agent/ready.py",
             "jmri/layouts/hart/output/signal_head_plan.csv",
+            "jmri/layouts/hart/data/" + devices.FIELD_FILE,
+            "jmri/layouts/hart/data/" + devices.MASTER_FILE,
+            "jmri/layouts/hart/data/wiring.csv",
+            "external/model-railroad-skills",
+            "tools/signal_twin/jython/sml_dump.py",
         ]
         self.assertEqual(twin_warning.note(paths), "")
         self.assertEqual(run_main("--stdin", stdin="\n".join(paths)), (0, ""))
@@ -73,15 +75,15 @@ class TwinWarningTest(unittest.TestCase):
         self.assertEqual(
             out,
             "signal twin: this change touches the tables and Layout Editor panel output, the block "
-            "layer data; run `make twin` (about an hour, on the Mac) before relying on the signals\n",
+            "layer data; run `make twin` (about 10 minutes, on the Mac) before relying on the signals\n",
         )
 
     def test_github_adds_a_notice_and_a_summary_line(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             summary = Path(tmp) / "summary.md"
             with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}):
-                code, out = run_main("--stdin", "--github", stdin="jmri/layouts/hart/data/wiring.csv\n")
-            line = twin_warning.note(["jmri/layouts/hart/data/wiring.csv"])
+                code, out = run_main("--stdin", "--github", stdin="jmri/layouts/hart/data/schematic/signals.json\n")
+            line = twin_warning.note(["jmri/layouts/hart/data/schematic/signals.json"])
             self.assertEqual((code, out), (0, f"{line}\n::notice title=Signal twin::{line}\n"))
             self.assertEqual(summary.read_text("utf-8"), f"{line}\n")
         self.assertEqual(run_main("--stdin", "--github", stdin="wiki/home.md\n"), (0, ""))

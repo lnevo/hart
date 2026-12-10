@@ -30,7 +30,7 @@ def _load(name: str, rel: str):
 
 
 DOCS = _load("check_agent_docs", "tools/audit/check_agent_docs.py")
-GitError = sys.modules["hartlib.files"].GitError
+GitError = sys.modules["hartlib.core.files"].GitError
 GEN = _load("agent_docs_map", "tools/ops/agent_docs_map.py")
 MAP = _load("build_pipeline_map", "tools/ops/build_pipeline_map.py")
 

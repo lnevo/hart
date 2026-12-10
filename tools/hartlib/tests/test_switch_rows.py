@@ -8,7 +8,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths, railroad_facts as rf  # noqa: E402
 import hartlib.switch_rows as switch_rows  # noqa: E402
-from hartlib.errors import FactsError  # noqa: E402
+from hartlib.core.errors import FactsError  # noqa: E402
 from hartlib.levels import MAIN_UPPER  # noqa: E402
 
 SWITCHES = paths.LAYOUT_DATA / "switches.csv"

@@ -8,7 +8,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import railroad_facts as rf  # noqa: E402
 import hartlib.station_facts as station_facts  # noqa: E402
-from hartlib.errors import FactsError  # noqa: E402
+from hartlib.core.errors import FactsError  # noqa: E402
 
 HEAD = "level,station,switches,tracks,desk_code,notes\n"
 

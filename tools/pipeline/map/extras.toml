@@ -260,6 +260,14 @@ path = "tools/audit/binary_allow.toml"
 desc = "The size limit for binary files a change adds or grows (1 MB) and the folders allowed larger ones, each with its cap and why; check_binary_sizes reads it."
 
 [[node]]
+id = "tools/audit/boundaries_baseline.csv"
+label = "boundaries_baseline.csv"
+kind = "structured"
+status = "live"
+path = "tools/audit/boundaries_baseline.csv"
+desc = "The domain crossings of ADR-044 found when the boundary check started (from file, to path, kind import or path); check_boundaries fails on a crossing not listed and on a row no longer seen, and the list may grow only by a renamed file's row or a row for a reach the file already made that a change to domains.toml's rules turned into a crossing."
+
+[[node]]
 id = "docs/data/entities.csv"
 label = "entities.csv"
 kind = "structured"
@@ -569,7 +577,16 @@ links = [
   { to = "tools/ci/changed_kind.py", label = "boxes and writers" },
   { to = "tools/ci/data_tests.py", label = "structured boxes, readers" },
   { to = "tools/pipeline/map_sources.py", label = "read" },
+  { to = "tools/pipeline/domains.py", label = "domain manifest", side = "check" },
 ]
+
+[[node]]
+id = "tools/pipeline/domains.py"
+label = "domains.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/domains.py"
+desc = "Reads the ADR-044 domain manifest (domains.toml: each domain's paths and published files, no_domain) and checks it against git: every tracked path in exactly one domain, every published file its own domain's. test_domains.py holds the repo to it; it prints the paths per domain."
 
 [[node]]
 id = "tools/pipeline/map_sources.py"
@@ -632,6 +649,7 @@ links = [
   { to = "tools/schematic/panel_stamps.py", label = "step keys" },
   { to = "tools/pipeline/manifest_panels.py", label = "reads" },
   { to = "tools/pipeline/timings.py", label = "step names" },
+  { to = "tools/pipeline/snapshot_outputs.py", label = "outputs to keep" },
 ]
 
 [[node]]
@@ -958,6 +976,14 @@ path = "docs/pipeline-map/timings.json"
 desc = "Step timings for the pipeline map: per step, runs, median warm and cold seconds, skip rate and last run day; step names and numbers only. Written by make timings."
 
 [[node]]
+id = "tools/pipeline/snapshot_outputs.py"
+label = "snapshot_outputs.py"
+kind = "generator"
+status = "live"
+path = "tools/pipeline/snapshot_outputs.py"
+desc = "snapshot DIR: rebuilds one commit's outputs (make panels, publications, site data, the host packages with --package) in a temporary clone and keeps them in DIR with a manifest; the list comes from panels.toml, the map and site_views.py --list. compare A B names each file that differs. A move PR shows the compare of its base and head (platform modularity, Lane W0)."
+
+[[node]]
 id = "tools/ctc_history/film_cats.py"
 label = "film_cats.py"
 kind = "generator"
@@ -1067,3 +1093,8 @@ label = "references()"
 from = "tools/ops/build_pipeline_map.py"
 to = "www/scripts/site_views.py"
 label = "site_page(): library/pipeline-map.html"
+
+[[link]]
+from = "www/scripts/site_views.py"
+to = "tools/pipeline/snapshot_outputs.py"
+label = "--list: the views to keep"

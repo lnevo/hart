@@ -1,4 +1,4 @@
-# Pipeline map declarations, lane 'wiring': Wiring, LCOS and MQTT.
+# Pipeline map declarations, lane 'wiring': Wiring and docs: wiring, LCOS and MQTT.
 # Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
 # is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
 # Keep the file order: the layout breaks cycles in it. tools/ops/build_pipeline_map.py derives the graph from
@@ -543,7 +543,7 @@ label = "scenarios.py"
 kind = "generator"
 status = "live"
 path = "tools/signal_twin/scenarios.py"
-desc = "Signal twin scenarios: with one twin JMRI, for every SML pair sets the route and clear blocks (expects a Basic aspect that is not Stop), occupies each protected block and sets one turnout against the route (expects Stop); writes scenarios.json and scenarios.txt to its scratch folder."
+desc = "Signal twin scenarios: with one twin JMRI, for every SML pair sets the route and clear blocks (expects a Basic aspect that is not Stop), occupies each occupancy sensor of the protected blocks and sets one turnout against the route (expects Stop); --smoke keeps one occupied case per sensor; the twin copy's SML logic delay is --logic-delay; writes scenarios.json and scenarios.txt to its scratch folder and exits 1 when a case fails."
 links = [
   { to = "tools/wiring/sml_snapshot.py", label = "run folder: sml_dump.json, scenarios.json (make sml-snapshot)" },
   { to = "tools/signal_twin/twin_warning.py", label = "what the run validates" },
@@ -555,7 +555,7 @@ label = "twin_warning.py"
 kind = "generator"
 status = "live"
 path = "tools/signal_twin/twin_warning.py"
-desc = "Signal twin note: one line when the branch's changed paths touch what the twin validates (tables, discovered SML, block, signal, plan, device and wiring data, the plugin pin, the twin); never fails and never runs the twin."
+desc = "Signal twin note: one line when the branch's changed paths touch signalling data the twin validates (tables, discovered SML, block, signal, mast and plan data); never fails and never runs the twin."
 links = [
   { to = "tools/agent/ready.py", label = "twin note" },
 ]

@@ -6,9 +6,9 @@
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
 
-wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
+wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(PATHS),python3 tools/agent/inflight.py paths "$$PATHS";)
-	@$(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE)) $(if $(WHAT),--what="$$WHAT")
+	@python3 tools/agent/wt_place.py && $(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE)) $(if $(WHAT),--what="$$WHAT")
 	@$(if $(PROJECT),python3 tools/audit/check_goal_lines.py --form $(PROJECT))
 
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>"]
@@ -23,7 +23,7 @@ close-project:  ## Close a finished project, in a worktree: make close-project P
 lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
 	@python3 tools/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
 
-ask:  ## Put a decision waiting on the owner on the status portal: make ask PROJECT=<slug> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
+ask:  ## Ask the owner a decision (the session the owner talks to asks it; the portal lists it): make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
 	@python3 tools/agent/decisions.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION"
 
 answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<id> PICK=<letter> [NOTE="..."]; no ID: list the recent answers (PICK or NOTE without ID is refused)
@@ -32,16 +32,20 @@ answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<
 wt-sweep:  ## Remove agent worktrees whose PR is merged
 	python3 tools/agent/worktrees.py sweep
 
-.PHONY: housekeeping housekeeping-install housekeeping-uninstall
-housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d); DRY=1 names them only. The launchd agent runs it hourly
-	@python3 tools/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run)
+.PHONY: housekeeping housekeeping-install housekeeping-uninstall reconcile
+housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then make reconcile (its failure does not change the exit code); DRY=1 names them only. The launchd agent runs it hourly
+	@rc=0; python3 tools/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run) || rc=$$?; \
+	python3 tools/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make reconcile' >&2; exit $$rc
+
+reconcile:  ## Close lane rows, passed ETAs and the unowned project from ground truth (PRs, worktrees, live sessions) with lane-end, ETA-clear and project events; DRY=1 prints what it would write and the stale_rows and passed_etas counts. Closes nothing when GitHub cannot be read
+	@python3 tools/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run)
 
 .PHONY: dependabot-batch
 dependabot-batch:  ## The weekly Dependabot batch lane: lists each open Dependabot PR, make land for the green ones, the rest to report; LOG=1 logs it on the status portal
 	@python3 tools/agent/dependabot_batch.py $(if $(filter 1 yes true,$(LOG)),--log)
 
 .PHONY: notify
-notify:  ## Notify the owner only of what they must act on (decision waiting, main red twice, a guard rule blocking twice, a lane past its ETA): a portal line and one GitHub mention; DRY=1 names them only. make housekeeping runs it hourly
+notify:  ## Raise the owner alarms (main red twice, portal stale, a worktree kept over 24 h); the session the owner talks to shows each once; DRY=1 names them only. make housekeeping runs it hourly
 	@python3 tools/agent/owner_notify.py check $(if $(filter 1 yes true,$(DRY)),--dry-run)
 
 housekeeping-install:  ## Install the per-user launchd agent that runs make housekeeping in the main checkout every hour (log in ~/.cache/hart/housekeeping/)
@@ -61,9 +65,10 @@ triage:  ## Verify /code-review findings (lane or coordinator): make triage PR=N
 	@python3 tools/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
 
 .PHONY: land-wait
-land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it
+land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts make reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code)
 	@test -n "$(PR)" || { echo 'make land-wait: set PR=N' >&2; exit 2; }
-	@python3 tools/agent/land.py $(PR) --wait && python3 tools/agent/housekeeping.py landed $(PR)
+	@python3 tools/agent/land.py $(PR) --wait && { python3 tools/agent/housekeeping.py landed $(PR); rc=$$?; \
+	python3 tools/agent/reconcile.py --detach "$$HOME/.cache/hart/housekeeping/reconcile-land-$(PR).log" || echo 'make land-wait: reconcile not started; run make reconcile' >&2; exit $$rc; }
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}
@@ -164,12 +169,27 @@ desks:  ## Rebuild the CATS desks (generated from the schematic)
 panelpro-test:  ## Load tables.xml in real PanelPro on this Mac; holds a heavy slot
 	python3 tools/agent/capacity.py heavy -- ./jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh
 
-.PHONY: twin
-twin:  ## The signal twin's full scenario run, by hand only (about an hour, a twin PanelPro window on the Mac; never in CI or make ready); refuses while operating or while any JMRI or CATS runs; report in .cache/hart/twin/<date-time>/ (wiki/pipelines/signal-twin.md)
+.PHONY: snapshot snapshot-compare
+snapshot:  ## Every generated output of a commit, rebuilt in a temporary clone, into a folder: make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1] (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
+	@test -n "$(DIR)" || { echo "make snapshot needs DIR=<empty folder>"; exit 2; }
+	python3 tools/agent/capacity.py heavy -- python3 tools/pipeline/snapshot_outputs.py snapshot "$(DIR)" $(if $(REV),--rev "$(REV)") $(if $(PACKAGE),--package)
+
+snapshot-compare:  ## Compare two snapshots: make snapshot-compare A=<folder> B=<folder>; exit 0 only when every file, step and deletion matches (Office files by their zip contents)
+	@test -n "$(A)" -a -n "$(B)" || { echo "make snapshot-compare needs A=<folder> B=<folder>"; exit 2; }
+	python3 tools/pipeline/snapshot_outputs.py compare "$(A)" "$(B)"
+
+.PHONY: twin twin-smoke
+twin:  ## The signal twin's full scenario run, by hand only (about 10 minutes, a twin PanelPro window on the Mac; never in CI or make ready); refuses while operating or while any JMRI or CATS runs; exits 1 when a case fails; report in .cache/hart/twin/<date-time>/ (wiki/pipelines/signal-twin.md)
 	@dir="$$(bash -c 'source tools/hosts/profile_tables_guard.sh && hart_cache_dir "$$PWD" twin')/$$(date +%Y-%m-%d-%H%M%S)"; \
-	  echo "signal twin: run folder $$dir (about an hour; leave the twin's PanelPro window open while it runs)"; \
+	  echo "signal twin: run folder $$dir (about 10 minutes; leave the twin's PanelPro window open while it runs)"; \
 	  python3 tools/signal_twin/scenarios.py --scratch "$$dir" --jmri gui; code=$$?; \
 	  echo "signal twin: JMRI log $$dir/jmri.log (scenarios.py names the report when it wrote one)"; exit $$code
+
+twin-smoke:  ## The signal twin's smoke run, by hand before handing over a twin-touching PR (about 3 minutes): every clear and conflict case, one occupied case per occupancy sensor; same refusals and exit as make twin
+	@dir="$$(bash -c 'source tools/hosts/profile_tables_guard.sh && hart_cache_dir "$$PWD" twin')/$$(date +%Y-%m-%d-%H%M%S)-smoke"; \
+	  echo "signal twin smoke: run folder $$dir (about 3 minutes; leave the twin's PanelPro window open while it runs)"; \
+	  python3 tools/signal_twin/scenarios.py --scratch "$$dir" --jmri gui --smoke; code=$$?; \
+	  echo "signal twin smoke: JMRI log $$dir/jmri.log (scenarios.py names the report when it wrote one)"; exit $$code
 
 .PHONY: sml-snapshot
 sml-snapshot:  ## Store a twin run's resolved SML in jmri/layouts/hart/data/schematic/sml_resolved.json, the LCOS mast sheets' source: make sml-snapshot RUN=.cache/hart/twin/<date-time>

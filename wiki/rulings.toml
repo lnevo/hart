@@ -649,3 +649,35 @@ enforcer = ["judgment"]
 why = "the hand-off, or the owner's heads-up before it, is the go; waiting for a second go after make takeover only stalls the project. The session-lifecycle skill's take-the-hand-off step says so"
 motive = "owner"
 gap = "nothing checks that lanes start after a takeover"
+
+[[ruling]]
+id = "R59"
+date = "2026-12-09"
+kind = "owner"
+text = "A report card gets a new point only when it is higher than its last recorded point, and a lower tree score is fixed, or accepted or rejected with the advisor, never left."
+scope = "docs/report-cards/**"
+enforcer = [
+  "tool:tools/agent/report_cards_gate.py",
+  "test:tools/audit/tests/test_report_cards_gate.py::Gate::test_a_drop_is_refused_naming_card_area_measures_and_the_way_on",
+  "test:tools/audit/tests/test_report_cards_gate.py::Gate::test_an_accept_row_the_pr_adds_lets_the_drop_pass",
+  "test:tools/audit/tests/test_report_cards_gate.py::Gate::test_ci_and_make_ready_refuse_the_same_drop",
+  "test:tools/audit/tests/test_report_cards_ratchet.py::Record::test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell",
+]
+why = "make ready (its report cards gate step) and check.yml's report-cards job run tools/agent/report_cards_gate.py, which refuses a PR that lowers a card at three decimals unless the PR adds an accept row to docs/report-cards/drops.csv; the daily run records only improvements (report_cards_ratchet.py) (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\""
+motive = "owner"
+
+[[ruling]]
+id = "R60"
+date = "2026-12-09"
+kind = "owner"
+text = "hartlib is never installed in a Python virtual environment (no dependency, uv workspace member or source, editable or path install, or .pth file), so every script loads the copy next to it through its bootstrap lines or stops with ModuleNotFoundError."
+scope = "all"
+enforcer = [
+  "check:hartlib-not-installed",
+  "test:tools/audit/tests/test_check_hartlib_not_installed.py::PyprojectTest::test_uv_workspace_source_and_member_fail",
+  "test:tools/audit/tests/test_check_hartlib_not_installed.py::MainTest::test_an_editable_install_fails_naming_file_and_ruling",
+  "test:tools/audit/tests/test_check_hartlib_not_installed.py::MainTest::test_third_party_pins_pass",
+]
+motive = "owner"
+adr = "ADR-044"
+gap = "only tracked packaging files are read: an install typed by hand, a script or Makefile line that runs pip or uv on tools/hartlib, and the files inside an existing .venv are not checked; of a pyproject.toml's tool tables only uv, Poetry and PDM are read"

@@ -28,7 +28,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
-from hartlib.errors import HartlibError  # noqa: E402
+from hartlib.core.errors import HartlibError  # noqa: E402
 
 INTERNAL_MANAGERS = {
     "sensors": ("sensor", "S", "jmri.jmrix.internal.configurexml.InternalSensorManagerXml"),
@@ -41,6 +41,7 @@ TWIN_TAG = "TWIN"
 # letter, an address), as M2S100, MTT100, MH12. Comments are not read: they bind nothing.
 HARDWARE_WORD = re.compile(r"(?<![A-Za-z0-9$:])M\d*[STLRHF][A-Z]?\d+(?![A-Za-z0-9])")
 PREFIX = re.compile(r"^([A-HJ-Z][A-Z]?\d*?)(?=[STLR][A-Za-z0-9])")
+DEFAULT_LOGIC_DELAY_MS = 500  # why: JMRI 5.16 DefaultSignalMastLogicManager.signalLogicDelay when unset
 
 
 class TwinError(HartlibError, ValueError):
@@ -180,8 +181,34 @@ def check_twin_tables(path: Path) -> None:
         raise TwinError(f"{path} is not safe for the twin ({len(problems)} problems):\n  {shown}")
 
 
-def build_twin(source: Path, out: Path) -> list[Rename]:
-    """Write the twin copy of ``source`` to ``out``, check it, and return the renames."""
+def logic_delay(root: ET.Element) -> int:
+    text = (root.findtext("signalmastlogics/logicDelay") or "").strip()
+    if not text:
+        return DEFAULT_LOGIC_DELAY_MS
+    try:
+        delay = int(text)
+    except ValueError:
+        raise TwinError(f"the tables' logicDelay {text!r} is not a whole number of milliseconds") from None
+    if delay < 0:
+        raise TwinError(f"the tables' logicDelay {delay} is negative")
+    return delay
+
+
+def set_logic_delay(root: ET.Element, delay_ms: int) -> None:
+    if delay_ms < 0:
+        raise TwinError(f"logic delay {delay_ms} ms is negative")
+    logics = root.find("signalmastlogics")
+    if logics is None:
+        return
+    node = logics.find("logicDelay")
+    if node is None:
+        node = ET.Element("logicDelay")
+        logics.insert(0, node)
+    node.text = str(delay_ms)
+
+
+def build_twin(source: Path, out: Path, logic_delay_ms: int | None = None) -> list[Rename]:
+    """Write the twin copy of ``source`` to ``out`` (SML delay ``logic_delay_ms``), check it, return the renames."""
     if source.resolve() == out.resolve():
         raise TwinError(f"the twin copy must not overwrite its source {source}")
     try:
@@ -189,6 +216,8 @@ def build_twin(source: Path, out: Path) -> list[Rename]:
     except (OSError, ET.ParseError) as exc:
         raise TwinError(f"cannot read tables {source}: {exc}") from exc
     root = tree.getroot()
+    if logic_delay_ms is not None:
+        set_logic_delay(root, logic_delay_ms)
     renames = move_hardware_beans(root)
     rewrite_references(root, renames)
     problems = hardware_problems(root, frozenset(connection_prefixes(renames)))

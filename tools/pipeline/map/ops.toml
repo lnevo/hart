@@ -740,7 +740,7 @@ path = "ops/hart-ops/data/crew.json"
 desc = "Crew master (ADR-039): crew jobs keyed on code, destination colors, TT-23, the spot sheet, EQ-01 and the station map text; docx-only fields in docx objects; checked by crew_schema.py."
 links = [
   { to = "ops/hart-ops/publications", label = "crew_master.py" },
-  { to = "tools/hartlib/src/hartlib/map_revision.py", label = "crew master, via crew_master.build" },
+  { to = "tools/hartlib/src/hartlib/ops/map_revision.py", label = "crew master, via crew_master.build" },
   { to = "docs/ops/session4/facts.py", label = "job colours" },
 ]
 
@@ -756,7 +756,7 @@ links = [
   { to = "ops/hart-ops/data/HART_Spot_Waybills.csv", label = "industry_id", side = "check" },
   { to = "www/data/industries.json", label = "industry_id", side = "check" },
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet industries" },
-  { to = "tools/hartlib/src/hartlib/map_revision.py", label = "spot sheet names, via crew_master.build" },
+  { to = "tools/hartlib/src/hartlib/ops/map_revision.py", label = "spot sheet names, via crew_master.build" },
   { to = "ops/hart-ops/card_pipeline/drift.py", label = "industry master (make drift)" },
 ]
 

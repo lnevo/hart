@@ -490,6 +490,24 @@ desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/
 # it reads every tracked .py as text (check_data_readers.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
+# The domain boundaries of ADR-044: an import or repo path string that reaches into another domain's unpublished
+# files fails unless the starting list holds it; a listed one that no longer occurs fails, and the list may not grow
+# against the base commit (tools/audit/ratchet_base.py). It also runs domains.py's check, so every PR kind runs both.
+[[step]]
+name = "boundaries"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_boundaries.py"]
+domain = "extras"
+label = "check_boundaries"
+desc = "Audit (ADR-044): each tracked CPython or Jython .py file's imports of repo modules (resolved against its folder, hartlib.root.use folders and hartlib) and string literals naming a tracked path or a one-domain folder; a reach into another domain fails unless the target is Core or published in domains.toml, the reach is a path read from a file its domain's free_reads names (Factory's checks and tests), or it is a row of boundaries_baseline.csv. A row no longer seen fails; the list may not grow against the base commit except by a renamed file's row or a row for a reach the base commit's copy of the file already made that is a crossing only under this PR's domains.toml, not the base commit's (each refused row says why); a hartlib import in a script that imports jmri or java fails, and domains.problems() runs. --list prints today's crossings."
+inputs = [
+  { path = "tools/pipeline/map", label = "domains.toml", side = "check" },
+  { path = "tools/audit/boundaries_baseline.csv", label = "starting list", side = "check" },
+]
+# it reads every tracked .py file
+quiet_inputs = ["**/*.py"]
+
 # No new railroad data typed into code (owner, 2026-11-26: anything kept by hand goes in a CSV read through hartlib):
 # measured against the base commit (tools/audit/ratchet_base.py), a table of railroad names may not be added and a table
 # that is not a code setting may not grow. The names come from the CSV masters entities.csv names (hartlib.hand_tables).
@@ -908,6 +926,18 @@ label = "check_action_pins"
 desc = "Fails a GitHub Actions uses: in .github/workflows/ that is not pinned to a 40-hex commit SHA; a tag or branch can be moved to other code, a commit cannot. Local ./ actions pass. .github/dependabot.yml keeps the pins current."
 quiet_inputs = [".github/workflows/*"]
 
+[[step]]
+name = "hartlib-not-installed"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_hartlib_not_installed.py"]
+domain = "extras"
+label = "check_hartlib_not_installed"
+desc = "Fails when a tracked pyproject.toml, requirements*.txt, setup.cfg, setup.py, uv.toml, uv.lock or .pth installs hartlib into a virtual environment: as a dependency, a uv source or workspace member, or an editable or path install of tools/hartlib (R60, ADR-044 amendment of 2026-12-09). Scripts load it with the bootstrap lines, so an interpreter loads the copy next to the script or stops with ModuleNotFoundError; venvs hold third-party packages only. tools/hartlib/pyproject.toml, for editors and linters, passes. A TOML file that does not parse fails."
+# the packaging files it reads (check_hartlib_not_installed.SCAN_GLOBS); globs that match no tracked file today
+# (setup.cfg, setup.py, uv.toml, uv.lock, .pth) are left out, as the loader refuses them
+quiet_inputs = ["**/pyproject.toml", "**/requirements*.txt"]
+
 # A .py or .js file over 800 lines, or a .sh file over 500, may not grow against the base commit
 # (tools/audit/ratchet_base.py). It lists files with git ls-files and reads the base with git.
 [[step]]
@@ -1046,6 +1076,7 @@ inputs = [
   { path = "ops/hart-ops/AGENTS.md", label = "check", side = "check" },
   { path = "wiki/AGENTS_GIT.md", label = "check", side = "check" },
   { path = "wiki/home.md", label = "check", side = "check" },
+  { path = "tools/agent/report_cards_v2_measures.py", label = "words()", side = "check" },
 ]
 # the agent docs and the wiki pages the cell rule covers (check_agent_docs.SCAN_GLOBS, less wiki/home.md and
 # wiki/AGENTS_GIT.md, drawn above with the boxes of the other agent docs). The script drops external/ (submodules,

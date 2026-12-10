@@ -131,17 +131,19 @@ class ClosedUnmerged(unittest.TestCase):
         lines = self.sweep()
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
 
-    def test_a_new_worktree_on_main_that_reuses_the_topic_name_is_open_work(self) -> None:
+    REUSED = "its branch's earlier PR is closed or merged; it goes once untouched for 6 hour(s)"
+
+    def test_a_new_worktree_on_main_that_reuses_the_topic_name_waits_for_the_idle_rule(self) -> None:
         git("reset", "-q", "--hard", "origin/main", cwd=self.wt)
         self.delete_remote_branch()
-        self.assertEqual(self.sweep(), [])
+        self.assertEqual(self.sweep(), [f"waiting {self.wt} ({BRANCH}): {self.REUSED}"])
         self.assertTrue(os.path.exists(self.wt))
 
     def test_a_closed_pr_with_no_head_named_leaves_a_worktree_on_main(self) -> None:
         git("reset", "-q", "--hard", "origin/main", cwd=self.wt)
         self.delete_remote_branch()
         self.head = ""
-        self.assertEqual(self.sweep(), [])
+        self.assertEqual(self.sweep(), [f"waiting {self.wt} ({BRANCH}): {self.REUSED}"])
         self.assertTrue(os.path.exists(self.wt))
 
     def test_a_live_sessions_lock_keeps_it(self) -> None:
@@ -151,10 +153,10 @@ class ClosedUnmerged(unittest.TestCase):
         self.assertEqual(lines, [f"waiting {self.wt} ({BRANCH}): locked"])
         self.assertTrue(os.path.exists(self.wt))
 
-    def test_an_open_pr_on_the_branch_is_plain_open_work(self) -> None:
+    def test_an_open_pr_on_the_branch_is_listed_as_waiting(self) -> None:
         self.delete_remote_branch()
         self.open = frozenset({BRANCH})
-        self.assertEqual(self.sweep(), [])
+        self.assertEqual(self.sweep(), [f"waiting {self.wt} ({BRANCH}): its PR is open; it goes once the PR is merged"])
         self.assertTrue(os.path.exists(self.wt))
 
     def test_no_answer_on_open_prs_waits(self) -> None:

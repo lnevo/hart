@@ -215,6 +215,9 @@ class RepoTest(unittest.TestCase):
     def test_tracked_files_have_no_long_cell(self) -> None:
         self.assertEqual([p for rel in DOCS.cell_files() for p in DOCS.long_cells(rel)], [])
 
+    def test_no_root_skill_is_over_the_word_limit(self) -> None:
+        self.assertEqual(DOCS.long_skills(DOCS.described_files()), [])
+
 
 if __name__ == "__main__":
     unittest.main()

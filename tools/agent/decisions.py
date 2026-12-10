@@ -33,6 +33,17 @@ LAN_ADDRESS = re.compile(
 )
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 BLOCK_LINE = re.compile(r"make answer ID=(D\d{4}-[0-9a-f]{4}) PICK=([A-Fa-f])\b")
+# why: a page bullet may end "Options: recommended | other"; without that the owner answers in words (NOTE)
+PAGE_OPTIONS = re.compile(r"\s*\bOptions?:\s*(?P<options>[^|]+(?:\|[^|]+)+)$", re.I)
+PAGE_DEFAULT = ["Answer it now (the owner's words go in NOTE)", "Not now: leave it on the page"]
+HELD_BACK = "A question held back from the public page ({flag}); the session the owner talks to asks it."
+ASK_HEAD = (
+    "Owner questions waiting ({n}; decision 4 of wiki/projects/housekeeping-rest.md). Ask each now with "
+    "AskUserQuestion: multiple choice, the options in this order, the first marked recommended (AskUserQuestion takes "
+    "4 options; with more, ask that one in chat). Then record each reply: "
+    'make answer ID=<id> PICK=<letter> [NOTE="the owner\'s words"]. This list shows once in this session.'
+)
+ORIENT_HEAD = "Owner questions waiting ({n}; the session the owner talks to asks them, make answer records the pick):"
 NameCheck = Callable[[str], bool]
 
 
@@ -48,6 +59,7 @@ class Waiting(TypedDict):
     session: str
     text: str
     options: list[str]
+    flag: str  # why: the public-text problem, if any; the portal then shows HELD_BACK, the session the real text
 
 
 class Answer(TypedDict):
@@ -158,8 +170,11 @@ def ask(
     options = [" ".join(o.split()) for o in asked.options]
     lane, session, branch = asked.lane, asked.session, asked.branch
     if not project:
-        raise DecisionError("PROJECT= is needed: the slug of the wiki/projects page the decision belongs to")
-    if project_page(project, repo) is None:
+        raise DecisionError(
+            f"PROJECT= is needed: the slug of the wiki/projects page the decision belongs to, or {events.UNOWNED}"
+        )
+    # why: one-off work has no page and still asks; events.UNOWNED is the project the portal shows it under
+    if project != events.UNOWNED and project_page(project, repo) is None:
         # why: work.build_projects makes a project of any slug an event names, so a typo would show a phantom project
         raise DecisionError(f"PROJECT={project!r} has no page in {' or '.join(PROJECT_FOLDERS)}")
     if not question:
@@ -208,18 +223,19 @@ def asks(evs: Iterable[dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], set[
     return found, answered
 
 
-def waiting(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> list[Waiting]:
+def questions(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> list[Waiting]:
+    # why: the real text, for the session the owner talks to only; the portal reads waiting()
     found, answered = asks(evs)
     check = check or name_check()
+    # why: two sessions can turn the same page item into an ask at once; one answer closes every ask of its key
+    done_keys = {found[d].get("key") for d in answered if d in found} - {None, ""}
+    keys: set[str] = set()
     out: list[Waiting] = []
-    for did, ev in found.items():
-        if did in answered:
+    for did, ev in sorted(found.items(), key=lambda kv: str(kv[1]["at"])):
+        key = str(ev.get("key") or "")
+        if did in answered or key in done_keys or (key and key in keys):
             continue
-        options = [str(o) for o in ev["options"]]
-        problem = ask_problem(ev, check)
-        if problem:
-            print(f"decisions: {did} not shown on the portal: {problem}", file=sys.stderr)
-            continue
+        keys.add(key)
         out.append(
             Waiting(
                 id=did,
@@ -228,10 +244,106 @@ def waiting(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> li
                 lane=str(ev.get("lane", "")),
                 session=str(ev.get("session", "")),
                 text=str(ev.get("text", "")),
-                options=options,
+                options=[str(o) for o in ev["options"]],
+                flag=ask_problem(ev, check),
             )
         )
-    return sorted(out, key=lambda d: d["at"])
+    return out
+
+
+def public(item: Waiting) -> Waiting:
+    if not item["flag"]:
+        return item
+    held = Waiting(**item)
+    held["text"] = HELD_BACK.format(flag=item["flag"])
+    held["options"] = [f"Option {LETTERS[i]}" for i in range(len(item["options"]))]
+    return held
+
+
+def waiting(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> list[Waiting]:
+    return [public(q) for q in questions(evs, check)]
+
+
+def waiting_questions(
+    now: datetime | None = None, folder: Path | None = None, check: NameCheck | None = None
+) -> list[Waiting]:
+    when = now or events.now()
+    return waiting(events.read((when - timedelta(days=LOOKBACK_DAYS)).date(), folder), check)
+
+
+class PageItem(NamedTuple):
+    project: str
+    text: str
+    options: list[str]
+    key: str
+
+
+def page_item(slug: str, bullet: str) -> PageItem | None:
+    text = " ".join(bullet.split())
+    if not text or text.startswith("~~"):  # why: a struck item is done
+        return None
+    key = f"page:{slug}:{hashlib.sha256(text.encode()).hexdigest()[:12]}"
+    options = PAGE_DEFAULT
+    m = PAGE_OPTIONS.search(text)
+    if m:
+        given = split_options(m.group("options"))
+        if 2 <= len(given) <= len(LETTERS) and all(given) and all(len(o) <= MAX_OPTION for o in given):
+            text, options = text[: m.start()].strip(), given
+    if len(text) > MAX_QUESTION:
+        text = text[: MAX_QUESTION - 1].rsplit(" ", 1)[0] + "…"
+    return PageItem(slug, text, list(options), key)
+
+
+def main_checkout() -> Path | None:
+    # why: the main checkout follows main, so a branch's edit to a page asks nothing before it merges
+    if os.environ.get("HART_REPO"):
+        return Path(os.environ["HART_REPO"])
+    try:
+        common = subprocess.run(
+            ["git", "-C", str(Path(__file__).resolve().parent), "rev-parse", "--path-format=absolute",
+             "--git-common-dir"],
+            capture_output=True, text=True, timeout=10, check=True,
+        ).stdout.strip()  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return Path(common).parent if common else None
+
+
+def page_items(repo: Path) -> list[PageItem]:
+    # why: imported here, so the portal build's older code trees, which lack tools/hartlib, still import this file
+    import lanes  # why: importing lanes puts tools/hartlib/src on the path
+
+    import hartlib.root
+
+    hartlib.root.use("tools/status", root=hartlib.root.find_root(__file__))
+    import summary  # why: summary.owner_questions reads the section the portal shows
+
+    out = []
+    for slug, text in lanes.active(repo).items():
+        out += [item for q in summary.owner_questions(text) if (item := page_item(slug, q))]
+    return out
+
+
+def sync_pages(*, repo: Path | None = None, now: datetime | None = None, folder: Path | None = None) -> list[str]:
+    repo = repo or main_checkout()
+    if repo is None:
+        return []
+    when = now or events.now()
+    seen = {
+        str(ev.get("key") or "") for ev in events.read((when - timedelta(days=LOOKBACK_DAYS)).date(), folder, ("ask",))
+    }
+    added = []
+    for item in page_items(repo):
+        if item.key in seen:
+            continue
+        seen.add(item.key)
+        # why: two bullets that differ only in options or past the length cut share text, so the key goes in too
+        did = decision_id(when.isoformat(), item.project, f"{item.key}\n{item.text}")
+        events.append(
+            "ask", item.text, at=when, folder=folder, id=did, project=item.project, options=item.options, key=item.key
+        )
+        added.append(did)
+    return added
 
 
 class Pick(NamedTuple):
@@ -337,7 +449,7 @@ def tell_line(rec: Answer) -> str:
     return "No session was named when it was asked; the asking session's next orient --short lists the answer."
 
 
-def orient_lines(path: Path | None = None, now: datetime | None = None, branch: str = "") -> list[str]:
+def answer_lines(path: Path | None = None, now: datetime | None = None, branch: str = "") -> list[str]:
     when = now or events.now()
     recs = recorded(path, when - timedelta(days=ANSWER_DAYS))
     if not recs:
@@ -349,6 +461,68 @@ def orient_lines(path: Path | None = None, now: datetime | None = None, branch: 
         out.append(f"  {r['id']} {r['project']} {r['lane']}".rstrip() + f": {r['pick']}. {r['option']}")
         out.append(f"    asked by {asker}{mine}" + (f"; note: {r['note']}" if r["note"] else ""))
     return out
+
+
+def question_lines(items: list[Waiting], head: str) -> list[str]:
+    if not items:
+        return []
+    out = [head.format(n=len(items))]
+    for q in items:
+        where = " ".join(x for x in (q["project"], q["lane"]) if x) or "no project"
+        flag = f" [flagged, held back from the portal: {q['flag']}]" if q["flag"] else ""
+        out.append(f"  {q['id']} ({where}): {q['text']}{flag}")
+        out.append("    " + " | ".join(f"{LETTERS[i]}. {o}" for i, o in enumerate(q["options"])))
+    return out
+
+
+def recent_questions(now: datetime, folder: Path | None = None) -> list[Waiting]:
+    return questions(events.read((now - timedelta(days=LOOKBACK_DAYS)).date(), folder))
+
+
+def orient_lines(path: Path | None = None, now: datetime | None = None, branch: str = "") -> list[str]:
+    when = now or events.now()
+    return question_lines(recent_questions(when), ORIENT_HEAD) + answer_lines(path, when, branch)
+
+
+def shown_file(session: str) -> Path:
+    name = re.sub(r"[^\w.-]", "_", session)[:120].lstrip(".") or "unknown"
+    return answers_file().parent / "shown" / name
+
+
+def nudge(
+    session: str, *, now: datetime | None = None, folder: Path | None = None, repo: Path | None = None
+) -> list[str]:
+    when = now or events.now()
+    sync_pages(repo=repo, now=when, folder=folder)
+    items = recent_questions(when, folder)
+    place = shown_file(session)
+    try:
+        seen = set(place.read_text(encoding="utf-8").split())
+    except OSError:
+        seen = set()
+    new = [q for q in items if q["id"] not in seen]
+    if new:
+        place.parent.mkdir(parents=True, exist_ok=True)
+        place.write_text("".join(f"{d}\n" for d in sorted(seen | {q["id"] for q in new})), encoding="utf-8")
+        cutoff = (when - timedelta(days=LOOKBACK_DAYS)).timestamp()
+        for old in place.parent.iterdir():  # why: one small file per session; the ones past the answer window go
+            try:
+                if old.stat().st_mtime < cutoff:
+                    old.unlink(missing_ok=True)
+            except OSError:  # why: another session's hook may remove the file first; the ids above still print
+                continue
+    return question_lines(new, ASK_HEAD)
+
+
+def hook(raw: str) -> int:
+    try:
+        payload = json.loads(raw or "{}")
+    except ValueError:
+        payload = {}
+    session = str(payload.get("session_id") or "") if isinstance(payload, dict) else ""
+    lines = nudge(session)
+    print("\n".join(lines), end="\n" if lines else "")
+    return 0
 
 
 def current_branch() -> str:
@@ -364,7 +538,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("ask", help="log a decision waiting on the owner (shown on the status portal)")
-    a.add_argument("--project", default="")
+    a.add_argument("--project", default="", help=f"the wiki/projects page slug, or {events.UNOWNED} for one-off work")
     a.add_argument("--question", default="")
     a.add_argument("--options", default="", help='"A|B|C", recommended first')
     a.add_argument("--lane", default="")
@@ -374,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--pick", default="")
     r.add_argument("--note", default="", help="the owner's own words, if any; kept in the local file only")
     r.add_argument("--block", default="", help="the pasted answer block, instead of --id and --pick")
-    sub.add_parser("waiting", help="list the decisions with no answer")
+    sub.add_parser("waiting", help="turn the pages' waiting items into asks, then list the decisions with no answer")
     sub.add_parser("answers", help="list the answers of the last days, as orient --short does")
     args = ap.parse_args(argv)
     try:
@@ -390,7 +564,7 @@ def main(argv: list[str] | None = None) -> int:
             # why: make answer passes ID, PICK and NOTE as given; with no ID a pick or note would otherwise be lost
             if args.pick.strip() or args.note.strip():
                 raise DecisionError("ID= is missing; nothing recorded")
-            print("\n".join(orient_lines(branch=current_branch())) or f"no answers in the last {ANSWER_DAYS} days")
+            print("\n".join(answer_lines(branch=current_branch())) or f"no answers in the last {ANSWER_DAYS} days")
         elif args.cmd == "answer":
             did, pick = parse_block(args.block) if args.block else (args.id.strip(), args.pick)
             rec = answer(Pick(did, pick, args.note))
@@ -398,12 +572,11 @@ def main(argv: list[str] | None = None) -> int:
             print(block(rec["id"], rec["project"], rec["lane"], rec["pick"], rec["option"]))
             print(tell_line(rec))
         elif args.cmd == "waiting":
-            since = (events.now() - timedelta(days=LOOKBACK_DAYS)).date()
-            for d in waiting(events.read(since)):
-                opts = " | ".join(f"{LETTERS[i]}. {o}" for i, o in enumerate(d["options"]))
-                print(f"{d['id']} {d['project']} {d['lane']}: {d['text']}  [{opts}]")
+            when = events.now()
+            sync_pages(now=when)
+            print("\n".join(question_lines(recent_questions(when), ORIENT_HEAD)) or "no questions waiting")
         else:
-            print("\n".join(orient_lines(branch=current_branch())) or f"no answers in the last {ANSWER_DAYS} days")
+            print("\n".join(answer_lines(branch=current_branch())) or f"no answers in the last {ANSWER_DAYS} days")
     except DecisionError as err:
         print(f"decisions: {err}", file=sys.stderr)
         return 2
