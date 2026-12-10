@@ -31,7 +31,7 @@ the owner's hand file, plan_overrides.json and preferences.json, for every reade
 stops when preferences.json's staging section holds detail_sheets: a hand value wins the merge and would hide the
 generated one.
 
-The older data/control_points.csv and schematic/control_points_staging.csv are gone (level-unification step 8; owner
+The older data/control_points.csv and schematic/control_points_staging.csv are gone (level-unification step 8,
 2026-11-20): their readers build the same rows from stations.csv and switches.csv
 (hartlib.railroad_facts.station_group_rows).
 
