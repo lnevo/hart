@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -62,6 +64,112 @@ class Jobs(Scratch):
         for path in ("tools/agent/risky_paths.csv", "www/scripts/a.py", "tools/ci/a.py", "jmri/build/schematic/a.py"):
             with self.subTest(path=path):
                 self.assertEqual(GP.jobs([path], self.root), [])
+
+
+class Moves(Scratch):
+    def git(self, *args: str) -> str:
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        done = subprocess.run(["git", *who, *args], cwd=self.root, check=True, capture_output=True, text=True)
+        return done.stdout
+
+    def test_renames_reads_the_moves_against_the_merge_base_and_counts_a_staged_one(self) -> None:
+        self.git("init", "-q", "-b", "main")
+        self.write("tools/wiring/a.py", "A = 1\n" * 20)
+        self.write("tools/wiring/b.py", "B = 2\n" * 20)
+        self.write("notes.txt", "one\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.git("checkout", "-q", "-b", "topic")
+        (self.root / "docs/wiring/scripts").mkdir(parents=True)
+        self.git("mv", "tools/wiring/a.py", "docs/wiring/scripts/a.py")
+        self.write("notes.txt", "two\n")
+        self.git("commit", "-q", "-am", "move a")
+        self.git("mv", "tools/wiring/b.py", "docs/wiring/scripts/b.py")
+        moves, merge_base = GP.renames(self.root, "main")
+        self.assertEqual(merge_base, base)
+        self.assertEqual(
+            sorted(moves),
+            [("tools/wiring/a.py", "docs/wiring/scripts/a.py"), ("tools/wiring/b.py", "docs/wiring/scripts/b.py")],
+        )
+
+    def test_a_move_that_rewrote_the_file_counts_by_its_old_path(self) -> None:
+        self.git("init", "-q", "-b", "main")
+        self.write("tools/wiring/small.py", "a = 1\nb = 2\nc = 3\nd = 4\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        self.git("checkout", "-q", "-b", "topic")
+        (self.root / "tools/wiring/small.py").unlink()
+        self.write("docs/wiring/scripts/small.py", "a = 1\nx = 7\ny = 8\nz = 9\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "move and rewrite")
+        moves, _ = GP.renames(self.root, "main")
+        self.assertEqual(moves, [("tools/wiring/small.py", "")])
+        names = GP.moved_names(moves, ["docs/wiring/scripts/small.py"], ["tools/wiring/small.py"])
+        self.assertEqual(names, {"tools/wiring/small.py", "tools/wiring"})
+
+    def test_no_merge_base_is_a_changed_files_error(self) -> None:
+        self.git("init", "-q", "-b", "main")
+        with self.assertRaises(GP.ChangedFilesError):
+            GP.renames(self.root, "main")
+
+    def test_names_are_both_paths_and_the_folders_the_move_emptied_or_made(self) -> None:
+        moves = [("tools/wiring/a.py", "docs/wiring/scripts/a.py"), ("tools/ops/c.py", "tools/ops/sub/c.py")]
+        now = ["docs/wiring/scripts/a.py", "docs/wiring/x.md", "tools/ops/sub/c.py", "tools/ops/d.py"]
+        before = ["tools/wiring/a.py", "docs/wiring/x.md", "tools/ops/c.py", "tools/ops/d.py"]
+        self.assertEqual(
+            GP.moved_names(moves, now, before),
+            {
+                "tools/wiring/a.py",
+                "docs/wiring/scripts/a.py",
+                "tools/wiring",
+                "docs/wiring/scripts",
+                "tools/ops/c.py",
+                "tools/ops/sub/c.py",
+                "tools/ops/sub",
+            },
+        )
+
+    def test_a_test_naming_a_moved_path_or_folder_runs_and_one_naming_a_longer_name_does_not(self) -> None:
+        always = [self.write(t) for t in GP.MOVE_ALWAYS]
+        named = {
+            "a/tests/test_folder.py": 'ROOT / "tools/wiring/head_plan.py"',
+            "a/tests/test_bare.py": "hartlib.root.use('tools/wiring')",
+            "a/tests/test_longer.py": '"tools/wiring_old/x.py" "xtools/wiring" "tools/wiring.bak"',
+            "a/tests/test_other.py": '"tools/ops/x.py"',
+        }
+        for rel, text in named.items():
+            self.write(rel, text)
+        got = GP.move_tests({"tools/wiring", "tools/wiring/a.py"}, self.root, [*named, *always])
+        self.assertEqual(got, [*GP.MOVE_ALWAYS, "a/tests/test_folder.py", "a/tests/test_bare.py"])
+        self.assertEqual(GP.move_tests(set(), self.root, list(named)), [])
+
+    def test_a_name_matches_whole_path_parts_anywhere_in_a_token(self) -> None:
+        finder = GP.Finder.of({"tools/wiring", "a b/c.py"})
+        for text in ("x/tools/wiring/y.py", "'tools/wiring/'", "(tools/wiring)", 'open("a b/c.py")'):
+            with self.subTest(text=text):
+                self.assertTrue(finder.search(text))
+        for text in ("tools/wiringx", "tools.wiring", "my-tools/wiring", "tools / wiring", "xa b/c.py"):
+            with self.subTest(text=text):
+                self.assertFalse(finder.search(text))
+
+    def test_a_thousand_moves_scan_the_repo_tests_in_seconds(self) -> None:
+        moves = [(f"tools/m{i}/f{i}.py", f"docs/m{i}/sub/f{i}.py") for i in range(1000)]
+        names = GP.moved_names(moves, [], [])
+        tests = [str(p.relative_to(ROOT)) for p in (ROOT / "tools/ci/tests").glob("test_*.py")]
+        texts = {t: (ROOT / t).read_text("utf-8") * 20 for t in tests}
+        start = time.monotonic()
+        GP.move_tests(names, ROOT, tests, read=lambda p: texts[str(p.relative_to(ROOT))])
+        self.assertLess(time.monotonic() - start, 5)
+
+    def test_the_always_run_tests_are_in_the_repo(self) -> None:
+        self.assertEqual([t for t in GP.MOVE_ALWAYS if not (ROOT / t).is_file()], [])
+
+    def test_a_moved_files_tests_run_once_in_local_time(self) -> None:
+        rel = self.write("tools/x/tests/test_a.py")
+        other = self.write("tools/x/tests/test_b.py")
+        got = GP.jobs([rel], self.root, [rel, other])
+        self.assertEqual(got, [GP.Job(rel, "", ""), GP.Job(rel, "", "UTC"), GP.Job(other)])
 
 
 class Runs(Scratch):
@@ -130,12 +238,35 @@ class ReadyStep(unittest.TestCase):
 
 
 class Main(Scratch):
-    def main(self, paths: object, run: Any = None) -> tuple[int, str]:
+    def main(self, paths: object, run: Any = None, moves: Any = ()) -> tuple[int, str]:
         side = {"side_effect": paths} if isinstance(paths, Exception) else {"return_value": paths}
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(GP, "changed_files", **side), redirect_stdout(out), redirect_stderr(err):
+        with (
+            mock.patch.object(GP, "changed_files", **side),
+            mock.patch.object(GP, "renames", return_value=(list(moves), "base")),
+            mock.patch.object(GP, "git_paths", return_value=[]),
+            mock.patch.object(GP, "git_lines", return_value=["t/tests/test_names.py"]),
+            redirect_stdout(out),
+            redirect_stderr(err),
+        ):
             code = GP.main(["--git"], root=self.root, run=run or (lambda job, root, main: (True, "")))
         return code, out.getvalue() + err.getvalue()
+
+    def test_a_move_runs_the_tests_that_name_it(self) -> None:
+        self.write("t/tests/test_names.py", '"tools/wiring/a.py"')
+        ran: list[str] = []
+
+        def run(job: Any, root: Path, main: Path | None) -> tuple[bool, str]:
+            ran.append(job.test)
+            return True, ""
+
+        code, out = self.main(
+            ["docs/wiring/scripts/a.py", "tools/wiring/a.py"],
+            run=run,
+            moves=[("tools/wiring/a.py", "docs/wiring/scripts/a.py")],
+        )
+        self.assertEqual((code, ran), (0, ["t/tests/test_names.py"]))
+        self.assertIn("1 moved or deleted file(s)", out)
 
     def test_nothing_to_run_is_one_line_and_exit_0(self) -> None:
         code, out = self.main(["www/a.css"])
