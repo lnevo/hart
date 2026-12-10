@@ -57,5 +57,5 @@ chmod 755 "$STAGE"     # mktemp -d made it 700; the folder it replaces was made 
 mv "$STAGE" "$DEST"
 STAGE=""
 echo "Installed → $DEST"
-echo "Next: ./tools/cats/install_into_jmri.sh"
+echo "Next: ./cats/scripts/install_into_jmri.sh"
 echo "See cats/README.md for HART integration steps."

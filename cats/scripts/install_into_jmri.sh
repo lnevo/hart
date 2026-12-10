@@ -11,7 +11,7 @@ if [[ ! -f "$JMRI_HOME/jmri.jar" ]]; then
   exit 1
 fi
 if [[ ! -f "$SRC/cats.jar" ]]; then
-  echo "CATS package missing — run: $ROOT/tools/cats/fetch_cats_3.2.sh" >&2
+  echo "CATS package missing — run: $ROOT/cats/scripts/fetch_cats_3.2.sh" >&2
   exit 1
 fi
 

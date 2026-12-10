@@ -28,7 +28,7 @@ reusable_ops_pull_worktree() {
 }
 
 # autopull_pi_changes UNPULLED: save what check_pi_unpulled found, then stop (T9a). The same scripts a person runs:
-# tools/ops/pull_tables_pi.sh keeps a Store in the pulled folder with its base (PanelPro may stay up for it);
+# jmri/scripts/pull_tables_pi.sh keeps a Store in the pulled folder with its base (PanelPro may stay up for it);
 # tools/ops/pull_ops.sh --no-mark writes the Operations files into the checkout it runs from and leaves the Pi
 # unmarked, so the session counts as pulled only once the repo holds it (check_pi_unpulled compares the Pi's files
 # with this checkout's; a deploy before the merge stops again); tools/ops/pull_roster.sh does the same for the
@@ -105,7 +105,7 @@ autopull_pi_changes() {
   local unpulled="$1" out saved kept="" failed="" rc
   echo "The Pi has changes that a deploy would replace; saving them first (HART_NO_AUTOPULL=1 only stops)."
   if grep -qx tables <<<"$unpulled"; then
-    if out="$(bash "${HART_AUTOPULL_TABLES:-$ROOT/tools/ops/pull_tables_pi.sh}" 2>&1)"; then
+    if out="$(bash "${HART_AUTOPULL_TABLES:-$ROOT/jmri/scripts/pull_tables_pi.sh}" 2>&1)"; then
       echo "$out"
       saved="$(sed -n "s/^Pulled: the Pi.s Store is kept as \(.*\) (outside every checkout).*/\1/p" <<<"$out" | head -1)"
       if [[ -n "$saved" ]]; then

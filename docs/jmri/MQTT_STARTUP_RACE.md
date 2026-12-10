@@ -18,7 +18,7 @@ JMRI pull request [#10280](https://github.com/JMRI/JMRI/pull/10280), "Mqtt concu
 
 ## The bare setup
 
-`tools/jmri/mqtt_race_repro/run.sh` builds it in a temp folder:
+`jmri/scripts/mqtt_race_repro/run.sh` builds it in a temp folder:
 
 - a private Mosquitto on 127.0.0.1:18830, not the layout broker
 - a new JMRI profile with one MQTT connection on stock options and one startup action, loading `tables.xml`; no panels, scripts, Logix, LogixNG, signal logic, CATS or Operations Pro
