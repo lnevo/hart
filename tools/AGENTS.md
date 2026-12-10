@@ -1,6 +1,6 @@
 # Repo tools
 
-Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENTS.md). Schematic and panel code also follows [`jmri/build/schematic/AGENTS.md`](schematic/AGENTS.md). How-to and background: [`docs/agent/folder-rules-background.md`](../docs/agent/folder-rules-background.md).
+Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENTS.md). Schematic and panel code also follows [`jmri/build/schematic/AGENTS.md`](../jmri/build/schematic/AGENTS.md). How-to and background: [`docs/agent/folder-rules-background.md`](../docs/agent/folder-rules-background.md).
 
 - A change to a script of about 500 lines or more adds a test for what it changed; a feature adds tests for what it depends on.
 - In a subagent, edit files with the Edit or Write tool, not a `python3 -` or `-c` script; the subagent guard refuses one. Git in a worktree: [`wiki/AGENTS_GIT.md`](../wiki/AGENTS_GIT.md), "Claude subagents".
