@@ -25,6 +25,7 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
+SCRIPTS = {"pull_tables.sh": "jmri/scripts/pull_tables.sh", "pull_tables_pi.sh": "jmri/scripts/pull_tables_pi.sh"}
 GENERATED = "<layout-config>\n  <sensors />\n</layout-config>\n"
 STORE = "<layout-config>\n  <sensors />\n  <filehistory />\n</layout-config>\n"
 COMMIT = "7f2d3e262e921d6a203878c19822859af0a1c8c0"
@@ -81,7 +82,7 @@ class PullCase(unittest.TestCase):
             HART_PI_USERFILES=str(self.pi_uf),
         )
         return subprocess.run(
-            ["bash", str(self.root / "jmri/scripts" / script)],
+            ["bash", str(self.root / SCRIPTS[script])],
             env=env,
             cwd=self.tmp,
             capture_output=True,
