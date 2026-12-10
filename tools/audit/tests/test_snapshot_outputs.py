@@ -331,7 +331,10 @@ class SnapshotTest(unittest.TestCase):
         (self.repo / S.HART_ENV).write_text("HART_MQTT_BROKER=b\n")
         tree = self.tmp / "tree"
         git(self.repo, "worktree", "add", "--quiet", "--detach", str(tree))
-        self.assertEqual(S.machine_settings(tree), self.repo / S.HART_ENV)
+        found = S.machine_settings(tree)
+        self.assertIsNotNone(found)
+        # why: git prints the physical path; on macOS the temp folder /var/... is a link to /private/var/...
+        self.assertEqual(found.resolve(), (self.repo / S.HART_ENV).resolve())
 
     def test_with_no_settings_the_step_fails_as_before(self) -> None:
         steps = (S.BuildStep("package", ("test", "-f", S.HART_ENV)),)
