@@ -261,12 +261,14 @@ class AreaTables(unittest.TestCase):
         self.assertEqual("Line-weighted grade", t["rows"][0][0])
         self.assertEqual(
             [
-                ["Size: files over their limit", "", 0.12, "code_cost_size 0.123"],
+                ["Size: files over their limit", "", 9.01, "code_cost_size 0.123 (9.0)"],
                 ["A-range files", "", 400, "code_a_range_files 400"],
                 ["Files graded", 530, 534, "code_files 534"],
             ],
             t["rows"][1:],
         )
+        self.assertEqual(9.0, tables.cost_score(0.125, 8))
+        self.assertEqual(0.0, tables.cost_score(2.0, 8))
         unchanged = tables.table("p", points, lambda p: (new, card))
         assert unchanged is not None
         self.assertEqual(1, len(unchanged["rows"]))
