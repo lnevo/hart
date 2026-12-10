@@ -99,7 +99,7 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/hart/schematic
-          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'tools/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
           restore-keys: |
             schematic-${{ steps.pin.outputs.pin }}-
             schematic-

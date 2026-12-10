@@ -15,7 +15,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import level_devices as L  # noqa: E402
 from hartlib.layout import startup_logixng  # noqa: E402

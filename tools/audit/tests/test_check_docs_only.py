@@ -28,7 +28,7 @@ import docs_unit_tests  # noqa: E402
 import portal_inputs  # noqa: E402
 import unit_decls  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import panel_stamps  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 

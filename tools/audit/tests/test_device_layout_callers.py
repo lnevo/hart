@@ -16,7 +16,7 @@ from hartlib.layout import devices, level_masts, levels  # noqa: E402
 CALLERS = (
     ("jmri/layouts/hart/scripts", "audit_panel_tables.py", {"devices": devices, "levels": levels}),
     ("tools/audit", "layout_facts_levels.py", {"devices": devices, "level_masts": level_masts}),
-    ("tools/schematic", "cats_panel_bound.py", {"level_masts": level_masts}),
+    ("jmri/build/schematic", "cats_panel_bound.py", {"level_masts": level_masts}),
     ("docs/wiring/scripts", "lcos_standard.py", {"devices": devices}),
 )
 
@@ -42,7 +42,7 @@ class DeviceLayoutCallersTest(unittest.TestCase):
                     self.assertEqual(lib.__name__, f"hartlib.layout.{name}")
 
     def test_cats_panel_bound_reads_level_text_from_the_layout_levels(self) -> None:
-        self.assertIs(load("tools/schematic", "cats_panel_bound.py").level_text, levels.level_text)
+        self.assertIs(load("jmri/build/schematic", "cats_panel_bound.py").level_text, levels.level_text)
 
 
 if __name__ == "__main__":

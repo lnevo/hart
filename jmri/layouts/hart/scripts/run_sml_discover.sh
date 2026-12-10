@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-shot PanelPro SML Discover on this checkout's tables.xml, Store to a temporary file, then quit.
 # The Store's Signal Mast Logic and mast properties go to jmri/layouts/hart/data/schematic/discovered_sml.xml
-# (the one writer of that file) and tools/schematic/build_tables.py writes tables.xml from it (ADR-029:
+# (the one writer of that file) and jmri/build/schematic/build_tables.py writes tables.xml from it (ADR-029:
 # tables.xml is an output; the Store itself is never kept). Discovery runs from an empty list: the
 # wrapper first writes tables.xml without any Signal Mast Logic (build_tables.py --discovery-base), so a
 # discovered file that names a renamed or removed mast never blocks its own repair. If the run stops before
@@ -24,16 +24,16 @@ pp_refuse_running "Quit CATS/PanelPro first — SML Discover needs this profile 
 pp_begin "$SCRIPT"
 # The base discovery runs on: the generated tables with no logic and no mast properties. From here on a failed
 # run leaves tables.xml as that base, and the exit says so (panelpro_session.sh PP_FAIL_NOTE).
-PP_FAIL_NOTE="tables.xml is now the discovery base (no Signal Mast Logic). Restore it: python3 tools/schematic/build_tables.py (or run this wrapper again)"
+PP_FAIL_NOTE="tables.xml is now the discovery base (no Signal Mast Logic). Restore it: python3 jmri/build/schematic/build_tables.py (or run this wrapper again)"
 # A copy of tables.xml as it is, put back when the approval check refuses: a refusal leaves the file as it found it.
 TABLES="$ROOT/jmri/layouts/hart/output/tables.xml"
 BEFORE="$(mktemp "${TMPDIR:-/tmp}/hart_sml_before.XXXXXX")"
 PP_TMP_FILES+=("$BEFORE")
 cp "$TABLES" "$BEFORE"
-python3 "$ROOT/tools/schematic/build_tables.py" --discovery-base
+python3 "$ROOT/jmri/build/schematic/build_tables.py" --discovery-base
 # Discover only on the panel the owner approved (approval.py le-panel), as before the staging guard was retired
 # (2026-11-22). HART_TABLES_REVIEW=1: discover on a panel the owner has not approved yet (a new look under review).
-if [[ "${HART_TABLES_REVIEW:-}" != 1 ]] && ! python3 "$ROOT/tools/schematic/check_approved.py" le-panel; then
+if [[ "${HART_TABLES_REVIEW:-}" != 1 ]] && ! python3 "$ROOT/jmri/build/schematic/check_approved.py" le-panel; then
   cp "$BEFORE" "$TABLES"
   PP_FAIL_NOTE=""
   echo "The Layout Editor panel is not the one the owner approved; discovery not run, tables.xml is back as it was. Set HART_TABLES_REVIEW=1 to discover on it for a review." >&2
@@ -41,7 +41,7 @@ if [[ "${HART_TABLES_REVIEW:-}" != 1 ]] && ! python3 "$ROOT/tools/schematic/chec
 fi
 # The stamp of this discovery: the sha256 of that base, so make panels' sml-current guard can tell when a later
 # change to the generated beans makes the discovered logic stale.
-BASE_SHA="$(python3 "$ROOT/tools/schematic/build_tables.py" --base-hash | tail -1)"
+BASE_SHA="$(python3 "$ROOT/jmri/build/schematic/build_tables.py" --base-hash | tail -1)"
 [[ "$BASE_SHA" =~ ^[0-9a-f]{64}$ ]] || { echo "could not hash the discovery base: $BASE_SHA" >&2; exit 1; }
 rm -f "$MARKER"
 STORED="$(mktemp "${TMPDIR:-/tmp}/hart_sml_discover.XXXXXX")"
@@ -82,13 +82,13 @@ pp_wait_exit "${HART_PANELPRO_EXIT_WAIT:-60}" || { echo "PanelPro did not quit a
 
 # The discovered logic into its own file, then tables.xml from its sources. Discover stores Digicon
 # destinations Enabled; the generator stores them disabled until signal_coordinator.py takes control.
-if ! python3 "$ROOT/tools/schematic/build_tables.py" --discovered-from "$STORED"; then
+if ! python3 "$ROOT/jmri/build/schematic/build_tables.py" --discovered-from "$STORED"; then
   # keep the discovery's Store in the pulled folder (media/pulled-stores): the temporary file goes when this run ends
   pulled="$(hart_pulled_dir)" || exit 1
   kept="$pulled/discovery-$(date +%Y%m%d-%H%M%S).xml"
   cp "$STORED" "$kept"
   echo "The discovery's Store is kept as $kept." >&2
-  echo "Fix what build_tables.py names above, then: python3 tools/schematic/build_tables.py --discovered-from $kept" >&2
+  echo "Fix what build_tables.py names above, then: python3 jmri/build/schematic/build_tables.py --discovered-from $kept" >&2
   exit 1
 fi
 echo "$BASE_SHA" > "$ROOT/jmri/layouts/hart/data/schematic/discovered_sml.stamp"

@@ -432,9 +432,9 @@ path = "tools/hosts/deploy/gate.sh"
 desc = "Deploy step 1: every check before anything is sent (host answers, live_paths, panel contracts, build_tables --check unless CI's full pass covers the commit, check_approved, the Digicon SML check)."
 links = [
   { to = "jmri/layouts/hart/scripts/audit_panel_contracts.py", label = "runs --strict" },
-  { to = "tools/schematic/approval.py", label = "runs check_approved --check" },
+  { to = "jmri/build/schematic/approval.py", label = "runs check_approved --check" },
   { to = "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py", label = "runs --check" },
-  { to = "tools/schematic/build_tables.py", label = "runs --check" },
+  { to = "jmri/build/schematic/build_tables.py", label = "runs --check" },
 ]
 
 [[node]]

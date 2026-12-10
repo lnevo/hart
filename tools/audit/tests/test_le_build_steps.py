@@ -24,7 +24,7 @@ def _builder():
     This file does not import test_build_layout_le, so it stays out of check.sh's LE_TESTS job."""
     if "build_layout_le" in sys.modules:
         return sys.modules["build_layout_le"]
-    spec = importlib.util.spec_from_file_location("build_layout_le", ROOT / "tools/schematic/build_layout_le.py")
+    spec = importlib.util.spec_from_file_location("build_layout_le", ROOT / "jmri/build/schematic/build_layout_le.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules["build_layout_le"] = mod
     spec.loader.exec_module(mod)

@@ -748,7 +748,7 @@ def refresh_comments(text: str) -> tuple[str, int]:
 def main() -> int:
     """Check the wiring comments of the staging signal heads in the device master against wiring.csv
     (stale_head_comments): 0 when they agree, 1 naming each head that differs (run
-    tools/schematic/build_device_map.py), 2 when the master, wiring.csv or signal_head_plan.csv cannot be read."""
+    jmri/build/schematic/build_device_map.py), 2 when the master, wiring.csv or signal_head_plan.csv cannot be read."""
     paths.exit_if_overridden(Path(__file__).name)
     try:
         stale = stale_head_comments()
@@ -758,7 +758,7 @@ def main() -> int:
     for line in stale:
         print(f"check_bean_comments.py: {line}", file=sys.stderr)
     if stale:
-        print("check_bean_comments.py: run python3 tools/schematic/build_device_map.py", file=sys.stderr)
+        print("check_bean_comments.py: run python3 jmri/build/schematic/build_device_map.py", file=sys.stderr)
         return 1
     print("device master: head comments current")
     return 0

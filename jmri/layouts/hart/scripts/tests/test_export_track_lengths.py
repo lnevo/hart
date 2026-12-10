@@ -73,7 +73,7 @@ class Check(unittest.TestCase):
         bad = self.drift(held)
         self.assertIn(
             f"{name}: operating length {self.held[name]:.1f} mm, tables None; run "
-            "python3 tools/schematic/build_tables.py",
+            "python3 jmri/build/schematic/build_tables.py",
             bad,
         )
         self.assertIn("Track Nowhere: in tables.xml (10.0 mm) but not in CSV", bad)

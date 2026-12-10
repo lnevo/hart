@@ -1,4 +1,4 @@
-"""tools/schematic/build_cats_panel.py: the small helpers the facts, staging, level and dress steps share.
+"""jmri/build/schematic/build_cats_panel.py: the small helpers the facts, staging, level and dress steps share.
 
 The bigger steps are tested in test_build_cats_panel_bindings.py; these are the functions it leaves alone, so a
 move of the code into sibling modules is held to the same behaviour.
@@ -16,7 +16,7 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-root.use("cats/scripts/tests", "tools/schematic")
+root.use("cats/scripts/tests", "jmri/build/schematic")
 
 import build_cats_panel as B  # noqa: E402
 from cats_panel_dress import Label  # noqa: E402

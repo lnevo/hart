@@ -76,7 +76,7 @@ class EveryGateStopsBeforeAnythingShips(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_tables_not_what_the_generator_writes(self) -> None:
-        self.stops("tables_stale", "STOP: tables.xml is not what tools/schematic/build_tables.py writes")
+        self.stops("tables_stale", "STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes")
 
     def test_tables_check_needs_the_plugin(self) -> None:
         self.stops("tables_no_plugin", "STOP: the tables check needs the schematic-maps plugin")
@@ -122,7 +122,7 @@ class EveryGateStopsBeforeAnythingShips(GateHarness):
         self.unpulled("tables")
         done = self.deploy("--pi", "--win")
         self.assertIn("kept the Pi's Store as", done.stderr)
-        self.assertNotIn("is not what tools/schematic/build_tables.py writes", done.stderr)
+        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
         self.assertFalse((self.tmp / "tables_check.log").exists())
         self.assert_nothing_shipped(done)
         (self.tmp / "unpulled.txt").unlink()
@@ -154,7 +154,7 @@ class G4TrustsCiPass(GateHarness):
         self.assertRegex(
             done.stdout, r"ran G4: (CI record unreadable|no CI pass|the checkout cannot be read) for [0-9a-f]{12}: "
         )
-        self.assertIn("STOP: tables.xml is not what tools/schematic/build_tables.py writes", done.stderr)
+        self.assertIn("STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes", done.stderr)
         self.assertNotIn("Traceback", done.stdout + done.stderr)
         self.assert_nothing_shipped(done)
 
@@ -353,7 +353,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assertEqual(["tables"], self.autopull_log(), "a Store pull needs no PanelPro quit")
         self.assertIn(
             "kept the Pi's Store as /pulled/pi-20261121.xml; split it "
-            "(python3 tools/schematic/split_store.py /pulled/pi-20261121.xml), merge, then deploy",
+            "(python3 jmri/build/schematic/split_store.py /pulled/pi-20261121.xml), merge, then deploy",
             done.stderr,
         )
         self.assertNotIn("brought the Pi's Operations", done.stderr)

@@ -122,7 +122,7 @@ outputs = [
 quiet_inputs = ["AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pending.md",
                 "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
                 ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md",
-                "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules"]
+                "*/AGENTS.md", "*/*/AGENTS.md", "*/*/*/AGENTS.md", ".gitmodules"]
 
 [[step]]
 name = "jmri-additions"
@@ -346,7 +346,7 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
 name = "panels"
 runner = "check"
 group = "static"
-cmd = ["bash", "tools/schematic/build_panels.sh", "--check"]
+cmd = ["bash", "jmri/build/schematic/build_panels.sh", "--check"]
 domain = "layout"
 label = "build_panels.sh (make panels)"
 desc = "make panels: runs the schematic builders and guards in order (hands to CATS: head-plan and panel-items steps and the sml-current guard included), skipping a step whose stamped inputs are unchanged (FULL=1 runs all)."
@@ -1026,7 +1026,7 @@ inputs = [
   { path = "tools/pipeline/checks.toml", label = "step names", side = "check" },
 ]
 # the files the rows name as enforcers, and the project pages it reads for their Status line
-quiet_inputs = [".claude/hooks/*.py", "**/tests/test_*.py", "tools/hosts/**", "tools/schematic/*.py",
+quiet_inputs = [".claude/hooks/*.py", "**/tests/test_*.py", "tools/hosts/**", "jmri/build/schematic/*.py",
                 "wiki/decisions/ADR-*.md", "wiki/projects/*.md"]
 
 # The device master's files are reached through hartlib.layout.devices only: a static scan, out of the unit-hartlib suite.
@@ -1246,7 +1246,7 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pending.md",
                 "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
                 ".cursor/**", ".claude/skills/*/SKILL.md", ".claude/agents/*.md",
-                ".claude/commands/*.md", "*/AGENTS.md", "*/*/AGENTS.md", ".gitmodules",
+                ".claude/commands/*.md", "*/AGENTS.md", "*/*/AGENTS.md", "*/*/*/AGENTS.md", ".gitmodules",
                 "jmri/layouts/hart/data/schematic/block_overrides.csv",
                 "jmri/layouts/hart/scripts/render_le_layout.py",
                 "jmri/layouts/hart/scripts/render_le_geometry.py", "jmri/layouts/hart/scripts/render_le_draw.py",

@@ -165,7 +165,7 @@ def dispatcher_virtuals(expected: set[str], devices_csv: Path = devices.MASTER) 
 
 
 # The main and upper levels' masts, on virtual heads named from their user names (IH:HART:C3:108R_Top)
-# (hartlib.layout.level_masts; tools/schematic/build_masts.py): counted apart from the staging field masts.
+# (hartlib.layout.level_masts; jmri/build/schematic/build_masts.py): counted apart from the staging field masts.
 
 
 def split_protects(value: str) -> list[str]:
@@ -469,7 +469,7 @@ def audit_source(
     audit_placeholders(panel, audit)
     if generated and not is_generated:
         audit.error(
-            "--generated, but the panel has no generated-panel marker (tools/schematic/build_tables.py writes it)"
+            "--generated, but the panel has no generated-panel marker (jmri/build/schematic/build_tables.py writes it)"
         )
     audit.facts["generated_panel"] = is_generated
     audit_block_contents_visible(panel, audit)
@@ -550,7 +550,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--generated",
         action="store_true",
-        help="the panel is generated (tools/schematic/build_tables.py): fail if it has no generated-panel "
+        help="the panel is generated (jmri/build/schematic/build_tables.py): fail if it has no generated-panel "
         "marker (a marked panel is recognised without this flag)",
     )
     return parser.parse_args(argv)

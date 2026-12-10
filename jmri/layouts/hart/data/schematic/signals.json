@@ -1,6 +1,6 @@
 {
  "_sections": true,
- "_note": "Layer 1 masts for both sheets, one section per input name, written by tools/schematic/build_signals.py; edit its sources, not this file. Read with hartlib.layout.layer_files.",
+ "_note": "Layer 1 masts for both sheets, one section per input name, written by jmri/build/schematic/build_signals.py; edit its sources, not this file. Read with hartlib.layout.layer_files.",
  "staging": {
   "schema": "schematic.signals/1",
   "source": "tables.xml",

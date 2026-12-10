@@ -1,12 +1,12 @@
 # Pipeline 5 — CATS Digicon panels
 
-Schematic → `tools/schematic/build_cats_panel.py` → the CATS CTC and CATS ABS desks (all three levels; main and upper dark, DTC).
+Schematic → `jmri/build/schematic/build_cats_panel.py` → the CATS CTC and CATS ABS desks (all three levels; main and upper dark, DTC).
 
 **Status:** Live desks are **CATS CTC** and **CATS ABS**, generated since the CATS cut-over (owner approved in real CATS on 2026-11-15; [ADR-023](../decisions/ADR-023-generated-outputs-side-by-side.md), [ADR-004](../decisions/ADR-004-cats-ctc.md)). The hand-wired desks `wire_digicon.py` built from `HART_Digicon.xml` are history, in git at commit `42192d9c`, before the CATS cut-over (`git show 42192d9c:cats/panels/HART_CTC.xml`).
 
 ## Inputs
 
-- The solved schematic (as `tools/schematic/publish_draft.py`), the device map for main and upper
+- The solved schematic (as `jmri/build/schematic/publish_draft.py`), the device map for main and upper
 - Switch facts (closed and thrown legs, inversion): [switch-facts.md](switch-facts.md); occupancy bindings, mast templates
 - `cats/data/generated_desk_header.xml` (fonts, templates, stores, plate; frozen from the hand-wired desk)
 - `preferences.json`'s `main_upper` section: `host_screen` sets the window, 1920 x 1032 (the layout hosts' 1920 x 1080 screen less a 48 px taskbar, owner 2026-11-21), as for the Layout Editor panel's window; the other desk choices are its `cats_*` keys
@@ -22,7 +22,7 @@ Schematic → `tools/schematic/build_cats_panel.py` → the CATS CTC and CATS AB
 ## Run
 
 ```bash
-make desks        # python3 tools/schematic/build_cats_panel.py
+make desks        # python3 jmri/build/schematic/build_cats_panel.py
 ./cats/scripts/launch_cats.sh
 ```
 

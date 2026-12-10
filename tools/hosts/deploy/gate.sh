@@ -143,7 +143,7 @@ g4_covered_by_ci() {
 # ---- G4: tables.xml is generated (ADR-029, R9c): ship it only when it is what build_tables.py writes from its
 # sources, and with the Digicon masts' Signal Mast Logic stored disabled. A redeploy of a commit before R9c has no
 # generator.
-TABLES_BUILD="$ROOT/tools/schematic/build_tables.py"
+TABLES_BUILD="$ROOT/jmri/build/schematic/build_tables.py"
 if [[ -n "$TABLES" && -f "$TABLES_BUILD" && -n "${HART_REDEPLOY_FROM:-}" ]]; then
   # A redeploy runs this script from an old commit's worktree with the checkout's plugin (redeploy_commit.sh), so
   # a regeneration would draw with another plugin than the commit's and read STALE falsely: the commit's tables.xml
@@ -161,22 +161,22 @@ elif [[ -n "$TABLES" && -f "$TABLES_BUILD" ]]; then
     echo "STOP: the tables check needs the schematic-maps plugin at its pin: run git submodule update --init external/model-railroad-skills, or set SCHEMATIC_PLUGIN. Nothing was sent to any host." >&2
     exit 1
   elif (( tables_rc == 2 )); then
-    echo "STOP: tools/schematic/build_tables.py cannot make tables.xml from its sources: fix the source error above, or rerun discovery (jmri/layouts/hart/scripts/run_sml_discover.sh) when it names the Signal Mast Logic. Nothing was sent to any host." >&2
+    echo "STOP: jmri/build/schematic/build_tables.py cannot make tables.xml from its sources: fix the source error above, or rerun discovery (jmri/layouts/hart/scripts/run_sml_discover.sh) when it names the Signal Mast Logic. Nothing was sent to any host." >&2
     exit 1
   elif (( tables_rc != 0 )); then
-    echo "STOP: tables.xml is not what tools/schematic/build_tables.py writes from its sources; run make panels (or the script) and commit, then deploy. Nothing was sent to any host." >&2
+    echo "STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes from its sources; run make panels (or the script) and commit, then deploy. Nothing was sent to any host." >&2
     exit 1
   fi
   # G4b: the panel and the CATS desks are the ones the owner approved (check_approved.py, as make panels and check.sh
   # check them)
-  if ! python3 "$ROOT/tools/schematic/check_approved.py" --check; then
+  if ! python3 "$ROOT/jmri/build/schematic/check_approved.py" --check; then
     echo "STOP: the Layout Editor panel or a CATS desk is not the one the owner approved (check_approved.py names it above); get the owner's approval and record it (check_approved.py --approve <key>), then deploy. Nothing was sent to any host." >&2
     exit 1
   fi
 fi
 # ---- G5 ----
 if [[ -n "$TABLES" ]] && ! python3 "$ROOT/jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py" --check --panel "$TABLES"; then
-  echo "STOP: a Digicon mast's Signal Mast Logic is stored enabled in tables.xml; run python3 tools/schematic/build_tables.py and commit, then deploy. Nothing was sent to any host." >&2
+  echo "STOP: a Digicon mast's Signal Mast Logic is stored enabled in tables.xml; run python3 jmri/build/schematic/build_tables.py and commit, then deploy. Nothing was sent to any host." >&2
   exit 1
 fi
 # The stamp names the tables shipped and whether they differ from the committed file (an uncommitted change).

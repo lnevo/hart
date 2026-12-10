@@ -1,7 +1,7 @@
 """The pace of the four panel films on www/behind/panel-evolution.html.
 
 Every film shows each version for STEP_S seconds and holds the last one for FINAL_HOLD_S, so a film grows
-as versions are added. The schematic film (tools/schematic/evolution.py) and the three stop-motion films
+as versions are added. The schematic film (jmri/build/schematic/evolution.py) and the three stop-motion films
 (tools/ctc_history/films.py) all take their timing from here.
 """
 

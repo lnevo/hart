@@ -148,11 +148,13 @@ class Rules(unittest.TestCase):
     def test_owners(self) -> None:
         agents = [
             W.Agent("tool-fixer", "Fixes to tools (tools/ops/, jmri/). Use when no other named agent owns the paths."),
-            W.Agent("schematic-builder", "Edits code under tools/schematic/ and tools/hartlib/."),
+            W.Agent("schematic-builder", "Edits code under jmri/build/schematic/ and tools/hartlib/."),
             W.Agent("site-builder", "Builds pages under www/."),
             W.Agent("site-reviewer", "Read-only review of www/."),
         ]
-        self.assertEqual(W.owners(agents, "tools/schematic/a.py"), (["schematic-builder"], "tools/schematic/"))
+        self.assertEqual(
+            W.owners(agents, "jmri/build/schematic/a.py"), (["schematic-builder"], "jmri/build/schematic/")
+        )
         self.assertEqual(W.owners(agents, "www/x.html"), (["site-builder"], "www/"))
         self.assertEqual(W.owners(agents, "jmri/x"), (["tool-fixer"], "jmri/"))
         self.assertEqual(W.owners(agents, "wiki/home.md"), (["tool-fixer"], ""))

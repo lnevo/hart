@@ -256,7 +256,7 @@ class TimingsTest(unittest.TestCase):
             self.assertTrue(timed["timed"])
             self.assertEqual(
                 [(n["id"], e["t"]) for n in timed["nodes"] for e in n.get("eff", ()) if "t" in e],
-                [("tools/schematic/publish_draft.py", {"warm_s": 21, "cold_s": 38})],
+                [("jmri/build/schematic/publish_draft.py", {"warm_s": 21, "cold_s": 38})],
             )
             self.write("{")
             with self.assertRaisesRegex(MAP.GraphError, "docs/pipeline-map/cannot read timings.json"):

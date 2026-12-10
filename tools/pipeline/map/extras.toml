@@ -439,11 +439,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/schematic/evolution.py"
+id = "jmri/build/schematic/evolution.py"
 label = "evolution.py"
 kind = "generator"
 status = "live"
-path = "tools/schematic/evolution.py"
+path = "jmri/build/schematic/evolution.py"
 desc = "Renders every committed version of the published schematic SVG from git history into frames (media/schematic-evolution) and an animated GIF; --site also writes the site film and poster into www/assets/behind/panel-evolution and the version count and dates on behind/panel-evolution.html; --check compares them with history."
 links = [
   { to = "media/schematic-evolution", label = "frames + GIF" },
@@ -646,7 +646,7 @@ path = "tools/pipeline/panels.toml"
 desc = "The panels manifest (ADR-037 stage 5): one [[step]] per make panels step or guard, in run order, with its command, check_args, outputs (the stamps') and the files it reads; build_panels.sh runs them, panel_stamps.py takes the outputs, and the map draws each step's box from it."
 links = [
   { to = "tools/pipeline/manifest.py", label = "loads" },
-  { to = "tools/schematic/panel_stamps.py", label = "step keys" },
+  { to = "jmri/build/schematic/panel_stamps.py", label = "step keys" },
   { to = "tools/pipeline/manifest_panels.py", label = "reads" },
   { to = "tools/pipeline/timings.py", label = "step names" },
   { to = "tools/pipeline/snapshot_outputs.py", label = "outputs to keep" },
@@ -662,7 +662,7 @@ desc = "Loads and checks the step manifest against git and the map (names, comma
 links = [
   { to = "tools/ops/pipeline_map_eff.py", label = "load_both: the steps" },
   { to = "tools/pipeline/map_lane.py", label = "load: the steps" },
-  { to = "tools/schematic/build_panels.sh", label = "jobs panels: the steps in order" },
+  { to = "jmri/build/schematic/build_panels.sh", label = "jobs panels: the steps in order" },
   { to = "tools/check.sh", label = "jobs check: the static group and its own jobs" },
 ]
 
@@ -683,7 +683,7 @@ status = "live"
 path = "tools/hartlib/src/hartlib/film_pace.py"
 desc = "The pace shared by the four panel films on behind/panel-evolution.html: 0.4 s a version, the last held 2 s (#858)."
 links = [
-  { to = "tools/schematic/evolution.py", label = "pace" },
+  { to = "jmri/build/schematic/evolution.py", label = "pace" },
   { to = "tools/ctc_history/films.py", label = "pace (ctc, cats, le)" },
 ]
 
@@ -712,7 +712,7 @@ status = "live"
 path = "tools/audit/traced.py"
 desc = "Traced stamps' shared half: records what a step's Python processes read; used by panel_stamps.py (make panels)."
 links = [
-  { to = "tools/schematic/panel_stamps.py", label = "imports" },
+  { to = "jmri/build/schematic/panel_stamps.py", label = "imports" },
 ]
 
 [[node]]
@@ -941,7 +941,7 @@ path = "tools/pipeline/step_timings.sh"
 desc = "Sourced by check.sh and build_panels.sh: appends one line per step run (seconds, ok/failed/skipped, cold/warm) to the local step-timings log; a log it cannot write fails nothing."
 links = [
   { to = "tools/check.sh", label = "sourced" },
-  { to = "tools/schematic/build_panels.sh", label = "sourced" },
+  { to = "jmri/build/schematic/build_panels.sh", label = "sourced" },
   { to = "ext:step-timings", label = "appends" },
 ]
 

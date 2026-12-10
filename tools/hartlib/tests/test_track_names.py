@@ -132,7 +132,7 @@ class Copy(unittest.TestCase):
 
     def test_old_index_flags_ask_for_build_main_route(self) -> None:
         L.write_generated({"staging": {L.NAME_MAIN: [0, 1]}}, self.data)
-        with self.assertRaisesRegex(L.LayerFileError, "run python3 tools/schematic/build_main_route.py"):
+        with self.assertRaisesRegex(L.LayerFileError, "run python3 jmri/build/schematic/build_main_route.py"):
             L.merged(self.data)
 
     def test_build_main_route_reads_the_plan_without_its_own_flags(self) -> None:

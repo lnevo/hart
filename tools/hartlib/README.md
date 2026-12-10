@@ -95,7 +95,7 @@ It never walks the folder instead, which would find untracked and ignored files.
 
 ### `hartlib.film_pace`
 
-`STEP_S` (0.4) and `FINAL_HOLD_S` (2.0), the pace of the four films on `www/behind/panel-evolution.html`; `durations(n)` and `film_length(n)`. Used by `tools/schematic/evolution.py` and `tools/ctc_history/films.py`.
+`STEP_S` (0.4) and `FINAL_HOLD_S` (2.0), the pace of the four films on `www/behind/panel-evolution.html`; `durations(n)` and `film_length(n)`. Used by `jmri/build/schematic/evolution.py` and `tools/ctc_history/films.py`.
 
 ### `hartlib.core.paths`, `hartlib.layout.paths`, `hartlib.control.paths`, `hartlib.ops.paths`
 
@@ -255,7 +255,7 @@ rr.device_map.occupancy["OS Switch 101"].jmri_name    # IS:HART:C3:B:OS101
 rr.check()                                # [Problem(invariant, message)]
 ```
 
-The files come in **layers**, in the order `tools/schematic/build_panels.sh` makes them: `inputs` (hand-kept:
+The files come in **layers**, in the order `jmri/build/schematic/build_panels.sh` makes them: `inputs` (hand-kept:
 `switches.csv` (every level's switches, ADR-021), staging's rows of the device master, `interlockings.csv` (every level),
 `lcos_nodes.csv`, `plan_overrides.json` (its `main_upper` section), `block_lengths.csv`), `hands` (the main and upper hands of `switches.csv`, which `build_hands.py` writes into its plan rows), `device_map`, `masts` (`schematic/masts.csv`, every level's masts) and `tables`
 (`tables.xml`). `Railroad(upto=layer)` raises `LayerError` when asked for a later layer, so a builder never reads a
@@ -348,7 +348,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
 - `python3 -m hartlib.layout.devices check`. Errors are `DevicesError` (a `FactsError`).
 - One row path for every level (naming-layers step 7; `FIELD_LEVEL` is gone): the builder makes each device's row
   from the plan (staging's switches from the plan graph, `track_names.plan_switches`) and puts the device's field row
-  over it by id (`device_map_rows.owner_over` in `tools/schematic/`), so the owner's name and values win on every
+  over it by id (`device_map_rows.owner_over` in `jmri/build/schematic/`), so the owner's name and values win on every
   level and a device with no field row keeps the generated values (a staging block is numbered as a part is, a
   staging turnout is bound to its address). A turnout, alias or feedback row's `wiring.csv` row is found by its id (an
   alias by its turnout's), and `wiring.read` names a staging turnout or feedback with no owner's name by its id
@@ -395,7 +395,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
 
 ### `hartlib.layout.tables_build`
 
-`tables.xml` is an output (ADR-029, R9c): `tools/schematic/build_tables.py` writes it, and `--check` (in
+`tables.xml` is an output (ADR-029, R9c): `jmri/build/schematic/build_tables.py` writes it, and `--check` (in
 `tools/check.sh` and `make panels`) fails on any difference. This module holds its parts that come from no drawing:
 
 - `read_template()`: `jmri/layouts/hart/data/tables_template.xml`, what PanelPro owns (settings, memories, the clock
@@ -413,7 +413,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   when neither does on a virtual turnout (a field turnout stops), `alias_is_turnout` no bean for an LCC alias that names its turnout's bean (no turnout row stops), and `start_actions`
   an ActionSensor or ActionTurnout (`start_action`) for each virtual row with a `start`, under `START_ACTIONS`. A
   block takes the detector of its own level that names it; a helix detector binds staging's helix block
-  (`HELIX_LEVEL`). `tools/schematic/tests/test_bean_goldens.py` pins every main and upper bean.
+  (`HELIX_LEVEL`). `jmri/build/schematic/tests/test_bean_goldens.py` pins every main and upper bean.
 - `refuse_generated(target, script)`: `GeneratedTablesError` (a `TablesBuildError`) before a script that once
   edited tables.xml by hand writes the repo's generated file; the script's `main` prints the message and exits 1.
 
@@ -447,7 +447,7 @@ Errors are `TablesBuildError`, naming the file, section or row.
 
 ### `hartlib.layout.store_split`
 
-The split of a pulled PanelPro Store back into the sources (R9d; `tools/schematic/split_store.py` runs it). It
+The split of a pulled PanelPro Store back into the sources (R9d; `jmri/build/schematic/split_store.py` runs it). It
 compares the base (what the host had before the session), the repo's generated `tables.xml` and the Store, all
 normalised, item by item (`index`: a bean, a setting, a section's attributes, a Signal Mast Logic, an extra section,
 a panel). `plan()` sorts each item the owner changed: KEPT (a template item the repo did not change: the template
@@ -474,7 +474,7 @@ cell in `devices_field.csv`; `cats/data/occupancy_bindings.csv` until 2026-11-25
 ### `hartlib.layout.level_masts`
 
 Every level's masts, one file with a `level` column (owner, 2026-11-21: the level is a column): `PATH`
-(`schematic/masts.csv`, written by `tools/schematic/build_masts.py` from the mast and head rows of the device master,
+(`schematic/masts.csv`, written by `jmri/build/schematic/build_masts.py` from the mast and head rows of the device master,
 which `build_device_map.py` writes for every level), `FIELDS` (`level`, the mast columns and `PLAN_FIELDS`, the plan
 facts the drawing places a mast by: filled for staging's masts, which `device_map_masts.py` places from staging's
 block rows, and empty on main and upper, whose
@@ -590,7 +590,7 @@ and `apply()` writes them. It writes `crew.json` whole through `crew_master.buil
 the file's one writer, which `build_crew_json.py` calls too; `crew_master` imports nothing from hartlib, so there is no
 cycle. When the crew master does not build (a schema problem, a missing master or `industries.csv`), it only sets the
 revision and date in the existing `crew.json` and prints a one-line warning naming the file; the crew-json job of
-`check.sh` fails until the master is fixed. `tools/schematic/publish_draft.py` applies it after a publish and checks
+`check.sh` fails until the master is fixed. `jmri/build/schematic/publish_draft.py` applies it after a publish and checks
 it in `--check`.
 
 ### Other modules

@@ -111,7 +111,7 @@ class CheckShTables(unittest.TestCase):
         self.assertIn("key: schematic-${{ steps.pin.outputs.pin }}-", text)
         self.assertIn("            schematic-${{ steps.pin.outputs.pin }}-\n            schematic-\n", text)
         warm = text.index("name: Warm the schematic cache when its exact key missed")
-        self.assertIn("bash tools/schematic/build_panels.sh --check --full", text[warm:])
+        self.assertIn("bash jmri/build/schematic/build_panels.sh --check --full", text[warm:])
         # only on the full path and when the exact cache missed: no time added to a run whose key hit, nor to a
         # docs-only or light run
         # (the shards run only on the full path; shard 1 saves the cache, the others restore it)
@@ -128,7 +128,7 @@ class CheckShTables(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
             spec = importlib.util.spec_from_file_location(
-                "check_sh_tables_publish_draft", ROOT / "tools/schematic/publish_draft.py"
+                "check_sh_tables_publish_draft", ROOT / "jmri/build/schematic/publish_draft.py"
             )
             draft = importlib.util.module_from_spec(spec)
             with (
@@ -217,7 +217,7 @@ class StaticPanelChecks(unittest.TestCase):
     def test_static_checks_the_panel_outputs_once_one_job_per_step(self) -> None:
         steps = self.static_steps()
         self.assertIn(
-            ("panels", ("bash", "tools/schematic/build_panels.sh", "--check")), [(s.name, s.cmd) for s in steps]
+            ("panels", ("bash", "jmri/build/schematic/build_panels.sh", "--check")), [(s.name, s.cmd) for s in steps]
         )
         panel = self.panel_scripts()
         self.assertGreaterEqual(len(panel), 16, "tools/pipeline/panels.toml's steps were not found")
@@ -233,7 +233,7 @@ class StaticPanelChecks(unittest.TestCase):
         jobs = [line for line in done.stdout.splitlines() if line.startswith("panels")]
         self.assertEqual(len(jobs), len(panel), "one panels-<step> job per step of tools/pipeline/panels.toml")
         self.assertTrue(all(line.startswith("panels-") for line in jobs), jobs)
-        self.assertIn("panels-tables python3 tools/schematic/build_tables.py --check", jobs)
+        self.assertIn("panels-tables python3 jmri/build/schematic/build_tables.py --check", jobs)
 
     def run_function(self, *calls: str) -> subprocess.CompletedProcess:
         """check.sh's run_check as a check's job has it, then `calls` (`run NAME CMD` is run_check, with static_rc=1

@@ -4,11 +4,11 @@
 Digicon field masts (their heads wired in jmri/layouts/hart/data/wiring.csv, on wired LCOS heads) boot with SML Enabled=no so JMRI
 does not run ABS until signal_coordinator.py takes Digicon control. Non-Digicon sources are left alone.
 
-Since R9c (ADR-029) the generator applies the rule: tools/schematic/build_tables.py writes tables.xml with these
+Since R9c (ADR-029) the generator applies the rule: jmri/build/schematic/build_tables.py writes tables.xml with these
 destinations disabled (hartlib.layout.tables_sml.disable_digicon), and the deploy ships the committed bytes. This script
 checks a tables file (--check, tools/check.sh), reports (--dry-run), or, with --panel, applies the rule to another
 tables file in place (the parked Stage 1 repair, run_panelpro_stage1.sh). It never rewrites the generated tables.xml:
-run tools/schematic/build_tables.py instead.
+run jmri/build/schematic/build_tables.py instead.
 
 Usage:
   python3 jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py --check
@@ -56,7 +56,7 @@ def main(argv=None) -> int:
         paths.exit_if_overridden(Path(__file__).name)
         if os.path.realpath(args.panel) == os.path.realpath(paths.REPO_TABLES_XML):
             print(
-                "tables.xml is generated (R9c): tools/schematic/build_tables.py applies the Digicon rule; "
+                "tables.xml is generated (R9c): jmri/build/schematic/build_tables.py applies the Digicon rule; "
                 "this script only patches another tables file",
                 file=sys.stderr,
             )
@@ -72,7 +72,7 @@ def main(argv=None) -> int:
                     f"ERROR: {rel} has {len(pairs)} Digicon SML destination(s) Enabled=yes (MQTT masts must boot "
                     "disabled): "
                     + ", ".join(f"{s} -> {d}" for s, d in pairs[:24])
-                    + "; run tools/schematic/build_tables.py",
+                    + "; run jmri/build/schematic/build_tables.py",
                     file=sys.stderr,
                 )
                 return 1

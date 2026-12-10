@@ -351,8 +351,8 @@ class TheNits(unittest.TestCase):
     def test_a_stale_master_points_at_its_writer(self):
         f = D.Files.here()
         self.assertEqual(
-            D.stale_message(f.master, f, "tools/schematic/x.py"),
-            "devices_generated.csv is stale: run python3 tools/schematic/x.py",
+            D.stale_message(f.master, f, "jmri/build/schematic/x.py"),
+            "devices_generated.csv is stale: run python3 jmri/build/schematic/x.py",
         )
 
 

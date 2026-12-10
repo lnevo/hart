@@ -5,7 +5,7 @@ The repo holds seven domains ([ADR-044](decisions/ADR-044-platform-domains.md)).
 | Domain (manifest id) | Home today | Publishes | May use |
 |---|---|---|---|
 | Core (`core`) | `tools/hartlib`, `tools/env` | the `hartlib` library, the environment settings | nothing of HART |
-| Layout (`layout`) | `jmri/`, `cats/`, `tools/schematic`, `tools/signal_twin`, and `tools/cats` (the CATS download, gitignored) | `tables.xml`, the CATS panels, the device and switch masters, the signal head plan, the schematic data other domains read | Core |
+| Layout (`layout`) | `jmri/`, `cats/`, `jmri/build/schematic`, `tools/signal_twin`, and `tools/cats` (the CATS download, gitignored) | `tables.xml`, the CATS panels, the device and switch masters, the signal head plan, the schematic data other domains read | Core |
 | Control (`hosts`) | `tools/hosts`, `tools/mqtt`, `tools/mqtt-mimic`, `external/lcos-bridge`, `docs/hosts` | the deploy package and stamp; `tools/hosts/live_paths.txt`, `tools/hosts/deploy/common.sh` | Core; Layout's published files |
 | Operations (`ops`) | `ops/`, `docs/ops`, `external/sts-*`, `external/crew-call`, `external/jmri-cs105-roster-sync`, the one-release wrappers at its scripts' old `tools/ops` paths | the car, loco, crew and industry masters, STS data, publications, station maps | Core; Layout's published files |
 | Wiring and docs (`wiring`) | the `docs/` folders the manifest lists (`ap`, `benchwork`, `ctc`, `data`, `jmri`, `parked`, `wiring`), `docs/wiring/scripts` | `docs/wiring`, `docs/benchwork`, the speed matching profiles | Core; Layout's published files |

@@ -157,13 +157,13 @@ process.stdout.write(JSON.stringify(out));"""
         call = (
             "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; });"
             " return [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
-            " 'tools/schematic/publish_draft.py', id => m.stopsChain(by[id])).boxes]; })"
+            " 'jmri/build/schematic/publish_draft.py', id => m.stopsChain(by[id])).boxes]; })"
             "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
         )
         lit = self.run_js(call, str(MAP.graph_file()))
         self.assertIn("ext:schematic-cache", lit)  # the cache itself still lights, as an end
         self.assertIn("docs/ops/schematic-system-draft.pdf", lit)  # publish_draft's own output
-        for past in ("tools/schematic/build_tables.py", "jmri/layouts/hart/output/tables.xml"):
+        for past in ("jmri/build/schematic/build_tables.py", "jmri/layouts/hart/output/tables.xml"):
             self.assertNotIn(past, lit)  # reached only through the cache
 
     def test_hovered_line_stops_at_hubs(self) -> None:
@@ -182,7 +182,7 @@ process.stdout.write(JSON.stringify(out));"""
             "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; });"
             " const hub = m.liveHubs(g);"
             " return [[...hub], [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
-            " 'tools/schematic/build_main_route.py', id => m.stopsChain(by[id]) || hub.has(id)).boxes]]; })"
+            " 'jmri/build/schematic/build_main_route.py', id => m.stopsChain(by[id]) || hub.has(id)).boxes]]; })"
             "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
         )
         hub, lit = self.run_js(call, str(MAP.graph_file()))
@@ -215,13 +215,13 @@ process.stdout.write(JSON.stringify(out));"""
         self.assertLessEqual({e["side"] for e in graph["edges"] if "side" in e}, set(MAP.SIDES))
         self.assertEqual(
             sorted(n["id"] for n in graph["nodes"] if n.get("runner")),
-            ["tools/check.sh", "tools/schematic/build_panels.sh"],
+            ["jmri/build/schematic/build_panels.sh", "tools/check.sh"],
         )
         call = (
             "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; }); const hub = m.liveHubs(g);"
             " const stop = id => m.hoverStop(by[id], hub);"
             " const live = g.edges.filter(e => by[e.from].status === 'live' && by[e.to].status === 'live');"
-            " return [...m.linkChain(live.filter(e => m.hoverWalks(e, stop)), 'tools/schematic/build_signals.py',"
+            " return [...m.linkChain(live.filter(e => m.hoverWalks(e, stop)), 'jmri/build/schematic/build_signals.py',"
             " 'jmri/layouts/hart/data/schematic/signals.json', stop).boxes]; })"
             "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
         )
@@ -229,7 +229,7 @@ process.stdout.write(JSON.stringify(out));"""
         page = MAP.render(graph)  # the page carries both marks, or the hover cannot see them
         self.assertIn('"side":"pull"', page)
         self.assertIn('"runner":true', page)
-        self.assertIn("tools/schematic/build_cats_panel.py", lit)  # signals.json's reader
+        self.assertIn("jmri/build/schematic/build_cats_panel.py", lit)  # signals.json's reader
         # split_store.py is no longer one of them: build_signals.py's plan comes from build_device_map.py, whose head
         # pins come by content from the SML snapshot (sml_resolved.json -> hartlib.layout.head_lamps), a twin run of the
         # built tables, so the chain reaches build_tables.py and its imports with no side link walked.

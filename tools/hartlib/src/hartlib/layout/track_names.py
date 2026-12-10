@@ -454,7 +454,7 @@ def plugin_section(
     if not all(isinstance(r, str) for r in main_runs):
         raise TrackNameError(
             f"plan_generated.json[{sheet}] {NAME_MAIN} holds {main_runs[:3]}..., not runs "
-            '("1A-23A"): run python3 tools/schematic/build_main_route.py'
+            '("1A-23A"): run python3 jmri/build/schematic/build_main_route.py'
         )
     levels = section_levels(section)
     has_end = any(e.get("op") == "end" for e in section.get("edits", ()))

@@ -18,7 +18,7 @@ from hartlib.layout import hand_lists, railroad  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 
-hartlib.root.use("tools/schematic", core_paths.rel(paths.LAYOUT_SCRIPTS))
+hartlib.root.use("jmri/build/schematic", core_paths.rel(paths.LAYOUT_SCRIPTS))
 
 OVERRIDES = paths.LAYOUT_DATA / "schematic" / hand_lists.OVERRIDES_NAME
 

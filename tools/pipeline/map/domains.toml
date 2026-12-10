@@ -23,7 +23,7 @@ color = "#2563eb"
 paths = [
     "jmri/**",
     "cats/**",
-    "tools/schematic/**",
+    "tools/schematic/build_panels.sh",
     "tools/signal_twin/**",
     "tools/cats/**",
     "tools/hartlib/src/hartlib/layout/**",
@@ -35,6 +35,7 @@ publishes = [
     "jmri/scripts/mqtt_overlay",
     "jmri/scripts/pull_tables.sh",
     "jmri/scripts/pull_tables_pi.sh",
+    "jmri/build/schematic/build_panels.sh",
     "jmri/layouts/hart/operations",
     "jmri/layouts/hart/roster",
     "jmri/layouts/hart/output/tables.xml",
@@ -228,7 +229,9 @@ paths = [
     "requirements.txt",
     "ruff.toml",
 ]
-publishes = []
+publishes = [
+    "tools/audit/traced.py",  # make panels' stamps (jmri/build/schematic/panel_stamps.py) load it by path, as the hook does
+]
 # Factory's checks and tests read freely; its acting tools (tools/agent, tools/ops, tools/pipeline, hooks, ...) do not.
 free_reads = [
     "tools/audit/**",

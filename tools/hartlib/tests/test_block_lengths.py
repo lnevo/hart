@@ -35,10 +35,10 @@ PLAN, OPERATING, BOTH = "plan", "operating", "both"
 
 # module -> its side. "both": prints the plan length and the length tables.xml holds side by side.
 SIDES = {
-    "tools/schematic/build_signals.py": PLAN,  # mast distances on the drawn tracks
-    "tools/schematic/device_map_masts.py": PLAN,  # staging mast placement (build_device_map, build_masts)
-    "tools/schematic/le_names.py": PLAN,  # the Layout Editor drawing's staging cuts and main lengths
-    "tools/schematic/plan_lengths.py": PLAN,  # the plan file's writer
+    "jmri/build/schematic/build_signals.py": PLAN,  # mast distances on the drawn tracks
+    "jmri/build/schematic/device_map_masts.py": PLAN,  # staging mast placement (build_device_map, build_masts)
+    "jmri/build/schematic/le_names.py": PLAN,  # the Layout Editor drawing's staging cuts and main lengths
+    "jmri/build/schematic/plan_lengths.py": PLAN,  # the plan file's writer
     "jmri/build/anyrail/levels_page.py": PLAN,  # the track plan page
     "www/scripts/build_layout_docs.py": PLAN,  # the layout documentation page
     "tools/hartlib/src/hartlib/layout/railroad.py": PLAN,  # Railroad.block_lengths

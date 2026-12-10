@@ -98,10 +98,10 @@ for a in "$@"; do
       exit 7
     fi
   fi
-  if [[ "$a" == */tools/schematic/build_tables.py ]]; then
+  if [[ "$a" == */jmri/build/schematic/build_tables.py ]]; then
     echo "python3 $*" >>"{tmp}/tables_check.log"
     if [[ -f "{tmp}/tables_stale" ]]; then
-      echo "STALE: jmri/layouts/hart/output/tables.xml is not what tools/schematic/build_tables.py writes" >&2
+      echo "STALE: jmri/layouts/hart/output/tables.xml is not what jmri/build/schematic/build_tables.py writes" >&2
       exit 1
     fi
     if [[ -f "{tmp}/tables_no_plugin" ]]; then

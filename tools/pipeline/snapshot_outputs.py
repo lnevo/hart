@@ -75,7 +75,7 @@ class BuildStep:
 
 
 BUILD_STEPS = (
-    BuildStep("panels", ("bash", "tools/schematic/build_panels.sh", "--full"), needs_plugin=True),
+    BuildStep("panels", ("bash", "jmri/build/schematic/build_panels.sh", "--full"), needs_plugin=True),
     BuildStep("publications", ("bash", "ops/hart-ops/bin/rebuild_publications.sh")),
     BuildStep("site-data", ("python3", SITE_VIEWS)),
 )

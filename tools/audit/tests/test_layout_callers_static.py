@@ -13,7 +13,7 @@ from hartlib.root import REPO_ROOT  # noqa: E402
 
 CALLERS = (
     "tools/audit/layout_facts_uss.py",
-    "tools/schematic/cats_panel_shapes.py",
+    "jmri/build/schematic/cats_panel_shapes.py",
     "jmri/scripts/generate_nx_pairs.py",
     "docs/wiring/scripts/node_grid_svg.py",
     "www/scripts/build_opspro_guide.py",

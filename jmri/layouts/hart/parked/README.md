@@ -39,7 +39,7 @@ sensors section holds only the parked sensors, a `LayoutEditor` element named "H
 icons), and `<bindings>` names each slot, list entry or child the split cleared (panel, element, ident, slot,
 value). It is not a JMRI file.
 
-The Layout Editor build (`build_layout_le.build`, run by `tools/schematic/build_tables.py`) leaves the same features out of the tables it builds
+The Layout Editor build (`build_layout_le.build`, run by `jmri/build/schematic/build_tables.py`) leaves the same features out of the tables it builds
 it builds from the live `tables.xml` (which holds none of them since the release); it does not write this file.
 
 Files outside tables.xml stay in the repo but are not shipped while their feature is parked
@@ -106,7 +106,7 @@ panel. The owner decided on 2026-11-17 that they belong with the Dispatcher Syst
 - 21 OS lamps, plus one for each second crossover half (23b, 7b)
 - 12 stations, each with its MoveTo button, move-in-progress lamp and station occupancy lamp
 
-They are written in the `panel_items.json` form (`tools/schematic/panel_items.py`). Each is anchored at its block's
+They are written in the `panel_items.json` form (`jmri/build/schematic/panel_items.py`). Each is anchored at its block's
 drawn centre, at the offset the approved staging candidate gave it; each lamp's sensor is in its own entry (`BS S-R`
 and so on). Since 2026-11-21 (owner) the lamps are parked on every level with all their code and checks: the South
 Yard lamp column (`lamp_columns` in the `le_labels` of `preferences.json`'s `staging` section, which only kept room
@@ -150,7 +150,7 @@ that is missing once the feature is back.
 5. Dispatcher System only: put its two checks back in `tools/check.sh`,
    `reconcile_dispatcher_stations.py --check --no-sync` and `parked/polish_hart_layout_editor.py --check`. Both print SKIPPED
    while the feature is parked, so they were taken out; the approved panel fingerprint
-   (`tools/schematic/check_approved.py le-panel`) covers the panel meanwhile.
+   (`jmri/build/schematic/check_approved.py le-panel`) covers the panel meanwhile.
 6. Dispatcher System only: put the hidden yard throats back first (next section). Stage 1 needs them.
 
 ## Hidden yard throats (removed 2026-11-20)

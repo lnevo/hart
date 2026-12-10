@@ -213,7 +213,7 @@ class NarrowedDeclarations(unittest.TestCase):
         # the AnyRail plan is on the remote box and the Mac, never in CI: make ready runs make remote for these
         for path, job in (
             ("jmri/build/anyrail/levels_svg.py", "levels-svg"),
-            ("tools/schematic/plan_lengths.py", "panels-plan-lengths"),
+            ("jmri/build/schematic/plan_lengths.py", "panels-plan-lengths"),
         ):
             with self.subTest(path):
                 line = changed_kind.private_line([path], load=lambda _root: self.d)

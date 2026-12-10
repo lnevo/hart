@@ -1,4 +1,4 @@
-"""tools/schematic/build_cats_panel.py: how the staging bindings come from the facts, on a tiny made-up band.
+"""jmri/build/schematic/build_cats_panel.py: how the staging bindings come from the facts, on a tiny made-up band.
 
 The band: Switch 1 (one OS) leads by an unnamed short track to Switch 2's half 2a; Switch 2 is a crossover of two
 nodes (2a and 2b, its halves told apart by the named tracks they touch or by elimination); 2b leads through a

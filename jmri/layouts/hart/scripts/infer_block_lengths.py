@@ -27,7 +27,7 @@ Usage:
     python3 jmri/layouts/hart/scripts/infer_block_lengths.py --apply [--date YYYY-MM-DD]   # write the measured rows
     python3 jmri/layouts/hart/scripts/infer_block_lengths.py --route loop2 --events EV.csv --locate
     python3 jmri/layouts/hart/scripts/infer_block_lengths.py --route loop2 --locate --pass-log P1.log P2.log
-Then rebuild tables.xml (python3 tools/schematic/build_tables.py, which takes each block's operating
+Then rebuild tables.xml (python3 jmri/build/schematic/build_tables.py, which takes each block's operating
 length) and run export_track_lengths.py. Loop 2 (S-R, Scale, Barn)
 places OS Switch 7 and 13; see docs/jmri/speedmatching/RUNBOOK.md.
 """
@@ -436,7 +436,7 @@ def main() -> None:
         rows, mm = measured_rows(result, route, only, a.date)
         out = block_lengths.write_measured(rows)
         print(
-            f"updated {len(mm)} rows in {out.relative_to(REPO)}; now run python3 tools/schematic/build_tables.py "
+            f"updated {len(mm)} rows in {out.relative_to(REPO)}; now run python3 jmri/build/schematic/build_tables.py "
             "and export_track_lengths.py"
         )
 

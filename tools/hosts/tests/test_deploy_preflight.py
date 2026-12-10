@@ -332,7 +332,7 @@ class PreflightTest(DeployHarness):
         (self.tmp / "tables_stale").touch()
         done = self.deploy("--pi", "--win")
         self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn("STOP: tables.xml is not what tools/schematic/build_tables.py writes", done.stderr)
+        self.assertIn("STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes", done.stderr)
         self.assertIn("--check", (self.tmp / "tables_check.log").read_text())
         self.assertNotIn("Deploy → Pi", done.stdout)
         self.assertFalse(any("mktemp -d /tmp/hart-deploy" in c for c in self.calls()), self.calls())
@@ -344,7 +344,7 @@ class PreflightTest(DeployHarness):
         self.assertIn(
             "STOP: the tables check needs the schematic-maps plugin at its pin: run git submodule update", done.stderr
         )
-        self.assertNotIn("is not what tools/schematic/build_tables.py writes", done.stderr)
+        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
         self.assertNotIn("Deploy → Pi", done.stdout)
 
     def test_a_source_error_gets_its_own_stop(self) -> None:
@@ -354,7 +354,7 @@ class PreflightTest(DeployHarness):
         self.assertIn(
             "cannot make tables.xml from its sources: fix the source error above, or rerun discovery", done.stderr
         )
-        self.assertNotIn("is not what tools/schematic/build_tables.py writes", done.stderr)
+        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
 
     def test_a_redeploy_skips_the_regeneration_but_checks_digicon(self) -> None:
         """A redeploy (HART_REDEPLOY_FROM) would redraw with another plugin than the commit's: no regeneration, a
@@ -363,7 +363,7 @@ class PreflightTest(DeployHarness):
         self.env["HART_REDEPLOY_FROM"] = "0" * 40
         done = self.deploy("--pi", "--win")
         self.assertIn("Redeploy of an older commit: not regenerating tables.xml", done.stdout)
-        self.assertNotIn("is not what tools/schematic/build_tables.py writes", done.stderr)
+        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
         self.assertFalse((self.tmp / "tables_check.log").exists(), "the regeneration ran on a redeploy")
         self.assertIn("Deploy → Pi", done.stdout)
         (self.tmp / "digicon_enabled").touch()

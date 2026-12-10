@@ -24,7 +24,7 @@ def _load(name: str, path: Path):
     return mod
 
 
-B = _load("build_layout_le", ROOT / "tools/schematic/build_layout_le.py")
+B = _load("build_layout_le", ROOT / "jmri/build/schematic/build_layout_le.py")
 hl_root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)
 AUDIT = _load("audit_panel_contracts", paths.LAYOUT_SCRIPTS / "audit_panel_contracts.py")
 RENDER = _load("render_le_layout", paths.LAYOUT_SCRIPTS / "render_le_layout.py")

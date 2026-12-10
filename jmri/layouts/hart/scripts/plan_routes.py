@@ -35,7 +35,7 @@ import hartlib.root  # noqa: E402
 from hartlib.layout import layer_files, track_names  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
-SCHEMATIC_TOOLS = paths.REPO_ROOT / "tools/schematic"
+SCHEMATIC_TOOLS = paths.REPO_ROOT / "jmri/build/schematic"
 MM_PER_CM = 10.0
 
 Leg = Literal["points", "straight", "diverging"]
@@ -106,9 +106,9 @@ def plan_path() -> Path:
 
 
 def _plan_lengths() -> Any:
-    """tools/schematic/plan_lengths.py, imported only when the plan is read. Any: a script module loaded by path."""
+    """jmri/build/schematic/plan_lengths.py, imported only when the plan is read. Any: a script module loaded by path."""
     if str(SCHEMATIC_TOOLS) not in sys.path:
-        hartlib.root.use("tools/schematic")
+        hartlib.root.use("jmri/build/schematic")
     import plan_lengths  # noqa: PLC0415  the plan path and the pinned plugin's reader
 
     return plan_lengths

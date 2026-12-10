@@ -11,13 +11,13 @@ line = [
   "ext:anyrail-plan",
   "external/model-railroad-skills/plugins/schematic-maps",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "tools/schematic/publish_draft.py",
+  "jmri/build/schematic/publish_draft.py",
   "docs/ops/schematic-system-draft.svg",
 ]
 
 [[preset]]
 label = "Layout Editor"
-focus = "tools/schematic/build_layout_le.py"
+focus = "jmri/build/schematic/build_layout_le.py"
 up = 1
 down = 2
 line = [
@@ -25,10 +25,10 @@ line = [
   "ext:anyrail-plan",
   "external/model-railroad-skills/plugins/schematic-maps",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "tools/schematic/build_device_map.py",
+  "jmri/build/schematic/build_device_map.py",
   "jmri/layouts/hart/data/devices_generated.csv",
-  "tools/schematic/build_layout_le.py",
-  "tools/schematic/build_tables.py",
+  "jmri/build/schematic/build_layout_le.py",
+  "jmri/build/schematic/build_tables.py",
   "jmri/layouts/hart/output/tables.xml",
   "host:panelpro",
   "host:pi",
@@ -44,9 +44,9 @@ line = [
   "ext:anyrail-plan",
   "external/model-railroad-skills/plugins/schematic-maps",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "tools/schematic/build_device_map.py",
+  "jmri/build/schematic/build_device_map.py",
   "jmri/layouts/hart/data/devices_generated.csv",
-  "tools/schematic/build_tables.py",
+  "jmri/build/schematic/build_tables.py",
   "jmri/layouts/hart/output/tables.xml",
   "host:panelpro",
   "host:pi",
@@ -62,9 +62,9 @@ line = [
   "ext:anyrail-plan",
   "external/model-railroad-skills/plugins/schematic-maps",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "tools/schematic/build_device_map.py",
+  "jmri/build/schematic/build_device_map.py",
   "jmri/layouts/hart/data/devices_generated.csv",
-  "tools/schematic/build_cats_panel.py",
+  "jmri/build/schematic/build_cats_panel.py",
   "cats/panels/HART_CTC.xml",
   "host:cats",
   "host:pi",
@@ -78,9 +78,9 @@ down = 1
 line = [
   "human:owner-csv-edits",
   "jmri/layouts/hart/data/devices_field.csv",
-  "tools/schematic/build_device_map.py",
+  "jmri/build/schematic/build_device_map.py",
   "jmri/layouts/hart/data/devices_generated.csv",
-  "tools/schematic/build_tables.py",
+  "jmri/build/schematic/build_tables.py",
   "jmri/layouts/hart/output/tables.xml",
   "host:panelpro",
   "host:pi",
@@ -94,9 +94,9 @@ down = 1
 line = [
   "human:owner",
   "jmri/layouts/hart/data/wiring.csv",
-  "tools/schematic/build_device_map.py",
+  "jmri/build/schematic/build_device_map.py",
   "jmri/layouts/hart/data/devices_generated.csv",
-  "tools/schematic/build_tables.py",
+  "jmri/build/schematic/build_tables.py",
   "jmri/layouts/hart/output/tables.xml",
   "host:panelpro",
   "host:pi",

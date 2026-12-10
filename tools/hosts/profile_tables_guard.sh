@@ -21,7 +21,7 @@ profile_tables_unpulled() {
 }
 
 # hart_split_shas ROOT prints the hash of every Store split into ROOT's sources (jmri/layouts/hart/data/
-# store_splits.csv, written by tools/schematic/split_store.py), one a line; nothing when there is none. A host
+# store_splits.csv, written by jmri/build/schematic/split_store.py), one a line; nothing when there is none. A host
 # whose tables.xml has one of them is not holding unpulled edits: they are in the generated tables.xml (R9d).
 hart_split_shas() {
   local csv="$1/jmri/layouts/hart/data/store_splits.csv"

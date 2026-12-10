@@ -3,7 +3,7 @@
 #
 # signal_coordinator.py loads this from preference:jython first of its modules and reloads it on
 # every run (jython_siblings.py); sml_beans.py imports these names from it. The Layout Editor build
-# imports the same file in CPython (tools/schematic/le_names.py, through hartlib.layout.coordinator), so it
+# imports the same file in CPython (jmri/build/schematic/le_names.py, through hartlib.layout.coordinator), so it
 # imports nothing but re: no jmri, no java, no hartlib.
 #
 # Jython 2.7: no f-strings or annotations.

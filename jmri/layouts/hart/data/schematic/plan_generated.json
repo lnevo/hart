@@ -101,7 +101,7 @@
     "W-2"
    ]
   },
-  "_control_points": "Written by tools/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
+  "_control_points": "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
   "milepost_route": [
    [
     "1",
@@ -140,7 +140,7 @@
     "Helix Outer"
    ]
   ],
-  "_main_lines": "name_main (the runs of the tracks on a main line, which the name store's `name` edit flags main: hartlib.layout.track_names) and milepost_route are written by tools/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that file, not these.",
+  "_main_lines": "name_main (the runs of the tracks on a main line, which the name store's `name` edit flags main: hartlib.layout.track_names) and milepost_route are written by jmri/build/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that file, not these.",
   "name_main": [
    "1A-23A",
    "1C-5A",
@@ -277,7 +277,7 @@
     "tracks": []
    }
   },
-  "_control_points": "Placeholder control points 'CP <lowest switch>', written by tools/schematic/build_device_map.py from interlockings.csv; edit that file, not this key.",
+  "_control_points": "Placeholder control points 'CP <lowest switch>', written by jmri/build/schematic/build_device_map.py from interlockings.csv; edit that file, not this key.",
   "main_route": [
    [
     "Helix Outer",

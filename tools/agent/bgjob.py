@@ -42,7 +42,7 @@ class Job(NamedTuple):
 JOBS: dict[str, Job] = {
     "ready": Job([READY], set(), set(), READY),  # why: BG=1 takes what ready.py takes, --eta included (P-L45)
     "panels": Job(
-        ["tools/agent/capacity.py", "heavy", "--", "./tools/schematic/build_panels.sh"],
+        ["tools/agent/capacity.py", "heavy", "--", "./jmri/build/schematic/build_panels.sh"],
         {"--check", "--full"},
         set(),
         remote_if="--check",

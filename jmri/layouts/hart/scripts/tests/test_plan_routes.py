@@ -121,7 +121,7 @@ class Routes(unittest.TestCase):
 
 class ReaderFails(unittest.TestCase):
     def test_a_plugin_that_will_not_load_is_a_plan_route_error(self) -> None:
-        pr._plan_lengths()  # puts tools/schematic on the path, so le_common imports
+        pr._plan_lengths()  # puts jmri/build/schematic on the path, so le_common imports
         import le_common
 
         broken = mock.Mock()

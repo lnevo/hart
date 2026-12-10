@@ -1,6 +1,6 @@
-# The steps of make panels (tools/schematic/build_panels.sh), one [[step]] each, in the order they run (ADR-037,
+# The steps of make panels (jmri/build/schematic/build_panels.sh), one [[step]] each, in the order they run (ADR-037,
 # docs/pipeline-map/build-graph-design.md). build_panels.sh reads this list through
-# `python3 tools/pipeline/manifest.py jobs panels`, tools/schematic/panel_stamps.py takes each step's outputs, publish
+# `python3 tools/pipeline/manifest.py jobs panels`, jmri/build/schematic/panel_stamps.py takes each step's outputs, publish
 # flag and programs from it, and the map draws each step's script from it (tools/pipeline/map_lane.py). A file that
 # does not load, or a list with no step, stops make panels before any step runs. The order is the file order: the
 # loader checks it (writers before readers), it does not sort it. Check an edit with
@@ -36,7 +36,7 @@
 [[step]]
 name = "hands"
 mode = "step"
-cmd = ["python3", "tools/schematic/build_hands.py"]
+cmd = ["python3", "jmri/build/schematic/build_hands.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "build_hands.py"
@@ -57,7 +57,7 @@ outputs = [
 [[step]]
 name = "staging-sets"
 mode = "step"
-cmd = ["python3", "tools/schematic/build_staging_sets.py"]
+cmd = ["python3", "jmri/build/schematic/build_staging_sets.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "build_staging_sets.py"
@@ -85,7 +85,7 @@ updates = ["jmri/layouts/hart/data/schematic/plan_generated.json"]
 [[step]]
 name = "main-route"
 mode = "step"
-cmd = ["python3", "tools/schematic/build_main_route.py"]
+cmd = ["python3", "jmri/build/schematic/build_main_route.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "build_main_route.py"
@@ -110,7 +110,7 @@ updates = ["jmri/layouts/hart/data/schematic/plan_generated.json"]
 [[step]]
 name = "device-map"
 mode = "step"
-cmd = ["python3", "tools/schematic/build_device_map.py"]
+cmd = ["python3", "jmri/build/schematic/build_device_map.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "build_device_map.py"
@@ -151,7 +151,7 @@ updates = [
 [[step]]
 name = "plan-lengths"
 mode = "guard"
-cmd = ["python3", "tools/schematic/plan_lengths.py", "--check"]
+cmd = ["python3", "jmri/build/schematic/plan_lengths.py", "--check"]
 check_args = []
 domain = "layout"
 label = "plan_lengths.py"
@@ -173,7 +173,7 @@ outputs = [
 [[step]]
 name = "masts"
 mode = "step"
-cmd = ["python3", "tools/schematic/build_masts.py"]
+cmd = ["python3", "jmri/build/schematic/build_masts.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "build_masts.py"
@@ -196,7 +196,7 @@ outputs = [
 [[step]]
 name = "panel-items"
 mode = "step"
-cmd = ["python3", "tools/schematic/panel_items.py"]
+cmd = ["python3", "jmri/build/schematic/panel_items.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "panel_items.py"
@@ -215,7 +215,7 @@ updates = ["jmri/layouts/hart/data/devices_generated.csv"]
 [[step]]
 name = "signals"
 mode = "step"
-cmd = ["python3", "tools/schematic/build_signals.py"]
+cmd = ["python3", "jmri/build/schematic/build_signals.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "build_signals.py"
@@ -255,7 +255,7 @@ outputs = [
 [[step]]
 name = "schematic"
 mode = "step"
-cmd = ["python3", "tools/schematic/publish_draft.py"]
+cmd = ["python3", "jmri/build/schematic/publish_draft.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "publish_draft.py"
@@ -306,7 +306,7 @@ updates = ["jmri/layouts/hart/data/schematic/preferences.json"]
 [[step]]
 name = "sml-current"
 mode = "guard"
-cmd = ["python3", "tools/schematic/check_sml_current.py"]
+cmd = ["python3", "jmri/build/schematic/check_sml_current.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "check_sml_current.py"
@@ -320,7 +320,7 @@ inputs = [
 [[step]]
 name = "tables"
 mode = "step"
-cmd = ["python3", "tools/schematic/build_tables.py"]
+cmd = ["python3", "jmri/build/schematic/build_tables.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "build_tables.py"
@@ -342,7 +342,7 @@ outputs = [
 [[step]]
 name = "signals-sync"
 mode = "guard"
-cmd = ["python3", "tools/schematic/sync_signals.py", "--check"]
+cmd = ["python3", "jmri/build/schematic/sync_signals.py", "--check"]
 check_args = []
 domain = "layout"
 label = "sync_signals.py"
@@ -357,7 +357,7 @@ inputs = [
 [[step]]
 name = "device-master"
 mode = "guard"
-cmd = ["python3", "tools/schematic/check_device_master.py", "--check"]
+cmd = ["python3", "jmri/build/schematic/check_device_master.py", "--check"]
 check_args = []
 domain = "layout"
 label = "check_device_master.py"
@@ -375,7 +375,7 @@ inputs = [
 [[step]]
 name = "cats"
 mode = "step"
-cmd = ["python3", "tools/schematic/build_cats_panel.py"]
+cmd = ["python3", "jmri/build/schematic/build_cats_panel.py"]
 check_args = ["--check"]
 domain = "layout"
 label = "build_cats_panel.py"
@@ -399,9 +399,9 @@ outputs = [
 [[step]]
 name = "approved-desks"
 mode = "guard"
-cmd = ["python3", "tools/schematic/check_approved.py", "cats-ctc", "cats-abs"]
+cmd = ["python3", "jmri/build/schematic/check_approved.py", "cats-ctc", "cats-abs"]
 check_args = ["--check"]
-box = "tools/schematic/approval.py"
+box = "jmri/build/schematic/approval.py"
 domain = "layout"
 label = "approval.py / check_approved.py"
 desc = "Fingerprints panel elements; check_approved runs in make panels (desks, live panel) and stops drift from owner-approved hashes."
@@ -415,9 +415,9 @@ inputs = [
 [[step]]
 name = "approved-live"
 mode = "guard"
-cmd = ["python3", "tools/schematic/check_approved.py", "le-panel"]
+cmd = ["python3", "jmri/build/schematic/check_approved.py", "le-panel"]
 check_args = ["--check"]
-box = "tools/schematic/approval.py"
+box = "jmri/build/schematic/approval.py"
 inputs = [
   { path = "jmri/layouts/hart/data/schematic/approved_le_panel.sha256", label = "compares", side = "check" },
   { path = "jmri/layouts/hart/output/tables.xml", label = "check le-panel", side = "check" },

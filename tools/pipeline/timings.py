@@ -7,7 +7,7 @@ page reads, and check that summary against the step manifests.
     python3 tools/pipeline/timings.py summarize [--log FILE] [--out FILE]    write the summary (make timings)
     python3 tools/pipeline/timings.py --check [--out FILE]                   exit 1 if it names a step no manifest has
 
-tools/check.sh and tools/schematic/build_panels.sh append one line per step run to the log (tools/pipeline/
+tools/check.sh and jmri/build/schematic/build_panels.sh append one line per step run to the log (tools/pipeline/
 step_timings.sh): step-timings.tsv in the shared cache (hartlib.core.paths.cache_dir, <main checkout>/.cache/hart), or the
 file HART_STEP_TIMINGS_LOG names (spaces trimmed, ~ expanded; set and empty or spaces: no log). Each line is
 tab-separated:

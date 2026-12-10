@@ -265,7 +265,7 @@ miss = [
 ["agent:schematic-builder"]
 pick = [
   { prompt = "Change the Layout Editor script for the helix.", keys = ["Layout Editor"] },
-  { prompt = "Edit tools/schematic/ to add a crossover.", keys = ["edit", "tools/schematic/"] },
+  { prompt = "Edit jmri/build/schematic/ to add a crossover.", keys = ["edit", "jmri/build/schematic/"] },
   { prompt = "Update the device-map for the new turnouts.", keys = ["device-map"] },
 ]
 miss = [
@@ -303,7 +303,7 @@ pick = [
 ]
 miss = [
   { prompt = "Fix the guard in .claude/hooks/.", instead = "agent:process-engineer" },
-  { prompt = "Change the panel build in tools/schematic/.", instead = "agent:schematic-builder" },
+  { prompt = "Change the panel build in jmri/build/schematic/.", instead = "agent:schematic-builder" },
 ]
 
 ["agent:voice-reviewer"]

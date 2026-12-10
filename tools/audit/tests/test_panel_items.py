@@ -16,7 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 import panel_items as pi  # noqa: E402
 
 LAMP = '<sensoricon sensor="Track Power" class="jmri.jmrit.display.configurexml.SensorIconXml" />'

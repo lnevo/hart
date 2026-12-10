@@ -2,7 +2,7 @@
 
 The scan of the repo for code outside hartlib that names or opens the devices files is a static check,
 tools/audit/check_devices_one_path.py (check.sh job devices-one-path). Here: the one file that check allows to name
-them (tools/schematic/panel_stamps.py, which cannot import hartlib in its shell test) holds hartlib's names, and the
+them (jmri/build/schematic/panel_stamps.py, which cannot import hartlib in its shell test) holds hartlib's names, and the
 path helpers place the files under a folder.
 """
 
@@ -21,7 +21,7 @@ from hartlib.layout import devices  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
 
-ALLOWED = "tools/schematic/panel_stamps.py"  # check_devices_one_path.ALLOWED
+ALLOWED = "jmri/build/schematic/panel_stamps.py"  # check_devices_one_path.ALLOWED
 
 
 class OnePathTest(unittest.TestCase):

@@ -30,8 +30,8 @@ masts and Signal Mast Logic stay live.
 ### Rules that stand for every feature
 
 - `tables.xml` is an output (ADR-029). Nothing is patched into it by hand or by a script, and no Store is copied
-  over it. A feature that comes back is built from source data by `tools/schematic/build_tables.py` and the Layout
-  Editor build, or its Store is taken back through `make tables-pull` and `tools/schematic/split_store.py`.
+  over it. A feature that comes back is built from source data by `jmri/build/schematic/build_tables.py` and the Layout
+  Editor build, or its Store is taken back through `make tables-pull` and `jmri/build/schematic/split_store.py`.
 - The level is a column (ADR-030). A reader takes a device's kind, level and role from its device-master row (`devices_field.csv` + `devices_generated.csv`)
   (`layer`, `level`, `role`, through `hartlib.layout.devices`), never from its name. Jython inside JMRI is the one
   exception, since it cannot import `hartlib`.
@@ -76,10 +76,10 @@ A rebuilt script reads these and nothing older:
 
 ### Generated like the CATS desks and the Layout Editor panel
 
-The CATS desks (`tools/schematic/build_cats_panel.py`) and the Layout Editor panel
-(`tools/schematic/build_layout_le.py`) are drawn from the approved schematic and the data on every
+The CATS desks (`jmri/build/schematic/build_cats_panel.py`) and the Layout Editor panel
+(`jmri/build/schematic/build_layout_le.py`) are drawn from the approved schematic and the data on every
 `make panels` run ([pipeline 19](../../wiki/pipelines/schematic-panels.md)). Each parked feature should come back the
-same way: a builder in `tools/schematic/` that writes its panel, its tables sections and its page from the data and
+same way: a builder in `jmri/build/schematic/` that writes its panel, its tables sections and its page from the data and
 the schematic, with a `--check` mode in `make panels` and `tools/check.sh`, and an approved fingerprint where the
 owner approves a panel. The hand-drawn and one-off scripts below are where its rules are written down today, not the
 way to rebuild it.

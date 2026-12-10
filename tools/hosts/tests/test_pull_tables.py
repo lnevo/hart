@@ -2,7 +2,7 @@
 generated tables.xml (ADR-029). A Store that differs from what was last deployed or pulled (or, with no reference
 at all, from the generated tables.xml) is kept once per hash in the pulled folder, media/pulled-stores
 (HART_PULLED_DIR), in the main checkout (gitignored), with STORE.base naming what the host had before (tables_base.sh). It is
-not recorded as taken (R9d): the deploy stays stopped until tools/schematic/split_store.py has split it in and
+not recorded as taken (R9d): the deploy stays stopped until jmri/build/schematic/split_store.py has split it in and
 store_splits.csv names its hash, and then the pull finds nothing to take.
 
 Each script runs from a copy in a temporary checkout, with a temporary HOME and, for the Pi, ssh and scp stand-ins

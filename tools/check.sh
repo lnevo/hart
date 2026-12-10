@@ -347,26 +347,26 @@ else
 fi
 # The host, guard and schematic tests run one job per file, found as discover finds them, the files in SLOW first. A
 # file in BY_CLASS runs one job per test class instead (test_worktrees: about 40 tests of git calls; the deploy tests).
-for d in "$JMRI_TESTS" tools/hosts/tests tools/audit/tests tools/schematic/tests; do
+for d in "$JMRI_TESTS" tools/hosts/tests tools/audit/tests jmri/build/schematic/tests; do
   if [[ -n "$(find "$d" -mindepth 2 -name 'test*.py' -print -quit)" ]]; then
     echo "--- $d: tests in a subfolder; give them their own job in check.sh"
     fail=1
   fi
 done
 BY_CLASS=" test_worktrees.py "
-BY_CLASS+=" test_panel_stamps.py "      # in tools/schematic/tests
+BY_CLASS+=" test_panel_stamps.py "      # in jmri/build/schematic/tests
 # in tools/hosts/tests: the deploy scripts in scratch repos took 456 s and 274 s per file, 94 s at most per class side
 # by side. Unsharded CI keeps one job per file (its cores are full); CHECK_SHARD splits them, for shards.py to spread.
 [[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
 # A class in BY_METHOD runs one job per test (test_panel_stamps.ShellTest: eight runs of build_panels.sh in scratch repos).
 BY_METHOD=" test_panel_stamps.ShellTest "
-for t in $(slow_first tools/hosts/tests/test*.py tools/audit/tests/test*.py tools/schematic/tests/test*.py); do
+for t in $(slow_first tools/hosts/tests/test*.py tools/audit/tests/test*.py jmri/build/schematic/tests/test*.py); do
   d="$(dirname "$t")"
   f="$(basename "$t")"
   [[ "$d" == tools/audit/tests && " $LE_TESTS " == *" ${f%.py} "* ]] && continue    # in the Layout Editor job above
   kind=unit-guards
   [[ "$d" == tools/hosts/tests ]] && kind=unit-hosts
-  [[ "$d" == tools/schematic/tests ]] && kind=unit-schematic
+  [[ "$d" == jmri/build/schematic/tests ]] && kind=unit-schematic
   if [[ "$BY_CLASS" == *" $f "* ]]; then
     classes="$(python3 tools/audit/test_classes.py "$t")" || { echo "--- $kind ${f%.py}: cannot list its test classes"; fail=1; continue; }
     for c in $classes; do

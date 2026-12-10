@@ -16,12 +16,12 @@ Each box and link is marked "gen": "manifest" in the graph. For each step (but t
 - script -> tools/check.sh, side "check", label "check <step name>": check.sh runs it as that job.
 
 For panels.toml, one box per box name (a step's box, or its script's), with the text of the box's first step, its
-path the script, and "runner": true on the box of tools/schematic/build_panels.sh (checks.toml's panels step), which
+path the script, and "runner": true on the box of jmri/build/schematic/build_panels.sh (checks.toml's panels step), which
 runs them all:
 - input -> box and box -> output as above; an output glob goes to each box it matches that the step names no other
   way, or with none, to the box of the folder it is in. Steps of one box list a link once, or with one label and side;
-- tools/schematic/build_panels.sh -> box, label "step <name>", for each step (mode "step");
-- box -> tools/schematic/build_panels.sh, side "check", label "guard <name>" (the guards of one box in one label), for
+- jmri/build/schematic/build_panels.sh -> box, label "step <name>", for each step (mode "step");
+- box -> jmri/build/schematic/build_panels.sh, side "check", label "guard <name>" (the guards of one box in one label), for
   each guard: it checks the files it reads and stops the run.
 
 An input or output names a box by its path, so it must be one: a hand-kept box, an agent doc's, or another step's

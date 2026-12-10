@@ -9,7 +9,7 @@ An index of where HART's signal rules live. Generic JMRI behaviour is in the plu
 
 ## Masts: placement, facing and names
 
-- **Placement** is a rule, one process for every level: `tools/schematic/mast_rule.py`, run by `mast_plan.py`; `build_masts.py` writes `jmri/layouts/hart/data/schematic/masts.csv`. Where masts go, heads and type, intermediates and virtual bumper masts: [ADR-024](../../../wiki/decisions/ADR-024-signals-by-rule.md). Every mast is stock Basic, no aspects disabled: [ADR-011](../../../wiki/decisions/ADR-011-basic-signals.md).
+- **Placement** is a rule, one process for every level: `jmri/build/schematic/mast_rule.py`, run by `mast_plan.py`; `build_masts.py` writes `jmri/layouts/hart/data/schematic/masts.csv`. Where masts go, heads and type, intermediates and virtual bumper masts: [ADR-024](../../../wiki/decisions/ADR-024-signals-by-rule.md). Every mast is stock Basic, no aspects disabled: [ADR-011](../../../wiki/decisions/ADR-011-basic-signals.md).
 - **Facing:** `build_layout_le.py` binds each mast in the Layout Editor slot that resolves to its facing and protected blocks; Digicon panel lamps tip into the block on their edge. HART cases (the K-1/K-2 balloon, 114/115 C): [`docs/ctc/SIGNAL_FACING.md`](../../../docs/ctc/SIGNAL_FACING.md).
 - **Names** follow the US&S lever plan; intermediates by milepost; hidden masts `Bumper <track>`: [`docs/jmri/MAST_NAMES.md`](../../../docs/jmri/MAST_NAMES.md), checked by `python3 -m hartlib.layout.devices check`. Masts keep their names; a rename is the owner's call (R32 in [`wiki/rulings.toml`](../../../wiki/rulings.toml)).
 

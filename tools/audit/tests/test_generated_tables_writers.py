@@ -1,5 +1,5 @@
 """The scripts that once edited tables.xml by hand refuse to write it since R9c (ADR-029): it is generated
-(tools/schematic/build_tables.py), so each stops naming the generator (hartlib.layout.tables_build.refuse_generated) and
+(jmri/build/schematic/build_tables.py), so each stops naming the generator (hartlib.layout.tables_build.refuse_generated) and
 the file keeps its bytes. They may still write another tables file they are pointed at."""
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
 
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
-REFUSING = (("tools/schematic/sync_signals.py", []),)
+REFUSING = (("jmri/build/schematic/sync_signals.py", []),)
 
 
 class GeneratedTablesRefused(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""CATS desk conventions of the generated desks (tools/schematic/build_cats_panel.py): a block's station plate and
+"""CATS desk conventions of the generated desks (jmri/build/schematic/build_cats_panel.py): a block's station plate and
 each mast's signal template."""
 
 from __future__ import annotations

@@ -209,7 +209,7 @@ class Warned(unittest.TestCase):
             "tools/ci/changed_kind.py",
             "tools/hosts/sync.sh",
             "tools/hartlib/src/hartlib/root.py",
-            "tools/schematic/draw.py",
+            "jmri/build/schematic/draw.py",
             "www/scripts/deploy_hartrailroad.sh",
             "jmri/layouts/hart/output/tables.xml",
             "cats/panels/hart.xml",

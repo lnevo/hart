@@ -164,7 +164,7 @@ class Calls(unittest.TestCase):
 
 class SignalsCheck(unittest.TestCase):
     def setUp(self) -> None:
-        spec = importlib.util.spec_from_file_location("build_signals", ROOT / "tools/schematic/build_signals.py")
+        spec = importlib.util.spec_from_file_location("build_signals", ROOT / "jmri/build/schematic/build_signals.py")
         self.bs = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.bs)
         self.env = {k: os.environ.pop(k) for k in ("SCHEMATIC_PLUGIN", "SCHEMATIC_REQUIRED") if k in os.environ}

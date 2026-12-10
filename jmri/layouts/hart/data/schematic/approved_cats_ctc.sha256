@@ -1,5 +1,5 @@
 # The CATS CTC desk (cats/panels/HART_CTC.xml) as approved by the owner on 2026-12-01
-# (recorded by tools/schematic/check_approved.py --approve; checked by ./tools/check.sh and make panels
+# (recorded by jmri/build/schematic/check_approved.py --approve; checked by ./tools/check.sh and make panels
 # CHECK=1). One line per element, in order: its sha256 (attributes sorted, layout whitespace dropped, the
 # editor's window and view attributes left out) and what it is; the first line is the root's own
 # attributes, the last the whole document's hash.

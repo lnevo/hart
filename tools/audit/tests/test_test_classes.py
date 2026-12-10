@@ -84,7 +84,7 @@ class TestClasses(unittest.TestCase):
                 names += m.group(1).split()
         for need in ("test_worktrees.py", "test_panel_stamps.py", "test_deploy_gates.py", "test_deploy_preflight.py"):
             self.assertIn(need, names)
-        folders = [ROOT / d for d in ("tools/audit/tests", "tools/hosts/tests", "tools/schematic/tests")]
+        folders = [ROOT / d for d in ("tools/audit/tests", "tools/hosts/tests", "jmri/build/schematic/tests")]
         for name in names:
             found = [d / name for d in folders if (d / name).is_file()]
             self.assertEqual(1, len(found), f"{name}: in one of {[str(d) for d in folders]}")

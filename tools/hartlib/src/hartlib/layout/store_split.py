@@ -37,7 +37,7 @@ What happens to an item the owner changed (store differs from base):
 tables carry the newer version; a Store from the same JMRI gives no item, and one from an older JMRI a DROPPED item
 that says to check the host's JMRI.
 
-Nothing reads or writes a file here; tools/schematic/split_store.py runs it, rebuilds tables.xml and verifies the
+Nothing reads or writes a file here; jmri/build/schematic/split_store.py runs it, rebuilds tables.xml and verifies the
 rebuild (verify). Every failure is a SplitError.
 
 The work is in three modules: hartlib.layout.store_items (the items: index, label, change_text, who claims an item),

@@ -36,7 +36,7 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
-hartlib.root.use("tools/schematic")
+hartlib.root.use("jmri/build/schematic")
 
 RENAMES = {("1", "block:33A-35A"): "Track Princess Lead", ("1", "os:19"): "OS South 19"}
 OLD = {"Track East Lead", "OS Switch 19"}

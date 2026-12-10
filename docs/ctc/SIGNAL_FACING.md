@@ -19,7 +19,7 @@ Panel lamps (`SECSIGNAL` / `PANELSIGNAL`) tip **into** the named BLOCK on that e
 | `LAMP2` / double | 2 | Main / CP home — high vs medium or restricting (two speed classes) |
 | `LAMP3` / triple | 3 | High + medium + slow at one mast (none on HART Master today) |
 
-SoR desks: `tools/schematic/build_cats_panel.py` (the hand-wired builder, `archive/code/cats-scripts/wire_digicon.py`, is archived)  
+SoR desks: `jmri/build/schematic/build_cats_panel.py` (the hand-wired builder, `archive/code/cats-scripts/wire_digicon.py`, is archived)  
 Plan (history, archived 2026-11-21): `archive/data/wiring/signals/signal_mast_plan.csv`
 
 ---

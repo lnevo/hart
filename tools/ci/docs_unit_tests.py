@@ -30,7 +30,7 @@ sys.path[:0] = [
 import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/ci", "tools/schematic")
+hartlib.root.use("tools/ci", "jmri/build/schematic")
 import panel_stamps
 import unit_decls
 
@@ -38,7 +38,7 @@ import unit_decls
 KIND_DIRS = {
     "unit-guards": "tools/audit/tests",
     "unit-hosts": "tools/hosts/tests",
-    "unit-schematic": "tools/schematic/tests",
+    "unit-schematic": "jmri/build/schematic/tests",
     "unit-jmri": "jmri/layouts/hart/scripts/tests",
 }
 # The declarations that cover Markdown under docs/ or wiki/ but whose tests the docs-only path leaves out, each with

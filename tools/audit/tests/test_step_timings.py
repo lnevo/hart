@@ -315,8 +315,8 @@ class Shell(unittest.TestCase):
                 root = Path(tmp) / "repo"
                 for rel, text in (
                     (
-                        "tools/schematic/build_panels.sh",
-                        (ROOT / "tools/schematic/build_panels.sh").read_text(encoding="utf-8"),
+                        "jmri/build/schematic/build_panels.sh",
+                        (ROOT / "jmri/build/schematic/build_panels.sh").read_text(encoding="utf-8"),
                     ),
                     ("tools/hosts/profile_tables_guard.sh", guard),
                     (
@@ -338,7 +338,7 @@ class Shell(unittest.TestCase):
                     "SCHEMATIC_CACHE": "",
                 }
                 r = subprocess.run(
-                    ["bash", "tools/schematic/build_panels.sh"], cwd=root, env=env, capture_output=True, text=True
+                    ["bash", "jmri/build/schematic/build_panels.sh"], cwd=root, env=env, capture_output=True, text=True
                 )
                 cache = Path(tmp) / "cache"
                 runs[helper] = (

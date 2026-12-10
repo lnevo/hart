@@ -125,7 +125,7 @@ links = [
   { to = "media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx" },
   { to = "media/promo/voice/ref.wav" },
   { to = "tools/promo/diverging_vo.json" },
-  { to = "tools/schematic/freeze_wiring.py", label = "make wiring-freeze" },
+  { to = "jmri/build/schematic/freeze_wiring.py", label = "make wiring-freeze" },
   { to = "jmri/layouts/hart/data/wiring.csv", label = "hand edits (staging rows)" },
 ]
 
@@ -137,7 +137,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/lcos_nodes.csv"
 desc = "Every LCOS node: board and location data read by the inventory writer."
 links = [
-  { to = "tools/schematic/device_map_inputs.py", label = "staging nodes" },
+  { to = "jmri/build/schematic/device_map_inputs.py", label = "staging nodes" },
 ]
 
 [[node]]
@@ -173,7 +173,7 @@ links = [
   { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
   { to = "docs/wiring/scripts/lcos_head_rules.py", label = "wired heads" },
   { to = "jmri/layouts/hart/scripts/check_bean_comments.py", label = "wiring comments", side = "check" },
-  { to = "tools/schematic/device_map_inputs.py", label = "pins, via hartlib.layout.wiring" },
+  { to = "jmri/build/schematic/device_map_inputs.py", label = "pins, via hartlib.layout.wiring" },
 ]
 
 [[node]]
@@ -249,7 +249,7 @@ path = "jmri/scripts/sml_lcos.py"
 desc = "Jython module of signal_coordinator.py: which head system names are LCOS heads. Imports only re, so the Layout Editor build imports it in CPython too (hartlib.layout.coordinator.lcos_rule)."
 links = [
   { to = "jmri/scripts/sml_beans.py", label = "imports" },
-  { to = "tools/schematic/le_names.py", label = "imports" },
+  { to = "jmri/build/schematic/le_names.py", label = "imports" },
   { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
   { to = "tools/hosts/deploy/stage.sh", label = "jython" },
 ]
@@ -783,11 +783,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/schematic/freeze_wiring.py"
+id = "jmri/build/schematic/freeze_wiring.py"
 label = "freeze_wiring.py"
 kind = "generator"
 status = "live"
-path = "tools/schematic/freeze_wiring.py"
+path = "jmri/build/schematic/freeze_wiring.py"
 desc = "make wiring-freeze: copies a main/upper control point's rule-given wiring from the device master (devices_generated.csv) into wiring.csv as wired rows; the only writer of wiring.csv's main and upper rows (#900)."
 links = [
   { to = "jmri/layouts/hart/data/wiring.csv", label = "frozen rows" },

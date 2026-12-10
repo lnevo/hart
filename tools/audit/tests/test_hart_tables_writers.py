@@ -35,9 +35,9 @@ WRITERS = (
     (S + "speedmatch/build_routes.py", []),
     ("www/scripts/build_layout_index.py", []),
     ("www/scripts/build_tables_browser.py", []),
-    ("tools/schematic/build_cats_panel.py", []),
-    ("tools/schematic/build_signals.py", []),
-    ("tools/schematic/build_tables.py", []),
+    ("jmri/build/schematic/build_cats_panel.py", []),
+    ("jmri/build/schematic/build_signals.py", []),
+    ("jmri/build/schematic/build_tables.py", []),
 )
 
 
