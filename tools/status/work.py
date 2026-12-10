@@ -358,10 +358,20 @@ def lane_branches(
                 branch_lane[ev["branch"]] = (ev["project"], ev["lane"])
             else:
                 project_work[ev["branch"]] = (ev["project"], "")
+        elif ev["kind"] == "worktree" and (slug := close_rules.takeover_project(str(ev.get("branch", "")), pages)):
+            # why: the takeover job's make wt names no project; its branch does, so it is that project's work
+            project_work.setdefault(ev["branch"], (slug, ""))
     for pr in prs:
         named = pr_lane(pr)
-        if named and (named[0] in pages or named[0] == unowned.ID) and not close_rules.event_lane(named[1]):
-            branch_lane.setdefault(pr.get("headRefName", ""), named)
+        branch = pr.get("headRefName", "")
+        takeover = bool(named and close_rules.event_lane(named[1]))
+        if named and (named[0] in pages or named[0] == unowned.ID) and not takeover:
+            branch_lane.setdefault(branch, named)
+        elif slug := (named[0] if named and takeover and named[0] in pages else ""):
+            # why: a Takeover-<stamp> lane has no row of its own; its PR is the project's work
+            project_work.setdefault(branch, (slug, ""))
+        elif slug := close_rules.takeover_project(branch, pages):
+            project_work.setdefault(branch, (slug, ""))
     for branch, key in project_work.items():
         branch_lane.setdefault(branch, key)
     return branch_lane
