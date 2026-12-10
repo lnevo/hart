@@ -31,6 +31,8 @@ UNMAPPED = {
     "~/.claude/sessions, and a Coordinator line names a Claude Code session; a Cursor chat has neither",
     ("UserPromptSubmit", "owner_questions.py"): "it tells the session to ask with AskUserQuestion, a Claude Code "
     "tool; the owner's questions reach them in the Claude session (decision 4 of housekeeping-rest)",
+    ("Stop", "pr_owner_stop.py"): "make ready records a PR's owner by Claude Code's session id and CLAUDE_PID; a "
+    "Cursor chat has neither, so its PRs reach the session-start Unlanded PRs list instead",
 }
 
 
