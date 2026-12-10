@@ -369,7 +369,6 @@ def read_trees() -> list[lane_truth.Tree]:
 
 
 def detach(argv: list[str], log: Path, popen: Run | None = None) -> int:
-    """Start this script again with argv in its own session, writing to log, and return at once (0 started, 1 not)."""
     try:
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("w", encoding="utf-8") as out:
