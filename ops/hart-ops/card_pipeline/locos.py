@@ -102,7 +102,8 @@ def read_locos() -> list[LocoRow]:
     """The rows of locos.csv as text, through hartlib.operations.read_locos; [] when there is no file."""
     if not LOCOS.is_file():
         return []
-    from hartlib import operations  # here: every caller has hartlib on sys.path by now, and car_paths must come last
+    # here: every caller has hartlib on sys.path by now, and car_paths must come last
+    from hartlib.ops import operations
 
     return [dataclasses.asdict(loco) for loco in operations.read_locos(LOCOS).values()]
 
@@ -118,7 +119,7 @@ def read_queue() -> list[LocoRow]:
     """The rows of loco_queue.csv as text, through hartlib.operations.read_loco_queue; [] when there is no file."""
     if not LOCO_QUEUE.is_file():
         return []
-    from hartlib import operations
+    from hartlib.ops import operations
 
     return [operations.queue_row(q, QUEUE_COLUMNS) for q in operations.read_loco_queue(LOCO_QUEUE).values()]
 

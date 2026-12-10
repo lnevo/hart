@@ -84,6 +84,7 @@ color = "#d97706"
 paths = [
     "ops/**",
     "docs/ops/**",
+    "tools/hartlib/src/hartlib/ops/**",
     "external/sts-*",
     "external/sts-*/**",
     "external/crew-call",
@@ -98,6 +99,7 @@ paths = [
     "tools/ops/setup_car_cards_workspace.sh",
 ]
 publishes = [
+    "tools/hartlib/src/hartlib/ops",
     "ops/hart-ops/data/crew.json",
     "ops/hart-ops/data/image_metadata.csv",
     "ops/hart-ops/data/industries.csv",
@@ -218,7 +220,10 @@ label = "Core: hartlib and the environment settings"
 color = "#475569"
 lane = false
 paths = [
-    "tools/hartlib/**",
+    "tools/hartlib/*",
+    "tools/hartlib/tests/**",
+    "tools/hartlib/src/hartlib/*",
+    "tools/hartlib/src/hartlib/core/**",
     "tools/env/**",
 ]
 publishes = [

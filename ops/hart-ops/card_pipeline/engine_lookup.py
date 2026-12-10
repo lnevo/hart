@@ -12,7 +12,7 @@ from typing import TypedDict
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import operations  # noqa: E402
+from hartlib.ops import operations  # noqa: E402
 from locos import ops_id  # noqa: E402
 
 LOCOS_CSV = operations.LOCOS_CSV  # the loco master (ADR-039): maker, model and length of every loco card

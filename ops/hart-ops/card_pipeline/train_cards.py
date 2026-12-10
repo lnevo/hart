@@ -21,7 +21,7 @@ from typing import NamedTuple
 
 import car_paths  # noqa: F401  (puts hartlib on sys.path)
 from card_errors import CardPipelineError
-from hartlib import operations
+from hartlib.ops import operations
 
 
 class CardText(NamedTuple):

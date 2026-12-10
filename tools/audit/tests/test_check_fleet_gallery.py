@@ -22,7 +22,7 @@ ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location("check_fleet_gallery", ROOT / "tools/ops/check_fleet_gallery.py")
 F = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(F)
-from hartlib import operations  # noqa: E402  (on sys.path once the check is loaded)
+from hartlib.ops import operations  # noqa: E402  (on sys.path once the check is loaded)
 
 
 def car(photo: str, number: str, kind: str = "Hopper", rid: str = "") -> dict:

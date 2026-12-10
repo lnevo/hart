@@ -24,7 +24,7 @@ from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/publications")
 import crew_master  # noqa: E402
-from hartlib.map_revision import fields  # noqa: E402
+from hartlib.ops.map_revision import fields  # noqa: E402
 
 OUT = crew_master.SITE
 

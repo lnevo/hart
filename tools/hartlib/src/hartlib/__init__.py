@@ -14,9 +14,18 @@ import sys
 from collections.abc import Sequence
 from types import ModuleType
 
-__all__ = ["cats", "core", "hosts", "names", "operations", "parked", "paths", "railroad", "tables"]
+__all__ = ["cats", "core", "hosts", "names", "ops", "parked", "paths", "railroad", "tables"]
 
-MOVED = {"hartlib.errors": "hartlib.core.errors", "hartlib.files": "hartlib.core.files"}
+MOVED = {
+    "hartlib.errors": "hartlib.core.errors",
+    "hartlib.files": "hartlib.core.files",
+    "hartlib.operations": "hartlib.ops.operations",
+    "hartlib.sts_car_codes": "hartlib.ops.sts_car_codes",
+    "hartlib.spot_waybills": "hartlib.ops.spot_waybills",
+    "hartlib.waybill_inventory": "hartlib.ops.waybill_inventory",
+    "hartlib.map_revision": "hartlib.ops.map_revision",
+    "hartlib.sts_rows": "hartlib.ops.sts_rows",
+}
 
 
 class _OldNames(importlib.abc.MetaPathFinder, importlib.abc.Loader):

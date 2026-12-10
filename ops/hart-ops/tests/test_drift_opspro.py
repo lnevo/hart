@@ -19,7 +19,7 @@ from drift_kinds.industry import industry_sides, staging_towns, town  # noqa: E4
 from drift_kinds.output import report  # noqa: E402
 from drift_kinds.spot import spot_sides  # noqa: E402
 from drift_kinds.train import train_sides  # noqa: E402
-from hartlib import operations  # noqa: E402
+from hartlib.ops import operations  # noqa: E402
 
 TRAINS = """train_symbol,train_name,road_name,card_number,engine,font,runs_job,on_desks,opspro,opspro_name,notes
 D749,D749,CSX,D749,CR 1993,East,true,yes,yes,,CSX turn

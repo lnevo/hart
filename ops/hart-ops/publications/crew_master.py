@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import industry_facts  # a sibling module: its folder is on sys.path for every caller; it puts hartlib there too
-from hartlib import operations
+from hartlib.ops import operations
 from hartlib.root import REPO_ROOT
 
 PUB = Path(__file__).resolve().parent

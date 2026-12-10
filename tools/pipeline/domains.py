@@ -111,6 +111,11 @@ def _ownership(tracked: frozenset[str], manifest: Manifest) -> list[str]:
     return out
 
 
+def _own_publish(manifest: Manifest, owner: str, path: str) -> bool:
+    pubs = next((d.publishes for d in manifest.domains if d.id == owner), ())
+    return any(path == e or path.startswith(e + "/") for e in pubs)
+
+
 def _published(tracked: frozenset[str], manifest: Manifest) -> list[str]:
     out = []
     folders = {p.rsplit("/", k)[0] for p in tracked for k in range(1, p.count("/") + 1)}
@@ -121,7 +126,9 @@ def _published(tracked: frozenset[str], manifest: Manifest) -> list[str]:
                 continue
             inside = [entry] if entry in tracked else [p for p in tracked if p.startswith(entry + "/")]
             # why: a file in no domain or in two is reported by _ownership; naming it here again would print "?"
-            others = sorted({o for p in inside if (o := manifest.owner(p)) is not None} - {d.id})
+            # why: a folder may hold files another domain owns and publishes itself (hartlib.ops in hartlib)
+            owners = {o for p in inside if (o := manifest.owner(p)) is not None and not _own_publish(manifest, o, p)}
+            others = sorted(owners - {d.id})
             if others:
                 out.append(f"domain {d.id!r} publishes {entry}, which domain {', '.join(others)} owns")
     return out
