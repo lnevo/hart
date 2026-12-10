@@ -116,10 +116,10 @@ def toml_problems(data: dict, rel: str) -> list[str]:
     found = []
     for keys in REQ_LISTS:
         found += [f"{'.'.join(keys)}: {s}" for s in _strings(_dig(data, keys)) if names_hartlib(s, base)]
-    for keys in REQ_TABLES:
-        table = _dig(data, keys)
+    for table_keys in REQ_TABLES:
+        table = _dig(data, table_keys)
         for group, value in table.items() if isinstance(table, dict) else ():
-            found += [f"{'.'.join(keys)}.{group}: {s}" for s in _strings(value) if names_hartlib(s, base)]
+            found += [f"{'.'.join(table_keys)}.{group}: {s}" for s in _strings(value) if names_hartlib(s, base)]
     found += _named_specs(_dig(data, ("tool", "uv", "sources")), "tool.uv.sources", base)
     for keys in POETRY_TABLES:
         found += _named_specs(_dig(data, keys), ".".join(keys), base)
