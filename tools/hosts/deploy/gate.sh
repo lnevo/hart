@@ -47,6 +47,7 @@ TRIAL=""        # the trial staging folder, when it is not kept
 on_exit() {
   local rc=$?
   [[ -z "$TRIAL" ]] || rm -rf "$TRIAL"
+  [[ -z "${AUTOPULL_KEPT_FILE:-}" ]] || rm -f "$AUTOPULL_KEPT_FILE"
   if [[ "$RESTART" -eq 1 && "$rc" -ne 0 ]]; then
     RESTART=0
     pi_restart_if_due

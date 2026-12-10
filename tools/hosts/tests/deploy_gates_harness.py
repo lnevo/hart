@@ -141,6 +141,7 @@ class GateHarness(DeployHarness):
         (d / "tables.sh").write_text(
             f'echo "tables" >>"{log}"\n[[ ! -f "{t}/fail_tables" ]] || {{ echo "ssh dropped" >&2; exit 1; }}\n'
             'echo "Pulled: the Pi\'s Store is kept as /pulled/pi-20261121.xml."\n'
+            f'echo "${{HART_KEPT_FILE:-}}" >"{t}/kept_file"\n'
             '[[ -z "${HART_KEPT_FILE:-}" ]] || echo /pulled/pi-20261121.xml >"$HART_KEPT_FILE"\n',
             encoding="utf-8",
         )

@@ -330,6 +330,18 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assertIn("kept the Pi's Store as /pulled/pi-quiet.xml; split it", done.stderr)
         self.assert_nothing_shipped(done)
 
+    def test_the_marker_file_is_removed_whether_the_pull_kept_or_failed(self) -> None:
+        for fail in (False, True):
+            with self.subTest(fail=fail):
+                self.unpulled("tables")
+                (self.tmp / "fail_tables").unlink(missing_ok=True)
+                if fail:
+                    (self.tmp / "fail_tables").touch()
+                self.deploy("--pi", "--win")
+                marker = (self.tmp / "kept_file").read_text(encoding="utf-8").strip()
+                self.assertTrue(marker)
+                self.assertFalse(Path(marker).exists(), marker)
+
     def test_the_gate_and_the_pull_name_the_same_marker(self) -> None:
         for rel in ("tools/hosts/deploy/autopull.sh", "jmri/scripts/pull_tables_pi.sh"):
             with self.subTest(rel=rel):

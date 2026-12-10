@@ -10,7 +10,8 @@
 # profile_tables_guard.sh hart_pulled_dir), once per hash, with STORE.base beside it naming what the Pi had before
 # the session (tools/hosts/pi/tables_base.sh). It is not recorded as taken: the deploy stays stopped until
 # tools/schematic/split_store.py has split it into the sources in a task worktree and that is merged
-# (store_splits.csv then names its hash).
+# (store_splits.csv then names its hash). With HART_KEPT_FILE set (the deploy gate's own pull, autopull.sh), the kept
+# Store's path is also written there; nothing is written when nothing was kept.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
