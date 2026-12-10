@@ -480,7 +480,12 @@ class Warnings(unittest.TestCase):
         )
         self.assertEqual(told("Status: in progress (all lanes merged; waits on the first daily run)"), [want])
         self.assertEqual(told("Status: shipping, one check left"), [want], "any other free text")
-        for held in ("Status: paused (2026-12-08, by the owner)", "Status: parked", "Status: proposed (not started)", "Status: done"):
+        for held in (
+            "Status: paused (2026-12-08, by the owner)",
+            "Status: parked",
+            "Status: proposed (not started)",
+            "Status: done",
+        ):
             self.assertEqual(told(held), [], held)
 
     def test_a_page_not_active_gets_no_takeover_or_eta_warning(self) -> None:
