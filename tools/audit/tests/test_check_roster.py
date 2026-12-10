@@ -1,4 +1,4 @@
-"""tools/ops/check_roster.py: the DecoderPro roster master and its link to locos.csv (lane N8, ADR-039 amendment
+"""ops/hart-ops/bin/check_roster.py: the DecoderPro roster master and its link to locos.csv (lane N8, ADR-039 amendment
 2026-11-26). Each problem it names, --write filling the two address columns from the roster, and the repo passing.
 Every case runs on copies in a temporary folder."""
 
@@ -20,7 +20,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("check_roster", ROOT / "tools/ops/check_roster.py")
+SPEC = importlib.util.spec_from_file_location("check_roster", ROOT / "ops/hart-ops/bin/check_roster.py")
 C = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(C)
 

@@ -227,7 +227,7 @@
 "ssh pi git -C ~/sts log -1 --oneline",
 "ssh pi \"pgrep -fl PanelPro; sha256sum ~/JMRI_UserFiles/tables.xml\"",
 "grep -n land Makefile",
-"sed -n 1,20p tools/ops/pull_roster.sh",
+"sed -n 1,20p ops/hart-ops/bin/pull_roster.sh",
 "python3 -m unittest tools/audit/tests/test_land.py",
 "git diff --stat origin/main...HEAD -- .claude/hooks",
 "cat data.csv | python3 -I tools/x.py",

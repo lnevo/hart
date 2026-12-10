@@ -19,7 +19,7 @@ def take_in(incoming: Path, images: Path, suffixes: Iterable[str]) -> list[Path]
         return []
     if images.exists() and images.resolve() == incoming.resolve():
         raise CardPipelineError(
-            f"{images} is still a link to {incoming}; run tools/ops/setup_car_cards_workspace.sh to make it a folder"
+            f"{images} is still a link to {incoming}; run ops/hart-ops/bin/setup_car_cards_workspace.sh to make it a folder"
         )
     wanted = {s.lower() for s in suffixes}
     photos = sorted(p for p in incoming.iterdir() if p.is_file() and p.suffix.lower() in wanted)

@@ -10,14 +10,14 @@
 # It picks or makes that worktree only once the Pi's roster is copied and checked, so a run with nothing to pull, or
 # one that stops, makes none.
 # After the copy it fills locos.csv's dcc_address and long_address from the roster and runs the link check
-# (tools/ops/check_roster.py --write); a check problem is printed and the exit is 3, with the roster files kept.
+# (ops/hart-ops/bin/check_roster.py --write); a check problem is printed and the exit is 3, with the roster files kept.
 #
 # Exit: 0 pulled, or nothing to pull; 1 nothing pulled (the reason is printed); 3 pulled, but check_roster.py
 # found a problem to fix before the commit.
-# Usage: tools/ops/pull_roster.sh
+# Usage: ops/hart-ops/bin/pull_roster.sh
 set -euo pipefail
 [[ $# -eq 0 ]] || { sed -n '2,15p' "$0" >&2; exit 2; }
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 source "$ROOT/tools/hosts/deploy/common.sh"   # hosts (load_env.sh), ROSTER_MASTER, ssh_pi, autopull_target
 SHA_SCRIPT="$ROOT/tools/hosts/pi/roster_sha.sh"
 source "$SHA_SCRIPT"
@@ -66,8 +66,8 @@ autopull_target roster || { printf 'STOP: %s' "$failed" >&2; exit 1; }
 TARGET="$AUTOPULL_TARGET"
 if [[ "$TARGET" != "$ROOT" ]]; then
   echo "This is the main checkout: pulling into $TARGET"
-  [[ -f "$TARGET/tools/ops/check_roster.py" ]] \
-    || { echo "STOP: $TARGET has no tools/ops/check_roster.py (a branch from before the roster master); nothing pulled. Merge main into it, or remove it, and run again." >&2; exit 1; }
+  [[ -f "$TARGET/ops/hart-ops/bin/check_roster.py" ]] \
+    || { echo "STOP: $TARGET has no ops/hart-ops/bin/check_roster.py (a branch from before the roster master); nothing pulled. Merge main into it, or remove it, and run again." >&2; exit 1; }
   ROSTER_MASTER="$TARGET/jmri/layouts/hart/roster"
 fi
 
@@ -89,7 +89,7 @@ if [[ "$now" != "$pi_sha" ]]; then
 fi
 echo "Pulled: the Pi's DecoderPro roster (${pi_sha:0:12}) -> $ROSTER_MASTER"
 rc=0
-python3 "$TARGET/tools/ops/check_roster.py" --write || rc=3
+python3 "$TARGET/ops/hart-ops/bin/check_roster.py" --write || rc=3
 git -C "$TARGET" status --short -- jmri/layouts/hart/roster ops/hart-ops/data/locos.csv || true
 if [[ "$rc" -ne 0 ]]; then
   echo "The roster files are kept, but check_roster.py found the problems above: fix them (locos.csv) before the commit." >&2

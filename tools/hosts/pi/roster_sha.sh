@@ -5,7 +5,7 @@
 # part of it: JMRI's backups (*.bak), macOS litter, and old entry files left behind by a rename (the Mac's
 # JMRI_UserFiles/roster holds 13 such). The deploy (tools/hosts/deploy/common.sh, on the repo master
 # jmri/layouts/hart/roster), the Pi check (unpulled_changes.sh), the install (install_roster.sh) and the pull
-# (tools/ops/pull_roster.sh) all use this, so they agree on what "the same roster" means.
+# (ops/hart-ops/bin/pull_roster.sh) all use this, so they agree on what "the same roster" means.
 #
 # Sourced, it defines roster_files and roster_sha; run, it prints the hash of the folder given:
 #   roster_sha.sh DIR     prints the hash, or "none" when DIR has no roster.xml (exit 0 both); exit 1 when

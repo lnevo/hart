@@ -40,7 +40,7 @@ PANELS_TOML = "tools/pipeline/panels.toml"
 SITE_VIEWS = "www/scripts/site_views.py"
 # why: the map boxes that write the publications: make publications' script, its scripts folder, the crew.json writer
 PUBLICATION_WRITERS = (
-    "tools/ops/rebuild_publications.sh",
+    "ops/hart-ops/bin/rebuild_publications.sh",
     "ops/hart-ops/publications",
     "ops/hart-ops/publications/build_crew_json.py",
 )
@@ -76,7 +76,7 @@ class BuildStep:
 
 BUILD_STEPS = (
     BuildStep("panels", ("bash", "tools/schematic/build_panels.sh", "--full"), needs_plugin=True),
-    BuildStep("publications", ("bash", "tools/ops/rebuild_publications.sh")),
+    BuildStep("publications", ("bash", "ops/hart-ops/bin/rebuild_publications.sh")),
     BuildStep("site-data", ("python3", SITE_VIEWS)),
 )
 PACKAGE_STEP = BuildStep("package", ("bash", "tools/hosts/sync_hart_package.sh", "--stage-only", "{package}"))

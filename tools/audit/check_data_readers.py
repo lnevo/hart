@@ -125,7 +125,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "tools/schematic/publish_draft.py": {"main.json": PLAN, "staging.json": PLAN},
     "tools/schematic/split_store.py": {"tables_template.xml": WRITES + " from a PanelPro Store"},
     "tools/schematic/staging_device_map.py": {"stations.csv": THROUGH},
-    "tools/ops/check_roster.py": {"locos.csv": RAW + " (--write: the addresses)"},
+    "ops/hart-ops/bin/check_roster.py": {"locos.csv": RAW + " (--write: the addresses)"},
     "tools/wiring/build_lcos_signal_manager_plan.py": {f"lcos_signal_{n}.csv": OWN for n in ("logic", "plan_notes")},
     "www/scripts/archive_catalogue.py": {"archive_catalogue.csv": OWN},
     "www/scripts/build_layout_docs.py": {"layout_docs_labels.csv": OWN},
@@ -139,7 +139,7 @@ ALLOWED: dict[str, dict[str, str]] = {
 JYTHON_ALLOWED: dict[str, dict[str, str]] = {
     "jmri/layouts/hart/scripts/loco_roster_import.py": {
         "new_locos.json": (
-            "the list of new locomotives: tools/ops/loco_roster_import.sh embeds it for JMRI on the "
+            "the list of new locomotives: ops/hart-ops/bin/loco_roster_import.sh embeds it for JMRI on the "
             "Pi; the path is the CPython plan run's default"
         )
     },

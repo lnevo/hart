@@ -20,8 +20,8 @@
 # 06.01.00.00.C8.49 for long address 2121. CS105_TIMEOUT sets the wait in seconds.
 set -euo pipefail
 
-source "$(cd "$(dirname "$0")/../env" && pwd)/load_env.sh"  # hosts: environment, hart.env, default; first, so hart.env cannot move ROOT
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$(cd "$(dirname "$0")/../../../tools/env" && pwd)/load_env.sh"  # hosts: environment, hart.env, default; first, so hart.env cannot move ROOT
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 PI_HOST="$HART_PI_SSH"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=15)
 CONSIST_LOG="/tmp/cs105_consist.$(date +%Y%m%d%H%M%S).$$.log"   # one per run: an earlier run's thread cannot end this one

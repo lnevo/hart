@@ -46,11 +46,11 @@ Two read-only studies on 2026-11-25 found 237 tracked scripts that are not nodes
 |---|---|---|
 | `cats/scripts/cats_inspect.py {edges,grid,trace}` | `analyze_cats_edges.py`, `dump_cats_grid.py`, `digicon_trace.py` | Read-only inspectors of a CATS panel |
 | `tools/ctc_history/films.py {ctc,cats,le}` | the three `make_*_evolution_video.py` | `docs/ctc/history/README.md` steps follow |
-| `tools/ops/cs105.sh {reboot,consist,roster-sync}` | `cs105_reboot.sh`, `cs105_roster_sync.sh`, `cs105_consist.py` | `cs105_consist.py` makes live LCC writes: it is refused while the operating flag is set |
+| `ops/hart-ops/bin/cs105.sh {reboot,consist,roster-sync}` | `cs105_reboot.sh`, `cs105_roster_sync.sh`, `cs105_consist.py` | `cs105_consist.py` makes live LCC writes: it is refused while the operating flag is set |
 
 Also in this lane:
 - Rename `seed_default_thrown_turnouts.py` to what it does: it only diagnoses.
-- Add `rebuild_station_map_full.py` to `tools/ops/rebuild_publications.sh`: `rebuild_operator_primer.py` and the website read its PNG.
+- Add `rebuild_station_map_full.py` to `ops/hart-ops/bin/rebuild_publications.sh`: `rebuild_operator_primer.py` and the website read its PNG.
 
 Agent: `general-purpose`. `/code-review medium`.
 

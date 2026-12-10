@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../env/load_env.sh
-source "${SCRIPT_DIR}/../env/load_env.sh"
+source "${SCRIPT_DIR}/../../../tools/env/load_env.sh"
 
 CAR="$HART_CAR_CARDS_ROOT"
 HOPS="$HART_OPS_ROOT"

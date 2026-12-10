@@ -20,9 +20,6 @@ jmri/layouts/hart/scripts/tests/test_reconcile_dispatcher_stations.py,docs/parke
 jmri/layouts/hart/scripts/tests/test_speedmatch_site_export.py,www/ai/speed-runs.html,path
 jmri/layouts/hart/scripts/tests/test_speedmatch_speed_table.py,tools/hosts/deploy/stage.sh,path
 ops/hart-ops/card_pipeline/car_live_sts.py,tools/hosts/operating.sh,path
-ops/hart-ops/card_pipeline/car_repo.py,jmri/layouts/hart/operations/OperationsCarRoster.xml,path
-ops/hart-ops/card_pipeline/drift_kinds/loco.py,jmri/layouts/hart/roster/roster.xml,path
-ops/hart-ops/card_pipeline/locos.py,jmri/layouts/hart/operations/OperationsEngineRoster.xml,path
 ops/hart-ops/card_pipeline/locos.py,jmri/resources/roster,path
 ops/hart-ops/card_pipeline/site_gallery.py,www/data/fleet-gallery.json,path
 ops/hart-ops/publications/crew_master.py,www/data/crew.json,path
@@ -30,9 +27,6 @@ ops/hart-ops/publications/rebuild_crew_instructions.py,jmri/resources/roster,pat
 ops/hart-ops/tests/test_crew_master.py,www/data/crew.json,path
 ops/hart-ops/tests/test_dispatch_yard_sheets.py,www/data/crew.json,path
 ops/hart-ops/tests/test_drift.py,tools/pipeline/map,path
-ops/hart-ops/tests/test_drift_live.py,jmri/layouts/hart/operations,path
-ops/hart-ops/tests/test_drift_live.py,jmri/layouts/hart/operations/OperationsCarRoster.xml,path
-ops/hart-ops/tests/test_drift_live.py,jmri/layouts/hart/roster/roster.xml,path
 ops/hart-ops/tests/test_drift_opspro.py,cats/scripts/build_hart_trains.py,import
 ops/hart-ops/tests/test_drift_waybills.py,tools/ops/check_data.py,path
 tools/agent/bgjob.py,tools/schematic/build_panels.sh,path
@@ -97,7 +91,6 @@ tools/ci/docs_unit_tests.py,tools/schematic/panel_stamps.py,import
 tools/ctc_history/film_common.py,docs/ctc/history,path
 tools/hartlib/src/hartlib/hand_tables.py,docs/data/entities.csv,path
 tools/hartlib/src/hartlib/layout/level_masts.py,docs/jmri/MAST_NAMES.md,path
-tools/hartlib/src/hartlib/ops/operations.py,jmri/layouts/hart/operations,path
 tools/hartlib/tests/test_block_lengths.py,jmri/layouts/hart/scripts/export_track_lengths.py,path
 tools/hartlib/tests/test_block_lengths.py,jmri/layouts/hart/scripts/infer_block_lengths.py,path
 tools/hartlib/tests/test_block_lengths.py,tools/anyrail/levels_page.py,path
@@ -140,20 +133,15 @@ tools/hosts/tests/test_coordinator_shipping.py,jmri/layouts/hart/scripts,path
 tools/hosts/tests/test_coordinator_shipping.py,jmri/scripts,path
 tools/hosts/tests/test_cs105_cli.py,jmri/layouts/hart/scripts/cs105_consist.py,path
 tools/hosts/tests/test_cs105_cli.py,jmri/layouts/hart/scripts/cs105_reboot.py,path
-tools/hosts/tests/test_cs105_cli.py,tools/ops/cs105.sh,path
-tools/hosts/tests/test_deploy_gates.py,jmri/layouts/hart/operations,path
 tools/hosts/tests/test_deploy_gates_ship.py,jmri/layouts/hart/dispatcher,path
 tools/hosts/tests/test_deploy_main_red.py,.github/workflows/check.yml,path
 tools/hosts/tests/test_deploy_preflight.py,docs/jmri,path
-tools/hosts/tests/test_deploy_preflight.py,jmri/layouts/hart/operations,path
-tools/hosts/tests/test_deploy_preflight.py,jmri/layouts/hart/roster,path
 tools/hosts/tests/test_deploy_preflight.py,www/index.html,path
 tools/hosts/tests/test_deploy_stage.py,cats/panels,path
 tools/hosts/tests/test_deploy_stage.py,cats/scripts,path
 tools/hosts/tests/test_deploy_stage.py,cats/scripts/install_ops_files.sh,path
 tools/hosts/tests/test_deploy_stage.py,cats/scripts/sync_hart_package.sh,path
 tools/hosts/tests/test_deploy_stage.py,jmri/layouts/hart/dispatcher,path
-tools/hosts/tests/test_deploy_stage.py,jmri/layouts/hart/roster,path
 tools/hosts/tests/test_deploy_stage.py,jmri/layouts/hart/scripts/hide_cats_desk_windows.py,path
 tools/hosts/tests/test_deploy_stage.py,jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py,path
 tools/hosts/tests/test_hart_tables_refused.py,jmri/layouts/hart/scripts,path
@@ -169,7 +157,6 @@ tools/hosts/tests/test_live_paths.py,jmri/scripts/sml_beans.py,path
 tools/hosts/tests/test_live_paths.py,tools/audit/trace_hook,path
 tools/hosts/tests/test_live_paths.py,tools/audit/traced.py,path
 tools/hosts/tests/test_live_paths.py,tools/audit/traced_read.py,path
-tools/hosts/tests/test_load_env.py,tools/ops/pull_ops.sh,path
 tools/hosts/tests/test_operating.py,wiki/decisions/ADR-025-operating-flag.md,path
 tools/hosts/tests/test_package_contents.py,jmri/layouts/hart/ctc,path
 tools/hosts/tests/test_package_contents.py,jmri/layouts/hart/dispatcher,path
@@ -187,13 +174,6 @@ tools/hosts/tests/test_panelpro_wrappers.py,tools/schematic/build_tables.py,path
 tools/hosts/tests/test_panelpro_wrappers.py,tools/schematic/check_approved.py,path
 tools/hosts/tests/test_panelpro_wrappers.py,tools/schematic/le_common.py,path
 tools/hosts/tests/test_pi_ssh_scripts.py,jmri/layouts/hart/scripts/speedmatch/drop_job.sh,path
-tools/hosts/tests/test_pi_ssh_scripts.py,tools/ops/cs105.sh,path
-tools/hosts/tests/test_pi_ssh_scripts.py,tools/ops/loco_roster_import.sh,path
-tools/hosts/tests/test_pi_unpulled_changes.py,jmri/layouts/hart/operations,path
-tools/hosts/tests/test_pi_unpulled_changes.py,tools/ops/pull_ops.sh,path
-tools/hosts/tests/test_roster_master.py,jmri/layouts/hart/roster,path
-tools/hosts/tests/test_roster_master.py,tools/ops/check_roster.py,path
-tools/hosts/tests/test_roster_master.py,tools/ops/pull_roster.sh,path
 tools/hosts/tests/test_win_run.py,tools/audit,path
 tools/hosts/tests/test_win_run.py,tools/audit/check_ruff.py,path
 tools/mqtt-mimic/lcos_mqtt_mimic.py,jmri/resources/jmri-web/mimic,path
@@ -212,10 +192,7 @@ tools/ops/check_json.py,www/data/invites.json,path
 tools/ops/check_json.py,www/scripts/provenance.json,path
 tools/ops/check_json.py,www/scripts/published-files.json,path
 tools/ops/check_json.py,www/scripts/share-cards.json,path
-tools/ops/check_roster.py,jmri/layouts/hart/roster,path
 tools/ops/orient.py,archive/history,path
-tools/ops/orient.py,jmri/layouts/hart/operations,path
-tools/ops/orient.py,jmri/layouts/hart/roster,path
 tools/ops/orient.py,tools/hosts/deploy/pi_unpulled.sh,path
 tools/ops/orient.py,tools/hosts/deploy_status.sh,path
 tools/ops/orient.py,tools/hosts/operating.sh,path
@@ -229,7 +206,6 @@ tools/pipeline/snapshot_outputs.py,jmri/layouts/hart/ctc,path
 tools/pipeline/snapshot_outputs.py,ops/hart-ops/publications,path
 tools/pipeline/snapshot_outputs.py,ops/hart-ops/publications/build_crew_json.py,path
 tools/pipeline/snapshot_outputs.py,tools/hosts/sync_hart_package.sh,path
-tools/pipeline/snapshot_outputs.py,tools/ops/rebuild_publications.sh,path
 tools/pipeline/snapshot_outputs.py,tools/schematic/build_panels.sh,path
 tools/pipeline/snapshot_outputs.py,www/scripts/site_views.py,path
 tools/schematic/device_map_slots.py,tools/wiring/lcos_remote_slots.py,import
@@ -274,7 +250,6 @@ www/scripts/portal_sessions.py,external/crew-call,path
 www/scripts/portal_sessions.py,ops/crew-call,path
 www/scripts/prepare_github_pages.py,tools/hosts/remote/build_remote_profile.py,path
 www/scripts/repo_guide_page.py,jmri/layouts/hart,path
-www/scripts/repo_guide_page.py,jmri/layouts/hart/operations,path
 www/scripts/repo_guide_page.py,jmri/layouts/hart/scripts,path
 www/scripts/share_card_recipes/composites.py,docs/ops/TT-23_Route23_NevilleQueen_RevisionB.pptx,path
 www/scripts/share_card_recipes/page_figures.py,tools/ops/build_pipeline_map.py,path

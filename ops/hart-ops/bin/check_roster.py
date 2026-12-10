@@ -20,8 +20,8 @@ The check fails, naming the file and the loco, when:
 - a roster ``id`` is not a ``locos.csv`` ``roster_id`` (both are "road name, space, road number": ``BO 2235``);
 - a ``locos.csv`` row the roster has gives another ``dcc_address`` or ``long_address`` than the roster.
 
-    python3 tools/ops/check_roster.py            check, write nothing
-    python3 tools/ops/check_roster.py --write    fill locos.csv's two address columns from the roster, then check
+    python3 ops/hart-ops/bin/check_roster.py            check, write nothing
+    python3 ops/hart-ops/bin/check_roster.py --write    fill locos.csv's two address columns from the roster, then check
 """
 
 from __future__ import annotations
@@ -178,12 +178,12 @@ def link_problems(entries: list[Entry], rows: list[dict]) -> list[str]:
         if row["dcc_address"] != e.dcc_address:
             found.append(
                 f"{rel(MASTER)}: {e.roster_id}: dcc_address {row['dcc_address']!r}, the roster's is "
-                f"{e.dcc_address!r} (python3 tools/ops/check_roster.py --write)"
+                f"{e.dcc_address!r} (python3 ops/hart-ops/bin/check_roster.py --write)"
             )
         if row["long_address"] != e.long_address:
             found.append(
                 f"{rel(MASTER)}: {e.roster_id}: long_address {row['long_address']!r}, the roster's is "
-                f"{e.long_address!r} (python3 tools/ops/check_roster.py --write)"
+                f"{e.long_address!r} (python3 ops/hart-ops/bin/check_roster.py --write)"
             )
     return found
 

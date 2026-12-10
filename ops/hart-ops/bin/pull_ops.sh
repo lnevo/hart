@@ -6,7 +6,7 @@ set -euo pipefail
 MARK=1
 [[ "${1:-}" != "--no-mark" ]] || MARK=0
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 source "$ROOT/tools/env/load_env.sh"  # hosts: environment, hart.env, default
 PI_HOST="$HART_PI_SSH"
 PI_DIR="$HART_PI_USERFILES/operations"

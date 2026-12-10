@@ -112,7 +112,7 @@ line = [
   "ext:sts-live",
   "jmri/layouts/hart/scripts/sts_car_sync.py",
   "ext:operations-pro",
-  "tools/ops/pull_ops.sh",
+  "ops/hart-ops/bin/pull_ops.sh",
   "jmri/layouts/hart/operations",
   "tools/hosts/sync_hart_package.sh",
   "host:pi",

@@ -11,7 +11,7 @@ CAR="${HART_CAR_CARDS_ROOT:-$REPO/ops/car-cards}"
 export HART_CAR_CARDS_ROOT="$CAR"
 export HART_CAR_IMAGES_FINAL="${HART_CAR_IMAGES_FINAL:-$REPO/ops/car-cards/car-images/CarImagesFinal}"
 
-bash "$REPO/tools/ops/setup_car_cards_workspace.sh" >/dev/null
+bash "$REPO/ops/hart-ops/bin/setup_car_cards_workspace.sh" >/dev/null
 
 cd "$HOPS"
 if [[ ! -d .venv ]]; then

@@ -18,7 +18,7 @@ A Pi deploy that finds changed Operations files runs this pull itself (after `pi
 
 ## Steps
 
-1. `make ops-pull` (runs `tools/ops/pull_ops.sh`).
+1. `make ops-pull` (runs `ops/hart-ops/bin/pull_ops.sh`).
 2. The script copies these from `JMRI_UserFiles/operations` on the Pi into `jmri/layouts/hart/operations/`: `Operations.xml`, `OperationsCarRoster.xml`, `OperationsEngineRoster.xml`, `OperationsLocationRoster.xml`, `OperationsRouteRoster.xml`, `OperationsTrainRoster.xml`. It then writes `.deployed.sha256` on the Pi and prints `git status` for the folder.
 3. Review the diff. Settings "Add Operations to main menu" and "Close window on save" must stay true in `Operations.xml` (ADR-015).
 4. Commit the changed files by name. Deploy afterwards if the files should reach the other hosts (see the `deploy` skill).
@@ -27,8 +27,8 @@ A Pi deploy that finds changed Operations files runs this pull itself (after `pi
 
 The repo is also the master of the DecoderPro roster, in `jmri/layouts/hart/roster/` (`roster.xml` and the entry files it names; ADR-039 amendment 2026-11-26). DecoderPro writes it on the Pi in a programming session or when a loco is added, and the next deploy installs the repo's over it.
 
-1. `make roster-pull` (runs `tools/ops/pull_roster.sh`). JMRI may stay up: the pull only reads on the Pi and never marks it. From the main checkout it pulls into an `ops-pull-*` worktree (an unmerged one is reused), as the deploy does. A Pi whose roster is the repo's prints "Nothing to pull".
-2. It copies `roster.xml` and the files it names (never `.bak` or old entry files), drops entry files the Pi's `roster.xml` no longer names, and runs `tools/ops/check_roster.py --write`, which writes `locos.csv`'s `dcc_address` and `long_address` from the roster. Exit 3: the files are kept, but a roster loco has no `locos.csv` row; add it (`bin/cars locos add`) before the commit.
+1. `make roster-pull` (runs `ops/hart-ops/bin/pull_roster.sh`). JMRI may stay up: the pull only reads on the Pi and never marks it. From the main checkout it pulls into an `ops-pull-*` worktree (an unmerged one is reused), as the deploy does. A Pi whose roster is the repo's prints "Nothing to pull".
+2. It copies `roster.xml` and the files it names (never `.bak` or old entry files), drops entry files the Pi's `roster.xml` no longer names, and runs `ops/hart-ops/bin/check_roster.py --write`, which writes `locos.csv`'s `dcc_address` and `long_address` from the roster. Exit 3: the files are kept, but a roster loco has no `locos.csv` row; add it (`bin/cars locos add`) before the commit.
 3. Review the diff, commit `jmri/layouts/hart/roster/` and `locos.csv` by name, merge, then deploy from the updated main. Until the merge, a Pi deploy stops again on the roster.
 
 A Pi deploy that finds a changed roster runs this pull itself (no PanelPro quit) and stops with "brought the Pi's DecoderPro roster into <folder>". `HART_DISCARD_PI_CHANGES=1` replaces the Pi's roster anyway, the owner's call; the backup in `JMRI_UserFiles/backups/roster/` on the Pi is then the only copy.
@@ -41,5 +41,5 @@ A Pi deploy that finds a changed roster runs this pull itself (no PanelPro quit)
 
 ## Sources
 
-- `tools/ops/pull_ops.sh`, `tools/ops/pull_roster.sh`, the `ops-pull` and `roster-pull` targets in `Makefile`
+- `ops/hart-ops/bin/pull_ops.sh`, `ops/hart-ops/bin/pull_roster.sh`, the `ops-pull` and `roster-pull` targets in `Makefile`
 - `wiki/decisions/ADR-015-operations-files-in-repo.md`, the 2026-11-26 amendment of `wiki/decisions/ADR-039-data-masters-in-git.md`

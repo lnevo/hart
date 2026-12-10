@@ -41,12 +41,12 @@ path = ""
 desc = "JMRI roster XML and CV data in JMRI_UserFiles on the Pi, Mac and Windows; DecoderPro writes it on the Pi. Its master is jmri/layouts/hart/roster (ADR-039 amendment 2026-11-26)."
 links = [
   { to = "host:pi", label = "lives on" },
-  { to = "tools/ops/cs105.sh" },
+  { to = "ops/hart-ops/bin/cs105.sh" },
   { to = "jmri/layouts/hart/scripts/speedmatch/pom_write.py", label = "roster.xml and entry files" },
   { to = "jmri/layouts/hart/scripts/speedmatch/pom_guard_cli.py", label = "--roster-dir", side = "check" },
   { to = "jmri/layouts/hart/scripts/speedmatch/preflight_compare.py", label = "roster XML CVs", side = "check" },
   { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/server.py", label = "loco model", side = "check" },
-  { to = "tools/ops/pull_roster.sh", label = "programming session", side = "pull" },
+  { to = "ops/hart-ops/bin/pull_roster.sh", label = "programming session", side = "pull" },
 ]
 
 [[node]]
@@ -57,7 +57,7 @@ status = "live"
 path = ""
 desc = "JMRI Operations module on the Pi; holds cars, engines, locations, routes, trains; saves session state."
 links = [
-  { to = "tools/ops/pull_ops.sh", label = "session state" },
+  { to = "ops/hart-ops/bin/pull_ops.sh", label = "session state" },
 ]
 
 [[node]]
@@ -233,7 +233,7 @@ links = [
   { to = "cats/scripts/install_jmri_web_override.sh", label = "runs on each host" },
   { to = "cats/scripts/patch_jmri_startup.py", label = "runs on each host" },
   { to = "jmri/scripts/pull_tables_pi.sh", label = "gate auto-pulls a changed Pi Store" },
-  { to = "tools/ops/pull_ops.sh", label = "gate auto-pulls an Ops session (--no-mark)" },
+  { to = "ops/hart-ops/bin/pull_ops.sh", label = "gate auto-pulls an Ops session (--no-mark)" },
   { to = "tools/hosts/operating.sh", label = "runs" },
   { to = "jmri/scripts/mqtt_overlay/install_overlay.py", label = "runs on each host" },
   { to = "tools/hosts/deploy/gate.sh", label = "step 1" },
@@ -241,7 +241,7 @@ links = [
   { to = "tools/hosts/deploy/ship_mac.sh", label = "step 3" },
   { to = "tools/hosts/deploy/ship_pi.sh", label = "step 4" },
   { to = "tools/hosts/deploy/ship_win.sh", label = "step 5" },
-  { to = "tools/ops/pull_roster.sh", label = "gate auto-pulls a roster session" },
+  { to = "ops/hart-ops/bin/pull_roster.sh", label = "gate auto-pulls a roster session" },
 ]
 
 [[node]]
@@ -420,7 +420,7 @@ links = [
   { to = "tools/hosts/pi_quit_panelpro.sh", label = "runs before the ops auto-pull" },
   { to = "tools/hosts/pi_start_panelpro.sh", label = "runs when a restart is due" },
   { to = "tools/hosts/deploy/pi_unpulled.sh", label = "sourced (pi_unpulled_words)" },
-  { to = "tools/ops/pull_roster.sh", label = "sourced (autopull_target)" },
+  { to = "ops/hart-ops/bin/pull_roster.sh", label = "sourced (autopull_target)" },
 ]
 
 [[node]]
@@ -906,7 +906,7 @@ path = "tools/hosts/deploy/autopull.sh"
 desc = "Sourced by common.sh: the gate's own pulls of a Pi Store, Operations session or DecoderPro roster into this checkout or an ops-pull-* worktree, then the stop."
 links = [
   { to = "tools/hosts/deploy/common.sh", label = "sourced" },
-  { to = "tools/ops/pull_roster.sh", label = "runs (gate auto-pull)" },
+  { to = "ops/hart-ops/bin/pull_roster.sh", label = "runs (gate auto-pull)" },
 ]
 
 [[node]]

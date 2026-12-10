@@ -1,7 +1,7 @@
 # loco_roster_import.py - create DecoderPro roster entries for new locomotives.
 #
 # Stage 4 of the intake workflow (wiki/pipelines/intake-stages.md). `cars.py locos
-# publish` writes jmri/layouts/hart/data/new_locos.json; tools/ops/loco_roster_import.sh
+# publish` writes jmri/layouts/hart/data/new_locos.json; ops/hart-ops/bin/loco_roster_import.sh
 # drops this script into the Pi's JMRI through jmri_cmd_watcher with that list embedded.
 # It also runs under CPython, where it only prints the plan (what the unit tests cover).
 #
@@ -106,7 +106,7 @@ def _jmri_run(entries, apply=False):
     log("done: %d created, %d photos set" % (created, imaged))
     if apply and created:
         log("next: roster_rename_road_ids.py is not needed (IDs are road + number already);")
-        log("      run ensure_dispatcher_roster_profiles.py, then tools/ops/cs105.sh roster-sync --apply")
+        log("      run ensure_dispatcher_roster_profiles.py, then ops/hart-ops/bin/cs105.sh roster-sync --apply")
     return "\n".join(lines)
 
 

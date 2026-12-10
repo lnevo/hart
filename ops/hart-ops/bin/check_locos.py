@@ -15,7 +15,7 @@ A gap the owner has yet to decide is in ``REPORTED``: it is printed on every run
 there that is no longer a gap fails, so the list cannot go stale. It writes nothing; the rosters are the
 Pi's, and phase 2 of ADR-039 reconciles them.
 
-    python3 tools/ops/check_locos.py
+    python3 ops/hart-ops/bin/check_locos.py
 """
 
 from __future__ import annotations
