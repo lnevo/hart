@@ -31,7 +31,7 @@ REPO = Path(
     os.environ.get("HART_REPO") or Path(__file__).resolve().parents[2]
 )  # hartlib and the ping script from the checkout
 sys.path.insert(0, str(REPO / "tools/hartlib/src"))
-from hartlib import hand_lists  # why: the panel lamp list is read through hartlib, never directly
+from hartlib.layout import hand_lists  # why: the panel lamp list is read through hartlib, never directly
 
 LAMPS = {"lcos": "Bridge HBLOOP"}
 PING = REPO / "jmri/layouts/hart/scripts/cs105_ping.py"

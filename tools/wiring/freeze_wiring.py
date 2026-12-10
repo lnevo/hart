@@ -46,7 +46,7 @@ from hartlib.layout import lcos_nodes, wiring  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 hartlib.root.use("tools/schematic")
-from hartlib.railroad_facts import FactsError  # noqa: E402
+from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import build_layout_le as bl  # noqa: E402

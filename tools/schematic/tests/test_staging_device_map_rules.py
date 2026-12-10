@@ -17,7 +17,7 @@ hartlib.root.use("tools/schematic")
 import staging_device_map as sdm  # noqa: E402
 import staging_mast_rows as smr  # noqa: E402
 import staging_records  # noqa: E402
-from hartlib import drawing_keys  # noqa: E402
+from hartlib.layout import drawing_keys  # noqa: E402
 
 
 def keys(rows: dict[str, dict[str, str]]) -> drawing_keys.Keys:

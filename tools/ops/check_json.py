@@ -46,7 +46,10 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-from hartlib import hand_lists, layer_files  # noqa: E402  the layout files' paths are theirs (check_data_readers)
+from hartlib.layout import (  # noqa: E402  the layout files' paths are theirs (check_data_readers)
+    hand_lists,
+    layer_files,
+)
 
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # A cross-field rule: the value (already shape-checked against its node, so of the node's type) -> a problem or None.

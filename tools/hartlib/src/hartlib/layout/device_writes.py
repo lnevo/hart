@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import device_schema as schema
-from .. import names, places
+from . import names, places
 from .device_describe import assignment_of, describe
 from .device_merge import check_field, check_generated, merge, unmerge
 from .device_read import field_rows, generated_rows, load, parse
@@ -30,7 +30,7 @@ from .device_schema import (
     places_of,
     row_rank,
 )
-from ..railroad_facts import DEVICE_COLUMNS, NAME_LAYERS, MasterRow
+from .railroad_facts import DEVICE_COLUMNS, NAME_LAYERS, MasterRow
 
 if TYPE_CHECKING:
     from . import device_changes as device_changes_mod

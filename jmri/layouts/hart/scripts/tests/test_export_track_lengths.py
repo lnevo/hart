@@ -18,7 +18,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
 import export_track_lengths as m  # noqa: E402  the import runs no main
-from hartlib import block_lengths  # noqa: E402  on the path through the script
+from hartlib.layout import block_lengths  # noqa: E402  on the path through the script
 
 
 def render(rows=None):

@@ -96,7 +96,7 @@ class TheKindFromTheRow(unittest.TestCase):
     def test_a_device_not_on_the_layout_yet_is_left_out_of_a_role_query(self):
         """A level-less row (added in PanelPro, no role yet) is no layout element: a role query skips it, never stops
         on it; has, is_unplaced and where still see it."""
-        from hartlib import jmri_bean
+        from hartlib.layout import jmri_bean
         from hartlib.layout import tables_sections
         import xml.etree.ElementTree as ET
 

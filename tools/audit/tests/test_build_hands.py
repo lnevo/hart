@@ -157,7 +157,7 @@ class Refusals(unittest.TestCase):
     def build_with(self, change):
         import json
         import tempfile
-        from hartlib import layer_files
+        from hartlib.layout import layer_files
 
         whole = layer_files.read_file("plan_overrides", BH.OVERRIDES.parent)
         change(whole["main_upper"])

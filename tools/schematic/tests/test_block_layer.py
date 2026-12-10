@@ -341,7 +341,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         owner row, by its ID (staging_device_map.band_refs), renamed; the drawing is left as it is."""
         import staging_device_map as sdm
         from hartlib.layout import device_ids
-        from hartlib import track_names
+        from hartlib.layout import track_names
 
         bi = next(i for i, (t, _b, _o) in enumerate(self.bands) if self.levels.get(t) == 1)
         refs = sdm.band_refs(self.bands, self.joined, bi)

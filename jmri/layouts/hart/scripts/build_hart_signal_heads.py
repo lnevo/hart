@@ -38,7 +38,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import paths  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
-from hartlib.railroad_facts import FactsError  # noqa: E402
+from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 HEAD_PLAN = paths.SIGNAL_HEAD_PLAN

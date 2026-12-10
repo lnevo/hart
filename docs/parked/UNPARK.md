@@ -22,7 +22,7 @@ lists what has to be rebuilt, and every warning, skip and stale name the parked 
 | Dispatcher System: the stations, the `; stop` at the end of 12 staging block comments and the master's `stop` column (empty, kept in the schema) | 2026-11-22, with the stations topic | The station list and the rule below |
 
 `tables_parked.xml` is a frozen snapshot of the deployed tables at commit 3bd3ac64, before the helix was joined.
-`python3 -m hartlib.parked check` (in `tools/check.sh`) holds it and `tables.xml` apart. The CATS desks, the signal
+`python3 -m hartlib.layout.parked check` (in `tools/check.sh`) holds it and `tables.xml` apart. The CATS desks, the signal
 masts and Signal Mast Logic stay live.
 
 ## 2. Waking one up

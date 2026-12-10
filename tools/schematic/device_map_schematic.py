@@ -35,7 +35,7 @@ from map_error import MapError  # noqa: E402
 from mast_rule import HomeMast  # noqa: E402
 from plan_bands import Band, Bands, band_levels, read_helix_tracks  # noqa: E402
 from plan_tracks import Joined, Runs, Track, end_label  # noqa: E402
-from hartlib import layer_files, railroad  # noqa: E402
+from hartlib.layout import layer_files, railroad  # noqa: E402
 
 base = railroad.switch_number
 natural = railroad.natural

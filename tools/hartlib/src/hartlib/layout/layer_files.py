@@ -43,8 +43,9 @@ from typing import Any
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import paths, track_names
-from .core.errors import HartlibError
+from .. import paths
+from . import track_names
+from ..core.errors import HartlibError
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 KINDS = ("plan_overrides", "preferences", "signals")

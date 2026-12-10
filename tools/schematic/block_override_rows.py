@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from hartlib import hand_lists
+from hartlib.layout import hand_lists
 from map_error import MapError
 from plan_tracks import Track, plan_order, track_key
 

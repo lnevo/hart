@@ -41,12 +41,12 @@ from pathlib import Path
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, NamedTuple, cast, get_args
 
-from .layout import level_masts
-from . import paths
+from . import level_masts
+from .. import paths
 
-from .layout import lcos_nodes
+from . import lcos_nodes
 from .railroad_facts import natural, read_rows
-from .core.errors import FactsError, HartlibError
+from ..core.errors import FactsError, HartlibError
 
 DATA = paths.LAYOUT_DATA
 SCHEMATIC = DATA / "schematic"
@@ -222,7 +222,7 @@ def os_block_name(
         )
     if m.group("corner"):
         if names is None:
-            from .layout import devices
+            from . import devices
 
             names = devices.user_names()
         name = names.get((level, ident))
@@ -345,7 +345,7 @@ def resolve_stop(token: str, names: Mapping[tuple[str, str], str] | None, where:
             )
         return token
     if names is None:
-        from .layout import devices
+        from . import devices
 
         names = devices.user_names()
     hit = next((names[(lv, track)] for lv in ("1", "2", "3") if (lv, track) in names), None)
@@ -378,7 +378,7 @@ def read_main_lines(
     if not mine:
         raise HandListError(f"{path.name} has no main line on sheet {sheet}")
     if names is None and any("block:" in r[c] for r in mine for c in STOP_CELLS):
-        from .layout import devices
+        from . import devices
 
         names = devices.user_names()
     for n, r in enumerate(rows, 2):

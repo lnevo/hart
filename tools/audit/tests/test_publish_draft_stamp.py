@@ -76,7 +76,7 @@ class CheckStamp(unittest.TestCase):
 
     def test_the_hartlib_hashed_is_the_one_imported(self) -> None:
         self.assertEqual(REAL_HARTLIB, ROOT / "tools/hartlib/src")
-        self.assertTrue((REAL_HARTLIB / "hartlib/layer_files.py").is_file())
+        self.assertTrue((REAL_HARTLIB / "hartlib/layout/layer_files.py").is_file())
 
     def test_python_caches_are_not_inputs(self) -> None:
         self.check()

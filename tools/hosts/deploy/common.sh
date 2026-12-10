@@ -74,10 +74,10 @@ HARTLIB_HOST_MODULES=(__init__.py core/__init__.py core/errors.py core/files.py 
 # host: they stay until removed by hand. Unparking a feature ships them again.
 # Sets PARKED_DIRS, PARKED_JYTHON and HART_JYTHON_SCRIPTS; exits 1 when the list cannot be read.
 load_parked() {
-  PARKED_DIRS="$(PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.parked dirs)" \
-    || { echo "cannot read the parked features (tools/hartlib/src/hartlib/parked.py)" >&2; exit 1; }
-  PARKED_JYTHON="$(PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.parked jython)" \
-    || { echo "cannot read the parked features (tools/hartlib/src/hartlib/parked.py)" >&2; exit 1; }
+  PARKED_DIRS="$(PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.layout.parked dirs)" \
+    || { echo "cannot read the parked features (tools/hartlib/src/hartlib/layout/parked.py)" >&2; exit 1; }
+  PARKED_JYTHON="$(PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.layout.parked jython)" \
+    || { echo "cannot read the parked features (tools/hartlib/src/hartlib/layout/parked.py)" >&2; exit 1; }
   HART_JYTHON_SCRIPTS=()
   local f
   for f in \

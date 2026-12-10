@@ -12,7 +12,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, TypedDict
 
-from hartlib import railroad
+from hartlib.layout import railroad
 from map_error import MapError
 
 # A solved band of the schematic-maps plugin (nodes, strands, rail, mp ...): the plugin's own JSON shape, read by key,

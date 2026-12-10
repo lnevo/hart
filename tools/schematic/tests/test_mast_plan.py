@@ -21,7 +21,7 @@ import mast_rule as mr  # noqa: E402
 import block_override_rows  # noqa: E402
 from map_error import MapError  # noqa: E402
 import plan_tracks  # noqa: E402
-from hartlib import hand_lists, track_names  # noqa: E402
+from hartlib.layout import hand_lists, track_names  # noqa: E402
 from mast_plan_fixtures import end, link, node, track  # noqa: E402
 
 

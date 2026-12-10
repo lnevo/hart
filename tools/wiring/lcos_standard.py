@@ -44,7 +44,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/wiring")
 from hartlib.layout import devices  # noqa: E402
-from hartlib import railroad_facts  # noqa: E402
+from hartlib.layout import railroad_facts  # noqa: E402
 
 import lcos_head_rules  # noqa: E402
 import sml_snapshot  # noqa: E402

@@ -27,9 +27,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Iterable, Mapping
 
-from .layout import level_devices
-from . import paths
-from .core.errors import HartlibError
+from . import level_devices
+from .. import paths
+from ..core.errors import HartlibError
 
 PATH = paths.LAYOUT_DATA / "schematic" / "block_numbering.csv"
 COLUMNS = ["id", "numbered_as", "append_order", "retired", "notes"]
@@ -66,7 +66,7 @@ def read(path: Path = PATH, names: Mapping[tuple[str, str], str] | None = None) 
     if not rows or list(rows[0]) != COLUMNS:
         raise NumberingError(f"{path.name}: expected the columns {', '.join(COLUMNS)}")
     if names is None and any((r["id"] or "").strip() for r in rows):
-        from .layout import devices  # the device master reads this module's callers' outputs: import on use
+        from . import devices  # the device master reads this module's callers' outputs: import on use
 
         names = devices.user_names()
     numbered, appended, retired, seen = {}, {}, [], set()

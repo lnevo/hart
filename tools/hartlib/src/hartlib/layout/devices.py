@@ -51,7 +51,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from .. import places
+from . import places
 from .device_describe import assignment_of, describe  # noqa: F401  re-exported
 from .device_merge import (  # noqa: F401  re-exported
     BLOCK_REFS,
@@ -145,7 +145,7 @@ from .device_writes import (  # noqa: F401  re-exported (device_map_masts reads 
 )
 from ..core.errors import HartlibError
 from .levels import LevelText  # noqa: F401  re-exported
-from ..railroad_facts import (  # noqa: F401  re-exported
+from .railroad_facts import (  # noqa: F401  re-exported
     DEVICE_COLUMNS,
     DEVICE_LIST,
     MASTER_COLUMNS,
@@ -340,7 +340,7 @@ def read_dictionary(path: Path) -> dict[str, str]:
 def _unplaced_problems(r: Mapping[str, str]) -> list[str]:
     """What a level-less row breaks: it carries its beans (jmri_bean), is a field device by its own system name, and
     has no cp, role, writer or other level's facts."""
-    from .. import jmri_bean  # jmri_bean reads this module's rows
+    from . import jmri_bean  # jmri_bean reads this module's rows
     from . import tables, tables_sections
 
     bad = []

@@ -15,7 +15,8 @@ from typing import NamedTuple
 
 from audit_panel_base import Audit, Problem, attr_or_child, first_items, text, SHOWN
 from hartlib.layout import level_devices
-from hartlib import parked, paths
+from hartlib.layout import parked
+from hartlib import paths
 from hartlib.layout import tables
 from hartlib.core.errors import FactsError
 from nx_contract import EXPECTED_NX_PAIRS, ISNX_SYSTEM, LAYOUT_PANEL, NXTYPE_SML

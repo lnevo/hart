@@ -6,7 +6,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from . import paths
+from .. import paths
 
 
 def station_plate(name: str) -> str:

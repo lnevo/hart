@@ -13,7 +13,7 @@ from typing import NamedTuple
 from . import level_devices
 from .device_rows import DeviceRow, device_list
 from ..core.errors import FactsError
-from ..fact_rows import _level, master_at
+from .fact_rows import _level, master_at
 
 NAME_LAYERS = ("turnout", "fb", "block", "occupancy", "mast", "head")
 DEVICE_COLUMNS = (

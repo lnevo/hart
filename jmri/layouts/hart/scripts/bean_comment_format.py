@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from hartlib.names import jmri_comment
+from hartlib.layout.names import jmri_comment
 
 # Slash: "Node 4 / OU-1 / Ports 1,2 / DCC 100"
 # Mid:   "Node: 4 | OU-1: Port: 1,2 | DCC: 100"

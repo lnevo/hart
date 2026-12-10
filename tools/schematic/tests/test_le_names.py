@@ -14,7 +14,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import le_names  # noqa: E402
-from hartlib import coordinator  # noqa: E402
+from hartlib.layout import coordinator  # noqa: E402
 from le_common import BuildError  # noqa: E402
 
 

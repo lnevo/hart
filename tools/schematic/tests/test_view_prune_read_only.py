@@ -14,7 +14,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic/tests")
 
-from hartlib import layer_files as L  # noqa: E402
+from hartlib.layout import layer_files as L  # noqa: E402
 from repo_read_only import REPO, repo_read_only  # noqa: E402
 
 

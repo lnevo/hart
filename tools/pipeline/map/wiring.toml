@@ -148,7 +148,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/mast_nodes.csv"
 desc = "Each main and upper mast's LCOS node, by mast ID, and the 12V mark for heads on a turnout board (lcos-standard-build rulings)."
 links = [
-  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads (read_mast_nodes)" },
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads (read_mast_nodes)" },
 ]
 
 [[node]]
@@ -159,7 +159,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/switch_nodes.csv"
 desc = "Each main and upper switch's LCOS node where ruling 19 moves it, by switch number: its turnout, feedback, OS detectors and masts go there."
 links = [
-  { to = "tools/hartlib/src/hartlib/hand_lists.py", label = "reads (read_switch_nodes)" },
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads (read_switch_nodes)" },
 ]
 
 [[node]]
@@ -222,7 +222,7 @@ desc = "Jython shipped to JMRI: Digicon MQTT to SML hand-off (publishes appearan
 links = [
   { to = "host:mosquitto", label = "publishes" },
   { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
-  { to = "tools/hartlib/src/hartlib/coordinator.py", label = "reads" },
+  { to = "tools/hartlib/src/hartlib/layout/coordinator.py", label = "reads" },
   { to = "tools/hosts/deploy/stage.sh", label = "jython" },
 ]
 
@@ -333,11 +333,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/hartlib/src/hartlib/coordinator.py"
+id = "tools/hartlib/src/hartlib/layout/coordinator.py"
 label = "hartlib coordinator.py"
 kind = "generator"
 status = "live"
-path = "tools/hartlib/src/hartlib/coordinator.py"
+path = "tools/hartlib/src/hartlib/layout/coordinator.py"
 desc = "Reads signal_coordinator.py's SIBLING_MODULES: the script's files for the checks that read its source and ship it."
 links = [
   { to = "tools/audit/check_mqtt_no_static_lists.py", label = "imports" },

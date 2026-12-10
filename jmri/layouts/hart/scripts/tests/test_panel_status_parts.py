@@ -25,7 +25,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
 import jmri_fake as jf  # noqa: E402
-from hartlib import coordinator, hand_lists  # noqa: E402  (jmri_fake puts hartlib on sys.path)
+from hartlib.layout import coordinator, hand_lists  # noqa: E402  (jmri_fake puts hartlib on sys.path)
 
 PARTS = coordinator.panel_status_parts()
 FILES = coordinator.files(coordinator.PANEL_STATUS)

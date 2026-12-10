@@ -23,7 +23,7 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 ROOT = hartlib.root.REPO_ROOT
 TABLES = SCRIPTS.parent / "output" / "tables.xml"
-from hartlib import parked  # noqa: E402
+from hartlib.layout import parked  # noqa: E402
 
 
 def uss_view() -> ET.Element:

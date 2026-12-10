@@ -32,7 +32,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and hartlib paths
-from hartlib import railroad  # noqa: E402  the plan overrides and switches.csv, read and checked once
+from hartlib.layout import railroad  # noqa: E402  the plan overrides and switches.csv, read and checked once
 
 GRAPH = pd.GRAPHS / "main.json"
 OVERRIDES = railroad.Sources.under().plan_overrides

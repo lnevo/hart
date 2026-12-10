@@ -12,7 +12,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
 
-from hartlib import occupancy_bindings
+from hartlib.layout import occupancy_bindings
 from layout_facts_base import Report, facts
 from layout_facts_tables import Tables
 

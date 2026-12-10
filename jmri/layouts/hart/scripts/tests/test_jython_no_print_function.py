@@ -20,7 +20,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-from hartlib import coordinator  # noqa: E402
+from hartlib.layout import coordinator  # noqa: E402
 
 SYNC = ROOT / "tools/hosts/deploy"  # the deploy steps: stage.sh and common.sh name the scripts they ship
 # the jython the Mac and the Pi install, one "ROLE PATH" row each (common.sh and the Pi apply step read it)

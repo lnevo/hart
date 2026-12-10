@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from .layout import level_devices
-from .layout import tables
-from .layout.tables_sections import CONDITIONALNGS, DIGITAL_ACTIONS, LOGIXNGS, TablesBuildError, section_key, sub
+from . import level_devices
+from . import tables
+from .tables_sections import CONDITIONALNGS, DIGITAL_ACTIONS, LOGIXNGS, TablesBuildError, section_key, sub
 
 START_ACTIONS = ("start-actions",) + DIGITAL_ACTIONS  # master_beans' key for the startup actions (start_actions)
 ACTION_CLASS = {

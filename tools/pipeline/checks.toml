@@ -446,7 +446,7 @@ inputs = [
 name = "parked"
 runner = "check"
 group = "static"
-cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.parked", "check"]
+cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.layout.parked", "check"]
 domain = "layout"
 label = "hartlib parked.py"
 desc = "Defines the parked features (nx, dispatcher, uss); lists folders and jython the deploy skips; checks tables.xml against tables_parked.xml."
@@ -631,7 +631,7 @@ quiet_inputs = ["jmri/layouts/hart/ctc/GUIObjects.xml", "jmri/layouts/hart/data/
 name = "railroad-facts"
 runner = "check"
 group = "static"
-cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.railroad", "check"]
+cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.layout.railroad", "check"]
 domain = "layout"
 label = "hartlib railroad.py"
 desc = "The fact files against each other (the device master, switches.csv, masts.csv, the tables file); KNOWN in hartlib.railroad lists what is reported and left."

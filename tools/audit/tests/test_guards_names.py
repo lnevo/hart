@@ -187,7 +187,7 @@ class PrivateNameAndTables(unittest.TestCase):
         after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_real_test")
         tests = after.matching_tests(str(ROOT), "jmri/scripts/signal_coordinator.py")
         self.assertIn("jmri/layouts/hart/scripts/tests/test_signal_coordinator_behaviour.py", tests)
-        from hartlib import coordinator
+        from hartlib.layout import coordinator
 
         for path in coordinator.files():  # an edit to the script or a module it loads is checked, by its tests
             rel = path.relative_to(ROOT).as_posix()

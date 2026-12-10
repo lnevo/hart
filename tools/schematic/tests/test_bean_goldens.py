@@ -35,7 +35,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import le_tables as lt  # noqa: E402
-from hartlib import block_lengths, paths, railroad, startup_logixng  # noqa: E402
+from hartlib.layout import block_lengths, railroad, startup_logixng  # noqa: E402
+from hartlib import paths  # noqa: E402
 from hartlib.layout import tables, tables_sections  # noqa: E402
 from hartlib.layout import devices, level_devices  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402

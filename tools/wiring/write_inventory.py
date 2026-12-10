@@ -52,8 +52,8 @@ import hartlib.root  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib import paths  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
-from hartlib import railroad  # noqa: E402
-from hartlib.railroad import FactsError  # noqa: E402
+from hartlib.layout import railroad  # noqa: E402
+from hartlib.layout.railroad import FactsError  # noqa: E402
 
 hartlib.root.use("tools/wiring")
 import head_plan  # noqa: E402

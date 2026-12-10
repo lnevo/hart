@@ -24,7 +24,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
-from hartlib import coordinator  # noqa: E402
+from hartlib.layout import coordinator  # noqa: E402
 
 # The loader signal_coordinator.py and panel_status.py import their sibling modules with; the deploy installs it
 # in preference:jython beside them.

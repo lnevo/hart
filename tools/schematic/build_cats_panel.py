@@ -73,8 +73,8 @@ hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the level 1 rows of the device master)
-from hartlib.layout import level_devices, level_masts  # noqa: E402,F401  the tests read B.level_masts, B.railroad
-from hartlib import paths, railroad  # noqa: E402,F401  the tests read B.level_masts, B.railroad
+from hartlib.layout import level_devices, level_masts, railroad  # noqa: E402,F401  the tests read B.level_masts, B.railroad
+from hartlib import paths  # noqa: E402
 
 hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
 
@@ -310,7 +310,7 @@ def check_desk_faults(cats: ModuleType, P: object, fit: Cells) -> None:
 def desk_plates() -> list[tuple[str, tuple[str, ...]]]:
     """[(station, its switches)] of stations.csv's desk_plate rows (hartlib.railroad_facts.read_stations): the control
     point plates both desks carry (Brick, Plane, Barn, East End, Princess, as the hand-built desk)."""
-    from hartlib import railroad_facts
+    from hartlib.layout import railroad_facts
     from hartlib.core import errors
 
     try:

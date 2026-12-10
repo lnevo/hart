@@ -2,7 +2,7 @@
 
 A parked feature is out of the active tables.xml with all its data kept in the repo, in
 jmri/layouts/hart/parked/tables_parked.xml (README.md beside it): a frozen snapshot of the live elements, split once
-from the deployed tables.xml at a recorded commit (`freeze`, `python3 -m hartlib.parked freeze --from COMMIT`) and
+from the deployed tables.xml at a recorded commit (`freeze`, `python3 -m hartlib.layout.parked freeze --from COMMIT`) and
 kept as data; nothing regenerates it. `PARKED` names the parked features; the Layout Editor cut-over build
 (build_layout_le.build, run by tools/schematic/build_tables.py) calls `split` on the tables it writes and leaves their elements out.
 Unpark a feature by taking it out of `PARKED` and rebuilding: the snapshot is the data that comes back, and Stage 1
@@ -35,9 +35,9 @@ from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from . import paths
-from .layout.tables import _serialize, remove_child
-from .core.errors import HartlibError
+from .. import paths
+from .tables import _serialize, remove_child
+from ..core.errors import HartlibError
 
 PARKED: frozenset[str] = frozenset({"nx", "dispatcher", "uss"})
 FEATURES = {
@@ -441,7 +441,7 @@ def with_parked(
     """The tables (this checkout's by default, or `root` when the caller has parsed them already) as a root
     element, with `features` put back where they are parked (restore, a copy); the tables unchanged (the same
     root) when none of them is."""
-    from .layout import tables
+    from . import tables
 
     if root is None:
         root = tables.read(tables_path or paths.TABLES_XML)
@@ -457,7 +457,7 @@ def with_parked_file(features: Iterable[str], tables_path: Path | None = None) -
     import atexit
     import shutil
     import tempfile
-    from .layout import tables
+    from . import tables
 
     path = Path(tables_path or paths.TABLES_XML)
     root = tables.read(path)
@@ -595,7 +595,7 @@ def shipped_jython(parked: Collection[str] = PARKED) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """python3 -m hartlib.parked [features|dirs|jython|check|freeze --from COMMIT]: the parked features, the folders
+    """python3 -m hartlib.layout.parked [features|dirs|jython|check|freeze --from COMMIT]: the parked features, the folders
     and jython the deploy skips (one per line), the check of tables.xml against the parked file, or (once, when a
     feature is parked) the snapshot of its live elements from tables.xml at COMMIT."""
     import argparse
@@ -607,7 +607,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.what == "freeze":
         if not args.commit:
             ap.error("freeze needs --from COMMIT")
-        paths.exit_if_overridden("hartlib.parked freeze")
+        paths.exit_if_overridden("hartlib.layout.parked freeze")
         doc = freeze(args.commit)
         print(
             f"wrote {paths.rel(PARKED_XML)} from {SOURCE_PATH} at {doc.get('source')}: "
@@ -620,7 +620,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.what == "jython":
         print("\n".join(shipped_jython()))
     else:
-        from .layout import tables
+        from . import tables
 
         if not PARKED:
             print("ok: nothing parked")

@@ -9,8 +9,8 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .layout import level_devices
-from .layout.lcos_routes import lcos_route_problems, main_upper_areas
+from . import level_devices
+from .lcos_routes import lcos_route_problems, main_upper_areas
 from .railroad_facts import (
     LEVEL_NUMBERS,
     STAGING_LEVEL,
@@ -155,7 +155,7 @@ def device_row_problems(
 def master_rows(rr: Railroad) -> list[tuple[int, Mapping[str, str]]]:
     """(line, row as the master's text: MasterRow.cells) of every level's rows of the device master that a device map
     holds (hartlib.devices): not a level-less device, which is on no level's map yet."""
-    from .layout import devices
+    from . import devices
 
     return [
         (n, r.cells())
@@ -355,8 +355,8 @@ def _staging_blocks(rr: Railroad) -> list[str]:
     # block rows of the device master, their parts among them (a main or upper part is a JMRI block of its own on its OS
     # block's sensor). Each row is keyed by its block's level and id, and
     # each measured row names a row of it (ADR-039 lane L8)
-    from hartlib import block_lengths
-    from hartlib.railroad_facts import FactsError
+    from hartlib.layout import block_lengths
+    from hartlib.layout.railroad_facts import FactsError
 
     try:
         block_lengths.plan_blocks(rr.sources.block_lengths, rr.sources.devices)
@@ -414,7 +414,7 @@ def _device_map(rr: Railroad) -> list[str]:
     # a virtual name stays the generated one when the owner renames a device, so a device the
     # owner named is held to its virtual name's form only, and a field one (assignment field: a swap, ADR-028,
     # by the row's column) to none; a turnout to its ID's switch number
-    from .layout import devices
+    from . import devices
 
     field = {
         (int(level), i): r

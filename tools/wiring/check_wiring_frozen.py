@@ -15,7 +15,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import wiring  # noqa: E402
-from hartlib.railroad_facts import FactsError  # noqa: E402
+from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 
 
 def main() -> int:

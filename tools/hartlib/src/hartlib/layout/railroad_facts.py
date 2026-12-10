@@ -9,12 +9,13 @@ from functools import cached_property
 from pathlib import Path
 from collections.abc import Iterable
 
-from . import layer_files, paths
-from .layout import tables
-from .layout import level_masts
-from .core.errors import FactsError, HartlibError
-from .layout.device_rows import DEVICE_LIST, MASTER_COLUMNS, DeviceRow, MasterRow, device_list, row_cells  # noqa: F401
-from .layout.levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
+from . import layer_files
+from .. import paths
+from . import tables
+from . import level_masts
+from ..core.errors import FactsError, HartlibError
+from .device_rows import DEVICE_LIST, MASTER_COLUMNS, DeviceRow, MasterRow, device_list, row_cells  # noqa: F401
+from .levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
 
 # The fact readers kept in modules of their own; their names are this module's too, so a caller reads every fact
 # file through hartlib.railroad_facts.
@@ -72,7 +73,7 @@ from .plan_facts import (
     read_plan_overrides as read_plan_overrides,
     track_labels as track_labels,
 )
-from .layout.device_map_facts import (
+from .device_map_facts import (
     DETECTORS as DETECTORS,
     DEVICE_COLUMNS as DEVICE_COLUMNS,
     DEVICE_FACTS as DEVICE_FACTS,
@@ -123,7 +124,7 @@ class Sources:
     @classmethod
     def under(cls, data: Path = paths.LAYOUT_DATA, tables_xml: Path | None = None) -> Sources:
         """The files at their places under a data folder laid out as jmri/layouts/hart/data/ is."""
-        from .layout import devices  # devices imports this module, so the import waits for the call
+        from . import devices  # devices imports this module, so the import waits for the call
 
         s = data / "schematic"
         return cls(
@@ -183,7 +184,7 @@ STAGING_COLUMNS = ("layer", "user_name", "role", "assignment", "system_name", "j
 def read_staging_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
     """(line, row) of staging's rows of the device master in NAME_LAYERS (STAGING_COLUMNS, values stripped), in master order,
     unchecked beyond the master's own checks (read_staging_devices checks them); a turnout's cp is places.of's."""
-    from .layout import devices
+    from . import devices
     from . import places
 
     lists = places.lists_beside(path)  # a copy's turnouts take the copy's switch lists

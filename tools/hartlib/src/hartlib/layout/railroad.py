@@ -7,7 +7,7 @@
     rr.device_map.occupancy["OS Switch 101"].jmri_name   # "IS:HART:C3:B:OS101"
     problems = rr.check()                         # [Problem(invariant, message)], [] when the files agree
 
-    python3 -m hartlib.railroad check [--upto LAYER]    # tools/check.sh runs it
+    python3 -m hartlib.layout.railroad check [--upto LAYER]    # tools/check.sh runs it
 
 Some of these files are written by the panel builders (tools/schematic/build_panels.sh runs them in order), so the
 facts come in layers, in the order the pipeline makes them. A Railroad built `upto` a layer refuses (LayerError) to
@@ -40,9 +40,9 @@ from collections import Counter, defaultdict
 from functools import cached_property
 from typing import TYPE_CHECKING, Callable  # noqa: F401
 
-from .layout import level_devices, level_masts  # noqa: F401
-from . import paths  # noqa: F401
-from .layout import tables  # noqa: F401  re-exported: callers use railroad.tables
+from . import level_devices, level_masts  # noqa: F401
+from .. import paths  # noqa: F401
+from . import tables  # noqa: F401  re-exported: callers use railroad.tables
 
 # The fact readers and the invariants moved to railroad_facts and railroad_invariants; every name stays importable
 # from hartlib.railroad (`from hartlib.railroad import X`, `railroad.X`).
@@ -88,7 +88,7 @@ from .railroad_facts import (  # noqa: F401  re-exported (railroad.read_switches
     read_switches,
     read_tables,
 )
-from .layout.lcos_nodes import LcosNode, read_lcos_nodes
+from .lcos_nodes import LcosNode, read_lcos_nodes
 from .railroad_invariants import INVARIANTS, Invariant, Problem, invariant  # noqa: F401
 from .railroad_invariants import (  # noqa: F401
     _device_map,
@@ -138,7 +138,7 @@ class Railroad:
     def switch_rows(self) -> list[SwitchRow]:
         """switches.csv as read, once: the staging switches, the local switches and the hands are views of it. Its
         staging rows' names are the name store's of these sources' device master."""
-        from .layout import devices
+        from . import devices
 
         return read_switch_rows(self.sources.switches, lambda: devices.user_names(self.sources.devices))
 
@@ -246,7 +246,7 @@ def run_check(rr: Railroad, known: dict[str, str] = KNOWN) -> tuple[list[str], l
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python3 -m hartlib.railroad", description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(prog="python3 -m hartlib.layout.railroad", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="hold the fact files to every invariant (tools/check.sh)")
     c.add_argument("--upto", choices=LAYERS, default=LAYERS[-1], help="the last layer to read (default: all)")

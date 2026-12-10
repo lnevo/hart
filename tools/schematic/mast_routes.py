@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from hartlib import railroad
+from hartlib.layout import railroad
 from map_error import MapError
 from plan_bands import Band, Bands
 from plan_tracks import Joined, Leg

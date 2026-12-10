@@ -55,9 +55,10 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA
-from hartlib import hand_lists, layer_files, paths  # noqa: E402
-from hartlib import railroad_facts as rf  # noqa: E402
-from hartlib.railroad_facts import DeskArea, FactsError, station_group_rows  # noqa: E402
+from hartlib.layout import hand_lists, layer_files  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import railroad_facts as rf  # noqa: E402
+from hartlib.layout.railroad_facts import DeskArea, FactsError, station_group_rows  # noqa: E402
 
 LEVEL = "1"
 STATIONS = pd.DATA / "stations.csv"

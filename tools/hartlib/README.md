@@ -70,8 +70,10 @@ names load the same modules until the last caller has moved. `hartlib.paths` sta
 `wiring`, `wiring_rows`, `lcos_nodes`, `lcos_routes` and `head_lamps`: they read and write `wiring.csv`, Layout's
 master. The second is the device master's modules (`devices`, `device_*`) and the levels (`levels`, `level_devices`,
 `level_masts`). The third is `tables.xml`'s reader and builders (`tables`, `tables_*`) and the Store splitter
-(`store_*`). Layout already owns and publishes its modules still in `hartlib/` by path in `domains.toml`, so they
-move in later PRs without a crossing; Core keeps `root`, `paths`, `hand_tables` and `film_pace`.
+(`store_*`). The fourth is the rest: the railroad's facts and readers (`railroad*`, `fact_rows`, `plan_facts`,
+`station_facts`, `switch_rows`, `track_names`, `places`, `block_*`), the layer files, the hand lists, the parked
+features, the CATS and coordinator conventions and the names. Core keeps `root`, `paths`, `hand_tables` and
+`film_pace`; `paths` is split by owner in its own PR (D12).
 
 ### `hartlib.root`
 
@@ -162,7 +164,7 @@ Lookups (all take the root element unless noted):
 | `system_name(el)`, `user_name(el)`, `text(el, child)` | stripped names and child text |
 | `by_system_name`, `by_user_name`, `by_any_name` | dicts over any list of beans |
 | `section(root, container, tag)`, `elements(el)` | generic: all sections; children without comments |
-| `remove_child(parent, child)` | take a child out, keeping the indentation of what follows (the build's strip and `hartlib.parked`) |
+| `remove_child(parent, child)` | take a child out, keeping the indentation of what follows (the build's strip and `hartlib.layout.parked`) |
 
 ### `hartlib.layout.wiring`
 
@@ -182,7 +184,7 @@ plan key (switch_a, switch_b, parallel, half). A row names its node by its `node
 (`node:north-staging-b`); `read()` gives `w.node` the node's address and `w.node_id` the id. `hand_lists.read_mast_nodes`
 and `read_switch_nodes` read their `node` the same way (`MastNode.node`, `SwitchNode.node`: the address).
 
-### `hartlib.hand_lists`
+### `hartlib.layout.hand_lists`
 
 The one reader of each of the owner's hand lists (naming-layers step 6); each stops with `HandListError` (a
 `ValueError`) naming the file and line. `read_block_overrides(path, kinds)`: `block_overrides.csv`, every level's
@@ -210,7 +212,7 @@ values and numbers under 100 left out), so a new master adds its names with no c
 `master_files()` say which files that reads. A master that cannot be read stops with `HandTablesError` (a
 `ValueError`) naming the file.
 
-### `hartlib.drawing_keys`
+### `hartlib.layout.drawing_keys`
 
 Which device each piece of the drawing is, keyed by device ID (naming-layers step 13, builder merge step 7): the one
 reader of the device master's `trial_name` keys for every level. `read(levels, source=None, rows=None)` gives `Keys`:
@@ -222,7 +224,7 @@ merged view: the owner's, else the generated), `keys(id)`, `of(layer, role, part
 device map's masts and the CATS desks' tracks), and `cats_panel.drawn_keys` (the desks' balloon-loop halves and
 parts).
 
-### `hartlib.block_numbering`
+### `hartlib.layout.block_numbering`
 
 The main and upper blocks' JMRI numbers (naming-layers step 8, builder merge step 2). `read(path, names)`:
 `block_numbering.csv`, its ids named by `names` (default `devices.user_names()`), a `Numbering` of `numbered_as`,
@@ -239,10 +241,10 @@ a file under `jmri/layouts/hart/data/`, unless its `ALLOWED` table lists the scr
 its own output, a schematic plan input, a stamp hash, a path handed to a hartlib reader, a reader not moved yet);
 Jython inside JMRI is held to naming none but the one `JYTHON_ALLOWED` lists. `--list` prints the table.
 
-### `hartlib.railroad`
+### `hartlib.layout.railroad`
 
 The railroad's facts in one place: each fact file read once into typed objects, and the rules between the files
-checked together. `python3 -m hartlib.railroad check` (in `tools/check.sh`) runs them; `invariants` lists them.
+checked together. `python3 -m hartlib.layout.railroad check` (in `tools/check.sh`) runs them; `invariants` lists them.
 
 ```python
 rr = railroad.Railroad()                  # this checkout's files; Railroad(Sources.under(data_dir), upto=...)
@@ -264,7 +266,7 @@ stale copy of its own output: `build_device_map.py` loads `upto="inputs"`, `buil
 | `Railroad.interlockings` (every level), `level_control_points` (its main and upper rows), `local_switches`, `lcos_nodes`, `main_upper_switches` | `Interlocking`, `LocalSwitch`, `LcosNode`, `{number: MainUpperSwitch}` |
 | `Railroad.plan_overrides` | `PlanOverrides`: `data` (the whole file), `edits`, `relabel`, `helix` |
 | `Railroad.block_lengths`, `hands` | `{name: Block}` of `block_lengths.csv` (`hartlib.block_lengths.plan_blocks`: `level`, `id`, `plan_in`, `note`, and the name and `occupancy_sensor` from the device master), `{label: Hand}` |
-| `hartlib.block_lengths` | the two block length files (ADR-039 lane L8): `block_lengths.csv`, the plan length that `plan_lengths.py` writes, and `block_lengths_measured.csv`, the lengths speed matching measured (`infer_block_lengths.py`). Plan side: `plan_blocks`, `plan_lengths`, `plan_cm`, `plan_length`, `read_plan` (the drawings, mast and signal placement, the pages). Operating side: `operating_lengths`, `operating_length`, measured where there is a row, else plan (tables.xml, speed matching). `measured_lengths` gives the measured rows to the pages that print them. `tests/test_block_lengths.py` lists the readers on each side |
+| `hartlib.layout.block_lengths` | the two block length files (ADR-039 lane L8): `block_lengths.csv`, the plan length that `plan_lengths.py` writes, and `block_lengths_measured.csv`, the lengths speed matching measured (`infer_block_lengths.py`). Plan side: `plan_blocks`, `plan_lengths`, `plan_cm`, `plan_length`, `read_plan` (the drawings, mast and signal placement, the pages). Operating side: `operating_lengths`, `operating_length`, measured where there is a row, else plan (tables.xml, speed matching). `measured_lengths` gives the measured rows to the pages that print them. `tests/test_block_lengths.py` lists the readers on each side |
 | `Railroad.device_map` | `DeviceMap`: `rows` (`DeviceRow`, each with its `id` and `assignment`; `swapped` when it is field: a device swapped in by its row, whose occupancy row is held to its wired M2S sensor, naming-layers step 14), `blocks`, `occupancy` (block -> its occupancy row, its detector by ID: `det:<block id>`), `turnouts` (by the switch number of the row's ID, `turnout_switch`), `heads_by_system`, `of(layer)` |
 | `hartlib.layout.device_rows` | the device master's row as a record (railroad_facts re-exports it): `MasterRow`, any row of the merged view, and `DeviceRow`, a row with a level (`level` a `Level`). `devices.load()` and `devices.index()` give them; a reader takes the fields (`row.level` is `2`), a writer or a check on the master's text takes `row.cells()` (`{column: text}`, `"level"` as `"2"`; `row.level_cell` alone). A row is no mapping. `Switch.level` is a `Level` too |
 | `Railroad.masts` | `hartlib.level_masts.read()` rows, every level (`read_masts(path, levels=...)` gives `[Mast]`: line, level, name, blocks) |
@@ -420,9 +422,9 @@ The other jobs of the tables build are modules of their own; callers import each
   `LCC_TURNOUTS`, `INTERNAL_SENSORS`, `LOGIXNGS` and the rest), `section_key`, `TablesBuildError`, and the order a
   JMRI 5.16 Store writes beans in: `jmri_order`, `sort_group` (a block's names-only pass is a group of its own) and
   `jmri_sort()`, every section's beans by system name, so a load and Store gives the generated bytes back.
-- `hartlib.jmri_bean`: the device master's `jmri_bean` column (a device not on the layout yet): `bean_json` writes
+- `hartlib.layout.jmri_bean`: the device master's `jmri_bean` column (a device not on the layout yet): `bean_json` writes
   it, `row_beans` reads it back, `kept_beans` gives the beans to the build.
-- `hartlib.startup_logixng`: `start_logixng(root, actions)`, the LogixNG that runs the startup actions once when the
+- `hartlib.layout.startup_logixng`: `start_logixng(root, actions)`, the LogixNG that runs the startup actions once when the
   tables load (`level_devices.CLEAR_*`: its ConditionalNG, a DigitalMany with a socket per action), and
   `start_action`, as PanelPro 5.16 stores them.
 - `hartlib.layout.tables_sml`: `DISCOVERED` (`data/schematic/discovered_sml.xml`, the Signal Mast Logic and mast properties
@@ -457,7 +459,7 @@ claims an item, the JMRI version), `store_plan` (`plan()` and its records; each 
 its id) and `store_split` (choices, `new_template()`, `edited_rows()`, `verify()`, `report()`).
 `tests/test_store_split_real.py` runs the plan on Stores made from this checkout's `tables.xml` by known edits.
 
-### `hartlib.places` and `hartlib.occupancy_bindings`
+### `hartlib.layout.places` and `hartlib.occupancy_bindings`
 
 `places`: the stations of `schematic/stations.csv` by `station_id` (`st:barn`) and the control points of
 `schematic/interlockings.csv` by `cp_id` (`cp:107`). The `cp` cells of the device pair and of `masts.csv` hold these
@@ -553,17 +555,17 @@ a turnout, its feedback sensors' addresses from its `fb:<n>:N` and `fb:<n>:R` ro
 line, or the device. `tools/mqtt-mimic/qa/run_native_sml_qa.py` reads it; `--list` prints the steps and publishes
 nothing.
 
-### `hartlib.parked`
+### `hartlib.layout.parked`
 
 The features parked out of the active tables (`PARKED`: Entry/Exit, the Dispatcher System, the USS CTC machine;
 `jmri/layouts/hart/parked/README.md`). `split(root)` moves their elements out of a tables root (`build_layout_le.build`
 leaves them out of the tables it builds), `freeze(commit)` wrote the parked file `PARKED_XML` once from the live
 tables at a commit it records, `check(root, doc)` holds a tables file and the parked file to the rules, `parked_in(root)` names the parked features a tables file leaves out, and `restore`,
 `with_parked(features)` and `with_parked_file(features)` give the tables with a feature put back, for the checks of
-its data. `shipped_dirs()` and `shipped_jython()` list what the deploy leaves out; `python3 -m hartlib.parked
+its data. `shipped_dirs()` and `shipped_jython()` list what the deploy leaves out; `python3 -m hartlib.layout.parked
 features|dirs|jython|check|freeze` prints them, runs the check or writes the snapshot.
 
-### `hartlib.coordinator`
+### `hartlib.layout.coordinator`
 
 `jmri/scripts/signal_coordinator.py` loads its sibling modules (`SIBLING_MODULES`, in load order) from the jython
 folder it runs in. `sibling_modules()` reads that tuple from the script's source (it is Jython, so it is not imported)
@@ -598,17 +600,17 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.core.errors` | `HartlibError`, the base of every error hartlib raises on purpose, and `FactsError` |
 | `hartlib.layout.levels` | the levels (1 staging, 2 main, 3 upper): `parse_level`, `level_text` |
 | `hartlib.layout.level_devices` | the naming rule of the main and upper levels' virtual JMRI devices (`block_sensor`, `head_name`, `planned_note`, the startup actions' `turnout_states` and `clear_sensors`) |
-| `hartlib.railroad_facts` | the fact files read strictly into typed objects (`read_switch_rows`, `read_switches`, `read_interlockings`, `read_stations`); `hartlib.railroad` has the layers and rules |
-| `hartlib.railroad_invariants` | the rules that join the fact files, each an `Invariant` that `Railroad.check` runs |
-| `hartlib.switch_rows` | `switches.csv`'s rows read and checked, one step per concern (`railroad_facts.read_switch_rows` calls it) |
+| `hartlib.layout.railroad_facts` | the fact files read strictly into typed objects (`read_switch_rows`, `read_switches`, `read_interlockings`, `read_stations`); `hartlib.layout.railroad` has the layers and rules |
+| `hartlib.layout.railroad_invariants` | the rules that join the fact files, each an `Invariant` that `Railroad.check` runs |
+| `hartlib.layout.switch_rows` | `switches.csv`'s rows read and checked, one step per concern (`railroad_facts.read_switch_rows` calls it) |
 | `hartlib.layout.device_rows` | the device master's row as a record: `MasterRow` (any row of the merged view) and `DeviceRow` (a row with a level) |
 | `hartlib.layout.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
 | `hartlib.layout.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
 | `hartlib.layout.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
 | `hartlib.layout.device_changes` | what a write of the device master changes, by device ID (ADR-033) |
-| `hartlib.block_lengths` | each block's plan length from the AnyRail plan and the length speed matching measured; `operating_lengths` gives the build its lengths |
-| `hartlib.track_names` | the owner's track names, keyed by device ID, and how they reach the schematic plugin (ADR-033) |
-| `hartlib.layer_files` | the schematic's layer files: one file per kind, a section per sheet (`LayerFileError`) |
+| `hartlib.layout.block_lengths` | each block's plan length from the AnyRail plan and the length speed matching measured; `operating_lengths` gives the build its lengths |
+| `hartlib.layout.track_names` | the owner's track names, keyed by device ID, and how they reach the schematic plugin (ADR-033) |
+| `hartlib.layout.layer_files` | the schematic's layer files: one file per kind, a section per sheet (`LayerFileError`) |
 | `hartlib.control.jmri_profile` | edits to a JMRI profile's own files: profile.xml's Start Up list and user-interface.xml's saved panel windows |
 | `hartlib.layout.store_items`, `hartlib.layout.store_keys`, `hartlib.layout.store_plan` | the parts of `hartlib.store_split` (see its section) |
 
@@ -629,7 +631,7 @@ Each module's docstring gives its rules; these have no section above.
 - Scripts that edit tables.xml as text with regexes (`check_bean_comments.py`) keep untouched bytes by design.
   Move them only if the regex work is replaced by element edits and the output is the same.
 
-### `hartlib.names`
+### `hartlib.layout.names`
 
 The device master keeps a turnout's DCC address in its own `dcc` column; JMRI's comment carries it
 as the second group (`Node: 4 Turnout: 0 | DCC: 100 | OU: 1 Ports: 1,2`). `jmri_comment(wiring, dcc)`
@@ -637,7 +639,7 @@ builds one (`devices.comment_of(row)` gives a row's), and `split_dcc(comment)` t
 of a built comment, for the old-form device-map rows and for checks that hold tables.xml to the
 master. Read the address from the column; never regex it out of a comment.
 
-### `hartlib.cats`
+### `hartlib.layout.cats`
 
 CATS desk conventions both desk builders use: `station_plate(block)` (`OS Switch 39` -> `39`,
 `Track West Ext` -> `West`) and `mast_templates()` (mast user name -> CATS signal template, from

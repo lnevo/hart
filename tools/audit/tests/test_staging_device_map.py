@@ -84,7 +84,7 @@ class SwitchFacts(unittest.TestCase):
 
 def keys_of(rows):
     """A drawing_keys.Keys of {trial key: (layer, user name)}, each row its own device."""
-    from hartlib import drawing_keys
+    from hartlib.layout import drawing_keys
 
     ids = {ph: ("1", f"id{n}") for n, ph in enumerate(rows)}
     return drawing_keys.Keys(
@@ -458,7 +458,7 @@ class Files(unittest.TestCase):
             sdm.load(self.band, sdm.LoadOptions(device_map=self._copy(edit)[0]))
 
     def test_a_device_not_in_tables_stops(self):
-        from hartlib import railroad
+        from hartlib.layout import railroad
 
         def edit(rows):
             hit = next(r for r in rows if r["user_name"] == "Switch 1")

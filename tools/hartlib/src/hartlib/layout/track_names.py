@@ -51,8 +51,8 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import paths
-from .core.errors import FactsError, HartlibError
+from .. import paths
+from ..core.errors import FactsError, HartlibError
 
 # A plan override section and the plan graph are JSON read as is: Any is their values' type (json.loads).
 End = tuple[str, str, str]  # a plan run end: (junction, leg, end key)
@@ -139,7 +139,7 @@ def repo_inputs(data: Path) -> Path:
         if not (data / rel).exists():
             (data / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(SCHEMATIC / rel, data / rel)
-    from .layout import devices
+    from . import devices
 
     for name in (FIELD_FILE, devices.GENERATED_FILE):  # the generated names of the IDs preferences.json gives
         if not (data.parent / name).exists():
@@ -540,7 +540,7 @@ def names_by_id(
     differ for a block whose generated name changed, and none of those steps reads the keys that hold such names
     (the Layout Editor's label options); hartlib.layer_files.unnamed_preferences, which the device-master check
     runs after device-map, stops on an ID still unnamed."""
-    from .layout import devices  # devices imports railroad_facts, which imports layer_files and so this
+    from . import devices  # devices imports railroad_facts, which imports layer_files and so this
 
     want = set(ids)
     if not want:

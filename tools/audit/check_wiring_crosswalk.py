@@ -37,7 +37,7 @@ from hartlib.layout import level_masts  # noqa: E402
 from hartlib import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
-from hartlib.railroad_facts import FactsError  # noqa: E402
+from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 
 ROLE_ORDER = {"T": 0, "S": 0, "B": 1}
 SHSM_RE = re.compile(r"^IF\$shsm:[^:]+:[^(]+((?:\(IH\d+\))+)$")

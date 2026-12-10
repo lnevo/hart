@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Final, Literal, NamedTuple
 
 from . import devices
-from .. import jmri_bean
+from . import jmri_bean
 from . import tables, tables_sections
 from . import tables_build as tb
 from .store_items import (

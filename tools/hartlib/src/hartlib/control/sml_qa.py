@@ -30,7 +30,7 @@ from .. import paths
 from ..layout.device_rows import MasterRow
 from ..core.errors import HartlibError
 from ..layout.levels import STAGING
-from ..railroad_facts import FactsError, read_rows
+from ..layout.railroad_facts import FactsError, read_rows
 
 PATH = paths.LAYOUT_DATA / "native_sml_qa.csv"
 COLUMNS = ("tag", "n", "part", "device", "state", "mast", "want", "text")

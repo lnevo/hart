@@ -15,7 +15,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import device_ids  # noqa: E402
 from hartlib import paths  # noqa: E402
-from hartlib import railroad as T_railroad  # noqa: E402  the device map's columns
+from hartlib.layout import railroad as T_railroad  # noqa: E402  the device map's columns
 from le_build_fixtures import B, LEVEL_SENSORS  # noqa: E402
 
 
@@ -46,7 +46,7 @@ class FactsReaders(unittest.TestCase):
         self.addCleanup(self.lc.staging_switches.cache_clear)
 
     def test_staging_switches_are_hartlibs(self) -> None:
-        from hartlib import railroad
+        from hartlib.layout import railroad
 
         self.assertEqual(B.staging_switches(), railroad.Railroad(upto="inputs").switches)
         self.assertIs(B.staging_switches(), B.staging_switches())  # read once per run

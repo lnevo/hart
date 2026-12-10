@@ -57,8 +57,9 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices, levels  # noqa: E402
-from hartlib import hand_lists, paths, railroad, railroad_facts  # noqa: E402
-from hartlib.railroad import Leg, Switch  # noqa: E402  one definition, in hartlib.railroad
+from hartlib.layout import hand_lists, railroad, railroad_facts  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout.railroad import Leg, Switch  # noqa: E402  one definition, in hartlib.railroad
 
 DATA = paths.LAYOUT_DATA
 _SWITCH_NAME = re.compile(r"(?:DCC |FB )?Switch (\d+)(?: [NR])?")

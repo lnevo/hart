@@ -67,7 +67,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging band and its blocks
-from hartlib import block_lengths, paths, railroad  # noqa: E402
+from hartlib.layout import block_lengths, railroad  # noqa: E402
+from hartlib import paths  # noqa: E402
 
 
 def anyplan():

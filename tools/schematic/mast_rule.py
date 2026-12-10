@@ -14,7 +14,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple, NotRequired, TypedDict
 
-from hartlib import railroad
+from hartlib.layout import railroad
 from map_error import MapError
 from mast_routes import LONG_CM, reaches_signal
 from plan_bands import Band, Bands, Levels, band_level

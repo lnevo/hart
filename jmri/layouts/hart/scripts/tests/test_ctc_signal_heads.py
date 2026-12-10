@@ -18,7 +18,7 @@ SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 ROOT = hartlib.root.REPO_ROOT
 TABLES = SCRIPTS.parent / "output" / "tables.xml"
 GUI = SCRIPTS.parent / "ctc" / "GUIObjects.xml"
-from hartlib import parked  # noqa: E402
+from hartlib.layout import parked  # noqa: E402
 
 # the tables with the USS CTC machine put back while it is parked (hartlib.parked): its panel and code buttons stay
 # checked against the active masts and heads in the parked file

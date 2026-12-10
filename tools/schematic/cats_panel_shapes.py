@@ -13,7 +13,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
-from hartlib.cats import station_plate  # noqa: E402
+from hartlib.layout.cats import station_plate  # noqa: E402
 
 from cats_panel_facts import CatsPanelError, mast_type  # noqa: E402
 

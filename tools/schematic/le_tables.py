@@ -19,13 +19,14 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 from le_common import BLOCK_SYS, BuildError, DEVICE_MAP  # noqa: E402  (and hartlib on the path)
-from hartlib import block_numbering, paths  # noqa: E402
+from hartlib.layout import block_numbering  # noqa: E402
+from hartlib import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402  a row's bean name
 from hartlib.layout import level_devices  # noqa: E402  the startup LogixNG's names
 from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
-from hartlib.railroad_facts import MasterRow  # noqa: E402
+from hartlib.layout.railroad_facts import MasterRow  # noqa: E402
 
 
 # One band's names as le_names gives them ({"turnouts", "os", "blocks", "xover_blocks", "masts", ...}).

@@ -9,8 +9,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from .layout import tables
-from .layout.tables_sections import BLOCKS, MASTER_SECTIONS, BeanKey, SectionKey, TablesBuildError, sort_group
+from . import tables
+from .tables_sections import BLOCKS, MASTER_SECTIONS, BeanKey, SectionKey, TablesBuildError, sort_group
 
 #
 # A device the owner adds in PanelPro (a test turnout, a DCC accessory) has a device-master row with no level, cp or role

@@ -25,7 +25,7 @@ hartlib.root.use("ops/hart-ops/publications")
 import build_crew_json  # noqa: E402
 import crew_master  # noqa: E402
 
-from hartlib import layer_files  # noqa: E402
+from hartlib.layout import layer_files  # noqa: E402
 from hartlib.ops import map_revision  # noqa: E402
 
 PREFS = map_revision.page_prefs()  # the main_upper section of preferences.json

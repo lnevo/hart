@@ -18,7 +18,7 @@ import device_map_rows as rows  # noqa: E402
 from device_map_records import DeviceMapRow  # noqa: E402
 from map_error import MapError  # noqa: E402
 from hartlib.layout import level_devices  # noqa: E402
-from hartlib import railroad  # noqa: E402
+from hartlib.layout import railroad  # noqa: E402
 
 NOTE = level_devices.VIRTUAL_NOTE
 

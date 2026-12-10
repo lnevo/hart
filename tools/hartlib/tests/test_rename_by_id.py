@@ -32,7 +32,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from hartlib import paths, railroad  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
 hartlib.root.use("tools/schematic")
@@ -113,7 +114,7 @@ class RenameById(unittest.TestCase):
         self.assertEqual((got["switch:19"], got["det:os:19"]), ("Switch 19", "OS South 19"))
 
     def test_block_lengths_take_the_new_names_and_keep_their_lengths(self) -> None:
-        from hartlib import block_lengths
+        from hartlib.layout import block_lengths
 
         got = {
             (b.level, b.id): b for b in block_lengths.plan_blocks(self.data / "block_lengths.csv", self.files).values()
@@ -164,7 +165,7 @@ class RenameInPreferencesAndStations(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        from hartlib import track_names
+        from hartlib.layout import track_names
 
         cls.tmp = tempfile.TemporaryDirectory()
         cls.data = Path(cls.tmp.name)
@@ -193,7 +194,7 @@ class RenameInPreferencesAndStations(unittest.TestCase):
         self.assertEqual(changed, {devices.FIELD_FILE})
 
     def test_the_merged_preferences_take_the_new_names(self) -> None:
-        from hartlib import layer_files
+        from hartlib.layout import layer_files
 
         got = layer_files.merged(self.schematic, "preferences")
         labels = got["staging"]["le_labels"]
@@ -229,7 +230,7 @@ class RenameCrossoverHalf(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        from hartlib import track_names
+        from hartlib.layout import track_names
 
         cls.tmp = tempfile.TemporaryDirectory()
         cls.data = Path(cls.tmp.name)
@@ -278,7 +279,7 @@ class RenameCrossoverHalf(unittest.TestCase):
         self.assertIn(self.NEW, [r.protects for r in rows if r.id.startswith("mast:23:A-1A:")])
 
     def test_the_letter_comes_from_the_overrides_by_id(self) -> None:
-        from hartlib import hand_lists
+        from hartlib.layout import hand_lists
 
         letters = hand_lists.half_letters(self.schematic / hand_lists.OVERRIDES_NAME)
         self.assertEqual(
@@ -289,7 +290,7 @@ class RenameCrossoverHalf(unittest.TestCase):
         self.assertNotIn(self.NEW, {r["block"] for r in rows})  # a track row's OS block by its generated name
 
     def test_switch_labels_and_desk_areas_follow(self) -> None:
-        from hartlib import railroad_facts
+        from hartlib.layout import railroad_facts
 
         path = self.relabelled_switches()
         rows = [r for r in railroad.read_switch_rows(path) if r.level == 1 and r.switch == 23]
@@ -303,7 +304,7 @@ class RenameCrossoverHalf(unittest.TestCase):
 
     def test_the_desk_labels_and_plates_the_half_by_its_letter(self) -> None:
         import cats_panel
-        from hartlib import hand_lists, railroad_facts
+        from hartlib.layout import hand_lists, railroad_facts
 
         path = self.relabelled_switches()
         sw = railroad_facts.staging_switches(
@@ -318,7 +319,7 @@ class RenameCrossoverHalf(unittest.TestCase):
         self.assertEqual(cats_panel.os_plates(F), {self.NEW: "23a", "OS Switch 23b": "23b"})
 
     def test_the_staging_beans_take_the_new_name(self) -> None:
-        from hartlib import block_lengths
+        from hartlib.layout import block_lengths
         from hartlib.layout import tables_build
 
         lengths = block_lengths.operating_lengths(self.data / "block_lengths.csv", self.files)

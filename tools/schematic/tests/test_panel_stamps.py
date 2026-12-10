@@ -74,7 +74,7 @@ class DeclarationTest(unittest.TestCase):
 
     def test_the_coordinator_and_its_modules_are_code_of_every_step(self) -> None:
         # le_names.lcos_rule imports sml_lcos.py, one of these files (hartlib.coordinator.lcos_rule)
-        from hartlib import coordinator
+        from hartlib.layout import coordinator
 
         for path in coordinator.files():
             rel = path.relative_to(REPO).as_posix()

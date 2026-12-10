@@ -23,7 +23,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
 import jmri_fake as jf  # noqa: E402
 
-from hartlib import coordinator  # noqa: E402
+from hartlib.layout import coordinator  # noqa: E402
 
 SIBLINGS = coordinator.sibling_modules()
 
