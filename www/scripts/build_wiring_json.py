@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the public wiring viewer data (behind/wiring.html) from the wiring model.
 
-Reads the LCOS inventory's sheets as tools/wiring/write_inventory.py builds them in memory from the wiring model
+Reads the LCOS inventory's sheets as docs/wiring/scripts/write_inventory.py builds them in memory from the wiring model
 (the device master, hartlib.layout.wiring's wiring.csv, lcos_nodes.csv and signal_head_plan.csv), the same sheets it saves
 as LCOS_Layout_Inventory_v86.xlsx. The workbook file is an output only: this script never opens it (ADR-039). It
 writes:
@@ -46,7 +46,7 @@ ROOT = hartlib.root.REPO_ROOT
 PORTAL = ROOT / "www"
 OUT_INV = PORTAL / "data" / "wiring-inventory.json"
 OUT_REL = OUT_INV.relative_to(PORTAL).as_posix()  # its path in the site (site_views.VIEWS)
-hartlib.root.use("www/scripts", "tools/wiring")
+hartlib.root.use("www/scripts", "docs/wiring/scripts")
 import write_inventory  # noqa: E402  (the wiring model's inventory sheets; it puts hartlib on the path)
 
 # the sheets' reader; the names the tests and site_views.py take from this module are re-exported

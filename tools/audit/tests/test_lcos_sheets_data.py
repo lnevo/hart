@@ -13,7 +13,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/wiring")
+hartlib.root.use("docs/wiring/scripts")
 import lcos_head_rules as RULES  # noqa: E402
 
 DOC = json.loads((ROOT / "docs/wiring/lcos-staging-plan.json").read_text(encoding="utf-8"))

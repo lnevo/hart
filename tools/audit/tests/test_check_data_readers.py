@@ -67,11 +67,11 @@ class Scan(unittest.TestCase):
 
     def test_tests_and_hartlib_are_not_scanned(self):
         scanned = CDR.scripts()
-        self.assertIn("tools/wiring/write_inventory.py", scanned)
+        self.assertIn("docs/wiring/scripts/write_inventory.py", scanned)
         self.assertFalse([p for p in scanned if p.startswith(CDR.SKIP) or CDR.is_test(p)])
         self.assertTrue(CDR.is_test("tools/audit/tests/helpers.py"))
         self.assertTrue(CDR.is_test("jmri/scripts/test_x.py"))
-        self.assertFalse(CDR.is_test("tools/wiring/write_inventory.py"))
+        self.assertFalse(CDR.is_test("docs/wiring/scripts/write_inventory.py"))
 
     def test_the_data_files_are_every_tracked_file_there(self):
         names = CDR.data_names()
@@ -184,7 +184,7 @@ class Problems(unittest.TestCase):
         """naming-layers step 6 moved these onto hartlib; none may name a data file again."""
         for path in (
             "jmri/layouts/hart/scripts/layout_facts.py",
-            "tools/wiring/write_inventory.py",
+            "docs/wiring/scripts/write_inventory.py",
             "jmri/scripts/check_hart_phase02.py",
             "tools/schematic/mast_rule.py",
             # data review R7b moved these onto hartlib.ops.operations' readers and paths

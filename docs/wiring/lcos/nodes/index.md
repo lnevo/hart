@@ -1,6 +1,6 @@
 # LCOS Signal Manager reference
 
-One page per LCOS node that drives a signal head, each head with its ports, aligned turnout, OR aspect, block checkboxes and the aspects it lights; written by `tools/wiring/build_lcos_node_pages.py` from the live data.
+One page per LCOS node that drives a signal head, each head with its ports, aligned turnout, OR aspect, block checkboxes and the aspects it lights; written by `docs/wiring/scripts/build_lcos_node_pages.py` from the live data.
 
 | Node | Heads | Wired | Masts |
 |---|---|---|---|

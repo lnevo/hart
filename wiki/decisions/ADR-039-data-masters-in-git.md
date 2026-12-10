@@ -17,9 +17,9 @@ The gaps are about kinds of record, not files. A review on 2026-11-25 found:
 - **Industries and spots** are keyed by name. `spot_assignments.csv`, `HART_Spot_Waybills.csv` and `www/data/industries.json` each spell the industry out, and STS and Operations Pro keep their own lists.
 - **Blocks** are referred to by public name in `cats/data/occupancy_bindings.csv`, though public names change (ADR-005) and `block_lengths.csv` has a block `id`.
 - **Trains** (`cats/data/hart_trains.csv`) have no writer in the pipeline map, and no key is defined for them.
-- **Wiring.** `LCOS_Layout_Inventory_v86.xlsx` is already an output, written from scratch by `tools/wiring/write_inventory.py`. But scripts still read spreadsheets as input:
+- **Wiring.** `LCOS_Layout_Inventory_v86.xlsx` is already an output, written from scratch by `docs/wiring/scripts/write_inventory.py`. But scripts still read spreadsheets as input:
   - `www/scripts/build_wiring_json.py` builds `wiring-inventory.json` from v86.
-  - `tools/wiring/create_wiring_schematic_ppt.py` builds `Wiring_Schematic.pptx` from v86.
+  - `docs/wiring/scripts/create_wiring_schematic_ppt.py` builds `Wiring_Schematic.pptx` from v86.
 
 ## Decision
 

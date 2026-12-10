@@ -22,7 +22,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-WIRING = ROOT / "tools/wiring"
+WIRING = ROOT / "docs/wiring/scripts"
 SCRIPT = WIRING / "create_wiring_schematic_ppt.py"
 HAS_PPTX = importlib.util.find_spec("pptx") is not None
 
@@ -46,7 +46,7 @@ class ReadsTheModel(unittest.TestCase):
         patcher = mock.patch.object(sys, "path", list(sys.path))
         patcher.start()
         self.addCleanup(patcher.stop)
-        hartlib.root.use("tools/wiring")
+        hartlib.root.use("docs/wiring/scripts")
         import write_inventory
 
         ids = [
@@ -129,7 +129,7 @@ class Steps(unittest.TestCase):
         patcher = mock.patch.object(sys, "path", list(sys.path))
         patcher.start()
         cls.addClassCleanup(patcher.stop)
-        hartlib.root.use("tools/wiring")
+        hartlib.root.use("docs/wiring/scripts")
         spec = importlib.util.spec_from_file_location("wiring_deck", SCRIPT)
         assert spec is not None and spec.loader is not None
         cls.D = sys.modules["wiring_deck"] = importlib.util.module_from_spec(spec)

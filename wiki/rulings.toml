@@ -389,7 +389,7 @@ id = "R35"
 date = "2026-12-03"
 kind = "owner"
 text = "LCOS follows its own standard (ruling 15): the picking switch picks the head, Normal lights the top head and Reverse the bottom, and JMRI stays stock."
-scope = "tools/wiring/**"
+scope = "docs/wiring/scripts/**"
 enforcer = ["test:tools/audit/tests/test_lcos_standard.py::SyntheticTest::test_picking_switch_splits_the_heads"]
 motive = "owner"
 gap = "wiki/projects/lcos-standard-build.md holds the full text until it moves to an ADR"
@@ -399,7 +399,7 @@ id = "R36"
 date = "2026-12-03"
 kind = "owner"
 text = "An LCOS node has 8 remote block slots shared by every head on it, filled required Stop, then required Approach, then optional, closest first (ruling 16)."
-scope = "tools/wiring/**"
+scope = "docs/wiring/scripts/**"
 enforcer = ["test:tools/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_required_within_eight_is_ruling_16"]
 motive = "owner"
 
@@ -408,7 +408,7 @@ id = "R37"
 date = "2026-12-03"
 kind = "owner"
 text = "Past 8 remote slots a node drops optional blocks, then next-signal Approach blocks, farthest first, and only a required block past 8 is an error (ruling 17)."
-scope = "tools/wiring/**"
+scope = "docs/wiring/scripts/**"
 enforcer = ["test:tools/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_over_eight_drops_optional_then_a_next_and_caps_the_head"]
 motive = "owner"
 
@@ -417,7 +417,7 @@ id = "R38"
 date = "2026-12-04"
 kind = "owner"
 text = "Signals stay on a node in their switch's zone, and when a node is full whole switches move within the zone (ruling 19)."
-scope = "tools/wiring/**"
+scope = "docs/wiring/scripts/**"
 enforcer = ["test:tools/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_moves_whole_masts_within_the_zone_fewest_first"]
 motive = "owner"
 

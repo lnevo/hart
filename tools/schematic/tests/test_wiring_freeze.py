@@ -15,7 +15,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/schematic", "tools/wiring")
+hartlib.root.use("tools/schematic", "docs/wiring/scripts")
 import build_device_map as bdm  # noqa: E402
 import freeze_wiring as fw  # noqa: E402
 from unittest import mock  # noqa: E402

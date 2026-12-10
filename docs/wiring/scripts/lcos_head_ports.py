@@ -10,7 +10,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
-hartlib.root.use("tools/wiring")
+hartlib.root.use("docs/wiring/scripts")
 from build_lcos_signal_manager_plan import port_index  # noqa: E402
 
 if TYPE_CHECKING:

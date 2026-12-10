@@ -18,7 +18,7 @@ import hartlib.root  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("build_lcos_node_pages", ROOT / "tools/wiring/build_lcos_node_pages.py")
+SPEC = importlib.util.spec_from_file_location("build_lcos_node_pages", ROOT / "docs/wiring/scripts/build_lcos_node_pages.py")
 assert SPEC is not None and SPEC.loader is not None
 NS = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = NS  # its dataclasses look their module up while the module loads
@@ -216,7 +216,7 @@ class Pages(unittest.TestCase):
         committed = {p.name: p.read_text(encoding="utf-8") for p in NS.OUT.glob("*.md")}
         self.assertEqual(sorted(committed), sorted(self.pages))
         for name, text in self.pages.items():
-            self.assertEqual(committed[name], text, f"{name}: run python3 tools/wiring/build_lcos_node_pages.py")
+            self.assertEqual(committed[name], text, f"{name}: run python3 docs/wiring/scripts/build_lcos_node_pages.py")
 
     def section(self, page: str, head: str) -> str:
         return self.pages[page].split(f"### {head}\n", 1)[1].split("\n### ", 1)[0]

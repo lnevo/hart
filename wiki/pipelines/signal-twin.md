@@ -19,7 +19,7 @@ make twin-smoke  # about 3 minutes: every clear and conflict case, one occupied 
 
 Either run exits 1 when a case fails. JMRI 5.16 can throw a `ConcurrentModificationException` in `LayoutBlock.getNextPacketID` while it builds layout-block routing at start (`jmri.log`). The routing then stops early, and many pairs fail with "JMRI resolved no protected block" before any case runs (smoke run of 2026-12-09, 144 pairs). That is JMRI's start-up, not the signals: run again.
 
-After a run, `make sml-snapshot RUN=.cache/hart/twin/<date-time>` stores its resolved pairs and clear-case aspects in `jmri/layouts/hart/data/schematic/sml_resolved.json` (`tools/wiring/sml_snapshot.py`), the source of the LCOS mast sheets (`tools/wiring/lcos_head_rules.py`, [project](../../archive/history/wiki/projects/lcos-mast-sheets.md)); `sml_snapshot.py --check` fails when masts.csv has a mast added, removed or renamed since.
+After a run, `make sml-snapshot RUN=.cache/hart/twin/<date-time>` stores its resolved pairs and clear-case aspects in `jmri/layouts/hart/data/schematic/sml_resolved.json` (`docs/wiring/scripts/sml_snapshot.py`), the source of the LCOS mast sheets (`docs/wiring/scripts/lcos_head_rules.py`, [project](../../archive/history/wiki/projects/lcos-mast-sheets.md)); `sml_snapshot.py --check` fails when masts.csv has a mast added, removed or renamed since.
 
 Leave the twin's PanelPro window open while it runs: closing it ends the run. `scenarios.py --only "Mast 4RA"` or `--limit 5` runs a few pairs by hand.
 

@@ -163,7 +163,7 @@ timings:  ## Summarize the local step-timings log (make panels, check.sh) into d
 	python3 tools/pipeline/timings.py summarize
 
 wiring-freeze:  ## Freeze a main or upper control point's wiring into wiring.csv once it is wired: make wiring-freeze CP="CP 107"
-	python3 tools/wiring/freeze_wiring.py --cp "$(CP)"
+	python3 tools/schematic/freeze_wiring.py --cp "$(CP)"
 	python3 tools/schematic/build_device_map.py --check
 
 desks:  ## Rebuild the CATS desks (generated from the schematic)
@@ -197,7 +197,7 @@ twin-smoke:  ## The signal twin's smoke run, by hand before handing over a twin-
 .PHONY: sml-snapshot
 sml-snapshot:  ## Store a twin run's resolved SML in jmri/layouts/hart/data/schematic/sml_resolved.json, the LCOS mast sheets' source: make sml-snapshot RUN=.cache/hart/twin/<date-time>
 	@test -n "$(RUN)" || { echo 'make sml-snapshot: set RUN=<twin run folder>' >&2; exit 2; }
-	@python3 tools/wiring/sml_snapshot.py extract "$(RUN)"
+	@python3 docs/wiring/scripts/sml_snapshot.py extract "$(RUN)"
 
 docs-index:  ## Rebuild docs/INDEX.md
 	python3 tools/ops/build_docs_index.py

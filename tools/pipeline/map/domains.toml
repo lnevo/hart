@@ -75,7 +75,6 @@ paths = [
     "docs/jmri/**",
     "docs/parked/**",
     "docs/wiring/**",
-    "tools/wiring/**",
 ]
 publishes = [
     "docs/wiring",
@@ -142,7 +141,7 @@ paths = [
     "tools/ctc_history/**",
     "tools/ops/check_fleet_gallery.py",
 ]
-publishes = ["www/data/briefing.json"]
+publishes = ["www/data/briefing.json", "www/assets/behind/lcos-node-grid.svg"]
 
 [[domain]]
 id = "extras"

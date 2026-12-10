@@ -49,7 +49,7 @@ The automatic grader gives 3.499 over 169,221 lines with vendored code left out.
 | CQ-L5b | 28 more files in those folders | tool-fixer (Opus) | #1899 | 3.392 → 3.822 |
 | CQ-L7 | `.claude/hooks` (guards; same decisions on 280k sample inputs) | process-engineer (Opus) | #1907 | 2.974 → 3.834 |
 | CQ-L8 | `tools/agent/worktrees.py`, `land.py` | process-engineer (Opus) | #1916 | 2.004 → 3.761 |
-| CQ-L9 | `tools/wiring/write_inventory.py`, `tools/ops/check_json.py` | tool-fixer (Opus) | #1915 | 2.812 → 3.845 |
+| CQ-L9 | `docs/wiring/scripts/write_inventory.py`, `tools/ops/check_json.py` | tool-fixer (Opus) | #1915 | 2.812 → 3.845 |
 | CQ-L6 | Rescore of the code card, the 12-07 method | hart-24 | #1925 | card B+ 3.44 → A- 3.714 |
 
 ## Result
@@ -64,6 +64,6 @@ Left:
 ## Files each lane leaves alone
 
 Open work elsewhere owns these until it lands:
-- data-phase2 (hart-0a): `tools/pipeline/map/ops.toml`, `tools/audit/tests/test_check_data.py`, `tools/ops/check_data.py`, `tools/ops/check_json.py`, `tools/audit/check_hand_tables.py`, `tools/wiring/freeze_wiring.py`, `tools/wiring/write_inventory.py`, `tools/hartlib/src/hartlib/layer_files.py`, `railroad_facts.py`, `wiring.py`, `hand_lists.py`, `tools/schematic/device_map_nodes.py`, `device_map_inputs.py`, `build_device_map.py`, `tools/hosts/gitignored_data_status.py`.
+- data-phase2 (hart-0a): `tools/pipeline/map/ops.toml`, `tools/audit/tests/test_check_data.py`, `tools/ops/check_data.py`, `tools/ops/check_json.py`, `tools/audit/check_hand_tables.py`, `tools/schematic/freeze_wiring.py`, `docs/wiring/scripts/write_inventory.py`, `tools/hartlib/src/hartlib/layer_files.py`, `railroad_facts.py`, `wiring.py`, `hand_lists.py`, `tools/schematic/device_map_nodes.py`, `device_map_inputs.py`, `build_device_map.py`, `tools/hosts/gitignored_data_status.py`.
 - ax-uplift (hart-77): `tools/agent/land.py` and the helpers only it calls, `agent_outcomes.py`, `friction.py`, `worktrees.py`, `worktree_batch.py`, `.claude/hooks/**`, `.claude/skills/{coordinate,dashboard,deploy}/**`, `.claude/workflows/rescore.js`.
 - Every lane: `Makefile`, `tools/pipeline/checks.toml`, `tools/check.sh`, `wiki/home.md`.
