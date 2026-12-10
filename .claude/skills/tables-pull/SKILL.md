@@ -40,6 +40,6 @@ For a memory or clock change, use `tools/schematic/template_edit.py` instead of 
 ## Sources
 
 - `tools/ops/pull_tables.sh`, `tools/ops/pull_tables_pi.sh`, `tools/hosts/pi/tables_base.sh`, the `tables-pull` and `tables-pull-pi` targets in `Makefile`
-- `tools/schematic/split_store.py`, `tools/hartlib/src/hartlib/store_split.py`
+- `tools/schematic/split_store.py`, `tools/hartlib/src/hartlib/layout/store_split.py`
 - `wiki/decisions/ADR-008-tables-ownership.md`, `wiki/decisions/ADR-014-jmri-user-files.md`, `wiki/decisions/ADR-029-tables-xml-is-an-output.md`
 - `tools/hosts/sync_hart_package.sh` (`install_tables_local`), `tools/hosts/profile_tables_guard.sh` (`hart_split_shas`)

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar, cast
 
-from hartlib import tables as hart_tables
+from hartlib.layout import tables as hart_tables
 
 T = TypeVar("T")
 

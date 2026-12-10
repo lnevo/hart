@@ -16,7 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py"
-from hartlib import tables  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location("reconcile_dispatcher_stations", SCRIPT)
 assert SPEC and SPEC.loader

@@ -18,7 +18,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import paths, tables_build  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import tables_build  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
 from check_bean_comments import refresh_comments  # noqa: E402

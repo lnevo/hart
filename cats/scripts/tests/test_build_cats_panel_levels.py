@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from unittest import mock
 
 from cats_bindings_fixture import B, block, facts, node, plugin_cats, strand
-import cats_panel_facts  # noqa: E402  template_by_type looks appearance_templates up here
+import cats_panel_facts
 
 
 def level_band():
@@ -438,7 +438,8 @@ class CommittedMainAndUpper(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from hartlib import paths, tables
+        from hartlib import paths
+        from hartlib.layout import tables
 
         root = tables.read(paths.REPO_TABLES_XML)
         cls.turnouts = {tables.system_name(t): tables.user_name(t) for t in tables.turnouts(root)}

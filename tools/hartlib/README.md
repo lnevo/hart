@@ -69,7 +69,8 @@ names load the same modules until the last caller has moved. `hartlib.paths` sta
 `hartlib.layout` holds Layout's modules (ADR-044, amended 2026-12-09: four subpackages). The first cluster is
 `wiring`, `wiring_rows`, `lcos_nodes`, `lcos_routes` and `head_lamps`: they read and write `wiring.csv`, Layout's
 master. The second is the device master's modules (`devices`, `device_*`) and the levels (`levels`, `level_devices`,
-`level_masts`). Layout already owns and publishes its modules still in `hartlib/` by path in `domains.toml`, so they
+`level_masts`). The third is `tables.xml`'s reader and builders (`tables`, `tables_*`) and the Store splitter
+(`store_*`). Layout already owns and publishes its modules still in `hartlib/` by path in `domains.toml`, so they
 move in later PRs without a crossing; Core keeps `root`, `paths`, `hand_tables` and `film_pace`.
 
 ### `hartlib.root`
@@ -123,7 +124,7 @@ are in `archive/code/jmri-scripts/`.
 
 `HART_TABLES=<file>` (checks only) points `TABLES_XML` at another tables file, such as the Layout Editor cut-over candidate: `HART_TABLES=<file> tools/check.sh` runs every table check against it, and the unit tests still read the checkout's file. The file must exist and lie outside `~/JMRI_UserFiles`. Nothing is written while it is set: `Tables.save` refuses the checkout's tables.xml, the override and anything in the profile, every other script that writes tables, the profile or an output derived from the tables calls `paths.exit_if_overridden(name)` first, and the deploy and PanelPro wrappers stop through `refuse_hart_tables` in `tools/hosts/profile_tables_guard.sh`.
 
-### `hartlib.tables`
+### `hartlib.layout.tables`
 
 ```python
 doc = tables.load()            # this checkout's tables.xml, or load(path)
@@ -388,7 +389,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   (`device_map_rows.bean_cells`); staging rows leave them empty, their comment is `tables_build.bean_comment`'s.
   `tables_build.master_beans` reads both.
 
-### `hartlib.tables_build`
+### `hartlib.layout.tables_build`
 
 `tables.xml` is an output (ADR-029, R9c): `tools/schematic/build_tables.py` writes it, and `--check` (in
 `tools/check.sh` and `make panels`) fails on any difference. This module holds its parts that come from no drawing:
@@ -440,7 +441,7 @@ The other jobs of the tables build are modules of their own; callers import each
 
 Errors are `TablesBuildError`, naming the file, section or row.
 
-### `hartlib.store_split`
+### `hartlib.layout.store_split`
 
 The split of a pulled PanelPro Store back into the sources (R9d; `tools/schematic/split_store.py` runs it). It
 compares the base (what the host had before the session), the repo's generated `tables.xml` and the Store, all
@@ -609,7 +610,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.track_names` | the owner's track names, keyed by device ID, and how they reach the schematic plugin (ADR-033) |
 | `hartlib.layer_files` | the schematic's layer files: one file per kind, a section per sheet (`LayerFileError`) |
 | `hartlib.control.jmri_profile` | edits to a JMRI profile's own files: profile.xml's Start Up list and user-interface.xml's saved panel windows |
-| `hartlib.store_items`, `hartlib.store_keys`, `hartlib.store_plan` | the parts of `hartlib.store_split` (see its section) |
+| `hartlib.layout.store_items`, `hartlib.store_keys`, `hartlib.store_plan` | the parts of `hartlib.store_split` (see its section) |
 
 ## The tables.xml traps the lookups exist for
 

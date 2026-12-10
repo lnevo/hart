@@ -229,7 +229,7 @@ def main() -> int:
         updated = ensure_columns(path.read_text(encoding="utf-8"))
         print("%s: columns ready" % path.relative_to(ROOT))
         if write:
-            from hartlib import tables_build
+            from hartlib.layout import tables_build
 
             try:
                 tables_build.refuse_generated(path, Path(__file__).name)

@@ -11,7 +11,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import level_devices  # noqa: E402
-from hartlib import paths, tables, tables_build as tb, startup_logixng, tables_sections as ts, tables_sml  # noqa: E402
+from hartlib import paths, startup_logixng  # noqa: E402
+from hartlib.layout import tables, tables_build as tb, tables_sections as ts, tables_sml  # noqa: E402
 from tables_build_fixtures import LENGTHS, STORE, blank, rows  # noqa: E402
 
 

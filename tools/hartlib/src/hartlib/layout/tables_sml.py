@@ -11,7 +11,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import paths, tables
+from .. import paths
+from . import tables
 from .tables_sections import TablesBuildError, sub
 
 DISCOVERED = paths.LAYOUT_DATA / "schematic" / "discovered_sml.xml"
@@ -141,8 +142,8 @@ def digicon_masts(root: ET.Element, wiring: Path = paths.WIRING) -> set[str]:
     """The masts signal_coordinator.py takes over: with a wired head in wiring.csv (hartlib.wiring.digicon_rows) and
     standing on wired LCOS heads (IH and digits) in `root`. A mast wiring.csv names that is on internal heads is never
     taken over."""
-    from .layout import wiring as wiring_source  # here, not at the top: wiring imports railroad_facts
-    from .railroad_facts import FactsError
+    from . import wiring as wiring_source  # here, not at the top: wiring imports railroad_facts
+    from ..railroad_facts import FactsError
 
     try:
         planned = {r["mast_user_name"] for r in wiring_source.digicon_rows(wiring)}

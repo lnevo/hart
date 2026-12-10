@@ -10,7 +10,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib.layout import devices  # noqa: E402
-from hartlib import names, paths, tables  # noqa: E402
+from hartlib import names, paths  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 
 class CommentTest(unittest.TestCase):

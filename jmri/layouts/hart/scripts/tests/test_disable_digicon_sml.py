@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = ROOT / "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py"
 NEW_TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
-from hartlib import tables, tables_sml as sml  # noqa: E402
+from hartlib.layout import tables, tables_sml as sml  # noqa: E402
 
 
 def load():

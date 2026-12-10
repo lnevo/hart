@@ -47,6 +47,16 @@ MOVED = {
     "hartlib.levels": "hartlib.layout.levels",
     "hartlib.level_devices": "hartlib.layout.level_devices",
     "hartlib.level_masts": "hartlib.layout.level_masts",
+    "hartlib.tables": "hartlib.layout.tables",
+    "hartlib.tables_build": "hartlib.layout.tables_build",
+    "hartlib.tables_normal": "hartlib.layout.tables_normal",
+    "hartlib.tables_roundtrip": "hartlib.layout.tables_roundtrip",
+    "hartlib.tables_sections": "hartlib.layout.tables_sections",
+    "hartlib.tables_sml": "hartlib.layout.tables_sml",
+    "hartlib.store_items": "hartlib.layout.store_items",
+    "hartlib.store_keys": "hartlib.layout.store_keys",
+    "hartlib.store_plan": "hartlib.layout.store_plan",
+    "hartlib.store_split": "hartlib.layout.store_split",
 }
 
 

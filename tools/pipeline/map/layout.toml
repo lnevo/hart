@@ -934,22 +934,22 @@ links = [
 ]
 
 [[node]]
-id = "tools/hartlib/src/hartlib/store_split.py"
+id = "tools/hartlib/src/hartlib/layout/store_split.py"
 label = "hartlib store_split.py"
 kind = "generator"
 status = "live"
-path = "tools/hartlib/src/hartlib/store_split.py"
+path = "tools/hartlib/src/hartlib/layout/store_split.py"
 desc = "Library for the split: classifies items kept, clash, device, dropped; verifies the rebuild."
 links = [
   { to = "tools/schematic/split_store.py", label = "library" },
 ]
 
 [[node]]
-id = "tools/hartlib/src/hartlib/tables_build.py"
+id = "tools/hartlib/src/hartlib/layout/tables_build.py"
 label = "hartlib tables_build.py"
 kind = "generator"
 status = "live"
-path = "tools/hartlib/src/hartlib/tables_build.py"
+path = "tools/hartlib/src/hartlib/layout/tables_build.py"
 desc = "Library used by build_tables: fixed envelope, every level's beans from the device master (devices_generated.csv and devices_field.csv) and the startup LogixNG from its start column, block lengths, comments from wiring or bean_comment, SML merge."
 links = [
   { to = "tools/schematic/build_tables.py", label = "library" },
@@ -957,11 +957,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/hartlib/src/hartlib/tables_roundtrip.py"
+id = "tools/hartlib/src/hartlib/layout/tables_roundtrip.py"
 label = "hartlib tables_roundtrip.py"
 kind = "generator"
 status = "live"
-path = "tools/hartlib/src/hartlib/tables_roundtrip.py"
+path = "tools/hartlib/src/hartlib/layout/tables_roundtrip.py"
 desc = "The PanelPro round trip (ADR-029 gate 2): a Store of the generated tables.xml and the generated file compared as bytes once both are normalised, and every staging block given a derived path."
 links = [
   { to = "tools/hosts/run_panelpro_roundtrip.sh", label = "tables_roundtrip roundtrip" },

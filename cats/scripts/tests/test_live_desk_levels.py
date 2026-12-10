@@ -21,7 +21,7 @@ ROOT = root.REPO_ROOT
 root.use("cats/scripts")
 
 from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
-from hartlib import tables_build  # noqa: E402
+from hartlib.layout import tables_build  # noqa: E402
 
 LEVEL_MASTS = level_masts.visible_names(levels=(2, 3))  # the hidden virtual masts are never drawn
 BINDINGS = ROOT / "cats/panels/HART_CTC.bindings.json"

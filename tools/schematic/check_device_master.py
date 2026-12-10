@@ -68,7 +68,8 @@ import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  the plugin cache
 import staging_device_map as sdm  # noqa: E402  staging's rows, band and mast files
 from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
-from hartlib import layer_files, paths, railroad, railroad_invariants, tables  # noqa: E402
+from hartlib import layer_files, paths, railroad, railroad_invariants  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import lcos_routes  # noqa: E402
 
 DEVICE_MAP = sdm.DEVICE_MAP

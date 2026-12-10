@@ -17,7 +17,7 @@ import hartlib.core  # noqa: E402
 import hartlib.core.errors  # noqa: E402
 import hartlib.core.files  # noqa: E402
 import hartlib.root  # noqa: E402
-from hartlib import store_items  # noqa: E402
+from hartlib.layout import store_items  # noqa: E402
 
 CORE = Path(hartlib.core.__file__).parent
 SRC = CORE.parent.parent

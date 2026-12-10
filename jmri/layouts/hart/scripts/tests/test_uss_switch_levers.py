@@ -181,7 +181,7 @@ class RebuildMatchesStoreTest(unittest.TestCase):
             tmp = Path(tmp)
             t, g = tmp / "tables.xml", tmp / "GUIObjects.xml"
             if "uss" in parked.PARKED:  # the USS panel is in the parked file: rebuild it in an unparked view
-                from hartlib import tables as hl_tables
+                from hartlib.layout import tables as hl_tables
 
                 hl_tables.Tables(root=uss_view()).save(t)
             else:

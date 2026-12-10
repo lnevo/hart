@@ -19,8 +19,8 @@ from hartlib import (  # noqa: E402
     railroad,
     railroad_facts,
     railroad_invariants,
-    tables_build,
 )
+from hartlib.layout import tables_build  # noqa: E402
 from hartlib.layout import device_rows, devices  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 

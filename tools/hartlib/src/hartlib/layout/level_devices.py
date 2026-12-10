@@ -224,7 +224,7 @@ def field_detected(root: ET.Element) -> dict[str, str]:
     run_panelpro_smoke_test.sh, which reads the tables.xml it loads, so it holds such a block to that sensor and every
     other one to its virtual sensor. A block with no occupancy sensor is not here. ValueError on a block whose
     occupancy sensor names no sensor bean of the tables."""
-    from .. import tables  # here: tables is the reader of a whole file, this module the naming rule
+    from . import tables  # here: tables is the reader of a whole file, this module the naming rule
 
     sensors = tables.by_any_name(tables.sensors(root))
     out = {}
@@ -247,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     per main or upper block on a field sensor (field_detected), for run_panelpro_smoke_test.sh."""
     import argparse
     import sys
-    from .. import tables
+    from . import tables
 
     ap = argparse.ArgumentParser(prog="python3 -m hartlib.level_devices")
     ap.add_argument("what", choices=("field-detected",))

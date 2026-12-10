@@ -261,7 +261,7 @@ class CommittedTest(unittest.TestCase):
     def test_the_committed_file(self):
         """One row per visible main or upper mast in the released tables (44 since the 2026-11-19 plan), by system
         name, and the virtual masts (24 since 2026-11-20); staging's 30 in the same file."""
-        from hartlib import tables
+        from hartlib.layout import tables
 
         rows = L.read(levels=(2, 3))
         visible = [r for r in rows if not L.is_level_virtual(r["system_name"])]

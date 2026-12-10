@@ -17,7 +17,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import device_map_rows as DR  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from hartlib import tables_build as tb  # noqa: E402
+from hartlib.layout import tables_build as tb  # noqa: E402
 
 V = "IH:HART:C3:"
 

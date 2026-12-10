@@ -13,7 +13,8 @@ from pathlib import Path
 
 from audit_panel_base import Audit, first_items, text
 from hartlib.layout import devices, levels
-from hartlib import occupancy_bindings, railroad_facts, tables
+from hartlib import occupancy_bindings, railroad_facts
+from hartlib.layout import tables
 from lcc_turnout_contract import contract_violations
 
 # Packed MQTT 467–469 are not JMRI beans. Do not create them in tables.xml.

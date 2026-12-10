@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 from hartlib.layout import devices, level_devices, level_masts
-from hartlib import paths, tables_build
-from hartlib import tables as hart_tables
+from hartlib import paths
+from hartlib.layout import tables_build
+from hartlib.layout import tables as hart_tables
 from layout_facts_base import ADDED_LEVELS, CLOSED, DEVICE_MAP, MASTS, PLAIN_TURNOUTS, Cells, Report, facts, trace
 from layout_facts_tables import Tables, desk_leg
 from layout_facts_xml import LayoutFactsError, desk_root, need, trackplan

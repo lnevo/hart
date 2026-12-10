@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from . import tables
-from .core.errors import HartlibError
+from ..core.errors import HartlibError
 
 
 class TablesBuildError(HartlibError, ValueError):

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from hartlib.layout import devices, level_masts
 from hartlib import parked, railroad
-from hartlib import tables as hart_tables
+from hartlib.layout import tables as hart_tables
 from layout_facts_base import ADDED_LEVELS, MASTS, STAGING_LEVELS, Report, facts
 from layout_facts_desks import desk_mast_blocks
 from layout_facts_tables import Tables

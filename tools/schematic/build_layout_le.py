@@ -86,7 +86,8 @@ hartlib.root.use("tools/schematic")
 import panel_items  # noqa: E402  the panel's fixed items and attributes (panel_items.json)
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging device map
-from hartlib import parked, paths, tables, tables_build  # noqa: E402
+from hartlib import parked, paths  # noqa: E402
+from hartlib.layout import tables, tables_build  # noqa: E402
 
 # The build's parts: their names are re-exported below, so callers and tests read them here. Patch a name in the module that calls it (le_names.placeholder_names).
 from le_common import (  # noqa: E402,F401  re-exported: callers and tests read them here

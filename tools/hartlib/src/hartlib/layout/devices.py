@@ -340,7 +340,8 @@ def read_dictionary(path: Path) -> dict[str, str]:
 def _unplaced_problems(r: Mapping[str, str]) -> list[str]:
     """What a level-less row breaks: it carries its beans (jmri_bean), is a field device by its own system name, and
     has no cp, role, writer or other level's facts."""
-    from .. import jmri_bean, tables, tables_sections  # jmri_bean reads this module's rows
+    from .. import jmri_bean  # jmri_bean reads this module's rows
+    from . import tables, tables_sections
 
     bad = []
     if not r["jmri_bean"]:
