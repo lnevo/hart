@@ -40,7 +40,7 @@ from collections import Counter, defaultdict
 from functools import cached_property
 from typing import TYPE_CHECKING, Callable  # noqa: F401
 
-from .layout import level_devices, level_masts  # noqa: F401  re-exported: callers use railroad.tables
+from .layout import level_devices, level_masts  # noqa: F401
 from . import paths, tables  # noqa: F401  re-exported: callers use railroad.tables
 
 # The fact readers and the invariants moved to railroad_facts and railroad_invariants; every name stays importable

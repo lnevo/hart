@@ -40,7 +40,7 @@ Phases 2 and 3 start only on the owner's go, through the coordinator. Phase 1's 
 ## Next
 
 - W3 layout cluster (b), the device master and level modules: in review. Flat Layout modules left: 31.
-- W3 after (a): layout clusters (b) device modules, (c) tables and store, (d) railroad and the rest; then the `paths` split (D12); then shim removal. Layout owns and publishes its flat modules by path until they move; each cluster deletes its lines and states the count left. Deferred to the shim-removal PR: render_le_geometry.py and render_le_layout.py still on hartlib.errors (needs a Mac re-render of the HART_le_schematic.png stamp), and repo_guide_page.py keyed by stem (changes the published guide page).
+- W3 after (a): layout clusters (b) device modules, (c) tables and store, (d) railroad and the rest; then the `paths` split (D12); then shim removal. Layout owns and publishes its flat modules by path until they move; each cluster deletes its lines and states the count left. Deferred to the shim-removal PR: the finder's `python3 -m <old name>` alias (`_OldNames.get_code`, cluster b); render_le_geometry.py and render_le_layout.py still on hartlib.errors (needs a Mac re-render of the HART_le_schematic.png stamp), and repo_guide_page.py keyed by stem (changes the published guide page).
 - W4 question: operations.py (Ops) reads jmri/layouts/hart/operations (Layout's Operations Pro folder). That crossing stays in the baseline until W4 moves or publishes that folder.
 - The three checks W2 folded in stay. Removing any of them needs the owner.
 

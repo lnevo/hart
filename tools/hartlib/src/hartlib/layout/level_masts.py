@@ -511,8 +511,8 @@ def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequen
 
 def name_report() -> tuple[str, list[NameBreak], tuple[int, int]]:
     """The report as the data stands, its breaks, and how many masts and retired masts it checked."""
-    from . import devices  # both import this module
-    from .. import hand_lists  # both import this module
+    from . import devices  # devices and hand_lists both import this module
+    from .. import hand_lists
 
     masts = [r for r in devices.load() if r.layer == "mast"]
     rows = [

@@ -27,9 +27,8 @@ import build_device_map as bdm  # noqa: E402
 import device_map_inputs as inputs  # noqa: E402
 import device_map_schematic as schematic  # noqa: E402
 import device_map_staging as staging  # noqa: E402
-from hartlib.layout import devices  # noqa: E402
 from hartlib import railroad  # noqa: E402
-from hartlib.layout import wiring  # noqa: E402
+from hartlib.layout import devices, wiring  # noqa: E402
 
 WIRING_HEAD = ",".join(wiring.COLUMNS) + "\n"
 STATIONS_HEAD = "level,station,switches,tracks,desk_code,desk_plate,notes\n"

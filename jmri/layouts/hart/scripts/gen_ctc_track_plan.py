@@ -30,7 +30,7 @@ hl_root.use("jmri/layouts/hart/scripts")
 import ctc_plan_edit  # noqa: E402
 import ctc_plan_icons  # noqa: E402
 import layout_facts as facts  # noqa: E402
-from ctc_plan_edit import (  # noqa: E402,F401  the panel text edits, re-exported as gen_ctc_track_plan.<name>
+from ctc_plan_edit import (  # noqa: E402, F401  the panel text edits, re-exported as gen_ctc_track_plan.<name>
     _ctc_uid_block,
     _has_knockout_at,
     _replace_knockout_at,
@@ -43,7 +43,7 @@ from ctc_plan_edit import (  # noqa: E402,F401  the panel text edits, re-exporte
     store_format,
 )
 from ctc_plan_icons import PTS_N, PTS_R, RAIL, _bresenham, _punch_black, _save_gif  # noqa: E402, F401
-from ctc_plan_xml import (  # noqa: E402,F401  the XML templates, re-exported as gen_ctc_track_plan.<name>
+from ctc_plan_xml import (  # noqa: E402, F401  the XML templates, re-exported as gen_ctc_track_plan.<name>
     BG,
     CODE_BTN,
     GREEN_JEWEL,

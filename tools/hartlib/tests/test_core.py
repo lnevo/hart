@@ -106,6 +106,16 @@ class OldNamesTest(unittest.TestCase):
         )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("hartlib.level_devices", done.stdout)
+        bad = subprocess.run(
+            [sys.executable, "-m", "hartlib.devices", "no-such-command"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env={"PYTHONPATH": str(SRC)},
+            check=False,
+        )
+        self.assertEqual(bad.returncode, 2, bad.stderr)
+        self.assertIn("invalid choice: 'no-such-command'", bad.stderr)
 
     def test_a_second_import_of_the_package_adds_no_second_finder(self):
         code = (
