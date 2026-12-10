@@ -55,8 +55,17 @@ links = [
   { to = ".claude/hooks/worktree_sweep.py", label = "hook" },
   { to = ".claude/hooks/subagent_guard.py", label = "SubagentStop hook" },
   { to = ".claude/hooks/pr_owner_stop.py", label = "Stop hook" },
+  { to = ".claude/hooks/brief_check.py", label = "Agent launch hook" },
   { to = ".claude/hooks/run_hook.sh", label = "each hook through" },
 ]
+
+[[node]]
+id = ".claude/hooks/brief_check.py"
+label = "brief_check.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/brief_check.py"
+desc = "PreToolUse hook on Agent (and Task): a launch of an editing agent (a named agent of .claude/agents/ whose frontmatter has isolation: worktree) whose prompt tells it to run make land or make land-wait, or to send findings to finding-verifier with no make triage in the prompt, gets a warning as additionalContext and systemMessage naming the fix (lane agents stop at make ready and the main session lands; lane agents verify with make triage PR=N FINDINGS=<file>; coordinate skill, brief-reference.md, Review). The first mention in a clause decides: it is no slip when one of the five words before it (back to a comma) negates it (not, never, cannot, a -n't word, without) or names the main session, coordinator or lander, or when it is followed by is/are/stays/belongs and one of those runners. make -C <dir> land, make split across lines and python3 .../land.py count; a bare path to land.py does not. File reads only; never blocks: any error or unreadable payload prints nothing and exits 0. Tests: tools/audit/tests/test_guards_brief_check.py."
 
 [[node]]
 id = ".claude/hooks/pr_owner_stop.py"
