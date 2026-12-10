@@ -25,6 +25,7 @@ hartlib.root.use("tools/audit/tests")
 import events  # noqa: E402
 import owner_notify  # noqa: E402
 import pr_owner as P  # noqa: E402
+import pr_unlanded as U  # noqa: E402
 from ready_case import ReadyCase  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -64,7 +65,7 @@ class Folders(unittest.TestCase):
         env = {
             P.OWNERS_ENV: str(self.owners),
             P.LAND_ENV: str(self.land),
-            P.PROJECTS_ENV: str(self.projects),
+            U.PROJECTS_ENV: str(self.projects),
             "HART_EVENTS_DIR": str(self.tmp / "events"),
         }
         patch = mock.patch.dict(os.environ, env)
@@ -198,20 +199,20 @@ def listed(number: int, hours: float, rollup: list[dict[str, str]], branch: str 
 
 class Sweep(Folders):
     def test_an_old_passing_pr_with_no_owner_is_listed(self) -> None:
-        found = P.unlanded([listed(2025, 6, PASSED)], NOW, is_landing=lambda _n: False)
+        found = U.unlanded([listed(2025, 6, PASSED)], NOW, is_landing=lambda _n: False)
         self.assertEqual([2025], [n for n, _ in found])
         self.assertIn("no owner recorded: make land PR=2025", found[0][1])
 
     def test_young_failing_landing_or_non_agent_prs_are_not_listed(self) -> None:
         prs = [listed(1, 1, PASSED), listed(2, 6, RED), listed(3, 6, PASSED), listed(4, 6, PASSED, "dependabot/x")]
-        self.assertEqual([], P.unlanded(prs, NOW, is_landing=lambda n: n == 3))
+        self.assertEqual([], U.unlanded(prs, NOW, is_landing=lambda n: n == 3))
 
     def test_a_live_active_owner_keeps_its_pr_off_the_list(self) -> None:
         self.own(2024, pid=os.getpid())
         transcript = self.projects / "slug" / f"{SESSION}.jsonl"
         transcript.parent.mkdir(parents=True)
         transcript.write_text("{}\n")
-        self.assertEqual("", P.owner_gone(P.read(2024), datetime.now().astimezone()))
+        self.assertEqual("", U.owner_gone(P.read(2024), datetime.now().astimezone()))
 
     def test_an_idle_owner_session_counts_as_no_owner(self) -> None:
         self.own(2024, pid=os.getpid())
@@ -220,34 +221,34 @@ class Sweep(Folders):
         transcript.write_text("{}\n")
         old = time.time() - 3 * 3600
         os.utime(transcript, (old, old))
-        self.assertIn("idle since", P.owner_gone(P.read(2024), datetime.now().astimezone()))
+        self.assertIn("idle since", U.owner_gone(P.read(2024), datetime.now().astimezone()))
 
     def test_a_record_with_no_pid_is_judged_by_its_transcript(self) -> None:
         self.own(2024, pid=0)
-        self.assertEqual("owner session not found", P.owner_gone(P.read(2024), NOW))
+        self.assertEqual("owner session not found", U.owner_gone(P.read(2024), NOW))
         transcript = self.projects / "slug" / f"{SESSION}.jsonl"
         transcript.parent.mkdir(parents=True)
         transcript.write_text("{}\n")
-        self.assertEqual("", P.owner_gone(P.read(2024), datetime.now().astimezone()))
+        self.assertEqual("", U.owner_gone(P.read(2024), datetime.now().astimezone()))
 
     def test_a_record_younger_than_the_list_or_a_full_page_drops_nothing(self) -> None:
         P.save(P.Owner(98, "agent/claude/t98", "a" * 40, SESSION, 1, NOW.isoformat()))
-        self.assertEqual([], P.sweep(NOW + timedelta(minutes=1), 8, Gh(done([]))))
+        self.assertEqual([], U.sweep(NOW + timedelta(minutes=1), 8, Gh(done([]))))
         self.assertIsNotNone(P.read(98))
-        full = [listed(n, 0.5, PASSED) for n in range(1, P.LIST_LIMIT + 1)]
-        P.sweep(NOW + timedelta(hours=1), 8, Gh(done(full)))
+        full = [listed(n, 0.5, PASSED) for n in range(1, U.LIST_LIMIT + 1)]
+        U.sweep(NOW + timedelta(hours=1), 8, Gh(done(full)))
         self.assertIsNotNone(P.read(98))
-        P.sweep(NOW + timedelta(hours=1), 8, Gh(done([])))
+        U.sweep(NOW + timedelta(hours=1), 8, Gh(done([])))
         self.assertIsNone(P.read(98))
 
     def test_a_dead_owner_process_counts_as_no_owner(self) -> None:
         self.own(2024, pid=4242)
-        self.assertIn("gone", P.owner_gone(P.read(2024), NOW, alive=lambda _p: False))
+        self.assertIn("gone", U.owner_gone(P.read(2024), NOW, alive=lambda _p: False))
 
     def test_the_sweep_prints_raises_one_alarm_per_pr_and_drops_closed_records(self) -> None:
         P.save(P.Owner(99, "agent/claude/t99", "a" * 40, SESSION, 1, (NOW - timedelta(hours=1)).isoformat()))
         gh = Gh(done([listed(2025, 6, PASSED)]))
-        lines, again = P.sweep(NOW, 8, gh), P.sweep(NOW, 8, gh)
+        lines, again = U.sweep(NOW, 8, gh), U.sweep(NOW, 8, gh)
         self.assertTrue(lines[0].startswith("Unlanded PRs"))
         self.assertIn("make land PR=2025", lines[1])
         self.assertEqual(lines, again)
@@ -258,7 +259,7 @@ class Sweep(Folders):
 
     def test_a_failed_pr_list_is_one_line_and_drops_nothing(self) -> None:
         self.own(99)
-        self.assertIn("not read", P.sweep(NOW, 8, Gh(done("", code=1)))[0])
+        self.assertIn("not read", U.sweep(NOW, 8, Gh(done("", code=1)))[0])
         self.assertIsNotNone(P.read(99))
 
 

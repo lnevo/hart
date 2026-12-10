@@ -1,17 +1,15 @@
-#!/usr/bin/env python3
-"""Who lands each PR make ready opened, and the PRs nobody lands: wiki/AGENTS_GIT.md."""
+"""Who lands each PR make ready opened, read by the Stop hook: wiki/AGENTS_GIT.md."""
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -21,22 +19,15 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
-import capacity  # noqa: E402
+import land_job  # noqa: E402
 
 OWNERS_ENV = "HART_PR_OWNERS_DIR"
 LAND_ENV = "HART_LAND_LOGS"  # why: land.py's LOG_DIR; <N>.pid is there while a land job runs
-PROJECTS_ENV = "HART_CLAUDE_PROJECTS"  # why: the tests point the transcript search at a temporary folder
 OPEN_FILE = "open.json"
-UNLANDED_AFTER = timedelta(hours=2)
-IDLE_AFTER = timedelta(hours=1)  # why: a session whose transcript sat this long is not watching its PR
 STOP_GH_TIMEOUT = 5  # why: the Stop hook stays quiet rather than hold a session's stop on a slow GitHub
 STOP_BUDGET = 12.0  # why: every gh call of one Stop hook run starts within this many seconds (hook timeout 30 s)
-SWEEP_GH_TIMEOUT = 8
+PS_TIMEOUT = 3
 FAILING = frozenset({"FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"})
-BRANCH_PREFIX = "agent/"  # why: only agent branches are shipped by make ready and landed by a session
-LIST_FIELDS = "number,headRefName,statusCheckRollup,updatedAt"
-LIST_LIMIT = 100
-KEEP_NEW = timedelta(minutes=10)  # why: make ready records a PR after gh created it; the sweep's list can predate it
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
@@ -121,18 +112,12 @@ def record(pr: int, branch: str, head: str, worktree: Path, env: Mapping[str, st
     return f"PR #{pr} owner: {who}; land it with make land PR={pr} or hand it off before you stop"
 
 
-def pid_alive(pid: int) -> bool:
-    return pid > 0 and capacity.pid_alive(pid)
+def land_running(pr: int, folder: Path) -> int | None:
+    return land_job.job_pid(pr, folder, PS_TIMEOUT)
 
 
-def land_job(pr: int, folder: Path) -> int | None:
-    import land  # why: loaded only when a record is checked; the hooks that import this module stay light
-
-    return land.job_pid(pr, folder)
-
-
-def landing(pr: int, job: Callable[[int, Path], int | None] = land_job) -> bool:
-    # why: land.job_pid reads <N>.pid and checks the process is land.py, so a reused pid is not a land job
+def landing(pr: int, job: Callable[[int, Path], int | None] = land_running) -> bool:
+    # why: job_pid reads <N>.pid and checks the process is land.py, so a reused pid is not a land job
     return job(pr, land_dir()) is not None
 
 
@@ -198,81 +183,6 @@ def stop_reason(payload: Mapping[str, Any], env: Mapping[str, str] = os.environ,
     )
 
 
-def last_push(pr: Mapping[str, Any]) -> datetime | None:
-    # why: commits in a 100-PR list passes GitHub's node limit; updatedAt is the push or a later comment or edit
-    try:
-        return datetime.fromisoformat(str(pr.get("updatedAt")).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
-def transcript_touched(session: str) -> datetime | None:
-    # why: a subagent writes only <session>/subagents/*.jsonl, so its parent's own transcript can sit still for hours
-    if not session or "/" in session:
-        return None
-    base = Path(os.environ.get(PROJECTS_ENV) or Path.home() / ".claude" / "projects")
-    times = []
-    for path in [*base.glob(f"*/{session}.jsonl"), *base.glob(f"*/{session}/subagents/*.jsonl")]:
-        try:
-            times.append(path.stat().st_mtime)
-        except OSError:
-            continue
-    return datetime.fromtimestamp(max(times)).astimezone() if times else None
-
-
-def owner_gone(owner: Owner | None, at: datetime, alive: Callable[[int], bool] = pid_alive) -> str:
-    if owner is None:
-        return "no owner recorded"
-    # why: a record with a session but no CLAUDE_PID is judged by its transcript alone
-    if (owner.pid or not owner.session) and not alive(owner.pid):
-        return f"owner process {owner.pid or '(none)'} gone"
-    last = transcript_touched(owner.session)
-    if last is None and not owner.pid:
-        return "owner session not found"
-    if last is not None and at - last > IDLE_AFTER:
-        return f"owner session idle since {last:%H:%M}"
-    return ""
-
-
-def unlanded(
-    prs: Iterable[Mapping[str, Any]],
-    at: datetime,
-    is_landing: Callable[[int], bool] = landing,
-    gone: Callable[[Owner | None, datetime], str] = owner_gone,
-) -> list[tuple[int, str]]:
-    found = []
-    for pr in prs:
-        number, branch = pr.get("number"), str(pr.get("headRefName") or "")
-        pushed = last_push(pr)
-        if not isinstance(number, int) or not branch.startswith(BRANCH_PREFIX) or pushed is None:
-            continue
-        if at - pushed < UNLANDED_AFTER or failing(pr.get("statusCheckRollup")) or is_landing(number):
-            continue
-        why = gone(read(number), at)
-        if why:
-            hours = (at - pushed).total_seconds() / 3600
-            found.append((number, f"#{number} {branch}: last push {hours:.0f} h ago, {why}: make land PR={number}"))
-    return found
-
-
-def list_open(timeout: float, run: Run = run_cmd) -> list[dict[str, Any]]:
-    args = ["gh", "pr", "list", "--state", "open", "--limit", str(LIST_LIMIT), "--json", LIST_FIELDS]
-    done = run(args, timeout=timeout)
-    if done.returncode != 0:
-        raise RuntimeError(done.stderr.strip() or f"exit {done.returncode}")
-    prs = json.loads(done.stdout or "null")
-    if not isinstance(prs, list):
-        raise RuntimeError("gh pr list gave no list")
-    return prs
-
-
-def recent(owner: Owner, at: datetime) -> bool:
-    try:
-        return at - datetime.fromisoformat(owner.at) < KEEP_NEW
-    except ValueError:
-        return False
-
-
 def open_numbers() -> tuple[datetime, frozenset[int]] | None:
     try:
         data = json.loads((owners_dir() / OPEN_FILE).read_text(encoding="utf-8"))
@@ -295,60 +205,3 @@ def still_unlanded(pr: int, raised: datetime) -> bool:
         return False
     seen = open_numbers()
     return seen is None or seen[0] < raised or pr in seen[1]
-
-
-def sweep(at: datetime, timeout: float, run: Run = run_cmd, alarm: bool = True) -> list[str]:
-    try:
-        prs = list_open(timeout, run)
-    except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as err:
-        return [f"Unlanded PRs not read ({err}); make orient lists open PRs"]
-    numbers = {pr["number"] for pr in prs if isinstance(pr.get("number"), int)}
-    try:
-        # why: a full page may leave open PRs out, and a record younger than the list may be a PR it predates
-        if len(prs) < LIST_LIMIT:
-            write_json(owners_dir() / OPEN_FILE, {"at": at.isoformat(), "open": sorted(numbers)})
-            for owner in read_all():
-                if owner.pr not in numbers and not recent(owner, at):
-                    drop(owner.pr)
-    except OSError as err:
-        return [f"Unlanded PRs not checked ({err})"]
-    found = unlanded(prs, at)
-    if not found:
-        return []
-    lines = ["Unlanded PRs (open, checks not failing, no live owner; land each or hand it off):"]
-    lines += [f"  {line}" for _, line in found]
-    return lines + (raise_alarms(found, at) if alarm else [])
-
-
-def raise_alarms(found: list[tuple[int, str]], at: datetime) -> list[str]:
-    import owner_notify  # why: owner_notify imports this module for the recheck
-
-    notices = [
-        owner_notify.Notice(
-            "pr-unlanded",
-            f"pr-unlanded:{n}",
-            f"PR #{n} is open and passing with no session landing it: make land PR={n}",
-        )
-        for n, _ in found
-    ]
-    try:
-        owner_notify.raise_new(notices, owner_notify.recent_events(at), dry_run=False)
-    except OSError as err:
-        return [f"  owner alarms not raised ({err})"]
-    return []
-
-
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="PR owner records and the unlanded-PR sweep")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sw = sub.add_parser("sweep", help="list the unlanded PRs and raise an owner alarm for each")
-    sw.add_argument("--gh-timeout", type=float, default=SWEEP_GH_TIMEOUT)
-    sw.add_argument("--dry-run", action="store_true", help="list them, raise no alarm")
-    a = ap.parse_args(argv)
-    lines = sweep(now(), a.gh_timeout, alarm=not a.dry_run)
-    print("\n".join(lines), end="\n" if lines else "")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

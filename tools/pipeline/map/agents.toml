@@ -75,10 +75,33 @@ label = "pr_owner.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/pr_owner.py"
-desc = "PR owners (the 2026-12-09 strays #2024 and #2025): make ready writes ~/.cache/hart/pr-owners/<N>.json naming the Claude Code session that lands the PR (CLAUDE_CODE_SESSION_ID and CLAUDE_PID; a subagent inherits its parent's). stop_reason serves the Stop hook, once per PR. sweep, at session start beside the worktree sweep (20 s, gh 8 s), lists open agent/* PRs updated over 2 h ago with no failing check, no land job (land.job_pid: the <N>.pid process is land.py) and no live owner (no record, the owner process gone, or the session's transcript and its subagents' untouched for 1 h) under Unlanded PRs with make land PR=N, raises one pr-unlanded owner alarm per PR, writes the open PR numbers to open.json and drops the records of PRs no longer open (not on a full 100-PR page, not a record under 10 minutes old). A draft counts: make land readies it once check passed. still_unlanded is the alarm's show-time recheck: a land result with exit 0, or a later open.json without the PR, drops it."
+desc = "PR owners (the 2026-12-09 strays #2024 and #2025): make ready writes ~/.cache/hart/pr-owners/<N>.json naming the Claude Code session that lands the PR (CLAUDE_CODE_SESSION_ID and CLAUDE_PID; a subagent inherits its parent's). stop_reason serves the Stop hook, once per PR, skipping a PR whose land job runs (land_job.job_pid: the <N>.pid process is land.py). still_unlanded is the pr-unlanded alarm's show-time recheck: a land result with exit 0, or a later open.json without the PR, drops it. Loaded by a hook, so it targets Python 3.9 (ruff.toml)."
 links = [
+  { to = "tools/agent/land_job.py", label = "job_pid" },
+  { to = "tools/agent/owner_notify.py", label = "still_unlanded" },
+]
+
+[[node]]
+id = "tools/agent/pr_unlanded.py"
+label = "pr_unlanded.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/pr_unlanded.py"
+desc = "sweep, at session start beside the worktree sweep (20 s, gh 8 s): lists open agent/* PRs updated over 2 h ago with no failing check, no land job and no live owner (no pr_owner record, the owner process gone, or the session's transcript and its subagents' untouched for 1 h) under Unlanded PRs with make land PR=N, raises one pr-unlanded owner alarm per PR, writes the open PR numbers to open.json and drops the records of PRs no longer open (not on a full 100-PR page, not a record under 10 minutes old). A draft counts: make land readies it once check passed. --dry-run raises no alarm."
+links = [
+  { to = "tools/agent/pr_owner.py", label = "reads and drops owner records" },
   { to = "tools/agent/owner_notify.py", label = "raises pr-unlanded" },
-  { to = "tools/agent/land.py", label = "reads <N>.pid and <N>.result" },
+]
+
+[[node]]
+id = "tools/agent/land_job.py"
+label = "land_job.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/land_job.py"
+desc = "job_pid: the PID in ~/.cache/hart/land/<N>.pid when that process runs land.py, else None (a reused PID is not the job). land.py re-exports it; pr_owner.py reads it with a 3 s ps timeout. Targets Python 3.9 (ruff.toml)."
+links = [
+  { to = "tools/agent/land.py", label = "imports job_pid" },
 ]
 
 [[node]]
@@ -255,7 +278,7 @@ links = [
   { to = "tools/agent/lanes.py", label = "runs status --short" },
   { to = "tools/agent/inflight.py", label = "starts refresh in the background" },
   { to = "tools/agent/reconcile.py", label = "runs at session start, gh under 8 s" },
-  { to = "tools/agent/pr_owner.py", label = "runs sweep at session start (Unlanded PRs)" },
+  { to = "tools/agent/pr_unlanded.py", label = "runs sweep at session start (Unlanded PRs)" },
 ]
 
 [[node]]
@@ -824,7 +847,7 @@ label = "owner_notify.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/owner_notify.py"
-desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make notify, make housekeeping hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms (block_split counts them on the card); a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook. A fourth alarm, pr-unlanded:<N>, is raised by pr_owner.py sweep at session start; still_holds drops it through pr_owner.still_unlanded (a land result or a later open-PR list, no GitHub call)."
+desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make notify, make housekeeping hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms (block_split counts them on the card); a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook. A fourth alarm, pr-unlanded:<N>, is raised by pr_unlanded.py sweep at session start; still_holds drops it through pr_owner.still_unlanded (a land result or a later open-PR list, no GitHub call)."
 links = [
   { to = "tools/agent/events.py", label = "notice events" },
 ]

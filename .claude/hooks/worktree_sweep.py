@@ -44,7 +44,7 @@ RECONCILE_TIMEOUT = 25  # why: it runs beside the sweep, so the hook's total sta
 RECONCILE_GH_TIMEOUT = 8  # why: a slow GitHub means no PR list, and the reconcile then closes nothing
 RECONCILE_WORDS = ("closed ", "cleared ", "unowned project ")
 INFLIGHT_SCRIPT = "tools/agent/inflight.py"
-UNLANDED_SCRIPT = "tools/agent/pr_owner.py"
+UNLANDED_SCRIPT = "tools/agent/pr_unlanded.py"
 UNLANDED_TIMEOUT = 20  # why: it runs beside the sweep, so the hook's total stays under 60 s
 UNLANDED_GH_TIMEOUT = 8
 MIRROR_SCRIPT = "tools/agent/worktree_mirrors.py"
@@ -289,7 +289,7 @@ def lanes_lines(
 
 
 def start_unlanded(project: str) -> tuple[subprocess.Popen | str, float] | None:
-    # why: the backstop for a PR whose owner session went idle or exited without make land (pr_owner.py sweep)
+    # why: the backstop for a PR whose owner session went idle or exited without make land (pr_unlanded.py sweep)
     return start_lanes(project, UNLANDED_SCRIPT, ("sweep", "--gh-timeout", str(UNLANDED_GH_TIMEOUT)), "Unlanded PRs")
 
 
