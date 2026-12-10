@@ -18,7 +18,7 @@ import ratchet_base  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 SCAN_GLOBS = (
     "www/**",
-    "tools/anyrail/levels_page.py",
+    "jmri/build/anyrail/levels_page.py",
     "tools/ops/*pipeline_map*",
 )
 EXCLUDED = ("www/scripts/share_card_recipes/", "www/scripts/tests/", "www/google542f49f1175c633f.html")

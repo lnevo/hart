@@ -30,7 +30,7 @@ Plan 5.3c draws these as track and joins staging to the main level through the h
 
 **Still from 5.3b**
 - The measured block lengths (`source` `timed` in `TRACK_LENGTHS.md`) are timed shares of the 5.3b loop. `infer_block_lengths.py` now reads its loop values from the 5.3c plan (`plan_routes.py`), so the next re-measure gives 5.3c shares.
-- The track plan page on the website is drawn from 5.3b (`tools/anyrail/levels_page.py`). Since 2026-11-20 `build/track-plan.html` draws the three levels to scale from 5.3c with no corrections (`tools/anyrail/levels_svg.py`, `levels_page.py`; owner approved).
+- The track plan page on the website is drawn from 5.3b (`jmri/build/anyrail/levels_page.py`). Since 2026-11-20 `build/track-plan.html` draws the three levels to scale from 5.3c with no corrections (`jmri/build/anyrail/levels_svg.py`, `levels_page.py`; owner approved).
 
 ## Consequences
 

@@ -1,4 +1,4 @@
-"""tools/anyrail/levels_page.py on the committed drawings (tools/anyrail/levels/) and data (block_lengths.csv,
+"""jmri/build/anyrail/levels_page.py on the committed drawings (jmri/build/anyrail/levels/) and data (block_lengths.csv,
 the helix tracks of the plan overrides): the article www/build/track-plan.html is what the generator builds, its numbers come from those
 files, and a figure that disagrees with its source stops the build. None of this needs the owner's plan."""
 
@@ -17,7 +17,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/anyrail")
+hartlib.root.use("jmri/build/anyrail")
 import levels_page as LP  # noqa: E402
 
 LEVELS = HERE.parent / "levels"
@@ -32,7 +32,7 @@ def text_of(html):
 class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
     def test_the_committed_article_is_current(self) -> None:
         site, _ = LP.render(LEVELS)
-        self.assertEqual(PAGE.read_text(), site, "rerun tools/anyrail/levels_page.py")
+        self.assertEqual(PAGE.read_text(), site, "rerun jmri/build/anyrail/levels_page.py")
 
     def test_the_plan_version_is_printed_and_nothing_is_left_to_fill(self) -> None:
         html = PAGE.read_text()

@@ -5,6 +5,7 @@ Rules for `jmri/`, on top of the root [`AGENTS.md`](../AGENTS.md). Detail: [`doc
 - New JMRI track: **Mainline → Yes**. Geometry **1:1**.
 - PanelPro owns `tables.xml`. Never store JMRI tables from a CATS session. A Store made on a host comes back through the [`tables-pull` skill](../.claude/skills/tables-pull/SKILL.md).
 - Jython scripts never import `hartlib`.
+- CPython code under `jmri/` (the generators in `jmri/build/`, the checks in `jmri/layouts/hart/scripts/`) follows [`tools/AGENTS.md`](../tools/AGENTS.md) and may import `hartlib`.
 - Parked features live in `jmri/layouts/hart/parked/`. Do not list or fix them; see [`docs/parked/UNPARK.md`](../docs/parked/UNPARK.md).
 - Launch or "fix paint" scripts never command field turnouts or publish `track/cmd`.
 - The LCOS bridge (`serial_to_mqtt`) runs on the Pi as the `lcos-bridge` systemd service (`./bridge start|stop|status|log`). Never leave it stopped or start a second one; a lab test that stops it for the Nano's port starts it again before the turn ends.

@@ -39,7 +39,7 @@ SIDES = {
     "tools/schematic/device_map_masts.py": PLAN,  # staging mast placement (build_device_map, build_masts)
     "tools/schematic/le_names.py": PLAN,  # the Layout Editor drawing's staging cuts and main lengths
     "tools/schematic/plan_lengths.py": PLAN,  # the plan file's writer
-    "tools/anyrail/levels_page.py": PLAN,  # the track plan page
+    "jmri/build/anyrail/levels_page.py": PLAN,  # the track plan page
     "www/scripts/build_layout_docs.py": PLAN,  # the layout documentation page
     "tools/hartlib/src/hartlib/layout/railroad.py": PLAN,  # Railroad.block_lengths
     "tools/hartlib/src/hartlib/layout/railroad_invariants.py": PLAN,
@@ -50,7 +50,7 @@ SIDES = {
 # the modules that may read the measured rows themselves: the pages that print them beside the plan length, the
 # export, the measured file's writer, and the facts check that holds its ids to the plan file
 MEASURED_READERS = {
-    "tools/anyrail/levels_page.py",
+    "jmri/build/anyrail/levels_page.py",
     "www/scripts/build_layout_docs.py",
     "jmri/layouts/hart/scripts/export_track_lengths.py",
     "jmri/layouts/hart/scripts/infer_block_lengths.py",

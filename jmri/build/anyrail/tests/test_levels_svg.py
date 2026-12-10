@@ -1,4 +1,4 @@
-"""tools/anyrail/levels_svg.py: how a part gets its level, how a helix is drawn and each symbol, on made-up parts; and,
+"""jmri/build/anyrail/levels_svg.py: how a part gets its level, how a helix is drawn and each symbol, on made-up parts; and,
 where the owner's plan 5.3c is on this machine (never in CI), that the committed drawings are what it gives and the
 counts agree with the plan's own parts."""
 
@@ -19,7 +19,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/anyrail")
+hartlib.root.use("jmri/build/anyrail")
 import levels_svg as L  # noqa: E402
 
 PLAN = L.DEFAULT_PLAN

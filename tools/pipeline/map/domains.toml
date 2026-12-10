@@ -24,7 +24,6 @@ paths = [
     "jmri/**",
     "cats/**",
     "tools/schematic/**",
-    "tools/anyrail/**",
     "tools/signal_twin/**",
     "tools/cats/**",
     "tools/hartlib/src/hartlib/layout/**",

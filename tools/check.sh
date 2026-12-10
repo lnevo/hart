@@ -388,7 +388,7 @@ unit unit-wiring python3 -m unittest discover -b -q -s docs/wiring/scripts/tests
 unit unit-mimic python3 -m unittest discover -b -q -s tools/mqtt-mimic/tests
 unit "unit-mimic signal_twin" python3 -m unittest discover -b -q -s tools/signal_twin/tests
 unit unit-hartlib python3 -m unittest discover -b -q -s tools/hartlib/tests
-unit unit-anyrail python3 -m unittest discover -b -q -s tools/anyrail/tests
+unit unit-anyrail python3 -m unittest discover -b -q -s jmri/build/anyrail/tests
 unit unit-portal python3 -m unittest discover -b -q -s www/scripts/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
 # without it (a worktree) skips, CI installs ops/hart-ops/requirements-test.txt.

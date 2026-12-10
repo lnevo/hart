@@ -36,7 +36,7 @@ SUITES = (
     "tools/mqtt-mimic/tests",
     "tools/signal_twin/tests",
     "tools/hartlib/tests",
-    "tools/anyrail/tests",
+    "jmri/build/anyrail/tests",
     "www/scripts/tests",
     "tools/ci/tests",
     "ops/hart-ops/tests",

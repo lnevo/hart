@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Draw the staging, main and upper levels of an AnyRail plan to scale, as SVG fragments.
 
-    python3 tools/anyrail/levels_svg.py [PLAN.any] [OUT_DIR] [--check]
+    python3 jmri/build/anyrail/levels_svg.py [PLAN.any] [OUT_DIR] [--check]
 
 Reads the plan with the schematic-maps plugin's plan reader (`schematic anyplan`, its schematic.anyplan module, from
 the pinned submodule) and writes staging.svg, main.svg, upper.svg and levels_meta.json into OUT_DIR
-(`tools/anyrail/levels/`, committed, so the track plan page builds without the plan). `--check` writes nothing and
+(`jmri/build/anyrail/levels/`, committed, so the track plan page builds without the plan). `--check` writes nothing and
 stops when the committed files differ from what the plan gives, and prints SKIPPED, passing, when the default plan
 is not on this machine (never in CI). PLAN.any is DEFAULT_PLAN unless given. The plan is the owner's, private, and never committed;
 only track is read, so custom objects, scenery and buildings (third-party copyright) never reach a drawing.
