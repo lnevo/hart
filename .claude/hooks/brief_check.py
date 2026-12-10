@@ -13,8 +13,11 @@ AGENT_TOOLS = ("Agent", "Task")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 WORKTREE = re.compile(r"^isolation:\s*worktree\s*$", re.M)
 NAME = re.compile(r"^[A-Za-z0-9_-]+$")
-CLAUSE_END = re.compile(r"[.!?;:\n]+\s*|\s+(?:but|so)\s+")
-LAND = re.compile(r"\bmake\s+land(?:-wait)?\b")
+CLAUSE_END = re.compile(r"(?<=\S)[.!?;:]+(?:\s+|$)|\n+\s*|\s+(?:but|so)\s+")
+JOIN_MAKE = re.compile(r"\bmake[ \t]*\n\s*")
+LAND = re.compile(r"\bmake\s+(?:-C\s+\S+\s+)?land(?:-wait)?\b|\bpython3?\s+(?:\S*/)?land\.py\b")
+WINDOW = 5  # why: words before the step that can negate it or name its runner; a farther word belongs to another clause
+AFTER_RUNNER = re.compile(r"`?(?:\s*PR=\S+)?`?\s+(?:is|are|stays|belongs)\b", re.I)
 VERIFIER = re.compile(r"\bfinding-verifier\b")
 TRIAGE = re.compile(r"\bmake\s+triage\b")
 NEGATION = re.compile(r"\b(?:not|never|no|cannot|without|instead\s+of|nor)\b|\w+n['\u2019]t\b", re.I)
@@ -41,14 +44,22 @@ def is_editing_agent(name: str, agents_dir: str = AGENTS_DIR) -> bool:
 
 
 def clauses(text: str) -> list[str]:
-    return [c for c in CLAUSE_END.split(text) if c.strip()]
+    return [c for c in CLAUSE_END.split(JOIN_MAKE.sub("make ", text)) if c.strip()]
+
+
+def handed_off(clause: str, found: re.Match[str]) -> bool:
+    near = " ".join(clause[: found.start()].rsplit(",", 1)[-1].split()[-WINDOW:])
+    after = clause[found.end() :].split(",", 1)[0]
+    if NEGATION.search(near) or OTHER_RUNNER.search(near):
+        return True
+    return bool(AFTER_RUNNER.match(after) and OTHER_RUNNER.search(after))
 
 
 def asks_for(text: str, step: re.Pattern[str]) -> bool:
     for clause in clauses(text):
-        for found in step.finditer(clause):
-            if not NEGATION.search(clause[: found.start()]) and not OTHER_RUNNER.search(clause):
-                return True
+        found = step.search(clause)  # why: the first mention decides, so "never run make land or make land-wait" holds
+        if found and not handed_off(clause, found):
+            return True
     return False
 
 

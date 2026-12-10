@@ -37,6 +37,12 @@ class Slips(unittest.TestCase):
             "Fix the page. Ship with make ready, then make land PR=N.",
             "Run make land-wait PR=2079 when the check is green.",
             "When done, run `make land PR=2079` yourself.",
+            "Ship with make ready, then the main session reviews, and you run make land PR=N.",
+            "If there is no conflict, run make land PR=5.",
+            "Do not stop at make ready, run make land PR=5.",
+            "Then run make -C . land PR=3.",
+            "Then run make\nland PR=3.",
+            "Then run python3 tools/agent/land.py 3.",
         ):
             with self.subTest(prompt=prompt):
                 text = CHECK.warning(launch("docs-keeper", prompt))
@@ -90,6 +96,9 @@ class Silent(unittest.TestCase):
             "Stop at make ready, don't make land.",
             "Stop at make ready and don’t run make land.",
             "Subagents mustn't run make land-wait.",
+            "Never edit tables.xml or run make land.",
+            "Fix the retry loop in tools/agent/land.py and its tests.",
+            "Read wiki/AGENTS_GIT.md: the main session runs make land.",
         ):
             with self.subTest(prompt=prompt):
                 self.assertIsNone(CHECK.warning(launch("docs-keeper", prompt)))
