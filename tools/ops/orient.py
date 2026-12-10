@@ -32,7 +32,7 @@ one line saying so; only a failure to read the worktrees themselves stops the ru
 
 "Waiting to ingest" (full view only) is one line per source, each naming the command that brings it in. It asks the
 checks the pulls and the deploy gate already make, read-only: tools/hosts/deploy/pi_unpulled.sh (the gate's Pi check:
-a Store, Operations Pro files, the DecoderPro roster) and tools/ops/pull_tables.sh --status (the Mac's Store). The
+a Store, Operations Pro files, the DecoderPro roster) and jmri/scripts/pull_tables.sh --status (the Mac's Store). The
 live STS is not checked: its database keeps no change marker, so only a dump (make sts-pull) shows a change; the
 line gives the last dump's time. A Pi that does not answer is one line per source ("Pi unreachable, not checked").
 
@@ -451,7 +451,7 @@ def site_deploy_lines() -> list[str]:
 # ---------------------------------------------------------------- waiting to ingest (full view only)
 
 PI_UNPULLED = "tools/hosts/deploy/pi_unpulled.sh"
-MAC_TABLES = "tools/ops/pull_tables.sh"
+MAC_TABLES = "jmri/scripts/pull_tables.sh"
 SSH_DOWN = 255  # ssh's own status when the host did not answer (or refused the key)
 
 

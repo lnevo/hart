@@ -84,12 +84,12 @@ jmri/host-copies/
 **/CATS_Signals.doc
 **/~$*
 
-# CATS binaries (fetch with tools/cats/fetch_cats_3.2.sh)
+# CATS binaries (fetch with cats/scripts/fetch_cats_3.2.sh)
 tools/cats/release3.2/
 tools/cats/*.zip
 
 # CATS upstream source clone (Bitbucket Kb0oys/cats). Fetch:
-#   ./tools/cats/fetch_cats_src.sh
+#   ./cats/scripts/fetch_cats_src.sh
 # Do not commit the nested git checkout.
 tools/cats/src-repo
 .claude/allow-vendor-edit

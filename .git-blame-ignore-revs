@@ -12,3 +12,6 @@ fb33adf964fbefb4f6d6ee2cf8a2ac0b16d6050e
 # the same format and fixes over files the merges of origin/main brought in
 90e03617a385389c71934c70fccc1925187a7af0
 b778db6f61cb5ebaa4c15ead43f6f345b6c28a1f
+
+# W4 Layout (small): path references to the scripts moved out of tools/jmri, tools/cats and tools/ops
+6164337604c957ff5fee0796c908e9408973fa50

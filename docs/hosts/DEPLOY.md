@@ -26,7 +26,7 @@ A deploy or `--dry-run` to the Pi or Windows stops before any ssh when the commi
 
 A Pi deploy stops before sending anything when the Pi's Operations Pro files, `tables.xml` or DecoderPro roster changed since the last deploy or pull, and it saves them first:
 
-- A Store: it runs `tools/ops/pull_tables_pi.sh` (kept in `media/pulled-stores/` in the main checkout; it prints "kept the Pi's Store as <path>; split it ..."). The Store's split must be merged (see the `tables-pull` skill).
+- A Store: it runs `jmri/scripts/pull_tables_pi.sh` (kept in `media/pulled-stores/` in the main checkout; it prints "kept the Pi's Store as <path>; split it ..."). The Store's split must be merged (see the `tables-pull` skill).
 - Operations files: it quits PanelPro with `pi_quit_panelpro.sh --for-deploy` (the stop starts it again) and runs `tools/ops/pull_ops.sh --no-mark`, then stops. From the main checkout the pull goes into an `ops-pull-<stamp>` worktree, which the message names; otherwise into the checkout it runs from. The Pi stays unmarked, so it counts as pulled only once the Operations files are committed and merged (a deploy before that stops again; from the updated main it passes). See the `ops-pull` skill.
 - The roster: see below.
 - A pull failure stops saying nothing was kept. A redeploy never pulls: it stops as it did. `HART_NO_AUTOPULL=1` stops without pulling; `HART_DISCARD_PI_CHANGES=1` skips the check and replaces the Pi's changes, only on the owner's say. The operating flag blocks all of it first. A Mac Store waiting: `make tables-pull`.

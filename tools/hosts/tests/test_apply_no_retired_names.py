@@ -87,7 +87,7 @@ class PiKeepsRetiredNames(unittest.TestCase):
 
 class NoRetiredNames(unittest.TestCase):
     """The Mac and Windows steps cannot run here: their text names no retired file. No step installs a JMRI patch
-    (only the ADR-034 overlay, from tools/jmri/mqtt_overlay)."""
+    (only the ADR-034 overlay, from jmri/scripts/mqtt_overlay)."""
 
     def test_no_apply_path_names_a_retired_file(self) -> None:
         for path in NOT_RUN:

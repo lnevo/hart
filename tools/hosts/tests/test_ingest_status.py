@@ -1,5 +1,5 @@
 """The read-only checks make orient's "waiting to ingest" lines ask: tools/hosts/deploy/pi_unpulled.sh (the deploy
-gate's own Pi check, pi_unpulled_words in common.sh) and tools/ops/pull_tables.sh --status. The roster's part of
+gate's own Pi check, pi_unpulled_words in common.sh) and jmri/scripts/pull_tables.sh --status. The roster's part of
 the Pi check is covered by test_roster_master.py.
 
 ssh is a stand-in that runs the piped script here against a local folder (or fails as an unreachable host does,
@@ -148,7 +148,7 @@ class MacTablesStatusTest(PullCase):
             HOME=str(self.home), PATH=f"{self.bin}{os.pathsep}{env['PATH']}", HART_ENV_FILE=str(self.tmp / "none.env")
         )
         done = subprocess.run(
-            ["bash", str(self.root / "tools/ops/pull_tables.sh"), "--status"],
+            ["bash", str(self.root / "jmri/scripts/pull_tables.sh"), "--status"],
             env=env,
             cwd=self.tmp,
             capture_output=True,

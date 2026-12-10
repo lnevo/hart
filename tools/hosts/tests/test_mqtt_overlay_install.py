@@ -1,4 +1,4 @@
-"""tools/jmri/mqtt_overlay/install_overlay.py: jmri.conf gets the overlay's --cp:p and keeps every other option.
+"""jmri/scripts/mqtt_overlay/install_overlay.py: jmri.conf gets the overlay's --cp:p and keeps every other option.
 
 Each test works in a temp folder with a fake jmri.jar holding only jmri/Version.properties; no JMRI is touched.
 """
@@ -21,10 +21,10 @@ from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
-    root.use("tools/jmri/mqtt_overlay")
+    root.use("jmri/scripts/mqtt_overlay")
     import install_overlay as io_
 
-JAR = ROOT / "tools/jmri/mqtt_overlay" / io_.JAR_NAME
+JAR = ROOT / "jmri/scripts/mqtt_overlay" / io_.JAR_NAME
 
 
 def fake_jmri(home: Path, minor: str = "16", rev: str = "909e15189e") -> Path:

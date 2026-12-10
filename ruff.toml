@@ -72,7 +72,7 @@ target-version = "py313"
 "ops/hart-ops/card_pipeline/private_name.py" = "py39"
 "cats/scripts/patch_jmri_startup.py" = "py312"
 "tools/hosts/panel_window_sizes.py" = "py312"
-"tools/jmri/mqtt_overlay/install_overlay.py" = "py312"
+"jmri/scripts/mqtt_overlay/install_overlay.py" = "py312"
 
 [lint]
 select = ["F"]
