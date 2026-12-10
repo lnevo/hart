@@ -207,7 +207,7 @@ class Overlap(ReadyCase):
         sh("git", "worktree", "add", "-q", "-b", "agent/claude/other", str(other), "origin/main", cwd=self.main)
         (other / "a.txt").write_text("theirs\n")
         self.said()
-        first = self.gh.description
+        first, lane_edit = self.gh.description, list(self.gh.edits)
         self.assertIn("## Overlap", first)
         for text in ("again\n", "and again\n"):
             out: list[str] = []
@@ -215,7 +215,7 @@ class Overlap(ReadyCase):
             shipped = R.ready(self.wt, R.Request(("a.txt",), "fix: a"), self.tools(say=out.append))
             self.assertFalse(shipped.body_updated)
             self.assertTrue([line for line in out if line.startswith("Overlap: a.txt")])
-        self.assertEqual([], self.gh.edits)
+        self.assertEqual(lane_edit, self.gh.edits)
         self.assertEqual(first, self.gh.description)
 
 

@@ -480,6 +480,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     push(repo, branch)
     log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
     number, url, _ = open_pr(repo, tools, text, branch, draft)
+    tools.say(tools.owner(number, branch, head, repo))
     tracked = lambda file: bool(git_paths(repo, "ls-files", "--", str(file)))  # noqa: E731
     if dropped := drop_body_file(repo, req.notes[0] if req.notes else "", tracked):
         tools.say(dropped)
