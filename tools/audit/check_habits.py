@@ -470,17 +470,26 @@ def docstring_lines(text: str, root: Path | str) -> dict[str, int]:
     return found
 
 
-def comment_rises(root: Path, changed: Iterable[str], now: Mapping[str, str], was: Mapping[str, str]) -> list[str]:
+def comment_rises(
+    root: Path,
+    changed: Iterable[str],
+    now: Mapping[str, str],
+    was: Mapping[str, str],
+    source: Mapping[str, str] | None = None,
+) -> list[str]:
     files = sorted(set(changed))
+    renamed = source or {}
+
+    def base(rel: str) -> str:
+        return was.get(renamed.get(rel, rel), "")
+
     out = []
     count_now = {rel: len(comments(now.get(rel, ""))) for rel in files}
-    count_was = {rel: len(comments(was.get(rel, ""))) for rel in files}
+    count_was = {rel: len(comments(base(rel))) for rel in files}
     for rel in ratchet_base.rises(count_now, count_was):
-        out += [
-            f"{rel}: {p}" for p in comment_growth(was.get(rel, ""), now.get(rel, ""), root) if p.startswith("comments ")
-        ]
+        out += [f"{rel}: {p}" for p in comment_growth(base(rel), now.get(rel, ""), root) if p.startswith("comments ")]
     doc_now = {f"{rel}\0{name}": n for rel in files for name, n in docstring_lines(now.get(rel, ""), root).items()}
-    doc_was = {f"{rel}\0{name}": n for rel in files for name, n in docstring_lines(was.get(rel, ""), root).items()}
+    doc_was = {f"{rel}\0{name}": n for rel in files for name, n in docstring_lines(base(rel), root).items()}
     for key, (a, b) in ratchet_base.rises(doc_now, doc_was).items():
         rel, name = key.split("\0")
         out.append(f"{rel}: docstring of {name} {a} -> {b} line(s)" + (f": {MODULE_FIX}" if name == "<module>" else ""))
@@ -572,7 +581,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
             f"FAIL more than at the base ({base[:12]}): {line} (fix the new ones; each file is held to its own "
             f"count, so code moved into a new file brings none of it)"
         )
-    grown = comment_rises(root, changed, texts, was_texts)
+    grown = comment_rises(root, changed, texts, was_texts, source)
     for line in grown:
         print(f"FAIL more comments than at the base: {line} ({WHY})")
     import tests_held

@@ -195,6 +195,15 @@ class CommentGrowth(unittest.TestCase):
     def test_an_added_inline_comment_fails_and_names_its_line(self) -> None:
         self.assertEqual(H.comment_growth("# a\nx = 1\n", "# a\nx = 1  # why\n"), ["comments 1 -> 2, new at line(s) 2"])
 
+    def test_a_moved_file_is_held_to_its_old_path_comments_and_docstrings(self) -> None:
+        old = 'def f():\n    """One.\n\n    Two."""\n# a\nx = 1\n'
+        root = Path(".")
+        self.assertEqual(H.comment_rises(root, ["new.py"], {"new.py": old}, {"old.py": old}, {"new.py": "old.py"}), [])
+        unmapped = H.comment_rises(root, ["new.py"], {"new.py": old}, {"old.py": old})
+        self.assertIn("new.py: comments 0 -> 1, new at line(s) 5", unmapped)
+        grown = H.comment_rises(root, ["new.py"], {"new.py": old + "# b\n"}, {"old.py": old}, {"new.py": "old.py"})
+        self.assertEqual(grown, ["new.py: comments 1 -> 2, new at line(s) 7"])
+
     def test_a_reworded_comment_is_not_a_rise(self) -> None:
         self.assertEqual(H.comment_growth("x = 1  # old\n", "x = 1  # new words\n"), [])
 
