@@ -93,6 +93,7 @@ from worktree_events import record_new, record_removed
 from worktree_sweep_types import Clock, Rules, Scope, SweepRun, spent
 from worktree_submodule import init_submodule
 from worktree_mirrors import link_mirrors
+import worktree_remove
 
 ROOT = hartlib.root.REPO_ROOT
 # Submodules the checks import from: the schematic-maps plugin behind make panels and the Layout Editor tests.
@@ -741,6 +742,9 @@ def main(argv: list[str] | None = None) -> int:
     p_new.add_argument("--what", default="", help="the lane's one-line description, for the status portal")
     p_subs = sub.add_parser("submodules", help="check out the submodules the checks need, if missing")
     p_subs.add_argument("path", nargs="?", default=".", help="the checkout (default: the current folder)")
+    p_rm = sub.add_parser("remove", help="remove one worktree: a path or a folder under .claude/worktrees/")
+    p_rm.add_argument("path")
+    p_rm.add_argument("--force-lock", action="store_true", help="lift a lock whose session still runs")
     p_sweep = sub.add_parser("sweep", help="remove worktrees whose PR is merged")
     p_sweep.add_argument("--dry-run", action="store_true")
     p_sweep.add_argument("--budget", type=float, help="seconds after which no further removal starts")
@@ -778,6 +782,8 @@ def run(args: argparse.Namespace) -> int:
         common = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)
         link_mirrors(Path(top), Path(found[0].path), Path(common))
         return 0 if init_check_submodules(Path(top), Path(found[0].path)) else 1
+    elif args.cmd == "remove":
+        return worktree_remove.cli(sys.modules[__name__], args.path, args.force_lock)
     else:
         report: list[dict] = []
         lines = sweep(args.dry_run, args.keep, args.budget, args.landed, report) or ["no merged worktrees"]
