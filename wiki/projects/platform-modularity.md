@@ -27,6 +27,9 @@ A split into more repositories was considered and not chosen: ADR-019 brought ha
 | D10 | Phase 3 go | Given: W4 starts when the last W3 PR (shim removal) lands |
 | D11 | `hartlib.wiring` | None: `wiring.py` and `wiring_rows.py` read and write Layout's `wiring.csv`, so they go into `hartlib.layout` (ADR-044 amendment, four subpackages) |
 | D12 | `hartlib.paths` | Split by owner in its own PR after the layout clusters: the repo-root helpers to `hartlib.core.paths`, the layout constants to `hartlib.layout.paths`, `lcos_bridge` to control, `car_images_final` to ops; the old name keeps working until shim removal |
+| D13 | Schematic stamp at shim removal | Re-render `HART_le_schematic.png` on the Mac after the two renderers move. Byte-identical to the approved PNG: re-stamp and land. Any pixel differs: stop, leave the PR unready, tell the coordinator; no re-stamp (2026-12-10) |
+| D14 | `jmri/layouts/hart/operations` in W4 | Stays where it is (a runtime path) and becomes one of Layout's published files in `domains.toml`, so `operations.py`'s crossing leaves the baseline; in W4's ops PR (2026-12-10) |
+| D15 | Agents-page refresh deploy | The site deploy after the agents-page refresh is pre-approved once voice-reviewer and site-reviewer have passed it (2026-12-10) |
 
 ## Phases and gates
 
@@ -40,8 +43,9 @@ Phases 2 and 3 start only on the owner's go, through the coordinator. Phase 1's 
 ## Next
 
 - W3 layout cluster (b), the device master and level modules: in review. Flat Layout modules left: 31.
-- W3 after (a): layout clusters (b) device modules, (c) tables and store, (d) railroad and the rest; then the `paths` split (D12); then shim removal. Layout owns and publishes its flat modules by path until they move; each cluster deletes its lines and states the count left. Deferred to the shim-removal PR: the finder's `python3 -m <old name>` alias (`_OldNames.get_code`, cluster b); render_le_geometry.py and render_le_layout.py still on hartlib.errors (and render_le_layout.py on hartlib.level_masts) (needs a Mac re-render of the HART_le_schematic.png stamp), and repo_guide_page.py keyed by stem (changes the published guide page).
-- W4 question: operations.py (Ops) reads jmri/layouts/hart/operations (Layout's Operations Pro folder). That crossing stays in the baseline until W4 moves or publishes that folder.
+- W3 after (a): layout clusters (b) device modules, (c) tables and store, (d) railroad and the rest; then the `paths` split (D12); then shim removal. Layout owns and publishes its flat modules by path until they move; each cluster deletes its lines and states the count left. Deferred to the shim-removal PR: the re-render and re-stamp of the site schematic under D13; mypy.ini's `render_le_layout` section; the finder's `python3 -m <old name>` alias (`_OldNames.get_code`, cluster b); render_le_geometry.py and render_le_layout.py still on hartlib.errors (and render_le_layout.py on hartlib.level_masts) (needs a Mac re-render of the HART_le_schematic.png stamp), and repo_guide_page.py keyed by stem (changes the published guide page).
+- W4: `jmri/layouts/hart/operations` becomes a Layout published file in W4's ops PR (D14), so operations.py's crossing leaves the baseline.
+- Agents-page refresh (hand-off): after W3–W5, report-card-ratchet and housekeeping-rest land, refresh www/behind/agents.html (counts, Kept-by tags, factory/ paths, dates; done work plain, open work tagged), voice-reviewer and site-reviewer at phone width, then deploy the site (owner pre-approved after reviews, D15).
 - The three checks W2 folded in stay. Removing any of them needs the owner.
 
 ## Lanes
