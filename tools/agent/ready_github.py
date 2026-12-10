@@ -19,7 +19,7 @@ from ready_text import (
     pr_text,
     without_unpushed_update,
 )
-from ready_tools import BASE_KEY, BRANCH, Tools, git, is_ancestor
+from ready_tools import BASE_KEY, BRANCH, Tools, git, is_ancestor, load
 
 PASS_LINE = "ALL PASSED"
 PROCESS_DIRS = ("tools/ops/", "tools/agent/", "tools/audit/", ".claude/hooks/")
@@ -135,7 +135,17 @@ def open_pr(repo: Path, tools: Tools, text: PrText, branch: str, draft: bool = F
     created = pr_view(repo, tools, branch)
     if not created:
         raise ReadyError("the PR was created but gh pr view cannot find it")
+    add_lane_line(repo, tools, created.number, body)
     return created.number, created.url, False
+
+
+def add_lane_line(repo: Path, tools: Tools, number: int, body: str) -> None:
+    # why: lanes.py reads a lane only from a Lane line that opens the body; without one the board shows a bare U-<pr>
+    if load("eta.py").LANE_START.match(body.lstrip()):
+        return  # why: eta.LANE_START is the start lanes.py and make land read as a Lane line; "Lanes now ..." is prose
+    done = gh_with_body(repo, tools, f"Lane: U-{number} of unowned\n\n{body}", ["pr", "edit", str(number)])
+    if done.returncode != 0:
+        tools.say(f"PR #{number}: Lane line not added ({(done.stderr or done.stdout).strip()})")
 
 
 def check_text_first(repo: Path, tools: Tools, branch: str, text: PrText) -> str:

@@ -50,6 +50,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/agent")
 import land_conflict  # noqa: E402
+from land_job import job_pid  # noqa: E402,F401
 import land_main_red  # noqa: E402
 import land_queue  # noqa: E402
 import pr_mix  # noqa: E402
@@ -479,17 +480,6 @@ def run_job(
         except OSError as e:
             lander.say(f"result not written: {e}")
     return code
-
-
-def job_pid(number: int, log_dir: Path) -> int | None:
-    try:
-        pid = int((log_dir / f"{number}.pid").read_text(encoding="utf-8"))
-        command = subprocess.run(
-            ["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, timeout=GH_TIMEOUT
-        ).stdout
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return None
-    return pid if Path(__file__).name in command else None
 
 
 def detach(a: argparse.Namespace, log_dir: Path = LOG_DIR, spawn: Callable[..., Any] = subprocess.Popen) -> int:
