@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -64,8 +65,9 @@ def _in_absent_submodule(root: Path, full: Path) -> bool:
     return len(top) == 2 and top[0] == "external" and not any((root / top[0] / top[1]).iterdir())
 
 
-def stale_project_pages(root: Path, days: int = 14) -> int:
-    head = int(run(["git", "log", "-1", "--format=%ct"], root).strip() or 0)
+def stale_project_pages(root: Path, days: int = 14, clock: int | None = None) -> int:
+    # why: the PR gate passes one clock (head's commit time) to both sides, so base and head age pages alike
+    head = clock if clock is not None else int(run(["git", "log", "-1", "--format=%ct"], root).strip() or 0)
     stale = 0
     for rel in tracked(root, "wiki/projects/*.md"):
         if rel.endswith("README.md"):
@@ -127,8 +129,8 @@ def tested_share(root: Path) -> float:
     return sum(1 for p in graded if Path(p).stem in seen["tested"]) / max(len(graded), 1)
 
 
-def data(root: Path) -> dict[str, float]:
-    rows = list(csv.DictReader((root / "docs/data/entities.csv").open(encoding="utf-8")))
+def data(root: Path, live: bool = True) -> dict[str, float]:
+    rows = list(csv.DictReader(io.StringIO((root / "docs/data/entities.csv").read_text(encoding="utf-8"))))
     paths = [m.split(" ")[0] for m in (r["master"] for r in rows)]
     in_repo = [p for p in paths if "/" in p and not p.startswith("the ")]
     exists = [p for p in in_repo if (root / p).exists()]
@@ -155,7 +157,7 @@ def data(root: Path) -> dict[str, float]:
         "spreadsheet_readers": len(readers),
         **({"sidecars_pass_share": int(passed[1]) / int(passed[2])} if passed else {}),
         **({"retired_key_problems": int(retired[1])} if retired else {}),
-        **drift(root),
+        **(drift(root) if live else {}),
     }
 
 
@@ -322,9 +324,14 @@ def machine(root: Path) -> dict[str, float]:
 def housekeeping(root: Path, now: datetime) -> dict[str, float]:
     # why: a read that fails leaves its measure out, so the card is incomplete rather than clean
     got: dict[str, float] = {}
+    actual = worktree_paths(root)  # why: read before the sweep, so a worktree made during it is not counted
     entries = sweep_entries(root)
-    if entries is not None:
-        got["worktree_leftovers"] = worktree_leftovers(entries, now)
+    if entries is not None and actual is not None:
+        missing = unaccounted(entries, actual)
+        got["worktree_leftovers"] = worktree_leftovers(entries, now, actual)
+        got["worktrees_unaccounted"] = len(missing)
+        for path in missing:
+            print(f"worktrees_unaccounted: the sweep left out {path}", file=sys.stderr)
     progress = progress_leftovers(root, now)
     if progress is not None:
         got["progress_leftovers"] = progress
@@ -349,8 +356,9 @@ def sweep_entries(root: Path) -> list[Any] | None:
     return entries
 
 
-def worktree_leftovers(entries: list[Any], now: datetime) -> int:
-    count = 0
+def worktree_leftovers(entries: list[Any], now: datetime, actual: set[str] | None = None) -> int:
+    # why: a worktree the sweep does not name is a leftover it cannot see (hk-merged-note)
+    count = len(unaccounted(entries, actual or set()))
     for e in entries:
         if not isinstance(e, Mapping) or e.get("reason") in LIVE_WORK:
             continue
@@ -359,6 +367,34 @@ def worktree_leftovers(entries: list[Any], now: datetime) -> int:
         elif e.get("action") == "waiting" and (since := _when(e.get("since"))) and now - since > LEFTOVER_AFTER:
             count += 1
     return count
+
+
+def unaccounted(entries: list[Any], actual: set[str]) -> list[str]:
+    # why: the sweep lists every worktree, open work included, so a path it leaves out is a gap at any age
+    named = {_real(e.get("path")) for e in entries if isinstance(e, Mapping)}
+    return sorted(actual - named)
+
+
+def worktree_paths(root: Path) -> set[str] | None:
+    # why: git's list and the folder are the ground truth the sweep's report is checked against
+    try:
+        common = run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root, 30)
+        listed = run(["git", "worktree", "list", "--porcelain"], root, 30)
+    except (OSError, subprocess.SubprocessError):
+        common = listed = ""
+    if not common.strip() or not listed.startswith("worktree "):
+        print("worktree_leftovers: not measured: git could not list the worktrees", file=sys.stderr)
+        return None
+    home = _real(Path(common.strip()).parent / ".claude/worktrees")
+    paths = {_real(line[len("worktree ") :]) for line in listed.splitlines() if line.startswith("worktree ")}
+    paths = {p for p in paths if p.startswith(home + os.sep)}
+    if Path(home).is_dir():
+        paths |= {_real(p) for p in Path(home).iterdir() if not p.name.startswith(".")}
+    return paths
+
+
+def _real(raw: Any) -> str:
+    return os.path.realpath(str(raw)) if raw else ""
 
 
 def _when(raw: Any) -> datetime | None:

@@ -6,9 +6,9 @@
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
 
-wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
+wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(PATHS),python3 tools/agent/inflight.py paths "$$PATHS";)
-	@$(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE)) $(if $(WHAT),--what="$$WHAT")
+	@python3 tools/agent/wt_place.py && $(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE)) $(if $(WHAT),--what="$$WHAT")
 	@$(if $(PROJECT),python3 tools/audit/check_goal_lines.py --form $(PROJECT))
 
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>"]
