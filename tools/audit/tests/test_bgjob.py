@@ -60,7 +60,14 @@ class Command(unittest.TestCase):
         argv = bgjob.command("panels", ["--check"])
         self.assertEqual(
             argv[1:],
-            ["tools/agent/capacity.py", "heavy", "--remote-ok", "--", "./jmri/build/schematic/build_panels.sh", "--check"],
+            [
+                "tools/agent/capacity.py",
+                "heavy",
+                "--remote-ok",
+                "--",
+                "./jmri/build/schematic/build_panels.sh",
+                "--check",
+            ],
         )
 
     def test_unknown_job_or_option_is_refused(self) -> None:

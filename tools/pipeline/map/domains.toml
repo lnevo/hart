@@ -35,6 +35,7 @@ publishes = [
     "jmri/scripts/mqtt_overlay",
     "jmri/scripts/pull_tables.sh",
     "jmri/scripts/pull_tables_pi.sh",
+    "jmri/build/schematic/build_panels.sh",
     "jmri/layouts/hart/operations",
     "jmri/layouts/hart/roster",
     "jmri/layouts/hart/output/tables.xml",

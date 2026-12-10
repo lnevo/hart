@@ -142,7 +142,9 @@ class Manifest(unittest.TestCase):
         self.assertRefused([entry(mode="run")], r"t.toml: step 'a': mode: 'run' is not one of step, guard")
         self.assertRefused([entry(runner="panels")], r"step 'a': runner: not a field")
         self.assertRefused([entry(check_args=None)], r"step 'a': check_args: missing")
-        self.assertRefused([entry(cmd=["python3", "jmri/build/schematic/build_hands.py", "a b"])], r"split the line|splits")
+        self.assertRefused(
+            [entry(cmd=["python3", "jmri/build/schematic/build_hands.py", "a b"])], r"split the line|splits"
+        )
         self.assertRefused([entry(cmd=["bash", "tools/x.sh"])], r"cmd: .* must be python3 and a script")
         self.assertRefused([entry(cmd=["python3", "jmri/build/schematic/no_such.py"])], r"no_such.py is not a file")
         self.assertRefused([entry(), entry()], r"step 'a': name: also step 1's name")
@@ -172,7 +174,9 @@ class Manifest(unittest.TestCase):
             ],
             r"step 'b': box: jmri/build/schematic/build_hands.py is the box of step 'a', which runs",
         )
-        self.assertRefused([entry(box="jmri/build/schematic/build_hands.py")], r"box: .* is the script cmd runs; drop box")
+        self.assertRefused(
+            [entry(box="jmri/build/schematic/build_hands.py")], r"box: .* is the script cmd runs; drop box"
+        )
 
     def test_a_writer_comes_before_its_readers(self):
         later = {"domain": None, "label": None, "desc": None}  # a second step in one box takes the first's text

@@ -152,7 +152,9 @@ class Rules(unittest.TestCase):
             W.Agent("site-builder", "Builds pages under www/."),
             W.Agent("site-reviewer", "Read-only review of www/."),
         ]
-        self.assertEqual(W.owners(agents, "jmri/build/schematic/a.py"), (["schematic-builder"], "jmri/build/schematic/"))
+        self.assertEqual(
+            W.owners(agents, "jmri/build/schematic/a.py"), (["schematic-builder"], "jmri/build/schematic/")
+        )
         self.assertEqual(W.owners(agents, "www/x.html"), (["site-builder"], "www/"))
         self.assertEqual(W.owners(agents, "jmri/x"), (["tool-fixer"], "jmri/"))
         self.assertEqual(W.owners(agents, "wiki/home.md"), (["tool-fixer"], ""))

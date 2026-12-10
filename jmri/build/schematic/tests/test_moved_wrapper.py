@@ -21,7 +21,6 @@ NEW = "jmri/build/schematic/build_panels.sh"
 
 
 def fake_tree(tmp: Path, body: str) -> Path:
-    """A copy of the wrapper at its old path, and a stand-in for the moved script at its new one."""
     (tmp / OLD).parent.mkdir(parents=True)
     shutil.copy2(ROOT / OLD, tmp / OLD)
     (tmp / NEW).parent.mkdir(parents=True)

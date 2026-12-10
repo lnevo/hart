@@ -463,7 +463,11 @@ class ShellTest(unittest.TestCase):
         hands = self.root / "jmri/build/schematic/build_hands.py"
         hands.write_text("raise SystemExit(1)\n")
         r = subprocess.run(
-            ["bash", "jmri/build/schematic/build_panels.sh"], cwd=self.root, capture_output=True, text=True, env=self.env
+            ["bash", "jmri/build/schematic/build_panels.sh"],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            env=self.env,
         )
         self.assertEqual(r.returncode, 1)
         self.assertIn("hands: FAILED", r.stdout)

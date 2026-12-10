@@ -624,7 +624,9 @@ def main(argv=None) -> int:
     stale = LENGTHS.read_text(encoding="utf-8") != text
     if args.check:
         if stale:
-            print(f"{LENGTHS.name}: plan_in is stale: run python3 jmri/build/schematic/plan_lengths.py", file=sys.stderr)
+            print(
+                f"{LENGTHS.name}: plan_in is stale: run python3 jmri/build/schematic/plan_lengths.py", file=sys.stderr
+            )
         return 1 if stale else 0
     if stale:
         LENGTHS.write_text(text, encoding="utf-8")

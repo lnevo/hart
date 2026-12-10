@@ -31,7 +31,9 @@ from manifest_base import (
 
 # make panels' steps: tools/pipeline/panels.toml (ADR-037 stage 5). Its header lists the fields.
 PANELS = ROOT / "tools" / "pipeline" / "panels.toml"
-PANELS_RUNNER = "jmri/build/schematic/build_panels.sh"  # runs the panels steps; the map box of checks.toml's panels step
+PANELS_RUNNER = (
+    "jmri/build/schematic/build_panels.sh"  # runs the panels steps; the map box of checks.toml's panels step
+)
 PANEL_MODES = ("step", "guard")
 PANEL_WORD_RE = re.compile(r"[A-Za-z0-9_./=-]+")  # build_panels.sh splits a jobs line on spaces, with no quoting
 PANEL_FIELDS: dict[str, tuple[type, bool]] = {
