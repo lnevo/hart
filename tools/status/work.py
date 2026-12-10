@@ -35,6 +35,7 @@ sys.path.insert(0, str(CODE / "tools" / "agent"))
 import close_rules
 import decisions
 import events
+import github_prs
 import lane_truth
 import lane_waits
 import merge_flow
@@ -50,7 +51,6 @@ BLOCKS_SHOWN = 30
 EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
-PR_FIELDS = "number,title,state,headRefName,createdAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
 Run = Callable[..., Any]
 _LANES: list[ModuleType | None] = []
 
@@ -209,25 +209,10 @@ def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
 # ---- GitHub ----
 
 
-def pull_requests(run: Run = subprocess.run) -> list[dict[str, Any]] | None:
-    """Open and recent PRs, newest first; None when gh fails (the page then says GitHub was not read, and the
-    reason goes to stderr, which cron keeps in its log)."""
-    try:
-        out = run(
-            ["gh", "pr", "list", "--repo", "lnevo/hart", "--state", "all", "--limit", "100", "--json", PR_FIELDS],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=60,
-            cwd=str(REPO),
-        ).stdout
-        prs = json.loads(out)
-        return prs if isinstance(prs, list) else None
-    except subprocess.CalledProcessError as e:
-        print(f"work: gh pr list exit {e.returncode}: {(e.stderr or '').strip()[:300]}", file=sys.stderr)
-    except (OSError, subprocess.SubprocessError, ValueError) as e:
-        print(f"work: gh pr list failed: {e}", file=sys.stderr)
-    return None
+def pull_requests(run: Run = subprocess.run, now: datetime | None = None) -> list[dict[str, Any]] | None:
+    """Open PRs and PRs updated in the last DAYS, newest first; None when gh fails (the page then says GitHub
+    was not read)."""
+    return github_prs.read(run, now or events.now(), DAYS, str(REPO))
 
 
 def local(ts: str | None) -> str:
@@ -719,7 +704,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     flow = None
     if logs.flow is not None:
         merged, flow = merge_flow.build(evs, logs.flow.blocks, logs.flow.merged, logs.flow.runs, now.date(), DAYS)
-    else:  # why: GitHub's merge search failed; the newest 100 PRs still give today's merges
+    else:  # why: GitHub's merge search failed; the PRs read by date still give the window's merges
         merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
     merged = [m for m in merged if m["at"][:10] >= since.isoformat()]
     return {
