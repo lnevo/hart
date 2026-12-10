@@ -24,6 +24,7 @@ hartlib.root.use("tools/agent", "tools/ops", "tools/status", root=hartlib.root.f
 import events  # noqa: E402
 import lane_truth  # noqa: E402
 import orient_pages  # noqa: E402
+import project_idle  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
@@ -51,7 +52,6 @@ PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
 RECENT = timedelta(days=1)
 NO_ETA = ("open", "running")
 ENDED = lane_truth.ENDED
-CLOSE_IDLE = timedelta(hours=6)  # why: an active page whose lanes all merged this long ago is a project left open
 
 
 class LaneError(Exception):
@@ -554,18 +554,16 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
         live = [ln for ln in lanes if ln.state != "merged"]
         coord = coordinator(slug, text, evs)
         fix = f"make takeover PROJECT={slug}"
-        if live and coord is None:
+        held = project_idle.kind(text) != "active"  # why: takeover and make lanes take active pages only
+        if live and coord is None and not held:
             warnings.append(f"  warning: {slug} has {len(live)} open lane(s) and no Coordinator line; {fix}")
-        elif live and coord is not None and running is not None and coord.name not in running:
+        elif live and coord is not None and not held and running is not None and coord.name not in running:
             warnings.append(f"  warning: {slug}'s coordinator {coord.name} is no longer running; {fix}")
         unstarted = page_lane_ids(text) - {lane_key(slug, ln.id)[1] for ln in lanes}
-        if lanes and not live and not unstarted and now - last_activity(slug, lanes, evs) >= CLOSE_IDLE:
-            warnings.append(
-                f"  warning: {slug}'s {len(lanes)} lane(s) all merged, no PR open and no lane event for "
-                f"{CLOSE_IDLE // timedelta(hours=1)} h; make close-project PROJECT={slug}"
-            )
+        merged = len(lanes) if lanes and not live and not unstarted else 0
+        warnings += project_idle.close_lines(slug, text, merged, last_activity(slug, lanes, evs), now)
         for ln in lanes:
-            if ln.state in NO_ETA and not ln.eta:
+            if ln.state in NO_ETA and not held and not ln.eta:
                 warnings.append(
                     f'  warning: {slug} {ln.id} is {ln.state} with no ETA; make lanes PROJECT={slug} LANES="{ln.id}" '
                     "ETA=HH:MM"
@@ -602,7 +600,8 @@ def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -
     found = pull_requests() if prs is None else prs
     if prs is None:
         save_prs(found)
-    return status_lines(Snapshot(active(), found, evs, running_sessions()), limit=10 if short else None)
+    pages = project_idle.open_pages(slugs(), page_text)  # why: in progress and watching pages are open too
+    return status_lines(Snapshot(pages, found, evs, running_sessions()), limit=10 if short else None)
 
 
 def eta_ok(eta: str) -> bool:
