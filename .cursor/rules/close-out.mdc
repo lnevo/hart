@@ -15,6 +15,7 @@ Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home
   - `worktree_sweep.py` (PostToolUse Bash) on `postToolUse Shell`
   - `worktree_sweep.py` (SessionStart) on `sessionStart`
 - **Not run under Cursor:**
+  - `brief_check.py` (PreToolUse): it reads a launch's `subagent_type` against the named agents of `.claude/agents/`; Cursor's subagents are not those agents.
   - `subagent_guard.py` (SubagentStop): it asks a named agent of `.claude/agents/` for its progress file, by Claude Code's `agent_type` and transcript; Cursor's subagents are not those agents.
   - `pr_owner_stop.py` (Stop): make ready records a PR's owner by Claude Code's session id and CLAUDE_PID; a Cursor chat has neither, so its PRs reach the session-start Unlanded PRs list instead.
   - `eta_nudge.py` (UserPromptSubmit): it finds the session's name through Claude Code's CLAUDE_PID and ~/.claude/sessions, and a Coordinator line names a Claude Code session; a Cursor chat has neither.

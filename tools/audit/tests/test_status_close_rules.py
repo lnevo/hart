@@ -472,6 +472,18 @@ class UnownedProject(unittest.TestCase):
                 data = self.built(work.Logs(evs, [pr(9, "agent/claude/x", state)], {}, []))
                 self.assertNotIn(unowned.ID, [p["id"] for p in data["projects"]])
 
+    def test_a_note_only_lane_whose_eta_was_cleared_ends_and_closes_the_project(self) -> None:
+        # why: a lane id cut short before #2018 ("U-growth" for #2009) had only an ETA note, later cleared by hand
+        evs = [
+            {"at": at("08:00"), "kind": "note", "project": "unowned", "lane": "U-g", "eta": "09:00", "text": "ETA"},
+            {"at": at("10:00"), "kind": "note", "project": "unowned", "lane": "U-g", "eta_cleared": "09:00",
+             "text": "ETA 09:00 cleared", "source": "hand-clear"},
+        ]  # fmt: skip
+        data = self.built(work.Logs(evs, [], {}, [], trees=[]))
+        self.assertNotIn(unowned.ID, [p["id"] for p in data["projects"]], "no open lane keeps it running")
+        kept = self.built(work.Logs(evs[:1], [], {}, [], trees=[]))
+        self.assertEqual([ln["status"] for ln in self.unowned(kept)["lanes"]], ["queued"], "an ETA still set stays")
+
     def closed_episode(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         evs = [
             {"at": at("07:00"), "kind": "note", "project": "unowned", "lane": "U-3", "eta": "07:30", "text": "old"},
