@@ -93,12 +93,13 @@ class HandCheck(unittest.TestCase):
     def test_fewer_files_than_the_draw(self) -> None:
         self.assertEqual(len(cadence.hand_sample({"a.py": 3.0}, "2026-12")), 1)
 
-    def test_due_when_never_done_or_a_month_old(self) -> None:
+    def test_due_from_the_first_date_when_never_done_or_a_month_after_the_last(self) -> None:
         root = Path(tempfile.mkdtemp(prefix="cards-hand-"))
         log = root / cadence.HAND_LOG
         log.parent.mkdir(parents=True)
         log.write_text(",".join(cadence.HAND_COLUMNS) + "\n")
-        self.assertIn("last never", cadence.hand_check_line(root, TODAY) or "")
+        self.assertIsNone(cadence.hand_check_line(root, date(2026, 12, 30)))
+        self.assertIn("last never", cadence.hand_check_line(root, cadence.HAND_FIRST_DUE) or "")
         log.write_text(log.read_text() + "2026-11-20,abc,10,9,none\n")
         self.assertIsNone(cadence.hand_check_line(root, TODAY))
         self.assertIn("last 2026-11-20", cadence.hand_check_line(root, date(2026, 12, 21)) or "")
