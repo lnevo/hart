@@ -249,6 +249,30 @@ class MainTest(unittest.TestCase):
         self.assertIn("disk full", err.getvalue())
 
 
+class DetachTest(unittest.TestCase):
+    def test_detach_starts_itself_in_a_new_session_writing_to_the_log_and_reads_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "deep/reconcile.log"
+            popen = mock.Mock()
+            with (
+                mock.patch.object(reconcile.subprocess, "Popen", popen),
+                mock.patch.object(reconcile, "read_prs") as read_prs,
+            ):
+                self.assertEqual(reconcile.main(["--detach", str(log), "--gh-timeout", "9"]), 0)
+            read_prs.assert_not_called()
+            cmd, kw = popen.call_args.args[0], popen.call_args.kwargs
+            self.assertEqual(cmd[1:], [str(Path(reconcile.__file__).resolve()), "--gh-timeout", "9.0"])
+            self.assertTrue(kw["start_new_session"])
+            self.assertIs(kw["stdin"], reconcile.subprocess.DEVNULL)
+            self.assertIn("reconcile started", log.read_text())
+
+    def test_detach_that_cannot_start_returns_1(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            popen = mock.Mock(side_effect=OSError("no python"))
+            self.assertEqual(reconcile.detach([], Path(tmp) / "r.log", popen=popen), 1)
+        self.assertIn("make reconcile", err.getvalue())
+
+
 class JudgeTest(unittest.TestCase):
     def test_a_row_with_no_place_keeps_open_while_its_eta_is_ahead(self) -> None:
         row = lane_truth.Row("p", "L9", eta="x", eta_at=NOW + timedelta(minutes=30), last=NOW - timedelta(hours=3))
