@@ -53,17 +53,22 @@ class Draft:
     last: datetime | None = None
     open: bool = False
     blocked: str = ""
+    ended: bool = False
+
+    def pr_named(self) -> int | None:
+        # why: a one-off lane is named U-<pr> after its PR (unowned.claim)
+        named = PR_LANE.match(self.lane) if self.project == unowned.ID else None
+        return int(named.group(1)) if named else None
 
     def row(self) -> lane_truth.Row:
         due = lanes.eta_at(self.eta, self.eta_given) if self.eta else ""
-        # why: a one-off lane is named U-<pr> after its PR (unowned.claim)
-        named = PR_LANE.match(self.lane) if self.project == unowned.ID else None
+        named = self.pr_named()
         return lane_truth.Row(
             self.project,
             self.lane,
             tuple(self.branches),
             self.worktree,
-            (*self.prs, int(named.group(1))) if named else tuple(self.prs),
+            (*self.prs, named) if named is not None else tuple(self.prs),
             self.eta,
             datetime.fromisoformat(due) if due else None,
             self.last,
@@ -159,7 +164,7 @@ def add_event(rp: Replay, ev: Mapping[str, Any], at: datetime, prs: Iterable[lan
     add_places(rp, d, key, ev)
     own = lane_truth.row_prs(d.row(), prs) if prs is not None and ev.get("kind") == "note" else None
     if lane_truth.ends(ev, own):
-        d.open, d.eta, d.blocked = False, "", ""
+        d.open, d.eta, d.blocked, d.ended = False, "", "", True
         return
     d.blocked = blocked_by(ev, d.blocked)
     if ev.get("kind") == "note" and ev.get("eta"):
@@ -167,6 +172,7 @@ def add_event(rp: Replay, ev: Mapping[str, Any], at: datetime, prs: Iterable[lan
     if ev.get("kind") == "note" and ev.get("eta_cleared"):
         d.eta = ""
     d.open = starts(ev) or (d.open and ev.get("kind") != "lane")
+    d.ended = d.ended and not d.open
 
 
 def replay(evs: Iterable[Mapping[str, Any]], now: datetime, prs: Iterable[lane_truth.Pr] | None = None) -> Replay:
@@ -231,6 +237,8 @@ def plan(
         # why: the dependabot lane opens and ends by its own weekly rule (close_rules.dependabot)
         if d.open and d.project != close_rules.DEPENDABOT_ID:
             add_row(out, d.row(), prs, trees, now)
+        elif not d.open:
+            add_one_off(out, d, prs, trees, now)
     out.carriers += unowned_carriers(rp, prs, trees, now)
     status = "running" if out.carriers else "done"
     if (status == "running") != (rp.unowned_status == "running"):
@@ -240,25 +248,46 @@ def plan(
     return out
 
 
+def verdict(
+    row: lane_truth.Row, prs: list[lane_truth.Pr], trees: list[lane_truth.Tree], now: datetime
+) -> lane_truth.Verdict:
+    return lane_truth.judge(
+        row, lane_truth.Truth(now, True, lane_truth.row_prs(row, prs), lane_truth.row_tree(row, trees))
+    )
+
+
+def close_row(out: Plan, row: lane_truth.Row, v: lane_truth.Verdict, now: datetime) -> None:
+    out.stale_rows += 1
+    out.passed_etas += eta_passed(row, now)
+    fields = (
+        ("project", row.project),
+        ("lane", row.lane),
+        ("status", v.state),
+        ("pr", v.pr),
+        ("branch", row.branches[-1] if row.branches else None),
+        ("source", SOURCE),
+    )
+    out.writes.append(Write("lane", v.reason, fields))
+    out.lines.append(f"closed {row.project} {row.lane} ({v.state}): {v.reason}")
+
+
+def add_one_off(out: Plan, d: Draft, prs: list[lane_truth.Pr], trees: list[lane_truth.Tree], now: datetime) -> None:
+    # why: a /lane review logs notes with no worktree, so the row never opened; work.py shows it queued (U-1993)
+    n = d.pr_named()
+    if n is None or d.ended or not any(pr.number == n and pr.state in ("MERGED", "CLOSED") for pr in prs):
+        return
+    row = d.row()
+    v = verdict(row, prs, trees, now)
+    if v.closes:
+        close_row(out, row, v, now)
+
+
 def add_row(
     out: Plan, row: lane_truth.Row, prs: list[lane_truth.Pr], trees: list[lane_truth.Tree], now: datetime
 ) -> None:
-    v = lane_truth.judge(
-        row, lane_truth.Truth(now, True, lane_truth.row_prs(row, prs), lane_truth.row_tree(row, trees))
-    )
+    v = verdict(row, prs, trees, now)
     if v.closes:
-        out.stale_rows += 1
-        out.passed_etas += eta_passed(row, now)
-        fields = (
-            ("project", row.project),
-            ("lane", row.lane),
-            ("status", v.state),
-            ("pr", v.pr),
-            ("branch", row.branches[-1] if row.branches else None),
-            ("source", SOURCE),
-        )
-        out.writes.append(Write("lane", v.reason, fields))
-        out.lines.append(f"closed {row.project} {row.lane} ({v.state}): {v.reason}")
+        close_row(out, row, v, now)
         return
     if row.project == unowned.ID:
         out.carriers.append(f"{row.lane}: {v.reason}")

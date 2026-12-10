@@ -113,6 +113,58 @@ class UnownedRuleTest(unittest.TestCase):
         self.assertEqual(p.passed_etas, 1)
 
 
+def review_notes(lane: str) -> list[dict[str, Any]]:
+    # why: the /lane workflow's notes on a one-off PR name no worktree, branch or pr (U-1993, 2026-12-09)
+    base = {"kind": "note", "project": "unowned", "lane": lane}
+    return [
+        {**base, "at": at(600), "text": "review started", "eta": eta(-550)},
+        {**base, "at": at(599), "text": "review done, waits on check", "eta": eta(-580)},
+    ]
+
+
+def as_events(p: reconcile.Plan) -> list[dict[str, Any]]:
+    return [{"at": at(1), "kind": w.kind, "text": w.text, **dict(w.fields)} for w in p.writes]
+
+
+class OneOffLaneTest(unittest.TestCase):
+    def test_a_note_only_lane_whose_pr_merged_gets_one_merged_event(self) -> None:
+        evs, prs = review_notes("U-1993"), [Pr(1993, "MERGED", "agent/claude/x")]
+        p = reconcile.plan(evs, prs, [], NOW)
+        [end] = writes(p, "lane")
+        want = ("unowned", "U-1993", "merged", 1993, "reconcile", "PR #1993 merged")
+        self.assertEqual((end["project"], end["lane"], end["status"], end["pr"], end["source"], end["text"]), want)
+        self.assertEqual(writes(reconcile.plan(evs + as_events(p), prs, [], NOW), "lane"), [])
+
+    def test_a_note_only_lane_whose_pr_closed_unmerged_gets_done(self) -> None:
+        p = reconcile.plan(review_notes("U-50"), [Pr(50, "CLOSED", "agent/claude/x")], [], NOW)
+        [end] = writes(p, "lane")
+        self.assertEqual((end["status"], end["pr"], end["text"]), ("done", 50, "PR #50 closed unmerged, no worktree"))
+
+    def test_a_lane_with_a_merged_event_gets_none(self) -> None:
+        done = {"at": at(100), "kind": "lane", "text": "PR #1999 merged", "project": "unowned", "lane": "U-1999"}
+        evs = [*review_notes("U-1999"), {**done, "status": "merged", "pr": 1999}]
+        p = reconcile.plan(evs, [Pr(1999, "MERGED", "agent/claude/x")], [], NOW)
+        self.assertEqual(writes(p, "lane"), [])
+
+    def test_a_merge_event_naming_the_lane_ends_it(self) -> None:
+        merge = {"at": at(100), "kind": "merge", "pr": 2002, "project": "unowned", "lane": "U-2002"}
+        p = reconcile.plan([*review_notes("U-2002"), merge], [Pr(2002, "MERGED", "agent/claude/x")], [], NOW)
+        self.assertEqual(writes(p, "lane"), [])
+
+    def test_a_merge_event_naming_only_the_pr_still_gets_the_lane_event(self) -> None:
+        # why: work.py ties a merge event to a lane by branch or lane, so a bare pr=n leaves U-n queued (U-1993)
+        merge = {"at": at(100), "kind": "merge", "pr": 1993}
+        p = reconcile.plan([*review_notes("U-1993"), merge], [Pr(1993, "MERGED", "agent/claude/x")], [], NOW)
+        self.assertEqual([w["lane"] for w in writes(p, "lane")], ["U-1993"])
+
+    def test_an_open_pr_gets_none(self) -> None:
+        p = reconcile.plan(review_notes("U-60"), [Pr(60, "OPEN", "agent/claude/x")], [], NOW)
+        self.assertEqual(writes(p, "lane"), [])
+
+    def test_a_pr_not_read_gets_none(self) -> None:
+        self.assertEqual(reconcile.plan(review_notes("U-70"), [], [], NOW).writes, [])
+
+
 class MatchTest(unittest.TestCase):
     def test_a_lane_id_cut_short_matches_its_pr_by_branch(self) -> None:
         evs = [wt(300, "unowned", "U-growth", "agent/claude/growth")]
