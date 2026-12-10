@@ -477,8 +477,8 @@ def comment_rises(
     was: Mapping[str, str],
     source: Mapping[str, str] | None = None,
 ) -> list[str]:
-    files = sorted(set(changed))
     renamed = source or {}
+    files = sorted(set(changed) - {old for old in renamed.values() if old not in now})
 
     def base(rel: str) -> str:
         return was.get(renamed.get(rel, rel), "")
