@@ -54,7 +54,31 @@ links = [
   { to = ".claude/hooks/check_after_edit.py", label = "hook" },
   { to = ".claude/hooks/worktree_sweep.py", label = "hook" },
   { to = ".claude/hooks/subagent_guard.py", label = "SubagentStop hook" },
+  { to = ".claude/hooks/pr_owner_stop.py", label = "Stop hook" },
   { to = ".claude/hooks/run_hook.sh", label = "each hook through" },
+]
+
+[[node]]
+id = ".claude/hooks/pr_owner_stop.py"
+label = "pr_owner_stop.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/pr_owner_stop.py"
+desc = "Stop hook: hands the payload to pr_owner.stop_reason. A session that ends its turn while a PR it owns (make ready recorded it) is open, its checks passed or running and no land job runs for it gets one decision block per PR naming make land PR=N or a hand-off. stop_hook_active, a failing check, a slow or offline GitHub (gh under 5 s) or any error lets the stop go. Not run under Cursor."
+links = [
+  { to = "tools/agent/pr_owner.py", label = "imports stop_reason" },
+]
+
+[[node]]
+id = "tools/agent/pr_owner.py"
+label = "pr_owner.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/pr_owner.py"
+desc = "PR owners (the 2026-12-09 strays #2024 and #2025): make ready writes ~/.cache/hart/pr-owners/<N>.json naming the Claude Code session that lands the PR (CLAUDE_CODE_SESSION_ID and CLAUDE_PID; a subagent inherits its parent's). stop_reason serves the Stop hook, once per PR. sweep, at session start beside the worktree sweep (20 s, gh 8 s), lists open agent/* PRs updated over 2 h ago with no failing check, no land job (land.job_pid: the <N>.pid process is land.py) and no live owner (no record, the owner process gone, or the session's transcript and its subagents' untouched for 1 h) under Unlanded PRs with make land PR=N, raises one pr-unlanded owner alarm per PR, writes the open PR numbers to open.json and drops the records of PRs no longer open (not on a full 100-PR page, not a record under 10 minutes old). A draft counts: make land readies it once check passed. still_unlanded is the alarm's show-time recheck: a land result with exit 0, or a later open.json without the PR, drops it."
+links = [
+  { to = "tools/agent/owner_notify.py", label = "raises pr-unlanded" },
+  { to = "tools/agent/land.py", label = "reads <N>.pid and <N>.result" },
 ]
 
 [[node]]
@@ -231,6 +255,7 @@ links = [
   { to = "tools/agent/lanes.py", label = "runs status --short" },
   { to = "tools/agent/inflight.py", label = "starts refresh in the background" },
   { to = "tools/agent/reconcile.py", label = "runs at session start, gh under 8 s" },
+  { to = "tools/agent/pr_owner.py", label = "runs sweep at session start (Unlanded PRs)" },
 ]
 
 [[node]]
@@ -590,7 +615,7 @@ label = "ready_tools.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ready_tools.py"
-desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log, make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59) and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them."
+desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log, make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59), the PR owner record (owner: pr_owner.record) and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them."
 links = [
   { to = "tools/agent/ready.py", label = "imports" },
 ]
@@ -601,7 +626,7 @@ label = "ready_github.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/ready_github.py"
-desc = "make ready's PR and gate steps: the branch's open PR (gh pr view; a PR whose head is another branch stops the run), the PR's base (main, or a kept base still on origin and not in main), the PR opened or its description edited through a temp body file, the title and body checked for the private name before any commit, the gate line (REMOTE=1, a docs or light change, process code as a draft gated on GitHub's check, else changed_kind.py's verdict) and make remote run to ALL PASSED with its failed jobs named. ready.py imports and re-exports them."
+desc = "make ready's PR and gate steps: the branch's open PR (gh pr view; a PR whose head is another branch stops the run), the PR's base (main, or a kept base still on origin and not in main), the PR opened or its description edited through a temp body file (a new PR whose body does not open with a Lane line gets `Lane: U-<N> of unowned` through one gh pr edit), the title and body checked for the private name before any commit, the gate line (REMOTE=1, a docs or light change, process code as a draft gated on GitHub's check, else changed_kind.py's verdict) and make remote run to ALL PASSED with its failed jobs named. ready.py imports and re-exports them."
 links = [
   { to = "tools/agent/ready.py", label = "imports" },
 ]
@@ -799,7 +824,7 @@ label = "owner_notify.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/owner_notify.py"
-desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make notify, make housekeeping hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms (block_split counts them on the card); a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook."
+desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make notify, make housekeeping hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms (block_split counts them on the card); a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook. A fourth alarm, pr-unlanded:<N>, is raised by pr_owner.py sweep at session start; still_holds drops it through pr_owner.still_unlanded (a land result or a later open-PR list, no GitHub call)."
 links = [
   { to = "tools/agent/events.py", label = "notice events" },
 ]

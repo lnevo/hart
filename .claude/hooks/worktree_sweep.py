@@ -44,6 +44,9 @@ RECONCILE_TIMEOUT = 25  # why: it runs beside the sweep, so the hook's total sta
 RECONCILE_GH_TIMEOUT = 8  # why: a slow GitHub means no PR list, and the reconcile then closes nothing
 RECONCILE_WORDS = ("closed ", "cleared ", "unowned project ")
 INFLIGHT_SCRIPT = "tools/agent/inflight.py"
+UNLANDED_SCRIPT = "tools/agent/pr_owner.py"
+UNLANDED_TIMEOUT = 20  # why: it runs beside the sweep, so the hook's total stays under 60 s
+UNLANDED_GH_TIMEOUT = 8
 MIRROR_SCRIPT = "tools/agent/worktree_mirrors.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
 # the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
@@ -112,11 +115,14 @@ def main() -> int:
     prune = start_prune(project) if event == "SessionStart" else None
     lanes = start_lanes(project) if event == "SessionStart" else None
     reconciled = start_reconcile(project) if event == "SessionStart" else None
+    unlanded = start_unlanded(project) if event == "SessionStart" else None
     context += start_inflight(project) if event == "SessionStart" else []
     swept = sweep_lines(project, cwd)
     pruned = prune_lines(*prune) if prune is not None else Lines([], [])
     if reconciled is not None:
         context += reconcile_lines(*reconciled)
+    if unlanded is not None:
+        context = unlanded_lines(*unlanded) + context
     if lanes is not None:
         context = lanes_lines(*lanes) + context
     if orient is not None:
@@ -240,40 +246,55 @@ def start_inflight(project: str) -> list[str]:
     return []
 
 
-def start_lanes(project: str) -> tuple[subprocess.Popen | str, float] | None:
-    script = Path(project) / LANES_SCRIPT
+def start_lanes(
+    project: str, script_path: str = LANES_SCRIPT, args: tuple[str, ...] = ("status", "--short"), name: str = "Lanes"
+) -> tuple[subprocess.Popen | str, float] | None:
+    script = Path(project) / script_path
     if not script.exists():
         return None
     try:
         proc = subprocess.Popen(
-            [sys.executable, str(script), "status", "--short"],
+            [sys.executable, str(script), *args],
             cwd=project,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,  # why: a timeout kills the group, so the gh it started goes too
         )
     except OSError as err:
-        return f"Lanes not read ({err}); run make orient", time.monotonic()
+        return f"{name} not read ({err}); run make orient", time.monotonic()
     return proc, time.monotonic()
 
 
-def lanes_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
+def lanes_lines(
+    proc: subprocess.Popen | str, started: float, timeout: float | None = None, name: str = "Lanes"
+) -> list[str]:
     if isinstance(proc, str):
         return [proc]
+    limit = LANES_TIMEOUT if timeout is None else timeout
     try:
-        out, err = proc.communicate(timeout=max(0.1, LANES_TIMEOUT - (time.monotonic() - started)))
+        out, err = proc.communicate(timeout=max(0.1, limit - (time.monotonic() - started)))
     except subprocess.TimeoutExpired:
         try:
             os.killpg(proc.pid, signal.SIGKILL)
         except OSError:
             proc.kill()
         proc.communicate()
-        return [f"Lanes took over {LANES_TIMEOUT} s and were stopped; run make orient"]
+        return [f"{name} took over {limit} s and were stopped; run make orient"]
     if proc.returncode != 0:
         errors = [l.strip() for l in err.splitlines() if l.strip()]
-        return [f"Lanes not read: {errors[-1] if errors else f'exit {proc.returncode}'}; run make orient"]
+        return [f"{name} not read: {errors[-1] if errors else f'exit {proc.returncode}'}; run make orient"]
     return out.splitlines()
+
+
+def start_unlanded(project: str) -> tuple[subprocess.Popen | str, float] | None:
+    # why: the backstop for a PR whose owner session went idle or exited without make land (pr_owner.py sweep)
+    return start_lanes(project, UNLANDED_SCRIPT, ("sweep", "--gh-timeout", str(UNLANDED_GH_TIMEOUT)), "Unlanded PRs")
+
+
+def unlanded_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
+    return lanes_lines(proc, started, UNLANDED_TIMEOUT, "Unlanded PRs")
 
 
 def start_reconcile(project: str) -> tuple[subprocess.Popen | str, float] | None:

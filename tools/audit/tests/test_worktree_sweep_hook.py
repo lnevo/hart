@@ -365,6 +365,26 @@ class LanesAtSessionStart(unittest.TestCase):
     def test_a_checkout_without_the_script_starts_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIsNone(HOOK.start_lanes(tmp))
+            self.assertIsNone(HOOK.start_unlanded(tmp))
+
+    def test_the_unlanded_pr_sweep_lines_pass_through_and_a_timeout_is_one_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / HOOK.UNLANDED_SCRIPT
+            script.parent.mkdir(parents=True)
+            script.write_text(
+                "import sys, time\nassert sys.argv[1] == 'sweep'\n"
+                "if '--gh-timeout' not in sys.argv: time.sleep(5)\nprint('Unlanded PRs (x):')\nprint('  #7 a')\n"
+            )
+            started = HOOK.start_unlanded(tmp)
+            assert started is not None
+            self.assertEqual(["Unlanded PRs (x):", "  #7 a"], HOOK.unlanded_lines(*started))
+            script.write_text("import time\ntime.sleep(5)\n")
+            with mock.patch.object(HOOK, "UNLANDED_TIMEOUT", 0.5):
+                started = HOOK.start_unlanded(tmp)
+                assert started is not None
+                self.assertEqual(
+                    ["Unlanded PRs took over 0.5 s and were stopped; run make orient"], HOOK.unlanded_lines(*started)
+                )
 
     def test_a_start_after_a_compaction_shows_the_lanes(self) -> None:
         project = self.project('print("Lanes (from the PRs\' Lane lines):"); print("  p: P-L1 open #5")')
