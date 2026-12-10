@@ -22,8 +22,15 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("tools/ci", "tools/audit")
 import data_tests
 from unit_env import unit_env
-from portal_inputs import ChangedFilesError, changed_files
+from portal_inputs import ChangedFilesError, changed_files, git_lines, git_paths
 
+# why: each failed only on GitHub after a branch moved files (#2084, #2100, #2106); no test names the moved paths
+MOVE_ALWAYS = (
+    "tools/audit/tests/test_check_sh_tables.py",
+    "tools/audit/tests/test_report_cards_ratchet.py",
+    "tools/audit/tests/test_report_cards_v2_housekeeping.py",
+)
+PATH_CHAR = r"[\w.-]"
 # why: test_check_ruff's hook test follows the imports of the hooks through these folders (#1762, #1767)
 HOOK_LOADED = (".claude/hooks/", "tools/agent/", "tools/audit/", "tools/hartlib/src/", "tools/ops/", "tools/pipeline/")
 HOOK_OTHER = ("ruff.toml", "ops/hart-ops/card_pipeline/private_name.py")
@@ -58,8 +65,59 @@ def changed_tests(paths: list[str], root: Path) -> list[str]:
     return [p for p in paths if is_test(p) and not p.startswith(data_tests.LEFT_OUT) and (root / p).is_file()]
 
 
-def jobs(paths: list[str], root: Path) -> list[Job]:
+def renames(root: Path, base: str) -> tuple[list[tuple[str, str]], str]:
+    merge_base = git_lines(root, "merge-base", base, "HEAD")
+    if len(merge_base) != 1:
+        raise ChangedFilesError(f"no merge base with {base}: git merge-base printed {merge_base!r}")
+    # why: make ready commits before this step, so the index is the branch; a staged git mv counts in a --list run
+    fields = git_paths(root, "diff", "--cached", "-M", "--name-status", merge_base[0], "--")
+    moves: list[tuple[str, str]] = []
+    at = 0
+    while at < len(fields):
+        if fields[at][0] in "RC":
+            if fields[at][0] == "R":
+                moves.append((fields[at + 1], fields[at + 2]))
+            at += 3
+        else:
+            at += 2
+    return moves, merge_base[0]
+
+
+def folders(paths: list[str]) -> set[str]:
+    return {str(d) for p in paths for d in PurePosixPath(p).parents if "/" in str(d)}
+
+
+def moved_names(moves: list[tuple[str, str]], now: list[str], before: list[str]) -> set[str]:
+    # why: a test names a moved folder (tools/wiring/) more often than a file in it; one part alone names too much
+    held_now, held_before = folders(now), folders(before)
+    names: set[str] = set()
+    for old, new in moves:
+        names |= {old, new}
+        names |= folders([old]) - held_now
+        names |= folders([new]) - held_before
+    return names
+
+
+def move_tests(names: set[str], root: Path, test_files: list[str], read=lambda p: p.read_text("utf-8")) -> list[str]:
+    if not names:
+        return []
+    pattern = re.compile(
+        "|".join(f"(?<!{PATH_CHAR}){re.escape(n)}(?!{PATH_CHAR})" for n in sorted(names, key=len, reverse=True))
+    )
+    found = [t for t in MOVE_ALWAYS if (root / t).is_file()]
+    for rel in test_files:
+        try:
+            text = read(root / rel)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if rel not in found and pattern.search(text):
+            found.append(rel)
+    return found
+
+
+def jobs(paths: list[str], root: Path, moved: list[str] | None = None) -> list[Job]:
     found = [Job(t, "", zone) for t in changed_tests(paths, root) for zone in ZONES]
+    found += [Job(t) for t in moved or [] if Job(t) not in found]
     return found + ([Job(*HOOK_TEST)] if touches_hook_code(paths) else [])
 
 
@@ -96,12 +154,22 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_job) -> int:
     args = parser.parse_args(argv)
     try:
         paths = changed_files(root, args.base)
+        moves, merge_base = renames(root, args.base)
+        names = (
+            moved_names(moves, git_paths(root, "ls-files"), git_paths(root, "ls-tree", "-r", "--name-only", merge_base))
+            if moves
+            else set()
+        )
+        tests = [t for t in git_lines(root, "ls-files", "*tests/test_*.py") if not t.startswith(data_tests.LEFT_OUT)]
     except ChangedFilesError as e:
         print(f"github parity: git cannot say what changed ({e})", file=sys.stderr)
         return 2
-    todo = jobs(paths, root)
+    moved = move_tests(names, root, tests)
+    if moved:
+        print(f"github parity: {len(moves)} moved file(s); running the {len(moved)} test file(s) that name their paths")
+    todo = jobs(paths, root, moved)
     if not todo:
-        print("github parity: no changed test module and no change to what the hooks run or load")
+        print("github parity: no changed test module, no moved file and no change to what the hooks run or load")
         return 0
     if args.list:
         print("\n".join(map(label, todo)))
