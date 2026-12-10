@@ -58,7 +58,7 @@ class UnitImportsTest(unittest.TestCase):
         text = (ROOT / "tools/check.sh").read_text(encoding="utf-8")
         run = set(re.findall(r"discover -b -q -s (\S+)", text)) - {'"$d"', '"$JMRI_TESTS"'}
         run |= set(PER_FILE)
-        self.assertEqual(set(FOLDERS), run, "a test folder is listed in unit_decls.TEST_FOLDERS and run by check.sh")
+        self.assertEqual(set(FOLDERS), run, "a test folder is a row of tools/ci/unit_folders.csv and run by check.sh")
 
     def test_one_list_of_test_folders_feeds_the_runners_and_the_declarations(self) -> None:
         self.assertEqual(random_order.SUITES, tuple(unit_decls.TEST_FOLDERS))

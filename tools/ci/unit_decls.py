@@ -4,6 +4,9 @@ the docs-only path runs. A job is named "<kind>" or "<kind> <test file>[.Class]"
 
 from __future__ import annotations
 
+import csv
+from pathlib import Path
+
 # Folder groups. TOOLS is the code and its tests; LAYOUT the shared source and generated data every build reads.
 TOOLS = ("tools/**/*",)
 LAYOUT = ("jmri/**/*", "cats/**/*")
@@ -49,21 +52,9 @@ UNIT_HART_OPS_DATA = (
     "spot_usages.csv",
 )
 # why: the one list of test folders (random_order.SUITES, test_unit_imports), each with its check.sh job or None
+FOLDERS_CSV = Path(__file__).with_name("unit_folders.csv")
 TEST_FOLDERS: dict[str, str | None] = {
-    "jmri/layouts/hart/scripts/tests": "unit-jmri",
-    "tools/hosts/tests": "unit-hosts",
-    "tools/audit/tests": "unit-guards",
-    "jmri/build/schematic/tests": "unit-schematic",
-    "jmri/scripts/tests": "unit-jmri-scripts",
-    "cats/scripts/tests": "unit-cats",
-    "docs/wiring/scripts/tests": "unit-wiring",
-    "tools/mqtt-mimic/tests": "unit-mimic",
-    "tools/signal_twin/tests": "unit-mimic signal_twin",
-    "tools/hartlib/tests": "unit-hartlib",
-    "jmri/build/anyrail/tests": "unit-anyrail",
-    "www/scripts/tests": "unit-portal",
-    "tools/ci/tests": None,
-    "ops/hart-ops/tests": "unit-hart-ops",
+    row["folder"]: row["job"] or None for row in csv.DictReader(FOLDERS_CSV.read_text(encoding="utf-8").splitlines())
 }
 # unit job kind -> patterns (with tools/check.sh): a traced run's reads, widened to folders; CODE when not below.
 BY_KIND: dict[str, tuple[str, ...]] = {
