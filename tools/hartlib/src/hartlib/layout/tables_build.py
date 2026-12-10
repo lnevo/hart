@@ -44,7 +44,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import block_lengths, railroad
-from .. import paths
+from . import paths
+from ..core import paths as core_paths
 from . import tables
 from . import devices, level_devices
 from .jmri_bean import kept_beans
@@ -96,7 +97,7 @@ def refuse_generated(target: Path | str, script: str) -> None:
     """GeneratedTablesError before `script` writes the repo's generated tables.xml, by path or through a link; a
     script that edited tables.xml by hand may still write another tables file it is pointed at."""
     if os.path.realpath(target) == os.path.realpath(paths.REPO_TABLES_XML):
-        raise GeneratedTablesError(f"{script}: not writing {paths.rel(Path(target))}: {GENERATED_NOTE}")
+        raise GeneratedTablesError(f"{script}: not writing {core_paths.rel(Path(target))}: {GENERATED_NOTE}")
 
 
 # ---------------------------------------------------------------- the template
@@ -106,16 +107,16 @@ def _load(path: Path) -> tables.Tables:
     try:
         return tables.load(path)
     except OSError as exc:
-        raise TablesBuildError(f"{paths.rel(path)}: cannot read it ({exc.strerror})") from exc
+        raise TablesBuildError(f"{core_paths.rel(path)}: cannot read it ({exc.strerror})") from exc
     except ET.ParseError as exc:
-        raise TablesBuildError(f"{paths.rel(path)}: not XML ({exc})") from exc
+        raise TablesBuildError(f"{core_paths.rel(path)}: not XML ({exc})") from exc
 
 
 def read_template(path: Path = TEMPLATE) -> tables.Tables:
     """The template, checked: the fixed envelope (PROLOG, EPILOG, ROOT_ATTRS), exactly the SECTIONS in their order,
     and none of what a Store writes each time (tables_normal.ENVELOPE_DROPS), no panel and no Signal Mast Logic."""
     doc = _load(path)
-    where = paths.rel(path)
+    where = core_paths.rel(path)
     if doc.prolog != PROLOG or doc.epilog != EPILOG:
         raise TablesBuildError(
             f"{where}: the declaration and stylesheet lines, or the final newline, are not the "
@@ -575,7 +576,7 @@ def base(
     )
     if clash:
         raise TablesBuildError(
-            f"{paths.rel(template)}: holds beans the master gives too ({', '.join(clash[:8])}); a bean has one source"
+            f"{core_paths.rel(template)}: holds beans the master gives too ({', '.join(clash[:8])}); a bean has one source"
         )
     sections: dict[BeanKey, ET.Element] = {section_key(el): el for el in tables.elements(doc.root)}
     for key, els in beans.items():

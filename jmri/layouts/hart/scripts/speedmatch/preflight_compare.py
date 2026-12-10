@@ -2,7 +2,7 @@
 """Compare the CVs a preflight read (jython/preflight.py) found with the roster entry.
 
 The roster entry is a DecoderPro XML file, roster/<file>.xml in the JMRI user files
-(hartlib.paths.JMRI_USER_FILES on the Mac; the Pi's, HART_PI_USERFILES, is the master). Its <locomotive> holds <values> with one <CVvalue name="67" value="0"/>
+(hartlib.layout.paths.JMRI_USER_FILES on the Mac; the Pi's, HART_PI_USERFILES, is the master). Its <locomotive> holds <values> with one <CVvalue name="67" value="0"/>
 per CV. The preflight log has lines "<epoch> CV <n> <value>" or "<epoch> CV <n> FAIL ...".
 
     preflight_compare.py --log preflight.log --roster-xml <user files>/roster/2738.xml \\

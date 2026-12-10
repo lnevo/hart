@@ -134,7 +134,7 @@ class MastKinds(unittest.TestCase):
 
     def test_the_default_signals_file_is_hartlibs(self):
         from hartlib.layout import layer_files
-        from hartlib import paths
+        from hartlib.layout import paths
 
         self.assertEqual(render_le_layout.KINDS_FILE, layer_files.path("signals"))
         self.assertEqual(render_le_layout.KINDS_FILE.parent, paths.LAYOUT_DATA / "schematic")

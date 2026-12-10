@@ -33,7 +33,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import block_lengths, railroad  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 
 hartlib.root.use("speedmatch", root=paths.LAYOUT_SCRIPTS)
 import analyze  # noqa: E402  the test loop's blocks in running order (routes.json)

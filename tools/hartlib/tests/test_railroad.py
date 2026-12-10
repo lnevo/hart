@@ -11,7 +11,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices as _devices  # noqa: E402
 from hartlib.layout import layer_files, railroad as R  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from master_edit import change, drop  # noqa: E402
 from railroad_copy import DATA_FILES, REPO, Copy  # noqa: E402
 

@@ -73,10 +73,15 @@ hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the level 1 rows of the device master)
-from hartlib.layout import level_devices, level_masts, railroad  # noqa: E402,F401  the tests read B.level_masts, B.railroad
-from hartlib import paths  # noqa: E402
+from hartlib.layout import (  # noqa: E402,F401  the tests read B.level_masts, B.railroad
+    level_devices,
+    level_masts,
+    railroad,
+)
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 
-hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
+hartlib.root.use("cats/scripts", core_paths.rel(paths.LAYOUT_SCRIPTS))
 
 from cats_panel_facts import (  # noqa: E402,F401
     DEVICE_MAP,
@@ -453,7 +458,7 @@ def main(argv: Sequence[str]) -> int:
         return 2
     check = "--check" in argv
     if not check:
-        pd.paths.exit_if_overridden(Path(__file__).name)
+        paths.exit_if_overridden(Path(__file__).name)
     try:
         plugin = pd.plugin()
     except pd.PluginMissing as e:

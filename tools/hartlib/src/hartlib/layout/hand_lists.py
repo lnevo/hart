@@ -42,7 +42,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Literal, NamedTuple, cast, get_args
 
 from . import level_masts
-from .. import paths
+from . import paths
 
 from . import lcos_nodes
 from .railroad_facts import natural, read_rows

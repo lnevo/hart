@@ -87,7 +87,8 @@ import panel_items  # noqa: E402  the panel's fixed items and attributes (panel_
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging device map
 from hartlib.layout import parked  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables, tables_build  # noqa: E402
 
 # The build's parts: their names are re-exported below, so callers and tests read them here. Patch a name in the module that calls it (le_names.placeholder_names).
@@ -449,7 +450,7 @@ def _add_panel(root: ET.Element, P: Any, items: Any, base_ix: set[int], d: _Draw
         raise BuildError(f"panel items: {exc}") from exc
     if P.items["bottom"] is None:
         raise BuildError(
-            f"{paths.rel(PANEL_ITEMS)} places no sized item, so the level below has no bottom to keep clear of"
+            f"{core_paths.rel(PANEL_ITEMS)} places no sized item, so the level below has no bottom to keep clear of"
         )
     # a panel larger than its window (the cut-over grid: staging alone is wider, three levels wider and taller)
     # scrolls both ways, so nothing on it is out of reach at 100% zoom
@@ -503,11 +504,11 @@ def run(argv: Sequence[str] | None, cached: contextlib.ExitStack) -> int:
     print(f"panel {TEMPLATE_PANEL!r}: {le_mod.summary(P)}")
     print(
         f"  built on {BASE_NAME}; nothing written (tools/schematic/build_tables.py writes "
-        f"{paths.rel(paths.REPO_TABLES_XML)})"
+        f"{core_paths.rel(paths.REPO_TABLES_XML)})"
     )
     if isinstance(getattr(P, "parked_doc", None), ET.Element):
         print(
-            f"parked ({', '.join(sorted(PARKED))}), left out, kept in {paths.rel(parked.PARKED_XML)} (the live "
+            f"parked ({', '.join(sorted(PARKED))}), left out, kept in {core_paths.rel(parked.PARKED_XML)} (the live "
             "snapshot): "
             + "; ".join(
                 f"{f}: " + (", ".join(f"{v} {k}" for k, v in sorted(c.items())) or "none")
@@ -524,7 +525,7 @@ def run(argv: Sequence[str] | None, cached: contextlib.ExitStack) -> int:
         print(f"  mast at a helix join: {line}")
     if isinstance(getattr(P, "items", None), dict):
         print(
-            f"  panel items: {P.items['count']} elements from {paths.rel(PANEL_ITEMS)}; panel "
+            f"  panel items: {P.items['count']} elements from {core_paths.rel(PANEL_ITEMS)}; panel "
             f"{P.items['size'][0]}x{P.items['size'][1]} px"
         )
     if getattr(P, "gaps", None):

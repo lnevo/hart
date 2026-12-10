@@ -438,7 +438,7 @@ class CommittedMainAndUpper(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from hartlib import paths
+        from hartlib.layout import paths
         from hartlib.layout import tables
 
         root = tables.read(paths.REPO_TABLES_XML)

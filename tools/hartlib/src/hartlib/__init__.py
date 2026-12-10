@@ -80,6 +80,47 @@ MOVED = {
     "hartlib.track_names": "hartlib.layout.track_names",
 }
 
+# why: hartlib.paths was split by owner (D12); its old name serves each name from the module that now holds it
+SPLIT = {
+    "hartlib.paths": {
+        "hartlib.core.paths": ("REPO_ROOT", "main_checkout", "cache_dir", "rel"),
+        "hartlib.layout.paths": (
+            "JMRI_DIR",
+            "LAYOUT",
+            "LAYOUT_DIR",
+            "LAYOUT_DATA",
+            "LAYOUT_OUTPUT",
+            "LAYOUT_SCRIPTS",
+            "REPO_TABLES_XML",
+            "WIRING",
+            "SIGNAL_HEAD_PLAN",
+            "CATS_DIR",
+            "JMRI_USER_FILES",
+            "TABLES_XML",
+            "TABLES_OVERRIDDEN",
+            "check_only_message",
+            "exit_if_overridden",
+            "layout_paths",
+        ),
+        "hartlib.control.paths": ("lcos_bridge", "pulled_stores_dir"),
+        "hartlib.ops.paths": ("car_images_final",),
+    }
+}
+
+
+def _split_module(name: str) -> ModuleType:
+    owner = {attr: module for module, attrs in SPLIT[name].items() for attr in attrs}
+    module = ModuleType(name)
+
+    def lookup(attr: str) -> object:
+        if attr not in owner:
+            raise AttributeError(f"module {name!r} has no attribute {attr!r}")
+        return getattr(importlib.import_module(owner[attr]), attr)
+
+    module.__getattr__ = lookup  # type: ignore[method-assign]
+    module.__dir__ = lambda: sorted(owner)  # type: ignore[method-assign]
+    return module
+
 
 class _OldNames(importlib.abc.MetaPathFinder, importlib.abc.Loader):
     def __init__(self) -> None:
@@ -88,9 +129,12 @@ class _OldNames(importlib.abc.MetaPathFinder, importlib.abc.Loader):
     def find_spec(
         self, fullname: str, path: Sequence[str] | None, target: ModuleType | None = None
     ) -> importlib.machinery.ModuleSpec | None:
-        return importlib.util.spec_from_loader(fullname, self) if fullname in MOVED else None
+        return importlib.util.spec_from_loader(fullname, self) if fullname in MOVED or fullname in SPLIT else None
 
     def create_module(self, spec: importlib.machinery.ModuleSpec) -> ModuleType:
+        if spec.name in SPLIT:
+            self.specs[spec.name] = spec
+            return _split_module(spec.name)
         module = importlib.import_module(MOVED[spec.name])
         self.specs[module.__name__] = module.__spec__
         return module
@@ -101,7 +145,9 @@ class _OldNames(importlib.abc.MetaPathFinder, importlib.abc.Loader):
     # why: python3 -m with an old name (a check's command, a generated report's text) runs the moved module
     def get_code(self, fullname: str) -> CodeType:
         return compile(
-            f"import runpy; runpy.run_module({MOVED[fullname]!r}, run_name='__main__', alter_sys=True)",
+            f"import runpy; runpy.run_module({MOVED[fullname]!r}, run_name='__main__', alter_sys=True)"
+            if fullname in MOVED
+            else "",
             fullname,
             "exec",
         )

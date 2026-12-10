@@ -21,7 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
-from .. import paths
+from ..core import paths
 from ..core.errors import HartlibError
 
 SCRIPT = paths.REPO_ROOT / "jmri/scripts/signal_coordinator.py"

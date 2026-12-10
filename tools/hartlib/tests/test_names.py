@@ -11,7 +11,7 @@ sys.path[:0] = [
 
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import names  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 

@@ -60,7 +60,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables, tables_sml  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 

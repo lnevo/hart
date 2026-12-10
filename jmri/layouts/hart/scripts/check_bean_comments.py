@@ -24,7 +24,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, levels  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 from hartlib.layout.names import jmri_comment  # noqa: E402,F401
 
@@ -144,7 +145,7 @@ def stale_head_comments(files: devices.Files | None = None, path: Path | None = 
     wiring_path = path or WIRING
     for need in (wiring_path, SIGNAL_HEAD_PLAN):
         if not need.is_file():
-            raise FactsError(f"{paths.rel(need)} is missing: the staging head check reads it")
+            raise FactsError(f"{core_paths.rel(need)} is missing: the staging head check reads it")
     comments = load_wiring_head_comments(wiring_path)
     heads = {r.user_name: r for r in devices.load(files) if r.level == levels.STAGING and r.layer == "head"}
     out = [

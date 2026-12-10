@@ -10,7 +10,7 @@ from pathlib import Path
 from collections.abc import Iterable
 
 from . import layer_files
-from .. import paths
+from . import paths
 from . import tables
 from . import level_masts
 from ..core.errors import FactsError, HartlibError

@@ -35,11 +35,11 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import plan_bands  # noqa: E402
-from hartlib.layout import devices, drawing_keys, level_devices, level_masts  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import devices, drawing_keys, level_devices, level_masts, paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 
-hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
+hartlib.root.use("cats/scripts", core_paths.rel(paths.LAYOUT_SCRIPTS))
 from le_common import BuildError, plugin as schematic_plugin  # noqa: E402  the plugin's core: crossover halves
 
 from cats_panel_facts import DEVICE_MAP, CatsPanelError, DeviceMap, mast_type, template_by_type  # noqa: E402
@@ -255,7 +255,7 @@ def drawn_keys(device: DeviceMap | None = None) -> drawing_keys.Keys:
     try:
         keys = drawing_keys.read(level_devices.LEVELS, path)
     except (drawing_keys.DrawingKeyError, FactsError) as exc:
-        raise CatsPanelError(f"{paths.rel(path)}: {exc}") from exc
+        raise CatsPanelError(f"{core_paths.rel(path)}: {exc}") from exc
     if state is not None:
         _DRAWN_KEYS[state[0]] = (state[1], keys)  # replaces the master's older read
     return keys

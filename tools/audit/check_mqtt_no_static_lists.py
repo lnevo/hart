@@ -2,7 +2,7 @@
 """Fail if static MQTT head allow-lists reappear in live publisher/bridge/build.
 
 The HART files are always read; a missing one fails. The two LCOS bridge files are read when the bridge is
-checked out (external/lcos-bridge, or a sibling clone: hartlib.paths.lcos_bridge); a missing one then fails.
+checked out (external/lcos-bridge, or a sibling clone: hartlib.control.paths.lcos_bridge); a missing one then fails.
 With no bridge checkout (CI clones only external/model-railroad-skills) the check says so and reads the rest."""
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import coordinator  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
+from hartlib.control import paths as control_paths  # noqa: E402
 
 HART_ROOT = paths.REPO_ROOT
 LCOS_FILES = ("serial_to_mqtt.py", "lcos_mqtt_bridge.cpp")
@@ -71,7 +72,7 @@ def main() -> int:
     except coordinator.CoordinatorError as exc:
         print(f"FAIL {exc}")
         return 1
-    return run(files, [BUILD], paths.lcos_bridge())
+    return run(files, [BUILD], control_paths.lcos_bridge())
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import device_ids  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import railroad as T_railroad  # noqa: E402  the device map's columns
 from le_build_fixtures import B, LEVEL_SENSORS  # noqa: E402
 

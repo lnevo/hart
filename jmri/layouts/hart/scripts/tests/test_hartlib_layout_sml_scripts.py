@@ -1,7 +1,7 @@
 """The CPython scripts moved onto hartlib: paths, tables.xml reads and a clean save failure.
 
 Proves what the move relied on: each script finds this checkout's files through
-hartlib.paths, reads tables.xml through hartlib.tables (comments inside the file do not
+hartlib.layout.paths, reads tables.xml through hartlib.tables (comments inside the file do not
 break it), and a refused ``doc.save`` (JMRI open) is a clean exit, not a traceback.
 """
 

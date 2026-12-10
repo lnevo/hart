@@ -1,5 +1,5 @@
 """While HART_TABLES is set nothing is written: every table writer, profile copier and generator of a committed
-output that reads the tables stops before writing (hartlib.paths.exit_if_overridden, or hartlib Tables.save).
+output that reads the tables stops before writing (hartlib.layout.paths.exit_if_overridden, or hartlib Tables.save).
 
 Each runs in its writing mode with HART_TABLES on a temp copy and HOME on a temp folder (so no JMRI profile is
 near), and must exit non-zero with the check-only message, leaving the copy, the repo and HOME untouched.

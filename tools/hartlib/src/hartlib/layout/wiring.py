@@ -49,7 +49,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, get_args
 
 from . import lcos_nodes
 
-from .. import paths
+from . import paths
 from .device_ids import HEAD_PLACES
 from .levels import Level, parse_level
 from .railroad_facts import STAGING_LEVEL, FactsError

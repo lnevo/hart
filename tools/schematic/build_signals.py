@@ -44,7 +44,14 @@ hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging masts' plan facts, tracks and signal rows
 import mast_rule  # noqa: E402  LOOP_HALF: a balloon loop's half by its leg
-from hartlib.layout import block_lengths, layer_files, level_masts, railroad  # noqa: E402  the signals file; masts.csv; plan lengths
+from hartlib.layout import (  # noqa: E402  the signals file; masts.csv; plan lengths
+    block_lengths,
+    layer_files,
+    level_masts,
+    railroad,
+)
+from hartlib.core import paths as core_paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 
 if TYPE_CHECKING:
     from mast_plan import VirtualMast
@@ -209,7 +216,7 @@ def staging_facts() -> tuple[list[dict], list[dict]]:
         raise SignalsError(
             f"ERROR: cannot solve the staging band for its tracks ({type(exc).__name__}: {exc}). The "
             f"solve reads {signals.name}, which this script writes: if that file is damaged, restore it "
-            f"(git checkout -- {pd.paths.rel(signals)}) and run this again"
+            f"(git checkout -- {core_paths.rel(signals)}) and run this again"
         ) from exc
     try:
         return masts, sdm.staging_chains(band, sdm.load(band))
@@ -486,7 +493,7 @@ def main(argv: list[str]) -> int:
         return asked
     check = "--check" in argv
     if not check:
-        pd.paths.exit_if_overridden(Path(__file__).name)
+        paths.exit_if_overridden(Path(__file__).name)
     try:
         plugin = pd.plugin()
     except pd.PluginMissing as e:  # submodule missing or off its pin, and no SCHEMATIC_PLUGIN

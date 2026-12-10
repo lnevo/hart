@@ -98,8 +98,6 @@ tools/ctc_history/film_common.py,docs/ctc/history,path
 tools/hartlib/src/hartlib/hand_tables.py,docs/data/entities.csv,path
 tools/hartlib/src/hartlib/layout/level_masts.py,docs/jmri/MAST_NAMES.md,path
 tools/hartlib/src/hartlib/ops/operations.py,jmri/layouts/hart/operations,path
-tools/hartlib/src/hartlib/paths.py,external/lcos-bridge,path
-tools/hartlib/src/hartlib/paths.py,jmri/layouts,path
 tools/hartlib/tests/test_block_lengths.py,jmri/layouts/hart/scripts/export_track_lengths.py,path
 tools/hartlib/tests/test_block_lengths.py,jmri/layouts/hart/scripts/infer_block_lengths.py,path
 tools/hartlib/tests/test_block_lengths.py,tools/anyrail/levels_page.py,path

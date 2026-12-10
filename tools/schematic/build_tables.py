@@ -58,7 +58,8 @@ import build_layout_le as ble  # noqa: E402  the Layout Editor build (and hartli
 import band_panels  # noqa: E402  the three band panels copied from the built panel
 import publish_draft as pd  # noqa: E402  the plugin's cache
 from hartlib.layout import devices  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables, tables_normal, tables_sections, tables_sml  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
 
@@ -239,7 +240,7 @@ def main(argv=None) -> int:
         type=Path,
         metavar="STORE",
         help="a PanelPro Store after SML discovery: its logic and mast properties replace "
-        f"{paths.rel(tables_sml.DISCOVERED)}, then tables.xml is written",
+        f"{core_paths.rel(tables_sml.DISCOVERED)}, then tables.xml is written",
     )
     args = ap.parse_args(argv)
     if not (args.check or args.base_hash):
@@ -276,20 +277,20 @@ def main(argv=None) -> int:
     if args.check:
         if not OUT.exists() or OUT.read_bytes() != data:
             print(
-                f"STALE: {paths.rel(OUT)} is not what tools/schematic/build_tables.py writes; run it (never copy a "
+                f"STALE: {core_paths.rel(OUT)} is not what tools/schematic/build_tables.py writes; run it (never copy a "
                 "PanelPro Store over it: make tables-pull keeps the Store for split_store.py)",
                 file=sys.stderr,
             )
             return 1
-        print(f"ok: {paths.rel(OUT)} current ({summary})")
+        print(f"ok: {core_paths.rel(OUT)} current ({summary})")
         return 0
     if new_doc is not None and tables_sml.write_discovered(new_doc, tables_sml.DISCOVERED):
-        print(f"wrote {paths.rel(tables_sml.DISCOVERED)} from {args.discovered_from}")
+        print(f"wrote {core_paths.rel(tables_sml.DISCOVERED)} from {args.discovered_from}")
     wrote = tables.loads(data, path=OUT).save(OUT)
-    print(f"{'wrote' if wrote else 'unchanged'} {paths.rel(OUT)} ({summary})")
+    print(f"{'wrote' if wrote else 'unchanged'} {core_paths.rel(OUT)} ({summary})")
     if args.discovery_base:
         print(
-            f"NOTE: {paths.rel(OUT)} is the discovery base, with no Signal Mast Logic; it stays stale until "
+            f"NOTE: {core_paths.rel(OUT)} is the discovery base, with no Signal Mast Logic; it stays stale until "
             "run_sml_discover.sh finishes (build_tables.py --discovered-from)"
         )
     return 0

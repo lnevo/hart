@@ -16,7 +16,8 @@ from typing import NamedTuple
 from audit_panel_base import Audit, Problem, attr_or_child, first_items, text, SHOWN
 from hartlib.layout import level_devices
 from hartlib.layout import parked
-from hartlib import paths
+from hartlib.layout import paths
+from hartlib.core import paths as core_paths
 from hartlib.layout import tables
 from hartlib.core.errors import FactsError
 from nx_contract import EXPECTED_NX_PAIRS, ISNX_SYSTEM, LAYOUT_PANEL, NXTYPE_SML
@@ -163,7 +164,7 @@ def _stored(value: object, where: str) -> StoredCounts:
 def load_panel_counts(path: Path = PANEL_COUNTS) -> PanelCounts:
     """The counts in `path`; PanelCountsError naming the file and the key when it is missing or not JSON, or holds a key
     more or fewer than PanelCounts or a count that is not a whole number."""
-    where = paths.rel(path)
+    where = core_paths.rel(path)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -275,7 +276,7 @@ def audit_sml(
     elif before and sorted(destinations) == sorted(carried) and (auto, manual, unknown) == (len(carried), 0, 0):
         audit.warn(
             f"stored SML destinations are the {len(carried)} between staging masts the build carried from "
-            f"{paths.rel(paths.TABLES_XML)}: run Stage 1 or stock discovery on this generated panel "
+            f"{core_paths.rel(paths.TABLES_XML)}: run Stage 1 or stock discovery on this generated panel "
             f"(expect {want})"
         )
     elif (len(destinations), auto, manual, unknown) != (want, want, 0, 0):

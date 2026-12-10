@@ -1,4 +1,4 @@
-"""hartlib.paths: one checkout, one layout, and a check that the old shims are gone."""
+"""hartlib's paths modules: one checkout, one layout, the old name split by owner, and a check that the old shims are gone."""
 
 import importlib
 import os
@@ -15,33 +15,36 @@ sys.path[:0] = [
 
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.control import paths as K  # noqa: E402
+from hartlib.core import paths as C  # noqa: E402
+from hartlib.layout import paths as L  # noqa: E402
+from hartlib.ops import paths as O  # noqa: E402
 
 CHECKOUT = hartlib.root.find_root(__file__)
 
 
 class CheckoutTest(unittest.TestCase):
     def test_root_is_the_checkout_holding_hartlib(self):
-        self.assertEqual(paths.REPO_ROOT, CHECKOUT)
-        self.assertTrue(paths.TABLES_XML.is_file())
+        self.assertEqual(C.REPO_ROOT, CHECKOUT)
+        self.assertTrue(L.TABLES_XML.is_file())
         self.assertTrue(devices.MASTER.is_file())
-        self.assertTrue(paths.WIRING.is_file())
-        self.assertTrue(paths.SIGNAL_HEAD_PLAN.is_file())
-        self.assertEqual(paths.TABLES_XML, CHECKOUT / "jmri/layouts/hart/output/tables.xml")
+        self.assertTrue(L.WIRING.is_file())
+        self.assertTrue(L.SIGNAL_HEAD_PLAN.is_file())
+        self.assertEqual(L.TABLES_XML, CHECKOUT / "jmri/layouts/hart/output/tables.xml")
 
     def test_env_roots_do_not_move_paths(self):
         # One answer for where files live: this checkout, so a worktree never reads main's.
         env = {"HART_REPO_ROOT": "/x/repo", "HART_RUNTIME_ROOT": "/y", "HART_CAR_IMAGES_FINAL": ""}
         with mock.patch.dict(os.environ, env):
-            fresh = importlib.reload(paths)
+            fresh = importlib.reload(L)
             self.assertEqual(fresh.REPO_ROOT, CHECKOUT)
             self.assertEqual(fresh.TABLES_XML, CHECKOUT / "jmri/layouts/hart/output/tables.xml")
-            self.assertTrue(str(fresh.car_images_final()).startswith(str(CHECKOUT)))
+            self.assertTrue(str(importlib.reload(O).car_images_final()).startswith(str(CHECKOUT)))
             self.assertFalse(hasattr(fresh, "runtime_root"))
 
     def test_rel(self):
-        self.assertEqual(paths.rel(paths.TABLES_XML), "jmri/layouts/hart/output/tables.xml")
-        self.assertEqual(paths.rel("/nowhere/x"), "/nowhere/x")
+        self.assertEqual(C.rel(L.TABLES_XML), "jmri/layouts/hart/output/tables.xml")
+        self.assertEqual(C.rel("/nowhere/x"), "/nowhere/x")
 
 
 class CarImagesTest(unittest.TestCase):
@@ -49,12 +52,12 @@ class CarImagesTest(unittest.TestCase):
 
     def test_defaults_to_repo_copy(self):
         with mock.patch.dict(os.environ, {"HART_CAR_IMAGES_FINAL": ""}):
-            self.assertEqual(paths.car_images_final(), CHECKOUT / "ops/car-cards/car-images/CarImagesFinal")
-            self.assertNotIn("Desktop/HART", str(paths.car_images_final()))
+            self.assertEqual(O.car_images_final(), CHECKOUT / "ops/car-cards/car-images/CarImagesFinal")
+            self.assertNotIn("Desktop/HART", str(O.car_images_final()))
 
     def test_env_override_still_wins(self):
         with mock.patch.dict(os.environ, {"HART_CAR_IMAGES_FINAL": "/tmp/elsewhere"}):
-            self.assertEqual(paths.car_images_final(), Path("/tmp/elsewhere").resolve())
+            self.assertEqual(O.car_images_final(), Path("/tmp/elsewhere").resolve())
 
 
 class LayoutPathsTest(unittest.TestCase):
@@ -71,17 +74,17 @@ class LayoutPathsTest(unittest.TestCase):
     }
 
     def test_keys_and_values(self):
-        got = paths.layout_paths()
+        got = L.layout_paths()
         self.assertEqual(set(got), self.KEYS)
-        self.assertEqual(Path(got["authoritative"]), paths.TABLES_XML)
+        self.assertEqual(Path(got["authoritative"]), L.TABLES_XML)
         self.assertTrue(got["output"].endswith("hart_blocked.xml"))
         self.assertTrue(Path(got["anyrail"]).is_file())
         self.assertTrue(Path(got["style_defaults"]).is_file())
         self.assertFalse(any(k.startswith("dispatcher") for k in got))
 
     def test_layout_is_pinned_to_hart(self):
-        self.assertEqual(paths.LAYOUT, "hart")
-        self.assertTrue(paths.layout_paths("other")["layout_dir"].endswith("layouts/other"))
+        self.assertEqual(L.LAYOUT, "hart")
+        self.assertTrue(L.layout_paths("other")["layout_dir"].endswith("layouts/other"))
 
 
 class ShimsGoneTest(unittest.TestCase):
@@ -99,7 +102,7 @@ class BootstrapTest(unittest.TestCase):
         "from pathlib import Path\n"
         'sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents\n'
         '                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")\n'
-        "from hartlib import paths  # noqa: E402\n"
+        "from hartlib.core import paths  # noqa: E402\n"
         "print(paths.REPO_ROOT)\n"
     )
 
@@ -142,13 +145,13 @@ class PinnedLayout(unittest.TestCase):
         import subprocess
         import sys as _sys
 
-        src = str(Path(paths.__file__).resolve().parents[1])
+        src = str(Path(L.__file__).resolve().parents[2])
         out = subprocess.run(
             [
                 _sys.executable,
                 "-c",
                 "import sys; sys.path.insert(0, sys.argv[1]); "
-                "from hartlib import paths; print(paths.LAYOUT, paths.TABLES_XML)",
+                "from hartlib.layout import paths; print(paths.LAYOUT, paths.TABLES_XML)",
                 src,
             ],
             env={**os.environ, "JMRI_LAYOUT": "linear5"},
@@ -166,7 +169,7 @@ class TablesOverrideTest(unittest.TestCase):
     def probe(self, value, home=None):
         import subprocess
 
-        src = str(Path(paths.__file__).resolve().parents[1])
+        src = str(Path(L.__file__).resolve().parents[2])
         env = {k: v for k, v in os.environ.items() if k != "HART_TABLES"}
         if home is not None:
             env["HOME"] = str(home)
@@ -176,7 +179,7 @@ class TablesOverrideTest(unittest.TestCase):
             [
                 sys.executable,
                 "-c",
-                "import sys; sys.path.insert(0, sys.argv[1]); from hartlib import paths; "
+                "import sys; sys.path.insert(0, sys.argv[1]); from hartlib.layout import paths; "
                 "print(paths.TABLES_XML); print(paths.REPO_TABLES_XML); print(paths.TABLES_OVERRIDDEN); "
                 "print(paths.layout_paths()['authoritative'])",
                 src,
@@ -229,35 +232,35 @@ class SharedFoldersTest(unittest.TestCase):
     def ignored(self, path):
         """Whether this checkout's .gitignore ignores `path` (taken relative to the main checkout, which holds
         the same tracked .gitignore; the main checkout itself may be a bare repo's parent on a build host)."""
-        rel = path.relative_to(paths.main_checkout())
-        return subprocess.run(["git", "-C", str(paths.REPO_ROOT), "check-ignore", "-q", str(rel)]).returncode == 0
+        rel = path.relative_to(C.main_checkout())
+        return subprocess.run(["git", "-C", str(C.REPO_ROOT), "check-ignore", "-q", str(rel)]).returncode == 0
 
     def test_defaults_are_in_the_main_checkout_and_git_ignored(self):
         with mock.patch.dict(os.environ, {"HART_CACHE_DIR": ""}):
-            cache = paths.cache_dir("schematic")
-        main = paths.main_checkout()
+            cache = C.cache_dir("schematic")
+        main = C.main_checkout()
         self.assertEqual(main / ".cache/hart/schematic", cache)
         self.assertTrue(self.ignored(cache))
-        self.assertEqual(main / "media/pulled-stores", paths.pulled_stores_dir())
+        self.assertEqual(main / "media/pulled-stores", K.pulled_stores_dir())
         self.assertTrue(
-            self.ignored(paths.main_checkout() / "media")
+            self.ignored(C.main_checkout() / "media")
         )  # media/ is a link in a worktree: ask about the folder itself
 
     def test_the_override_moves_the_cache_base(self):
         with mock.patch.dict(os.environ, {"HART_CACHE_DIR": "/x/c"}):
-            self.assertEqual(Path("/x/c/web-jpeg"), paths.cache_dir("web-jpeg"))
+            self.assertEqual(Path("/x/c/web-jpeg"), C.cache_dir("web-jpeg"))
 
     def test_pulled_stores_dir_honours_the_override_and_refuses_a_worktree_or_unignored_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch.dict(os.environ, {"HART_PULLED_DIR": str(Path(tmp) / "kept")}):
-                self.assertEqual(Path(tmp) / "kept", paths.pulled_stores_dir())  # outside every checkout
-            inside = paths.REPO_ROOT / "jmri/layouts/hart/output/pulled-test/kept"  # not ignored
+                self.assertEqual(Path(tmp) / "kept", K.pulled_stores_dir())  # outside every checkout
+            inside = C.REPO_ROOT / "jmri/layouts/hart/output/pulled-test/kept"  # not ignored
             with mock.patch.dict(os.environ, {"HART_PULLED_DIR": str(inside)}):
                 with self.assertRaises(ValueError):
-                    paths.pulled_stores_dir()
+                    K.pulled_stores_dir()
             self.assertFalse(inside.parent.exists())
         with mock.patch.dict(os.environ, {"HART_PULLED_DIR": ""}):
-            self.assertEqual(paths.main_checkout() / "media/pulled-stores", paths.pulled_stores_dir())
+            self.assertEqual(C.main_checkout() / "media/pulled-stores", K.pulled_stores_dir())
 
     def test_a_linked_worktree_folder_is_refused(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -276,20 +279,39 @@ class SharedFoldersTest(unittest.TestCase):
             git("init", "-q", str(main))
             git("-C", str(main), "commit", "-q", "--allow-empty", "-m", "x")
             git("-C", str(main), "worktree", "add", "-q", str(work), "-b", "t")
-            self.assertEqual(main, paths.main_checkout(work))
+            self.assertEqual(main, C.main_checkout(work))
             with mock.patch.dict(os.environ, {"HART_PULLED_DIR": str(work / "media/stores")}):
                 with self.assertRaises(ValueError) as stop:
-                    paths.pulled_stores_dir(work)
+                    K.pulled_stores_dir(work)
                 self.assertIn("never in a worktree", str(stop.exception))
 
     def test_the_cache_base_is_trimmed_and_expanded(self):
         with mock.patch.dict(os.environ, {"HART_CACHE_DIR": "  ~/c  "}):
-            self.assertEqual(Path.home() / "c/x", paths.cache_dir("x"))
+            self.assertEqual(Path.home() / "c/x", C.cache_dir("x"))
 
     def test_a_tree_git_cannot_read_answers_with_itself(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(Path(d), paths.main_checkout(Path(d)))
+            self.assertEqual(Path(d), C.main_checkout(Path(d)))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OldNameTest(unittest.TestCase):
+    def test_each_name_comes_from_its_owner(self):
+        from hartlib import paths as old
+
+        owners = {"rel": C, "cache_dir": C, "TABLES_XML": L, "exit_if_overridden": L, "car_images_final": O}
+        for name, owner in owners.items():
+            with self.subTest(name=name):
+                self.assertIs(getattr(old, name), getattr(owner, name))
+        self.assertIs(old.lcos_bridge, K.lcos_bridge)
+        self.assertIs(old.pulled_stores_dir, K.pulled_stores_dir)
+        self.assertIn("TABLES_XML", dir(old))
+
+    def test_an_unknown_name_is_an_attribute_error(self):
+        from hartlib import paths as old
+
+        with self.assertRaises(AttributeError):
+            old.no_such_name  # noqa: B018

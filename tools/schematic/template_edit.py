@@ -29,7 +29,8 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables, tables_sections  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
 
@@ -189,7 +190,7 @@ def _used_elsewhere(names: set[str], name: str) -> str | None:
             if f.is_file() and f.suffix in (".py", ".json", ".xml", ".csv", ".txt", ".md", ".sh"):
                 data = f.read_bytes()
                 if pattern.search(data):
-                    return paths.rel(f)
+                    return core_paths.rel(f)
     try:
         built = tables.read(paths.REPO_TABLES_XML)
     except (OSError, ET.ParseError):
@@ -199,7 +200,7 @@ def _used_elsewhere(names: set[str], name: str) -> str | None:
             if el.tag == "memory" and tables.system_name(el) == name:
                 continue
             if (el.text or "").strip() in names or any(v in names for v in el.attrib.values()):
-                return f"{paths.rel(paths.REPO_TABLES_XML)} (<{el.tag}> in <{sec.tag}>)"
+                return f"{core_paths.rel(paths.REPO_TABLES_XML)} (<{el.tag}> in <{sec.tag}>)"
     return None
 
 

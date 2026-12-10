@@ -24,7 +24,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import parked  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 TABLES = paths.TABLES_XML
@@ -36,7 +37,7 @@ def expected_dests(root: ET.Element, tables_xml: Path = TABLES) -> int:
     cannot be read."""
     import importlib.util
 
-    tables.require_generated_panel(root, paths.rel(tables_xml))
+    tables.require_generated_panel(root, core_paths.rel(tables_xml))
     spec = importlib.util.spec_from_file_location(
         "audit_panel_contracts", paths.LAYOUT_SCRIPTS / "audit_panel_contracts.py"
     )
@@ -58,7 +59,7 @@ def run(tables_xml: Path) -> int:
     try:
         root = tables.read(tables_xml)
     except (OSError, ET.ParseError, ValueError) as exc:
-        print(f"FAIL: cannot read {paths.rel(tables_xml)}: {exc}", file=sys.stderr)
+        print(f"FAIL: cannot read {core_paths.rel(tables_xml)}: {exc}", file=sys.stderr)
         return 2
     try:
         dests = len(tables.mast_logic_pairs(root))

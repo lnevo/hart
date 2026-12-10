@@ -67,7 +67,7 @@ class TheMasterAgainstTables(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import xml.etree.ElementTree as ET
-        from hartlib import paths
+        from hartlib.layout import paths
 
         root = ET.parse(paths.REPO_TABLES_XML).getroot()
         cls.rows = D.load()

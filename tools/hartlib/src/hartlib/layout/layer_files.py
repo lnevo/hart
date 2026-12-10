@@ -43,7 +43,8 @@ from typing import Any
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import paths
+from . import paths
+from ..core import paths as core_paths
 from . import track_names
 from ..core.errors import HartlibError
 
@@ -323,7 +324,7 @@ def view(data: Path = SCHEMATIC) -> Path:
     }
     if not whole_texts:
         return data
-    root = paths.cache_dir("plan-merged") / hashlib.sha256(str(data).encode()).hexdigest()[:12]
+    root = core_paths.cache_dir("plan-merged") / hashlib.sha256(str(data).encode()).hexdigest()[:12]
     root.mkdir(parents=True, exist_ok=True)
     os.utime(root)  # why: a view's folder mtime is its last use, which _prune_views keeps by
     keep = set(whole_texts)

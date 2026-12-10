@@ -32,7 +32,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables as tables_lib  # noqa: E402
 import analyze  # noqa: E402
 import liverule as lr  # noqa: E402

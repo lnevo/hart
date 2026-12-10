@@ -26,7 +26,7 @@ hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.p
 import band_panels as bp  # noqa: E402
 import build_layout_le as ble  # noqa: E402
 import publish_draft as pd  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from repo_read_only import repo_read_only  # noqa: E402
 

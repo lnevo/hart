@@ -25,7 +25,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, level_masts, levels  # noqa: E402
 from hartlib.layout import parked, railroad_facts  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables, tables_build  # noqa: E402
 
 # Sibling modules in this script's folder (paths.LAYOUT_SCRIPTS), also when another tool loads this file by path.
@@ -582,7 +583,7 @@ def main(argv: list[str] | None = None) -> int:
     for audit in audits:
         panel = audit.facts.get("panel", "<not selected>")
         print(
-            f"{audit.label}: {paths.rel(audit.path)} "
+            f"{audit.label}: {core_paths.rel(audit.path)} "
             f"(panel={panel}, errors={len(audit.errors)}, warnings={len(audit.warnings)})"
         )
         print_messages("ERROR", audit.errors)

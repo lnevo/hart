@@ -15,7 +15,7 @@ When Chrome is installed but makes no image, the run stops with EvolutionError o
 to sips without a word, since that silently put a blurrier frame among the sharp ones. Install or fix Chrome, or
 remove it from the path, to use sips.
 
-The repo root (REPO) is hartlib.paths.REPO_ROOT, which honours HART_REPO_ROOT.
+The repo root (REPO) is hartlib.core.paths.REPO_ROOT, which honours HART_REPO_ROOT.
 
 Default folder: media/schematic-evolution under the repo root (media/ is gitignored, and a worktree has it linked;
 frames are large). With no media/ (a fresh clone without the mirror) it stops with a message and makes nothing.
@@ -46,7 +46,8 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import film_pace, paths  # noqa: E402
+from hartlib import film_pace  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
 
 REPO = paths.REPO_ROOT  # this checkout (a worktree's own folder in a worktree)

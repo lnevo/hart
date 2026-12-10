@@ -118,7 +118,7 @@ stage_host_scripts() {
     "$ROOT/tools/hosts/panel_window_sizes.py" \
     "$stage/cats/scripts/"
   # The part of hartlib the two profile scripts above import (hartlib.control.jmri_profile), where their own search for
-  # tools/hartlib/src finds it. The rest of hartlib needs a checkout (hartlib.paths) and stays out.
+  # tools/hartlib/src finds it. The rest of hartlib needs a checkout (hartlib.layout.paths) and stays out.
   local module
   for module in "${HARTLIB_HOST_MODULES[@]}"; do
     mkdir -p "$(dirname "$stage/tools/hartlib/src/hartlib/$module")"

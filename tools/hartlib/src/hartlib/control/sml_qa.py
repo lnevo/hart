@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from ..layout import devices
-from .. import paths
+from ..layout import paths
 from ..layout.device_rows import MasterRow
 from ..core.errors import HartlibError
 from ..layout.levels import STAGING

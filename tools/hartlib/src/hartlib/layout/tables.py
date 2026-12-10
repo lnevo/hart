@@ -49,7 +49,7 @@ from collections.abc import Callable, Iterable, Iterator
 from enum import Enum
 from typing import Literal
 
-from .. import paths
+from . import paths
 from ..core import files
 from ..core.errors import HartlibError
 
@@ -111,7 +111,7 @@ class Tables:
         """Write the file when its bytes differ from what is on disk. Returns True if written.
 
         A running PanelPro or CATS does not stop it: JMRI changes tables.xml only on a
-        Store (AGENTS.md). While HART_TABLES is set (checks only, hartlib.paths) it refuses every tables file: the
+        Store (AGENTS.md). While HART_TABLES is set (checks only, hartlib.layout.paths) it refuses every tables file: the
         checkout's, the override itself and anything in the JMRI profile.
         """
         target = Path(path) if path is not None else self.path

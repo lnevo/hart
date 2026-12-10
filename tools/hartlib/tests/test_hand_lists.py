@@ -15,9 +15,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import hand_lists, railroad  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 
-hartlib.root.use("tools/schematic", paths.rel(paths.LAYOUT_SCRIPTS))
+hartlib.root.use("tools/schematic", core_paths.rel(paths.LAYOUT_SCRIPTS))
 
 OVERRIDES = paths.LAYOUT_DATA / "schematic" / hand_lists.OVERRIDES_NAME
 

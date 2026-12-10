@@ -1,4 +1,4 @@
-"""hartlib.layout callers that cannot load here: wiki/decisions/ADR-044-platform-domains.md"""
+"""Callers of hartlib's subpackages that no test loads: wiki/decisions/ADR-044-platform-domains.md"""
 
 import ast
 import importlib
@@ -14,17 +14,21 @@ from hartlib.root import REPO_ROOT  # noqa: E402
 CALLERS = (
     "tools/audit/layout_facts_uss.py",
     "tools/schematic/cats_panel_shapes.py",
+    "jmri/scripts/generate_nx_pairs.py",
+    "tools/wiring/node_grid_svg.py",
+    "www/scripts/build_opspro_guide.py",
 )
+SUBPACKAGES = ("hartlib.core", "hartlib.layout", "hartlib.ops", "hartlib.control")
 
 
 def layout_uses(tree: ast.Module) -> dict[str, set[str]]:
     uses: dict[str, set[str]] = {}
     bound: dict[str, str] = {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("hartlib.layout"):
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith(SUBPACKAGES):
             for alias in node.names:
-                if node.module == "hartlib.layout":
-                    module = f"hartlib.layout.{alias.name}"
+                if node.module in SUBPACKAGES:
+                    module = f"{node.module}.{alias.name}"
                     uses.setdefault(module, set())
                     bound[alias.asname or alias.name] = module
                 else:
@@ -40,7 +44,7 @@ class LayoutCallersStaticTest(unittest.TestCase):
         for rel in CALLERS:
             uses = layout_uses(ast.parse((REPO_ROOT / rel).read_text()))
             with self.subTest(script=Path(rel).name):
-                self.assertTrue(uses, f"{rel} imports nothing from hartlib.layout")
+                self.assertTrue(uses, f"{rel} imports nothing from a hartlib subpackage")
             for module, names in uses.items():
                 lib = importlib.import_module(module)
                 for name in sorted(names):

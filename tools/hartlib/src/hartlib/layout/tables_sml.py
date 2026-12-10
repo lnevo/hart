@@ -11,7 +11,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from pathlib import Path
 
-from .. import paths
+from . import paths
+from ..core import paths as core_paths
 from . import tables
 from .tables_sections import TablesBuildError, sub
 
@@ -45,7 +46,7 @@ def discovered_from_store(store: ET.Element) -> ET.Element:
 
 def write_discovered(doc: ET.Element, path: Path = DISCOVERED) -> bool:
     """Write the discovered document (read_discovered reads it back); True when the bytes changed."""
-    read_discovered_root(doc, paths.rel(path))  # never write what cannot be read back
+    read_discovered_root(doc, core_paths.rel(path))  # never write what cannot be read back
     return tables.Tables(root=doc, path=path, prolog=DISCOVERED_PROLOG, epilog=b"\n").save(path)
 
 
@@ -55,11 +56,11 @@ def read_discovered(path: Path = DISCOVERED) -> tuple[list[ET.Element], dict[str
         root = tables.read(path)
     except OSError as exc:
         raise TablesBuildError(
-            f"{paths.rel(path)}: cannot read it ({exc.strerror}); run jmri/layouts/hart/scripts/run_sml_discover.sh"
+            f"{core_paths.rel(path)}: cannot read it ({exc.strerror}); run jmri/layouts/hart/scripts/run_sml_discover.sh"
         ) from exc
     except ET.ParseError as exc:
-        raise TablesBuildError(f"{paths.rel(path)}: not XML ({exc})") from exc
-    return read_discovered_root(root, paths.rel(path))
+        raise TablesBuildError(f"{core_paths.rel(path)}: not XML ({exc})") from exc
+    return read_discovered_root(root, core_paths.rel(path))
 
 
 def read_discovered_root(root: ET.Element, where: str) -> tuple[list[ET.Element], dict[str, ET.Element]]:
@@ -103,7 +104,7 @@ def merge_discovered(root: ET.Element, logics: list[ET.Element], props: Mapping[
     gone = [n for n in named if n not in masts] + [m for m in props if m not in masts]
     if gone:
         raise TablesBuildError(
-            f"{paths.rel(DISCOVERED)} names masts the tables do not hold ({', '.join(gone[:8])}): "
+            f"{core_paths.rel(DISCOVERED)} names masts the tables do not hold ({', '.join(gone[:8])}): "
             "run jmri/layouts/hart/scripts/run_sml_discover.sh again"
         )
     for logic in logics:

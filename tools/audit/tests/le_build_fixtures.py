@@ -10,7 +10,8 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths, root as hl_root  # noqa: E402
+from hartlib import root as hl_root  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 
 ROOT, TABLES = hl_root.REPO_ROOT, paths.TABLES_XML  # TABLES: the generated tables.xml, which the build no longer reads
 

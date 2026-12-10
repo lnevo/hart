@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths  # noqa: E402
+from hartlib.ops import paths  # noqa: E402
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 
@@ -42,7 +42,7 @@ INCOMING_DIR = ROOT / "incoming"
 IMAGES_DIR = ROOT / "Images"
 CAR_IMAGES_DIR = ROOT / "CarImages"
 # HART_CAR_IMAGES_FINAL; else ROOT / "CarImagesFinal" when HART_CAR_CARDS_ROOT moves the image trees, so they stay
-# together; else the repo copy (hartlib.paths).
+# together; else the repo copy (hartlib.ops.paths).
 if os.environ.get("HART_CAR_IMAGES_FINAL", "").strip() or not os.environ.get("HART_CAR_CARDS_ROOT", "").strip():
     FINAL_DIR = paths.car_images_final()
 else:

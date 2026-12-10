@@ -58,7 +58,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import layer_files  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 from hartlib.ops import map_revision  # noqa: E402
 
 REPO = paths.REPO_ROOT

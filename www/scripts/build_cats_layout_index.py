@@ -39,7 +39,7 @@ hartlib.root.use("www/scripts")
 import build_layout_index  # noqa: E402
 import png_stamp  # noqa: E402
 from build_layout_index import Item  # noqa: E402
-from build_layout_index import paths  # noqa: E402  (hartlib.paths, put on sys.path by build_layout_index)
+from hartlib.core import paths  # noqa: E402  (hartlib put on sys.path by build_layout_index)
 
 ROOT = hartlib.root.REPO_ROOT
 PORTAL = ROOT / "www"

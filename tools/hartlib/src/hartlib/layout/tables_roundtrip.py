@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from . import devices
-from .. import paths
+from . import paths
 from . import railroad
 from . import tables
 from .tables_normal import normalise_store

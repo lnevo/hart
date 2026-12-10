@@ -28,7 +28,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
+from hartlib.core import paths as core_paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 LCOS = ROOT / "docs/wiring/lcos"
@@ -164,7 +165,7 @@ def load_keyed(path: Path, names: Mapping[str, str]) -> dict[tuple[str, str], di
         for row in reader:
             if row["mast"] not in names:
                 raise SignalPlanError(
-                    f"{paths.rel(path)}:{reader.line_num}: {row['mast']!r} is no mast ID of the device master"
+                    f"{core_paths.rel(path)}:{reader.line_num}: {row['mast']!r} is no mast ID of the device master"
                 )
             out[(names[row["mast"]], row["head"])] = row
     return out
@@ -185,7 +186,7 @@ def load_live_ids() -> tuple[dict[str, tuple[int, int]], dict[str, tuple[int, in
             # a Store not split yet can hold it: say so, and leave it out
             print(
                 f"build_lcos_signal_manager_plan: sensor {sensor.findtext('systemName')} ({name or 'no user name'}) "
-                f"has a block comment in {paths.rel(TABLES)} but no occupancy row in the device master; left out",
+                f"has a block comment in {core_paths.rel(TABLES)} but no occupancy row in the device master; left out",
                 file=sys.stderr,
             )
         if name in detectors and m:
@@ -197,7 +198,7 @@ def load_live_ids() -> tuple[dict[str, tuple[int, int]], dict[str, tuple[int, in
         if m and not index.has("turnout", name):
             print(
                 f"build_lcos_signal_manager_plan: turnout {turnout.findtext('systemName')} "
-                f"({name or 'no user name'}) in {paths.rel(TABLES)} has no turnout row in the device master; left out",
+                f"({name or 'no user name'}) in {core_paths.rel(TABLES)} has no turnout row in the device master; left out",
                 file=sys.stderr,
             )
         if name in switches and m:

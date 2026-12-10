@@ -33,7 +33,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import layer_files, track_names  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 
 SCHEMATIC_TOOLS = paths.REPO_ROOT / "tools/schematic"
 MM_PER_CM = 10.0

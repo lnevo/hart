@@ -26,7 +26,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import archive_catalogue  # noqa: E402  (the master that archive.json copies credits and paths from, ADR-039)
 import site_views  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.core import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 ARCHIVE_PATH = ROOT / "www/data/archive.json"

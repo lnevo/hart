@@ -9,7 +9,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/audit")
 import layout_facts_base as base  # noqa: E402
-from hartlib import paths  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 
 
 class LayoutFactsBaseTest(unittest.TestCase):

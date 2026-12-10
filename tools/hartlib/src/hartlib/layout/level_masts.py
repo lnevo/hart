@@ -43,7 +43,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from .. import paths
+from . import paths
 from . import places
 from ..core.errors import HartlibError
 from .level_devices import HEAD, HEAD_PREFIX
