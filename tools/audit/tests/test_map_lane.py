@@ -23,6 +23,7 @@ MAP = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(MAP)
 LANE = MAP.MANIFEST_LANE
 M = LANE.MANIFEST
+hartlib.root.use("tools/pipeline")
 import manifest_panels  # noqa: E402
 import map_lane  # noqa: E402
 
