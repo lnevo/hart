@@ -47,7 +47,8 @@ def pr(number: int, updated: str, state: str = "MERGED", body: str = "") -> dict
 class FakeGh:
     # why: answers `gh pr list` as GitHub does: --state open, or a search on updated: (a day or >= a time)
     def __init__(self, prs: list[dict[str, Any]], fail: bool = False) -> None:
-        self.prs, self.fail, self.calls = prs, fail, []
+        self.prs, self.fail = prs, fail
+        self.calls: list[list[str]] = []
 
     def __call__(self, argv: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
         self.calls.append(argv)
