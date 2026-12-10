@@ -479,7 +479,11 @@ class Kinds(unittest.TestCase):
 
     def test_a_data_file_of_the_factory_is_full_as_under_tools(self):
         # why: W5 moved the checks' data from tools/ to factory/; the unit jobs that read it still run
-        for p in ("factory/audit/boundaries_baseline.csv", "factory/ci/unit_folders.csv", "factory/ci/shard_weights.tsv"):
+        for p in (
+            "factory/audit/boundaries_baseline.csv",
+            "factory/ci/unit_folders.csv",
+            "factory/ci/shard_weights.tsv",
+        ):
             self.assertEqual(kind_of([p]), "full", p)
 
     def test_agent_rules_are_full(self):
