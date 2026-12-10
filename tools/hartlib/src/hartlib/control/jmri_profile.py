@@ -14,7 +14,7 @@ opens it at the tables' size anyway). Only the width and height attributes are e
 as JMRI wrote it. JMRI rewrites the file when a window moves and when it quits: edit it with JMRI closed.
 
 The deploy ships this module to the hosts with core/ (errors, files) and __init__.py only (HARTLIB_HOST_MODULES in
-tools/hosts/deploy/common.sh), where there is no checkout for hartlib.paths to find, so it imports nothing else from
+tools/hosts/deploy/common.sh), where there is no checkout for hartlib.layout.paths to find, so it imports nothing else from
 hartlib (files.py imports only errors.py) and reads tables.xml with ElementTree directly. The command lines are
 cats/scripts/patch_jmri_startup.py and tools/hosts/panel_window_sizes.py.
 """

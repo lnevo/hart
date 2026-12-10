@@ -32,14 +32,14 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:  # its parts sit beside it; build_layout_index.py loads this file by path
     sys.path.insert(0, str(HERE))
 try:  # mast icon sizes, as build_layout_le.py places them; the schematic's signals file
-    from hartlib import layer_files
+    from hartlib.layout import layer_files
 except ImportError:  # run as a script: find the repo's hartlib above this file
     sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][
         :1
     ] or sys.exit(f"no tools/hartlib/src above {__file__}")
-    from hartlib import layer_files
-from hartlib import level_masts  # noqa: E402
-from hartlib.errors import HartlibError  # noqa: E402
+    from hartlib.layout import layer_files
+from hartlib.core.errors import HartlibError  # noqa: E402
+from hartlib.layout import level_masts  # noqa: E402
 
 # the parts, re-exported: callers and tests read them here
 import render_le_draw  # noqa: E402
@@ -131,7 +131,7 @@ def positive(text: str) -> float:
 
 def mast_kinds(path: str | Path, sheet: str | None = None) -> dict[str, str]:
     """{mast user name: kind} from a schematic signals file's `signals` list (mast, kind): hart's signals.json, a
-    section per sheet (hartlib.layer_files), read at `sheet`'s section (staging when None), or a plain signals file (the plugin's
+    section per sheet (hartlib.layout.layer_files), read at `sheet`'s section (staging when None), or a plain signals file (the plugin's
     signals command's output). Names take the layer-1 `mast_prefix` of `sheet`'s section of the plan_overrides.json beside a
     sectioned file, or of the NAME.plan_overrides.json beside a plain NAME.signals.json, or "Mast " when it sets none; a bumper mast's name is whole (level_masts.with_prefix).
     MastKindsError on a file it cannot use, a sheet it has no section for, a `sheet` given for a plain file, or a mast listed twice."""

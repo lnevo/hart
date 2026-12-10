@@ -4,6 +4,6 @@ Every signal mast name held to the US&S lever plan: even levers, the switch numb
 
 No lever lists more than two masts.
 
-Written by `python3 -m hartlib.level_masts` from the device master and `retired_virtual_masts.csv`; `python3 -m hartlib.devices check` fails on a break. The rules are in `hartlib/level_masts.py` (ADR-005, ADR-024). Masts keep their names: a rename is the owner's call.
+Written by `python3 -m hartlib.layout.level_masts` from the device master and `retired_virtual_masts.csv`; `python3 -m hartlib.layout.devices check` fails on a break. The rules are in `hartlib/layout/level_masts.py` (ADR-005, ADR-024). Masts keep their names: a rename is the owner's call.
 
-No mast breaks a rule: 98 masts and 19 retired masts checked. `python3 -m hartlib.devices check` fails on a break, so this holds while that check passes.
+No mast breaks a rule: 98 masts and 19 retired masts checked. `python3 -m hartlib.layout.devices check` fails on a break, so this holds while that check passes.

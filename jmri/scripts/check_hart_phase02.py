@@ -24,7 +24,7 @@ SWITCHES = railroad.Sources.under().switches
 
 
 def staging_rows(path: Path = SWITCHES) -> list[railroad.SwitchRow]:
-    """The staging (level 1) rows of switches.csv, one per OS block, in file order (hartlib.railroad.read_switch_rows,
+    """The staging (level 1) rows of switches.csv, one per OS block, in file order (hartlib.layout.railroad.read_switch_rows,
     which checks every row's shape). FactsError, its message prefixed with the path, on a file it refuses."""
     try:
         rows = railroad.read_switch_rows(path)

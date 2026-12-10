@@ -2,7 +2,7 @@
 #
 # LogixNG IQ:AUTO:0001 runs this at init as IQC:AUTO:0004. IQC:AUTO:0001 already
 # hides WiThrottle on every host. The USS CTC and Dispatcher System panels are
-# parked out of tables.xml (hartlib.parked) with the ConditionalNGs that hid them
+# parked out of tables.xml (hartlib.layout.parked) with the ConditionalNGs that hid them
 # (IQC:AUTO:0002/0003), so neither window opens and nothing here looks for them.
 # PanelPro leaves HART Railroad up; CATS is a separate JVM (cats.apps.Crandic) and
 # should not keep that geographic panel.

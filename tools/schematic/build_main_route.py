@@ -32,7 +32,7 @@ line runs; switches are named by their number, so the hops do not depend on the 
 
 Staging (the rows whose sheet is staging). Staging's drawings take no main_route (it
 would turn on the direction letters of a route), so its lines write two other things in plan_generated.json's staging
-section (name_main, the runs of the tracks on a main line: "1A-23A", hartlib.track_names.run_of). The name store
+section (name_main, the runs of the tracks on a main line: "1A-23A", hartlib.layout.track_names.run_of). The name store
 gives each of them an entry flagged "main" in the plugin's `name` edit, and no other track is flagged; a helix end and
 the short link between the halves of a crossover are left out, as the plugin marks them itself. A line with `count` yes is the way the mileposts run: milepost_route is its stops, one hop from each to the
 next (the origin, Switch 1 at MP 5.7, stays in milepost_origin).
@@ -75,14 +75,14 @@ class RouteError(ValueError):
     """The main lines cannot be worked out from the plan; the message says why."""
 
 
-# main_lines.csv's reader is hartlib.hand_lists'; the names stay here
+# main_lines.csv's reader is hartlib.layout.hand_lists'; the names stay here
 split = hand_lists.split
 STOP_CELLS = hand_lists.STOP_CELLS
 TRACK_PREFIX = hand_lists.TRACK_PREFIX
 
 
 def resolve_stop(token: str, names, where: str) -> str:
-    """hartlib.hand_lists.resolve_stop (a stop's block ids by the name store's names), its error a RouteError."""
+    """hartlib.layout.hand_lists.resolve_stop (a stop's block ids by the name store's names), its error a RouteError."""
     try:
         return hand_lists.resolve_stop(token, names, where)
     except hand_lists.HandListError as exc:
@@ -90,7 +90,7 @@ def resolve_stop(token: str, names, where: str) -> str:
 
 
 def read_lines(sheet: str, path: Path = LINES, names=None) -> list[dict]:
-    """The main lines of one sheet (hartlib.hand_lists.read_main_lines: the whole file checked, each stop's block
+    """The main lines of one sheet (hartlib.layout.hand_lists.read_main_lines: the whole file checked, each stop's block
     ids given back by name; `names` the name store's, default the repo's), its error a RouteError."""
     try:
         return hand_lists.read_main_lines(sheet, path, names)
@@ -324,7 +324,7 @@ def milepost_route(plan: Plan, rows: list[dict]) -> list[list[str]]:
 
 def staging_keys(overrides: dict, plan: Plan, rows: list[dict]) -> dict:
     """The keys of plan_generated.json's staging section this writes: name_main (the runs of the tracks on a main
-    line, hartlib.track_names.edge_run: "1A-23A", which the name store's `name` edit flags main) and milepost_route,
+    line, hartlib.layout.track_names.edge_run: "1A-23A", which the name store's `name` edit flags main) and milepost_route,
     from the lines. A crossover's link between its halves and a helix track are left out: the plugin marks those
     main itself. `overrides` (the hand section) is not read: the plan graph names every junction."""
     g = plan.g
@@ -341,7 +341,7 @@ def staging_keys(overrides: dict, plan: Plan, rows: list[dict]) -> dict:
         "milepost_route": milepost_route(plan, rows),
         "_main_lines": (
             "name_main (the runs of the tracks on a main line, which the name store's `name` edit "
-            "flags main: hartlib.track_names) and milepost_route are written by "
+            "flags main: hartlib.layout.track_names) and milepost_route are written by "
             "tools/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that "
             "file, not these."
         ),

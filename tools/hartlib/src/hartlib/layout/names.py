@@ -10,7 +10,7 @@ after the first one (ADR-005), groups joined by exactly `` | ``::
 
 LCC aliases (``DCC Switch N``, system name ``MTTN``) fill ``dcc`` too, with the address
 their system name carries, but their JMRI comment has no DCC group
-(hartlib.devices.comment_of puts it in for a field turnout only).
+(hartlib.layout.devices.comment_of puts it in for a field turnout only).
 
 ``split_dcc`` only takes a DCC group out when ``jmri_comment`` puts the very same
 text back; a comment that mentions DCC any other way raises instead of being reordered.

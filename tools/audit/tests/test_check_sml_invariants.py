@@ -55,7 +55,7 @@ class CheckSmlInvariants(unittest.TestCase):
         self.assertEqual((rc, err), (0, ""))
         self.assertIn("OK: destination count", out)
         self.assertIn("OK: Entry/Exit parked, no ISNX sensor in tables.xml", out)
-        self.assertIn("skipped: NX mast-only check, NX is parked (hartlib.parked)", out)
+        self.assertIn("skipped: NX mast-only check, NX is parked (hartlib.layout.parked)", out)
 
     def test_missing_file(self) -> None:
         rc, out, err = self.run_check(self.tmp / "none.xml")

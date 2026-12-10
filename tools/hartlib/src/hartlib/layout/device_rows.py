@@ -1,6 +1,6 @@
 """The device master's row as a record: MasterRow (any row of the merged view) and DeviceRow (a row with a level).
 
-hartlib.devices.load() returns these rows, and hartlib.railroad_facts.DeviceMap holds DeviceRow records of main and
+hartlib.layout.devices.load() returns these rows, and hartlib.layout.railroad_facts.DeviceMap holds DeviceRow records of main and
 upper. A reader takes a row's fields; a writer or a check that works on the master's text takes MasterRow.cells(),
 the row as the file holds it. railroad_facts re-exports every name here.
 """
@@ -22,7 +22,7 @@ def device_list(cell: str) -> list[str]:
     return [x.strip() for x in (cell or "").split(DEVICE_LIST) if x.strip()]
 
 
-# The device master's columns in file order (hartlib.devices.COLUMNS, which the file headers are held to).
+# The device master's columns in file order (hartlib.layout.devices.COLUMNS, which the file headers are held to).
 MASTER_COLUMNS = (
     "level",
     "cp",
@@ -87,7 +87,7 @@ class MasterRow:
     facing: str = ""
     protects: str = ""
     dir: str = ""
-    id: str = ""  # its device ID (hartlib.device_ids); empty on a row made without one (a test's)
+    id: str = ""  # its device ID (hartlib.layout.device_ids); empty on a row made without one (a test's)
     assignment: str = ""  # the master's assignment (devices.ASSIGNMENTS): field for a device swapped in (ADR-028);
     # empty on a row made without one (a test's), read as virtual
     wiring: str = ""

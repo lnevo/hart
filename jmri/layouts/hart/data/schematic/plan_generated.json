@@ -1,6 +1,6 @@
 {
  "_sections": true,
- "_note": "Written by build_staging_sets.py (staging: stations, control_points, station_tracks), build_main_route.py (staging: name_main, milepost_route; main_upper: main_route) and build_device_map.py (main_upper: control_points, stations). Not edited by hand; hartlib.layer_files merges it under plan_overrides.json (hand values win).",
+ "_note": "Written by build_staging_sets.py (staging: stations, control_points, station_tracks), build_main_route.py (staging: name_main, milepost_route; main_upper: main_route) and build_device_map.py (main_upper: control_points, stations). Not edited by hand; hartlib.layout.layer_files merges it under plan_overrides.json (hand values win).",
  "staging": {
   "stations": {
    "Brick Plane": [
@@ -140,7 +140,7 @@
     "Helix Outer"
    ]
   ],
-  "_main_lines": "name_main (the runs of the tracks on a main line, which the name store's `name` edit flags main: hartlib.track_names) and milepost_route are written by tools/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that file, not these.",
+  "_main_lines": "name_main (the runs of the tracks on a main line, which the name store's `name` edit flags main: hartlib.layout.track_names) and milepost_route are written by tools/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that file, not these.",
   "name_main": [
    "1A-23A",
    "1C-5A",

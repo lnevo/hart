@@ -96,7 +96,7 @@ def write_rows(rows: list[CarRow], columns: list[str]) -> None:
 
 
 def read_queue() -> list[QueueItem]:
-    """car_queue.csv's rows as text, through hartlib.operations.read_car_queue; [] when there is no file."""
+    """car_queue.csv's rows as text, through hartlib.ops.operations.read_car_queue; [] when there is no file."""
     if not QUEUE.is_file():
         return []
     return cast("list[QueueItem]", [operations.queue_row(q, QUEUE_COLUMNS) for q in operations.read_car_queue(QUEUE)])

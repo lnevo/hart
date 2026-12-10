@@ -1,4 +1,4 @@
-"""hartlib.store_split: where each change of a PanelPro Store goes (R9d, owner design 2026-11-20): the template keeps
+"""hartlib.layout.store_split: where each change of a PanelPro Store goes (R9d, owner design 2026-11-20): the template keeps
 what the owner made, the repo wins on what the build makes, device facts and clashes are reviewed. Small tables built
 here; tools/schematic/split_store.py runs the same code on the real files."""
 

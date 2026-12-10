@@ -19,7 +19,7 @@ plan_overrides.json holds the owner's hand edits only. What build_staging_sets.p
 build_device_map.py write goes to plan_generated.json (same sections; GENERATED below; T6b). `read` and `read_file`
 of "plan_overrides" give the hand file. `merged` / `merged_section` give the view every output is drawn from: the
 hand keys, then the generated keys the hand section lacks (a hand value wins), and then the track names of the name
-store (hartlib.track_names: the plugin's `name` edit, flagged main by the generated `name_main` runs, the names of
+store (hartlib.layout.track_names: the plugin's `name` edit, flagged main by the generated `name_main` runs, the names of
 the `end` edit and `left_end`), which plan_overrides.json does not hold. `view` writes that merged view as a folder the schematic plugin reads with
 `--data`. A generated write goes through `generated_texts` / `write_generated`, which replace only the keys given
 and never touch the hand file.
@@ -27,7 +27,7 @@ and never touch the hand file.
 preferences.json is split the same way: build_staging_sets.py writes staging's `detail_sheets` (from sheets.csv) to
 preferences_generated.json (GENERATED_OF), merged under preferences.json by the same rule. preferences.json names
 tracks by block ID; `merged(data, "preferences")` gives that view with each track key's
-names (prefs_named: hartlib.track_names.pref_section), and stops on a hand section that names a track
+names (prefs_named: hartlib.layout.track_names.pref_section), and stops on a hand section that names a track
 (track_names.pref_problems). `view` puts both merged files in the plugin's folder.
 """
 
@@ -184,7 +184,7 @@ def merge(hand: dict, generated: dict) -> dict:
 
 def named(whole: dict, generated: dict, data: Path = SCHEMATIC, main: bool = True) -> dict:
     """`whole` (the merged plan_overrides) with each sheet's track names from the name store put where the plugin
-    reads them (hartlib.track_names.plugin_section: the `name` edit, the `end` names, `left_end`), the `name` edit's
+    reads them (hartlib.layout.track_names.plugin_section: the `name` edit, the `end` names, `left_end`), the `name` edit's
     main flags the generated `name_main` runs (none with `main` false: build_main_route.py, which writes them, reads
     the plan without its own last output). LayerFileError for a hand section that holds a name or a name the
     plan does not draw."""
@@ -228,7 +228,7 @@ def merged(data: Path = SCHEMATIC, kind: str = "plan_overrides", main: bool = Tr
 
 def prefs_named(whole: dict, hand: dict, data: Path = SCHEMATIC, missing: str = track_names.KEEP) -> dict:
     """`whole` (the merged preferences) with each sheet's track keys, which name tracks by block ID, given the tracks'
-    names from the name store (hartlib.track_names.pref_section: min_cells, turnbacks, track_labels and the label
+    names from the name store (hartlib.layout.track_names.pref_section: min_cells, turnbacks, track_labels and the label
     options' track lists), each on its sheet's levels. An ID no block has yet is kept as it is (`missing` KEEP): the
     generated names are the device-map step's output, which the steps before it (and its own solve) cannot wait for;
     unnamed_preferences, run by the device-master check after device-map, stops on one. LayerFileError for a hand

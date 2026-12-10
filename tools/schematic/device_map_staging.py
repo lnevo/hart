@@ -11,7 +11,7 @@ owner's). A staging device with no field row keeps the generated values: a block
 (part_bean_names), a turnout is bound to its address. This script owns which devices there are and what each holds
 (trial_name in staging's switch-and-leg keys, part_of, blocks, description). A staging block change made in PanelPro
 is carried by hand into this script's data (block_overrides.csv, plan_overrides.json). A staging detector's wiring
-(node and input, so its sensor and wiring) is its level 1 row of wiring.csv (hartlib.wiring, the physical wiring
+(node and input, so its sensor and wiring) is its level 1 row of wiring.csv (hartlib.layout.wiring, the physical wiring
 source), as are its turnouts' and feedback's (staging_wired_rows) and main and upper's pinned
 detectors: staging's nodes are as built, so the builder proposes none and a staging device with no wiring row stops.
 Any other field fact of a staging device (a block system name, its comment, a DCC address) is the owner's, in its row
@@ -106,7 +106,7 @@ class NameMemory(NamedTuple):
 
 def part_row(level: str, name: str, part: block_layer.Part, trial: str, device_id: str = "") -> MasterRow:
     """The master row of a part (block_layer.Layer.parts): a piece of track inside another block, part_of naming it,
-    with no occupancy row or detector of its own (hartlib.devices: role part). It is a JMRI block of its own on every
+    with no occupancy row or detector of its own (hartlib.layout.devices: role part). It is a JMRI block of its own on every
     level, its sensor its OS block's: main and upper's the Layout Editor build makes (assignment
     none here); staging_rows gives staging's their bean names (part_bean_names, assignment virtual). `device_id`: its
     block ID from the plan ends its trial name has (staging_keys, level_keys)."""
@@ -187,7 +187,7 @@ def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
     """Every name a bean has but the ones this script numbers (staging's generated block rows: its parts', and a
     block's with no field row): the master's other rows (system_name, jmri_name, layout_block; a field row's are the
     owner's), and the template's and the parked snapshot's block and layout block names
-    (hartlib.tables_build.TEMPLATE, hartlib.parked.PARKED_XML), so a new number is free everywhere."""
+    (hartlib.layout.tables_build.TEMPLATE, hartlib.layout.parked.PARKED_XML), so a new number is free everywhere."""
     from hartlib.layout import parked
     from hartlib.layout import tables_build
 
@@ -244,7 +244,7 @@ def staging_trials(band: Band, lay: block_layer.Layer, bi: int) -> dict[str, str
 
 def staging_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str, str], dict[str, str]]:
     """({row name: trial_name} (staging_trials), {row name: device ID}) of staging's block rows, both from the same
-    plan ends (hartlib.device_ids): an OS block's ID is its switch's (staging_device_map.os_keys: os:<n>, or
+    plan ends (hartlib.layout.device_ids): an OS block's ID is its switch's (staging_device_map.os_keys: os:<n>, or
     os:<n>:A-<end> of a crossover half), even when a piece of track lies inside it; any other row's is block: and
     its pieces' keys, in key order. MapError on a row that two switches' OS blocks share."""
     _turnouts, _os_ph, refs = sdm.placeholders(band)
@@ -281,7 +281,7 @@ def piece_trials(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]])
 
 def piece_keys(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -> dict[str, list[tuple[str, str]]]:
     """{row name: [(track placeholder, device-ID part)], in placeholder key order}: piece_trials' placeholders, each
-    with the ID part of the same piece, k and n (staging_device_map.strand_ids, hartlib.device_ids.strand_key)."""
+    with the ID part of the same piece, k and n (staging_device_map.strand_ids, hartlib.layout.device_ids.strand_key)."""
     got: defaultdict[str, dict[str, str]] = defaultdict(dict)
     for bi, band_rows in rows.items():
         for sid, names in band_rows.items():
@@ -306,7 +306,7 @@ def level_trials(bands: Bands, joined: Joined, lay: block_layer.Layer) -> dict[s
 
 def level_keys(bands: Bands, joined: Joined, lay: block_layer.Layer) -> tuple[dict[str, str], dict[str, str]]:
     """({row name: trial_name} (level_trials), {row name: device ID}) of the main and upper track, half and part rows
-    of `lay`, both from the same plan ends: the ID is block: and the row's pieces' keys (hartlib.device_ids)."""
+    of `lay`, both from the same plan ends: the ID is block: and the row's pieces' keys (hartlib.layout.device_ids)."""
     try:
         refs = {bi: sdm.band_refs(bands, joined, bi) for bi in lay.rows}
     except sdm.StagingMapError as exc:
@@ -580,7 +580,7 @@ def _check_pins(s: StagingBlocks, staging_pins: Iterable[StagingPin]) -> None:
 
 def _owned(s: StagingBlocks, beans: Mapping[str, Beans], generated: Mapping[str, str]) -> MasterRow:
     """The master row of a staging device from its generated row (device_map_rows.device_row form), with the
-    owner's values over it (device_map_rows.owner_over: the field row of its id, if any, hartlib.devices.KEY, taken
+    owner's values over it (device_map_rows.owner_over: the field row of its id, if any, hartlib.layout.devices.KEY, taken
     out of s.prior). A block numbered here (`beans`) is virtual on those names, as a part is (part_bean_names)."""
     row = devices.master_row(generated, WRITER)
     field = s.prior.pop((row["layer"], row["id"]), None)

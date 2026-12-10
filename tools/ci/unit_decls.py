@@ -274,7 +274,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # check_public_text.py imports private_name from ops/hart-ops/card_pipeline (on sys.path)
     "unit-guards test_public_text": ("ops/hart-ops/card_pipeline/**/*",),
     "unit-guards test_portal_inputs": ("www/scripts/**/*",),
-    # the drawings it compares in docs/ops, and hartlib.map_revision's pages: www/data/crew.json from the crew master
+    # the drawings it compares in docs/ops, and hartlib.ops.map_revision's pages: www/data/crew.json from the crew master
     # (ops/hart-ops/data/crew.json through ops/hart-ops/publications), publications.json and the map pages
     "unit-guards test_publish_draft": (
         "docs/ops/**/*",

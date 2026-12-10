@@ -12,13 +12,13 @@ stations the drawings group by). One anchor rule on every level:
   every home mast there is a turnout mast;
 - intermediates carry no line code on staging (prototype numbering: MP 6.7 gives Mast 67 west and Mast 68 east).
 
-Every device is keyed by its ID (hartlib.device_ids), never by its name: a home mast by the switch label, leg and way
+Every device is keyed by its ID (hartlib.layout.device_ids), never by its name: a home mast by the switch label, leg and way
 it looks (a staging crossover half's by its OS block's half too: mast:7:A-13C:B:east), an intermediate or hidden mast
 by the block it faces, a head by its mast's ID and place. The owner's cells (devices_field.csv) are found by ID: a
 mast's user_name (the owner's name wins: its heads take it, and so their internal names; staging's 6L and 8R pairs
 keep their names so), a wired mast's node, a wired head's notes. A wired head is a level 1 head row of wiring.csv,
 by its ID (the physical wiring source; today one: Head 6LB on IH432, Switch 5): its address, node and wiring text
-(its JMRI comment, hartlib.tables_build) come from there, its notes from its field row, else wiring.csv's, else
+(its JMRI comment, hartlib.layout.tables_build) come from there, its notes from its field row, else wiring.csv's, else
 "wired". A field head row must be a wired head. The build stops on a wired head the rule does not place (its mast is
 not placed, or the rule gives that mast other heads), and on a wired head's node that is not staging's.
 
@@ -223,7 +223,7 @@ def wired_heads(
 
 
 def block_cm(rows: Iterable[Mapping[str, str]], path: Path | None = None) -> dict[str, float]:
-    """{block: cm} of the plan lengths in block_lengths.csv (`path`, default the repo's; hartlib.block_lengths), each
+    """{block: cm} of the plan lengths in block_lengths.csv (`path`, default the repo's; hartlib.layout.block_lengths), each
     found by its (level, id) and named by its row in `rows` (the master's rows as the builder writes them), not by
     the device master the last run wrote."""
     from hartlib.layout import block_lengths
@@ -381,7 +381,7 @@ def intermediate_entry(
 def generate(layer: StagingLayer, planned: MastPlan) -> list[StagingMast]:
     """The visible staging masts in the columns the files take, from mast_plan.plan's home masts and intermediates on
     the staging band (`layer`: its block layer `names` and block lengths `cm`, block_cm): StagingMast entries in the plan's order; role
-    (hartlib.devices.ROLES) is home or intermediate, as the plan places the mast. A home mast stands at its switch's
+    (hartlib.layout.devices.ROLES) is home or intermediate, as the plan places the mast. A home mast stands at its switch's
     leg when the block boundary is there (a turnout mast), else on the anchor where the switch's own OS block ends (an
     anchor mast, no switch); a part of the OS block (a JMRI block of its own, `parts`) is inside it, as mast_plan
     reads the layer (staging_device_map.os_layer). It faces the JMRI block next to that boundary (Mast 32R: Track
@@ -430,7 +430,7 @@ def virtual_masts(
 
 
 def interlockings(switches: set[str], path: Path = INTERLOCKINGS) -> dict[str, str]:
-    """{switch: interlocking} of staging's interlockings (interlockings.csv, level 1; hartlib.railroad
+    """{switch: interlocking} of staging's interlockings (interlockings.csv, level 1; hartlib.layout.railroad
     .read_interlockings checks the whole file). Stops on a switch that is not a staging switch."""
     try:
         rows = railroad.read_interlockings(path, (1,))
@@ -450,7 +450,7 @@ def interlockings(switches: set[str], path: Path = INTERLOCKINGS) -> dict[str, s
 
 def no_train_tracks(path: Path = INTERLOCKINGS) -> frozenset[frozenset[str]]:
     """The tracks inside staging's interlockings that the owner says hold no train, by their switch pairs
-    (interlockings.csv's no_train, hartlib.railroad.no_train_pairs)."""
+    (interlockings.csv's no_train, hartlib.layout.railroad.no_train_pairs)."""
     try:
         return railroad.no_train_pairs(railroad.read_interlockings(path, (1,)))
     except railroad.FactsError as exc:
@@ -458,7 +458,7 @@ def no_train_tracks(path: Path = INTERLOCKINGS) -> frozenset[frozenset[str]]:
 
 
 def mast_ids(band: Band, placed: Sequence[StagingMast], block_ids: Mapping[str, str]) -> list[str]:
-    """The device ID of each mast of `placed` (generate's and virtual_masts', in order; hartlib.device_ids): a home
+    """The device ID of each mast of `placed` (generate's and virtual_masts', in order; hartlib.layout.device_ids): a home
     mast's by the label of the switch node it stands at, its leg and the way it looks (an anchor mast too: the plan
     puts it at that leg), at a single crossover's half with the half its OS block's ID gives (mast:7:A-13C:B:east:
     both halves carry the label 7); an intermediate's or a hidden mast's by the device ID of the block it faces

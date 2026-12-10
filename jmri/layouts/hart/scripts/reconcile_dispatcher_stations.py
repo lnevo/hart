@@ -8,7 +8,7 @@ it never copies one complete configuration over the other.  Use ``--no-sync``
 to skip the deployment bundle.  ``--check`` validates without writing.
 
 The main panel must be a generated one (tools/schematic/build_tables.py writes one; it holds
-hartlib.tables.GENERATED_PANEL_MARKER). Each cluster icon stays where it stands: where the same
+hartlib.layout.tables.GENERATED_PANEL_MARKER). Each cluster icon stays where it stands: where the same
 icon stands on the ``--reference`` panel (the copy taken before Stage 1, which deletes and
 re-adds the cluster icons; run_panelpro_stage1.sh passes it), else where the panel's own one
 copy stands, else (Progress and occupancy only) the usual offset from its MoveTo icon. A MoveTo
@@ -300,7 +300,7 @@ def reconcile_sensors(root: ET.Element, changes: Changes) -> None:
 
 
 def main_panel(root: ET.Element) -> ET.Element:
-    """The generated main panel of the tables (hartlib.tables.require_generated_panel)."""
+    """The generated main panel of the tables (hartlib.layout.tables.require_generated_panel)."""
     return tables.require_generated_panel(root, "the tables")
 
 
@@ -664,9 +664,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
     if "dispatcher" in parked.parked_in(tree.getroot()):
-        # parked (hartlib.parked): tables without the Dispatcher System hold no station to reconcile
+        # parked (hartlib.layout.parked): tables without the Dispatcher System hold no station to reconcile
         print(
-            "SKIPPED: the Dispatcher System is parked (hartlib.parked.PARKED); its stations are in "
+            "SKIPPED: the Dispatcher System is parked (hartlib.layout.parked.PARKED); its stations are in "
             f"{core_paths.rel(parked.PARKED_XML)}; waking it up: docs/parked/UNPARK.md"
         )
         return 0

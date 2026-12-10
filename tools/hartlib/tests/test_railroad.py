@@ -1,4 +1,4 @@
-"""hartlib.railroad: the fact files load once into typed objects, by layer, and every invariant between them holds."""
+"""hartlib.layout.railroad: the fact files load once into typed objects, by layer, and every invariant between them holds."""
 
 import re
 import sys

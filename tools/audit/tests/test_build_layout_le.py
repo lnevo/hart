@@ -1,5 +1,5 @@
 """build_layout_le.py: the three-level build (levels all), drawn like the schematic, on the generator's
-base (hartlib.tables_build.base: the template and every level's beans of devices.csv; ADR-029, naming-layers step 11). The all-levels viewing trial these tests once read
+base (hartlib.layout.tables_build.base: the template and every level's beans of devices.csv; ADR-029, naming-layers step 11). The all-levels viewing trial these tests once read
 (tables_layout.xml) is retired; its behaviour checks read the candidate, which test_le_cutover.py
 and test_le_mast_parity.py share."""
 

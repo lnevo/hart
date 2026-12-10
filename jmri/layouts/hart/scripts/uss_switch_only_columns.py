@@ -10,7 +10,7 @@ boxes only list display names; a system name such as IS32:CB does not match
 and the box falls back to the first sensor.
 
 Safe to re-run. Parked with the USS CTC machine. tables.xml is generated since R9c (ADR-029), so --apply refuses to
-write it (hartlib.tables_build.refuse_generated); on unpark these columns go into the sources instead.
+write it (hartlib.layout.tables_build.refuse_generated); on unpark these columns go into the sources instead.
 """
 
 from __future__ import annotations
@@ -220,8 +220,8 @@ def main() -> int:
         paths.exit_if_overridden(Path(__file__).name)
     from hartlib.layout import parked
 
-    if "uss" in parked.PARKED:  # its sensors and panel are in the parked file (hartlib.parked)
-        print("SKIPPED: the USS CTC machine is parked (hartlib.parked.PARKED); tables.xml holds none of it")
+    if "uss" in parked.PARKED:  # its sensors and panel are in the parked file (hartlib.layout.parked)
+        print("SKIPPED: the USS CTC machine is parked (hartlib.layout.parked.PARKED); tables.xml holds none of it")
         return 0
     for path in [paths.TABLES_XML]:
         if not path.is_file():

@@ -209,7 +209,7 @@ def read_device_map(path: Path) -> DeviceMap:
 
 def _detects(occupancy: DeviceRow, block_id: str | None) -> bool:
     """Whether `occupancy` is the detector of the one block it serves, whose ID is `block_id`: by ID (det:<block id>,
-    hartlib.device_ids) when both rows carry one, else by the name rule (level_devices.occupancy_user) for rows made
+    hartlib.layout.device_ids) when both rows carry one, else by the name rule (level_devices.occupancy_user) for rows made
     without IDs."""
     if occupancy.id and block_id:
         return occupancy.id == f"det:{block_id}"
@@ -326,7 +326,7 @@ def check_virtual_names(
 ) -> list[str]:
     """Problems with a device map's virtual names: every block has exactly one occupancy row, paired row by row (its
     detector by ID, det:<block id>; by the name rule between rows made without IDs, a test's; rows with and without
-    IDs mixed are named), numbered by the block (hartlib.level_devices), every head's jmri_name comes from its user
+    IDs mixed are named), numbered by the block (hartlib.layout.level_devices), every head's jmri_name comes from its user
     name, every turnout's from its switch number (turnout_switch: its ID's), and no two rows of a layer share a
     virtual name (but a turnout and its LCC alias, one JMRI turnout). By the (level, id) of the owner's rows in
     devices_field.csv: `owner_named`, the rows the owner names, whose virtual names stay the

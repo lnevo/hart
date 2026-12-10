@@ -12,7 +12,7 @@
     places.of(row)               a device row's place by name: its cp cell, a turnout's switch_place (devices.place)
 
 A `cp` cell of the device pair (devices_field.csv, devices_generated.csv) and of schematic/masts.csv holds ids, ';'
-between them. hartlib.devices and hartlib.level_masts name them when they read a file and write ids when they write
+between them. hartlib.layout.devices and hartlib.layout.level_masts name them when they read a file and write ids when they write
 one, so every reader sees the names and a renamed station or control point changes one row of its file and no cp
 cell. `tools/ops/check_data.py` holds each id of those files to a `station_id` or `cp_id` (devices.columns.csv refs).
 
@@ -32,7 +32,7 @@ signal rule's and give no turnout's place. On main and upper it is the interlock
 the switch (cp:107); a local switch of a yard or spur is in none and has no place.
 
 Each function takes the folder of the lists to read (`schematic`, default the repo's); lists_beside gives a copied
-file's own lists, so hartlib.devices and hartlib.level_masts read a copy's cp cells by the copy's stations.csv and
+file's own lists, so hartlib.layout.devices and hartlib.layout.level_masts read a copy's cp cells by the copy's stations.csv and
 interlockings.csv.
 
 An item that is no id (a test's own place name) is left as it is either way. FactsError names the file and line on an
@@ -63,7 +63,7 @@ STATIONS = SCHEMATIC / "stations.csv"
 INTERLOCKINGS = SCHEMATIC / "interlockings.csv"
 STATION_PREFIX, CP_PREFIX = "st:", "cp:"
 ID = re.compile(r"(st|cp):[a-z0-9]+(?:-[a-z0-9]+)*")
-LIST = ";"  # between the items of a cp cell (hartlib.devices.LIST)
+LIST = ";"  # between the items of a cp cell (hartlib.layout.devices.LIST)
 COLUMN = "cp"  # the column of the device pair and masts.csv that holds place ids
 
 
@@ -77,7 +77,7 @@ def _error(message: str) -> Exception:
 @dataclass(frozen=True, eq=False)
 class Table:
     """The places of one stations.csv and interlockings.csv (table, _table). Compared and hashed by identity: _table
-    gives one object per pair of file contents, so a cache keyed on a Table (hartlib.devices._read) reads again when
+    gives one object per pair of file contents, so a cache keyed on a Table (hartlib.layout.devices._read) reads again when
     either file changes."""
 
     by_id: Mapping[str, str]  # id -> name

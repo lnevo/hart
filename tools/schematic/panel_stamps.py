@@ -63,7 +63,7 @@ traced = _load_traced()
 DATA = "jmri/layouts/hart/data"
 # The device master's file names: the generated file the device-map and panel-items steps write, and the
 # owner's field file. This script cannot import hartlib (the shell test runs a copy of it alone), so the names are
-# here, and test_devices_one_path pins them to hartlib.devices.
+# here, and test_devices_one_path pins them to hartlib.layout.devices.
 DEVICES_FILE = "devices_generated.csv"
 DEVICES_FIELD_FILE = "devices_field.csv"
 

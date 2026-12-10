@@ -175,7 +175,7 @@ def dest(
 def half_label(sw: Switch, leg: Leg, letters: Mapping[tuple[str, str], str]) -> str:
     """The panel label of one half of a switch with several OS blocks (a crossover): its number and the half's letter,
     upper case (23A, 23B), by its OS block's device ID (leg.os_id) from `letters` ({(level, id): letter},
-    hartlib.hand_lists.half_letters: block_overrides.csv's crossover_half rows), never from its name, so the owner may
+    hartlib.layout.hand_lists.half_letters: block_overrides.csv's crossover_half rows), never from its name, so the owner may
     rename the half (devices_field.csv). CatsPanelError on a half with no letter there."""
     own = letters.get((level_text(sw.level), leg.os_id))
     if own is None:

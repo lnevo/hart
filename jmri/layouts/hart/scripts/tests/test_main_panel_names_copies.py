@@ -1,5 +1,5 @@
 """Jython scripts cannot import hartlib, so any that name the main Layout Editor panels carry their own copy.
-Fail when a copy drifts from hartlib.tables.MAIN_PANEL_NAMES. Scans every script in the dirs that hold
+Fail when a copy drifts from hartlib.layout.tables.MAIN_PANEL_NAMES. Scans every script in the dirs that hold
 JMRI-run scripts, skipping CPython ones that import hartlib."""
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ class MainPanelNamesCopiesTest(unittest.TestCase):
                 self.assertEqual(
                     sorted(vals),
                     sorted(tables.MAIN_PANEL_NAMES),
-                    f"{path.relative_to(REPO)} has main panel names {vals} but hartlib.tables.MAIN_PANEL_NAMES "
+                    f"{path.relative_to(REPO)} has main panel names {vals} but hartlib.layout.tables.MAIN_PANEL_NAMES "
                     f"is {tables.MAIN_PANEL_NAMES}; change them together",
                 )
         self.assertTrue(total, "no copy of the main panel names found in any Jython script; update this test")

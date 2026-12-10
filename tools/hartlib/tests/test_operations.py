@@ -1,4 +1,4 @@
-"""hartlib.operations: the sections of an Operations Pro roster file."""
+"""hartlib.ops.operations: the sections of an Operations Pro roster file."""
 
 import sys
 import tempfile

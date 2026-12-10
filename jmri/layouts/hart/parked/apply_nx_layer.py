@@ -3,7 +3,7 @@
 
 Creates ISNX:* internals (frozen CTC numbers, see nx_contract.py) and binds
 them to the same turnout/point legs as the mast. Entry/Exit is parked
-(hartlib.parked); this serves its unparking.
+(hartlib.layout.parked); this serves its unparking.
 
 Does not generate pairs — run discover_nx.py in PanelPro for that.
 Does not touch USS paneleditor or Dispatcher System MoveTo icons.
@@ -25,7 +25,7 @@ A mast whose NX sensor is already bound somewhere on the panel (a turnout leg's
 <sensorX> or an anchor's east/westboundsensor) gets no second binding.
 
 The main panel must be a generated one (tools/schematic/build_tables.py writes one; it holds
-the hidden hartlib.tables.GENERATED_PANEL_MARKER label). It shows no NX sensor
+the hidden hartlib.layout.tables.GENERATED_PANEL_MARKER label). It shows no NX sensor
 icon (owner, 2026-11-16): the sensors bound in the mast slots are what Entry/Exit
 discovery and the pairs use, so no icon is added or moved.
 """

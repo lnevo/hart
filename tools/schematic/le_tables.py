@@ -1,5 +1,5 @@
 """The tables side of the Layout Editor build: the panel put in place, the yard ladder retired, and the checks that
-every name the panel binds is a bean of the base (hartlib.tables_build.base, which holds every level's beans since
+every name the panel binds is a bean of the base (hartlib.layout.tables_build.base, which holds every level's beans since
 naming-layers step 11) and that the main and upper blocks drawn are numbered as block_numbering.csv says."""
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ class DrawnPanel(Protocol):
     turnouts: Sequence[Mapping[str, Any]]
 
 
-# The main and upper blocks' numbers (IB:C3:<nnnn>, ILB<1000 + n>) are hartlib.block_numbering's: block_numbering.csv
+# The main and upper blocks' numbers (IB:C3:<nnnn>, ILB<1000 + n>) are hartlib.layout.block_numbering's: block_numbering.csv
 # read and checked there, the rule there, and build_device_map.py copies them into the block rows' jmri_name and
 # layout_block. The build reads them off the rows (level_block_beans) and keeps the numbering
 # checks here (a retired block drawn again, a stale row), so a stale row stops the build.
@@ -52,7 +52,7 @@ NUMBERING_COLUMNS = block_numbering.COLUMNS
 def load_numbering(
     path: Path = NUMBERING, names: Mapping[tuple[str, str], str] | None = None
 ) -> block_numbering.Numbering:
-    """block_numbering.csv by block name (hartlib.block_numbering.read, its ids named by `names`, default the repo's):
+    """block_numbering.csv by block name (hartlib.layout.block_numbering.read, its ids named by `names`, default the repo's):
     numbered_as, appended and retired. BuildError on any problem."""
     try:
         return block_numbering.read(path, names)
@@ -144,7 +144,7 @@ def canon(el: ET.Element) -> str:
 
 
 def level_bean_names(path: Path = DEVICE_MAP, rows: Sequence[MasterRow] | None = None) -> set[str]:
-    """The system names of every bean the main and upper rows of the device master give (hartlib.tables_build
+    """The system names of every bean the main and upper rows of the device master give (hartlib.layout.tables_build
     master_beans; `rows` in place of reading `path`): each row's bean name (bean_name; an LCC alias names its
     turnout's) and a block row's layout block, and the startup LogixNG with its actions when a row has a start
     (start_logixng). By the rows, not by a naming rule, so a main or upper row bound to a physical name is found too.
@@ -180,7 +180,7 @@ def is_level_bean(el: ET.Element, names: set[str]) -> bool:
 
 
 def numbered_blocks(blocks: Iterable[str], require_listed: bool = False) -> list[str]:
-    """The main and upper blocks in the order their system names are numbered (hartlib.block_numbering.order over
+    """The main and upper blocks in the order their system names are numbered (hartlib.layout.block_numbering.order over
     numbering()). Give it the retired blocks too to keep their numbers taken.
     With require_listed (the build), a block named in block_numbering.csv that is not among `blocks` stops it: the row
     is stale."""
@@ -192,7 +192,7 @@ def numbered_blocks(blocks: Iterable[str], require_listed: bool = False) -> list
 
 def level_block_beans(path: Path = DEVICE_MAP) -> dict[str, tuple[str, str]]:
     """{block: (jmri_name, layout_block)} of every main and upper block row of the device master that has its bean
-    names: build_device_map.py copies them from block_numbering.csv (hartlib.block_numbering).
+    names: build_device_map.py copies them from block_numbering.csv (hartlib.layout.block_numbering).
     A helix block row has none (its beans are staging's). BuildError on a row with one of the two only."""
     try:
         rows = devices.load(path)
@@ -225,7 +225,7 @@ def level_block_beans(path: Path = DEVICE_MAP) -> dict[str, tuple[str, str]]:
 
 def stale_block_beans(path: Path = DEVICE_MAP, numbering_path: Path = NUMBERING) -> list[str]:
     """The generated main and upper block rows (not a helix block's) whose jmri_name and layout_block are not the
-    numbers block_numbering.csv gives now (hartlib.block_numbering over the generated names, as build_device_map.py
+    numbers block_numbering.csv gives now (hartlib.layout.block_numbering over the generated names, as build_device_map.py
     numbers them): the file was edited after the last device-map build. An owner's field jmri_name (a swap) is not
     judged. BuildError on a numbering problem."""
     try:
@@ -274,7 +274,7 @@ def drawn_blocks(P: DrawnPanel, bands: set[int]) -> set[str]:
 
 def check_level_blocks(root: ET.Element, P: DrawnPanel, staging_keys: set[str], names: Mapping[str, BandNames]) -> None:
     """The numbering checks on the main and upper blocks the panel draws (every drawn block but the staging bands'
-    names', `staging_keys`), now that the base holds their beans (hartlib.tables_build.base): none is a retired block
+    names', `staging_keys`), now that the base holds their beans (hartlib.layout.tables_build.base): none is a retired block
     drawn again (block_numbering.csv's retired rows), no block_numbering.csv row names a block not drawn (a stale row:
     numbered_blocks), each has its device-master row's jmri_name and layout_block, current with the numbering
     (level_block_beans), and each block bean of tables `root` is bound to an occupancy sensor (its detector row's,

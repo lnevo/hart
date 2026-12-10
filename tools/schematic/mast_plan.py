@@ -19,10 +19,10 @@ the level's block layer:
 3. Virtual masts only as destinations: every route of each kept home mast is walked (mast_routes.route_ends) to the
    first visible mast; a route that reaches a buffer stop first gets a hidden bumper mast there, facing it. Nothing
    else gets one. A bumper mast is named Bumper and the track it faces at the buffer stop, less "Track " (Bumper W-1,
-   Bumper 119 Spur: hartlib.level_masts.bumper_name; owner ruling 47, 2026-11-29, ADR-024), outside the lever plan;
+   Bumper 119 Spur: hartlib.layout.level_masts.bumper_name; owner ruling 47, 2026-11-29, ADR-024), outside the lever plan;
    its key is that whole name, where every other mast's key leaves out "Mast " (level_masts.user_name). The masts
    keep the order they had under the lever names: by the switch the track leaves, the direction, then the plan order
-   of their tracks (the switch leg each leaves: hartlib.track_names.end_order).
+   of their tracks (the switch leg each leaves: hartlib.layout.track_names.end_order).
 
 The block layer is each level's own: staging's from its device map's block rows and
 block_lengths.csv (device_map_masts.py), main and upper's generated one block per track, loop and split halves
@@ -52,7 +52,7 @@ from hartlib.layout import hand_lists
 from hartlib.layout import level_masts
 from hartlib.layout.track_names import end_order
 
-RETIRED = hand_lists.RETIRED_MASTS  # the virtual masts dropped from a level (hartlib.hand_lists)
+RETIRED = hand_lists.RETIRED_MASTS  # the virtual masts dropped from a level (hartlib.layout.hand_lists)
 RETIRED_COLUMNS = hand_lists.RETIRED_MAST_COLUMNS
 
 LINE_CODE = {1: "", 2: "A", 3: "B"}  # milepost line codes, after Furnace A and B; staging has none
@@ -186,7 +186,7 @@ def node_mileposts(band: Band) -> dict[str, float]:
 def signal_number(mp: float, west: bool, code: str = "") -> int:
     """An intermediate signal's number from its milepost in tenths: odd westbound, even eastbound (prototype). With no
     line code (staging) a number over 98 stops the build: 99 and up, and a three-digit name would read as a main or upper home mast
-    (hartlib.level_devices.LEVEL_USER)."""
+    (hartlib.layout.level_devices.LEVEL_USER)."""
     n = int(mp * 10 + 1e-9)
     number = (n if n % 2 else n + 1) if west else (n if n % 2 == 0 else n + 1)
     if not code and number > 98:
@@ -493,7 +493,7 @@ def virtual_masts(
 def read_retired(path: Path = RETIRED) -> dict[str, str]:
     """{mast: system name} of the virtual masts dropped from any level (retired_virtual_masts.csv), so their ordinals
     stay taken; checked: the columns, one row per mast, each a VirtualSignalMast system name, no ordinal twice
-    (hartlib.hand_lists.read_retired_masts, its HandListError a MapError here)."""
+    (hartlib.layout.hand_lists.read_retired_masts, its HandListError a MapError here)."""
     try:
         return hand_lists.read_retired_masts(path)
     except hand_lists.HandListError as exc:
@@ -514,7 +514,7 @@ def virtual_system_names(
     """{mast: system name} of a level's virtual masts (their keys: Bumper W-1, level_masts.user_name): each keeps the
     name `old` ({user name: system name}, the device master's by mast ID, device_map_level_masts.virtual_memory) gives
     it, and a new one takes the next ordinal in its level's thousand
-    (hartlib.level_masts.VIRTUAL_BASE) after every one `old` and `retired` (read_retired) use there, so no system name
+    (hartlib.layout.level_masts.VIRTUAL_BASE) after every one `old` and `retired` (read_retired) use there, so no system name
     shifts and a dropped mast's ordinal is never given again. A mast being dropped may still be in `old` (the rebuild
     takes it out), with the system name `retired` gives it. MapError on a mast in `old` the rule no longer places
     and `retired` does not list, on a mast placed again that `retired` lists (take

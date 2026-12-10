@@ -2,7 +2,7 @@
 three-level "HART Railroad" panel build_tables.py writes into tables.xml, built from the device maps and
 panel_items.json (the device-map switch-over).
 
-Staging drawn alone must be a drop-in: the tables it is built on (the generator's base, hartlib.tables_build.base) and
+Staging drawn alone must be a drop-in: the tables it is built on (the generator's base, hartlib.layout.tables_build.base) and
 the one panel, every staging turnout as the live panel in tables.xml has it (ident,
 name, type, continuing route and leg blocks), every mast resolving to the blocks and kind of slot masts.csv gives it, the panel's own items
 (panel_items.json) each once, no Entry/Exit sensor (parked), and the audits passing on it.
@@ -42,7 +42,7 @@ def page_prefs() -> dict:
 
 def optional_staging() -> set:
     """Staging's optional block contents icons (preferences.json's staging section, le_labels): its parts, named
-    as the plugin reads them (the hand file gives their block IDs; hartlib.layer_files.merged names them)."""
+    as the plugin reads them (the hand file gives their block IDs; hartlib.layout.layer_files.merged names them)."""
     from hartlib.layout import layer_files
 
     prefs = layer_files.merged(B.pd.DATA, "preferences")
@@ -152,7 +152,7 @@ class Cutover(unittest.TestCase):
         self.assertEqual(self.P.unplaced, [])
 
     def test_no_entry_exit_sensor_icon_or_ladder_button(self) -> None:
-        # Entry/Exit is parked (hartlib.parked): no NX sensor in any slot, no NX icon, no yard ladder button
+        # Entry/Exit is parked (hartlib.layout.parked): no NX sensor in any slot, no NX icon, no yard ladder button
         slots = [
             el
             for el in self.le.iter()
@@ -679,7 +679,7 @@ class ThreeLevels(unittest.TestCase):
 
 
 class Rebuilt(unittest.TestCase):
-    """The build is on the generator's base (hartlib.tables_build.base: the template and the staging beans of
+    """The build is on the generator's base (hartlib.layout.tables_build.base: the template and the staging beans of
     devices.csv, ADR-029), never on tables.xml, which is an output: the same base gives the same tables byte for
     byte, whose panel is the owner-approved one (le-panel)."""
 

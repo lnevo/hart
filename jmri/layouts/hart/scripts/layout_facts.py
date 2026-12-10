@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Railroad facts about each switch, read from jmri/layouts/hart/data/ through hartlib (hartlib.railroad for
-switches.csv, the device master, stations.csv and interlockings.csv; hartlib.hand_lists for mast_cells.csv and the
+"""Railroad facts about each switch, read from jmri/layouts/hart/data/ through hartlib (hartlib.layout.railroad for
+switches.csv, the device master, stations.csv and interlockings.csv; hartlib.layout.hand_lists for mast_cells.csv and the
 USS board's grid): this module opens no data file itself (tools/audit/check_data_readers.py).
 
     switches.csv     every level's switches, one row per OS block (staging)
@@ -59,22 +59,22 @@ sys.path[:0] = [
 from hartlib.layout import devices, levels  # noqa: E402
 from hartlib.layout import hand_lists, railroad, railroad_facts  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
-from hartlib.layout.railroad import Leg, Switch  # noqa: E402  one definition, in hartlib.railroad
+from hartlib.layout.railroad import Leg, Switch  # noqa: E402  one definition, in hartlib.layout.railroad
 
 DATA = paths.LAYOUT_DATA
 _SWITCH_NAME = re.compile(r"(?:DCC |FB )?Switch (\d+)(?: [NR])?")
 
 
-MastCell = hand_lists.MastCell  # one definition, in hartlib.hand_lists
+MastCell = hand_lists.MastCell  # one definition, in hartlib.layout.hand_lists
 
 
 def staging_rows(data: Path = DATA) -> list[dict[str, str]]:
-    """Staging's rows of the device master (hartlib.railroad's read_staging_rows, so the master is read by one loader)."""
+    """Staging's rows of the device master (hartlib.layout.railroad's read_staging_rows, so the master is read by one loader)."""
     return [row for _line, row in railroad.read_staging_rows(railroad.Sources.under(data).devices)]
 
 
 def load_switches(data: Path = DATA) -> dict[int, Switch]:
-    """Switch number -> Switch, in switches.csv order (hartlib.railroad.read_switches). Line numbers in errors
+    """Switch number -> Switch, in switches.csv order (hartlib.layout.railroad.read_switches). Line numbers in errors
     count the header as 1."""
     s = railroad.Sources.under(data)
     return railroad.read_switches(s.switches, s.devices)
@@ -87,21 +87,21 @@ USS_TRACKS = hand_lists.USS_TRACKS
 
 
 def load_mast_cells(data: Path = DATA) -> list[MastCell]:
-    """mast_cells.csv in file order (the order the USS board draws the icons): hartlib.hand_lists.read_mast_cells,
+    """mast_cells.csv in file order (the order the USS board draws the icons): hartlib.layout.hand_lists.read_mast_cells,
     which stops (HandListError, a ValueError) on a row out of shape."""
     return hand_lists.read_mast_cells(data)
 
 
 def load_uss_cells(data: Path = DATA) -> dict[tuple[int, int], dict]:
     """The USS CTC board's grid (uss_board_cells.csv), frozen from the hand-wired CATS desk on 2026-11-15:
-    hartlib.hand_lists.read_uss_cells, (x, y) -> {tracks, name, blocks}, the shape gen_ctc_track_plan.build_block
+    hartlib.layout.hand_lists.read_uss_cells, (x, y) -> {tracks, name, blocks}, the shape gen_ctc_track_plan.build_block
     reads."""
     return hand_lists.read_uss_cells(data)
 
 
 def load_uss_plants(data: Path = DATA) -> dict[tuple[int, int], str]:
     """(x, y) -> OS block of each switch plant on the USS CTC board grid (uss_board_plants.csv):
-    hartlib.hand_lists.read_uss_plants."""
+    hartlib.layout.hand_lists.read_uss_plants."""
     return hand_lists.read_uss_plants(data)
 
 
@@ -112,7 +112,7 @@ def legs_by_os(switches: dict[int, Switch]) -> dict[str, tuple[Switch, Leg]]:
 def load_control_points(data: Path = DATA) -> list[dict[str, str]]:
     """The control points of every level that has desk areas in schematic/stations.csv (staging's only so far; each
     row carries its ``level``), with switches.csv, in the older control_points.csv shape
-    (hartlib.railroad_facts.station_group_rows); ``switches`` is the OS-block list, e.g. "23a,23b,33"."""
+    (hartlib.layout.railroad_facts.station_group_rows); ``switches`` is the OS-block list, e.g. "23a,23b,33"."""
     s = railroad.Sources.under(data)
     return railroad_facts.station_group_rows(s.stations, s.switches)
 

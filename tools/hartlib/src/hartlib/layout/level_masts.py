@@ -6,7 +6,7 @@ The device master: its reader (read) and the naming rules the file keeps.
 Columns (FIELDS):
 - level: 1 staging, 2 main, 3 upper.
 - mast, cp, switch, facing, protects, dir, leg: the mast, the control point of its switch (its place id in the file,
-  st:barn or cp:107, which read gives as the name: hartlib.places), the switch it stands at (a
+  st:barn or cp:107, which read gives as the name: hartlib.layout.places), the switch it stands at (a
   turnout mast; none for an anchor mast, an intermediate or a virtual mast), the block it faces and the block it
   protects (the OS block of its switch unless the row names one), east or west, and the leg (LEGS) that tells apart
   two masts on one facing and protected block pair (none needs one today).
@@ -21,7 +21,7 @@ Columns (FIELDS):
   other columns (signal_name, signal_kind, head_count).
 
 Heads: a head's system name comes from its user name and level (head_name: "Head 2L Top" on level 1 is
-IH:HART:C1:2L_Top, "Head 108R Top" on level 2 IH:HART:C3:108R_Top, hartlib.level_devices.head_name), so it stays the
+IH:HART:C1:2L_Top, "Head 108R Top" on level 2 IH:HART:C3:108R_Top, hartlib.layout.level_devices.head_name), so it stays the
 same when a draft plant changes; only a wired head (an LCOS head, IH and digits: wiring.csv) has another.
 signal_coordinator.py enrols and publishes a head only when its name is IH and digits (_is_lcos_ih_sys), so no
 internal head reaches MQTT or the field.
@@ -71,7 +71,7 @@ FIELDS = ["level", *MAST_FIELDS, *PLAN_FIELDS]
 LIST = ";"  # between the items of a run, names or head_system_names cell
 # `leg` of two masts sharing one facing and protected block pair, by their names' last letter
 LEGS = {"A": "normal", "B": "diverging"}
-# a level's internal head prefix, data by level: staging's C1, main and upper's C3 (hartlib.level_devices); every
+# a level's internal head prefix, data by level: staging's C1, main and upper's C3 (hartlib.layout.level_devices); every
 # level's builder names its heads by head_name
 HEAD_PREFIXES = {1: "IH:HART:C1:", 2: HEAD_PREFIX, 3: HEAD_PREFIX}
 # a mast's user name on any level: a home signal's (Mast 2L), a staging intermediate's by milepost
@@ -248,7 +248,7 @@ def read(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> list[di
         if r["mast"] in first:
             raise railroad.FactsError(f"{where}: mast {r['mast']} is on line {first[r['mast']]} already")
         first[r["mast"]] = line
-        table.with_names(r, where)  # the cp cell holds place ids (hartlib.places)
+        table.with_names(r, where)  # the cp cell holds place ids (hartlib.layout.places)
         row: dict[str, Any] = {
             **r,
             "level": int(r["level"]),
@@ -351,10 +351,10 @@ def visible_names(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -
 # A retired mast (retired_virtual_masts.csv) has no direction, switch or lever siblings left, so only the name shape
 # and the even number apply to it, and no live mast may use its name.
 #
-#     python3 -m hartlib.level_masts            # writes docs/jmri/MAST_NAMES.md
-#     python3 -m hartlib.level_masts --check    # exit 1 when that report is stale
+#     python3 -m hartlib.layout.level_masts            # writes docs/jmri/MAST_NAMES.md
+#     python3 -m hartlib.layout.level_masts --check    # exit 1 when that report is stale
 #
-# hartlib.devices check fails on a break (every mast passed when the check came in). It does not read the report, and
+# hartlib.layout.devices check fails on a break (every mast passed when the check came in). It does not read the report, and
 # no check runs --check: a stale report is caught only by running --check by hand.
 
 REPORT = paths.REPO_ROOT / "docs" / "jmri" / "MAST_NAMES.md"
@@ -487,14 +487,14 @@ def report_text(live: int, retired: int, found: list[NameBreak], crowded: Sequen
         "mast has no direction, switch or lever left, so only its name shape and even number are checked, and that "
         "no live mast uses its name.\n\n"
         f"{crowd}\n\n"
-        "Written by `python3 -m hartlib.level_masts` from the device master and `retired_virtual_masts.csv`; "
-        "`python3 -m hartlib.devices check` fails on a break. The rules are in `hartlib/level_masts.py` "
+        "Written by `python3 -m hartlib.layout.level_masts` from the device master and `retired_virtual_masts.csv`; "
+        "`python3 -m hartlib.layout.devices check` fails on a break. The rules are in `hartlib/layout/level_masts.py` "
         "(ADR-005, ADR-024). Masts keep their names: a rename is the owner's call.\n\n"
     )
     if not found:
         return head + (
             f"No mast breaks a rule: {live} masts and {retired} retired masts checked. "
-            "`python3 -m hartlib.devices check` fails on a break, so this holds while that check passes.\n"
+            "`python3 -m hartlib.layout.devices check` fails on a break, so this holds while that check passes.\n"
         )
     counts: dict[str, int] = defaultdict(int)
     for b in found:
@@ -527,7 +527,7 @@ def name_report() -> tuple[str, list[NameBreak], tuple[int, int]]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        prog="python3 -m hartlib.level_masts", description="Writes or checks docs/jmri/MAST_NAMES.md"
+        prog="python3 -m hartlib.layout.level_masts", description="Writes or checks docs/jmri/MAST_NAMES.md"
     )
     ap.add_argument("--check", action="store_true", help="exit 1 when the report is stale")
     args = ap.parse_args(argv)
@@ -540,7 +540,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         if old != text:
             print(
-                f"{REPORT.relative_to(paths.REPO_ROOT)} is stale: run python3 -m hartlib.level_masts", file=sys.stderr
+                f"{REPORT.relative_to(paths.REPO_ROOT)} is stale: run python3 -m hartlib.layout.level_masts",
+                file=sys.stderr,
             )
             return 1
         print(f"mast names: {len(found)} breaks; report current")

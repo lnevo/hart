@@ -1,6 +1,6 @@
-"""hartlib.railroad_facts on small fixtures: the strict CSV reader, switches.csv and its staging and main/upper views,
+"""hartlib.layout.railroad_facts on small fixtures: the strict CSV reader, switches.csv and its staging and main/upper views,
 interlockings, stations, OS labels, plan overrides, block lengths, the device map's rows and helpers and
-the main/upper join. test_railroad.py holds the same readers to the committed data through hartlib.railroad;
+the main/upper join. test_railroad.py holds the same readers to the committed data through hartlib.layout.railroad;
 test_station_groups.py covers the desk areas."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""hartlib.jmri_profile: the saved panel windows of user-interface.xml take tables.xml's sizes and nothing else in the
+"""hartlib.control.jmri_profile: the saved panel windows of user-interface.xml take tables.xml's sizes and nothing else in the
 file changes; its errors are hartlib errors with their cause kept; and it imports with only the modules the host
 packages carry beside it."""
 

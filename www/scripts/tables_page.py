@@ -105,7 +105,7 @@ PANELS = {
     "Upper Level": "The upper level alone, a copy of the track diagram; hidden when the file loads.",
     "Dispatcher System": "A Layout Editor panel drawn by the Dispatcher System package.",
 }
-# The parked features (hartlib.parked.PARKED): their sections and panels are not in the file; the page lists them in
+# The parked features (hartlib.layout.parked.PARKED): their sections and panels are not in the file; the page lists them in
 # their place with this note, and says so under the title.
 PARKED_NOTE = (
     "Parked since the helix-join release (November 2026): not in the active panel; data kept in "
@@ -387,7 +387,7 @@ def _examples(root: ET.Element) -> dict:
         for n in (e.findtext("systemName"), e.findtext("userName"))
     }
     if not f["sml"]["associatedSection"] and "dispatcher" in parked.PARKED:
-        # the Dispatcher's sections are parked (hartlib.parked): the pair's section is named in the parked file
+        # the Dispatcher's sections are parked (hartlib.layout.parked): the pair's section is named in the parked file
         f["sml"]["associatedSection"], section_names = _parked_section(src, dst), None
     if section_names is not None and f["sml"]["associatedSection"] not in section_names:
         raise PageError(f"tables.xml: section {f['sml']['associatedSection']!r} named by {src} to {dst} does not exist")
@@ -406,7 +406,7 @@ def _examples(root: ET.Element) -> dict:
 
 def _logixng(root: ET.Element) -> dict:
     """Two LogixNGs: the one in the Initialization Table, its ConditionalNGs and their single actions; and the one
-    that sets the main and upper virtual block sensors clear (hartlib.startup_logixng.start_logixng)."""
+    that sets the main and upper virtual block sensors clear (hartlib.layout.startup_logixng.start_logixng)."""
     f: dict = {}
     init = [
         x.text

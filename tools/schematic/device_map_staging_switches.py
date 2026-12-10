@@ -38,10 +38,10 @@ STAGING = int(railroad.STAGING_LEVEL)  # staging's level, as wiring.csv and inte
 STAGING_LEVEL = railroad.STAGING_LEVEL  # and as the device master does
 WRITER = "build_device_map.py"
 FIELD_LAYERS = ("block", "occupancy")
-# One row of the device master, keyed by hartlib.devices.COLUMNS. A plain dict, not a TypedDict: hartlib's row
+# One row of the device master, keyed by hartlib.layout.devices.COLUMNS. A plain dict, not a TypedDict: hartlib's row
 # functions (devices.master_row, describe, merge) take Mapping[str, str], which a TypedDict does not satisfy.
 MasterRow = dict[str, str]
-FieldKey = tuple[str, str]  # (layer, device ID): how the owner's field rows are found (hartlib.devices.KEY)
+FieldKey = tuple[str, str]  # (layer, device ID): how the owner's field rows are found (hartlib.layout.devices.KEY)
 
 
 WIRED_LAYERS = {"turnout": "turnout", "fb": "fb"}  # master layer -> wiring.csv kind of staging's wired rows
@@ -57,7 +57,7 @@ def staging_field(
     files: devices.Files | None = None, layers: Sequence[str] = FIELD_LAYERS
 ) -> dict[FieldKey, MasterRow]:
     """{(layer, device ID): full row} of the field file's staging rows of `layers` (field_row): the devices the owner
-    says staging has, this script's input for them, keyed as the field file is (hartlib.devices.KEY), so a row keeps
+    says staging has, this script's input for them, keyed as the field file is (hartlib.layout.devices.KEY), so a row keeps
     its owner's user name when the generated name changes. Read from devices_field.csv alone, never from this
     script's last output."""
     bdm = builder()
@@ -77,7 +77,7 @@ def alias_note(turnout: str, address: str) -> str:
 
 
 def staging_switches(data: Path | None = None) -> dict[str, list[str]]:
-    """{switch number: its plan labels} of staging's switches, from the plan (hartlib.track_names.plan_switches over
+    """{switch number: its plan labels} of staging's switches, from the plan (hartlib.layout.track_names.plan_switches over
     the staging plan graph in `data`, default the builder's schematic folder), not from the owner's rows: the
     switches staging_wired_rows makes rows for."""
     folder = data or builder().OVERRIDES.parent

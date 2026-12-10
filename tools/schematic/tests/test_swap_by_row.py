@@ -4,7 +4,7 @@ A copy of the device master gets two field rows, as the owner would add them, an
 - main's Switch 107 (switch:107): assignment field, jmri_name and system_name its planned turnout M2T3308;
 - main's detector BS 107 Loop 1 (det:block:107B-107C#1): assignment field, jmri_name and system_name M2S3304.
 Then, over the copy: the device map (build_device_map.master_outputs, written to the copy), the beans
-(hartlib.tables_build.base, written to a temporary tables file), the railroad check (every invariant up to tables),
+(hartlib.layout.tables_build.base, written to a temporary tables file), the railroad check (every invariant up to tables),
 the device-master check of the rows against those tables (check_device_master.check_tables) and the CATS desks
 (build_cats_panel.generate, to temporary files). The swapped devices bind their physical names everywhere: the
 turnout with TWOSENSOR feedback on its two planned feedback pins (the alias and feedback rows follow the turnout,

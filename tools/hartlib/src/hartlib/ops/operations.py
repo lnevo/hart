@@ -685,7 +685,7 @@ STS_SHIPMENT_COLUMNS = [
 STS_JOB_COLUMNS = ["name", "description"]
 SHIPMENT_WHOLE = ("min_amount", "max_amount", "consignment_id")
 SHIPMENT_TIMES = ("min_load_time", "max_load_time", "min_unload_time", "max_unload_time")  # blank: STS holds none
-# The rows (hartlib.sts_rows). StsStation: name is the key (South Yard, Mckeesport-PA), two stations may share a
+# The rows (hartlib.ops.sts_rows). StsStation: name is the key (South Yard, Mckeesport-PA), two stations may share a
 # station_nbr, instructions may run over several lines. StsLocation: code is the key (ARIS-PELLETS), station_name an
 # sts_stations.csv name, rpt_station the shipper or receiver STS prints on a waybill, color a CSS colour name or "".
 # StsShipment: code is the key (interchange shipments start IX-), the two locations are sts_locations.csv codes, a

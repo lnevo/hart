@@ -6,7 +6,7 @@
 DIR (default `tools/anyrail/levels/`) holds what levels_svg.py wrote from the plan: staging.svg, main.svg, upper.svg and
 levels_meta.json, which names the plan version printed on the page. HTML (default www/build/track-plan.html) is the
 Build section article; never edit it by hand, rerun this. Every number on the page comes from levels_meta.json, from
-block_lengths.csv and block_lengths_measured.csv (plan and timed block lengths, hartlib.block_lengths) or from the helix tracks (hartlib.railroad.read_helix_tracks:
+block_lengths.csv and block_lengths_measured.csv (plan and timed block lengths, hartlib.layout.block_lengths) or from the helix tracks (hartlib.layout.railroad.read_helix_tracks:
 plan_overrides.json, and preferences.json's track_labels for the names shown); nothing is typed here. A figure that
 disagrees with another source, or a source that is missing, raises LevelsPageError, which main() prints as the exit
 message.
@@ -41,7 +41,7 @@ import analyze  # noqa: E402  the test loop's blocks in running order (routes.js
 hartlib.root.use("tools/anyrail")
 from levels_svg import switch_key  # noqa: E402
 
-HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.railroad.read_helix_tracks
+HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.layout.railroad.read_helix_tracks
 SITE_HTML = paths.REPO_ROOT / "www/build/track-plan.html"
 CM_PER_IN = 2.54
 FITTED = re.compile(r"AnyRail (\d+(?:\.\d+)*[a-z]?) loop")

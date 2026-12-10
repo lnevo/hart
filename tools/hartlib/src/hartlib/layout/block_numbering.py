@@ -1,6 +1,6 @@
 """The main and upper blocks' JMRI numbers: block_numbering.csv's one reader and the rule that numbers them.
 
-    from hartlib import block_numbering
+    from hartlib.layout import block_numbering
     numbering = block_numbering.read(names=names)      # block_numbering.csv, its ids named by `names`
     block_numbering.bean_names(blocks, numbering)       # {block: (IB:C3:<nnnn>, ILB<1000 + n>)}
 
@@ -16,7 +16,7 @@ any more, so its row gives the name it had (retired), and numbered_as is the nam
 name no block has now).
 
 The owner keeps today's numbers until those levels are wired for good: build_device_map.py copies
-them into the block rows' jmri_name and layout_block, hartlib.tables_build.master_beans names the beans from them, and
+them into the block rows' jmri_name and layout_block, hartlib.layout.tables_build.master_beans names the beans from them, and
 the Layout Editor build (le_tables.check_level_blocks) holds the drawn blocks to the numbering.
 """
 
@@ -55,7 +55,7 @@ def read(path: Path = PATH, names: Mapping[tuple[str, str], str] | None = None) 
     """block_numbering.csv, by block name. A row gives a main or upper block's id and exactly one of numbered_as or
     append_order, or no id and the retired block's name in retired; blocks are listed once, append_order counts 1, 2,
     3 ... without a gap, and a name a block is numbered as is not itself a listed block. Each id is named by `names`
-    ({(level, id): user name}, default hartlib.devices.user_names(), the repo's), on level 2 or 3. NumberingError on
+    ({(level, id): user name}, default hartlib.layout.devices.user_names(), the repo's), on level 2 or 3. NumberingError on
     any problem, an id neither level has included."""
     path = Path(path)
     try:

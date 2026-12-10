@@ -1,4 +1,4 @@
-"""hartlib.tables: unchanged saves are byte-identical, and the lookups find every bean."""
+"""hartlib.layout.tables: unchanged saves are byte-identical, and the lookups find every bean."""
 
 import os
 import sys

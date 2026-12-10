@@ -14,7 +14,7 @@
 DEPLOY_STEPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DEPLOY_STEPS_DIR/../../.." && pwd)"
 source "$ROOT/tools/hosts/profile_tables_guard.sh"
-# Hosts: environment, then tools/env/hart.env, then defaults.env (load_env.sh; the order of hartlib/hosts.py).
+# Hosts: environment, then tools/env/hart.env, then defaults.env (load_env.sh; the order of hartlib/control/hosts.py).
 source "$ROOT/tools/env/load_env.sh"
 WIN_HOST="$HART_WIN_SSH"
 WIN_PORT="$HART_WIN_SSH_PORT"
@@ -67,7 +67,7 @@ unset _jython_rows _role _rel
 # core.files for the atomic write). The tests read this line: tools/hosts/tests/pi_drop.py.
 HARTLIB_HOST_MODULES=(__init__.py core/__init__.py core/errors.py core/files.py control/__init__.py control/jmri_profile.py)
 
-# load_parked: the features parked out of the active tables (hartlib.parked.PARKED: Entry/Exit, the Dispatcher System,
+# load_parked: the features parked out of the active tables (hartlib.layout.parked.PARKED: Entry/Exit, the Dispatcher System,
 # the USS CTC machine). Their files outside tables.xml stay in the repo but are not shipped: the Dispatcher traininfo
 # and options (jmri/layouts/hart/dispatcher) and the USS CTC icons and GUIObjects.xml (jmri/layouts/hart/ctc), and
 # the jython that only serves them. Nothing here or in the host apply scripts removes copies already installed on a

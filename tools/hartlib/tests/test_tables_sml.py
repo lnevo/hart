@@ -1,4 +1,4 @@
-"""hartlib.tables_sml: the discovered Signal Mast Logic written and merged, the masts it misses, and the Digicon boot
+"""hartlib.layout.tables_sml: the discovered Signal Mast Logic written and merged, the masts it misses, and the Digicon boot
 rule on a small Store."""
 
 from __future__ import annotations

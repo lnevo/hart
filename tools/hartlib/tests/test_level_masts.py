@@ -1,4 +1,4 @@
-"""hartlib.level_masts: every level's masts in masts.csv (the level a column), their heads' internal names from their
+"""hartlib.layout.level_masts: every level's masts in masts.csv (the level a column), their heads' internal names from their
 user names and level alone, and the reader's rules."""
 
 import sys

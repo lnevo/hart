@@ -1,5 +1,5 @@
 """check_devices_one_path fails a tracked .py outside hartlib that names a devices file or opens the master itself,
-and passes the same tree once the file asks hartlib.devices; it runs on a scratch git checkout, not the repo."""
+and passes the same tree once the file asks hartlib.layout.devices; it runs on a scratch git checkout, not the repo."""
 
 from __future__ import annotations
 
@@ -25,10 +25,10 @@ assert spec is not None and spec.loader is not None
 C = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(C)
 
-GOOD = "from hartlib import devices\nROWS = devices.load()\nPATH = devices.master_path()\n"
-# the names come from hartlib.devices, so this file names no devices file itself
+GOOD = "from hartlib.layout import devices\nROWS = devices.load()\nPATH = devices.master_path()\n"
+# the names come from hartlib.layout.devices, so this file names no devices file itself
 BAD_NAME = f'PATH = "jmri/layouts/hart/data/{devices.MASTER_FILE}"\n'
-BAD_OPEN = "from hartlib import devices\nTEXT = open(devices.MASTER).read()\n"
+BAD_OPEN = "from hartlib.layout import devices\nTEXT = open(devices.MASTER).read()\n"
 JYTHON = f'print "hello"\nPATH = "{devices.MASTER_FILE.replace("_generated", "")}"\n'
 
 
@@ -56,16 +56,16 @@ class OnePathCheckTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(
             f"FAIL tools/bad.py:1: names 'jmri/layouts/hart/data/{devices.MASTER_FILE}'; use "
-            "hartlib.devices.MASTER_FILE, FIELD_FILE, master_path() or field_path()",
+            "hartlib.layout.devices.MASTER_FILE, FIELD_FILE, master_path() or field_path()",
             out,
         )
-        self.assertIn("FAIL 1 place(s): reach the master through hartlib.devices", out)
+        self.assertIn("FAIL 1 place(s): reach the master through hartlib.layout.devices", out)
         self.assertNotIn("good.py", out)
 
     def test_opening_the_master_fails(self) -> None:
         self.tree({"tools/bad.py": BAD_OPEN})
         self.assertEqual(
-            C.problems(self.repo), ["tools/bad.py:2: reads or writes the master directly; use hartlib.devices"]
+            C.problems(self.repo), ["tools/bad.py:2: reads or writes the master directly; use hartlib.layout.devices"]
         )
 
     def test_a_python_2_file_gets_the_text_scan(self) -> None:

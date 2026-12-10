@@ -1,4 +1,4 @@
-"""hartlib.tables_build.master_beans by layer: each row's beans (its _layer_beans) and every row's problem reported
+"""hartlib.layout.tables_build.master_beans by layer: each row's beans (its _layer_beans) and every row's problem reported
 in one error, on rows made here."""
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """The device map's readers (build_device_map.py): the wiring, nodes and places it is built from.
 
-- wiring.csv (hartlib.wiring, the physical wiring source): main and upper's pinned detectors (read_pins), staging's
+- wiring.csv (hartlib.layout.wiring, the physical wiring source): main and upper's pinned detectors (read_pins), staging's
   detectors as wired (read_staging_pins), the helix blocks' detectors (helix_pins) and the frozen control points'
   devices (frozen_wires).
 - lcos_nodes.csv level 1: staging's nodes (staging_nodes).
@@ -39,7 +39,7 @@ from hartlib.layout import wiring  # noqa: E402
 SOURCES = railroad.Sources.under()
 CPS = SOURCES.interlockings
 NODES = SOURCES.lcos_nodes
-WIRING = wiring.PATH  # wiring.csv: the physical wiring source (hartlib.wiring)
+WIRING = wiring.PATH  # wiring.csv: the physical wiring source (hartlib.layout.wiring)
 PINS = WIRING
 STATIONS = pd.DATA / "stations.csv"
 STAGING = int(railroad.STAGING_LEVEL)  # staging's level, as wiring.csv and lcos_nodes.csv number it
@@ -62,7 +62,7 @@ STAGING_NAMES = (STAGING,)  # a staging reader names staging's rows only, from t
 def wiring_rows(
     path: Path | None = None, levels: Iterable[int | str] | None = None, files: devices.Files | None = None
 ) -> list[wiring.Wire]:
-    """The rows of wiring.csv (hartlib.wiring.read, `path` default the committed file; `levels` the levels whose rows
+    """The rows of wiring.csv (hartlib.layout.wiring.read, `path` default the committed file; `levels` the levels whose rows
     get their names; `files` the device master they are named from), its FactsError a MapError."""
     try:
         return wiring.read(path or WIRING, levels=levels, files=files)
@@ -249,7 +249,7 @@ def loop_placeholder(placeholder: str, half: int | None) -> str:
 def frozen_wires(path: Path | None = None) -> list[wiring.Wire]:
     """wiring.csv's turnout, fb and head rows of main and upper: the devices of a control point wired and frozen
     (freeze_wiring.py), which the rule gives the same values again (Nodes.freeze). One helper tells what wiring.csv
-    holds: hartlib.wiring.held."""
+    holds: hartlib.layout.wiring.held."""
     return wiring.held(wires=wiring_rows(path)).devices
 
 

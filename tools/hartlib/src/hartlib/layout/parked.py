@@ -299,7 +299,7 @@ def _where(panel: ET.Element, el: ET.Element, **what: str) -> dict[str, str]:
 
 
 NOTE = (
-    "A frozen snapshot of the parked features' live elements, split verbatim (hartlib.parked.freeze) from "
+    "A frozen snapshot of the parked features' live elements, split verbatim (hartlib.layout.parked.freeze) from "
     "jmri/layouts/hart/output/tables.xml at commit {source}, the tables deployed before the helix-join release. "
     "Data, not regenerated; not a JMRI file; do not edit by hand. See README.md beside it."
 )

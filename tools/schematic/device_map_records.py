@@ -31,7 +31,7 @@ Layer = Literal["turnout", "fb", "block", "occupancy", "mast", "head"]  # a devi
 class DeviceMapRow(TypedDict):
     """A device-map row (device_map_rows.device_row): the master's columns by name, as csv_text and
     devices.master_row read it, with the role and device ID its maker gives. build() fills and sorts these in place
-    before they become master rows. The fact columns (hartlib.railroad.DEVICE_FACTS) are empty off their own layer."""
+    before they become master rows. The fact columns (hartlib.layout.railroad.DEVICE_FACTS) are empty off their own layer."""
 
     level: int
     cp: str
@@ -45,7 +45,7 @@ class DeviceMapRow(TypedDict):
     comment: str
     trial_name: str
     notes: str
-    role: str  # hartlib.devices.ROLES
+    role: str  # hartlib.layout.devices.ROLES
     blocks: str
     detector: str
     stop: str
@@ -55,7 +55,9 @@ class DeviceMapRow(TypedDict):
     dir: str
 
 
-MasterCells = dict[str, str]  # a master row as hartlib.devices.master_row returns it: the master's columns, all text
+MasterCells = dict[
+    str, str
+]  # a master row as hartlib.layout.devices.master_row returns it: the master's columns, all text
 Corners = Mapping[str, Mapping[str, str]]  # dx_corners: {switch number: {schematic leg: Layout Editor corner}}
 
 
@@ -84,7 +86,7 @@ PlacedMast = HomeMast | LineMast | VirtualMast  # any mast of mast_plan.MastPlan
 
 
 def cells(row: DeviceMapRow) -> Mapping[str, str]:
-    """`row` as hartlib.devices' readers take a row: they read cells by column and write each one as text, so a
+    """`row` as hartlib.layout.devices' readers take a row: they read cells by column and write each one as text, so a
     row's int level, node or dcc is their input too."""
     return cast(Mapping[str, str], row)
 

@@ -1,4 +1,4 @@
-"""hartlib.block_numbering: block_numbering.csv's reader and the rule that numbers the main and upper blocks
+"""hartlib.layout.block_numbering: block_numbering.csv's reader and the rule that numbers the main and upper blocks
 (naming-layers step 8). The builder copies these numbers into the block rows; the committed rows must hold them."""
 
 from __future__ import annotations

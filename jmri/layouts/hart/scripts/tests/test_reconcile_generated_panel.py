@@ -1,7 +1,7 @@
 """reconcile_dispatcher_stations.py on the generated Layout Editor panel, once the Dispatcher System is unparked.
 
 The fixture is this checkout's tables with the Dispatcher System put back from the parked file
-(hartlib.parked.with_parked). The station clusters keep where they stand, or go back where they stood on --reference
+(hartlib.layout.parked.with_parked). The station clusters keep where they stand, or go back where they stood on --reference
 (the tables before Stage 1); a panel that is not generated is refused.
 """
 

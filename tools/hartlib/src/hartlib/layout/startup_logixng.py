@@ -38,7 +38,7 @@ def male_socket(el: ET.Element) -> None:
 
 def start_action(layer: str, name: str, bean: str, state: str) -> ET.Element:
     """The startup LogixNG's action `name` that sets `bean` (a sensor for layer occupancy, a turnout for layer
-    turnout) to `state` (Inactive, Closed or Thrown: hartlib.level_devices.START_ENUM), as PanelPro 5.16 stores it."""
+    turnout) to `state` (Inactive, Closed or Thrown: hartlib.layout.level_devices.START_ENUM), as PanelPro 5.16 stores it."""
     tag, cls = ACTION_CLASS[layer]
     a = ET.Element(tag, {"class": cls})
     sub(a, "systemName", name)
@@ -62,7 +62,7 @@ def _insert(parent: ET.Element, new: list[ET.Element], after: ET.Element | None 
 def start_logixng(root: ET.Element, actions: list[ET.Element]) -> None:
     """The LogixNG that runs `actions` (start_actions: an ActionSensor per virtual detector, an ActionTurnout per
     virtual turnout) once when the tables load, into tables `root` (edited in place), as PanelPro 5.16 stores it
-    (hartlib.level_devices: LogixNG CLEAR_LOGIXNG after the template's LogixNGs, its ConditionalNG CLEAR_CONDITIONAL
+    (hartlib.layout.level_devices: LogixNG CLEAR_LOGIXNG after the template's LogixNGs, its ConditionalNG CLEAR_CONDITIONAL
     with one socket naming the DigitalMany CLEAR_MANY, whose sockets A1, A2, ... name the actions in their order, the
     DigitalMany and the actions after the template's digital actions). A ConditionalNG executes at startup unless told
     not to (DefaultLogixNG.execute), so the masts are not held at Stop by UNKNOWN blocks.
@@ -81,7 +81,7 @@ def start_logixng(root: ET.Element, actions: list[ET.Element]) -> None:
         for e in tables.elements(v)
     ):
         raise TablesBuildError(
-            "the template holds the startup LogixNG's names (hartlib.level_devices CLEAR_*); "
+            "the template holds the startup LogixNG's names (hartlib.layout.level_devices CLEAR_*); "
             "the device master's start column makes it"
         )
     logixngs, conditionals, digital = found[LOGIXNGS], found[CONDITIONALNGS], found[DIGITAL_ACTIONS]

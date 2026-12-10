@@ -41,7 +41,7 @@ class TrainsError(ValueError):
 
 
 def build(master: Path = MASTER) -> str:
-    """The text of the CATS train list built from the master (hartlib.operations.read_trains). TrainsError on a
+    """The text of the CATS train list built from the master (hartlib.ops.operations.read_trains). TrainsError on a
     master the reader stops on: a missing column, a bad on_desks."""
     try:
         trains = operations.read_trains(master, need=("engine", "font", "runs_job"))

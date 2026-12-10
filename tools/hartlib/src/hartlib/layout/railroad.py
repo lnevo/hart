@@ -1,6 +1,6 @@
 """The railroad's facts, loaded once into typed objects and held to the rules that join the files.
 
-    from hartlib import railroad
+    from hartlib.layout import railroad
     rr = railroad.Railroad()                      # every layer, from this checkout's files
     rr = railroad.Railroad(upto="inputs")         # a builder of a later layer reads only what comes before it
     rr.switches[9].legs[0].closed                 # "Track EH-2"
@@ -23,7 +23,7 @@ stale copy of its own output. Each file is read the first time it is asked for, 
                 control_points and stations keys), block_lengths.csv
     hands       the hand of switches.csv's plan rows      build_hands.py
     device_map  the main and upper rows of the device master      build_device_map.py
-    masts       schematic/masts.csv, every level's masts  build_masts.py (hartlib.level_masts)
+    masts       schematic/masts.csv, every level's masts  build_masts.py (hartlib.layout.level_masts)
     tables      jmri/layouts/hart/output/tables.xml       build_tables.py, and PanelPro's Store
 
 Every reader checks its own file's shape and stops with FactsError naming the file and line. The rules between files
@@ -45,7 +45,7 @@ from . import paths  # noqa: F401
 from . import tables  # noqa: F401  re-exported: callers use railroad.tables
 
 # The fact readers and the invariants moved to railroad_facts and railroad_invariants; every name stays importable
-# from hartlib.railroad (`from hartlib.railroad import X`, `railroad.X`).
+# from hartlib.layout.railroad (`from hartlib.layout.railroad import X`, `railroad.X`).
 from .railroad_facts import *  # noqa: F403
 
 if TYPE_CHECKING:
@@ -175,7 +175,7 @@ class Railroad:
 
     @cached_property
     def block_lengths(self) -> dict[str, block_lengths_mod.Block]:
-        """{user name: hartlib.block_lengths.Block} of the plan file: each block's plan length and names."""
+        """{user name: hartlib.layout.block_lengths.Block} of the plan file: each block's plan length and names."""
         from . import block_lengths
 
         return block_lengths.plan_blocks(self.sources.block_lengths, self.sources.devices)
@@ -200,7 +200,7 @@ class Railroad:
 
     @cached_property
     def masts(self) -> list[dict]:
-        """masts.csv's rows, every level (hartlib.level_masts.read: dicts with `level`, `line` and `heads` as
+        """masts.csv's rows, every level (hartlib.layout.level_masts.read: dicts with `level`, `line` and `heads` as
         (system, user) pairs)."""
         self._need("masts", self.sources.masts.name)
         try:

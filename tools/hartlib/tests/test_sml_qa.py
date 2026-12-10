@@ -1,4 +1,4 @@
-"""hartlib.sml_qa: the native SML QA's steps file, read in run order, and the staging devices it drives, by device ID
+"""hartlib.control.sml_qa: the native SML QA's steps file, read in run order, and the staging devices it drives, by device ID
 from the device master; each bad shape stops with a QAError naming the file and line or the device."""
 
 from __future__ import annotations

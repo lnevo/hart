@@ -1,4 +1,4 @@
-"""The device master's invariants (hartlib.devices.check_rows), one step per concern. devices.check_rows calls
+"""The device master's invariants (hartlib.layout.devices.check_rows), one step per concern. devices.check_rows calls
 check_rows here; this module reads devices' column lists and helpers, so it is imported when the check runs."""
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def _check_id(r: Mapping[str, str], at: str, seen: _Seen, bad: list[str]) -> Non
     if not r["level"]:  # a Store's level-less row has none (devices._unplaced_problems)
         return
     if not r["id"].strip():
-        bad.append(f"{at}: id is empty (the builders give every row with a level one, hartlib.device_ids)")
+        bad.append(f"{at}: id is empty (the builders give every row with a level one, hartlib.layout.device_ids)")
     elif (r["level"], r["id"]) in seen.ids:
         bad.append(
             f"{at}: id {r['id']!r} is {seen.ids[(r['level'], r['id'])]}'s as well (an id is unique on its level)"
@@ -66,7 +66,7 @@ def _check_id(r: Mapping[str, str], at: str, seen: _Seen, bad: list[str]) -> Non
         elif not grammar.fullmatch(r["id"]):
             bad.append(
                 f"{at}: id {r['id']!r} is not {grammar.pattern.split(':')[0]}:<switch number> (a "
-                f"{r['role']} row's id names its switch, hartlib.device_ids)"
+                f"{r['role']} row's id names its switch, hartlib.layout.device_ids)"
             )
 
 
@@ -186,7 +186,7 @@ def _check_row(r: Mapping[str, str], seen: _Seen, bad: list[str]) -> None:
 
 
 def _check_mast_ids(rows: Sequence[Mapping[str, str]], bad: list[str]) -> None:
-    """An intermediate or hidden mast's id names the block it faces (hartlib.device_ids.block_mast_id): that
+    """An intermediate or hidden mast's id names the block it faces (hartlib.layout.device_ids.block_mast_id): that
     block's row on the mast's level, else its one row on another level (a helix block)."""
     block_id = {(r["level"], r["user_name"]): r["id"] for r in rows if r["layer"] == "block" and r["level"]}
     for r in rows:
@@ -221,7 +221,7 @@ def _check_parts_and_order(seen: _Seen, bad: list[str]) -> None:
 
 
 def check_rows(rows: Iterable[Mapping[str, str]], where: str) -> None:
-    """hartlib.devices.check_rows, in named steps."""
+    """hartlib.layout.devices.check_rows, in named steps."""
     rows = list(rows)
     bad: list[str] = []
     seen = _Seen()

@@ -34,7 +34,7 @@ DEVICE_MAP = (
 )  # the device master: main and upper names (trial_name: the drawing's placeholder)
 # The staging level: its band's names are the staging device map's (staging_device_map.load) and every other band is
 # drawn under it; its candidate is the one the owner approves alone (the staging candidate). Every level's beans are
-# the generator's base's (hartlib.tables_build.base), so the level says only where a band's
+# the generator's base's (hartlib.layout.tables_build.base), so the level says only where a band's
 # names come from.
 STAGING_LEVELS = frozenset({int(railroad.STAGING_LEVEL)})
 
@@ -262,7 +262,7 @@ def le_station_labels(bands: Sequence[Band], data: Path | None = None) -> list[B
     """`bands` with the stations the plugin's Layout Editor labeller names (each band's `stations` option) as each
     sheet's section of preferences.json asks: its `le_nested_station_labels` false leaves out, on the bands of that
     section (plan_places of `data`), each station of the band's level in stations.csv that is a desk area nested in a
-    station of another (hartlib.railroad.nested_own_areas: Engine House in Barn; West Yard, in Brick's own area,
+    station of another (hartlib.layout.railroad.nested_own_areas: Engine House in Barn; West Yard, in Brick's own area,
     stays); true, or not set, names every station. The drawings read the layer files, not these bands, so they keep
     every station. The bands given are not changed. BuildError naming the section for a value that is not true or
     false, or naming stations.csv's row for one that breaks its rules."""
@@ -369,7 +369,7 @@ def bare(label: str) -> str:
 
 @functools.cache
 def staging_switches() -> dict[int, railroad.Switch]:
-    """The staging switches, read once per run (hartlib.railroad: the level 1 rows of switches.csv and each switch's
+    """The staging switches, read once per run (hartlib.layout.railroad: the level 1 rows of switches.csv and each switch's
     turnout row of the device master). BuildError names the file and row that cannot be read."""
     try:
         return railroad.Railroad(upto="inputs").switches
@@ -383,7 +383,7 @@ def switch_idents() -> dict[str, str]:
 
 
 def main_upper_device_map(path: Path = DEVICE_MAP) -> railroad.DeviceMap:
-    """The main and upper rows of the device master (hartlib.railroad.read_device_map, every row checked); BuildError names the
+    """The main and upper rows of the device master (hartlib.layout.railroad.read_device_map, every row checked); BuildError names the
     file and row that cannot be read."""
     try:
         return railroad.read_device_map(path)

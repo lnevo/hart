@@ -33,7 +33,7 @@ class EngineRecord(TypedDict, total=False):
 # (roster road, road number), the key of an engine table.
 EngineKey = tuple[str, str]
 
-# The roads and models the cards name: ops/hart-ops/data/roads.csv and loco_models.csv (hartlib.operations).
+# The roads and models the cards name: ops/hart-ops/data/roads.csv and loco_models.csv (hartlib.ops.operations).
 _ROADS = operations.read_roads()
 ROAD_DISPLAY: dict[str, str] = _ROADS.display  # JMRI roster road code -> the marks a card shows
 ENGINE_ROAD_ALIASES: dict[str, str] = _ROADS.engine_aliases  # a loco row's road spelling -> the roster road code

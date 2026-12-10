@@ -59,7 +59,7 @@ def numbered(rows):
 
 
 class SwitchFacts(unittest.TestCase):
-    """The staging switches come from hartlib.railroad (le_common.staging_switches); a file it cannot read stops with
+    """The staging switches come from hartlib.layout.railroad (le_common.staging_switches); a file it cannot read stops with
     StagingMapError, as every other staging map problem does."""
 
     def test_closed_legs_are_the_staging_rows_of_switches_csv(self):
@@ -401,7 +401,7 @@ class Files(unittest.TestCase):
         return self._copy(edit)[0]
 
     def test_a_missing_block_of_a_split_track_stops(self):
-        # a row left with no key stops the one reader (hartlib.drawing_keys); a k/n key moved off its row stops load
+        # a row left with no key stops the one reader (hartlib.layout.drawing_keys); a k/n key moved off its row stops load
         with self.assertRaisesRegex(sdm.StagingMapError, r"Track 1-3 at 1 \(level 1, block\) has no trial_name"):
             sdm.load(self.band, sdm.LoadOptions(device_map=self._without("Track 1B-3A 1/2")))
 

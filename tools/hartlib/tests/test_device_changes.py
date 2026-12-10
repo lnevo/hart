@@ -1,4 +1,4 @@
-"""hartlib.device_changes: a write of the device master held to the last generated file by device ID (naming-layers
+"""hartlib.layout.device_changes: a write of the device master held to the last generated file by device ID (naming-layers
 step 4): new and gone IDs listed, a gone ID with owner's cells stops (decision 3), a rename lists the Operations Pro
 copies of the old name (decision 5) and a mast rename warns (decision 6)."""
 

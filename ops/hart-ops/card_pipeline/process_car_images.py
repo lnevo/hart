@@ -63,7 +63,7 @@ CSV_COLUMNS = [
     "out_of_service",
 ]
 
-# A road's spellings on a car photo -> its roster road code: ops/hart-ops/data/roads.csv (hartlib.operations).
+# A road's spellings on a car photo -> its roster road code: ops/hart-ops/data/roads.csv (hartlib.ops.operations).
 ROAD_ALIASES: dict[str, str] = operations.read_roads().car_aliases
 
 WEIGHT_LABELS = re.compile(

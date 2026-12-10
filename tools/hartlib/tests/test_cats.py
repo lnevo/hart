@@ -1,4 +1,4 @@
-"""hartlib.cats: the desk plate words build_cats_panel.py writes for each block."""
+"""hartlib.layout.cats: the desk plate words build_cats_panel.py writes for each block."""
 
 from __future__ import annotations
 

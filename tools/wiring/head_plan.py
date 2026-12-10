@@ -42,7 +42,7 @@ class PlanHead:
 
     @property
     def signal_index(self) -> int:
-        """The LCOS signal: packed = node * 100 + UID, UID = the head offset + signal (hartlib.wiring)."""
+        """The LCOS signal: packed = node * 100 + UID, UID = the head offset + signal (hartlib.layout.wiring)."""
         return self.packed - self.node * 100 - wiring.LCOS["head"].uid
 
 

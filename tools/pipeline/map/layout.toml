@@ -159,9 +159,9 @@ links = [
   { to = "www/scripts/build_tables_browser.py" },
   { to = "www/scripts/jmri_additions_page.py" },
   { to = "www/scripts/tables_page.py" },
-  { to = "tools/hosts/panelpro_profile.py", label = "imports hartlib.tables (jmri-running), hartlib.jmri_profile (Start Up)" },
-  { to = "cats/scripts/patch_jmri_startup.py", label = "imports hartlib.jmri_profile" },
-  { to = "tools/hosts/panel_window_sizes.py", label = "imports hartlib.jmri_profile" },
+  { to = "tools/hosts/panelpro_profile.py", label = "imports hartlib.layout.tables (jmri-running), hartlib.control.jmri_profile (Start Up)" },
+  { to = "cats/scripts/patch_jmri_startup.py", label = "imports hartlib.control.jmri_profile" },
+  { to = "tools/hosts/panel_window_sizes.py", label = "imports hartlib.control.jmri_profile" },
 ]
 
 [[node]]
@@ -266,13 +266,13 @@ label = "block_lengths.csv"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/block_lengths.csv"
-desc = "Each JMRI block's length in the AnyRail plan 5.3c, by level and block id (no names): written only by plan_lengths.py; hartlib.block_lengths gives the plan length and, with block_lengths_measured.csv, the operating length."
+desc = "Each JMRI block's length in the AnyRail plan 5.3c, by level and block id (no names): written only by plan_lengths.py; hartlib.layout.block_lengths gives the plan length and, with block_lengths_measured.csv, the operating length."
 links = [
   { to = "jmri/layouts/hart/scripts/speedmatch", label = "plan lengths by block id (analyze.py on the Pi: no hartlib)" },
   { to = "tools/hosts/deploy/stage.sh", label = "speedmatch-live data" },
   { to = "jmri/layouts/hart/scripts/speedmatch/analyze.py", label = "DEFAULT_LENGTHS" },
   { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/dashstate.py", label = "loop lengths" },
-  { to = "jmri/layouts/hart/scripts/infer_block_lengths.py", label = "operating lengths, via hartlib.block_lengths" },
+  { to = "jmri/layouts/hart/scripts/infer_block_lengths.py", label = "operating lengths, via hartlib.layout.block_lengths" },
 ]
 
 [[node]]
@@ -296,7 +296,7 @@ label = "native_sml_qa.csv"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/native_sml_qa.csv"
-desc = "The native SML QA's steps: each step's description, the staging devices it drives by device ID and the masts it checks; read through hartlib.sml_qa; column rules in native_sml_qa.columns.csv."
+desc = "The native SML QA's steps: each step's description, the staging devices it drives by device ID and the masts it checks; read through hartlib.control.sml_qa; column rules in native_sml_qa.columns.csv."
 links = [
   { to = "tools/mqtt-mimic/qa/run_native_sml_qa.py", label = "steps" },
 ]
@@ -307,7 +307,7 @@ label = "devices.columns.csv"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/devices.columns.csv"
-desc = "Column dictionary for the device master (both files), read by hartlib.devices; a test holds the two to each other."
+desc = "Column dictionary for the device master (both files), read by hartlib.layout.devices; a test holds the two to each other."
 
 [[node]]
 id = "jmri/layouts/hart/data/mast_cells.csv"
@@ -317,7 +317,7 @@ status = "live"
 path = "jmri/layouts/hart/data/mast_cells.csv"
 desc = "Per mast: cell on the USS CTC board grid and icon; kept for unparking."
 links = [
-  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "reads, via hartlib.hand_lists" },
+  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "reads, via hartlib.layout.hand_lists" },
   { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
@@ -363,10 +363,10 @@ label = "block_numbering.csv"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/schematic/block_numbering.csv"
-desc = "The main and upper blocks' JMRI numbers (IB:C3:<n>, ILB<1000+n>), by device ID: a renamed block's sort place, appended and retired blocks. Read by hartlib.block_numbering; build_device_map.py copies the numbers into the block rows."
+desc = "The main and upper blocks' JMRI numbers (IB:C3:<n>, ILB<1000+n>), by device ID: a renamed block's sort place, appended and retired blocks. Read by hartlib.layout.block_numbering; build_device_map.py copies the numbers into the block rows."
 links = [
-  { to = "tools/schematic/build_layout_le.py", label = "reads, via hartlib.block_numbering", side = "check" },
-  { to = "tools/schematic/le_tables.py", label = "reads, via hartlib.block_numbering" },
+  { to = "tools/schematic/build_layout_le.py", label = "reads, via hartlib.layout.block_numbering", side = "check" },
+  { to = "tools/schematic/le_tables.py", label = "reads, via hartlib.layout.block_numbering" },
 ]
 
 [[node]]
@@ -411,7 +411,7 @@ label = "interlockings.csv"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/schematic/interlockings.csv"
-desc = "Interlocking control points for every level, keyed by cp_id (cp:107); the signal rule's control points. The cp cells of the device pair and masts.csv name them by id (hartlib.places)."
+desc = "Interlocking control points for every level, keyed by cp_id (cp:107); the signal rule's control points. The cp cells of the device pair and masts.csv name them by id (hartlib.layout.places)."
 links = [
   { to = "tools/schematic/device_map_masts.py", label = "INTERLOCKINGS" },
   { to = "tools/schematic/mast_plan.py", label = "control points" },
@@ -451,7 +451,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/panel_items.json"
 desc = "Layout Editor panel's own icons, labels, status cluster, frame captions, backdrop; attributes tied to staging track."
 links = [
-  { to = "tools/schematic/build_layout_le.py", label = "reads, via panel_items.py and hartlib.hand_lists" },
+  { to = "tools/schematic/build_layout_le.py", label = "reads, via panel_items.py and hartlib.layout.hand_lists" },
   { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
@@ -463,7 +463,7 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/plan_overrides.json"
 desc = "The owner's hand edits to the plan graph (relabel, names, control_points, stations, main_route) and the helix ends; generated keys are in plan_generated.json (T6b)."
 links = [
-  { to = "jmri/layouts/hart/scripts/plan_routes.py", label = "switch numbers (relabel), via hartlib.layer_files" },
+  { to = "jmri/layouts/hart/scripts/plan_routes.py", label = "switch numbers (relabel), via hartlib.layout.layer_files" },
 ]
 
 [[node]]
@@ -472,7 +472,7 @@ label = "preferences.json"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/schematic/preferences.json"
-desc = "Schematic drawing preferences per level, detail_sheets (staging generated), host_screen (the LE and CATS windows), le_stretch. Tracks are named by block ID (min_cells, turnbacks, track_labels, the label options); hartlib.layer_files.merged gives them their names from the name store."
+desc = "Schematic drawing preferences per level, detail_sheets (staging generated), host_screen (the LE and CATS windows), le_stretch. Tracks are named by block ID (min_cells, turnbacks, track_labels, the label options); hartlib.layout.layer_files.merged gives them their names from the name store."
 links = [
   { to = "tools/schematic/host_screen.py", label = "host_screen" },
   { to = "tools/hartlib/src/hartlib/ops/map_revision.py", label = "revision/date" },
@@ -495,7 +495,7 @@ label = "label_track_keys.csv"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/schematic/label_track_keys.csv"
-desc = "The Layout Editor label options whose tracks preferences.json names by block id, with each one's shape; hartlib.track_names reads it."
+desc = "The Layout Editor label options whose tracks preferences.json names by block id, with each one's shape; hartlib.layout.track_names reads it."
 
 [[node]]
 id = "jmri/layouts/hart/data/schematic/panel_lamps.csv"
@@ -530,7 +530,7 @@ label = "stations.csv"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/schematic/stations.csv"
-desc = "Stations of every level, keyed by station_id (st:barn), and their desk areas; the cp cells of the device pair and masts.csv name them by id (hartlib.places). Used to place OS blocks into control points in layout index. Its tracks cell gives block IDs, named by the name store (hartlib.railroad_facts.station_tracks)."
+desc = "Stations of every level, keyed by station_id (st:barn), and their desk areas; the cp cells of the device pair and masts.csv name them by id (hartlib.layout.places). Used to place OS blocks into control points in layout index. Its tracks cell gives block IDs, named by the name store (hartlib.layout.railroad_facts.station_tracks)."
 links = [
   { to = "tools/schematic/build_layout_le.py", label = "reads desk areas" },
   { to = "tools/schematic/device_map_inputs.py", label = "STATIONS" },
@@ -580,7 +580,7 @@ status = "parked"
 path = "jmri/layouts/hart/data/uss_board_cells.csv"
 desc = "USS CTC board grid cells and switch plant cells frozen from the hand-wired desk."
 links = [
-  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "reads, via hartlib.hand_lists" },
+  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "reads, via hartlib.layout.hand_lists" },
   { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
@@ -1090,7 +1090,7 @@ label = "devices_generated.csv"
 kind = "structured"
 status = "live"
 path = "jmri/layouts/hart/data/devices_generated.csv"
-desc = "Device master, all three levels, the builders' file: every turnout, sensor, block, head, mast with public name, JMRI/system names, wiring, DCC address. Written only by build_device_map and panel_items; hartlib.devices merges it with devices_field.csv into the one view readers get."
+desc = "Device master, all three levels, the builders' file: every turnout, sensor, block, head, mast with public name, JMRI/system names, wiring, DCC address. Written only by build_device_map and panel_items; hartlib.layout.devices merges it with devices_field.csv into the one view readers get."
 links = [
   { to = "tools/wiring/build_lcos_node_pages.py" },
   { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py" },
@@ -1188,7 +1188,7 @@ label = "preferences_generated.json"
 kind = "output"
 status = "live"
 path = "jmri/layouts/hart/data/schematic/preferences_generated.json"
-desc = "The generated half of preferences: staging's detail_sheets, from sheets.csv. hartlib.layer_files merges it under preferences.json (hand values win)."
+desc = "The generated half of preferences: staging's detail_sheets, from sheets.csv. hartlib.layout.layer_files merges it under preferences.json (hand values win)."
 
 [[node]]
 id = "tools/hartlib/src/hartlib/layout/hand_lists.py"
@@ -2600,7 +2600,7 @@ label = "records a stamp after a step passes"
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/parked.py"
 to = "tools/hosts/deploy/common.sh"
-label = "hartlib.parked dirs, jython"
+label = "hartlib.layout.parked dirs, jython"
 
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/railroad.py"

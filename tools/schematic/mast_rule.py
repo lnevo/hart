@@ -156,7 +156,7 @@ class MastInputs(NamedTuple):
     """What masts() places by besides the drawing: `cp_of` {switch: control point}, `corner_blocks` {double crossover
     switch: {leg: corner block}}, `running_extra` the passing sidings, `spurs` the spurs with an exit dwarf and
     `split` the tracks parted into two blocks at their turnback; `no_train` the tracks inside an interlocking, by
-    their pair of switch numbers, that the owner says hold no train however long (hartlib.railroad.no_train_pairs)."""
+    their pair of switch numbers, that the owner says hold no train however long (hartlib.layout.railroad.no_train_pairs)."""
 
     cp_of: Mapping[str, str]
     corner_blocks: Mapping[str, Mapping[str, str]]

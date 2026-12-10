@@ -127,7 +127,7 @@ def split_tracks(path: Path | None = None, found: list[Track] | None = None) -> 
 
 
 class TrackNaming(NamedTuple):
-    """named_tracks' names beside the rule: read_helix_tracks, hartlib.track_names.owner_names (None: OVERRIDES')."""
+    """named_tracks' names beside the rule: read_helix_tracks, hartlib.layout.track_names.owner_names (None: OVERRIDES')."""
 
     helix: Mapping[str, Mapping[str, str]] | None = None
     owner: Mapping[str, str] | None = None
@@ -283,7 +283,7 @@ def check_helix_ends(
 
 
 def line_role(t: Track, half: int | None) -> str:
-    """The role (hartlib.devices.ROLES) of a line block of track entry `t`, from its ends (plan_tracks.end_ref: sw,
+    """The role (hartlib.layout.devices.ROLES) of a line block of track entry `t`, from its ends (plan_tracks.end_ref: sw,
     helix, bumper), never its name: helix for a track up the helix, loop_half for a half of a balloon loop, spur for a
     switch at one end and a buffer stop at the other, track for a switch at each end (a split track's halves are track
     blocks, as the whole track would be). MapError, naming the track, on any other pair of ends."""

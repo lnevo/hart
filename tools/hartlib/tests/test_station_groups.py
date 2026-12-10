@@ -1,4 +1,4 @@
-"""hartlib.railroad_facts: the stations of stations.csv, staging's desk areas built from their desk codes (the stations
+"""hartlib.layout.railroad_facts: the stations of stations.csv, staging's desk areas built from their desk codes (the stations
 that share a code, a nested station's switches its own), and station_group_rows, the desk areas in the older
 control_points.csv shape (level-unification step 8)."""
 

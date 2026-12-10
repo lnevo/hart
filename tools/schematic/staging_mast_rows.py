@@ -1,4 +1,4 @@
-"""masts.csv's staging rows (hartlib.level_masts, its level 1 rows) as staging_device_map's readers take them: the
+"""masts.csv's staging rows (hartlib.layout.level_masts, its level 1 rows) as staging_device_map's readers take them: the
 plugin's drawn masts (load_masts, which staging_device_map.load runs), build_signals.py's masts and signals.json rows
 (load_signal_masts, signal_rows) and test_le_mast_parity.py's facts (mast_facts). A mast's kind of slot follows from
 its row (mast_kind). staging_device_map re-exports every name here; callers read them from that module.
@@ -37,7 +37,7 @@ def items(cell: str) -> list[str]:
 
 
 def read_device_rows(path: Path = DEVICE_MAP) -> list[Row]:
-    """Staging's device-map rows: the level 1 rows of the master at `path` (hartlib.devices.device_map_lines), each a
+    """Staging's device-map rows: the level 1 rows of the master at `path` (hartlib.layout.devices.device_map_lines), each a
     dict of the device-map columns and `role`. StagingMapError when the master cannot be read or has none."""
     try:
         rows = [r for _, r in devices.device_map_lines((str(LEVEL),), path)]
@@ -57,7 +57,7 @@ def mast_kind(r: Mapping[str, Any]) -> MastKind:
 
 
 def staging_masts(path: Path = MASTS) -> list[tuple[int, dict[str, Any]]]:
-    """(line, row) of masts.csv's staging rows (hartlib.level_masts.read checks the whole file); StagingMapError on a
+    """(line, row) of masts.csv's staging rows (hartlib.layout.level_masts.read checks the whole file); StagingMapError on a
     file that breaks its rules or has no staging row."""
     try:
         rows = level_masts.read(path, levels=(LEVEL,))
@@ -72,7 +72,7 @@ def load_masts(
     path: Path, cp_names: set[str], device_rows: Sequence[Mapping[str, str]], device_map: Path = DEVICE_MAP
 ) -> list[StagingMast]:
     """The plugin's staging masts from masts.csv's staging rows: each with its facing and protected blocks, its kind
-    of slot (mast_kind), hidden for a virtual mast and its icon size (hartlib.tables.mast_icon_size). Stops on a row
+    of slot (mast_kind), hidden for a virtual mast and its icon size (hartlib.layout.tables.mast_icon_size). Stops on a row
     whose mast, heads or system name the device map does not hold as the same mast, or whose switch no turnout row
     is."""
     lines = staging_masts(path)
@@ -149,7 +149,7 @@ def _staging_mast(r: Mapping[str, Any], icon: Sequence[int]) -> StagingMast:
 
 def load_signal_masts(masts_path: Path | None = None) -> list[SignalMast]:
     """The staging masts as build_signals.py reads them: masts.csv's staging rows with their plan facts
-    (level_masts.PLAN_FIELDS, which hartlib.level_masts.read checks), blocks and slot kind (mast_kind), with the fields
+    (level_masts.PLAN_FIELDS, which hartlib.layout.level_masts.read checks), blocks and slot kind (mast_kind), with the fields
     signal_rows and build_signals.check_lengths read; the signal's name, kind and heads follow from the row
     (level_masts.signal_name, signal_kind, head_count). Stops on a staging row without plan facts: the drawing places
     staging's masts from them."""

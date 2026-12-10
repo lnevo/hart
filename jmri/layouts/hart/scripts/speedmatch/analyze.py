@@ -81,9 +81,9 @@ DEFAULT_TRUSTED = ("timed",)  # "plan" counts only when passed explicitly
 MM_PER_INCH = 25.4
 
 # The test routes: the staging blocks in running order, each by its device ID (devices_generated.csv's id column,
-# hartlib.device_ids), so a rename in devices_field.csv changes no line here. Only the order is
+# hartlib.layout.device_ids), so a rename in devices_field.csv changes no line here. Only the order is
 # typed here. build_routes.py (--check in tools/check.sh) gives each block its name from the name store
-# (hartlib.devices.user_names) and its sensor from tables.xml, and writes both into routes.json, so this file needs
+# (hartlib.layout.devices.user_names) and its sensor from tables.xml, and writes both into routes.json, so this file needs
 # neither hartlib nor tables.xml: the Pi's speed-match live publisher imports it. An ID the device master no longer
 # has stops build_routes.py. loop1 is the 2026-11-08 loop, east from East Ext (block:5B-7A); loop2 runs through
 # Scale, Barn and Track S-R and starts at Switch 5. A job, its log (the CFG line) and the analysis all name the route.
@@ -245,7 +245,7 @@ def route_order(route: str) -> list[str]:
 
 def measured_path(path: str | Path) -> Path:
     """The measured file beside a plan file: block_lengths.csv -> block_lengths_measured.csv
-    (hartlib.block_lengths.measured_path)."""
+    (hartlib.layout.block_lengths.measured_path)."""
     path = Path(path)
     return path.with_name(path.stem + "_measured.csv")
 
@@ -268,7 +268,7 @@ def load_lengths(
 ) -> dict[str, float | None]:
     """dict sensor -> length in mm, None where the block has no row or its source is not trusted.
 
-    The operating length (hartlib.block_lengths.operating_lengths): a block with a row in the measured file
+    The operating length (hartlib.layout.block_lengths.operating_lengths): a block with a row in the measured file
     (`measured`, default the one beside `path`) has source `timed` and its measured_in, any other its plan_in from
     `path` and source `plan`. Stops on a file without the id and length columns. A block is found by its ID, which
     routes.json gives each block of the loop (BLOCK_IDS). Read here with the standard library, not through hartlib:

@@ -16,7 +16,6 @@ from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 use("tools/wiring")
 
-import hartlib.wiring  # noqa: E402
 from hartlib.layout import lcos_nodes, wiring  # noqa: E402
 
 
@@ -36,8 +35,7 @@ lcos_remote_slots = load("lcos_remote_slots.py")
 
 
 class WiringLayoutCallersTest(unittest.TestCase):
-    def test_the_old_name_is_the_layout_module(self) -> None:
-        self.assertIs(hartlib.wiring, wiring)
+    def test_the_library_is_the_layout_module(self) -> None:
         self.assertEqual(wiring.__name__, "hartlib.layout.wiring")
 
     def test_the_frozen_check_reads_the_repo_wiring_file(self) -> None:

@@ -1,4 +1,4 @@
-"""The railroad's fact files read strictly into typed objects (hartlib.railroad has the layers and the rules)."""
+"""The railroad's fact files read strictly into typed objects (hartlib.layout.railroad has the layers and the rules)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from .device_rows import DEVICE_LIST, MASTER_COLUMNS, DeviceRow, MasterRow, devi
 from .levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
 
 # The fact readers kept in modules of their own; their names are this module's too, so a caller reads every fact
-# file through hartlib.railroad_facts.
+# file through hartlib.layout.railroad_facts.
 from .fact_rows import (
     _int as _int,
     _level as _level,
@@ -268,7 +268,7 @@ def switch_turnouts(
     """Switch number -> staging's turnout row "Switch <n>" of the device master (read_staging_rows), for the switches
     `numbers`. Only those rows are looked at; a fault of another row (an unknown layer, a bad DCC address:
     read_staging_devices) is the railroad-facts check's to report. A bad row ANYWHERE in the master stops the load
-    first (hartlib.devices.load checks the whole file, naming its line and row). Stops on a switch with two rows."""
+    first (hartlib.layout.devices.load checks the whole file, naming its line and row). Stops on a switch with two rows."""
     want = {f"Switch {n}": n for n in numbers}
     out: dict[int, dict[str, str]] = {}
     for _line, r in read_staging_rows(devices_csv) if rows is None else rows:
@@ -414,14 +414,14 @@ def no_train_pairs(interlockings: Iterable[Interlocking]) -> frozenset[frozenset
 
 # ---------------------------------------------------------------- inputs: block lengths and staging masts
 
-# block_lengths.csv: each block's plan length, with block_lengths_measured.csv beside it (hartlib.block_lengths
+# block_lengths.csv: each block's plan length, with block_lengths_measured.csv beside it (hartlib.layout.block_lengths
 # reads both: the plan length and the operating length).
 BLOCK_LENGTHS_NAME = "block_lengths.csv"
 
 
 @dataclass(frozen=True)
 class Mast:
-    """A mast's level, name and blocks, from schematic/masts.csv (hartlib.level_masts; protects ";" separated)."""
+    """A mast's level, name and blocks, from schematic/masts.csv (hartlib.layout.level_masts; protects ";" separated)."""
 
     line: int
     level: Level
@@ -432,7 +432,7 @@ class Mast:
 
 
 def read_masts(path: Path, *, levels: tuple[int, ...] | None = None) -> list[Mast]:
-    """masts.csv's rows of `levels` (every level when None) as Mast (hartlib.level_masts.read checks the file)."""
+    """masts.csv's rows of `levels` (every level when None) as Mast (hartlib.layout.level_masts.read checks the file)."""
     return [
         Mast(
             r["line"],

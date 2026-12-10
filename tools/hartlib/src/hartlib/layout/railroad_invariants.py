@@ -1,4 +1,4 @@
-"""The rules that join the railroad's fact files: each an INVARIANT that Railroad.check runs (hartlib.railroad)."""
+"""The rules that join the railroad's fact files: each an INVARIANT that Railroad.check runs (hartlib.layout.railroad)."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 
 def _key(r: Mapping[str, str]) -> str:
-    """A master row's key as a message names it (hartlib.devices.row_text)."""
+    """A master row's key as a message names it (hartlib.layout.devices.row_text)."""
     return f"{r['user_name']} (level {r['level']}, {r['layer']})"
 
 
@@ -154,7 +154,7 @@ def device_row_problems(
 
 def master_rows(rr: Railroad) -> list[tuple[int, Mapping[str, str]]]:
     """(line, row as the master's text: MasterRow.cells) of every level's rows of the device master that a device map
-    holds (hartlib.devices): not a level-less device, which is on no level's map yet."""
+    holds (hartlib.layout.devices): not a level-less device, which is on no level's map yet."""
     from . import devices
 
     return [
@@ -407,7 +407,7 @@ def _hands(rr: Railroad) -> list[str]:
 @invariant("device-map", "device_map")
 def _device_map(rr: Railroad) -> list[str]:
     """The device map's turnouts are exactly the main and upper switches, on their own level and control point; its
-    virtual names follow hartlib.level_devices (check_virtual_names); its nodes are the level's LCOS nodes; and the
+    virtual names follow hartlib.layout.level_devices (check_virtual_names); its nodes are the level's LCOS nodes; and the
     rows of every level hold to each other (device_row_problems: one occupancy row per block, names, DCC addresses
     and system names given once, every turnout's one LCC alias), before tables.xml is built."""
     dm, mu, name = rr.device_map, rr.main_upper_switches, rr.sources.devices.name

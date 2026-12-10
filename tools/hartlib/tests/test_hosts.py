@@ -1,4 +1,4 @@
-"""hartlib.hosts: one broker setting for the Mac tools, and its lookup order."""
+"""hartlib.control.hosts: one broker setting for the Mac tools, and its lookup order."""
 
 import os
 import sys

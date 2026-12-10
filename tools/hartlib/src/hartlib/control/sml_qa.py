@@ -1,5 +1,5 @@
 """The native SML QA's steps (jmri/layouts/hart/data/native_sml_qa.csv), read, and the staging devices they drive,
-by device ID from the device master (hartlib.devices).
+by device ID from the device master (hartlib.layout.devices).
 
     from hartlib.control import sml_qa
     steps = sml_qa.read()             # tuple of Step, in run order; an expect's mast by its user name
@@ -101,7 +101,7 @@ def _row_problem(row: Mapping[str, str]) -> str:
 
 def read(path: Path = PATH, masters: Iterable[MasterRow] | None = None) -> tuple[Step, ...]:
     """The steps of the file, in run order, each expect's mast by the user name of its staging mast row in the device
-    master (`masters`, default hartlib.devices.load()). QAError naming the file and line on a missing file or column, a
+    master (`masters`, default hartlib.layout.devices.load()). QAError naming the file and line on a missing file or column, a
     bad tag, n, part or state, a cell its part does not take, a tag and n given twice, two steps with one number, a
     step with no about row or two, a mast ID with no staging mast row, and a mast expected twice in one step."""
     try:
@@ -170,7 +170,7 @@ def _address(row: MasterRow, ident: str) -> str:
 
 def drives(steps: Iterable[Step], rows: Iterable[MasterRow] | None = None, path: Path = PATH) -> dict[str, Drive]:
     """{device id: Drive} of every device the steps drive, in the order they first name it, from the staging rows of
-    the device master (`rows`, default hartlib.devices.load()). QAError on an ID with no staging row, a state its
+    the device master (`rows`, default hartlib.layout.devices.load()). QAError on an ID with no staging row, a state its
     row's layer or role does not take, a system name that is not an LCOS MQTT one, and a turnout with one of its two
     fb rows."""
     by_id = {r.id: r for r in (devices.load() if rows is None else rows) if r.level == STAGING and r.id}

@@ -1,4 +1,4 @@
-"""The device master is reached through hartlib.devices only (T6a step 0), so splitting it in two changes one module.
+"""The device master is reached through hartlib.layout.devices only (T6a step 0), so splitting it in two changes one module.
 
 The scan of the repo for code outside hartlib that names or opens the devices files is a static check,
 tools/audit/check_devices_one_path.py (check.sh job devices-one-path). Here: the one file that check allows to name

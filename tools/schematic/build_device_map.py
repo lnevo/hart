@@ -26,13 +26,13 @@ Inputs (jmri/layouts/hart/data/schematic/):
 - the solved schematic bands (the inputs publish_draft.py draws), for tracks, their ends and which way is east.
 
 Outputs:
-- plan_generated.json's main_upper section (hartlib.layer_files), keys `control_points` and `stations`: the detail
+- plan_generated.json's main_upper section (hartlib.layout.layer_files), keys `control_points` and `stations`: the detail
   sheets (the "Main level" and "Upper level" sheets of preferences.json's main_upper section) draw each control
   point's interlocking limits and name, and the overall sheet a bar per control point (no car count). A control
   point may list only switches on one band, so a crossover whose halves sit on two bands (127, 131) lists the half
   on the control point's level. The bars make the page taller; at the smaller scale the plugin's label check counts 7 milepost labels against their
   markers (labels are placed before the page is scaled).
-- The device master (hartlib.devices): the rows of levels 2 and 3 are this script's (written_by build_device_map.py), and
+- The device master (hartlib.layout.devices): the rows of levels 2 and 3 are this script's (written_by build_device_map.py), and
   so are staging's block and occupancy rows (staging_rows, below). The main and upper rows are the one mapping from
   each main and upper JMRI device to its planned physical part. Per
   row: the user name under ADR-005; jmri_name, the virtual device tables.xml and the CATS desks use now; system_name,
@@ -47,20 +47,20 @@ block_overrides.csv). Staging's rows, built on the owner's field rows: device_ma
 
 Virtual names, from each device's stable identity:
 - Turnout "Switch <n>" (and its LCC alias "DCC Switch <n>"): IT:HART:C3:<n>.
-- Every block has one occupancy row, its sensor IS:HART:C3:B:<block_key> (hartlib.level_devices: the block name with
+- Every block has one occupancy row, its sensor IS:HART:C3:B:<block_key> (hartlib.layout.level_devices: the block name with
   "Track "
   dropped, "OS Switch " shortened to "OS", spaces to "_": IS:HART:C3:B:107-109, IS:HART:C3:B:107_Loop_2,
   IS:HART:C3:B:OS225b). Its system_name is the planned detector (M2S), or empty: NOT_WIRED for a detector planned
   but not on a node yet, NO_DETECTOR for a block that has none planned (dark until decided). Those facts are columns
-  of their own (hartlib.railroad.DEVICE_FACTS): an occupancy row's `blocks` (its block) and `detector` (planned,
+  of their own (hartlib.layout.railroad.DEVICE_FACTS): an occupancy row's `blocks` (its block) and `detector` (planned,
   not_wired or none), a mast row's `switch`, `facing` and `protects`; the notes and comment are text for people.
-- Head "Head <mast>[ Top|Bottom]": hartlib.level_masts.head_name, the level's prefix data (IH:HART:C3:108LA); mast
+- Head "Head <mast>[ Top|Bottom]": hartlib.layout.level_masts.head_name, the level's prefix data (IH:HART:C3:108LA); mast
   IF$shsm:basic:<type>(<head>)(<head>) over those heads.
 - Feedback rows have no JMRI device of their own (assignment none: a turnout's feedback is DIRECT until the plant is
   wired).
 - Block "<name>" (parts too, not a helix block, whose beans are staging's): jmri_name IB:C3:<nnnn> and layout_block
-  ILB<1000 + nnnn>, today's numbers copied from block_numbering.csv (hartlib.block_numbering; kept until the
-  levels are wired for good); hartlib.tables_build.master_beans names the beans from the rows.
+  ILB<1000 + nnnn>, today's numbers copied from block_numbering.csv (hartlib.layout.block_numbering; kept until the
+  levels are wired for good); hartlib.layout.tables_build.master_beans names the beans from the rows.
 - What a main and upper bean takes from its row beyond its names (device_map_rows.bean_cells): `start`, inactive for a detector and closed or thrown for a turnout (startup_thrown:
   thrown where the main route runs through leg C), which the startup LogixNG sets, and `bean_comment`, the bean's
   JMRI comment in staging's form.
@@ -90,7 +90,7 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   block: the lower-numbered switch's, or, where a home mast stands at a switch's
   points facing it, the OS block at its other end (the block boundary is at the mast). On main and upper a part is
   still a JMRI block and layout block of its own, drawn on the panel, whose occupancy sensor is its OS block's
-  (hartlib.tables_build.master_beans): no occupancy row or detector of its own. A double crossover's link is part of the corner
+  (hartlib.layout.tables_build.master_beans): no occupancy row or detector of its own. A double crossover's link is part of the corner
   block of its leg; a part's row is on the level of its OS block's row (127-131 2, drawn on the upper band, in the
   main level's OS Switch 127).
 - Detection on the main line only: main-route tracks and the OS blocks of control point
@@ -324,7 +324,7 @@ DCC_FIRST = 120  # staging uses 100-119 (MTT100-MTT119); the owner continues fro
 LAYER_ORDER = {"turnout": 0, "fb": 1, "block": 2, "occupancy": 3, "mast": 4, "head": 5}  # build()'s row order
 NAME = Path(__file__).name
 # The switch number of a schematic label ("129A" -> "129", "223*" -> "223") and the natural sort key, defined once in
-# hartlib.railroad; the names stay here because build_layout_le.py and build_cats_panel.py import them from this module.
+# hartlib.layout.railroad; the names stay here because build_layout_le.py and build_cats_panel.py import them from this module.
 base = railroad.switch_number
 natural = railroad.natural
 
@@ -347,7 +347,7 @@ def band_level(title: str) -> int | None:
 
 
 def load_cps(path: Path = CPS) -> list[railroad.Interlocking]:
-    """The main and upper interlockings, their control points (hartlib.railroad.read_interlockings: every switch in at
+    """The main and upper interlockings, their control points (hartlib.layout.railroad.read_interlockings: every switch in at
     most one)."""
     try:
         return railroad.read_interlockings(path, railroad.LEVEL_NUMBERS)
@@ -413,7 +413,7 @@ def build(drawing: Drawing, inputs: MapInputs, given: Supplied = Supplied()) -> 
     crossover) and `inputs`. `given` (Supplied) stands in for what build() reads: helix (None: plan_overrides.json),
     pins (None: wiring.csv's detectors resolved against the tracks found here), places (None: stations.csv's and
     interlockings.csv's), virtual_names (None: master_virtual_names), frozen (None: wiring.csv's), owner (None:
-    owner_mast_names), snapshot (None: hartlib.head_lamps.read()), masts (None: read_mast_nodes())."""
+    owner_mast_names), snapshot (None: hartlib.layout.head_lamps.read()), masts (None: read_mast_nodes())."""
     started = _start(drawing, inputs, given)
     st = started.st
     parts = _fill_rows(st, inputs.cps, started.masts, given)
@@ -572,8 +572,8 @@ def master_outputs(
     and heads from those rows, device_map_masts.staging_masts), all generated from the plan with the owner's values over
     them, in `files` (default device_files()). The cells that name a block the
     owner renamed (a part's part_of, a detector's blocks, a mast's facing and protects) follow the new name on every
-    level at once (hartlib.device_merge.follow_renames: a main mast facing a renamed staging helix block too). `warn`:
-    hartlib.device_writes.outputs_after's. `held` gets why staging's masts were not placed again (a block with
+    level at once (hartlib.layout.device_merge.follow_renames: a main mast facing a renamed staging helix block too). `warn`:
+    hartlib.layout.device_writes.outputs_after's. `held` gets why staging's masts were not placed again (a block with
     no plan length: its last mast rows are kept, and main stops after the write). MapError, DevicesError (a
     FactsError) as those stop."""
     held = [] if held is None else held

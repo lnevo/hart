@@ -73,7 +73,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
     def test_the_committed_files_come_back_byte_identical(self):
         files = self.copy()
         out = bdm.master_outputs(self.drawing, self.out, files, warn=lambda line: None)
-        # the generated file as it is, written again as hartlib.devices writes it
+        # the generated file as it is, written again as hartlib.layout.devices writes it
         self.assertEqual(out[files.master], devices.master_text(devices.generated_rows(files)))
 
     def test_a_block_with_no_plan_length_keeps_the_masts_and_writes_the_rows(self):
@@ -217,7 +217,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         self.assertEqual(self.generated(files, "2", "block:103BB-end")["user_name"], "Track Coal Spur")
         self.assertTrue(
             any("Track 103 Spur" in line and "Track Coal Spur" in line for line in self.said), self.said
-        )  # the rename is said (hartlib.device_changes)
+        )  # the rename is said (hartlib.layout.device_changes)
         # step 13: the railroad's device-map check reads the detector and the virtual names by id, so the renamed
         # block passes (before, read_device_map stopped: its detector BS 103 Spur is not named for Track Coal Spur)
         dm = railroad.read_device_map(files.master)
@@ -231,7 +231,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
 
     def test_a_block_rows_bean_names_come_from_block_numbering(self):
         """Step 8: build_device_map writes each main and upper block row's jmri_name and layout_block from
-        block_numbering.csv (hartlib.block_numbering). In a copy of the file, Track 227-241 1 (block:227C-241B#1)
+        block_numbering.csv (hartlib.layout.block_numbering). In a copy of the file, Track 227-241 1 (block:227C-241B#1)
         loses the loop's old sort place (numbered_as) and is appended after the eleven appended blocks instead: its row
         takes the last number, the blocks after its old place move up one, and a helix block gets none."""
         bn = bdm.block_numbering

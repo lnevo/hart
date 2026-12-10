@@ -62,7 +62,7 @@ class HeadWiring(NamedTuple):
 
 
 def head_name(user: str, level: int | str) -> str:
-    """The internal system name of a head of `level` (hartlib.level_masts.head_name: the level's prefix is data,
+    """The internal system name of a head of `level` (hartlib.layout.level_masts.head_name: the level's prefix is data,
     HEAD_PREFIXES; every level's builder names its heads so); MapError on a name out of the
     grammar."""
     try:
@@ -105,7 +105,7 @@ def head_users(mast: str, heads: int) -> list[str]:
 
 
 def owner_mast_names(files: devices.Files) -> dict[str, str]:
-    """{mast id: the owner's user name} of the main and upper masts the field file names (by ID, hartlib.devices
+    """{mast id: the owner's user name} of the main and upper masts the field file names (by ID, hartlib.layout.devices
     .KEY): the owner's name wins, and the mast's heads are named from it."""
     return {
         f["id"]: f["user_name"]
@@ -171,13 +171,13 @@ def is_line(m: VisibleMast) -> TypeIs[LineMast]:
 
 
 def home_mast_id(st: MapBuild, m: HomeMast) -> str:
-    """A home mast's device ID (hartlib.device_ids): by its switch label, leg and way."""
+    """A home mast's device ID (hartlib.layout.device_ids): by its switch label, leg and way."""
     label = le_common.bare(st.bands[m["band"]][1]["nodes"][m["node"]].get("label"))
     return device_ids.home_mast_id(label, m["leg"], m["dir"])
 
 
 def block_mast_id(st: MapBuild, m: LineMast | VirtualMast) -> str:
-    """An intermediate or virtual mast's device ID (hartlib.device_ids): by the block it faces and its way."""
+    """An intermediate or virtual mast's device ID (hartlib.layout.device_ids): by the block it faces and its way."""
     return device_ids.block_mast_id(facing_id(st, m["level"], m["facing"]), m["dir"])
 
 
@@ -216,7 +216,7 @@ def name_masts(
 ) -> dict[str, str]:
     """Every mast's ID, then the owner's name by it (the field file): a mast and its heads take it, as on staging
     (owner_name, as device_map_masts.owner_names); a virtual mast's needed_by follows the renames. Returns {virtual mast name: its
-    system name}, each level's ordinals from its own thousand (hartlib.level_masts); `old_names`: the virtual masts
+    system name}, each level's ordinals from its own thousand (hartlib.layout.level_masts); `old_names`: the virtual masts
     that have a name already (master_virtual_names). MapError on an owner's name out of the grammar or two masts
     with one name."""
     renamed = owner_renames(mast_ids(st, home, line, virtual), owner)

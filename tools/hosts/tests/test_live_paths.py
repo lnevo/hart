@@ -294,7 +294,8 @@ class RealList(unittest.TestCase):
         # lcos_mqtt_mimic.py's parts: load_layout's module imports them, so a change to one is a deploy input
         for part in ("mimic_records.py", "mimic_bus.py", "mimic_http.py"):
             self.assertIn(f"tools/mqtt-mimic/{part}", files)
-        from hartlib.layout import devices  # the CATS bindings read the device master (hartlib.occupancy_bindings)
+        # the CATS bindings read the device master (hartlib.layout.occupancy_bindings)
+        from hartlib.layout import devices
 
         for master in (devices.MASTER, devices.FIELD):
             self.assertIn(master.relative_to(ROOT).as_posix(), files)

@@ -5,7 +5,7 @@ Digicon field masts (their heads wired in jmri/layouts/hart/data/wiring.csv, on 
 does not run ABS until signal_coordinator.py takes Digicon control. Non-Digicon sources are left alone.
 
 Since R9c (ADR-029) the generator applies the rule: tools/schematic/build_tables.py writes tables.xml with these
-destinations disabled (hartlib.tables_sml.disable_digicon), and the deploy ships the committed bytes. This script
+destinations disabled (hartlib.layout.tables_sml.disable_digicon), and the deploy ships the committed bytes. This script
 checks a tables file (--check, tools/check.sh), reports (--dry-run), or, with --panel, applies the rule to another
 tables file in place (the parked Stage 1 repair, run_panelpro_stage1.sh). It never rewrites the generated tables.xml:
 run tools/schematic/build_tables.py instead.

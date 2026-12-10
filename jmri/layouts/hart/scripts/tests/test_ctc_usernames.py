@@ -18,7 +18,7 @@ from hartlib.layout import parked  # noqa: E402
 
 
 def uss_view() -> ET.Element:
-    """tables.xml with the USS CTC machine put back while it is parked (hartlib.parked.with_parked): the CTC data,
+    """tables.xml with the USS CTC machine put back while it is parked (hartlib.layout.parked.with_parked): the CTC data,
     panel and sensors stay checked against the active tables in the parked file."""
     return parked.with_parked({"uss"}, TABLES)
 

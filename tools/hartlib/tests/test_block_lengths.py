@@ -1,10 +1,10 @@
-"""hartlib.block_lengths: the plan file and the measured file, the two answers (plan and operating length), and the
+"""hartlib.layout.block_lengths: the plan file and the measured file, the two answers (plan and operating length), and the
 readers on each side (ADR-039 lane L8).
 
 A reader of the plan length (the schematic, the Layout Editor drawing, mast and signal placement, the levels and
 layout pages) never calls the operating reader, and a reader of the operating length (the Dispatcher's block lengths
 in tables.xml, speed matching) never calls a plan reader. SIDES lists each module that calls a reader of
-hartlib.block_lengths; a module that calls one and is not listed fails, so a new reader picks a side.
+hartlib.layout.block_lengths; a module that calls one and is not listed fails, so a new reader picks a side.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ SKIP = ("archive/", "external/", "reference/", "tools/cats/src-repo/")
 
 
 def calls() -> dict[str, set[str]]:
-    """{module: the hartlib.block_lengths functions it calls} of every tracked script outside tests."""
+    """{module: the hartlib.layout.block_lengths functions it calls} of every tracked script outside tests."""
     files = subprocess.run(
         ["git", "ls-files", "*.py"], cwd=REPO, capture_output=True, text=True, check=True
     ).stdout.split()

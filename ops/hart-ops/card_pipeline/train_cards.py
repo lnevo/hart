@@ -6,7 +6,7 @@ symbol and job, and the photo area holds the work orders: the crew steps from th
 docs, then ruled lines for handwriting.
 
 Each card's road and number come from the train master ops/hart-ops/data/trains.csv (road_name and card_number,
-read through hartlib.operations.read_trains), by train_symbol; its type, description and orders are card wording,
+read through hartlib.ops.operations.read_trains), by train_symbol; its type, description and orders are card wording,
 kept here. The EXTRA card is for a train the Dispatcher calls, so it has no train of the master and keeps its road
 and number here.
 

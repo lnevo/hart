@@ -1,4 +1,4 @@
-"""hartlib.sts_rows, kept importable from hartlib.operations (wiki/decisions/ADR-039-data-masters-in-git.md)."""
+"""hartlib.ops.sts_rows, kept importable from hartlib.ops.operations (wiki/decisions/ADR-039-data-masters-in-git.md)."""
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 """The LCOS node allocator of the main and upper device map (build_device_map.build): it hands out each node's
 turnout, sensor, block and signal inputs and its OU boards' pins, holds the pinned detectors and the frozen devices of
 wiring.csv first, and checks the boards once every device is placed. Staging's nodes are as built (lcos_nodes.csv
-level 1) and are never handed out here. A head takes only the pins it lights (hartlib.head_lamps, from the SML
+level 1) and are never handed out here. A head takes only the pins it lights (hartlib.layout.head_lamps, from the SML
 snapshot build_device_map.py reads) and goes on a node of its zone (docs/wiring/README.md, "Digicon heads and OU
 boards")."""
 
@@ -100,7 +100,7 @@ class Nodes:
         self.twelve_pins: defaultdict[int, set[Port]] = defaultdict(set)
 
     def use_snapshot(self, snap: Mapping[str, object], digicon: Iterable[str] | None = None) -> None:
-        """Give each head the pins it lights from the SML snapshot `snap` (hartlib.head_lamps.read) from now on;
+        """Give each head the pins it lights from the SML snapshot `snap` (hartlib.layout.head_lamps.read) from now on;
         `digicon`: the masts signal_coordinator runs, whose disabled pairs still light their heads (None: those with
         a pair the snapshot stores disabled)."""
         self.snapshot = snap
@@ -108,7 +108,7 @@ class Nodes:
 
     def mast_pins(self, name: str, kind: str, heads: int) -> tuple[int, ...]:
         """The pins of each head of Mast `name` (`kind` its appearance type), top first: 1 pinned red, 2 red and
-        yellow, else 3 (hartlib.head_lamps.mast_pins); 3 each with no snapshot."""
+        yellow, else 3 (hartlib.layout.head_lamps.mast_pins); 3 each with no snapshot."""
         if self.snapshot is None:
             return (head_lamps.FULL,) * heads
         return head_lamps.mast_pins(self.snapshot, f"Mast {name}", kind, heads, self.routes)

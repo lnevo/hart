@@ -8,7 +8,7 @@ Parked with the occupancy lamps (owner, 2026-11-21): the lamps belong to the par
 no panel, so nothing runs this; it comes back with them (jmri/layouts/hart/parked/README.md).
 
 tables.xml is generated since R9c (ADR-029): the panel build writes its lamps display only, so this script checks
-it and refuses to write it (hartlib.tables_build.refuse_generated); it still fixes another tables file and the parked
+it and refuses to write it (hartlib.layout.tables_build.refuse_generated); it still fixes another tables file and the parked
 staging lamps.
 
 A lamp is a sensoricon whose sensor is a block sensor ("BS ...") or that is drawn with the circuit-* lamp images

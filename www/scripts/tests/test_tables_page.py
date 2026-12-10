@@ -122,7 +122,7 @@ class OtherPages(unittest.TestCase):
             (meta["masts"], meta["smlDestinations"]),
             "update the counts in www/ai/control.html",
         )
-        # sections and transits are parked (hartlib.parked): the page keeps their last counts and says so
+        # sections and transits are parked (hartlib.layout.parked): the page keeps their last counts and says so
         if "dispatcher" in tables_page.parked.PARKED:
             self.assertIn("197 sections and 187 transits", text)
             self.assertIn("parked", text)

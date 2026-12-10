@@ -8,7 +8,7 @@ against the block lengths in output/tables.xml.
 tables.xml is generated (ADR-029): tools/schematic/build_tables.py writes the operating lengths into it, and this
 script only reads it.
 
-The two CSVs are the record (hartlib.block_lengths): each block's AnyRail plan 5.3c length (block_lengths.csv) and,
+The two CSVs are the record (hartlib.layout.block_lengths): each block's AnyRail plan 5.3c length (block_lengths.csv) and,
 for a timed block, its measured length (block_lengths_measured.csv). JMRI's block holds the operating length, in mm:
 the measured one where there is one, else the plan's (ADR-039). The document prints both
 lengths and the one JMRI holds, so it reads both sides (tools/hartlib/tests/test_block_lengths.py).

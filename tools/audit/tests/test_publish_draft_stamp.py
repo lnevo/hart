@@ -33,11 +33,11 @@ class CheckStamp(unittest.TestCase):
         self.addCleanup(lambda: __import__("shutil").rmtree(tmp))
         self.plugin, data, out = tmp / "plugin", tmp / "data", tmp / "ops"
         self.hartlib = tmp / "hartlib_src"
-        for d in (self.plugin / "schematic", data / "inputs", out / "stations", self.hartlib / "hartlib"):
+        for d in (self.plugin / "schematic", data / "inputs", out / "stations", self.hartlib / "hartlib/layout"):
             d.mkdir(parents=True)
         (self.plugin / "schematic/sheet.py").write_text("SOLVE = 1\n")
         (self.plugin / "schematic/__pycache__").mkdir()
-        (self.hartlib / "hartlib/track_names.py").write_text("RULE = 1\n")
+        (self.hartlib / "hartlib/layout/track_names.py").write_text("RULE = 1\n")
         (data / "preferences.json").write_text("{}\n")
         (data / "inputs/staging.json").write_text("{}\n")
         (out / "schematic-system-draft.svg").write_text("<svg/>")
@@ -100,7 +100,7 @@ class CheckStamp(unittest.TestCase):
         for change in (
             lambda: (self.plugin / "schematic/sheet.py").write_text("SOLVE = 2\n"),
             lambda: (self.plugin / "schematic/new.py").write_text(""),
-            lambda: (self.hartlib / "hartlib/track_names.py").write_text("RULE = 2\n"),
+            lambda: (self.hartlib / "hartlib/layout/track_names.py").write_text("RULE = 2\n"),
             lambda: (self.hartlib / "hartlib/new.py").write_text(""),
             lambda: (self.data / "preferences.json").write_text('{"x": 1}\n'),
             lambda: (self.data / "inputs/staging.json").write_text('{"x": 1}\n'),

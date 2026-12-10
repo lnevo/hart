@@ -72,13 +72,13 @@ class StagingTracks:
 
 
 # The main and upper rows of the device master: block rows (each with its level and the schematic tracks it holds, `trial`) and
-# each block's occupancy row (its virtual sensor, and the planned detector when there is one); hartlib.railroad reads and
+# each block's occupancy row (its virtual sensor, and the planned detector when there is one); hartlib.layout.railroad reads and
 # checks it.
 DeviceMap = railroad.DeviceMap
 
 
 def load_device_map(path: Path = DEVICE_MAP) -> DeviceMap:
-    """The device master at `path` (hartlib.railroad.read_device_map); CatsPanelError naming what is wrong in it."""
+    """The device master at `path` (hartlib.layout.railroad.read_device_map); CatsPanelError naming what is wrong in it."""
     try:
         return railroad.read_device_map(path)
     except railroad.FactsError as exc:
@@ -101,7 +101,7 @@ class Facts:
     sensors: dict[str, str] = field(default_factory=dict)  # JMRI sensor user name -> system name
     turnouts: dict[str, str] = field(default_factory=dict)  # JMRI turnout user name -> system name
     mast_system: dict[str, str] = field(default_factory=dict)  # JMRI mast user name -> system name
-    # masts.csv rows of the device map's levels (hartlib.level_masts.read's dicts)
+    # masts.csv rows of the device map's levels (hartlib.layout.level_masts.read's dicts)
     level_masts: list[dict[str, Any]] = field(default_factory=list)
     helix: dict[str, str] = field(default_factory=dict)  # plan helix track name -> its block
     # (level, crossover half's OS block ID) -> a or b (half_label)
@@ -119,7 +119,7 @@ def staging_tracks() -> list[StagingChain]:
 
 
 def load_facts(rr: railroad.Railroad | None = None) -> Facts:
-    """The facts from the repo (hartlib.railroad, every layer: the desks are built after the device map and the
+    """The facts from the repo (hartlib.layout.railroad, every layer: the desks are built after the device map and the
     main and upper masts): tables.xml (read once) for its turnouts, sensors, layout blocks and masts, never a Layout
     Editor panel; the staging tracks from the staging device map. `rr`: a Railroad over other sources (a test's copy
     of the device master and its tables); default the repo's."""
@@ -154,7 +154,7 @@ def mast_type(system: str | None) -> str | None:
 
 
 def template_by_type() -> dict[str, str]:
-    """{appearance type: CATS template}: as signal_head_plan.csv gives them (hartlib.cats.appearance_templates), and
+    """{appearance type: CATS template}: as signal_head_plan.csv gives them (hartlib.layout.cats.appearance_templates), and
     the stock basic types by head count where it gives none. CatsPanelError on a type the file gives two templates."""
     try:
         out = appearance_templates()

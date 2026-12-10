@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The device master is reached through hartlib.devices only, so a change to its files changes one module.
+"""The device master is reached through hartlib.layout.devices only, so a change to its files changes one module.
 
     python3 tools/audit/check_devices_one_path.py      # tools/check.sh runs it (job devices-one-path)
 
@@ -7,8 +7,8 @@ No tracked .py outside tools/hartlib names either file (devices_generated.csv, d
 devices.csv before the split): no string constant (a name, a path, a glob, one part of an f-string) holds "devices"
 and ".csv" with no whitespace in it, and none calls open/read_text/write_text/read_bytes/write_bytes on an
 expression that mentions a master constant (devices.MASTER, DEVICE_MAP, DEVICES, .master, master_path). Code asks
-hartlib.devices (MASTER_FILE, FIELD_FILE, master_path, field_path, load, index, field_index, write_generated,
-write_field). Tests count as code here: a test that needs a devices file builds its name from hartlib.devices.
+hartlib.layout.devices (MASTER_FILE, FIELD_FILE, master_path, field_path, load, index, field_index, write_generated,
+write_field). Tests count as code here: a test that needs a devices file builds its name from hartlib.layout.devices.
 
 Limits. A message sentence that names devices.csv holds whitespace, so it is allowed; a path built from pieces
 ("dev" + "ices.csv") or read from a config is not seen; a master path passed through a variable with another name
@@ -51,7 +51,7 @@ MASTER_REF = re.compile(
     r"\bdevices\.MASTER\b|\bdevice_master\.MASTER\b|\bDEVICE_MAP\b|\bDEVICES\b|\.master\b|"
     r"\bmaster_path\("
 )
-HINT = "reach the master through hartlib.devices (load, index, field_index, write_field)"
+HINT = "reach the master through hartlib.layout.devices (load, index, field_index, write_field)"
 
 
 def in_scope(rel: str) -> bool:
@@ -73,7 +73,7 @@ def offences(rel: str, src: str) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and NAME.match(node.value):
             bad.append(
-                f"{rel}:{node.lineno}: names {node.value!r}; use hartlib.devices.MASTER_FILE, FIELD_FILE, "
+                f"{rel}:{node.lineno}: names {node.value!r}; use hartlib.layout.devices.MASTER_FILE, FIELD_FILE, "
                 "master_path() or field_path()"
             )
         elif isinstance(node, ast.Call):
@@ -85,7 +85,7 @@ def offences(rel: str, src: str) -> list[str]:
                 and MASTER_REF.search("\n".join(lines[node.lineno - 1 : node.end_lineno or node.lineno]))
                 and MASTER_REF.search(ast.get_source_segment(src, node) or "")
             ):
-                bad.append(f"{rel}:{node.lineno}: reads or writes the master directly; use hartlib.devices")
+                bad.append(f"{rel}:{node.lineno}: reads or writes the master directly; use hartlib.layout.devices")
     return bad
 
 

@@ -1,4 +1,4 @@
-"""hartlib.head_lamps: the lamps JMRI can show on a head from the SML snapshot, and the pins a head takes for them."""
+"""hartlib.layout.head_lamps: the lamps JMRI can show on a head from the SML snapshot, and the pins a head takes for them."""
 
 from __future__ import annotations
 

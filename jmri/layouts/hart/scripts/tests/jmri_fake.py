@@ -653,7 +653,7 @@ _UNSET = object()
 
 
 def stage_jython(script: Path, folder: Path) -> Path:
-    """Copy `script`, the sibling modules it names (hartlib.coordinator) and SIBLING_LOADER into `folder`, as the
+    """Copy `script`, the sibling modules it names (hartlib.layout.coordinator) and SIBLING_LOADER into `folder`, as the
     deploy installs them in preference:jython; returns the copied script."""
     folder.mkdir(parents=True, exist_ok=True)
     for path in [*coordinator.files(script), SIBLING_LOADER]:
@@ -676,7 +676,7 @@ def load_script(path: Path, layout: Layout) -> ScriptGlobals:
     Jython names a Java method `await`, a reserved word in Python 3; it is renamed in the
     loaded copy only (the script on disk is untouched), so sibling modules must not call it.
     preference:jython is the script's own folder unless the test set `layout.jython_dir`; for a script with
-    sibling modules (hartlib.coordinator) it is a new folder staged as the deploy installs it. The
+    sibling modules (hartlib.layout.coordinator) it is a new folder staged as the deploy installs it. The
     sys.path entry a script adds for its siblings is taken out again afterwards, and no
     bytecode is written beside them.
     """

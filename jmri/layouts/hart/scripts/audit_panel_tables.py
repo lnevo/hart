@@ -23,7 +23,7 @@ MQTT_SENSOR_SYSNAME = re.compile(r"^M2S\d+$")
 
 
 def occupancy_binding_map() -> dict[str, str]:
-    """{block name: occupancy sensor} of the blocks the CATS desks bind (hartlib.occupancy_bindings: the block rows of
+    """{block name: occupancy sensor} of the blocks the CATS desks bind (hartlib.layout.occupancy_bindings: the block rows of
     the device master with a cats_discipline)."""
     return {r["block_user_name"]: r["occupancy_sensor_user_name"] for r in occupancy_bindings.rows()}
 
@@ -115,7 +115,7 @@ def audit_generated_settings(root: ET.Element, audit: Audit, switches: Path | No
 
 
 def audit_occupancy_bindings(root: ET.Element, audit: Audit, *, required: bool) -> None:
-    """The occupancy sensor hartlib.occupancy_bindings gives each block the CATS desks bind must be its JMRI block's
+    """The occupancy sensor hartlib.layout.occupancy_bindings gives each block the CATS desks bind must be its JMRI block's
     occupancysensor."""
     problem = audit.reporter(required)
     expected = occupancy_binding_map()

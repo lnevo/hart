@@ -54,7 +54,7 @@ if [[ ! -f "$PANEL" ]]; then
 fi
 PANEL="$(cd "$(dirname "$PANEL")" && pwd)/$(basename "$PANEL")"
 
-# A JMRI or CATS JVM of this user (not this script, ssh or grep): hartlib.tables._JMRI_PROCESS, which
+# A JMRI or CATS JVM of this user (not this script, ssh or grep): hartlib.layout.tables._JMRI_PROCESS, which
 # cats/scripts/tests/test_launch_cats.py holds both launch_cats.sh copies to.
 JMRI_PROCESS='java .*(cats\.apps\.Crandic|apps\.PanelPro\.PanelPro|apps\.gui3\.dp3\.DecoderPro3|apps\.DecoderPro|apps\.DispatcherPro)'
 if [[ "${CATS_FORCE_LAUNCH:-}" != "1" ]] && pgrep -u "$(id -u)" -f "$JMRI_PROCESS" >/dev/null 2>&1; then

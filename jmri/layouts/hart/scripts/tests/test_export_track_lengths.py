@@ -1,4 +1,4 @@
-"""export_track_lengths: the document is rendered from hartlib.block_lengths (the plan blocks, the measured rows and
+"""export_track_lengths: the document is rendered from hartlib.layout.block_lengths (the plan blocks, the measured rows and
 the operating length JMRI holds), each row's note included, importing the script writes nothing, and --check
 reports every disagreement with tables.xml or the document."""
 

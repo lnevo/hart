@@ -1,6 +1,6 @@
 """The PanelPro smoke test's main and upper block check (panelpro_smoke_test.py, Jython inside JMRI): a block on a
 field sensor (a detector swapped in by its device row, ADR-028) passes when it is the one the tables bind
-(HART_FIELD_DETECTED, from hartlib.level_devices.field_detected); a block with no sensor, or on any other, fails.
+(HART_FIELD_DETECTED, from hartlib.layout.level_devices.field_detected); a block with no sensor, or on any other, fails.
 
 The script cannot load outside JMRI, so its plain functions are taken from the source and run here.
 """
@@ -156,7 +156,7 @@ class LevelBlockErrors(unittest.TestCase):
 class WrapperPassesIt(unittest.TestCase):
     def test_the_wrapper_exports_the_field_detected_blocks_of_the_tables_it_loads(self):
         text = (SCRIPT.parent / "run_panelpro_smoke_test.sh").read_text(encoding="utf-8")
-        self.assertIn("python3 -m hartlib.level_devices field-detected", text)
+        self.assertIn("python3 -m hartlib.layout.level_devices field-detected", text)
         self.assertIn('"$PP_TABLES_FILE"', text)
         # the file pp_begin has PanelPro load, in place
         session = (ROOT / "tools/hosts/panelpro_session.sh").read_text(encoding="utf-8")

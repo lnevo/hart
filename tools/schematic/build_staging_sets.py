@@ -6,7 +6,7 @@ edits (jmri/layouts/hart/data/schematic/):
   stations.csv   level,station,switches,tracks,desk_code,desk_plate,notes   the stations of every level (one file, a level
                  column); `tracks` blank counts the tracks that run from the switches, `none` counts none, else the
                  block IDs of its tracks, ";" between (block:3B-end), written to station_tracks by the name store's
-                 names (hartlib.railroad_facts.station_tracks); `desk_code` names the
+                 names (hartlib.layout.railroad_facts.station_tracks); `desk_code` names the
                  station's desk area
   sheets.csv     sheet_id,level,sheet,stations,notes              the station detail sheets of every level, each the
                  stations whose station_id is in `stations` (";" between), its switches the sorted union of theirs;
@@ -15,7 +15,7 @@ edits (jmri/layouts/hart/data/schematic/):
 The control points (the limits the drawings bracket and the CATS desk names, plan_generated.json's control_points)
 are the desk areas: the stations that share a desk code, named by the first of them, each holding its stations' own
 switches. A station whose switches all lie in another's is nested in it and takes them for its own desk area (Engine
-House in Barn: BN is Switch 7, EH Switches 9, 11, 13). hartlib.railroad_facts.read_desk_areas is the one reader;
+House in Barn: BN is Switch 7, EH Switches 9, 11, 13). hartlib.layout.railroad_facts.read_desk_areas is the one reader;
 stations that partly overlap, or a switch in two nested stations, stop it. The signal rule's own interlockings are
 another fact: interlockings.csv, every level.
 
@@ -26,14 +26,14 @@ What it writes, and nothing else of those files:
 
   plan_generated.json          staging's section: the keys control_points, stations and station_tracks
   preferences_generated.json   staging's section: the key detail_sheets
-(through hartlib.layer_files, which keeps the other sections and the notes as they are, and merges each file under
+(through hartlib.layout.layer_files, which keeps the other sections and the notes as they are, and merges each file under
 the owner's hand file, plan_overrides.json and preferences.json, for every reader). It writes neither hand file, and
 stops when preferences.json's staging section holds detail_sheets: a hand value wins the merge and would hide the
 generated one.
 
 The older data/control_points.csv and schematic/control_points_staging.csv are gone (level-unification step 8,
 2026-11-20): their readers build the same rows from stations.csv and switches.csv
-(hartlib.railroad_facts.station_group_rows).
+(hartlib.layout.railroad_facts.station_group_rows).
 
 Every staging switch (level 1 of switches.csv) is in one desk area and every station switch is a staging switch; a
 sheet's stations are stations. A row that breaks a rule stops the
@@ -62,7 +62,7 @@ from hartlib.layout.railroad_facts import DeskArea, FactsError, station_group_ro
 
 LEVEL = "1"
 STATIONS = pd.DATA / "stations.csv"
-SHEETS = hand_lists.SHEETS_FILE  # the station detail sheets (hartlib.hand_lists.read_sheet_rows)
+SHEETS = hand_lists.SHEETS_FILE  # the station detail sheets (hartlib.layout.hand_lists.read_sheet_rows)
 SHEET = "staging"  # the sections of plan_generated.json and preferences_generated.json this writes
 SWITCHES = paths.LAYOUT_DATA / "switches.csv"
 
@@ -215,7 +215,7 @@ def generated_preferences(sheets, stations) -> dict:
 
 def check_hand_preferences(data: Path) -> None:
     """Stop when preferences.json's staging section holds a key this writes: the merge keeps a hand value over a
-    generated one (hartlib.layer_files.merge), so a hand copy would hide what sheets.csv says."""
+    generated one (hartlib.layout.layer_files.merge), so a hand copy would hide what sheets.csv says."""
     hand = layer_files.read("preferences", SHEET, data)
     clash = [k for k in generated_preferences([], []) if k in hand and not k.startswith("_")]  # a note hides nothing
     if clash:

@@ -36,7 +36,7 @@ fi
 PANEL="$(cd "$(dirname "$PANEL")" && pwd)/$(basename "$PANEL")"
 
 # A JMRI or CATS JVM of this user (not this script, ssh or grep). The Pi runs this file without the repo, so the
-# pattern is a copy of hartlib.tables._JMRI_PROCESS; cats/scripts/tests/test_launch_cats.py holds it to that.
+# pattern is a copy of hartlib.layout.tables._JMRI_PROCESS; cats/scripts/tests/test_launch_cats.py holds it to that.
 JMRI_PROCESS='java .*(cats\.apps\.Crandic|apps\.PanelPro\.PanelPro|apps\.gui3\.dp3\.DecoderPro3|apps\.DecoderPro|apps\.DispatcherPro)'
 if [[ "${CATS_FORCE_LAUNCH:-}" != "1" ]] && pgrep -u "$(id -u)" -f "$JMRI_PROCESS" >/dev/null 2>&1; then
   alert "PanelPro or CATS is already running on this Pi.

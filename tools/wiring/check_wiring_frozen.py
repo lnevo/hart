@@ -3,7 +3,7 @@
 generated device rows until a control point is frozen, and the freeze is the one writer into wiring.csv.
 
 Fails on a main or upper row wired with no freeze note, a frozen control point with a row that is not wired, or text
-not in the form freeze_wiring.py writes (hartlib.wiring.audit). Staging's rows are kept by hand, as built.
+not in the form freeze_wiring.py writes (hartlib.layout.wiring.audit). Staging's rows are kept by hand, as built.
 """
 
 from __future__ import annotations

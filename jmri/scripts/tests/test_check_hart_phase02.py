@@ -1,5 +1,5 @@
 """check_hart_phase02.py takes a crossover's secondary OS blocks from the staging rows of switches.csv, read through
-hartlib.railroad (naming-layers step 6)."""
+hartlib.layout.railroad (naming-layers step 6)."""
 from __future__ import annotations
 
 import importlib.util
@@ -22,7 +22,7 @@ spec.loader.exec_module(phase02)
 
 def switches_file(tmp: str, keep, edit=lambda line: line) -> Path:
     """A copy of the repo's switches.csv with the rows of the switches `keep` ((level, switch) pairs) only, each line
-    passed through `edit`: the rows read through hartlib.railroad.read_switch_rows, which holds every column."""
+    passed through `edit`: the rows read through hartlib.layout.railroad.read_switch_rows, which holds every column."""
     lines = phase02.SWITCHES.read_text(encoding="utf-8").splitlines()
     rows = [edit(line) for line in lines[1:] if tuple(line.split(",")[:2]) in keep]
     p = Path(tmp) / "switches.csv"
@@ -66,7 +66,7 @@ class SecondaryOsBlocksTest(unittest.TestCase):
                 phase02.secondary_os_blocks(p)
 
     def test_a_row_hartlib_refuses_stops_with_its_line(self):
-        """The rows are read by hartlib.railroad.read_switch_rows, so a staging row with no OS block ID stops."""
+        """The rows are read by hartlib.layout.railroad.read_switch_rows, so a staging row with no OS block ID stops."""
         with tempfile.TemporaryDirectory() as tmp:
             p = switches_file(tmp, {("1", "9")}, lambda line: line.replace(",os:9,", ",,"))
             with self.assertRaisesRegex(phase02.railroad.FactsError, r"switches.csv line 2 \(Switch 9\): a staging row is keyed by "

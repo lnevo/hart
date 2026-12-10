@@ -99,7 +99,7 @@ class RosterEntry(TypedDict):
 
 
 def read_locos() -> list[LocoRow]:
-    """The rows of locos.csv as text, through hartlib.operations.read_locos; [] when there is no file."""
+    """The rows of locos.csv as text, through hartlib.ops.operations.read_locos; [] when there is no file."""
     if not LOCOS.is_file():
         return []
     # here: every caller has hartlib on sys.path by now, and car_paths must come last
@@ -116,7 +116,7 @@ def write_table(path: Path, columns: list[str], rows: list[LocoRow]) -> None:
 
 
 def read_queue() -> list[LocoRow]:
-    """The rows of loco_queue.csv as text, through hartlib.operations.read_loco_queue; [] when there is no file."""
+    """The rows of loco_queue.csv as text, through hartlib.ops.operations.read_loco_queue; [] when there is no file."""
     if not LOCO_QUEUE.is_file():
         return []
     from hartlib.ops import operations

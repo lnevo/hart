@@ -39,7 +39,7 @@ def write(text: str) -> Path:
 
 def copied(edit=None) -> Path:
     """plan_overrides.json in a temporary copy of the schematic data folder (with preferences.json, and
-    devices_field.csv beside it: the staging helix ends' names are its block rows', hartlib.track_names), each
+    devices_field.csv beside it: the staging helix ends' names are its block rows', hartlib.layout.track_names), each
     (old, new, file) of `edit` replaced once in its file."""
     import shutil
 
@@ -115,7 +115,7 @@ class HelixTracks(unittest.TestCase):
         return path
 
     def test_a_named_end_left_in_the_hand_file_stops(self):
-        """An `end` entry is [switch, leg, kind, to]: its name is the name store's (hartlib.track_names)."""
+        """An `end` entry is [switch, leg, kind, to]: its name is the name store's (hartlib.layout.track_names)."""
 
         def named(ends):
             i = next(i for i, x in enumerate(ends) if x[2] == "helix")
@@ -371,7 +371,7 @@ class LayoutEditor(unittest.TestCase):
 
     def test_a_helix_blocks_detector_is_the_main_or_upper_detectors(self):
         """Staging's helix block bean is bound to the main or upper helix detector row's sensor (role helix:
-        hartlib.tables_build.master_beans, naming-layers step 11), in the committed tables too."""
+        hartlib.layout.tables_build.master_beans, naming-layers step 11), in the committed tables too."""
         root = tables.read(paths.TABLES_XML)
         full = {tables.user_name(b): b for b in tables.blocks(root)}
         layout = {tables.user_name(b): b for b in tables.layout_blocks(root)}

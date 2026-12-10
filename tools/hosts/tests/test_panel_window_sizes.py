@@ -1,5 +1,5 @@
 """panel_window_sizes.py: a profile's saved panel windows take tables.xml's size; position, zoom, other windows and
-the rest of the file stay as JMRI wrote them. hartlib.jmri_profile's own tests cover the edit."""
+the rest of the file stay as JMRI wrote them. hartlib.control.jmri_profile's own tests cover the edit."""
 
 import contextlib
 import io

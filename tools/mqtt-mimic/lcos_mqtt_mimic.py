@@ -12,7 +12,7 @@ also flip FB N/R sensors so JMRI KnownState follows feedback.
   python3 tools/mqtt-mimic/lcos_mqtt_mimic.py
   python3 tools/mqtt-mimic/lcos_mqtt_mimic.py --mqtt-host <broker> --http-port 8765
 
-Without --mqtt-host the broker comes from HART_MQTT_BROKER (hartlib.hosts).
+Without --mqtt-host the broker comes from HART_MQTT_BROKER (hartlib.control.hosts).
   ./tools/mqtt-mimic/install_mimic_launchagent.sh   # stay-up LaunchAgent (survives Cursor quit)
 
 Its parts beside it: mimic_records.py (the layout JSON's records), mimic_bus.py (the mosquitto clients and the
@@ -79,14 +79,14 @@ PLANT_STATIONS = ("st:brick", "st:barn", "st:engine-house", "st:south-yard", "st
 OTHER_PLANTS = ("Main", "Other")
 
 # Tabs on the page. Staging runs on LCOS MQTT devices (M2T/M2S), set through MQTT feedback; the main and upper
-# levels run on virtual JMRI devices (hartlib.level_devices) named in the device map, set in JMRI directly.
+# levels run on virtual JMRI devices (hartlib.layout.level_devices) named in the device map, set in JMRI directly.
 STAGING = "staging"
 LEVELS = {2: "main", 3: "upper"}
 
 
 @lru_cache(maxsize=1)
 def plant_order() -> tuple[str, ...]:
-    """The plants in drawing order: PLANT_STATIONS named by the station master (hartlib.places), then OTHER_PLANTS.
+    """The plants in drawing order: PLANT_STATIONS named by the station master (hartlib.layout.places), then OTHER_PLANTS.
     MimicError when the master cannot be read or has no row for one of the ids."""
     try:
         table = places.table()
@@ -199,7 +199,7 @@ def _staging_blocks(
     for addr, rec in sensors.items():
         un = rec.user_name
         if not any(index.has(layer, un) for layer in ("occupancy", "fb", "sensor")):
-            # a Store not split yet can hold it: say so, and leave it out (hartlib.devices is the one source of kinds)
+            # a Store not split yet can hold it: say so, and leave it out (hartlib.layout.devices is the one source of kinds)
             print(
                 f"lcos_mqtt_mimic: sensor {rec.system_name} ({un or 'no user name'}) in {core_paths.rel(TABLES)} has "
                 f"no row in {core_paths.rel(DEVICES)}; left out",

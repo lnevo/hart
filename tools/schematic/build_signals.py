@@ -1,7 +1,7 @@
 """build_signals.py [--check]
 
 Generate the schematic's layer 1 masts, a section per sheet of jmri/layouts/hart/data/schematic/signals.json
-(hartlib.layer_files), from the staging
+(hartlib.layout.layer_files), from the staging
 masts in the staging device map's form: masts.csv's staging rows (each mast's plan facts, blocks and slot kind), read
 by staging_device_map.load_signal_masts; kept by hand since the device-map switch-over
 (2026-11-17), first read from the hand-drawn panel by the schematic-maps plugin's signal reader. Main and upper are dark territory (no masts) until the owner's signal plan; add a level to LEVELS
@@ -91,7 +91,7 @@ Graph = dict[str, Any]  # a plan graph: {"nodes": {id: node}, "edges": [edge]}
 
 
 def block_cm(path=BLOCK_LENGTHS) -> dict:
-    """{block: cm} of the plan lengths in block_lengths.csv (hartlib.block_lengths.plan_cm): the masts stand on the drawn
+    """{block: cm} of the plan lengths in block_lengths.csv (hartlib.layout.block_lengths.plan_cm): the masts stand on the drawn
     geometry, so a timed length never moves one."""
     try:
         return block_lengths.plan_cm(path)

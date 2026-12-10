@@ -14,13 +14,13 @@ Columns (COLUMNS):
   and relays are wired on the nodes but have no JMRI device (live today, more to come); their
   index is blank. A calibration row's status is wired where the relay is in, planned where the port is reserved.
 - id: every row has one, unique on its level. A row with a JMRI device holds the device's ID in the device master
-  (hartlib.device_ids): switch:<n>, fb:<n>:N|R, a head's <mast id>:top|bottom|single, a detector's det:<block id>
+  (hartlib.layout.device_ids): switch:<n>, fb:<n>:N|R, a head's <mast id>:top|bottom|single, a detector's det:<block id>
   (det:block:17C-29C, det:os:19). A row with no device of the master holds an id of its own (own_id), which is no
   device's: a button's button:<switch n> (button:35), a relay's relay:<words>, a calibration relay's
   calibration:<node slug> (calibration:north-staging-b), a main or upper track detector's its key (track_detector_id:
   det:track:227-241#1), and a staging spare input's det:spare:<node slug>-<index> (det:spare:north-staging-a-2).
   Wire.id is the device's ID and is empty on such a row; Wire.row_id is the cell. The row holds no
-  name: `read` gives each Wire the device's user name from the name store (hartlib.devices.user_names; a detector's
+  name: `read` gives each Wire the device's user name from the name store (hartlib.layout.devices.user_names; a detector's
   is its block's), so a rename in devices_field.csv changes no row here and the frozen pins stay as they are. A main
   or upper detector on a track is named by switch_a, switch_b, parallel and half instead (plan_tracks.track_key: lower
   number first), a key from the plan as well. A staging detector with neither is a spare input.
@@ -254,7 +254,7 @@ def own_id(r: Mapping[str, str], node_id: str, index: int | None, at: str = "") 
     if not ident:
         raise ValueError(
             f"{at}: every row has an id (a {kind} with no JMRI device has one of its own: the module "
-            "text of hartlib.wiring)"
+            "text of hartlib.layout.wiring)"
         )
     if kind in LOCAL:
         _check_local_id(r, node_id, at)
@@ -283,10 +283,10 @@ def read(
     unknown level, kind or status, a number that is not one, an index past its kind's range, a board or ports that do
     not fit the kind, a device given twice on its level, two devices on one LCOS number or on one port of a board, or an
     id the device master does not have. Each Wire's `device` is its id's user name in `names` ({(level, id): user name},
-    hartlib.devices.user_names; default a staging device's field row, any other's the merged view: wiring_rows.Names), a
+    hartlib.layout.devices.user_names; default a staging device's field row, any other's the merged view: wiring_rows.Names), a
     detector's its block's, so the wiring follows a rename with no row changed. `levels` (default every level): the
     levels whose rows are named; a row of another level keeps its id and an empty `device`, so a staging builder reading
-    only staging's names never opens the generated file. `files` (a hartlib.devices.Files): the device master a copy's
+    only staging's names never opens the generated file. `files` (a hartlib.layout.devices.Files): the device master a copy's
     builder names its rows from. `nodes`: {node_id: address}, default lcos_nodes.addresses_in."""
     from . import wiring_rows
 
@@ -351,7 +351,7 @@ def head_text(text: str) -> HeadText | None:
 def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
     """The main and upper heads swapped in by their device rows (a head row whose assignment is field, ADR-028), as
     Wires from the row's node and wiring text ("Node: 33 Signal: 0 | OU: 3 Ports: 1,2,3": wiring.csv's frozen pins, or
-    the rule's), in the device master's order. `files` (a hartlib.devices.Files): the device master to read, default
+    the rule's), in the device master's order. `files` (a hartlib.layout.devices.Files): the device master to read, default
     the repo's. FactsError on such a row whose wiring text is not a head's, or whose jmri_name is not the LCOS head
     that text gives."""
     from . import devices

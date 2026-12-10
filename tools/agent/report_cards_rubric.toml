@@ -4,7 +4,7 @@
 # ([[calibration]] below; python3 tools/agent/report_cards.py calibrate prints hand against computed).
 
 [code]
-# scripts that serve only the parked features (hartlib.parked.PARKED), left out like jmri/layouts/hart/parked/
+# scripts that serve only the parked features (hartlib.layout.parked.PARKED), left out like jmri/layouts/hart/parked/
 parked_files = [
   "jmri/layouts/hart/scripts/ctc_logic_smoke.py",
   "jmri/layouts/hart/scripts/ctc_plan_edit.py",

@@ -187,7 +187,7 @@ class Problems(unittest.TestCase):
             "tools/wiring/write_inventory.py",
             "jmri/scripts/check_hart_phase02.py",
             "tools/schematic/mast_rule.py",
-            # data review R7b moved these onto hartlib.operations' readers and paths
+            # data review R7b moved these onto hartlib.ops.operations' readers and paths
             "tools/audit/check_train_symbols.py",
             "tools/ops/check_fleet_gallery.py",
             "tools/ops/check_locos.py",

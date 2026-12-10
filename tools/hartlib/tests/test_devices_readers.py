@@ -1,4 +1,4 @@
-"""hartlib.devices: the readers, kinds, the loader and the master file: wiki/decisions/ADR-039-data-masters-in-git.md"""
+"""hartlib.layout.devices: readers, kinds, loader and master file: wiki/decisions/ADR-039-data-masters-in-git.md"""
 
 from __future__ import annotations
 

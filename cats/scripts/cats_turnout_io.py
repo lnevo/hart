@@ -51,7 +51,7 @@ def load_turnouts(root: ET.Element | None = None, switches: dict | None = None) 
     The address is the switch's M2T hardware (its turnout row's system_name in the device master); the user name is
     its public name, Switch N. A switch whose hardware is not an M2T turnout in
     tables.xml is skipped with a message. `switches`: the switches when the caller
-    loaded them already (hartlib.railroad), else layout_facts.load_switches().
+    loaded them already (hartlib.layout.railroad), else layout_facts.load_switches().
     """
     m2t = {
         tables.system_name(t)

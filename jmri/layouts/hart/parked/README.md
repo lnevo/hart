@@ -62,15 +62,15 @@ runs them and the deploy never shipped them. Their tests stay in `jmri/layouts/h
 Still used by active tools, so they must keep working while parked:
 
 - `reconcile_dispatcher_stations.py`: `audit_panel_contracts.py` (in `tools/check.sh`) reads the stations through it.
-- `nx_contract.py`: `audit_panel_contracts.py` (in `tools/check.sh`) and `hartlib.parked` import it.
+- `nx_contract.py`: `audit_panel_contracts.py` (in `tools/check.sh`) and `hartlib.layout.parked` import it.
 - `gen_ctc_track_plan.py` and `uss_switch_only_columns.py`, which it imports: the layout facts and the CATS desk
   tests read the USS board grid through them.
 - `apply_dispatcher_roster_profiles.py`: the host apply step.
 - `ensure_dispatcher_roster_profiles.py`: `loco_roster_import.py` tells the operator to run it.
 - `cleanup_uss_ctc_leftovers.py`: it was run in a rename pass by `apply_public_names_tree.py`, retired 2026-11-20.
 
-The three scripts that edit the panel work on the generated panel only (`hartlib.tables.require_generated_panel`: it
-holds the generated-panel marker, `hartlib.tables.GENERATED_PANEL_MARKER`) and refuse any other: the hand-drawn
+The three scripts that edit the panel work on the generated panel only (`hartlib.layout.tables.require_generated_panel`: it
+holds the generated-panel marker, `hartlib.layout.tables.GENERATED_PANEL_MARKER`) and refuse any other: the hand-drawn
 panel's pixel tables and the one-off edit scripts are gone (the one-off scripts are in `archive/code/jmri-scripts/`). Every
 position comes from the panel itself or from `--reference`, the tables before Stage 1, which `run_panelpro_stage1.sh`
 passes:
@@ -131,12 +131,12 @@ that is missing once the feature is back.
   element a split would still move and no reference to a parked name, and this file holds each parked feature's parts.
 - That check also needs the file to record its source commit.
 - The checks of a parked feature's data (layout facts, the USS CTC tests, the Dispatcher stations) read it put back
-  into a copy of the tables (`hartlib.parked.with_parked`), so it stays consistent with the active tables.
+  into a copy of the tables (`hartlib.layout.parked.with_parked`), so it stays consistent with the active tables.
 
 ## Unpark
 
 1. While the feature is still in `PARKED`, write a copy of the live `tables.xml` with its snapshot from this file
-   put back: `hartlib.parked.with_parked_file([feature])` (`with_parked`, through `restore`, puts the elements and
+   put back: `hartlib.layout.parked.with_parked_file([feature])` (`with_parked`, through `restore`, puts the elements and
    bindings in place; it does nothing for a feature already out of `PARKED`).
 2. Take the feature out of `PARKED` in `tools/hartlib/src/hartlib/layout/parked.py`, then build on that copy
    (`build_layout_le.build(base_data=<copy>)`, then `build_tables.py`; there is no command-line option for this yet): the build starts from the tables it is given, and the live

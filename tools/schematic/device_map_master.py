@@ -29,7 +29,7 @@ WRITER = "build_device_map.py"  # the master's written_by of every row the build
 
 
 def master_rows(rows: Iterable[DeviceMapRow]) -> list[MasterCells]:
-    """`rows` (the device-map form) as master rows written by the builder (hartlib.devices.master_row)."""
+    """`rows` (the device-map form) as master rows written by the builder (hartlib.layout.devices.master_row)."""
     return [devices.master_row(cells(o), WRITER) for o in rows]
 
 
@@ -38,9 +38,9 @@ def owned_rows(
 ) -> tuple[list[MasterCells], list[MasterCells]]:
     """(the main and upper rows with the owner's values over them, the same rows as generated): build()'s `rows`
     (the device-map form) and `parts` (already master rows) in the master's form, each with the field row of its id
-    in the field file of `files` over it (device_map_rows.owner_over, hartlib.devices.KEY), as staging's are: on
+    in the field file of `files` over it (device_map_rows.owner_over, hartlib.layout.devices.KEY), as staging's are: on
     every level the owner's name and values go over the generated ones the same way. A virtual JMRI name stays the
-    generated one (hartlib.level_devices) unless the owner's row gives a jmri_name (its assignment then the name's
+    generated one (hartlib.layout.level_devices) unless the owner's row gives a jmri_name (its assignment then the name's
     unless the row gives one: a device swapped in by its row, ADR-028). A row with no field row is as build() gave
     it. master_outputs follows renames over both. Every block row but a helix block's gets its bean names
     (block_beans)."""
@@ -60,7 +60,7 @@ def is_numbered(row: Mapping[str, str]) -> bool:
 
 def block_beans(rows: Iterable[MasterCells], numbering_path: Path | None = None) -> list[MasterCells]:
     """`rows` (main and upper master rows, as generated) with each block row's jmri_name and layout_block, a helix
-    block's left out (its beans are staging's): the numbers block_numbering.csv gives (hartlib.block_numbering.read
+    block's left out (its beans are staging's): the numbers block_numbering.csv gives (hartlib.layout.block_numbering.read
     and bean_names: today's numbers until the levels are wired for good). They are numbered over the generated
     names, not the owner's, so an owner's rename in the field file keeps a block's numbers (sorting the owner's
     names would shift every block after a rename with no numbered_as row). Its assignment becomes virtual (an
@@ -89,7 +89,7 @@ def startup_thrown(bands: Bands) -> frozenset[str]:
     field's) whose virtual turnout starts Thrown: those whose main route runs through leg C and not leg B, so every
     virtual turnout lines the main line when the tables load (227 and 229 at the peninsula loop).
     A double crossover or a crossover half stays Closed (straight through). bean_cells writes it as the turnout
-    row's start, which hartlib.tables_build's startup LogixNG sets."""
+    row's start, which hartlib.layout.tables_build's startup LogixNG sets."""
     out: set[str] = set()
     for (_title, band, _opts), level in zip(bands, le_common.band_levels(bands)):
         if level in le_common.STAGING_LEVELS:
@@ -123,7 +123,7 @@ def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
 
 
 def check_virtual(rows: Iterable[Mapping[str, object]]) -> None:
-    """The rows' virtual names follow hartlib.level_devices (hartlib.railroad.check_virtual_names, which
+    """The rows' virtual names follow hartlib.layout.level_devices (hartlib.layout.railroad.check_virtual_names, which
     `python3 -m hartlib.layout.railroad check` also holds the written file to); MapError naming each problem."""
     # the rows as generated, each with its id: a turnout's switch number and a block's detector are read by ID
     bad = railroad.check_virtual_names(DeviceRow.from_dict(dict(r)) for r in rows)

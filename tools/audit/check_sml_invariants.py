@@ -79,7 +79,7 @@ def run(tables_xml: Path) -> int:
     else:
         print("OK: destination count")
 
-    # Entry/Exit (NX) is parked (hartlib.parked): its pairs and ISNX sensors live in the parked file, so the live
+    # Entry/Exit (NX) is parked (hartlib.layout.parked): its pairs and ISNX sensors live in the parked file, so the live
     # tables must hold no ISNX sensor and the NX mast-only check has nothing to read. Unparking NX brings that
     # check back as the feature's own (docs/parked/UNPARK.md); until it is written the unparked case fails.
     if "nx" in parked.PARKED:
@@ -88,7 +88,7 @@ def run(tables_xml: Path) -> int:
             ok = False
         else:
             print("OK: Entry/Exit parked, no ISNX sensor in tables.xml")
-        print("skipped: NX mast-only check, NX is parked (hartlib.parked)")
+        print("skipped: NX mast-only check, NX is parked (hartlib.layout.parked)")
     else:
         print("FAIL: NX is not parked, and this script has no NX mast-only check yet (docs/parked/UNPARK.md)")
         ok = False

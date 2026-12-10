@@ -43,7 +43,7 @@ SWITCH_WIDE = ("area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "no
 # Staging's bindings to its live Layout Editor, CATS desks and USS CTC board; main and upper leave them blank
 STAGING_ONLY = ("le_ident", "cats_inverted", "ctc_is", "ctc_signals")
 OS_BLOCK = re.compile(r"OS Switch (\d+)([a-z]?)")
-HALF_OS_ID = re.compile(r"os:\d+:A-\w+")  # a staging crossover half's OS block ID (hartlib.device_ids)
+HALF_OS_ID = re.compile(r"os:\d+:A-\w+")  # a staging crossover half's OS block ID (hartlib.layout.device_ids)
 
 
 @dataclass(frozen=True)
@@ -88,7 +88,7 @@ class SwitchRow:
 def switch_names(path: Path) -> Mapping[tuple[str, str], str]:
     """The name store's {(level, id): user name} for switches.csv at `path`: the device master beside it (a pair's
     devices_generated.csv, else a one-file copy's devices.csv: a test's copy), else the repo's
-    (hartlib.devices.user_names). FactsError (a DevicesError) on a master that does not load."""
+    (hartlib.layout.devices.user_names). FactsError (a DevicesError) on a master that does not load."""
     from . import devices  # devices imports this module, so the import waits for the call
 
     data = Path(path).parent
@@ -292,7 +292,7 @@ def _check_groups(out: Iterable[SwitchRow], path: Path) -> None:
 
 
 def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = None) -> list[SwitchRow]:
-    """hartlib.railroad_facts.read_switch_rows, in named steps."""
+    """hartlib.layout.railroad_facts.read_switch_rows, in named steps."""
     _no_label_columns(path)
     leg_names = _LegNames(path, names)
     out: list[SwitchRow] = []

@@ -1,4 +1,4 @@
-"""hartlib.startup_logixng: the LogixNG that sets the virtual detectors and turnouts when the tables load, put into
+"""hartlib.layout.startup_logixng: the LogixNG that sets the virtual detectors and turnouts when the tables load, put into
 the template's LogixNG sections, and the templates it refuses."""
 
 from __future__ import annotations

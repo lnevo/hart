@@ -50,7 +50,7 @@ def _carries_dcc(r: Mapping[str, str]) -> bool:
 
 def comment_of(row: MasterRow | Mapping[str, str]) -> str:
     """The JMRI comment of a master row: jmri_comment, else wiring, with the DCC group put in as the JMRI comment has
-    it for a field turnout (hartlib.names.jmri_comment). The one place a reader gets a row's comment."""
+    it for a field turnout (hartlib.layout.names.jmri_comment). The one place a reader gets a row's comment."""
     r = row_cells(row)
     return r["jmri_comment"] or (names.jmri_comment(r["wiring"], r["dcc"]) if _carries_dcc(r) else r["wiring"])
 
@@ -65,7 +65,7 @@ def master_row(
     old: Mapping[str, str], writer: str, prior: Mapping[str, str] | None = None, description: str | None = None
 ) -> dict[str, str]:
     """The master row of an old-form device-map row with its `role` (the writer states what each row is: no role is
-    read off a name, hand-off row 8) and its `id` (hartlib.device_ids), which the old form does not hold. `prior` is the row it replaces, whose description a hand-kept row keeps.
+    read off a name, hand-off row 8) and its `id` (hartlib.layout.device_ids), which the old form does not hold. `prior` is the row it replaces, whose description a hand-kept row keeps.
     DevicesError on a layer a device map does not hold, a row with no role or one not in ROLES, or a comment that
     cannot be split back by device_map_row."""
     if not set(DEVICE_COLUMNS) <= set(old):
@@ -83,7 +83,7 @@ def master_row(
     r = dict.fromkeys(COLUMNS, "")
     r.update({c: str(old[c]) for c in _SHARED})
     r["role"] = role
-    r["id"] = str(old.get("id") or "")  # the writer's (hartlib.device_ids); a device map has no id column
+    r["id"] = str(old.get("id") or "")  # the writer's (hartlib.layout.device_ids); a device map has no id column
     r["assignment"] = assignment_of(old["jmri_name"])
     r["written_by"] = writer
     comment = old["comment"]
@@ -147,7 +147,7 @@ def _text(columns: Iterable[str], rows: Iterable[Mapping[str, str]], table: plac
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(columns), lineterminator="\n")
     w.writeheader()
-    w.writerows(table.with_ids(rows))  # cp cells as place ids (hartlib.places)
+    w.writerows(table.with_ids(rows))  # cp cells as place ids (hartlib.layout.places)
     return buf.getvalue()
 
 
@@ -213,12 +213,12 @@ def outputs_after_rows(
     form, written_by set to it), in place of the rows it holds (replace_rows on the merged view). The writer's rows
     go in with the field file's cells left empty (unmerge); every other writer's generated row is kept as written.
     Once the result has merged back, the write's new and gone IDs and its renames against the last generated file go
-    to `warn` (default: stderr; hartlib.device_changes, decisions 3, 5 and 6 of the naming-layers hand-off); a --check
+    to `warn` (default: stderr; hartlib.layout.device_changes, decisions 3, 5 and 6 of the naming-layers hand-off); a --check
     run, which writes nothing, passes device_changes.check_only(warn) to mark each line. The caller writes the texts (or compares
     them for --check); nothing is written here. DevicesError when the writer would touch a row it does not hold,
     override a field cell, drop an ID the field file holds owner's cells for (device_changes.stop lists it and the new
     IDs that may be its device's), or the result does not merge back to what the writer gave."""
-    from . import device_changes  # it reads hartlib.devices
+    from . import device_changes  # it reads hartlib.layout.devices
 
     out, changes = _after_rows(writer, new, files)
     if changes is not None:
@@ -230,7 +230,7 @@ def _after_rows(
     writer: str, new: Iterable[Mapping[str, str]], files: Files | None
 ) -> tuple[dict[Path, str], device_changes_mod.Changes | None]:
     """(outputs_after_rows' texts, the write's device_changes.Changes, None for a one-file copy), nothing said."""
-    from . import device_changes  # it reads hartlib.devices
+    from . import device_changes  # it reads hartlib.layout.devices
 
     f = files or Files.here()
     if f.field is None:  # a one-file copy: it holds every cell
@@ -265,7 +265,7 @@ def outputs_after(
     rows the device maps leave out). What a reader of the master sees for these rows is what the writer gave; DevicesError
     when it is not. `warn`: where the write's ID changes and renames go, once it has read back
     (outputs_after_rows)."""
-    from . import device_changes  # it reads hartlib.devices
+    from . import device_changes  # it reads hartlib.layout.devices
 
     f = files or Files.here()
     old_rows = list(old_rows)

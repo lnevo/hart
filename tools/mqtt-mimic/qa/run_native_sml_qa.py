@@ -7,7 +7,7 @@ Never publishes track/cmd/*. Captures retained baseline and restores it.
     python3 tools/mqtt-mimic/qa/run_native_sml_qa.py           run the steps (the broker and JMRI JSON)
     python3 tools/mqtt-mimic/qa/run_native_sml_qa.py --list    print the steps and their messages; publish nothing
 
-The steps are jmri/layouts/hart/data/native_sml_qa.csv, read through hartlib.sml_qa: each names the staging devices
+The steps are jmri/layouts/hart/data/native_sml_qa.csv, read through hartlib.control.sml_qa: each names the staging devices
 it drives by device ID, and their LCOS MQTT addresses and feedback sensors come from the device master.
 
 Live CATS ABS is HOLD_ONLY on the same JMRI masts (ADR-005 names).
@@ -63,7 +63,7 @@ HEAD_TOPICS = "track/signalhead/#"  # every signal head's appearance, read only
 
 class QAError(Exception):
     """The QA cannot start: a mosquitto client is missing, tables.xml has a head mast it cannot read, or the steps
-    file or a device it names is not in its shape (hartlib.sml_qa.QAError)."""
+    file or a device it names is not in its shape (hartlib.control.sml_qa.QAError)."""
 
 
 def client(name: str) -> str:
@@ -109,7 +109,7 @@ def pub(topic: str, payload: str) -> None:
 
 
 def load_steps(path: Path = sml_qa.PATH) -> tuple[tuple[sml_qa.Step, ...], dict[str, sml_qa.Drive]]:
-    """The steps (hartlib.sml_qa) and the devices they drive, by ID from the device master; QAError on a bad file,
+    """The steps (hartlib.control.sml_qa) and the devices they drive, by ID from the device master; QAError on a bad file,
     row or device."""
     try:
         steps = sml_qa.read(path)
@@ -159,7 +159,7 @@ def capture_baseline(topics: Sequence[str]) -> dict:
 
 
 def load_live_masts(path: Path = level_masts.PATH) -> set[str]:
-    """The live level's visible masts (head masts, IF$shsm): masts.csv's staging rows (hartlib.railroad
+    """The live level's visible masts (head masts, IF$shsm): masts.csv's staging rows (hartlib.layout.railroad
     STAGING_LEVEL, the level the QA runs on); the hidden virtual masts are left out."""
     live = (int(railroad.STAGING_LEVEL),)
     return {r["mast"] for r in level_masts.read(path, levels=live) if r["system_name"].startswith("IF$shsm:")}
@@ -170,7 +170,7 @@ LIVE_MASTS = load_live_masts()
 
 def load_mast_heads(tables: Path | None = None) -> dict[str, tuple[str, ...]]:
     """Mast userName -> head system names, from the IF$shsm mast system names in tables.xml. The main and upper
-    levels' masts on virtual heads (hartlib.level_masts) publish nothing until they are wired, so they are left out."""
+    levels' masts on virtual heads (hartlib.layout.level_masts) publish nothing until they are wired, so they are left out."""
     root = tables_mod.read(tables or TABLES)
     _comments, masts, bad = read_tables(root)
     if bad:

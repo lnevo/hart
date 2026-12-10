@@ -1,4 +1,4 @@
-"""hartlib.devices: the device master, its dictionary, the checks, the parts, unplaced devices and staging facts."""
+"""hartlib.layout.devices: the device master, its dictionary, the checks, the parts, unplaced devices and staging facts."""
 
 from __future__ import annotations
 

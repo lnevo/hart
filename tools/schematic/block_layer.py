@@ -9,7 +9,7 @@ What it makes, for each level drawn on a band:
   crossover's corners are device_map_schematic.xover_corners' (main and upper), not this module's; its node keeps
   "OS Switch <n>" here, as mast_plan reads it.
 - a block per track, named by name_tracks: the name store's name when it gives its strands one ("Track <name>";
-  hartlib.track_names, looked up by each strand's ID, store_names, never read off the drawing; a helix track its
+  hartlib.layout.track_names, looked up by each strand's ID, store_names, never read off the drawing; a helix track its
   "Track <plan name>" too, on every level, so each helix block is one block across levels), else
   plan_tracks.track_names' end-switch rule ("Track 107-109", "Track 3 Spur 1", "Track 107 Loop"). A balloon loop, or a
   track block_overrides.csv splits (kind split, the owner's choice: 227-241, Princess K-1 and K-2), is two blocks
@@ -42,7 +42,7 @@ tracks, a row of any level (1 staging, 2 main, 3 upper). Its kind split rows are
   layout block of its own (Layer.inside; the owner's: the halves of 35-39, for Mast 36RB's route to Mast 68),
   empty for the rule, a part that is a JMRI block of its own.
 - kind crossover_half: switch_a the crossover's number, switch_b the switch its half's leg A track runs to, `block`
-  the half's own OS block's ID (os:7:A-13C) and `parallel` its letter, 1 a or 2 b (hartlib.hand_lists). Both halves
+  the half's own OS block's ID (os:7:A-13C) and `parallel` its letter, 1 a or 2 b (hartlib.layout.hand_lists). Both halves
   of a crossover have a row, or neither. On main and upper a row is keyed by the plan letter of the half's switch
   instead (119A, 119B): switch_b empty, `parallel` 1 A or 2 B and `block` os:<n>:<letter> (os:119:A). Every single
   crossover on main and upper has both rows (the owner's rule: a crossover needs at least two blocks, wiki/pipelines/schematic-panels.md).

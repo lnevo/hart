@@ -39,11 +39,11 @@ A new check script today touches at least five places:
 
 These were measured, not guessed:
 
-- **The masts step's outputs.** `panel_stamps.py:99` declares `masts` writes `devices_generated.csv`, and so do `build_panels.sh:28` ("like device-map and masts it writes the device master") and the comment at `test_build_panels.py:84`. Since naming-layers step 12, `build_masts.py` only reads the device master: its docstring at `:12-14` says so, and `hartlib.devices.WRITERS` (`devices.py:81`) is `("build_device_map.py", "panel_items.json")`. The map has it right (a read edge). The extra output only widens the stamp key, so nothing breaks, but three copies are stale.
+- **The masts step's outputs.** `panel_stamps.py:99` declares `masts` writes `devices_generated.csv`, and so do `build_panels.sh:28` ("like device-map and masts it writes the device master") and the comment at `test_build_panels.py:84`. Since naming-layers step 12, `build_masts.py` only reads the device master: its docstring at `:12-14` says so, and `hartlib.layout.devices.WRITERS` (`devices.py:81`) is `("build_device_map.py", "panel_items.json")`. The map has it right (a read edge). The extra output only widens the stamp key, so nothing breaks, but three copies are stale.
 - **The check relation in the map.** The map has 28 edges touching `tools/check.sh`. Of the 35 `run` checks, 13 have no edge to `tools/check.sh` at all: `tables-browser`, `repo-guide`, `jmri-additions`, `layout-index`, `layout-docs`, `layout-index-cats`, `panel-contracts`, `digicon-disabled`, `parked`, `wiring-frozen`, `railroad-facts`, `devices` and `desks`. Another 11 have an edge labelled only "check", with no job name. Coverage passes anyway, because it only asks that the script be a node or in ALLOWED, not that the edge exist. Labels are inconsistent: "check check", "check docs-index", "docs-index --check".
 - **Panels guards have no map edges.** None of the five guards (`sml-current`, `signals-sync`, `device-master`, `approved-desks`, `approved-live`) has an out-edge. Their inputs show only as edges into the scripts, where they exist.
 - **Loose edge kinds.** Edges from a generator to code or a host script carry no `side`, so they read as content edges. Examples: `publish_draft.py -> hartlib/ops/map_revision.py` "revision/date", `panel_items.py -> build_layout_le.py` "placed items", `build_tables.py -> run_sml_discover.sh` "--discovery-base".
-- **Scripts the map does not draw.** `check_wiring_frozen.py` is run by check.sh but is in coverage's ALLOWED instead of the map (`pipeline_map_coverage.py:72`). `hartlib.railroad` and two other `-m` checks are covered by the folder node, not as checks.
+- **Scripts the map does not draw.** `check_wiring_frozen.py` is run by check.sh but is in coverage's ALLOWED instead of the map (`pipeline_map_coverage.py:72`). `hartlib.layout.railroad` and two other `-m` checks are covered by the folder node, not as checks.
 
 ### 1.3 Churn (last 14 days, no merges)
 
@@ -203,8 +203,8 @@ inputs = [
   { path = "jmri/layouts/hart/data/wiring.csv", label = "reads heads" },
   "jmri/layouts/hart/data/block_lengths.csv",
   "jmri/layouts/hart/data/schematic/interlockings.csv",
-  { path = "jmri/layouts/hart/data/schematic/block_overrides.csv", label = "via hartlib.hand_lists" },
-  { path = "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv", label = "via hartlib.hand_lists (mast_plan)" },
+  { path = "jmri/layouts/hart/data/schematic/block_overrides.csv", label = "via hartlib.layout.hand_lists" },
+  { path = "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv", label = "via hartlib.layout.hand_lists (mast_plan)" },
 ]
 outputs = ["jmri/layouts/hart/data/schematic/masts.csv"]
 ```
@@ -324,7 +324,7 @@ Order and parallel work:
   - In stage 4b, each check's `git` declaration replaces the blanket HEAD key. A check that reads git through a path the trace does not replay would be skipped wrongly; examples are `build_docs_index.py`'s newest-change order and `repo_guide_page.py`'s file lists. That is why 4b starts with HEAD on every check and removes it one check at a time.
 - **CI skip logic.** Today any `check.sh` edit forces a full CI run (`MACHINERY`). If `checks.toml` is machinery, every new check forces a full run, as now. If it is not, the per-entry key above must be right. Add `tools/pipeline/manifest.py` to `MACHINERY` either way. Renamed jobs have no main stamp and run, which is safe.
 - **A runner that silently runs nothing.** If the loader fails or returns no lines, check.sh could print ALL PASSED with zero checks. Stage 2 must fail on a load error and on an empty list, with tests. The same applies to build_panels.sh in stage 5.
-- **Map clutter or loss in the conversion.** Today's edges carry hand labels ("via hartlib.railroad") and some semantic edges with no `side`. The one-shot conversion must keep every label, and a test must show the converted lane equals the hand one before the hand entries are removed. Reads made through hartlib may grow `inputs` beyond what the map draws today; `quiet_inputs` keeps those off the drawing.
+- **Map clutter or loss in the conversion.** Today's edges carry hand labels ("via hartlib.layout.railroad") and some semantic edges with no `side`. The one-shot conversion must keep every label, and a test must show the converted lane equals the hand one before the hand entries are removed. Reads made through hartlib may grow `inputs` beyond what the map draws today; `quiet_inputs` keeps those off the drawing.
 - **Node order.** The page breaks cycles in node order. Generated nodes must be placed where the hand ones were (as agent-docs does), or the drawn map widens. ADR-036 may make this moot for the committed pages.
 - **Two writers of the JSON.** Agent-docs and manifest lanes both regenerate it. Both run in one `regenerate()`, so `--check` and the merge driver keep working.
 - **Python version on WSL.** Covered by stage 0.

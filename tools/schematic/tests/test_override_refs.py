@@ -78,7 +78,7 @@ class Refs(unittest.TestCase):
             self.assertEqual([s for s in strings(prefs) if PART_REF.fullmatch(s)], [], name)
 
     def test_the_name_edit_names_plan_junctions(self):
-        """The `name` edit is the name store's (hartlib.track_names), made when the view is: each track by the ids of
+        """The `name` edit is the name store's (hartlib.layout.track_names), made when the view is: each track by the ids of
         the plan junctions at its ends, so a crossover's halves (23, 35, 7) need no number@neighbour ref, and a
         hand file never holds one."""
         nodes = json.loads((pd.GRAPHS / "staging.json").read_text())["nodes"]

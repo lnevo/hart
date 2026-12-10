@@ -11,15 +11,13 @@ from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications")
 
-import hartlib.operations  # noqa: E402
 import operator_sheet_data  # noqa: E402
 from drift_kinds import loco  # noqa: E402
 from hartlib.ops import operations  # noqa: E402
 
 
 class OpsLibraryCallersTest(unittest.TestCase):
-    def test_the_old_name_is_the_subpackage_module(self) -> None:
-        self.assertIs(hartlib.operations, operations)
+    def test_the_library_is_the_subpackage_module(self) -> None:
         self.assertEqual(operations.__name__, "hartlib.ops.operations")
 
     def test_loco_drift_reads_the_loco_master_and_engine_roster_through_operations(self) -> None:

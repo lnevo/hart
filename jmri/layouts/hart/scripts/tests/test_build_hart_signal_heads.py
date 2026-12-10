@@ -2,7 +2,7 @@
 
 The script (wiki/pipelines/wiring-docs.md) rewrites signal_head_plan.csv from wiring.csv's wired heads, and the
 CATS desk build
-(hartlib.cats.mast_templates) reads PHYSIGNAL from signal_head_plan.csv. A builder list that drifts from
+(hartlib.layout.cats.mast_templates) reads PHYSIGNAL from signal_head_plan.csv. A builder list that drifts from
 that file silently undoes field changes on the next run.
 """
 

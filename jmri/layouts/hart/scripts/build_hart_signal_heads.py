@@ -54,7 +54,7 @@ Lamp = Literal["R", "Y", "G"]
 
 # Wired heads only (ADR-024): every other staging mast stands on internal heads (IH:HART:C1:<mast>, masts.csv)
 # until it is wired. The wired heads, their nodes and ports, are jmri/layouts/hart/data/wiring.csv's head rows
-# (hartlib.wiring, the physical wiring source); add a head's row there when it is wired. A mast with fewer
+# (hartlib.layout.wiring, the physical wiring source); add a head's row there when it is wired. A mast with fewer
 # wired heads than its mast rule gives it uses only the wired ones here; the planned heads stay the mast rule's.
 # One 3-pin STOP/APPROACH/CLEAR object per physical disc. A 2-head mast owns
 # 6 consecutive pins on one board (T then B). Packed = radio*100 + UID.
@@ -112,7 +112,7 @@ class PlanRow(TypedDict):
 
 
 def heads_3pin(path: Path | None = None) -> list[WiredHead]:
-    """Each wired head of wiring.csv `path` (hartlib.wiring.digicon_rows), in the order of its first lamp row.
+    """Each wired head of wiring.csv `path` (hartlib.layout.wiring.digicon_rows), in the order of its first lamp row.
     HeadPlanError on a head without exactly one R, one Y and one G lamp, or with a disc other than T, B or S."""
     pins: dict[int, dict[str, dict[str, str]]] = {}
     for r in wiring.digicon_rows(path):

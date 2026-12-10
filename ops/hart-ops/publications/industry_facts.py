@@ -17,8 +17,8 @@ serves it and its operating note. Everything else the spot sheet and the operato
 An industry's locations are the ones whose STS remarks are its name (industries.csv), off the Staging tracks. The commodity names are
 STS's own (description), from the snapshot's commodities.json, since STS's commodities have no master in the repo.
 
-The masters come through hartlib.operations, but spot_assignments.csv, which has no hartlib reader yet. Standard
-library and hartlib only: crew_master imports this module, and hartlib.map_revision imports crew_master; importing it
+The masters come through hartlib.ops.operations, but spot_assignments.csv, which has no hartlib reader yet. Standard
+library and hartlib only: crew_master imports this module, and hartlib.ops.map_revision imports crew_master; importing it
 puts this checkout's tools/hartlib/src on sys.path.
 """
 

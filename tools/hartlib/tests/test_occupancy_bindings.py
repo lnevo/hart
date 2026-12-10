@@ -1,4 +1,4 @@
-"""hartlib.occupancy_bindings (ADR-039 lane L12): the blocks the CATS desks bind come from the cats_discipline cells of
+"""hartlib.layout.occupancy_bindings (ADR-039 lane L12): the blocks the CATS desks bind come from the cats_discipline cells of
 devices_field.csv, reach the CATS desk builder (digicon_lib.load_disciplines), and a bad cell fails both the master's
 check and the sidecar check."""
 

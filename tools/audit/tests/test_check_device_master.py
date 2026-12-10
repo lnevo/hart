@@ -153,7 +153,7 @@ class RowRules(Master):
                 )
 
     def test_a_field_row_names_all_three(self):
-        """hartlib.devices.check_rows holds it on every load, so a row that reaches row_problems already has all three."""
+        """hartlib.layout.devices.check_rows holds it on every load, so a row that reaches row_problems already has all three."""
         for col, why in (
             ("user_name", "user_name is empty"),
             ("system_name", "a field device needs a system_name"),

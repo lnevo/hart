@@ -121,7 +121,7 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
 
 def road_problems(cars: list[operations.Car], roads: operations.Roads) -> list[str]:
     """Ruling 15 of the data review: a roster car's roster_road is roads.csv's road for its painted reporting_marks
-    (hartlib.operations.road_mismatches; read_cars stops on a roster_id on two rows or without its roster_road)."""
+    (hartlib.ops.operations.road_mismatches; read_cars stops on a roster_id on two rows or without its roster_road)."""
     off = {c.roster_id: c for c in operations.road_mismatches(cars, roads)}
     problems = [
         f"car master row {rid}: roster_road {c.roster_road!r} for marks {c.reporting_marks!r}; roads.csv: "

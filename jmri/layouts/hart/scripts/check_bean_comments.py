@@ -51,7 +51,7 @@ from bean_comment_format import (  # noqa: E402,F401
     set_user_name,
 )
 
-WIRING = paths.WIRING  # wiring.csv: the wired heads (hartlib.wiring.digicon_rows)
+WIRING = paths.WIRING  # wiring.csv: the wired heads (hartlib.layout.wiring.digicon_rows)
 SIGNAL_HEAD_PLAN = paths.SIGNAL_HEAD_PLAN
 TABLES = paths.TABLES_XML
 
@@ -565,7 +565,7 @@ def ctc_comment(system_name: str) -> str | None:
 
 
 def load_device_map_comments() -> tuple[dict[str, str], dict[tuple[str, str], str]]:
-    """The JMRI comments of staging's rows of the device master (hartlib.devices.comment_of), by the LCOS or LCC system names
+    """The JMRI comments of staging's rows of the device master (hartlib.layout.devices.comment_of), by the LCOS or LCC system names
     in their system_name and by (bean kind, user name)."""
     path = DEVICES
     by_sys: dict[str, str] = {}

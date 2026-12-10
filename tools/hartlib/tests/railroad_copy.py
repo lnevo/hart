@@ -9,7 +9,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import block_lengths, layer_files, railroad as R, track_names  # noqa: E402
 from hartlib.layout import devices as _devices  # noqa: E402
-from master_edit import add  # noqa: E402  the master is changed through hartlib.devices
+from master_edit import add  # noqa: E402  the master is changed through hartlib.layout.devices
 
 REPO = R.Sources.under()
 DATA_FILES = ("switches", "devices", "interlockings", "lcos_nodes", "plan_overrides", "block_lengths", "masts")

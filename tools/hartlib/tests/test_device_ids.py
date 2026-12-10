@@ -1,4 +1,4 @@
-"""hartlib.device_ids: the ID grammar (ADR-033), and the committed device master's ids: every row with a level has
+"""hartlib.layout.device_ids: the ID grammar (ADR-033), and the committed device master's ids: every row with a level has
 one, unique on its level, and no block or mast id carries the device's user name."""
 
 from __future__ import annotations
@@ -122,7 +122,7 @@ class TheChecks(unittest.TestCase):
         )
 
     def test_a_field_row_may_hold_its_id(self):
-        """The key the owner's track name is kept by (hartlib.track_names); merge holds it to the generated id."""
+        """The key the owner's track name is kept by (hartlib.layout.track_names); merge holds it to the generated id."""
         from test_devices import blank
 
         D.check_field([blank(level="1", layer="block", user_name="Track S-1", id="block:17C-29C")])

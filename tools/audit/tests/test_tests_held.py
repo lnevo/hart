@@ -73,9 +73,9 @@ class FewerTestsTests(unittest.TestCase):
 
 class ReviewRoundTests(unittest.TestCase):
     def test_a_module_reached_by_from_package_import_is_tested(self) -> None:
-        test = "from hartlib import level_masts\n"
-        now = {"tools/hartlib/src/hartlib/level_masts.py": "x = 1\n", "tools/tests/test_m.py": test}
-        self.assertEqual(th.untested(now, ["tools/hartlib/src/hartlib/level_masts.py"]), [])
+        test = "from hartlib.layout import level_masts\n"
+        now = {"tools/hartlib/src/hartlib/layout/level_masts.py": "x = 1\n", "tools/tests/test_m.py": test}
+        self.assertEqual(th.untested(now, ["tools/hartlib/src/hartlib/layout/level_masts.py"]), [])
 
     def test_a_package_init_is_tested_when_its_package_is_imported(self) -> None:
         now = {"tools/hartlib/src/hartlib/__init__.py": "", "tools/tests/test_m.py": "import hartlib.root\n"}

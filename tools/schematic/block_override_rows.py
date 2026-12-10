@@ -1,4 +1,4 @@
-"""block_overrides.csv for the schematic builders: its rows (hartlib.hand_lists.read_block_overrides, the file's one
+"""block_overrides.csv for the schematic builders: its rows (hartlib.layout.hand_lists.read_block_overrides, the file's one
 reader, which has the kinds and row shapes), the OS block names it gives, the track each row names and the owner's
 block splits.
 
@@ -26,7 +26,7 @@ OverrideRow = dict[str, Any]  # one checked row of block_overrides.csv, as hand_
 
 
 def read_block_overrides(path: Path, kinds: tuple[str, ...] = OVERRIDE_KINDS) -> list[OverrideRow]:
-    """hartlib.hand_lists.read_block_overrides (its text has the kinds and rows), its HandListError a MapError."""
+    """hartlib.layout.hand_lists.read_block_overrides (its text has the kinds and rows), its HandListError a MapError."""
     try:
         return hand_lists.read_block_overrides(path, kinds)
     except hand_lists.HandListError as exc:
@@ -39,7 +39,7 @@ def os_block_name(
     halves: Mapping[tuple[str, str, str], str],
     names: Mapping[tuple[str, str], str] | None = None,
 ) -> str:
-    """hartlib.hand_lists.os_block_name, its HandListError a MapError."""
+    """hartlib.layout.hand_lists.os_block_name, its HandListError a MapError."""
     try:
         return hand_lists.os_block_name(level, ident, halves, names)
     except hand_lists.HandListError as exc:
