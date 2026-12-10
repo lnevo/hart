@@ -147,13 +147,15 @@ def ignored_files(tree_path: str) -> list[str]:
 
 
 def ignored_why(path: str) -> str | None:
-    # why: a git failure keeps the worktree; a missing folder holds nothing to lose
+    # why: a git or folder read failure keeps the worktree; a missing folder holds nothing to lose
     if not os.path.isdir(path):
         return None
     try:
         found = ignored_files(path)
     except GitCommandError as err:
         return f"git could not list its ignored files: {err}"
+    except OSError as err:  # why: unsaved() lists .claude/progress/, which may be unreadable or gone mid-sweep
+        return f"its ignored files could not be read: {err}"
     if not found:
         return None
     more = f" and {len(found) - 5} more" if len(found) > 5 else ""
