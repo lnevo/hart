@@ -72,5 +72,32 @@ class PolicyTest(unittest.TestCase):
         self.assertRegex(out.getvalue(), r"^FAIL git ls-files -ci --exclude-standard failed in .*not a git repository")
 
 
+class PreCommitHookTest(unittest.TestCase):
+    def run_hook(self, folders: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            top = Path(tmp)
+            for code, folder in enumerate(folders, start=3):
+                (top / folder).mkdir(parents=True)
+                (top / folder / "check_tracked_policy.py").write_text(
+                    f"import sys\nprint({folder!r})\nsys.exit({code})\n", encoding="utf-8"
+                )
+            return subprocess.run(
+                ["bash", str(ROOT / ".githooks/pre-commit")], cwd=top, capture_output=True, text=True, timeout=30
+            )
+
+    def test_the_factory_check_runs_first_and_its_exit_is_the_hooks(self) -> None:
+        done = self.run_hook(("factory/audit", "tools/audit"))
+        self.assertEqual((done.returncode, done.stdout.strip()), (3, "factory/audit"))
+
+    def test_a_branch_from_before_the_move_runs_its_tools_audit_check(self) -> None:
+        done = self.run_hook(("tools/audit",))
+        self.assertEqual((done.returncode, done.stdout.strip()), (3, "tools/audit"))
+
+    def test_with_no_check_the_commit_is_refused(self) -> None:
+        done = self.run_hook(())
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("the commit is refused", done.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
