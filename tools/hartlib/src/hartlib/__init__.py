@@ -81,7 +81,7 @@ MOVED = {
 }
 
 # why: hartlib.paths was split by owner (D12); its old name serves each name from the module that now holds it,
-# read-only: a patch of the old name reaches no caller, so patch the owner module
+# why: the old name is read-only: a patch of it reaches no caller, so patch the owner module
 SPLIT = {
     "hartlib.paths": {
         "hartlib.core.paths": ("REPO_ROOT", "main_checkout", "cache_dir", "rel"),
