@@ -215,10 +215,10 @@ tables-pull-pi:  ## Keep a Pi PanelPro Store in media/pulled-stores in the main 
 	./jmri/scripts/pull_tables_pi.sh
 
 ops-pull:  ## Bring Pi Operations Pro session state into the repo
-	./tools/ops/pull_ops.sh
+	./ops/hart-ops/bin/pull_ops.sh
 
 roster-pull:  ## Bring the Pi's DecoderPro roster into the repo master (jmri/layouts/hart/roster)
-	./tools/ops/pull_roster.sh
+	./ops/hart-ops/bin/pull_roster.sh
 
 sts-pull:  ## Copy the live STS backups and a database dump off the Pi
 	./tools/hosts/pi_sts_pull_backups.sh
@@ -236,7 +236,7 @@ drift:  ## The masters (locos, cars, trains, industries, spots, STS masters) aga
 	@$(if $(filter 1 yes true,$(LIVE)),STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" )ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/drift.py $(if $(filter 1 yes true,$(LIVE)),--live) $(if $(value JSON),--json $(call whois_quote,$(value JSON))) $(if $(ALL),--all)
 
 publications:  ## Regenerate docs/ops from hart-ops
-	./tools/ops/rebuild_publications.sh
+	./ops/hart-ops/bin/rebuild_publications.sh
 
 waybills:  ## Waybills to print for the session: open STS car orders (Pi) less the pairs on hand, as HART-CCWB-001 labels (ARGS="--list-only", "--record", "--session N")
 	ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py --to-print $(ARGS)

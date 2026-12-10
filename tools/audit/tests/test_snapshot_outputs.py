@@ -210,7 +210,7 @@ class OutputListTest(unittest.TestCase):
     def test_publications_come_from_the_copys_own_map(self) -> None:
         graph = {
             "nodes": [
-                {"id": "w", "kind": "generator", "path": "tools/ops/rebuild_publications.sh"},
+                {"id": "w", "kind": "generator", "path": "ops/hart-ops/bin/rebuild_publications.sh"},
                 {"id": "o", "kind": "output", "path": "docs/only-in-this-copy"},
             ],
             "edges": [{"from": "w", "to": "o"}],

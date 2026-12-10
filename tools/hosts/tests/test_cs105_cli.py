@@ -1,4 +1,4 @@
-"""tools/ops/cs105.sh sends each subcommand to its drop, and consist is refused while the operating flag is set.
+"""ops/hart-ops/bin/cs105.sh sends each subcommand to its drop, and consist is refused while the operating flag is set.
 
 Stub `ssh` and `scp` on PATH stand in for the Pi: ssh answers the watcher's files from a scratch folder and scp keeps
 the dropped script there, so nothing here touches the network or the CS-105."""
@@ -18,7 +18,7 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-CLI = ROOT / "tools/ops/cs105.sh"
+CLI = ROOT / "ops/hart-ops/bin/cs105.sh"
 CONSIST = ROOT / "jmri/layouts/hart/scripts/cs105_consist.py"
 REBOOT = ROOT / "jmri/layouts/hart/scripts/cs105_reboot.py"
 ROSTER = ROOT / "external/jmri-cs105-roster-sync/cs105_roster_sync.py"

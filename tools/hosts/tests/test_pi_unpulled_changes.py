@@ -133,11 +133,11 @@ class CheckTest(Fixture):
 
 
 class PullOpsMarkTest(Fixture):
-    """tools/ops/pull_ops.sh --no-mark copies the files and leaves the Pi unmarked; without it the Pi is marked."""
+    """ops/hart-ops/bin/pull_ops.sh --no-mark copies the files and leaves the Pi unmarked; without it the Pi is marked."""
 
     def run_pull(self, *flags: str) -> list[str]:
         tree = self.tmp / "tree"
-        for rel in ("tools/ops/pull_ops.sh", "tools/env/load_env.sh", "tools/env/defaults.env"):
+        for rel in ("ops/hart-ops/bin/pull_ops.sh", "tools/env/load_env.sh", "tools/env/defaults.env"):
             dest = tree / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, dest)
@@ -162,7 +162,7 @@ class PullOpsMarkTest(Fixture):
             HART_PI_USERFILES=str(self.uf),
         )
         done = subprocess.run(
-            ["bash", str(tree / "tools/ops/pull_ops.sh"), *flags], env=env, capture_output=True, text=True
+            ["bash", str(tree / "ops/hart-ops/bin/pull_ops.sh"), *flags], env=env, capture_output=True, text=True
         )
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertTrue((dest / "OperationsCarRoster.xml").exists())

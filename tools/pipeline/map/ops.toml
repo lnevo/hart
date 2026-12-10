@@ -26,7 +26,7 @@ status = "live"
 path = "external/jmri-cs105-roster-sync"
 desc = "Public submodule holding cs105_roster_sync.py, the generic roster to CS-105 script."
 links = [
-  { to = "tools/ops/cs105.sh", label = "script" },
+  { to = "ops/hart-ops/bin/cs105.sh", label = "script" },
 ]
 
 [[node]]
@@ -200,7 +200,7 @@ status = "live"
 path = "jmri/layouts/hart/data/new_locos.json"
 desc = "List of locos to create in DecoderPro, written by bin/cars locos publish."
 links = [
-  { to = "tools/ops/loco_roster_import.sh" },
+  { to = "ops/hart-ops/bin/loco_roster_import.sh" },
 ]
 
 [[node]]
@@ -264,7 +264,7 @@ status = "live"
 path = "jmri/layouts/hart/scripts/loco_roster_import.py"
 desc = "JMRI-side Jython creating roster entries with photo and icon; run via loco_roster_import.sh."
 links = [
-  { to = "tools/ops/loco_roster_import.sh" },
+  { to = "ops/hart-ops/bin/loco_roster_import.sh" },
 ]
 
 [[node]]
@@ -818,7 +818,7 @@ path = "ops/hart-ops/publications"
 desc = "Rebuild scripts for EQ-01, DS-01, YM-01, CI, SM, HB-01 plus update_tt23_station_map.py and hart_pub_helpers; the crew, YM, DS and EQ-01 text comes from the crew master through crew_master.py."
 links = [
   { to = "docs/ops", label = "rebuild_*.py" },
-  { to = "tools/ops/rebuild_publications.sh" },
+  { to = "ops/hart-ops/bin/rebuild_publications.sh" },
 ]
 
 [[node]]
@@ -829,7 +829,7 @@ status = "live"
 path = "ops/hart-ops/publications/assets"
 desc = "Station-map and dispatcher-panel PNGs mapped into assets/layout and assets/maps via published-files.json."
 links = [
-  { to = "tools/ops/rebuild_publications.sh" },
+  { to = "ops/hart-ops/bin/rebuild_publications.sh" },
   { to = "www/scripts/published-files.json", label = "mapped sources" },
 ]
 
@@ -906,11 +906,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/ops/cs105.sh"
+id = "ops/hart-ops/bin/cs105.sh"
 label = "cs105.sh {reboot,consist,roster-sync}"
 kind = "generator"
 status = "live"
-path = "tools/ops/cs105.sh"
+path = "ops/hart-ops/bin/cs105.sh"
 desc = "Drops a Jython script into the Pi's JMRI to restart the CS-105, attach, detach or query an LCC consist (refused while operating), or sync the roster into CS-105 train entries."
 links = [
   { to = "ext:cs105", label = "via Pi JMRI" },
@@ -919,33 +919,33 @@ links = [
 ]
 
 [[node]]
-id = "tools/ops/loco_roster_import.sh"
+id = "ops/hart-ops/bin/loco_roster_import.sh"
 label = "loco_roster_import.sh"
 kind = "generator"
 status = "live"
-path = "tools/ops/loco_roster_import.sh"
+path = "ops/hart-ops/bin/loco_roster_import.sh"
 desc = "Embeds new_locos.json in loco_roster_import.py, drops via jmri_cmd_watcher to Pi JMRI; plan then --apply creates DecoderPro entries."
 links = [
   { to = "ext:decoderpro-roster", label = "via jmri_cmd_watcher" },
 ]
 
 [[node]]
-id = "tools/ops/pull_ops.sh"
+id = "ops/hart-ops/bin/pull_ops.sh"
 label = "pull_ops.sh (make ops-pull)"
 kind = "generator"
 status = "live"
-path = "tools/ops/pull_ops.sh"
+path = "ops/hart-ops/bin/pull_ops.sh"
 desc = "Quits-checked scp of the Pi's six Operations files into repo; writes .deployed.sha256 on the Pi."
 links = [
   { to = "jmri/layouts/hart/operations", label = "overwrites repo copy" },
 ]
 
 [[node]]
-id = "tools/ops/setup_car_cards_workspace.sh"
+id = "ops/hart-ops/bin/setup_car_cards_workspace.sh"
 label = "setup_car_cards_workspace.sh"
 kind = "generator"
 status = "live"
-path = "tools/ops/setup_car_cards_workspace.sh"
+path = "ops/hart-ops/bin/setup_car_cards_workspace.sh"
 desc = "Creates symlinks and empty dirs for the car-cards workspace (incoming, CarImages, OcrZoom, Final)."
 links = [
   { to = "ops/car-cards/data", label = "symlinks" },
@@ -1051,7 +1051,7 @@ label = "cs105_consist.py"
 kind = "generator"
 status = "live"
 path = "jmri/layouts/hart/scripts/cs105_consist.py"
-desc = "Jython on the Pi: query, attach or detach an LCC consist on the CS-105; dropped by tools/ops/cs105.sh consist, refused while operating."
+desc = "Jython on the Pi: query, attach or detach an LCC consist on the CS-105; dropped by ops/hart-ops/bin/cs105.sh consist, refused while operating."
 links = [
   { to = "jmri/layouts/hart/scripts/speedmatch/speedmatch.py", label = "packed for pom" },
   { to = "ext:cs105", label = "LCC consist" },
@@ -1063,7 +1063,7 @@ label = "cs105_reboot.py"
 kind = "generator"
 status = "live"
 path = "jmri/layouts/hart/scripts/cs105_reboot.py"
-desc = "Jython on the Pi: restarts the CS-105 over LCC and lists the nodes that come back; dropped by tools/ops/cs105.sh reboot."
+desc = "Jython on the Pi: restarts the CS-105 over LCC and lists the nodes that come back; dropped by ops/hart-ops/bin/cs105.sh reboot."
 links = [
   { to = "ext:cs105", label = "LCC reboot" },
 ]
@@ -1105,11 +1105,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/ops/pull_roster.sh"
+id = "ops/hart-ops/bin/pull_roster.sh"
 label = "pull_roster.sh"
 kind = "generator"
 status = "live"
-path = "tools/ops/pull_roster.sh"
+path = "ops/hart-ops/bin/pull_roster.sh"
 desc = "make roster-pull: copies the Pi's roster.xml and the files it names into the repo master (read-only on the Pi), then fills locos.csv's addresses (check_roster.py --write)."
 links = [
   { to = "jmri/layouts/hart/roster", label = "overwrites repo copy" },
@@ -1126,7 +1126,7 @@ desc = "The one DecoderPro roster hash: roster.xml and the files it names. The g
 links = [
   { to = "tools/hosts/pi/unpulled_changes.sh", label = "roster hash" },
   { to = "tools/hosts/pi/install_roster.sh", label = "roster hash" },
-  { to = "tools/ops/pull_roster.sh", label = "roster hash" },
+  { to = "ops/hart-ops/bin/pull_roster.sh", label = "roster hash" },
 ]
 
 [[node]]

@@ -4,7 +4,7 @@ Raw photos → crop → OCR → car records → printed cards. The day-to-day to
 
 ## Workspace layout
 
-After `bash tools/ops/setup_car_cards_workspace.sh`:
+After `bash ops/hart-ops/bin/setup_car_cards_workspace.sh`:
 
 ```text
 ops/car-cards/
@@ -29,7 +29,7 @@ ops/hart-ops/bin/cars cards           # print cards for queued cars and locos
 
 ## Environment
 
-`tools/env/load_env.sh` sets `HART_CAR_CARDS_ROOT` (`ops/car-cards`) and `HART_CAR_IMAGES_FINAL` (`ops/car-cards/car-images/CarImagesFinal`); override them in `tools/env/hart.env`. [`tools/ops/setup_car_cards_workspace.sh`](../../../tools/ops/setup_car_cards_workspace.sh) creates the folders and links above.
+`tools/env/load_env.sh` sets `HART_CAR_CARDS_ROOT` (`ops/car-cards`) and `HART_CAR_IMAGES_FINAL` (`ops/car-cards/car-images/CarImagesFinal`); override them in `tools/env/hart.env`. [`ops/hart-ops/bin/setup_car_cards_workspace.sh`](../../../ops/hart-ops/bin/setup_car_cards_workspace.sh) creates the folders and links above.
 
 ## STS photos
 

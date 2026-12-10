@@ -29,9 +29,9 @@ reusable_ops_pull_worktree() {
 
 # autopull_pi_changes UNPULLED: save what check_pi_unpulled found, then stop (T9a). The same scripts a person runs:
 # jmri/scripts/pull_tables_pi.sh keeps a Store in the pulled folder with its base (PanelPro may stay up for it);
-# tools/ops/pull_ops.sh --no-mark writes the Operations files into the checkout it runs from and leaves the Pi
+# ops/hart-ops/bin/pull_ops.sh --no-mark writes the Operations files into the checkout it runs from and leaves the Pi
 # unmarked, so the session counts as pulled only once the repo holds it (check_pi_unpulled compares the Pi's files
-# with this checkout's; a deploy before the merge stops again); tools/ops/pull_roster.sh does the same for the
+# with this checkout's; a deploy before the merge stops again); ops/hart-ops/bin/pull_roster.sh does the same for the
 # DecoderPro roster (it never writes on the Pi). From the main checkout (which stays clean for deploys) both run in
 # one worktree: an existing ops-pull-* one is reused, else a new one (make wt TOPIC=ops-pull-<stamp>).
 # The Operations pull needs JMRI closed: PanelPro is quit first with pi_quit_panelpro.sh --for-deploy, and pi_stop's
@@ -128,7 +128,11 @@ autopull_pi_changes() {
     if ! bash "${HART_AUTOPULL_QUIT:-$ROOT/tools/hosts/pi_quit_panelpro.sh}" --for-deploy; then
       failed+="could not quit PanelPro on the Pi (tools/hosts/pi_quit_panelpro.sh --for-deploy), so the Operations pull failed and nothing was kept for the Operations files"$'\n'
     elif autopull_target Operations; then
-      if out="$(cd "$AUTOPULL_TARGET" && bash "${HART_AUTOPULL_OPS:-$AUTOPULL_TARGET/tools/ops/pull_ops.sh}" --no-mark 2>&1)"; then
+      if [[ -z "${HART_AUTOPULL_OPS:-}" && ! -f "$AUTOPULL_TARGET/ops/hart-ops/bin/pull_ops.sh" ]]; then
+        failed+="the worktree $AUTOPULL_TARGET is from before the Ops scripts moved (no ops/hart-ops/bin/pull_ops.sh); nothing was kept for the Operations files: merge main into it or remove it, then deploy"
+        autopull_drop_new_worktree jmri/layouts/hart/operations
+        failed+=$'\n'
+      elif out="$(cd "$AUTOPULL_TARGET" && bash "${HART_AUTOPULL_OPS:-$AUTOPULL_TARGET/ops/hart-ops/bin/pull_ops.sh}" --no-mark 2>&1)"; then
         echo "$out"
         kept+="brought the Pi's Operations session into $AUTOPULL_TARGET/jmri/layouts/hart/operations; review, commit and merge it, then deploy from the updated main (the Pi counts as pulled only once the repo holds these files)"$'\n'
       else
@@ -140,18 +144,18 @@ autopull_pi_changes() {
     fi
   fi
   if grep -qx roster <<<"$unpulled"; then
-    # a reused ops-pull-* worktree from before the roster master has no pull_roster.sh: say so, not "exit 127"
+    # a reused ops-pull-* worktree from before the roster master or the W4 move has no ops/hart-ops/bin/pull_roster.sh: say so, not "exit 127"
     if ! autopull_target roster; then
       :   # autopull_target said why in failed
-    elif [[ -z "${HART_AUTOPULL_ROSTER:-}" && ! -f "$AUTOPULL_TARGET/tools/ops/pull_roster.sh" ]]; then
-      failed+="the worktree $AUTOPULL_TARGET is from before the roster pull (no tools/ops/pull_roster.sh); nothing was kept for the DecoderPro roster: merge main into it or remove it, then deploy"$'\n'
+    elif [[ -z "${HART_AUTOPULL_ROSTER:-}" && ! -f "$AUTOPULL_TARGET/ops/hart-ops/bin/pull_roster.sh" ]]; then
+      failed+="the worktree $AUTOPULL_TARGET is from before the roster pull (no ops/hart-ops/bin/pull_roster.sh); nothing was kept for the DecoderPro roster: merge main into it or remove it, then deploy"$'\n'
     else
       rc=0
-      out="$(cd "$AUTOPULL_TARGET" && HART_AUTOPULL_FROM_MAIN=0 bash "${HART_AUTOPULL_ROSTER:-$AUTOPULL_TARGET/tools/ops/pull_roster.sh}" 2>&1)" || rc=$?
+      out="$(cd "$AUTOPULL_TARGET" && HART_AUTOPULL_FROM_MAIN=0 bash "${HART_AUTOPULL_ROSTER:-$AUTOPULL_TARGET/ops/hart-ops/bin/pull_roster.sh}" 2>&1)" || rc=$?
       if [[ "$rc" -eq 0 || "$rc" -eq 3 ]]; then
         echo "$out"
         kept+="brought the Pi's DecoderPro roster into $AUTOPULL_TARGET/jmri/layouts/hart/roster; review, commit and merge it, then deploy from the updated main (the Pi counts as pulled only once the repo holds it)"$'\n'
-        # 3: pulled, but tools/ops/check_roster.py found a problem (a new loco locos.csv lacks): fix it before the commit
+        # 3: pulled, but ops/hart-ops/bin/check_roster.py found a problem (a new loco locos.csv lacks): fix it before the commit
         [[ "$rc" -eq 0 ]] || kept+="the roster pull's check_roster.py found problems (see above): fix locos.csv in $AUTOPULL_TARGET before the commit"$'\n'
       else
         echo "$out" >&2

@@ -9,7 +9,7 @@
 Each value is "on", "off" or "unknown". Read-only throughout: no MQTT message is sent and nothing on the Pi changes.
 Bridge, MQTT and CS come from one ssh call per build (HART_PI_SSH from tools/env/load_env.sh, BatchMode): systemctl
 and ss read locally on the Pi, and the ping goes through JMRI's command channel (/tmp/jmri_cmd.py, the one
-tools/ops/cs105.sh uses), skipped when another command is waiting there. Its answer carries a token, so another
+ops/hart-ops/bin/cs105.sh uses), skipped when another command is waiting there. Its answer carries a token, so another
 command's result is never taken for it. LCOS comes from JMRI's JSON server, found in the panel lamp list
 (hartlib.layout.hand_lists.read_panel_lamps) by user name, at the Pi's address from the network data.
 """

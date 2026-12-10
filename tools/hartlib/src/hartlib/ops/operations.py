@@ -625,7 +625,7 @@ class Loco:
     """A row of the loco master locos.csv. Every cell stays text as the file gives it (NWR 06 keeps its zero, a
     length of 59 stays 59): the card pipeline writes the rows back."""
 
-    roster_id: str  # road_name, a space, road_number (CSX 2121); tools/ops/check_locos.py checks the form
+    roster_id: str  # road_name, a space, road_number (CSX 2121); ops/hart-ops/bin/check_locos.py checks the form
     road_name: str
     road_number: str
     dcc_address: str  # whole, or ""

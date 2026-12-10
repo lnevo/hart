@@ -478,6 +478,15 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assertIn(f"into {old}/jmri/layouts/hart/operations", done.stderr)
         self.assert_nothing_shipped(done)
 
+    def test_a_reused_worktree_without_the_moved_ops_pull_says_so(self) -> None:
+        self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
+        del self.env["HART_AUTOPULL_OPS"]
+        self.unpulled("ops")
+        done = self.deploy("--pi")
+        self.assertIn("(no ops/hart-ops/bin/pull_ops.sh); nothing was kept for the Operations files", done.stderr)
+        self.assertNotIn("brought the Pi's Operations session", done.stderr)
+        self.assert_nothing_shipped(done)
+
     def test_a_plain_folder_named_like_one_is_not_reused(self) -> None:
         self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
         self.env["HART_AUTOPULL_WT_REPO"] = str(throwaway_repo(self.tmp / "repo"))

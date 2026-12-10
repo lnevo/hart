@@ -21,9 +21,9 @@ from hartlib import root  # noqa: E402
 ROOT = root.REPO_ROOT
 SCRIPTS = {
     "drop_job": ROOT / "jmri/layouts/hart/scripts/speedmatch/drop_job.sh",
-    "cs105_reboot": ROOT / "tools/ops/cs105.sh",
-    "cs105_roster_sync": ROOT / "tools/ops/cs105.sh",
-    "loco_roster_import": ROOT / "tools/ops/loco_roster_import.sh",
+    "cs105_reboot": ROOT / "ops/hart-ops/bin/cs105.sh",
+    "cs105_roster_sync": ROOT / "ops/hart-ops/bin/cs105.sh",
+    "loco_roster_import": ROOT / "ops/hart-ops/bin/loco_roster_import.sh",
 }
 # arguments after the script: drop_job.sh takes the job file; cs105.sh takes its subcommand
 ARGS = {"cs105_reboot": ["reboot"], "cs105_roster_sync": ["roster-sync"]}

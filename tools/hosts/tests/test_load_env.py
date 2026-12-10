@@ -284,7 +284,7 @@ class DefaultsFile(unittest.TestCase):
 class NoHardCodedHosts(unittest.TestCase):
     """Mac-side shell scripts take hosts from load_env.sh, not their own literals."""
 
-    MAC_SIDE = sorted(ROOT.glob("tools/hosts/*.sh")) + [ROOT / "tools/ops/pull_ops.sh"]
+    MAC_SIDE = sorted(ROOT.glob("tools/hosts/*.sh")) + [ROOT / "ops/hart-ops/bin/pull_ops.sh"]
     LITERALS = ("/home/pi",)
 
     @staticmethod

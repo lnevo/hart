@@ -190,7 +190,7 @@ class Problems(unittest.TestCase):
             # data review R7b moved these onto hartlib.ops.operations' readers and paths
             "tools/audit/check_train_symbols.py",
             "tools/ops/check_fleet_gallery.py",
-            "tools/ops/check_locos.py",
+            "ops/hart-ops/bin/check_locos.py",
             "cats/scripts/build_hart_trains.py",
             "ops/hart-ops/publications/crew_master.py",
         ):

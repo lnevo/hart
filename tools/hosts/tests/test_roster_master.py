@@ -3,7 +3,7 @@
 WHY: DecoderPro writes the roster on the Pi (a programming session, a new loco), and a deploy now installs the repo's
 roster over it. These tests pin the pieces that keep a Pi session from being lost: the one roster hash
 (tools/hosts/pi/roster_sha.sh), the Pi check's "roster" word (unpulled_changes.sh), the install
-(install_roster.sh), the real deploy gate stopping on it, and the pull (tools/ops/pull_roster.sh).
+(install_roster.sh), the real deploy gate stopping on it, and the pull (ops/hart-ops/bin/pull_roster.sh).
 
 Everything runs on temporary folders, private clones and an ssh stand-in that runs the piped script here against a
 fake JMRI_UserFiles: nothing reaches a host, the live checkout or ~/JMRI_UserFiles.
@@ -287,11 +287,11 @@ class DeployStopsOnAnUnpulledRoster(Temp):
 
 class PiRosterIsSavedByTheGate(GateHarness):
     """A DecoderPro roster changed on the Pi (lane N8): the plain stop names make roster-pull; the gate's own pull
-    runs tools/ops/pull_roster.sh (no PanelPro quit: it only reads) into the same checkout or worktree as an
+    runs ops/hart-ops/bin/pull_roster.sh (no PanelPro quit: it only reads) into the same checkout or worktree as an
     Operations pull, and the deploy still stops with nothing shipped."""
 
     def setUp(self) -> None:
-        """GateHarness's autopull stand-ins plus one for tools/ops/pull_roster.sh: it logs where it ran, fails while
+        """GateHarness's autopull stand-ins plus one for ops/hart-ops/bin/pull_roster.sh: it logs where it ran, fails while
         fail_roster exists and exits 3 (pulled, check_roster.py found a problem) while check_roster exists."""
         super().setUp()
         d, log, t = self.tmp / "autopull", self.tmp / "autopull.log", self.tmp
@@ -375,7 +375,7 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.unpulled("roster")
         done = self.deploy("--pi")
         self.assertIn(
-            "is from before the roster pull (no tools/ops/pull_roster.sh); nothing was kept for the DecoderPro roster",
+            "is from before the roster pull (no ops/hart-ops/bin/pull_roster.sh); nothing was kept for the DecoderPro roster",
             done.stderr,
         )
         self.assertNotIn("brought the Pi's DecoderPro roster", done.stderr)
@@ -399,13 +399,13 @@ def private_clone(tmp: Path) -> Path:
     subprocess.run(["git", "clone", "-q", "--shared", str(ROOT), str(repo)], check=True, capture_output=True)
     for rel in ("tools/hosts", "jmri/layouts/hart/roster"):
         shutil.copytree(ROOT / rel, repo / rel, dirs_exist_ok=True)
-    for rel in ("tools/ops/pull_roster.sh", "tools/ops/check_roster.py", "ops/hart-ops/data/locos.csv"):
+    for rel in ("ops/hart-ops/bin/pull_roster.sh", "ops/hart-ops/bin/check_roster.py", "ops/hart-ops/data/locos.csv"):
         shutil.copy2(ROOT / rel, repo / rel)
     return repo
 
 
 class Pull(Temp):
-    """tools/ops/pull_roster.sh against a fake Pi (the ssh stand-in runs the piped script here)."""
+    """ops/hart-ops/bin/pull_roster.sh against a fake Pi (the ssh stand-in runs the piped script here)."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -437,7 +437,7 @@ class Pull(Temp):
     def pull(self) -> subprocess.CompletedProcess:
         self.before = self.master_files()
         return subprocess.run(
-            ["bash", str(self.repo / "tools/ops/pull_roster.sh")],
+            ["bash", str(self.repo / "ops/hart-ops/bin/pull_roster.sh")],
             cwd=self.repo,
             env=self.env,
             capture_output=True,

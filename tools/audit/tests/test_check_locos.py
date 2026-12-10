@@ -1,4 +1,4 @@
-"""tools/ops/check_locos.py: each gap it finds, the repo passing, and the loco master's two existing rows
+"""ops/hart-ops/bin/check_locos.py: each gap it finds, the repo passing, and the loco master's two existing rows
 still building the import list that is committed (lane L4d of ADR-039)."""
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("check_locos", ROOT / "tools/ops/check_locos.py")
+SPEC = importlib.util.spec_from_file_location("check_locos", ROOT / "ops/hart-ops/bin/check_locos.py")
 L = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(L)
 locos = L.locos
@@ -50,7 +50,7 @@ class GapTests(unittest.TestCase):
 class RepoTests(unittest.TestCase):
     def test_the_repo_passes(self) -> None:
         run = subprocess.run(
-            [sys.executable, str(ROOT / "tools/ops/check_locos.py")], capture_output=True, text=True, cwd=ROOT
+            [sys.executable, str(ROOT / "ops/hart-ops/bin/check_locos.py")], capture_output=True, text=True, cwd=ROOT
         )
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 

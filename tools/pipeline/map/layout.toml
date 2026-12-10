@@ -990,11 +990,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/ops/rebuild_publications.sh"
+id = "ops/hart-ops/bin/rebuild_publications.sh"
 label = "rebuild_publications.sh (make publications)"
 kind = "generator"
 status = "live"
-path = "tools/ops/rebuild_publications.sh"
+path = "ops/hart-ops/bin/rebuild_publications.sh"
 desc = "Creates hart-ops venv and runs each rebuild_*.py and update_tt23_station_map.py to write docs/ops."
 links = [
   { to = "docs/ops", label = "make publications" },
