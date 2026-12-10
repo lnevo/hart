@@ -90,6 +90,29 @@ class ReviewRoundTests(unittest.TestCase):
         got = th.problems({"tools/new.py": "x = 2\n"}, was, ["tools/new.py"], {"tools/new.py": "tools/old.py"})
         self.assertEqual(len(got), 1)
 
+    def test_docstring_or_comment_only_change_is_excused(self) -> None:
+        was = {"tools/a.py": '"""Old."""\nx = 1\n\n\ndef f():\n    """Old."""\n    return 1\n'}
+        doc = {"tools/a.py": '"""New text."""\nx = 1\n\n\ndef f():\n    return 1\n'}
+        note = {"tools/a.py": '"""Old."""\nx = 1  # note\n# more\n\n\ndef f():\n    """Old."""\n    return 1\n'}
+        self.assertEqual(th.problems(doc, was, ["tools/a.py"]), [])
+        self.assertEqual(th.problems(note, was, ["tools/a.py"]), [])
+
+    def test_a_changed_non_docstring_string_is_flagged(self) -> None:
+        was = {"tools/a.py": '"""Old."""\nx = "a"\n'}
+        got = th.problems({"tools/a.py": '"""Old."""\nx = "b"\n'}, was, ["tools/a.py"])
+        self.assertEqual(len(got), 1)
+
+    def test_a_renamed_and_docstring_edited_script_is_excused(self) -> None:
+        was = {"tools/old.py": '"""See tools/old.py."""\nx = 1\n'}
+        now = {"tools/new.py": '"""See tools/new.py."""\nx = 1\n'}
+        self.assertEqual(th.problems(now, was, ["tools/new.py"], {"tools/new.py": "tools/old.py"}), [])
+
+    def test_a_syntax_error_on_either_side_is_flagged(self) -> None:
+        good = {"tools/a.py": "x = 1\n"}
+        bad = {"tools/a.py": "x = (\n"}
+        self.assertEqual(len(th.problems(bad, good, ["tools/a.py"])), 1)
+        self.assertEqual(len(th.problems(good, bad, ["tools/a.py"])), 1)
+
     def test_a_renamed_script_does_not_excuse_its_deleted_test(self) -> None:
         was = {"tools/a.py": "x = 1\n", "tools/tests/test_a.py": TEST_A}
         now = {"tools/b.py": "x = 1\n"}
