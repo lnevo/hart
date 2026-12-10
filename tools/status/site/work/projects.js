@@ -194,5 +194,11 @@ function flow(D){
 
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
-window.Work={flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+// Mac load is sampled every minute and Windows every fifth, so the hover box takes each host's nearest sample within 6 minutes
+function loadTip(S,r){
+  const t=Portal.ms(r.t), near=k=>{let b=null,d=6*60e3;S.forEach(x=>{const e=Math.abs(Portal.ms(x.t)-t);if(x[k]!=null&&e<=d){d=e;b=x[k]}});return b};
+  const v=(k,n,c)=>`<i class="sw" style="background:${c}"></i>${n} <b>${near(k)??'—'}${near(k)==null?'':'%'}</b>`;
+  return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
+}
+window.Work={loadTip,flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();
