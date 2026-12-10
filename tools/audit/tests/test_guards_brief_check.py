@@ -117,7 +117,7 @@ class Silent(unittest.TestCase):
                 self.assertIsNone(CHECK.warning(launch(agent, "Then make land PR=5.")))
 
     def test_other_tools_and_bad_payloads_are_silent(self) -> None:
-        for payload in (
+        payloads: tuple[object, ...] = (
             None,
             [],
             "text",
@@ -126,7 +126,8 @@ class Silent(unittest.TestCase):
             {"tool_name": "Agent", "tool_input": "x"},
             {"tool_name": "Agent", "tool_input": {"subagent_type": 3, "prompt": "make land"}},
             {"tool_name": "Agent", "tool_input": {"subagent_type": "tool-fixer", "prompt": None}},
-        ):
+        )
+        for payload in payloads:
             with self.subTest(payload=payload):
                 self.assertIsNone(CHECK.warning(payload))
 
