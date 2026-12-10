@@ -14,8 +14,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/audit/tests")
+hartlib.root.use("tools/audit/tests", "tools/agent")
 from worktrees_case import WT, sh  # noqa: E402
+import worktree_remove  # noqa: E402
 
 IDENT = ("-c", "user.email=t@example.invalid", "-c", "user.name=t")
 BRANCH = "agent/claude/x"
@@ -39,7 +40,7 @@ class RemoveNamed(unittest.TestCase):
 
     def remove(self, target: str, force_lock: bool = False, cwd: str | None = None) -> tuple[bool, str]:
         idle = WT.Busy([], me=os.getpid())  # why: no process scan; a test's own processes never sit in the tmp folder
-        return WT.worktree_remove.remove_named(WT, target, force_lock, cwd or self.base, idle)
+        return worktree_remove.remove_named(WT, target, force_lock, cwd or self.base, idle)
 
     def push_branch(self) -> None:
         head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
@@ -156,7 +157,7 @@ class RemoveNamed(unittest.TestCase):
 
     def test_a_process_in_the_worktree_keeps_it(self) -> None:
         held = WT.Busy([(1, self.wt)], me=os.getpid())
-        removed, line = WT.worktree_remove.remove_named(WT, "x", False, self.base, held)
+        removed, line = worktree_remove.remove_named(WT, "x", False, self.base, held)
         self.assertFalse(removed)
         self.assertIn("process 1 runs in it", line)
 
