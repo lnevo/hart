@@ -31,6 +31,7 @@ MOVE_ALWAYS = (
     "tools/audit/tests/test_report_cards_v2_housekeeping.py",
 )
 PATH_CHAR = r"[\w.-]"
+TOKEN = re.compile(r"[\w./-]+")
 # why: test_check_ruff's hook test follows the imports of the hooks through these folders (#1762, #1767)
 HOOK_LOADED = (".claude/hooks/", "tools/agent/", "tools/audit/", "tools/hartlib/src/", "tools/ops/", "tools/pipeline/")
 HOOK_OTHER = ("ruff.toml", "ops/hart-ops/card_pipeline/private_name.py")
@@ -79,6 +80,9 @@ def renames(root: Path, base: str) -> tuple[list[tuple[str, str]], str]:
                 moves.append((fields[at + 1], fields[at + 2]))
             at += 3
         else:
+            # why: git reports a move that also rewrote the file, or one past its rename limit, as D plus A
+            if fields[at][0] == "D":
+                moves.append((fields[at + 1], ""))
             at += 2
     return moves, merge_base[0]
 
@@ -92,25 +96,48 @@ def moved_names(moves: list[tuple[str, str]], now: list[str], before: list[str])
     held_now, held_before = folders(now), folders(before)
     names: set[str] = set()
     for old, new in moves:
-        names |= {old, new}
+        names |= {p for p in (old, new) if p}
         names |= folders([old]) - held_now
         names |= folders([new]) - held_before
     return names
 
 
+# why: one regex alternation of every name cost text size times names (200 moves: 28 s); this is one pass a file
+class Finder(NamedTuple):
+    names: frozenset[str]
+    depth: int
+    odd: re.Pattern[str] | None  # why: a name with a character outside TOKEN (a space, a plus) is matched by regex
+
+    @classmethod
+    def of(cls, names: set[str]) -> Finder:
+        plain = {n for n in names if TOKEN.fullmatch(n)}
+        odd = sorted(names - plain, key=len, reverse=True)
+        bounded = "|".join(f"(?<!{PATH_CHAR}){re.escape(n)}(?!{PATH_CHAR})" for n in odd)
+        return cls(
+            frozenset(plain), max((n.count("/") + 1 for n in plain), default=0), re.compile(bounded) if odd else None
+        )
+
+    def search(self, text: str) -> bool:
+        for token in TOKEN.findall(text):
+            parts = token.split("/")
+            for start in range(len(parts)):
+                for end in range(start + 1, min(len(parts), start + self.depth) + 1):
+                    if "/".join(parts[start:end]) in self.names:
+                        return True
+        return bool(self.odd and self.odd.search(text))
+
+
 def move_tests(names: set[str], root: Path, test_files: list[str], read=lambda p: p.read_text("utf-8")) -> list[str]:
     if not names:
         return []
-    pattern = re.compile(
-        "|".join(f"(?<!{PATH_CHAR}){re.escape(n)}(?!{PATH_CHAR})" for n in sorted(names, key=len, reverse=True))
-    )
+    finder = Finder.of(names)
     found = [t for t in MOVE_ALWAYS if (root / t).is_file()]
     for rel in test_files:
         try:
             text = read(root / rel)
         except (OSError, UnicodeDecodeError):
             continue
-        if rel not in found and pattern.search(text):
+        if rel not in found and finder.search(text):
             found.append(rel)
     return found
 
@@ -166,7 +193,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_job) -> int:
         return 2
     moved = move_tests(names, root, tests)
     if moved:
-        print(f"github parity: {len(moves)} moved file(s); running the {len(moved)} test file(s) that name their paths")
+        print(
+            f"github parity: {len(moves)} moved or deleted file(s); running the {len(moved)} test file(s) that name their paths"
+        )
     todo = jobs(paths, root, moved)
     if not todo:
         print("github parity: no changed test module, no moved file and no change to what the hooks run or load")

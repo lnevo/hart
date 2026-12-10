@@ -7,6 +7,7 @@ import io
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -92,6 +93,21 @@ class Moves(Scratch):
             [("tools/wiring/a.py", "docs/wiring/scripts/a.py"), ("tools/wiring/b.py", "docs/wiring/scripts/b.py")],
         )
 
+    def test_a_move_that_rewrote_the_file_counts_by_its_old_path(self) -> None:
+        self.git("init", "-q", "-b", "main")
+        self.write("tools/wiring/small.py", "a = 1\nb = 2\nc = 3\nd = 4\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        self.git("checkout", "-q", "-b", "topic")
+        (self.root / "tools/wiring/small.py").unlink()
+        self.write("docs/wiring/scripts/small.py", "a = 1\nx = 7\ny = 8\nz = 9\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "move and rewrite")
+        moves, _ = GP.renames(self.root, "main")
+        self.assertEqual(moves, [("tools/wiring/small.py", "")])
+        names = GP.moved_names(moves, ["docs/wiring/scripts/small.py"], ["tools/wiring/small.py"])
+        self.assertEqual(names, {"tools/wiring/small.py", "tools/wiring"})
+
     def test_no_merge_base_is_a_changed_files_error(self) -> None:
         self.git("init", "-q", "-b", "main")
         with self.assertRaises(GP.ChangedFilesError):
@@ -127,6 +143,24 @@ class Moves(Scratch):
         got = GP.move_tests({"tools/wiring", "tools/wiring/a.py"}, self.root, [*named, *always])
         self.assertEqual(got, [*GP.MOVE_ALWAYS, "a/tests/test_folder.py", "a/tests/test_bare.py"])
         self.assertEqual(GP.move_tests(set(), self.root, list(named)), [])
+
+    def test_a_name_matches_whole_path_parts_anywhere_in_a_token(self) -> None:
+        finder = GP.Finder.of({"tools/wiring", "a b/c.py"})
+        for text in ("x/tools/wiring/y.py", "'tools/wiring/'", "(tools/wiring)", 'open("a b/c.py")'):
+            with self.subTest(text=text):
+                self.assertTrue(finder.search(text))
+        for text in ("tools/wiringx", "tools.wiring", "my-tools/wiring", "tools / wiring", "xa b/c.py"):
+            with self.subTest(text=text):
+                self.assertFalse(finder.search(text))
+
+    def test_a_thousand_moves_scan_the_repo_tests_in_seconds(self) -> None:
+        moves = [(f"tools/m{i}/f{i}.py", f"docs/m{i}/sub/f{i}.py") for i in range(1000)]
+        names = GP.moved_names(moves, [], [])
+        tests = [str(p.relative_to(ROOT)) for p in (ROOT / "tools/ci/tests").glob("test_*.py")]
+        texts = {t: (ROOT / t).read_text("utf-8") * 20 for t in tests}
+        start = time.monotonic()
+        GP.move_tests(names, ROOT, tests, read=lambda p: texts[str(p.relative_to(ROOT))])
+        self.assertLess(time.monotonic() - start, 5)
 
     def test_the_always_run_tests_are_in_the_repo(self) -> None:
         self.assertEqual([t for t in GP.MOVE_ALWAYS if not (ROOT / t).is_file()], [])
@@ -232,7 +266,7 @@ class Main(Scratch):
             moves=[("tools/wiring/a.py", "docs/wiring/scripts/a.py")],
         )
         self.assertEqual((code, ran), (0, ["t/tests/test_names.py"]))
-        self.assertIn("1 moved file(s)", out)
+        self.assertIn("1 moved or deleted file(s)", out)
 
     def test_nothing_to_run_is_one_line_and_exit_0(self) -> None:
         code, out = self.main(["www/a.css"])
