@@ -306,18 +306,20 @@ def outcomes(root: Path, since: date) -> dict[str, float]:
 
 
 def outcome_shares(got: Mapping[str, Any]) -> dict[str, float]:
-    # why: a source agent_outcomes.py could not read leaves its measure out, so the card is incomplete, not a crash
+    # why: a source agent_outcomes.py could not read, or a share of nothing, leaves its measure out (card incomplete)
     out: dict[str, float] = {}
-    for key, source, field in (
-        ("lane_first_time_share", "land", "first_time_share"),
-        ("findings_confirmed_share", "reviews", "confirmed_share"),
+    for key, source, field, none_why in (
+        ("lane_first_time_share", "land", "first_time_share", "no lane PRs closed in the window"),
+        ("findings_confirmed_share", "reviews", "confirmed_share", "no review findings in the window"),
     ):
         part = got.get(source)
-        if isinstance(part, Mapping) and field in part:
-            out[key] = part[field]
-        else:
-            why = (got.get("not_measured") or {}).get(source, f"agent_outcomes.py gave no {source}")
-            print(f"{key}: not measured: {why}", file=sys.stderr)
+        value = part.get(field) if isinstance(part, Mapping) else None
+        if isinstance(value, int | float):
+            out[key] = value
+            continue
+        why = none_why if isinstance(part, Mapping) else f"agent_outcomes.py gave no {source}"
+        why = (got.get("not_measured") or {}).get(source, why)
+        print(f"{key}: not measured: {why}", file=sys.stderr)
     return out
 
 

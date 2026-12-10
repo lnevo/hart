@@ -155,9 +155,16 @@ class Outcomes(unittest.TestCase):
         self.assertEqual(shares, {"findings_confirmed_share": 0.5})
         self.assertEqual(err.getvalue(), f"lane_first_time_share: not measured: {why}\n")
 
-    def test_both_sources_read_give_both_shares(self) -> None:
+    def test_a_share_of_nothing_is_left_out_with_its_reason(self) -> None:
+        import contextlib
+        import io
+
         got = {"land": {"first_time_share": 0.9}, "reviews": {"confirmed_share": None}, "not_measured": {}}
-        self.assertEqual(m2.outcome_shares(got), {"lane_first_time_share": 0.9, "findings_confirmed_share": None})
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            shares = m2.outcome_shares(got)
+        self.assertEqual(shares, {"lane_first_time_share": 0.9})
+        self.assertEqual(err.getvalue(), "findings_confirmed_share: not measured: no review findings in the window\n")
 
 
 class Security(unittest.TestCase):

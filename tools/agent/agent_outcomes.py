@@ -46,7 +46,7 @@ def gh_prs(since: str, limit: int = LIMIT, until: datetime.date | None = None) -
     day = datetime.date.fromisoformat(since) - datetime.timedelta(days=1)
     # why: no PR has closed after today's UTC day, which is the last one to search
     until = until or datetime.datetime.now(datetime.UTC).date()
-    # why: over 500 PRs close in a 7-day window (2026-12-10), so each UTC day is its own search under the limit
+    # why: over 500 PRs close in a 7-day window, so each UTC day is its own search under the limit
     by_number: dict[object, dict[str, Any]] = {}
     while day <= until:
         for row in _gh_day(day, limit):
