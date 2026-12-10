@@ -58,7 +58,7 @@
     </section>
 
     <div class="row3">
-      <section class="panel" id="load"><div class="head"><h2>Host load</h2><span class="note">1-minute load average, % of cores</span></div><h3>Mac</h3><div class="chart" id="c-mac"></div><h3>Windows</h3><div class="chart" id="c-win"></div></section>
+      <section class="panel" id="load"><div class="head"><h2>Host load</h2><span class="note">1-minute load average, % of cores</span></div><div class="chart" id="c-load"></div></section>
       <section class="panel" id="claude"><div class="head"><h2>Claude</h2><span class="note">Sessions and subagents running</span></div><div class="chart" id="c-claude"></div></section>
       <section class="panel" id="updates"><div class="head"><h2>Updates</h2><span class="note">Newest first</span></div><ul class="feed" id="feed"></ul></section>
     </div>
@@ -121,9 +121,11 @@ function tiles(p){
 function charts(p,D){
   const S=p.samples.map(s=>({t:s.at.slice(0,19),mac:s.mac_cpus?Math.round(100*s.mac_load1/s.mac_cpus):null,win:s.win_cpus?Math.round(100*s.win_load1/s.win_cpus):null,claude:(s.sessions||0)+(s.subagents||0)}));
   const a=p.timeline[0]?.at||p.started, x0=ms(a), x1=Math.max(p.status==='running'?ms(D.built):ms(p.ended||a), x0+3600e3);
-  [['mac','Mac load','% of cores',''],['win','Windows load','% of cores',''],['claude','Claude sessions and subagents','count','']].forEach(([k,t,u])=>
-    Portal.chart($(`#c-${k}`),{rows:S.filter(r=>r[k]!=null),x0,x1,unit:u,kind:'line',height:220,label:`${t} during ${p.title}`,empty:'No samples logged for this project.',
-      series:[{key:k,color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r[k]}${u==='count'?'':'%'}</b>`}));
+  Portal.chart($('#c-load'),{rows:S.filter(r=>r.mac!=null||r.win!=null),x0,x1,unit:'%',kind:'line',height:220,gap:15*60e3,
+    label:`Mac and Windows load during ${p.title}`,empty:'No samples logged for this project.',
+    series:[{key:'mac',color:'var(--s1)',label:'Mac'},{key:'win',color:'var(--s2)',label:'Windows'}],tip:r=>Work.loadTip(S,r)});
+  Portal.chart($('#c-claude'),{rows:S,x0,x1,unit:'count',kind:'line',height:220,label:`Claude sessions and subagents during ${p.title}`,
+    empty:'No samples logged for this project.',series:[{key:'claude',color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r.claude}</b>`});
 }
 
 function feed(p){
