@@ -174,7 +174,11 @@ class Record(unittest.TestCase):
         self.assertEqual([], v2.verify(json.loads(self.scores.read_text()), self.kept))
 
     def test_the_tracked_drops_file_has_its_columns(self) -> None:
-        self.assertEqual([], ratchet.read_rows(hartlib.root.REPO_ROOT / "docs/report-cards/drops.csv"))
+        # read_rows refuses a wrong header or verdict; each row also names its date, card, measures and reason
+        for row in ratchet.read_rows(hartlib.root.REPO_ROOT / "docs/report-cards/drops.csv"):
+            with self.subTest(row=row.date + " " + row.card):
+                self.assertRegex(row.date, r"^\d{4}-\d{2}-\d{2}$")
+                self.assertTrue(row.card and row.measures_fell and row.baseline and row.reason)
 
 
 class Ship(unittest.TestCase):
