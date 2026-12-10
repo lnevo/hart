@@ -416,6 +416,8 @@ def apply_lane_prs(ln: Lane, found: list[dict[str, Any]]) -> bool:
     if is_open:
         ln.status = "review"  # one PR still waits, whatever the others did
     elif any(pr["state"] == "MERGED" for pr in branch_prs):
+        if ln.status == "running" and ln.branch and all(pr.get("headRefName") != ln.branch for pr in branch_prs):
+            return is_open  # why: a worktree started after the lane's last merge; its branch has no PR yet
         ln.status = "merged"
     return is_open
 
