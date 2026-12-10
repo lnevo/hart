@@ -8,7 +8,9 @@ from types import ModuleType
 
 import worktree_rules
 from worktree_busy import Busy
-from worktree_git import branch_head
+from progress_keep import PROGRESS
+from worktree_git import GitCommandError, branch_head, git
+from worktree_mirrors import MIRRORS
 from worktree_sweep_types import Clock
 
 
@@ -40,6 +42,36 @@ def lock_words(wt: ModuleType, tree) -> str:
     return f"locked by session pid {pid}, which is still running"
 
 
+CACHES = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
+
+
+def saved_note(rel: str, full: str) -> bool:
+    # why: progress_keep.save copies only *.md files at the top of .claude/progress/
+    return os.path.dirname(rel) == PROGRESS and rel.endswith(".md") and os.path.isfile(full)
+
+
+def unsaved(rel: str, full: str) -> list[str]:
+    # why: removal may drop mirror links, caches and progress notes (remove_one saves them); anything else is work
+    if rel in MIRRORS:
+        return [] if os.path.islink(full) else [rel]  # why: a real folder there holds the worktree's own files
+    if rel == PROGRESS and os.path.isdir(full) and not os.path.islink(full):
+        return [n for name in sorted(os.listdir(full)) for n in unsaved(f"{rel}/{name}", f"{full}/{name}")]
+    if saved_note(rel, full) or CACHES.intersection(rel.split("/")):
+        return []
+    return [rel]
+
+
+def ignored_files(tree_path: str) -> list[str]:
+    # why: git worktree remove deletes ignored files, and is_dirty lists untracked files only
+    out = git("--no-optional-locks", "status", "--porcelain", "-z", "--ignored=matching", cwd=tree_path)
+    found: list[str] = []
+    for entry in out.split("\0"):
+        if entry.startswith("!! "):
+            rel = entry[3:].rstrip("/")
+            found += unsaved(rel, os.path.join(tree_path, rel))
+    return found
+
+
 def refusal(wt: ModuleType, tree, main: str, force_lock: bool, busy: Busy) -> str | None:
     # why: the sweep's own keep rules (worktrees.plan, why_open, Busy); a named removal skips only the merge test
     if tree.locked and not force_lock and wt.lock_held(tree):
@@ -48,6 +80,13 @@ def refusal(wt: ModuleType, tree, main: str, force_lock: bool, busy: Busy) -> st
         return "a rebase, merge, bisect or cherry-pick is stopped part way in it"
     if wt.is_dirty(tree.path):  # why: only make ready's pr-body*.md counts as clean; remove_worktree drops it
         return "it has uncommitted or untracked changes"
+    try:
+        ignored = ignored_files(tree.path)
+    except GitCommandError as err:
+        return f"git could not list its ignored files: {err}"
+    if ignored:
+        more = f" and {len(ignored) - 5} more" if len(ignored) > 5 else ""
+        return f"it has gitignored files that removal would delete: {', '.join(ignored[:5])}{more}"
     if not tree.branch:
         branch = wt.default_branch(main)
         if not wt.pushed(tree, main, f"origin/{branch}" if branch else None):

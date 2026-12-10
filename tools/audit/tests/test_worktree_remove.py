@@ -90,6 +90,37 @@ class RemoveNamed(unittest.TestCase):
         self.assertIn("uncommitted or untracked", line)
         self.assertTrue(Path(self.wt, "notes.md").exists())
 
+    def ignore(self, *patterns: str) -> None:
+        Path(self.main, ".git/info/exclude").write_text("".join(f"{p}\n" for p in patterns))
+
+    def test_gitignored_work_is_refused_and_kept(self) -> None:
+        self.ignore("*.log", "/media", "/.claude/progress/")
+        Path(self.wt, "run.log").write_text("work\n")
+        os.makedirs(self.wt + "/media")  # why: a real folder, not the mirror link, holds the worktree's own files
+        Path(self.wt, "media/photo.jpg").write_text("work\n")
+        os.makedirs(self.wt + "/.claude/progress/raw")
+        Path(self.wt, ".claude/progress/raw/data.txt").write_text("work\n")
+        self.push_branch()
+        removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertIn("gitignored files that removal would delete", line)
+        for name in ("run.log", "media", ".claude/progress/raw"):
+            self.assertIn(name, line)
+        self.assertTrue(Path(self.wt, "run.log").exists())
+
+    def test_mirror_links_caches_and_progress_notes_do_not_block_removal(self) -> None:
+        self.ignore("/media", "__pycache__/", "/.claude/progress/")
+        os.symlink(self.main, self.wt + "/media")
+        os.makedirs(self.wt + "/tools/__pycache__")
+        Path(self.wt, "tools/__pycache__/a.pyc").write_text("x")
+        os.makedirs(self.wt + "/.claude/progress")
+        Path(self.wt, ".claude/progress/process-engineer-x.md").write_text("note\n")
+        self.push_branch()
+        removed, line = self.remove("x")
+        self.assertTrue(removed, line)
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertTrue(Path(self.main, ".claude/progress/process-engineer-x.md").exists())
+
     def test_a_live_lock_is_refused_naming_its_pid_until_force_lock(self) -> None:
         reason = f"claude agent agent-x (pid {os.getpid()})"
         self.lock(reason)
