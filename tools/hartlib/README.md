@@ -670,7 +670,7 @@ filled in) and `sts_save(pasted, sts_tracked_url())` (the copy with `RPi-JMRI.lo
 2. Capture its output first on the current tables.xml: stdout, exit code, and for a writer
    the bytes of what it writes (run writers only on a copy under the temp directory).
 3. Replace its `sys.path` lines and its own `ROOT / "jmri/layouts/hart/..."` paths with the
-   bootstrap lines above and `hartlib.paths`. Replace its `ET.parse` / `tree.write` with
+   bootstrap lines above and `hartlib.layout.paths`. Replace its `ET.parse` / `tree.write` with
    `tables.load` / `doc.save()` (or `tables.read` for a reader), and its hand-rolled bean
    loops with the lookups, checking that each lookup returns the same elements (for example
    `root.iter("sensor")` also finds `<sensor>` children outside the sensor tables).

@@ -311,7 +311,7 @@ def _names_tracks(kind: str, data: Path) -> bool:
 
 def view(data: Path = SCHEMATIC) -> Path:
     """A folder the schematic plugin reads as its `--data`: `data` itself when nothing is generated or named there, else a
-    stable folder under paths.cache_dir("plan-merged") holding the merged plan_overrides.json and preferences.json
+    stable folder under core_paths.cache_dir("plan-merged") holding the merged plan_overrides.json and preferences.json
     (each kind whose generated file is there) and links to the rest of `data`. A file is rewritten only when its
     bytes change, so every mtime and path stays put (the plugin's cache keys on content and relative paths)."""
     data = Path(data).resolve()

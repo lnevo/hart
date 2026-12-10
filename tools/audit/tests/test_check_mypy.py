@@ -184,7 +184,7 @@ class Strict(Scratch):
 
     def test_repo_scope(self) -> None:
         scope = cm.strict_scope(ROOT)
-        for path in ("tools/hartlib/src/hartlib/paths.py", "tools/audit/check_mypy.py"):
+        for path in ("tools/hartlib/src/hartlib/layout/paths.py", "tools/audit/check_mypy.py"):
             self.assertTrue(scope.holds(path), path)
         for path in (
             "tools/hartlib/tests/test_paths.py",

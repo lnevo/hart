@@ -353,7 +353,7 @@ class TestDeskErrors(unittest.TestCase):
             err = io.StringIO()
             with (
                 mock.patch.object(B.pd, "plugin", return_value=Path("plugin")),
-                mock.patch.object(B.pd.paths, "exit_if_overridden"),
+                mock.patch.object(B.paths, "exit_if_overridden"),
                 mock.patch.object(B, "generate", side_effect=bad),
                 contextlib.redirect_stderr(err),
             ):
@@ -370,7 +370,7 @@ class TestDeskErrors(unittest.TestCase):
             out, err = io.StringIO(), io.StringIO()
             with (
                 mock.patch.object(B.pd, "plugin", side_effect=gone),
-                mock.patch.object(B.pd.paths, "exit_if_overridden"),
+                mock.patch.object(B.paths, "exit_if_overridden"),
                 mock.patch.dict(B.os.environ, env),
                 mock.patch.object(B, "generate") as generate,
                 contextlib.redirect_stdout(out),

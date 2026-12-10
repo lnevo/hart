@@ -294,10 +294,6 @@ class SharedFoldersTest(unittest.TestCase):
             self.assertEqual(Path(d), C.main_checkout(Path(d)))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class OldNameTest(unittest.TestCase):
     def test_each_name_comes_from_its_owner(self):
         from hartlib import paths as old
@@ -315,3 +311,25 @@ class OldNameTest(unittest.TestCase):
 
         with self.assertRaises(AttributeError):
             old.no_such_name  # noqa: B018
+
+    def test_the_old_name_lists_every_public_name_of_the_four_modules(self):
+        import types
+
+        from hartlib import SPLIT
+
+        listed = {name for names in SPLIT["hartlib.paths"].values() for name in names}
+        public = set()
+        for module in (C, L, K, O):
+            public |= {
+                n
+                for n, v in vars(module).items()
+                if not n.startswith("_") and n not in ("annotations", "Path") and not isinstance(v, types.ModuleType)
+            }
+        self.assertEqual(listed, public)
+        from hartlib import paths as old
+
+        self.assertEqual(sorted(old.__all__), sorted(listed))
+
+
+if __name__ == "__main__":
+    unittest.main()

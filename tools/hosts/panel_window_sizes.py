@@ -27,7 +27,7 @@ from hartlib.control import jmri_profile  # noqa: E402
 
 
 def _repo_tables() -> Path:
-    # hartlib.layout.paths needs a checkout; a host package has none and always passes --tables.
+    # hartlib.paths needs a checkout; a host package has none and always passes --tables.
     from hartlib.layout import paths
 
     return paths.REPO_TABLES_XML

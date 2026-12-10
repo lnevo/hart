@@ -80,7 +80,8 @@ MOVED = {
     "hartlib.track_names": "hartlib.layout.track_names",
 }
 
-# why: hartlib.paths was split by owner (D12); its old name serves each name from the module that now holds it
+# why: hartlib.paths was split by owner (D12); its old name serves each name from the module that now holds it,
+# read-only: a patch of the old name reaches no caller, so patch the owner module
 SPLIT = {
     "hartlib.paths": {
         "hartlib.core.paths": ("REPO_ROOT", "main_checkout", "cache_dir", "rel"),
@@ -119,6 +120,7 @@ def _split_module(name: str) -> ModuleType:
 
     module.__getattr__ = lookup  # type: ignore[method-assign]
     module.__dir__ = lambda: sorted(owner)  # type: ignore[method-assign]
+    setattr(module, "__all__", sorted(owner))
     return module
 
 
@@ -153,6 +155,6 @@ class _OldNames(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         )
 
 
-# why: an old name loads as the moved module itself, so a mock.patch of it patches what the code uses (ADR-044)
+# why: a MOVED old name loads as the moved module itself, so a mock.patch of it patches what the code uses (ADR-044)
 if not any(type(f).__module__ == __name__ and type(f).__name__ == _OldNames.__name__ for f in sys.meta_path):
     sys.meta_path.append(_OldNames())

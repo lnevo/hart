@@ -6,7 +6,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from ..core.paths import _git, main_checkout
+from ..core import paths as core_paths
 from ..root import REPO_ROOT
 
 
@@ -24,13 +24,13 @@ def pulled_stores_dir(root: Path | None = None) -> Path:
     Raises ValueError for a folder in a linked worktree or another repo, or in the main checkout but not git-ignored
     (a sweep would delete an unsplit Store, or it could reach a commit); a folder outside every checkout is fine.
     Nothing is made. The shell twin is hart_pulled_dir."""
-    main = main_checkout(root)
+    main = core_paths.main_checkout(root)
     value = os.environ.get("HART_PULLED_DIR", "").strip()
     folder = Path(value).expanduser() if value else main / "media" / "pulled-stores"
     probe = folder
     while not probe.is_dir():
         probe = probe.parent
-    top = _git(probe, "rev-parse", "--show-toplevel")
+    top = core_paths._git(probe, "rev-parse", "--show-toplevel")
     if top is not None:
         if Path(top).resolve() != main.resolve():
             raise ValueError(

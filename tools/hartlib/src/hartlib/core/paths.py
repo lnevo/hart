@@ -33,7 +33,7 @@ def main_checkout(root: Path | None = None) -> Path:
 
 def cache_dir(name: str, root: Path | None = None) -> Path:
     """The shared cache folder ``name``: ``HART_CACHE_DIR``/name (spaces trimmed, ~ expanded), else
-    <main checkout>/.cache/hart/name (gitignored), so every worktree shares one warm cache. The shell twin is hart_cache_dir."""
+    hart/name in the main checkout's .cache folder (gitignored), so every worktree shares one warm cache. The shell twin is hart_cache_dir."""
     base = os.environ.get("HART_CACHE_DIR", "").strip()
     return (Path(base).expanduser() if base else main_checkout(root) / ".cache" / "hart") / name
 
