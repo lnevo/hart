@@ -17,3 +17,6 @@ b778db6f61cb5ebaa4c15ead43f6f345b6c28a1f
 6164337604c957ff5fee0796c908e9408973fa50
 # W4 Ops: tools/ops scripts -> ops/hart-ops/bin, reference rewrite (also the wrappers and domains.toml publishes)
 b0e79a96939f43ca85cd0a27382ec2625794cc77
+
+# W4 5a: references to tools/anyrail rewritten to jmri/build/anyrail
+56ecec977cdb452e1f135d2a79ed19b34428772b
