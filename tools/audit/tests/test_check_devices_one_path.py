@@ -18,7 +18,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("check_devices_one_path", ROOT / "tools/audit/check_devices_one_path.py")
 assert spec is not None and spec.loader is not None

@@ -20,7 +20,8 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("cats/scripts")
 
-from hartlib import devices, occupancy_bindings, track_names  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import occupancy_bindings, track_names  # noqa: E402
 import digicon_lib  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location("check_data", ROOT / "tools/ops/check_data.py")

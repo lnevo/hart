@@ -25,7 +25,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
 
 import sync_signals as sss  # noqa: E402
-from hartlib import devices, level_masts, paths, railroad, tables  # noqa: E402
+from hartlib.layout import devices, level_masts  # noqa: E402
+from hartlib import paths, railroad, tables  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 
 HEAD_XML = "jmri.implementation.configurexml.VirtualSignalHeadXml"

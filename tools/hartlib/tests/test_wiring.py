@@ -125,7 +125,7 @@ class Read(unittest.TestCase):
         """Naming-layers step 7: the builder generates a staging turnout or feedback with no field row, so read names
         it as the generator does (Switch <n>, FB Switch <n> N) when the staging plan has the switch (switch:2, which
         it has not, stops: test_bad_rows)."""
-        from hartlib import devices
+        from hartlib.layout import devices
 
         d = Path(tempfile.mkdtemp())
         rows = [dict(r) for r in devices.field_rows() if r["id"] not in ("switch:1", "fb:1:N")]
@@ -283,7 +283,7 @@ class Digicon(unittest.TestCase):
         """A main or upper head is a Digicon head when its device row's assignment is field (a head swapped in by its
         row), its pins from the row's wiring text; a virtual one is not, whatever wiring.csv freezes for it."""
         import unittest.mock
-        from hartlib import devices
+        from hartlib.layout import devices
 
         def head(
             assignment,

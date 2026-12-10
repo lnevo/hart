@@ -32,7 +32,8 @@ hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.p
 import build_device_map as bdm  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
-from hartlib import devices, paths, railroad, tables, tables_build  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import paths, railroad, tables, tables_build  # noqa: E402
 
 TURNOUT = ("2", "switch:107")
 DETECTOR = ("2", "det:block:107B-107C#1")
@@ -153,7 +154,7 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
         self.enterContext(unittest.mock.patch.object(sys, "path", list(sys.path)))
         hartlib.root.use("tests", root=paths.LAYOUT_SCRIPTS)
         from test_panelpro_smoke_blocks import plain_parts
-        from hartlib import level_devices
+        from hartlib.layout import level_devices
 
         smoke = plain_parts()
         root = tables.read(self.tables_path)

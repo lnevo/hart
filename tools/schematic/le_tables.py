@@ -19,10 +19,11 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 from le_common import BLOCK_SYS, BuildError, DEVICE_MAP  # noqa: E402  (and hartlib on the path)
-from hartlib import block_numbering, devices, paths, tables  # noqa: E402
+from hartlib import block_numbering, paths, tables  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 from hartlib import tables_build as tb  # noqa: E402  a row's bean name
-from hartlib import level_devices  # noqa: E402  the startup LogixNG's names
-from hartlib.levels import MAIN_UPPER  # noqa: E402
+from hartlib.layout import level_devices  # noqa: E402  the startup LogixNG's names
+from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
 from hartlib.railroad_facts import MasterRow  # noqa: E402
 
 

@@ -88,7 +88,8 @@ import le_common as lc  # noqa: E402  the band key, plugin, solved schematic and
 import le_names as ln  # noqa: E402  runs and crossovers
 import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  DATA and the plugin cache
-from hartlib import device_ids, devices, drawing_keys, layer_files, paths, railroad, track_names  # noqa: E402
+from hartlib.layout import device_ids, devices  # noqa: E402
+from hartlib import drawing_keys, layer_files, paths, railroad, track_names  # noqa: E402
 from plan_bands import Band, Bands  # noqa: E402  the plugin's solved band shapes
 from plan_tracks import Leg  # noqa: E402
 from staging_records import (  # noqa: E402,F401  the records and the error; re-exported: callers read them here

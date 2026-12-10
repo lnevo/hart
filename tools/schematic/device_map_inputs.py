@@ -32,7 +32,8 @@ from block_override_rows import resolve_track  # noqa: E402
 from hartlib.hand_lists import key_problem  # noqa: E402
 from map_error import MapError  # noqa: E402
 from plan_tracks import Track  # noqa: E402
-from hartlib import devices, hand_lists, layer_files, railroad  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import hand_lists, layer_files, railroad  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
 SOURCES = railroad.Sources.under()

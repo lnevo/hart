@@ -18,7 +18,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
-from hartlib import devices, level_masts, paths, railroad, tables  # noqa: E402
+from hartlib.layout import devices, level_masts  # noqa: E402
+from hartlib import paths, railroad, tables  # noqa: E402
 from staging_records import MastFact, MastKind, Row, SignalMast, StagingMapError, StagingMast  # noqa: E402
 
 LEVEL = int(railroad.STAGING_LEVEL)  # staging's level, as masts.csv and the device master number it

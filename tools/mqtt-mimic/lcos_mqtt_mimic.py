@@ -37,9 +37,10 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import devices, level_devices, occupancy_bindings, paths, places, railroad, tables  # noqa: E402
+from hartlib.layout import devices, level_devices  # noqa: E402
+from hartlib import occupancy_bindings, paths, places, railroad, tables  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
-from hartlib.levels import STAGING as STAGING_LEVEL  # noqa: E402
+from hartlib.layout.levels import STAGING as STAGING_LEVEL  # noqa: E402
 from hartlib.control.hosts import default as host_default, mqtt_broker, mqtt_port  # noqa: E402
 
 # the mimic's parts beside it: the page's records, the MQTT clients, the web server

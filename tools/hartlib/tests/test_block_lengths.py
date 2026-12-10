@@ -238,7 +238,7 @@ class Files(unittest.TestCase):
         self.assertEqual((self.tmp / BL.MEASURED_NAME).read_text(encoding="utf-8"), self.mtext)  # nothing written
 
     def test_two_blocks_with_one_name_stop(self) -> None:
-        from hartlib import devices
+        from hartlib.layout import devices
 
         rows = [r.cells() for r in devices.load()]
         for r in rows:

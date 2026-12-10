@@ -24,7 +24,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import build_cats_panel as B  # noqa: E402
-from hartlib import devices, level_devices  # noqa: E402
+from hartlib.layout import devices, level_devices  # noqa: E402
 
 BUILT = {}
 PLUGIN = B.pd.REPO / "external/model-railroad-skills/plugins/schematic-maps"  # where publish_draft.plugin looks
@@ -296,7 +296,7 @@ class LoopHalvesByID(unittest.TestCase):
         import shutil
         import tempfile
         from types import SimpleNamespace
-        from hartlib import devices
+        from hartlib.layout import devices
 
         k = built()
         halves = {s["name"] for _t, band, _o in k["bands"] for s in band["strands"].values() if s.get("loop_half")}

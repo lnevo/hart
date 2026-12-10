@@ -30,7 +30,7 @@ import unit_decls  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import panel_stamps  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("agent_docs_map", ROOT / "tools/ops/agent_docs_map.py")
 assert _spec is not None and _spec.loader is not None

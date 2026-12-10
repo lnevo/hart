@@ -317,7 +317,7 @@ LAMPS = hand_lists.PANEL_LAMPS
 
 def _devices():
     """hartlib.devices, imported on first use."""
-    from hartlib import devices
+    from hartlib.layout import devices
 
     return devices
 
@@ -329,7 +329,7 @@ def status_rows(data: dict, lamps_path: Path = LAMPS) -> list[dict]:
     disagree about what the panel shows."""
     devices = _devices()
     lamps = hand_lists.read_panel_lamps(lamps_path)
-    from hartlib import device_ids
+    from hartlib.layout import device_ids
 
     named = {}  # (icon tag, the bean it names) -> the key of the item it is in
     for it in data["items"]:

@@ -38,7 +38,7 @@ hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.p
 import build_device_map as bdm  # noqa: E402
 import build_masts as bsm  # noqa: E402
 import mast_rule  # noqa: E402  reaches_signal, patched out to see every mast the rule would place
-from hartlib import level_masts  # noqa: E402
+from hartlib.layout import level_masts  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 

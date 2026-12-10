@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import device_changes as C, devices as D  # noqa: E402
+from hartlib.layout import device_changes as C, devices as D  # noqa: E402
 from test_devices import OTHER, mast, setUpModule, tearDownModule  # noqa: E402,F401
 from test_devices_pair import field, generated  # noqa: E402
 

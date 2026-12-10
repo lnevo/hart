@@ -57,7 +57,8 @@ hartlib.root.use("tools/schematic")
 import build_layout_le as ble  # noqa: E402  the Layout Editor build (and hartlib on the path)
 import band_panels  # noqa: E402  the three band panels copied from the built panel
 import publish_draft as pd  # noqa: E402  the plugin's cache
-from hartlib import devices, paths, tables, tables_normal, tables_sections, tables_sml  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import paths, tables, tables_normal, tables_sections, tables_sml  # noqa: E402
 from hartlib import tables_build as tb  # noqa: E402
 
 OUT = paths.REPO_TABLES_XML

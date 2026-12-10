@@ -13,7 +13,8 @@ from unittest import mock
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import device_ids, paths  # noqa: E402
+from hartlib.layout import device_ids  # noqa: E402
+from hartlib import paths  # noqa: E402
 from hartlib import railroad as T_railroad  # noqa: E402  the device map's columns
 from le_build_fixtures import B, LEVEL_SENSORS  # noqa: E402
 
@@ -68,7 +69,7 @@ class FactsReaders(unittest.TestCase):
                 self.lc.switch_idents()
 
     def test_a_bad_device_map_stops_with_a_build_error(self) -> None:
-        from hartlib import devices
+        from hartlib.layout import devices
 
         with tempfile.TemporaryDirectory() as tmp:
             rows = [r.cells() for r in devices.load(B.DEVICE_MAP)]
@@ -96,7 +97,7 @@ class DeviceNames(unittest.TestCase):
         device_names) reads the master's path."""
         import csv
         import io
-        from hartlib import devices
+        from hartlib.layout import devices
 
         text = self.HEAD + rows.replace("\n", "," * len(T_railroad.DEVICE_FACTS) + "\n")
         old = list(csv.DictReader(io.StringIO(text)))
@@ -139,7 +140,7 @@ class DeviceNames(unittest.TestCase):
         by its id; the name form holds only generated names, as hartlib.railroad.check_virtual_names does."""
         import csv
         import shutil
-        from hartlib import devices
+        from hartlib.layout import devices
 
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)

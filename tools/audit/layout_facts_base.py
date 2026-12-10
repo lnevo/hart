@@ -11,7 +11,8 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 import hartlib.root
-from hartlib import level_masts, paths, railroad
+from hartlib.layout import level_masts
+from hartlib import paths, railroad
 
 hartlib.root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)
 hartlib.root.use("scripts", root=paths.CATS_DIR)

@@ -14,8 +14,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import (  # noqa: E402
     block_lengths,
-    device_rows,
-    devices,
     drawing_keys,
     occupancy_bindings,
     railroad,
@@ -23,6 +21,7 @@ from hartlib import (  # noqa: E402
     railroad_invariants,
     tables_build,
 )
+from hartlib.layout import device_rows, devices  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
 

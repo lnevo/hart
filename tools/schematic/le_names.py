@@ -20,8 +20,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402,F401  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
-from hartlib import coordinator, devices, drawing_keys, level_devices, paths, railroad, tables  # noqa: E402
-from hartlib import level_masts as level_masts_lib  # noqa: E402  masts.csv and its virtual names
+from hartlib import coordinator, drawing_keys, paths, railroad, tables  # noqa: E402
+from hartlib.layout import devices, level_devices  # noqa: E402
+from hartlib.layout import level_masts as level_masts_lib  # noqa: E402  masts.csv and its virtual names
 
 # a run of tracks joined through turnbacks: start (node, port), [(strand id, reversed)], end (node, port)
 Run = tuple[tuple[str, str], list[tuple[str, bool]], tuple[str, str]]

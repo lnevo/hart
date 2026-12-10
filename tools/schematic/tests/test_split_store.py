@@ -22,7 +22,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import split_store as S  # noqa: E402
-from hartlib import device_row_checks, devices  # noqa: E402
+from hartlib.layout import device_row_checks, devices  # noqa: E402
 
 
 def sha(data: bytes) -> str:

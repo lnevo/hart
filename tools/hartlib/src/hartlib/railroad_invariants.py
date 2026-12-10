@@ -9,7 +9,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import level_devices
+from .layout import level_devices
 from .layout.lcos_routes import lcos_route_problems, main_upper_areas
 from .railroad_facts import (
     LEVEL_NUMBERS,
@@ -155,7 +155,7 @@ def device_row_problems(
 def master_rows(rr: Railroad) -> list[tuple[int, Mapping[str, str]]]:
     """(line, row as the master's text: MasterRow.cells) of every level's rows of the device master that a device map
     holds (hartlib.devices): not a level-less device, which is on no level's map yet."""
-    from . import devices
+    from .layout import devices
 
     return [
         (n, r.cells())
@@ -414,7 +414,7 @@ def _device_map(rr: Railroad) -> list[str]:
     # a virtual name stays the generated one when the owner renames a device, so a device the
     # owner named is held to its virtual name's form only, and a field one (assignment field: a swap, ADR-028,
     # by the row's column) to none; a turnout to its ID's switch number
-    from . import devices
+    from .layout import devices
 
     field = {
         (int(level), i): r
@@ -513,7 +513,7 @@ def _masts(rr: Railroad) -> list[str]:
 
 def _device_map_masts(rr: Railroad) -> list[str]:
     """The masts invariant's rows of the levels the device map holds (main and upper)."""
-    from hartlib import devices
+    from hartlib.layout import devices
 
     dm, name = rr.device_map, rr.sources.masts.name
     levels = {r.level for r in dm.rows}

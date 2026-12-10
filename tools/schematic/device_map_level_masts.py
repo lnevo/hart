@@ -33,7 +33,8 @@ from device_map_records import (  # noqa: E402
     VirtualNames,
     VisibleMast,
 )
-from hartlib import device_ids, devices, level_masts, railroad  # noqa: E402
+from hartlib.layout import device_ids, devices, level_masts  # noqa: E402
+from hartlib import railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
 from mast_plan import Intermediate, MastPlan, VirtualMast  # noqa: E402
 from mast_rule import HomeMast  # noqa: E402

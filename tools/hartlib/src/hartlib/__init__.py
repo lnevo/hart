@@ -12,7 +12,7 @@ import importlib.machinery
 import importlib.util
 import sys
 from collections.abc import Sequence
-from types import ModuleType
+from types import CodeType, ModuleType
 
 __all__ = ["cats", "control", "core", "layout", "names", "ops", "parked", "paths", "railroad", "tables"]
 
@@ -33,6 +33,20 @@ MOVED = {
     "hartlib.lcos_nodes": "hartlib.layout.lcos_nodes",
     "hartlib.lcos_routes": "hartlib.layout.lcos_routes",
     "hartlib.head_lamps": "hartlib.layout.head_lamps",
+    "hartlib.devices": "hartlib.layout.devices",
+    "hartlib.device_changes": "hartlib.layout.device_changes",
+    "hartlib.device_describe": "hartlib.layout.device_describe",
+    "hartlib.device_ids": "hartlib.layout.device_ids",
+    "hartlib.device_map_facts": "hartlib.layout.device_map_facts",
+    "hartlib.device_merge": "hartlib.layout.device_merge",
+    "hartlib.device_read": "hartlib.layout.device_read",
+    "hartlib.device_row_checks": "hartlib.layout.device_row_checks",
+    "hartlib.device_rows": "hartlib.layout.device_rows",
+    "hartlib.device_schema": "hartlib.layout.device_schema",
+    "hartlib.device_writes": "hartlib.layout.device_writes",
+    "hartlib.levels": "hartlib.layout.levels",
+    "hartlib.level_devices": "hartlib.layout.level_devices",
+    "hartlib.level_masts": "hartlib.layout.level_masts",
 }
 
 
@@ -52,6 +66,14 @@ class _OldNames(importlib.abc.MetaPathFinder, importlib.abc.Loader):
 
     def exec_module(self, module: ModuleType) -> None:
         module.__spec__ = self.specs[module.__name__]
+
+    # why: python3 -m with an old name (a check's command, a generated report's text) runs the moved module
+    def get_code(self, fullname: str) -> CodeType:
+        return compile(
+            f"import runpy; runpy.run_module({MOVED[fullname]!r}, run_name='__main__', alter_sys=True)",
+            fullname,
+            "exec",
+        )
 
 
 # why: an old name loads as the moved module itself, so a mock.patch of it patches what the code uses (ADR-044)

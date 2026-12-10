@@ -18,7 +18,7 @@ import device_map_level_masts as lm  # noqa: E402
 import device_map_records as rec  # noqa: E402
 import mast_plan  # noqa: E402
 from device_map_nodes import HeadPlace, NoBoardRoom  # noqa: E402
-from hartlib import device_ids  # noqa: E402
+from hartlib.layout import device_ids  # noqa: E402
 from map_error import MapError  # noqa: E402
 
 GROUP = rec.Group(2, "North", "CP 201")

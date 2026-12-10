@@ -30,7 +30,7 @@ PAGE = WEB / "index.html"
 MAC_PAGE = SCRIPTS / "lcos_mqtt_mimic.html"
 SHARED = ("mimic.css", "mimic_view.js")
 INSTALL = ROOT / "cats/scripts/install_jmri_web_override.sh"
-from hartlib import level_devices  # noqa: E402
+from hartlib.layout import level_devices  # noqa: E402
 
 RELAY_SCRIPT = ROOT / "jmri/layouts/hart/scripts/mimic_relay.py"
 

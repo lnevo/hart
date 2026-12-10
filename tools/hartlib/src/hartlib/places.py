@@ -53,10 +53,10 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from . import paths
-from .device_rows import MasterRow, row_cells
+from .layout.device_rows import MasterRow, row_cells
 
 if TYPE_CHECKING:
-    from . import devices as devices_mod
+    from .layout import devices as devices_mod
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 STATIONS = SCHEMATIC / "stations.csv"

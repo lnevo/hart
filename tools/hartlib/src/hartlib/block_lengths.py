@@ -35,11 +35,12 @@ from pathlib import Path
 from collections.abc import Container, Iterable, Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
-from . import level_devices, paths
+from .layout import level_devices
+from . import paths
 from .railroad_facts import FactsError, MasterRow, device_list, read_rows
 
 if TYPE_CHECKING:
-    from . import devices as devices_mod
+    from .layout import devices as devices_mod
 
 PLAN_NAME = "block_lengths.csv"
 MEASURED_NAME = "block_lengths_measured.csv"
@@ -161,7 +162,7 @@ def _measured_row(r: Mapping[str, str], where: str, line: int, plan: _PlanIds, s
 
 def _files_beside(path: Path) -> devices_mod.Files | None:
     """The device master beside a plan file (a test's copy), else the repo's."""
-    from . import devices
+    from .layout import devices
 
     data = Path(path).parent
     return devices.Files.under(data) if (data / devices.GENERATED_FILE).is_file() else None
@@ -186,7 +187,7 @@ def plan_blocks(path: Path = PLAN, files: devices_mod.Files | Path | str | None 
     the device master (`files`, default the one beside `path`, else the repo's). FactsError on a row whose (level,
     id) is no block of the device master (the owner moves its length to the new id, or plan_lengths.py drops it), or
     two rows whose blocks have the same user name."""
-    from . import devices
+    from .layout import devices
 
     rows = read_plan(path)
     master = devices.load(_files_beside(path) if files is None else files)

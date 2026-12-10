@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from .core.errors import FactsError
 from .fact_rows import _int, _where, read_rows
-from .levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
+from .layout.levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
 
 HANDS = {"", "L", "R"}
 SWITCH_COLUMNS = (
@@ -89,7 +89,7 @@ def switch_names(path: Path) -> Mapping[tuple[str, str], str]:
     """The name store's {(level, id): user name} for switches.csv at `path`: the device master beside it (a pair's
     devices_generated.csv, else a one-file copy's devices.csv: a test's copy), else the repo's
     (hartlib.devices.user_names). FactsError (a DevicesError) on a master that does not load."""
-    from . import devices  # devices imports this module, so the import waits for the call
+    from .layout import devices  # devices imports this module, so the import waits for the call
 
     data = Path(path).parent
     for source in (devices.master_path(data), data / devices.ONE_FILE):

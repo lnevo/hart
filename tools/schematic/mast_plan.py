@@ -48,7 +48,8 @@ from map_error import MapError
 from plan_bands import Band, Bands
 from plan_tracks import Leg
 import publish_draft  # noqa: F401  imported for its side effect: it puts hartlib on the path before the hartlib import below
-from hartlib import hand_lists, level_masts
+from hartlib import hand_lists
+from hartlib.layout import level_masts
 from hartlib.track_names import end_order
 
 RETIRED = hand_lists.RETIRED_MASTS  # the virtual masts dropped from a level (hartlib.hand_lists)

@@ -127,7 +127,7 @@ class NoBoardRoomOnly(unittest.TestCase):
         self.assertTrue(heads["Head 132RA Top"]["system_name"] and heads["Head 132RB Bottom"]["system_name"])
 
     def test_each_committed_head_has_the_pins_it_lights(self):
-        from hartlib import level_masts
+        from hartlib.layout import level_masts
 
         from hartlib.layout import head_lamps, wiring
 

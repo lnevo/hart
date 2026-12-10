@@ -38,7 +38,7 @@ except ImportError:  # run as a script: find the repo's hartlib above this file
         :1
     ] or sys.exit(f"no tools/hartlib/src above {__file__}")
     from hartlib import layer_files
-from hartlib import level_masts  # noqa: E402
+from hartlib.layout import level_masts  # noqa: E402
 from hartlib.errors import HartlibError  # noqa: E402
 
 # the parts, re-exported: callers and tests read them here

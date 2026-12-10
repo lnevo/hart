@@ -122,7 +122,7 @@ class Manifest(unittest.TestCase):
 
     def test_the_masts_step_only_reads_the_device_master(self):
         # build_masts.py writes masts.csv alone (hartlib.devices.WRITERS)
-        from hartlib import devices
+        from hartlib.layout import devices
 
         masts = next(s for s in M.panel_steps() if s.name == "masts")
         self.assertEqual([o.path for o in masts.outputs], ["jmri/layouts/hart/data/schematic/masts.csv"])

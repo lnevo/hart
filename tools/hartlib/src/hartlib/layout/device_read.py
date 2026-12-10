@@ -9,10 +9,10 @@ from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
 
-from . import places
+from .. import places
 from .device_merge import check_field, check_generated, merge
 from .device_schema import COLUMNS, MASTER_FILE, DevicesError, Files, check_rows, key_of, places_of, row_text
-from .railroad_facts import MasterRow
+from ..railroad_facts import MasterRow
 
 
 @lru_cache(maxsize=16)

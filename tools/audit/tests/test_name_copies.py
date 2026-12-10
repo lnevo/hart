@@ -31,7 +31,7 @@ import check_name_copies as check  # noqa: E402
 
 hartlib.root.use("tools/hartlib/tests")
 from master_edit import drop  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 TABLES = ROOT / check.TABLES_REL
 

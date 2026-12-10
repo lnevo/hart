@@ -15,7 +15,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 from le_common import BuildError, slots_module  # noqa: E402
-from hartlib import level_masts as level_masts_lib  # noqa: E402  masts.csv and its virtual masts
+from hartlib.layout import level_masts as level_masts_lib  # noqa: E402  masts.csv and its virtual masts
 
 
 def mast_turnouts(rows: list[dict], facts: dict | None = None) -> dict[str, tuple[str, str | None, str]]:

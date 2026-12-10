@@ -32,7 +32,7 @@ hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.p
 
 import build_device_map as bdm  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 
