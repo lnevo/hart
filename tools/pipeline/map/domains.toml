@@ -153,7 +153,6 @@ paths = [
     "docs/website/**",
     "tools/promo/**",
     "tools/ctc_history/**",
-    "tools/ops/check_fleet_gallery.py",
 ]
 publishes = ["www/data/briefing.json", "www/assets/behind/lcos-node-grid.svg"]
 

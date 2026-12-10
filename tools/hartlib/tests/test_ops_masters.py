@@ -306,7 +306,7 @@ class RepoFiles(unittest.TestCase):
         # only the roads roads.csv has yet to hold, which check_fleet_gallery.py lists in ROAD_GAPS; a settled one
         # leaves both
         spec = importlib.util.spec_from_file_location(
-            "check_fleet_gallery", ops.paths.REPO_ROOT / "tools/ops/check_fleet_gallery.py"
+            "check_fleet_gallery", ops.paths.REPO_ROOT / "www/scripts/check_fleet_gallery.py"
         )
         gallery = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gallery)

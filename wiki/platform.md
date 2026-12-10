@@ -9,7 +9,7 @@ The repo holds seven domains ([ADR-044](decisions/ADR-044-platform-domains.md)).
 | Control (`hosts`) | `tools/hosts`, `tools/mqtt`, `tools/mqtt-mimic`, `external/lcos-bridge`, `docs/hosts` | the deploy package and stamp; `tools/hosts/live_paths.txt`, `tools/hosts/deploy/common.sh` | Core; Layout's published files |
 | Operations (`ops`) | `ops/`, `docs/ops`, `external/sts-*`, `external/crew-call`, `external/jmri-cs105-roster-sync`, the one-release wrappers at its scripts' old `tools/ops` paths | the car, loco, crew and industry masters, STS data, publications, station maps | Core; Layout's published files |
 | Wiring and docs (`wiring`) | the `docs/` folders the manifest lists (`ap`, `benchwork`, `ctc`, `data`, `jmri`, `parked`, `wiring`), `docs/wiring/scripts` | `docs/wiring`, `docs/benchwork`, the speed matching profiles | Core; Layout's published files |
-| Site (`website`) | `www/`, `docs/website`, `tools/promo`, `tools/ctc_history`, `tools/ops/check_fleet_gallery.py` | the public website; `www/data/briefing.json` | any domain's published files; nothing imports from it |
+| Site (`website`) | `www/`, `docs/website`, `tools/promo`, `tools/ctc_history` | the public website; `www/data/briefing.json` | any domain's published files; nothing imports from it |
 | Factory (`agents`) | `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status`, the map and session scripts in `tools/ops`, `.claude/`, `.cursor/`, `.github/`, `wiki/`, `docs/agent`, `docs/report-cards`, `docs/pipeline-map`, the root files | checks, the PR flow, dashboards | Core; its checks and tests may read anything (`free_reads`); no product code imports it |
 
 `archive/` belongs to no domain (`no_domain` in the manifest): nothing in it runs.
