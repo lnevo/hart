@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 SHOWN = 3
-# why: rows that explain a card's score without being scored; the card's value stays the mean of its areas
+# why: rows that explain a card's score without being scored; the card's value stays its grade
 BREAKDOWN = {
     "code": (
         ("Size: files over their limit", "code_cost_size"),
@@ -26,6 +26,12 @@ BREAKDOWN = {
         ("Files graded", "code_files"),
     ),
 }
+COST = "code_cost_"
+
+
+def cost_score(cost: float, n: int) -> float:
+    # why: each penalty's points lost, times the penalties counted, off 10: the rows then average to the card's score
+    return max(10.0 - n * cost, 0.0)
 
 
 def shown_points(points: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
@@ -69,12 +75,20 @@ def table(
         if a["not_measured"]:
             what += "; not measured: " + ", ".join(a["not_measured"])
         rows.append([a["area"], *cells, what])
+    n = sum(1 for _, key in BREAKDOWN.get(card, ()) if key.startswith(COST))
     for name, key in BREAKDOWN.get(card, ()):
         # why: a point measured before a row's measure existed leaves its cell blank
         if key in latest_measures:
-            cells = ["" if key not in m else cell(m[key]) for m, _ in per]
-            rows.append([name, *cells, f"{key} {figure(key, latest_measures[key])}"])
+            cells = ["" if key not in m else breakdown_cell(key, m[key], n) for m, _ in per]
+            what = f"{key} {figure(key, latest_measures[key])}"
+            if key.startswith(COST):
+                what += f" ({cost_score(latest_measures[key], n):.1f})"
+            rows.append([name, *cells, what])
     return {"columns": columns, "rows": rows}
+
+
+def breakdown_cell(key: str, x: float, n: int) -> float | int:
+    return round(cost_score(x, n), 2) if key.startswith(COST) else cell(x)
 
 
 def cell(x: float) -> float | int:
