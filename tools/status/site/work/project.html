@@ -121,7 +121,7 @@ function tiles(p){
 function charts(p,D){
   const S=p.samples.map(s=>({t:s.at.slice(0,19),mac:s.mac_cpus?Math.round(100*s.mac_load1/s.mac_cpus):null,win:s.win_cpus?Math.round(100*s.win_load1/s.win_cpus):null,claude:(s.sessions||0)+(s.subagents||0)}));
   const a=p.timeline[0]?.at||p.started, x0=ms(a), x1=Math.max(p.status==='running'?ms(D.built):ms(p.ended||a), x0+3600e3);
-  Portal.chart($('#c-load'),{rows:S.filter(r=>r.mac!=null||r.win!=null),x0,x1,unit:'% of cores',kind:'line',height:220,gap:15*60e3,
+  Portal.chart($('#c-load'),{rows:S.filter(r=>r.mac!=null||r.win!=null),x0,x1,unit:'%',kind:'line',height:220,gap:15*60e3,
     label:`Mac and Windows load during ${p.title}`,empty:'No samples logged for this project.',
     series:[{key:'mac',color:'var(--s1)',label:'Mac'},{key:'win',color:'var(--s2)',label:'Windows'}],tip:r=>Work.loadTip(S,r)});
   Portal.chart($('#c-claude'),{rows:S,x0,x1,unit:'count',kind:'line',height:220,label:`Claude sessions and subagents during ${p.title}`,
