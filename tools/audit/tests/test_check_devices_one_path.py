@@ -25,10 +25,10 @@ assert spec is not None and spec.loader is not None
 C = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(C)
 
-GOOD = "from hartlib import devices\nROWS = devices.load()\nPATH = devices.master_path()\n"
+GOOD = "from hartlib.layout import devices\nROWS = devices.load()\nPATH = devices.master_path()\n"
 # the names come from hartlib.layout.devices, so this file names no devices file itself
 BAD_NAME = f'PATH = "jmri/layouts/hart/data/{devices.MASTER_FILE}"\n'
-BAD_OPEN = "from hartlib import devices\nTEXT = open(devices.MASTER).read()\n"
+BAD_OPEN = "from hartlib.layout import devices\nTEXT = open(devices.MASTER).read()\n"
 JYTHON = f'print "hello"\nPATH = "{devices.MASTER_FILE.replace("_generated", "")}"\n'
 
 

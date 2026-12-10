@@ -102,7 +102,7 @@ class ImportsAndStepFiles(unittest.TestCase):
             ("tools/deep.py", "X = 1\n"),
             ("tools/hartlib/src/hartlib/__init__.py", ""),
             ("tools/hartlib/src/hartlib/facts.py", "from . import names\n"),
-            ("tools/hartlib/src/hartlib/layout/names.py", "import yaml\n"),
+            ("tools/hartlib/src/hartlib/names.py", "import yaml\n"),
             ("tools/unrelated.py", "import deep\n"),
         ):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -118,13 +118,13 @@ class ImportsAndStepFiles(unittest.TestCase):
                 "tools/deep.py",
                 "tools/hartlib/src/hartlib/__init__.py",
                 "tools/hartlib/src/hartlib/facts.py",
-                "tools/hartlib/src/hartlib/layout/names.py",
+                "tools/hartlib/src/hartlib/names.py",
             },
             changed_kind.import_closure("tools/plan.py", self.root),
         )
 
     def test_a_change_two_imports_deep_goes_to_the_remote(self) -> None:
-        for path in ("tools/deep.py", "tools/hartlib/src/hartlib/layout/names.py"):
+        for path in ("tools/deep.py", "tools/hartlib/src/hartlib/names.py"):
             with self.subTest(path):
                 self.assertTrue(self.line([path]).startswith(f"remote: {path} feeds tools/plan.py"), self.line([path]))
 
