@@ -24,7 +24,8 @@ from pathlib import Path
 from typing import Callable
 from collections.abc import Iterable, Mapping
 
-from . import devices, paths
+from . import devices
+from .. import paths
 
 # the repo's Operations Pro files (ADR-015: the repo is the master), the copies decision 5 lists
 OPERATIONS = paths.LAYOUT_DIR / "operations"

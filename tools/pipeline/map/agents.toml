@@ -1180,7 +1180,7 @@ label = "status work.py"
 kind = "generator"
 status = "live"
 path = "tools/status/work.py"
-desc = "Status portal work data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks from the event log, gh, wiki/projects and the hook block log; writes data/work.json in the portal build. A lane's description is the first `what` a lane, worktree or note event logged (the lane workflow's first make note WHAT=, make wt WHAT=), else the first sentence of its What or Work cell in any page table whose first column is Lane."
+desc = "Status portal work data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks from the event log, gh, wiki/projects and the hook block log; writes data/work.json in the portal build. A lane's description is the first sentence of its What, Work or \"Work and files\" cell in any page table whose first column is Lane; the first `what` a lane, worktree or note event logged (the lane workflow's first make note WHAT=, make wt WHAT=) is used only when there is no row."
 links = [
   { to = "tools/status/build.py", label = "data/work.json" },
 ]

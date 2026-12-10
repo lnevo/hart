@@ -653,12 +653,12 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/stations.csv",
                 "jmri/layouts/hart/data/schematic/plan_overrides.json",
                 "jmri/layouts/hart/data/schematic/preferences.json"]
 
-# the device master and its column dictionary (python3 -m hartlib.devices)
+# the device master and its column dictionary (python3 -m hartlib.layout.devices)
 [[step]]
 name = "devices"
 runner = "check"
 group = "static"
-cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.devices", "check"]
+cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.layout.devices", "check"]
 domain = "layout"
 label = "hartlib devices.py (and railroad*, wiring, layer_files)"
 desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.level_masts; python3 -m hartlib.level_masts writes docs/jmri/MAST_NAMES.md)."

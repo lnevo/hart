@@ -141,7 +141,7 @@ class MastParity(unittest.TestCase):
         # hidden for a virtual mast (staging_device_map.mast_facts), as every icon of it was on the hand-drawn panel
         live_hidden = {n: "yes" if m["hidden"] else "no" for n, m in self.frozen.items()}
         # and for a main or upper virtual mast, a destination at a buffer stop (mast_plan)
-        from hartlib import level_masts
+        from hartlib.layout import level_masts
 
         live_hidden |= {
             r["mast"]: "yes" for r in level_masts.read(levels=(2, 3)) if level_masts.is_level_virtual(r["system_name"])

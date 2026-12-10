@@ -53,7 +53,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from . import devices, tables, tables_sections
+from .layout import devices
+from . import tables, tables_sections
 from .store_items import LOGIC, PANEL, SplitError, index, index_section, label, normalised, value  # noqa: F401
 from .store_keys import (  # noqa: F401
     BY_CONTENT,

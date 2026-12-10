@@ -16,7 +16,8 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 hartlib.root.use("jmri/layouts/hart/scripts")
 import layout_facts as facts  # noqa: E402
-from hartlib import devices, hand_lists  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import hand_lists  # noqa: E402
 
 FILES = (
     "switches.csv",

@@ -7,7 +7,8 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import block_lengths, devices as _devices, layer_files, railroad as R, track_names  # noqa: E402
+from hartlib import block_lengths, layer_files, railroad as R, track_names  # noqa: E402
+from hartlib.layout import devices as _devices  # noqa: E402
 from master_edit import add  # noqa: E402  the master is changed through hartlib.devices
 
 REPO = R.Sources.under()
@@ -47,7 +48,7 @@ class Copy(unittest.TestCase):
 
     def key(self, layer: str, user: str, levels: tuple[str, ...] = ("2", "3")) -> tuple[str, str, str]:
         """(level, layer, user_name) of the master row of a main or upper device (or of `levels`)."""
-        from hartlib import devices
+        from hartlib.layout import devices
 
         hit = [
             (r.level_cell, layer, user)

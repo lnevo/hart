@@ -3,8 +3,9 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 
-from . import level_devices, places
-from .core.errors import FactsError
+from . import level_devices
+from .. import places
+from ..core.errors import FactsError
 
 # internal names: a virtual device. level_devices.BLOCK_PREFIX: a main or upper block (hartlib.block_numbering)
 SOURCE_PREFIXES = ("IT:HART:", "IS:HART:", "IH:HART:", "IB:HART:", level_devices.BLOCK_PREFIX)

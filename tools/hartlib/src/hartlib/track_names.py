@@ -139,7 +139,7 @@ def repo_inputs(data: Path) -> Path:
         if not (data / rel).exists():
             (data / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(SCHEMATIC / rel, data / rel)
-    from . import devices
+    from .layout import devices
 
     for name in (FIELD_FILE, devices.GENERATED_FILE):  # the generated names of the IDs preferences.json gives
         if not (data.parent / name).exists():
@@ -540,7 +540,7 @@ def names_by_id(
     differ for a block whose generated name changed, and none of those steps reads the keys that hold such names
     (the Layout Editor's label options); hartlib.layer_files.unnamed_preferences, which the device-master check
     runs after device-map, stops on an ID still unnamed."""
-    from . import devices  # devices imports railroad_facts, which imports layer_files and so this
+    from .layout import devices  # devices imports railroad_facts, which imports layer_files and so this
 
     want = set(ids)
     if not want:

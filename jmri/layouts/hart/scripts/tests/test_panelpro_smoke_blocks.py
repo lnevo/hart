@@ -21,7 +21,7 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = ROOT / "jmri/layouts/hart/scripts/panelpro_smoke_test.py"
-from hartlib import level_devices  # noqa: E402
+from hartlib.layout import level_devices  # noqa: E402
 
 PLAIN = (
     "LEVEL_BLOCK_PREFIX",

@@ -35,7 +35,7 @@ def _level_counts() -> tuple[int, int, int, int]:
     helix blocks, which are staging's beans (Track <plan name>, 2026-11-20/21), and the parts (links inside an OS block,
     each a block of its own, step 5 part 2); a virtual sensor for every block row, the helix blocks' too, which the
     parts share with their OS blocks; and masts.csv."""
-    from hartlib import devices
+    from hartlib.layout import devices
 
     helix = {h["block"] for h in sys.modules["plan_bands"].read_helix_tracks().values()}
     rows = [r["user_name"] for _n, r in devices.device_map_lines(("2", "3"), B.DEVICE_MAP) if r["layer"] == "block"]

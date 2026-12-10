@@ -40,13 +40,14 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib import devices, paths  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib import paths  # noqa: E402
 from hartlib.layout import lcos_nodes, wiring  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 hartlib.root.use("tools/schematic")
 from hartlib.railroad_facts import FactsError  # noqa: E402
-from hartlib.levels import MAIN_UPPER  # noqa: E402
+from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import build_layout_le as bl  # noqa: E402
 

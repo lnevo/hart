@@ -68,8 +68,9 @@ names load the same modules until the last caller has moved. `hartlib.paths` sta
 
 `hartlib.layout` holds Layout's modules (ADR-044, amended 2026-12-09: four subpackages). The first cluster is
 `wiring`, `wiring_rows`, `lcos_nodes`, `lcos_routes` and `head_lamps`: they read and write `wiring.csv`, Layout's
-master. Layout already owns and publishes its modules still in `hartlib/` by path in `domains.toml`, so they move in
-later PRs without a crossing; Core keeps `root`, `paths`, `hand_tables` and `film_pace`.
+master. The second is the device master's modules (`devices`, `device_*`) and the levels (`levels`, `level_devices`,
+`level_masts`). Layout already owns and publishes its modules still in `hartlib/` by path in `domains.toml`, so they
+move in later PRs without a crossing; Core keeps `root`, `paths`, `hand_tables` and `film_pace`.
 
 ### `hartlib.root`
 
@@ -264,7 +265,7 @@ stale copy of its own output: `build_device_map.py` loads `upto="inputs"`, `buil
 | `Railroad.block_lengths`, `hands` | `{name: Block}` of `block_lengths.csv` (`hartlib.block_lengths.plan_blocks`: `level`, `id`, `plan_in`, `note`, and the name and `occupancy_sensor` from the device master), `{label: Hand}` |
 | `hartlib.block_lengths` | the two block length files (ADR-039 lane L8): `block_lengths.csv`, the plan length that `plan_lengths.py` writes, and `block_lengths_measured.csv`, the lengths speed matching measured (`infer_block_lengths.py`). Plan side: `plan_blocks`, `plan_lengths`, `plan_cm`, `plan_length`, `read_plan` (the drawings, mast and signal placement, the pages). Operating side: `operating_lengths`, `operating_length`, measured where there is a row, else plan (tables.xml, speed matching). `measured_lengths` gives the measured rows to the pages that print them. `tests/test_block_lengths.py` lists the readers on each side |
 | `Railroad.device_map` | `DeviceMap`: `rows` (`DeviceRow`, each with its `id` and `assignment`; `swapped` when it is field: a device swapped in by its row, whose occupancy row is held to its wired M2S sensor, naming-layers step 14), `blocks`, `occupancy` (block -> its occupancy row, its detector by ID: `det:<block id>`), `turnouts` (by the switch number of the row's ID, `turnout_switch`), `heads_by_system`, `of(layer)` |
-| `hartlib.device_rows` | the device master's row as a record (railroad_facts re-exports it): `MasterRow`, any row of the merged view, and `DeviceRow`, a row with a level (`level` a `Level`). `devices.load()` and `devices.index()` give them; a reader takes the fields (`row.level` is `2`), a writer or a check on the master's text takes `row.cells()` (`{column: text}`, `"level"` as `"2"`; `row.level_cell` alone). A row is no mapping. `Switch.level` is a `Level` too |
+| `hartlib.layout.device_rows` | the device master's row as a record (railroad_facts re-exports it): `MasterRow`, any row of the merged view, and `DeviceRow`, a row with a level (`level` a `Level`). `devices.load()` and `devices.index()` give them; a reader takes the fields (`row.level` is `2`), a writer or a check on the master's text takes `row.cells()` (`{column: text}`, `"level"` as `"2"`; `row.level_cell` alone). A row is no mapping. `Switch.level` is a `Level` too |
 | `Railroad.masts` | `hartlib.level_masts.read()` rows, every level (`read_masts(path, levels=...)` gives `[Mast]`: line, level, name, blocks) |
 | `Railroad.tables` | `TablesNames`: `root`, `turnouts`, `sensors`, `masts` (user -> system), `blocks` |
 | `read_*(path)` | each file alone; `FactsError` names the file and line |
@@ -273,7 +274,7 @@ stale copy of its own output: `build_device_map.py` loads `upto="inputs"`, `buil
 `KNOWN` in the module lists problems already reported to the owner, each by its exact message: they print and pass,
 anything else fails, and a `KNOWN` entry that no longer happens fails.
 
-### `hartlib.devices`
+### `hartlib.layout.devices`
 
 `python3 -m hartlib.devices check` also holds every mast name to the US&S lever plan (`hartlib.level_masts.name_breaks`: even
 levers, switch plus one, L west and R east, route letters only on a lever with two or more masts; a retired mast to
@@ -465,7 +466,7 @@ blocks the CATS desks bind, the block rows of the device master with a `cats_dis
 cell in `devices_field.csv`; `cats/data/occupancy_bindings.csv` until 2026-11-25), each with its level, `block_id`,
 `block_user_name` and occupancy sensor's user name. Both stop with `FactsError`.
 
-### `hartlib.level_masts`
+### `hartlib.layout.level_masts`
 
 Every level's masts, one file with a `level` column (owner, 2026-11-21: the level is a column): `PATH`
 (`schematic/masts.csv`, written by `tools/schematic/build_masts.py` from the mast and head rows of the device master,
@@ -594,16 +595,16 @@ Each module's docstring gives its rules; these have no section above.
 | Module | What it holds |
 |--------|---------------|
 | `hartlib.core.errors` | `HartlibError`, the base of every error hartlib raises on purpose, and `FactsError` |
-| `hartlib.levels` | the levels (1 staging, 2 main, 3 upper): `parse_level`, `level_text` |
-| `hartlib.level_devices` | the naming rule of the main and upper levels' virtual JMRI devices (`block_sensor`, `head_name`, `planned_note`, the startup actions' `turnout_states` and `clear_sensors`) |
+| `hartlib.layout.levels` | the levels (1 staging, 2 main, 3 upper): `parse_level`, `level_text` |
+| `hartlib.layout.level_devices` | the naming rule of the main and upper levels' virtual JMRI devices (`block_sensor`, `head_name`, `planned_note`, the startup actions' `turnout_states` and `clear_sensors`) |
 | `hartlib.railroad_facts` | the fact files read strictly into typed objects (`read_switch_rows`, `read_switches`, `read_interlockings`, `read_stations`); `hartlib.railroad` has the layers and rules |
 | `hartlib.railroad_invariants` | the rules that join the fact files, each an `Invariant` that `Railroad.check` runs |
 | `hartlib.switch_rows` | `switches.csv`'s rows read and checked, one step per concern (`railroad_facts.read_switch_rows` calls it) |
-| `hartlib.device_rows` | the device master's row as a record: `MasterRow` (any row of the merged view) and `DeviceRow` (a row with a level) |
-| `hartlib.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
+| `hartlib.layout.device_rows` | the device master's row as a record: `MasterRow` (any row of the merged view) and `DeviceRow` (a row with a level) |
+| `hartlib.layout.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
 | `hartlib.layout.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
-| `hartlib.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
-| `hartlib.device_changes` | what a write of the device master changes, by device ID (ADR-033) |
+| `hartlib.layout.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
+| `hartlib.layout.device_changes` | what a write of the device master changes, by device ID (ADR-033) |
 | `hartlib.block_lengths` | each block's plan length from the AnyRail plan and the length speed matching measured; `operating_lengths` gives the build its lengths |
 | `hartlib.track_names` | the owner's track names, keyed by device ID, and how they reach the schematic plugin (ADR-033) |
 | `hartlib.layer_files` | the schematic's layer files: one file per kind, a section per sheet (`LayerFileError`) |

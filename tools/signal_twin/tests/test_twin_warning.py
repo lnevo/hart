@@ -16,7 +16,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/signal_twin")
 import twin_warning  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 
 
 def run_main(*argv: str, stdin: str = "") -> tuple[int, str]:

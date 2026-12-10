@@ -30,7 +30,8 @@ from collections.abc import Iterable, Mapping
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import devices, level_masts, paths  # noqa: E402
+from hartlib.layout import devices, level_masts  # noqa: E402
+from hartlib import paths  # noqa: E402
 
 OUT = level_masts.SML_SNAPSHOT
 DUMP = Path("jmri/settings/twin.jmri/sml_dump.json")  # inside a twin run folder

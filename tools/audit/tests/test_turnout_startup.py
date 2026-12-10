@@ -16,8 +16,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
-from hartlib import devices  # noqa: E402
-from hartlib import level_devices as L  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
+from hartlib.layout import level_devices as L  # noqa: E402
 from hartlib import startup_logixng, tables_sections, tables_build as tb  # noqa: E402
 
 BLOCKS = ["107-109", "OS225a"]

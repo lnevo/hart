@@ -18,8 +18,8 @@ hartlib.root.use("tools/schematic")
 from hartlib.railroad_facts import Leg, Switch  # noqa: E402
 from hartlib.railroad_facts import half_text  # noqa: E402
 from hartlib.cats import station_plate  # noqa: E402
-from hartlib.levels import level_text  # noqa: E402
-from hartlib import level_masts  # noqa: E402
+from hartlib.layout.levels import level_text  # noqa: E402
+from hartlib.layout import level_masts  # noqa: E402
 
 from cats_panel_facts import CatsPanelError, Facts, template_by_type  # noqa: E402
 from cats_panel_shapes import (  # noqa: E402

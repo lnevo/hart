@@ -267,7 +267,7 @@ class LevelMasts(unittest.TestCase):
         )
         rows = B.read_level_masts()
         self.assertEqual(B.lcos_named([r["system_name"] for r in rows] + [h for r in rows for h, _u in r["heads"]]), [])
-        from hartlib import level_masts
+        from hartlib.layout import level_masts
 
         for bad in ("Mast 108LA", "Head 108LA Middle"):
             with self.subTest(head=bad):

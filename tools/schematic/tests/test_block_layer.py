@@ -340,7 +340,8 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         """(bands, found) with the name store's names of staging strands changed ({strand: name}): each strand's
         owner row, by its ID (staging_device_map.band_refs), renamed; the drawing is left as it is."""
         import staging_device_map as sdm
-        from hartlib import device_ids, track_names
+        from hartlib.layout import device_ids
+        from hartlib import track_names
 
         bi = next(i for i, (t, _b, _o) in enumerate(self.bands) if self.levels.get(t) == 1)
         refs = sdm.band_refs(self.bands, self.joined, bi)

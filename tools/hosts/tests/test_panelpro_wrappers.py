@@ -557,7 +557,7 @@ class SmokeTestNames(unittest.TestCase):
         """panelpro_smoke_test.py is Jython and cannot import hartlib: its main and upper prefixes must be
         hartlib.level_devices' and the Layout Editor build's (le_common.py, which build_layout_le.py imports)."""
         import re
-        from hartlib import level_devices
+        from hartlib.layout import level_devices
 
         src = (ROOT / SCRIPTS / "panelpro_smoke_test.py").read_text(encoding="utf-8")
         got = dict(re.findall(r'^(LEVEL_\w+_PREFIX) = "([^"]+)"', src, re.M))

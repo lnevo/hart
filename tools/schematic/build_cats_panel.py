@@ -73,12 +73,8 @@ hartlib.root.use("tools/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the level 1 rows of the device master)
-from hartlib import (  # noqa: E402,F401  the tests read B.level_masts, B.railroad
-    level_devices,
-    level_masts,
-    paths,
-    railroad,
-)
+from hartlib.layout import level_devices, level_masts  # noqa: E402,F401  the tests read B.level_masts, B.railroad
+from hartlib import paths, railroad  # noqa: E402,F401  the tests read B.level_masts, B.railroad
 
 hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))
 

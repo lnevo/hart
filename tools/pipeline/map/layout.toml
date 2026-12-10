@@ -2498,72 +2498,72 @@ links = [
 ]
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "jmri/layouts/hart/scripts/audit_panel_contracts.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/audit/check_layout_facts.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/audit/check_name_copies.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/mqtt-mimic/lcos_mqtt_mimic.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/schematic/build_device_map.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/schematic/build_masts.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/schematic/build_tables.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/schematic/check_device_master.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/schematic/plan_lengths.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/schematic/split_store.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/wiring/freeze_wiring.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/wiring/write_inventory.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "www/scripts/build_layout_index.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/devices.py"
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "www/scripts/jmri_additions_page.py"
 label = "imports"
 

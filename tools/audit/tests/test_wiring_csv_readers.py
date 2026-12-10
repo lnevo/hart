@@ -20,7 +20,7 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 from hartlib.railroad import FactsError  # noqa: E402
 
 

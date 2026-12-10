@@ -235,7 +235,7 @@ class Output(unittest.TestCase):
 
     def test_mast_names_follow_adr005(self):
         import re
-        from hartlib import level_masts
+        from hartlib.layout import level_masts
 
         for x in rows():
             if x["layer"] == "mast" and level_masts.is_level_virtual(x["jmri_name"]):
@@ -338,7 +338,7 @@ class Output(unittest.TestCase):
         """jmri_name (the JMRI device the panels use) of every turnout, occupancy, head and mast row comes from the
         row's user name alone, never from its draft physical name or the order rows are drawn or numbered in: moving or
         inserting a block or switch elsewhere changes no other device's virtual name."""
-        from hartlib import level_masts
+        from hartlib.layout import level_masts
 
         have = rows()
         blocks = [x["user_name"] for x in have if x["layer"] == "block"]

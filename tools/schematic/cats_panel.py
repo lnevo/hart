@@ -35,7 +35,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
 import plan_bands  # noqa: E402
-from hartlib import devices, drawing_keys, level_devices, level_masts, paths  # noqa: E402
+from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
+from hartlib import drawing_keys, paths  # noqa: E402
 from hartlib.railroad_facts import FactsError  # noqa: E402
 
 hartlib.root.use("cats/scripts", paths.rel(paths.LAYOUT_SCRIPTS))

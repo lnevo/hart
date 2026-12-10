@@ -19,7 +19,7 @@ hartlib.root.use("tools/schematic/tests", "tools/schematic")
 import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import device_map_staging as DMS  # noqa: E402
-from hartlib import devices  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from block_layer_fixtures import remove, temp_file  # noqa: E402
 

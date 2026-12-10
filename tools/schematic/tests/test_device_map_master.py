@@ -18,7 +18,8 @@ import device_map_master as master  # noqa: E402
 import device_map_plant as plant  # noqa: E402
 import device_map_records as rec  # noqa: E402
 from device_map_rows import Device, Wired  # noqa: E402
-from hartlib import block_numbering, devices  # noqa: E402
+from hartlib import block_numbering  # noqa: E402
+from hartlib.layout import devices  # noqa: E402
 from map_error import MapError  # noqa: E402
 
 

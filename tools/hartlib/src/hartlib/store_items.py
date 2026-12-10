@@ -8,7 +8,8 @@ import hashlib
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
 
-from . import devices, level_devices, parked, tables, tables_normal, tables_sections
+from .layout import devices, level_devices
+from . import parked, tables, tables_normal, tables_sections
 from .core.errors import HartlibError
 from .store_keys import (
     BY_CONTENT,

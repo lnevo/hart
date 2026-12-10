@@ -27,6 +27,9 @@ A split into more repositories was considered and not chosen: ADR-019 brought ha
 | D10 | Phase 3 go | Given: W4 starts when the last W3 PR (shim removal) lands |
 | D11 | `hartlib.wiring` | None: `wiring.py` and `wiring_rows.py` read and write Layout's `wiring.csv`, so they go into `hartlib.layout` (ADR-044 amendment, four subpackages) |
 | D12 | `hartlib.paths` | Split by owner in its own PR after the layout clusters: the repo-root helpers to `hartlib.core.paths`, the layout constants to `hartlib.layout.paths`, `lcos_bridge` to control, `car_images_final` to ops; the old name keeps working until shim removal |
+| D13 | Schematic stamp at shim removal | Re-render `HART_le_schematic.png` on the Mac after the two renderers move. Byte-identical to the approved PNG: re-stamp and land. Any pixel differs: stop, leave the PR unready, tell the coordinator; no re-stamp (2026-12-10) |
+| D14 | `jmri/layouts/hart/operations` in W4 | Stays where it is (a runtime path) and becomes one of Layout's published files in `domains.toml`, so `operations.py`'s crossing leaves the baseline; in W4's ops PR (2026-12-10) |
+| D15 | Agents-page refresh deploy | The site deploy after the agents-page refresh is pre-approved once voice-reviewer and site-reviewer have passed it (2026-12-10) |
 
 ## Phases and gates
 
@@ -39,9 +42,10 @@ Phases 2 and 3 start only on the owner's go, through the coordinator. Phase 1's 
 
 ## Next
 
-- W3 layout cluster (a), the wiring.csv modules: in review.
-- W3 after (a): layout clusters (b) device modules, (c) tables and store, (d) railroad and the rest; then the `paths` split (D12); then shim removal. Layout owns and publishes its flat modules by path until they move; each cluster deletes its lines and states the count left. Deferred to the shim-removal PR: render_le_geometry.py and render_le_layout.py still on hartlib.errors (needs a Mac re-render of the HART_le_schematic.png stamp), and repo_guide_page.py keyed by stem (changes the published guide page).
-- W4 question: operations.py (Ops) reads jmri/layouts/hart/operations (Layout's Operations Pro folder). That crossing stays in the baseline until W4 moves or publishes that folder.
+- W3 layout cluster (b), the device master and level modules: in review. Flat Layout modules left: 31.
+- W3 after (a): layout clusters (b) device modules, (c) tables and store, (d) railroad and the rest; then the `paths` split (D12); then shim removal. Layout owns and publishes its flat modules by path until they move; each cluster deletes its lines and states the count left. Deferred to the shim-removal PR: the re-render and re-stamp of the site schematic under D13; mypy.ini's `render_le_layout` section; the finder's `python3 -m <old name>` alias (`_OldNames.get_code`, cluster b); render_le_geometry.py and render_le_layout.py still on hartlib.errors (and render_le_layout.py on hartlib.level_masts) (needs a Mac re-render of the HART_le_schematic.png stamp), and repo_guide_page.py keyed by stem (changes the published guide page).
+- W4: `jmri/layouts/hart/operations` becomes a Layout published file in W4's ops PR (D14), so operations.py's crossing leaves the baseline.
+- Agents-page refresh (hand-off): after W3–W5, report-card-ratchet and housekeeping-rest land, refresh www/behind/agents.html (counts, Kept-by tags, factory/ paths, dates; done work plain, open work tagged), voice-reviewer and site-reviewer at phone width, then deploy the site (owner pre-approved after reviews, D15).
 - The three checks W2 folded in stay. Removing any of them needs the owner.
 
 ## Lanes
@@ -55,12 +59,14 @@ Each lane is a draft PR from a cloud session, on its own `agent/claude/<topic>` 
 | W1 | Domain map: every tracked path to exactly one domain, and each domain's published files. Extends the map's existing `tools/pipeline/map/domains.toml` (ids kept, Core added, labels led by the ADR names) instead of a new file. Files: `tools/pipeline/map/domains.toml`, its reader, new `tools/pipeline/tests/test_domains.py`, new `wiki/platform.md`, `README.md` rewritten around the domains, one line in `wiki/home.md` | docs-keeper (pages), tool-fixer (manifest, test) | 2 h | #2041 | merged 2026-12-09 (f286a15) |
 | W2 | Boundary check over imports and repo path strings against `domains.toml`; folds in what it duplicates ([detail](#w2)). Files: new `tools/audit/check_boundaries.py`, its starting list and tests, one step in `tools/pipeline/checks.toml`, the folded checks. After W1 lands, with the coordinator's go | process-engineer, high review | 4 h | #2051 | merged 2026-12-09 (35e077e) |
 | W2b | Factory read rule (option 3): `free_reads` key in domains.toml, a ratchet allowance for rows that a rule change creates, ADR-044 Factory row amended | process-engineer, high review | | #2054 | merged 2026-12-09 (da68de4) |
-| W3 | `hartlib.core` first, then the modules into `core`, `layout`, `ops` and `control` subpackages (D11), with re-export shims. Order: core, ops, control, layout in four cluster PRs, the `paths` split (D12), then shim removal; callers moved; shims removed last. Files: `tools/hartlib/src/hartlib/`, callers' import lines. Phase 2 | schematic-builder (`layout`), tool-fixer (the rest), high review | 4 to 6 PRs, about 2 days | #2055 (core, merged f43857b), #2071 (ops, merged 03b71cb), #2077 (control, merged 31f6726); layout (a) in review | PR 3 of about 9 merged |
+| W3 | `hartlib.core` first, then the modules into `core`, `layout`, `ops` and `control` subpackages (D11), with re-export shims. Order: core, ops, control, layout in four cluster PRs, the `paths` split (D12), then shim removal; callers moved; shims removed last. Files: `tools/hartlib/src/hartlib/`, callers' import lines. Phase 2 | schematic-builder (`layout`), tool-fixer (the rest), high review | 4 to 6 PRs, about 2 days | #2055 (core, merged f43857b), #2071 (ops, merged 03b71cb), #2077 (control, merged 31f6726), #2080 (layout a, merged 96d1a11); layout (b) in review | PR 4 of about 9 merged |
 | W4 | Moves, one domain per PR with `git mv` and thin wrappers at old script paths: `tools/ops` into `ops/`, `tools/cats` into `cats/`, `tools/jmri` into `jmri/`, `tools/wiring` beside `docs/wiring`, layout generators last; `.git-blame-ignore-revs`, `domains.toml`, Makefile targets and links updated. Phase 3 wave | tool-fixer, schematic-builder (layout) | 4 to 5 PRs, about 1 day | | |
 | W5 | `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline` and `tools/status` under `factory/`; hooks, Makefile, CI workflows, skills and the `.cursor/` mirror updated. Phase 3 wave, after W4 | process-engineer, high review | 1 to 2 PRs, about half a day | | |
 | W6 | Packaging spike: a uv workspace with one `.venv` per worktree, tried against `tools/hartlib/README.md` ("Why not `pip install -e`"). A yes or no with evidence; nothing merges unless yes. After the Phase 1 gate | tool-fixer, advisor | 2 h | #2073 | done 2026-12-09 (a5789e3): No; the owner's rule that hartlib is never installed in a venv (R60) |
 
 Later, not a lane yet: whether the general parts of `factory/` become a plugin repository, once it changes less than weekly. Factory's free reads move to the strictest rule: checks and tests declare the paths they read (the owner's preference, 2026-12-09).
+
+Later, not a lane yet: narrow Layout's published hartlib library to the modules other domains actually use (after W3).
 
 ## Lane detail
 

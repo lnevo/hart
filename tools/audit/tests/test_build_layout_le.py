@@ -22,7 +22,8 @@ from unittest import mock
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import level_devices, paths, tables  # noqa: E402
+from hartlib.layout import level_devices  # noqa: E402
+from hartlib import paths, tables  # noqa: E402
 from le_build_fixtures import (  # noqa: E402
     AUDIT,
     B,
@@ -232,7 +233,7 @@ class Built(unittest.TestCase):
         self.assertEqual(len(sensors), LEVEL_SENSORS)  # the helix blocks' sensors too
         self.assertFalse([s for s in tables.sensors(self.root) if is_new(s) and s not in list(internal)])
         bd = level_devices
-        from hartlib import devices
+        from hartlib.layout import devices
 
         part_of = {r["user_name"]: r["part_of"] for _n, r in devices.part_lines(("2", "3"), B.DEVICE_MAP)}
         self.assertEqual(len(part_of), 25)  # the links: blocks of their own on their OS block's sensor

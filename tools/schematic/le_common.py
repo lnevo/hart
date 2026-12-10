@@ -26,7 +26,7 @@ from hartlib import (  # noqa: E402  the layer files; the railroad's facts, each
     layer_files,
     railroad,
 )
-from hartlib import level_devices  # noqa: E402  the main and upper naming rule
+from hartlib.layout import level_devices  # noqa: E402  the main and upper naming rule
 
 
 DEVICE_MAP = (

@@ -10,7 +10,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
-from hartlib import level_masts as L  # noqa: E402
+from hartlib.layout import level_masts as L  # noqa: E402
 
 NO_PLAN = "," * (len(L.PLAN_FIELDS) - 1)  # a row's empty plan facts (main and upper)
 HEADER = ",".join(L.FIELDS) + "\n"
@@ -223,7 +223,7 @@ class BumperNameTest(unittest.TestCase):
             self.assertFalse(L.MAST_USER.fullmatch(name), name)
 
     def test_the_level_rule_puts_a_bumper_on_its_tracks_level(self):
-        from hartlib import level_devices
+        from hartlib.layout import level_devices
 
         self.assertTrue(level_devices.is_level_name("Bumper 101 Spur 1"))
         self.assertTrue(level_devices.is_level_name("Bumper 245 Spur 2"))

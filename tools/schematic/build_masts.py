@@ -44,7 +44,8 @@ import device_map_masts as dmm  # noqa: E402  staging's masts by the rule
 from map_error import MapError  # noqa: E402
 import publish_draft as pd  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
-from hartlib import devices, level_masts, places, railroad  # noqa: E402
+from hartlib.layout import devices, level_masts  # noqa: E402
+from hartlib import places, railroad  # noqa: E402
 
 DATA = pd.DATA
 MASTS, DEVICE_MAP = level_masts.PATH, sdm.DEVICE_MAP  # masts.csv, every level; the device master

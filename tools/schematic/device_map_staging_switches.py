@@ -26,7 +26,8 @@ from map_error import MapError  # noqa: E402
 from device_map_inputs import CPS, NODES, STAGING_NAMES, WIRING, staging_nodes, wiring_rows  # noqa: E402  the readers
 from device_map_rows import SwitchSpec, Wired, owner_over, switch_device_rows  # noqa: E402  every level's row makers
 from device_map_schematic import builder  # noqa: E402
-from hartlib import device_ids, devices, layer_files, railroad, track_names  # noqa: E402
+from hartlib.layout import device_ids, devices  # noqa: E402
+from hartlib import layer_files, railroad, track_names  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
 natural = railroad.natural

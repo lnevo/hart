@@ -19,7 +19,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.py
 
 import build_masts as bmm  # noqa: E402
-from hartlib import devices, level_masts, railroad  # noqa: E402
+from hartlib.layout import devices, level_masts  # noqa: E402
+from hartlib import railroad  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 
 

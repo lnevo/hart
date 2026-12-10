@@ -16,11 +16,9 @@ sys.path[:0] = [
 from hartlib import (  # noqa: E402
     block_numbering,
     coordinator,
-    devices,
     drawing_keys,
     hand_lists,
     layer_files,
-    levels,
     parked,
     railroad,
     railroad_facts,
@@ -30,6 +28,7 @@ from hartlib import (  # noqa: E402
     tables_sections,
     track_names,
 )
+from hartlib.layout import devices, levels  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 from hartlib.core import errors, files  # noqa: E402
 

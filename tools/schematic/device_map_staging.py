@@ -82,7 +82,8 @@ from device_map_staging_switches import (  # noqa: E402,F401  staging's switch r
     staging_switches,
     staging_wired_rows,
 )
-from hartlib import device_ids, devices, layer_files, level_devices, railroad  # noqa: E402
+from hartlib.layout import device_ids, devices, level_devices  # noqa: E402
+from hartlib import layer_files, railroad  # noqa: E402
 
 natural = railroad.natural
 occupancy_user = level_devices.occupancy_user
