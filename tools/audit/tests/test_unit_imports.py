@@ -33,6 +33,17 @@ def jobs(root: Path = ROOT) -> dict[str, list[str]]:
     return out
 
 
+def unknown_jobs(folders: dict[str, str], check_sh: str) -> list[str]:
+    run = set(re.findall(r'^\s*unit "?(unit-[\w-]+(?: \w+)?)["\s]', check_sh, re.M))
+    run |= {m.split(" ", 1)[0] for m in run}
+    kinds = set(re.findall(r"\bkind=(unit-[\w-]+)$", check_sh, re.M))
+    return [
+        f"{folder}: {job}"
+        for folder, job in folders.items()
+        if job not in run and not (folder in PER_FILE and job in kinds)
+    ]
+
+
 class UnitImportsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -43,9 +54,7 @@ class UnitImportsTest(unittest.TestCase):
         missing = []
         for name, files in jobs(root).items():
             pats = self.unit_decls.declared(name)
-            if pats is None:
-                missing.append(f"{name}: no kind in unit_decls.BY_KIND")
-                continue
+            assert pats is not None, f"{name}: unit_decls gives every unit_folders.csv kind CODE"
             for f in files:
                 missing += [
                     f"{name}: {f} imports {mod}"
@@ -63,9 +72,20 @@ class UnitImportsTest(unittest.TestCase):
     def test_one_list_of_test_folders_feeds_the_runners_and_the_declarations(self) -> None:
         self.assertEqual(random_order.SUITES, tuple(unit_decls.TEST_FOLDERS))
         self.assertEqual(sorted(set(unit_decls.TEST_FOLDERS) - set(FOLDERS)), ["tools/ci/tests"])
-        for folder, job in FOLDERS.items():
-            with self.subTest(folder=folder):
-                self.assertIsNotNone(unit_decls.declared(job), f"{job}: no kind in unit_decls.BY_KIND")
+
+    def test_every_job_in_the_folder_list_is_a_job_check_sh_runs(self) -> None:
+        text = (ROOT / "tools/check.sh").read_text(encoding="utf-8")
+        self.assertEqual([], unknown_jobs(FOLDERS, text), "a job in tools/ci/unit_folders.csv is a check.sh job")
+        csv_kinds = {job.split(" ", 1)[0] for job in FOLDERS.values()}
+        self.assertEqual(set(), unit_decls.LISTED_KINDS - csv_kinds, "a BY_KIND key is a kind in unit_folders.csv")
+
+    def test_a_misspelt_job_in_the_folder_list_is_found(self) -> None:
+        text = (ROOT / "tools/check.sh").read_text(encoding="utf-8")
+        self.assertEqual(["tools/hosts/tests: unit-hosst"], unknown_jobs({"tools/hosts/tests": "unit-hosst"}, text))
+        self.assertEqual(
+            ["tools/signal_twin/tests: unit-mimic twin"],
+            unknown_jobs({"tools/signal_twin/tests": "unit-mimic twin"}, text),
+        )
 
     def test_a_listed_kind_with_no_reads_of_its_own_reads_the_code(self) -> None:
         self.assertEqual(unit_decls.BY_KIND["unit-wiring"], unit_decls.CODE)

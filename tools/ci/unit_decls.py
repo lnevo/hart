@@ -141,6 +141,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
     "unit-cats": (*CODE, "ops/hart-ops/card_pipeline/**/*"),
 }
+LISTED_KINDS = frozenset(BY_KIND)
 for _job in filter(None, TEST_FOLDERS.values()):
     BY_KIND.setdefault(_job.split(" ", 1)[0], CODE)
 # The masters outside CODE that the data checks' tests read on the real checkout: those with a sidecar
