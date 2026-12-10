@@ -926,6 +926,18 @@ label = "check_action_pins"
 desc = "Fails a GitHub Actions uses: in .github/workflows/ that is not pinned to a 40-hex commit SHA; a tag or branch can be moved to other code, a commit cannot. Local ./ actions pass. .github/dependabot.yml keeps the pins current."
 quiet_inputs = [".github/workflows/*"]
 
+[[step]]
+name = "hartlib-not-installed"
+runner = "check"
+group = "static"
+cmd = ["python3", "tools/audit/check_hartlib_not_installed.py"]
+domain = "extras"
+label = "check_hartlib_not_installed"
+desc = "Fails when a tracked pyproject.toml, requirements*.txt, setup.cfg, setup.py, uv.toml, uv.lock or .pth installs hartlib into a virtual environment: as a dependency, a uv source or workspace member, or an editable or path install of tools/hartlib (R60, ADR-044 amendment of 2026-12-09). Scripts load it with the bootstrap lines, so an interpreter loads the copy next to the script or stops with ModuleNotFoundError; venvs hold third-party packages only. tools/hartlib/pyproject.toml, for editors and linters, passes. A TOML file that does not parse fails."
+# the packaging files it reads (check_hartlib_not_installed.SCAN_GLOBS); globs that match no tracked file today
+# (setup.cfg, setup.py, uv.toml, uv.lock, .pth) are left out, as the loader refuses them
+quiet_inputs = ["**/pyproject.toml", "**/requirements*.txt"]
+
 # A .py or .js file over 800 lines, or a .sh file over 500, may not grow against the base commit
 # (tools/audit/ratchet_base.py). It lists files with git ls-files and reads the base with git.
 [[step]]

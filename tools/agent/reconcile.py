@@ -368,12 +368,37 @@ def read_trees() -> list[lane_truth.Tree]:
     return out
 
 
+def detach(argv: list[str], log: Path, popen: Run | None = None) -> int:
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("w", encoding="utf-8") as out:
+            out.write(f"reconcile started {datetime.now().astimezone().isoformat(timespec='seconds')}\n")
+            out.flush()
+            # why: its own session, so a caller whose process group is killed on return leaves it running
+            (popen or subprocess.Popen)(
+                [sys.executable, str(Path(__file__).resolve()), *argv],
+                cwd=ROOT,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+    except OSError as err:
+        print(f"reconcile: not started in the background ({err}); run make reconcile", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Close lane rows, ETAs and the unowned project from ground truth.")
     ap.add_argument("--dry-run", action="store_true", help="print the counts and what would be written; write nothing")
     ap.add_argument("--json", action="store_true", help="with --dry-run, the counts as one JSON object")
     ap.add_argument("--gh-timeout", type=float, default=GH_TIMEOUT, help="seconds for each gh call")
+    ap.add_argument("--detach", metavar="LOG", type=Path, help="run in the background, output to LOG; return at once")
     args = ap.parse_args(argv)
+    if args.detach:
+        flags = [f for f, on in (("--dry-run", args.dry_run), ("--json", args.json)) if on]
+        return detach([*flags, "--gh-timeout", str(args.gh_timeout)], args.detach)
     now = events.now()
     prs = read_prs(args.gh_timeout)
     try:
@@ -402,6 +427,7 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     for problem in problems:
         print(f"reconcile: {problem}", file=sys.stderr)
+    print(f"reconcile ended {datetime.now().astimezone().isoformat(timespec='seconds')}")
     return 1 if problems else 0
 
 

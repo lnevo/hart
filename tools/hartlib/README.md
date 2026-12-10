@@ -45,6 +45,9 @@ Why not `pip install -e`:
 - `hartlib.paths` finds the repo from its own file. A copied (non-editable) install has no
   repo around it, so its import fails with a message saying so. `hartlib.hosts` does not
   need the repo and imports anywhere.
+- So hartlib is never installed in any virtual environment, by uv, pip or a `.pth` file
+  ([R60](../../wiki/rulings.toml), ADR-044 amendment of 2026-12-09). The `hartlib-not-installed`
+  check fails a tracked packaging file that installs it.
 
 `pyproject.toml` exists for editors and linters only.
 
