@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The stored snapshot of JMRI's resolved Signal Mast Logic: jmri/layouts/hart/data/schematic/sml_resolved.json.
 
-  python3 tools/wiring/sml_snapshot.py extract RUN_DIR   write the snapshot from a signal twin run folder
-  python3 tools/wiring/sml_snapshot.py --check           exit 1 when the snapshot's masts are not masts.csv's
+  python3 docs/wiring/scripts/sml_snapshot.py extract RUN_DIR   write the snapshot from a signal twin run folder
+  python3 docs/wiring/scripts/sml_snapshot.py --check           exit 1 when the snapshot's masts are not masts.csv's
 
 The signal twin (make twin, wiring/pipelines/signal-twin.md) leaves in its run folder the pairs as JMRI resolved
 them (jmri/settings/twin.jmri/sml_dump.json) and each pair's clear-case aspect (scenarios.json). The extractor keeps,
@@ -40,7 +40,7 @@ TWIN_TABLES = Path("twin/tables.xml")  # the tables the twin loaded (twin_tables
 TWIN_PREFIX = re.compile(r"^I[STLR]:TWIN:")  # twin_tables.py: I<type>:TWIN:<old system name>
 RUN_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 NEED = {2: "N", 4: "R"}  # JMRI turnout states: 2 closed, 4 thrown
-REFRESH = "run make twin, then python3 tools/wiring/sml_snapshot.py extract <run folder>"
+REFRESH = "run make twin, then python3 docs/wiring/scripts/sml_snapshot.py extract <run folder>"
 
 
 class SnapshotError(ValueError):
@@ -176,7 +176,7 @@ def snapshot(run: Path, masts: Iterable[str], names: Mapping[str, str]) -> dict[
     covered = current & run_masts(run, dump)  # a mast added to masts.csv after the run stays out: --check sees it
     date = RUN_DATE.search(run.name)
     return {
-        "about": "JMRI's resolved Signal Mast Logic from a signal twin run; written by tools/wiring/sml_snapshot.py. "
+        "about": "JMRI's resolved Signal Mast Logic from a signal twin run; written by docs/wiring/scripts/sml_snapshot.py. "
         "Turnout need: N closed, R thrown. Blocks in path order, each with its sensor's user name. "
         "clear_aspect: the source's aspect in the twin's clear case (null: none).",
         "run": {

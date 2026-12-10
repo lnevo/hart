@@ -2,16 +2,16 @@
 """The LCOS Signal Manager settings of every signal head, from JMRI's resolved Signal Mast Logic: the data of the
 LCOS mast sheets (www/data/lcos-sheets.json).
 
-  python3 tools/wiring/lcos_head_rules.py            write www/data/lcos-sheets.json for the local preview
-  python3 tools/wiring/lcos_head_rules.py --check    build it in memory; exit 1 when it cannot be built, fails a
-                                                     check, or the SML snapshot is stale against masts.csv
+  python3 docs/wiring/scripts/lcos_head_rules.py            write www/data/lcos-sheets.json for the local preview
+  python3 docs/wiring/scripts/lcos_head_rules.py --check    build it in memory; exit 1 when it cannot be built, fails a
+                                                            check, or the SML snapshot is stale against masts.csv
 
 The JSON is a site view (ADR-036): gitignored, built by the site build and the local preview through
 www/scripts/site_views.py. The owner's rulings are in archive/history/wiki/projects/lcos-mast-sheets.md: each head is its own LCOS
 signal (5) and carries the routes where JMRI's aspect lights it; a block checkbox sets Stop or Approach for the whole
 head (4, 8), never one route; Approach blocks are the next signal's blocks (6), and Approach comes only from them,
 never from the next signal's turnouts (10); the JMRI side is the stored snapshot sml_resolved.json (7,
-tools/wiring/sml_snapshot.py), never a rebuild of the SML paths.
+docs/wiring/scripts/sml_snapshot.py), never a rebuild of the SML paths.
 
 How an LCOS head works (ruling 9, and the vendor's Signal Manager pages, beaglebay.com/duinogear/docs/signal-manager/
 and /multiple-signals-example/): it starts at Clear on ports A, B, C (Stop, Approach, Clear). Each checked turnout
@@ -64,7 +64,7 @@ from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables, tables_sml  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
-hartlib.root.use("tools/wiring")
+hartlib.root.use("docs/wiring/scripts")
 import sml_snapshot  # noqa: E402
 
 # APPEARANCE: the lamps each head shows per mast aspect, from JMRI's xml/signals/basic/appearance-<type>.xml (and
@@ -581,7 +581,7 @@ def build(inp: Inputs) -> dict[str, Any]:
     ]
     return {
         "about": "LCOS Signal Manager settings per signal head, from JMRI's resolved Signal Mast Logic "
-        "(sml_resolved.json); written by tools/wiring/lcos_head_rules.py. Conditions: next_clear (the "
+        "(sml_resolved.json); written by docs/wiring/scripts/lcos_head_rules.py. Conditions: next_clear (the "
         "next mast shows a proceed aspect), next_stop (the next mast is at Stop). A head's lamp is given as "
         "the LCOS aspect that lights it: Clear green, Approach yellow, Stop red.",
         "snapshot": {"folder": inp.snapshot["run"]["folder"], "date": inp.snapshot["run"]["date"]},

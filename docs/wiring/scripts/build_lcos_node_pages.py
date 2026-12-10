@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Write the LCOS Signal Manager reference: one Markdown page per LCOS node, under docs/wiring/lcos/nodes/.
 
-  python3 tools/wiring/build_lcos_node_pages.py           write every node's page and the index page
-  python3 tools/wiring/build_lcos_node_pages.py --check   exit 1 when a committed page differs from what it would
-                                                          write, or a page is there that it would not write
+  python3 docs/wiring/scripts/build_lcos_node_pages.py           write every node's page and the index page
+  python3 docs/wiring/scripts/build_lcos_node_pages.py --check   exit 1 when a committed page differs from what it would
+                                                                 write, or a page is there that it would not write
 
 One section per signal head of the node, in the order the Signal Manager screens ask: the signal and its ports,
 the aligned turnout, the OR aspect, the block checkboxes, then each aspect the head lights (plus Stop) and what drives
@@ -43,7 +43,7 @@ from hartlib.layout import tables_sml  # noqa: E402
 from hartlib.layout import head_lamps, wiring  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 
-hartlib.root.use("tools/wiring")
+hartlib.root.use("docs/wiring/scripts")
 from build_lcos_signal_manager_plan import LOGIC, NOTES, load_keyed, mast_names, port_index  # noqa: E402
 from head_plan import WIRING_README, PlanHead, read_plan, read_unplaced  # noqa: E402  (re-exported for the tests)
 
@@ -422,7 +422,7 @@ def head_section(data: Data, mast: dict[str, str], head: Head, node: int) -> lis
 
 HEADER = """# LCOS Signal Manager, Node C{node}
 
-The Signal Manager settings of the signal heads on Node C{node}, written by `tools/wiring/build_lcos_node_pages.py`
+The Signal Manager settings of the signal heads on Node C{node}, written by `docs/wiring/scripts/build_lcos_node_pages.py`
 from the live data; edit the sources, not this page. The list of nodes is in [index.md](index.md).
 
 One section per head on this node, in the order the Signal Manager screens ask for them: signal and ports, aligned
@@ -464,7 +464,7 @@ def index_page(data: Data, by_node: dict[int | None, list[tuple[dict[str, str], 
         "# LCOS Signal Manager reference",
         "",
         "One page per LCOS node that drives a signal head, each head with its ports, aligned turnout, OR aspect, "
-        "block checkboxes and the aspects it lights; written by `tools/wiring/build_lcos_node_pages.py` from the "
+        "block checkboxes and the aspects it lights; written by `docs/wiring/scripts/build_lcos_node_pages.py` from the "
         "live data.",
         "",
         "| Node | Heads | Wired | Masts |",
@@ -508,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
         bad = sorted(n for n in want if not (OUT / n).is_file() or (OUT / n).read_text(encoding="utf-8") != want[n])
         extra = sorted(have - set(want))
         for n in bad:
-            print(f"{paths.rel(OUT / n)}: differs; run python3 tools/wiring/build_lcos_node_pages.py")
+            print(f"{paths.rel(OUT / n)}: differs; run python3 docs/wiring/scripts/build_lcos_node_pages.py")
         for n in extra:
             print(f"{paths.rel(OUT / n)}: not a page the builder writes")
         return 1 if bad or extra else 0

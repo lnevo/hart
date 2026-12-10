@@ -14,14 +14,14 @@ from types import ModuleType  # noqa: E402
 
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
-use("tools/wiring")
+use("docs/wiring/scripts")
 
 from hartlib.layout import lcos_nodes, wiring  # noqa: E402
 
 
 def load(file: str) -> ModuleType:
     name = Path(file).stem
-    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "tools/wiring" / file)
+    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "docs/wiring/scripts" / file)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module

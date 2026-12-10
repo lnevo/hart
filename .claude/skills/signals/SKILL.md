@@ -50,8 +50,8 @@ JMRI drives the field heads and its signal mast logic is the reference. Each hea
 
 ### Tools
 
-- `tools/wiring/lcos_head_rules.py` builds the sheets data from the stored SML snapshot; tests in `tools/audit/tests/test_lcos_head_rules.py`. The page is `www/library/lcos-sheets.html`.
+- `docs/wiring/scripts/lcos_head_rules.py` builds the sheets data from the stored SML snapshot; tests in `tools/audit/tests/test_lcos_head_rules.py`. The page is `www/library/lcos-sheets.html`.
 - The JMRI side is `jmri/layouts/hart/data/schematic/sml_resolved.json`, refreshed only after a signal change: `make twin` (about 10 minutes, by hand), then `make sml-snapshot RUN=<run>`.
-- Node pages and the workbook: `tools/wiring/build_lcos_node_pages.py`. Wiring flows one way (`make wiring-freeze`); never edit `wiring.csv` by hand.
+- Node pages and the workbook: `docs/wiring/scripts/build_lcos_node_pages.py`. Wiring flows one way (`make wiring-freeze`); never edit `wiring.csv` by hand.
 
 Signal and mast changes in JMRI go through the source data and SML discovery, never a patched `tables.xml`; the panel and desk need the owner's approval (panel-approval skill). The owner sets field Signal Manager settings from the sheet; agents never command field devices.

@@ -1247,7 +1247,7 @@ to = "www/scripts/site_views.py"
 label = "view()"
 
 [[link]]
-from = "tools/wiring/lcos_head_rules.py"
+from = "docs/wiring/scripts/lcos_head_rules.py"
 to = "www/scripts/site_views.py"
 label = "view()"
 

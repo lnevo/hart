@@ -23,7 +23,7 @@ Two read-only studies on 2026-11-25 found 237 tracked scripts that are not nodes
 - Lanes A to E each open their own PR from their own worktree. Full checks run only through `make remote`.
 - `tools/pipeline/checks.toml`, `tools/check.sh` and `tools/audit/check_stamps.py` belong to the ADR-037 session. Lane E sends its edits to those files through it, as the data-masters lanes do ([`data-masters.md`](data-masters.md)).
 - Lane A's large JSON diff lands when `make orient` shows few open map changes (ADR-037 consequence 4), after ADR-037 stage 4c.
-- Lanes do not edit files the data-masters lanes own: `tools/wiring/`, `ops/hart-ops/data/`, `bin/cars` and the schematic data.
+- Lanes do not edit files the data-masters lanes own: `docs/wiring/scripts/`, `ops/hart-ops/data/`, `bin/cars` and the schematic data.
 - Scripts of parked features are mapped with `status: parked` where they are, never fixed or moved (AGENTS.md).
 - Lane agents write their status lines to `.claude/progress/pipeline-next-<lane>.md`.
 

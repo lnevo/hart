@@ -31,8 +31,8 @@ hartlib.root.use("www/scripts")
 import build_cats_layout_index  # noqa: E402
 import build_layout_index  # noqa: E402
 import build_tables_browser  # noqa: E402
-import build_wiring_json  # noqa: E402  (puts tools/wiring on the path)
-import lcos_head_rules as lcos_sheets  # noqa: E402  tools/wiring/lcos_head_rules.py
+import build_wiring_json  # noqa: E402  (puts docs/wiring/scripts on the path)
+import lcos_head_rules as lcos_sheets  # noqa: E402  docs/wiring/scripts/lcos_head_rules.py
 import png_stamp  # noqa: E402
 
 PORTAL = HERE.parent

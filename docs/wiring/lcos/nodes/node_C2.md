@@ -1,6 +1,6 @@
 # LCOS Signal Manager, Node C2
 
-The Signal Manager settings of the signal heads on Node C2, written by `tools/wiring/build_lcos_node_pages.py`
+The Signal Manager settings of the signal heads on Node C2, written by `docs/wiring/scripts/build_lcos_node_pages.py`
 from the live data; edit the sources, not this page. The list of nodes is in [index.md](index.md).
 
 One section per head on this node, in the order the Signal Manager screens ask for them: signal and ports, aligned

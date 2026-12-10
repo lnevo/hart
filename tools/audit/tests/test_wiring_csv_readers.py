@@ -31,7 +31,7 @@ def load(name: str, rel: str):
     return mod
 
 
-AM = load("write_inventory", "tools/wiring/write_inventory.py")
+AM = load("write_inventory", "docs/wiring/scripts/write_inventory.py")
 
 
 def plain(path: Path) -> list[dict[str, str]]:

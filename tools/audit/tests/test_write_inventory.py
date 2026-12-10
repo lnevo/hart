@@ -16,7 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("write_inventory", ROOT / "tools/wiring/write_inventory.py")
+SPEC = importlib.util.spec_from_file_location("write_inventory", ROOT / "docs/wiring/scripts/write_inventory.py")
 WI = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(WI)
 

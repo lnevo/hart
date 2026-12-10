@@ -1,5 +1,5 @@
 {
- "about": "JMRI's resolved Signal Mast Logic from a signal twin run; written by tools/wiring/sml_snapshot.py. Turnout need: N closed, R thrown. Blocks in path order, each with its sensor's user name. clear_aspect: the source's aspect in the twin's clear case (null: none).",
+ "about": "JMRI's resolved Signal Mast Logic from a signal twin run; written by docs/wiring/scripts/sml_snapshot.py. Turnout need: N closed, R thrown. Blocks in path order, each with its sensor's user name. clear_aspect: the source's aspect in the twin's clear case (null: none).",
  "run": {
   "folder": "2026-12-02-030127",
   "date": "2026-12-02",

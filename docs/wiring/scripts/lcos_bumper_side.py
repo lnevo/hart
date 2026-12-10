@@ -1,5 +1,5 @@
 """Route order and the bumper-side switches of a split LCOS head (LCOS mast sheets ruling 14), for
-tools/wiring/lcos_head_rules.py.
+docs/wiring/scripts/lcos_head_rules.py.
 
 On the clear side of a split, a kept route to a bumper (where JMRI holds the next signal at Stop) shows Approach in
 JMRI, while a kept route to a mast on the same side shows Clear. leaves() finds, for each such bumper route, the first

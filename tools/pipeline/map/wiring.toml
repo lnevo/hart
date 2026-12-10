@@ -29,8 +29,8 @@ path = "docs/wiring/lcos/lcos_signal_logic.csv"
 desc = "Hand-edited Main/Diverged + OR signal logic table feeding the Signal Manager plan."
 links = [
   { to = "tools/check.sh", label = "unchecked inputs", side = "check" },
-  { to = "tools/wiring/build_lcos_node_pages.py" },
-  { to = "tools/wiring/build_lcos_signal_manager_plan.py" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/build_lcos_signal_manager_plan.py" },
 ]
 
 [[node]]
@@ -49,8 +49,8 @@ status = "live"
 path = "docs/wiring/lcos/lcos_signal_plan_notes.csv"
 desc = "Notes rows merged into the signal manager plan."
 links = [
-  { to = "tools/wiring/build_lcos_node_pages.py" },
-  { to = "tools/wiring/build_lcos_signal_manager_plan.py" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/build_lcos_signal_manager_plan.py" },
 ]
 
 [[node]]
@@ -125,7 +125,7 @@ links = [
   { to = "media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx" },
   { to = "media/promo/voice/ref.wav" },
   { to = "tools/promo/diverging_vo.json" },
-  { to = "tools/wiring/freeze_wiring.py", label = "make wiring-freeze" },
+  { to = "tools/schematic/freeze_wiring.py", label = "make wiring-freeze" },
   { to = "jmri/layouts/hart/data/wiring.csv", label = "hand edits (staging rows)" },
 ]
 
@@ -170,8 +170,8 @@ status = "live"
 path = "jmri/layouts/hart/data/wiring.csv"
 desc = "Physical wiring source of truth (hartlib.layout.wiring): staging as wired by hand; main and upper rows only through freeze_wiring.py (check_wiring_frozen.py audits it); nodes, boards, ports, heads."
 links = [
-  { to = "tools/wiring/build_lcos_node_pages.py" },
-  { to = "tools/wiring/lcos_head_rules.py", label = "wired heads" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "wired heads" },
   { to = "jmri/layouts/hart/scripts/check_bean_comments.py", label = "wiring comments", side = "check" },
   { to = "tools/schematic/device_map_inputs.py", label = "pins, via hartlib.layout.wiring" },
 ]
@@ -352,7 +352,7 @@ path = "media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx"
 local = true
 desc = "Owner's floor grid of the room with LCOS nodes; spreadsheet input in the media mirror."
 links = [
-  { to = "tools/wiring/node_grid_svg.py" },
+  { to = "docs/wiring/scripts/node_grid_svg.py" },
 ]
 
 [[node]]
@@ -545,7 +545,7 @@ status = "live"
 path = "tools/signal_twin/scenarios.py"
 desc = "Signal twin scenarios: with one twin JMRI, for every SML pair sets the route and clear blocks (expects a Basic aspect that is not Stop), occupies each occupancy sensor of the protected blocks and sets one turnout against the route (expects Stop); --smoke keeps one occupied case per sensor; the twin copy's SML logic delay is --logic-delay; writes scenarios.json and scenarios.txt to its scratch folder and exits 1 when a case fails."
 links = [
-  { to = "tools/wiring/sml_snapshot.py", label = "run folder: sml_dump.json, scenarios.json (make sml-snapshot)" },
+  { to = "docs/wiring/scripts/sml_snapshot.py", label = "run folder: sml_dump.json, scenarios.json (make sml-snapshot)" },
   { to = "tools/signal_twin/twin_warning.py", label = "what the run validates" },
 ]
 
@@ -617,11 +617,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/wiring/build_lcos_signal_manager_plan.py"
+id = "docs/wiring/scripts/build_lcos_signal_manager_plan.py"
 label = "build_lcos_signal_manager_plan.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/build_lcos_signal_manager_plan.py"
+path = "docs/wiring/scripts/build_lcos_signal_manager_plan.py"
 desc = "Builds the LCOS Signal Manager punch workbook from logic and notes CSVs."
 links = [
   { to = "docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx" },
@@ -633,42 +633,42 @@ label = "wiring README head plan"
 kind = "structured"
 status = "live"
 path = "docs/wiring/README.md"
-desc = "Hand-kept Digicon head tables per node: each planned head's packed ID and R, Y, G ports, and the heads not placed yet; read by tools/wiring/head_plan.py."
+desc = "Hand-kept Digicon head tables per node: each planned head's packed ID and R, Y, G ports, and the heads not placed yet; read by docs/wiring/scripts/head_plan.py."
 links = [
-  { to = "tools/wiring/head_plan.py" },
+  { to = "docs/wiring/scripts/head_plan.py" },
 ]
 
 [[node]]
-id = "tools/wiring/head_plan.py"
+id = "docs/wiring/scripts/head_plan.py"
 label = "head_plan.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/head_plan.py"
+path = "docs/wiring/scripts/head_plan.py"
 desc = "Reads the planned and not placed Digicon heads from the wiring README for the LCOS node pages and the v86 inventory (so the wiring viewer)."
 links = [
-  { to = "tools/wiring/build_lcos_node_pages.py", label = "imports" },
-  { to = "tools/wiring/write_inventory.py", label = "imports" },
-  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py", label = "imports" },
+  { to = "docs/wiring/scripts/write_inventory.py", label = "imports" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
 ]
 
 [[node]]
-id = "tools/wiring/build_lcos_node_pages.py"
+id = "docs/wiring/scripts/build_lcos_node_pages.py"
 label = "build_lcos_node_pages.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/build_lcos_node_pages.py"
+path = "docs/wiring/scripts/build_lcos_node_pages.py"
 desc = "Writes the LCOS Signal Manager reference, one page per node, from masts, switches, the device master, wiring.csv, the README's planned ports, the LCOS hand files and the discovered SML."
 links = [
   { to = "docs/wiring/lcos/nodes" },
-  { to = "tools/wiring/lcos_head_rules.py", label = "imports (appearance table, heads)" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports (appearance table, heads)" },
 ]
 
 [[node]]
-id = "tools/wiring/sml_snapshot.py"
+id = "docs/wiring/scripts/sml_snapshot.py"
 label = "sml_snapshot.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/sml_snapshot.py"
+path = "docs/wiring/scripts/sml_snapshot.py"
 desc = "Stores a signal twin run's resolved SML pairs (turnout needs, blocks in path order with their sensors' user names, clear-case aspect) as sml_resolved.json, dropping pairs whose masts masts.csv no longer has; --check fails on a mast added, removed or renamed since."
 links = [
   { to = "jmri/layouts/hart/data/schematic/sml_resolved.json" },
@@ -682,82 +682,82 @@ status = "live"
 path = "jmri/layouts/hart/data/schematic/sml_resolved.json"
 desc = "Committed snapshot of JMRI's resolved Signal Mast Logic from a signal twin run, refreshed only by make twin then make sml-snapshot (LCOS mast sheets ruling 7)."
 links = [
-  { to = "tools/wiring/lcos_head_rules.py" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py" },
 ]
 
 [[node]]
-id = "tools/wiring/lcos_setup.py"
+id = "docs/wiring/scripts/lcos_setup.py"
 label = "lcos_setup.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/lcos_setup.py"
+path = "docs/wiring/scripts/lcos_setup.py"
 desc = "A head's LCOS signal type and pin mapping from the lamps JMRI can show on it (LCOS mast sheets ruling 12), and the sheets' signal block."
 links = [
-  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
 ]
 
 [[node]]
-id = "tools/wiring/lcos_bumper_side.py"
+id = "docs/wiring/scripts/lcos_bumper_side.py"
 label = "lcos_bumper_side.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/lcos_bumper_side.py"
+path = "docs/wiring/scripts/lcos_bumper_side.py"
 desc = "Route order and the switch where a split head's clear-side bumper routes leave its routes to a mast (LCOS mast sheets ruling 14)."
 links = [
-  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
 ]
 
 [[node]]
-id = "tools/wiring/lcos_route_rules.py"
+id = "docs/wiring/scripts/lcos_route_rules.py"
 label = "lcos_route_rules.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/lcos_route_rules.py"
+path = "docs/wiring/scripts/lcos_route_rules.py"
 desc = "An LCOS head's routes from the SML snapshot, the routes it keeps, where they split, the checks rulings 13 and 14 add and the aspect LCOS shows on a route, for lcos_head_rules.py (LCOS mast sheets rulings 9 to 14)."
 links = [
-  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
 ]
 
 [[node]]
-id = "tools/wiring/lcos_compare.py"
+id = "docs/wiring/scripts/lcos_compare.py"
 label = "lcos_compare.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/lcos_compare.py"
+path = "docs/wiring/scripts/lcos_compare.py"
 desc = "How a head's LCOS lamps compare with JMRI's over its routes' conditions: cases with a JMRI lamp, those LCOS matches, those where LCOS shows a less restrictive lamp and those where it is more cautious; the aspect rank Clear, Approach, Stop."
 links = [
-  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
 ]
 
 [[node]]
-id = "tools/wiring/lcos_head_ports.py"
+id = "docs/wiring/scripts/lcos_head_ports.py"
 label = "lcos_head_ports.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/lcos_head_ports.py"
+path = "docs/wiring/scripts/lcos_head_ports.py"
 desc = "A signal head's LCOS node and ports: wiring.csv's, else the README plan's marked plan, else the device master's head wiring text (main and upper, a draft) marked device map, else the README's not-placed node with no ports."
 links = [
-  { to = "tools/wiring/lcos_head_rules.py", label = "imports" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
 ]
 
 [[node]]
-id = "tools/wiring/lcos_head_rules.py"
+id = "docs/wiring/scripts/lcos_head_rules.py"
 label = "lcos_head_rules.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/lcos_head_rules.py"
+path = "docs/wiring/scripts/lcos_head_rules.py"
 desc = "Per signal head, the LCOS Signal Manager settings derived from the SML snapshot: the routes JMRI lights it for, Stop and Approach blocks, turnouts, JMRI and LCOS aspects per condition, and the differences; per mast an All view; a node picker. A site view (ADR-036)."
 links = [
   { to = "www/data/lcos-sheets.json", label = "view()" },
-  { to = "tools/wiring/lcos_sheets_data.py", label = "imports" },
+  { to = "docs/wiring/scripts/lcos_sheets_data.py", label = "imports" },
 ]
 
 [[node]]
-id = "tools/wiring/lcos_sheets_data.py"
+id = "docs/wiring/scripts/lcos_sheets_data.py"
 label = "lcos_sheets_data.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/lcos_sheets_data.py"
+path = "docs/wiring/scripts/lcos_sheets_data.py"
 desc = "Lays the LCOS standard (lcos_standard.py) and the per-node remote slots (lcos_remote_slots.py) over the sheets' data: each head's turnout and block calls with status, remote slot numbers, blocks not entered, yellow-at-most caps, proposed moves; the routes' LCOS aspects from them."
 links = [
   { to = "www/data/lcos-sheets.json", label = "view()" },
@@ -772,33 +772,33 @@ path = "docs/wiring/lcos/nodes"
 desc = "The LCOS Signal Manager reference: one Markdown page per node, each head with its ports (planned ones marked \"plan\"), aligned turnout, OR aspect, block checkboxes and the aspects it lights."
 
 [[node]]
-id = "tools/wiring/create_wiring_schematic_ppt.py"
+id = "docs/wiring/scripts/create_wiring_schematic_ppt.py"
 label = "create_wiring_schematic_ppt.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/create_wiring_schematic_ppt.py"
+path = "docs/wiring/scripts/create_wiring_schematic_ppt.py"
 desc = "Builds the per-node wiring schematic PowerPoint from the wiring model: the inventory sheets write_inventory.workbook() builds in memory, never the v86 file (ADR-039)."
 links = [
   { to = "docs/wiring/Wiring_Schematic.pptx" },
 ]
 
 [[node]]
-id = "tools/wiring/freeze_wiring.py"
+id = "tools/schematic/freeze_wiring.py"
 label = "freeze_wiring.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/freeze_wiring.py"
+path = "tools/schematic/freeze_wiring.py"
 desc = "make wiring-freeze: copies a main/upper control point's rule-given wiring from the device master (devices_generated.csv) into wiring.csv as wired rows; the only writer of wiring.csv's main and upper rows (#900)."
 links = [
   { to = "jmri/layouts/hart/data/wiring.csv", label = "frozen rows" },
 ]
 
 [[node]]
-id = "tools/wiring/node_grid_svg.py"
+id = "docs/wiring/scripts/node_grid_svg.py"
 label = "node_grid_svg.py"
 kind = "generator"
 status = "live"
-path = "tools/wiring/node_grid_svg.py"
+path = "docs/wiring/scripts/node_grid_svg.py"
 desc = "Draws the LCOS node grid SVG for behind/bridge.html from the owner's grid workbook."
 links = [
   { to = "www/assets/behind/lcos-node-grid.svg" },
@@ -817,6 +817,6 @@ links = [
 ]
 
 [[link]]
-from = "tools/wiring/write_inventory.py"
-to = "tools/wiring/create_wiring_schematic_ppt.py"
+from = "docs/wiring/scripts/write_inventory.py"
+to = "docs/wiring/scripts/create_wiring_schematic_ppt.py"
 label = "workbook(), in memory"

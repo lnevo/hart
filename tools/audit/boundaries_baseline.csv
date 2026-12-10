@@ -63,10 +63,6 @@ tools/audit/tests/test_helix_blocks.py,tools/schematic/le_tables.py,import
 tools/audit/tests/test_helix_blocks.py,tools/schematic/map_error.py,import
 tools/audit/tests/test_helix_blocks.py,tools/schematic/plan_bands.py,import
 tools/audit/tests/test_helix_blocks.py,tools/schematic/plan_tracks.py,import
-tools/audit/tests/test_lcos_route_rules.py,tools/wiring/lcos_head_rules.py,import
-tools/audit/tests/test_lcos_route_rules.py,tools/wiring/lcos_route_rules.py,import
-tools/audit/tests/test_lcos_route_rules.py,tools/wiring/sml_snapshot.py,import
-tools/audit/tests/test_lcos_sheets_data.py,tools/wiring/lcos_head_rules.py,import
 tools/audit/tests/test_level_signal_comments.py,tools/schematic/device_map_rows.py,import
 tools/audit/tests/test_mosquitto_cli.py,tools/mqtt/mosquitto_cli.py,import
 tools/audit/tests/test_mosquitto_cli.py,tools/mqtt/turnout_feedback.py,import
@@ -86,7 +82,6 @@ tools/audit/tests/test_sync_mqtt_turnouts.py,tools/mqtt/mosquitto_cli.py,import
 tools/audit/tests/test_sync_mqtt_turnouts.py,tools/mqtt/turnout_feedback.py,import
 tools/audit/tests/test_turnout_startup.py,tools/schematic/build_device_map.py,import
 tools/audit/tests/test_turnout_startup.py,tools/schematic/build_layout_le.py,import
-tools/audit/tests/test_wiring_schematic_ppt.py,tools/wiring/write_inventory.py,import
 tools/ci/docs_unit_tests.py,tools/schematic/panel_stamps.py,import
 tools/ctc_history/film_common.py,docs/ctc/history,path
 tools/hartlib/src/hartlib/hand_tables.py,docs/data/entities.csv,path
@@ -207,8 +202,6 @@ tools/pipeline/snapshot_outputs.py,ops/hart-ops/publications/build_crew_json.py,
 tools/pipeline/snapshot_outputs.py,tools/hosts/sync_hart_package.sh,path
 tools/pipeline/snapshot_outputs.py,tools/schematic/build_panels.sh,path
 tools/pipeline/snapshot_outputs.py,www/scripts/site_views.py,path
-tools/schematic/device_map_slots.py,tools/wiring/lcos_remote_slots.py,import
-tools/schematic/device_map_slots.py,tools/wiring/lcos_standard.py,import
 tools/schematic/evolution.py,www/assets/behind/panel-evolution,path
 tools/schematic/evolution.py,www/behind/panel-evolution.html,path
 tools/schematic/panel_stamps.py,external/model-railroad-skills,path
@@ -223,7 +216,6 @@ tools/schematic/tests/test_build_panels.py,wiki/pipelines/schematic-panels.md,pa
 tools/schematic/tests/test_panel_stamps.py,external/model-railroad-skills,path
 tools/schematic/tests/test_panel_stamps.py,tools/pipeline,path
 tools/schematic/tests/test_panel_stamps.py,tools/pipeline/panels.toml,path
-tools/schematic/tests/test_wiring_freeze.py,tools/wiring/freeze_wiring.py,import
 tools/signal_twin/run_twin.py,tools/hosts/operating.sh,path
 tools/signal_twin/tests/test_twin_warning.py,external/model-railroad-skills,path
 tools/signal_twin/tests/test_twin_warning.py,tools/agent/ready.py,path
@@ -232,13 +224,8 @@ tools/signal_twin/tests/test_twin_warning.py,www/index.html,path
 tools/signal_twin/twin_warning.py,tools/audit/portal_inputs.py,import
 tools/status/layout.py,jmri/layouts/hart/scripts/cs105_ping.py,path
 tools/status/work.py,archive/history/wiki/projects,path
-tools/wiring/freeze_wiring.py,tools/schematic/build_device_map.py,import
-tools/wiring/freeze_wiring.py,tools/schematic/build_layout_le.py,import
-tools/wiring/freeze_wiring.py,tools/schematic/plan_tracks.py,import
-tools/wiring/node_grid_svg.py,www/assets/behind/lcos-node-grid.svg,path
 www/scripts/archive_catalogue.py,tools/ops/check_data.py,path
 www/scripts/build_cats_layout_index.py,cats/scripts/render_cats_panel.py,path
-www/scripts/build_wiring_json.py,tools/wiring/write_inventory.py,import
 www/scripts/check_fleet_gallery.py,ops/hart-ops/card_pipeline/private_name.py,import
 www/scripts/jmri_additions_page.py,jmri/layouts/hart/data,path
 www/scripts/jmri_additions_page.py,jmri/layouts/hart/scripts/panel_status.py,path
