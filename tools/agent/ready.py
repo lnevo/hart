@@ -13,11 +13,11 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE) and the
    attribution lines, MSG trailers with their keys dropped. A named file the branch already commits is skipped,
    so the same command runs again after a fix.
-3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when main changed a
-   file the branch touches since the merge base (.claude/skills/coordinate/merging.md). A conflict aborts and stops.
+3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` when main changed a file
+   the branch touches, or any file while the branch moves one (merging.md). A conflict aborts and stops.
 4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
-5. The ratchets against the base commit (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, the unit
-   tests that read a changed data file (factory/ci/data_tests.py) and what only GitHub caught (factory/ci/github_parity.py).
+5. Ratchets against the base (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, the unit tests
+   reading a changed data file (data_tests.py), and github_parity.py's: changed tests in UTC, tests naming a moved path.
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./factory/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git

@@ -128,6 +128,7 @@ How to measure again:
 - `make report-cards COMMIT=origin/main`: the automatic grader (`tools/agent/report_cards_rubric.toml`) over every graded file, parked files left out. Record the line-weighted average, the graded files and lines, the A-range and the C and D counts, the parked files listed and the five lowest files.
 - `make report-cards CALIBRATE=1`: the grader against the hand grades at each `[[calibration]]` commit, for reference only.
 - The score: the grader's line-weighted average over the 534 files graded by hand on 11-27, taken at the commit measured, times 2.5 for the 10-point scale (`make report-cards` prints both). Nothing is added or taken off (owner, 2026-12-08; R57).
+- The rows under "Line-weighted grade" on the card are not scored. Each penalty row (size, habits, untested modules, long functions, missing type hints, complexity, too many arguments, swallowed exceptions) is the line-weighted points that penalty costs on the 10-point scale, so the rows add up to 10 minus the score unless a file's grade is held at 0; the count rows are the C and D files, the A-range files and the files graded. A point recorded before a row's measure existed leaves that cell blank.
 
 ## Data
 

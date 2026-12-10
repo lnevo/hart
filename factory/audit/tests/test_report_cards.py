@@ -196,6 +196,29 @@ class CodeCard(unittest.TestCase):
         self.assertEqual(card["scale"], 10)
         self.assertEqual(card["value"], round(card["grade_point"] * 2.5, 2))
 
+    def test_the_line_weighted_costs_sum_back_to_the_grade_point(self) -> None:
+        meas = {
+            "tools/a/lib.py": {**CLEAN, "lines": 300},
+            "tools/a/big.py": {**CLEAN, "lines": 900, "longest_def": 180, "untyped": 5},
+            "tools/a/lint.py": {**CLEAN, "lines": 120, "ruff": {"C901": 2, "PLR0913": 1, "BLE001": 1}},
+            "tools/a/old.py": {**CLEAN, "lines": 80, "habits": {"dated-note": 2}},
+            "tools/a/tests/test_lib.py": {**CLEAN, "stems": ["lib", "big"], "tests": 4},
+        }
+        card = rc.code_card(meas, RUBRIC)
+        self.assertEqual(set(rc.COMPONENTS), set(card["costs"]))
+        self.assertEqual(0, card["measurements"]["clamped_files"])
+        for k in ("size", "habits", "untested", "longest_def", "untyped", "complex", "args", "swallowed"):
+            with self.subTest(component=k):
+                self.assertGreater(card["costs"][k], 0)
+        self.assertAlmostEqual(4.0 - sum(card["costs"].values()), card["grade_point"], places=3)
+
+    def test_a_file_held_at_0_is_counted_as_clamped(self) -> None:
+        meas = {"tools/a/bad.py": {**CLEAN, "lines": 4000, "habits": {"dated-note": 9}, "longest_def": 400}}
+        card = rc.code_card(meas, RUBRIC)
+        self.assertEqual(1, card["measurements"]["clamped_files"])
+        self.assertEqual(0.0, card["grade_point"])
+        self.assertGreater(sum(card["costs"].values()), 4.0)
+
     def test_judgment_areas_keep_their_last_hand_score(self) -> None:
         scores = {
             "categories": [

@@ -250,6 +250,27 @@ class AreaTables(unittest.TestCase):
         self.assertEqual(["A", 9.0, 9.5, "x_share 25.0% (9.5)"], t["rows"][0])
         self.assertEqual(["New", "", 8.0, "n 3 (8.0)"], t["rows"][1])
 
+    def test_code_breakdown_rows_follow_the_areas_and_are_blank_before_their_measure(self) -> None:
+        points = [self.point("2026-12-08"), self.point("2026-12-09")]
+        card = {"areas": [{"area": "Line-weighted grade", "score": 9.5, "parts": {"code_grade_point": 9.5},
+                           "not_measured": []}]}  # fmt: skip
+        old = {"code_grade_point": 3.8, "code_files": 530.0}
+        new = {"code_grade_point": 3.8, "code_files": 534.0, "code_cost_size": 0.1234, "code_a_range_files": 400.0}
+        t = tables.table("code", points, lambda p: (new if p["date"] == "2026-12-09" else old, card))
+        assert t is not None
+        self.assertEqual("Line-weighted grade", t["rows"][0][0])
+        self.assertEqual(
+            [
+                ["Size: files over their limit", "", 0.12, "code_cost_size 0.123"],
+                ["A-range files", "", 400, "code_a_range_files 400"],
+                ["Files graded", 530, 534, "code_files 534"],
+            ],
+            t["rows"][1:],
+        )
+        unchanged = tables.table("p", points, lambda p: (new, card))
+        assert unchanged is not None
+        self.assertEqual(1, len(unchanged["rows"]))
+
     def test_a_card_whose_kept_files_are_missing_keeps_its_old_table(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "scores.json"

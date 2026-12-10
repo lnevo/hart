@@ -32,7 +32,15 @@ class Step:
     show_output: bool = False  # why: a passing step's notes (ux_changed's make ux-measure line) reach the author
 
 
-REGENERATE: tuple[Step, ...] = ()
+# why: a changed rubric not kept under its hash fails test_report_cards_v2_housekeeping on CI
+REGENERATE: tuple[Step, ...] = (
+    Step(
+        "kept rubric",
+        ("python3", "tools/agent/report_cards_v2.py", "rubric"),
+        ("docs/report-cards/rubrics",),
+        only_if_changed="tools/agent/report_cards_v2.toml",
+    ),
+)
 CHECKS = (
     Step("manifest", ("python3", "factory/pipeline/manifest.py", "check")),
     Step("pipeline map check", ("python3", "factory/repo/build_pipeline_map.py", "--check")),

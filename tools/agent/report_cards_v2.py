@@ -119,14 +119,32 @@ def provenance(got: Mapping[str, Any], rubric_hash: str) -> dict[str, str]:
 
 def keep(got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT) -> None:
     (kept / "measures").mkdir(parents=True, exist_ok=True)
-    (kept / "rubrics").mkdir(parents=True, exist_ok=True)
     body = {k: got[k] for k in ("commit", "window", "measures")}
     (kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").write_text(
         json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
-    rubric_copy = kept / "rubrics" / f"{prov['rubric']}.toml"
-    if not rubric_copy.exists():
-        rubric_copy.write_bytes(rubric_path.read_bytes())
+    keep_rubric(rubric_path, kept)
+
+
+# why: a score names its rubric by hash and verify reads it back, so each version of the rubric is kept under its hash
+KEEP_RUBRIC = "python3 tools/agent/report_cards_v2.py rubric"
+
+
+def keep_rubric(rubric_path: Path = RUBRIC, kept: Path = KEPT) -> Path | None:
+    _, digest = load(rubric_path)
+    rubric_copy = kept / "rubrics" / f"{digest}.toml"
+    if rubric_copy.exists():
+        return None
+    rubric_copy.parent.mkdir(parents=True, exist_ok=True)
+    rubric_copy.write_bytes(rubric_path.read_bytes())
+    return rubric_copy
+
+
+def unkept_rubric(missing: Path) -> str:
+    return (
+        f"{RUBRIC.relative_to(ROOT)} changed and {missing.relative_to(ROOT)} is not there: run `{KEEP_RUBRIC}` "
+        "and commit the new file (make ready does it when the branch changes the rubric)"
+    )
 
 
 def append(scores_text: str, card: str, point: Mapping[str, Any]) -> str:
@@ -326,7 +344,9 @@ def measured(args: argparse.Namespace) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck"))
+    ap.add_argument(
+        "command", choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck", "rubric")
+    )
     ap.add_argument("--label", help="record: what changed, for the score's label")
     ap.add_argument("file", nargs="?")
     ap.add_argument("--skip-window", action="store_true")
@@ -344,6 +364,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "handcheck":
         handcheck()
+        return 0
+    if args.command == "rubric":
+        wrote = keep_rubric()
+        print(f"kept the rubric as {wrote.relative_to(ROOT)}" if wrote else "the rubric is kept under its hash")
         return 0
     if args.command == "daily":
         flags = [f for f, on in (("--skip-window", args.skip_window), ("--skip-machine", args.skip_machine)) if on]
