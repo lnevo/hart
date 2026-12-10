@@ -33,7 +33,14 @@ MOVE_ALWAYS = (
 PATH_CHAR = r"[\w.-]"
 TOKEN = re.compile(r"[\w./-]+")
 # why: test_check_ruff's hook test follows the imports of the hooks through these folders (#1762, #1767)
-HOOK_LOADED = (".claude/hooks/", "tools/agent/", "factory/audit/", "tools/hartlib/src/", "factory/repo/", "factory/pipeline/")
+HOOK_LOADED = (
+    ".claude/hooks/",
+    "tools/agent/",
+    "factory/audit/",
+    "tools/hartlib/src/",
+    "factory/repo/",
+    "factory/pipeline/",
+)
 HOOK_OTHER = ("ruff.toml", "ops/hart-ops/card_pipeline/private_name.py")
 HOOK_TEST = ("factory/audit/tests/test_check_ruff.py", "test_what_the_hooks_run_or_load")
 ZONES = ("", "UTC")  # why: GitHub's runner is on UTC; a test passed on the Mac and failed there (#1737)

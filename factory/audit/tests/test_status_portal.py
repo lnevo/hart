@@ -403,7 +403,10 @@ class WorkTest(unittest.TestCase):
             done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
             self.assertEqual(
                 done.stdout.split(),
-                [str(copy / f) for f in ("tools/agent/lanes.py", "factory/repo/orient_pages.py", "tools/agent/events.py")],
+                [
+                    str(copy / f)
+                    for f in ("tools/agent/lanes.py", "factory/repo/orient_pages.py", "tools/agent/events.py")
+                ],
                 done.stderr,
             )
 

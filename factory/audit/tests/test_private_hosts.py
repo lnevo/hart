@@ -36,7 +36,10 @@ ALLOWED: dict[str, tuple[str, frozenset[str] | None]] = {
         frozenset({"10.1.2.3", "winbox.local"}),
     ),
     "factory/audit/tests/test_guards_operating_env.py": ("a made-up Windows host", frozenset({"fakewin.local"})),
-    "factory/audit/tests/test_public_text.py": ("a made-up host the public-text check reads", frozenset({"host.local"})),
+    "factory/audit/tests/test_public_text.py": (
+        "a made-up host the public-text check reads",
+        frozenset({"host.local"}),
+    ),
     "factory/audit/tests/test_remote_portal.py": (
         "a guest address in the remote dispatcher VPN range",
         frozenset({"10.99.0.17"}),

@@ -163,7 +163,8 @@ class Rules(unittest.TestCase):
         agents = [
             W.Agent("tool-fixer", "Fixes to factory/audit/ and www/. Use when no other named agent owns the paths."),
             W.Agent(
-                "process-engineer", "Owns factory/ci/ and the Makefile, with tests (factory/audit/tests/test_guards*.py)."
+                "process-engineer",
+                "Owns factory/ci/ and the Makefile, with tests (factory/audit/tests/test_guards*.py).",
             ),
         ]
         self.assertEqual(W.owners(agents, "Makefile"), (["process-engineer"], "Makefile"))
@@ -254,7 +255,9 @@ class CommandLine(unittest.TestCase):
         with mock.patch.object(W, "claims_part", return_value=["Claims: stub"]), redirect_stdout(out):
             self.assertEqual(W.main(["factory/repo/whois.py", "--offline"]), 0)
         text = out.getvalue()
-        self.assertTrue(text.startswith("whois factory/repo/whois.py\nClaims: stub\nOpen PRs: not checked (--offline)\n"))
+        self.assertTrue(
+            text.startswith("whois factory/repo/whois.py\nClaims: stub\nOpen PRs: not checked (--offline)\n")
+        )
         self.assertIn("Owner: tool-fixer (its description names factory/repo/)", text)
         self.assertIn("Rules: factory/AGENTS.md (then AGENTS.md)", text)
 

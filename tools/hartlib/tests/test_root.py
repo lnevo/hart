@@ -96,12 +96,16 @@ class UseTest(unittest.TestCase):
 
     def test_puts_repo_folders_first_in_order(self):
         root.use("factory/audit", "factory/ci")
-        self.assertEqual(sys.path, [str(root.REPO_ROOT / "factory/audit"), str(root.REPO_ROOT / "factory/ci"), "/a", "/b"])
+        self.assertEqual(
+            sys.path, [str(root.REPO_ROOT / "factory/audit"), str(root.REPO_ROOT / "factory/ci"), "/a", "/b"]
+        )
 
     def test_a_second_call_moves_rather_than_repeats(self):
         root.use("factory/audit")
         root.use("factory/ci", "factory/audit")
-        self.assertEqual(sys.path, [str(root.REPO_ROOT / "factory/ci"), str(root.REPO_ROOT / "factory/audit"), "/a", "/b"])
+        self.assertEqual(
+            sys.path, [str(root.REPO_ROOT / "factory/ci"), str(root.REPO_ROOT / "factory/audit"), "/a", "/b"]
+        )
 
     def test_a_missing_folder_stops_before_any_change(self):
         with self.assertRaisesRegex(FileNotFoundError, "no folder"):

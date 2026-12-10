@@ -184,7 +184,9 @@ class DrawTest(Fixture):
 
     def test_a_new_entry_is_never_placed_after_another_lanes_entry(self) -> None:
         """The agent-doc lane puts its entries last on every run, so a place after one would move each time."""
-        g = graph([box("doc.md", gen="agent-docs")], [{"from": "doc.md", "to": "factory/check.sh", "gen": "agent-docs"}])
+        g = graph(
+            [box("doc.md", gen="agent-docs")], [{"from": "doc.md", "to": "factory/check.sh", "gen": "agent-docs"}]
+        )
         out = LANE.regenerate(g, STEPS)
         self.assertEqual(ids(out)[-1], "doc.md")
         self.assertEqual(keys(out)[-1], ("doc.md", "factory/check.sh"))
@@ -204,7 +206,9 @@ class DrawTest(Fixture):
         )
         out = LANE.regenerate(hand, steps)
         self.assertIn(box("tools/panels.sh", kind="generator"), out["nodes"])
-        self.assertIn({"from": "tools/panels.sh", "to": "factory/check.sh", "label": "check panels (all)"}, out["edges"])
+        self.assertIn(
+            {"from": "tools/panels.sh", "to": "factory/check.sh", "label": "check panels (all)"}, out["edges"]
+        )
         with self.assertRaisesRegex(LANE.MapLaneError, "no hand-kept box for tools/panels.sh"):
             LANE.regenerate(graph(), steps)
 

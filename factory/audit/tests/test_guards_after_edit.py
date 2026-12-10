@@ -146,7 +146,9 @@ class AfterEditMatchingTests(unittest.TestCase):
         self.after.manifest_checks = mock.Mock(side_effect=self.after.ManifestLoadError("checks.toml: not valid TOML"))
         for rel in ("jmri/layouts/hart/output/tables.xml", "jmri/scripts/one.py"):
             code, err = self.hook(rel)
-            self.assertEqual((code, "not run after editing" in err and "TOML. Run ./factory/check.sh." in err), (2, True))
+            self.assertEqual(
+                (code, "not run after editing" in err and "TOML. Run ./factory/check.sh." in err), (2, True)
+            )
         self.assertEqual(self.ran, [])
 
     def hook_out(self, rel: str) -> tuple[int, str, str]:

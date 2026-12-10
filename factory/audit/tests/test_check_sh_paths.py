@@ -109,7 +109,9 @@ class CheckSh(unittest.TestCase):
         self.s.write("factory/ci/changed_kind.py", "raise SystemExit('boom')\n")
         self.s.write("wiki/a.md", "# A, edited\n")
         done = self.s.check_sh()
-        self.assertTrue(done.stdout.startswith("Full checks: factory/ci/changed_kind.py --git failed: boom"), done.stdout)
+        self.assertTrue(
+            done.stdout.startswith("Full checks: factory/ci/changed_kind.py --git failed: boom"), done.stdout
+        )
         self.assertIn("STOP: stub", done.stderr)
 
 

@@ -20,7 +20,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "factory/repo", "factory/status", root=hartlib.root.find_root(__file__))  # why: build copy
+hartlib.root.use(
+    "tools/agent", "factory/repo", "factory/status", root=hartlib.root.find_root(__file__)
+)  # why: build copy
 import events  # noqa: E402
 import lane_truth  # noqa: E402
 import orient_pages  # noqa: E402

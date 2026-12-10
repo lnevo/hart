@@ -175,7 +175,9 @@ class PrivateNameAndTables(unittest.TestCase):
                 with self.subTest(why), self.assertRaisesRegex(after.ManifestLoadError, why):
                     after.manifest_checks(str(ROOT), path)
             self.assertRaisesRegex(after.NotMarked, "has no factory/pipeline/manifest.py", after.manifest_checks, tmp)
-            shutil.copytree(ROOT / "factory/pipeline", Path(tmp, "factory/pipeline"), ignore=lambda d, n: ["checks.toml"])
+            shutil.copytree(
+                ROOT / "factory/pipeline", Path(tmp, "factory/pipeline"), ignore=lambda d, n: ["checks.toml"]
+            )
             Path(tmp, "factory/pipeline/checks.toml").write_text(step, encoding="utf-8")  # split, but no marks yet
             with contextlib.redirect_stderr(io.StringIO()) as err:  # a worktree from before the marks
                 self.assertEqual(after.quick_checks(tmp), after.quick_checks(str(ROOT)))

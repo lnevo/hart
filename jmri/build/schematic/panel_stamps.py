@@ -93,7 +93,9 @@ def _load_manifest():
     """factory/pipeline/manifest.py, by path, under the name factory/ci/changed_kind.py and the map lane load it by: its
     dataclasses look their module up in sys.modules, so it is put there before it runs."""
     if "pipeline_manifest" not in sys.modules:
-        spec = importlib.util.spec_from_file_location("pipeline_manifest", ROOT / "factory" / "pipeline" / "manifest.py")
+        spec = importlib.util.spec_from_file_location(
+            "pipeline_manifest", ROOT / "factory" / "pipeline" / "manifest.py"
+        )
         mod = importlib.util.module_from_spec(spec)
         sys.modules["pipeline_manifest"] = mod
         try:

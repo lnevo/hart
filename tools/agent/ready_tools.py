@@ -122,7 +122,10 @@ class Tools:
     checks: Sequence[Step] = CHECKS
     ux_changed: Step | None = UX_CHANGED
     report_cards: Step | None = REPORT_CARDS
-    data_tests: Sequence[Step] = (DATA_TESTS, Step("github parity", ("python3", "factory/ci/github_parity.py", "--git")))
+    data_tests: Sequence[Step] = (
+        DATA_TESTS,
+        Step("github parity", ("python3", "factory/ci/github_parity.py", "--git")),
+    )
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
