@@ -36,6 +36,7 @@ SWEEP_REPORT = Path.home() / ".cache" / "hart" / "housekeeping" / "sweep.json"  
 KEPT_AFTER = timedelta(hours=24)  # why: wiki/projects/housekeeping-rest.md: a leftover over a day raises a notice
 LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty"})  # why: worktree_rules.LIVE_WORK; a test matches them
 REPORT_FRESH = timedelta(hours=3)  # why: hourly runs; an older report names worktrees that may be gone
+LIST_TIMEOUT = 3  # why: git worktree list runs in the UserPromptSubmit hook; a slower answer keeps the alarm shown
 SHOWN_HEAD = "Owner alarms (shown once in this session; tell the owner, they are not questions):"
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -49,7 +50,8 @@ class Notice(NamedTuple):
 
 
 def run_cmd(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, capture_output=True, text=True, timeout=GH_TIMEOUT, check=False, **kw)
+    kw.setdefault("timeout", GH_TIMEOUT)
+    return subprocess.run(args, capture_output=True, text=True, check=False, **kw)
 
 
 def main_red(runs: Iterable[Mapping[str, Any]]) -> list[Notice]:
@@ -228,20 +230,85 @@ def resolved_file(shown: Path | None = None) -> Path:
 
 
 class Recheck(NamedTuple):
-    # why: HK-L8: an alarm is read again at show time with a path stat or one small file read, no git or network
+    # why: HK-L8: an alarm is read again at show time with a path stat, a small file read or one git worktree list
     checkout: Path
     stamp: Path
+    run: Run = run_cmd
 
 
-def still_holds(ev: Mapping[str, Any], where: Recheck, now: datetime) -> bool:
-    checkout, stamp = where
+Listed = Callable[[], "frozenset[str] | None"]
+
+
+def tree_names(porcelain: str) -> set[str]:
+    # why: a worktree is known by its folder's name or its branch's last part (agent/claude/<topic>)
+    names = set()
+    for block in porcelain.split("\n\n"):
+        fields = dict(line.partition(" ")[::2] for line in block.splitlines())
+        if "prunable" in fields:
+            continue  # why: git lists a worktree whose folder is gone as prunable until it is pruned
+        names.add(os.path.basename(fields.get("worktree", "").rstrip("/")))
+        names.add(fields.get("branch", "").rsplit("/", 1)[-1])
+    return names - {""}
+
+
+def submodule_trees(checkout: Path) -> set[str]:
+    # why: the main checkout's list leaves out submodule worktrees; .git/modules/<path>/worktrees/<id>/ names them
+    names = set()
+    modules = checkout / ".git" / "modules"
+    for meta in [*modules.glob("*/worktrees/*"), *modules.glob("*/*/worktrees/*")]:
+        try:
+            gitdir = Path((meta / "gitdir").read_text(encoding="utf-8").strip())
+            head = (meta / "HEAD").read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            names.add(meta.name)  # why: an unreadable entry keeps its alarm, as a failed git list does
+            continue
+        if not os.path.lexists(gitdir.parent):
+            continue  # why: the folder is gone, as git's prunable mark says for the main checkout's worktrees
+        names |= {meta.name, gitdir.parent.name, head.rsplit("/", 1)[-1] if head.startswith("ref: ") else ""}
+    return names - {""}
+
+
+def listed_trees(checkout: Path, run: Run = run_cmd) -> frozenset[str] | None:
+    # why: None when git cannot answer; the caller then shows the alarm and does not resolve it
+    try:
+        done = run(["git", "-C", str(checkout), "worktree", "list", "--porcelain"], timeout=LIST_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return frozenset(tree_names(done.stdout or "") | submodule_trees(checkout))
+
+
+def once(listed: Listed) -> Listed:
+    kept: list[frozenset[str] | None] = []
+
+    def first() -> frozenset[str] | None:
+        if not kept:
+            kept.append(listed())
+        return kept[0]
+
+    return first
+
+
+def pathless_holds(key: str, checkout: Path, listed: Listed) -> bool:
+    # why: an event from before #2050 or a worktree outside the checkout has no path; git's list names it instead
+    parts = key.split(":", 2)
+    name = parts[1] if len(parts) == 3 else ""
+    if not name or os.path.lexists(checkout / ".claude" / "worktrees" / name):
+        return True
+    names = listed()
+    # why: the sweep's name can be a stray file's (le-l6-static.log); its stem is matched as well
+    return names is None or bool({name, Path(name).stem} & names)
+
+
+def still_holds(ev: Mapping[str, Any], where: Recheck, now: datetime, listed: Listed | None = None) -> bool:
+    checkout, stamp, run = where
     key, trigger = str(ev.get("key") or ""), ev.get("trigger")
     if trigger == "worktree-kept":
         rel = str(ev.get("where") or "")
         parts = Path(rel).parts
-        # why: with no path under the checkout (an older event, a worktree elsewhere) the alarm is shown, not dropped
         if not parts or Path(rel).is_absolute() or any(p in (".", "..") for p in parts):
-            return True
+            return pathless_holds(key, checkout, listed or (lambda: listed_trees(checkout, run)))
         return os.path.lexists(checkout / rel)
     if trigger == "portal-stale":
         built = key.split(":", 1)[1] if ":" in key else ""
@@ -283,12 +350,14 @@ def session_lines(
     seen, resolved = read_keys(place), read_keys(done_place)
     new: dict[str, str] = {}
     gone: set[str] = set()
+    recheck = where or Recheck(main_checkout(), PORTAL_STAMP)
+    listed = once(lambda: listed_trees(recheck.checkout, recheck.run))  # why: one git call per run at most
     for e in recent_events(now, folder):
         at = events_at(e)
         key = str(e.get("key") or "")
         if e.get("trigger") not in ALARMS or not key or key in seen | resolved or at is None or now - at > SHOW_FOR:
             continue
-        if still_holds(e, where or Recheck(main_checkout(), PORTAL_STAMP), now):
+        if still_holds(e, recheck, now, listed):
             new[key] = shown_text(e, at)
         else:
             gone.add(key)  # why: dropped silently; the resolved list keeps every later session from showing it

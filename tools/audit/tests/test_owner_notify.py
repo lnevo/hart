@@ -188,7 +188,16 @@ class SessionLines(unittest.TestCase):
         self.trees = Path(tmp.name) / "repo" / ".claude" / "worktrees"
         self.trees.mkdir(parents=True)
         (self.trees / "x").mkdir()
-        self.where = N.Recheck(self.trees.parents[1], Path(tmp.name) / "last-build.json")
+        self.git = Recorder({"worktree list": done(self.porcelain(self.trees.parents[1]))})
+        self.where = N.Recheck(self.trees.parents[1], Path(tmp.name) / "last-build.json", self.git)
+
+    @staticmethod
+    def porcelain(*paths: Path, branch: str = "") -> str:
+        blocks = [f"worktree {p}\nHEAD 0000\nbranch refs/heads/{branch or p.name}\n" for p in paths]
+        return "\n".join(blocks)
+
+    def listing(self, answer: subprocess.CompletedProcess[str]) -> None:
+        self.git.answers["worktree list"] = answer
 
     def lines(self, session: str, now: datetime = NOW) -> list[str]:
         return N.session_lines(session, now, self.folder, self.shown, self.where)
@@ -224,12 +233,91 @@ class SessionLines(unittest.TestCase):
         self.assertEqual(self.lines("s1"), [])
         self.assertEqual(N.read_keys(N.resolved_file(self.shown)), set())
 
-    def test_a_kept_worktree_with_no_path_under_the_checkout_is_shown_not_resolved(self) -> None:
-        # why: HK-L8 review: a worktree outside the main checkout, or an older event, cannot be rechecked
+    def test_a_pathless_alarm_git_still_lists_outside_the_checkout_is_shown_with_one_git_call(self) -> None:
+        # why: HK-L8 review: a worktree outside the main checkout, or an older event, has no path to stat
+        self.listing(done(self.porcelain(*(Path(f"/elsewhere/w{n}") for n in range(5)))))
         for n, where in enumerate(("", "..", "../out", "/abs/w", "a/../b")):
             self.raise_one("worktree-kept", f"worktree-kept:w{n}:t", where=where)
         self.assertEqual(len(self.lines("s1")), 6)
         self.assertEqual(N.read_keys(N.resolved_file(self.shown)), set())
+        self.assertEqual(self.git.calls, [["git", "-C", str(self.where.checkout), "worktree", "list", "--porcelain"]])
+
+    def test_a_pathless_alarm_whose_worktree_git_no_longer_lists_is_dropped_and_resolved(self) -> None:
+        # why: le-l6-static.log, raised before #2050 added where, was shown in every new session after it was gone
+        key = "worktree-kept:le-l6-static.log:2026-11-27T16:18:41+00:00"
+        self.raise_one("worktree-kept", key, where="")
+        self.assertEqual(self.lines("s1"), [])
+        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), {key})
+
+    def test_a_pathless_alarm_is_shown_while_git_lists_its_folder_or_branch_inside_the_checkout(self) -> None:
+        self.listing(done(self.porcelain(self.trees / "a1", self.trees / "other", branch="agent/claude/b2")))
+        self.raise_one("worktree-kept", "worktree-kept:a1:t", where="")
+        self.raise_one("worktree-kept", "worktree-kept:b2:t", where="")
+        self.assertEqual(
+            self.lines("s1"), [N.SHOWN_HEAD, "  text of worktree-kept:a1:t", "  text of worktree-kept:b2:t"]
+        )
+
+    def test_a_pathless_name_with_a_suffix_matches_a_worktree_without_it(self) -> None:
+        self.listing(done(self.porcelain(Path("/elsewhere/le-l6-static"))))
+        key = "worktree-kept:le-l6-static.log:2026-11-27T16:18:41+00:00"
+        self.raise_one("worktree-kept", key, where="")
+        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, f"  text of {key}"])
+
+    def test_a_pathless_stray_still_in_the_worktrees_folder_is_shown_without_git(self) -> None:
+        (self.trees / "old.log").write_text("x", encoding="utf-8")
+        self.raise_one("worktree-kept", "worktree-kept:old.log:t", where="")
+        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, "  text of worktree-kept:old.log:t"])
+        self.assertEqual(self.git.calls, [])
+
+    def test_a_pathless_alarm_is_shown_not_resolved_when_git_cannot_list(self) -> None:
+        def timed_out(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+            raise subprocess.TimeoutExpired(args, N.LIST_TIMEOUT)
+
+        def missing(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+            raise FileNotFoundError("git")
+
+        failing = (Recorder({"worktree list": done(code=128, stderr="not a git repository")}), timed_out, missing)
+        for n, run in enumerate(failing):
+            with self.subTest(n=n):
+                self.where = self.where._replace(run=run)
+                self.raise_one("worktree-kept", f"worktree-kept:gone{n}:t", where="")
+                self.assertEqual(self.lines("s")[1:], [f"  text of worktree-kept:gone{n}:t"])
+                self.assertEqual(N.read_keys(N.resolved_file(self.shown)), set())
+
+    def submodule_entry(self, ident: str, folder: Path, head: bytes = b"ref: refs/heads/main\n") -> None:
+        meta = self.where.checkout / ".git" / "modules" / "external" / "skills" / "worktrees" / ident
+        meta.mkdir(parents=True)
+        (meta / "gitdir").write_text(f"{folder / '.git'}\n", encoding="utf-8")
+        (meta / "HEAD").write_bytes(head)
+
+    def test_a_pathless_submodule_worktree_is_found_in_its_git_folder(self) -> None:
+        live = self.where.checkout / "external" / "skills" / ".claude" / "worktrees" / "sub-a"
+        live.mkdir(parents=True)
+        self.submodule_entry("id-1", live, b"ref: refs/heads/agent/claude/sub-b\n")
+        self.submodule_entry("id-2", live.with_name("sub-gone"), b"ref: refs/heads/agent/claude/gone-branch\n")
+        self.submodule_entry("id-3", live.with_name("sub-odd"), b"\xff\xfe")
+        names = ("sub-a", "sub-b", "id-1", "id-3", "sub-gone", "gone-branch", "id-2")
+        for name in names:
+            self.raise_one("worktree-kept", f"worktree-kept:{name}:t", where="")
+        self.assertEqual(len(self.lines("s1")), 5, "a live entry by folder, branch or id, and an unreadable one by id")
+        gone = {f"worktree-kept:{n}:t" for n in ("sub-gone", "gone-branch", "id-2")}
+        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), gone)
+
+    def test_git_worktree_list_porcelain_names_folders_and_branch_tails_but_not_prunable_ones(self) -> None:
+        text = (
+            "worktree /r\nHEAD 1\nbranch refs/heads/main\n\nworktree /r/w/x/\nHEAD 2\ndetached\n\n"
+            "worktree /r/w/gone\nHEAD 3\nbranch refs/heads/agent/claude/gone-b\nprunable gitdir file points to non-existent location\n"
+        )
+        self.assertEqual(N.tree_names(text), {"r", "main", "x"})
+
+    def test_the_worktree_list_runs_with_a_short_timeout_and_other_calls_keep_the_long_one(self) -> None:
+        list_run = mock.Mock(return_value=done())
+        N.listed_trees(self.where.checkout, list_run)
+        self.assertEqual(list_run.call_args.kwargs["timeout"], N.LIST_TIMEOUT)
+        with mock.patch.object(N.subprocess, "run", return_value=done()) as run:
+            N.run_cmd(["git"])
+            N.run_cmd(["git"], timeout=1)
+        self.assertEqual([c.kwargs["timeout"] for c in run.call_args_list], [N.GH_TIMEOUT, 1])
 
     def test_a_submodule_worktree_is_rechecked_at_its_own_path(self) -> None:
         sub = self.trees.parents[1] / "external" / "skills" / ".claude" / "worktrees"
