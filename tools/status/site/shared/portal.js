@@ -97,6 +97,8 @@
    * One time-series chart, drawn at the element's real pixel width (so labels stay legible on a phone) and redrawn
    * on resize. opts: {rows, x0, x1, height, unit, series:[{key, color, label}], kind:'line'|'bars', step, top, loss, tip, empty}
    *  - line: one series as an area + line, the y scale capped near the 98th percentile; capped hours get a ▲ mark.
+   *    Two or more series: a line each in its own colour on one shared scale, with a key above; gap (ms) breaks a
+   *    series' line where its samples are further apart than that.
    *  - bars: series stacked per step (first at the bottom); step is the ms one bar covers, an hour by default.
    *  - top: a fixed top for the y scale (100 for a percentage).
    *  - loss: row key whose value > 0 marks the hour with a red tick on the axis (100 % = solid).
@@ -110,7 +112,7 @@
       const span = Math.max(3600e3, opts.x1 - opts.x0), X = t => pad.l + (ms(t) - opts.x0) / span * (W - pad.l - pad.r);
       const keys = opts.series.map(s => s.key);
       const tot = r => keys.reduce((a, k) => a + (r[k] || 0), 0);
-      const vals = rows.map(r => (opts.kind === 'bars' ? tot(r) : r[keys[0]])).filter(v => v != null);
+      const vals = rows.flatMap(r => (opts.kind === 'bars' ? [tot(r)] : keys.map(k => r[k]))).filter(v => v != null);
       if (!vals.length) { el.innerHTML = `<p class="note">${esc(opts.empty || 'No data yet.')}</p>`; return; }
       const max = Math.max(...vals), p98 = pct(vals, 0.98);
       const top = opts.top || niceTop(opts.kind === 'line' && max > 1.6 * p98 ? p98 * 1.15 : max), Y = v => pad.t + (1 - Math.min(v, top) / top) * (H - pad.t - pad.b);
@@ -148,19 +150,30 @@
           });
         });
       } else {
-        const k = keys[0], col = opts.series[0].color;
-        let path = '', up = false, area = '';
-        rows.forEach(r => { if (r[k] == null) { up = false; return; } path += (up ? 'L' : 'M') + X(r.t).toFixed(1) + ',' + Y(r[k]).toFixed(1); up = true; });
-        const pts = rows.filter(r => r[k] != null);
-        area = `M${X(pts[0].t)},${Y(0)} ` + pts.map(r => `L${X(r.t).toFixed(1)},${Y(r[k]).toFixed(1)}`).join('') + ` L${X(pts[pts.length - 1].t)},${Y(0)} Z`;
-        g += `<path d="${area}" fill="${col}" opacity=".14"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
-        pts.filter(r => r[k] > top).forEach(r => { g += `<text x="${X(r.t)}" y="${pad.t + 2}" text-anchor="middle" class="clip">▲</text>`; });
-        const last = pts[pts.length - 1];
-        g += `<circle cx="${X(last.t)}" cy="${Y(last[k])}" r="4" fill="${col}" stroke="var(--panel)" stroke-width="2"/>`;
+        const multi = opts.series.length > 1;
+        opts.series.forEach(s => {
+          const k = s.key, col = s.color, pts = rows.filter(r => r[k] != null);
+          if (!pts.length) return;
+          let path = '';
+          if (multi) {  // why: series sampled at different rates; each joins its own points, broken only at a gap longer than opts.gap
+            pts.forEach((r, i) => { const brk = !i || (opts.gap && ms(r.t) - ms(pts[i - 1].t) > opts.gap); path += (brk ? 'M' : 'L') + X(r.t).toFixed(1) + ',' + Y(r[k]).toFixed(1); });
+          } else {
+            let up = false;
+            rows.forEach(r => { if (r[k] == null) { up = false; return; } path += (up ? 'L' : 'M') + X(r.t).toFixed(1) + ',' + Y(r[k]).toFixed(1); up = true; });
+            const area = `M${X(pts[0].t)},${Y(0)} ` + pts.map(r => `L${X(r.t).toFixed(1)},${Y(r[k]).toFixed(1)}`).join('') + ` L${X(pts[pts.length - 1].t)},${Y(0)} Z`;
+            g += `<path d="${area}" fill="${col}" opacity=".14"/>`;
+          }
+          g += `<path d="${path}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
+          pts.filter(r => r[k] > top).forEach(r => { g += `<text x="${X(r.t)}" y="${pad.t + 2}" text-anchor="middle" class="clip">▲</text>`; });
+          const last = pts[pts.length - 1];
+          g += `<circle cx="${X(last.t)}" cy="${Y(last[k])}" r="4" fill="${col}" stroke="var(--panel)" stroke-width="2"/>`;
+        });
       }
       if (opts.loss) rows.forEach(r => { if (r[opts.loss] > 0) g += `<rect x="${X(r.t) - 1}" y="${H - pad.b - 6}" width="2.5" height="6" fill="var(--bad)" opacity="${r[opts.loss] >= 100 ? 1 : 0.6}"/>`; });
       g += `<line class="cross" x1="0" x2="0" y1="${pad.t}" y2="${H - pad.b}" stroke="var(--mute)" stroke-width="1" visibility="hidden"/>`;
-      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(opts.label || '')}">${g}</svg><div class="tip" hidden></div>`;
+      const key = opts.kind === 'line' && opts.series.length > 1
+        ? `<div class="ckey">${opts.series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.label || s.key)}</span>`).join('')}</div>` : '';
+      el.innerHTML = `${key}<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(opts.label || '')}">${g}</svg><div class="tip" hidden></div>`;
       const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), cross = svg.querySelector('.cross');
       svg.addEventListener('pointermove', e => {
         const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, t = opts.x0 + (x - pad.l) / (W - pad.l - pad.r) * span;

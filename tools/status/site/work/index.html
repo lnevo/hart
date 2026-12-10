@@ -296,10 +296,12 @@ $('#more').onclick=()=>{days+=5;milestones()};
 // ---- Activity tab ----
 function load(D){
   const R=D.samples.map(s=>({t:s.at.slice(0,19),mac:s.mac_cpus?Math.round(100*s.mac_load1/s.mac_cpus):null,win:s.win_cpus?Math.round(100*s.win_load1/s.win_cpus):null,claude:(s.sessions||0)+(s.subagents||0)}));
-  const x1=ms(D.built), x0=x1-864e5, C=[['mac','Mac','% of cores'],['win','Windows','% of cores'],['claude','Claude','count']];
-  $('#loadcharts').innerHTML=C.map(([k,t])=>`<div><h3>${t}</h3><div class="chart" id="c-${k}"></div></div>`).join('');
-  C.forEach(([k,t,u])=>Portal.chart($(`#c-${k}`),{rows:R.filter(r=>r[k]!=null),x0,x1,unit:u,kind:'line',label:`${t}, last 24 hours`,empty:'No samples yet.',
-    series:[{key:k,color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r[k]}${u==='count'?'':'%'}</b>`}));
+  const x1=ms(D.built), x0=x1-864e5;
+  $('#loadcharts').innerHTML='<div><h3>Host load</h3><div class="chart" id="c-load"></div></div><div><h3>Claude</h3><div class="chart" id="c-claude"></div></div>';
+  Portal.chart($('#c-load'),{rows:R.filter(r=>r.mac!=null||r.win!=null),x0,x1,unit:'% of cores',kind:'line',gap:15*60e3,label:'Mac and Windows load, last 24 hours',
+    empty:'No samples yet.',series:[{key:'mac',color:'var(--s1)',label:'Mac'},{key:'win',color:'var(--s2)',label:'Windows'}],tip:r=>Work.loadTip(R,r)});
+  Portal.chart($('#c-claude'),{rows:R,x0,x1,unit:'count',kind:'line',label:'Claude, last 24 hours',empty:'No samples yet.',
+    series:[{key:'claude',color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r.claude}</b>`});
 }
 function prs(D){
   // Open PRs no lane lists (work.json unowned, lane U-L13) are a group of their own, after the others.
