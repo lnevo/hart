@@ -27,6 +27,9 @@
       "Bash(python3 jmri/build/schematic/check_approved.py --check)",
       "Bash(python3 tools/ops/pipeline_query.py *)",
       "Bash(make orient)"
+    ],
+    "deny": [
+      "Skill(anthropic-skills:deep-research)"
     ]
   },
   "hooks": {
