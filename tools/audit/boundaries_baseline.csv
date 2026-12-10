@@ -271,7 +271,6 @@ tools/signal_twin/tests/test_twin_warning.py,external/model-railroad-skills,path
 tools/signal_twin/tests/test_twin_warning.py,tools/agent/ready.py,path
 tools/signal_twin/tests/test_twin_warning.py,wiki/home.md,path
 tools/signal_twin/tests/test_twin_warning.py,www/index.html,path
-tools/signal_twin/twin_warning.py,external/model-railroad-skills,path
 tools/signal_twin/twin_warning.py,tools/audit/portal_inputs.py,import
 tools/status/layout.py,jmri/layouts/hart/scripts/cs105_ping.py,path
 tools/status/work.py,archive/history/wiki/projects,path

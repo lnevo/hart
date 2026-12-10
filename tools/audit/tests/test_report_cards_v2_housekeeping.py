@@ -91,6 +91,50 @@ class WorktreeLeftovers(TempCase):
         with mock.patch.object(m2, "run", return_value=self.report(kept, True)):
             self.assertEqual(len(m2.sweep_entries(self.tmp) or []), 1)
 
+    def test_an_open_pr_lane_idle_three_hours_and_listed_as_waiting_is_no_leftover(self) -> None:
+        # why: HK-L10 review finding 1: a lane waiting on review is live work however long it sits idle
+        lane = entry("waiting", "open-pr", NOW - timedelta(hours=3), "/w/lane")
+        self.assertEqual(m2.unaccounted([lane], {"/w/lane"}), [])
+        self.assertEqual(m2.worktree_leftovers([lane], NOW, {"/w/lane"}), 0)
+
+    def test_a_worktree_the_sweep_does_not_name_counts_at_any_age(self) -> None:
+        # why: no idle-time rule, so a worktree made a minute ago and missing from the sweep counts at once
+        named = [entry("would remove", "merged", NOW - timedelta(days=2), "/w/gone")]
+        self.assertEqual(m2.unaccounted(named, {"/w/gone", "/w/silent"}), ["/w/silent"])
+        self.assertEqual(m2.worktree_leftovers(named, NOW, {"/w/gone", "/w/silent"}), 1)
+        self.assertEqual(m2.worktree_leftovers([], NOW, {"/w/new"}), 1)
+
+    def test_a_kept_leftover_and_an_unaccounted_worktree_both_count(self) -> None:
+        got = [entry("kept", "reused", None, "/w/kept"), entry("waiting", "busy", None, "/w/fresh")]
+        self.assertEqual(m2.worktree_leftovers(got, NOW, {"/w/kept", "/w/fresh", "/w/silent"}), 2)
+
+    def test_the_ground_truth_is_gits_list_and_the_folder(self) -> None:
+        main = self.tmp / "repo"
+        git = ["git", "-C", str(main), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        main.mkdir()
+        subprocess.run([*git, "init", "-q", "-b", "main"], check=True, capture_output=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True, capture_output=True)
+        home = main / ".claude/worktrees"
+        subprocess.run([*git, "worktree", "add", "-q", str(home / "tree"), "-b", "t"], check=True, capture_output=True)
+        (home / "left-behind").mkdir()
+        (home / ".hidden").mkdir()
+        got = m2.worktree_paths(home / "tree")
+        self.assertEqual(sorted(Path(p).name for p in got or set()), ["left-behind", "tree"])
+        self.assertIsNone(m2.worktree_paths(self.tmp))
+
+    def test_housekeeping_records_the_unaccounted_count(self) -> None:
+        actual = {"/w/silent", "/w/lane", "/w/named"}
+        sweep = [entry("would remove", "merged", NOW, "/w/named"), entry("waiting", "open-pr", NOW, "/w/lane")]
+        with (
+            mock.patch.object(m2, "worktree_paths", return_value=actual),
+            mock.patch.object(m2, "sweep_entries", return_value=sweep),
+            mock.patch.object(m2, "progress_leftovers", return_value=None),
+            mock.patch.object(m2, "reconcile_counts", return_value={}),
+            mock.patch.object(m2, "questions_unprompted", return_value=0),
+        ):
+            got = m2.housekeeping(self.tmp, NOW)
+        self.assertEqual((got["worktree_leftovers"], got["worktrees_unaccounted"]), (1, 1))
+
     def report(self, entries: list, whole: bool) -> str:
         return json.dumps({"lines": [], "entries": entries, "complete": whole})
 

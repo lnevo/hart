@@ -44,7 +44,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/signal_twin")
 from twin_profile import TwinProfile, check_profile, install_images, write_profile  # noqa: E402
-from twin_tables import TwinError, build_twin, check_twin_tables, paths, summary  # noqa: E402
+from twin_tables import TwinError, build_twin, check_twin_tables, logic_delay, paths, summary  # noqa: E402
 
 OPERATING = paths.REPO_ROOT / "tools/hosts/operating.sh"
 ACTIVE, INACTIVE = 2, 4  # JMRI JSON sensor states
@@ -325,11 +325,13 @@ def watch_aspect(client: JsonClient, mast: str, before: str | None, wait: float)
     return aspect
 
 
-def prepare(scratch: Path, tables: Path, port: int, scripts: tuple[Path, ...] = ()) -> tuple[TwinProfile, str]:
+def prepare(
+    scratch: Path, tables: Path, port: int, scripts: tuple[Path, ...] = (), logic_delay_ms: int | None = None
+) -> tuple[TwinProfile, str]:
     """Build and check the twin copy and profile; refuse when the layout is being operated. ``scripts`` are the
     twin's own read-only Jython scripts the profile runs after the tables load (``twin_profile.ALLOWED_SCRIPTS``)."""
     copy = scratch / "twin" / "tables.xml"
-    renames = build_twin(tables, copy)
+    renames = build_twin(tables, copy, logic_delay_ms)
     twin = write_profile(scratch / "jmri", copy, port, scripts)
     install_images(twin)
     check_twin_tables(twin.tables)
@@ -490,13 +492,37 @@ class DeviceSetter:
         self.apply(dict.fromkeys(sensors, state), dict.fromkeys(self.feedback, turnout_state))
 
 
+class Settle(NamedTuple):
+    into: float
+    out: float
+    hold: float
+
+
+class Pause(NamedTuple):
+    settle: float = 0.0
+    hold: float = 0.0
+
+
+NO_SETTLE = Settle(0.0, 0.0, 0.0)
+POLL = 0.05
+
+
+def settle_times(logic_delay_ms: int) -> Settle:
+    # why: JMRI 5.16 DefaultSignalMastLogic shows a block or turnout-into-line change after 1.5 x logicDelay
+    # why: and a turnout-out-of-line change after 0.5 x logicDelay; the hold is twice the longer (1.5 s at 500 ms)
+    into = 1.5 * logic_delay_ms / 1000
+    return Settle(into, 0.5 * logic_delay_ms / 1000, 2 * into)
+
+
 def await_aspect(
-    client: JsonClient, mast: str, want: Callable[[str | None], bool], wait: float, hold: float = 0.0
+    client: JsonClient, mast: str, want: Callable[[str | None], bool], wait: float, pause: Pause = Pause()
 ) -> tuple[str | None, bool]:
-    """Poll ``mast`` until ``want(aspect)`` holds and at least ``hold`` seconds have passed, or ``wait`` runs out;
-    return the last aspect and whether it matched. ``hold`` covers an aspect that already matched before the change
-    (the SML logic delay): without it the old aspect would pass."""
+    """Sleep ``pause.settle``, then poll ``mast`` until ``want(aspect)`` holds and ``pause.hold`` seconds have passed,
+    or ``wait`` runs out; return the last aspect and whether it matched. ``hold`` covers an aspect that already
+    matched before the change (the SML logic delay): without it the old aspect would pass."""
     start = time.monotonic()
+    time.sleep(min(pause.settle, wait))
+    hold = pause.hold
     while True:
         aspect = client.request("signalMast", mast).get("aspect")
         elapsed = time.monotonic() - start
@@ -504,7 +530,7 @@ def await_aspect(
             return aspect, True
         if elapsed >= wait:
             return aspect, False
-        time.sleep(0.25)
+        time.sleep(POLL)
 
 
 class TwinSession:
@@ -521,9 +547,12 @@ class TwinSession:
         timeout: float = 240.0,
         scripts: tuple[Path, ...] = (),
         mode: str = "gui",
+        logic_delay_ms: int | None = None,
     ) -> None:
         self.scratch, self.tables, self.port, self.jmri_home = scratch, tables, port, jmri_home
         self.ready_mast, self.timeout, self.scripts, self.mode = ready_mast, timeout, scripts, mode
+        self.set_delay = logic_delay_ms
+        self.logic_delay_ms = 0
         self.proc: subprocess.Popen[bytes] | None = None
         self.client: JsonClient | None = None
         self.stop = ""
@@ -535,8 +564,9 @@ class TwinSession:
         """From JMRI's start to the end of the ``with``, SIGTERM and SIGHUP raise KeyboardInterrupt as Ctrl-C does,
         so any of them reaches ``__exit__``: the twin JMRI runs in a process group of its own, which a terminal's
         Ctrl-C does not reach, and only ``stop_jmri`` stops it."""
-        self.twin, self.renamed = prepare(self.scratch, self.tables, self.port, self.scripts)
+        self.twin, self.renamed = prepare(self.scratch, self.tables, self.port, self.scripts, self.set_delay)
         self.root = ET.parse(self.twin.tables).getroot()
+        self.logic_delay_ms = logic_delay(self.root)
         self.names = Names(self.root)
         mast = self.names.system("signalmast", self.ready_mast)
         # while start_jmri runs a stop signal (Ctrl-C too) is held: the new group must be in self.proc to be stopped

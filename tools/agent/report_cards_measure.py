@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import subprocess
+import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -171,6 +172,9 @@ def measure_tree(
             fresh[path]["ruff"] = found
     folder.mkdir(parents=True, exist_ok=True)
     for entry in missing:
-        (folder / cache_name(entry)).write_text(json.dumps(fresh[entry.path], sort_keys=True), encoding="utf-8")
+        # why: the PR gate measures base and head at once; a rename keeps a reader from seeing half a file
+        tmp = folder / f"{cache_name(entry)}.{os.getpid()}.{threading.get_ident()}.tmp"
+        tmp.write_text(json.dumps(fresh[entry.path], sort_keys=True), encoding="utf-8")
+        os.replace(tmp, folder / cache_name(entry))
     out.update(fresh)
     return dict(sorted(out.items())), len(missing)
