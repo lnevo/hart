@@ -58,6 +58,12 @@ FRAGMENT_RULE = """A link's fragment resolves on its target page, as a phone bro
 Otherwise it is "no id for"."""
 
 
+def lan_only(url: str) -> bool:
+    # why: a .local host answers only on the house network, so its silence is the same every run and need not stop the cache
+    host = urllib.parse.urlsplit(url).hostname or ""
+    return host.endswith(".local")
+
+
 def kept(fragment: str) -> bool:
     # why: an empty fragment or "top" in any case scrolls to the top with no target (HTML spec, "the indicated part")
     return fragment.lower() in ("", "top")
@@ -420,7 +426,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         result.update(ux_strict.summary(measured, linked, rubric))
         result["external"] = linked.get("external", {})
     # why: a page not measured or read, or a link (or external link) not reached, may pass next run; a cache would repeat it
-    silent = any(s == 0 for s, _ in linked.get("external", {}).values())
+    silent = any(s == 0 and not lan_only(u) for u, (s, _) in linked.get("external", {}).items())
     if result["errors"] or result["unreached"] or site is None or silent:
         return None, result
     CACHE.mkdir(parents=True, exist_ok=True)
