@@ -7,6 +7,9 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+from progress_keep import PROGRESS
+from worktree_mirrors import MIRRORS
+
 
 class GitCommandError(RuntimeError):
     pass
@@ -101,6 +104,62 @@ def drop_leftovers(path: str) -> None:
         return
     for name in names:
         Path(path, name).unlink(missing_ok=True)
+
+
+def default_branch(repo: str) -> str | None:
+    try:
+        ref = git("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", cwd=repo)
+    except GitCommandError:  # why: --quiet gives exit 1 and no message when origin/HEAD is not set
+        return None
+    return ref.split("/", 1)[1] if ref.startswith("origin/") else None
+
+
+CACHES = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
+# why: tool output at the top of every checkout (.gitignore): caches and stamps, and the sweep hook's last report
+TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
+
+
+def saved_note(rel: str, full: str) -> bool:
+    # why: progress_keep.save copies only *.md files at the top of .claude/progress/
+    return os.path.dirname(rel) == PROGRESS and rel.endswith(".md") and os.path.isfile(full)
+
+
+def unsaved(rel: str, full: str) -> list[str]:
+    # why: removal may drop mirror links, caches, tool output and progress notes (remove_one saves them)
+    if rel in MIRRORS:
+        return [] if os.path.islink(full) else [rel]  # why: a real folder there holds the worktree's own files
+    if rel == PROGRESS and os.path.isdir(full) and not os.path.islink(full):
+        return [n for name in sorted(os.listdir(full)) for n in unsaved(f"{rel}/{name}", f"{full}/{name}")]
+    if saved_note(rel, full) or rel in TOOL_OUTPUT or CACHES.intersection(rel.split("/")):
+        return []
+    return [rel]
+
+
+def ignored_files(tree_path: str) -> list[str]:
+    # why: git worktree remove deletes ignored files, and is_dirty lists untracked files only
+    out = git("--no-optional-locks", "status", "--porcelain", "-z", "--ignored=matching", cwd=tree_path)
+    found: list[str] = []
+    for entry in out.split("\0"):
+        if entry.startswith("!! "):
+            rel = entry[3:].rstrip("/")
+            found += unsaved(rel, os.path.join(tree_path, rel))
+    return found
+
+
+def ignored_why(path: str) -> str | None:
+    # why: a git or folder read failure keeps the worktree; a missing folder holds nothing to lose
+    if not os.path.isdir(path):
+        return None
+    try:
+        found = ignored_files(path)
+    except GitCommandError as err:
+        return f"git could not list its ignored files: {err}"
+    except OSError as err:  # why: unsaved() lists .claude/progress/, which may be unreadable or gone mid-sweep
+        return f"its ignored files could not be read: {err}"
+    if not found:
+        return None
+    more = f" and {len(found) - 5} more" if len(found) > 5 else ""
+    return f"it has gitignored files that removal would delete: {', '.join(found[:5])}{more}"
 
 
 def submodule_risk(path: str) -> str | None:

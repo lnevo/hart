@@ -33,6 +33,11 @@ class GitHelpers(unittest.TestCase):
             self.assertFalse(worktree_git.is_dirty(tmp + "/gone"))
             self.assertIsNone(worktree_git.branch_head("agent/x", tmp))
 
+    def test_ignored_files_unreadable_by_git_keep_the_worktree_and_a_missing_folder_has_none(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIn("git could not list its ignored files", worktree_git.ignored_why(tmp) or "")
+            self.assertIsNone(worktree_git.ignored_why(tmp + "/gone"))
+
 
 class Merged(unittest.TestCase):
     def setUp(self) -> None:
@@ -43,7 +48,7 @@ class Merged(unittest.TestCase):
         sh("git", "init", "-q", "-b", "main", self.main, cwd=tmp.name)
         sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
         sh("git", "config", "user.name", "t", cwd=self.main)
-        Path(self.main, ".gitignore").write_text("ignored.txt\n")
+        Path(self.main, ".gitignore").write_text("ignored.txt\n__pycache__/\n")
         sh("git", "add", ".", cwd=self.main)
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)
         self.wt = f"{self.main}/.claude/worktrees/hk-x"
@@ -58,10 +63,11 @@ class Merged(unittest.TestCase):
 
     def leave_changes(self, ago: timedelta = timedelta(hours=2)) -> None:
         stamp = (datetime.now(UTC) - ago).timestamp()
+        Path(self.wt, "__pycache__").mkdir(exist_ok=True)
         for name, text in (
             ("f.txt", "work, edited after the merge"),
             ("new.txt", "untracked draft"),
-            ("ignored.txt", ""),
+            ("__pycache__/m.pyc", ""),  # why: a cache is ignored and disposable; ignored work keeps the worktree
         ):
             Path(self.wt, name).write_text(text + "\n")
             os.utime(Path(self.wt, name), (stamp, stamp))
@@ -90,13 +96,59 @@ class Rescue(Merged):
         self.assertEqual(self.rescue_ref(), "refs/rescue/hk-x")
         self.assertEqual(sh("git", "show", "refs/rescue/hk-x:new.txt", cwd=self.main), "untracked draft")
         self.assertEqual(sh("git", "show", "refs/rescue/hk-x:f.txt", cwd=self.main), "work, edited after the merge")
-        self.assertNotIn("ignored.txt", sh("git", "ls-tree", "--name-only", "refs/rescue/hk-x", cwd=self.main))
+        self.assertNotIn("__pycache__", sh("git", "ls-tree", "--name-only", "refs/rescue/hk-x", cwd=self.main))
         self.assertEqual(sh("git", "stash", "list", cwd=self.main), "", "the shared stash stack is not touched")
         patches = list(Path(self.main, ".claude/progress/archive").glob("rescue-hk-x-*.patch"))
         self.assertEqual(len(patches), 1)
         self.assertIn(str(patches[0]), lines[0])
         self.assertIn("+untracked draft", patches[0].read_text())
         self.assertEqual([(e["action"], e["reason"]) for e in report], [("removed", "rescue")])
+
+    def test_an_ignored_file_keeps_it_unsaved_because_the_rescue_leaves_ignored_files_out(self) -> None:
+        Path(self.wt, "ignored.txt").write_text("local data\n")
+        old = (datetime.now(UTC) - timedelta(hours=2)).timestamp()
+        os.utime(Path(self.wt, "ignored.txt"), (old, old))  # why: the rescue would go ahead, but for this file
+        self.leave_changes()
+        lines, report = self.sweep(timedelta(days=2))
+        self.assertTrue(Path(self.wt, "ignored.txt").exists())
+        self.assertEqual(self.rescue_ref(), "")
+        self.assertEqual(
+            lines, [f"kept {self.wt} ({BRANCH}): it has gitignored files that removal would delete: ignored.txt"]
+        )
+        self.assertEqual([(e["action"], e["reason"]) for e in report], [("kept", "ignored")])
+
+    def test_ignored_files_written_after_the_plan_keep_it_at_removal(self) -> None:
+        self.leave_changes()
+        real = WT.save_changes
+
+        def save_then_write(tree, main):
+            Path(self.wt, "ignored.txt").write_text("written during the sweep\n")
+            return real(tree, main)
+
+        with mock.patch.object(WT, "save_changes", save_then_write):
+            lines, report = self.sweep(timedelta(days=2))
+        self.assertTrue(Path(self.wt, "ignored.txt").exists())
+        self.assertIn("it has gitignored files that removal would delete: ignored.txt", lines[0])
+        self.assertEqual([(e["action"], e["reason"]) for e in report], [("kept", "refused")])
+
+    def test_an_unreadable_progress_folder_keeps_it_and_the_sweep_goes_on(self) -> None:
+        Path(self.main, ".git/info/exclude").write_text("/.claude/progress/\n")
+        progress = Path(self.wt, ".claude/progress")
+        progress.mkdir(parents=True)
+        Path(progress, "note.md").write_text("notes\n")
+        progress.chmod(0)
+        self.addCleanup(progress.chmod, 0o755)
+        if os.access(progress, os.R_OK):
+            self.skipTest("this user reads a mode-000 folder")
+        lines, report = self.sweep(timedelta(days=2))
+        self.assertTrue(progress.is_dir())
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith(f"kept {self.wt} ({BRANCH}): its ignored files could not be read:"), lines)
+        self.assertEqual([(e["action"], e["reason"]) for e in report], [("kept", "ignored")])
+
+    def test_a_folder_read_error_at_removal_keeps_it(self) -> None:
+        with mock.patch.object(worktree_git, "ignored_files", side_effect=FileNotFoundError("gone mid-sweep")):
+            self.assertEqual(worktree_git.ignored_why(self.wt), "its ignored files could not be read: gone mid-sweep")
 
     def test_a_taken_rescue_ref_gets_a_stamped_one(self) -> None:
         sh("git", "update-ref", "refs/rescue/hk-x", "HEAD", cwd=self.main)

@@ -75,10 +75,12 @@ from worktree_git import (
     GitCommandError,
     branch_head,
     commit_time,
+    default_branch,
     drop_leftovers,
     extras_on_base,
     git_ok,
     git_run,
+    ignored_why,
     inside,
     is_dirty,
     submodule_risk,
@@ -334,6 +336,8 @@ def merged_verdict(tree: Worktree, rules: Rules, keep: list[str], now: datetime,
         code = "dirty" if why else "rescue"
     elif rules.busy and (held := rules.busy(tree.path, now - when)):  # last: the scan runs once a removal is due
         code, why = "busy", held
+    if why is None and rules.ignored and (why := rules.ignored(tree.path)):  # why: the rescue saves no ignored file
+        code = "ignored"
     tree.note = worktree_rules.Note(code, when)
     return why
 
@@ -354,15 +358,6 @@ def submodule_repos(main: str) -> list[str]:
     found = [p for p in listed.stdout.splitlines() if p and os.path.isdir(p)]
     skipped = {os.path.realpath(os.path.join(main, rel)) for rel in SKIP_SUBMODULES}
     return [p for p in found if os.path.realpath(p) not in skipped]
-
-
-def default_branch(repo: str) -> str | None:
-    """The repository's default branch as origin names it (origin/HEAD: main, master), or None when it is not set."""
-    try:
-        ref = git("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", cwd=repo)
-    except GitCommandError:  # --quiet: exit 1 and no message when origin/HEAD is not set
-        return None
-    return ref.split("/", 1)[1] if ref.startswith("origin/") else None
 
 
 def sweep(
@@ -477,7 +472,7 @@ class RepoJudge:
 
     def rules(self, busy: Busy) -> Rules:
         rescue = functools.partial(self.rescuable, busy) if self.top else None
-        return Rules(self.merged, is_dirty, self.why_open, busy.judge, self.released, self.landed, rescue)
+        return Rules(self.merged, is_dirty, self.why_open, busy.judge, self.released, self.landed, rescue, ignored_why)
 
     def rescuable(self, busy: Busy, t: Worktree, merged_for: timedelta) -> str | None:
         if t.path in self.idle:  # why: owner decision 1 covers a worktree its PR merged, not one judged idle
@@ -625,7 +620,8 @@ def remove_one(
             refused = f"copying its progress files failed: {err}"
         else:
             remover = functools.partial(remove_saved, saved=saved) if saved else remove_worktree
-            refused = busy.end(tree.path) or (remover(tree.path, main) if os.path.isdir(tree.path) else None)
+            refused = ignored_why(tree.path) or busy.end(tree.path)  # why: ignored files may appear after the plan
+            refused = refused or (remover(tree.path, main) if os.path.isdir(tree.path) else None)
         if refused:
             if tree.locked:  # put the lock back as it was, so the refusal changes nothing
                 git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
