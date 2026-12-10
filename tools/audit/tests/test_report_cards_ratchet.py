@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -226,7 +227,7 @@ class Ship(unittest.TestCase):
         for env in sent.values():
             self.assertEqual("1", env["GIT_CONFIG_COUNT"])
             self.assertEqual(cadence.GH_HELPER_KEY, env["GIT_CONFIG_KEY_0"])
-            self.assertEqual(f"!{gh} auth git-credential", env["GIT_CONFIG_VALUE_0"])
+            self.assertEqual(f"!{shlex.quote(str(gh))} auth git-credential", env["GIT_CONFIG_VALUE_0"])
             self.assertEqual(bin_dir, env["PATH"])
 
     def test_the_gh_helper_goes_after_config_entries_already_in_the_environment(self) -> None:
