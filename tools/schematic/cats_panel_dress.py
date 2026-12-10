@@ -139,7 +139,7 @@ def station_plates(
 
     cells = trace.track_cells(root.find("TRACKPLAN"))
     from hartlib.layout import devices
-    from hartlib import tables_build
+    from hartlib.layout import tables_build
 
     plants = trace.desk_plants(
         cells, bound=True, level_turnouts=tables_build.level_turnouts(r.cells() for r in devices.load())

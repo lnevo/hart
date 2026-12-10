@@ -12,7 +12,7 @@ import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 PARKED = SCRIPTS.parent / "parked"  # apply_nx_layer.py lives with the parked features
-from hartlib import tables  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 MARKER = f'<positionablelabel text="{tables.GENERATED_PANEL_MARKER}" hidden="yes" />'
 

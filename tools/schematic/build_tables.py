@@ -58,8 +58,9 @@ import build_layout_le as ble  # noqa: E402  the Layout Editor build (and hartli
 import band_panels  # noqa: E402  the three band panels copied from the built panel
 import publish_draft as pd  # noqa: E402  the plugin's cache
 from hartlib.layout import devices  # noqa: E402
-from hartlib import paths, tables, tables_normal, tables_sections, tables_sml  # noqa: E402
-from hartlib import tables_build as tb  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import tables, tables_normal, tables_sections, tables_sml  # noqa: E402
+from hartlib.layout import tables_build as tb  # noqa: E402
 
 OUT = paths.REPO_TABLES_XML
 EXIT_NO_PLUGIN = 3  # the plugin is missing or off its pin: the deploy names the fix (sync_hart_package.sh)

@@ -22,12 +22,9 @@ from hartlib import (  # noqa: E402
     parked,
     railroad,
     railroad_facts,
-    store_split,
-    tables,
-    tables_build,
-    tables_sections,
     track_names,
 )
+from hartlib.layout import store_split, tables, tables_build, tables_sections  # noqa: E402
 from hartlib.layout import devices, levels  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 from hartlib.core import errors, files  # noqa: E402

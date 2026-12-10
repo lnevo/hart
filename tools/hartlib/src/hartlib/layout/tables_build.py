@@ -43,11 +43,12 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from . import block_lengths, paths, railroad, tables
-from .layout import devices, level_devices
-from .jmri_bean import kept_beans
+from .. import block_lengths, paths, railroad
+from . import tables
+from . import devices, level_devices
+from ..jmri_bean import kept_beans
 from .tables_normal import EPILOG, PROLOG, ROOT_ATTRS, envelope_items
-from .startup_logixng import START_ACTIONS, start_action, start_logixng
+from ..startup_logixng import START_ACTIONS, start_action, start_logixng
 from .tables_sections import (
     BLOCKS,
     HEADS,

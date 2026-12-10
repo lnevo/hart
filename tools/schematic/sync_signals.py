@@ -35,7 +35,8 @@ hartlib.root.use("tools/schematic")
 import publish_draft  # noqa: E402,F401  puts hartlib on the path
 import le_tables  # noqa: E402  place
 from hartlib.layout import devices, level_masts  # noqa: E402
-from hartlib import paths, railroad, tables, tables_build  # noqa: E402
+from hartlib import paths, railroad  # noqa: E402
+from hartlib.layout import tables, tables_build  # noqa: E402
 
 VSM_CLASS = tables_build.VIRTUAL_MAST_CLASS
 

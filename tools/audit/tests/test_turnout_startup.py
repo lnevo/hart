@@ -18,7 +18,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/schematic")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import level_devices as L  # noqa: E402
-from hartlib import startup_logixng, tables_sections, tables_build as tb  # noqa: E402
+from hartlib import startup_logixng  # noqa: E402
+from hartlib.layout import tables_sections, tables_build as tb  # noqa: E402
 
 BLOCKS = ["107-109", "OS225a"]
 SENSORS = [L.SENSOR_PREFIX + b for b in BLOCKS]

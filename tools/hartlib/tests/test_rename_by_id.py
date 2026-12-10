@@ -318,7 +318,8 @@ class RenameCrossoverHalf(unittest.TestCase):
         self.assertEqual(cats_panel.os_plates(F), {self.NEW: "23a", "OS Switch 23b": "23b"})
 
     def test_the_staging_beans_take_the_new_name(self) -> None:
-        from hartlib import block_lengths, tables_build
+        from hartlib import block_lengths
+        from hartlib.layout import tables_build
 
         lengths = block_lengths.operating_lengths(self.data / "block_lengths.csv", self.files)
         beans = tables_build.master_beans([r.cells() for r in devices.load(self.files)], lengths, ("1",))

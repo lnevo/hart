@@ -33,7 +33,7 @@ import publish_draft  # noqa: E402,F401  puts tools/hartlib/src on the path, so 
 from hartlib.layout import device_ids, devices, level_devices  # noqa: E402
 from hartlib import railroad  # noqa: E402
 from hartlib.layout.level_masts import SHSM, mast_heads  # noqa: E402  a mast's name over its heads; its heads, in order
-from hartlib.tables_build import with_direction  # noqa: E402  a mast's comment names the way it faces
+from hartlib.layout.tables_build import with_direction  # noqa: E402  a mast's comment names the way it faces
 
 if TYPE_CHECKING:  # the records module imports the plan modules; the row makers need only its type names
     from device_map_records import DeviceMapRow, Layer, MasterCells

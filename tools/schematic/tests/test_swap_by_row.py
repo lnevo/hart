@@ -33,7 +33,8 @@ import build_device_map as bdm  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from hartlib import paths, railroad, tables, tables_build  # noqa: E402
+from hartlib import paths, railroad  # noqa: E402
+from hartlib.layout import tables, tables_build  # noqa: E402
 
 TURNOUT = ("2", "switch:107")
 DETECTOR = ("2", "det:block:107B-107C#1")

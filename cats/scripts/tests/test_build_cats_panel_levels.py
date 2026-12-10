@@ -438,7 +438,8 @@ class CommittedMainAndUpper(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from hartlib import paths, tables
+        from hartlib import paths
+        from hartlib.layout import tables
 
         root = tables.read(paths.REPO_TABLES_XML)
         cls.turnouts = {tables.system_name(t): tables.user_name(t) for t in tables.turnouts(root)}

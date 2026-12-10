@@ -16,8 +16,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Final, Literal, NamedTuple
 
-from .layout import devices
-from . import jmri_bean, tables, tables_sections
+from . import devices
+from .. import jmri_bean
+from . import tables, tables_sections
 from . import tables_build as tb
 from .store_items import (
     LAYER_OF,

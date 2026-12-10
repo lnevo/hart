@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import paths
-from .tables import _serialize, remove_child
+from .layout.tables import _serialize, remove_child
 from .core.errors import HartlibError
 
 PARKED: frozenset[str] = frozenset({"nx", "dispatcher", "uss"})
@@ -441,7 +441,7 @@ def with_parked(
     """The tables (this checkout's by default, or `root` when the caller has parsed them already) as a root
     element, with `features` put back where they are parked (restore, a copy); the tables unchanged (the same
     root) when none of them is."""
-    from . import tables
+    from .layout import tables
 
     if root is None:
         root = tables.read(tables_path or paths.TABLES_XML)
@@ -457,7 +457,7 @@ def with_parked_file(features: Iterable[str], tables_path: Path | None = None) -
     import atexit
     import shutil
     import tempfile
-    from . import tables
+    from .layout import tables
 
     path = Path(tables_path or paths.TABLES_XML)
     root = tables.read(path)
@@ -620,7 +620,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.what == "jython":
         print("\n".join(shipped_jython()))
     else:
-        from . import tables
+        from .layout import tables
 
         if not PARKED:
             print("ok: nothing parked")

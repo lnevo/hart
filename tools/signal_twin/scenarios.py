@@ -67,7 +67,7 @@ from probe import PROBE_DIR, Prober, entry, probe_text  # noqa: E402
 from twin_profile import SML_DUMP_SCRIPT, SML_PROBE_SCRIPT  # noqa: E402
 from twin_tables import TwinError, paths  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
-from hartlib.tables_sml import DISCOVERED, read_discovered  # noqa: E402
+from hartlib.layout.tables_sml import DISCOVERED, read_discovered  # noqa: E402
 
 STOP = "Stop"
 PROCEED = frozenset({"Clear", "Approach", "Diverging Clear", "Diverging Approach"})

@@ -49,9 +49,9 @@ from collections.abc import Callable, Iterable, Iterator
 from enum import Enum
 from typing import Literal
 
-from . import paths
-from .core import files
-from .core.errors import HartlibError
+from .. import paths
+from ..core import files
+from ..core.errors import HartlibError
 
 # Names the main Layout Editor panel has had; the first is the live one.
 MAIN_PANEL_NAMES = ("HART Railroad", "HART", "My Layout")

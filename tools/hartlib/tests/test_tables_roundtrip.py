@@ -16,8 +16,9 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths, tables, tables_normal as tn, tables_roundtrip as rt  # noqa: E402
-from hartlib.tables_sections import finish  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import tables, tables_normal as tn, tables_roundtrip as rt  # noqa: E402
+from hartlib.layout.tables_sections import finish  # noqa: E402
 from xml_need import need  # noqa: E402
 
 

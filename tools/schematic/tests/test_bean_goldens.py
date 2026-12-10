@@ -35,9 +35,10 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import le_tables as lt  # noqa: E402
-from hartlib import block_lengths, paths, railroad, startup_logixng, tables, tables_sections  # noqa: E402
+from hartlib import block_lengths, paths, railroad, startup_logixng  # noqa: E402
+from hartlib.layout import tables, tables_sections  # noqa: E402
 from hartlib.layout import devices, level_devices  # noqa: E402
-from hartlib import tables_build as tb  # noqa: E402
+from hartlib.layout import tables_build as tb  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "main_upper_beans.txt"
 WRITE = "python3 tools/schematic/tests/test_bean_goldens.py --write"

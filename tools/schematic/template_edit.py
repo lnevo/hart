@@ -29,8 +29,9 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib import paths, tables, tables_sections  # noqa: E402
-from hartlib import tables_build as tb  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import tables, tables_sections  # noqa: E402
+from hartlib.layout import tables_build as tb  # noqa: E402
 
 MEMORIES = ("memories", "jmri.managers.configurexml.DefaultMemoryManagerXml")
 SENSORS = tables_sections.INTERNAL_SENSORS

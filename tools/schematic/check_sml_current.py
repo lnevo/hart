@@ -25,7 +25,7 @@ import build_layout_le as ble  # noqa: E402
 import build_tables as bt  # noqa: E402
 import publish_draft as pd  # noqa: E402
 from hartlib import paths  # noqa: E402
-from hartlib import tables_sml as sml  # noqa: E402
+from hartlib.layout import tables_sml as sml  # noqa: E402
 
 STAMP = sml.DISCOVERED.with_suffix(".stamp")
 STALE = (

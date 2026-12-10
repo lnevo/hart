@@ -39,7 +39,8 @@ class BlockKindFromTheMaster(unittest.TestCase):
     def test_a_level_less_block_is_a_plain_block(self) -> None:
         import tempfile
         import xml.etree.ElementTree as ET
-        from hartlib import jmri_bean, tables_sections
+        from hartlib import jmri_bean
+        from hartlib.layout import tables_sections
 
         el = ET.fromstring(
             '<block systemName="IB999" length="0.0" curve="0"><systemName>IB999</systemName>'

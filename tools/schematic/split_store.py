@@ -42,8 +42,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices  # noqa: E402
 from hartlib import paths  # noqa: E402
-from hartlib import store_split as ss  # noqa: E402
-from hartlib import tables_build as tb  # noqa: E402
+from hartlib.layout import store_split as ss  # noqa: E402
+from hartlib.layout import tables_build as tb  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 TABLES_REL = "jmri/layouts/hart/output/tables.xml"

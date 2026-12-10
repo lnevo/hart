@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 import template_edit as te  # noqa: E402
-from hartlib import tables_build as tb  # noqa: E402
+from hartlib.layout import tables_build as tb  # noqa: E402
 
 
 class TemplateEditTests(unittest.TestCase):

@@ -16,7 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
-from hartlib import tables  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/hide_band_panels.py"
 

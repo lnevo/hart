@@ -188,7 +188,8 @@ def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
     block's with no field row): the master's other rows (system_name, jmri_name, layout_block; a field row's are the
     owner's), and the template's and the parked snapshot's block and layout block names
     (hartlib.tables_build.TEMPLATE, hartlib.parked.PARKED_XML), so a new number is free everywhere."""
-    from hartlib import parked, tables_build
+    from hartlib import parked
+    from hartlib.layout import tables_build
 
     out = {
         r[c]

@@ -16,7 +16,7 @@ import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
 REPO = hartlib.root.REPO_ROOT
-from hartlib import tables  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 DIRS = (SCRIPTS, REPO / "jmri/scripts")
 MAIN = set(tables.MAIN_PANEL_NAMES)

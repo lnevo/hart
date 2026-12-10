@@ -18,7 +18,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
 import audit_panel_contracts as apc  # noqa: E402
-from hartlib import paths, tables  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 
 def audit() -> apc.Audit:

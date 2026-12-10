@@ -40,7 +40,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
-from hartlib import paths, railroad, tables as tables_mod  # noqa: E402
+from hartlib import paths, railroad  # noqa: E402
+from hartlib.layout import tables as tables_mod  # noqa: E402
 from hartlib.control import sml_qa  # noqa: E402
 from hartlib.control.hosts import jmri_json_url, mqtt_broker  # noqa: E402
 

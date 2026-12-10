@@ -23,7 +23,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib import block_lengths as BL  # noqa: E402
-from hartlib import paths, railroad_facts, tables  # noqa: E402
+from hartlib import paths, railroad_facts  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 REPO = paths.REPO_ROOT
 PLAN_FNS = {"read_plan", "plan_blocks", "plan_lengths", "plan_cm", "plan_length"}
@@ -41,7 +42,7 @@ SIDES = {
     "www/scripts/build_layout_docs.py": PLAN,  # the layout documentation page
     "tools/hartlib/src/hartlib/railroad.py": PLAN,  # Railroad.block_lengths
     "tools/hartlib/src/hartlib/railroad_invariants.py": PLAN,
-    "tools/hartlib/src/hartlib/tables_build.py": OPERATING,  # the Dispatcher's block lengths in tables.xml
+    "tools/hartlib/src/hartlib/layout/tables_build.py": OPERATING,  # the Dispatcher's block lengths in tables.xml
     "jmri/layouts/hart/scripts/infer_block_lengths.py": OPERATING,  # speed matching, the measured file's writer
     "jmri/layouts/hart/scripts/export_track_lengths.py": BOTH,  # docs/jmri/TRACK_LENGTHS.md and its tables check
 }

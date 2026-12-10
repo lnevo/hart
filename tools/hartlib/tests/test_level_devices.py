@@ -9,7 +9,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 from hartlib.layout import level_masts, level_devices as D  # noqa: E402
-from hartlib import tables  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 
 class NamesTest(unittest.TestCase):

@@ -46,7 +46,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/schematic")
 from le_common import BuildError, band_levels  # noqa: E402  (and hartlib on the path)
-from hartlib import tables  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 FULL_PANEL = "HART Railroad"
 # The band panels by the level of their band (plan_overrides.json), in the order they follow the full panel

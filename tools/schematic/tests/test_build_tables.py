@@ -24,8 +24,9 @@ hartlib.root.use("tools/schematic/tests", "tools/schematic")  # repo_read_only.p
 
 import build_tables as bt  # noqa: E402
 import publish_draft as pd  # noqa: E402
-from hartlib import paths, tables, tables_sml  # noqa: E402
-from hartlib import tables_build as tb  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import tables, tables_sml  # noqa: E402
+from hartlib.layout import tables_build as tb  # noqa: E402
 from repo_read_only import repo_read_only  # noqa: E402
 
 

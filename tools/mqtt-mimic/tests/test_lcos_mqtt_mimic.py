@@ -132,7 +132,8 @@ class LcosMimicNameMapTest(unittest.TestCase):
         import tempfile
         import xml.etree.ElementTree as ET
         from unittest import mock
-        from hartlib import jmri_bean, tables_sections
+        from hartlib import jmri_bean
+        from hartlib.layout import tables_sections
 
         D = self.m.devices
         added = ET.fromstring(

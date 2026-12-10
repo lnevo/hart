@@ -11,7 +11,8 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
-from hartlib import paths, tables  # noqa: E402
+from hartlib import paths  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 # The shape of a raw PanelPro Store: double-quoted declaration, stylesheet line, a comment
 # inside the root, a final newline, escapes, an empty element and attribute order.
@@ -362,7 +363,7 @@ class OverrideSaveTest(unittest.TestCase):
         src = str(Path(paths.__file__).resolve().parents[1])
         code = (
             "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path\n"
-            "from hartlib import paths, tables\n"
+            "from hartlib import paths; from hartlib.layout import tables\n"
             "doc = tables.load(paths.TABLES_XML)\n"
             "for target in (paths.TABLES_XML, paths.REPO_TABLES_XML, paths.JMRI_USER_FILES / 'tables.xml'):\n"
             "    try:\n"

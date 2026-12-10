@@ -9,7 +9,8 @@ from functools import cached_property
 from pathlib import Path
 from collections.abc import Iterable
 
-from . import layer_files, paths, tables
+from . import layer_files, paths
+from .layout import tables
 from .layout import level_masts
 from .core.errors import FactsError, HartlibError
 from .layout.device_rows import DEVICE_LIST, MASTER_COLUMNS, DeviceRow, MasterRow, device_list, row_cells  # noqa: F401

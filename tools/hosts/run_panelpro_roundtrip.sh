@@ -62,7 +62,7 @@ if [[ ! -s "$STORE" || ! -s "$COUNTS" ]]; then
   exit 1
 fi
 echo "Store kept as $STORE"
-PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.tables_roundtrip roundtrip \
+PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.layout.tables_roundtrip roundtrip \
   --store "$STORE" --paths "$COUNTS" --generated "$TABLES"
 # The Store holds the block paths JMRI derived, so the stored-path leg check of check_layout_facts.py, which the
 # generated file (no stored paths) cannot run, runs here.

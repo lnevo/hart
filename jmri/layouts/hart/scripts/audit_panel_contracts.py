@@ -24,7 +24,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, level_masts, levels  # noqa: E402
-from hartlib import parked, paths, railroad_facts, tables, tables_build  # noqa: E402
+from hartlib import parked, paths, railroad_facts  # noqa: E402
+from hartlib.layout import tables, tables_build  # noqa: E402
 
 # Sibling modules in this script's folder (paths.LAYOUT_SCRIPTS), also when another tool loads this file by path.
 hartlib.root.use("jmri/layouts/hart/scripts")
