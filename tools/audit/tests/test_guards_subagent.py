@@ -175,6 +175,14 @@ class SubagentGuard(unittest.TestCase):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
         self.assertEqual(run(SUBAGENT_GUARD, "grep -n land Makefile", str(ROOT)).returncode, 0)
 
+    def test_removing_a_named_worktree_is_the_main_sessions(self) -> None:
+        for command in ("make wt-rm WT=x", "make wt-rm WT=x FORCE_LOCK=1", "python3 tools/agent/worktrees.py remove x"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+        for command in ("make wt-sweep", "python3 tools/agent/worktrees.py sweep --dry-run", "make wt TOPIC=x"):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+
     def test_land_py_run_directly_is_blocked(self) -> None:  # make land's script, called without make
         for command in (
             "python3 tools/agent/land.py 12",

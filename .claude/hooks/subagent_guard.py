@@ -84,6 +84,7 @@ BLOCKED_PROGRAMS = {
 }
 BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
+BLOCKED_PROGRAMS |= {"worktrees.py remove"}  # why: make wt-rm's script removes any named worktree, others' too
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
 BLOCKED_MAKE = (
     "deploy-layout",
@@ -96,6 +97,7 @@ BLOCKED_MAKE = (
     "mqtt-clean",
     "land",
     "takeover",
+    "wt-rm",
 )
 READY_SCRIPT = "tools/agent/ready.py"
 READY_VARS = {
@@ -281,8 +283,10 @@ RULES = {
         "A subagent's gh only reads; merges, edits, comments and reruns are the main session's.",
         f"gh pr view N, gh pr diff N or gh run view ID to read; for a comment, merge or rerun, {TO_MAIN}",
     ),
-    "make-target": Rule("This make target deploys, merges, pulls from a host or publishes to the broker.", TO_MAIN),
-    "host-program": Rule("This program deploys, publishes, reaches a host or merges.", TO_MAIN),
+    "make-target": Rule(
+        "This make target deploys, merges, pulls from a host, publishes to the broker or removes a worktree.", TO_MAIN
+    ),
+    "host-program": Rule("This program deploys, publishes, reaches a host, merges or removes a worktree.", TO_MAIN),
     "ssh-not-read-only": Rule(
         "ssh runs only plain read-only commands from the guard's READ_ONLY list.",
         "ssh <host> tail -n 50 <file> (one read-only command, no quotes or $)",

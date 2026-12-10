@@ -444,7 +444,7 @@ label = "worktrees.py"
 kind = "generator"
 status = "live"
 path = "tools/agent/worktrees.py"
-desc = "make wt: makes an agent worktree per task and sweeps merged ones; no pipeline file. sweep --json prints {lines, entries}: one entry per worktree judged (action removed, would remove, kept or waiting; path, branch, reason code such as locked, grace, dirty, busy, rescue, rescue-failed, refused, stray; since, when that reason began, the merge or the last use; text), submodule entries with their repo."
+desc = "make wt: makes an agent worktree per task and sweeps merged ones; remove <path or folder> [--force-lock] (make wt-rm) removes one named worktree (worktree_remove.py); no pipeline file. sweep --json prints {lines, entries}: one entry per worktree judged (action removed, would remove, kept or waiting; path, branch, reason code such as locked, grace, dirty, busy, rescue, rescue-failed, refused, stray; since, when that reason began, the merge or the last use; text), submodule entries with their repo."
 links = [
   { to = "tools/agent/worktree_rules.py", label = "imports" },
   { to = "tools/agent/worktree_git.py", label = "imports" },
@@ -456,8 +456,17 @@ links = [
   { to = "tools/agent/worktree_submodule.py", label = "imports" },
   { to = "tools/agent/worktree_sweep_types.py", label = "imports" },
   { to = "tools/agent/worktree_mirrors.py", label = "imports" },
+  { to = "tools/agent/worktree_remove.py", label = "imports" },
   { to = "tools/ops/orient.py", label = "worktrees in progress" },
 ]
+
+[[node]]
+id = "tools/agent/worktree_remove.py"
+label = "worktree_remove.py"
+kind = "generator"
+status = "live"
+path = "tools/agent/worktree_remove.py"
+desc = "make wt-rm WT=<path or folder under .claude/worktrees>: removes one named worktree through the sweep's remove_one (lock lifted and put back on a refusal, progress files kept, remove_worktree forcing a submodule's refusal only when submodule_risk finds no changes, unpushed commits or stash, then after_removal prunes and deletes the branch). Refuses the main checkout, a path git does not list, the worktree holding the current folder, changes (make ready's pr-body*.md aside), a stopped rebase or merge, a detached commit on no remote, a process in it, and a lock that still binds (lock_held) unless --force-lock. The branch goes with -D only when its commit is on a remote branch, else -d. Prints one line; exit 1 when kept. The subagent guard blocks it."
 
 [[node]]
 id = "tools/agent/worktree_mirrors.py"
