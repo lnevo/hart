@@ -17,6 +17,9 @@ TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 UPDATE_HEAD = re.compile(r"^## Update [^\n]*\(([0-9a-f]{12})\)[ \t]*$", re.M)
 SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"  # Claude Code's claude.ai session, inherited by subagents
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
+# why: the scope trigger's one gh call (ready_lane.scope_gate); Tools.gh runs pr list only as this or PR_LIST
+SESSION_LIST_HEAD = ("pr", "list", "--state", "all", "--search")
+SESSION_LIST_TAIL = ("--limit", "100", "--json", "number,body,state,mergedAt,headRefName")
 PAGE_LANE = "P0"  # why: a project's page lane; lanes.ID needs a capital and a digit or hyphen, so not "page"
 PROJECT_PAGE = re.compile(r"wiki/projects/([a-z0-9][\w-]*)\.md")
 # why: factory/agent/takeover_ship.py names its branch f"{BRANCH_PREFIX}{slug}-{at:{STAMP}}"
@@ -51,6 +54,7 @@ class Request:
     pr: int = 0
     eta: str = ""
     lane_line: str = ""
+    oneoff: bool = False
 
 
 @dataclass(frozen=True)

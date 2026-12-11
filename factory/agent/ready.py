@@ -85,7 +85,7 @@ from ready_text import (  # noqa: E402,F401
     without_trailers,
 )
 from quiet_log import Tee, log_path  # noqa: E402
-from ready_lane import project_lane_line, unowned_note  # noqa: E402
+from ready_lane import Scope, project_lane_line, scope_gate, unowned_note  # noqa: E402
 from ready_text import with_lane_line  # noqa: E402
 from ready_overlap import body_section, overlap_lines  # noqa: E402
 from ready_tools import (  # noqa: E402,F401
@@ -138,8 +138,8 @@ from ready_github import (  # noqa: E402,F401
 ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)")  # Agent tool or workflow worktree
 # why: make puts its command-line values (the Makefile ready target's) in a recipe's environment
 MAKE_VARS = frozenset(
-    "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES BG ETA NEW_PR PR REMOTE REPLACE_BODY VERBOSE BODY BODY_FILE BRANCH FILES "
-    "MSG MSG_FILE TITLE TOPIC".split()
+    "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES BG ETA NEW_PR ONEOFF PR REMOTE REPLACE_BODY VERBOSE BODY BODY_FILE "
+    "BRANCH FILES MSG MSG_FILE TITLE TOPIC".split()
 )
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
 ATTRIBUTION_FILE = ".claude/ready-attribution.json"
@@ -485,6 +485,25 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     return touched
 
 
+def added_files(repo: Path, paths: set[str]) -> tuple[str, ...]:
+    on_main = (
+        set(git_paths(repo, "ls-tree", "-r", "--name-only", "origin/main", "--", *sorted(paths))) if paths else set()
+    )
+    return tuple(sorted(p for p in paths if p not in on_main and (repo / p).is_file()))
+
+
+def check_scope(repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution) -> Request:
+    # why: F13: before the commit, so a refusal leaves the tree as it was; a PR already open is never refused
+    if req.pr or open_pr_of(repo, tools, branch):
+        return req
+    planned = branch_files(repo) | {os.path.normpath(p) for p in (req.files or changed_files(repo, req.notes))}
+    line = project_lane_line(planned, branch, repo)
+    session = next((m.group(0) for t in attribution.commit if (m := SESSION_ID.search(t))), "")
+    scope = Scope(req.body, line, added_files(repo, planned), session, branch)
+    body = scope_gate(scope, lambda args: tools.gh(repo, args), req.oneoff, tools.say)
+    return req if body == req.body else replace(req, body=body)
+
+
 def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools = tools or Tools()
     branch = start_branch(repo, tools, req)
@@ -495,6 +514,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("MSG or TITLE holds the private name")
     attribution = read_attribution(repo)
     tools.note(attribution.source)
+    req = check_scope(repo, tools, req, branch, attribution)
     with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
         touched = commit_and_check(repo, tools, req, branch, attribution)
     head = git(repo, "rev-parse", "HEAD")
@@ -551,6 +571,7 @@ def build_parser() -> argparse.ArgumentParser:
         "remote": (True, "run make remote whatever the gate says (REMOTE=1)"),
         "new_pr": (True, "a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)"),
         "eta": (False, "HH:MM or +Nm: the new ETA of the PR's lane, posted before anything else (ETA=)"),
+        "oneoff": (True, "file a new PR under Unowned though it adds an ADR or its session has another (ONEOFF=1)"),
         "escaped": (True, "the values carry backslash escapes (the Makefile's form: MSG and BODY hold newlines)"),
         "verbose": (True, "print every step line, not only the result lines and the log's path (VERBOSE=1)"),
     }
@@ -583,6 +604,8 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         msg = read_body_file(Path.cwd(), args.msg_file, "MSG_FILE") if args.msg_file else args.msg
         body = read_body_file(Path.cwd(), args.body_file) if args.body_file else args.body
         same = {k: getattr(args, k) for k in ("title", "branch", "remote", "topic", "replace_body", "new_pr", "eta")}
+        # why: the Makefile's ready recipe passes no ONEOFF flag; make puts ONEOFF=1 in the recipe's environment
+        same["oneoff"] = args.oneoff or os.environ.get("ONEOFF", "") in {"1", "yes", "true"}
         notes = (args.body_file, args.msg_file)
         req = Request(tuple(args.files.split()), msg, body=body, notes=notes, pr=args.pr or 0, **same)
         tools = Tools()
