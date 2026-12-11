@@ -1,7 +1,7 @@
 # Platform modularity retro (2026-12-11)
 
 Status: active
-Coordinator: hart-61, since 2026-12-11 00:19
+Coordinator: Platform-modularity-retro, since 2026-12-11 01:50
 
 Goal: The two open items left by [platform-modularity](platform-modularity.md)'s retro are done. The outcomes report tells a planned series of PRs from a redo, and parallel lanes stop colliding in the hand-written shared files.
 
