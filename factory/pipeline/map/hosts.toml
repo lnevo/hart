@@ -5,15 +5,291 @@
 # these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
 
 [[node]]
-id = "cats/scripts/rewrite_button_icon_paths.py"
-label = "rewrite_button_icon_paths.py"
+id = "external/lcos-bridge"
+label = "lcos-bridge"
+kind = "external"
+status = "live"
+path = "external/lcos-bridge"
+desc = "Submodule of the LCOS firmware and host serial_to_mqtt.py bridge, vendor lcos/ and reference/ untouched."
+links = [
+  { to = "host:windows", label = "serial_to_mqtt.py" },
+]
+
+[[node]]
+id = "external/lcos-bridge/lcos_mqtt_bridge.cpp"
+label = "lcos_mqtt_bridge.cpp"
+kind = "external"
+status = "live"
+path = "external/lcos-bridge/lcos_mqtt_bridge.cpp"
+local = true
+desc = "Bridge source excerpt rendered into a share card."
+links = [
+  { to = "www/scripts/make_share_cards.py" },
+]
+
+[[node]]
+id = "external/lcos-bridge/serial_to_mqtt.py"
+label = "serial_to_mqtt.py"
+kind = "external"
+status = "live"
+path = "external/lcos-bridge/serial_to_mqtt.py"
+local = true
+desc = "The LCOS bridge's serial-to-MQTT program (submodule); check_mqtt_no_static_lists.py checks it holds no static head list."
+
+[[node]]
+id = "tools/hartlib/src/hartlib/control/hosts.py"
+label = "hartlib.control.hosts"
 kind = "generator"
 status = "live"
-path = "cats/scripts/rewrite_button_icon_paths.py"
-desc = "Path-rewrites the desk panels per user-files during deploy staging."
+path = "tools/hartlib/src/hartlib/control/hosts.py"
+desc = "Resolves broker, JMRI and ssh settings from env, hart.env, defaults.env for Mac tools and deploy scripts."
 links = [
-  { to = "tools/hosts/sync_hart_package.sh", label = "path rewrite" },
-  { to = "tools/hosts/deploy/stage.sh", label = "rewrites each panel" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "ssh targets" },
+  { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py", label = "broker" },
+  { to = "tools/mqtt/clear_mqtt_cmd_sensor_retain.py", label = "broker" },
+  { to = "tools/mqtt/sync_mqtt_turnouts_from_fb.py", label = "broker" },
+  { to = "tools/mqtt/watch_discard.py", label = "broker" },
+]
+
+[[node]]
+id = "tools/mqtt-mimic/build_mimic_web.py"
+label = "build_mimic_web.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt-mimic/build_mimic_web.py"
+desc = "Deploy step writing mimic_layout.json into the staged JMRI web mimic folder."
+links = [
+  { to = "jmri/resources/jmri-web/mimic/mimic_layout.json" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "deploy step" },
+  { to = "tools/hosts/deploy/stage.sh", label = "mimic web" },
+]
+
+[[node]]
+id = "tools/mqtt-mimic/lcos_mqtt_mimic.py"
+label = "lcos_mqtt_mimic.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt-mimic/lcos_mqtt_mimic.py"
+desc = "Mac mimic web server showing staging via MQTT; load_layout reads the device master, occupancy bindings and head plan. Launch agent disabled."
+links = [
+  { to = "tools/mqtt-mimic/build_mimic_web.py", label = "load_layout" },
+]
+
+[[node]]
+id = "tools/mqtt-mimic/mimic_records.py"
+label = "mimic_records.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt-mimic/mimic_records.py"
+desc = "Mimic part: the records of the page's layout JSON (blocks, turnouts, heads)."
+links = [
+  { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/mqtt-mimic/mimic_bus.py"
+label = "mimic_bus.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt-mimic/mimic_bus.py"
+desc = "Mimic part: the mosquitto clients the Mac mimic runs and the sensor, turnout and head state it hears from the broker."
+links = [
+  { to = "host:mosquitto", label = "subscribes" },
+  { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py", label = "Bus" },
+]
+
+[[node]]
+id = "tools/mqtt-mimic/mimic_http.py"
+label = "mimic_http.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt-mimic/mimic_http.py"
+desc = "Mimic part: the Mac mimic's page, shared files and JSON API over one Bus."
+links = [
+  { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py", label = "make_handler" },
+]
+
+[[node]]
+id = "tools/mqtt-mimic/qa/run_native_sml_qa.py"
+label = "run_native_sml_qa.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt-mimic/qa/run_native_sml_qa.py"
+desc = "Hand-run QA: drives retained MQTT states from native_sml_qa.csv, checks mast aspects through JMRI JSON, restores baseline; --list prints the steps and publishes nothing; writes gitignored notes."
+links = [
+  { to = "host:mosquitto", label = "retained states" },
+  { to = "host:panelpro", label = "JSON check", side = "check" },
+]
+
+[[node]]
+id = "tools/mqtt/clear_mqtt_cmd_sensor_retain.py"
+label = "clear_mqtt_cmd_sensor_retain.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt/clear_mqtt_cmd_sensor_retain.py"
+desc = "Clears junk retained topics (track/cmd/sensor, bare addr, legacy IH*) from the broker."
+links = [
+  { to = "host:mosquitto", label = "clears junk" },
+]
+
+[[node]]
+id = "tools/mqtt/watch_discard.py"
+label = "watch_discard.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt/watch_discard.py"
+desc = "Prints each _discard write on the broker with its time, read-only (make mqtt-watch), to find what writes them."
+
+[[node]]
+id = "tools/mqtt/sync_mqtt_turnouts_from_fb.py"
+label = "sync_mqtt_turnouts_from_fb.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt/sync_mqtt_turnouts_from_fb.py"
+desc = "Publishes retained MQTT turnout state from JMRI FB N/R sensors via JMRI JSON; skips yard switches."
+links = [
+  { to = "host:mosquitto", label = "retained turnouts" },
+]
+
+[[node]]
+id = "tools/mqtt/mosquitto_cli.py"
+label = "mosquitto_cli.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt/mosquitto_cli.py"
+desc = "Shared mosquitto_sub and mosquitto_pub runner for the MQTT tools: reads retained topics, sets or clears one retained topic, and raises MosquittoError when a client fails or the broker cannot be read."
+links = [
+  { to = "tools/mqtt/turnout_feedback.py", label = "imports" },
+  { to = "tools/mqtt/sync_mqtt_turnouts_from_fb.py", label = "imports" },
+  { to = "tools/mqtt/clear_mqtt_cmd_sensor_retain.py", label = "imports" },
+  { to = "jmri/layouts/hart/scripts/diagnose_turnout_states.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/mqtt/turnout_feedback.py"
+label = "turnout_feedback.py"
+kind = "generator"
+status = "live"
+path = "tools/mqtt/turnout_feedback.py"
+desc = "Shared read-only turnout feedback helpers (FB N/R state, M2T address, retained turnout read) for the turnout diagnose and sync scripts."
+links = [
+  { to = "tools/mqtt/sync_mqtt_turnouts_from_fb.py", label = "imports" },
+  { to = "jmri/layouts/hart/scripts/diagnose_turnout_states.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/mqtt-mimic/install_mimic_launchagent.sh"
+label = "install_mimic_launchagent.sh"
+kind = "generator"
+status = "live"
+path = "tools/mqtt-mimic/install_mimic_launchagent.sh"
+desc = "Installs a Mac LaunchAgent that keeps the LCOS MQTT mimic up (restart on crash, at login)."
+links = [
+  { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py", label = "LaunchAgent runs it" },
+  { to = "host:mac", label = "LaunchAgent" },
+]
+
+[[node]]
+id = "tools/hosts/pi_sts_pull_backups.sh"
+label = "pi_sts_pull_backups.sh (make sts-pull)"
+kind = "generator"
+status = "live"
+path = "tools/hosts/pi_sts_pull_backups.sh"
+desc = "Copies live STS backups and SQL dump off the Pi onto the Mac data folder after a session."
+links = [
+  { to = "external/sts-docker-data/pi", label = "backups + dump" },
+  { to = "tools/hosts/gitignored_data_status.py", label = "reads its dumps" },
+]
+
+[[node]]
+id = "tools/hosts/pi_sts_update.sh"
+label = "pi_sts_update.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/pi_sts_update.sh"
+desc = "git pulls sts-docker and sts-plugins on the Pi and rebuilds the release stack; data volume untouched (ADR-020)."
+links = [
+  { to = "ext:sts-live", label = "git pull, rebuild" },
+  { to = "host:pi" },
+]
+
+[[node]]
+id = "tools/hosts/backup_launchagents.sh"
+label = "backup_launchagents.sh (make backup-status)"
+kind = "generator"
+status = "live"
+path = "tools/hosts/backup_launchagents.sh"
+desc = "Installs and checks the Mac LaunchAgents that run the daily Pi pull and the weekly Windows push (ADR-035)."
+links = [
+  { to = "tools/hosts/backup_pi_pull.sh", label = "daily" },
+  { to = "tools/hosts/backup_win_push.sh", label = "weekly" },
+]
+
+[[node]]
+id = "tools/hosts/gitignored_data_status.py"
+label = "gitignored_data_status.py (make data-backups)"
+kind = "generator"
+status = "live"
+path = "tools/hosts/gitignored_data_status.py"
+desc = "Read-only report of media/, ops/car-cards/, docs/wiring/bench/ and the STS data: size, newest file and the newest backup the Mac can see (the backup jobs' last-ok stamps, the Pi STS dumps, the Mac STS backups); flags a set changed since its backup (newer files or a file count other than at the Windows push), empty, or with none. Contacts no host."
+links = [
+]
+
+[[node]]
+id = "tools/hosts/backup_pi_pull.sh"
+label = "backup_pi_pull.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/backup_pi_pull.sh"
+desc = "Daily: snapshots the Pi's ~/.jmri, JMRI user files, ~/speedmatch, ~/Desktop, ~/.java, app launchers and ~/jmrihelp into ~/Backups/hart/pi on the Mac, then runs the STS pull (ADR-035)."
+links = [
+  { to = "tools/hosts/pi_sts_pull_backups.sh", label = "runs" },
+]
+
+[[node]]
+id = "tools/hosts/backup_win_push.sh"
+label = "backup_win_push.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/backup_win_push.sh"
+desc = "Weekly: mirrors the Mac's gitignored data, the Pi snapshots and the AnyRail plans into WSL on the Windows box (ADR-035)."
+links = [
+  { to = "tools/hosts/gitignored_data_status.py", label = "reads win-last-ok and win-last-counts" },
+]
+
+[[node]]
+id = "tools/hosts/pi/roster_sha.sh"
+label = "roster_sha.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/pi/roster_sha.sh"
+desc = "The one DecoderPro roster hash: roster.xml and the files it names. The gate, the Pi check, the install and the pull use it."
+links = [
+  { to = "tools/hosts/pi/unpulled_changes.sh", label = "roster hash" },
+  { to = "tools/hosts/pi/install_roster.sh", label = "roster hash" },
+  { to = "ops/hart-ops/bin/pull_roster.sh", label = "roster hash" },
+]
+
+[[node]]
+id = "tools/hosts/pi/install_roster.sh"
+label = "install_roster.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/pi/install_roster.sh"
+desc = "Installs the roster master into JMRI_UserFiles on the Pi and the Mac, with a backup of what it replaces, and writes .roster_deployed.sha256."
+links = [
+  { to = "ext:decoderpro-roster", label = "installs" },
+]
+
+[[node]]
+id = "tools/hosts/web/crew_call_backup.sh"
+label = "crew_call_backup.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/web/crew_call_backup.sh"
+desc = "Daily Crew Call backup on the web server (cron, as the site user): a consistent copy of the database (VACUUM INTO) and the password file, tar.gz in daily/ (keeps 7) and, on Sundays, weekly/ (keeps 4). Copied to the server by hand; paths live only in its crontab."
+links = [
+  { to = "host:web-server", label = "installed by hand; daily cron" },
 ]
 
 [[node]]
@@ -21,6 +297,7 @@ id = "ext:browser-visitors"
 label = "Public visitors"
 kind = "external"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "Web visitors reading www.hartrailroad.com."
 
@@ -29,6 +306,7 @@ id = "ext:cs105"
 label = "TCS CS-105"
 kind = "external"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "Command station holding the loco roster trains on the bus."
 
@@ -37,6 +315,7 @@ id = "ext:decoderpro-roster"
 label = "DecoderPro roster (Pi)"
 kind = "external"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "JMRI roster XML and CV data in JMRI_UserFiles on the Pi, Mac and Windows; DecoderPro writes it on the Pi. Its master is jmri/layouts/hart/roster (ADR-039 amendment 2026-11-26)."
 links = [
@@ -54,6 +333,7 @@ id = "ext:operations-pro"
 label = "JMRI Operations Pro"
 kind = "external"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "JMRI Operations module on the Pi; holds cars, engines, locations, routes, trains; saves session state."
 links = [
@@ -65,6 +345,7 @@ id = "ext:sts-live"
 label = "Live STS on Pi"
 kind = "external"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "Running STS web app and MySQL on the Pi; master of car location, load and destination (ADR-016)."
 links = [
@@ -80,6 +361,7 @@ id = "host:cats"
 label = "CATS"
 kind = "host"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "CATS dispatcher running HART_CTC and HART_ABS panels on Pi and Windows."
 links = [
@@ -92,6 +374,7 @@ id = "host:lcos-nano"
 label = "LCOS Nano hardware"
 kind = "host"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "Arduino Nano on the Windows box bridging LCOS radio to serial; boots and subscribes display nodes."
 links = [
@@ -103,6 +386,7 @@ id = "host:mac"
 label = "Mac (PanelPro/CATS, dev)"
 kind = "host"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "Owner's workstation: runs all builders, factory/check.sh, Mac PanelPro, UAT STS, optional mimic and mqtt tools; holds media mirror and .any plan."
 links = [
@@ -130,6 +414,7 @@ id = "host:mosquitto"
 label = "Mosquitto broker"
 kind = "host"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "MQTT broker on the Pi; holds retained track/turnout, sensor, signalhead, signalmast topics."
 links = [
@@ -143,6 +428,7 @@ id = "host:panelpro"
 label = "PanelPro/JMRI"
 kind = "host"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "JMRI app on Pi, Mac and Windows loading tables.xml, serving web mimic and JSON on 12080."
 links = [
@@ -158,6 +444,7 @@ id = "host:pi"
 label = "Raspberry Pi (live PanelPro/CATS)"
 kind = "host"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "runs live PanelPro/JMRI with web mimic and Start Up scripts, CATS desktop launchers, Mosquitto broker, live STS."
 links = [
@@ -172,6 +459,7 @@ id = "host:web-server"
 label = "www.hartrailroad.com web server"
 kind = "host"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "Web server for www.hartrailroad.com; deploys through an rsync-only key; Let's Encrypt; 404.html served."
 links = [
@@ -183,6 +471,7 @@ id = "host:windows"
 label = "Windows (PanelPro/CATS)"
 kind = "host"
 status = "live"
+domain = "hosts"
 path = ""
 desc = "Runs CATS and PanelPro profile, and the foreground serial_to_mqtt bridge on COM3 to the Nano; never the broker. Its WSL also runs make remote checks through win_run.sh (two runs at a time)."
 links = [
@@ -283,55 +572,6 @@ links = [
 ]
 
 [[node]]
-id = "cats/scripts/install_ops_files.sh"
-label = "install_ops_files.sh"
-kind = "generator"
-status = "live"
-path = "cats/scripts/install_ops_files.sh"
-desc = "Installs the six Operations Pro files into a host's JMRI operations folder, keeping a backup; guards an unpulled session."
-links = [
-  { to = "ext:operations-pro", label = "installs" },
-  { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },
-]
-
-[[node]]
-id = "cats/scripts/install_jmri_web_override.sh"
-label = "install_jmri_web_override.sh"
-kind = "generator"
-status = "live"
-path = "cats/scripts/install_jmri_web_override.sh"
-desc = "Installs the JMRI web home page (STS and mimic links) into the profile's web folder on each host."
-links = [
-  { to = "host:panelpro", label = "profile web/ home" },
-  { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },
-]
-
-[[node]]
-id = "jmri/resources/jmri-web/servlet/home/Home.html"
-label = "JMRI web home (Home.html)"
-kind = "unstructured"
-status = "live"
-path = "jmri/resources/jmri-web/servlet/home/Home.html"
-desc = "Hand-written JMRI web server home page with the STS and mimic links; hosts get it from the deploy."
-links = [
-  { to = "cats/scripts/install_jmri_web_override.sh" },
-  { to = "tools/hosts/deploy/stage.sh", label = "jmri-web" },
-]
-
-[[node]]
-id = "cats/scripts/patch_jmri_startup.py"
-label = "patch_jmri_startup.py"
-kind = "generator"
-status = "live"
-path = "cats/scripts/patch_jmri_startup.py"
-desc = "Adds or removes a Start Up script entry in a JMRI profile (hartlib.control.jmri_profile), used by the deploy to register the shipped jython."
-links = [
-  { to = "host:panelpro", label = "Start Up scripts" },
-  { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },
-  { to = "tools/hosts/panelpro_session.sh", label = "load-tables" },
-]
-
-[[node]]
 id = "tools/hosts/panel_window_sizes.py"
 label = "panel_window_sizes.py"
 kind = "generator"
@@ -375,31 +615,6 @@ path = "tools/hosts/operating.sh"
 desc = "Sets, clears and prints the operating flag (~/.hart_operating, ADR-025); its guard subcommand stops a layout deploy to the Pi or Windows while the flag is set (HART_DEPLOY_WHILE_OPERATING=1 overrides)."
 links = [
   { to = ".claude/hooks/main_guard.py", label = "operating flag" },
-]
-
-[[node]]
-id = "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar"
-label = "hart-mqtt-race-fix.jar"
-kind = "output"
-status = "live"
-path = "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar"
-desc = "JMRI 5.16's MqttAdapter with the JMRI/JMRI#16004 race fix, one class, built by build.sh (ADR-034)."
-links = [
-  { to = "jmri/scripts/mqtt_overlay/install_overlay.py", label = "copied" },
-  { to = "tools/hosts/deploy/stage.sh", label = "jmri/mqtt_overlay" },
-  { to = "tools/hosts/remote/build_remote_profile.py", label = "zipped into mqtt-fix/" },
-]
-
-[[node]]
-id = "jmri/scripts/mqtt_overlay/install_overlay.py"
-label = "install_overlay.py"
-kind = "generator"
-status = "live"
-path = "jmri/scripts/mqtt_overlay/install_overlay.py"
-desc = "Puts the MQTT race overlay in a host's jmri.conf (--cp:p), only over the JMRI build it was made from (ADR-034)."
-links = [
-  { to = "host:panelpro", label = "jmri.conf --cp:p" },
-  { to = "tools/hosts/deploy/stage.sh", label = "jmri/mqtt_overlay" },
 ]
 
 [[node]]
@@ -526,22 +741,6 @@ desc = "The JMRI profile steps of a Mac PanelPro run: checks the profile, turns 
 links = [
   { to = "tools/hosts/panelpro_session.sh", label = "profile steps" },
   { to = "host:mac", label = "patches and restores the Mac profile.xml" },
-]
-
-[[node]]
-id = "tools/env/load_env.sh"
-label = "load_env.sh"
-kind = "generator"
-status = "live"
-path = "tools/env/load_env.sh"
-desc = "Sourced by the shell tools: repo paths and host settings from the environment, tools/env/hart.env and defaults."
-links = [
-  { to = "tools/hosts/deploy/common.sh", label = "sourced" },
-  { to = "tools/hosts/deploy_status.sh", label = "sourced" },
-  { to = "tools/hosts/pi_quit_panelpro.sh", label = "sourced" },
-  { to = "tools/hosts/pi_start_panelpro.sh", label = "sourced" },
-  { to = "jmri/layouts/hart/scripts/speedmatch/speedmatch.py", label = "host settings" },
-  { to = "jmri/layouts/hart/scripts/speedmatch/drop_job.sh", label = "sourced" },
 ]
 
 [[node]]
@@ -807,6 +1006,7 @@ id = "host:pi-speedmatch-logs"
 label = "Pi /tmp run logs"
 kind = "host"
 status = "live"
+domain = "hosts"
 desc = "The runners' logs on the Pi (/tmp steprun_*, pass_*, stoptest_*, preflight logs) and the /tmp/speedrun.active and speedrun.kill flags; a reboot clears them."
 links = [
   { to = "host:pi", label = "runs on" },
@@ -825,64 +1025,10 @@ id = "host:pi-speedmatch-live"
 label = "Pi speedmatch web"
 kind = "host"
 status = "live"
+domain = "hosts"
 desc = "~/JMRI_UserFiles/web/speedmatch/ on the Pi: the live page and live/index.json and runs/*.json that publish_live.py writes, served by JMRI's web server."
 links = [
   { to = "host:pi", label = "served by JMRI" },
-]
-
-[[node]]
-id = "cats/scripts/sync_hart_package.sh"
-label = "sync_hart_package.sh"
-kind = "generator"
-status = "live"
-path = "cats/scripts/sync_hart_package.sh"
-desc = "Old command kept by ADR-007: runs tools/hosts/sync_hart_package.sh."
-links = [
-  { to = "tools/hosts/sync_hart_package.sh", label = "runs" },
-]
-
-[[node]]
-id = "jmri/scripts/mqtt_overlay/build.sh"
-label = "build.sh"
-kind = "generator"
-status = "live"
-path = "jmri/scripts/mqtt_overlay/build.sh"
-desc = "Builds hart-mqtt-race-fix.jar from MqttAdapter.java against the Mac's JMRI 5.16 jars (ADR-034)."
-links = [
-  { to = "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar", label = "writes the jar" },
-]
-
-[[node]]
-id = "jmri/scripts/mqtt_race_repro/run.sh"
-label = "run.sh"
-kind = "generator"
-status = "live"
-path = "jmri/scripts/mqtt_race_repro/run.sh"
-desc = "Reproduces the JMRI MQTT startup race on a bare profile and a private broker; touches no layout file."
-links = [
-  { to = "jmri/scripts/mqtt_overlay/build.sh", label = "race the overlay fixes", side = "pointer" },
-]
-
-[[node]]
-id = "jmri/scripts/mqtt_race_repro/gen_tables.py"
-label = "gen_tables.py"
-kind = "generator"
-status = "live"
-path = "jmri/scripts/mqtt_race_repro/gen_tables.py"
-desc = "Writes a tables.xml of N MQTT sensors and turnouts for the race repro."
-links = [
-  { to = "jmri/scripts/mqtt_race_repro/run.sh", label = "repro tables.xml" },
-]
-
-[[node]]
-id = "jmri/scripts/mqtt_race_repro/retain.py"
-label = "retain.py"
-kind = "generator"
-status = "live"
-path = "jmri/scripts/mqtt_race_repro/retain.py"
-desc = "Sets the retained sensor and turnout messages on the repro's private broker."
-links = [
-  { to = "jmri/scripts/mqtt_race_repro/run.sh", label = "retained messages" },
 ]
 
 [[node]]
@@ -968,15 +1114,6 @@ kind = "generator"
 status = "live"
 path = "tools/hosts/mac/mumble/desk_logic.py"
 desc = "The desk radio bridge's decisions with no audio or network code: voice gate, one talker, transmit timer, mute, half duplex, lead-in tone; tested in tools/hosts/tests/test_mumble_desk_logic.py."
-
-[[node]]
-id = "tools/hartlib/src/hartlib/root.py"
-label = "hartlib/root.py"
-kind = "generator"
-status = "live"
-path = "tools/hartlib/src/hartlib/root.py"
-desc = "The checkout a script runs from: REPO_ROOT, find_root(path) for a copy in another tree, and use() to put repo folders on sys.path (tools/AGENTS.md)."
-links = []
 
 [[node]]
 id = "tools/hosts/remote/build_remote_profile.py"

@@ -7,12 +7,12 @@ graph at run time.
 
     domains.toml        the lanes, top to bottom ([[domain]]: id, label, color); also ADR-044's manifest (domains.py)
     presets.toml        the page's Start presets ([[preset]]); only the map pages read them
-    <domain id>.toml    one file per lane: its hand-kept boxes ([[node]]: id, label, kind, status, path, local,
-                        runner, desc, and `links`, the links out of the box: to, label, side) and the hand-kept
+    <domain id>.toml    one file per lane: its hand-kept boxes ([[node]]: id, label, kind, status, path, local, runner,
+                        desc, domain, and `links`, the links out of the box: to, label, side) and the hand-kept
                         links out of a box another lane generates ([[link]]: from, to, label, side)
 
-A box's lane is the file it is in. The graph lists the boxes lane by lane, in file order, and each box's links after
-the links of the boxes before it (order()); the layout breaks cycles in that order, so a file keeps its order.
+A box's lane is its file, the domain owning its path (a box with no path names it: `domain`). The graph lists boxes
+lane by lane in file order, each box's links after those of the boxes before it (order()); a file keeps its order.
 
     python3 factory/pipeline/map_sources.py      print how many boxes and links each lane file declares
 """
@@ -33,7 +33,7 @@ ROOT = hartlib.root.REPO_ROOT
 SOURCES = ROOT / "factory" / "pipeline" / "map"
 DOMAINS = "domains.toml"
 PRESETS = "presets.toml"
-NODE_KEYS = ("id", "label", "kind", "status", "path", "local", "runner", "desc", "links")
+NODE_KEYS = ("id", "label", "kind", "status", "domain", "path", "local", "runner", "desc", "links")
 LINK_KEYS = ("to", "label", "side")
 EDGE_KEYS = ("from", "to", "label", "side")
 DOMAINS_FILE_KEYS = ("domain", "no_domain")
@@ -87,6 +87,14 @@ def _lanes(data: dict[str, Any], where: Path) -> list[dict[str, Any]]:
     return domains
 
 
+def _own_lane(n: dict[str, Any], dom: str | None, where: Path) -> None:
+    named = n.get("domain")
+    if named is not None and named != dom:
+        raise SourcesError(f"{_shown(where)}: node {n.get('id')!r} names the domain {named!r}; move it to {named}.toml")
+    if named is None and not n.get("path"):
+        raise SourcesError(f"{_shown(where)}: node {n.get('id')!r} has no path; name its domain: domain = {dom!r}")
+
+
 def read_sources(folder: Path = SOURCES, updated: str = "") -> dict[str, Any]:
     """The hand-kept graph (updated, domains, presets, nodes, edges) from the declarations in `folder`, in order()'s
     order. SourcesError when a file cannot be read, a table has an unknown key, or a lane file is missing or extra."""
@@ -119,6 +127,7 @@ def read_sources(folder: Path = SOURCES, updated: str = "") -> dict[str, Any]:
             links = n.get("links", [])
             if not isinstance(links, list) or not all(isinstance(e, dict) for e in links):
                 raise SourcesError(f"{_shown(path)}: node {n.get('id')!r}: links must be a list of tables")
+            _own_lane(n, dom, path)
             node: dict[str, Any] = {k: n[k] for k in ("id", "label", "kind", "status") if k in n}
             node["domain"] = dom
             node.update({k: n[k] for k in ("desc", "path", "local", "runner") if k in n})

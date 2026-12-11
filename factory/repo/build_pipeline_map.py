@@ -135,12 +135,15 @@ def _load(name: str, path: Path) -> ModuleType:
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
+    # why: a dataclass in the module looks itself up in sys.modules
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
 
 AGENT_DOCS = _load("agent_docs_map", Path(__file__).resolve().with_name("agent_docs_map.py"))
 MANIFEST_LANE = _load("map_lane", ROOT / "factory" / "pipeline" / "map_lane.py")
+DOMAINS = _load("domains", ROOT / "factory" / "pipeline" / "domains.py")
 SOURCES = _load("map_sources", ROOT / "factory" / "pipeline" / "map_sources.py")
 # what the page shows beside the graph: how each step runs, writers per output, lane summaries, step times
 EFF = _load("pipeline_map_eff", Path(__file__).resolve().with_name("pipeline_map_eff.py"))
@@ -251,7 +254,20 @@ def regenerate(data: Graph) -> Graph:
         fresh: Graph = MANIFEST_LANE.regenerate(data)
     except MANIFEST_LANE.MapLaneError as err:
         raise GraphError(f"manifest lane: {err}") from err
+    # why: an agent doc box sits in the lane of the domain that owns its folder
+    manifest, files, lanes = DOMAINS.load(), tracked_files(), {d["id"] for d in fresh["domains"]}
+    for n in fresh["nodes"]:
+        if n.get("gen") == AGENT_DOCS.GEN and (lane := manifest.lane_of(n["path"], files)) in lanes:
+            n["domain"] = lane
     return cast(Graph, SOURCES.order(fresh))
+
+
+def tracked_files() -> frozenset[str]:
+    return cast(frozenset[str], DOMAINS.manifest_base.tracked_files())
+
+
+def lane_problems(data: Graph) -> list[str]:
+    return cast(list[str], DOMAINS.lane_problems(data["nodes"], tracked_files(), DOMAINS.load()))
 
 
 def load(path: Path = GRAPH) -> Graph:
@@ -739,6 +755,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         # a JSON graph (--graph FILE) gets its lanes rebuilt in memory, as a declarations folder does in read()
         data = load(args.graph) if args.graph.is_dir() else validate(regenerate(read(args.graph)))
+        if args.check and args.graph == GRAPH and (wrong := lane_problems(data)):
+            raise GraphError("\n".join(wrong))
     except GraphError as err:
         print(f"{shown(args.graph)}: the graph has problems:\n{err}", file=sys.stderr)
         return 1

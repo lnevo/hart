@@ -32,7 +32,7 @@ FILES = {
     "a.toml": '[[node]]\nid = "x.csv"\nlabel = "x.csv"\nkind = "structured"\nstatus = "live"\npath = "x.csv"\n'
     'desc = "Data."\nlinks = [\n  { to = "t.py", label = "reads" },\n'
     '  { to = "c.sh", label = "check", side = "check" },\n]\n\n'
-    '[[node]]\nid = "host:pi"\nlabel = "Pi"\nkind = "host"\nstatus = "live"\npath = ""\nlocal = true\n'
+    '[[node]]\nid = "host:pi"\nlabel = "Pi"\nkind = "host"\nstatus = "live"\ndomain = "a"\npath = ""\nlocal = true\n'
     'desc = "A host."\n',
 }
 
@@ -97,6 +97,14 @@ class ReadTest(Fixture):
                 {"from": "gen.py", "to": "out.json", "label": "writes"},  # its box is a generated lane's, not here
             ],
         )
+
+    def test_a_box_with_no_path_names_its_domain_and_it_is_the_file_it_is_in(self) -> None:
+        bare = FILES["a.toml"].replace('domain = "a"\n', "")
+        with self.assertRaisesRegex(MS.SourcesError, r"a\.toml: node 'host:pi' has no path; name its domain"):
+            MS.read_sources(self.folder(**{"a.toml": bare}))
+        moved = FILES["a.toml"].replace('domain = "a"', 'domain = "b"')
+        with self.assertRaisesRegex(MS.SourcesError, r"node 'host:pi' names the domain 'b'; move it to b\.toml"):
+            MS.read_sources(self.folder(**{"a.toml": moved}))
 
     def test_no_presets_file_is_no_presets(self) -> None:
         self.assertEqual(MS.read_sources(self.folder(**{"presets.toml": None}))["presets"], [])

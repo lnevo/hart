@@ -5,6 +5,793 @@
 # these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
 
 [[node]]
+id = "external/model-railroad-skills/plugins/operations-pro/examples/showcase/GUIDE.md"
+label = "Ops Pro showcase GUIDE.md"
+kind = "external"
+status = "live"
+path = "external/model-railroad-skills/plugins/operations-pro/examples/showcase/GUIDE.md"
+local = true
+desc = "Master walkthrough in the model-railroad-skills submodule; copied byte for byte into the site."
+links = [
+  { to = "www/scripts/build_opspro_guide.py" },
+]
+
+[[node]]
+id = "external/model-railroad-skills/plugins/schematic-maps"
+label = "schematic-maps plugin"
+kind = "external"
+status = "live"
+path = "external/model-railroad-skills/plugins/schematic-maps"
+local = true
+desc = "Submodule plugin that reads the AnyRail .any plan (schematic anyplan: parts list, helix cut stubs), solves and draws the schematic and builds CATS desks (cats module) and LE panels; cache in ~/.cache/hart/schematic."
+links = [
+  { to = "jmri/build/schematic/build_cats_panel.py", label = "cats module" },
+  { to = "jmri/build/schematic/build_device_map.py", label = "solves sheet" },
+  { to = "jmri/build/schematic/build_layout_le.py", label = "LE drawing" },
+  { to = "jmri/build/schematic/publish_draft.py", label = "draws" },
+  { to = "jmri/layouts/hart/data/schematic/inputs/main.json", label = "anyplan --cut stubs" },
+  { to = "jmri/layouts/hart/data/schematic/inputs/parts.json", label = "anyplan --parts" },
+  { to = "jmri/layouts/hart/data/schematic/inputs/staging.json", label = "anyplan --cut stubs" },
+  { to = "jmri/build/anyrail/levels_svg.py", label = "plan reader (anyplan)" },
+  { to = "jmri/build/schematic/plan_lengths.py", label = "plan reader (anyplan)" },
+  { to = "jmri/layouts/hart/scripts/plan_routes.py", label = "plan reader (anyplan)" },
+]
+
+[[node]]
+id = "factory/audit/layout_facts_xml.py"
+label = "layout_facts_xml.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/layout_facts_xml.py"
+desc = "check_layout_facts.py's XML readers: desks, GUIObjects.xml and tables.xml parsed once per file version, and the elements and attributes the checks need."
+links = [
+  { to = "factory/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/layout_facts_base.py"
+label = "layout_facts_base.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/layout_facts_base.py"
+desc = "check_layout_facts.py's shared part: the sources it reads (tables.xml, the desks, GUIObjects.xml, masts.csv, the device master) and the report its checks write to."
+links = [
+  { to = "factory/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/layout_facts_tables.py"
+label = "layout_facts_tables.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/layout_facts_tables.py"
+desc = "check_layout_facts.py's Layout Editor part: tables.xml read once, and each switch's turnout, layout turnout, legs and stored block paths against switches.csv."
+links = [
+  { to = "factory/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/layout_facts_desks.py"
+label = "layout_facts_desks.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/layout_facts_desks.py"
+desc = "check_layout_facts.py's CATS desk part: staging plants against switches.csv, main and upper plants, masts and block sensors against tables.xml and masts.csv."
+links = [
+  { to = "factory/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/layout_facts_uss.py"
+label = "layout_facts_uss.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/layout_facts_uss.py"
+desc = "check_layout_facts.py's USS CTC part: code buttons in tables.xml and the USS panel in GUIObjects.xml and tables.xml against switches.csv and the board's grid."
+links = [
+  { to = "factory/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/layout_facts_levels.py"
+label = "layout_facts_levels.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/layout_facts_levels.py"
+desc = "check_layout_facts.py's data and levels part: switches.csv against stations.csv and the device master, staging masts against mast_cells.csv, one level per control point, mast and block."
+links = [
+  { to = "factory/audit/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/noqa_hold.py"
+label = "noqa_hold.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/noqa_hold.py"
+desc = "Before ruff format and the fixes run (check_ruff.fix, check_py_sizes' formatted base), puts the noqa codes of an import the formatter will lay out over several lines on its first line, where ruff reads them for the whole statement; otherwise the formatter leaves a noqa on one name and the F401 fix would delete re-exported imports."
+links = [
+  { to = "factory/audit/check_ruff.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/python_scope.py"
+label = "python_scope.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/python_scope.py"
+desc = "Which tracked .py files are CPython code: all but ruff.toml's excludes, the Jython scripts it gives an F821 ignore, files importing jmri, java or javax, and mypy.ini's exclude (Jython). check_mypy types that set; check_ruff formats and fixes it, since Jython 2.7 rejects some of what ruff format and the UP fixes write."
+links = [
+  { to = "factory/audit/check_mypy.py", label = "imported" },
+  { to = "factory/audit/check_ruff.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/ratchet_base.py"
+label = "ratchet_base.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/ratchet_base.py"
+desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_py_sizes, check_habits, check_mypy, check_agent_docs, check_rulings and check_hand_tables import it."
+links = [
+  { to = "factory/check.sh", label = "imported by the ratchets", side = "check" },
+  { to = "factory/repo/retired_keys.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/binary_allow.toml"
+label = "binary_allow.toml"
+kind = "structured"
+status = "live"
+path = "factory/audit/binary_allow.toml"
+desc = "The size limit for binary files a change adds or grows (1 MB) and the folders allowed larger ones, each with its cap and why; check_binary_sizes reads it."
+
+[[node]]
+id = "factory/audit/boundaries_baseline.csv"
+label = "boundaries_baseline.csv"
+kind = "structured"
+status = "live"
+path = "factory/audit/boundaries_baseline.csv"
+desc = "The domain crossings of ADR-044 found when the boundary check started (from file, to path, kind import or path); check_boundaries fails on a crossing not listed and on a row no longer seen, and the list may grow only by a renamed file's row or a row for a reach the file already made that a change to domains.toml's rules turned into a crossing."
+
+[[node]]
+id = "factory/repo/retired_keys.py"
+label = "retired_keys.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/retired_keys.py"
+desc = "The no-reuse checks check_data.py runs after the sidecars: no master holds a key retired_keys.csv lists for its kind, and a key a master held at the base commit (ratchet_base) and lost has a retired_keys.csv row; outside git or with no base the history part is skipped."
+links = [
+  { to = "factory/repo/check_data.py", label = "imported" },
+]
+
+[[node]]
+id = "wiki/rulings.toml"
+label = "rulings.toml"
+kind = "structured"
+status = "live"
+path = "wiki/rulings.toml"
+desc = "The registry of owner rulings and safety rules, one row each with what enforces it (a hook, check, test, tool or judgment); a row leaves only through [[withdrawn]]."
+
+[[node]]
+id = "factory/audit/retired_paths.csv"
+label = "retired_paths.csv"
+kind = "structured"
+status = "live"
+path = "factory/audit/retired_paths.csv"
+desc = "Paths that no longer exist (moved scripts' old paths, deleted wrappers), each with where the file is now; check_retired_paths fails a tracked file that names one, and a later move appends its rows."
+
+[[node]]
+id = "factory/audit/skill_triggers.toml"
+label = "skill_triggers.toml"
+kind = "structured"
+status = "live"
+path = "factory/audit/skill_triggers.toml"
+desc = "Sample prompts for each skill and named agent: prompts that should pick it, with their key words, and near-misses that should not (Lane P-L17)."
+
+[[node]]
+id = "factory/check.sh"
+label = "factory/check.sh"
+kind = "generator"
+status = "live"
+path = "factory/check.sh"
+runner = true
+desc = "Pre-commit runner executing every --check and audit as parallel jobs, every queued job each run; runs its read-only checks from the step manifest (factory/pipeline/checks.toml); HART_TABLES overrides the tables file."
+links = [
+  { to = "factory/ci/job_summary.py", label = "job results (CI)" },
+]
+
+[[node]]
+id = "factory/pipeline/map_lane.py"
+label = "map_lane.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/map_lane.py"
+desc = "The map's manifest lane: a box for each check.sh step's script, its inputs and outputs and its link to check.sh, from the step manifest (gen: manifest); build_pipeline_map.py draws it after the agent-doc lane."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "manifest lane" },
+]
+
+[[node]]
+id = "factory/repo/pipeline_map_presets.py"
+label = "pipeline_map_presets.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/pipeline_map_presets.py"
+desc = "The checks of the map's start-here presets: a label and a focus that is a node, step counts, a main line (node ids in order, the focus among them, no id twice, each linked to the next) and the boxes lit beside it (each a node off the line, linked to or from a line box); one line per preset focus."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "presets_problems" },
+]
+
+[[node]]
+id = "factory/repo/pipeline_map_eff.py"
+label = "pipeline_map_eff.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/pipeline_map_eff.py"
+desc = "Works out what the map page shows beside the graph: how each step runs (stamped or guard), writers per output, one summary per lane with the links between lanes counted, and step times from docs/pipeline-map/timings.json when it exists."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "lane summaries, step marks" },
+]
+
+[[node]]
+id = "factory/repo/pipeline_map_page.html"
+label = "pipeline_map_page.html"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_page.html"
+desc = "Page template for both pipeline map pages: the toolbar, panels and styles around the map."
+
+[[node]]
+id = "factory/repo/pipeline_map_layout.js"
+label = "pipeline_map_layout.js"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_layout.js"
+desc = "Layout script (pure functions) inlined into both pipeline map pages; the unit tests run it under node."
+
+[[node]]
+id = "factory/repo/pipeline_map_helpers.js"
+label = "pipeline_map_helpers.js"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_helpers.js"
+desc = "The layout's helpers (pure functions: lane tags, picking, chains, fitting, folding), inlined after it; node loads them through the layout."
+
+[[node]]
+id = "factory/repo/pipeline_map_view.js"
+label = "pipeline_map_view.js"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_view.js"
+desc = "Viewer script (the page's state, drawing and input) inlined into both pipeline map pages after the layout: the start of app(), which goes on in pipeline_map_view_frame.js, pipeline_map_view_lanes.js, pipeline_map_view_rail.js, pipeline_map_view_nav.js and pipeline_map_view_input.js, joined in that order."
+
+[[node]]
+id = "factory/repo/pipeline_map_view_frame.js"
+label = "pipeline_map_view_frame.js"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_view_frame.js"
+desc = "The middle of the viewer's app() (overview, headers, dark mode, lane zoom, pan and zoom), inlined straight after pipeline_map_view.js; not a script on its own."
+
+[[node]]
+id = "factory/repo/pipeline_map_view_lanes.js"
+label = "pipeline_map_view_lanes.js"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_view_lanes.js"
+desc = "Part of the viewer's app() (the lane overview the page opens on, open lanes, the efficiency overlay), inlined after pipeline_map_view_frame.js and before pipeline_map_view_rail.js; not a script on its own."
+
+[[node]]
+id = "factory/repo/pipeline_map_view_rail.js"
+label = "pipeline_map_view_rail.js"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_view_rail.js"
+desc = "Part of the viewer's app() (the filter rail, its chips, fading what the filters do not match, the list of boxes shown, the info panel's long lists), inlined after pipeline_map_view_lanes.js; not a script on its own."
+
+[[node]]
+id = "factory/repo/pipeline_map_view_nav.js"
+label = "pipeline_map_view_nav.js"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_view_nav.js"
+desc = "Part of the viewer's app() (browser history, the trail, search with its result list, the keys, Start over, the address), inlined after pipeline_map_view_rail.js and before pipeline_map_view_input.js; not a script on its own."
+
+[[node]]
+id = "factory/repo/pipeline_map_facets.js"
+label = "pipeline_map_facets.js"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_facets.js"
+desc = "The map page's filters, search ranking, trail and status line as pure functions, inlined after pipeline_map_helpers.js; node loads it for the unit tests."
+
+[[node]]
+id = "factory/repo/pipeline_map_view_input.js"
+label = "pipeline_map_view_input.js"
+kind = "unstructured"
+status = "live"
+path = "factory/repo/pipeline_map_view_input.js"
+desc = "The end of the viewer's app() (magnifier, selection, the file box, Browse, Start, menus, tour, share, View's options), inlined straight after pipeline_map_view_nav.js; it closes app() and calls it."
+
+[[node]]
+id = "factory/pipeline/map"
+label = "factory/pipeline/map"
+kind = "structured"
+status = "live"
+path = "factory/pipeline/map"
+desc = "This map's declarations: one TOML file per lane with its hand-kept boxes and the links out of them, plus the lanes and the Start presets; build_pipeline_map.py derives the graph from them and the generated lanes at run time."
+links = [
+  { to = "factory/repo/pipeline_query.py" },
+  { to = "factory/pipeline/manifest.py", label = "domains, edge sides, local nodes", side = "check" },
+  { to = "factory/ci/changed_kind.py", label = "boxes and writers" },
+  { to = "factory/ci/data_tests.py", label = "structured boxes, readers" },
+  { to = "factory/pipeline/map_sources.py", label = "read" },
+  { to = "factory/pipeline/domains.py", label = "domain manifest", side = "check" },
+]
+
+[[node]]
+id = "factory/pipeline/domains.py"
+label = "domains.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/domains.py"
+desc = "Reads the ADR-044 domain manifest (domains.toml: each domain's paths and published files, no_domain) and checks it against git: every tracked path in exactly one domain, every published file its own domain's. test_domains.py holds the repo to it; it prints the paths per domain."
+
+[[node]]
+id = "factory/pipeline/map_sources.py"
+label = "map_sources.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/map_sources.py"
+desc = "Reads the map's declarations (factory/pipeline/map/) into the hand-kept part of the graph and orders the boxes lane by lane; build_pipeline_map.py adds the generated lanes."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "hand-kept boxes and links" },
+]
+
+[[node]]
+id = "docs/pipeline-map/index.html"
+label = "docs/pipeline-map/index.html"
+kind = "output"
+status = "live"
+path = "docs/pipeline-map/index.html"
+local = true
+desc = "The repo copy of the pipeline map page; not committed (ADR-036): make map builds it, check.sh and CI build it in memory (--check)."
+
+[[node]]
+id = "factory/repo/pipeline_query.py"
+label = "pipeline_query.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/pipeline_query.py"
+desc = "Prints what writes or reads a file, from the pipeline map derived at run time, for agents and people."
+links = [
+  { to = "factory/repo/whois.py", label = "writers and readers" },
+]
+
+[[node]]
+id = "factory/pipeline/checks.toml"
+label = "checks.toml"
+kind = "structured"
+status = "live"
+path = "factory/pipeline/checks.toml"
+desc = "The step manifest (ADR-037): one [[step]] per check.sh read-only check, with its command, lane and the files it reads and writes. check.sh and docs_checks.sh run their checks from it (ADR-037)."
+links = [
+  { to = "factory/pipeline/manifest.py", label = "loads" },
+  { to = "factory/pipeline/manifest_checks.py", label = "reads" },
+  { to = "factory/pipeline/manifest_jobs.py", label = "reads" },
+  { to = "factory/ci/changed_kind.py", label = "what each check reads" },
+  { to = "factory/ci/docs_checks.sh", label = "docs_only steps" },
+  { to = "factory/ci/guards.sh", label = "the guards' lines" },
+  { to = "factory/pipeline/timings.py", label = "step names" },
+  { to = "factory/repo/whois.py", label = "steps that read a path" },
+]
+
+[[node]]
+id = "factory/pipeline/panels.toml"
+label = "panels.toml"
+kind = "structured"
+status = "live"
+path = "factory/pipeline/panels.toml"
+desc = "The panels manifest (ADR-037 stage 5): one [[step]] per make panels step or guard, in run order, with its command, check_args, outputs (the stamps') and the files it reads; build_panels.sh runs them, panel_stamps.py takes the outputs, and the map draws each step's box from it."
+links = [
+  { to = "factory/pipeline/manifest.py", label = "loads" },
+  { to = "jmri/build/schematic/panel_stamps.py", label = "step keys" },
+  { to = "factory/pipeline/manifest_panels.py", label = "reads" },
+  { to = "factory/pipeline/timings.py", label = "step names" },
+  { to = "factory/pipeline/snapshot_outputs.py", label = "outputs to keep" },
+]
+
+[[node]]
+id = "factory/pipeline/manifest.py"
+label = "manifest.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/manifest.py"
+desc = "Loads and checks the step manifest against git and the map (names, commands, paths, lanes); prints each runner's job lines (jobs) and the steps (list); check.sh and docs_checks.sh run those lines; every step is a job of its own."
+links = [
+  { to = "factory/repo/pipeline_map_eff.py", label = "load_both: the steps" },
+  { to = "factory/pipeline/map_lane.py", label = "load: the steps" },
+  { to = "jmri/build/schematic/build_panels.sh", label = "jobs panels: the steps in order" },
+  { to = "factory/check.sh", label = "jobs check: the static group and its own jobs" },
+]
+
+[[node]]
+id = "ext:github-ci"
+label = "GitHub Actions CI"
+kind = "external"
+status = "live"
+domain = "agents"
+desc = "The check workflow (.github/workflows/check.yml) running factory/check.sh on pushes and PRs, every queued job each run; its run log is read by the deploy gate."
+links = [
+  { to = "tools/hosts/deploy/ci_pass.py", label = "run log of the commit's full pass" },
+  { to = "factory/check.sh", label = "runs in CI" },
+  { to = "factory/ci/light_checks.sh", label = "Light checks job" },
+  { to = "factory/ci/docs_checks.sh", label = "Quick docs checks job" },
+  { to = "factory/ci/watch_jmri_pr.sh", label = "watch-jmri-pr workflow" },
+  { to = "factory/ci/nightly_due.py", label = "nightly workflow's due job" },
+  { to = "factory/ci/random_order.py", label = "nightly workflow" },
+  { to = "factory/agent/land.py", label = "the PR's check and main's push run" },
+]
+
+[[node]]
+id = "factory/audit/traced.py"
+label = "traced.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/traced.py"
+desc = "Traced stamps' shared half: records what a step's Python processes read; used by panel_stamps.py (make panels)."
+links = [
+  { to = "jmri/build/schematic/panel_stamps.py", label = "imports" },
+]
+
+[[node]]
+id = "factory/audit/traced_read.py"
+label = "traced_read.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/traced_read.py"
+desc = "traced.py's reading half: parses a trace log, makes the read set and the stamp, and compares a stamp with the checkout."
+links = [
+  { to = "factory/audit/traced.py", label = "re-exported" },
+]
+
+[[node]]
+id = "factory/audit/trace_hook/sitecustomize.py"
+label = "sitecustomize.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/trace_hook/sitecustomize.py"
+desc = "Starts traced.py's hook in a Python process when HART_TRACE_LOG is set, then the next sitecustomize."
+links = [
+  { to = "factory/audit/traced.py", label = "starts the hook" },
+]
+
+[[node]]
+id = "factory/audit/trace_hook/hook_chain.py"
+label = "hook_chain.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/trace_hook/hook_chain.py"
+desc = "Runs the next sitecustomize on sys.path after the trace hook, which would hide it."
+links = [
+  { to = "factory/audit/trace_hook/sitecustomize.py", label = "loaded by path" },
+]
+
+[[node]]
+id = "factory/audit/portal_inputs.py"
+label = "portal_inputs.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/portal_inputs.py"
+desc = "Says whether this checkout changes anything the public site build reads; check.sh skips the portal build check when not."
+links = [
+  { to = "factory/check.sh", label = "portal build skip" },
+]
+
+[[node]]
+id = "factory/ci/changed_kind.py"
+label = "changed_kind.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/changed_kind.py"
+desc = "Says whether a change needs the full checks, the light checks (docs, or data that only static checks read, from checks.toml, the stamp declarations and this map) or only the quick docs checks (CI, check.sh and make pr-kind)."
+links = [
+  { to = "factory/check.sh", label = "docs, light or full" },
+  { to = "factory/ci/light_checks.sh", label = "--jobs" },
+]
+
+[[node]]
+id = "factory/ci/docs_checks.sh"
+label = "docs_checks.sh"
+kind = "generator"
+status = "live"
+path = "factory/ci/docs_checks.sh"
+desc = "The quick docs checks: the docs_only steps of checks.toml, run in CI and by check.sh's docs-only path."
+links = [
+  { to = "factory/check.sh", label = "docs-only path" },
+  { to = "factory/ci/light_checks.sh", label = "quick docs checks" },
+]
+
+[[node]]
+id = "factory/ci/guards.sh"
+label = "guards.sh"
+kind = "generator"
+status = "live"
+path = "factory/ci/guards.sh"
+desc = "The guards: the cheap static steps of checks.toml (ruff, the ratchets, name-copies, data-readers, agent-docs, rulings, tracked-policy, docs-index, hand-tables), run side by side by CI's guards job, which cancels a failing pull request's run, and first by check.sh, which stops on a failure."
+links = [
+  { to = "factory/check.sh", label = "run first" },
+  { to = "factory/repo/whois.py", label = "guard names" },
+]
+
+[[node]]
+id = "factory/ci/light_checks.sh"
+label = "light_checks.sh"
+kind = "generator"
+status = "live"
+path = "factory/ci/light_checks.sh"
+desc = "The light checks: make static's jobs and the static jobs that read the changed files (through check.sh), then the quick docs checks; run in CI and by check.sh's light path."
+links = [
+  { to = "factory/check.sh", label = "light path" },
+]
+
+[[node]]
+id = "factory/ci/job_summary.py"
+label = "job_summary.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/job_summary.py"
+desc = "In GitHub Actions: writes check.sh's job table (failed first, totals, wall time) to the run's step summary and one error annotation per failed job."
+
+[[node]]
+id = "factory/ci/shards.py"
+label = "shards.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/shards.py"
+desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results for the check job. `labels` names each shard for its job name (check shard N/3: <label>): up to three groups of its jobs by folder or suite (panels, <suite> tests, static checks) in the measured run's split, the groups that shard alone runs first (10 s or more, up to two), then its heaviest. `pick` warns when check.sh's queue gives the shard another label (shard_weights.tsv lacks a queued job or lists a gone one)."
+links = [
+  { to = "factory/check.sh", label = "shard's jobs (CHECK_SHARD)" },
+]
+
+[[node]]
+id = "factory/ci/unit_env.py"
+label = "unit_env.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/unit_env.py"
+desc = "The variables a unit test never inherits: GitHub's event variables (GITHUB_ACTIONS, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_REF, GITHUB_HEAD_REF, GITHUB_BASE_REF), HART_PR_BODY and HART_TABLES. CHECK_BASE stays: CI's depth-limited checkout has no merge base, so the whole-repo ratchet tests need the one check.yml sets, on every event alike. Every unit-test launcher clears them (check.sh's unit jobs, docs_checks.sh, make test, random_order.py, data_tests.py, github_parity.py), so a test reads the same values on the Mac, on a pull request's run and on main's push run; a test that depends on one sets it itself. The checks and guards that read them in CI are not unit tests and keep them. With no argument it prints the names, one per line, for the shell launchers."
+links = [
+  { to = "factory/check.sh", label = "unit jobs' env" },
+]
+
+[[node]]
+id = "factory/ci/random_order.py"
+label = "random_order.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/random_order.py"
+desc = "In GitHub Actions (nightly.yml's order job on main, once a day when nightly_due.py says the run is due; not part of check): runs each unit suite in one process, its tests in a seeded random order, to find tests that depend on order or leak state; --coverage runs them under coverage.py."
+links = [
+  { to = "factory/ci/changed_coverage.py", label = "coverage data" },
+]
+
+[[node]]
+id = "factory/ci/nightly_due.py"
+label = "nightly_due.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/nightly_due.py"
+desc = "In GitHub Actions (nightly.yml's due job): keeps one random-order run a day out of a schedule slot every 3 hours, since GitHub starts this repo's scheduled runs hours late or drops them. Reads gh run list's JSON on stdin and prints due=true or due=false: a scheduled run is due unless another run of the workflow on main was created in the last 20 hours and is still going or ended with a verdict (cancelled and skipped runs do not count); a run by hand is always due. A run that is not due cancels itself, so the status portal skips it. Unreadable input: due=true, exit 0, so a GitHub API error never holds off the next 20 hours. nightly.yml's due job fails open too: a failed checkout or cancel step runs the order job instead of leaving a red run."
+links = [
+  { to = "factory/ci/random_order.py", label = "due: the order job runs" },
+]
+
+[[node]]
+id = "factory/ci/changed_coverage.py"
+label = "changed_coverage.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/changed_coverage.py"
+desc = "In GitHub Actions (nightly.yml): main's CPython lines changed in the last 24 hours that the unit tests ran, from random_order.py's coverage data, as a table on the run page and a notice. Information, never a gate."
+
+[[node]]
+id = "factory/ci/shard_weights.tsv"
+label = "shard_weights.tsv"
+kind = "structured"
+status = "live"
+path = "factory/ci/shard_weights.tsv"
+desc = "check.sh job seconds measured on one GitHub runner; shards.py balances the CI shards by them."
+links = [
+  { to = "factory/ci/shards.py", label = "job seconds" },
+]
+
+[[node]]
+id = "factory/ci/watch_jmri_pr.sh"
+label = "watch_jmri_pr.sh"
+kind = "generator"
+status = "live"
+path = "factory/ci/watch_jmri_pr.sh"
+desc = "GitHub Actions job: watches JMRI/JMRI#16004 and #16003 and comments on a tracking issue when something is new; only the last comment, when the pull request is merged or closed, mentions the owner."
+
+[[node]]
+id = "factory/pipeline/manifest_base.py"
+label = "manifest_base.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/manifest_base.py"
+desc = "What both step manifests are read and checked with: ManifestError, Edge, Repo, the glob and path rules."
+links = [
+  { to = "factory/pipeline/manifest.py", label = "re-exported" },
+  { to = "factory/pipeline/manifest_checks.py", label = "imports" },
+  { to = "factory/pipeline/manifest_panels.py", label = "imports" },
+  { to = "factory/pipeline/manifest_jobs.py", label = "imports" },
+]
+
+[[node]]
+id = "factory/pipeline/manifest_checks.py"
+label = "manifest_checks.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/manifest_checks.py"
+desc = "checks.toml's fields, Step and loader, and check.sh's jobs lines."
+links = [
+  { to = "factory/pipeline/manifest.py", label = "re-exported" },
+]
+
+[[node]]
+id = "factory/pipeline/manifest_jobs.py"
+label = "manifest_jobs.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/manifest_jobs.py"
+desc = "What a step of checks.toml declares per job (its reads and outputs, for changed_kind.py), re-exported by manifest.py."
+links = [
+  { to = "factory/pipeline/manifest.py", label = "re-exported" },
+]
+
+[[node]]
+id = "factory/pipeline/manifest_panels.py"
+label = "manifest_panels.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/manifest_panels.py"
+desc = "panels.toml's fields, PanelStep, loaders, the order rule and build_panels.sh's lines."
+links = [
+  { to = "factory/pipeline/manifest.py", label = "re-exported" },
+]
+
+[[node]]
+id = "factory/pipeline/step_timings.sh"
+label = "step_timings.sh"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/step_timings.sh"
+desc = "Sourced by check.sh and build_panels.sh: appends one line per step run (seconds, ok/failed/skipped, cold/warm) to the local step-timings log; a log it cannot write fails nothing."
+links = [
+  { to = "factory/check.sh", label = "sourced" },
+  { to = "jmri/build/schematic/build_panels.sh", label = "sourced" },
+  { to = "ext:step-timings", label = "appends" },
+]
+
+[[node]]
+id = "ext:step-timings"
+label = ".cache/hart/step-timings.tsv (local)"
+kind = "output"
+status = "live"
+domain = "agents"
+path = ""
+desc = "The local step-timings log in the shared cache (gitignored): one line per make panels or check.sh step run."
+links = [
+  { to = "factory/pipeline/timings.py", label = "reads" },
+]
+
+[[node]]
+id = "factory/pipeline/timings.py"
+label = "timings.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/timings.py"
+desc = "make timings: summarizes the step-timings log into timings.json (median warm and cold seconds, skip rate, last run per step); --check fails on a step the manifests no longer name."
+links = [
+  { to = "docs/pipeline-map/timings.json", label = "make timings" },
+]
+
+[[node]]
+id = "docs/pipeline-map/timings.json"
+label = "timings.json"
+kind = "output"
+status = "live"
+path = "docs/pipeline-map/timings.json"
+desc = "Step timings for the pipeline map: per step, runs, median warm and cold seconds, skip rate and last run day; step names and numbers only. Written by make timings."
+
+[[node]]
+id = "factory/pipeline/snapshot_outputs.py"
+label = "snapshot_outputs.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/snapshot_outputs.py"
+desc = "snapshot DIR: rebuilds one commit's outputs (make panels, publications, site data, the host packages with --package) in a temporary clone and keeps them in DIR with a manifest; the list comes from panels.toml, the map and site_views.py --list. compare A B names each file that differs. A move PR shows the compare of its base and head (platform modularity, Lane W0)."
+
+[[node]]
+id = "factory/ci/docs_unit_tests.py"
+label = "docs_unit_tests.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/docs_unit_tests.py"
+desc = "Lists the unit tests a docs-only change runs, from unit_decls.py's declarations of what reads docs/ or wiki/; docs_checks.sh runs them."
+links = [
+  { to = "factory/ci/docs_checks.sh", label = "unit test lines" },
+]
+
+[[node]]
+id = "factory/ci/unit_decls.py"
+label = "unit_decls.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/unit_decls.py"
+desc = "The unit jobs' declarations: what each check.sh unit job kind and test file may read, and the masters the data checks' tests read."
+links = [
+  { to = "factory/ci/changed_kind.py", label = "imports (unit declarations)" },
+  { to = "factory/ci/docs_unit_tests.py", label = "imports (unit declarations)" },
+  { to = "factory/ci/random_order.py", label = "imports (test folders)" },
+]
+
+[[node]]
+id = "factory/ci/unit_folders.csv"
+label = "unit_folders.csv"
+kind = "structured"
+status = "live"
+path = "factory/ci/unit_folders.csv"
+desc = "Every unit test folder and the check.sh unit job that runs it (empty for a folder only random_order.py runs). unit_decls.py reads it as TEST_FOLDERS; random_order.py's suites and test_unit_imports come from it, and a job kind not declared in BY_KIND reads CODE. A new test folder is a row here and a unit line in factory/check.sh."
+links = [
+  { to = "factory/ci/unit_decls.py", label = "test folders" },
+]
+
+[[node]]
+id = "factory/ci/data_tests.py"
+label = "data_tests.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/data_tests.py"
+desc = "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file), so make ready stops on a pinned count before the push."
+links = [
+  { to = "factory/agent/ready.py", label = "data tests step" },
+  { to = "factory/ci/changed_tests.py", label = "tests_for, run_test" },
+  { to = "factory/ci/github_parity.py", label = "python_for, LEFT_OUT" },
+]
+
+[[node]]
+id = "factory/ci/github_parity.py"
+label = "github_parity.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/github_parity.py"
+desc = "make ready's step for what only GitHub caught (lane P-L43): each changed test module (a tests/test_*.py file the branch changes) runs under local time and again under TZ=UTC, GitHub's zone (#1737); when the change touches a .py file under the folders the hooks run or load from, or ruff.toml, test_check_ruff's 'what the hooks run or load targets Python 3.9' test runs (#1762, #1767). When the branch moves files (git diff -M --cached against the merge base: a pure git mv changes no data file, so data_tests.py runs nothing), the tracked test modules whose text names an old or new path, or a folder of two parts or more that the move emptied or made, run in local time, with test_check_sh_tables, test_report_cards_ratchet and test_report_cards_v2_housekeeping (MOVE_ALWAYS: each failed only on GitHub after a move, #2084, #2100, #2106). Nothing to run: one line, exit 0; a failure names each run, exit 1; git unable to say what changed: exit 2."
+links = [
+  { to = "factory/agent/ready.py", label = "github parity step" },
+]
+
+[[node]]
+id = "factory/ci/changed_tests.py"
+label = "changed_tests.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/changed_tests.py"
+desc = "make static TESTS=changed: runs the unit test files that import or name a changed file, and those data_tests.py finds for changed data, up to 40 at once on the Mac; more go to make remote."
+
+[[link]]
+from = "factory/audit/check_agent_docs.py"
+to = "factory/repo/agent_docs_map.py"
+label = "references()"
+
+[[link]]
+from = "factory/repo/build_pipeline_map.py"
+to = "www/scripts/site_views.py"
+label = "site_page(): library/pipeline-map.html"
+
+[[node]]
 id = "docs/INDEX.md"
 label = "docs/INDEX.md"
 kind = "output"
@@ -15,7 +802,6 @@ desc = "Generated index of every document under docs/; not committed (ADR-036): 
 links = [
   { to = "factory/check.sh", label = "docs-index --check", side = "check" },
 ]
-
 
 [[node]]
 id = "factory/repo/agent_docs_map.py"
@@ -620,7 +1406,6 @@ kind = "generator"
 status = "live"
 path = "factory/repo/screenshot.py"
 desc = "make shot: screenshots a page at desktop and phone width for a check by eye; writes only scratch images."
-
 
 [[node]]
 id = "factory/repo/agent_launch_count.py"
@@ -1453,7 +2238,6 @@ links = [
   { to = ".claude/hooks/main_guard.py", label = "imports" },
 ]
 
-
 [[node]]
 id = "factory/agent/worktree_sweep_types.py"
 label = "worktree_sweep_types.py"
@@ -1464,3 +2248,4 @@ desc = "The types the worktree sweep passes between its steps: the run's setting
 links = [
   { to = "factory/agent/worktree_busy.py", label = "imports" },
 ]
+
