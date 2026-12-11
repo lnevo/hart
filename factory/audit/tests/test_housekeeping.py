@@ -307,7 +307,9 @@ class Siblings(unittest.TestCase):
             # why: summary.py imports report_cards_page from factory/agent, which only a caller's use() supplies
             with self.assertRaisesRegex(ImportError, "summary.py imports report_cards_page"):
                 scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
-            (Path(d) / "s.py").write_text(body.replace("'factory/status'", "'factory/agent', 'factory/status'"), "utf-8")
+            (Path(d) / "s.py").write_text(
+                body.replace("'factory/status'", "'factory/agent', 'factory/status'"), "utf-8"
+            )
             got = scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
         self.assertIn("factory/status/summary.py", got)
         self.assertIn("factory/agent/report_cards_page.py", got)
@@ -775,7 +777,9 @@ class MakeTargets(unittest.TestCase):
             with self.subTest(extra=extra):
                 rc, calls = run_recipe(self, ["housekeeping", *extra], {})
                 self.assertEqual(rc, 0)
-                self.assertEqual(calls, [f"factory/agent/housekeeping.py run{flag}", f"factory/agent/reconcile.py{flag}"])
+                self.assertEqual(
+                    calls, [f"factory/agent/housekeeping.py run{flag}", f"factory/agent/reconcile.py{flag}"]
+                )
 
     def test_housekeeping_keeps_its_own_exit_code(self) -> None:
         for codes, want in (

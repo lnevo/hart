@@ -61,7 +61,12 @@ class Jobs(Scratch):
         for path in ("factory/agent/eta.py", ".claude/hooks/x.py", "tools/hartlib/src/hartlib/a.py", "ruff.toml"):
             with self.subTest(path=path):
                 self.assertEqual(GP.jobs([path], self.root), [hook])
-        for path in ("factory/agent/risky_paths.csv", "www/scripts/a.py", "factory/ci/a.py", "jmri/build/schematic/a.py"):
+        for path in (
+            "factory/agent/risky_paths.csv",
+            "www/scripts/a.py",
+            "factory/ci/a.py",
+            "jmri/build/schematic/a.py",
+        ):
             with self.subTest(path=path):
                 self.assertEqual(GP.jobs([path], self.root), [])
 

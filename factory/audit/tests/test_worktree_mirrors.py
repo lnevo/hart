@@ -164,7 +164,9 @@ class Hook(Checkout):
         self.assertFalse((self.main / "media/media").exists())
 
     def test_a_failed_link_is_one_line_and_never_blocks(self) -> None:
-        (self.main / "factory/agent/worktree_mirrors.py").write_text("def link_for(cwd):\n    raise OSError('denied')\n")
+        (self.main / "factory/agent/worktree_mirrors.py").write_text(
+            "def link_for(cwd):\n    raise OSError('denied')\n"
+        )
         lines = HOOK.mirror_lines(str(self.main), str(self.tree))
         self.assertEqual(len(lines), 1)
         self.assertIn("denied", lines[0])

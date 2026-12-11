@@ -47,7 +47,9 @@ def quiet(fn: Any, *args: Any, **kw: Any) -> tuple[Any, str]:
 class Command(unittest.TestCase):
     def test_ready_takes_ready_options(self) -> None:
         argv = bgjob.command("ready", ["--escaped", "--title", "t", "--files", "a b", "--remote"])
-        self.assertEqual(argv[1:], ["factory/agent/ready.py", "--escaped", "--title", "t", "--files", "a b", "--remote"])
+        self.assertEqual(
+            argv[1:], ["factory/agent/ready.py", "--escaped", "--title", "t", "--files", "a b", "--remote"]
+        )
 
     def test_panels_runs_build_panels_in_a_heavy_slot(self) -> None:
         for args in ([], ["--full"]):

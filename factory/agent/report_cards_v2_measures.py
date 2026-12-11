@@ -293,8 +293,12 @@ def merges(root: Path, days: int) -> dict[str, float]:
 
 def outcomes(root: Path, since: date) -> dict[str, float]:
     days_n = str((date.today() - since).days + 1)
-    got = json.loads(run(["python3", in_tree(root, "factory/agent/agent_outcomes.py"), "--json", "--days", days_n], root))
-    fr = json.loads(run(["python3", in_tree(root, "factory/agent/friction.py"), "--json", "--since", since.isoformat()], root))
+    got = json.loads(
+        run(["python3", in_tree(root, "factory/agent/agent_outcomes.py"), "--json", "--days", days_n], root)
+    )
+    fr = json.loads(
+        run(["python3", in_tree(root, "factory/agent/friction.py"), "--json", "--since", since.isoformat()], root)
+    )
     days = fr["days"].values()
     lands = sum(d["lands"] for d in days)
     blocks = sum(d["blocks"] for d in days)
@@ -371,7 +375,17 @@ def sweep_entries(root: Path) -> list[Any] | None:
     # why: a sweep that skipped (no gh) or left a submodule out reports too few entries, so it is no measure
     try:
         raw = run(
-            ["python3", in_tree(root, "factory/agent/worktrees.py"), "sweep", "--dry-run", "--json", "--keep", str(root)], root, 300
+            [
+                "python3",
+                in_tree(root, "factory/agent/worktrees.py"),
+                "sweep",
+                "--dry-run",
+                "--json",
+                "--keep",
+                str(root),
+            ],
+            root,
+            300,
         )
         report = json.loads(raw)
         entries, whole = report["entries"], report.get("complete")
@@ -444,7 +458,9 @@ def progress_leftovers(root: Path, now: datetime) -> int | None:
 
 def reconcile_counts(root: Path) -> dict[str, float]:
     try:
-        counts = json.loads(run(["python3", in_tree(root, "factory/agent/reconcile.py"), "--dry-run", "--json"], root, 300))
+        counts = json.loads(
+            run(["python3", in_tree(root, "factory/agent/reconcile.py"), "--dry-run", "--json"], root, 300)
+        )
     except (subprocess.TimeoutExpired, ValueError):
         counts = {}
     got: dict[str, float] = {}

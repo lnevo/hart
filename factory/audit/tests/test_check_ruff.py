@@ -395,7 +395,14 @@ class TargetVersionTests(unittest.TestCase):
         run += ["ops/hart-ops/card_pipeline/private_name.py"]
         for path in run:
             self.assertIn(Path(path).stem, hook_text)
-        search = ["factory/audit", "tools/hartlib/src", "factory/agent", "tools/ops", "factory/pipeline", ".claude/hooks"]
+        search = [
+            "factory/audit",
+            "tools/hartlib/src",
+            "factory/agent",
+            "tools/ops",
+            "factory/pipeline",
+            ".claude/hooks",
+        ]
         seen: set[str] = set()
         todo = hooks + run
         while todo:
