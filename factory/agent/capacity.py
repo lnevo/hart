@@ -30,9 +30,11 @@ USAGE = (
     "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the "
     "timeout passes (default 30m; exit 1 with the last hold line). "
     "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
-    "locks (default 1); with --remote-ok, when the Mac has no heavy room and a Windows slot is free, it runs "
-    "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on the pushed commit instead; a branch that is "
-    "not pushed, or has uncommitted or untracked files, waits on the Mac. Overrides:HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, "
+    "locks (default 1); with --remote-ok, when the Mac is busy (1-minute load over HART_BUSY_LOAD, default 3/8 of "
+    "the cores, or no heavy room) and a Windows slot is free, it runs `tools/hosts/win_run.sh -- bash -c CMD` (what "
+    "make remote runs) on this checkout's commit instead, sent as a git bundle when origin lacks it; a checkout with "
+    "uncommitted or untracked files waits on the Mac. `--can heavy` says go, naming Windows, when the Mac is busy "
+    "and a Windows slot is free. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, HART_BUSY_LOAD, "
     "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default 8), WIN_RUN_SLOTS, "
     "WIN_RUN_LOCK, HART_OPERATING_FLAG, HART_PROBE_CACHE (a probe holds 30 s)."
 )
@@ -43,6 +45,8 @@ REMOTE_SLOTS = 2
 REMOTE_CORES = 8
 REMOTE_STALE = 2700
 PROBE_TTL = 30.0
+# why: over 3 of 8 cores (agents' resting p25 load), a heavy job pushes the Mac past its cores; the box sits idle
+BUSY_SHARE = 0.375
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -60,10 +64,19 @@ class Snapshot:
     max_agents: int
     heavy_slots: int
     heavy_busy: int
+    busy_load: float | None = None
 
     @property
     def headroom(self) -> float:
         return self.cores - self.load1
+
+    @property
+    def busy_at(self) -> float:
+        return self.cores * BUSY_SHARE if self.busy_load is None else self.busy_load
+
+    @property
+    def busy(self) -> bool:
+        return self.load1 > self.busy_at or self.free_heavy == 0
 
     @property
     def heavy_weight(self) -> float:
@@ -100,8 +113,8 @@ class Snapshot:
 
     def describe(self) -> str:
         return (
-            f"load {self.load1:.1f}/{self.load5:.1f} on {self.cores} cores, {self.claude} Claude running, "
-            f"heavy {self.heavy_busy}/{self.heavy_slots} busy"
+            f"load {self.load1:.1f}/{self.load5:.1f} on {self.cores} cores (busy over {self.busy_at:g}), "
+            f"{self.claude} Claude running, heavy {self.heavy_busy}/{self.heavy_slots} busy"
         )
 
     def line(self) -> str:
@@ -149,6 +162,15 @@ def env_int(name: str, default: int) -> int:
         return int(raw) if raw else default
     except ValueError:
         return default
+
+
+def busy_load() -> float | None:
+    raw = os.environ.get("HART_BUSY_LOAD", "").strip()
+    try:
+        value = float(raw) if raw else math.nan
+    except ValueError:
+        value = math.nan
+    return value if math.isfinite(value) and value >= 0 else None
 
 
 def heavy_dir() -> Path:
@@ -214,6 +236,7 @@ def snapshot(
         max_agents=env_int("HART_MAX_AGENTS", cores),
         heavy_slots=slots,
         heavy_busy=heavy_busy(heavy_dir(), slots),
+        busy_load=busy_load(),
     )
 
 
@@ -369,16 +392,13 @@ def git_out(*args: str) -> tuple[int, str]:
     return done.returncode, done.stdout.strip()
 
 
-def not_pushed(git: Callable[..., tuple[int, str]] = git_out) -> str:
+def not_sendable(git: Callable[..., tuple[int, str]] = git_out) -> str:
     rc, head = git("rev-parse", "--verify", "HEAD")
     if rc != 0 or not head:
         return "this checkout has no commit"
-    rc, branches = git("branch", "-r", "--contains", head)
-    if rc != 0 or not branches:
-        return f"{head[:10]} is not on origin (push the branch first)"
     rc, dirty = git("status", "--porcelain")
     if rc != 0 or dirty:
-        return "uncommitted or untracked changes here would not be sent (commit and push them first)"
+        return "uncommitted or untracked changes here would not be sent (commit them first)"
     return ""
 
 
@@ -389,7 +409,20 @@ def make_remote_argv(cmd: list[str]) -> list[str]:
 class HeavyProbes(NamedTuple):
     mac: Callable[[], Snapshot] = snapshot
     box: Callable[[], Remote] = remote_snapshot
-    pushed: Callable[[], str] = not_pushed
+    sendable: Callable[[], str] = not_sendable
+
+
+def heavy_can(mac: Snapshot, box: Callable[[], Remote]) -> tuple[bool, str]:
+    go, line = mac.can("heavy")
+    if not mac.busy:
+        return go, f"{line}; runs on the Mac"
+    remote = box()
+    if remote.free > 0:
+        return True, (
+            f"go: runs on Windows ({remote.free} remote slot(s) free; a job that only runs on the Mac: "
+            f"{'go' if go else 'hold'}); {mac.describe()}"
+        )
+    return go, f"{line}; runs on the Mac (no free Windows slot)"
 
 
 def run_heavy_or_remote(
@@ -401,18 +434,18 @@ def run_heavy_or_remote(
 ) -> int:
     on_mac = local or (lambda c: run_heavy(c, say))
     mac = probes.mac()
-    if mac.free_heavy > 0:
+    if not mac.busy:
         return on_mac(cmd)
     box = probes.box()
     if box.free == 0:
-        say(f"capacity: no heavy room on the Mac and no free Windows slot ({box.line()}); waiting on the Mac")
+        say(f"capacity: the Mac is busy and no Windows slot is free ({box.line()}); running on the Mac")
         return on_mac(cmd)
-    problem = probes.pushed()
+    problem = probes.sendable()
     if problem:
-        say(f"capacity: no heavy room on the Mac; not sent to Windows: {problem}; waiting on the Mac")
+        say(f"capacity: the Mac is busy; not sent to Windows: {problem}; running on the Mac")
         return on_mac(cmd)
     argv = make_remote_argv(cmd)
-    say(f"capacity: no heavy room on the Mac ({mac.describe()}); running on Windows: {shlex.join(argv)}")
+    say(f"capacity: the Mac is busy ({mac.describe()}); running on Windows: {shlex.join(argv)}")
     code = run(argv)
     if code == EXIT_BOX_DOWN:
         say("capacity: the Windows box could not take it (exit 3); running on the Mac")
@@ -447,7 +480,7 @@ def wait_for(
     sleep, now = clock
     start, next_say = now(), 0.0
     while True:
-        go, line = snap().can(kind)
+        go, line = heavy_can(snap(), remote_snapshot) if kind == "heavy" else snap().can(kind)
         waited = now() - start
         if go or waited + WAIT_POLL > timeout:
             return go, line
@@ -474,6 +507,8 @@ def main_heavy(args: list[str]) -> int:
 def main_can(opts: argparse.Namespace, out: TextIO) -> int:
     if opts.wait:
         go, line = wait_for(opts.can, WAIT_TIMEOUT if opts.timeout is None else opts.timeout)
+    elif opts.can == "heavy":
+        go, line = heavy_can(snapshot(), remote_snapshot)
     else:
         go, line = snapshot().can(opts.can)
     print(line, file=out)

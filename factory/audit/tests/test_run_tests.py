@@ -66,10 +66,14 @@ class Route(unittest.TestCase):
             self.assertEqual(self.local, [run_tests.slot_command(PATHS)])
         self.assertEqual(self.remote, [])
 
-    def test_work_not_pushed_waits_on_the_mac(self) -> None:
+    def test_uncommitted_work_runs_on_the_mac(self) -> None:
         self.assertEqual(self.route(7.5, box(), pushed="uncommitted or untracked changes here would not be sent"), 0)
         self.assertEqual((len(self.local), self.remote), (1, []))
-        self.assertIn("waiting on the Mac", self.lines[-1])
+        self.assertIn("running on the Mac", self.lines[-1])
+
+    def test_a_busy_mac_with_heavy_room_sends_them_to_a_free_windows_slot(self) -> None:
+        self.assertEqual(self.route(3.5, box()), 4)
+        self.assertEqual((self.local, len(self.remote)), ([], 1))
 
     def test_local_never_asks_the_box(self) -> None:
         self.assertEqual(self.route(7.5, box(), local=True), 0)

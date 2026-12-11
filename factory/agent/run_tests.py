@@ -22,9 +22,9 @@ ROOT = hartlib.root.REPO_ROOT
 SCRIPT = "factory/agent/run_tests.py"
 USAGE = (
     "PATH is a tests folder (unittest discover -s PATH) or one test file (discover -s its folder -p its name). Without --local it goes through "
-    "`capacity.py heavy --remote-ok`: Mac heavy room runs it here; no room, a free Windows slot and a pushed branch "
-    "with no uncommitted or untracked files runs it on the box (win_run.sh, log in remote-logs); otherwise it waits "
-    "for room on the Mac. Exit: 0 passed, 1 a run failed, 2 a bad path, else the remote run's code."
+    "`capacity.py heavy --remote-ok`: a quiet Mac runs it here; a busy Mac (capacity.py's HART_BUSY_LOAD), a free "
+    "Windows slot and a checkout with no uncommitted or untracked files runs this commit on the box, pushed or not "
+    "(win_run.sh, log in remote-logs); otherwise it waits for room on the Mac. Exit: 0 passed, 1 a run failed, 2 a bad path, else the remote run's code."
 )
 
 
