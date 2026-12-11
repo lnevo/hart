@@ -323,6 +323,8 @@ class DocsChecksShTest(unittest.TestCase):
             repo = Path(d)
             (repo / "factory/ci").mkdir(parents=True)
             (repo / "factory/ci/docs_checks.sh").write_text((ROOT / "factory/ci/docs_checks.sh").read_text())
+            (repo / "tools/env").mkdir(parents=True)
+            (repo / "tools/env/repo_python.sh").write_text((ROOT / "tools/env/repo_python.sh").read_text())
             bin_dir = repo / "bin"
             bin_dir.mkdir()
             (bin_dir / "python3").write_text(
@@ -343,7 +345,13 @@ class DocsChecksShTest(unittest.TestCase):
                 'echo "ran $*"\n'
             )
             (bin_dir / "python3").chmod(0o755)
-            full = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "HOPS_PY": "python3", **env}
+            full = {
+                **os.environ,
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "HOPS_PY": "python3",
+                "PY": "python3",
+                **env,
+            }
             return subprocess.run(
                 ["bash", str(repo / "factory/ci/docs_checks.sh")], env=full, capture_output=True, text=True, timeout=30
             )

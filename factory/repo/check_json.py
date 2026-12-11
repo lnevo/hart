@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Check the hand-kept JSON files that builds read against a schema each (ADR-039, decision 3; docs/data/sidecars.md).
 
 A column sidecar describes a CSV; these files are nested JSON, so each has a schema here instead (SCHEMAS). A schema

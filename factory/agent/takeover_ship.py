@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """make takeover from the main checkout ships the Lead line itself (wiki/projects/process-reset.md, P-L46)."""
 
 from __future__ import annotations

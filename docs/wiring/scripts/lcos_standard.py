@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The LCOS standard (ruling 15 of wiki/projects/lcos-standard-build.md) as code: per signal head, the LCOS Signal
 Manager settings the standard gives, from JMRI's resolved Signal Mast Logic (sml_resolved.json).
 

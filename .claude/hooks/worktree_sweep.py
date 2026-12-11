@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Remove agent worktrees whose PR is merged, or that hold nothing beyond origin/main: at session start and after
 `gh pr merge` (gh as the command word; is_merge). Each call first links the mirrors into a worktree (mirror_lines).
 

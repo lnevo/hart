@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Rescore measures and UX slices from wiki/report-cards.md, wiki/projects/scores-uplift.md (S-L6)."""
 
 from __future__ import annotations

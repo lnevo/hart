@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """build_pipeline_map.py
 
 Build the pipeline map, a zoomable page of every source, generator and output in the repo, from the graph derived

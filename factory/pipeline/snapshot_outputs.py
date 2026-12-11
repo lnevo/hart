@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Snapshot and byte-compare every generated output: ADR-044, Lane W0 of wiki/projects/platform-modularity.md."""
 
 from __future__ import annotations

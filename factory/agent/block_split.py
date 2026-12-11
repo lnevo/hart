@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Guard blocks sorted real or false by the command's shape, for agent_outcomes.py: wiki/report-cards.md."""
 
 from __future__ import annotations

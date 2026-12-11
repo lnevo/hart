@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The deploy lock and the file claims, first-come (wiki/projects/multi-lead.md ML-L2, process-followups.md F8)."""
 
 from __future__ import annotations

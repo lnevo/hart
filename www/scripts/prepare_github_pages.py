@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build the public operator portal tree that deploy_hartrailroad.sh publishes.
 
 Only git-tracked files are published (never gitignored previews, drafts, or

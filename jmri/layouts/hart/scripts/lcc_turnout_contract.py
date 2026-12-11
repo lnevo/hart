@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """MQTT M2T* plant <-> OpenLCB MTT{dcc} alias (the device master: DCC Switch N).
 
 Every field turnout row of the device master (an MQTT M2T* plant) has an LCC alias row ``DCC Switch N`` whose system name

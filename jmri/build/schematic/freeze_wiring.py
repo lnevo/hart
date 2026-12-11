@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Freeze a main or upper control point's wiring: copy what the rule gives it now into wiring.csv as wired rows.
 
     python3 jmri/build/schematic/freeze_wiring.py --cp "CP 107"            # write the rows into wiring.csv

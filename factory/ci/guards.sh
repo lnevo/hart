@@ -8,7 +8,7 @@
 # 17 s cold on the Mac) and public-text (16 s) stay check.sh pool jobs.
 # Off CI a guard that passed on this same tree is not run again ("<name>: current, skipped"). Its key: HEAD, the
 # ratchets' base (CHECK_BASE, else the merge base with origin/main), HART_PR_BODY (agent-docs reads it), the
-# uncommitted and untracked files' bytes, the submodule pins, python3's version, this file and the guard's line. Passes are files under HART_CACHE_DIR, else
+# uncommitted and untracked files' bytes, the submodule pins, PY's version, this file and the guard's line. Passes are files under HART_CACHE_DIR, else
 # <main checkout>/.cache/hart, in guards/. CI (CI set) and GUARD_STAMPS=0 run every guard.
 #   bash factory/ci/guards.sh           run every guard side by side; print each one's log in list order
 #   bash factory/ci/guards.sh --names [HOW]
@@ -38,10 +38,11 @@ fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
 HOPS_PY="${HOPS_PY:-python3}"
+source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
 lines=""
 for which in "--group static" --ungrouped; do
   # shellcheck disable=SC2086  # two words on purpose
-  if ! out="$(python3 factory/pipeline/manifest.py jobs check $which)"; then
+  if ! out="$("$PY" factory/pipeline/manifest.py jobs check $which)"; then
     echo "STOP: factory/pipeline/manifest.py jobs check $which failed (its error is above); no guard ran"
     exit 2
   fi
@@ -67,7 +68,7 @@ STAMPS="" tree=""
 if [[ -z "${CI:-}" && "${GUARD_STAMPS:-1}" == 1 ]] && common="$(git rev-parse --path-format=absolute --git-common-dir)" \
     && base="$(git rev-parse -q --verify "${CHECK_BASE:-$(git merge-base HEAD origin/main)}^{commit}")" \
     && tree="$( { git rev-parse HEAD; echo "$base"; printf '%s\n' "${HART_PR_BODY:-}" | shasum
-                  git diff HEAD --binary; git submodule status; python3 --version
+                  git diff HEAD --binary; git submodule status; "$PY" --version
                   git ls-files -z -o --exclude-standard | xargs -0 shasum --; cat "$0"; } | shasum | cut -c1-40)"; then
   STAMPS="${HART_CACHE_DIR:-$(dirname "$common")/.cache/hart}/guards"
   mkdir -p "$STAMPS" 2>/dev/null && find "$STAMPS" -type f -mtime +7 -delete 2>/dev/null || STAMPS=""
@@ -76,6 +77,7 @@ stamp() { printf '%s\n%s\n' "$tree" "$1" | shasum | cut -c1-40; }   # stamp LINE
 run_guard() {   # run_guard I NAME WORD...: guard I's command, its log, exit code and seconds into $OUT
   local i=$1 start=$SECONDS rc=0
   shift 2
+  [[ "$1" != python3 ]] || set -- "$PY" "${@:2}"   # a line's python3 runs on PY, as check.sh's run_check does
   "$@" >"$OUT/$i.log" 2>&1 </dev/null || rc=$?
   echo "$((SECONDS - start))" >"$OUT/$i.time"
   echo "$rc" >"$OUT/$i.rc"
@@ -95,7 +97,7 @@ wait
 # In GitHub Actions a log is printed between ::stop-commands:: and its resume line, so no line of it is a command.
 stop=""
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-  stop="$(python3 -c 'import secrets; print(secrets.token_hex(16))' 2>/dev/null)" || stop="hart$RANDOM$RANDOM$$"
+  stop="$("$PY" -c 'import secrets; print(secrets.token_hex(16))' 2>/dev/null)" || stop="hart$RANDOM$RANDOM$$"
 fi
 failed=()
 for i in "${!picked[@]}"; do

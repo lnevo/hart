@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Writes or checks .cursor/ from the Claude files: wiki/decisions/ADR-043-cursor-mirror.md."""
 
 from __future__ import annotations

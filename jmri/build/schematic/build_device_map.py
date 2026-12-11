@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Placeholder control points and device names for the main and upper levels, and every level's block rows.
 
     python3 jmri/build/schematic/build_device_map.py           # write both outputs

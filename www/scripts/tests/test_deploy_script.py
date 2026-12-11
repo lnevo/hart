@@ -319,6 +319,23 @@ exit 1
                 self.assertEqual(done.returncode, 1)
                 self.assertFalse(any(line.startswith("rsync") for line in self.network()))
 
+    def test_portal_copies_nothing_when_the_passkey_start_hands_over_to_another_provider(self):
+        for start in (
+            "'302 https://evil.test/authorize?client_id=a'",
+            "'302 https://auth.hartrailroad.com/authorize?x=1'",
+            "'302 https://auth.hartrailroad.com/other?client_id=a'",
+        ):
+            with self.subTest(start=start):
+                if (self.repo / "factory/status").exists():
+                    shutil.rmtree(self.repo / "factory/status")
+                (self.tmp / "network.log").unlink(missing_ok=True)
+                self.portal_stubs(status=self.PASSKEY, start=start)
+                os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+                self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+                done = self.deploy("--portal")
+                self.assertEqual(done.returncode, 1)
+                self.assertFalse(any(line.startswith("rsync") for line in self.network()))
+
     def test_portal_copies_nothing_when_the_passkey_start_is_on_another_site(self):
         self.portal_stubs(
             status="'302 https://evil.test/oauth2/start?rd=x'", start="'302 https://evil.test/authorize?client_id=a'"

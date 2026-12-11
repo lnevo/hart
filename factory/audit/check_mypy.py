@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """mypy over the repo's CPython code: the strict folders with no errors, every other file held to the base commit.
 
     python3 factory/audit/check_mypy.py            check; exit 1 when a strict folder has errors or a file's count rose

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Seven code habits in the tracked Python files, and comments, may not grow against the base commit.
 
     python3 factory/audit/check_habits.py      exit 1 when a count rose, 2 when there is no base commit

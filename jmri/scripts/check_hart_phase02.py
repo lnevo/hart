@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Acceptance checks for hart phases 0–2 (fail = nonzero exit)."""
 
 from __future__ import annotations

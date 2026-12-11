@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build the panel evolution films in docs/ctc/history (docs/ctc/history/README.md).
 
     python3 tools/ctc_history/films.py ctc    CTC_Panel_Evolution.mp4 and .gif (film_ctc.py)

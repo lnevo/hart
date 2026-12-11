@@ -1,11 +1,13 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Lane RP-L1 of wiki/projects/repo-python.md: make venv and the repo-Python check (make ready, land, check)."""
 
 from __future__ import annotations
 
 import argparse
 import importlib.metadata
+import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -15,6 +17,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 VERSION_FILE = ".python-version"
@@ -23,6 +26,12 @@ PIN = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)")
 FIX = "run make venv"
 # why: PyMuPDF depends on onnxruntime, which has no wheel for 3.15; PyMuPDF itself runs without it (lane RP-L2)
 NO_DEPS = frozenset({"PyMuPDF"})
+LAUNCHER = "factory/bin/hart-python"
+LINK_DIR = Path("~/.local/bin").expanduser()
+LAUNCHER_NOTE = (
+    "note: hart-python is not on PATH, so a script run by its #!/usr/bin/env hart-python line fails: "
+    "run make venv, and add the folder it names to PATH"
+)
 
 
 def wanted_version(root: Path) -> str:
@@ -125,7 +134,33 @@ def existing_version(venv: Path) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else "broken"
 
 
-def build(root: Path, venv: Path, dry_run: bool) -> int:
+def link_launcher(root: Path, link_dir: Path, path_env: str, dry_run: bool = False) -> str:
+    # why: the link names the main checkout's launcher, so it outlives the worktree make venv ran in
+    target = main_checkout(root) / LAUNCHER
+    on_path = {os.path.normpath(os.path.expanduser(p)) for p in path_env.split(os.pathsep) if p}
+    if os.path.normpath(link_dir) not in on_path:
+        return (
+            f"make venv: {link_dir} is not on PATH; add {target.parent} to PATH for hart-python (the shebangs' Python)"
+        )
+    if not target.is_file():
+        return f"make venv: {target} is not there yet (the main checkout is behind); run make venv again once it has it"
+    link = link_dir / "hart-python"
+    if link.is_symlink() and os.readlink(link) == str(target):
+        return f"make venv: {link} -> {target}"
+    if link.exists() and not link.is_symlink():
+        return f"make venv: {link} is a file, not a link, and is left as is; hart-python is {target}"
+    if dry_run:
+        return f"+ ln -sf {target} {link}"
+    link.unlink(missing_ok=True)
+    link.symlink_to(target)
+    return f"make venv: linked {link} -> {target}"
+
+
+def launcher_note(which: Callable[[str], str | None] = shutil.which) -> str:
+    return "" if which("hart-python") else LAUNCHER_NOTE
+
+
+def build(root: Path, venv: Path, dry_run: bool, link_dir: Path = LINK_DIR) -> int:
     try:
         want = wanted_version(root)
     except ValueError as err:
@@ -144,6 +179,11 @@ def build(root: Path, venv: Path, dry_run: bool) -> int:
             return 1
     if not dry_run:
         print(f"make venv: {venv_python(venv)} is ready")
+    try:
+        print(link_launcher(root, link_dir, os.environ.get("PATH", ""), dry_run))
+    except OSError as err:
+        # why: the venv is built and usable; only the shebangs' launcher link is missing
+        print(f"make venv: warning: cannot link hart-python into {link_dir}: {err}", file=sys.stderr)
     return 0
 
 
@@ -156,15 +196,17 @@ def main(argv: list[str] | None = None) -> int:
     venv.add_argument("--venv", type=Path, required=True)
     venv.add_argument("--root", type=Path, default=ROOT, help="the checkout to read (tests)")
     venv.add_argument("--dry-run", action="store_true", help="print the commands only")
+    venv.add_argument("--link-dir", type=Path, default=LINK_DIR, help="where hart-python is linked (tests)")
     args = ap.parse_args(argv)
     if args.cmd == "venv":
-        return build(args.root, args.venv, args.dry_run)
+        return build(args.root, args.venv, args.dry_run, args.link_dir)
     line = problem(args.root, sys.executable, sys.version_info[:3])
     if line:
         print(line, file=sys.stderr)
         return 1
-    if note := drift(args.root):
-        print(note, file=sys.stderr)
+    for note in (drift(args.root), launcher_note()):
+        if note:
+            print(note, file=sys.stderr)
     return 0
 
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build the Layout Editor panel of all three levels that looks like the schematic (C3, ADR-023).
 
     python3 jmri/build/schematic/build_layout_le.py                    # build in memory and print what the panel holds

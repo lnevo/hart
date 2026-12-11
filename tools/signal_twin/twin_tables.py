@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write the signal twin's copy of tables.xml: every hardware device renamed to an internal one.
 
 The twin loads the real tables in a JMRI that has no MQTT or other hardware connection. Each sensor, turnout, light

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The device master is reached through hartlib.layout.devices only, so a change to its files changes one module.
 
     python3 factory/audit/check_devices_one_path.py      # factory/check.sh runs it (job devices-one-path)

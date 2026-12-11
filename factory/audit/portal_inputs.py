@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Exit 0 when this checkout changes something the public site build reads, 3 when it does not.
 
     python3 factory/audit/portal_inputs.py            # compares with origin/main
