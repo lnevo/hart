@@ -41,6 +41,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F20 | AX card: orient's CPU time (`orient_cpu_seconds`, user+sys with children, median of 3) replaces wall-clock `orient_seconds`; wall time kept unscored; AX rebaselined (owner) | tool-fixer | | #2267 | Landing 2026-12-11 (high review: 0 findings) |
 | F21 | Desk hello: how a new session makes itself known to the desk with flat startup cost ([detail](#f21)) | process-engineer | | | Next |
 | F22 | `tested_share` learns `.js` names, as it learned `.sh` names ([detail](#f22)) | tool-fixer | | | Next |
+| F23 | Project card's Privacy and security area scores CodeQL alerts and Pocket ID security; new rubric, 12-11 rebaselined, rescore (owner, via the desk) ([detail](#f23)) | tool-fixer | F15 | | Next |
 
 ## Lane detail
 
@@ -107,6 +108,10 @@ From the desk (2026-12-11; hart-f1 missed its window). A process-engineer weighs
 ### F22
 
 From the advisor's verdict on F19a's `drops.csv` row (2026-12-11). `tested_share` (`factory/agent/report_cards_v2_measures.py`; `report_cards.py` `stems_seen`/`is_tested`; `report_cards_measure.py`) counts a `.js` as tested only when a Python stem happens to match (3 of 63 today). Add a `JS_NAME` rule beside `SH_NAME`: a `.js` counts when a test names it as a quoted path. `portal.js` and `projects.js` then count at once; add an assertion naming `gantt.js` to `factory/audit/tests/test_status_lane_gantt.py`. Record a rebaseline if the code card moves.
+
+### F23
+
+Owner, through the desk, 2026-12-11. The project card's Privacy and security area scores only `dependabot_open_alerts` and the secret and private-name findings today. (a) A CodeQL measure: open code-scanning alerts by severity from the GitHub API, read the way Dependabot alerts are (CodeQL is on; 2 open, high, at 18:40). (b) Pocket ID security for the passkey sign-in (PK-1 to PK-6), from repo-side config or read-only HTTP against the public site, never a host or ssh action without the owner; which checks are meaningful comes from the passkey-login lead. (c) A new rubric hash, 12-11 rebaselined the way F20 did, and a rescore. The PR body proposes the measure list and thresholds for the owner.
 
 ## Lessons so far
 
