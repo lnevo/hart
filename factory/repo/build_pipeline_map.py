@@ -263,7 +263,7 @@ def regenerate(data: Graph) -> Graph:
 
 def tracked_files() -> frozenset[str]:
     """The tracked files themselves, as domains.toml globs match them."""
-    return DOMAINS.manifest_base.tracked_files()
+    return cast(frozenset[str], DOMAINS.manifest_base.tracked_files())
 
 
 def lane_problems(data: Graph) -> list[str]:
