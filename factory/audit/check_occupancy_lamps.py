@@ -15,7 +15,7 @@ from hartlib.layout import hand_lists  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 # why: the tracked files outside parked/ that hold the panel icons the generators write (jmri/AGENTS.md leaves parked/ alone)
-PANEL_XML = ("jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/ctc/GUIObjects.xml")
+PANEL_XML = ("jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/parked/ctc/GUIObjects.xml")
 PANEL_JSON = (hand_lists.PANEL_ITEMS.relative_to(ROOT).as_posix(),)
 TABLES = ("jmri/layouts/hart/output/tables.xml",)
 

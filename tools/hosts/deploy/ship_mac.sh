@@ -26,7 +26,7 @@ check_jython_sources() {
 }
 
 install_jython_scripts() {
-  local traininfo="$ROOT/jmri/layouts/hart/dispatcher/traininfo"
+  local traininfo="$ROOT/jmri/layouts/hart/parked/dispatcher/traininfo"
   local patch_startup="$ROOT/cats/scripts/patch_jmri_startup.py"
   _install_jython_into() {
     local profile="$1"
@@ -39,7 +39,7 @@ install_jython_scripts() {
       rm -f "$dest/$(basename "$f" .py)\$py.class"
     done
     echo "preference:jython scripts -> $dest"
-    if parked_dir jmri/layouts/hart/dispatcher; then
+    if parked_dir jmri/layouts/hart/parked/dispatcher; then
       echo "Dispatcher traininfo parked: not installed; $profile/dispatcher left as it is"
     elif [[ -d "$traininfo" ]] && compgen -G "$traininfo/*.xml" >/dev/null; then
       mkdir -p "$profile/dispatcher/traininfo"
@@ -102,7 +102,7 @@ install_cats_panels_local() {
 }
 
 install_ctc_icons_local() {
-  local src="$ROOT/jmri/layouts/hart/ctc"
+  local src="$ROOT/jmri/layouts/hart/parked/ctc"
   [[ -d "$src/icons" ]] || return 0
   _install_ctc_into() {
     local dest="$1/ctc"
@@ -149,7 +149,7 @@ install_ctc_icons_local() {
     echo "roster photos -> $dest"
   }
   mkdir -p "${HOME}/JMRI_UserFiles"
-  if parked_dir jmri/layouts/hart/ctc; then
+  if parked_dir jmri/layouts/hart/parked/ctc; then
     echo "USS CTC icons parked: not installed; ${HOME}/JMRI_UserFiles/ctc left as it is"
   else
     _install_ctc_into "${HOME}/JMRI_UserFiles"

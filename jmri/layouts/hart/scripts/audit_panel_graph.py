@@ -22,7 +22,7 @@ from hartlib.layout import tables
 from hartlib.core.errors import FactsError
 from nx_contract import EXPECTED_NX_PAIRS, ISNX_SYSTEM, LAYOUT_PANEL, NXTYPE_SML
 
-TRAININFO = paths.LAYOUT_DIR / "dispatcher" / "traininfo"
+TRAININFO = paths.LAYOUT_DIR / "parked" / "dispatcher" / "traininfo"
 
 
 def audit_parked_nx(root: ET.Element, problem: Problem) -> None:

@@ -37,7 +37,7 @@ max_mb = 3
 why = "the equipment card template"
 
 [[allow]]
-path = "jmri/layouts/hart/dispatcher/"
+path = "jmri/layouts/hart/parked/dispatcher/"
 max_mb = 3
 why = "the Dispatcher System manual PDF"
 

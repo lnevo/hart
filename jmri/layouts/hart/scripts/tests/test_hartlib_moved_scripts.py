@@ -59,7 +59,7 @@ class DefaultPathsTest(unittest.TestCase):
     def test_other_inputs_are_in_this_checkout(self):
         audit = load("audit_panel_contracts")
         self.assertEqual(paths.LAYOUT_DATA / "schematic" / "masts.csv", audit.MASTS)
-        self.assertEqual(paths.LAYOUT_DIR / "dispatcher" / "traininfo", audit.TRAININFO)
+        self.assertEqual(paths.LAYOUT_DIR / "parked" / "dispatcher" / "traininfo", audit.TRAININFO)
 
 
 class AuditTest(unittest.TestCase):

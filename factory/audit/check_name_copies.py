@@ -100,12 +100,12 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
         "frozen snapshot of the live tables at 3bd3ac64 (NX, Dispatcher, USS CTC parked 2026-11-17); it keeps the names "
         "of that day until it is unparked and refreshed",
     ),
-    "jmri/layouts/hart/dispatcher/traininfo/": (
+    "jmri/layouts/hart/parked/dispatcher/traininfo/": (
         None,
         "the Dispatcher System's train files, parked with it (2026-11-17); their mast names are refreshed when it is "
         "unparked and Stage 1 runs on the rule-built masts (ADR-024)",
     ),
-    "jmri/layouts/hart/ctc/GUIObjects.xml": (
+    "jmri/layouts/hart/parked/ctc/GUIObjects.xml": (
         None,
         "the USS CTC machine, parked (2026-11-17); its signal levers name the masts of that day until it is unparked",
     ),
