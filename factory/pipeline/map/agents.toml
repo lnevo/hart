@@ -899,7 +899,7 @@ label = "capacity.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/capacity.py"
-desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes, and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends a pushed branch's job with nothing uncommitted or untracked to make remote when the Mac has no heavy room; otherwise it waits on the Mac. Replaces the fixed session cap."
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes, and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends the checkout's commit, pushed or not, with nothing uncommitted or untracked, to make remote when the Mac is busy (1-minute load over HART_BUSY_LOAD, default 3/8 of the cores, or no heavy room) and a Windows slot is free; otherwise it runs on the Mac. --can heavy names the host a remote-ok job would get. Replaces the fixed session cap."
 
 [[node]]
 id = "factory/agent/run_tests.py"
@@ -918,7 +918,7 @@ label = "ux_remote.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_remote.py"
-desc = "make ux-measure [LOCAL=1]: runs ux_measure.py on the Mac, or, without BASE, on the Windows box (win_run.sh) when `capacity.py heavy --remote-ok`'s choice finds no heavy room on the Mac, a free Windows slot and a pushed branch; --here (what the box runs) prints the written result as one gzip base64 line, which the Mac writes into ~/.cache/hart/ux-measure/ under the same ux2-<commit>-<key>.json name."
+desc = "make ux-measure [LOCAL=1]: runs ux_measure.py on the Mac, or, without BASE, on the Windows box (win_run.sh) when `capacity.py heavy --remote-ok`'s choice finds the Mac busy, a free Windows slot and no uncommitted or untracked files; --here (what the box runs) prints the written result as one gzip base64 line, which the Mac writes into ~/.cache/hart/ux-measure/ under the same ux2-<commit>-<key>.json name."
 links = [
   { to = "factory/agent/capacity.py", label = "heavy room or Windows" },
   { to = "factory/agent/ux_measure.py", label = "runs it" },

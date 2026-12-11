@@ -236,7 +236,7 @@ class RemoteHeavy(unittest.TestCase):
         self.ran: list[list[str]] = []
         self.local: list[list[str]] = []
 
-    def route(self, mac: capacity.Snapshot, remote: capacity.Remote, pushed: str = "", code: int = 0) -> int:
+    def route(self, mac: capacity.Snapshot, remote: capacity.Remote, unsendable: str = "", code: int = 0) -> int:
         def run(argv: list[str]) -> int:
             self.ran.append(argv)
             return code
@@ -248,24 +248,42 @@ class RemoteHeavy(unittest.TestCase):
         return capacity.run_heavy_or_remote(
             ["./factory/check.sh"],
             self.lines.append,
-            capacity.HeavyProbes(lambda: mac, lambda: remote, lambda: pushed),
+            capacity.HeavyProbes(lambda: mac, lambda: remote, lambda: unsendable),
             run=run,
             local=local,
         )
 
-    def test_a_mac_with_heavy_room_runs_it_here(self) -> None:
-        self.assertEqual(self.route(snap(load1=0.0), box()), 7)
-        self.assertEqual((self.ran, self.local), ([], [["./factory/check.sh"]]))
+    def test_a_quiet_mac_runs_it_here_without_asking_the_box(self) -> None:
+        def no_box() -> capacity.Remote:
+            raise AssertionError("the box was probed")
 
-    def test_a_busy_mac_sends_a_pushed_branch_to_win_run(self) -> None:
-        self.assertEqual(self.route(snap(load1=7.0), box(), code=1), 1)
+        self.assertEqual(
+            capacity.run_heavy_or_remote(
+                ["x"],
+                self.lines.append,
+                capacity.HeavyProbes(lambda: snap(load1=3.0), no_box, lambda: ""),
+                local=lambda c: 7,
+            ),
+            7,
+        )
+
+    def test_a_busy_mac_with_heavy_room_still_sends_it_to_a_free_windows_slot(self) -> None:
+        self.assertEqual(snap(load1=3.5).free_heavy, 1)
+        self.assertEqual(self.route(snap(load1=3.5), box(), code=1), 1)
         self.assertEqual(self.ran, [capacity.make_remote_argv(["./factory/check.sh"])])
         self.assertEqual(self.local, [])
+        self.assertIn("the Mac is busy", self.lines[-1])
 
-    def test_an_unpushed_branch_waits_on_the_mac_with_the_reason(self) -> None:
-        self.assertEqual(self.route(snap(load1=7.0), box(), pushed="abc is not on origin"), 7)
+    def test_a_full_mac_sends_it_to_win_run(self) -> None:
+        self.assertEqual(self.route(snap(load1=7.0), box(), code=1), 1)
+        self.assertEqual(self.route(snap(load1=0.0, busy=1), box(), code=1), 1)
+        self.assertEqual(len(self.ran), 2)
+        self.assertEqual(self.local, [])
+
+    def test_a_checkout_with_uncommitted_files_runs_on_the_mac_with_the_reason(self) -> None:
+        self.assertEqual(self.route(snap(load1=7.0), box(), unsendable="uncommitted changes"), 7)
         self.assertEqual((self.ran, self.local), ([], [["./factory/check.sh"]]))
-        self.assertIn("not sent to Windows: abc is not on origin; waiting on the Mac", self.lines[-1])
+        self.assertIn("not sent to Windows: uncommitted changes; running on the Mac", self.lines[-1])
 
     def test_no_free_remote_slot_waits_on_the_mac(self) -> None:
         for remote in (box(busy=2), box("unreachable"), box("operating")):
@@ -283,23 +301,23 @@ class RemoteHeavy(unittest.TestCase):
         self.assertEqual(argv[0], str(capacity.ROOT / "tools/hosts/win_run.sh"))
         self.assertEqual(argv[1:], ["--", "bash", "-c", "bash -c 'echo $HOME'"])
 
-    def test_pushed_means_on_an_origin_branch_with_a_clean_tree(self) -> None:
+    def test_sendable_means_a_commit_and_a_clean_tree_pushed_or_not(self) -> None:
         def git(answers: dict[str, tuple[int, str]]):
             return lambda *args: answers[args[0]]
 
-        clean = {"rev-parse": (0, "abc123"), "branch": (0, "origin/x"), "status": (0, "")}
-        self.assertEqual(capacity.not_pushed(git(clean)), "")
-        self.assertIn("not on origin", capacity.not_pushed(git(clean | {"branch": (0, "")})))
-        self.assertIn("uncommitted", capacity.not_pushed(git(clean | {"status": (0, " M a.py")})))
-        self.assertIn("untracked", capacity.not_pushed(git(clean | {"status": (0, "?? tests/test_new.py")})))
+        clean = {"rev-parse": (0, "abc123"), "status": (0, "")}
+        self.assertEqual(capacity.not_sendable(git(clean)), "")
+        self.assertIn("no commit", capacity.not_sendable(git(clean | {"rev-parse": (128, "")})))
+        self.assertIn("uncommitted", capacity.not_sendable(git(clean | {"status": (0, " M a.py")})))
+        self.assertIn("untracked", capacity.not_sendable(git(clean | {"status": (0, "?? tests/test_new.py")})))
         asked: list[tuple[str, ...]] = []
 
         def recording(*args: str) -> tuple[int, str]:
             asked.append(args)
             return clean[args[0]]
 
-        capacity.not_pushed(recording)
-        self.assertEqual(asked[-1], ("status", "--porcelain"))
+        capacity.not_sendable(recording)
+        self.assertEqual(asked, [("rev-parse", "--verify", "HEAD"), ("status", "--porcelain")])
 
     def test_the_cli_takes_remote_ok_before_the_command(self) -> None:
         with mock.patch.object(capacity, "run_heavy_or_remote", return_value=5) as routed:
