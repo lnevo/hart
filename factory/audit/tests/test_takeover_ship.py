@@ -331,6 +331,30 @@ class Idempotent(unittest.TestCase):
         self.assertIn("Supersedes #39: closed once this PR is open.", fake.bodies[0])
         self.assertEqual((fake.closed(), fake.landed), (["39"], [50]))
 
+    def test_with_main_already_right_an_open_pr_older_than_the_merged_one_is_closed(self) -> None:
+        stale = pr(39, "20261206-200000", name="hart-b1")
+        merged = pr(40, "20261206-210000", state="MERGED", name="hart-a7")
+        fake = Fake(self.tmp, [stale, merged])
+        fake.main_name = "hart-a7"
+        code, out = self.run_job(fake)
+        self.assertEqual((code, fake.trees, fake.landed, fake.closed()), (0, [], [], ["39"]))
+        self.assertIn("Superseded by #40: hart-a7 took over process-reset later", fake.calls[-1][-1])
+        self.assertIn("closed #39: older than the merged takeover #40", out)
+
+    def test_a_local_branch_ahead_of_origin_stops_the_branch_tree_before_the_reset(self) -> None:
+        import worktrees
+
+        calls: list[tuple[str, ...]] = []
+
+        def git(*args: str) -> str:
+            calls.append(args)
+            return {"branch": "  x/y\n", "rev-list": "abc123\n"}.get(args[0], "")
+
+        with mock.patch.object(worktrees, "worktrees", return_value=[]), mock.patch.object(ts, "git_root", git):
+            with self.assertRaisesRegex(ts.ShipError, "local x/y holds commits origin/x/y lacks"):
+                ts.default_branch_tree("x/y")
+        self.assertNotIn("worktree", [c[0] for c in calls])
+
     def test_a_lock_that_fails_stops_the_job_before_any_gh_call(self) -> None:
         fake = Fake(self.tmp, [])
         steps = fake.steps()

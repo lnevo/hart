@@ -122,6 +122,9 @@ def default_branch_tree(branch: str) -> Path:
     if path.exists():
         raise ShipError(f"{path} exists but is not on {branch}; remove it or check {branch} out there")
     git_root("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+    if git_root("branch", "--list", branch).strip() and git_root("rev-list", f"origin/{branch}..{branch}").strip():
+        # why: -B below resets the local branch to origin's tip; commits only it holds would drop off
+        raise ShipError(f"local {branch} holds commits origin/{branch} lacks; push or drop them, then run again")
     git_root("worktree", "add", "-q", "-B", branch, str(path), f"origin/{branch}")
     worktree_mirrors.link_mirrors(path, ROOT)
     worktrees.init_check_submodules(path, ROOT)
@@ -244,6 +247,20 @@ def open_takeover(found: dict[int, TakeoverPr]) -> int | None:
     return live[-1][1] if live else None
 
 
+def close_stale(found: dict[int, TakeoverPr], slug: str, steps: Steps) -> None:
+    # why: with no PR to open, nothing else closes an open PR older than the merged lead; its merge would revert it
+    merged = max(((p.stamp, n) for n, p in found.items() if p.state == "MERGED"), default=None)
+    if merged is None:
+        return
+    for n in sorted(n for n, p in found.items() if p.state == "OPEN" and p.stamp < merged[0]):
+        try:
+            close(n, merged[1], found[merged[1]].name, slug, steps)
+        except ShipError as err:
+            print(f"#{n} not closed ({err}); close it by hand: #{merged[1]} merged later", flush=True)
+            continue
+        print(f"closed #{n}: older than the merged takeover #{merged[1]}", flush=True)
+
+
 class Target(NamedTuple):
     reuse: int | None
     stamp: str
@@ -258,6 +275,7 @@ def target(slug: str, name: str, at: datetime, found: dict[int, TakeoverPr], ste
     if reuse is None:
         if steps.main_lead(rel, slug) == name:
             print(f"origin/main's {rel} already names {name} as lead and no takeover PR is open; no PR", flush=True)
+            close_stale(found, slug, steps)
             return None
         stamp = f"{at:{STAMP}}"
         return Target(None, stamp, at, steps.worktree(topic(slug, at)), earlier_open(found, stamp))
