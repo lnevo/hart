@@ -1279,7 +1279,7 @@ name = "operations-settings"
 runner = "check"
 group = "static"
 cmd = ["python3", "factory/audit/check_operations_settings.py"]
-domain = "ops"
+domain = "agents"
 label = "check_operations_settings.py"
 desc = "Fails when Operations.xml's <settings> has mainMenu or closeOnSave other than true, or the file has no <settings> (R31)."
 inputs = [
@@ -1292,7 +1292,7 @@ runner = "check"
 group = "static"
 after_edit = true
 cmd = ["python3", "factory/audit/check_occupancy_lamps.py"]
-domain = "layout"
+domain = "agents"
 label = "check_occupancy_lamps.py"
 desc = "Fails when an occupancy lamp (a block's occupancy sensor, a BS sensor or a circuit-* image) on a generated panel lacks forcecontroloff=\"true\", so a click could set a block occupied (R48)."
 inputs = [
