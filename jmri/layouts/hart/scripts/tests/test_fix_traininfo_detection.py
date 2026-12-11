@@ -10,7 +10,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("jmri/layouts/hart/scripts")
+hartlib.root.use("jmri/layouts/hart/parked")
 import fix_traininfo_detection as m  # noqa: E402
 
 

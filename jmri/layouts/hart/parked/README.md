@@ -50,14 +50,19 @@ already installed on a host stay until removed by hand.
 ## Scripts that serve the parked features
 
 They stay so the features can be unparked; nothing active runs them for the parked feature. Paths are under
-`jmri/layouts/hart/scripts/` unless named. Three are in this folder (owner, 2026-11-19), shown as `parked/…`: no host
-runs them and the deploy never shipped them. Their tests stay in `jmri/layouts/hart/scripts/tests/`.
+`jmri/layouts/hart/scripts/` unless named; scripts shown as `parked/…` are in this folder (owner, 2026-11-19, and
+the P-6 move of 2026-12-11). Their tests stay in `jmri/layouts/hart/scripts/tests/` (the wrapper tests are in
+`tools/hosts/tests/`).
+
+The dispatcher traininfo (`jmri/layouts/hart/dispatcher/`) and the USS CTC data (`jmri/layouts/hart/ctc/`) did not
+move: the deploy reads both paths (`tools/hosts/live_paths.txt`, `deploy/stage.sh`, `deploy/ship_mac.sh`, the Pi's
+`apply_hart_package_local.sh`), as does `repair_dispatcher_traininfo.py`. Those stay until the deploy is changed.
 
 | Feature | Only for the parked feature |
 |---------|-----------------------------|
-| Dispatcher System | `run_dispatcher_stage1.py`, `run_panelpro_stage1.sh`, `run_panelpro_traininfo_repair.sh`, `repair_dispatcher_traininfo.py`, `parked/retarget_dispatcher_traininfo_transits.py`, `fix_traininfo_detection.py`, `parked/polish_hart_layout_editor.py` (run by `run_panelpro_stage1.sh`; puts the lamps and block contents labels back after Stage 1), `parked/occupancy_lamps_display_only.py` (the lamps' display-only check, test in `parked/tests/`) |
-| NX | `parked/apply_nx_layer.py` (imports `nx_contract.py` from the scripts folder), `discover_nx.py`, `run_nx_discover.sh`, `jmri/scripts/generate_nx_pairs.py` |
-| USS CTC | `parked/build_ctc_full_15col.py` (unsafe to re-run, ADR-005) |
+| Dispatcher System | `parked/run_dispatcher_stage1.py`, `parked/run_panelpro_stage1.sh`, `parked/run_panelpro_traininfo_repair.sh`, `repair_dispatcher_traininfo.py`, `parked/retarget_dispatcher_traininfo_transits.py`, `parked/fix_traininfo_detection.py`, `parked/polish_hart_layout_editor.py` (run by `run_panelpro_stage1.sh`; puts the lamps and block contents labels back after Stage 1), `parked/occupancy_lamps_display_only.py` (the lamps' display-only check, test in `parked/tests/`) |
+| NX | `parked/apply_nx_layer.py` (imports `nx_contract.py` from the scripts folder), `parked/discover_nx.py`, `parked/run_nx_discover.sh`, `jmri/scripts/generate_nx_pairs.py` |
+| USS CTC | `parked/build_ctc_full_15col.py` (unsafe to re-run, ADR-005), `parked/ctc_default_reverse_levers.py`, `parked/ctc_logic_smoke.py`, `parked/run_ctc_logic_smoke.sh` |
 
 Still used by active tools, so they must keep working while parked:
 
